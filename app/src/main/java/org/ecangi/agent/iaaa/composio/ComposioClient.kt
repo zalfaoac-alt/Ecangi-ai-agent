@@ -32,7 +32,8 @@ internal class ComposioClient(
     private val sessions: ComposioSessionStore,
     client: OkHttpClient = OkHttpClient()
 ) {
-    data class Hit(val slug: String, val toolkit: String, val description: String, val schema: JSONObject, val connected: Boolean)
+    data class Hit(val slug: String, val toolkit: String, val description: String, val schema: JSONObject,
+        val connected: Boolean)
     data class Toolkit(val slug: String, val enabled: Boolean, val noAuth: Boolean, val connected: Boolean,
                        val connectionStatus: String = if (connected) "connected" else "not_connected")
     data class Execution(val resultType: String, val data: JSONObject?, val charge: JSONObject? = null)
@@ -177,7 +178,8 @@ internal class ComposioClient(
         if (action.length > 1_000 || action.any { Character.getType(it) == Character.FORMAT.toInt() })
             throw ComposioFailure(ComposioError.PROVIDER)
         val version = tool.optString("version").takeIf(::id) ?: throw ComposioFailure(ComposioError.PROVIDER)
-        return Reviewed(session, slug, toolkit, action, ComposioGate.effectiveTier(toolkit, slug, ComposioGate.tier(tool, categories)), choices, version,
+        return Reviewed(session, slug, toolkit, action, ComposioGate.effectiveTier(toolkit, slug,
+            ComposioGate.tier(tool, categories)), choices, version,
             ComposioGate.showsChargeWarning(tool, categories),
             if (slug in setOf(GmailAttachmentRequest.SLUG, GmailWriteIntent.REPLY_SLUG))
                 tool.optJSONObject("input_parameters")?.optJSONObject("properties")?.keys()?.asSequence()?.toSet().orEmpty()
@@ -188,7 +190,8 @@ internal class ComposioClient(
         if (review.session != sessions.read() || review.accounts.none { it.id == account } ||
             review.tier == ComposioGate.Tier.HUMAN_ONLY) throw ComposioFailure(ComposioError.PROVIDER)
         val body = payload(review.slug, JSONObject(arguments.toString())).put("account", account)
-        fun attempt(): Execution = try { parsedExecution(call(review.session, "execute", body)) } catch (e: ComposioFailure) {
+        fun attempt(): Execution = try { parsedExecution(call(review.session, "execute",
+            body)) } catch (e: ComposioFailure) {
             if (e.code == ComposioError.NOT_FOUND && allowSessionChanges) sessions.write(null)
             throw e
         }
@@ -222,7 +225,8 @@ internal class ComposioClient(
                 outcome = type.takeIf { it in setOf("failed", "blocked", "input_required") })
         return Execution(type, data, charge)
     }
-    private fun inSession(path: String, body: JSONObject?, repeatRead: Boolean, toolkitFilter: String? = null): JSONObject {
+    private fun inSession(path: String, body: JSONObject?, repeatRead: Boolean,
+        toolkitFilter: String? = null): JSONObject {
         val session = sessions.read()?.takeIf(::id) ?: createSession()
         return try {
             call(session, path, body, toolkitFilter = toolkitFilter)

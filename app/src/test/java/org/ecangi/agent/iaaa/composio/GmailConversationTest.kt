@@ -17,7 +17,8 @@ class GmailConversationTest {
         assertFalse(data.toString().contains("fixture_attachment"))
         val record = ToolExecutionRecord("read", GmailTools.THREAD, true,
             JSONObject().put("toolkit", "gmail").put("slug", GmailReadSummary.THREAD_SLUG)
-                .put("success", true).put("read_only", true).put("result_type", "completed").put("data", data).toString())
+                .put("success", true).put("read_only", true).put("result_type", "completed").put("data",
+                    data).toString())
         val receipt = GmailReadSummary.openedReceipt(record)!!
         val history = GmailReadSummary.openedHistory(receipt)!!
         val ids = JSONObject(history).getJSONArray(GmailReadSummary.LISTED)
@@ -27,7 +28,8 @@ class GmailConversationTest {
         assertFalse(history.contains("fixture private body"))
         assertFalse(history.contains("attachment"))
         assertNull(GmailReadSummary.openedReceipt(record.copy(success = false)))
-        assertNull(GmailReadSummary.openedReceipt(record.copy(output = JSONObject(record.output).put("read_only", false).toString())))
+        assertNull(GmailReadSummary.openedReceipt(record.copy(output = JSONObject(record.output).put("read_only",
+            false).toString())))
     }
 
     @Test fun absentAndOversizeConversationEvidenceDoesNotBecomeACompleteRead() {

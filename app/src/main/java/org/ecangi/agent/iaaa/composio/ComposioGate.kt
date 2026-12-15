@@ -21,7 +21,8 @@ internal object ComposioGate {
         val instant = tool.optJSONObject("instant")
         val tags = tool.optJSONArray("tags")
         val values = (0 until (tags?.length() ?: 0)).mapNotNull { tags?.opt(it) as? String }.toSet()
-        val read = "readOnlyHint" in values && values.none { it in setOf("createHint", "updateHint", "destructiveHint") }
+        val read = "readOnlyHint" in values && values.none { it in setOf("createHint", "updateHint",
+            "destructiveHint") }
         return when {
             categories.isEmpty() || showsChargeWarning(tool, categories) -> Tier.STRICT
             read -> Tier.READ_ONLY

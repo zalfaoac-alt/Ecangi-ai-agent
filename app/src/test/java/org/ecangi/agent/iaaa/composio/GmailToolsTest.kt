@@ -17,7 +17,8 @@ class GmailToolsTest {
     private val tools = GmailTools(execution)
 
     @Test fun listRunsTheOneRealListingToolThroughTheComposioPath() = runBlocking {
-        assertEquals("""{"success":true}""", tools.list.execute(JSONObject("""{"query":"from:ignace newer_than:7d","max_results":10}""")))
+        assertEquals("""{"success":true}""",
+            tools.list.execute(JSONObject("""{"query":"from:ignace newer_than:7d","max_results":10}""")))
         val call = sent.single()
         assertEquals(GmailReadSummary.SLUG, call.getString("tool_slug"))
         val args = call.getJSONObject("arguments")
@@ -44,7 +45,8 @@ class GmailToolsTest {
 
     @Test fun badArgumentsNeverReachComposio() = runBlocking {
         listOf(JSONObject(), JSONObject().put("max_results", 0), JSONObject().put("max_results", 21),
-            JSONObject().put("max_results", 3).put("extra", 1), JSONObject().put("max_results", 3).put("query", "a\u0000b"))
+            JSONObject().put("max_results", 3).put("extra", 1), JSONObject().put("max_results", 3).put("query",
+                "a\u0000b"))
             .forEach { assertTrue(tools.list.execute(it).contains("INVALID_ARGUMENT")) }
         listOf(JSONObject(), JSONObject().put("message_id", "Cloudflare email"), JSONObject().put("message_id", "abc"),
             JSONObject().put("message_id", "19b11732c1b578fd").put("x", 1))
@@ -65,7 +67,8 @@ class GmailToolsTest {
     @Test fun everyComposioModuleToolIsClassifiedByTheCentralGate() {
         // Production wraps every module tool in ActionGate; an unclassified tool is refused there.
         val module = ComposioModule({ true }, { emptyList() }, { emptyList() }, { "" }, { "owner" }, execution)
-        module.tools.forEach { assertEquals(it.definition.name, org.ecangi.agent.iaaa.governance.ActionGate.Category.OWNER_CONNECTOR,
+        module.tools.forEach { assertEquals(it.definition.name,
+            org.ecangi.agent.iaaa.governance.ActionGate.Category.OWNER_CONNECTOR,
             org.ecangi.agent.iaaa.governance.ActionGate.categoryOf(it.definition.name)) }
     }
 }

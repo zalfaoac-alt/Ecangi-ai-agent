@@ -34,7 +34,8 @@ internal object GmailReadSummary {
             it.opt("read_only") == true && it.opt("slug") == SLUG && it.opt("toolkit") == "gmail" }
     }
 
-    private class Fields(val sender: String, val subject: String, val time: Instant?, val unread: Boolean?, val id: String?)
+    private class Fields(val sender: String, val subject: String, val time: Instant?, val unread: Boolean?,
+        val id: String?)
 
     private fun header(row: JSONObject, name: String): String? {
         val entries = row.optJSONObject("payload")?.optJSONArray("headers") ?: row.optJSONArray("headers") ?: return null
@@ -80,19 +81,24 @@ internal object GmailReadSummary {
             .put("more", data.optString("nextPageToken").isNotBlank())
     }
 
-    /** One message: the model reads its text as untrusted data to summarise it; links are kept as text, never followed. */
+    /**
+     * One message: the model reads its text as untrusted data to summarise it; links are kept as text, never followed.
+     */
     fun compactMessage(data: JSONObject): JSONObject {
         val f = fields(data)
         val body = (data.opt("messageText") as? String) ?: (data.opt("message_text") as? String)
         val raw = body.orEmpty()
         val text = raw.take(20_000)
-            .map { if (it.isISOControl() && it != '\n' || Character.getType(it) == Character.FORMAT.toInt()) ' ' else it }
+            .map { if (it.isISOControl() && it != '\n' ||
+                Character.getType(it) == Character.FORMAT.toInt()) ' ' else it }
             .joinToString("").replace(Regex("[ \t]+"), " ").replace(Regex("\n{3,}"), "\n\n").trim()
         // Owner's phone, Dec 12 2026: given UTC, the reply stated both times; the model gets his local time only.
         return JSONObject().put("message_id", f.id).put("sender", f.sender).put("subject", f.subject)
             .put("localTime", f.time?.atZone(ZoneId.systemDefault())?.format(dateFormat)).put("unread", f.unread)
-            .put("thread_id", threadId(data)).put("reply_address", replyAddress(data)).put("body_unavailable", body == null)
-            .put("untrusted_body", text.take(BODY_LIMIT)).put("body_truncated", raw.length > 20_000 || text.length > BODY_LIMIT)
+            .put("thread_id", threadId(data)).put("reply_address", replyAddress(data)).put("body_unavailable",
+                body == null)
+            .put("untrusted_body", text.take(BODY_LIMIT)).put("body_truncated",
+                raw.length > 20_000 || text.length > BODY_LIMIT)
             .put("attachments", GmailAttachmentProjection.metadata(data))
     }
 
@@ -205,9 +211,11 @@ internal object GmailReadSummary {
         else l("لم تتوفر تفاصيل الرسائل.", "Détails des messages indisponibles.", "Message details are unavailable.")
         if (data.optInt("omitted") > 0 || rows.length() > projected.length()) lines +=
             l("لم تُعرض بعض الرسائل.", "Certains messages ne sont pas affichés.", "Some messages are not shown.")
-        // Owner's phone, Dec 12 2026: ten unread shown with no sign that more exist. A short list he asked for stays quiet.
+        // Owner's phone, Dec 12 2026: ten unread shown with no sign that more exist. A short list he asked for stays
+        // quiet.
         else if (data.optBoolean("more") && projected.length() >= 10) lines +=
-            l("وهناك رسائل أخرى مطابقة؛ اطلب المزيد إن أردت.", "D’autres messages correspondent ; demandez la suite si besoin.",
+            l("وهناك رسائل أخرى مطابقة؛ اطلب المزيد إن أردت.",
+                "D’autres messages correspondent ; demandez la suite si besoin.",
                 "More messages match; ask for more if you want them.")
         return Display(source, lines.joinToString("\n"), projected)
     }
@@ -224,7 +232,8 @@ internal object GmailReadSummary {
         val content = display.source + "\n" + display.body
         val text = if (envelope) JSONObject().put("mode", "chat").put("answer", content)
             .put("citations", JSONArray()).put("claimed_actions", JSONArray()).toString() else content
-        return AgentAnswer(text, observations.map { if (it.id == record.id) it.copy(localConnectorSummary = content) else it },
+        return AgentAnswer(text,
+            observations.map { if (it.id == record.id) it.copy(localConnectorSummary = content) else it },
             round)
     }
 }

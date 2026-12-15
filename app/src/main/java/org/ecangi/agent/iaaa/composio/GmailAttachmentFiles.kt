@@ -33,9 +33,11 @@ internal class GmailAttachmentFiles(
     fun snapshot(source: String): Snapshot {
         val prefix = source.substringBeforeLast('/', "")
         val leaf = source.substringAfterLast('/')
-        if (source.startsWith('/') || !GmailAttachmentRequest.safeName(leaf) || prefix !in setOf("", "created", "agent_outputs"))
+        if (source.startsWith('/') || !GmailAttachmentRequest.safeName(leaf) || prefix !in setOf("", "created",
+            "agent_outputs"))
             throw GmailAttachmentFailure("ATTACHMENT_FILE_PATH_INVALID")
-        val parent = when (prefix) { "created" -> File(documents.canonicalFile, "created"); "agent_outputs" -> outputs.canonicalFile; else -> documents.canonicalFile }
+        val parent = when (prefix) { "created" -> File(documents.canonicalFile,
+            "created"); "agent_outputs" -> outputs.canonicalFile; else -> documents.canonicalFile }
         val expected = parent.absoluteFile
         val file = File(expected, leaf)
         if (expected.canonicalFile != expected || file.canonicalFile != file || !file.isFile)
@@ -111,7 +113,8 @@ internal class GmailAttachmentFiles(
             MessageDigest.getInstance(algorithm).digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
 
         @android.annotation.TargetApi(29)
-        private fun saveDownload(context: Context, name: String, mime: String, bytes: ByteArray, active: () -> Unit): String {
+        private fun saveDownload(context: Context, name: String, mime: String, bytes: ByteArray,
+            active: () -> Unit): String {
             if (Build.VERSION.SDK_INT < 29) throw GmailAttachmentFailure("ATTACHMENT_DOWNLOADS_UNAVAILABLE")
             val resolver = context.contentResolver
             active()
@@ -134,7 +137,8 @@ internal class GmailAttachmentFiles(
                     ?.use { if (it.moveToFirst()) it.getString(0) else null }
                     ?.takeIf(GmailAttachmentRequest::safeName) ?: throw GmailAttachmentFailure("ATTACHMENT_SAVE_FAILED")
                 active()
-                if (resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) != 1)
+                if (resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null,
+                    null) != 1)
                     throw GmailAttachmentFailure("ATTACHMENT_SAVE_FAILED")
                 published = true
                 return storedName

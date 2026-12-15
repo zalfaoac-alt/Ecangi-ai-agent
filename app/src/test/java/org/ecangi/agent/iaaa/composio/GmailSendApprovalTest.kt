@@ -48,7 +48,8 @@ class GmailSendApprovalTest {
         val fixture = Fixture()
         val root = Files.createTempDirectory("gmail-approval-fixture").toFile()
         try {
-            val native = ComposioExecutionTool({ fixture.client }, root, previewLanguage = { "en" }, stopped = { false })
+            val native = ComposioExecutionTool({ fixture.client }, root, previewLanguage = { "en" },
+                stopped = { false })
             val approval = SessionToolApproval()
             val owner = PhoneIntents.Owner("Send my approved synthetic message", "")
             val run = ComposioRun(approval)

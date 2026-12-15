@@ -114,7 +114,8 @@ class DocumentsAndroidTest {
                 }
                 sent.clear()
             }
-            val background = withContext(PdfOcrRequest.Budget() + PhoneIntents.Owner("Read this PDF") + PhoneIntents.Unattended) {
+            val background = withContext(PdfOcrRequest.Budget() + PhoneIntents.Owner("Read this PDF") +
+                PhoneIntents.Unattended) {
                 JSONObject(savedTool.execute(args))
             }
             assertTrue(sent.isEmpty())

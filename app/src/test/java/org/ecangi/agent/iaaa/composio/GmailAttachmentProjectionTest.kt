@@ -7,7 +7,8 @@ import org.junit.Test
 class GmailAttachmentProjectionTest {
     @Test fun emptyOrInlinePartsDoNotBecomeAttachments() {
         assertEquals(0, GmailAttachmentProjection.metadata(JSONObject()).length())
-        assertEquals(0, GmailAttachmentProjection.metadata(JSONObject("""{"payload":{"filename":"","body":{"size":10,"data":"fixture"}}}""")).length())
+        assertEquals(0,
+            GmailAttachmentProjection.metadata(JSONObject("""{"payload":{"filename":"","body":{"size":10,"data":"fixture"}}}""")).length())
     }
 
     @Test fun nestedPartsContainOnlySafeMetadataAndNonnegativeSizes() {

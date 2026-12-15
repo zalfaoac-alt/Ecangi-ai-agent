@@ -41,7 +41,8 @@ object ActionHonesty {
         SAVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?حفظت\\p{L}{0,4}|saved|enregistr\\p{L}*|7fazt\\p{L}{0,4})(?!\\p{L})"),
             Regex("save_to_file|create_document|project_update|remember|photos_edit|photos_copy|add_calendar_event")),
         MOVE(Regex("(?iu)(?<!\\p{L})(?:[وف]?نقلت\\p{L}{0,4}|moved|déplac\\p{L}*)(?!\\p{L})"), Regex("photos_move")),
-        DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"), Regex("photos_trash|cancel_schedule")),
+        DELETE(Regex("(?iu)(?<!\\p{L})(?:[وف]?(?:حذفت|مسحت)\\p{L}{0,4}|deleted|supprim\\p{L}*)(?!\\p{L})"),
+            Regex("photos_trash|cancel_schedule")),
         SCHEDULE(Regex("(?iu)(?<!\\p{L})[وف]?(?:scheduled|programm\\p{L}*|ذك[ّ]?رتك|ضبطت)(?!\\p{L})"),
             Regex("remind_at|schedule_daily|set_alarm|set_timer|add_calendar_event|task_start|goal_plan"))
     }
@@ -62,11 +63,13 @@ object ActionHonesty {
         val actionContext = asked || actions.isNotEmpty()
         // Kinds of action the answer claims but that no action of that kind backs (a failed one counts as not done).
         fun of(k: Kind) = ExecutionOutcomeGuard.assess(actions).filter { k.tools.matches(it.record.name) }.map { it.status }
-        // Kinds the answer claims that no PROVEN action of that kind backs; "ran but unproven" is told apart from "none".
+        // Kinds the answer claims that no PROVEN action of that kind backs; "ran but unproven" is told apart from
+        // "none".
         val missing = if (!actionContext) emptyList() else claimedKinds(answer).filter { k -> of(k).none { it == Status.VERIFIED } }
         val lines = mutableListOf<String>()
         if (claimed && asked && actions.isEmpty()) lines += noAction(lang)
-        else missing.forEach { k -> lines += if (of(k).any { it == Status.EXECUTED || it == Status.UNCONFIRMED }) unprovenKind(k, lang) else noKind(k, lang) }
+        else missing.forEach { k -> lines += if (of(k).any { it == Status.EXECUTED ||
+            it == Status.UNCONFIRMED }) unprovenKind(k, lang) else noKind(k, lang) }
         val items = unproven(records).filter { it.status == Status.FAILED || it.status == Status.PARTIAL || it.status == Status.UNCONFIRMED || claimed }
         items.forEach { lines += line(it, lang) }
         if (lines.isEmpty()) return null
@@ -75,7 +78,8 @@ object ActionHonesty {
             outcomeUnconfirmed = items.any { it.status == Status.UNCONFIRMED })
     }
 
-    private fun what(k: Kind) = when (k) { Kind.SEND -> listOf("إرسال", "sent", "envoi"); Kind.SAVE -> listOf("حفظ", "saved", "enregistrement")
+    private fun what(k: Kind) = when (k) { Kind.SEND -> listOf("إرسال", "sent", "envoi"); Kind.SAVE -> listOf("حفظ",
+        "saved", "enregistrement")
             Kind.MOVE -> listOf("نقل", "moved", "déplacement"); Kind.DELETE -> listOf("حذف", "deleted", "suppression")
             Kind.SCHEDULE -> listOf("جدولة/تذكير", "scheduled", "programmation") }
 
@@ -144,7 +148,9 @@ object ActionHonesty {
         }
     }
 
-    /** Re-audit R-T5-02: the model's wording stays visible (nothing is silently rewritten) but is marked as unchecked. */
+    /**
+     * Re-audit R-T5-02: the model's wording stays visible (nothing is silently rewritten) but is marked as unchecked.
+     */
     private fun before(lang: String, unconfirmed: Boolean): String {
         if (unconfirmed) return when (lang) {
             "ar" -> "— ما كتبه إيجل قبل التحقق (نتيجة غير مؤكدة):"
@@ -161,13 +167,15 @@ object ActionHonesty {
     fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply =
         connectorReply(guard(withOutputs(reply, records), records, question), records, question)
 
-    private fun connectorReply(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
+    private fun connectorReply(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>,
+        question: String): ChatTurn.Reply {
         for (record in records.asReversed()) {
             val receipt = org.ecangi.agent.iaaa.composio.GmailReadSummary.receipt(record) ?: continue
             val text = record.localConnectorSummary ?: org.ecangi.agent.iaaa.composio.GmailReadSummary.localText(
                 receipt, question, java.time.ZoneId.systemDefault())
             return reply.copy(message = reply.message.copy(content = text, verification = null,
-                rawReply = org.ecangi.agent.iaaa.composio.GmailReadSummary.listed(receipt, java.time.ZoneId.systemDefault()),
+                rawReply = org.ecangi.agent.iaaa.composio.GmailReadSummary.listed(receipt,
+                    java.time.ZoneId.systemDefault()),
                 unverifiedLabel = null, localConnectorResult = true), lines = null, cited = null)
         }
         // Message/thread summary and hidden header/identifier context; do not retain the mail body in history.
@@ -176,7 +184,8 @@ object ActionHonesty {
             val source = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) { "ar" -> "من Gmail"; "fr" -> "Depuis Gmail"; else -> "From Gmail" }
             // Flagged as connector content: kept out of memory learning; the model can open the message again if asked.
             val content = if (reply.message.content.startsWith(source)) reply.message.content else source + "\n\n" + reply.message.content
-            return reply.copy(message = reply.message.copy(content = content, verification = null, unverifiedLabel = null,
+            return reply.copy(message = reply.message.copy(content = content, verification = null,
+                unverifiedLabel = null,
                 rawReply = org.ecangi.agent.iaaa.composio.GmailReadSummary.openedHistory(opened),
                 localConnectorResult = true), lines = null, cited = null)
         }
@@ -192,7 +201,8 @@ object ActionHonesty {
                 if (reads.size == 1) data.toString() else receipt.optString("toolkit") + ":\n" + data
             } }
             val display = (listOf(reply.message.content) + payloads).joinToString("\n")
-            return reply.copy(message = reply.message.copy(content = display, verification = null, unverifiedLabel = null),
+            return reply.copy(message = reply.message.copy(content = display, verification = null,
+                unverifiedLabel = null),
                 lines = null, cited = null)
         }
         val links = records.filter { it.name == "composio_connect" }
@@ -211,7 +221,8 @@ object ActionHonesty {
         val usefulFallback = ExecutionOutcomeGuard.assess(records).isNotEmpty() ||
             records.any { it.name !in setOf("composio_connect", "composio_search", "think_deeply") && it.success }
         fun prefix(body: String) = listOf(notice, body).filter { it.isNotBlank() }.joinToString("\n\n")
-        val cited = reply.cited?.takeIf { it.mode == CitedAnswerVerifier.Mode.RESEARCH && (notice.isBlank() || usefulFallback) }
+        val cited = reply.cited?.takeIf { it.mode == CitedAnswerVerifier.Mode.RESEARCH && (notice.isBlank() ||
+            usefulFallback) }
             ?.let { if (notice.isBlank()) it else it.copy(answer = prefix(it.answer.ifBlank { it.plainText })) }
         val content = if (notice.isNotBlank() && !usefulFallback) notice else prefix(reply.message.content)
         return reply.copy(message = reply.message.copy(content = content,
@@ -255,7 +266,8 @@ object ActionHonesty {
         return reply.copy(
             message = reply.message.copy(content = guarded,
                 verification = if (cited != null) VerificationCodec.encode(cited) else reply.message.verification),
-            lines = reply.lines?.let { listOf(AnswerSourceFlow.Line(guarded, AnswerSourceFlow.Status.UNVERIFIED, type = "action")) },
+            lines = reply.lines?.let { listOf(AnswerSourceFlow.Line(guarded, AnswerSourceFlow.Status.UNVERIFIED,
+                type = "action")) },
             cited = cited)
     }
 }

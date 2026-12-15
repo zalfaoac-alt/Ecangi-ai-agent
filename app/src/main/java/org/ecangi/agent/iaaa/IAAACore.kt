@@ -17,7 +17,8 @@ data class NativeToolCall(val id: String, val name: String, val arguments: Strin
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
                      val reasoningContent: String? = null, val finishReason: String? = null)
 data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
-data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int, val turn: String = "", val researchEvidence: org.ecangi.agent.iaaa.research.DeepResearchGate.Evidence? = null, val achievedLevel: String? = null) // turn: C5 B3 verdict scope
+data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int,
+    val turn: String = "", val researchEvidence: org.ecangi.agent.iaaa.research.DeepResearchGate.Evidence? = null, val achievedLevel: String? = null) // turn: C5 B3 verdict scope
 interface LLMProvider {
     suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn
 }
@@ -26,10 +27,12 @@ interface NativeTool {
     /** A tool implementation must validate its own argument schema and inputs. */
     suspend fun execute(arguments: JSONObject): String
 }
-enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN, NATIVE_PAYLOAD_APPROVAL } // the native tool must approve prepared private bytes
+// the native tool must approve prepared private bytes
+enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN, NATIVE_PAYLOAD_APPROVAL }
 interface ToolAuthorization {
     suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean
-    suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? = if (approved(call, arguments)) null else "APPROVAL_REQUIRED_OR_DENIED"
+    suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? = if (approved(call,
+        arguments)) null else "APPROVAL_REQUIRED_OR_DENIED"
 }
 /** Fail-closed core: no approval integration means no external actions. */
 class DenyAllAuthorizations : ToolAuthorization {
@@ -70,15 +73,18 @@ class NativeToolOrchestrator(
                     envelopeMode: Boolean = false): AgentAnswer {
         val observations = mutableListOf<ToolExecutionRecord>()
         val route = org.ecangi.agent.iaaa.cognitive.DeepThinking()
-        val result = kotlinx.coroutines.withContext(route + org.ecangi.agent.iaaa.composio.ComposioRun(authorization)) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved)
-        val actions = observations.filter { it.actionVerdict != null || ExecutionOutcomeGuard.isAction(it.name, permissionFor(it.name)) }
+        val result = kotlinx.coroutines.withContext(route +
+            org.ecangi.agent.iaaa.composio.ComposioRun(authorization)) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved)
+        val actions = observations.filter { it.actionVerdict != null || ExecutionOutcomeGuard.isAction(it.name,
+            permissionFor(it.name)) }
         return if (result.toolResults.any { it.localConnectorSummary != null }) result else ExecutionOutcomeGuard.apply(result, actions, observations, ActionPolicy.userQuestion(prompt), envelopeMode)
     }
     private suspend fun runInternal(prompt: String, context: List<Pair<String, String>>,
                                     requireTool: String?, systemMessages: JSONArray, envelopeMode: Boolean,
                                     observations: MutableList<ToolExecutionRecord>): AgentAnswer {
         require(prompt.isNotBlank())
-        require(requireTool == null || (requireTool in activeTools() && permissionFor(requireTool) == ToolPermission.READ_ONLY))
+        require(requireTool == null || (requireTool in activeTools() &&
+            permissionFor(requireTool) == ToolPermission.READ_ONLY))
         val question = ActionPolicy.userQuestion(prompt)
         val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
         val messages = JSONArray(systemMessages.toString())
@@ -136,7 +142,8 @@ class NativeToolOrchestrator(
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return ProviderFailure.answer(prompt, round, ProviderFailure.Kind.EMPTY)
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
-                    // Owner protocol: no word list decides routing. Only structural contradictions between the reply and
+                    // Owner protocol: no word list decides routing. Only structural contradictions between the reply
+                    // and
                     // this turn's records are corrected, each once (TurnCorrections).
                     val correction = if (round < maxRounds) TurnCorrections.next(text, question, observations,
                         activeTools().keys, correctionsSent) else null
@@ -156,7 +163,8 @@ class NativeToolOrchestrator(
                             continue
                         }
                     }
-                    val kept = beforeRevision?.takeIf { preferOriginal?.invoke(it, text, observations.toList()) == true }
+                    val kept = beforeRevision?.takeIf { preferOriginal?.invoke(it, text,
+                        observations.toList()) == true }
                     return finishLanguage(messages, prompt, kept ?: text, observations, round)
                 }
                 val verification = AnswerSourceFlow()
@@ -184,7 +192,8 @@ class NativeToolOrchestrator(
                     round + checked.retries)
             }
             if (reply.toolCalls.size > maxCallsPerRound || totalToolCalls + reply.toolCalls.size > maxTotalToolCalls)
-                return finishAtLimit(messages, observations, round, "Research reached its safe tool-call budget", prompt, requireTool == null || requiredSucceeded)
+                return finishAtLimit(messages, observations, round, "Research reached its safe tool-call budget",
+                    prompt, requireTool == null || requiredSucceeded)
             val assistant = JSONObject().put("role", "assistant")
                 .put("content", reply.content ?: JSONObject.NULL)
                 .put("tool_calls", JSONArray().also { array ->
@@ -197,36 +206,47 @@ class NativeToolOrchestrator(
             messages.put(assistant)
             for (proposal in reply.toolCalls) {
                 check(proposal.id.isNotBlank() && seenCallIds.add(proposal.id)) { "Missing or duplicate tool_call id" }
-                val mapped = GmailIntentExecution.resolve(proposal, definitions, context, reply.toolCalls.size == 1, observations); val call = mapped ?: proposal
+                val mapped = GmailIntentExecution.resolve(proposal, definitions, context, reply.toolCalls.size == 1,
+                    observations); val call = mapped ?: proposal
                 var routed = false; val rawRecord = when {
                     mapped == null -> ToolExecutionRecord(call.id, call.name, false, "INVALID_GMAIL_INTENT")
                     coroutineContext[org.ecangi.agent.iaaa.composio.ComposioRun]?.unresolved == true ->
                         ToolExecutionRecord(call.id, call.name, false, "OUTCOME_UNKNOWN_NO_RETRY")
-                    !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
+                    !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false,
+                        "OUTSIDE_EVIDENCE_SCOPE")
                     call.name == "screen_tap" && tapOutcomeUnknown ->
-                        ToolExecutionRecord(call.id, call.name, false, "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")
-                    permissionFor(call.name) == ToolPermission.READ_ONLY && !seenReadCalls.add(call.name + ":" + call.arguments) ->
+                        ToolExecutionRecord(call.id, call.name, false,
+                            "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")
+                    permissionFor(call.name) == ToolPermission.READ_ONLY && !seenReadCalls.add(call.name + ":" +
+                        call.arguments) ->
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
                     else -> { routed = true; executeOne(call, policy) }
                 }; if (!routed) TraceRuntime.refused(call, rawRecord.output)
-                if (!rawRecord.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, rawRecord.output, boundAuditId)
+                if (!rawRecord.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(call.name, rawRecord.output,
+                    boundAuditId)
                 val record = if (ExecutionOutcomeGuard.isAction(call.name, permissionFor(call.name))) {
                     val arguments = runCatching { JSONObject(call.arguments) }.getOrNull()
                     rawRecord.copy(actionVerdict = ExecutionOutcomeGuard.verdict(rawRecord, arguments))
                 } else rawRecord
                 totalToolCalls++
-                observations.add(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output, record.actionVerdict?.status)
+                observations.add(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output,
+                    record.actionVerdict?.status)
                 policy.observe(call.name, record)
-                org.ecangi.agent.iaaa.composio.GmailReadSummary.finish(record, observations, provider, question, deviceTime.zone, round, envelopeMode)?.let { return it }
-                GmailIntentExecution.finishAfter(proposal, record, observations, provider, question, round, envelopeMode)?.let { return it }
+                org.ecangi.agent.iaaa.composio.GmailReadSummary.finish(record, observations, provider, question,
+                    deviceTime.zone, round, envelopeMode)?.let { return it }
+                GmailIntentExecution.finishAfter(proposal, record, observations, provider, question, round,
+                    envelopeMode)?.let { return it }
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
                 if (requireTool == null && envelopeMode && scope != EvidenceScope.SUPPLIED)
-                    org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(), question,
+                    org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(),
+                        question,
                         maxTotalToolCalls - totalToolCalls) { request ->
                         executeOne(request, policy).also {
-                            if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(it.name, it.output, boundAuditId)
-                            journal?.finished(it.id, it.name, it.transportSuccess, it.output); policy.observe(it.name, it)
+                            if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(it.name, it.output,
+                                boundAuditId)
+                            journal?.finished(it.id, it.name, it.transportSuccess, it.output); policy.observe(it.name,
+                                it)
                         }
                     }?.let { deep -> observations += deep.toolResults; return deep.copy(modelRounds = deep.modelRounds + round) }
                 messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.id)
@@ -234,23 +254,27 @@ class NativeToolOrchestrator(
                         .put("output", ReturnedToolResult.modelOutput(record)).toString()))
             }
         }
-        return finishAtLimit(messages, observations, maxRounds, "Research reached its tool-round limit", prompt, requireTool == null || requiredSucceeded)
+        return finishAtLimit(messages, observations, maxRounds, "Research reached its tool-round limit", prompt,
+            requireTool == null || requiredSucceeded)
     }
     private suspend fun finishAtLimit(messages: JSONArray, observations: List<ToolExecutionRecord>, rounds: Int,
         reason: String, prompt: String, requiredSatisfied: Boolean): AgentAnswer =
         CoreEndings.atLimit(provider, permissions, messages, observations, rounds, reason, prompt, requiredSatisfied)
     private suspend fun finishLanguage(messages: JSONArray, prompt: String, text: String,
         observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
-        val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text, failClosed = true) }
+        val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text,
+            failClosed = true) }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; return ProviderFailure.answer(prompt, rounds + 1) }
+            catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; return ProviderFailure.answer(prompt,
+                rounds + 1) }
         return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
     }
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)
         val journal = coroutineContext[LiveExecutionJournal]
-        val record = try { TraceRuntime.dispatch(call, activeTools()[call.name]?.definition?.parameters) { started -> executeAuthorizedTool(call, policy, journal, started) } } catch (e: CancellationException) {
+        val record = try { TraceRuntime.dispatch(call,
+            activeTools()[call.name]?.definition?.parameters) { started -> executeAuthorizedTool(call, policy, journal, started) } } catch (e: CancellationException) {
             journal?.cancelled(call.id, call.name); throw e
         }
         if (owner != null) registry.recordToolAction(owner, record.success,
@@ -258,33 +282,45 @@ class NativeToolOrchestrator(
                 "APPROVAL_REQUIRED_OR_DENIED", "DENIED_BY_OWNER", "FINANCIAL_ACTIONS_DISABLED", "APPROVAL_PREVIEW_TOO_LARGE", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
         return record
     }
-    private suspend fun observedApproval(call: NativeToolCall, args: JSONObject, journal: LiveExecutionJournal?): String? {
-        journal?.waitingApproval(call.id, call.name); return TraceRuntime.approval(authorization.refusalCode(call, args))
+    private suspend fun observedApproval(call: NativeToolCall, args: JSONObject,
+        journal: LiveExecutionJournal?): String? {
+        journal?.waitingApproval(call.id, call.name); return TraceRuntime.approval(authorization.refusalCode(call,
+            args))
     }
-    private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?, started: () -> Unit): ToolExecutionRecord {
+    private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?,
+        started: () -> Unit): ToolExecutionRecord {
         val permission = permissionFor(call.name)
-        if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission, org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()))
+        if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission,
+            org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()))
             return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
         val tool = activeTools()[call.name]
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
         if (permission == ToolPermission.FORBIDDEN)
             return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
         val args = try { JSONObject(call.arguments) }
-                   catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false, "INVALID_ARGUMENT_JSON") }
-        when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args, coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null)) { null -> Unit
-            RunPolicy.ASK -> observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name, false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
+                   catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false,
+                       "INVALID_ARGUMENT_JSON") }
+        when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args,
+            coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null)) { null -> Unit
+            RunPolicy.ASK -> observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name,
+                false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
         // After reading private material, a derived address or search query could carry that data out.
         if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name, args)) {
-            if (coroutineContext[SelfCheckBoundary.Key] != null) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
-            observedApproval(call, if (call.name == "web_search" && args.length() == 2 && args.opt("purpose") == "counter")
+            if (coroutineContext[SelfCheckBoundary.Key] != null) return ToolExecutionRecord(call.id, call.name, false,
+                SelfCheckBoundary.BLOCKED)
+            observedApproval(call,
+                if (call.name == "web_search" && args.length() == 2 && args.opt("purpose") == "counter")
                 JSONObject().put("query", args.opt("query")) else args, journal)?.let {
-                return ToolExecutionRecord(call.id, call.name, false, if (call.name == "read_web_page" && (it == "APPROVAL_REQUIRED_OR_DENIED" || it == "DENIED_BY_OWNER")) ActionPolicy.URL_NOT_ALLOWED else it) }
+                return ToolExecutionRecord(call.id, call.name, false,
+                    if (call.name == "read_web_page" && (it == "APPROVAL_REQUIRED_OR_DENIED" ||
+                        it == "DENIED_BY_OWNER")) ActionPolicy.URL_NOT_ALLOWED else it) }
             if (call.name == "web_search") policy.searchApproved = true   // one «نفّذ» covers this request's searches
         }
         return try {
             if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
-            if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission, org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
+            if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission,
+                org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
             journal?.started(call.id, call.name, args); started(); val output = tool.execute(args)
             ReturnedToolResult.record(call, output)
         } catch (e: CancellationException) {

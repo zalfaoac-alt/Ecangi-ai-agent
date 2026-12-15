@@ -5,7 +5,8 @@ import java.util.Base64
 
 /** Attachment IDs and encoded bytes are confined to this private transport path, never model arguments. */
 internal class GmailAttachmentRequest(val operation: String, val messageId: String, val filename: String) {
-    class Part(val filename: String, val mime: String, val size: Int, val attachmentId: String?, val inline: ByteArray?) {
+    class Part(val filename: String, val mime: String, val size: Int, val attachmentId: String?,
+        val inline: ByteArray?) {
         fun providerArguments(message: String, fields: Set<String>): JSONObject {
             val id = attachmentId ?: throw GmailAttachmentFailure("ATTACHMENT_ID_UNAVAILABLE")
             val idField = setOf("attachment_id", "attachmentId").intersect(fields).singleOrNull()
@@ -66,7 +67,8 @@ internal class GmailAttachmentRequest(val operation: String, val messageId: Stri
             val operation = args.opt("operation") as? String ?: return null
             val id = args.opt("message_id") as? String ?: return null
             val filename = args.opt("filename") as? String ?: return null
-            if (operation !in setOf(READ, SAVE) || !id.matches(Regex("[A-Za-z0-9_-]{6,64}")) || !safeName(filename)) return null
+            if (operation !in setOf(READ,
+                SAVE) || !id.matches(Regex("[A-Za-z0-9_-]{6,64}")) || !safeName(filename)) return null
             return GmailAttachmentRequest(operation, id, filename)
         }
         fun decode(encoded: String, size: Int): ByteArray {

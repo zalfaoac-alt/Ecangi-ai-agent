@@ -22,12 +22,15 @@ class RunPolicy(prompt: String) {
     /** Distinctive words of the private material read in this request (owner's test, Dec 11 2026). */
     private val privateWords = HashSet<String>().also { if (attachment) it += ActionPolicy.distinctWords(prompt.replace(question, "")) }
     private val ownWords = ActionPolicy.distinctWords(question)
-    /** Owner protocol: outside content (web, documents, other apps' screens, notifications) was read in this request. */
+    /**
+     * Owner protocol: outside content (web, documents, other apps' screens, notifications) was read in this request.
+     */
     private var outside = attachment
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return
-        if (name in ActionPolicy.UNTRUSTED_TOOLS || name in setOf("composio_search", "composio_connect", "composio_execute")) untrusted = true
+        if (name in ActionPolicy.UNTRUSTED_TOOLS || name in setOf("composio_search", "composio_connect",
+            "composio_execute")) untrusted = true
         if (name in org.ecangi.agent.iaaa.governance.ApprovalPolicy.OUTSIDE_CONTENT_TOOLS) outside = true
         if (name in ActionPolicy.PRIVATE_TOOLS) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output); searchApproved = false }   // new private material: ask again
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
@@ -49,13 +52,15 @@ class RunPolicy(prompt: String) {
      * [unattended] = a scheduled run with nobody watching: every lasting action asks, so it is refused there (audit
      * CLAUDE-AUD-01: the approval that used to stop core writes in such runs is kept for them).
      */
-    fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(), unattended: Boolean = false): String? = when {
+    fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(),
+        unattended: Boolean = false): String? = when {
         name == "composio_search" && (untrusted || outside || privateData) -> "COMPOSIO_UNTRUSTED_CONTEXT"
         name == "composio_search" && unattended -> "PERMISSION_DENIED"
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) -> org.ecangi.agent.iaaa.governance.ApprovalPolicy.FINANCIAL_DISABLED
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
             if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside || unattended)) ASK else null
-        declaredApproval && !autoApproves(name, arguments) -> ASK   // an unclassified tool keeps its declared permission
+        // an unclassified tool keeps its declared permission
+        declaredApproval && !autoApproves(name, arguments) -> ASK
         else -> null
     }
 
@@ -82,14 +87,19 @@ class RunPolicy(prompt: String) {
 object ActionPolicy {
     /** GPT audit: evidence of reading is a successful, non-empty page read, not any tool call. */
     fun readAPage(r: ToolExecutionRecord): Boolean = r.name == "read_web_page" && r.success &&
-        runCatching { org.json.JSONObject(r.output) }.getOrNull()?.let { it.optBoolean("success", true) && it.optString("text").isNotBlank() } == true
+        runCatching { org.json.JSONObject(r.output) }.getOrNull()?.let { it.optBoolean("success",
+            true) && it.optString("text").isNotBlank() } == true
 
-    /** Pure: distinctive words (4+ letters or digits, lower case) used to tell private material from a general query. */
+    /**
+     * Pure: distinctive words (4+ letters or digits, lower case) used to tell private material from a general query.
+     */
     fun distinctWords(text: String): Set<String> = Regex("[\\p{L}\\p{N}]{4,}").findAll(text.lowercase()).map { it.value }.toSet()
 
-    private val GMAIL_TOOLS = setOf("gmail_list", "gmail_open", "gmail_thread")   // his mail: private and written by others (audit Dec 12 2026)
+    // his mail: private and written by others (audit Dec 12 2026)
+    private val GMAIL_TOOLS = setOf("gmail_list", "gmail_open", "gmail_thread")
     private val PRIVATE_PHOTO_TOOLS = setOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe")
-    val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall", "screen_read",
+    val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall",
+        "screen_read",
         "read_calendar", "find_contact", "read_notifications", "youtube_video") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
     val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file", "screen_read",
         "read_calendar", "find_contact", "read_notifications") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
@@ -158,7 +168,8 @@ object ActionPolicy {
             at = i + 1
         }
         // C4 third audit: in each clause the payload draws on, every meaningful word he said is restated (in the key or
-        // the value): an estimate, a sign or another person cannot be dropped; and its negations are exactly kept. Saving
+        // the value): an estimate, a sign or another person cannot be dropped; and its negations are exactly kept.
+        // Saving
         // one whole clause of several stays possible. Any doubt goes to the approval dialog.
         val said = asked.filter { it.second in touched }.map { it.first }
         val restated = content + keyWords
@@ -191,16 +202,18 @@ object ActionPolicy {
 
     private val DIACRITICS = Regex("[ً-ْـ]")
 
-    /** Lower-cased words of [text], Arabic spelling unified (ة→ه, أ/إ/آ→ا, ى→ي, diacritics and tatweel removed, "ال" dropped),
+    /** Lower-cased words of [text], Arabic spelling unified (ة→ه, أ/إ/آ→ا, ى→ي, diacritics and tatweel removed, "ال"
+     * dropped),
      *  every script's digits written as ASCII (٩ is 9), each negation word as the single token [NOT].
-     *  Single characters and digits count. Unspaced scripts (Chinese, Japanese) form whole-run words: they can only match
+     * Single characters and digits count. Unspaced scripts (Chinese, Japanese) form whole-run words: they can only
+     * match
      *  identically, so any difference falls back to explicit approval. */
     private fun words(text: String): List<String> =
         WORD.findAll(signed(text.lowercase().replace(DIACRITICS, "").map(::asciiDigit).joinToString("")))
             .map { m -> arabicSpelling(m.value).let { if (it in NEGATION_WORDS) NOT else it } }.toList()
 
     /** A sign written before a number is part of its value: -5 and +5 become the words "minus 5" and "plus 5", so a
-     *  changed or dropped sign is a changed word. A hyphen between digits or letters (9-5, 2026-12-07) is not a sign. */
+     * changed or dropped sign is a changed word. A hyphen between digits or letters (9-5, 2026-12-07) is not a sign. */
     private fun signed(text: String): String =
         SIGN.replace(text) { m -> if (m.value == "+") " plus " else " minus " }
 
@@ -214,7 +227,8 @@ object ActionPolicy {
     /** Negation marks of unspaced scripts: 不 没 沒 非 未 无 無 别 勿, Japanese な and じゃ. */
     private const val UNSPACED_NEGATIONS = "不没沒非未无無别勿なじゃ"
 
-    /** Unspaced text is compared as a whole: the owner's value must appear in his question, and so must its key, with the
+    /** Unspaced text is compared as a whole: the owner's value must appear in his question, and so must its key, with
+     * the
      *  same number of negation marks on both sides. Any other difference goes to the approval dialog. */
     private fun unspacedPayload(question: String, key: String, value: String): Boolean {
         val q = compact(unquoted(question))
@@ -226,7 +240,8 @@ object ActionPolicy {
 
     /** Lower-cased letters and digits only (no spaces or punctuation), digits as ASCII. */
     private fun compact(text: String): String =
-        signed(text.lowercase().replace(DIACRITICS, "").map(::asciiDigit).joinToString("")).filter { it.isLetterOrDigit() }
+        signed(text.lowercase().replace(DIACRITICS,
+            "").map(::asciiDigit).joinToString("")).filter { it.isLetterOrDigit() }
 
     private fun arabicSpelling(w: String): String {
         if (!w.all(::arabic)) return w
@@ -237,15 +252,20 @@ object ActionPolicy {
     private fun sameToken(w: String, a: String): Boolean =
         if (w == NOT || a == NOT) w == a else sameWord(w, a)
 
-    // Negation in the languages the owner may write in. A missed negation would let "is not blue" be saved as "is blue",
+    // Negation in the languages the owner may write in. A missed negation would let "is not blue" be saved as "is
+    // blue",
     // so the list is widened by language (English, French, Arabic and Lebanese Arabizi, Spanish, Portuguese, Italian,
-    // German, Turkish, Russian, Hindi, Persian). Unspaced scripts are covered by the exact whole-run comparison instead.
-    private val NEGATION_WORDS = setOf("not", "no", "never", "don", "doesn", "isn", "won", "can", "t", "لا", "لم", "لن", "ليس",
+    // German, Turkish, Russian, Hindi, Persian). Unspaced scripts are covered by the exact whole-run comparison
+    // instead.
+    private val NEGATION_WORDS = setOf("not", "no", "never", "don", "doesn", "isn", "won", "can", "t", "لا", "لم", "لن",
+        "ليس",
         "ليست", "مش", "مو", "ne", "pas", "jamais", "aucun", "nunca", "non", "não", "nao", "mai", "nicht", "kein", "keine",
         "nie", "değil", "yok", "не", "нет", "नहीं", "نیست", "نه", "mish", "msh", "mosh", "mush", "machi", "mesh")
-    private val LABELS = setOf("note", "notes", "fact", "info", "detail", "reminder", "preference", "ملاحظة", "معلومة", "تذكير", "تفضيل",
+    private val LABELS = setOf("note", "notes", "fact", "info", "detail", "reminder", "preference", "ملاحظة", "معلومة",
+        "تذكير", "تفضيل",
         "rappel", "préférence")
-    private val FRAMING = setOf("owner", "owners", "user", "users", "his", "her", "their", "my", "your", "name", "named",
+    private val FRAMING = setOf("owner", "owners", "user", "users", "his", "her", "their", "my", "your", "name",
+        "named",
         "called", "has", "have", "be", "is", "are", "s", "مالك", "مستخدم", "اسم", "اسمه", "لديه", "عنده", "يملك",
         "propriétaire", "utilisateur", "sa", "ses", "son", "mon", "ma", "mes", "nom", "appelle", "est",
         // Function words the owner may leave out or add ("that", "the", "I"…): they carry no value of their own.
@@ -267,7 +287,8 @@ object ActionPolicy {
         return if ((cut.endsWith('ت') || cut.endsWith('ه')) && cut.length > 3) cut.dropLast(1) else cut
     }
 
-    fun urlsIn(text: String): List<String> = URL.findAll(text).map { it.value.trimEnd('.', ',', ';', ':', '!', '?') }.toList()
+    fun urlsIn(text: String): List<String> = URL.findAll(text).map { it.value.trimEnd('.', ',', ';', ':', '!',
+        '?') }.toList()
 
     /** Addresses a tool result handed over: search result links, and links written in a page's text. */
     fun givenUrls(name: String, output: String): List<String> = when (name) {

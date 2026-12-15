@@ -11,7 +11,8 @@ class ComposioGateTest {
         assertEquals(ComposioGate.Tier.READ_ONLY,
             ComposioGate.tier(meta("""["readOnlyHint"]""", """{"supported":false}"""), setOf("documents")))
         assertEquals(ComposioGate.Tier.CONFIRM,
-            ComposioGate.tier(meta("""["readOnlyHint","destructiveHint"]""", """{"supported":false}"""), setOf("documents")))
+            ComposioGate.tier(meta("""["readOnlyHint","destructiveHint"]""", """{"supported":false}"""),
+                setOf("documents")))
         assertEquals(ComposioGate.Tier.CONFIRM,
             ComposioGate.tier(meta("[]", """{"supported":false}"""), setOf("documents")))
     }
@@ -20,7 +21,8 @@ class ComposioGateTest {
         assertEquals(ComposioGate.Tier.STRICT,
             ComposioGate.tier(meta("""["readOnlyHint"]""", """{"supported":false}"""), setOf("payment-processing")))
         assertEquals(ComposioGate.Tier.STRICT,
-            ComposioGate.tier(meta("""["readOnlyHint"]""", """{"supported":true,"price":{"description":"estimate"}}"""), setOf("documents")))
+            ComposioGate.tier(meta("""["readOnlyHint"]""", """{"supported":true,"price":{"description":"estimate"}}"""),
+                setOf("documents")))
         assertEquals(ComposioGate.Tier.STRICT,
             ComposioGate.tier(meta("""["createHint"]""", "null"), setOf("documents")))
         assertFalse(ComposioGate.Tier.STRICT.canRemember)
@@ -35,8 +37,10 @@ class ComposioGateTest {
             }
         }
         for (slug in listOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG, GmailReadSummary.THREAD_SLUG))
-            assertEquals(ComposioGate.Tier.READ_ONLY, ComposioGate.effectiveTier("gmail", slug, ComposioGate.Tier.READ_ONLY))
-        assertEquals(ComposioGate.Tier.HUMAN_ONLY, ComposioGate.effectiveTier("gmail", "GMAIL_SEND_EMAIL", ComposioGate.Tier.HUMAN_ONLY))
+            assertEquals(ComposioGate.Tier.READ_ONLY, ComposioGate.effectiveTier("gmail", slug,
+                ComposioGate.Tier.READ_ONLY))
+        assertEquals(ComposioGate.Tier.HUMAN_ONLY, ComposioGate.effectiveTier("gmail", "GMAIL_SEND_EMAIL",
+            ComposioGate.Tier.HUMAN_ONLY))
     }
 
     @Test fun githubConnectorRemainsReadOnly() {

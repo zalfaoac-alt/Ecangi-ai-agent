@@ -43,7 +43,8 @@ class GmailAttachmentGatewayTest {
                     val slug = path.last()
                     val fields = when (slug) {
                         GmailAttachmentRequest.SLUG -> listOf("message_id", "attachment_id", "file_name")
-                        GmailWriteIntent.REPLY_SLUG -> listOf("thread_id", "recipient_email", "message_body", "attachment")
+                        GmailWriteIntent.REPLY_SLUG -> listOf("thread_id", "recipient_email", "message_body",
+                            "attachment")
                         GmailReadSummary.MESSAGE_SLUG -> emptyList()
                         else -> error("Unexpected tool lookup")
                     }
@@ -60,7 +61,8 @@ class GmailAttachmentGatewayTest {
                     assertEquals("coup_fixture", args.getString("account"))
                     val data = when (args.getString("tool_slug")) {
                         GmailReadSummary.MESSAGE_SLUG -> JSONObject("""{"id":"message_fixture","payload":{"parts":[{"filename":"note.txt","mimeType":"text/plain","body":{"size":3,"attachmentId":"fixture_private_id"}}]}}""")
-                        GmailAttachmentRequest.SLUG -> JSONObject().put("file", JSONObject().put("name", "note.txt").put("s3url", signed))
+                        GmailAttachmentRequest.SLUG -> JSONObject().put("file", JSONObject().put("name",
+                            "note.txt").put("s3url", signed))
                         GmailWriteIntent.REPLY_SLUG -> JSONObject("""{"attachmentId":"fixture_private_id","s3key":"fixture_storage_key","data":"fixture_raw"}""")
                         else -> error("Unexpected tool execution")
                     }
@@ -93,9 +95,12 @@ class GmailAttachmentGatewayTest {
             try {
                 var saves = 0
                 val files = GmailAttachmentFiles(root, root, root,
-                    { dir, name -> JSONObject().put("status", "ok").put("text", File(dir, name).readText()).toString() },
-                    { name, _, bytes, active -> active(); assertArrayEquals("abc".toByteArray(), bytes); saves++; name })
-                val native = ComposioExecutionTool({ fixture.client }, root, { "en" }, stopped = { false }, attachmentFiles = files)
+                    { dir, name -> JSONObject().put("status", "ok").put("text", File(dir,
+                        name).readText()).toString() },
+                    { name, _, bytes, active -> active(); assertArrayEquals("abc".toByteArray(),
+                        bytes); saves++; name })
+                val native = ComposioExecutionTool({ fixture.client }, root, { "en" }, stopped = { false },
+                    attachmentFiles = files)
                 val approval = SessionToolApproval()
                 val run = ComposioRun(approval)
                 val owner = PhoneIntents.Owner("Read or save my selected attachment", "")
@@ -140,7 +145,8 @@ class GmailAttachmentGatewayTest {
                 val source = File(root, "note.txt").apply { writeText("approved") }
                 val files = GmailAttachmentFiles(root, root, root, { _, _ -> error("Unexpected read") },
                     { _, _, _, _ -> error("Unexpected save") })
-                val native = ComposioExecutionTool({ fixture.client }, root, { "en" }, stopped = { false }, attachmentFiles = files)
+                val native = ComposioExecutionTool({ fixture.client }, root, { "en" }, stopped = { false },
+                    attachmentFiles = files)
                 val approval = SessionToolApproval()
                 val run = ComposioRun(approval)
                 val owner = PhoneIntents.Owner("Reply with note.txt", "")

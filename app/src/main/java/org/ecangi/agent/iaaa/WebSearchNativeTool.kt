@@ -38,7 +38,8 @@ class WebSearchNativeTool(
         if (kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key] != null)
             return@withContext failed("", SelfCheckBoundary.BLOCKED, "Live web search is not metered for Self-Audit.")
         val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query", "").trim())
-        if ((arguments.length() != 1 && !(arguments.length() == 2 && arguments.opt("purpose") == "counter")) || query.length !in 2..200)
+        if ((arguments.length() != 1 && !(arguments.length() == 2 && arguments.opt("purpose") == "counter")) ||
+            query.length !in 2..200)
             return@withContext failed(query, "INVALID_QUERY", "Invalid search query")
         tavily(query)?.let { return@withContext it }
         try {
@@ -183,5 +184,6 @@ class WebSearchNativeTool(
     private fun result(query: String, source: String, hits: JSONArray, note: String): String =
         JSONObject().put("query", query).put("source", source)
             .put("results", org.ecangi.agent.iaaa.cite.SourceTier.rank(hits))
-            .put("note", if (hits.length() == 0) note else note + " " + org.ecangi.agent.iaaa.cite.SourceTier.NOTE).toString()
+            .put("note",
+                if (hits.length() == 0) note else note + " " + org.ecangi.agent.iaaa.cite.SourceTier.NOTE).toString()
 }

@@ -12,9 +12,11 @@ internal object GmailWriteIntent {
     const val REPLY_SLUG = "GMAIL_REPLY_TO_THREAD"
     val names = setOf(SEND, REPLY)
     val definitions = listOf(
-        ToolDefinition(SEND, "Propose a new plain-text Gmail email only when the owner requests sending; every send requires a fresh exact approval.",
+        ToolDefinition(SEND,
+            "Propose a new plain-text Gmail email only when the owner requests sending; every send requires a fresh exact approval.",
             JSONObject("""{"type":"object","properties":{"recipient_email":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string"}},"required":["recipient_email","subject","body"],"additionalProperties":false}""")),
-        ToolDefinition(REPLY, "Propose a reply in the exact observed Gmail thread to an explicitly identified recipient. Never invent the thread or recipient. Every reply needs fresh approval. To attach an owner-imported phone file, use its exact relative attachment_filename (never a URL or storage key).",
+        ToolDefinition(REPLY,
+            "Propose a reply in the exact observed Gmail thread to an explicitly identified recipient. Never invent the thread or recipient. Every reply needs fresh approval. To attach an owner-imported phone file, use its exact relative attachment_filename (never a URL or storage key).",
             JSONObject("""{"type":"object","properties":{"thread_id":{"type":"string"},"recipient_email":{"type":"string"},"message_body":{"type":"string"},"attachment_filename":{"type":"string"}},"required":["thread_id","recipient_email","message_body"],"additionalProperties":false}"""))
     )
     private val address = Regex("""[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+""")
@@ -22,7 +24,8 @@ internal object GmailWriteIntent {
         if (call.name !in names) return null
         val args = runCatching { JSONObject(call.arguments) }.getOrNull() ?: return null
         val expected = if (call.name == SEND) setOf("recipient_email", "subject", "body")
-            else setOf("recipient_email", "thread_id", "message_body") + if (args.has("attachment_filename")) setOf("attachment_filename") else emptySet()
+            else setOf("recipient_email", "thread_id",
+                "message_body") + if (args.has("attachment_filename")) setOf("attachment_filename") else emptySet()
         if (args.keys().asSequence().toSet() != expected || args.toString().length > 8_000) return null
         val email = args.opt("recipient_email") as? String ?: return null
         if (email.length > 320 || !address.matches(email) || email.any { it.isISOControl() }) return null
@@ -36,7 +39,8 @@ internal object GmailWriteIntent {
             if (!thread.matches(Regex("[A-Za-z0-9_-]{6,64}"))) return null
             if (args.has("attachment_filename")) {
                 val source = args.opt("attachment_filename") as? String ?: return null
-                if (source.startsWith('/') || source.substringBeforeLast('/', "") !in setOf("", "created", "agent_outputs") ||
+                if (source.startsWith('/') || source.substringBeforeLast('/', "") !in setOf("", "created",
+                    "agent_outputs") ||
                     !GmailAttachmentRequest.safeName(source.substringAfterLast('/'))) return null
             }
         }

@@ -84,7 +84,8 @@ internal object GmailIntentExecution {
         val limit = if (args.has("max_results")) args.opt("max_results") as? Int ?: return null else 10
         if (limit !in 1..20) return null
         val query = args.opt("query") as? String
-        if (kind == "search" && (query.isNullOrBlank() || query.length > 300 || query.any { it.isISOControl() })) return null
+        if (kind == "search" && (query.isNullOrBlank() || query.length > 300 ||
+            query.any { it.isISOControl() })) return null
         if (kind == "list" && args.has("query")) return null
         val native = JSONObject().put("max_results", limit)
         if (query != null) native.put("query", query)
@@ -99,9 +100,11 @@ internal object GmailIntentExecution {
         call.name in attachmentNames -> if (single && offered(definitions, call.name) &&
             offered(definitions, ComposioExecutionTool.NAME)) {
             val args = parse(call.arguments)
-            if (args == null || args.length() != 2 || !knownMessage(args.optString("message_id"), context, records)) null
+            if (args == null || args.length() != 2 || !knownMessage(args.optString("message_id"), context,
+                records)) null
             else {
-                args.put("operation", if (call.name == READ_ATTACHMENT) GmailAttachmentRequest.READ else GmailAttachmentRequest.SAVE)
+                args.put("operation",
+                    if (call.name == READ_ATTACHMENT) GmailAttachmentRequest.READ else GmailAttachmentRequest.SAVE)
                 if (GmailAttachmentRequest.parse(args) == null) null
                 else NativeToolCall(call.id, ComposioExecutionTool.NAME,
                     JSONObject().put("tool_slug", GmailAttachmentRequest.SLUG).put("arguments", args).toString())
@@ -109,13 +112,15 @@ internal object GmailIntentExecution {
         } else null
         call.name in GmailWriteIntent.names -> if (single && offered(definitions, call.name) &&
             offered(definitions, ComposioExecutionTool.NAME)) GmailWriteIntent.map(call)?.takeIf {
-                call.name != GmailWriteIntent.REPLY || knownThread(parse(call.arguments)?.optString("thread_id"), context, records)
+                call.name != GmailWriteIntent.REPLY || knownThread(parse(call.arguments)?.optString("thread_id"),
+                    context, records)
             } else null
         call.name == ComposioExecutionTool.NAME -> directAttachment(call, context, records, single)
         else -> call
     }
 
-    private fun directAttachment(call: NativeToolCall, context: List<Pair<String, String>>, records: List<ToolExecutionRecord>, single: Boolean): NativeToolCall? {
+    private fun directAttachment(call: NativeToolCall, context: List<Pair<String, String>>,
+        records: List<ToolExecutionRecord>, single: Boolean): NativeToolCall? {
         val outer = parse(call.arguments) ?: return call
         val args = outer.optJSONObject("arguments") ?: return call
         val slug = outer.optString("tool_slug")
@@ -128,7 +133,8 @@ internal object GmailIntentExecution {
         return call
     }
 
-    private fun knownMessage(message: String?, context: List<Pair<String, String>>, records: List<ToolExecutionRecord>): Boolean {
+    private fun knownMessage(message: String?, context: List<Pair<String, String>>,
+        records: List<ToolExecutionRecord>): Boolean {
         if (message.isNullOrBlank()) return false
         if (listed(context).any { it?.opt("message_id") == message }) return true
         return records.any { record ->
@@ -140,7 +146,8 @@ internal object GmailIntentExecution {
         }
     }
 
-    private fun knownThread(thread: String?, context: List<Pair<String, String>>, records: List<ToolExecutionRecord>): Boolean {
+    private fun knownThread(thread: String?, context: List<Pair<String, String>>,
+        records: List<ToolExecutionRecord>): Boolean {
         if (thread.isNullOrBlank()) return false
         if (listed(context).any { it?.opt("thread_id") == thread }) return true
         return records.any { record ->
@@ -152,12 +159,15 @@ internal object GmailIntentExecution {
         }
     }
 
-    /** A single read intent may finish with a tool-less summary. Execution and accounting already happened in the core. */
+    /**
+     * A single read intent may finish with a tool-less summary. Execution and accounting already happened in the core.
+     */
     suspend fun finishRead(record: ToolExecutionRecord, records: List<ToolExecutionRecord>, provider: LLMProvider,
                            question: String, round: Int, envelope: Boolean): AgentAnswer {
         val receipt = GmailReadSummary.openedReceipt(record)
         val data = receipt?.optJSONObject("data")
-        val unavailable = local(question, "تعذّرت قراءة Gmail أو لم تتوفر بيانات كافية.", "Lecture Gmail impossible ou données insuffisantes.",
+        val unavailable = local(question, "تعذّرت قراءة Gmail أو لم تتوفر بيانات كافية.",
+            "Lecture Gmail impossible ou données insuffisantes.",
             "Gmail read failed or sufficient data was unavailable.")
         if (data == null || data.optBoolean("thread_data_unavailable"))
             return answer(unavailable, records, round, envelope)
@@ -219,11 +229,13 @@ internal object GmailIntentExecution {
         return answer(text, records, round, envelope)
     }
 
-    private suspend fun finishAttachment(record: ToolExecutionRecord, records: List<ToolExecutionRecord>, provider: LLMProvider,
+    private suspend fun finishAttachment(record: ToolExecutionRecord, records: List<ToolExecutionRecord>,
+        provider: LLMProvider,
                                          question: String, round: Int, envelope: Boolean): AgentAnswer {
         val receipt = parse(record.output)
         val data = receipt?.optJSONObject("data")
-        val failure = local(question, "تعذّر إكمال عملية المرفق.", "L’opération sur la pièce jointe a échoué.", "The attachment operation did not complete.")
+        val failure = local(question, "تعذّر إكمال عملية المرفق.", "L’opération sur la pièce jointe a échoué.",
+            "The attachment operation did not complete.")
         var usedRound = round
         val text = when {
             !record.success || receipt?.opt("success") != true || data == null -> {
@@ -231,7 +243,8 @@ internal object GmailIntentExecution {
                 failure + (code?.let { " ($it)" } ?: "")
             }
             data.opt("saved") == true && data.opt("readBack") == true ->
-                local(question, "حُفظ المرفق وتحققت مطابقة محتواه في Downloads: ", "Pièce jointe enregistrée et vérifiée dans Downloads : ",
+                local(question, "حُفظ المرفق وتحققت مطابقة محتواه في Downloads: ",
+                    "Pièce jointe enregistrée et vérifiée dans Downloads : ",
                     "Attachment saved and read back in Downloads: ") + data.optString("filename")
             data.opt("untrusted_text") is String -> {
                 val messages = JSONArray().put(JSONObject().put("role", "system").put("content",
@@ -253,14 +266,16 @@ internal object GmailIntentExecution {
             }
             else -> failure
         }
-        return answer(text, records.map { if (it.id == record.id) it.copy(localConnectorSummary = text) else it }, usedRound, envelope)
+        return answer(text, records.map { if (it.id == record.id) it.copy(localConnectorSummary = text) else it },
+            usedRound, envelope)
     }
 
     private fun answer(text: String, records: List<ToolExecutionRecord>, round: Int, envelope: Boolean) =
         AgentAnswer(if (envelope) JSONObject().put("mode", "chat").put("answer", text).put("citations", JSONArray())
             .put("claimed_actions", JSONArray()).toString() else text, records.toList(), round)
 
-    private fun local(question: String, ar: String, fr: String, en: String) = when (ToolLimitEnding.languageOf(question)) {
+    private fun local(question: String, ar: String, fr: String,
+        en: String) = when (ToolLimitEnding.languageOf(question)) {
         "ar" -> ar
         "fr" -> fr
         else -> en

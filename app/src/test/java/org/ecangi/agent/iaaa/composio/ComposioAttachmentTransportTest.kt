@@ -32,7 +32,8 @@ class ComposioAttachmentTransportTest {
                 .body("".toResponseBody()).build()
         }.build()
         val result = ComposioAttachmentTransport.stage(client, JSONObject().put("key", "fixture/object")
-            .put("new_presigned_url", signed), GmailAttachmentFiles.Snapshot("note.txt", "note.txt", "text/plain", bytes))
+            .put("new_presigned_url", signed), GmailAttachmentFiles.Snapshot("note.txt", "note.txt", "text/plain",
+                bytes))
         assertEquals(setOf("name", "mimetype", "s3key"), result.keys().asSequence().toSet())
         assertFalse(result.toString().contains("approved content"))
         assertFalse(result.toString().contains("X-Amz"))
@@ -48,7 +49,8 @@ class ComposioAttachmentTransportTest {
         val part = GmailAttachmentRequest.Part("note.txt", "text/plain", 3, "private_fixture", null)
         assertArrayEquals("abc".toByteArray(), ComposioAttachmentTransport.download(client, result, part))
         assertThrows(GmailAttachmentFailure::class.java) {
-            ComposioAttachmentTransport.download(client, result, GmailAttachmentRequest.Part("note.txt", "text/plain", 4, "private_fixture", null))
+            ComposioAttachmentTransport.download(client, result, GmailAttachmentRequest.Part("note.txt", "text/plain",
+                4, "private_fixture", null))
         }
     }
 }

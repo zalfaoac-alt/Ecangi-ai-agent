@@ -12,7 +12,8 @@ class GmailAttachmentFilesTest {
         val dir = Files.createTempDirectory("gmail-snapshot-test").toFile()
         try {
             val source = File(dir, "note.txt").apply { writeText("approved") }
-            val files = GmailAttachmentFiles(dir, dir, dir, { _, _ -> error("unused") }, { _, _, _, _ -> error("unused") })
+            val files = GmailAttachmentFiles(dir, dir, dir, { _, _ -> error("unused") }, { _, _, _,
+                _ -> error("unused") })
             val snapshot = files.snapshot("note.txt")
             source.writeText("changed")
             assertEquals("approved", snapshot.bytes.toString(Charsets.UTF_8))

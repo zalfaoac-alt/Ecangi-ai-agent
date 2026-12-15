@@ -30,12 +30,14 @@ object ActionGate {
         OWNER_CONNECTOR
     }
 
-    data class Request(val tool: String, val ownerText: String?, val ownerEarlier: String, val attended: Boolean, val stopped: Boolean)
+    data class Request(val tool: String, val ownerText: String?, val ownerEarlier: String, val attended: Boolean,
+        val stopped: Boolean)
     data class Decision(val allowed: Boolean, val code: String = "", val reason: String = "")
 
     private val CATEGORY = mapOf(
         "composio_search" to Category.OWNER_CONNECTOR, "composio_connect" to Category.OWNER_CONNECTOR, "composio_execute" to Category.OWNER_CONNECTOR,
-        // Gmail task tools run through composio_execute: same class (owner's phone, Dec 12 2026: unclassified, so refused).
+        // Gmail task tools run through composio_execute: same class (owner's phone, Dec 12 2026: unclassified, so
+        // refused).
         "gmail_list" to Category.OWNER_CONNECTOR, "gmail_open" to Category.OWNER_CONNECTOR, "gmail_thread" to Category.OWNER_CONNECTOR,
         "youtube_video" to Category.READ, "list_schedules" to Category.READ,
         "read_calendar" to Category.PRIVATE_READ, "find_contact" to Category.PRIVATE_READ, "read_notifications" to Category.PRIVATE_READ,
@@ -63,11 +65,13 @@ object ActionGate {
 
     /** Pure: may this tool call run now? */
     fun decide(r: Request): Decision {
-        val c = categoryOf(r.tool) ?: return Decision(false, "PERMISSION_DENIED", "This tool is not classified for safe use yet.")
+        val c = categoryOf(r.tool) ?: return Decision(false, "PERMISSION_DENIED",
+            "This tool is not classified for safe use yet.")
         return when {
             r.stopped -> Decision(false, "STOPPED_BY_OWNER", EnableService.STOPPED_NOTE)
             !r.attended && c != Category.READ && c != Category.PRIVATE_READ ->
-                Decision(false, "PERMISSION_DENIED", "Nobody is watching this run (a scheduled task): it may read and answer, never act on the phone.")
+                Decision(false, "PERMISSION_DENIED",
+                    "Nobody is watching this run (a scheduled task): it may read and answer, never act on the phone.")
             r.ownerText.isNullOrBlank() && c != Category.READ ->
                 Decision(false, "PERMISSION_DENIED", "No message from the owner started this request.")
             // Owner protocol: his wording is free. Whether he is asked first is the risk tier's decision

@@ -41,7 +41,8 @@ internal class ComposioRun(val authorization: ToolAuthorization) : AbstractCorou
     @Synchronized fun discovered(slugs: List<String>) { found += slugs.take(40) }
     @Synchronized fun discovered(): List<String> = found.toList().take(20)
     private fun canonical(x: Any?): String = when (x) {
-        is JSONObject -> x.keys().asSequence().sorted().joinToString(",", "{", "}") { JSONObject.quote(it) + ":" + canonical(x.opt(it)) }
+        is JSONObject -> x.keys().asSequence().sorted().joinToString(",", "{",
+            "}") { JSONObject.quote(it) + ":" + canonical(x.opt(it)) }
         is JSONArray -> (0 until x.length()).joinToString(",", "[", "]") { canonical(x.opt(it)) }
         is String -> JSONObject.quote(x)
         else -> x.toString()
@@ -79,7 +80,8 @@ internal class ComposioExecutionTool(
             ?: return refused("ATTACHMENT_SAFE_REQUEST_REQUIRED") else null
         val source = args.opt("attachment_filename") as? String
         if (args.has("attachment_filename") && (slug != GmailWriteIntent.REPLY_SLUG || source == null ||
-                GmailWriteIntent.map(org.ecangi.agent.iaaa.NativeToolCall("attachment", GmailWriteIntent.REPLY, argsText)) == null))
+                GmailWriteIntent.map(org.ecangi.agent.iaaa.NativeToolCall("attachment", GmailWriteIntent.REPLY,
+                    argsText)) == null))
             return refused("INVALID_ATTACHMENT_REPLY")
         if (slug in setOf(GmailWriteIntent.REPLY_SLUG, GmailWriteIntent.SEND_SLUG) && args.has("attachment"))
             return refused("ATTACHMENT_SAFE_REQUEST_REQUIRED")
@@ -94,14 +96,16 @@ internal class ComposioExecutionTool(
         var entry: JSONObject? = null
         return try {
             val client = runInterruptible(Dispatchers.IO) { clientSource() }
-            val review = runInterruptible(Dispatchers.IO) { client.review(slug, allowSessionChanges = auditSession == null) }
+            val review = runInterruptible(Dispatchers.IO) { client.review(slug,
+                allowSessionChanges = auditSession == null) }
             app = review.toolkit
             if (review.tier == ComposioGate.Tier.HUMAN_ONLY) return refused("OWNER_MUST_COMPLETE")
             val strict = review.tier == ComposioGate.Tier.STRICT // Gmail writes are forced STRICT by catalog review.
             if ((source != null || download != null) && (review.toolkit != "gmail" || !strict))
                 return refused("ATTACHMENT_REVIEW_UNSAFE")
             if (source != null) {
-                if (!review.attachmentFields.containsAll(setOf("attachment", "thread_id", "recipient_email", "message_body")))
+                if (!review.attachmentFields.containsAll(setOf("attachment", "thread_id", "recipient_email",
+                    "message_body")))
                     return refused("ATTACHMENT_SCHEMA_UNAVAILABLE")
                 snapshot = runInterruptible(Dispatchers.IO) { checkNotNull(attachmentFiles).snapshot(source) }
             }
@@ -117,7 +121,8 @@ internal class ComposioExecutionTool(
             }
             val selected = if (sole != null && (review.tier == ComposioGate.Tier.READ_ONLY || remembered)) null
             else approval.confirmConnector(review.toolkit, preview(review, args) +
-                (snapshot?.let { "\n\nApproved file snapshot; upload to Composio before send:\n" + it.preview().toString(2) } ?: "") +
+                (snapshot?.let { "\n\nApproved file snapshot; upload to Composio before send:\n" +
+                    it.preview().toString(2) } ?: "") +
                 (if (download?.operation == GmailAttachmentRequest.SAVE) "\n\nSave a new file to Downloads; never overwrite." else ""),
                 review.accounts.map { it.id to it.label }, strict, review.tier.canRemember)
                 ?: return refused("DENIED_OR_TIMED_OUT")
@@ -128,7 +133,8 @@ internal class ComposioExecutionTool(
                     return@runInterruptible refused("REVIEW_CHANGED")
                 ctx.ensureActive()
                 // Owner's budget for Composio reached: a tool that may charge is not sent (free reads still run).
-                if (review.showsChargeWarning && spend?.status(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO)?.reached == true)
+                if (review.showsChargeWarning &&
+                    spend?.status(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO)?.reached == true)
                     return@runInterruptible refused("BUDGET_REACHED")
                 if (stopped() || !turn.reserve(slug, args))
                     return@runInterruptible refused("STOPPED_OR_REPEAT")
@@ -144,15 +150,18 @@ internal class ComposioExecutionTool(
                 if (stopped()) return@runInterruptible refused("STOPPED")
                 val active = {
                     ctx.ensureActive()
-                    if (stopped() || clientSource() !== client) throw CancellationException("Attachment scope stopped or changed")
+                    if (stopped() ||
+                        clientSource() !== client) throw CancellationException("Attachment scope stopped or changed")
                 }
-                val part = download?.let { ComposioAttachmentTransport.resolve(client, review, account, it, active) { charge ->
+                val part = download?.let { ComposioAttachmentTransport.resolve(client, review, account, it,
+                    active) { charge ->
                     charge?.let { c -> spend?.record(SpendMeter.COMPOSIO, java.time.Instant.now(), chargeMicros(c)) }
                 } }
                 downloaded = part?.inline
                 if (part != null) downloadMime = part.mime
                 val actualArgs = when {
-                    part != null && part.inline == null -> part.providerArguments(checkNotNull(download).messageId, review.attachmentFields)
+                    part != null && part.inline == null -> part.providerArguments(checkNotNull(download).messageId,
+                        review.attachmentFields)
                     snapshot != null -> JSONObject(argsText).apply {
                         remove("attachment_filename")
                         active()
@@ -177,11 +186,15 @@ internal class ComposioExecutionTool(
                 } finally {
                     if (permit != null) paid.afterDispatch(permit, measured)
                 }
-                result?.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO, java.time.Instant.now(),
-                    org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""), c.optString("currency", ""))) }
+                result?.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO,
+                    java.time.Instant.now(),
+                    org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""),
+                        c.optString("currency", ""))) }
                 val receipt = JSONObject().put("slug", slug).put("toolkit", review.toolkit)
-                    .put("success", true).put("result_type", result?.resultType ?: "completed").put("instant_charge", result?.charge)
-                    .put("read_only", download?.operation == GmailAttachmentRequest.READ || review.tier == ComposioGate.Tier.READ_ONLY)
+                    .put("success", true).put("result_type", result?.resultType ?: "completed").put("instant_charge",
+                        result?.charge)
+                    .put("read_only",
+                        download?.operation == GmailAttachmentRequest.READ || review.tier == ComposioGate.Tier.READ_ONLY)
                 if (part != null) {
                     active()
                     if (downloaded == null) downloaded = client.downloadAttachment(result?.data, part)
@@ -200,14 +213,17 @@ internal class ComposioExecutionTool(
                     .put("instant_charge", result?.charge).toString())
                 if (selected?.remember == true && review.tier.canRemember && result?.charge == null)
                     runCatching { synchronized(GRANT_LOCK) {
-                        SecureJson.write(grantsFile(root), grants(root).put(grantKey(client, slug, account), true).toString())
+                        SecureJson.write(grantsFile(root), grants(root).put(grantKey(client, slug, account),
+                            true).toString())
                     } }
                 receipt.toString()
             }
             if (download == null || downloaded == null) response else {
-                val result = checkNotNull(attachmentFiles).complete(download, downloadMime, checkNotNull(downloaded)) { stopped() || clientSource() !== client }
+                val result = checkNotNull(attachmentFiles).complete(download, downloadMime,
+                    checkNotNull(downloaded)) { stopped() || clientSource() !== client }
                 if (audit != null) runInterruptible(Dispatchers.IO) {
-                    SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", "ATTACHMENT_LOCAL_COMPLETED").toString())
+                    SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result",
+                        "ATTACHMENT_LOCAL_COMPLETED").toString())
                 }
                 JSONObject(response).put("data", result).toString()
             }
@@ -224,8 +240,10 @@ internal class ComposioExecutionTool(
             val status = e.outcome ?: if (dispatched && e.code in setOf(ComposioError.NETWORK, ComposioError.PROVIDER))
                 "OUTCOME_UNKNOWN" else "blocked"
             if (status == "OUTCOME_UNKNOWN" || (dispatched && e.charge != null)) turn.markUnresolved()
-            if (dispatched) e.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO, java.time.Instant.now(),
-                org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""), c.optString("currency", ""))) }
+            if (dispatched) e.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO,
+                java.time.Instant.now(),
+                org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""), c.optString("currency",
+                    ""))) }
             if (audit != null) runInterruptible(Dispatchers.IO) { runCatching {
                 SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", status)
                     .put("instant_charge", e.charge).toString())
@@ -235,11 +253,13 @@ internal class ComposioExecutionTool(
             JSONObject(refused(e.code.name)).put("slug", slug).put("toolkit", app).put("result_type", status)
                 .put("instant_charge", e.charge).put("retry_after_seconds", e.retryAfterSeconds).apply {
                     if (known.isNotEmpty()) put("tool_does_not_exist_use_one_of", JSONArray(known))
-                    else if (!dispatched && e.code == ComposioError.NOT_FOUND) put("hint", "call composio_search first; use only a tool_slug it returns")
+                    else if (!dispatched && e.code == ComposioError.NOT_FOUND) put("hint",
+                        "call composio_search first; use only a tool_slug it returns")
                 }.toString()
         } catch (_: Exception) {
             if (dispatched) turn.markUnresolved()
-            JSONObject(refused("PROVIDER")).put("result_type", if (dispatched) "OUTCOME_UNKNOWN" else "blocked").toString()
+            JSONObject(refused("PROVIDER")).put("result_type",
+                if (dispatched) "OUTCOME_UNKNOWN" else "blocked").toString()
         } finally {
             snapshot?.bytes?.fill(0)
             downloaded?.fill(0)
@@ -266,7 +286,8 @@ internal class ComposioExecutionTool(
             review.showsChargeWarning -> localized("قد يترتب رسوم.", "This action may incur a charge.")
             review.tier == ComposioGate.Tier.READ_ONLY ->
                 localized("يتطلب موافقتك لاختيار الحساب الذي سيُقرأ منه.", "Confirm which account may be read.")
-            else -> localized("يتطلب موافقتك لأنه يغيّر شيئاً في حسابك.", "This requires your approval because it changes your account.")
+            else -> localized("يتطلب موافقتك لأنه يغيّر شيئاً في حسابك.",
+                "This requires your approval because it changes your account.")
         }
         val fields = args.keys().asSequence().sorted().joinToString("\n") { key ->
             safe(key) + ": " + safe(args.opt(key).toString(), multiline = true)

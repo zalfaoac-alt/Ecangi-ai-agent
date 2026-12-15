@@ -174,7 +174,8 @@ class WebSearchNativeToolTest {
         val session = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Session()
         val client = client { requests++; 200 to "{}" }
         val tool = WebSearchNativeTool(client) { "only-a-test-fixture" }
-        val result = kotlinx.coroutines.withContext(session) { tool.execute(JSONObject().put("query", "fixture question")) }
+        val result = kotlinx.coroutines.withContext(session) { tool.execute(JSONObject().put("query",
+            "fixture question")) }
         assertTrue(result.contains("SELFCHECK_EFFECT_BLOCKED"))
         assertEquals(0, requests)
     }

@@ -34,7 +34,8 @@ internal object TurnCorrections {
             // Owner's phone, Dec 11 2026: the reply listed composio_execute as done without calling it.
             "claimed" !in sent && missing.isNotEmpty() -> "claimed" to claimedNotCalled(missing)
             // Owner's phone, Dec 11 2026: "no access to your Gmail" with Gmail connected and no tool called.
-            // Live exam, Dec 11 2026: a search alone, or a failed run, then an answer about the app; a successful run is needed.
+            // Live exam, Dec 11 2026: a search alone, or a failed run, then an answer about the app; a successful run
+            // is needed.
             "apps" !in sent && apps.isNotEmpty() && "composio_search" in tools && observations.none(::ranAnAppTool) ->
                 "apps" to appWithoutTool(apps)
             "research" !in sent && observations.none(ActionPolicy::readAPage) &&
