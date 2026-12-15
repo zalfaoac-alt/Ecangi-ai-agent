@@ -91,7 +91,7 @@ class PhotoTools(private val context: Context) {
             .put("full_library_access", before == PhotoLibrary.Access.FULL && after == before)
             .put("access_changed", before != after)
             .put("coverage_note", if (before == PhotoLibrary.Access.FULL && after == before)
-                "Results cover accessible MediaStore rows, not private app storage."
+                "Results cover accessible MediaStore rows, not private app storage. Paging can shift if the library changes."
                 else "Only accessible photos are reported; zero results does not establish an empty library.")
     }
 
@@ -144,10 +144,11 @@ class PhotoTools(private val context: Context) {
             val similar = a.optBoolean("similar", true)
             val until = System.currentTimeMillis() + 3 * 60_000L   // at most 3 minutes; Stop ends it at once
             val hashed = mutableListOf<PhotoLogic.Hashed>()
+            val active = activeCheck()
             for (p in photos) {
                 kotlinx.coroutines.yield()   // cancelled (Stop) → ends here
                 if (System.currentTimeMillis() > until || ScreenPolicy.stopped.get()) break
-                lib.sha256(p.id)?.let { hashed += PhotoLogic.Hashed(p, it, if (similar) lib.grey9x8(p.id)?.let(PhotoLogic::dHash) else null) }
+                lib.sha256(p.id, active)?.let { hashed += PhotoLogic.Hashed(p, it, if (similar) lib.grey9x8(p.id)?.let(PhotoLogic::dHash) else null) }
             }
             val groups = PhotoLogic.groups(hashed, similar)
             scope(JSONObject().put("checked", hashed.size).put("of", candidates.size)
