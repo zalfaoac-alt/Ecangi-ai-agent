@@ -54,6 +54,11 @@ class PhotoTools(private val context: Context) {
         fun ids(a: JSONObject, max: Int = 500): List<Long> = (a.optJSONArray("ids") ?: JSONArray()).let { arr ->
             (0 until arr.length()).map { arr.getLong(it) }.distinct() }.also { require(it.isNotEmpty() && it.size <= max) { "give 1 to $max photo ids" } }
 
+        internal fun page(photos: List<PhotoLogic.Photo>, offset: Int, limit: Int): List<PhotoLogic.Photo> {
+            require(offset >= 0 && limit > 0)
+            return photos.drop(offset).take(limit)
+        }
+
         internal fun trashJson(receipt: PhotoLibrary.TrashReceipt, toTrash: Boolean): String {
             val verified = receipt.items.count { it.status == PhotoLibrary.TrashStatus.VERIFIED }
             val unknown = receipt.items.count { it.status == PhotoLibrary.TrashStatus.UNCONFIRMED }
@@ -114,12 +119,15 @@ class PhotoTools(private val context: Context) {
 
     val all: List<NativeTool> = listOf(
         tool("photos_find", "Find the owner's photos: by name/album text, album, date range (YYYY-MM-DD), screenshots only/none, size in MB, or in the trash. Newest first.",
-            """{"type":"object","properties":{"text":{"type":"string"},"album":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"screenshots":{"type":"boolean"},"min_mb":{"type":"number"},"max_mb":{"type":"number"},"trashed":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
+            """{"type":"object","properties":{"text":{"type":"string"},"album":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"screenshots":{"type":"boolean"},"min_mb":{"type":"number"},"max_mb":{"type":"number"},"trashed":{"type":"boolean"},"limit":{"type":"integer"},"offset":{"type":"integer","minimum":0}}}""") { a ->
             val access = lib.access()
             val f = filter(a); val found = lib.all(trashed = f.trashed, active = activeCheck()).filter { PhotoLogic.matches(it, f) }
-            val shown = found.take(a.optInt("limit", 50).coerceIn(1, 200))
+            val offset = a.optInt("offset", 0)
+            val shown = page(found, offset, a.optInt("limit", 50).coerceIn(1, 200))
+            val more = offset.toLong() + shown.size < found.size
             scope(JSONObject().put("total", found.size).put("total_mb", found.sumOf { it.size } / 1_048_576)
-                .put("shown", shown.size).put("more_results", shown.size < found.size)
+                .put("shown", shown.size).put("offset", offset).put("more_results", more)
+                .put("next_offset", if (more) offset + shown.size else JSONObject.NULL)
                 .put("photos", JSONArray().apply { shown.forEach { put(row(it)) } }), access).toString()
         },
         tool("photos_albums", "List the owner's photo albums with how many photos and how much space each takes.", """{"type":"object","properties":{}}""") { _ ->
