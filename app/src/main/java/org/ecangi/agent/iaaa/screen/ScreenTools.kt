@@ -111,12 +111,18 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
             val x = m.widthPixels / 2
             val (from, to) = if (a.getString("direction") == "down") m.heightPixels * 3 / 4 to m.heightPixels / 4
                 else m.heightPixels / 4 to m.heightPixels * 3 / 4
-            afterAction(service()!!.swipe(x, from, x, to), "Scroll")
+            val s = service() ?: return@tool guardFor(ScreenPolicy.stopped.get(), false, "")!!
+            guardFor(ScreenPolicy.stopped.get(), service() === s, s.currentPackage)?.let { return@tool it }
+            afterAction(s.swipe(x, from, x, to), "Scroll")
         },
         tool("screen_back", "Press the Back button.", noArgs) {
-            afterAction(service()!!.global(AccessibilityService.GLOBAL_ACTION_BACK), "Back") },
+            val s = service() ?: return@tool guardFor(ScreenPolicy.stopped.get(), false, "")!!
+            guardFor(ScreenPolicy.stopped.get(), service() === s, s.currentPackage)?.let { return@tool it }
+            afterAction(s.global(AccessibilityService.GLOBAL_ACTION_BACK), "Back") },
         tool("screen_home", "Go to the home screen.", noArgs) {
-            afterAction(service()!!.global(AccessibilityService.GLOBAL_ACTION_HOME), "Home") },
+            val s = service() ?: return@tool guardFor(ScreenPolicy.stopped.get(), false, "")!!
+            guardFor(ScreenPolicy.stopped.get(), service() === s, s.currentPackage)?.let { return@tool it }
+            afterAction(s.global(AccessibilityService.GLOBAL_ACTION_HOME), "Home") },
         tool("open_app", "Request opening an installed app by its name (for example Photos, Settings, WhatsApp). Report foreground_confirmed; if not confirmed, ask the owner to check rather than repeat. Use screen_read separately when needed.",
             """{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":80}},"required":["name"],"additionalProperties":false}""") { a ->
             val app = AppLauncher.find(context, a.getString("name"))
