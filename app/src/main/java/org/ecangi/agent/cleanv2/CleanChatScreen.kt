@@ -248,7 +248,7 @@ fun CleanChatScreen() {
             ) { msg ->
                 ChatMessageItem(msg, onSpeak = speak@{ spoken ->
                     if (live.active) { live.stop(); return@speak }
-                    if (ttsManager.outputMuted.value) return@ChatMessageItem
+                    if (ttsManager.outputMuted.value) return@speak
                     if (talk.active) { talk.end(); if (voiceActive) startVoice() }  // one voice at a time; the mic never hears it
                     speaking = true
                     stopController.register("tts") { ttsManager.stop(); speaking = false }

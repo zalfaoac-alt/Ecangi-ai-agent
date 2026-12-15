@@ -58,7 +58,7 @@ internal object LiveVoiceSocket {
         return object : LiveVoiceLink {
             override val events = queue
             override fun send(message: String) = socket.send(message)
-            override fun close() {
+            override fun close(graceful: Boolean) {
                 queue.cancel()
                 if (!graceful || !socket.close(1000, null)) socket.cancel()
             }
