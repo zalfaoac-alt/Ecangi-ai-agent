@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.cleanv2.FilePickerHelper
@@ -52,6 +53,14 @@ class PhotoTools(private val context: Context) {
         fun row(p: PhotoLogic.Photo) = JSONObject().put("id", p.id).put("name", p.name).put("album", p.album)
             .put("date", java.time.Instant.ofEpochMilli(p.taken).atZone(ZoneId.systemDefault()).toLocalDate().toString())
             .put("size_kb", p.size / 1024).put("pixels", "${p.width}x${p.height}")
+    }
+
+    private suspend fun activeCheck(): () -> Unit {
+        val ctx = kotlinx.coroutines.currentCoroutineContext()
+        return {
+            ctx.ensureActive()
+            if (ScreenPolicy.stopped.get()) throw kotlinx.coroutines.CancellationException("Stopped by owner")
+        }
     }
 
     private fun known(ids: List<Long>, trashed: Boolean = false): List<Long> {
@@ -110,8 +119,12 @@ class PhotoTools(private val context: Context) {
             val album = PhotoLogic.safeAlbum(a.optString("album")) ?: return@tool err("INVALID_ARGUMENT", "album name needed")
             val byId = lib.all(20_000).associateBy { it.id }
             val asked = known(ids(a, 200))
-            val made = asked.count { id -> val p = byId.getValue(id); val b = lib.bytes(id)
-                b != null && lib.create(p.name, album, p.mime.ifBlank { "image/jpeg" }) { it.write(b) } != null }
+            val active = activeCheck()
+            val made = asked.count { id ->
+                active()
+                val p = byId.getValue(id)
+                lib.create(p.name, album, p.mime.ifBlank { "image/jpeg" }) { lib.copyTo(id, it, active) } != null
+            }
             JSONObject().put("copied", made).put("requested", ids(a, 200).size).put("album", album).toString()
         },
         tool("photos_trash", "Put photos in the phone's trash (restorable for about 30 days). Android asks the owner to confirm. Never permanent.",
@@ -129,10 +142,14 @@ class PhotoTools(private val context: Context) {
             "max_side (resize), grey, format jpeg/png/webp, quality 10-100 (compress). Saved in Pictures/Eagle edits.",
             """{"type":"object","properties":{"id":{"type":"integer"},"rotate":{"type":"integer"},"flip":{"type":"boolean"},"crop":{"type":"array","items":{"type":"number"}},"max_side":{"type":"integer"},"grey":{"type":"boolean"},"format":{"type":"string"},"quality":{"type":"integer"}},"required":["id"]}""") { a ->
             val id = known(listOf(a.getLong("id"))).single(); val plan = PhotoEdit.parse(a)
-            val bytes = lib.bytes(id) ?: return@tool err("UNAVAILABLE", "cannot read that photo")
+            val active = activeCheck()
+            var output: PhotoEdit.Output? = null
             val name = (lib.all(20_000).firstOrNull { it.id == id }?.name ?: "photo").substringBeforeLast('.') + "-edit." + PhotoEdit.extension(plan)
-            val made = lib.create(name, "Eagle edits", PhotoEdit.mime(plan)) { PhotoEdit.apply(bytes, plan, it) } ?: return@tool err("FAILED", "could not save the edited copy")
-            JSONObject().put("new_id", made).put("name", name).put("album", "Eagle edits").put("original", "unchanged").toString()
+            val made = lib.create(name, "Eagle edits", PhotoEdit.mime(plan)) { output = PhotoEdit.apply({ lib.open(id) }, plan, it, active) } ?: return@tool err("FAILED", "could not save the edited copy")
+            JSONObject().put("new_id", made).put("name", name).put("album", "Eagle edits").put("original", "unchanged")
+                .put("pixels", output?.let { "${it.width}x${it.height}" })
+                .put("decode_sample", output?.sample)
+                .put("resolution_reduced_for_memory", (output?.sample ?: 1) > 1).toString()
         },
         tool("photos_describe", "Look inside up to 4 photos and answer a question about them (what is in them, read text, find something). " +
             "Will ask before sending the selected photos and question to Google Gemini.",
