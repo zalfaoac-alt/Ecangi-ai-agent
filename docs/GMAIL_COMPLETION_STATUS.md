@@ -1,8 +1,6 @@
 # Gmail completion status (Claude, Dec 16 2026)
 
-Scope: the three headings supplied by the owner (approvals/security/privacy; error handling and duplicate
-prevention; integration with other Eagle capabilities). The full numbered list was not received; this table covers
-what the code does, with the test that proves it. Real-device acceptance is separate.
+Scope: the 15 owner items. Real-device acceptance is separate.
 
 | Area | Behaviour | Where | Proof |
 |---|---|---|---|
@@ -20,3 +18,26 @@ what the code does, with the test that proves it. Real-device acceptance is sepa
 
 Open until the combined phone round: live Gmail account behaviour, attachment save to Downloads on device,
 cross-capability flows with Phone and Gemini Live (need the merged build).
+
+## The 15 owner items
+
+| # | Item | Status in code |
+|---|---|---|
+| 1 | Gmail connection and account management | Composio link flow, explicit account choice, sole-account auto selection (ComposioGate) |
+| 2 | Advanced mail search | `search` kind passes Gmail query syntax (<=300 chars, no control characters) |
+| 3 | Reading mail and retrieving context | open/thread reads, listed-position resolution, local summaries |
+| 4 | Integrated email conversations | thread read, reply bound to an observed thread |
+| 5 | Attachment discovery | metadata projection in document order |
+| 6 | Attachment content reading | approved download, shared document reader, coverage and truncation notes |
+| 7 | Saving attachments to the phone | Downloads via MediaStore with read-back verification, never overwrites |
+| 8 | Attaching phone files | approved snapshot upload from documents/created/agent_outputs |
+| 9 | Replying | observed thread, fresh approval, unknown outcome never retried |
+| 10 | Composing and sending | fresh exact approval, plain text, validated fields |
+| 11 | Correspondence history analysis | `history` kind: bounded from/to query, local counts (messages, conversations, span, unread) |
+| 12 | Mail follow-up and commitments | `followup` (recent unread), `awaiting` (recent sent mail to check), and summaries list commitments, deadlines and requests |
+| 13 | Approvals, security, privacy | see table above |
+| 14 | Error handling and duplicates | see table above |
+| 15 | Integration with other capabilities | see table above; cross-capability flows need the merged build |
+
+Limits stated honestly: `awaiting` cannot tell whether a sent message was answered (the list does not carry that);
+history figures cover at most 20 messages per request.

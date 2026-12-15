@@ -24,10 +24,13 @@ internal object GmailIntentExecution {
     }
     private val proposal = ToolDefinition(NAME,
         "Choose one personal Gmail read intent: list, search, open a listed message, or read its thread. " +
+            "Use kind=history with a query (an address or topic) for the exchange with one correspondent, " +
+            "kind=followup for recent unread mail needing attention, kind=awaiting for mail the owner sent " +
+            "recently, to check for replies. " +
             "Use a listed position, last=true, or the exact observed message_id or thread_id. " +
             "Do not use for general Gmail instructions or for sending. Propose only this tool for a read intent.",
         JSONObject("""{"type":"object","properties":{"kind":{"type":"string","enum":["list","search","open",""" +
-            """"thread"]},"query":{"type":"string","maxLength":300},"max_results":{"type":"integer",""" +
+            """"thread","history","followup","awaiting"]},"query":{"type":"string","maxLength":300},"max_results":{"type":"integer",""" +
             """"minimum":1,"maximum":20},"position":{"type":"integer","minimum":1,"maximum":20},""" +
             """"last":{"type":"boolean"},"message_id":{"type":"string"},"thread_id":{"type":"string"}},""" +
             """"required":["kind"],"additionalProperties":false}"""))
@@ -108,6 +111,9 @@ internal object GmailIntentExecution {
             else -> call
         }
     }
+
+    suspend fun finishInsight(proposal: NativeToolCall, record: ToolExecutionRecord, ending: GmailEnding,
+                              zone: java.time.ZoneId): AgentAnswer? = GmailInsight.finish(proposal, record, ending, zone)
 
     suspend fun finishAfter(proposal: NativeToolCall, record: ToolExecutionRecord, ending: GmailEnding): AgentAnswer? =
         when {
