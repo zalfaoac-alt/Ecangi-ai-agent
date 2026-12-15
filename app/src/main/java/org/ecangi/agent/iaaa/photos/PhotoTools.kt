@@ -201,7 +201,7 @@ class PhotoTools(private val context: Context) {
             var output: PhotoEdit.Output? = null
             val name = (lib.all(active = activeCheck()).firstOrNull { it.id == id }?.name ?: "photo").substringBeforeLast('.') + "-edit." + PhotoEdit.extension(plan)
             val made = lib.create(name, "Eagle edits", PhotoEdit.mime(plan), active) { output = PhotoEdit.apply({ lib.open(id) }, plan, it, active) } ?: return@tool err("FAILED", "could not save the edited copy")
-            JSONObject().put("new_id", made).put("name", name).put("album", "Eagle edits").put("original", "unchanged")
+            JSONObject().put("new_id", made).put("source_id", id).put("readback", true).put("name", name).put("album", "Eagle edits").put("original", "unchanged")
                 .put("pixels", output?.let { "${it.width}x${it.height}" })
                 .put("decode_sample", output?.sample)
                 .put("resolution_reduced_for_memory", (output?.sample ?: 1) > 1).toString()
