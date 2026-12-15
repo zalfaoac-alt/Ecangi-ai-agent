@@ -82,6 +82,7 @@ internal class ComposioExecutionTool(
             ?: return refused("INVALID_ARGUMENT")
         if (arguments.length() != 2 || slug.startsWith("COMPOSIO_", true)) return refused("INVALID_ARGUMENT")
         val args = JSONObject(argsText)
+        val duplicateKey = slug + ":" + ComposioKey.scope(argsText)
         val download = if (slug == GmailAttachmentRequest.SLUG) GmailAttachmentRequest.parse(args)
             ?: return refused("ATTACHMENT_SAFE_REQUEST_REQUIRED") else null
         val source = args.opt("attachment_filename") as? String
@@ -125,7 +126,9 @@ internal class ComposioExecutionTool(
             else approval.confirmConnector(review.toolkit, preview(review, args) +
                 (snapshot?.let { "\n\nApproved file snapshot; upload to Composio before send:\n" +
                     it.preview().toString(2) } ?: "") +
-                (if (download?.operation == GmailAttachmentRequest.SAVE) "\n\nSave a new file to Downloads; never overwrite." else ""),
+                (if (download?.operation == GmailAttachmentRequest.SAVE) "\n\nSave a new file to Downloads; never overwrite." else "") +
+                (if (strict) GmailDuplicateGuard.warning(duplicateKey, System.currentTimeMillis(),
+                    previewLanguage() == "ar") else ""),
                 review.accounts.map { it.id to it.label }, strict, review.tier.canRemember)
                 ?: return refused("DENIED_OR_TIMED_OUT")
             val account = ComposioGate.chooseAccount(accounts, selected?.account) ?: return refused("ACCOUNT_REQUIRED")
@@ -179,6 +182,7 @@ internal class ComposioExecutionTool(
                 var measured: Long? = null
                 val result = if (part?.inline != null) null else try {
                     dispatched = true
+                    if (strict) GmailDuplicateGuard.record(duplicateKey, System.currentTimeMillis())
                     client.execute(review, account, actualArgs, allowSessionChanges = auditSession == null, mayRetry = {
                         ctx.ensureActive(); !stopped() && clientSource() === client
                     }).also { measured = chargeMicros(it.charge) }

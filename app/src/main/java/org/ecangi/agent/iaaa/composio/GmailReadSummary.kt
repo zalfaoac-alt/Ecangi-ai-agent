@@ -92,6 +92,7 @@ internal object GmailReadSummary {
             .map { if (it.isISOControl() && it != '\n' ||
                 Character.getType(it) == Character.FORMAT.toInt()) ' ' else it }
             .joinToString("").replace(Regex("[ \t]+"), " ").replace(Regex("\n{3,}"), "\n\n").trim()
+            .let(GmailPrivacyMask::mask)
         // Owner's phone, Dec 12 2026: given UTC, the reply stated both times; the model gets his local time only.
         return JSONObject().put("message_id", f.id).put("sender", f.sender).put("subject", f.subject)
             .put("localTime", f.time?.atZone(ZoneId.systemDefault())?.format(dateFormat)).put("unread", f.unread)
