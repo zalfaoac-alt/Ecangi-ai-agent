@@ -49,7 +49,10 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         prefs ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
     private val field = "${provider}_key"
 
-    // Live audio never uses a legacy plaintext credential or triggers migration.\n    @Synchronized fun readSecureOnly(): String = prefs?.getString(field, "").orEmpty()\n\n    @Synchronized fun read(): String {
+    // Live audio reads only the encrypted store: no legacy plaintext, no migration.
+    @Synchronized fun readSecureOnly(): String = securePrefs().getString(field, "").orEmpty()
+
+    @Synchronized fun read(): String {
         if (prefs == null) return ""
         val current = securePrefs().getString(field, "") ?: ""
         if (current.isNotBlank()) return current
