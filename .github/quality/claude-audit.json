@@ -1,14 +1,14 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "34089f29fc81dfa73c45c80b6c3ac0d054b5a217",
+  "reviewed_head_sha": "6292c7edcc0b31df8cd7a85ad07a68b8526e57e9",
   "date": "2026-12-15",
   "reviewer": "Claude (independent auditor for the Eagle owner)",
   "evidence": {
-    "RAT-01": ".github/scripts/quality_ratchet.py:13",
-    "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
-    "RAT-03": ".github/scripts/quality_ratchet.py:109",
-    "RAT-04": ".github/scripts/quality_ratchet.py:53",
-    "RAT-05": ".github/quality/ratchet-baseline.json:54"
+    "RAT-01": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoicePolicy.kt:18",
+    "RAT-02": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceSession.kt:85",
+    "RAT-03": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceSocket.kt:27",
+    "RAT-04": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceEntry.kt:47",
+    "RAT-05": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceChooser.kt:11"
   },
-  "notes": "Gradle run BUILD SUCCESSFUL locally (Dot); Kover effective-config test OK; Detekt names are repo-relative; RAT-05 original bytes unavailable, recorded as limitation; no baseline metric changed."
+  "notes": "Conditional pre-CI approval for Gemini Live. Code presence of all 17 named tests and the cited anchors verified; test execution NOT verified. This record authorizes exactly one Minimal Core run; the run is the verification. Not accepted until that run passes. Idle 120s behavior, mono channel, voice quality and live Gemini remain unverified."
 }
