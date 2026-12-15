@@ -126,7 +126,9 @@ internal class ComposioExecutionTool(
                 var measured: Long? = null
                 val result = try {
                     dispatched = true
-                    client.execute(review, account, args, allowSessionChanges = auditSession == null).also { measured = chargeMicros(it.charge) }
+                    client.execute(review, account, args, allowSessionChanges = auditSession == null, mayRetry = {
+                        ctx.ensureActive(); !stopped() && clientSource() === client
+                    }).also { measured = chargeMicros(it.charge) }
                 } catch (e: ComposioFailure) {
                     measured = chargeMicros(e.charge)
                     throw e

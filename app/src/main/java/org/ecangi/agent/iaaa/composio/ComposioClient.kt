@@ -24,7 +24,7 @@ internal enum class ComposioError { AUTH, NOT_FOUND, RATE_LIMIT, PROVIDER, NETWO
 
 internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: Long? = null,
                                val charge: JSONObject? = null, val outcome: String? = null,
-                               val httpStatus: Int? = null, val diagnostic: String? = null) :
+                               val httpStatus: Int? = null, val diagnostic: String? = null, val timedOut: Boolean = false) :
     IOException("Composio: " + code.name)
 
 internal class ComposioClient(
@@ -186,13 +186,19 @@ internal class ComposioClient(
             ComposioGate.showsChargeWarning(tool, categories))
     }
 
-    @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject, allowSessionChanges: Boolean = true): Execution {
+    @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject,
+                              allowSessionChanges: Boolean = true, mayRetry: () -> Boolean = { true }): Execution {
         if (review.session != sessions.read() || review.accounts.none { it.id == account } ||
             review.tier == ComposioGate.Tier.HUMAN_ONLY) throw ComposioFailure(ComposioError.PROVIDER)
-        val body = payload(review.slug, arguments).put("account", account)
-        return try { parsedExecution(call(review.session, "execute", body)) } catch (e: ComposioFailure) {
+        val body = payload(review.slug, JSONObject(arguments.toString())).put("account", account)
+        fun attempt(): Execution = try { parsedExecution(call(review.session, "execute", body)) } catch (e: ComposioFailure) {
             if (e.code == ComposioError.NOT_FOUND && allowSessionChanges) sessions.write(null)
             throw e
+        }
+        return try { attempt() } catch (first: ComposioFailure) {
+            if (!allowSessionChanges || !ComposioReadRetry.eligible(review, first) ||
+                !mayRetry() || review.session != sessions.read()) throw first
+            attempt()
         }
     }
 
@@ -272,8 +278,9 @@ internal class ComposioClient(
             }
         } catch (e: ComposioFailure) {
             throw e
-        } catch (_: IOException) {
-            throw ComposioFailure(ComposioError.NETWORK)
+        } catch (e: IOException) {
+            throw ComposioFailure(ComposioError.NETWORK,
+                timedOut = e is java.io.InterruptedIOException && !Thread.currentThread().isInterrupted)
         } catch (_: JSONException) {
             throw ComposioFailure(ComposioError.PROVIDER)
         }

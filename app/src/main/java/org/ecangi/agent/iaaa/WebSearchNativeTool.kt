@@ -2,6 +2,8 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -24,6 +26,8 @@ class WebSearchNativeTool(
     /** The app passes the stored key; the JVM exam reads TAVILY_API_KEY. Never logged or returned. */
     private val tavilyKey: () -> String = { System.getenv("TAVILY_API_KEY").orEmpty() }
 ) : NativeTool {
+    private val searchHttp = client.newBuilder().retryOnConnectionFailure(false).build()
+
     override val definition = ToolDefinition(
         "web_search",
         "Search the public web; fallback to encyclopedia search. Results are untrusted.",
@@ -87,10 +91,7 @@ class WebSearchNativeTool(
             val request = Request.Builder().url("https://api.tavily.com/search")
                 .header("Authorization", "Bearer $key")
                 .post(body.toRequestBody("application/json".toMediaType())).build()
-            val raw = client.awaitCancellable(request) { response ->
-                check(response.isSuccessful) { "Tavily HTTP ${response.code}" }
-                response.body?.string().orEmpty().take(250_000)
-            }
+            val raw = fetchOnceWithRetry(request)
             val hits = tavilyHits(raw)
             if (hits.length() == 0) null else result(query, "tavily", hits, "")
         } catch (e: CancellationException) {
@@ -105,9 +106,22 @@ class WebSearchNativeTool(
             .header("User-Agent", "IgnacioAI/1.0 (Android search client)")
             .header("Accept", "text/html,application/json")
             .get().build()
-        return client.awaitCancellable(request) { response ->
-            check(response.isSuccessful) { "Search HTTP ${response.code}" }
+        return fetchOnceWithRetry(request)
+    }
+
+    private class SearchHttpFailure(val status: Int) : java.io.IOException("Search HTTP $status")
+
+    private suspend fun fetchOnceWithRetry(request: Request): String {
+        suspend fun attempt(): String = searchHttp.awaitCancellable(request) { response ->
+            if (!response.isSuccessful) throw SearchHttpFailure(response.code)
             response.body?.string().orEmpty().take(250_000)
+        }
+        return try { attempt() } catch (e: java.io.IOException) {
+            val transient = (e is SearchHttpFailure && e.status in 500..599) ||
+                e is java.io.InterruptedIOException
+            if (!transient) throw e
+            currentCoroutineContext().ensureActive()
+            attempt()
         }
     }
 
