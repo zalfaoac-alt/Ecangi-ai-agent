@@ -46,6 +46,7 @@ object PhotoEdit {
         require(w > 0 && h > 0 && pixelBudget > 0)
         var sample = 1
         while (((w.toLong() + sample - 1) / sample) * ((h.toLong() + sample - 1) / sample) > pixelBudget) {
+            check(sample <= Int.MAX_VALUE / 2) { "Image exceeds safe decoder range" }
             sample *= 2
         }
         return sample
@@ -76,21 +77,21 @@ object PhotoEdit {
         }
         try {
             active()
-        p.crop?.let { c ->
-            val x = (b.width * c[0] / 100).toInt(); val y = (b.height * c[1] / 100).toInt()
-            replace(Bitmap.createBitmap(b, x, y, maxOf(1, (b.width * c[2] / 100).toInt() - x), maxOf(1, (b.height * c[3] / 100).toInt() - y)))
-        }
-        if (p.rotate != 0 || p.flip) replace(Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply {
-            if (p.flip) postScale(-1f, 1f); if (p.rotate != 0) postRotate(p.rotate.toFloat()) }, true))
-        val (w, h) = fit(b.width, b.height, p.maxSide)
-        if (w != b.width || h != b.height) replace(Bitmap.createScaledBitmap(b, w, h, true))
-        if (p.grey) replace(Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { g ->
-            Canvas(g).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) }) })
-        val fmt = when (p.format) { "png" -> Bitmap.CompressFormat.PNG; "webp" -> @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP; else -> Bitmap.CompressFormat.JPEG }
-        active()
-        check(b.compress(fmt, p.quality, out)) { "could not save the picture" }
-        active()
-        return Output(b.width, b.height, sample)
+            p.crop?.let { c ->
+                val x = (b.width * c[0] / 100).toInt(); val y = (b.height * c[1] / 100).toInt()
+                replace(Bitmap.createBitmap(b, x, y, maxOf(1, (b.width * c[2] / 100).toInt() - x), maxOf(1, (b.height * c[3] / 100).toInt() - y)))
+            }
+            if (p.rotate != 0 || p.flip) replace(Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply {
+                if (p.flip) postScale(-1f, 1f); if (p.rotate != 0) postRotate(p.rotate.toFloat()) }, true))
+            val (w, h) = fit(b.width, b.height, p.maxSide)
+            if (w != b.width || h != b.height) replace(Bitmap.createScaledBitmap(b, w, h, true))
+            if (p.grey) replace(Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { g ->
+                Canvas(g).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) }) })
+            val fmt = when (p.format) { "png" -> Bitmap.CompressFormat.PNG; "webp" -> @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP; else -> Bitmap.CompressFormat.JPEG }
+            active()
+            check(b.compress(fmt, p.quality, out)) { "could not save the picture" }
+            active()
+            return Output(b.width, b.height, sample)
         } finally { b.recycle() }
     }
 }
