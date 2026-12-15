@@ -25,6 +25,13 @@ class PhotoLibrary(private val context: Context) {
         /** Pure: where an album lives on the phone (the name was made safe by PhotoLogic.safeAlbum). */
         fun albumPath(album: String) = "Pictures/$album/"
 
+        internal fun classifyAccess(sdk: Int, full: Boolean, selected: Boolean): Access = when {
+            full -> Access.FULL
+            sdk >= 34 && selected -> Access.SELECTED
+            sdk >= 29 -> Access.OWNED_ONLY
+            else -> Access.DENIED
+        }
+
         internal fun transfer(input: java.io.InputStream, out: java.io.OutputStream, active: () -> Unit) {
             val buffer = ByteArray(64 * 1024)
             while (true) {
@@ -42,10 +49,21 @@ class PhotoLibrary(private val context: Context) {
 
     fun uri(id: Long): Uri = ContentUris.withAppendedId(collection, id)
 
+    enum class Access { FULL, SELECTED, OWNED_ONLY, DENIED }
+
+    internal fun access(): Access {
+        fun granted(permission: String) =
+            context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        return classifyAccess(Build.VERSION.SDK_INT,
+            granted(if (Build.VERSION.SDK_INT >= 33) "android.permission.READ_MEDIA_IMAGES" else "android.permission.READ_EXTERNAL_STORAGE"),
+            Build.VERSION.SDK_INT >= 34 && granted("android.permission.READ_MEDIA_VISUAL_USER_SELECTED"))
+    }
+
     /** Newest first. Null limit enumerates all accessible rows; never applies a hidden provider limit. */
     fun all(limit: Int? = null, trashed: Boolean = false, active: () -> Unit = {}): List<Photo> {
         require(limit == null || limit > 0)
         active()
+        if (access() == Access.DENIED) throw SecurityException("Photo library permission denied")
         val cols = mutableListOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
             MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media.SIZE,
             MediaStore.Images.Media.WIDTH, MediaStore.Images.Media.HEIGHT, MediaStore.Images.Media.MIME_TYPE)
