@@ -77,11 +77,11 @@ class PhotoLibrary(private val context: Context) {
         if (Build.VERSION.SDK_INT >= 29) cols += MediaStore.Images.Media.RELATIVE_PATH
         if (Build.VERSION.SDK_INT >= 30) cols += MediaStore.Images.Media.IS_TRASHED
         val cursor = if (Build.VERSION.SDK_INT >= 30) resolver.query(collection, cols.toTypedArray(), Bundle().apply {
-            putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(MediaStore.Images.Media.DATE_ADDED))
+            putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media._ID))
             putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
             // Limit output locally so providers that ignore query arguments behave identically.
             putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, if (trashed) MediaStore.MATCH_ONLY else MediaStore.MATCH_EXCLUDE)
-        }, null) else resolver.query(collection, cols.toTypedArray(), null, null, "${MediaStore.Images.Media.DATE_ADDED} DESC")
+        }, null) else resolver.query(collection, cols.toTypedArray(), null, null, "${MediaStore.Images.Media.DATE_ADDED} DESC, ${MediaStore.Images.Media._ID} DESC")
         val out = mutableListOf<Photo>()
         checkNotNull(cursor) { "MediaStore returned no cursor" }.use { c ->
             fun s(n: String) = c.getColumnIndex(n).takeIf { it >= 0 }?.let { c.getString(it) }.orEmpty()
@@ -98,11 +98,24 @@ class PhotoLibrary(private val context: Context) {
     }
 
     /** SHA-256 read in small pieces (a 20 MB photo never sits whole in memory). */
-    fun sha256(id: Long): String? = runCatching {
-        val md = java.security.MessageDigest.getInstance("SHA-256"); val buf = ByteArray(64 * 1024)
-        resolver.openInputStream(uri(id))?.use { s -> while (true) { val n = s.read(buf); if (n < 0) break; md.update(buf, 0, n) } } ?: return null
+    fun sha256(id: Long, active: () -> Unit = {}): String? = try {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        val buf = ByteArray(64 * 1024)
+        resolver.openInputStream(uri(id))?.use { input ->
+            while (true) {
+                active()
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        } ?: return null
+        active()
         md.digest().joinToString("") { "%02x".format(it) }
-    }.getOrNull()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
 
     internal fun open(id: Long): java.io.InputStream =
         resolver.openInputStream(uri(id)) ?: error("cannot read photo")
@@ -138,7 +151,7 @@ class PhotoLibrary(private val context: Context) {
     fun grey9x8(id: Long): IntArray? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri(id))?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        var sample = 1; while (bounds.outWidth / (sample * 2) >= 64 && bounds.outHeight / (sample * 2) >= 64) sample *= 2
+        val sample = PhotoEdit.sampleSize(bounds.outWidth, bounds.outHeight, 64L * 64)
         val small = resolver.openInputStream(uri(id))?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
         val tiny = Bitmap.createScaledBitmap(small, 9, 8, true)
         IntArray(72) { i -> val c = tiny.getPixel(i % 9, i / 9); (((c shr 16) and 255) * 299 + ((c shr 8) and 255) * 587 + (c and 255) * 114) / 1000 }
@@ -178,6 +191,11 @@ class PhotoLibrary(private val context: Context) {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             check(bounds.outWidth > 0 && bounds.outHeight > 0) { "invalid image output" }
+            val sample = PhotoEdit.sampleSize(bounds.outWidth, bounds.outHeight, 512L * 512)
+            val decoded = resolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+            } ?: error("image data could not be decoded")
+            decoded.recycle()
             active()
             if (Build.VERSION.SDK_INT >= 29) {
                 check(resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) == 1)
