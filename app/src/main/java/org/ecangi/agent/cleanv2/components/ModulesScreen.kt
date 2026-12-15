@@ -37,6 +37,7 @@ internal fun modulePermission(permission: String, arabic: Boolean): String = if 
     "android.permission.READ_CALENDAR" -> "قراءة التقويم"
     "android.permission.READ_CONTACTS" -> "قراءة جهات الاتصال"
     "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_EXTERNAL_STORAGE" -> "قراءة الصور"
+    "android.permission.READ_MEDIA_VISUAL_USER_SELECTED" -> "قراءة الصور المختارة"
     else -> permission
 }
 
@@ -67,12 +68,14 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     val pending = rows.firstOrNull { it.id == confirmId }
     val context = LocalContext.current
     var askingFor by remember { mutableStateOf<String?>(null) }
-    // Android asks the owner for each permission the module needs; the module turns on only if he allows them all.
+    // Photos accepts either full or selected Android media access; all other modules retain their all-grants rule.
     val permissions = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { result ->
         val id = askingFor
         askingFor = null
-        if (id != null && result.values.all { it } && !registry.setEnabled(id, true, confirmed = true))
+        if (id == org.ecangi.agent.iaaa.photos.PhotosModule.ID) {
+            if (!registry.setEnabled(id, true, confirmed = true)) feedback = "لم تُمنح أذونات الصور المطلوبة"
+        } else if (id != null && result.values.all { it } && !registry.setEnabled(id, true, confirmed = true))
             feedback = "تعذّر التفعيل"
         else if (id != null && !result.values.all { it }) feedback = "لم تُمنح الأذونات المطلوبة"
     }
@@ -143,7 +146,11 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                 "ستتمكن الوحدة من الوصول إلى: $description\n" +
                 "أذونات أندرويد: ${displayedPermissions.ifEmpty { listOf("لا أذونات إضافية") }.joinToString()}") },
             confirmButton = { TextButton(onClick = {
-                val missing = missingPermissions(module.permissions) { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+                val granted: (String) -> Boolean = { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+                val missing = if (module.id == org.ecangi.agent.iaaa.photos.PhotosModule.ID) {
+                    if (org.ecangi.agent.iaaa.photos.PhotosModule.hasPhotoPermission(module.permissions, granted))
+                        emptyList() else module.permissions
+                } else missingPermissions(module.permissions, granted)
                 if (missing.isNotEmpty()) { askingFor = module.id; permissions.launch(missing.toTypedArray()) }
                 else if (!registry.setEnabled(module.id, true, confirmed = true))
                     feedback = "تعذّر التفعيل. تحقق من أذونات أندرويد."
