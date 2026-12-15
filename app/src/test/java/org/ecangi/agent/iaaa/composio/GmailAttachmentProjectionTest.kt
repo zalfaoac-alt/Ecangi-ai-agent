@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.composio
 
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class GmailAttachmentProjectionTest {

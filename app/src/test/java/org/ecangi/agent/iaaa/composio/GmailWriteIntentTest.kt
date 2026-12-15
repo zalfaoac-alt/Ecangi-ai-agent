@@ -2,7 +2,8 @@ package org.ecangi.agent.iaaa.composio
 
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GmailWriteIntentTest {

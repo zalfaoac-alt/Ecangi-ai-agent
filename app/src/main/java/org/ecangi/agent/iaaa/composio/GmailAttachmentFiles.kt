@@ -35,15 +35,15 @@ internal class GmailAttachmentFiles(
         val leaf = source.substringAfterLast('/')
         if (source.startsWith('/') || !GmailAttachmentRequest.safeName(leaf) || prefix !in setOf("", "created",
             "agent_outputs"))
-            throw GmailAttachmentFailure("ATTACHMENT_FILE_PATH_INVALID")
+            attachmentFail("ATTACHMENT_FILE_PATH_INVALID")
         val parent = when (prefix) { "created" -> File(documents.canonicalFile,
             "created"); "agent_outputs" -> outputs.canonicalFile; else -> documents.canonicalFile }
         val expected = parent.absoluteFile
         val file = File(expected, leaf)
         if (expected.canonicalFile != expected || file.canonicalFile != file || !file.isFile)
-            throw GmailAttachmentFailure("ATTACHMENT_FILE_NOT_FOUND")
+            attachmentFail("ATTACHMENT_FILE_NOT_FOUND")
         if (file.length() !in 0..GmailAttachmentRequest.MAX_BYTES.toLong())
-            throw GmailAttachmentFailure("ATTACHMENT_SIZE_UNSUPPORTED")
+            attachmentFail("ATTACHMENT_SIZE_UNSUPPORTED")
         val bytes = file.inputStream().use { bounded(it, GmailAttachmentRequest.MAX_BYTES) }
         val mime = URLConnection.guessContentTypeFromName(leaf)?.takeIf(GmailAttachmentRequest::safeMime)
             ?: "application/octet-stream"
@@ -63,7 +63,7 @@ internal class GmailAttachmentFiles(
             return@withContext JSONObject().put("saved", true).put("filename", actual)
                 .put("destination", "Downloads").put("bytes", bytes.size).put("readBack", true)
         }
-        if (!cache.isDirectory && !cache.mkdirs()) throw GmailAttachmentFailure("ATTACHMENT_CACHE_UNAVAILABLE")
+        if (!cache.isDirectory && !cache.mkdirs()) attachmentFail("ATTACHMENT_CACHE_UNAVAILABLE")
         val dir = java.nio.file.Files.createTempDirectory(cache.toPath(), "gmail-attachment-").toFile()
         try {
             val file = File(dir, request.filename)
@@ -72,10 +72,10 @@ internal class GmailAttachmentFiles(
             val result = JSONObject(reader(dir, request.filename))
             active()
             if (result.opt("status") != "ok")
-                throw GmailAttachmentFailure("ATTACHMENT_DOCUMENT_READ_FAILED")
-            val extracted = result.opt("text") as? String ?: throw GmailAttachmentFailure("ATTACHMENT_DOCUMENT_READ_FAILED")
+                attachmentFail("ATTACHMENT_DOCUMENT_READ_FAILED")
+            val extracted = result.opt("text") as? String ?: attachmentFail("ATTACHMENT_DOCUMENT_READ_FAILED")
             val coverage = result.optJSONObject("coverage")
-            if (extracted.isBlank()) throw GmailAttachmentFailure(if ((coverage?.optJSONArray("unread_pages")?.length() ?: 0) > 0)
+            if (extracted.isBlank()) attachmentFail(if ((coverage?.optJSONArray("unread_pages")?.length() ?: 0) > 0)
                 "ATTACHMENT_PDF_UNREAD_PAGES" else "ATTACHMENT_TEXT_UNAVAILABLE")
             val limit = 12_000
             JSONObject().put("filename", request.filename).put("untrusted_text", extracted.take(limit))
@@ -102,7 +102,7 @@ internal class GmailAttachmentFiles(
                 if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException()
                 val read = input.read(buffer)
                 if (read < 0) break
-                if (read > remaining) throw GmailAttachmentFailure("ATTACHMENT_SIZE_UNSUPPORTED")
+                if (read > remaining) attachmentFail("ATTACHMENT_SIZE_UNSUPPORTED")
                 output.write(buffer, 0, read)
                 remaining -= read
             }
@@ -115,7 +115,7 @@ internal class GmailAttachmentFiles(
         @android.annotation.TargetApi(29)
         private fun saveDownload(context: Context, name: String, mime: String, bytes: ByteArray,
             active: () -> Unit): String {
-            if (Build.VERSION.SDK_INT < 29) throw GmailAttachmentFailure("ATTACHMENT_DOWNLOADS_UNAVAILABLE")
+            if (Build.VERSION.SDK_INT < 29) attachmentFail("ATTACHMENT_DOWNLOADS_UNAVAILABLE")
             val resolver = context.contentResolver
             active()
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
@@ -123,23 +123,23 @@ internal class GmailAttachmentFiles(
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
                 put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
-            }) ?: throw GmailAttachmentFailure("ATTACHMENT_SAVE_FAILED")
+            }) ?: attachmentFail("ATTACHMENT_SAVE_FAILED")
             var published = false
             try {
                 resolver.openOutputStream(uri, "w")?.use { it.write(bytes) }
-                    ?: throw GmailAttachmentFailure("ATTACHMENT_SAVE_FAILED")
+                    ?: attachmentFail("ATTACHMENT_SAVE_FAILED")
                 val actual = resolver.openInputStream(uri)?.use { bounded(it, bytes.size) }
-                    ?: throw GmailAttachmentFailure("ATTACHMENT_READBACK_FAILED")
+                    ?: attachmentFail("ATTACHMENT_READBACK_FAILED")
                 val matches = actual.contentEquals(bytes)
                 actual.fill(0)
-                if (!matches) throw GmailAttachmentFailure("ATTACHMENT_READBACK_FAILED")
+                if (!matches) attachmentFail("ATTACHMENT_READBACK_FAILED")
                 val storedName = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
                     ?.use { if (it.moveToFirst()) it.getString(0) else null }
-                    ?.takeIf(GmailAttachmentRequest::safeName) ?: throw GmailAttachmentFailure("ATTACHMENT_SAVE_FAILED")
+                    ?.takeIf(GmailAttachmentRequest::safeName) ?: attachmentFail("ATTACHMENT_SAVE_FAILED")
                 active()
                 if (resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null,
                     null) != 1)
-                    throw GmailAttachmentFailure("ATTACHMENT_SAVE_FAILED")
+                    attachmentFail("ATTACHMENT_SAVE_FAILED")
                 published = true
                 return storedName
             } finally { if (!published) runCatching { resolver.delete(uri, null, null) } }

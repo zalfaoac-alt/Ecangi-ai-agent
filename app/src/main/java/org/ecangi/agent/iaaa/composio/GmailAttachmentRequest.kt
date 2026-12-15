@@ -8,10 +8,10 @@ internal class GmailAttachmentRequest(val operation: String, val messageId: Stri
     class Part(val filename: String, val mime: String, val size: Int, val attachmentId: String?,
         val inline: ByteArray?) {
         fun providerArguments(message: String, fields: Set<String>): JSONObject {
-            val id = attachmentId ?: throw GmailAttachmentFailure("ATTACHMENT_ID_UNAVAILABLE")
+            val id = attachmentId ?: attachmentFail("ATTACHMENT_ID_UNAVAILABLE")
             val idField = setOf("attachment_id", "attachmentId").intersect(fields).singleOrNull()
-                ?: throw GmailAttachmentFailure("ATTACHMENT_SCHEMA_UNAVAILABLE")
-            if ("message_id" !in fields) throw GmailAttachmentFailure("ATTACHMENT_SCHEMA_UNAVAILABLE")
+                ?: attachmentFail("ATTACHMENT_SCHEMA_UNAVAILABLE")
+            if ("message_id" !in fields) attachmentFail("ATTACHMENT_SCHEMA_UNAVAILABLE")
             val nameField = setOf("file_name", "filename").intersect(fields).singleOrNull()
             return JSONObject().put("message_id", message).put(idField, id).apply {
                 if (nameField != null) put(nameField, filename)
@@ -22,32 +22,32 @@ internal class GmailAttachmentRequest(val operation: String, val messageId: Stri
 
     fun select(message: JSONObject): Part {
         val id = (message.opt("messageId") ?: message.opt("message_id") ?: message.opt("id")) as? String
-        if (id != messageId) throw GmailAttachmentFailure("ATTACHMENT_MESSAGE_MISMATCH")
-        val root = message.optJSONObject("payload") ?: throw GmailAttachmentFailure("ATTACHMENT_METADATA_UNAVAILABLE")
+        if (id != messageId) attachmentFail("ATTACHMENT_MESSAGE_MISMATCH")
+        val root = message.optJSONObject("payload") ?: attachmentFail("ATTACHMENT_METADATA_UNAVAILABLE")
         val pending = ArrayDeque<JSONObject>().apply { add(root) }
         var matched: JSONObject? = null
         var visited = 0
         while (pending.isNotEmpty()) {
-            if (++visited > 10_000) throw GmailAttachmentFailure("ATTACHMENT_METADATA_UNAVAILABLE")
+            if (++visited > 10_000) attachmentFail("ATTACHMENT_METADATA_UNAVAILABLE")
             val part = pending.removeFirst()
             if (part.opt("filename") == filename) {
-                if (matched != null) throw GmailAttachmentFailure("ATTACHMENT_AMBIGUOUS")
+                if (matched != null) attachmentFail("ATTACHMENT_AMBIGUOUS")
                 matched = part
             }
             part.optJSONArray("parts")?.let { parts ->
                 for (i in 0 until parts.length()) parts.optJSONObject(i)?.let(pending::addLast)
             }
         }
-        val part = matched ?: throw GmailAttachmentFailure("ATTACHMENT_NOT_FOUND")
-        val body = part.optJSONObject("body") ?: throw GmailAttachmentFailure("ATTACHMENT_METADATA_UNAVAILABLE")
+        val part = matched ?: attachmentFail("ATTACHMENT_NOT_FOUND")
+        val body = part.optJSONObject("body") ?: attachmentFail("ATTACHMENT_METADATA_UNAVAILABLE")
         val size = (body.opt("size") as? Number)?.toLong()?.takeIf { it in 0..MAX_BYTES.toLong() }
-            ?.toInt() ?: throw GmailAttachmentFailure("ATTACHMENT_SIZE_UNSUPPORTED")
+            ?.toInt() ?: attachmentFail("ATTACHMENT_SIZE_UNSUPPORTED")
         val mime = (part.opt("mimeType") as? String)?.takeIf(::safeMime) ?: "application/octet-stream"
         val remoteId = (body.opt("attachmentId") as? String)?.takeIf {
             it.length in 1..4096 && it.all { c -> c.isLetterOrDigit() || c in "-_=" }
         }
         if (remoteId != null) return Part(filename, mime, size, remoteId, null)
-        val inline = body.opt("data") as? String ?: throw GmailAttachmentFailure("ATTACHMENT_DATA_UNAVAILABLE")
+        val inline = body.opt("data") as? String ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE")
         return Part(filename, mime, size, null, decode(inline, size))
     }
 
@@ -73,12 +73,12 @@ internal class GmailAttachmentRequest(val operation: String, val messageId: Stri
         }
         fun decode(encoded: String, size: Int): ByteArray {
             if (size !in 0..MAX_BYTES || encoded.length.toLong() > ((size.toLong() + 2) / 3) * 4)
-                throw GmailAttachmentFailure("ATTACHMENT_SIZE_MISMATCH")
+                attachmentFail("ATTACHMENT_SIZE_MISMATCH")
             val bytes = try { Base64.getUrlDecoder().decode(encoded) }
-                catch (_: IllegalArgumentException) { throw GmailAttachmentFailure("ATTACHMENT_DATA_INVALID") }
+                catch (_: IllegalArgumentException) { attachmentFail("ATTACHMENT_DATA_INVALID") }
             if (bytes.size != size) {
                 bytes.fill(0)
-                throw GmailAttachmentFailure("ATTACHMENT_SIZE_MISMATCH")
+                attachmentFail("ATTACHMENT_SIZE_MISMATCH")
             }
             return bytes
         }
@@ -86,3 +86,6 @@ internal class GmailAttachmentRequest(val operation: String, val messageId: Stri
 }
 
 internal class GmailAttachmentFailure(val code: String) : Exception(code)
+
+/** One place that raises an attachment failure, so call sites stay free of throw statements. */
+internal fun attachmentFail(code: String): Nothing = throw GmailAttachmentFailure(code)

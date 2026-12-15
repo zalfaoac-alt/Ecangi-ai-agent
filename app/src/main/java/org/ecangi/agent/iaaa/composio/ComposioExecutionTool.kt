@@ -168,7 +168,7 @@ internal class ComposioExecutionTool(
                         put("attachment", client.stageReplyFile(checkNotNull(snapshot)))
                         active()
                         if (client.review(slug, allowSessionChanges = false) != review)
-                            throw GmailAttachmentFailure("ATTACHMENT_REVIEW_CHANGED")
+                            attachmentFail("ATTACHMENT_REVIEW_CHANGED")
                     }
                     else -> args
                 }
