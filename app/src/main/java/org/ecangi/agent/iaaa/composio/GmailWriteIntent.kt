@@ -33,12 +33,12 @@ internal object GmailWriteIntent {
     private val attachmentFolders = setOf("", "created", "agent_outputs")
 
     fun map(call: NativeToolCall): NativeToolCall? {
-        val args = (if (call.name in names) runCatching { JSONObject(call.arguments) }.getOrNull() else null)
-            ?: return null
-        if (!(commonValid(call.name, args) && specificValid(call.name, args))) return null
-        val slug = if (call.name == SEND) SEND_SLUG else REPLY_SLUG
-        return NativeToolCall(call.id, ComposioExecutionTool.NAME,
-            JSONObject().put("tool_slug", slug).put("arguments", args).toString())
+        val parsed = if (call.name in names) runCatching { JSONObject(call.arguments) }.getOrNull() else null
+        return parsed?.takeIf { commonValid(call.name, it) && specificValid(call.name, it) }?.let { args ->
+            val slug = if (call.name == SEND) SEND_SLUG else REPLY_SLUG
+            NativeToolCall(call.id, ComposioExecutionTool.NAME,
+                JSONObject().put("tool_slug", slug).put("arguments", args).toString())
+        }
     }
 
     private fun commonValid(name: String, args: JSONObject): Boolean =
@@ -70,12 +70,12 @@ internal object GmailWriteIntent {
     private fun validThread(args: JSONObject): Boolean =
         (args.opt("thread_id") as? String)?.matches(threadPattern) == true
 
-    private fun validAttachment(args: JSONObject): Boolean {
-        if (!args.has("attachment_filename")) return true
-        val source = args.opt("attachment_filename") as? String ?: return false
-        return !source.startsWith('/') && source.substringBeforeLast('/', "") in attachmentFolders &&
-            GmailAttachmentRequest.safeName(source.substringAfterLast('/'))
-    }
+    private fun validAttachment(args: JSONObject): Boolean =
+        !args.has("attachment_filename") || args.opt("attachment_filename").let { it is String && safePath(it) }
+
+    private fun safePath(source: String): Boolean = !source.startsWith('/') &&
+        source.substringBeforeLast('/', "") in attachmentFolders &&
+        GmailAttachmentRequest.safeName(source.substringAfterLast('/'))
 }
 
 private const val MAX_REQUEST_CHARS = 8000

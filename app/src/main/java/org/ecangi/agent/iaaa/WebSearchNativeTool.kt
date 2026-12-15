@@ -117,13 +117,13 @@ class WebSearchNativeTool(
             if (!response.isSuccessful) throw SearchHttpFailure(response.code)
             response.body?.string().orEmpty().take(250_000)
         }
-        return try { attempt() } catch (e: java.io.IOException) {
-            val transient = (e is SearchHttpFailure && e.status in 500..599) ||
-                e is java.io.InterruptedIOException
-            if (!transient) throw e
+        suspend fun again(): String {
             currentCoroutineContext().ensureActive()
-            attempt()
+            return attempt()
         }
+        return try { attempt() }
+            catch (e: SearchHttpFailure) { if (e.status in 500..599) again() else throw e }
+            catch (_: java.io.InterruptedIOException) { again() }
     }
 
     companion object {

@@ -110,7 +110,8 @@ internal class GmailAttachmentFiles(
         }
 
         private fun digest(bytes: ByteArray, algorithm: String): String =
-            MessageDigest.getInstance(algorithm).digest(bytes).joinToString("") { "%02x".format(it.toInt() and BYTE_MASK) }
+            MessageDigest.getInstance(algorithm).digest(bytes)
+                .joinToString("") { "%02x".format(it.toInt() and BYTE_MASK) }
 
         @android.annotation.TargetApi(Build.VERSION_CODES.Q)
         private fun saveDownload(context: Context, name: String, mime: String, bytes: ByteArray,
@@ -128,21 +129,32 @@ internal class GmailAttachmentFiles(
             try {
                 resolver.openOutputStream(uri, "w")?.use { it.write(bytes) }
                     ?: attachmentFail("ATTACHMENT_SAVE_FAILED")
-                val actual = resolver.openInputStream(uri)?.use { bounded(it, bytes.size) }
-                    ?: attachmentFail("ATTACHMENT_READBACK_FAILED")
-                val matches = actual.contentEquals(bytes)
-                actual.fill(0)
-                if (!matches) attachmentFail("ATTACHMENT_READBACK_FAILED")
-                val storedName = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
-                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
-                    ?.takeIf(GmailAttachmentRequest::safeName) ?: attachmentFail("ATTACHMENT_SAVE_FAILED")
+                verifyReadBack(resolver, uri, bytes)
+                val storedName = storedName(resolver, uri)
                 active()
-                if (resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null,
-                    null) != 1)
-                    attachmentFail("ATTACHMENT_SAVE_FAILED")
+                publish(resolver, uri)
                 published = true
                 return storedName
             } finally { if (!published) runCatching { resolver.delete(uri, null, null) } }
+        }
+
+        private fun verifyReadBack(resolver: android.content.ContentResolver, uri: android.net.Uri,
+                                   bytes: ByteArray) {
+            val actual = resolver.openInputStream(uri)?.use { bounded(it, bytes.size) }
+                ?: attachmentFail("ATTACHMENT_READBACK_FAILED")
+            val matches = actual.contentEquals(bytes)
+            actual.fill(0)
+            if (!matches) attachmentFail("ATTACHMENT_READBACK_FAILED")
+        }
+
+        private fun storedName(resolver: android.content.ContentResolver, uri: android.net.Uri): String =
+            resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                ?.takeIf(GmailAttachmentRequest::safeName) ?: attachmentFail("ATTACHMENT_SAVE_FAILED")
+
+        private fun publish(resolver: android.content.ContentResolver, uri: android.net.Uri) {
+            val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            if (resolver.update(uri, values, null, null) != 1) attachmentFail("ATTACHMENT_SAVE_FAILED")
         }
     }
 }

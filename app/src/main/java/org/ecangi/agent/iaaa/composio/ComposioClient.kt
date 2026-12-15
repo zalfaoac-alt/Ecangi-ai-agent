@@ -24,8 +24,17 @@ internal enum class ComposioError { AUTH, NOT_FOUND, RATE_LIMIT, PROVIDER, NETWO
 
 internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: Long? = null,
                                val charge: JSONObject? = null, val outcome: String? = null,
-                               val httpStatus: Int? = null, val diagnostic: String? = null, val timedOut: Boolean = false) :
-    IOException("Composio: " + code.name)
+                               val httpStatus: Int? = null, val diagnostic: String? = null) :
+    IOException("Composio: " + code.name) {
+    /** True when the network call ended because it timed out, not because the owner cancelled it. */
+    var timedOut: Boolean = false
+        private set
+
+    companion object {
+        fun network(timedOut: Boolean): ComposioFailure =
+            ComposioFailure(ComposioError.NETWORK).also { it.timedOut = timedOut }
+    }
+}
 
 internal class ComposioClient(
     private val credential: () -> String,
@@ -123,6 +132,19 @@ internal class ComposioClient(
                 if (id != null) addPathSegment(id)
                 query.forEach { (name, value) -> addQueryParameter(name, value) }
             }.build())
+    private fun categoryIds(catalog: JSONObject): Set<String> {
+        val entries = catalog.optJSONObject("meta")?.optJSONArray("categories")
+        return (0 until (entries?.length() ?: 0)).mapNotNull { i ->
+            entries?.optJSONObject(i)?.optString("slug")?.takeIf(::id)
+        }.toSet()
+    }
+
+    private fun topFailed(type: String, result: JSONObject): Boolean =
+        type != "completed" || !result.isNull("error") || result.opt("success") == false
+
+    private fun dataFailed(data: JSONObject?): Boolean =
+        data?.opt("successful") == false || data?.opt("success") == false || data?.isNull("error") == false
+
     @Synchronized fun review(slug: String, allowSessionChanges: Boolean = true): Reviewed {
         val heldSession = sessions.read()?.takeIf(::id)
         if (!allowSessionChanges && heldSession == null) throw ComposioFailure(ComposioError.NOT_FOUND)
@@ -135,10 +157,7 @@ internal class ComposioClient(
         if (catalog.opt("slug") != toolkit || catalog.opt("type") != "native" ||
             catalog.opt("toolkit_type") != "api" || catalog.opt("enabled") != true)
             throw ComposioFailure(ComposioError.NOT_FOUND)
-        val entries = catalog.optJSONObject("meta")?.optJSONArray("categories")
-        val categories = (0 until (entries?.length() ?: 0)).mapNotNull { i ->
-            entries?.optJSONObject(i)?.optString("slug")?.takeIf(::id)
-        }.toSet()
+        val categories = categoryIds(catalog)
         val accounts = lookup("connected_accounts", query = mapOf("toolkit_slugs" to toolkit,
             "user_ids" to "owner", "statuses" to "ACTIVE", "limit" to "25"))
         if (!accounts.isNull("next_cursor") && accounts.optString("next_cursor").isNotEmpty())
@@ -219,8 +238,7 @@ internal class ComposioClient(
         }
         val type = result.optString("result_type")
         val data = result.optJSONObject("data")
-        if (type != "completed" || !result.isNull("error") || result.opt("success") == false ||
-            data?.opt("successful") == false || data?.opt("success") == false || data?.isNull("error") == false)
+        if (topFailed(type, result) || dataFailed(data))
             throw ComposioFailure(ComposioError.PROVIDER, charge = charge,
                 outcome = type.takeIf { it in setOf("failed", "blocked", "input_required") })
         return Execution(type, data, charge)
@@ -275,9 +293,10 @@ internal class ComposioClient(
             }
         } catch (e: ComposioFailure) {
             throw e
-        } catch (e: IOException) {
-            throw ComposioFailure(ComposioError.NETWORK,
-                timedOut = e is java.io.InterruptedIOException && !Thread.currentThread().isInterrupted)
+        } catch (_: java.io.InterruptedIOException) {
+            throw ComposioFailure.network(timedOut = !Thread.currentThread().isInterrupted)
+        } catch (_: IOException) {
+            throw ComposioFailure.network(timedOut = false)
         } catch (_: JSONException) {
             throw ComposioFailure(ComposioError.PROVIDER)
         }

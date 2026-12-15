@@ -29,7 +29,7 @@ internal object GmailReadMapping {
         return when (val kind = args.opt("kind") as? String) {
             "open" -> target(call, args, context, "message_id", GmailTools.OPEN)
             "thread" -> target(call, args, context, "thread_id", GmailTools.THREAD)
-            "list", "search" -> listing(call, args, kind)
+            "list", "search" -> listing(call, args, kind.orEmpty())
             else -> null
         }
     }

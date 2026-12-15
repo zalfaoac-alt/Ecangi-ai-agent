@@ -35,19 +35,21 @@ class GmailIntentExecutionTest {
         val provider = object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 options += tools.length() to toolChoice
-                if (options.size == 1) {
-                    val exposed = (0 until tools.length()).map { tools.getJSONObject(it).getJSONObject("function").getString("name") }
-                    val proposal = if ("gmail_read_intent" in exposed)
-                        NativeToolCall("mail-intent", "gmail_read_intent", """{"kind":"open","position":2}""")
-                    else NativeToolCall("mail-intent", "gmail_open", """{"message_id":"second_id"}""")
-                    return ModelTurn(null, listOf(proposal))
-                }
-                if (options.size == 2) {
-                    terminalInput = messages.toString()
-                    if (tools.length() > 0) return ModelTurn(null,
+                if (options.size == 2) terminalInput = messages.toString()
+                return when {
+                    options.size == 1 -> {
+                        val exposed = (0 until tools.length()).map {
+                            tools.getJSONObject(it).getJSONObject("function").getString("name")
+                        }
+                        val proposal = if ("gmail_read_intent" in exposed)
+                            NativeToolCall("mail-intent", "gmail_read_intent", """{"kind":"open","position":2}""")
+                        else NativeToolCall("mail-intent", "gmail_open", """{"message_id":"second_id"}""")
+                        ModelTurn(null, listOf(proposal))
+                    }
+                    options.size == 2 && tools.length() > 0 -> ModelTurn(null,
                         listOf(NativeToolCall("reread", "gmail_list", """{"max_results":3}""")))
+                    else -> ModelTurn("The second message was summarized.")
                 }
-                return ModelTurn("The second message was summarized.")
             }
         }
         val history = listOf("assistant" to ("Gmail messages listed to the owner (untrusted email " +

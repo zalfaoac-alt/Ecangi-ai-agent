@@ -59,6 +59,12 @@ internal class ComposioExecutionTool(
     constructor(keys: ComposioKey, context: Context) : this(keys::client, context.noBackupFilesDir,
         { context.resources.configuration.locales[0].language }, org.ecangi.agent.iaaa.spend.SpendMeter.Store(context),
         attachmentFiles = GmailAttachmentFiles.forApp(context))
+    private fun auditBlocked(review: ComposioClient.Reviewed, sole: String?, slug: String): Boolean =
+        notReadOnlyGmail(review) || sole == null || slug !in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG)
+
+    private fun notReadOnlyGmail(review: ComposioClient.Reviewed): Boolean = review.toolkit != "gmail" ||
+        review.tier != ComposioGate.Tier.READ_ONLY || review.showsChargeWarning
+
     override val definition = ToolDefinition(NAME, "Run an external app tool for the present owner. " +
         "Use the discovered tool slug and exact arguments. Eagle handles account choice, charges and approval.",
         JSONObject("""{"type":"object","properties":{"tool_slug":{"type":"string"},"arguments":{"type":"object"}},"required":["tool_slug","arguments"],"additionalProperties":false}"""))
@@ -85,8 +91,8 @@ internal class ComposioExecutionTool(
             return refused("INVALID_ATTACHMENT_REPLY")
         if (slug in setOf(GmailWriteIntent.REPLY_SLUG, GmailWriteIntent.SEND_SLUG) && args.has("attachment"))
             return refused("ATTACHMENT_SAFE_REQUEST_REQUIRED")
-        if ((source != null || download != null) && (auditSession != null || attachmentFiles == null))
-            return refused("ATTACHMENT_UNAVAILABLE")
+        val attaching = source != null || download != null
+        if (attaching && (auditSession != null || attachmentFiles == null)) return refused("ATTACHMENT_UNAVAILABLE")
         var snapshot: GmailAttachmentFiles.Snapshot? = null
         var downloaded: ByteArray? = null
         var downloadMime = "application/octet-stream"
@@ -101,8 +107,7 @@ internal class ComposioExecutionTool(
             app = review.toolkit
             if (review.tier == ComposioGate.Tier.HUMAN_ONLY) return refused("OWNER_MUST_COMPLETE")
             val strict = review.tier == ComposioGate.Tier.STRICT // Gmail writes are forced STRICT by catalog review.
-            if ((source != null || download != null) && (review.toolkit != "gmail" || !strict))
-                return refused("ATTACHMENT_REVIEW_UNSAFE")
+            if (attaching && (review.toolkit != "gmail" || !strict)) return refused("ATTACHMENT_REVIEW_UNSAFE")
             if (source != null) {
                 if (!review.attachmentFields.containsAll(setOf("attachment", "thread_id", "recipient_email",
                     "message_body")))
@@ -111,10 +116,7 @@ internal class ComposioExecutionTool(
             }
             val accounts = review.accounts.map { it.id }
             val sole = accounts.singleOrNull()
-            if (auditSession != null && (review.toolkit != "gmail" ||
-                    review.tier != ComposioGate.Tier.READ_ONLY || review.showsChargeWarning || sole == null ||
-                    slug !in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG)))
-                return refused(SelfCheckBoundary.BLOCKED)
+            if (auditSession != null && auditBlocked(review, sole, slug)) return refused(SelfCheckBoundary.BLOCKED)
             val trustKey = sole?.let { grantKey(client, slug, it) }
             val remembered = !strict && trustKey != null && runInterruptible(Dispatchers.IO) {
                 synchronized(GRANT_LOCK) { grants(root).opt(trustKey) == true }
@@ -153,10 +155,10 @@ internal class ComposioExecutionTool(
                     if (stopped() ||
                         clientSource() !== client) throw CancellationException("Attachment scope stopped or changed")
                 }
-                val part = download?.let { ComposioAttachmentTransport.resolve(client, review, account, it,
-                    active) { charge ->
+                val scope = ComposioAttachmentTransport.Scope(active) { charge ->
                     charge?.let { c -> spend?.record(SpendMeter.COMPOSIO, java.time.Instant.now(), chargeMicros(c)) }
-                } }
+                }
+                val part = download?.let { ComposioAttachmentTransport.resolve(client, review, account, it, scope) }
                 downloaded = part?.inline
                 if (part != null) downloadMime = part.mime
                 val actualArgs = when {

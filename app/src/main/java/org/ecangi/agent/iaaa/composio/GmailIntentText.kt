@@ -8,11 +8,12 @@ internal object GmailIntentText {
     private val identifiers = listOf("message_id", "thread_id", "reply_address")
 
     fun withoutIdentifiers(data: JSONObject): JSONObject = JSONObject(data.toString()).apply {
-        identifiers.forEach { remove(it) }
-        optJSONArray("messages")?.let { rows ->
-            for (i in 0 until rows.length()) rows.optJSONObject(i)?.apply { identifiers.forEach { remove(it) } }
-        }
+        strip(this)
+        val rows = optJSONArray("messages")
+        if (rows != null) for (i in 0 until rows.length()) rows.optJSONObject(i)?.let(::strip)
     }
+
+    private fun strip(row: JSONObject) = identifiers.forEach { row.remove(it) }
 
     fun limited(data: JSONObject): Boolean {
         val rows = data.optJSONArray("messages")

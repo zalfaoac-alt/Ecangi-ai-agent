@@ -13,32 +13,43 @@ internal object ComposioAttachmentTransport {
     fun signedStorageUrl(value: String): HttpUrl {
         val url = value.takeIf { it.length <= STORAGE_URL_MAX_CHARS }?.toHttpUrlOrNull()
             ?: attachmentFail("ATTACHMENT_STORAGE_URL_INVALID")
-        val s3 = Regex("(?i)(?:[a-z0-9.-]+\\.)?s3(?:[.-][a-z0-9-]+)*\\.amazonaws\\.com")
-        if (!url.isHttps || url.port != HTTPS_PORT || url.username.isNotEmpty() || url.password.isNotEmpty() ||
-            !s3.matches(url.host) || url.queryParameter("X-Amz-Signature").isNullOrBlank() ||
-            url.queryParameter("X-Amz-Credential").isNullOrBlank())
+        if (!plainHttps(url) || !s3Host.matches(url.host) || !signed(url))
             attachmentFail("ATTACHMENT_STORAGE_URL_INVALID")
         return url
     }
 
+    private val s3Host = Regex("(?i)(?:[a-z0-9.-]+\\.)?s3(?:[.-][a-z0-9-]+)*\\.amazonaws\\.com")
+
+    private fun plainHttps(url: HttpUrl): Boolean = url.isHttps && url.port == HTTPS_PORT &&
+        url.username.isEmpty() && url.password.isEmpty()
+
+    private fun signed(url: HttpUrl): Boolean = !url.queryParameter("X-Amz-Signature").isNullOrBlank() &&
+        !url.queryParameter("X-Amz-Credential").isNullOrBlank()
+
+    /** Progress and spend hooks the caller supplies for the auxiliary read. */
+    class Scope(val active: () -> Unit, val charge: (JSONObject?) -> Unit)
+
     /** The auxiliary message read stays in the approved account and session, with no paid or mutation downgrade. */
     fun resolve(client: ComposioClient, review: ComposioClient.Reviewed, account: String,
-                request: GmailAttachmentRequest, active: () -> Unit, charge: (JSONObject?) -> Unit): GmailAttachmentRequest.Part {
-        active()
+                request: GmailAttachmentRequest, scope: Scope): GmailAttachmentRequest.Part {
+        scope.active()
         val read = client.review(GmailReadSummary.MESSAGE_SLUG, allowSessionChanges = false)
-        if (read.toolkit != "gmail" || read.session != review.session || read.tier != ComposioGate.Tier.READ_ONLY ||
-            read.showsChargeWarning || read.accounts.none { it.id == account })
-            attachmentFail("ATTACHMENT_MESSAGE_REVIEW_UNSAFE")
-        active()
+        if (!safeMessageRead(read, review, account)) attachmentFail("ATTACHMENT_MESSAGE_REVIEW_UNSAFE")
+        scope.active()
         val result = try {
             client.execute(read, account, JSONObject().put("message_id", request.messageId).put("format", "full"),
-                allowSessionChanges = false).also { charge(it.charge) }
+                allowSessionChanges = false).also { scope.charge(it.charge) }
         } catch (e: ComposioFailure) {
-            charge(e.charge)
+            scope.charge(e.charge)
             attachmentFail("ATTACHMENT_MESSAGE_FETCH_FAILED")
         }
         return request.select(result.data ?: attachmentFail("ATTACHMENT_METADATA_UNAVAILABLE"))
     }
+
+    private fun safeMessageRead(read: ComposioClient.Reviewed, review: ComposioClient.Reviewed,
+                                account: String): Boolean = read.toolkit == "gmail" &&
+        read.session == review.session && read.tier == ComposioGate.Tier.READ_ONLY &&
+        !read.showsChargeWarning && read.accounts.any { it.id == account }
 
     fun stage(http: OkHttpClient, response: JSONObject, file: GmailAttachmentFiles.Snapshot): JSONObject {
         val key = (response.opt("key") as? String)?.takeIf {
@@ -58,28 +69,28 @@ internal object ComposioAttachmentTransport {
         val data = result ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE")
         val value = data.optJSONObject("data") ?: data
         val file = value.optJSONObject("file")
-        if (file == null) {
-            val encoded = value.opt("data") as? String ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE")
-            return GmailAttachmentRequest.decode(encoded, part.size)
-        }
+            ?: return GmailAttachmentRequest.decode(
+                value.opt("data") as? String ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE"), part.size)
         val returnedName = file.opt("name") as? String
-        if (returnedName != null && returnedName != part.filename)
-            attachmentFail("ATTACHMENT_FILENAME_MISMATCH")
+        if (returnedName != null && returnedName != part.filename) attachmentFail("ATTACHMENT_FILENAME_MISMATCH")
         val rawUrl = (file.opt("s3url") as? String) ?: (file.opt("download_url") as? String)
             ?: (file.opt("downloadUrl") as? String) ?: attachmentFail("ATTACHMENT_DOWNLOAD_URL_UNAVAILABLE")
         val request = Request.Builder().url(signedStorageUrl(rawUrl)).get().build()
         return http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) attachmentFail("ATTACHMENT_DOWNLOAD_FAILED")
-            val body = response.body ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE")
-            if (body.contentLength() >= 0 && body.contentLength() != part.size.toLong())
-                attachmentFail("ATTACHMENT_SIZE_MISMATCH")
-            val bytes = body.byteStream().use { GmailAttachmentFiles.bounded(it, part.size) }
-            if (bytes.size != part.size) {
-                bytes.fill(0)
-                attachmentFail("ATTACHMENT_SIZE_MISMATCH")
-            }
-            bytes
+            readBounded(response.body ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE"), part)
         }
+    }
+
+    private fun readBounded(body: okhttp3.ResponseBody, part: GmailAttachmentRequest.Part): ByteArray {
+        if (body.contentLength() >= 0 && body.contentLength() != part.size.toLong())
+            attachmentFail("ATTACHMENT_SIZE_MISMATCH")
+        val bytes = body.byteStream().use { GmailAttachmentFiles.bounded(it, part.size) }
+        if (bytes.size != part.size) {
+            bytes.fill(0)
+            attachmentFail("ATTACHMENT_SIZE_MISMATCH")
+        }
+        return bytes
     }
 }
 
