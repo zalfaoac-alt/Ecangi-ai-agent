@@ -77,7 +77,7 @@ class StepVerifierTest {
         val v = StepVerifier.verify("photos_move", true, """{"moved":1,"already_at_destination":0,"unconfirmed":99,"requested":100,"destination_read_back":true,"album":"Trip"}""")
         assertEquals(StepVerifier.Status.PARTIAL, v.status); assertFalse(v.verified); assertTrue(v.reason.contains("1 of 100"))
         assertEquals(StepVerifier.Status.EXECUTED, StepVerifier.verify("photos_move", true, """{"moved":100,"already_at_destination":0,"unconfirmed":0,"requested":100,"destination_read_back":true}""").status)
-        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, """{"copied":3}""").status)
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_copy", true, """{"copied":3}""").status)
     }
     @Test fun samePhotoCountCannotVerifyDifferentPhotosOrDestination() {
         val args = JSONObject("""{"ids":[91,92],"album":"Fixture"}""")
@@ -95,5 +95,20 @@ class StepVerifierTest {
             bound("Another", "91,92"), args).status)
         assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_move", true,
             bound("Fixture", "91,92"), args).status)
+    }
+    @Test fun batchPhotoReceiptsMustMatchEveryRequestedId() {
+        val args = JSONObject("""{"ids":[1,2],"album":"Fixture"}""")
+        val full = """{"requested":2,"copied":2,"album":"Fixture","items":[{"id":1,"status":"VERIFIED","new_id":10},{"id":2,"status":"VERIFIED","new_id":11}]}"""
+        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, full, args).status)
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_copy", true, full, JSONObject("""{"ids":[1,3],"album":"Fixture"}""")).status)
+        val partial = """{"requested":2,"trashed":1,"items":[{"id":1,"status":"VERIFIED"},{"id":2,"status":"UNCONFIRMED"}]}"""
+        assertEquals(StepVerifier.Status.PARTIAL, StepVerifier.verify("photos_trash", true, partial, args).status)
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_restore", true, """{"restored":2,"requested":2}""", args).status)
+    }
+
+    @Test fun photoEditDoesNotClaimTransformationProofFromNewIdAlone() {
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_edit", true, """{"new_id":3}""").status)
+        val receipt = """{"new_id":3,"source_id":1,"readback":true,"resolution_reduced_for_memory":true}"""
+        assertEquals(StepVerifier.Status.PARTIAL, StepVerifier.verify("photos_edit", true, receipt, JSONObject("""{"id":1}""")).status)
     }
 }
