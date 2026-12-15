@@ -50,6 +50,12 @@ class PhotoTools(private val context: Context) {
         fun ids(a: JSONObject, max: Int = 500): List<Long> = (a.optJSONArray("ids") ?: JSONArray()).let { arr ->
             (0 until arr.length()).map { arr.getLong(it) }.distinct() }.also { require(it.isNotEmpty() && it.size <= max) { "give 1 to $max photo ids" } }
 
+        internal fun requireAllKnown(ids: List<Long>, have: Set<Long>): List<Long> {
+            val missing = ids.filterNot { it in have }
+            require(missing.isEmpty()) { "Unavailable photo IDs: ${missing.joinToString()}; no operation dispatched." }
+            return ids
+        }
+
         fun row(p: PhotoLogic.Photo) = JSONObject().put("id", p.id).put("name", p.name).put("album", p.album)
             .put("date", java.time.Instant.ofEpochMilli(p.taken).atZone(ZoneId.systemDefault()).toLocalDate().toString())
             .put("size_kb", p.size / 1024).put("pixels", "${p.width}x${p.height}")
@@ -63,9 +69,9 @@ class PhotoTools(private val context: Context) {
         }
     }
 
-    private fun known(ids: List<Long>, trashed: Boolean = false): List<Long> {
-        val have = lib.all(trashed = trashed).map { it.id }.toSet()
-        return ids.filter { it in have }.also { require(it.isNotEmpty()) { "none of these photo ids exist (use photos_find)" } }
+    private suspend fun known(ids: List<Long>, trashed: Boolean = false): List<Long> {
+        val have = lib.all(trashed = trashed, active = activeCheck()).map { it.id }.toSet()
+        return requireAllKnown(ids, have)
     }
 
     private fun jpegForVision(bytes: ByteArray): ByteArray {
@@ -121,15 +127,19 @@ class PhotoTools(private val context: Context) {
         tool("photos_copy", "Copy photos into an album (new files; the originals stay where they are).",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->
             val album = PhotoLogic.safeAlbum(a.optString("album")) ?: return@tool err("INVALID_ARGUMENT", "album name needed")
-            val byId = lib.all(active = activeCheck()).associateBy { it.id }
-            val asked = known(ids(a, 200))
             val active = activeCheck()
-            val made = asked.count { id ->
+            val byId = lib.all(active = active).associateBy { it.id }
+            val asked = requireAllKnown(ids(a, 200), byId.keys)
+            val results = asked.map { id ->
                 active()
                 val p = byId.getValue(id)
-                lib.create(p.name, album, p.mime.ifBlank { "image/jpeg" }) { lib.copyTo(id, it, active) } != null
+                id to lib.create(p.name, album, p.mime.ifBlank { "image/jpeg" }) { lib.copyTo(id, it, active) }
             }
-            JSONObject().put("copied", made).put("requested", ids(a, 200).size).put("album", album).toString()
+            JSONObject().put("copied", results.count { it.second != null }).put("requested", asked.size)
+                .put("album", album).put("items", JSONArray().apply {
+                    results.forEach { (id, made) -> put(JSONObject().put("id", id)
+                        .put("status", if (made == null) "UNCONFIRMED" else "VERIFIED").put("new_id", made ?: JSONObject.NULL)) }
+                }).toString()
         },
         tool("photos_trash", "Put photos in the phone's trash (restorable for about 30 days). Android asks the owner to confirm. Never permanent.",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
