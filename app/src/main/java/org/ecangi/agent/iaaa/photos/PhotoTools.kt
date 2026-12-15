@@ -54,6 +54,21 @@ class PhotoTools(private val context: Context) {
         fun ids(a: JSONObject, max: Int = 500): List<Long> = (a.optJSONArray("ids") ?: JSONArray()).let { arr ->
             (0 until arr.length()).map { arr.getLong(it) }.distinct() }.also { require(it.isNotEmpty() && it.size <= max) { "give 1 to $max photo ids" } }
 
+        internal fun trashJson(receipt: PhotoLibrary.TrashReceipt, toTrash: Boolean): String {
+            val verified = receipt.items.count { it.status == PhotoLibrary.TrashStatus.VERIFIED }
+            val unknown = receipt.items.count { it.status == PhotoLibrary.TrashStatus.UNCONFIRMED }
+            return JSONObject().put("approved", receipt.approved).put("requested", receipt.items.size)
+                .put(if (toTrash) "trashed" else "restored", verified)
+                .put("status", when {
+                    verified == receipt.items.size -> "VERIFIED"
+                    verified > 0 -> "PARTIAL"
+                    unknown > 0 -> "UNCONFIRMED"
+                    else -> "UNCHANGED"
+                }).put("items", JSONArray().apply {
+                    receipt.items.forEach { put(JSONObject().put("id", it.id).put("status", it.status.name)) }
+                }).toString()
+        }
+
         internal fun requireAllKnown(ids: List<Long>, have: Set<Long>): List<Long> {
             val missing = ids.filterNot { it in have }
             require(missing.isEmpty()) { "Unavailable photo IDs: ${missing.joinToString()}; no operation dispatched." }
@@ -160,14 +175,15 @@ class PhotoTools(private val context: Context) {
         },
         tool("photos_trash", "Put photos in the phone's trash (restorable for about 30 days). Android asks the owner to confirm. Never permanent.",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
+            if (android.os.Build.VERSION.SDK_INT < 30) return@tool err("UNSUPPORTED", "Trash needs Android 11 or newer")
             val ids = known(ids(a))
-            if (lib.trash(ids, true)) JSONObject().put("trashed", ids.size).put("requested", ids(a).size).put("note", "In the trash; photos_restore brings them back.").toString()
-            else err("NOT_APPROVED", "not confirmed on Android's dialog (or Android older than 11); nothing changed")
+            trashJson(lib.trash(ids, true), true)
         },
         tool("photos_restore", "Bring photos back from the trash (ids from photos_find with trashed=true).",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
+            if (android.os.Build.VERSION.SDK_INT < 30) return@tool err("UNSUPPORTED", "Restore needs Android 11 or newer")
             val ids = known(ids(a), trashed = true)
-            if (lib.trash(ids, false)) JSONObject().put("restored", ids.size).put("requested", ids(a).size).toString() else err("NOT_APPROVED", "not confirmed; nothing changed")
+            trashJson(lib.trash(ids, false), false)
         },
         tool("photos_edit", "Make an edited copy of one photo (the original is kept): rotate 90/180/270, flip, crop [left,top,right,bottom %], " +
             "max_side (resize), grey, format jpeg/png/webp, quality 10-100 (compress). Saved in Pictures/Eagle edits.",
