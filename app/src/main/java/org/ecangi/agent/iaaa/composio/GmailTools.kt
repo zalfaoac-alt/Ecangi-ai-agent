@@ -34,7 +34,15 @@ internal class GmailTools(private val execution: NativeTool) {
         GmailReadSummary.MESSAGE_SLUG to JSONObject().put("message_id", id).put("format", "full")
     }
 
-    val all: List<NativeTool> get() = listOf(list, open)
+    val thread: NativeTool = tool(THREAD, "Read the Gmail conversation by an observed thread_id, preserving message order and attachment metadata. Never use a message_id as a thread_id.",
+        JSONObject("""{"type":"object","properties":{"thread_id":{"type":"string"}},"required":["thread_id"],"additionalProperties":false}""")
+    ) { args ->
+        val id = (args.opt("thread_id") as? String)?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,64}")) && args.length() == 1 }
+            ?: return@tool invalid()
+        GmailReadSummary.THREAD_SLUG to JSONObject().put("thread_id", id)
+    }
+
+    val all: List<NativeTool> get() = listOf(list, open, thread)
 
     private fun invalid(): Nothing = throw IllegalArgumentException()
 
@@ -52,11 +60,13 @@ internal class GmailTools(private val execution: NativeTool) {
     companion object {
         const val LIST = "gmail_list"
         const val OPEN = "gmail_open"
-        val NAMES = setOf(LIST, OPEN)
+        const val THREAD = "gmail_thread"
+        val NAMES = setOf(LIST, OPEN, THREAD)
         /** The Composio slug a Gmail task tool ran, or the slug the model named for composio_execute. */
         fun slugOf(tool: String, arguments: JSONObject): String? = when (tool) {
             LIST -> GmailReadSummary.SLUG
             OPEN -> GmailReadSummary.MESSAGE_SLUG
+            THREAD -> GmailReadSummary.THREAD_SLUG
             else -> arguments.optString("tool_slug").ifBlank { null }
         }
     }

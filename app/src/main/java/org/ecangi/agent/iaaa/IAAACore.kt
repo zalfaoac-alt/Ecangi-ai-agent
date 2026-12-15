@@ -12,6 +12,7 @@ import kotlin.coroutines.coroutineContext
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
 import org.ecangi.agent.iaaa.governance.ActionGate
+import org.ecangi.agent.iaaa.composio.GmailIntentExecution
 data class NativeToolCall(val id: String, val name: String, val arguments: String)
 data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
                      val reasoningContent: String? = null, val finishReason: String? = null)
@@ -102,13 +103,9 @@ class NativeToolOrchestrator(
         var revisionSent = false
         var beforeRevision: String? = null
         for (round in 1..maxRounds) {
-            val definitions = JSONArray()
-            activeTools().values.filter { scope.permits(it.definition.name) && permissionFor(it.definition.name) != ToolPermission.FORBIDDEN }
-                .forEach { tool ->
-                    definitions.put(JSONObject().put("type", "function").put("function", JSONObject()
-                        .put("name", tool.definition.name).put("description", tool.definition.description)
-                        .put("parameters", tool.definition.parameters)))
-                }
+            val definitions = GmailIntentExecution.definitions(activeTools().values
+                .filter { scope.permits(it.definition.name) && permissionFor(it.definition.name) != ToolPermission.FORBIDDEN },
+                requireTool == null && observations.isEmpty(), requireTool == null)
             val choice = if (requireTool != null && !requiredSucceeded) "required" else "auto"
             val reply = try {
                 ModelTransportRetry.complete(provider, messages, definitions, choice)
@@ -198,9 +195,11 @@ class NativeToolOrchestrator(
                 })
             if (reply.reasoningContent != null) assistant.put("reasoning_content", reply.reasoningContent)
             messages.put(assistant)
-            for (call in reply.toolCalls) {
-                check(call.id.isNotBlank() && seenCallIds.add(call.id)) { "Missing or duplicate tool_call id" }
+            for (proposal in reply.toolCalls) {
+                check(proposal.id.isNotBlank() && seenCallIds.add(proposal.id)) { "Missing or duplicate tool_call id" }
+                val mapped = GmailIntentExecution.resolve(proposal, definitions, context, reply.toolCalls.size == 1); val call = mapped ?: proposal
                 var routed = false; val rawRecord = when {
+                    mapped == null -> ToolExecutionRecord(call.id, call.name, false, "INVALID_GMAIL_INTENT")
                     coroutineContext[org.ecangi.agent.iaaa.composio.ComposioRun]?.unresolved == true ->
                         ToolExecutionRecord(call.id, call.name, false, "OUTCOME_UNKNOWN_NO_RETRY")
                     !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false, "OUTSIDE_EVIDENCE_SCOPE")
@@ -219,6 +218,7 @@ class NativeToolOrchestrator(
                 observations.add(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output, record.actionVerdict?.status)
                 policy.observe(call.name, record)
                 org.ecangi.agent.iaaa.composio.GmailReadSummary.finish(record, observations, provider, question, deviceTime.zone, round, envelopeMode)?.let { return it }
+                if (proposal.name == GmailIntentExecution.NAME) return GmailIntentExecution.finishRead(record, observations, provider, question, round, envelopeMode)
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
                 if (requireTool == null && envelopeMode && scope != EvidenceScope.SUPPLIED)
