@@ -152,7 +152,7 @@ class ComposioClientTest {
         val f = Fake(); val c = client(f, Sessions("trs_current"))
         val root = java.nio.file.Files.createTempDirectory("composio-jvm").toFile()
         try {
-            val native = ComposioExecutionTool({ c }, root) { false }
+            val native = ComposioExecutionTool({ c }, root, stopped = { false })
             val args = JSONObject().put("tool_slug", "DOC_READ").put("arguments", JSONObject().put("id", "r3"))
             assertFalse(JSONObject(native.execute(args)).getBoolean("success"))
             assertTrue(f.calls.isEmpty())
@@ -198,7 +198,7 @@ class ComposioClientTest {
                 f.reply(200, """{"config":{"workbench":{"enable":false,"tool_execution_enabled":false,"proxy_execution_enabled":false},"multi_account":{"enable":true,"require_explicit_selection":true}}}""")
                 val approvals = org.ecangi.agent.cleanv2.SessionToolApproval()
                 val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner("Send this email", "")
-                val native = ComposioExecutionTool({ c }, root) { false }
+                val native = ComposioExecutionTool({ c }, root, stopped = { false })
                 val args = JSONObject().put("tool_slug", "MAIL_SEND").put("arguments",
                     JSONObject().put("body", "Hello,\n\tSecond line.\r\u202e\u0000\nLast line."))
                 val execution = async(ComposioRun(approvals) + owner) { native.execute(args) }
