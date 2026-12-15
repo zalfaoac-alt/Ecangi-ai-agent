@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2.live
 
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -60,8 +61,18 @@ internal class LiveVoiceSession(
         }
     }
 
+    private data class OpenResult(val link: LiveVoiceLink?, val error: LiveError)
+
+    private fun open(engine: LiveEngine): OpenResult = try {
+        OpenResult(connect(engine), LiveError.CONFIG)
+    } catch (_: IOException) {
+        // Keep the classification, never the exception (it could contain a URL).
+        OpenResult(null, LiveError.NETWORK)
+    }
+
     private suspend fun attempt(engine: LiveEngine, voice: LiveVoice, handle: String?): Result = coroutineScope {
-        val link = connect(engine) ?: return@coroutineScope Result.Failed(LiveError.CONFIG)
+        val linkResult = open(engine)
+        val link = linkResult.link ?: return@coroutineScope Result.Failed(linkResult.error)
         val bridge = EagleLiveBridge()
         val pcm = ByteArrayOutputStream()
         var record: Job? = null
@@ -77,9 +88,9 @@ internal class LiveVoiceSession(
         try {
             while (currentCoroutineContext().isActive) {
                 val remaining = (LiveVoicePolicy.IDLE_MS - (now() - last)).coerceAtLeast(0)
-                if (remaining == 0L) return@coroutineScope Result.Failed(LiveError.IDLE)
+                // The existing deadline detects a failed handshake until the provider confirms setup.
                 val received = withTimeoutOrNull(remaining) { link.events.receiveCatching() }
-                    ?: return@coroutineScope Result.Failed(LiveError.IDLE)
+                    ?: return@coroutineScope Result.Failed(if (ready) LiveError.IDLE else LiveError.NETWORK)
                 val event = received.getOrNull() ?: return@coroutineScope Result.Failed(LiveError.NETWORK)
                 when (event) {
                     LiveSocketEvent.Open -> {

@@ -1,0 +1,89 @@
+package org.ecangi.agent.cleanv2.live
+
+import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LiveVoiceConnectionRegressionTest {
+    private class Link : LiveVoiceLink {
+        override val events = Channel<LiveSocketEvent>(Channel.UNLIMITED)
+        var closed = false
+        override fun send(message: String) = !closed
+        override fun close(graceful: Boolean) {
+            closed = true
+        }
+
+        fun emit(event: LiveSocketEvent) {
+            check(events.trySend(event).isSuccess)
+        }
+    }
+
+    private class NoMedia : LiveVoiceMedia {
+        override suspend fun record(send: (ByteArray) -> Boolean) = error("Setup was not completed")
+        override suspend fun play(pcm: ByteArray, started: () -> Unit) = error("No model produced audio")
+    }
+
+    @Test
+    fun unopenedSetupDeadlineUsesTheNextModelWithoutStartingAudio() = runTest {
+        val primary = Link()
+        val secondary = Link()
+        val attempts = mutableListOf<LiveEngine>()
+        val session = LiveVoiceSession(
+            connect = { engine ->
+                attempts += engine
+                if (engine == LiveEngine.PRIMARY) primary else secondary
+            },
+            media = NoMedia(),
+            now = { testScheduler.currentTime },
+            muted = { false },
+            answered = { error("No model answered") }
+        )
+        val work = async { session.run(LiveVoice.Sulafat) }
+        primary.emit(LiveSocketEvent.Open)
+        runCurrent()
+        advanceTimeBy(LiveVoicePolicy.IDLE_MS)
+        runCurrent()
+        assertTrue(primary.closed)
+        assertEquals(listOf(LiveEngine.PRIMARY, LiveEngine.SECONDARY), attempts)
+        secondary.emit(LiveSocketEvent.Fault(LiveError.AUTH))
+        assertEquals(LiveVoiceSession.End.Fallback(LiveError.AUTH), work.await())
+        assertTrue(secondary.closed)
+    }
+
+    @Test
+    fun synchronousNetworkFailureUsesTheNextModelButSharedQuotaDoesNotLoop() = runTest {
+        val secondary = Link()
+        val attempts = mutableListOf<LiveEngine>()
+        val outcomes = mutableListOf<Pair<LiveEngine, LiveError?>>()
+        val session = LiveVoiceSession(
+            connect = { engine ->
+                attempts += engine
+                if (engine == LiveEngine.PRIMARY) throw IOException("Synthetic connect failure")
+                secondary
+            },
+            media = NoMedia(),
+            now = { testScheduler.currentTime },
+            muted = { false },
+            answered = { error("No model answered") },
+            outcome = { engine, error -> outcomes += engine to error }
+        )
+        val work = async { session.run(LiveVoice.Algieba) }
+        runCurrent()
+        secondary.emit(LiveSocketEvent.Fault(LiveError.QUOTA))
+        assertEquals(LiveVoiceSession.End.Fallback(LiveError.QUOTA), work.await())
+        assertEquals(listOf(LiveEngine.PRIMARY, LiveEngine.SECONDARY), attempts)
+        assertEquals(
+            listOf(LiveEngine.PRIMARY to LiveError.NETWORK, LiveEngine.SECONDARY to LiveError.QUOTA),
+            outcomes
+        )
+        assertTrue(secondary.closed)
+    }
+}
