@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.phone.PhoneActionTools
@@ -17,6 +19,17 @@ import org.json.JSONObject
 class ScreenTools(private val context: Context, private val settleMs: Long = 800) {
     companion object {
         val NAMES = listOf("screen_read", "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "open_app")
+
+        /** Check identity and owner policy immediately before dispatch; never dereference a missing service. */
+        internal fun <T : Any> dispatchGuarded(current: () -> T?, stopped: () -> Boolean,
+                                              pkg: (T) -> String, action: (T) -> Boolean): String? {
+            val captured = current()
+                ?: return guardFor(stopped(), false, "")
+            val name = pkg(captured)
+            guardFor(stopped(), current() === captured, name)?.let { return it }
+            if (!action(captured)) return ScreenPolicy.error("UNAVAILABLE", "Action could not be performed.")
+            return null
+        }
 
         /** null = the action may run. Pure, tested on the JVM. */
         fun guardFor(stopped: Boolean, connected: Boolean, currentPackage: String): String? = when {
@@ -34,6 +47,14 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
 
     private fun guard(): String? = service().let { s ->
         guardFor(ScreenPolicy.stopped.get(), s != null, s?.currentPackage.orEmpty())
+    }
+
+    private suspend fun dispatchAction(action: (EagleAccessibilityService) -> Boolean): String {
+        // Service lifecycle callbacks and dispatch are serialized on Android's main thread.
+        val failure = withContext(Dispatchers.Main.immediate) {
+            dispatchGuarded(::service, ScreenPolicy.stopped::get, { it.currentPackage }, action)
+        }
+        return failure ?: afterAction(true, "Screen action")
     }
 
     private suspend fun afterAction(done: Boolean, what: String): String {
@@ -111,18 +132,12 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
             val x = m.widthPixels / 2
             val (from, to) = if (a.getString("direction") == "down") m.heightPixels * 3 / 4 to m.heightPixels / 4
                 else m.heightPixels / 4 to m.heightPixels * 3 / 4
-            val s = service() ?: return@tool guardFor(ScreenPolicy.stopped.get(), false, "")!!
-            guardFor(ScreenPolicy.stopped.get(), service() === s, s.currentPackage)?.let { return@tool it }
-            afterAction(s.swipe(x, from, x, to), "Scroll")
+            dispatchAction { it.swipe(x, from, x, to) }
         },
         tool("screen_back", "Press the Back button.", noArgs) {
-            val s = service() ?: return@tool guardFor(ScreenPolicy.stopped.get(), false, "")!!
-            guardFor(ScreenPolicy.stopped.get(), service() === s, s.currentPackage)?.let { return@tool it }
-            afterAction(s.global(AccessibilityService.GLOBAL_ACTION_BACK), "Back") },
+            dispatchAction { it.global(AccessibilityService.GLOBAL_ACTION_BACK) } },
         tool("screen_home", "Go to the home screen.", noArgs) {
-            val s = service() ?: return@tool guardFor(ScreenPolicy.stopped.get(), false, "")!!
-            guardFor(ScreenPolicy.stopped.get(), service() === s, s.currentPackage)?.let { return@tool it }
-            afterAction(s.global(AccessibilityService.GLOBAL_ACTION_HOME), "Home") },
+            dispatchAction { it.global(AccessibilityService.GLOBAL_ACTION_HOME) } },
         tool("open_app", "Request opening an installed app by its name (for example Photos, Settings, WhatsApp). Report foreground_confirmed; if not confirmed, ask the owner to check rather than repeat. Use screen_read separately when needed.",
             """{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":80}},"required":["name"],"additionalProperties":false}""") { a ->
             val app = AppLauncher.find(context, a.getString("name"))
