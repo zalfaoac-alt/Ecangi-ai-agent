@@ -139,27 +139,67 @@ class PhotoLibrary(private val context: Context) {
     }.getOrNull()
 
     /** A new picture in Pictures/[album] (copies and edits); the original is never touched. */
-    fun create(name: String, album: String, mime: String, write: (java.io.OutputStream) -> Unit): Long? {
+    fun create(name: String, album: String, mime: String, active: () -> Unit = {},
+               write: (java.io.OutputStream) -> Unit): Long? {
+        active()
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name); put(MediaStore.Images.Media.MIME_TYPE, mime)
             if (Build.VERSION.SDK_INT >= 29) { put(MediaStore.Images.Media.RELATIVE_PATH, albumPath(album)); put(MediaStore.Images.Media.IS_PENDING, 1) }
         }
-        val uri = resolver.insert(collection, values) ?: return null
+        val destination = if (Build.VERSION.SDK_INT >= 29)
+            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else collection
+        val uri = resolver.insert(destination, values) ?: return null
         return try {
-            resolver.openOutputStream(uri)?.use(write) ?: error("cannot write")
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            var count = 0L
+            resolver.openOutputStream(uri)?.use { raw ->
+                val checked = object : java.io.OutputStream() {
+                    override fun write(b: Int) {
+                        active(); raw.write(b); digest.update(b.toByte()); count++
+                    }
+                    override fun write(b: ByteArray, off: Int, len: Int) {
+                        active(); raw.write(b, off, len); digest.update(b, off, len); count += len
+                    }
+                    override fun flush() = raw.flush()
+                }
+                write(checked)
+                checked.flush()
+            } ?: error("cannot write")
+            val expected = digest.digest()
+            check(count > 0)
+            active()
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             check(bounds.outWidth > 0 && bounds.outHeight > 0) { "invalid image output" }
+            active()
             if (Build.VERSION.SDK_INT >= 29) {
                 check(resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) == 1)
                 check(resolver.query(uri, arrayOf(MediaStore.Images.Media.IS_PENDING), null, null, null)?.use {
                     it.moveToFirst() && it.getInt(0) == 0
                 } == true)
             }
-            check(resolver.openInputStream(uri)?.use { it.read() != -1 } == true)
+            val actual = java.security.MessageDigest.getInstance("SHA-256")
+            var readCount = 0L
+            resolver.openInputStream(uri)?.use { input ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    active()
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    actual.update(buf, 0, n)
+                    readCount += n
+                }
+            } ?: error("cannot read published image")
+            check(readCount == count && actual.digest().contentEquals(expected)) { "published image differs from written content" }
+            active()
             ContentUris.parseId(uri)
         } catch (e: Exception) {
-            runCatching { resolver.delete(uri, null, null) } // only the new file
+            // Only the new item is eligible for rollback; never delete the source.
+            val cleaned = runCatching { resolver.delete(uri, null, null) == 1 }.getOrDefault(false)
+            if (!cleaned) {
+                if (e is CancellationException) throw CancellationException("Stopped; new image cleanup could not be confirmed", e)
+                error("New image creation failed; cleanup could not be confirmed")
+            }
             if (e is CancellationException) throw e
             null
         }
