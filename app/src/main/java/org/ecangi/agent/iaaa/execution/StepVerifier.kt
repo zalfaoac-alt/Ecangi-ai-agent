@@ -64,6 +64,8 @@ object StepVerifier {
                 else -> Verdict(Status.EXECUTED, "ran without an error; no stored entry id")
             }
             "photos_move" -> photoMove(json, arguments)
+            "photos_copy", "photos_trash", "photos_restore" -> photoBatch(tool, json, arguments)
+            "photos_edit" -> photoEdit(json, arguments)
             "create_document" -> org.ecangi.agent.iaaa.documents.DocumentProof.verdict(json, arguments?.opt("format") as? String)
             else -> when {
                 json?.optBoolean("ok", true) == false || json?.has("error") == true -> Verdict(false, json!!.optString("error").ifBlank { "the tool said it failed" })
@@ -120,6 +122,63 @@ object StepVerifier {
         }
     }
 
+    private fun photoBatch(tool: String, json: JSONObject?, arguments: JSONObject?): Verdict {
+        fun unknown() = Verdict(Status.UNCONFIRMED, "Photo readback is missing or does not match the requested items")
+        val receipt = json ?: return unknown()
+        if (receipt.has("error") || receipt.opt("ok") == false) return Verdict(false, "Photo operation refused or failed")
+        val items = receipt.optJSONArray("items") ?: return unknown()
+        val count = receipt.optInt("requested", -1)
+        if (count <= 0 || count != items.length()) return unknown()
+        val ids = mutableSetOf<Long>()
+        val created = mutableSetOf<Long>()
+        var verified = 0
+        for (i in 0 until count) {
+            val item = items.optJSONObject(i) ?: return unknown()
+            val id = (item.opt("id") as? Number)?.toLong()?.takeIf { it > 0 } ?: return unknown()
+            if (!ids.add(id)) return unknown()
+            when (item.optString("status")) {
+                "VERIFIED" -> {
+                    if (tool == "photos_copy") {
+                        val newId = (item.opt("new_id") as? Number)?.toLong()?.takeIf { it > 0 } ?: return unknown()
+                        if (!created.add(newId)) return unknown()
+                    }
+                    verified++
+                }
+                "UNCHANGED", "UNCONFIRMED" -> Unit
+                else -> return unknown()
+            }
+        }
+        if (created.any { it in ids }) return unknown()
+        val field = when (tool) { "photos_copy" -> "copied"; "photos_trash" -> "trashed"; else -> "restored" }
+        if (receipt.optInt(field, -1) != verified) return unknown()
+        if (arguments != null) {
+            val requested = runCatching { org.ecangi.agent.iaaa.photos.PhotoTools.ids(arguments) }.getOrNull()
+                ?: return unknown()
+            if (requested.toSet() != ids) return unknown()
+            if (tool == "photos_copy" &&
+                org.ecangi.agent.iaaa.photos.PhotoLogic.safeAlbum(arguments.optString("album")) != receipt.opt("album"))
+                return unknown()
+        }
+        return when {
+            verified == count && arguments != null -> ok("All requested photo items read back")
+            verified == count -> Verdict(Status.EXECUTED, "Photo readback reported; original request not independently matched")
+            verified > 0 -> Verdict(Status.PARTIAL, "Only $verified of $count photo items confirmed")
+            else -> unknown()
+        }
+    }
+
+    private fun photoEdit(json: JSONObject?, arguments: JSONObject?): Verdict {
+        if (json?.has("error") == true) return Verdict(false, "Photo edit failed")
+        if (json == null || json.opt("readback") != true || json.optLong("new_id") <= 0 ||
+            json.optLong("source_id") <= 0 || json.optLong("source_id") == json.optLong("new_id"))
+            return Verdict(Status.UNCONFIRMED, "Edited copy readback not established")
+        if (arguments != null && arguments.optLong("id") != json.optLong("source_id"))
+            return Verdict(Status.UNCONFIRMED, "Edited copy does not match the requested source")
+        if (json.optBoolean("resolution_reduced_for_memory"))
+            return Verdict(Status.PARTIAL, "Edited copy saved; memory budget reduced resolution")
+        return Verdict(Status.EXECUTED, "Edited copy read back; requested transformations need visual verification")
+    }
+
     private fun ok(why: String) = Verdict(true, why)
 
     /** "N of M" when the tool says it did fewer items than it was asked to do. */
@@ -132,10 +191,6 @@ object StepVerifier {
     /** Tools whose own output carries the record they created or changed (the proof). */
     private fun proves(tool: String, j: JSONObject?): Boolean = j != null && when (tool) {
         "project_update" -> j.optBoolean("saved") || j.optString("project").isNotBlank() && j.optBoolean("ok")
-        "photos_copy" -> j.optInt("copied") > 0
-        "photos_edit" -> j.optLong("new_id") > 0
-        "photos_trash" -> j.optInt("trashed") > 0
-        "photos_restore" -> j.optInt("restored") > 0
         else -> false
     }
 
