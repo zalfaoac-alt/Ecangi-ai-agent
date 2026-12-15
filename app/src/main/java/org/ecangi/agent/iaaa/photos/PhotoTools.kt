@@ -64,7 +64,7 @@ class PhotoTools(private val context: Context) {
     }
 
     private fun known(ids: List<Long>, trashed: Boolean = false): List<Long> {
-        val have = lib.all(20_000, trashed).map { it.id }.toSet()
+        val have = lib.all(trashed = trashed).map { it.id }.toSet()
         return ids.filter { it in have }.also { require(it.isNotEmpty()) { "none of these photo ids exist (use photos_find)" } }
     }
 
@@ -80,18 +80,21 @@ class PhotoTools(private val context: Context) {
     val all: List<NativeTool> = listOf(
         tool("photos_find", "Find the owner's photos: by name/album text, album, date range (YYYY-MM-DD), screenshots only/none, size in MB, or in the trash. Newest first.",
             """{"type":"object","properties":{"text":{"type":"string"},"album":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"screenshots":{"type":"boolean"},"min_mb":{"type":"number"},"max_mb":{"type":"number"},"trashed":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
-            val f = filter(a); val found = lib.all(20_000, f.trashed).filter { PhotoLogic.matches(it, f) }
+            val f = filter(a); val found = lib.all(trashed = f.trashed, active = activeCheck()).filter { PhotoLogic.matches(it, f) }
+            val shown = found.take(a.optInt("limit", 50).coerceIn(1, 200))
             JSONObject().put("total", found.size).put("total_mb", found.sumOf { it.size } / 1_048_576)
-                .put("photos", JSONArray().apply { found.take(a.optInt("limit", 50).coerceIn(1, 200)).forEach { put(row(it)) } }).toString()
+                .put("shown", shown.size).put("more_results", shown.size < found.size)
+                .put("photos", JSONArray().apply { shown.forEach { put(row(it)) } }).toString()
         },
         tool("photos_albums", "List the owner's photo albums with how many photos and how much space each takes.", """{"type":"object","properties":{}}""") { _ ->
-            JSONObject().put("albums", JSONArray().apply { lib.all(20_000).groupBy { it.album.ifBlank { "(no album)" } }.entries.sortedByDescending { it.value.size }
+            JSONObject().put("albums", JSONArray().apply { lib.all(active = activeCheck()).groupBy { it.album.ifBlank { "(no album)" } }.entries.sortedByDescending { it.value.size }
                 .forEach { (n, ps) -> put(JSONObject().put("album", n).put("count", ps.size).put("mb", ps.sumOf { it.size } / 1_048_576)) } }).toString()
         },
         tool("photos_duplicates", "Find duplicate photos: identical files (SHA-256) and, if similar=true, look-alikes (same picture resized or re-saved). " +
             "Returns groups with the copy suggested to keep. Never deletes: the owner decides (photos_trash).",
             """{"type":"object","properties":{"album":{"type":"string"},"similar":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
-            val photos = lib.all(a.optInt("limit", 800).coerceIn(10, 3000)).filter { a.optString("album").isBlank() || it.album.equals(a.optString("album"), true) }
+            val candidates = lib.all(active = activeCheck()).filter { a.optString("album").isBlank() || it.album.equals(a.optString("album"), true) }
+            val photos = candidates.take(a.optInt("limit", 800).coerceIn(10, 3000))
             val similar = a.optBoolean("similar", true)
             val until = System.currentTimeMillis() + 3 * 60_000L   // at most 3 minutes; Stop ends it at once
             val hashed = mutableListOf<PhotoLogic.Hashed>()
@@ -101,7 +104,8 @@ class PhotoTools(private val context: Context) {
                 lib.sha256(p.id)?.let { hashed += PhotoLogic.Hashed(p, it, if (similar) lib.grey9x8(p.id)?.let(PhotoLogic::dHash) else null) }
             }
             val groups = PhotoLogic.groups(hashed, similar)
-            JSONObject().put("checked", hashed.size).put("of", photos.size).put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
+            JSONObject().put("checked", hashed.size).put("of", candidates.size)
+                .put("selected_for_scan", photos.size).put("complete_scan", hashed.size == candidates.size).put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
                 put(JSONObject().put("keep", keep.photo.id).put("exact", g.map { it.sha }.distinct().size == 1)
                     .put("photos", JSONArray().apply { g.forEach { put(row(it.photo)) } })) } })
                 .put("extra_copies", groups.sumOf { it.size - 1 }).put("note", "Nothing was deleted. Show the owner, and trash only what he chooses.").toString()
@@ -117,7 +121,7 @@ class PhotoTools(private val context: Context) {
         tool("photos_copy", "Copy photos into an album (new files; the originals stay where they are).",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->
             val album = PhotoLogic.safeAlbum(a.optString("album")) ?: return@tool err("INVALID_ARGUMENT", "album name needed")
-            val byId = lib.all(20_000).associateBy { it.id }
+            val byId = lib.all(active = activeCheck()).associateBy { it.id }
             val asked = known(ids(a, 200))
             val active = activeCheck()
             val made = asked.count { id ->
@@ -144,7 +148,7 @@ class PhotoTools(private val context: Context) {
             val id = known(listOf(a.getLong("id"))).single(); val plan = PhotoEdit.parse(a)
             val active = activeCheck()
             var output: PhotoEdit.Output? = null
-            val name = (lib.all(20_000).firstOrNull { it.id == id }?.name ?: "photo").substringBeforeLast('.') + "-edit." + PhotoEdit.extension(plan)
+            val name = (lib.all(active = activeCheck()).firstOrNull { it.id == id }?.name ?: "photo").substringBeforeLast('.') + "-edit." + PhotoEdit.extension(plan)
             val made = lib.create(name, "Eagle edits", PhotoEdit.mime(plan)) { output = PhotoEdit.apply({ lib.open(id) }, plan, it, active) } ?: return@tool err("FAILED", "could not save the edited copy")
             JSONObject().put("new_id", made).put("name", name).put("album", "Eagle edits").put("original", "unchanged")
                 .put("pixels", output?.let { "${it.width}x${it.height}" })
@@ -159,7 +163,7 @@ class PhotoTools(private val context: Context) {
             val consent = kotlin.coroutines.coroutineContext[PhotoVisionApproval]
                 ?: return@tool err("PERMISSION_DENIED", "Opening these photos for Gemini requires a foreground approval.")
             val ids = ids(a, 4)
-            val metadata = lib.all(20_000).associateBy { it.id }
+            val metadata = lib.all(active = activeCheck()).associateBy { it.id }
             val photos = ids.map { id ->
                 val source = metadata[id] ?: return@tool err("UNAVAILABLE", "A selected photo is no longer available.")
                 val image = lib.bytesForVision(id) ?: return@tool err("UNAVAILABLE", "A selected photo could not be read within the size limit.")
