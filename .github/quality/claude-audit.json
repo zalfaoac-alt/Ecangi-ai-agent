@@ -1,14 +1,14 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "6292c7edcc0b31df8cd7a85ad07a68b8526e57e9",
-  "date": "2026-12-15",
+  "reviewed_head_sha": "1b317279ee986d0e2b53e097743bc632c6f1f1a8",
+  "date": "2026-12-16",
   "reviewer": "Claude (independent auditor for the Eagle owner)",
   "evidence": {
     "RAT-01": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoicePolicy.kt:18",
-    "RAT-02": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceSession.kt:85",
+    "RAT-02": "app/src/main/java/org/ecangi/agent/GroqKeyStore.kt:53",
     "RAT-03": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceSocket.kt:27",
     "RAT-04": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceEntry.kt:47",
-    "RAT-05": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceChooser.kt:11"
+    "RAT-05": "app/src/main/java/org/ecangi/agent/cleanv2/live/LiveVoiceController.kt:70"
   },
-  "notes": "Conditional pre-CI approval for Gemini Live. Code presence of all 17 named tests and the cited anchors verified; test execution NOT verified. This record authorizes exactly one Minimal Core run; the run is the verification. Not accepted until that run passes. Idle 120s behavior, mono channel, voice quality and live Gemini remain unverified."
+  "notes": "Repair commit 1b317279 restores GroqKeyStore.read() and adds readSecureOnly(); brace balance 27/27 and minimal diff verified. Full JUnit/Kover run pending this single CI run; approval is conditional on that run passing. Idle 120s, mono output, voice quality and live Gemini remain unverified."
 }
