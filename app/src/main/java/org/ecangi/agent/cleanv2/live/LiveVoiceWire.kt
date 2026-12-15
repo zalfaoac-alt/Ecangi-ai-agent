@@ -74,10 +74,13 @@ internal object LiveVoiceWire {
             val id = call?.takeIf { it.optString("name") == TOOL }?.opt("id") as? String
             id?.takeIf { it.isNotBlank() }
         }
+        // A turn marker is not terminal while the server can still emit a tool request.
+        val completed = content?.optBoolean("turnComplete") == true &&
+            content.optString("interactionStatus") != "IN_PROGRESS"
         return Update(msg.optJSONObject("setupComplete") != null, msg.optJSONObject("goAway") != null,
             resume?.takeIf { it.optBoolean("resumable") }?.optString("newHandle")?.takeIf(String::isNotBlank),
             resume != null, content?.optJSONObject("inputTranscription")?.optString("text"),
-            content?.optBoolean("turnComplete") == true, content?.optBoolean("interrupted") == true,
+            completed, content?.optBoolean("interrupted") == true,
             TOOL in names, names.any { it != TOOL }, msg.has("toolCallCancellation"),
             audio, error?.let {
                 LiveVoicePolicy.status(it.optInt("code"), it.optString("reason"))

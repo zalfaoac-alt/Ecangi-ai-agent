@@ -168,4 +168,27 @@ class LiveVoiceSessionTest {
         assertTrue(link.closed)
     }
 
+    @Test fun inProgressTurnDoesNotPlayBeforeTheFollowingToolRequest() = runTest {
+        val link = Link()
+        val media = Media()
+        val run = async {
+            LiveVoiceSession({ link }, media, { testScheduler.currentTime }, { false }, {})
+                .run(LiveVoice.Sulafat)
+        }
+        link.event(LiveSocketEvent.Open)
+        link.message("""{"setupComplete":{}}""")
+        link.message("""{"serverContent":{"inputTranscription":{"text":"Check my calendar"}}}""")
+        link.message("""{
+          "serverContent":{"turnComplete":true,"interactionStatus":"IN_PROGRESS",
+            "modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AgE="}}]}}
+        }""")
+        runCurrent()
+        assertEquals(0, media.played)
+        link.message("""{"toolCall":{"functionCalls":[{"name":"ask_eagle","id":"calendar-fixture"}]}}""")
+        link.message("""{"serverContent":{"turnComplete":true,"interactionStatus":"IDLE"}}""")
+        val draft = run.await() as LiveVoiceSession.End.Draft
+        assertEquals("Check my calendar", draft.request.ownerWords)
+        assertEquals(0, media.played)
+    }
+
 }
