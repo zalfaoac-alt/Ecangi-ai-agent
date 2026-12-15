@@ -5,7 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import org.ecangi.agent.cleanv2.FilePickerHelper
 import java.io.File
 import java.io.InputStream
 import java.net.URLConnection
@@ -13,7 +13,6 @@ import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.json.JSONObject
 
 /** The approved snapshot, not a later version of the selected phone file, is uploaded. */
@@ -74,7 +73,8 @@ internal class GmailAttachmentFiles(
                 throw GmailAttachmentFailure("ATTACHMENT_DOCUMENT_READ_FAILED")
             val extracted = result.opt("text") as? String ?: throw GmailAttachmentFailure("ATTACHMENT_DOCUMENT_READ_FAILED")
             val coverage = result.optJSONObject("coverage")
-            if (extracted.isBlank()) throw GmailAttachmentFailure("ATTACHMENT_TEXT_UNAVAILABLE")
+            if (extracted.isBlank()) throw GmailAttachmentFailure(if ((coverage?.optJSONArray("unread_pages")?.length() ?: 0) > 0)
+                "ATTACHMENT_PDF_UNREAD_PAGES" else "ATTACHMENT_TEXT_UNAVAILABLE")
             val limit = 12_000
             JSONObject().put("filename", request.filename).put("untrusted_text", extracted.take(limit))
                 .put("text_truncated", extracted.length > limit || coverage?.optBoolean("text_truncated") == true)
@@ -87,8 +87,8 @@ internal class GmailAttachmentFiles(
             val app = context.applicationContext
             return GmailAttachmentFiles(File(app.filesDir, "documents"), File(app.filesDir, "agent_outputs"),
                 app.cacheDir, { dir, filename ->
-                    PDFBoxResourceLoader.init(app)
-                    ReadDocumentNativeTool(dir).execute(JSONObject().put("filename", filename))
+                    // Do not pass selectedAttachment: Gmail approval cannot authorize Gemini OCR.
+                    FilePickerHelper.documentTool(app, baseDir = dir).execute(JSONObject().put("filename", filename))
                 }, { name, mime, bytes, active -> saveDownload(app, name, mime, bytes, active) })
         }
 
