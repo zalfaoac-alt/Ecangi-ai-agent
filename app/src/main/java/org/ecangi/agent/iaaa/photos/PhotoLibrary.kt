@@ -98,23 +98,25 @@ class PhotoLibrary(private val context: Context) {
     }
 
     /** SHA-256 read in small pieces (a 20 MB photo never sits whole in memory). */
-    fun sha256(id: Long, active: () -> Unit = {}): String? = try {
-        val md = java.security.MessageDigest.getInstance("SHA-256")
-        val buf = ByteArray(64 * 1024)
-        resolver.openInputStream(uri(id))?.use { input ->
-            while (true) {
-                active()
-                val n = input.read(buf)
-                if (n < 0) break
-                md.update(buf, 0, n)
-            }
-        } ?: return null
-        active()
-        md.digest().joinToString("") { "%02x".format(it) }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
+    fun sha256(id: Long, active: () -> Unit = {}): String? {
+        return try {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            val buf = ByteArray(64 * 1024)
+            resolver.openInputStream(uri(id))?.use { input ->
+                while (true) {
+                    active()
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    md.update(buf, 0, n)
+                }
+            } ?: return null
+            active()
+            md.digest().joinToString("") { "%02x".format(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
     internal fun open(id: Long): java.io.InputStream =
