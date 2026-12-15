@@ -13,7 +13,7 @@ internal object GmailAttachmentProjection {
             val part = pending.removeFirst()
             val name = (part.opt("filename") as? String)?.map {
                 if (it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt()) ' ' else it
-            }?.joinToString("")?.trim()?.take(255)
+            }?.joinToString("")?.trim()?.take(DISPLAY_NAME_MAX_CHARS)
             val size = (part.optJSONObject("body")?.opt("size") as? Number)?.toLong()?.takeIf { it >= 0 }
             if (!name.isNullOrBlank() && size != null)
                 result.put(JSONObject().put("filename", name).put("size", size))
@@ -23,3 +23,5 @@ internal object GmailAttachmentProjection {
         return result
     }
 }
+
+private const val DISPLAY_NAME_MAX_CHARS = 255

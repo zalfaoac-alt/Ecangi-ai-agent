@@ -28,7 +28,7 @@ internal class GmailAttachmentRequest(val operation: String, val messageId: Stri
         var matched: JSONObject? = null
         var visited = 0
         while (pending.isNotEmpty()) {
-            if (++visited > 10_000) attachmentFail("ATTACHMENT_METADATA_UNAVAILABLE")
+            if (++visited > MAX_METADATA_PARTS) attachmentFail("ATTACHMENT_METADATA_UNAVAILABLE")
             val part = pending.removeFirst()
             if (part.opt("filename") == filename) {
                 if (matched != null) attachmentFail("ATTACHMENT_AMBIGUOUS")
@@ -44,7 +44,7 @@ internal class GmailAttachmentRequest(val operation: String, val messageId: Stri
             ?.toInt() ?: attachmentFail("ATTACHMENT_SIZE_UNSUPPORTED")
         val mime = (part.opt("mimeType") as? String)?.takeIf(::safeMime) ?: "application/octet-stream"
         val remoteId = (body.opt("attachmentId") as? String)?.takeIf {
-            it.length in 1..4096 && it.all { c -> c.isLetterOrDigit() || c in "-_=" }
+            it.length in 1..MAX_ID_CHARS && it.all { c -> c.isLetterOrDigit() || c in "-_=" }
         }
         if (remoteId != null) return Part(filename, mime, size, remoteId, null)
         val inline = body.opt("data") as? String ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE")
@@ -56,11 +56,11 @@ internal class GmailAttachmentRequest(val operation: String, val messageId: Stri
         const val READ = "read"
         const val SAVE = "save"
         const val MAX_BYTES = 20 * 1024 * 1024
-        fun safeName(value: String): Boolean = value.length in 1..128 && value == value.trim() &&
+        fun safeName(value: String): Boolean = value.length in 1..MAX_NAME_CHARS && value == value.trim() &&
             value != "." && !value.contains("..") && value.none {
                 it == '/' || it == '\\' || it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt()
             }
-        fun safeMime(value: String): Boolean = value.length <= 120 &&
+        fun safeMime(value: String): Boolean = value.length <= MAX_MIME_CHARS &&
             value.matches(Regex("[A-Za-z0-9.+_-]+/[A-Za-z0-9.+_-]+"))
         fun parse(args: JSONObject): GmailAttachmentRequest? {
             if (args.keys().asSequence().toSet() != setOf("operation", "message_id", "filename")) return null
@@ -72,7 +72,7 @@ internal class GmailAttachmentRequest(val operation: String, val messageId: Stri
             return GmailAttachmentRequest(operation, id, filename)
         }
         fun decode(encoded: String, size: Int): ByteArray {
-            if (size !in 0..MAX_BYTES || encoded.length.toLong() > ((size.toLong() + 2) / 3) * 4)
+            if (size !in 0..MAX_BYTES || encoded.length.toLong() > ((size.toLong() + BASE64_PAD) / BASE64_GROUP_BYTES) * BASE64_GROUP_CHARS)
                 attachmentFail("ATTACHMENT_SIZE_MISMATCH")
             val bytes = try { Base64.getUrlDecoder().decode(encoded) }
                 catch (_: IllegalArgumentException) { attachmentFail("ATTACHMENT_DATA_INVALID") }
@@ -89,3 +89,11 @@ internal class GmailAttachmentFailure(val code: String) : Exception(code)
 
 /** One place that raises an attachment failure, so call sites stay free of throw statements. */
 internal fun attachmentFail(code: String): Nothing = throw GmailAttachmentFailure(code)
+
+private const val MAX_METADATA_PARTS = 10000
+private const val MAX_ID_CHARS = 4096
+private const val MAX_NAME_CHARS = 128
+private const val MAX_MIME_CHARS = 120
+private const val BASE64_PAD = 2
+private const val BASE64_GROUP_BYTES = 3
+private const val BASE64_GROUP_CHARS = 4

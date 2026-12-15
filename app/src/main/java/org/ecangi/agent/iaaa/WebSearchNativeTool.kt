@@ -136,7 +136,7 @@ class WebSearchNativeTool(
                 val url = row.optString("url")
                 if (!url.startsWith("https://") || url.length > 1000) continue
                 hits.put(JSONObject().put("title", row.optString("title").take(250)).put("url", url)
-                    .put("snippet", row.optString("content").replace(Regex("\\s+"), " ").trim().take(500)))
+                    .put("snippet", row.optString("content").replace(Regex("\\s+"), " ").trim().take(SEARCH_SNIPPET_CHARS)))
             }
             return hits
         }
@@ -187,3 +187,5 @@ class WebSearchNativeTool(
             .put("note",
                 if (hits.length() == 0) note else note + " " + org.ecangi.agent.iaaa.cite.SourceTier.NOTE).toString()
 }
+
+private const val SEARCH_SNIPPET_CHARS = 500

@@ -51,7 +51,7 @@ internal object GmailIntentExecution {
     private fun id(value: Any?): String? = (value as? String)?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,64}")) }
 
     private fun listed(context: List<Pair<String, String>>): List<JSONObject?> {
-        val row = context.takeLast(10).lastOrNull { it.first == "assistant" && it.second.startsWith(HISTORY) }
+        val row = context.takeLast(HISTORY_LOOKBACK).lastOrNull { it.first == "assistant" && it.second.startsWith(HISTORY) }
         val values = parse(row?.second?.removePrefix(HISTORY).orEmpty())?.optJSONArray(GmailReadSummary.LISTED)
             ?: return emptyList()
         return (0 until values.length()).map { i -> values.optJSONObject(i)?.takeIf { it.opt("n") == i + 1 } }
@@ -81,10 +81,10 @@ internal object GmailIntentExecution {
         }
         if (kind != "list" && kind != "search") return null
         if (args.keys().asSequence().any { it !in setOf("kind", "query", "max_results") }) return null
-        val limit = if (args.has("max_results")) args.opt("max_results") as? Int ?: return null else 10
-        if (limit !in 1..20) return null
+        val limit = if (args.has("max_results")) args.opt("max_results") as? Int ?: return null else DEFAULT_LIST_SIZE
+        if (limit !in 1..MAX_LIST_SIZE) return null
         val query = args.opt("query") as? String
-        if (kind == "search" && (query.isNullOrBlank() || query.length > 300 ||
+        if (kind == "search" && (query.isNullOrBlank() || query.length > MAX_QUERY_CHARS ||
             query.any { it.isISOControl() })) return null
         if (kind == "list" && args.has("query")) return null
         val native = JSONObject().put("max_results", limit)
@@ -281,3 +281,8 @@ internal object GmailIntentExecution {
         else -> en
     }
 }
+
+private const val HISTORY_LOOKBACK = 10
+private const val DEFAULT_LIST_SIZE = 10
+private const val MAX_LIST_SIZE = 20
+private const val MAX_QUERY_CHARS = 300

@@ -106,7 +106,7 @@ internal object GmailReadSummary {
         val raw = header(row, "Reply-To") ?: (row.opt("sender") as? String) ?: (row.opt("from") as? String)
             ?: header(row, "From") ?: return null
         val value = if ('<' in raw && raw.endsWith(">")) raw.substringAfterLast('<').dropLast(1) else raw
-        return value.trim().takeIf { it.length <= 320 && it.matches(Regex("""[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+""")) }
+        return value.trim().takeIf { it.length <= MAX_ADDRESS_CHARS && it.matches(Regex("""[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+""")) }
     }
 
     private fun threadId(row: JSONObject): String? =
@@ -122,7 +122,7 @@ internal object GmailReadSummary {
             val row = rows.optJSONObject(i) ?: continue
             val projected = compactMessage(row)
             val length = projected.toString().length
-            if (chars + length + 1 > 15_000) break
+            if (chars + length + 1 > MAX_SUMMARY_CHARS) break
             entries.put(projected); chars += length + 1
         }
         return JSONObject().put("thread_id", threadId(data) ?: (data.opt("id") as? String)
@@ -213,7 +213,7 @@ internal object GmailReadSummary {
             l("لم تُعرض بعض الرسائل.", "Certains messages ne sont pas affichés.", "Some messages are not shown.")
         // Owner's phone, Dec 12 2026: ten unread shown with no sign that more exist. A short list he asked for stays
         // quiet.
-        else if (data.optBoolean("more") && projected.length() >= 10) lines +=
+        else if (data.optBoolean("more") && projected.length() >= FULL_PAGE_SIZE) lines +=
             l("وهناك رسائل أخرى مطابقة؛ اطلب المزيد إن أردت.",
                 "D’autres messages correspondent ; demandez la suite si besoin.",
                 "More messages match; ask for more if you want them.")
@@ -237,3 +237,7 @@ internal object GmailReadSummary {
             round)
     }
 }
+
+private const val MAX_ADDRESS_CHARS = 320
+private const val MAX_SUMMARY_CHARS = 15000
+private const val FULL_PAGE_SIZE = 10

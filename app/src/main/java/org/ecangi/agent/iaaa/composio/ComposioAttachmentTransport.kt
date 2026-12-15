@@ -11,10 +11,10 @@ import org.json.JSONObject
 /** Storage links come only from the reviewed provider response. No API key, redirects or model-supplied URL. */
 internal object ComposioAttachmentTransport {
     fun signedStorageUrl(value: String): HttpUrl {
-        val url = value.takeIf { it.length <= 8192 }?.toHttpUrlOrNull()
+        val url = value.takeIf { it.length <= STORAGE_URL_MAX_CHARS }?.toHttpUrlOrNull()
             ?: attachmentFail("ATTACHMENT_STORAGE_URL_INVALID")
         val s3 = Regex("(?i)(?:[a-z0-9.-]+\\.)?s3(?:[.-][a-z0-9-]+)*\\.amazonaws\\.com")
-        if (!url.isHttps || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty() ||
+        if (!url.isHttps || url.port != HTTPS_PORT || url.username.isNotEmpty() || url.password.isNotEmpty() ||
             !s3.matches(url.host) || url.queryParameter("X-Amz-Signature").isNullOrBlank() ||
             url.queryParameter("X-Amz-Credential").isNullOrBlank())
             attachmentFail("ATTACHMENT_STORAGE_URL_INVALID")
@@ -42,7 +42,7 @@ internal object ComposioAttachmentTransport {
 
     fun stage(http: OkHttpClient, response: JSONObject, file: GmailAttachmentFiles.Snapshot): JSONObject {
         val key = (response.opt("key") as? String)?.takeIf {
-            it.length in 1..2048 && it.none(Char::isISOControl) && !it.contains("://")
+            it.length in 1..UPLOAD_KEY_MAX_CHARS && it.none(Char::isISOControl) && !it.contains("://")
         } ?: attachmentFail("ATTACHMENT_UPLOAD_REFERENCE_INVALID")
         val rawUrl = (response.opt("new_presigned_url") as? String) ?: (response.opt("newPresignedUrl") as? String)
             ?: attachmentFail("ATTACHMENT_UPLOAD_URL_UNAVAILABLE")
@@ -82,3 +82,7 @@ internal object ComposioAttachmentTransport {
         }
     }
 }
+
+private const val STORAGE_URL_MAX_CHARS = 8192
+private const val HTTPS_PORT = 443
+private const val UPLOAD_KEY_MAX_CHARS = 2048

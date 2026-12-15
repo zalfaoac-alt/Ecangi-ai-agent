@@ -26,9 +26,9 @@ internal object GmailWriteIntent {
         val expected = if (call.name == SEND) setOf("recipient_email", "subject", "body")
             else setOf("recipient_email", "thread_id",
                 "message_body") + if (args.has("attachment_filename")) setOf("attachment_filename") else emptySet()
-        if (args.keys().asSequence().toSet() != expected || args.toString().length > 8_000) return null
+        if (args.keys().asSequence().toSet() != expected || args.toString().length > MAX_REQUEST_CHARS) return null
         val email = args.opt("recipient_email") as? String ?: return null
-        if (email.length > 320 || !address.matches(email) || email.any { it.isISOControl() }) return null
+        if (email.length > MAX_EMAIL_CHARS || !address.matches(email) || email.any { it.isISOControl() }) return null
         val body = args.opt(if (call.name == SEND) "body" else "message_body") as? String ?: return null
         if (body.isBlank() || body.any { it.isISOControl() && it !in listOf('\n', '\t') }) return null
         if (call.name == SEND) {
@@ -49,3 +49,6 @@ internal object GmailWriteIntent {
             JSONObject().put("tool_slug", slug).put("arguments", args).toString())
     }
 }
+
+private const val MAX_REQUEST_CHARS = 8000
+private const val MAX_EMAIL_CHARS = 320

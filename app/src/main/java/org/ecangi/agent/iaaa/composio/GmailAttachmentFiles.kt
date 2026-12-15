@@ -77,7 +77,7 @@ internal class GmailAttachmentFiles(
             val coverage = result.optJSONObject("coverage")
             if (extracted.isBlank()) attachmentFail(if ((coverage?.optJSONArray("unread_pages")?.length() ?: 0) > 0)
                 "ATTACHMENT_PDF_UNREAD_PAGES" else "ATTACHMENT_TEXT_UNAVAILABLE")
-            val limit = 12_000
+            val limit = READ_TEXT_LIMIT_CHARS
             JSONObject().put("filename", request.filename).put("untrusted_text", extracted.take(limit))
                 .put("text_truncated", extracted.length > limit || coverage?.optBoolean("text_truncated") == true)
                 .put("coverage", coverage)
@@ -96,7 +96,7 @@ internal class GmailAttachmentFiles(
 
         internal fun bounded(input: InputStream, limit: Int): ByteArray {
             val output = java.io.ByteArrayOutputStream()
-            val buffer = ByteArray(16_384)
+            val buffer = ByteArray(COPY_BUFFER_BYTES)
             var remaining = limit
             while (true) {
                 if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException()
@@ -110,12 +110,12 @@ internal class GmailAttachmentFiles(
         }
 
         private fun digest(bytes: ByteArray, algorithm: String): String =
-            MessageDigest.getInstance(algorithm).digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+            MessageDigest.getInstance(algorithm).digest(bytes).joinToString("") { "%02x".format(it.toInt() and BYTE_MASK) }
 
-        @android.annotation.TargetApi(29)
+        @android.annotation.TargetApi(Build.VERSION_CODES.Q)
         private fun saveDownload(context: Context, name: String, mime: String, bytes: ByteArray,
             active: () -> Unit): String {
-            if (Build.VERSION.SDK_INT < 29) attachmentFail("ATTACHMENT_DOWNLOADS_UNAVAILABLE")
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) attachmentFail("ATTACHMENT_DOWNLOADS_UNAVAILABLE")
             val resolver = context.contentResolver
             active()
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
@@ -146,3 +146,7 @@ internal class GmailAttachmentFiles(
         }
     }
 }
+
+private const val READ_TEXT_LIMIT_CHARS = 12000
+private const val COPY_BUFFER_BYTES = 16384
+private const val BYTE_MASK = 0xff
