@@ -25,6 +25,13 @@ class PhotoLibrary(private val context: Context) {
         /** Pure: where an album lives on the phone (the name was made safe by PhotoLogic.safeAlbum). */
         fun albumPath(album: String) = "Pictures/$album/"
 
+        internal fun classifyTrash(before: Boolean?, after: Boolean?, desired: Boolean): TrashStatus = when {
+            before == null || after == null -> TrashStatus.UNCONFIRMED
+            after == desired -> TrashStatus.VERIFIED
+            after == before -> TrashStatus.UNCHANGED
+            else -> TrashStatus.UNCONFIRMED
+        }
+
         internal fun classifyAccess(sdk: Int, full: Boolean, selected: Boolean): Access = when {
             full -> Access.FULL
             sdk >= 34 && selected -> Access.SELECTED
@@ -197,7 +204,7 @@ class PhotoLibrary(private val context: Context) {
             // Only the new item is eligible for rollback; never delete the source.
             val cleaned = runCatching { resolver.delete(uri, null, null) == 1 }.getOrDefault(false)
             if (!cleaned) {
-                if (e is CancellationException) throw CancellationException("Stopped; new image cleanup could not be confirmed", e)
+                if (e is CancellationException) throw CancellationException("Stopped; new image cleanup could not be confirmed").apply { initCause(e) }
                 error("New image creation failed; cleanup could not be confirmed")
             }
             if (e is CancellationException) throw e
@@ -218,8 +225,11 @@ class PhotoLibrary(private val context: Context) {
     }.getOrNull()
 
     /** A merged/external query identifies the concrete writable volume; ambiguous IDs never dispatch. */
-    private fun moveUri(id: Long): Uri? = runCatching {
-        resolver.query(uri(id), arrayOf(MediaStore.Images.Media.VOLUME_NAME), null, null, null)?.use { c ->
+    private fun moveUri(id: Long, includeTrash: Boolean = false): Uri? = runCatching {
+        val args = Bundle().apply {
+            if (includeTrash) putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+        }
+        resolver.query(uri(id), arrayOf(MediaStore.Images.Media.VOLUME_NAME), args, null)?.use { c ->
             if (!c.moveToFirst()) return@use null
             val volume = c.getString(0)
             if (volume.isNullOrBlank() || volume == MediaStore.VOLUME_EXTERNAL || c.moveToNext()) return@use null
@@ -258,12 +268,38 @@ class PhotoLibrary(private val context: Context) {
         return PhotoMoveReceipt.batch(results)
     }
 
-    /** To the trash (Android keeps it ~30 days) or back, only after the owner confirms on Android's dialog. */
-    suspend fun trash(ids: List<Long>, toTrash: Boolean): Boolean {
-        if (Build.VERSION.SDK_INT < 30) return false
-        val ok = PhotoConsent.ask(context, MediaStore.createTrashRequest(resolver, ids.map(::uri), toTrash).intentSender)
-        // Android does the change itself when he allows it: report what is really true on the phone, not only the answer.
-        if (!ok) return false
-        return all(20_000, trashed = toTrash).map { it.id }.toSet().containsAll(ids)
+    enum class TrashStatus { VERIFIED, UNCHANGED, UNCONFIRMED }
+    data class TrashItem(val id: Long, val status: TrashStatus)
+    data class TrashReceipt(val approved: Boolean, val items: List<TrashItem>)
+
+    private fun trashState(u: Uri): Boolean? = runCatching {
+        resolver.query(u, arrayOf(MediaStore.Images.Media.IS_TRASHED), Bundle().apply {
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+        }, null)?.use { c ->
+            if (!c.moveToFirst()) null else (c.getInt(0) == 1).takeIf { !c.moveToNext() }
+        }
+    }.getOrNull()
+
+    /** Android performs the change; approval alone is never a success receipt. */
+    suspend fun trash(ids: List<Long>, toTrash: Boolean): TrashReceipt {
+        if (Build.VERSION.SDK_INT < 30) return TrashReceipt(false, ids.map { TrashItem(it, TrashStatus.UNCONFIRMED) })
+        val ctx = currentCoroutineContext()
+        fun active() {
+            ctx.ensureActive()
+            if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by owner")
+        }
+        val uris = ids.map { active(); moveUri(it, includeTrash = true) }
+        val before = uris.map { active(); it?.let(::trashState) }
+        // A mixed or changed selection must not dispatch a subset.
+        if (uris.any { it == null } || before.any { it == null || it == toTrash })
+            return TrashReceipt(false, ids.map { TrashItem(it, TrashStatus.UNCONFIRMED) })
+        active()
+        val approved = PhotoConsent.ask(context, MediaStore.createTrashRequest(resolver, uris.filterNotNull(), toTrash).intentSender)
+        // The system may have changed a subset even when consent returned false. Read every exact URI.
+        val items = ids.mapIndexed { i, id ->
+            val after = uris[i]?.let(::trashState)
+            TrashItem(id, classifyTrash(before[i], after, toTrash))
+        }
+        return TrashReceipt(approved, items)
     }
 }
