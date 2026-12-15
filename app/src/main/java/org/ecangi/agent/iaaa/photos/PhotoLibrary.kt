@@ -24,6 +24,17 @@ class PhotoLibrary(private val context: Context) {
     companion object {
         /** Pure: where an album lives on the phone (the name was made safe by PhotoLogic.safeAlbum). */
         fun albumPath(album: String) = "Pictures/$album/"
+
+        internal fun transfer(input: java.io.InputStream, out: java.io.OutputStream, active: () -> Unit) {
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                active()
+                val count = input.read(buffer)
+                if (count < 0) break
+                out.write(buffer, 0, count)
+            }
+            active()
+        }
     }
     private val resolver = context.contentResolver
     private val collection: Uri = if (Build.VERSION.SDK_INT >= 29) MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
@@ -65,7 +76,12 @@ class PhotoLibrary(private val context: Context) {
         md.digest().joinToString("") { "%02x".format(it) }
     }.getOrNull()
 
-    fun bytes(id: Long): ByteArray? = runCatching { resolver.openInputStream(uri(id))?.use { it.readBytes() } }.getOrNull()
+    internal fun open(id: Long): java.io.InputStream =
+        resolver.openInputStream(uri(id)) ?: error("cannot read photo")
+
+    internal fun copyTo(id: Long, out: java.io.OutputStream, active: () -> Unit) {
+        open(id).use { input -> transfer(input, out, active) }
+    }
 
     /** Do not buffer unbounded private media before showing the owner an upload prompt. */
     internal suspend fun bytesForVision(id: Long): ByteArray? = try {
@@ -121,7 +137,11 @@ class PhotoLibrary(private val context: Context) {
             }
             check(resolver.openInputStream(uri)?.use { it.read() != -1 } == true)
             ContentUris.parseId(uri)
-        } catch (e: Exception) { resolver.delete(uri, null, null); null }   // only the half-written new file
+        } catch (e: Exception) {
+            runCatching { resolver.delete(uri, null, null) } // only the new file
+            if (e is CancellationException) throw e
+            null
+        }
     }
 
     /** Read one visible MediaStore item by its exact URI and check that its backing file opens. */
