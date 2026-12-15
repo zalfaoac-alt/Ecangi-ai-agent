@@ -28,22 +28,18 @@ internal class ComposioRun(val authorization: ToolAuthorization) : AbstractCorou
     companion object Key : CoroutineContext.Key<ComposioRun>
     private val dispatched = mutableSetOf<String>()
     private val links = mutableSetOf<String>()
-
     @Synchronized fun reserveLink(toolkit: String): Boolean =
         links.add(toolkit.lowercase(Locale.ROOT))
     var unresolved = false
         private set
-
     @Synchronized fun reserve(slug: String, args: JSONObject): Boolean =
         !unresolved && dispatched.add(slug + ":" + canonical(args))
 
     fun markUnresolved() { unresolved = true }
-
     private val found = linkedSetOf<String>()
     /** Tool slugs composio_search returned in this turn: offered back when the model names one that does not exist. */
     @Synchronized fun discovered(slugs: List<String>) { found += slugs.take(40) }
     @Synchronized fun discovered(): List<String> = found.toList().take(20)
-
     private fun canonical(x: Any?): String = when (x) {
         is JSONObject -> x.keys().asSequence().sorted().joinToString(",", "{", "}") { JSONObject.quote(it) + ":" + canonical(x.opt(it)) }
         is JSONArray -> (0 until x.length()).joinToString(",", "[", "]") { canonical(x.opt(it)) }
@@ -56,14 +52,15 @@ internal class ComposioExecutionTool(
     private val clientSource: () -> ComposioClient, private val root: File,
     private val previewLanguage: () -> String = { Locale.getDefault().language },
     private val spend: org.ecangi.agent.iaaa.spend.SpendMeter.Store? = null,
-    private val stopped: () -> Boolean = ScreenPolicy.stopped::get
+    private val stopped: () -> Boolean = ScreenPolicy.stopped::get,
+    private val attachmentFiles: GmailAttachmentFiles? = null
 ) : NativeTool {
     constructor(keys: ComposioKey, context: Context) : this(keys::client, context.noBackupFilesDir,
-        { context.resources.configuration.locales[0].language }, org.ecangi.agent.iaaa.spend.SpendMeter.Store(context))
+        { context.resources.configuration.locales[0].language }, org.ecangi.agent.iaaa.spend.SpendMeter.Store(context),
+        attachmentFiles = GmailAttachmentFiles.forApp(context))
     override val definition = ToolDefinition(NAME, "Run an external app tool for the present owner. " +
         "Use the discovered tool slug and exact arguments. Eagle handles account choice, charges and approval.",
         JSONObject("""{"type":"object","properties":{"tool_slug":{"type":"string"},"arguments":{"type":"object"}},"required":["tool_slug","arguments"],"additionalProperties":false}"""))
-
     override suspend fun execute(arguments: JSONObject): String {
         val ctx = coroutineContext
         val turn = ctx[ComposioRun] ?: return refused("PERMISSION_DENIED")
@@ -78,6 +75,19 @@ internal class ComposioExecutionTool(
             ?: return refused("INVALID_ARGUMENT")
         if (arguments.length() != 2 || slug.startsWith("COMPOSIO_", true)) return refused("INVALID_ARGUMENT")
         val args = JSONObject(argsText)
+        val download = if (slug == GmailAttachmentRequest.SLUG) GmailAttachmentRequest.parse(args)
+            ?: return refused("ATTACHMENT_SAFE_REQUEST_REQUIRED") else null
+        val source = args.opt("attachment_filename") as? String
+        if (args.has("attachment_filename") && (slug != GmailWriteIntent.REPLY_SLUG || source == null ||
+                GmailWriteIntent.map(org.ecangi.agent.iaaa.NativeToolCall("attachment", GmailWriteIntent.REPLY, argsText)) == null))
+            return refused("INVALID_ATTACHMENT_REPLY")
+        if (slug in setOf(GmailWriteIntent.REPLY_SLUG, GmailWriteIntent.SEND_SLUG) && args.has("attachment"))
+            return refused("ATTACHMENT_SAFE_REQUEST_REQUIRED")
+        if ((source != null || download != null) && (auditSession != null || attachmentFiles == null))
+            return refused("ATTACHMENT_UNAVAILABLE")
+        var snapshot: GmailAttachmentFiles.Snapshot? = null
+        var downloaded: ByteArray? = null
+        var downloadMime = "application/octet-stream"
         var dispatched = false
         var app: String? = null
         var audit: File? = null
@@ -88,6 +98,13 @@ internal class ComposioExecutionTool(
             app = review.toolkit
             if (review.tier == ComposioGate.Tier.HUMAN_ONLY) return refused("OWNER_MUST_COMPLETE")
             val strict = review.tier == ComposioGate.Tier.STRICT // Gmail writes are forced STRICT by catalog review.
+            if ((source != null || download != null) && (review.toolkit != "gmail" || !strict))
+                return refused("ATTACHMENT_REVIEW_UNSAFE")
+            if (source != null) {
+                if (!review.attachmentFields.containsAll(setOf("attachment", "thread_id", "recipient_email", "message_body")))
+                    return refused("ATTACHMENT_SCHEMA_UNAVAILABLE")
+                snapshot = runInterruptible(Dispatchers.IO) { checkNotNull(attachmentFiles).snapshot(source) }
+            }
             val accounts = review.accounts.map { it.id }
             val sole = accounts.singleOrNull()
             if (auditSession != null && (review.toolkit != "gmail" ||
@@ -99,11 +116,13 @@ internal class ComposioExecutionTool(
                 synchronized(GRANT_LOCK) { grants(root).opt(trustKey) == true }
             }
             val selected = if (sole != null && (review.tier == ComposioGate.Tier.READ_ONLY || remembered)) null
-            else approval.confirmConnector(review.toolkit, preview(review, args),
+            else approval.confirmConnector(review.toolkit, preview(review, args) +
+                (snapshot?.let { "\n\nApproved file snapshot; upload to Composio before send:\n" + it.preview().toString(2) } ?: "") +
+                (if (download?.operation == GmailAttachmentRequest.SAVE) "\n\nSave a new file to Downloads; never overwrite." else ""),
                 review.accounts.map { it.id to it.label }, strict, review.tier.canRemember)
                 ?: return refused("DENIED_OR_TIMED_OUT")
             val account = ComposioGate.chooseAccount(accounts, selected?.account) ?: return refused("ACCOUNT_REQUIRED")
-            runInterruptible(Dispatchers.IO) {
+            val response = runInterruptible(Dispatchers.IO) {
                 // Recheck the catalog, live owner key, chosen account and session after any wait for consent.
                 if (clientSource() !== client || (selected != null && client.review(slug) != review))
                     return@runInterruptible refused("REVIEW_CHANGED")
@@ -118,15 +137,38 @@ internal class ComposioExecutionTool(
                     entry = JSONObject().put("when_utc", java.time.Instant.now().toString()).put("ordered_by", "owner")
                         .put("app", review.toolkit).put("slug", slug).put("account", account)
                         .put("arguments_sha256", ComposioKey.scope(argsText)).put("result", "OUTCOME_UNKNOWN")
+                    snapshot?.let { entry?.put("attachment_sha256", it.sha256) }
                     SecureJson.write(checkNotNull(audit), checkNotNull(entry).toString())
                 }
                 ctx.ensureActive()
                 if (stopped()) return@runInterruptible refused("STOPPED")
+                val active = {
+                    ctx.ensureActive()
+                    if (stopped() || clientSource() !== client) throw CancellationException("Attachment scope stopped or changed")
+                }
+                val part = download?.let { ComposioAttachmentTransport.resolve(client, review, account, it, active) { charge ->
+                    charge?.let { c -> spend?.record(SpendMeter.COMPOSIO, java.time.Instant.now(), chargeMicros(c)) }
+                } }
+                downloaded = part?.inline
+                if (part != null) downloadMime = part.mime
+                val actualArgs = when {
+                    part != null && part.inline == null -> part.providerArguments(checkNotNull(download).messageId, review.attachmentFields)
+                    snapshot != null -> JSONObject(argsText).apply {
+                        remove("attachment_filename")
+                        active()
+                        put("attachment", client.stageReplyFile(checkNotNull(snapshot)))
+                        active()
+                        if (client.review(slug, allowSessionChanges = false) != review)
+                            throw GmailAttachmentFailure("ATTACHMENT_REVIEW_CHANGED")
+                    }
+                    else -> args
+                }
+                active()
                 val permit = paid?.beforeDispatch(SpendMeter.COMPOSIO)
                 var measured: Long? = null
-                val result = try {
+                val result = if (part?.inline != null) null else try {
                     dispatched = true
-                    client.execute(review, account, args, allowSessionChanges = auditSession == null, mayRetry = {
+                    client.execute(review, account, actualArgs, allowSessionChanges = auditSession == null, mayRetry = {
                         ctx.ensureActive(); !stopped() && clientSource() === client
                     }).also { measured = chargeMicros(it.charge) }
                 } catch (e: ComposioFailure) {
@@ -135,30 +177,45 @@ internal class ComposioExecutionTool(
                 } finally {
                     if (permit != null) paid.afterDispatch(permit, measured)
                 }
-                result.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO, java.time.Instant.now(),
+                result?.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO, java.time.Instant.now(),
                     org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""), c.optString("currency", ""))) }
                 val receipt = JSONObject().put("slug", slug).put("toolkit", review.toolkit)
-                    .put("success", true).put("result_type", result.resultType).put("instant_charge", result.charge)
-                    .put("read_only", review.tier == ComposioGate.Tier.READ_ONLY)
-                result.data?.let {
+                    .put("success", true).put("result_type", result?.resultType ?: "completed").put("instant_charge", result?.charge)
+                    .put("read_only", download?.operation == GmailAttachmentRequest.READ || review.tier == ComposioGate.Tier.READ_ONLY)
+                if (part != null) {
+                    active()
+                    if (downloaded == null) downloaded = client.downloadAttachment(result?.data, part)
+                    receipt.put("attachment_operation", download?.operation)
+                        .put("attachment_source", if (part.inline != null) "inline_message" else "provider_attachment")
+                } else result?.data?.let {
                     val data = (if (review.toolkit == "gmail")
                         GmailReadSummary.compact(slug, it) else null) ?: it
                     val limit = if (data === it) 6_000 else 18_000
                     if (data.toString().length <= limit) receipt.put("data", data)
                     else receipt.put("data_omitted", true)
                 }
-                if (auditSession == null) SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", result.resultType)
-                    .put("instant_charge", result.charge).toString())
-                if (selected?.remember == true && review.tier.canRemember && result.charge == null)
+                if (auditSession == null) SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result",
+                    if (part != null) "ATTACHMENT_FETCHED_LOCAL_PENDING" else result?.resultType ?: "OUTCOME_UNKNOWN")
+                    .put("instant_charge", result?.charge).toString())
+                if (selected?.remember == true && review.tier.canRemember && result?.charge == null)
                     runCatching { synchronized(GRANT_LOCK) {
                         SecureJson.write(grantsFile(root), grants(root).put(grantKey(client, slug, account), true).toString())
                     } }
                 receipt.toString()
             }
+            if (download == null || downloaded == null) response else {
+                val result = checkNotNull(attachmentFiles).complete(download, downloadMime, checkNotNull(downloaded), stopped)
+                if (audit != null) runInterruptible(Dispatchers.IO) {
+                    SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", "ATTACHMENT_LOCAL_COMPLETED").toString())
+                }
+                JSONObject(response).put("data", result).toString()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: SpendMeter.BudgetReached) {
             refused("BUDGET_REACHED")
+        } catch (e: GmailAttachmentFailure) {
+            JSONObject(refused(e.code)).put("slug", slug).put("toolkit", app).put("result_type", "failed").toString()
         } catch (e: ComposioFailure) {
             val status = e.outcome ?: if (dispatched && e.code in setOf(ComposioError.NETWORK, ComposioError.PROVIDER))
                 "OUTCOME_UNKNOWN" else "blocked"
@@ -179,13 +236,14 @@ internal class ComposioExecutionTool(
         } catch (_: Exception) {
             if (dispatched) turn.markUnresolved()
             JSONObject(refused("PROVIDER")).put("result_type", if (dispatched) "OUTCOME_UNKNOWN" else "blocked").toString()
+        } finally {
+            snapshot?.bytes?.fill(0)
+            downloaded?.fill(0)
         }
     }
-
     private fun chargeMicros(charge: JSONObject?): Long? = charge?.let {
         SpendMeter.reportedMicros(it.optString("amount"), it.optString("currency"))
     }
-
     private fun preview(review: ComposioClient.Reviewed, args: JSONObject): String {
         val arabic = previewLanguage() == "ar"
         fun localized(ar: String, en: String) = if (arabic) ar else en
@@ -216,7 +274,6 @@ internal class ComposioExecutionTool(
             fields.takeIf { it.isNotEmpty() }?.let { localized("التفاصيل:", "Details:") + "\n" + it }
         ).filterNotNull().joinToString("\n\n")
     }
-
     companion object {
         const val NAME = "composio_execute"
         private val GRANT_LOCK = Any()

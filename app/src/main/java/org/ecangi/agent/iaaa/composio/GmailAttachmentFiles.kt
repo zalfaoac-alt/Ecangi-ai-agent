@@ -34,7 +34,7 @@ internal class GmailAttachmentFiles(
     fun snapshot(source: String): Snapshot {
         val prefix = source.substringBeforeLast('/', "")
         val leaf = source.substringAfterLast('/')
-        if (!GmailAttachmentRequest.safeName(leaf) || prefix !in setOf("", "created", "agent_outputs"))
+        if (source.startsWith('/') || !GmailAttachmentRequest.safeName(leaf) || prefix !in setOf("", "created", "agent_outputs"))
             throw GmailAttachmentFailure("ATTACHMENT_FILE_PATH_INVALID")
         val parent = when (prefix) { "created" -> File(documents, "created"); "agent_outputs" -> outputs; else -> documents }
         val expected = parent.absoluteFile

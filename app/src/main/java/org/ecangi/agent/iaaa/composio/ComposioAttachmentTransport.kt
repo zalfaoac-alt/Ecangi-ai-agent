@@ -21,6 +21,25 @@ internal object ComposioAttachmentTransport {
         return url
     }
 
+    /** The auxiliary message read stays in the approved account and session, with no paid or mutation downgrade. */
+    fun resolve(client: ComposioClient, review: ComposioClient.Reviewed, account: String,
+                request: GmailAttachmentRequest, active: () -> Unit, charge: (JSONObject?) -> Unit): GmailAttachmentRequest.Part {
+        active()
+        val read = client.review(GmailReadSummary.MESSAGE_SLUG, allowSessionChanges = false)
+        if (read.toolkit != "gmail" || read.session != review.session || read.tier != ComposioGate.Tier.READ_ONLY ||
+            read.showsChargeWarning || read.accounts.none { it.id == account })
+            throw GmailAttachmentFailure("ATTACHMENT_MESSAGE_REVIEW_UNSAFE")
+        active()
+        val result = try {
+            client.execute(read, account, JSONObject().put("message_id", request.messageId).put("format", "full"),
+                allowSessionChanges = false).also { charge(it.charge) }
+        } catch (e: ComposioFailure) {
+            charge(e.charge)
+            throw GmailAttachmentFailure("ATTACHMENT_MESSAGE_FETCH_FAILED")
+        }
+        return request.select(result.data ?: throw GmailAttachmentFailure("ATTACHMENT_METADATA_UNAVAILABLE"))
+    }
+
     fun stage(http: OkHttpClient, response: JSONObject, file: GmailAttachmentFiles.Snapshot): JSONObject {
         val key = (response.opt("key") as? String)?.takeIf {
             it.length in 1..2048 && it.none(Char::isISOControl) && !it.contains("://")
