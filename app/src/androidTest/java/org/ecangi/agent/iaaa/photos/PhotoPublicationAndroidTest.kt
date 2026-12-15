@@ -39,8 +39,7 @@ class PhotoPublicationAndroidTest {
                 PhotoEdit.apply({ lib.open(original) }, PhotoEdit.Plan(rotate = 90, format = "png"), it)
             })
             ids += edited
-            val decoded = lib.open(edited).use { android.graphics.BitmapFactory.decodeStream(it) }
-            assertNotNull(decoded)
+            val decoded = requireNotNull(lib.open(edited).use { android.graphics.BitmapFactory.decodeStream(it) })
             try {
                 assertEquals(64, decoded.width)
                 assertEquals(128, decoded.height)
