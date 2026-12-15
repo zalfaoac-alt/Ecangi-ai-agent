@@ -80,6 +80,10 @@ internal object GmailIntentFinish {
         val verdict = record.actionVerdict?.status
         val unknown = parse(record.output)?.opt("result_type") == "OUTCOME_UNKNOWN"
         val text = when {
+            errorCode(parse(record.output)) in NOT_SENT -> local(end.question,
+                "لم يُرسل شيء: لم تتم الموافقة أو تغيّر الطلب.",
+                "Rien n’a été envoyé : non approuvé ou demande modifiée.",
+                "Nothing was sent: not approved, or the request changed.")
             verdict == StepVerifier.Status.UNCONFIRMED || unknown -> local(end.question,
                 "نتيجة الإرسال غير محسومة. تحقّق قبل أي إعادة محاولة.",
                 "Résultat d’envoi incertain. Vérifiez avant toute nouvelle tentative.",
@@ -135,3 +139,5 @@ internal object GmailIntentFinish {
         if (end.envelope) JSONObject().put("mode", "chat").put("answer", text).put("citations", JSONArray())
             .put("claimed_actions", JSONArray()).toString() else text, end.records.toList(), round)
 }
+
+private val NOT_SENT = setOf("DENIED_OR_TIMED_OUT", "REVIEW_CHANGED", "STOPPED_OR_REPEAT", "STOPPED")

@@ -18,6 +18,16 @@ class GmailPrivacyAndDuplicateTest {
         assertTrue(GmailPrivacyMask.mask("Votre code : 7788").contains("[code hidden]"))
     }
 
+    @Test fun spacedCodesTrailingCodesAndSubjectsAreHidden() {
+        assertFalse(GmailPrivacyMask.mask("code: 123 456").contains("456"))
+        assertFalse(GmailPrivacyMask.mask("482913 is your verification code").contains("482913"))
+        assertFalse(GmailPrivacyMask.mask("رمز 123-456").contains("123"))
+        assertEquals("Order 1234 shipping soon", GmailPrivacyMask.mask("Order 1234 shipping soon"))
+        val row = org.json.JSONObject().put("subject", "Your code is 654321").put("id", "abcdef12")
+        val shown = GmailReadSummary.compactMessage(row).getString("subject")
+        assertFalse(shown.contains("654321"))
+    }
+
     @Test fun anIdenticalWriteWithinFifteenMinutesIsFlaggedOnce() {
         GmailDuplicateGuard.clear()
         val now = 1_000_000_000L

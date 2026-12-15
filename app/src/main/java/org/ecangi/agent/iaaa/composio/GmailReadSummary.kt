@@ -63,7 +63,7 @@ internal object GmailReadSummary {
             (0 until it.length()).any { i -> it.opt(i) == "UNREAD" }
         }
         val id = ((row.opt("messageId") as? String) ?: (row.opt("message_id") as? String) ?: (row.opt("id") as? String))?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }
-        return Fields(clean(name, 80), clean(subject, 180), time, unread, id)
+        return Fields(clean(name, 80), clean(GmailPrivacyMask.mask(subject), 180), time, unread, id)
     }
 
     /** Drop raw bodies/tokens before the receipt size check, so a long email cannot hide its headers. */

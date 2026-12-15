@@ -184,6 +184,9 @@ class GmailIntentBranchesTest {
         assertTrue(unknown.text.contains("Send outcome unknown"))
         val plain = ending(ToolExecutionRecord("w2", ComposioExecutionTool.NAME, true, """{"success":true}"""))!!
         assertTrue(plain.text.contains("Gmail did not confirm sending."))
+        val denied = ending(ToolExecutionRecord("w5", ComposioExecutionTool.NAME, false,
+            """{"success":false,"error":{"code":"DENIED_OR_TIMED_OUT"}}"""))!!
+        assertTrue(denied.text.contains("Nothing was sent"))
         val wrapped = ending(ToolExecutionRecord("w3", ComposioExecutionTool.NAME, false, "{}"), envelope = true)!!
         assertEquals("chat", JSONObject(wrapped.text).getString("mode"))
         assertNull(GmailIntentFinish.finishWrite(NativeToolCall("p2", "gmail_list", "{}"),
