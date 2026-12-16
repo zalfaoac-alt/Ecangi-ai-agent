@@ -11,7 +11,7 @@ import java.util.UUID
  * Nothing is ever lost: a changed fact keeps every earlier wording with its date, and the owner's delete
  * only moves a fact to the trash, from where it can be restored. PROFILE facts are read with every message.
  */
-class FactStore(private val file: File) {
+class FactStore(private val file: File, private val backend: FactBackend? = null) {
     enum class Kind { PROFILE, FACT }
     /**
      * Lifecycle of a fact. CONFIRMED = the owner said it (or corrected it); PROVISIONAL = inferred (optional model
@@ -165,6 +165,7 @@ class FactStore(private val file: File) {
     private fun load(): List<Fact> = facts ?: run {
         var read = emptyList<Fact>()
         try {
+            if (backend != null) read = backend.readAll() else
             SecureJson.read(file) { text ->
                 val t = text.trim()
                 // v2 file: {"version":2,"facts":[…]}; v1: a plain array (migrated on the next write).
@@ -176,7 +177,7 @@ class FactStore(private val file: File) {
             }
         } catch (e: SecureJson.Damaged) {
             // Nothing is overwritten (SecureJson refuses), nothing is cached: the next read tries again.
-            if (damaged == null) runCatching { file.copyTo(File(file.path + ".damaged-" + System.currentTimeMillis()), overwrite = true) }
+            if (damaged == null && backend == null) runCatching { file.copyTo(File(file.path + ".damaged-" + System.currentTimeMillis()), overwrite = true) }
             damaged = file.name
             return emptyList()
         }
@@ -187,19 +188,38 @@ class FactStore(private val file: File) {
     /** Only publish staged facts after the encrypted file is committed. A failed write leaves the last
      * committed in-session view intact, even when the file cannot be re-read until the key returns. */
     private fun save(staged: List<Fact>): Boolean {
-        if (facts == null) return false  // initial read failed; do not overwrite unreadable data
+        val before = facts ?: return false  // initial read failed; do not overwrite unreadable data
+        return if (backend != null) commitRows(backend, before, staged) else saveFile(staged)
+    }
+
+    private fun saveFile(staged: List<Fact>): Boolean {
         val payload = JSONArray().apply { staged.forEach { put(encode(it)) } }
-        try {
-            SecureJson.write(file, JSONObject().put("version", SCHEMA).put("facts", payload).toString())
-        } catch (_: SecureJson.Damaged) {
-            return false
-        } catch (_: IOException) {
-            return false
-        } catch (_: SecurityException) {
-            return false
-        }
-        facts = staged
-        return true
+        val ok = attempt { SecureJson.write(file, JSONObject().put("version", SCHEMA).put("facts", payload).toString()) }
+        if (ok) facts = staged
+        return ok
+    }
+
+    private fun attempt(write: () -> Unit): Boolean = try {
+        write()
+        true
+    } catch (_: SecureJson.Damaged) {
+        false
+    } catch (_: IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+
+    /** Row storage: only the facts that changed (or are new, or are gone) are written, in one atomic step. */
+    private fun commitRows(rows: FactBackend, before: List<Fact>, staged: List<Fact>): Boolean {
+        val old = HashMap<String, Fact>(before.size * 2)
+        before.forEach { old[it.id] = it }
+        val upserts = staged.filter { old[it.id] != it }
+        val kept = staged.mapTo(HashSet()) { it.id }
+        val removed = before.map { it.id }.filter { it !in kept }
+        val ok = (upserts.isEmpty() && removed.isEmpty()) || attempt { rows.write(upserts, removed) }
+        if (ok) facts = staged
+        return ok
     }
 
     /** Checks that the store has a readable snapshot; each write checks the key and file independently. */

@@ -11,6 +11,8 @@ interface SqlPort {
     fun exec(sql: String, args: Array<Any?>)
     fun query(sql: String, args: Array<String>): List<List<Any?>>
     fun <T> transaction(block: () -> T): T
+    /** Rows one at a time, for results too large to hold as a list. */
+    fun stream(sql: String, args: Array<String>, each: (List<Any?>) -> Unit) = query(sql, args).forEach(each)
 }
 
 /** The archive's statements, over any [SqlPort]. */
@@ -52,17 +54,20 @@ class SqlArchive(private val sql: SqlPort) : ArchiveIndex {
 }
 
 /** The phone's database, as a [SqlPort]. */
-private class CipherPort(private val db: SQLiteDatabase) : SqlPort {
+internal class CipherPort(private val db: SQLiteDatabase) : SqlPort {
     override fun exec(sql: String, args: Array<Any?>) = db.execSQL(sql, args)
 
-    override fun query(sql: String, args: Array<String>): List<List<Any?>> = db.rawQuery(sql, args).use { c ->
-        val out = ArrayList<List<Any?>>()
-        while (c.moveToNext()) {
-            out += List(c.columnCount) { i ->
-                if (c.getType(i) == Cursor.FIELD_TYPE_INTEGER) c.getLong(i) else c.getString(i)
+    override fun query(sql: String, args: Array<String>): List<List<Any?>> =
+        ArrayList<List<Any?>>().also { out -> stream(sql, args) { out += it } }
+
+    override fun stream(sql: String, args: Array<String>, each: (List<Any?>) -> Unit) {
+        db.rawQuery(sql, args).use { c ->
+            while (c.moveToNext()) {
+                each(List(c.columnCount) { i ->
+                    if (c.getType(i) == Cursor.FIELD_TYPE_INTEGER) c.getLong(i) else c.getString(i)
+                })
             }
         }
-        out
     }
 
     override fun <T> transaction(block: () -> T): T {

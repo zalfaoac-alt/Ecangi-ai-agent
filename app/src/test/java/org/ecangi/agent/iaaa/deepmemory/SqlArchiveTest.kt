@@ -37,7 +37,9 @@ class SqlArchiveTest {
         assertEquals(1, fts.size)
         assertEquals(42L, fts[0].second[0])
         assertEquals("quasar budget", fts[0].second[1])
-        assertTrue(port.executed.any { it.first.startsWith("INSERT OR REPLACE INTO marks") && it.second == listOf("s", 7L) })
+        assertTrue(port.executed.any {
+            it.first.startsWith("INSERT OR REPLACE INTO marks") && it.second == listOf("s", 7L)
+        })
     }
 
     @Test fun anInsertWithNoResultRowIndexesNothing() {

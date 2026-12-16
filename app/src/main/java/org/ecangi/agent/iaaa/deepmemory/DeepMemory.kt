@@ -75,7 +75,15 @@ object DeepMemory {
     var enabled: () -> Boolean = { ModelProviderFactory.modelOverride == null }
 
     @Synchronized fun facts(context: Context): FactStore = File(context.filesDir, "deepmemory/facts.json").also { DeviceKey.init(context) }.let { f ->
-        stores.getOrPut(f.path) { FactStore(f) }
+        stores.getOrPut(f.path) {
+            val old = FactStore(f)
+            // The old single file is read only for the one-time import; a damaged file stops the import.
+            val backend = FactDatabase.backend(context) {
+                if (!old.healthy()) throw SecureJson.Damaged("the old facts file is not readable; nothing was moved")
+                old.all(includeTrashed = true)
+            }
+            if (backend == null) old else FactStore(f, backend)
+        }
     }
     private val summaryStores = HashMap<String, SessionSummaries>()
 
