@@ -13,6 +13,9 @@ test_scope=()
 if [ "${GITHUB_REF_NAME:-}" = "phase-health-report-dot" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning-2" ]; then
   test_scope+=("-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.HealthReportAcceptanceTest")
 fi
+if [ "${GITHUB_REF_NAME:-}" = "memory-completion" ]; then
+  test_scope+=("-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.FactScaleDeviceTest")
+fi
 stop_log=$(mktemp)
 export EAGLE_TEST_API="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 adb logcat -v threadtime > "$stop_log" &
@@ -28,6 +31,7 @@ rm -f "$stop_log"
 mkdir -p emulator-evidence/screenshots
 adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots emulator-evidence/screenshots/ || true
 adb logcat -d > emulator-evidence/logcat.txt || true
+grep FACTSCALE emulator-evidence/logcat.txt > emulator-evidence/fact-scale.txt || true
 find emulator-evidence/screenshots -type f -name '*.png' -print | sort > emulator-evidence/screenshots-list.txt
 if [ -s emulator-evidence/screenshots-list.txt ]; then
   (cd emulator-evidence/screenshots && zip -r ../screenshots-all.zip .)
