@@ -48,6 +48,7 @@ internal class LiveVoiceAudit(directory: File?, private val elapsed: () -> Long)
             LiveError.QUOTA -> "RATE_LIMIT"
             LiveError.STOPPED -> "STOPPED"
             LiveError.MEDIA, LiveError.CONFIG, LiveError.MODEL -> "UNAVAILABLE"
+            LiveError.OWNER_WORDS_UNAVAILABLE -> "UNAVAILABLE"
             LiveError.PROVIDER -> "PROVIDER"
         }
     }

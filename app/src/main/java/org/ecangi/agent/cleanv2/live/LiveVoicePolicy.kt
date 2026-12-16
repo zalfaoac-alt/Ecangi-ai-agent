@@ -9,7 +9,7 @@ internal enum class LiveEngine(val id: String) {
         else -> ANDROID_TTS
     }
 }
-internal enum class LiveError { AUTH, MODEL, NETWORK, CONFIG, QUOTA, PROVIDER, MEDIA, IDLE, STOPPED }
+internal enum class LiveError { AUTH, MODEL, NETWORK, CONFIG, QUOTA, PROVIDER, MEDIA, IDLE, STOPPED, OWNER_WORDS_UNAVAILABLE }
 internal object LiveVoicePolicy {
     const val INPUT_HZ = 16_000
     const val OUTPUT_HZ = 24_000

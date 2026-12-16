@@ -53,6 +53,7 @@ internal fun startOwnerVoice(
     live.start(voice, privateChat) { result ->
         when (result) {
             LiveVoiceSession.End.Idle -> notice(context.getString(R.string.gemini_live_idle))
+            LiveVoiceSession.End.OwnerWordsUnavailable -> notice(context.getString(R.string.gemini_live_words_unavailable))
             is LiveVoiceSession.End.Draft -> draft(result.request)
             is LiveVoiceSession.End.Fallback -> {
                 notice(context.getString(R.string.gemini_live_fallback, result.reason.name))

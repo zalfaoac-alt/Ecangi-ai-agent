@@ -11,4 +11,5 @@
     <string name="gemini_live_result_unconfirmed">النتيجة غير مؤكدة. راجع المحادثة قبل إعادة المحاولة.</string>
     <string name="gemini_live_result_incomplete">لم يكتمل تنفيذ إجراء واحد على الأقل. التفاصيل في المحادثة.</string>
     <string name="gemini_live_result_verified">إيصالات إيغل تؤكد التنفيذ. التفاصيل في المحادثة.</string>
+    <string name="gemini_live_words_unavailable">تعذّر ربط كلامك بهذا الطلب. لم يُنفّذ شيء. ابدأ من جديد وكرّر طلبك.</string>
 </resources>

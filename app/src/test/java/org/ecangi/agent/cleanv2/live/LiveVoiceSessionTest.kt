@@ -235,4 +235,23 @@ class LiveVoiceSessionTest {
         runCurrent()
     }
 
+    @Test fun requestWithoutOwnerWordsEndsWithoutSpeakingOrBorrowingTheNextTranscript() = runTest {
+        val link = Link()
+        val media = Media()
+        val run = async {
+            LiveVoiceSession({ link }, media, { testScheduler.currentTime }, { false }, {})
+                .run(LiveVoice.Sulafat)
+        }
+        link.event(LiveSocketEvent.Open)
+        link.message("""{"setupComplete":{}}""")
+        link.message("""{"toolCall":{"functionCalls":[{"name":"ask_eagle","id":"f1","args":{"question":"Send it"}}]}}""")
+        link.message("""{"serverContent":{"turnComplete":true,"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AgE="}}]}}}""")
+        link.message("""{"serverContent":{"inputTranscription":{"text":"A different owner turn"}}}""")
+        runCurrent()
+        assertTrue("An unbound request must end with an explicit result", run.isCompleted)
+        assertEquals(LiveVoiceSession.End.OwnerWordsUnavailable, run.await())
+        assertEquals(0, media.played)
+        assertTrue(link.closed)
+    }
+
 }

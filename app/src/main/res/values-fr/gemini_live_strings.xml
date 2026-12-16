@@ -11,4 +11,5 @@
     <string name="gemini_live_result_unconfirmed">Le résultat reste incertain. Consultez la conversation avant de réessayer.</string>
     <string name="gemini_live_result_incomplete">Au moins une action est incomplète. Consultez la conversation.</string>
     <string name="gemini_live_result_verified">Eagle a vérifié les résultats des actions. Les détails sont dans la conversation.</string>
+    <string name="gemini_live_words_unavailable">Vos paroles n’ont pas pu être associées à cette demande. Rien n’a été exécuté. Relancez la conversation et répétez votre demande.</string>
 </resources>

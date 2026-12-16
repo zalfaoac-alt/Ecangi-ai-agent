@@ -11,4 +11,5 @@
     <string name="gemini_live_result_unconfirmed">The result is unconfirmed. Check the chat before retrying.</string>
     <string name="gemini_live_result_incomplete">At least one action did not complete. See the chat for details.</string>
     <string name="gemini_live_result_verified">Eagle verified the action results. See the chat for details.</string>
+    <string name="gemini_live_words_unavailable">Your words could not be matched to this request. Nothing ran. Please start again and repeat your request.</string>
 </resources>

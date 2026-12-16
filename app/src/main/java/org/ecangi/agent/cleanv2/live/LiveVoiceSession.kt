@@ -31,11 +31,12 @@ internal class LiveVoiceSession(
         data class Fallback(val reason: LiveError) : End
         data class Draft(val request: EagleLiveBridge.Draft) : End
         data object Idle : End
+        data object OwnerWordsUnavailable : End
     }
     private sealed interface Result {
         data class Failed(val error: LiveError) : Result
         data class Resume(val handle: String) : Result
-        data class HandOff(val draft: EagleLiveBridge.Draft) : Result
+        data class HandOff(val draft: EagleLiveBridge.Draft?) : Result
     }
 
     private class AudioTransportFailure : IOException()
@@ -72,7 +73,7 @@ internal class LiveVoiceSession(
                 Result.Failed(LiveError.MEDIA)
             }
             when (result) {
-                is Result.HandOff -> return End.Draft(result.draft)
+                is Result.HandOff -> return result.draft?.let { End.Draft(it) } ?: End.OwnerWordsUnavailable
                 is Result.Resume -> if (!resumed) {
                     resumed = true
                     handle = result.handle
@@ -189,6 +190,8 @@ internal class LiveVoiceSession(
                             pcm.write(chunk)
                         }
                         if (u.turnComplete) {
+                            // Later transcription is not attributable to this completed tool request.
+                            if (handoff && !invalidAudio) return@coroutineScope Result.HandOff(null)
                             playback?.cancelAndJoin()
                             if (!invalidAudio && !handoff && pcm.size() != 0 && !muted()) {
                                 val audio = pcm.toByteArray()

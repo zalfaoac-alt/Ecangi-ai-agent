@@ -127,6 +127,7 @@ internal class LiveVoiceController(
                 try { audit.finish(when (val end = result) {
                     null -> LiveError.STOPPED
                     LiveVoiceSession.End.Idle -> LiveError.IDLE
+                    LiveVoiceSession.End.OwnerWordsUnavailable -> LiveError.OWNER_WORDS_UNAVAILABLE
                     is LiveVoiceSession.End.Fallback -> end.reason
                     is LiveVoiceSession.End.Draft -> null
                 }) } finally { job = null }
