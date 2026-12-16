@@ -130,8 +130,12 @@ class RowFactBackend(private val table: FactTable, private val legacy: () -> Lis
     @Volatile override var damaged: String? = null
         private set
 
+    /** A malformed authoritative row must not turn into an absent fact or permit a later write. */
+    @Volatile private var malformedRow = false
+
     /** Runs [step] on the table after the one-time import; an unreadable table is reported, never emptied. */
     private fun <T> rows(step: () -> T): T = try {
+        if (malformedRow) throw SecureJson.Damaged("facts database contains an unreadable row")
         if (!table.migrated()) table.write(legacy().map(FactRow::of), emptyList(), markMigrated = true)
         step().also { damaged = null }
     } catch (e: SecureJson.Damaged) {
@@ -139,13 +143,18 @@ class RowFactBackend(private val table: FactTable, private val legacy: () -> Lis
         throw e
     }
 
-    private fun decoded(body: String) = runCatching { FactStore.decode(JSONObject(body)) }.getOrNull()
+    private fun decoded(body: String): FactStore.Fact = try {
+        FactStore.decode(JSONObject(body))
+    } catch (_: Exception) {
+        malformedRow = true
+        throw SecureJson.Damaged("facts database contains an unreadable row")
+    }
 
     override fun healthy(): Boolean = runCatching { rows { true } }.getOrDefault(false)
-    override fun matching(by: FactIndex, value: String) = rows { table.bodies(by, value).mapNotNull(::decoded) }
+    override fun matching(by: FactIndex, value: String) = rows { table.bodies(by, value).map(::decoded) }
     override fun count() = rows { table.count() }
-    override fun search(match: String, limit: Int) = rows { table.search(match, limit).mapNotNull(::decoded) }
-    override fun scan(each: (FactStore.Fact) -> Unit) = rows { table.forEachBody { body -> decoded(body)?.let(each) } }
+    override fun search(match: String, limit: Int) = rows { table.search(match, limit).map(::decoded) }
+    override fun scan(each: (FactStore.Fact) -> Unit) = rows { table.forEachBody { body -> each(decoded(body)) } }
 
     override fun write(upserts: List<FactStore.Fact>, removed: List<String>) =
         rows { table.write(upserts.map(FactRow::of), removed, markMigrated = false) }
