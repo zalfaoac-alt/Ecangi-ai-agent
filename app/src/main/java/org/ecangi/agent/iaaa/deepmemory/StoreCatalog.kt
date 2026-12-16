@@ -56,6 +56,8 @@ object StoreCatalog {
         Entry("memory-restore-baseline.enc", Class.EXCLUDED, "digests of what was here before a restore (sealed); removed when it is committed"),
         Entry("ignacio_basic_prefs", Class.EXCLUDED, "legacy preferences"),
         Entry("ignacio_minimal_chat", Class.EXCLUDED, "legacy chat; cleared on reset"),
+        Entry("eagle_archive.db", Class.EXCLUDED, "encrypted search index of past conversations; derived, rebuilt from the chats"),
+        Entry("archive.key", Class.SECRET, "passphrase of the archive index, sealed under the device key"),
         Entry("groq-key.enc", Class.SECRET, "model API key"),
         Entry("eagle_key_v1.created", Class.SECRET, "device key marker"),
         Entry("deepmemory", Class.SECRET, "backup key and salt, backup folder grant, cloud opt-in (re-consent)"),

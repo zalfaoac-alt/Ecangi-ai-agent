@@ -99,7 +99,8 @@ class ArchiveSearchTest {
             override fun count(): Long = 0
             override fun docFrequency(words: List<String>): Map<String, Long> = error("closed")
         }
-        val sessions = listOf(chat("live", "quasar budget meeting" to 10L))
+        val filler = chat("fill", *(1..30).map { "filler$it text" to (100L + it * 10) }.toTypedArray())
+        val sessions = listOf(chat("live", "quasar budget meeting" to 10L), filler)
         val viaScan = DeepMemory.pastConversations(sessions, "quasar budget", emptyList())
         assertEquals(viaScan, DeepMemory.pastConversations(sessions, "quasar budget", emptyList(), broken))
         assertTrue(viaScan.isNotEmpty())
