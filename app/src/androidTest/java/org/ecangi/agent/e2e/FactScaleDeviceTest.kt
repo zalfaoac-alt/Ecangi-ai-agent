@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import javax.crypto.KeyGenerator
 import org.ecangi.agent.iaaa.deepmemory.FactDatabase
+import org.ecangi.agent.iaaa.deepmemory.FactIndex
 import org.ecangi.agent.iaaa.deepmemory.FactRow
 import org.ecangi.agent.iaaa.deepmemory.FactStore
 import org.ecangi.agent.iaaa.deepmemory.RowFactBackend
@@ -59,6 +60,16 @@ class FactScaleDeviceTest {
         timed("get by id") { assertEquals("fact 777 about topic777 word1 item777", store.get("id-777")!!.text) }
         val added = timed("add one fact") { store.add("owns a quasar telescope", FactStore.Kind.FACT) }!!
         timed("add the same words again (found, not added)") { assertEquals(added.id, store.add("Owns a quasar telescope", FactStore.Kind.FACT)!!.id) }
+        val backend = RowFactBackend(FlaggedDone(table)) { emptyList() }
+        timed("step: slotted") { backend.matching(FactIndex.SLOTTED, "") }
+        timed("step: same subject (empty slot)") { backend.matching(FactIndex.SLOT, "") }
+        timed("step: doubts of one fact") { backend.matching(FactIndex.DOUBTS, "id-1") }
+        timed("step: search") { backend.search("\"quasar\" OR \"telescope\"", 200) }
+        timed("step: by id") { backend.byId("") }
+        FactIndex.values().forEach { index ->
+            val plan = port.query("EXPLAIN QUERY PLAN SELECT body FROM facts WHERE ${index.where} ORDER BY seq", arrayOf("x"))
+            say("plan ${index.name}: " + plan.joinToString(" | ") { it.last().toString() })
+        }
         timed("question working set") {
             val seen = store.working("quasar telescope").map { it.text }
             assertTrue("owns a quasar telescope" in seen)
