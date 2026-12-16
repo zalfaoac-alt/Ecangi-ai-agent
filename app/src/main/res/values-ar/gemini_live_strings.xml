@@ -7,4 +7,8 @@
     <string name="gemini_live_idle">أُغلق Gemini Live بسبب الخمول.</string>
     <string name="gemini_live_fallback">توقّف Gemini Live ‏(%1$s). وضع الصوت على الهاتف جاهز؛ أعد طلبك.</string>
     <string name="gemini_live_answered_by">مصدر الصوت: %1$s</string>
+    <string name="gemini_live_result_no_receipt">لا يوجد في هذا الطلب إيصال يثبت تنفيذ إجراء. راجع المحادثة.</string>
+    <string name="gemini_live_result_unconfirmed">النتيجة غير مؤكدة. راجع المحادثة قبل إعادة المحاولة.</string>
+    <string name="gemini_live_result_incomplete">لم يكتمل تنفيذ إجراء واحد على الأقل. التفاصيل في المحادثة.</string>
+    <string name="gemini_live_result_verified">إيصالات إيغل تؤكد التنفيذ. التفاصيل في المحادثة.</string>
 </resources>

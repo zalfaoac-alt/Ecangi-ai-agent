@@ -7,4 +7,8 @@
     <string name="gemini_live_idle">Gemini Live closed after inactivity.</string>
     <string name="gemini_live_fallback">Gemini Live stopped (%1$s). The phone voice mode is ready; please repeat your request.</string>
     <string name="gemini_live_answered_by">Spoke via: %1$s</string>
+    <string name="gemini_live_result_no_receipt">No receipt confirms an action for this request. See the chat.</string>
+    <string name="gemini_live_result_unconfirmed">The result is unconfirmed. Check the chat before retrying.</string>
+    <string name="gemini_live_result_incomplete">At least one action did not complete. See the chat for details.</string>
+    <string name="gemini_live_result_verified">Eagle verified the action results. See the chat for details.</string>
 </resources>

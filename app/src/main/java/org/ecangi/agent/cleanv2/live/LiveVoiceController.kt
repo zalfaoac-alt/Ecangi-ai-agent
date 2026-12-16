@@ -15,6 +15,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.TtsManager
 import org.ecangi.agent.cleanv2.FloatingMicOwnership
 import org.ecangi.agent.cleanv2.StopController
 import org.ecangi.agent.cleanv2.VoiceOutputMute
@@ -39,16 +41,58 @@ internal class LiveVoiceController(
     private val mute = VoiceOutputMute.forApp(context)
     private val micOwner = Any()
     private var job: Job? = null
+    internal val resultBinding = LiveVoiceResultBinding()
+    internal var foreground = false
+    private var cancelReadout: (() -> Unit)? = null
 
     fun stop() {
+        resultBinding.invalidate()
+        stopInput()
+    }
+
+    fun stopInput() {
+        endReadout()
         choosing = false
         pendingVoice = null
         permissionPending = false
         job?.cancel()
     }
 
+    private fun endReadout() {
+        val stop = cancelReadout
+        cancelReadout = null
+        stopController.remove("gemini-live-readout")
+        stop?.invoke()
+    }
+
+    fun readReviewedResult(
+        ticket: LiveVoiceResultBinding.Ticket, session: String,
+        status: LiveVoiceResultStatus, tts: TtsManager, failed: () -> Unit
+    ) {
+        if (!resultBinding.take(ticket, session, foreground, ScreenPolicy.stopped.get())) return
+        endReadout()
+        val text = context.getString(when (status) {
+            LiveVoiceResultStatus.NO_RECEIPT -> R.string.gemini_live_result_no_receipt
+            LiveVoiceResultStatus.UNCONFIRMED -> R.string.gemini_live_result_unconfirmed
+            LiveVoiceResultStatus.INCOMPLETE -> R.string.gemini_live_result_incomplete
+            LiveVoiceResultStatus.VERIFIED -> R.string.gemini_live_result_verified
+        })
+        val cancel: () -> Unit = { tts.stop() }
+        cancelReadout = cancel
+        stopController.register("gemini-live-readout", ::endReadout)
+        tts.speak(text, { if (cancelReadout === cancel) platformAnswered() }, offlineOnly = true) { error ->
+            if (cancelReadout === cancel) {
+                cancelReadout = null
+                stopController.remove("gemini-live-readout")
+                if (error) failed()
+            }
+        }
+    }
+
     fun start(voice: LiveVoice, privateChat: Boolean, onEnd: (LiveVoiceSession.End) -> Unit) {
         if (job != null || ScreenPolicy.stopped.get()) return
+        resultBinding.invalidate()
+        endReadout()
         answeredBy = null
         active = true
         val work = scope.launch(start = CoroutineStart.LAZY) {

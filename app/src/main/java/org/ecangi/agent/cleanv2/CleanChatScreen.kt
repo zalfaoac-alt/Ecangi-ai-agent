@@ -72,7 +72,6 @@ fun CleanChatScreen() {
     val sourceFlow = remember { AnswerSourceFlow() }
     val sourceLines = remember { mutableStateMapOf<ChatMessage, List<AnswerSourceFlow.Line>>() }
     val citedAnswers = remember { mutableStateMapOf<ChatMessage, CitedAnswerVerifier.Result>() }
-    // A damaged data file found while loading is reported once, never hidden.
     var error by remember { mutableStateOf((StorageRecovery.takeNotes() + listOfNotNull(failedSend?.let { SendPlan.interruptedNotice(it.message.content) })).joinToString(" ")) }
     var showSettings by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
@@ -122,13 +121,13 @@ fun CleanChatScreen() {
     val voiceSession = remember(context) { VoiceInputSession(context, stopController) }
     val talk = remember(ttsManager) { VoiceConversation(ttsManager, stopController, context) }
     val live = remember(context) { LiveVoiceController(context, scope, stopController) }; BindLiveToForeground(live)
-    lateinit var sendFromVoice: () -> Unit
+    LaunchedEffect(currentSessionId) { live.resultBinding.invalidate() }; lateinit var sendFromVoice: () -> Unit
     fun startVoice() { if (voiceActive) { voiceSession.stop(); voiceActive = false } else voiceSession.start({ voiceActive = it },
         { input = ContinuousRecognizer.append(input, it); if (talk.active && !busy) talk.heard(input) { if (!busy) { voiceSession.stop(); voiceActive = false; sendFromVoice() } } },
         { talk.end(); error = VoiceSettings.problem(it) ?: "تعذّر الإدخال الصوتي (رمز $it)" }, onSpeaking = talk::speaking) }
     var permissionSession by remember { mutableStateOf<String?>(null) }
     var talkAfterPermission by remember { mutableStateOf(false) }
-    val startSelectedTalk = { voice: LiveVoice? -> startOwnerVoice(voice, live, talk, voiceSession, ttsManager, { voiceActive = false; speaking = false }, { if (!voiceActive) startVoice() }, { draft -> if (canReviewLiveDraft(busy, input, selectedAttachment, pending != null)) { input = draft.ownerWords; error = context.getString(R.string.gemini_live_review) } else error = context.getString(R.string.gemini_live_draft_busy) }, { error = it }, context, !TemporaryChat.saved(currentSessionId, temporaryId)) }
+    val startSelectedTalk = { voice: LiveVoice? -> val selectedSession = currentSessionId; startOwnerVoice(voice, live, talk, voiceSession, ttsManager, { voiceActive = false; speaking = false }, { if (!voiceActive) startVoice() }, { draft -> if (currentSessionId == selectedSession && canReviewLiveDraft(busy, input, selectedAttachment, pending != null)) { live.resultBinding.preview(selectedSession, draft.ownerWords.trim()); input = draft.ownerWords; error = context.getString(R.string.gemini_live_review) } else error = context.getString(R.string.gemini_live_draft_busy) }, { error = it }, context, !TemporaryChat.saved(currentSessionId, temporaryId)) }
     val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (permissionSession == currentSessionId) {
             if (!it) error = "إذن الميكروفون مطلوب" else if (talkAfterPermission) { if (live.permissionPending) startSelectedTalk(live.pendingVoice) } else if (!live.active) startVoice()
@@ -136,21 +135,20 @@ fun CleanChatScreen() {
         permissionSession = null; talkAfterPermission = false; live.pendingVoice = null; live.permissionPending = false
     }
     fun sendMessage(retry: SendPlan.Failed? = null) {
-        if (busy) return; live.stop()
+        if (busy) return; live.stopInput()
         val plan = if (retry != null) SendPlan.retry(messages, retry)
             else SendPlan.fresh(messages, input, selectedAttachment) ?: return
         val prompt = plan.prompt
         val previous = plan.previous
         val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
         if (retry == null) { selectedAttachment = null; input = "" }
-        failedSend = null
-        error = ""
-        followUps = emptyList()
+        failedSend = null; error = ""; followUps = emptyList()
         busy = true
         val sessionId = currentSessionId; val temporary = !TemporaryChat.saved(sessionId, temporaryId)
+        val spokenTicket = live.resultBinding.begin(sessionId, prompt, attachment != null, retry != null)
         val journal = LiveExecutionJournal(UUID.randomUUID().toString()); liveJournal = journal
         runningJob = scope.launch(start = CoroutineStart.LAZY) {
-            var answered = false
+            var answered = false; var spokenStatus = LiveVoiceResultStatus.NO_RECEIPT
             try {
                 val firstSnapshot = upsertMessages(plan.messages)
                 withContext(Dispatchers.IO) {
@@ -162,6 +160,7 @@ fun CleanChatScreen() {
                 val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment, attachedThisSend) }
                 }
+                if (spokenTicket != null) spokenStatus = LiveVoiceResultStatus.from(ExecutionOutcomeGuard.assess(response.toolResults).map { it.status.name })
                 withContext(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }
                 check(currentSessionId == sessionId) { "Session changed during request" }
                 reply.lines?.let { sourceLines[reply.message] = it }
@@ -171,7 +170,8 @@ fun CleanChatScreen() {
                 check(assistant.content.isNotBlank() || assistant.outputs.isNotEmpty()) { "Empty response" }
                 val finalSnapshot = upsertMessages(messages + assistant); answered = true
                 if (!temporary && !withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }) error = "تعذّر حفظ المحادثة على الهاتف."
-                talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
+                if (spokenTicket != null) live.readReviewedResult(spokenTicket, currentSessionId, spokenStatus, ttsManager) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
+                else talk.answered(assistant.content, { if (!voiceActive) startVoice() }) { error = readAloudError(ToolLimitEnding.languageOf(prompt)) }
                 if (!talk.active && !temporary) scope.launch { withContext(Dispatchers.IO) { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
@@ -182,7 +182,7 @@ fun CleanChatScreen() {
                 if (currentSessionId == sessionId) { if (!answered) failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); error = ChatErrorText.forError(e, prompt) }
                 talk.end()
             } finally {
-                try { journal.endObservation() } finally { stopController.remove("chat"); runningJob = null; busy = false }
+                try { if (spokenTicket != null) live.resultBinding.invalidate(); journal.endObservation() } finally { stopController.remove("chat"); runningJob = null; busy = false }
             }
         }
         stopController.register("chat") { runningJob?.cancel() }; runningJob?.start()
@@ -218,7 +218,7 @@ fun CleanChatScreen() {
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
-                    onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { stopController.stopAll() },
+                    onSend = { keyboard?.hide(); if (voiceActive) startVoice(); sendMessage() }, onNormalStop = { live.stop(); stopController.stopAll() },
                     auxiliaryBusy = speaking, listening = voiceActive,
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
                     onVoice = voice@{

@@ -19,11 +19,20 @@ internal fun canReviewLiveDraft(busy: Boolean, text: String, attachment: String?
 internal fun BindLiveToForeground(live: LiveVoiceController) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, live) {
+        live.foreground = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) live.stop()
+            if (event == Lifecycle.Event.ON_START) live.foreground = true
+            if (event == Lifecycle.Event.ON_STOP) {
+                live.foreground = false
+                live.stop()
+            }
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); live.stop() }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            live.foreground = false
+            live.stop()
+        }
     }
 }
 

@@ -7,4 +7,8 @@
     <string name="gemini_live_idle">Gemini Live a été fermé pour inactivité.</string>
     <string name="gemini_live_fallback">Gemini Live s’est arrêté (%1$s). Le mode vocal du téléphone est prêt ; répétez votre demande.</string>
     <string name="gemini_live_answered_by">Voix utilisée : %1$s</string>
+    <string name="gemini_live_result_no_receipt">Aucun justificatif ne confirme une action pour cette demande. Consultez la conversation.</string>
+    <string name="gemini_live_result_unconfirmed">Le résultat reste incertain. Consultez la conversation avant de réessayer.</string>
+    <string name="gemini_live_result_incomplete">Au moins une action est incomplète. Consultez la conversation.</string>
+    <string name="gemini_live_result_verified">Eagle a vérifié les résultats des actions. Les détails sont dans la conversation.</string>
 </resources>
