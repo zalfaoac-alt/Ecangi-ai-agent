@@ -49,7 +49,7 @@ class SqlArchiveTest {
     @Test fun searchPassesTheMatchAndLimitAndMapsRows() {
         val port = Port().apply { answer = { listOf(listOf("chat:1:2", "hello")) } }
         val rows = SqlArchive(port).search("\"a\" OR \"b\"", 300)
-        assertEquals(listOf(ArchiveIndex.Row("chat:1:2", "hello")), rows)
+        assertEquals(listOf("chat:1:2" to "hello"), rows.map { it.ref to it.text })
         assertEquals(listOf("\"a\" OR \"b\"", "300"), port.asked.single().second)
     }
 
