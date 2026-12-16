@@ -39,5 +39,8 @@ class FactBackendTest {
         val backend = RowFactBackend(table) { error("Migrated store must never fall back") }
         assertTrue(runCatching { backend.matching(FactIndex.ID,"fixture") }.exceptionOrNull() is SecureJson.Damaged)
         assertTrue(backend.damaged != null)
+        assertFalse(backend.healthy())
+        assertTrue(runCatching { backend.write(emptyList(), emptyList()) }.exceptionOrNull() is SecureJson.Damaged)
+        assertEquals(0, table.writes)
     }
 }
