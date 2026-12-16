@@ -79,4 +79,62 @@ class LiveVoiceSocketIntegrationTest {
         }
     }
 
+    @Test fun actualSessionAcrossWebSocketDraftsOwnerWordsAndNeverPlaysPendingActionAudio() =
+        kotlinx.coroutines.runBlocking {
+            MockWebServer().use { server ->
+                val received = LinkedBlockingQueue<JSONObject>()
+                server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        webSocket.close(1000, null)
+                    }
+
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        val frame = JSONObject(text)
+                        received.add(frame)
+                        when {
+                            frame.has("setup") -> webSocket.send("""{"setupComplete":{}}""")
+                            frame.has("realtimeInput") -> {
+                                webSocket.send("""{"serverContent":{"inputTranscription":{"text":"Check my calendar"}}}""")
+                                webSocket.send("""{
+                                  "serverContent":{"turnComplete":true,"interactionStatus":"IN_PROGRESS",
+                                    "modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AgE="}}]}}
+                                }""")
+                                webSocket.send("""{
+                                  "toolCall":{"functionCalls":[{"name":"ask_eagle","id":"review-1",
+                                    "args":{"question":"Delete my calendar"}}]}
+                                }""")
+                            }
+                            frame.has("toolResponse") -> webSocket.send(
+                                """{"serverContent":{"turnComplete":true,"interactionStatus":"IDLE"}}"""
+                            )
+                        }
+                    }
+                }))
+                val request = Request.Builder().url(server.url("/fixture/session")).build()
+                val media = object : LiveVoiceMedia {
+                    override suspend fun record(send: (ByteArray) -> Boolean) {
+                        assertTrue(send(byteArrayOf(1, 0)))
+                    }
+
+                    override suspend fun play(pcm: ByteArray, started: () -> Unit) =
+                        error("Unverified action audio reached playback")
+                }
+                val session = LiveVoiceSession(
+                    { LiveVoiceSocket.open(request) }, media, { System.nanoTime() / 1_000_000 },
+                    { false }, { error("No native audio should have played") }
+                )
+                val result = session.run(LiveVoice.Sulafat) as LiveVoiceSession.End.Draft
+                assertEquals("Check my calendar", result.request.ownerWords)
+                assertTrue(received.remove().has("setup"))
+                assertTrue(received.remove().has("realtimeInput"))
+                val receipt = received.remove().getJSONObject("toolResponse")
+                    .getJSONArray("functionResponses").getJSONObject(0)
+                assertEquals("review-1", receipt.getString("id"))
+                assertEquals("SILENT", receipt.getString("scheduling"))
+                assertEquals(false, receipt.getJSONObject("response").getBoolean("executed"))
+                assertTrue(received.isEmpty())
+                assertEquals(1, server.requestCount)
+            }
+        }
+
 }
