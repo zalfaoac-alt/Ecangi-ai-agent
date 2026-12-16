@@ -91,8 +91,10 @@ object FactDatabase {
         }
     }
 
-    /** Opens (or creates) the database in [dir] under [key]; the phone's own key is passed by [backend]. */
-    internal fun open(dir: File, key: SecretKey): FactTable {
+    /** Opens (or creates) the database in [dir] under [key]. */
+    internal fun open(dir: File, key: SecretKey): FactTable = SqlFactTable(openPort(dir, key))
+
+    internal fun openPort(dir: File, key: SecretKey): SqlPort {
         if (!loaded) { System.loadLibrary("sqlcipher"); loaded = true }
         val passphrase = ArchiveFiles.passphrase(File(dir, "facts-key.enc"), key)
         val db = SQLiteDatabase.openOrCreateDatabase(File(dir, "eagle_facts.db"), passphrase, null, null)
@@ -103,6 +105,6 @@ object FactDatabase {
         } finally {
             if (!ready) db.close()
         }
-        return SqlFactTable(CipherPort(db))
+        return CipherPort(db)
     }
 }
