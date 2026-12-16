@@ -42,5 +42,9 @@ class FactBackendTest {
         assertFalse(backend.healthy())
         assertTrue(runCatching { backend.write(emptyList(), emptyList()) }.exceptionOrNull() is SecureJson.Damaged)
         assertEquals(0, table.writes)
+        val fresh = RowFactBackend(FixtureTable("{malformed").also { it.imported = true }) { error("No fallback") }
+        val store = FactStore(java.io.File("unused"), fresh)
+        assertEquals(null, store.backupJson())
+        assertFalse(store.healthy())
     }
 }
