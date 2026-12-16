@@ -154,7 +154,7 @@ class GmailIntentBranchesTest {
         val rows = (1..10).joinToString(",") { """{"sender":"Sender $it","subject":"Subject $it"}""" }
         val full = text("""{"messages":[$rows],"more":true}""")
         assertTrue(full.contains("1. Sender 1 | Subject 1"))
-        assertTrue(full.contains("More messages match"))
+        assertTrue(full.contains("narrow the search"))
         assertFalse(text("""{"messages":[{"sender":"One","subject":"Only"}],"more":true}""").contains("More messages"))
     }
 

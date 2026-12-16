@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.composio
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +41,22 @@ class GmailPrivacyAndDuplicateTest {
         val reply = GmailWriteIntent.map(org.ecangi.agent.iaaa.NativeToolCall("r", GmailWriteIntent.REPLY,
             """{"thread_id":"abc12345","recipient_email":"a@example.test","message_body":"b","cc":["b@example.test"]}"""))
         assertTrue(reply != null)
+    }
+
+    @Test fun listMarksAttachmentsAndOpenedMailShowsWhoReceivedIt() {
+        val list = JSONObject("""{"data":{"messages":[{"messageId":"id-abcdef","sender":"Ann <a@example.test>",
+            "subject":"Plans","messageTimestamp":"2026-12-11T10:30:00Z","attachmentList":[{"filename":"a.pdf"}]},
+            {"messageId":"id-ghijkl","sender":"Bob <b@example.test>","subject":"Hi",
+            "messageTimestamp":"2026-12-11T11:30:00Z"}]},"result_type":"completed","success":true,"read_only":true,
+            "slug":"${GmailReadSummary.SLUG}","toolkit":"gmail"}""")
+        val text = GmailReadSummary.localText(list, "show mail", java.time.ZoneId.of("UTC"))
+        assertTrue(text.lines().first { it.contains("Plans") }.contains("📎"))
+        assertFalse(text.lines().first { it.contains("Hi") }.contains("📎"))
+        val opened = GmailReadSummary.compactMessage(JSONObject("""{"id":"abcdef12","subject":"S",
+            "to":"Carol <c@example.test>, Dan <d@example.test>","cc":"Eve <e@example.test>"}"""))
+        assertEquals(2, opened.getJSONObject("to").getInt("count"))
+        assertEquals("Carol", opened.getJSONObject("to").getJSONArray("names").getString(0))
+        assertFalse(opened.toString().contains("example.test"))
     }
 
     @Test fun anIdenticalWriteWithinFifteenMinutesIsFlaggedOnce() {
