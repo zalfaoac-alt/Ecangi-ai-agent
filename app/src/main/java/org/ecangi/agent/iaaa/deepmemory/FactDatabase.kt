@@ -21,17 +21,25 @@ class SqlFactTable(private val sql: SqlPort) : FactTable {
         sql.query("SELECT facts.body FROM fts JOIN facts ON facts.seq = fts.rowid " +
             "WHERE fts MATCH ? AND facts.trashed = 0 ORDER BY bm25(fts) LIMIT ?", arrayOf(match, limit.toString())).map { it[0] as String }
 
-    override fun count(): Long = sql.query("SELECT COUNT(*) FROM facts", none).firstOrNull()?.get(0) as? Long ?: 0L
+    /** Kept in the meta table (counting a million rows takes over a second); counted once when it is not there yet. */
+    override fun count(): Long = sql.query("SELECT v FROM meta WHERE k = 'count'", none).firstOrNull()?.let { it[0].toString().toLong() }
+        ?: counted()
+
+    private fun counted(): Long = sql.query("SELECT COUNT(*) FROM facts", none).firstOrNull()?.get(0) as? Long ?: 0L
 
     override fun write(upserts: List<FactRow>, removed: Collection<String>, markMigrated: Boolean) {
         sql.transaction {
-            upserts.forEach(::upsert)
-            removed.forEach(::remove)
+            val before = count()
+            sql.exec("INSERT OR REPLACE INTO meta(k, v) VALUES ('count', ?)", arrayOf(before.toString()))
+            val added = upserts.count(::upsert) - removed.count(::remove)
+            if (added != 0) sql.exec("UPDATE meta SET v = CAST(v AS INTEGER) + ? WHERE k = 'count'", arrayOf(added.toLong()))
             if (markMigrated) sql.exec("INSERT OR REPLACE INTO meta(k, v) VALUES ('migrated', '1')", emptyArray())
         }
     }
 
-    private fun upsert(r: FactRow) {
+    /** True when the fact is new. */
+    private fun upsert(r: FactRow): Boolean {
+        val known = sql.query("SELECT 1 FROM facts WHERE id = ?", arrayOf(r.id)).isNotEmpty()
         sql.exec("INSERT INTO facts(id, norm, slot, contradicts, kind, trashed, body) VALUES (?, ?, ?, ?, ?, ?, ?) " +
             "ON CONFLICT(id) DO UPDATE SET norm = excluded.norm, slot = excluded.slot, " +
             "contradicts = excluded.contradicts, kind = excluded.kind, trashed = excluded.trashed, body = excluded.body",
@@ -39,13 +47,15 @@ class SqlFactTable(private val sql: SqlPort) : FactTable {
         val seq = sql.query("SELECT seq FROM facts WHERE id = ?", arrayOf(r.id)).first()[0]
         sql.exec("DELETE FROM fts WHERE rowid = ?", arrayOf(seq))
         sql.exec("INSERT INTO fts(rowid, tokens) VALUES (?, ?)", arrayOf(seq, r.tokens))
+        return !known
     }
 
-    private fun remove(id: String) {
-        sql.query("SELECT seq FROM facts WHERE id = ?", arrayOf(id)).firstOrNull()?.let {
-            sql.exec("DELETE FROM fts WHERE rowid = ?", arrayOf(it[0]))
-        }
+    /** True when the fact existed. */
+    private fun remove(id: String): Boolean {
+        val seq = sql.query("SELECT seq FROM facts WHERE id = ?", arrayOf(id)).firstOrNull() ?: return false
+        sql.exec("DELETE FROM fts WHERE rowid = ?", arrayOf(seq[0]))
         sql.exec("DELETE FROM facts WHERE id = ?", arrayOf(id))
+        return true
     }
 
     companion object {

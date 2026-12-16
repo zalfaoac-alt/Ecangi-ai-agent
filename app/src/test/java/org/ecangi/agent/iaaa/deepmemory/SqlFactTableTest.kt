@@ -71,7 +71,23 @@ class SqlFactTableTest {
         table.forEachBody { seen += it }
         assertEquals(listOf("b1", "b2"), seen)
         assertEquals(0L, SqlFactTable(Port()).count())
-        assertEquals(9L, SqlFactTable(Port().apply { rows = listOf(listOf(9L)) }).count())
+        assertEquals(9L, SqlFactTable(Port().apply { rows = listOf(listOf("9")) }).count())
+    }
+
+    @Test fun theCountIsCountedOnceWhenTheMetaTableDoesNotHoldIt() {
+        val port = object : SqlPort {
+            override fun exec(sql: String, args: Array<Any?>) = Unit
+            override fun query(sql: String, args: Array<String>): List<List<Any?>> =
+                if (sql.contains("COUNT(*)")) listOf(listOf(41L)) else emptyList()
+            override fun <T> transaction(block: () -> T): T = block()
+        }
+        assertEquals(41L, SqlFactTable(port).count())
+    }
+
+    @Test fun aWriteKeepsTheStoredCountInStep() {
+        val port = Port().apply { rows = listOf(listOf("5")) }
+        SqlFactTable(port).write(listOf(row("a", "x")), emptyList(), markMigrated = false)
+        assertTrue(port.executed.any { it.first.contains("'count'") })
     }
 
     @Test fun theFlagIsSetBeforeTheImportIsCommitted() {

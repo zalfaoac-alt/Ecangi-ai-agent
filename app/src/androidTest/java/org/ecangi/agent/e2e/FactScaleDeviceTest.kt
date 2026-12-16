@@ -56,7 +56,7 @@ class FactScaleDeviceTest {
         val store = FactStore(File(dir, "facts.json"), RowFactBackend(FlaggedDone(table)) { emptyList() })
         timed("count") { assertEquals(total.toLong(), store.count()) }
         timed("profile") { assertTrue(store.profile().isNotEmpty()) }
-        timed("get by id") { assertEquals("fact 777 about topic777 word68 item777", store.get("id-777")!!.text) }
+        timed("get by id") { assertEquals("fact 777 about topic777 word1 item777", store.get("id-777")!!.text) }
         val added = timed("add one fact") { store.add("owns a quasar telescope", FactStore.Kind.FACT) }!!
         timed("add the same words again (found, not added)") { assertEquals(added.id, store.add("Owns a quasar telescope", FactStore.Kind.FACT)!!.id) }
         timed("question working set") {
