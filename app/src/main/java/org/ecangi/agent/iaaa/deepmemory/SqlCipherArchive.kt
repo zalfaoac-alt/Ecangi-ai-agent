@@ -5,7 +5,6 @@ import java.io.File
 import java.security.SecureRandom
 import javax.crypto.SecretKey
 import net.zetetic.database.sqlcipher.SQLiteDatabase
-import net.zetetic.database.sqlcipher.SQLiteException
 
 /**
  * The archive index on the phone: SQLite with SQLCipher (whole file encrypted) and an FTS5 full-text table, the
@@ -71,22 +70,19 @@ class SqlCipherArchive private constructor(private val db: SQLiteDatabase) : Arc
         /** The archive for this phone, or null when it cannot be opened now (the caller then uses the full scan). */
         fun open(context: Context): SqlCipherArchive? {
             val key = DeviceKey.get() ?: return null
-            return try {
-                if (!loaded) { System.loadLibrary("sqlcipher"); loaded = true }
-                val dir = context.noBackupFilesDir
-                val passphrase = passphrase(File(dir, "archive.key"), key)
-                val file = File(dir, "eagle_archive.db")
-                SqlCipherArchive(try { create(file, passphrase) } catch (_: SQLiteException) {
-                    setAside(file)   // wrong key or damaged: derived data, rebuilt from the conversations
-                    create(file, passphrase)
-                })
-            } catch (_: SQLiteException) {
-                null
-            } catch (_: UnsatisfiedLinkError) {
-                null
-            } catch (_: java.io.IOException) {
-                null
-            }
+            return runCatching { opened(context, key) }.getOrNull()
+        }
+
+        private fun opened(context: Context, key: SecretKey): SqlCipherArchive {
+            if (!loaded) { System.loadLibrary("sqlcipher"); loaded = true }
+            val dir = context.noBackupFilesDir
+            val passphrase = passphrase(File(dir, "archive.key"), key)
+            val file = File(dir, "eagle_archive.db")
+            // Wrong key or damaged file: derived data, set aside and rebuilt from the conversations.
+            return SqlCipherArchive(runCatching { create(file, passphrase) }.getOrElse {
+                setAside(file)
+                create(file, passphrase)
+            })
         }
 
         private fun create(file: File, passphrase: String): SQLiteDatabase {

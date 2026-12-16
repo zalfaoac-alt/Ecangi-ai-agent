@@ -67,9 +67,9 @@ object ArchiveSearch {
                 val reply = pair.getOrNull(1)?.takeIf { it.role == "assistant" && !it.localConnectorResult }
                     ?.content.orEmpty()
                 // C4-AUD-02: a secret the owner typed in a chat is never quoted back to the model.
-                "chat:${session.id}:${pair[0].timestamp}" to
-                    ("[$date] Owner: ${SecretFilter.mask(pair[0].content).take(ROW_CHARS)}" +
-                        " | Eagle: ${SecretFilter.mask(reply).take(ROW_CHARS)}")
+                val owner = SecretFilter.mask(pair[0].content).take(ROW_CHARS)
+                val answer = SecretFilter.mask(reply).take(ROW_CHARS)
+                "chat:${session.id}:${pair[0].timestamp}" to "[$date] Owner: $owner | Eagle: $answer"
             }
 
     private const val ROW_CHARS = 300
