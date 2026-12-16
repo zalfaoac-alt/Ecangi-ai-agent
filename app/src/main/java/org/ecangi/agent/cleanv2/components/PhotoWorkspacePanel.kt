@@ -68,7 +68,12 @@ private val photoOutline = Color(0xFFC7DDF0)
 
 /** A separate, read-only workspace for exactly the photos the owner chooses from the platform picker. */
 @Composable
-internal fun PhotoWorkspacePanel(modifier: Modifier = Modifier, approvalDialogOpen: Boolean = false, asTile: Boolean = false) {
+internal fun PhotoWorkspacePanel(
+    modifier: Modifier = Modifier,
+    approvalDialogOpen: Boolean = false,
+    asTile: Boolean = false,
+    entryTag: String = "eagle-photo-workspace",
+) {
     val context = LocalContext.current
     val activity = remember(context) { context.componentActivity() }
     var open by remember { mutableStateOf(false) }
@@ -111,7 +116,7 @@ internal fun PhotoWorkspacePanel(modifier: Modifier = Modifier, approvalDialogOp
         onDispose { activity?.lifecycle?.removeObserver(watcher) }
     }
 
-    val tag = modifier.testTag("eagle-photo-workspace")
+    val tag = modifier.testTag(entryTag)
     val enabled = photoWorkspaceCanOpen(approvalDialogOpen, pickerPending)
     if (asTile) EagleActionTile(R.string.eagle_action_photos, Icons.Default.Image, EaglePalette.Cyan, tag, enabled) { open = true }
     else TextButton(onClick = { open = true }, enabled = enabled, modifier = tag) {
