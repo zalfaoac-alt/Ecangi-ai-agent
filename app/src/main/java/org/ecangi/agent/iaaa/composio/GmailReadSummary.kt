@@ -94,7 +94,9 @@ internal object GmailReadSummary {
     /**
      * One message: the model reads its text as untrusted data to summarise it; links are kept as text, never followed.
      */
-    fun compactMessage(data: JSONObject): JSONObject {
+    fun compactMessage(data: JSONObject): JSONObject = compactMessage(data, includeChronology = false)
+
+    private fun compactMessage(data: JSONObject, includeChronology: Boolean): JSONObject {
         val f = fields(data)
         val body = (data.opt("messageText") as? String) ?: (data.opt("message_text") as? String)
         val raw = body.orEmpty()
@@ -106,7 +108,7 @@ internal object GmailReadSummary {
         // Owner's phone, Dec 12 2026: given UTC, the reply stated both times; the model gets his local time only.
         return JSONObject().put("message_id", f.id).put("sender", f.sender).put("subject", f.subject)
             .put("localTime", f.time?.atZone(ZoneId.systemDefault())?.format(dateFormat)).put("unread", f.unread)
-            .put("messageTimestamp", f.time?.toString()).put("sent", f.sent)
+            .put("sent", f.sent).apply { if (includeChronology) put("messageTimestamp", f.time?.toString()) }
             .put("to", people((data.opt("to") as? String) ?: header(data, "To")))
             .put("cc", people((data.opt("cc") as? String) ?: header(data, "Cc")))
             .put("thread_id", threadId(data)).put("reply_address", replyAddress(data)).put("body_unavailable",
@@ -143,7 +145,7 @@ internal object GmailReadSummary {
         val entries = JSONArray()
         var chars = 0
         val projections = (0 until rows.length()).asSequence().mapNotNull { rows.optJSONObject(it) }
-            .map { compactMessage(it) }
+            .map { compactMessage(it, includeChronology = true) }
         for (projected in projections) {
             val length = projected.toString().length
             if (chars + length + 1 > MAX_SUMMARY_CHARS) break
