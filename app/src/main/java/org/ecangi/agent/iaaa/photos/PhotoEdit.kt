@@ -8,6 +8,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import org.json.JSONObject
+import androidx.exifinterface.media.ExifInterface
 
 /**
  * Edits a photo into a NEW picture (Pictures/Eagle edits): rotate, flip, crop, resize, grey, change format or
@@ -41,6 +42,27 @@ object PhotoEdit {
 
     data class Output(val width: Int, val height: Int, val sample: Int)
 
+    internal data class Orientation(val rotation: Int, val flipped: Boolean)
+
+    /** Read metadata with AndroidX, without changing the original or buffering the compressed file. */
+    internal fun orientation(open: () -> java.io.InputStream, mime: String?): Orientation {
+        if (mime == null || !ExifInterface.isSupportedMimeType(mime)) return Orientation(0, false)
+        return open().use { input ->
+            val exif = ExifInterface(input)
+            Orientation(exif.rotationDegrees, exif.isFlipped)
+        }
+    }
+
+    /** EXIF defines a horizontal flip first, followed by clockwise rotation. */
+    internal fun orient(bitmap: Bitmap, o: Orientation): Bitmap {
+        if (o.rotation == 0 && !o.flipped) return bitmap
+        val matrix = Matrix().apply {
+            if (o.flipped) postScale(-1f, 1f)
+            if (o.rotation != 0) postRotate(o.rotation.toFloat())
+        }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    }
+
     /** Power-of-two sampling bounds decoded pixels, including very wide/tall sources. */
     internal fun sampleSize(w: Int, h: Int, pixelBudget: Long): Int {
         require(w > 0 && h > 0 && pixelBudget > 0)
@@ -67,6 +89,8 @@ object PhotoEdit {
         val budget = (available / 32).coerceAtLeast(1)
         val sample = sampleSize(bounds.outWidth, bounds.outHeight, budget)
         active()
+        val orientation = orientation(open, bounds.outMimeType)
+        active()
         var b = open().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -77,6 +101,8 @@ object PhotoEdit {
         }
         try {
             active()
+            // Crop coordinates and user rotations are relative to the displayed source, not raw sensor rows.
+            replace(orient(b, orientation))
             p.crop?.let { c ->
                 val x = (b.width * c[0] / 100).toInt(); val y = (b.height * c[1] / 100).toInt()
                 replace(Bitmap.createBitmap(b, x, y, maxOf(1, (b.width * c[2] / 100).toInt() - x), maxOf(1, (b.height * c[3] / 100).toInt() - y)))

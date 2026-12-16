@@ -90,4 +90,50 @@ class PhotoPublicationAndroidTest {
         }
     }
 
+
+    @Test fun allExifOrientationsAreAppliedBeforeEditWithoutChangingTheSource() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = java.io.File.createTempFile("eagle-exif-", ".jpg", context.cacheDir)
+        val red = android.graphics.Color.RED
+        val green = android.graphics.Color.GREEN
+        val blue = android.graphics.Color.BLUE
+        val yellow = android.graphics.Color.YELLOW
+        val expected = listOf(
+            listOf(red, green, blue, yellow), listOf(green, red, yellow, blue),
+            listOf(yellow, blue, green, red), listOf(blue, yellow, red, green),
+            listOf(red, blue, green, yellow), listOf(blue, red, yellow, green),
+            listOf(yellow, green, blue, red), listOf(green, yellow, red, blue)
+        )
+        try {
+            val sourceBitmap = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
+            try {
+                for (y in 0 until 40) for (x in 0 until 80) sourceBitmap.setPixel(x, y,
+                    when { y < 20 && x < 40 -> red; y < 20 -> green; x < 40 -> blue; else -> yellow })
+                source.outputStream().use { assertTrue(sourceBitmap.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
+            } finally { sourceBitmap.recycle() }
+            for (orientation in 1..8) {
+                androidx.exifinterface.media.ExifInterface(source).apply {
+                    setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, orientation.toString())
+                    saveAttributes()
+                }
+                val before = source.readBytes()
+                val out = ByteArrayOutputStream()
+                val result = PhotoEdit.apply({ source.inputStream() }, PhotoEdit.Plan(format = "png"), out)
+                val swap = orientation in 5..8
+                assertEquals(if (swap) 40 else 80, result.width)
+                assertEquals(if (swap) 80 else 40, result.height)
+                val decoded = requireNotNull(android.graphics.BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size()))
+                try {
+                    val x = decoded.width / 4; val y = decoded.height / 4
+                    val pixels = listOf(decoded.getPixel(x, y), decoded.getPixel(x * 3, y),
+                        decoded.getPixel(x, y * 3), decoded.getPixel(x * 3, y * 3))
+                    expected[orientation - 1].zip(pixels).forEach { (want, got) ->
+                        for (shift in listOf(16, 8, 0)) assertTrue("EXIF orientation $orientation", kotlin.math.abs(
+                            ((want shr shift) and 255) - ((got shr shift) and 255)) <= 30)
+                    }
+                } finally { decoded.recycle() }
+                assertArrayEquals(before, source.readBytes())
+            }
+        } finally { source.delete() }
+    }
 }

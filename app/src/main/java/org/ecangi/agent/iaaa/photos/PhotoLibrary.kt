@@ -150,15 +150,40 @@ class PhotoLibrary(private val context: Context) {
     }
 
     /** A small grey 9×8 version for the look-alike hash (decoded at low resolution: fast, little memory). */
-    fun grey9x8(id: Long): IntArray? = runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri(id))?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        val sample = PhotoEdit.sampleSize(bounds.outWidth, bounds.outHeight, 64L * 64)
-        val small = resolver.openInputStream(uri(id))?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
-        val tiny = Bitmap.createScaledBitmap(small, 9, 8, true)
-        IntArray(72) { i -> val c = tiny.getPixel(i % 9, i / 9); (((c shr 16) and 255) * 299 + ((c shr 8) and 255) * 587 + (c and 255) * 114) / 1000 }
-            .also { if (tiny !== small) tiny.recycle(); small.recycle() }
-    }.getOrNull()
+    fun grey9x8(id: Long, active: () -> Unit = {}): IntArray? {
+        return try {
+            active()
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            open(id).use { BitmapFactory.decodeStream(it, null, bounds) }
+            val sample = PhotoEdit.sampleSize(bounds.outWidth, bounds.outHeight, 64L * 64)
+            active()
+            val orientation = PhotoEdit.orientation({ open(id) }, bounds.outMimeType)
+            active()
+            val small = open(id).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+                ?: return null
+            var oriented = small
+            var tiny: Bitmap? = null
+            try {
+                active()
+                oriented = PhotoEdit.orient(small, orientation)
+                active()
+                val scaled = Bitmap.createScaledBitmap(oriented, 9, 8, true)
+                tiny = scaled
+                IntArray(72) { i ->
+                    val c = scaled.getPixel(i % 9, i / 9)
+                    (((c shr 16) and 255) * 299 + ((c shr 8) and 255) * 587 + (c and 255) * 114) / 1000
+                }
+            } finally {
+                tiny?.takeIf { it !== oriented }?.recycle()
+                if (oriented !== small) oriented.recycle()
+                small.recycle()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     /** A new picture in Pictures/[album] (copies and edits); the original is never touched. */
     fun create(name: String, album: String, mime: String, active: () -> Unit = {},

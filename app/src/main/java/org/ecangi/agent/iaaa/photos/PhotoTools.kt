@@ -123,13 +123,23 @@ class PhotoTools(private val context: Context) {
         return requireAllKnown(ids, have)
     }
 
-    private fun jpegForVision(bytes: ByteArray): ByteArray {
+    private fun jpegForVision(bytes: ByteArray, active: () -> Unit): ByteArray {
+        active()
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var s = 1; while (maxOf(bounds.outWidth, bounds.outHeight) / (s * 2) >= 1600) s *= 2
+        val orientation = PhotoEdit.orientation({ bytes.inputStream() }, bounds.outMimeType)
+        active()
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s }) ?: error("not a picture")
+        var oriented = b
         return try {
-            java.io.ByteArrayOutputStream().also { check(b.compress(Bitmap.CompressFormat.JPEG, 85, it)) }.toByteArray()
-        } finally { b.recycle() }
+            active()
+            oriented = PhotoEdit.orient(b, orientation)
+            active()
+            java.io.ByteArrayOutputStream().also { check(oriented.compress(Bitmap.CompressFormat.JPEG, 85, it)) }.toByteArray().also { active() }
+        } finally {
+            if (oriented !== b) oriented.recycle()
+            b.recycle()
+        }
     }
 
     val all: List<NativeTool> = listOf(
@@ -164,7 +174,7 @@ class PhotoTools(private val context: Context) {
                 kotlinx.coroutines.yield()   // cancelled (Stop) → ends here
                 active()
                 if (System.currentTimeMillis() > until) break
-                lib.sha256(p.id, active)?.let { hashed += PhotoLogic.Hashed(p, it, if (similar) lib.grey9x8(p.id)?.let(PhotoLogic::dHash) else null) }
+                lib.sha256(p.id, active)?.let { hashed += PhotoLogic.Hashed(p, it, if (similar) lib.grey9x8(p.id, active)?.let(PhotoLogic::dHash) else null) }
             }
             active()
             val groups = PhotoLogic.groups(hashed, similar, active = active)
@@ -236,11 +246,12 @@ class PhotoTools(private val context: Context) {
             val consent = kotlin.coroutines.coroutineContext[PhotoVisionApproval]
                 ?: return@tool err("PERMISSION_DENIED", "Opening these photos for Gemini requires a foreground approval.")
             val ids = ids(a, 4)
-            val metadata = lib.all(active = activeCheck()).associateBy { it.id }
+            val active = activeCheck()
+            val metadata = lib.all(active = active).associateBy { it.id }
             val photos = ids.map { id ->
                 val source = metadata[id] ?: return@tool err("UNAVAILABLE", "A selected photo is no longer available.")
                 val image = lib.bytesForVision(id) ?: return@tool err("UNAVAILABLE", "A selected photo could not be read within the size limit.")
-                PhotoVisionApproval.Photo(id, source.name, source.album, jpegForVision(image))
+                PhotoVisionApproval.Photo(id, source.name, source.album, jpegForVision(image, active))
             }
             val question = a.optString("question").ifBlank { "What is in each photo?" }.take(1000)
             val response = consent.send(photos, question, ScreenPolicy.stopped::get) { body ->
