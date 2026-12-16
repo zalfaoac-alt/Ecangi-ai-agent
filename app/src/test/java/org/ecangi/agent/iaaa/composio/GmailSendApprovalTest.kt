@@ -92,7 +92,11 @@ class GmailSendApprovalTest {
                 val sent = fixture.dispatches.last()
                 assertEquals(slug, sent.getString("tool_slug"))
                 assertEquals("coup_fixture", sent.getString("account"))
-                assertEquals(payload.toString(), sent.getJSONObject("arguments").toString())
+                val sentArgs = sent.getJSONObject("arguments")
+                // A reply carries the phone's zone so its quoted date is local, not UTC.
+                if (slug == GmailWriteIntent.REPLY_SLUG)
+                    assertEquals(java.time.ZoneId.systemDefault().id, sentArgs.remove("timezone"))
+                assertEquals(payload.toString(), sentArgs.toString())
                 assertEquals(index + 1, fixture.dispatches.size)
                 assertNull(approval.pending.value)
             }
