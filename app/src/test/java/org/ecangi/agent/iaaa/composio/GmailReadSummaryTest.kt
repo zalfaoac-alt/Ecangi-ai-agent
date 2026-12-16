@@ -177,8 +177,8 @@ class GmailReadSummaryTest {
 
     @Test fun aFullPageSaysMoreMatchButAShortListHeAskedForStaysQuiet() {
         val zone = java.time.ZoneId.of("Asia/Beirut")
-        assertTrue(GmailReadSummary.localText(rows(10, true), "ما رسائلي غير المقروءة؟", zone).contains("اطلب المزيد"))
-        assertFalse(GmailReadSummary.localText(rows(3, true), "ما آخر ثلاث رسائل؟", zone).contains("اطلب المزيد"))
-        assertFalse(GmailReadSummary.localText(rows(10, false), "ما رسائلي؟", zone).contains("اطلب المزيد"))
+        assertTrue(GmailReadSummary.localText(rows(10, true), "ما رسائلي غير المقروءة؟", zone).contains("حدّد البحث"))
+        assertFalse(GmailReadSummary.localText(rows(3, true), "ما آخر ثلاث رسائل؟", zone).contains("حدّد البحث"))
+        assertFalse(GmailReadSummary.localText(rows(10, false), "ما رسائلي؟", zone).contains("حدّد البحث"))
     }
 }
