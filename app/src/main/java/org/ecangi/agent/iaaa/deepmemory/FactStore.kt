@@ -11,7 +11,7 @@ import java.util.UUID
  * Nothing is ever lost: a changed fact keeps every earlier wording with its date, and the owner's delete
  * only moves a fact to the trash, from where it can be restored. PROFILE facts are read with every message.
  */
-class FactStore(private val file: File, private val backend: FactBackend? = null) {
+class FactStore(file: File, private val backend: FactBackend = FileFactBackend(file)) {
     enum class Kind { PROFILE, FACT }
     /**
      * Lifecycle of a fact. CONFIRMED = the owner said it (or corrected it); PROVISIONAL = inferred (optional model
@@ -29,39 +29,64 @@ class FactStore(private val file: File, private val backend: FactBackend? = null
                     /** C4-AUD-03: the record this one was derived from ("note:<id>"); empty when it stands on its own. */
                     val origin: String = "")
 
-    /** Set when the file could not be opened (its copy is kept as .damaged-…); shown on the memory screen. */
-    @Volatile var damaged: String? = null
-        private set
+    /** Set when the facts could not be opened (a file keeps its copy as .damaged-…); shown on the memory screen. */
+    val damaged: String? get() = backend.damaged
 
-    private var facts: List<Fact>? = null
+    /** Reads never throw: an unreadable store looks empty here and says so through [damaged] and [healthy]. */
+    private fun <T> read(empty: T, from: () -> T): T = try { from() } catch (_: SecureJson.Damaged) { empty }
 
-    @Synchronized fun all(includeTrashed: Boolean = false): List<Fact> = load().filter { includeTrashed || !it.trashed }
-    @Synchronized fun profile(): List<Fact> = all().filter { it.kind == Kind.PROFILE }
+    @Synchronized fun all(includeTrashed: Boolean = false): List<Fact> = read(emptyList()) {
+        ArrayList<Fact>().also { out -> backend.scan { if (includeTrashed || !it.trashed) out += it } }
+    }
+    @Synchronized fun profile(): List<Fact> = read(emptyList()) { backend.matching(FactIndex.PROFILE, "") }
+    @Synchronized fun get(id: String): Fact? = read(null) { backend.byId(id) }
+    @Synchronized fun count(): Long = read(0L) { backend.count() }
+
+    /**
+     * The facts one question needs when the store is large: the profile, the best matches, and everything that decides
+     * which of them is current (same subject, doubts and their targets). Below [WHOLE_STORE] it is simply every fact.
+     */
+    @Synchronized fun working(question: String): List<Fact> = read(emptyList()) {
+        if (backend.count() <= WHOLE_STORE) return@read all(includeTrashed = true)
+        val chosen = LinkedHashMap<String, Fact>()
+        (backend.matching(FactIndex.PROFILE, "") + backend.matching(FactIndex.SLOTTED, "") +
+            (ArchiveQuery.match(question)?.let { backend.search(it, RELATED) } ?: emptyList())).forEach { chosen[it.id] = it }
+        chosen.values.toList().forEach { f ->
+            (backend.matching(FactIndex.SLOT, f.slot) + backend.matching(FactIndex.DOUBTS, f.id) +
+                listOfNotNull(backend.byId(f.contradicts)))
+                .forEach { chosen[it.id] = it }
+        }
+        chosen.values.toList()
+    }
 
     /** Adds a fact unless it is a secret or already known (same words); returns the stored fact. */
     @Synchronized fun add(text: String, kind: Kind, source: String = "chat", now: Long = System.currentTimeMillis(),
                           status: Status = Status.PROVISIONAL, project: String = "", origin: String = ""): Fact? {
         val clean = text.trim()
         if (clean.isEmpty() || SecretFilter.isSecret(clean)) return null
-        val committed = load()
-        // Already known on its own: it stays independent (deleting the new source later does not remove it).
-        // C4 third audit: the same words from stronger evidence raise authority, never a repetition of inference:
-        // the owner confirming a provisional inference confirms it (with his provenance); his own independent words
-        // make a note-derived fact independent of that note. Nothing else changes.
-        committed.firstOrNull { !it.trashed && same(it.text, clean) }?.let { old ->
-            val stronger = status == Status.CONFIRMED && old.status == Status.PROVISIONAL
-            val independent = status == Status.CONFIRMED && origin.isEmpty() && old.origin.isNotEmpty()
-            if (!stronger && !independent) return old
-            val next = old.copy(updated = now, status = if (stronger) Status.CONFIRMED else old.status,
-                source = if (stronger) source else old.source, origin = if (stronger || independent) origin else old.origin)
-            return if (save(committed.map { if (it.id == old.id) next else it })) next else null
-        }
-        val fact = Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = source, status = status,
-            sensitive = Sensitivity.isSensitive(clean), project = project, origin = origin)
-        return if (save(committed + fact)) fact else null
+        return try {
+            // Already known on its own: it stays independent (deleting the new source later does not remove it).
+            // C4 third audit: the same words from stronger evidence raise authority, never a repetition of inference:
+            // the owner confirming a provisional inference confirms it (with his provenance); his own independent words
+            // make a note-derived fact independent of that note. Nothing else changes.
+            val old = backend.withNorm(norm(clean)).firstOrNull { !it.trashed }
+            if (old != null) strengthen(old, status, source, origin, now) else {
+                val fact = Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = source, status = status,
+                    sensitive = Sensitivity.isSensitive(clean), project = project, origin = origin)
+                fact.takeIf { put(listOf(it)) }
+            }
+        } catch (_: SecureJson.Damaged) { null }
     }
 
-    /** New wording for a fact; the old wording stays in its history ("was …, now …"). */
+    private fun strengthen(old: Fact, status: Status, source: String, origin: String, now: Long): Fact? {
+        val stronger = status == Status.CONFIRMED && old.status == Status.PROVISIONAL
+        val independent = status == Status.CONFIRMED && origin.isEmpty() && old.origin.isNotEmpty()
+        if (!stronger && !independent) return old
+        val next = old.copy(updated = now, status = if (stronger) Status.CONFIRMED else old.status,
+            source = if (stronger) source else old.source, origin = if (stronger || independent) origin else old.origin)
+        return next.takeIf { put(listOf(it)) }
+    }
+
     /**
      * New wording for a fact; the old wording stays in its history ("was …, now …"). [byOwner] = his own words or
      * correction. An inferred change to a CONFIRMED fact does not overwrite it: it is stored as CONTRADICTED beside it.
@@ -70,136 +95,140 @@ class FactStore(private val file: File, private val backend: FactBackend? = null
                              byOwner: Boolean = true): Fact? {
         val clean = text.trim()
         if (clean.isEmpty() || SecretFilter.isSecret(clean)) return null
-        val list = load().toMutableList()
-        val i = list.indexOfFirst { it.id == id }
-        if (i < 0) return null
-        val old = list[i]
-        if (same(old.text, clean)) return old
-        if (!byOwner && old.status == Status.CONFIRMED) {
-            // The same doubt is kept once, however often it is said again.
-            list.firstOrNull { it.contradicts == old.id && it.status == Status.CONTRADICTED && same(it.text, clean) }?.let { return it }
-            val doubt = Fact(UUID.randomUUID().toString(), clean, old.kind, now, now, source = source, status = Status.CONTRADICTED,
-                sensitive = Sensitivity.isSensitive(clean), project = old.project, contradicts = old.id, slot = old.slot)
-            list += doubt; return if (save(list)) doubt else null
-        }
+        return try {
+            val old = backend.byId(id)
+            when {
+                old == null -> null
+                same(old.text, clean) -> old
+                !byOwner && old.status == Status.CONFIRMED -> doubt(old, clean, source, now)
+                else -> correct(old, clean, source, now, byOwner)
+            }
+        } catch (_: SecureJson.Damaged) { null }
+    }
+
+    private fun doubt(old: Fact, clean: String, source: String, now: Long): Fact? {
+        // The same doubt is kept once, however often it is said again.
+        backend.matching(FactIndex.DOUBTS, old.id).firstOrNull { it.status == Status.CONTRADICTED && same(it.text, clean) }?.let { return it }
+        val doubt = Fact(UUID.randomUUID().toString(), clean, old.kind, now, now, source = source, status = Status.CONTRADICTED,
+            sensitive = Sensitivity.isSensitive(clean), project = old.project, contradicts = old.id, slot = old.slot)
+        return doubt.takeIf { put(listOf(it)) }
+    }
+
+    private fun correct(old: Fact, clean: String, source: String, now: Long, byOwner: Boolean): Fact? {
         // His correction is his own statement: it no longer depends on the note it was derived from.
-        list[i] = old.copy(text = clean, updated = now, history = old.history + Version(old.text, old.updated), source = source,
+        val next = old.copy(text = clean, updated = now, history = old.history + Version(old.text, old.updated), source = source,
             status = if (byOwner) Status.CONFIRMED else old.status, sensitive = old.sensitive || Sensitivity.isSensitive(clean),
             origin = if (byOwner) "" else old.origin)
         // His correction settles any doubt that was waiting on this fact.
-        if (byOwner) list.indices.filter { list[it].contradicts == id && list[it].status == Status.CONTRADICTED }
-            .forEach { list[it] = list[it].copy(status = Status.SUPERSEDED, updated = now) }
-        return if (save(list)) list[i] else null
+        val settled = if (!byOwner) emptyList() else backend.matching(FactIndex.DOUBTS, old.id).filter { it.status == Status.CONTRADICTED }
+            .map { it.copy(status = Status.SUPERSEDED, updated = now) }
+        return next.takeIf { put(listOf(next) + settled) }
     }
 
     /** The owner's own words for a slot: the current value is corrected (history kept), or the slot is created. */
     @Synchronized fun upsertSlot(slot: String, text: String, kind: Kind, now: Long = System.currentTimeMillis()): Fact? {
-        val committed = load()
-        val existing = committed.firstOrNull { !it.trashed && it.slot == slot && it.status == Status.CONFIRMED }
-        // Read by rules, not confirmed by him: a different value waits beside the confirmed one until he confirms it.
-        if (existing != null) return update(existing.id, text, source = "owner-words", now = now, byOwner = false)
         val clean = text.trim()
-        if (clean.isEmpty() || SecretFilter.isSecret(clean)) return null
-        val i = committed.indexOfFirst { !it.trashed && same(it.text, clean) }
-        val old = committed.getOrNull(i)
+        return try {
+            val existing = backend.matching(FactIndex.SLOT, slot).firstOrNull { !it.trashed && it.status == Status.CONFIRMED }
+            when {
+                // Read by rules, not confirmed by him: a different value waits beside the confirmed one until he confirms it.
+                existing != null -> update(existing.id, text, source = "owner-words", now = now, byOwner = false)
+                clean.isEmpty() || SecretFilter.isSecret(clean) -> null
+                else -> slotted(slot, clean, kind, now)
+            }
+        } catch (_: SecureJson.Damaged) { null }
+    }
+
+    private fun slotted(slot: String, clean: String, kind: Kind, now: Long): Fact? {
+        val old = backend.withNorm(norm(clean)).firstOrNull { !it.trashed }
         // His own words for the slot confirm an inference or a note-derived copy of the same words (independent of the note).
         if (old != null && old.slot == slot && old.status == Status.CONFIRMED && old.origin.isEmpty()) return old
-        val fact = old?.copy(slot = slot, status = Status.CONFIRMED, source = "owner", origin = "", updated = now) ?: Fact(UUID.randomUUID().toString(), clean, kind, now, now,
-            source = "owner", status = Status.CONFIRMED, sensitive = Sensitivity.isSensitive(clean), slot = slot)
-        val staged = if (i < 0) committed + fact else committed.toMutableList().apply { this[i] = fact }
-        return if (save(staged)) fact else null
+        val fact = old?.copy(slot = slot, status = Status.CONFIRMED, source = "owner", origin = "", updated = now)
+            ?: Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = "owner", status = Status.CONFIRMED,
+                sensitive = Sensitivity.isSensitive(clean), slot = slot)
+        return fact.takeIf { put(listOf(it)) }
     }
 
     /** The owner confirms a fact on the memory screen: a doubt replaces the fact it contradicted (history kept). */
-    @Synchronized fun confirm(id: String, now: Long = System.currentTimeMillis()): Boolean {
-        val f = load().firstOrNull { it.id == id } ?: return false
-        if (f.status == Status.CONTRADICTED && f.contradicts.isNotEmpty() && load().any { it.id == f.contradicts }) {
+    @Synchronized fun confirm(id: String, now: Long = System.currentTimeMillis()): Boolean = try {
+        val f = backend.byId(id)
+        when {
+            f == null -> false
             // The correction settles this doubt only if the write succeeds.
-            return update(f.contradicts, f.text, source = "owner", now = now, byOwner = true) != null
+            f.status == Status.CONTRADICTED && f.contradicts.isNotEmpty() && backend.byId(f.contradicts) != null ->
+                update(f.contradicts, f.text, source = "owner", now = now, byOwner = true) != null
+            else -> put(listOf(f.copy(status = Status.CONFIRMED, updated = now)))
         }
-        return change(id) { it.copy(status = Status.CONFIRMED, updated = now) }
-    }
+    } catch (_: SecureJson.Damaged) { false }
 
-    @Synchronized fun setKind(id: String, kind: Kind, now: Long = System.currentTimeMillis()): Boolean = change(id) { it.copy(kind = kind, updated = now) }
-    @Synchronized fun trash(id: String, now: Long = System.currentTimeMillis()): Boolean = change(id) { it.copy(trashed = true, updated = now) }
-    @Synchronized fun restore(id: String, now: Long = System.currentTimeMillis()): Boolean = change(id) { it.copy(trashed = false, updated = now) }
+    @Synchronized fun setKind(id: String, kind: Kind, now: Long = System.currentTimeMillis()): Boolean =
+        change(id) { it.copy(kind = kind, updated = now) }
+    @Synchronized fun trash(id: String, now: Long = System.currentTimeMillis()): Boolean =
+        change(id) { it.copy(trashed = true, updated = now) }
+    @Synchronized fun restore(id: String, now: Long = System.currentTimeMillis()): Boolean =
+        change(id) { it.copy(trashed = false, updated = now) }
 
-    @Synchronized fun toJson(): JSONArray = JSONArray().apply { load().forEach { put(encode(it)) } }
+    @Synchronized fun toJson(): JSONArray = JSONArray().apply { read(Unit) { backend.scan { put(encode(it)) } } }
 
     /** Restores from a backup without losing anything on either side; returns how many facts changed. */
     @Synchronized fun mergeFrom(array: JSONArray): Int {
-        val list = load().toMutableList()
+        val pending = Pending()
         var changed = 0
-        for (i in 0 until array.length()) {
-            // C4-AUD-08: a version of the wording that holds a secret (an older backup) is not restored either.
-            val incoming = runCatching { decode(array.getJSONObject(i)) }.getOrNull()
-                ?.let { f -> f.copy(history = f.history.filterNot { SecretFilter.isSecret(it.text) }) } ?: continue
-            if (SecretFilter.isSecret(incoming.text)) continue
-            val at = list.indexOfFirst { it.id == incoming.id }
-            if (at < 0) {
-                if (list.none { same(it.text, incoming.text) }) { list += incoming; changed++ }
-                continue
+        try {
+            for (i in 0 until array.length()) {
+                // C4-AUD-08: a version of the wording that holds a secret (an older backup) is not restored either.
+                val incoming = runCatching { decode(array.getJSONObject(i)) }.getOrNull()
+                    ?.let { f -> f.copy(history = f.history.filterNot { SecretFilter.isSecret(it.text) }) } ?: continue
+                if (SecretFilter.isSecret(incoming.text)) continue
+                changed += merged(incoming, pending)
+                if (pending.facts.size >= MERGE_BATCH) flush(pending)
             }
-            val mine = list[at]
-            val newer = if (incoming.updated > mine.updated) incoming else mine
-            val older = if (newer === incoming) mine else incoming
-            val history = (mine.history + incoming.history + listOfNotNull(
-                Version(older.text, older.updated).takeIf { !same(older.text, newer.text) })).distinct().sortedBy { it.at }
-            val merged = newer.copy(history = history)
-            if (merged != mine) { list[at] = merged; changed++ }
+            flush(pending)
+        } catch (_: SecureJson.Damaged) {
+            throw SecureJson.Damaged("memory is not writable now; restore stopped, run it again")
         }
-        if (changed > 0 && !save(list)) throw SecureJson.Damaged("memory is not writable now; nothing was restored")
         return changed
     }
 
-    private fun change(id: String, edit: (Fact) -> Fact): Boolean {
-        val list = load().toMutableList()
-        val i = list.indexOfFirst { it.id == id }
-        if (i < 0) return false
-        list[i] = edit(list[i])
-        return save(list)
+    /** Facts staged by a restore, written in batches; [norms] lets a repeated wording inside one backup be seen. */
+    private class Pending {
+        val facts = LinkedHashMap<String, Fact>()
+        val norms = HashSet<String>()
+        fun add(f: Fact) { facts[f.id] = f; norms += norm(f.text) }
     }
 
-    private fun same(a: String, b: String) = TextIndex.normalize(a).trim() == TextIndex.normalize(b).trim()
+    private fun flush(pending: Pending) {
+        if (pending.facts.isEmpty()) return
+        if (!put(pending.facts.values.toList())) throw SecureJson.Damaged("not written")
+        pending.facts.clear()
+    }
 
-    private fun load(): List<Fact> = facts ?: run {
-        var read = emptyList<Fact>()
-        try {
-            if (backend != null) read = backend.readAll() else SecureJson.read(file) { text ->
-                val t = text.trim()
-                // v2 file: {"version":2,"facts":[…]}; v1: a plain array (migrated on the next write).
-                val legacyLocalFile = !t.startsWith("{")
-                val array = if (legacyLocalFile) JSONArray(t) else JSONObject(t).getJSONArray("facts")
-                read = (0 until array.length()).mapNotNull {
-                    runCatching { decode(array.getJSONObject(it), legacyLocalFile) }.getOrNull()
-                }
-            }
-        } catch (e: SecureJson.Damaged) {
-            // Nothing is overwritten (SecureJson refuses), nothing is cached: the next read tries again.
-            if (damaged == null && backend == null) runCatching { file.copyTo(File(file.path + ".damaged-" + System.currentTimeMillis()), overwrite = true) }
-            damaged = file.name
-            return emptyList()
+    private fun merged(incoming: Fact, pending: Pending): Int {
+        val mine = pending.facts[incoming.id] ?: backend.byId(incoming.id)
+        if (mine == null) {
+            val known = norm(incoming.text) in pending.norms || backend.withNorm(norm(incoming.text)).isNotEmpty()
+            if (!known) pending.add(incoming)
+            return if (known) 0 else 1
         }
-        damaged = null
-        read.also { facts = it }
+        val newer = if (incoming.updated > mine.updated) incoming else mine
+        val older = if (newer === incoming) mine else incoming
+        val history = (mine.history + incoming.history + listOfNotNull(
+            Version(older.text, older.updated).takeIf { !same(older.text, newer.text) })).distinct().sortedBy { it.at }
+        val merged = newer.copy(history = history)
+        if (merged == mine) return 0
+        pending.add(merged)
+        return 1
     }
 
-    /** Only publish staged facts after the encrypted file is committed. A failed write leaves the last
-     * committed in-session view intact, even when the file cannot be re-read until the key returns. */
-    private fun save(staged: List<Fact>): Boolean {
-        val before = facts ?: return false  // initial read failed; do not overwrite unreadable data
-        return if (backend != null) commitRows(backend, before, staged) else saveFile(staged)
-    }
+    private fun change(id: String, edit: (Fact) -> Fact): Boolean = try {
+        backend.byId(id)?.let { put(listOf(edit(it))) } ?: false
+    } catch (_: SecureJson.Damaged) { false }
 
-    private fun saveFile(staged: List<Fact>): Boolean {
-        val payload = JSONArray().apply { staged.forEach { put(encode(it)) } }
-        val ok = attempt { SecureJson.write(file, JSONObject().put("version", SCHEMA).put("facts", payload).toString()) }
-        if (ok) facts = staged
-        return ok
-    }
+    private fun same(a: String, b: String) = norm(a) == norm(b)
 
-    private fun attempt(write: () -> Unit): Boolean = try {
-        write()
+    /** Writes the changed facts in one atomic step; false when the store cannot be written now. */
+    private fun put(changed: List<Fact>): Boolean = try {
+        backend.write(changed, emptyList())
         true
     } catch (_: SecureJson.Damaged) {
         false
@@ -209,59 +238,48 @@ class FactStore(private val file: File, private val backend: FactBackend? = null
         false
     }
 
-    /** Row storage: only the facts that changed (or are new, or are gone) are written, in one atomic step. */
-    private fun commitRows(rows: FactBackend, before: List<Fact>, staged: List<Fact>): Boolean {
-        val old = HashMap<String, Fact>(before.size * 2)
-        before.forEach { old[it.id] = it }
-        val upserts = staged.filter { old[it.id] != it }
-        val kept = staged.mapTo(HashSet()) { it.id }
-        val removed = before.map { it.id }.filter { it !in kept }
-        val ok = (upserts.isEmpty() && removed.isEmpty()) || attempt { rows.write(upserts, removed) }
-        if (ok) facts = staged
-        return ok
-    }
-
-    /** Checks that the store has a readable snapshot; each write checks the key and file independently. */
     /**
      * C3: the owner says which of disagreeing confirmed records is right. The others are not deleted: they become
      * SUPERSEDED, keep their text and history, and point to the record he chose (contradicts = its id), so the
      * decision stays traceable. Only he can do this; nothing settles a conflict automatically.
      */
-    @Synchronized fun settle(keepId: String, disputed: Collection<String>, now: Long = System.currentTimeMillis()): Fact? {
-        val list = load().toMutableList()
-        val k = list.indexOfFirst { it.id == keepId && !it.trashed }
-        if (k < 0) return null
-        list.indices.filter { list[it].id in disputed && list[it].id != keepId && !list[it].trashed }.forEach { i ->
-            list[i] = list[i].copy(status = Status.SUPERSEDED, contradicts = keepId, updated = now)
+    @Synchronized fun settle(keepId: String, disputed: Collection<String>, now: Long = System.currentTimeMillis()): Fact? = try {
+        val keep = backend.byId(keepId)?.takeIf { !it.trashed }
+        if (keep == null) null else {
+            val others = disputed.filter { it != keepId }.mapNotNull { backend.byId(it) }.filter { !it.trashed }
+                .map { it.copy(status = Status.SUPERSEDED, contradicts = keepId, updated = now) }
+            val kept = keep.copy(status = Status.CONFIRMED, source = "owner", updated = now)
+            kept.takeIf { put(others + kept) }
         }
-        list[k] = list[k].copy(status = Status.CONFIRMED, source = "owner", updated = now)
-        return if (save(list)) list[k] else null
-    }
+    } catch (_: SecureJson.Damaged) { null }
 
-    /** C4-AUD-03: records the note a fact was migrated from (only for a migrated fact that has no origin yet). */
     /**
      * C4-AUD-09: returns how many facts were linked; 0 = nothing needed linking (durable, complete); null = the store could
      * not be read or written, so nothing is known to be linked and the caller must not treat the migration as complete.
      */
-    @Synchronized fun linkOrigins(origins: Map<String, String>): Int? {
-        val list = load()
-        if (facts == null) return null
-        var n = 0
-        val next = list.map { f -> origins[f.id]?.takeIf { f.origin.isEmpty() && f.source == "notes" }?.let { n++; f.copy(origin = it) } ?: f }
-        if (n == 0) return 0
-        return if (save(next)) n else null
-    }
+    @Synchronized fun linkOrigins(origins: Map<String, String>): Int? = try {
+        val linked = origins.mapNotNull { (id, origin) ->
+            backend.byId(id)?.takeIf { it.origin.isEmpty() && it.source == "notes" }?.copy(origin = origin)
+        }
+        if (linked.isEmpty()) 0 else if (put(linked)) linked.size else null
+    } catch (_: SecureJson.Damaged) { null }
+
+    /** The owner deleted these words (a trashed fact): a model inference must not bring them back. */
+    @Synchronized fun deletedByOwner(text: String): Boolean = read(false) { backend.withNorm(norm(text)).any { it.trashed } }
 
     /** C2 verification: the restore placed [text] here, under its own id or as the same fact already known. */
-    /** The owner deleted these words (a trashed fact): a model inference must not bring them back. */
-    @Synchronized fun deletedByOwner(text: String): Boolean = load().any { it.trashed && same(it.text, text) }
+    @Synchronized internal fun holds(id: String, text: String): Boolean =
+        read(false) { backend.byId(id) != null || backend.withNorm(norm(text)).isNotEmpty() }
 
-    @Synchronized internal fun holds(id: String, text: String): Boolean = load().any { it.id == id || same(it.text, text) }
-
-    @Synchronized fun healthy(): Boolean { load(); return damaged == null && facts != null }
+    @Synchronized fun healthy(): Boolean = backend.healthy()
 
     companion object {
         const val SCHEMA = 2
+        /** At or below this many facts every read sees the whole store; above it a question sees what it needs. */
+        const val WHOLE_STORE = 5000L
+        private const val RELATED = 200
+        private const val MERGE_BATCH = 5000
+        fun norm(text: String): String = TextIndex.normalize(text).trim()
         fun encode(f: Fact): JSONObject = JSONObject().put("id", f.id).put("text", f.text).put("kind", f.kind.name)
             .put("created", f.created).put("updated", f.updated).put("trashed", f.trashed).put("source", f.source)
             .put("status", f.status.name).put("sensitive", f.sensitive).put("project", f.project).put("contradicts", f.contradicts).put("slot", f.slot)
@@ -270,7 +288,7 @@ class FactStore(private val file: File, private val backend: FactBackend? = null
 
         fun decode(o: JSONObject): Fact = decode(o, legacyLocalFile = false)
 
-        private fun decode(o: JSONObject, legacyLocalFile: Boolean): Fact {
+        internal fun decode(o: JSONObject, legacyLocalFile: Boolean): Fact {
             // Only the original local array format predates the status field.
             // A written but unknown state, or a statusless import, is never evidence of confirmation.
             val status = if (legacyLocalFile && !o.has("status")) Status.CONFIRMED else {

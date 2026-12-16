@@ -55,12 +55,16 @@ class SqlArchive(private val sql: SqlPort) : ArchiveIndex {
 
 /** The phone's database, as a [SqlPort]. */
 internal class CipherPort(private val db: SQLiteDatabase) : SqlPort {
-    override fun exec(sql: String, args: Array<Any?>) = db.execSQL(sql, args)
+    /** A database error is reported as an unreadable store, never as a crash. */
+    private fun <T> guarded(step: () -> T): T =
+        runCatching(step).getOrElse { throw SecureJson.Damaged("database error", it) }
+
+    override fun exec(sql: String, args: Array<Any?>) = guarded { db.execSQL(sql, args) }
 
     override fun query(sql: String, args: Array<String>): List<List<Any?>> =
         ArrayList<List<Any?>>().also { out -> stream(sql, args) { out += it } }
 
-    override fun stream(sql: String, args: Array<String>, each: (List<Any?>) -> Unit) {
+    override fun stream(sql: String, args: Array<String>, each: (List<Any?>) -> Unit) = guarded {
         db.rawQuery(sql, args).use { c ->
             while (c.moveToNext()) {
                 each(List(c.columnCount) { i ->
@@ -70,10 +74,10 @@ internal class CipherPort(private val db: SQLiteDatabase) : SqlPort {
         }
     }
 
-    override fun <T> transaction(block: () -> T): T {
+    override fun <T> transaction(block: () -> T): T = guarded {
         db.beginTransaction()
         try {
-            return block().also { db.setTransactionSuccessful() }
+            block().also { db.setTransactionSuccessful() }
         } finally {
             db.endTransaction()
         }

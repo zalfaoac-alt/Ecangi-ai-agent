@@ -5,27 +5,59 @@ import java.io.File
 import javax.crypto.SecretKey
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 
-/** The fact rows over any [SqlPort]: one row per fact, and one "migrated" mark. */
+/** The fact rows over any [SqlPort]: a row per fact (insertion order kept), a full-text table, a "migrated" mark. */
 class SqlFactTable(private val sql: SqlPort) : FactTable {
-    override fun migrated(): Boolean =
-        sql.query("SELECT v FROM meta WHERE k = 'migrated'", emptyArray()).isNotEmpty()
+    private val none = emptyArray<String>()
+
+    override fun migrated(): Boolean = sql.query("SELECT v FROM meta WHERE k = 'migrated'", none).isNotEmpty()
+
+    override fun bodies(by: FactIndex, value: String): List<String> =
+        sql.query("SELECT body FROM facts WHERE ${by.where} ORDER BY seq", arrayOf(value)).map { it[0] as String }
 
     override fun forEachBody(each: (String) -> Unit) =
-        sql.stream("SELECT body FROM facts", emptyArray()) { each(it[0] as String) }
+        sql.stream("SELECT body FROM facts ORDER BY seq", none) { each(it[0] as String) }
 
-    override fun write(upserts: Map<String, String>, removed: Collection<String>, markMigrated: Boolean) {
+    override fun search(match: String, limit: Int): List<String> =
+        sql.query("SELECT facts.body FROM fts JOIN facts ON facts.seq = fts.rowid " +
+            "WHERE fts MATCH ? AND facts.trashed = 0 ORDER BY bm25(fts) LIMIT ?", arrayOf(match, limit.toString())).map { it[0] as String }
+
+    override fun count(): Long = sql.query("SELECT COUNT(*) FROM facts", none).firstOrNull()?.get(0) as? Long ?: 0L
+
+    override fun write(upserts: List<FactRow>, removed: Collection<String>, markMigrated: Boolean) {
         sql.transaction {
-            for ((id, body) in upserts) {
-                sql.exec("INSERT OR REPLACE INTO facts(id, body) VALUES (?, ?)", arrayOf(id, body))
-            }
-            for (id in removed) sql.exec("DELETE FROM facts WHERE id = ?", arrayOf(id))
+            upserts.forEach(::upsert)
+            removed.forEach(::remove)
             if (markMigrated) sql.exec("INSERT OR REPLACE INTO meta(k, v) VALUES ('migrated', '1')", emptyArray())
         }
     }
 
+    private fun upsert(r: FactRow) {
+        sql.exec("INSERT INTO facts(id, norm, slot, contradicts, kind, trashed, body) VALUES (?, ?, ?, ?, ?, ?, ?) " +
+            "ON CONFLICT(id) DO UPDATE SET norm = excluded.norm, slot = excluded.slot, " +
+            "contradicts = excluded.contradicts, kind = excluded.kind, trashed = excluded.trashed, body = excluded.body",
+            arrayOf(r.id, r.norm, r.slot, r.contradicts, r.kind, if (r.trashed) 1L else 0L, r.body))
+        val seq = sql.query("SELECT seq FROM facts WHERE id = ?", arrayOf(r.id)).first()[0]
+        sql.exec("DELETE FROM fts WHERE rowid = ?", arrayOf(seq))
+        sql.exec("INSERT INTO fts(rowid, tokens) VALUES (?, ?)", arrayOf(seq, r.tokens))
+    }
+
+    private fun remove(id: String) {
+        sql.query("SELECT seq FROM facts WHERE id = ?", arrayOf(id)).firstOrNull()?.let {
+            sql.exec("DELETE FROM fts WHERE rowid = ?", arrayOf(it[0]))
+        }
+        sql.exec("DELETE FROM facts WHERE id = ?", arrayOf(id))
+    }
+
     companion object {
         val SCHEMA = listOf(
-            "CREATE TABLE IF NOT EXISTS facts(id TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS facts(seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, norm TEXT NOT NULL, " +
+                "slot TEXT NOT NULL, contradicts TEXT NOT NULL, kind TEXT NOT NULL, trashed INTEGER NOT NULL, " +
+                "body TEXT NOT NULL)",
+            "CREATE INDEX IF NOT EXISTS facts_norm ON facts(norm)",
+            "CREATE INDEX IF NOT EXISTS facts_slot ON facts(slot) WHERE slot <> ''",
+            "CREATE INDEX IF NOT EXISTS facts_doubts ON facts(contradicts) WHERE contradicts <> ''",
+            "CREATE INDEX IF NOT EXISTS facts_profile ON facts(kind, trashed)",
+            "CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(tokens)",
             "CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY NOT NULL, v TEXT NOT NULL)",
         )
     }
@@ -33,7 +65,7 @@ class SqlFactTable(private val sql: SqlPort) : FactTable {
 
 /** Sets the "rows are the truth" flag before the import is committed, so an interrupted start never falls back. */
 class FlaggedFactTable(private val inner: FactTable, private val flag: File) : FactTable by inner {
-    override fun write(upserts: Map<String, String>, removed: Collection<String>, markMigrated: Boolean) {
+    override fun write(upserts: List<FactRow>, removed: Collection<String>, markMigrated: Boolean) {
         if (markMigrated) flag.writeText("1")
         inner.write(upserts, removed, markMigrated)
     }
@@ -59,7 +91,8 @@ object FactDatabase {
         }
     }
 
-    private fun open(dir: File, key: SecretKey): FactTable {
+    /** Opens (or creates) the database in [dir] under [key]; the phone's own key is passed by [backend]. */
+    internal fun open(dir: File, key: SecretKey): FactTable {
         if (!loaded) { System.loadLibrary("sqlcipher"); loaded = true }
         val passphrase = ArchiveFiles.passphrase(File(dir, "facts-key.enc"), key)
         val db = SQLiteDatabase.openOrCreateDatabase(File(dir, "eagle_facts.db"), passphrase, null, null)

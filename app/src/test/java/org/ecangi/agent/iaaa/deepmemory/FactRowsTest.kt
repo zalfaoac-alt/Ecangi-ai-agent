@@ -11,24 +11,42 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
+/** In-memory rows that answer the table's questions the way the SQL does (insertion order kept). */
+class MapTable : FactTable {
+    val rows = LinkedHashMap<String, FactRow>()
+    var done = false
+    var writes = 0
+    var lastUpserts = 0
+    var failNext = false
+    override fun migrated() = done
+    override fun bodies(by: FactIndex, value: String): List<String> = rows.values.filter {
+        when (by) {
+            FactIndex.ID -> it.id == value
+            FactIndex.NORM -> it.norm == value
+            FactIndex.SLOT -> it.slot == value && value.isNotEmpty()
+            FactIndex.DOUBTS -> it.contradicts == value && value.isNotEmpty()
+            FactIndex.PROFILE -> it.kind == "PROFILE" && !it.trashed
+            FactIndex.SLOTTED -> it.slot.isNotEmpty()
+        }
+    }.map { it.body }
+    override fun forEachBody(each: (String) -> Unit) = rows.values.map { it.body }.forEach(each)
+    override fun search(match: String, limit: Int): List<String> {
+        val words = Regex("\"([^\"]+)\"").findAll(match).map { it.groupValues[1] }.toSet()
+        val hits = rows.values.filter { !it.trashed && it.tokens.split(" ").any { t -> t in words } }
+        return hits.take(limit).map { it.body }
+    }
+    override fun count() = rows.size.toLong()
+    override fun write(upserts: List<FactRow>, removed: Collection<String>, markMigrated: Boolean) {
+        if (failNext) { failNext = false; throw IOException("disk full") }
+        writes++; lastUpserts = upserts.size
+        upserts.forEach { rows[it.id] = it }
+        removed.forEach { rows.remove(it) }
+        if (markMigrated) done = true
+    }
+}
+
 class FactRowsTest {
     @get:Rule val tmp = TemporaryFolder()
-
-    private class MapTable : FactTable {
-        val rows = LinkedHashMap<String, String>()
-        var done = false
-        var writes = 0
-        var lastUpserts = 0
-        var failNext = false
-        override fun migrated() = done
-        override fun forEachBody(each: (String) -> Unit) = rows.values.toList().forEach(each)
-        override fun write(upserts: Map<String, String>, removed: Collection<String>, markMigrated: Boolean) {
-            if (failNext) { failNext = false; throw IOException("disk full") }
-            writes++; lastUpserts = upserts.size
-            rows.putAll(upserts); removed.forEach { rows.remove(it) }
-            if (markMigrated) done = true
-        }
-    }
 
     private fun store(table: FactTable, legacy: () -> List<FactStore.Fact> = { emptyList() }) =
         FactStore(File(tmp.root, "facts.json"), RowFactBackend(table, legacy))
@@ -45,6 +63,7 @@ class FactRowsTest {
         assertEquals(2, b.all(includeTrashed = true).size)
         assertEquals(1, b.all().size)
         assertTrue(b.all(includeTrashed = true).first { it.id == first.id }.trashed)
+        assertEquals(2L, b.count())
     }
 
     @Test fun anUpdateKeepsTheOldWordingInHistory() {
@@ -84,6 +103,7 @@ class FactRowsTest {
         val s = store(table) { throw SecureJson.Damaged("old file broken") }
         assertTrue(s.all().isEmpty())
         assertNotNull(s.damaged)
+        assertFalse(s.healthy())
         assertNull(s.add("new", FactStore.Kind.FACT))
         assertFalse(table.done)
         assertEquals(0, table.writes)
@@ -93,12 +113,17 @@ class FactRowsTest {
         val s = FactStore(File(tmp.root, "facts.json"), UnavailableFactBackend("closed"))
         assertTrue(s.all().isEmpty())
         assertFalse(s.healthy())
+        assertNotNull(s.damaged)
         assertNull(s.add("x", FactStore.Kind.FACT))
+        assertNull(s.update("x", "y"))
+        assertFalse(s.trash("x"))
+        assertEquals(0L, s.count())
+        assertTrue(s.working("anything").isEmpty())
+        assertFalse(s.deletedByOwner("x"))
     }
 
     @Test fun backupAndRestoreWorkThroughTheSameApi() {
-        val table = MapTable()
-        val a = store(table)
+        val a = store(MapTable())
         a.add("likes tea", FactStore.Kind.FACT)
         val json = a.toJson()
         val other = store(MapTable())
@@ -113,5 +138,39 @@ class FactRowsTest {
         a.add("likes tea", FactStore.Kind.FACT)
         a.add("Likes tea", FactStore.Kind.FACT)
         assertEquals(1, table.rows.size)
+    }
+
+    @Test fun aLargeStoreShowsAQuestionOnlyWhatItNeeds() {
+        val table = MapTable()
+        val s = store(table)
+        s.upsertSlot("residence", "lives in Beirut", FactStore.Kind.PROFILE)
+        val many = (1..FactStore.WHOLE_STORE + 50).map {
+            FactStore.Fact("f$it", "filler number$it text", FactStore.Kind.FACT, 1L, 1L)
+        }
+        table.write(many.map(FactRow::of), emptyList(), markMigrated = false)
+        s.add("owns a quasar telescope", FactStore.Kind.FACT)
+        val seen = s.working("quasar telescope").map { it.text }
+        assertTrue("owns a quasar telescope" in seen)
+        assertTrue("lives in Beirut" in seen)
+        assertTrue(seen.size < 10)
+    }
+
+    @Test fun profileAndLookupByIdUseTheirOwnQuestions() {
+        val s = store(MapTable())
+        val p = s.add("name is Ignacio", FactStore.Kind.PROFILE)!!
+        s.add("likes tea", FactStore.Kind.FACT)
+        assertEquals(listOf(p.id), s.profile().map { it.id })
+        assertEquals("name is Ignacio", s.get(p.id)!!.text)
+        assertNull(s.get("missing"))
+    }
+
+    @Test fun aDoubtIsSettledByTheOwnersCorrection() {
+        val s = store(MapTable())
+        val f = s.upsertSlot("work", "works at A", FactStore.Kind.FACT)!!
+        val doubt = s.upsertSlot("work", "works at B", FactStore.Kind.FACT)!!
+        assertEquals(FactStore.Status.CONTRADICTED, doubt.status)
+        assertTrue(s.confirm(doubt.id))
+        assertEquals("works at B", s.get(f.id)!!.text)
+        assertEquals(FactStore.Status.SUPERSEDED, s.get(doubt.id)!!.status)
     }
 }

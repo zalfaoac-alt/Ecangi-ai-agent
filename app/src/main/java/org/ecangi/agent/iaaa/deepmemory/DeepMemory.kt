@@ -114,7 +114,7 @@ object DeepMemory {
                 // Health first: an unavailable or damaged memory exposes nothing, not even records still in a cache.
                 if (VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE) return@stableLocalMemory unchecked(KnowledgeAuthority.Outcome.UNAVAILABLE)
                 val store = facts(context)
-                val all = store.all(includeTrashed = true)
+                val all = store.working("")
                 if (store.damaged != null || SecureJson.vaultDamaged) return@stableLocalMemory unchecked(KnowledgeAuthority.Outcome.CORRUPTED)
                 val notes = runCatching { kotlinx.coroutines.runBlocking {
                     org.ecangi.agent.iaaa.MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll() } }
@@ -140,7 +140,7 @@ object DeepMemory {
                 val question = ActionPolicy.userQuestion(prompt)
                 val unreadable = mutableListOf<String>()
                 val store = facts(context)
-                val all = store.all(includeTrashed = true)
+                val all = store.working(question)
                 val health = KnowledgeAuthority.Health(
                     unavailable = VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE,
                     corrupted = store.damaged != null || SecureJson.vaultDamaged,

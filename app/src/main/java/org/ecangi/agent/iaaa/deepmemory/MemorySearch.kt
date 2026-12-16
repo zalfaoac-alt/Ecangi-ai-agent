@@ -60,7 +60,7 @@ object MemorySearch {
                          val notes: List<org.ecangi.agent.iaaa.SovereignMemory.Entry>? = null)
 
     suspend fun retrieve(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, query: String, limit: Int = 8): Retrieval {
-        val c = gather(context, memory)
+        val c = gather(context, memory, query)
         if (c.pending) return Retrieval(KnowledgeAuthority.Outcome.RESTORE_PENDING, emptyList(), c.unreadable)
         if (c.health.unavailable) return Retrieval(KnowledgeAuthority.Outcome.UNAVAILABLE, emptyList(), c.unreadable)
         return rank(query, c.items, c.facts, c.resolution ?: KnowledgeAuthority.resolve(c.facts), c.health, limit).copy(notes = c.notes)
@@ -103,7 +103,7 @@ object MemorySearch {
         return Retrieval(outcome, out, shownHealth.unreadable)
     }
 
-    private suspend fun gather(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): Corpus {
+    private suspend fun gather(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, query: String = ""): Corpus {
         val items = ArrayList<Item>()
         val unreadable = ArrayList<String>()
         if (MemoryBackup.restorePending(context)) return Corpus(emptyList(), unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))
@@ -121,7 +121,7 @@ object MemorySearch {
             if (DeepMemory.enabled()) {
                 runCatching {
                     val store = DeepMemory.facts(context)
-                    val all = store.all()
+                    val all = store.working(query).filterNot { it.trashed }
                     if (store.damaged != null) corrupted = true
                     // C3: each subject's Latest Confirmed State, with doubts and unverified records labelled; history and
                     // sensitive records are not offered for search.

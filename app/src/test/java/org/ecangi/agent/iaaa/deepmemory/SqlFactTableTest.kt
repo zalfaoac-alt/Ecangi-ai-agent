@@ -13,12 +13,18 @@ class SqlFactTableTest {
 
     private class Port : SqlPort {
         val executed = ArrayList<Pair<String, List<Any?>>>()
+        val asked = ArrayList<Pair<String, List<String>>>()
         var rows: List<List<Any?>> = emptyList()
         var transactions = 0
         override fun exec(sql: String, args: Array<Any?>) { executed += sql to args.toList() }
-        override fun query(sql: String, args: Array<String>) = rows
+        override fun query(sql: String, args: Array<String>): List<List<Any?>> {
+            asked += sql to args.toList()
+            return rows
+        }
         override fun <T> transaction(block: () -> T): T { transactions++; return block() }
     }
+
+    private fun row(id: String, text: String) = FactRow.of(FactStore.Fact(id, text, FactStore.Kind.FACT, 1L, 1L))
 
     @Test fun theMigratedMarkIsReadFromTheMetaTable() {
         assertFalse(SqlFactTable(Port()).migrated())
@@ -26,46 +32,65 @@ class SqlFactTableTest {
     }
 
     @Test fun oneWriteIsOneTransactionWithUpsertsDeletesAndTheMark() {
-        val port = Port()
-        SqlFactTable(port).write(mapOf("a" to "{}", "b" to "{}"), listOf("c"), markMigrated = true)
+        val port = Port().apply { rows = listOf(listOf(7L)) }
+        SqlFactTable(port).write(listOf(row("a", "x y"), row("b", "z")), listOf("c"), markMigrated = true)
         assertEquals(1, port.transactions)
-        assertEquals(2, port.executed.count { it.first.startsWith("INSERT OR REPLACE INTO facts") })
-        assertEquals(listOf<Any?>("c"), port.executed.single { it.first.startsWith("DELETE") }.second)
+        assertEquals(2, port.executed.count { it.first.startsWith("INSERT INTO facts") })
+        assertEquals(2, port.executed.count { it.first.startsWith("INSERT INTO fts") })
+        assertEquals(listOf<Any?>("c"), port.executed.single { it.first.startsWith("DELETE FROM facts") }.second)
         assertTrue(port.executed.any { it.first.contains("'migrated'") })
     }
 
     @Test fun aPlainWriteDoesNotTouchTheMark() {
-        val port = Port()
-        SqlFactTable(port).write(mapOf("a" to "{}"), emptyList(), markMigrated = false)
+        val port = Port().apply { rows = listOf(listOf(1L)) }
+        SqlFactTable(port).write(listOf(row("a", "x")), emptyList(), markMigrated = false)
         assertTrue(port.executed.none { it.first.contains("'migrated'") })
     }
 
-    @Test fun bodiesAreStreamedOutOfTheFactsTable() {
-        val port = Port().apply { rows = listOf(listOf("x"), listOf("y")) }
+    @Test fun removingAMissingFactStillDeletesWithoutIndexWork() {
+        val port = Port()
+        SqlFactTable(port).write(emptyList(), listOf("gone"), markMigrated = false)
+        assertTrue(port.executed.none { it.first.startsWith("DELETE FROM fts") })
+        assertEquals(1, port.executed.count { it.first.startsWith("DELETE FROM facts") })
+    }
+
+    @Test fun everyIndexAsksForItsOwnColumnInInsertionOrder() {
+        val port = Port().apply { rows = listOf(listOf("{}")) }
+        val table = SqlFactTable(port)
+        FactIndex.values().forEach { assertEquals(listOf("{}"), table.bodies(it, "v")) }
+        assertTrue(port.asked.all { it.first.endsWith("ORDER BY seq") })
+        assertEquals(FactIndex.values().size, port.asked.map { it.first }.toSet().size)
+    }
+
+    @Test fun searchAndCountAndStreaming() {
+        val port = Port().apply { rows = listOf(listOf("b1"), listOf("b2")) }
+        val table = SqlFactTable(port)
+        assertEquals(listOf("b1", "b2"), table.search("\"a\"", 5))
+        assertEquals(listOf("\"a\"", "5"), port.asked.last().second)
         val seen = ArrayList<String>()
-        SqlFactTable(port).forEachBody { seen += it }
-        assertEquals(listOf("x", "y"), seen)
+        table.forEachBody { seen += it }
+        assertEquals(listOf("b1", "b2"), seen)
+        assertEquals(0L, SqlFactTable(Port()).count())
+        assertEquals(9L, SqlFactTable(Port().apply { rows = listOf(listOf(9L)) }).count())
     }
 
     @Test fun theFlagIsSetBeforeTheImportIsCommitted() {
         val flag = File(tmp.root, "facts-rows.created")
         var flagWhenWritten = false
-        val inner = object : FactTable {
-            override fun migrated() = false
-            override fun forEachBody(each: (String) -> Unit) = Unit
-            override fun write(upserts: Map<String, String>, removed: Collection<String>, markMigrated: Boolean) {
+        val inner = MapTable()
+        val table = FlaggedFactTable(object : FactTable by inner {
+            override fun write(upserts: List<FactRow>, removed: Collection<String>, markMigrated: Boolean) {
                 flagWhenWritten = flag.exists()
             }
-        }
-        val table = FlaggedFactTable(inner, flag)
-        table.write(emptyMap(), emptyList(), markMigrated = false)
+        }, flag)
+        table.write(emptyList(), emptyList(), markMigrated = false)
         assertFalse(flag.exists())
-        table.write(emptyMap(), emptyList(), markMigrated = true)
+        table.write(emptyList(), emptyList(), markMigrated = true)
         assertTrue(flagWhenWritten)
     }
 
-    @Test fun theSchemaHasTheFactsAndMetaTables() {
+    @Test fun theSchemaHasTheFactsFullTextAndMetaTables() {
         val all = SqlFactTable.SCHEMA.joinToString(" ")
-        assertTrue(all.contains("facts(") && all.contains("meta("))
+        assertTrue(all.contains("facts(") && all.contains("fts5") && all.contains("meta("))
     }
 }
