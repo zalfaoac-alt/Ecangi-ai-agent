@@ -55,9 +55,9 @@ class GmailReadSummaryTest {
       {"id":"private-id-two","internalDate":"1782900000000","labelIds":["INBOX"],"payload":{"headers":[{"name":"From","value":"Bob <bob@example.test>"},{"name":"Subject","value":"Notes https://example.test/data"}]}},
       {"id":"private-id-three","sender":"Carol <carol@example.test>","subject":"Meet","messageTimestamp":"2026-12-23T08:00:00Z","labelIds":["UNREAD"]}
     ],"nextPageToken":"private-token"}"""
-    private val expected = """1. Alice | Budget | Dec 11, 12:30 PM | 🔵 جديدة
-2. Bob | Notes | Jul 1, 1:00 PM
-3. Carol | Meet | Dec 23, 10:00 AM | 🔵 جديدة"""
+    private val expected = """1. Alice | Budget | Dec 11, 2026, 12:30 PM | 🔵 جديدة
+2. Bob | Notes | Jul 1, 2026, 1:00 PM
+3. Carol | Meet | Dec 23, 2026, 10:00 AM | 🔵 جديدة"""
 
     private fun tool(name: String, block: () -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, "Fixture", JSONObject())

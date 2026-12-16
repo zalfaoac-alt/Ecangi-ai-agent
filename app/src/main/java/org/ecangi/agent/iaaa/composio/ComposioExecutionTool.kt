@@ -170,12 +170,13 @@ internal class ComposioExecutionTool(
                     snapshot != null -> JSONObject(argsText).apply {
                         remove("attachment_filename")
                         active()
+                        zoned(slug, this)
                         put("attachment", client.stageReplyFile(checkNotNull(snapshot)))
                         active()
                         if (client.review(slug, allowSessionChanges = false) != review)
                             attachmentFail("ATTACHMENT_REVIEW_CHANGED")
                     }
-                    else -> args
+                    else -> zoned(slug, JSONObject(argsText))
                 }
                 if (part != null || snapshot != null) active()
                 val permit = paid?.beforeDispatch(SpendMeter.COMPOSIO)
@@ -270,6 +271,10 @@ internal class ComposioExecutionTool(
             snapshot?.bytes?.fill(0)
             downloaded?.fill(0)
         }
+    }
+    /** The reply tool quotes the original date; without the phone's zone it writes UTC. */
+    private fun zoned(slug: String, args: JSONObject): JSONObject = args.apply {
+        if (slug == GmailWriteIntent.REPLY_SLUG && !has("timezone")) put("timezone", java.time.ZoneId.systemDefault().id)
     }
     private fun chargeMicros(charge: JSONObject?): Long? = charge?.let {
         SpendMeter.reportedMicros(it.optString("amount"), it.optString("currency"))

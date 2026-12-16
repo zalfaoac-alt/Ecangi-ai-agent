@@ -28,6 +28,20 @@ class GmailPrivacyAndDuplicateTest {
         assertFalse(shown.contains("654321"))
     }
 
+    @Test fun sendAndReplyAcceptValidCcBccAndRejectBadLists() {
+        fun send(extra: String) = GmailWriteIntent.map(org.ecangi.agent.iaaa.NativeToolCall("c", GmailWriteIntent.SEND,
+            """{"recipient_email":"a@example.test","subject":"s","body":"b"$extra}"""))
+        assertTrue(send(""","cc":["b@example.test"],"bcc":["c@example.test"]""") != null)
+        assertTrue(send(""","extra_recipients":["d@example.test"]""") != null)
+        assertEquals(null, send(""","cc":["not-an-address"]"""))
+        assertEquals(null, send(""","cc":[]"""))
+        assertEquals(null, send(""","cc":"b@example.test""""))
+        assertEquals(null, send(""","reply_to":"b@example.test""""))
+        val reply = GmailWriteIntent.map(org.ecangi.agent.iaaa.NativeToolCall("r", GmailWriteIntent.REPLY,
+            """{"thread_id":"abc12345","recipient_email":"a@example.test","message_body":"b","cc":["b@example.test"]}"""))
+        assertTrue(reply != null)
+    }
+
     @Test fun anIdenticalWriteWithinFifteenMinutesIsFlaggedOnce() {
         GmailDuplicateGuard.clear()
         val now = 1_000_000_000L
