@@ -76,7 +76,7 @@ class SqlCipherArchive private constructor(private val db: SQLiteDatabase) : Arc
         private fun opened(context: Context, key: SecretKey): SqlCipherArchive {
             if (!loaded) { System.loadLibrary("sqlcipher"); loaded = true }
             val dir = context.noBackupFilesDir
-            val passphrase = passphrase(File(dir, "archive.key"), key)
+            val passphrase = passphrase(File(dir, "archive-key.enc"), key)
             val file = File(dir, "eagle_archive.db")
             // Wrong key or damaged file: derived data, set aside and rebuilt from the conversations.
             return SqlCipherArchive(runCatching { create(file, passphrase) }.getOrElse {
