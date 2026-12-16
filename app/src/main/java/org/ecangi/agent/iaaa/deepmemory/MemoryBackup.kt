@@ -148,10 +148,7 @@ object MemoryBackup {
         // Never write a backup from memory that could not be read: it would replace the one good copy.
         if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return null
         val explicit = explicitMemory(context).snapshotForBackup()
-        val factRows = facts.toJson()
-        // A scan can discover a damaged row after the initial health check. Never export a partial snapshot.
-        if (!facts.healthy()) return null
-        return build(factRows, summaries, sessions)
+        return build(facts.backupJson() ?: return null, summaries, sessions)
             .put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit))
             .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
                 .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } })
