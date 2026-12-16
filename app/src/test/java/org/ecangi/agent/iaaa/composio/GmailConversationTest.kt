@@ -43,4 +43,20 @@ class GmailConversationTest {
         assertTrue(thread.getInt("omitted") > 0)
         assertTrue(thread.getJSONArray("messages").getJSONObject(0).getBoolean("body_truncated"))
     }
+
+    @Test fun conversationProjectionPreservesReplyDirectionAndChronologyWithoutInventingMissingEvidence() {
+        val thread = JSONObject("""{"id":"thread_fixture","messages":[
+            {"messageId":"sent_fixture","labelIds":["SENT"],"messageTimestamp":"2026-12-01T10:00:00Z"},
+            {"messageId":"reply_fixture","labelIds":["INBOX"],"messageTimestamp":"2026-12-02T10:00:00Z"},
+            {"messageId":"unknown_fixture"}
+        ]}""")
+        val rows = GmailReadSummary.compactThread(thread).getJSONArray("messages")
+        // The later incoming message is evidence to examine; a missing label is not proof of direction.
+        assertTrue(rows.getJSONObject(0).getBoolean("sent"))
+        assertFalse(rows.getJSONObject(1).getBoolean("sent"))
+        assertEquals("2026-12-01T10:00:00Z", rows.getJSONObject(0).getString("messageTimestamp"))
+        assertEquals("2026-12-02T10:00:00Z", rows.getJSONObject(1).getString("messageTimestamp"))
+        assertTrue(rows.getJSONObject(2).isNull("sent"))
+        assertTrue(rows.getJSONObject(2).isNull("messageTimestamp"))
+    }
 }
