@@ -134,8 +134,9 @@ internal class LiveVoiceSession(
                 }
                 when (event) {
                     LiveSocketEvent.Open -> {
-                        if (setupSent || !link.send(LiveVoiceWire.setup(engine, voice, handle)))
-                            return@coroutineScope Result.Failed(LiveError.CONFIG)
+                        if (setupSent) return@coroutineScope Result.Failed(LiveError.CONFIG)
+                        if (!link.send(LiveVoiceWire.setup(engine, voice, handle)))
+                            return@coroutineScope Result.Failed(LiveError.NETWORK)
                         setupSent = true
                     }
                     is LiveSocketEvent.Fault -> return@coroutineScope Result.Failed(event.error)

@@ -17,8 +17,10 @@ class LiveVoiceConnectionRegressionTest {
         override val events = Channel<LiveSocketEvent>(Channel.UNLIMITED)
         var closed = false
         var acceptsAudio = true
+        var acceptsSetup = true
         override fun send(message: String) = !closed &&
-            (acceptsAudio || !org.json.JSONObject(message).has("realtimeInput"))
+            (acceptsAudio || !org.json.JSONObject(message).has("realtimeInput")) &&
+            (acceptsSetup || !org.json.JSONObject(message).has("setup"))
         override fun close(graceful: Boolean) {
             closed = true
         }
@@ -123,6 +125,34 @@ class LiveVoiceConnectionRegressionTest {
         assertTrue(primary.closed)
         secondary.emit(LiveSocketEvent.Fault(LiveError.AUTH))
         assertEquals(LiveVoiceSession.End.Fallback(LiveError.AUTH), work.await())
+    }
+
+    @Test
+    fun closedSocketRejectingSetupUsesTheNextModelWithoutStartingAudio() = runTest {
+        val primary = Link().apply { acceptsSetup = false }
+        val secondary = Link()
+        val attempts = mutableListOf<LiveEngine>()
+        val outcomes = mutableListOf<Pair<LiveEngine, LiveError?>>()
+        val session = LiveVoiceSession(
+            connect = { engine ->
+                attempts += engine
+                if (engine == LiveEngine.PRIMARY) primary else secondary
+            },
+            media = NoMedia(),
+            now = { testScheduler.currentTime },
+            muted = { false },
+            answered = { error("No model answered") },
+            outcome = { engine, error -> outcomes += engine to error }
+        )
+        val work = async { session.run(LiveVoice.Sulafat) }
+        primary.emit(LiveSocketEvent.Open)
+        runCurrent()
+        assertTrue(primary.closed)
+        assertEquals(listOf(LiveEngine.PRIMARY, LiveEngine.SECONDARY), attempts)
+        assertEquals(listOf(LiveEngine.PRIMARY to LiveError.NETWORK), outcomes)
+        secondary.emit(LiveSocketEvent.Fault(LiveError.AUTH))
+        assertEquals(LiveVoiceSession.End.Fallback(LiveError.AUTH), work.await())
+        assertTrue(secondary.closed)
     }
 
 }
