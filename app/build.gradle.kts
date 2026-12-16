@@ -62,6 +62,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.24.1")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // Phase 4 (memory): encrypted SQLite with FTS5 for the archive index; the same pairing mainstream encrypted apps use.
+    implementation("net.zetetic:sqlcipher-android:4.22.0@aar")
+    implementation("androidx.sqlite:sqlite:2.4.0")
     // Owner-approved 2026-11-27 (VOICE-02): WebRTC voice activity detection, on the phone (MIT, < 1 MB).
     implementation("com.github.gkonovalov.android-vad:webrtc:2.0.9")
     testImplementation("junit:junit:4.13.2")

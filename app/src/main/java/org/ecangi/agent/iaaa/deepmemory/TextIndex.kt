@@ -29,19 +29,22 @@ object TextIndex {
     }
 
     /** Indices of the best documents for [query], best first, with their scores (only scores above zero). */
-    fun rank(query: String, docs: List<String>, limit: Int): List<Pair<Int, Double>> {
+    fun rank(query: String, docs: List<String>, limit: Int, corpusSize: Long? = null,
+             corpusDf: Map<String, Long>? = null): List<Pair<Int, Double>> {
         val q = tokens(query).distinct()
         if (q.isEmpty() || docs.isEmpty()) return emptyList()
         val docTokens = docs.map { tokens(it) }
         val avg = docTokens.sumOf { it.size }.toDouble() / docTokens.size
         val df = HashMap<String, Int>()
         docTokens.forEach { t -> t.toSet().forEach { df[it] = (df[it] ?: 0) + 1 } }
-        val n = docs.size
+        // The archive ranks only the candidate rows but with the whole corpus's size and word counts (real IDF).
+        val n = corpusSize ?: docs.size.toLong()
         return docTokens.mapIndexed { i, t ->
             val tf = t.groupingBy { it }.eachCount()
             val score = q.sumOf { term ->
                 val f = tf[term] ?: return@sumOf 0.0
-                val idf = ln(1 + (n - (df[term] ?: 0) + 0.5) / ((df[term] ?: 0) + 0.5))
+                val have = corpusDf?.get(term) ?: (df[term] ?: 0).toLong()
+                val idf = ln(1 + (n - have + 0.5) / (have + 0.5))
                 idf * f * (K1 + 1) / (f + K1 * (1 - B + B * t.size / avg.coerceAtLeast(1.0)))
             }
             i to score

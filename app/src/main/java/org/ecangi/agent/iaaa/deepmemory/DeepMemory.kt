@@ -145,7 +145,7 @@ object DeepMemory {
                 val summaries = summaries(context)
                 val summary = if (conversation.size > RECENT) summaries.get(key(conversation))?.text else null
                 if (summaries.damaged) unreadable += "conversation summaries"
-                val past = pastConversations(sessions, question, previous)
+                val past = pastConversations(sessions, question, previous, ArchiveHolder.get(context))
                 val project = try { relevantProject(context, question, previous) }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { unreadable += "projects"; null }
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
