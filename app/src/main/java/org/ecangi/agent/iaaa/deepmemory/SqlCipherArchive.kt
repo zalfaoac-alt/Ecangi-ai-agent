@@ -2,7 +2,6 @@ package org.ecangi.agent.iaaa.deepmemory
 
 import android.content.Context
 import java.io.File
-import java.security.SecureRandom
 import javax.crypto.SecretKey
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 
@@ -57,14 +56,12 @@ class SqlCipherArchive private constructor(private val db: SQLiteDatabase) : Arc
     @Synchronized override fun docFrequency(words: List<String>): Map<String, Long> =
         HashMap<String, Long>().also { out ->
             if (words.isEmpty()) return@also
-            val marks = words.joinToString(",") { "?" }
-            db.rawQuery("SELECT term, doc FROM vocab WHERE term IN ($marks)", words.toTypedArray()).use {
+            db.rawQuery(ArchiveFiles.vocabQuery(words.size), words.toTypedArray()).use {
                 while (it.moveToNext()) out[it.getString(0)] = it.getLong(1)
             }
         }
 
     companion object {
-        private const val KEY_BYTES = 32
         @Volatile private var loaded = false
 
         /** The archive for this phone, or null when it cannot be opened now (the caller then uses the full scan). */
@@ -76,11 +73,11 @@ class SqlCipherArchive private constructor(private val db: SQLiteDatabase) : Arc
         private fun opened(context: Context, key: SecretKey): SqlCipherArchive {
             if (!loaded) { System.loadLibrary("sqlcipher"); loaded = true }
             val dir = context.noBackupFilesDir
-            val passphrase = passphrase(File(dir, "archive-key.enc"), key)
+            val passphrase = ArchiveFiles.passphrase(File(dir, "archive-key.enc"), key)
             val file = File(dir, "eagle_archive.db")
             // Wrong key or damaged file: derived data, set aside and rebuilt from the conversations.
             return SqlCipherArchive(runCatching { create(file, passphrase) }.getOrElse {
-                setAside(file)
+                ArchiveFiles.setAside(file)
                 create(file, passphrase)
             })
         }
@@ -89,35 +86,12 @@ class SqlCipherArchive private constructor(private val db: SQLiteDatabase) : Arc
             val db = SQLiteDatabase.openOrCreateDatabase(file, passphrase, null, null)
             var ready = false
             try {
-                db.execSQL("CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, " +
-                    "text TEXT NOT NULL)")
-                db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(tokens)")
-                db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS vocab USING fts5vocab(fts, 'row')")
-                db.execSQL("CREATE TABLE IF NOT EXISTS marks(session TEXT PRIMARY KEY NOT NULL, upto INTEGER NOT NULL)")
+                ArchiveFiles.SCHEMA.forEach(db::execSQL)
                 ready = true
             } finally {
                 if (!ready) db.close()
             }
             return db
-        }
-
-        private fun setAside(file: File) {
-            val now = System.currentTimeMillis()
-            listOf("", "-journal", "-wal", "-shm").map { File(file.path + it) }.filter { it.exists() }
-                .forEach { it.renameTo(File(it.path + ".unreadable-$now")) }
-        }
-
-        private fun passphrase(keyFile: File, key: SecretKey): String {
-            if (keyFile.exists()) {
-                val opened = runCatching { String(MemoryCrypto.open(key, keyFile.readBytes()), Charsets.UTF_8) }
-                    .getOrNull()
-                if (opened != null) return opened
-                keyFile.renameTo(File(keyFile.path + ".unreadable-" + System.currentTimeMillis()))
-            }
-            val bytes = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
-            val fresh = bytes.joinToString("") { "%02x".format(it) }
-            keyFile.writeBytes(MemoryCrypto.seal(key, fresh.toByteArray(Charsets.UTF_8)))
-            return fresh
         }
     }
 }
