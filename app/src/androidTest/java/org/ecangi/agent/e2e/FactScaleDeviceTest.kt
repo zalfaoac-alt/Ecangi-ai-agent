@@ -70,11 +70,13 @@ class FactScaleDeviceTest {
             val plan = port.query("EXPLAIN QUERY PLAN SELECT body FROM facts WHERE ${index.where} ORDER BY seq", arrayOf("x"))
             say("plan ${index.name}: " + plan.joinToString(" | ") { it.last().toString() })
         }
+        val started = System.nanoTime()
         timed("question working set") {
             val seen = store.working("quasar telescope").map { it.text }
             assertTrue("owns a quasar telescope" in seen)
             assertTrue(seen.size < 2_000)
         }
+        assertTrue("a question must take under 500 ms", (System.nanoTime() - started) / 1_000_000 < 500)
         timed("trash and restore") { assertTrue(store.trash(added.id)); assertTrue(store.restore(added.id)) }
         assertEquals((total + 1).toLong(), store.count())
     }

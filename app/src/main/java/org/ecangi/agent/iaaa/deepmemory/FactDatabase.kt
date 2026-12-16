@@ -65,6 +65,7 @@ class SqlFactTable(private val sql: SqlPort) : FactTable {
                 "body TEXT NOT NULL)",
             "CREATE INDEX IF NOT EXISTS facts_norm ON facts(norm)",
             "CREATE INDEX IF NOT EXISTS facts_slot ON facts(slot) WHERE slot <> ''",
+            "CREATE INDEX IF NOT EXISTS facts_slotted ON facts(seq) WHERE slot <> ''",
             "CREATE INDEX IF NOT EXISTS facts_doubts ON facts(contradicts) WHERE contradicts <> ''",
             "CREATE INDEX IF NOT EXISTS facts_profile ON facts(kind, trashed)",
             "CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(tokens)",
