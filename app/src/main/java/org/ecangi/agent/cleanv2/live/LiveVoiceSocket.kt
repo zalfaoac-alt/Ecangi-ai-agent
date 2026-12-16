@@ -28,8 +28,13 @@ internal object LiveVoiceSocket {
     internal const val URL = "https://generativelanguage.googleapis.com/ws/" +
         "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
     fun connect(credential: String): LiveVoiceLink {
-        val queue = Channel<LiveSocketEvent>(64)
         val request = Request.Builder().url(URL.toHttpUrl().newBuilder().addQueryParameter("key", credential).build()).build()
+        return open(request)
+    }
+
+    /** Reuses the same WebSocket, error mapping and redirect policy in loopback tests. */
+    internal fun open(request: Request): LiveVoiceLink {
+        val queue = Channel<LiveSocketEvent>(64)
         val socket = client.newWebSocket(request, object : WebSocketListener() {
             private fun emit(webSocket: WebSocket, event: LiveSocketEvent) {
                 if (queue.trySend(event).isFailure) {

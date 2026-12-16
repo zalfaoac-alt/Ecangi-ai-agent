@@ -65,6 +65,7 @@ dependencies {
     // Owner-approved 2026-11-27 (VOICE-02): WebRTC voice activity detection, on the phone (MIT, < 1 MB).
     implementation("com.github.gkonovalov.android-vad:webrtc:2.0.9")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     // Instrumentation-only dependencies; the production dependency graph is unchanged.
