@@ -34,6 +34,16 @@ class ApprovalPolicyTest {
         assertFalse(ApprovalPolicy.asksFirst("screen_scroll", outsideContentSeen = true))
     }
 
+    @Test fun ownerLocalSaveIsAutomaticButOutsideContentAndUnattendedWritesStillAsk() {
+        val p = RunPolicy("Save my draft inside Eagle")
+        assertNull(p.gate("save_to_file", declaredApproval = true))
+        assertEquals(RunPolicy.ASK, p.gate("save_to_file", declaredApproval = true, unattended = true))
+        p.observe("read_saved_file", ToolExecutionRecord("r", "read_saved_file", true, """{"content":"source"}"""))
+        assertEquals(RunPolicy.ASK, p.gate("save_to_file", declaredApproval = true))
+        assertEquals(RunPolicy.ASK, p.gate("send_email", declaredApproval = true))
+        assertEquals(ApprovalPolicy.FINANCIAL_DISABLED, p.gate("payment", declaredApproval = true))
+    }
+
     @Test fun unclassifiedToolsKeepTheirDeclaredPermission() {
         assertNull(ApprovalPolicy.tierOf("send_sms"))
         val p = RunPolicy("send")
