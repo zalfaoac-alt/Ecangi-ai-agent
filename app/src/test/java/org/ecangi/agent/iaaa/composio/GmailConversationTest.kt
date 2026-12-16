@@ -59,4 +59,19 @@ class GmailConversationTest {
         assertTrue(rows.getJSONObject(2).isNull("sent"))
         assertTrue(rows.getJSONObject(2).isNull("messageTimestamp"))
     }
+
+    @Test fun directionWithoutPositiveEvidenceRemainsUnknownAndUtcRemainsLocal() {
+        val thread = JSONObject("""{"id":"thread_fixture","messages":[
+            {"messageId":"self_fixture","labelIds":["INBOX","SENT"],"messageTimestamp":"2026-12-01T10:00:00Z"},
+            {"messageId":"archive_fixture","labelIds":["IMPORTANT"]},
+            {"messageId":"draft_fixture","labelIds":["DRAFT"]}
+        ]}""")
+        val compact = GmailReadSummary.compactThread(thread)
+        val rows = compact.getJSONArray("messages")
+        for (i in 0 until rows.length()) assertTrue(rows.getJSONObject(i).isNull("sent"))
+        val sanitized = GmailIntentText.withoutIdentifiers(compact).getJSONArray("messages").getJSONObject(0)
+        assertFalse(sanitized.has("messageTimestamp"))
+        assertEquals(rows.getJSONObject(0).getString("localTime"), sanitized.getString("localTime"))
+        assertFalse(sanitized.has("message_id"))
+    }
 }
