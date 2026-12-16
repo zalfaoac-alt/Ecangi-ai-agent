@@ -47,11 +47,14 @@ class SqlFactTableTest {
         assertTrue(port.executed.none { it.first.contains("'migrated'") })
     }
 
-    @Test fun removingAMissingFactStillDeletesWithoutIndexWork() {
-        val port = Port()
-        SqlFactTable(port).write(emptyList(), listOf("gone"), markMigrated = false)
-        assertTrue(port.executed.none { it.first.startsWith("DELETE FROM fts") })
-        assertEquals(1, port.executed.count { it.first.startsWith("DELETE FROM facts") })
+    @Test fun removingAMissingFactDoesNothingAndAnExistingOneLeavesBothTables() {
+        val missing = Port()
+        SqlFactTable(missing).write(emptyList(), listOf("gone"), markMigrated = false)
+        assertTrue(missing.executed.none { it.first.startsWith("DELETE") })
+        val existing = Port().apply { rows = listOf(listOf(3L)) }
+        SqlFactTable(existing).write(emptyList(), listOf("here"), markMigrated = false)
+        assertEquals(1, existing.executed.count { it.first.startsWith("DELETE FROM fts") })
+        assertEquals(1, existing.executed.count { it.first.startsWith("DELETE FROM facts") })
     }
 
     @Test fun everyIndexAsksForItsOwnColumnInInsertionOrder() {
