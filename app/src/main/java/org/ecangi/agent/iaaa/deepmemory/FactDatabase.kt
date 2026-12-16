@@ -88,6 +88,13 @@ class FlaggedFactTable(private val inner: FactTable, private val flag: File) : F
  */
 object FactDatabase {
     private const val FLAG = "facts-rows.created"
+    private const val DATABASE = "eagle_facts.db"
+    private const val KEY = "facts-key.enc"
+
+    internal fun databaseEvidence(dir: File): Boolean = File(dir, FLAG).exists() ||
+        listOf("", "-journal", "-wal", "-shm").any { File(dir, DATABASE + it).exists() }
+
+    internal fun authorityEvidence(dir: File): Boolean = databaseEvidence(dir) || File(dir, KEY).exists()
     @Volatile private var loaded = false
 
     /** Null = still on the old single file. After the move, an unopenable database gives an unavailable backend. */
@@ -97,7 +104,7 @@ object FactDatabase {
         val table = DeviceKey.get()?.let { key -> runCatching { open(dir, key) }.getOrNull() }
         return when {
             table != null -> RowFactBackend(FlaggedFactTable(table, flag), legacy)
-            flag.exists() -> UnavailableFactBackend("the facts database cannot be opened now; nothing was changed")
+            authorityEvidence(dir) -> UnavailableFactBackend("the facts database cannot be opened now; nothing was changed")
             else -> null
         }
     }
@@ -105,10 +112,14 @@ object FactDatabase {
     /** Opens (or creates) the database in [dir] under [key]. */
     internal fun open(dir: File, key: SecretKey): FactTable = SqlFactTable(openPort(dir, key))
 
-    internal fun openPort(dir: File, key: SecretKey): SqlPort {
+    @Synchronized internal fun openPort(dir: File, key: SecretKey): SqlPort {
         if (!loaded) { System.loadLibrary("sqlcipher"); loaded = true }
-        val passphrase = ArchiveFiles.passphrase(File(dir, "facts-key.enc"), key)
-        val db = SQLiteDatabase.openOrCreateDatabase(File(dir, "eagle_facts.db"), passphrase, null, null)
+        val database = File(dir, DATABASE)
+        val existing = databaseEvidence(dir)
+        if (existing && (!database.isFile || database.length() == 0L))
+            throw SecureJson.Damaged("authoritative facts database is missing or empty; nothing recreated")
+        val passphrase = ArchiveFiles.authoritativePassphrase(File(dir, KEY), key, existing)
+        val db = SQLiteDatabase.openOrCreateDatabase(database, passphrase, null, null)
         var ready = false
         try {
             SqlFactTable.SCHEMA.forEach(db::execSQL)
