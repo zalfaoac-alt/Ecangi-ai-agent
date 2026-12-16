@@ -165,8 +165,7 @@ class FactStore(private val file: File, private val backend: FactBackend? = null
     private fun load(): List<Fact> = facts ?: run {
         var read = emptyList<Fact>()
         try {
-            if (backend != null) read = backend.readAll() else
-            SecureJson.read(file) { text ->
+            if (backend != null) read = backend.readAll() else SecureJson.read(file) { text ->
                 val t = text.trim()
                 // v2 file: {"version":2,"facts":[…]}; v1: a plain array (migrated on the next write).
                 val legacyLocalFile = !t.startsWith("{")
