@@ -9,6 +9,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONException
 
@@ -38,6 +39,11 @@ internal class LiveVoiceSession(
     }
 
     private class AudioTransportFailure : IOException()
+
+    private sealed interface Wake {
+        data class Socket(val event: LiveSocketEvent?) : Wake
+        data object PlaybackFinished : Wake
+    }
 
     private companion object { const val MAX_REVIEW_CALLS = 64 }
 
@@ -112,9 +118,20 @@ internal class LiveVoiceSession(
             while (currentCoroutineContext().isActive) {
                 val remaining = (LiveVoicePolicy.IDLE_MS - (now() - last)).coerceAtLeast(0)
                 // The existing deadline detects a failed handshake until the provider confirms setup.
-                val received = withTimeoutOrNull(remaining) { link.events.receiveCatching() }
-                    ?: return@coroutineScope Result.Failed(if (ready) LiveError.IDLE else LiveError.NETWORK)
-                val event = received.getOrNull() ?: return@coroutineScope Result.Failed(LiveError.NETWORK)
+                val draining = playback.takeIf { goAway && !inFlight }
+                val received = withTimeoutOrNull(remaining) {
+                    if (draining == null) Wake.Socket(link.events.receiveCatching().getOrNull())
+                    else select<Wake> {
+                        // Keep receiving interrupts and faults before resuming the connection.
+                        link.events.onReceiveCatching { Wake.Socket(it.getOrNull()) }
+                        draining.onJoin { Wake.PlaybackFinished }
+                    }
+                } ?: return@coroutineScope Result.Failed(if (ready) LiveError.IDLE else LiveError.NETWORK)
+                val event = when (received) {
+                    is Wake.Socket -> received.event ?: return@coroutineScope Result.Failed(LiveError.NETWORK)
+                    Wake.PlaybackFinished ->
+                        return@coroutineScope resume?.let { Result.Resume(it) } ?: Result.Failed(LiveError.NETWORK)
+                }
                 when (event) {
                     LiveSocketEvent.Open -> {
                         if (setupSent || !link.send(LiveVoiceWire.setup(engine, voice, handle)))
@@ -168,8 +185,7 @@ internal class LiveVoiceSession(
                             invalidAudio = false
                             inFlight = false
                         }
-                        if (goAway && !inFlight) {
-                            playback?.join()
+                        if (goAway && !inFlight && playback == null) {
                             return@coroutineScope resume?.let { Result.Resume(it) } ?: Result.Failed(LiveError.NETWORK)
                         }
                     }

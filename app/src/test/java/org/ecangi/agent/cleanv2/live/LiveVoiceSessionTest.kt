@@ -191,4 +191,48 @@ class LiveVoiceSessionTest {
         assertEquals(0, media.played)
     }
 
+    @Test fun interruptionStopsPlaybackWhileGoAwayWaitsToResume() = runTest {
+        val first = Link()
+        val resumed = Link()
+        val attempts = mutableListOf<LiveEngine>()
+        var playbackActive = false
+        val output = object : LiveVoiceMedia {
+            override suspend fun record(send: (ByteArray) -> Boolean) = Unit
+            override suspend fun play(pcm: ByteArray, started: () -> Unit) {
+                playbackActive = true
+                started()
+                try {
+                    kotlinx.coroutines.awaitCancellation()
+                } finally {
+                    playbackActive = false
+                }
+            }
+        }
+        val work = async {
+            LiveVoiceSession(
+                { engine -> attempts += engine; if (attempts.size == 1) first else resumed },
+                output, { testScheduler.currentTime }, { false }, {}
+            ).run(LiveVoice.Sulafat)
+        }
+        first.event(LiveSocketEvent.Open)
+        first.message("""{"setupComplete":{}}""")
+        first.message("""{"sessionResumptionUpdate":{"resumable":true,"newHandle":"fixture"}}""")
+        first.message("""{
+          "serverContent":{"turnComplete":true,
+            "modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AgE="}}]}}
+        }""")
+        runCurrent()
+        assertTrue(playbackActive)
+        first.message("""{"goAway":{"timeLeft":"50s"}}""")
+        runCurrent()
+        assertEquals(listOf(LiveEngine.PRIMARY), attempts)
+        first.message("""{"serverContent":{"interrupted":true,"turnComplete":true}}""")
+        runCurrent()
+        assertFalse(playbackActive)
+        assertTrue(first.closed)
+        assertEquals(listOf(LiveEngine.PRIMARY, LiveEngine.PRIMARY), attempts)
+        work.cancel()
+        runCurrent()
+    }
+
 }
