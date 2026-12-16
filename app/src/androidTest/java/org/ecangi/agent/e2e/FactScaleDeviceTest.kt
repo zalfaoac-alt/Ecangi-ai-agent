@@ -176,6 +176,42 @@ class FactScaleDeviceTest {
         }
     }
 
+    @Test fun aWrongDeviceKeyNeverReplacesTheAuthoritativeFactsKey() {
+        val dir = fresh("factkey-wrong")
+        val original = SqlFactTable(FactDatabase.openPort(dir, key))
+        fill(original, 5)
+        val keyFile = File(dir, "facts-key.enc")
+        val sealed = keyFile.readBytes()
+        val wrong = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        assertTrue("Wrong device key must refuse to open authoritative memory",
+            runCatching { FactDatabase.openPort(dir, wrong) }.isFailure)
+        assertTrue("Wrong device key must not replace the only sealed passphrase",
+            sealed.contentEquals(keyFile.readBytes()))
+        val reopened = FactDatabase.openPort(dir, key)
+        assertEquals("ok", reopened.query("PRAGMA integrity_check", emptyArray())[0][0])
+        assertEquals(5L, SqlFactTable(reopened).count())
+    }
+
+    @Test fun aMissingFactsKeyNeverCreatesAReplacementOverAnExistingDatabase() {
+        val dir = fresh("factkey-missing")
+        val original = SqlFactTable(FactDatabase.openPort(dir, key))
+        fill(original, 5)
+        val keyFile = File(dir, "facts-key.enc")
+        val sealed = keyFile.readBytes()
+        assertTrue(keyFile.delete())
+        try {
+            assertTrue("Missing key must refuse to open authoritative memory",
+                runCatching { FactDatabase.openPort(dir, key) }.isFailure)
+            assertTrue("An existing database cannot acquire a new unrelated passphrase", !keyFile.exists())
+        } finally {
+            // Restore the test fixture's own original sealed key, never a real profile key.
+            keyFile.writeBytes(sealed)
+        }
+        val reopened = FactDatabase.openPort(dir, key)
+        assertEquals("ok", reopened.query("PRAGMA integrity_check", emptyArray())[0][0])
+        assertEquals(5L, SqlFactTable(reopened).count())
+    }
+
     /** The import step is not under test here: the table counts as already imported. */
     private class FlaggedDone(private val inner: SqlFactTable) : org.ecangi.agent.iaaa.deepmemory.FactTable by inner {
         override fun migrated() = true
