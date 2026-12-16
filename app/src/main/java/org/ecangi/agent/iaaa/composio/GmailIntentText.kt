@@ -5,7 +5,8 @@ import org.json.JSONObject
 
 /** Pure text and data helpers for Gmail intent answers. */
 internal object GmailIntentText {
-    private val identifiers = listOf("message_id", "thread_id", "reply_address")
+    // Keep exact UTC timestamps inside the native evidence; the terminal model sees the owner's local time only.
+    private val identifiers = listOf("message_id", "thread_id", "reply_address", "messageTimestamp")
 
     fun withoutIdentifiers(data: JSONObject): JSONObject = JSONObject(data.toString()).apply {
         strip(this)
