@@ -65,4 +65,29 @@ class PhotoPublicationAndroidTest {
         val cursor = requireNotNull(context.contentResolver.query(collection, arrayOf(MediaStore.Images.Media._ID), args, null))
         cursor.use { assertEquals(0, it.count) }
     }
+
+    @Test fun cancelledWriteLeavesNoPendingOrPublishedRow() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val lib = PhotoLibrary(context)
+        val name = "cancelled-" + UUID.randomUUID().toString() + ".png"
+        val thrown = runCatching {
+            lib.create(name, "EagleTest", "image/png") {
+                it.write(byteArrayOf(1, 2, 3))
+                throw kotlinx.coroutines.CancellationException("fixture stop")
+            }
+        }.exceptionOrNull()
+        assertTrue(thrown is kotlinx.coroutines.CancellationException)
+        assertEquals("fixture stop", thrown?.message)
+        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val args = android.os.Bundle().apply {
+            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.Images.Media.DISPLAY_NAME} = ?")
+            putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(name))
+            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+        }
+        requireNotNull(context.contentResolver.query(collection, arrayOf(MediaStore.Images.Media._ID), args, null)).use {
+            assertEquals(0, it.count)
+        }
+    }
+
 }

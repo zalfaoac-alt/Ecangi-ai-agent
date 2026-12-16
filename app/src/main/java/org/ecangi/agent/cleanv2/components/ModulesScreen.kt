@@ -79,6 +79,14 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
             feedback = "تعذّر التفعيل"
         else if (id != null && !result.values.all { it }) feedback = "لم تُمنح الأذونات المطلوبة"
     }
+    // Android 14+: reselect only through an explicit owner button, without changing module enablement.
+    val reselectPhotos = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+        feedback = if (org.ecangi.agent.iaaa.photos.PhotosModule.hasPhotoPermission(
+                org.ecangi.agent.iaaa.photos.PhotosModule.permissionsFor(android.os.Build.VERSION.SDK_INT)) {
+                context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            }) "" else if (arabic) "لم تُمنح أذونات الصور" else "Accès aux photos non accordé"
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (showAudit) "سجل إجراءات الوحدات" else "الوحدات") },
@@ -113,6 +121,14 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                                     Text((if (arabic) "أذونات أندرويد: " else "Android permissions: ") +
                                         row.permissions.joinToString { modulePermission(it, arabic) },
                                         style = MaterialTheme.typography.bodySmall)
+                                if (row.id == org.ecangi.agent.iaaa.photos.PhotosModule.ID && row.enabled &&
+                                    android.os.Build.VERSION.SDK_INT >= 34 &&
+                                    context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) !=
+                                        android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                    TextButton(onClick = { reselectPhotos.launch(row.permissions.toTypedArray()) }) {
+                                        Text(if (arabic) "اختيار صور إضافية" else "Choisir d’autres photos")
+                                    }
+                                }
                             }
                             Switch(checked = row.enabled, onCheckedChange = { checked ->
                                 if (checked && needsModuleConfirmation(row.risk)) confirmId = row.id

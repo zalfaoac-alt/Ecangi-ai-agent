@@ -127,19 +127,20 @@ object StepVerifier {
         val receipt = json ?: return unknown()
         if (receipt.has("error") || receipt.opt("ok") == false) return Verdict(false, "Photo operation refused or failed")
         val items = receipt.optJSONArray("items") ?: return unknown()
-        val count = receipt.optInt("requested", -1)
-        if (count <= 0 || count != items.length()) return unknown()
+        val max = if (tool == "photos_copy") 200 else 500
+        val count = (receipt.opt("requested") as? Int)?.takeIf { it in 1..max } ?: return unknown()
+        if (count != items.length()) return unknown()
         val ids = mutableSetOf<Long>()
         val created = mutableSetOf<Long>()
         var verified = 0
         for (i in 0 until count) {
             val item = items.optJSONObject(i) ?: return unknown()
-            val id = (item.opt("id") as? Number)?.toLong()?.takeIf { it > 0 } ?: return unknown()
+            val id = org.ecangi.agent.iaaa.photos.PhotoTools.exactId(item.opt("id")) ?: return unknown()
             if (!ids.add(id)) return unknown()
             when (item.optString("status")) {
                 "VERIFIED" -> {
                     if (tool == "photos_copy") {
-                        val newId = (item.opt("new_id") as? Number)?.toLong()?.takeIf { it > 0 } ?: return unknown()
+                        val newId = org.ecangi.agent.iaaa.photos.PhotoTools.exactId(item.opt("new_id")) ?: return unknown()
                         if (!created.add(newId)) return unknown()
                     }
                     verified++
@@ -150,9 +151,9 @@ object StepVerifier {
         }
         if (created.any { it in ids }) return unknown()
         val field = when (tool) { "photos_copy" -> "copied"; "photos_trash" -> "trashed"; else -> "restored" }
-        if (receipt.optInt(field, -1) != verified) return unknown()
+        if (receipt.opt(field) != verified) return unknown()
         if (arguments != null) {
-            val requested = runCatching { org.ecangi.agent.iaaa.photos.PhotoTools.ids(arguments) }.getOrNull()
+            val requested = runCatching { org.ecangi.agent.iaaa.photos.PhotoTools.ids(arguments, max) }.getOrNull()
                 ?: return unknown()
             if (requested.toSet() != ids) return unknown()
             if (tool == "photos_copy" &&
@@ -169,10 +170,11 @@ object StepVerifier {
 
     private fun photoEdit(json: JSONObject?, arguments: JSONObject?): Verdict {
         if (json?.has("error") == true) return Verdict(false, "Photo edit failed")
-        if (json == null || json.opt("readback") != true || json.optLong("new_id") <= 0 ||
-            json.optLong("source_id") <= 0 || json.optLong("source_id") == json.optLong("new_id"))
+        val sourceId = org.ecangi.agent.iaaa.photos.PhotoTools.exactId(json?.opt("source_id"))
+        val newId = org.ecangi.agent.iaaa.photos.PhotoTools.exactId(json?.opt("new_id"))
+        if (json == null || json.opt("readback") != true || sourceId == null || newId == null || sourceId == newId)
             return Verdict(Status.UNCONFIRMED, "Edited copy readback not established")
-        if (arguments != null && arguments.optLong("id") != json.optLong("source_id"))
+        if (arguments != null && org.ecangi.agent.iaaa.photos.PhotoTools.exactId(arguments.opt("id")) != sourceId)
             return Verdict(Status.UNCONFIRMED, "Edited copy does not match the requested source")
         if (json.optBoolean("resolution_reduced_for_memory"))
             return Verdict(Status.PARTIAL, "Edited copy saved; memory budget reduced resolution")

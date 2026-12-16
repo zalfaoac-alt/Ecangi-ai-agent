@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.photos
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -33,7 +34,7 @@ class PhotoTools(private val context: Context) {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
             runCatching { run(arguments) }.getOrElse {
-                if (it is kotlinx.coroutines.CancellationException) throw it
+                if (it is kotlinx.coroutines.CancellationException || it is Error) throw it
                 if (it is SecurityException) err("PERMISSION_DENIED", "Photo access denied or revoked; library contents are not known.")
                 else err("FAILED", it.message ?: it.javaClass.simpleName)
             }
@@ -51,8 +52,22 @@ class PhotoTools(private val context: Context) {
             if (a.has("min_mb")) (a.getDouble("min_mb") * 1_048_576).toLong() else null,
             if (a.has("max_mb")) (a.getDouble("max_mb") * 1_048_576).toLong() else null, a.optBoolean("trashed"))
 
-        fun ids(a: JSONObject, max: Int = 500): List<Long> = (a.optJSONArray("ids") ?: JSONArray()).let { arr ->
-            (0 until arr.length()).map { arr.getLong(it) }.distinct() }.also { require(it.isNotEmpty() && it.size <= max) { "give 1 to $max photo ids" } }
+        internal fun exactId(value: Any?): Long? = when (value) {
+            is Int -> value.toLong()
+            is Long -> value
+            else -> null
+        }?.takeIf { it > 0 }
+
+        fun ids(a: JSONObject, max: Int = 500): List<Long> {
+            val arr = a.optJSONArray("ids") ?: error("photo IDs must be an array")
+            require(arr.length() in 1..max) { "give 1 to $max photo ids" }
+            return (0 until arr.length()).map { i ->
+                requireNotNull(exactId(arr.opt(i))) { "photo IDs must be positive integers" }
+            }.distinct()
+        }
+
+        internal fun scanComplete(candidates: Int, exact: Int, perceptual: Int, similar: Boolean): Boolean =
+            exact == candidates && (!similar || perceptual == candidates)
 
         internal fun page(photos: List<PhotoLogic.Photo>, offset: Int, limit: Int): List<PhotoLogic.Photo> {
             require(offset >= 0 && limit > 0)
@@ -147,12 +162,17 @@ class PhotoTools(private val context: Context) {
             val active = activeCheck()
             for (p in photos) {
                 kotlinx.coroutines.yield()   // cancelled (Stop) → ends here
-                if (System.currentTimeMillis() > until || ScreenPolicy.stopped.get()) break
+                active()
+                if (System.currentTimeMillis() > until) break
                 lib.sha256(p.id, active)?.let { hashed += PhotoLogic.Hashed(p, it, if (similar) lib.grey9x8(p.id)?.let(PhotoLogic::dHash) else null) }
             }
-            val groups = PhotoLogic.groups(hashed, similar)
+            active()
+            val groups = PhotoLogic.groups(hashed, similar, active = active)
+            val perceptual = hashed.count { it.dhash != null }
+            active()
             scope(JSONObject().put("checked", hashed.size).put("of", candidates.size)
-                .put("selected_for_scan", photos.size).put("complete_scan", hashed.size == candidates.size).put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
+                .put("perceptual_checked", perceptual)
+                .put("selected_for_scan", photos.size).put("complete_scan", scanComplete(candidates.size, hashed.size, perceptual, similar)).put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
                 put(JSONObject().put("keep", keep.photo.id).put("exact", g.map { it.sha }.distinct().size == 1)
                     .put("photos", JSONArray().apply { g.forEach { put(row(it.photo)) } })) } })
                 .put("extra_copies", groups.sumOf { it.size - 1 }).put("note", "Nothing was deleted. Show the owner, and trash only what he chooses."), access).toString()
@@ -197,7 +217,8 @@ class PhotoTools(private val context: Context) {
         tool("photos_edit", "Make an edited copy of one photo (the original is kept): rotate 90/180/270, flip, crop [left,top,right,bottom %], " +
             "max_side (resize), grey, format jpeg/png/webp, quality 10-100 (compress). Saved in Pictures/Eagle edits.",
             """{"type":"object","properties":{"id":{"type":"integer"},"rotate":{"type":"integer"},"flip":{"type":"boolean"},"crop":{"type":"array","items":{"type":"number"}},"max_side":{"type":"integer"},"grey":{"type":"boolean"},"format":{"type":"string"},"quality":{"type":"integer"}},"required":["id"]}""") { a ->
-            val id = known(listOf(a.getLong("id"))).single(); val plan = PhotoEdit.parse(a)
+            val requestedId = exactId(a.opt("id")) ?: return@tool err("INVALID_ARGUMENT", "Photo ID must be a positive integer.")
+            val id = known(listOf(requestedId)).single(); val plan = PhotoEdit.parse(a)
             val active = activeCheck()
             var output: PhotoEdit.Output? = null
             val name = (lib.all(active = activeCheck()).firstOrNull { it.id == id }?.name ?: "photo").substringBeforeLast('.') + "-edit." + PhotoEdit.extension(plan)
@@ -230,10 +251,21 @@ class PhotoTools(private val context: Context) {
         },
         tool("photos_share", "Open Android's share sheet with these photos; the owner picks the app and presses send himself.",
             """{"type":"object","properties":{$IDS},"required":["ids"]}""") { a ->
-            val uris = ArrayList(known(ids(a, 50)).map(lib::uri))
+            val active = activeCheck()
+            val selected = known(ids(a, 50))
+            val uris = ArrayList(selected.map { id ->
+                active()
+                lib.open(id).use { check(it.read() >= 0) { "Photo is empty or unreadable" } }
+                lib.uri(id)
+            })
+            val clip = ClipData.newUri(context.contentResolver, "Photos", uris.first())
+            uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
             val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            context.startActivity(Intent.createChooser(send, "مشاركة الصور").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                .apply { clipData = clip }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            withContext(Dispatchers.Main.immediate) {
+                active()
+                context.startActivity(Intent.createChooser(send, "مشاركة الصور").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }
             JSONObject().put("opened", uris.size).put("note", "The owner chooses where to send; nothing was sent by Eagle.").toString()
         })
 }

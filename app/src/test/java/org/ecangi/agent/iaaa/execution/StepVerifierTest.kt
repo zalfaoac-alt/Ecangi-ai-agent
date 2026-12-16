@@ -111,4 +111,22 @@ class StepVerifierTest {
         val receipt = """{"new_id":3,"source_id":1,"readback":true,"resolution_reduced_for_memory":true}"""
         assertEquals(StepVerifier.Status.PARTIAL, StepVerifier.verify("photos_edit", true, receipt, JSONObject("""{"id":1}""")).status)
     }
+
+    @Test fun fractionalAndStringPhotoReceiptsAreNotProof() {
+        val args = JSONObject("""{"ids":[1],"album":"Fixture"}""")
+        val receipt = JSONObject("""{"requested":1,"copied":1,"album":"Fixture","items":[{"id":1,"status":"VERIFIED","new_id":10}]}""")
+        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, receipt.toString(), args).status)
+        fun rejects() = assertEquals(StepVerifier.Status.UNCONFIRMED,
+            StepVerifier.verify("photos_copy", true, receipt.toString(), args).status)
+        val item = receipt.getJSONArray("items").getJSONObject(0)
+        item.put("id", 1.5); rejects()
+        item.put("id", 1); item.put("new_id", 10.5); rejects()
+        item.put("new_id", 10); receipt.put("copied", "1"); rejects()
+        receipt.put("copied", 1); receipt.put("requested", 1.5); rejects()
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_edit", true,
+            """{"source_id":1.5,"new_id":3,"readback":true}""", JSONObject("""{"id":1}""")).status)
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_edit", true,
+            """{"source_id":1,"new_id":3,"readback":true}""", JSONObject("""{"id":"1"}""")).status)
+    }
+
 }

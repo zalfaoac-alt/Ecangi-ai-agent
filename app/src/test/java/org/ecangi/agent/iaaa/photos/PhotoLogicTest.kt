@@ -42,4 +42,29 @@ class PhotoLogicTest {
         val falling = IntArray(72) { 200 - (it % 9) * 10 }; assertEquals(-1L, PhotoLogic.dHash(falling))
         assertEquals(64, PhotoLogic.distance(0L, -1L))
     }
+
+    @Test fun sizedVariantJoinsExactCopiesWithoutRepeatingIds() {
+        val a = Hashed(p(1), "same", 0L)
+        val b = Hashed(p(2), "same", 0L)
+        val c = Hashed(p(3), "resized", 1L)
+        assertEquals(setOf(1L, 2L, 3L), PhotoLogic.groups(listOf(a, b, c), true).single().map { it.photo.id }.toSet())
+    }
+
+    @Test fun similarHashChainCannotGroupDistantEndpoints() {
+        val a = Hashed(p(1), "a", 0L)
+        val b = Hashed(p(2), "b", 31L)
+        val c = Hashed(p(3), "c", 1023L)
+        val grouped = PhotoLogic.groups(listOf(a, b, c), true)
+        assertEquals(setOf(1L, 2L), grouped.single().map { it.photo.id }.toSet())
+    }
+
+    @Test fun duplicateGroupingPropagatesStop() {
+        var checks = 0
+        val failure = runCatching {
+            PhotoLogic.groups(listOf(Hashed(p(1), "one", 0L), Hashed(p(2), "two", 1L)), true) {
+                if (++checks == 2) throw java.util.concurrent.CancellationException("stop")
+            }
+        }.exceptionOrNull()
+        assertTrue(failure is java.util.concurrent.CancellationException)
+    }
 }

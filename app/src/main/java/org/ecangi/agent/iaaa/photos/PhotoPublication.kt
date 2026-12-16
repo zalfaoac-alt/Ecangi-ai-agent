@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import kotlinx.coroutines.CancellationException
 
@@ -52,6 +53,8 @@ internal object PhotoPublication {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
             } ?: error("image data could not be decoded")
             decoded.recycle()
+            // Verify exact bytes before making the pending row visible to other apps.
+            verifyBytes(resolver, uri, count, expected, active)
             active()
             if (Build.VERSION.SDK_INT >= 29) {
                 check(resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) == 1)
@@ -59,30 +62,48 @@ internal object PhotoPublication {
                     it.moveToFirst() && it.getInt(0) == 0
                 } == true)
             }
-            val actual = java.security.MessageDigest.getInstance("SHA-256")
-            var readCount = 0L
-            resolver.openInputStream(uri)?.use { input ->
-                val buf = ByteArray(64 * 1024)
-                while (true) {
-                    active()
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    actual.update(buf, 0, n)
-                    readCount += n
-                }
-            } ?: error("cannot read published image")
-            check(sameContent(count, expected, readCount, actual.digest())) { "published image differs from written content" }
+            verifyBytes(resolver, uri, count, expected, active)
             active()
             ContentUris.parseId(uri)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // Only the new item is eligible for rollback; never delete the source.
-            val cleaned = runCatching { resolver.delete(uri, null, null) == 1 }.getOrDefault(false)
+            // Even a decode allocation failure must attempt cleanup, then propagate the fatal error.
+            val cleaned = runCatching {
+                resolver.delete(uri, null, null)
+                val cursor = if (Build.VERSION.SDK_INT >= 30) resolver.query(uri, arrayOf(MediaStore.Images.Media._ID),
+                    Bundle().apply {
+                        putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                        putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+                    }, null)
+                else resolver.query(uri, arrayOf(MediaStore.Images.Media._ID), null, null, null)
+                cursor?.use { !it.moveToFirst() } == true
+            }.getOrDefault(false)
             if (!cleaned) {
                 if (e is CancellationException) throw CancellationException("Stopped; new image cleanup could not be confirmed").apply { initCause(e) }
-                error("New image creation failed; cleanup could not be confirmed")
+                if (e is Error) {
+                    e.addSuppressed(IllegalStateException("New image cleanup could not be confirmed"))
+                    throw e
+                }
+                throw IllegalStateException("New image creation failed; cleanup could not be confirmed", e)
             }
-            if (e is CancellationException) throw e
+            if (e is CancellationException || e is Error) throw e
             null
         }
+    }
+
+    private fun verifyBytes(resolver: ContentResolver, uri: Uri, count: Long, expected: ByteArray, active: () -> Unit) {
+        val actual = java.security.MessageDigest.getInstance("SHA-256")
+        var readCount = 0L
+        resolver.openInputStream(uri)?.use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                active()
+                val n = input.read(buf)
+                if (n < 0) break
+                actual.update(buf, 0, n)
+                readCount += n
+            }
+        } ?: error("cannot read new image")
+        check(sameContent(count, expected, readCount, actual.digest())) { "new image differs from written content" }
     }
 }
