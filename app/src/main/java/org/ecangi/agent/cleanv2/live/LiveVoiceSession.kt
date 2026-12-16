@@ -40,6 +40,17 @@ internal class LiveVoiceSession(
 
     private class AudioTransportFailure : IOException()
 
+    private suspend inline fun platformAudio(block: () -> Unit) {
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IllegalStateException) {
+            // AudioRecord/AudioTrack can become invalid after setup. Do not retry hardware as a model failure.
+            throw LiveVoiceMediaFailure()
+        }
+    }
+
     private sealed interface Wake {
         data class Socket(val event: LiveSocketEvent?) : Wake
         data object PlaybackFinished : Wake
@@ -148,9 +159,11 @@ internal class LiveVoiceSession(
                             ready = true
                             last = now()
                             record = launch {
-                                media.record {
-                                    if (!link.send(LiveVoiceWire.audio(it))) throw AudioTransportFailure()
-                                    true
+                                platformAudio {
+                                    media.record {
+                                        if (!link.send(LiveVoiceWire.audio(it))) throw AudioTransportFailure()
+                                        true
+                                    }
                                 }
                             }
                         }
@@ -179,7 +192,9 @@ internal class LiveVoiceSession(
                             playback?.cancelAndJoin()
                             if (!invalidAudio && !handoff && pcm.size() != 0 && !muted()) {
                                 val audio = pcm.toByteArray()
-                                playback = launch { media.play(audio) { answered(engine); outcome(engine, null) } }
+                                playback = launch {
+                                    platformAudio { media.play(audio) { answered(engine); outcome(engine, null) } }
+                                }
                             }
                             pcm.reset()
                             handoff = false

@@ -155,4 +155,63 @@ class LiveVoiceConnectionRegressionTest {
         assertTrue(secondary.closed)
     }
 
+    @Test
+    fun platformMicrophoneStateFailureFallsBackWithoutRetryingHardware() = runTest {
+        val link = Link()
+        val attempts = mutableListOf<LiveEngine>()
+        val outcomes = mutableListOf<Pair<LiveEngine, LiveError?>>()
+        val media = object : LiveVoiceMedia {
+            override suspend fun record(send: (ByteArray) -> Boolean) {
+                throw IllegalStateException("Synthetic audio platform start failure")
+            }
+
+            override suspend fun play(pcm: ByteArray, started: () -> Unit) =
+                error("No output expected")
+        }
+        val session = LiveVoiceSession(
+            connect = { engine -> attempts += engine; link },
+            media = media,
+            now = { testScheduler.currentTime },
+            muted = { false },
+            answered = { error("Nothing answered") },
+            outcome = { engine, error -> outcomes += engine to error }
+        )
+        val result = async { session.run(LiveVoice.Sulafat) }
+        link.emit(LiveSocketEvent.Open)
+        link.emit(LiveSocketEvent.Message("""{"setupComplete":{}}"""))
+        assertEquals(LiveVoiceSession.End.Fallback(LiveError.MEDIA), result.await())
+        assertEquals(listOf(LiveEngine.PRIMARY), attempts)
+        assertEquals(listOf(LiveEngine.PRIMARY to LiveError.MEDIA), outcomes)
+        assertTrue(link.closed)
+    }
+
+    @Test
+    fun platformPlaybackStateFailureDoesNotClaimAnAnswer() = runTest {
+        val link = Link()
+        val media = object : LiveVoiceMedia {
+            override suspend fun record(send: (ByteArray) -> Boolean) = Unit
+            override suspend fun play(pcm: ByteArray, started: () -> Unit) {
+                throw IllegalStateException("Synthetic audio platform play failure")
+            }
+        }
+        val outcomes = mutableListOf<Pair<LiveEngine, LiveError?>>()
+        val session = LiveVoiceSession(
+            connect = { link },
+            media = media,
+            now = { testScheduler.currentTime },
+            muted = { false },
+            answered = { error("Playback did not start") },
+            outcome = { engine, error -> outcomes += engine to error }
+        )
+        val result = async { session.run(LiveVoice.Algieba) }
+        link.emit(LiveSocketEvent.Open)
+        link.emit(LiveSocketEvent.Message("""{"setupComplete":{}}"""))
+        link.emit(LiveSocketEvent.Message(
+            """{"serverContent":{"turnComplete":true,"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AgE="}}]}}}"""
+        ))
+        assertEquals(LiveVoiceSession.End.Fallback(LiveError.MEDIA), result.await())
+        assertEquals(listOf(LiveEngine.PRIMARY to LiveError.MEDIA), outcomes)
+        assertTrue(link.closed)
+    }
+
 }
