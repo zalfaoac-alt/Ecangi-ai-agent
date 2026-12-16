@@ -1,7 +1,7 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "34089f29fc81dfa73c45c80b6c3ac0d054b5a217",
-  "date": "2026-12-15",
+  "reviewed_head_sha": "c294e4fd1ab02d34d7d5a9a75e2ecc439e447551",
+  "date": "2026-12-16",
   "reviewer": "Claude (independent auditor for the Eagle owner)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Gradle run BUILD SUCCESSFUL locally (Dot); Kover effective-config test OK; Detekt names are repo-relative; RAT-05 original bytes unavailable, recorded as limitation; no baseline metric changed."
+  "notes": "Memory stage 1 candidate (archive index). Detekt measured locally with the CI configuration: 0 findings over baseline per rule, no suppression or baseline change. Coverage is measured by CI only. Gate uses the 90% completeness floor reviewed on gmail-completion. This record authorizes one CI run; it is not acceptance."
 }
