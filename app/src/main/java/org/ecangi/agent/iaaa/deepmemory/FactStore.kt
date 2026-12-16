@@ -170,6 +170,11 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
 
     @Synchronized fun toJson(): JSONArray = JSONArray().apply { read(Unit) { backend.scan { put(encode(it)) } } }
 
+    /** Backup needs a complete snapshot, never the prefix accumulated before a failed scan. */
+    @Synchronized internal fun backupJson(): JSONArray? = try {
+        JSONArray().apply { backend.scan { put(encode(it)) } }
+    } catch (_: SecureJson.Damaged) { null }
+
     /** Restores from a backup without losing anything on either side; returns how many facts changed. */
     @Synchronized fun mergeFrom(array: JSONArray): Int {
         val pending = Pending()
