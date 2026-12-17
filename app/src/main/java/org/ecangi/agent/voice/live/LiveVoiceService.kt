@@ -153,6 +153,7 @@ class LiveVoiceService : Service() {
                         transcript = "أنت: $input\nEagle: $output")
                 }
             }
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) throw SecurityException("microphone")
             if (bufferMs == 0) {
                 activeSession.startAudioConversation(functionCallHandler = ownerUi::handle, transcriptHandler = onTranscript, enableInterruptions = LiveTuning.INTERRUPTIONS)
             } else {
