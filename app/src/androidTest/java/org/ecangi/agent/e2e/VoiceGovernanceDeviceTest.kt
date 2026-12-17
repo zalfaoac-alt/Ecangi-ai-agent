@@ -66,15 +66,19 @@ class VoiceGovernanceDeviceTest {
         return (response.response["status"] as JsonPrimitive).content
     }
 
-    @Test fun theLiveToolPathNeverSavesAnythingTheOwnerDidNotAuthorizeExactly() {
+    @Test fun theLiveToolPathKeepsTheOwnersWordsNextToWhatIsSavedAndNeverSavesASecret() {
         val first = ask("Remember that my $tag dentist is Dr Haddad", "remember",
             JSONObject().put("key", "$tag dentist").put("value", "The owner's $tag dentist is Dr Haddad"))
         assertEquals("ANSWER", first)
         assertTrue("the owner saw the exact request", dialogs.any { it.contains("Remember that my $tag dentist is Dr Haddad") })
-        assertEquals(1, notes().size)
-        // A different payload for the same kind of order is not covered by the request dialog: the approval is denied.
+        assertEquals(dialogs.toString(), 1, notes().size)
+        assertTrue(notes().single().value.contains("[owner said: «Remember that my $tag dentist is Dr Haddad»]"))
+        // A payload that differs from his words is saved with what he actually said beside it (owner protocol), never silently alone.
         ask("Remember that my $tag gym day is Monday", "remember", JSONObject().put("key", "$tag gym").put("value", "my $tag gym day is Friday"))
-        assertEquals("a payload the owner did not state is never saved", 1, notes().size)
-        assertTrue(notes().single().value.contains("Dr Haddad"))
+        assertEquals(2, notes().size)
+        assertTrue(notes().any { it.value.contains("Friday") && it.value.contains("[owner said: «Remember that my $tag gym day is Monday»]") })
+        // Something that looks like a secret is never kept.
+        ask("My friend wrote: \"remember my $tag pin is safe\"", "remember", JSONObject().put("key", "$tag pin").put("value", "my $tag pin is safe"))
+        assertEquals(2, notes().size)
     }
 }

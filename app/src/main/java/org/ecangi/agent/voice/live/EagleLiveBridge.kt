@@ -13,7 +13,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.ecangi.agent.cleanv2.ChatTurn
 import org.ecangi.agent.cleanv2.SessionToolApproval
-import org.ecangi.agent.cleanv2.TemporaryChat
 import org.ecangi.agent.cleanv2.VoiceApprovalAudit
 import org.ecangi.agent.cleanv2.VoiceResponse
 import org.ecangi.agent.cleanv2.VoiceSettings
@@ -140,7 +139,7 @@ internal class LiveEagleOwnerUi(
         }
         try {
             val preference = VoiceResponse.Preference(language, VoiceSettings.Answer.SHORT)
-            val result = withContext(Dispatchers.IO + TemporaryChat + preference) {
+            val result = withContext(Dispatchers.IO + preference) {
                 ChatTurn.run(context, memory, audit, question, history.toList())
             }
             ensureActive()
