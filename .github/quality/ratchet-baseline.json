@@ -2,20 +2,20 @@
   "coverage": {
     ":app": {
       "BRANCH": [
-        12482,
-        22272
+        12587,
+        22731
       ],
       "LINE": [
-        13158,
-        20061
+        13274,
+        20709
       ]
     }
   },
   "detekt": {
-    "detekt.ComplexCondition": 94,
-    "detekt.CyclomaticComplexMethod": 159,
+    "detekt.ComplexCondition": 96,
+    "detekt.CyclomaticComplexMethod": 161,
     "detekt.DestructuringDeclarationWithTooManyEntries": 3,
-    "detekt.EmptyElseBlock": 28,
+    "detekt.EmptyElseBlock": 30,
     "detekt.EmptyFunctionBlock": 12,
     "detekt.ExceptionRaisedInUnexpectedLocation": 1,
     "detekt.ExplicitItLambdaParameter": 2,
@@ -25,34 +25,34 @@
     "detekt.ImplicitDefaultLocale": 2,
     "detekt.InstanceOfCheckForException": 10,
     "detekt.LargeClass": 1,
-    "detekt.LongMethod": 29,
-    "detekt.LongParameterList": 57,
+    "detekt.LongMethod": 30,
+    "detekt.LongParameterList": 58,
     "detekt.LoopWithTooManyJumpStatements": 33,
-    "detekt.MagicNumber": 1223,
+    "detekt.MagicNumber": 1273,
     "detekt.MatchingDeclarationName": 8,
-    "detekt.MaxLineLength": 3942,
-    "detekt.MayBeConst": 3,
+    "detekt.MaxLineLength": 4003,
+    "detekt.MayBeConst": 4,
     "detekt.NestedBlockDepth": 30,
     "detekt.RethrowCaughtException": 1,
-    "detekt.ReturnCount": 214,
+    "detekt.ReturnCount": 220,
     "detekt.SpreadOperator": 13,
     "detekt.SwallowedException": 19,
     "detekt.ThrowingExceptionFromFinally": 1,
     "detekt.ThrowingExceptionsWithoutMessageOrCause": 2,
     "detekt.ThrowsCount": 18,
-    "detekt.TooGenericExceptionCaught": 57,
-    "detekt.TooManyFunctions": 41,
+    "detekt.TooGenericExceptionCaught": 63,
+    "detekt.TooManyFunctions": 43,
     "detekt.UnusedParameter": 9,
-    "detekt.UnusedPrivateMember": 3,
+    "detekt.UnusedPrivateMember": 2,
     "detekt.UnusedPrivateProperty": 4,
     "detekt.UseCheckOrError": 8,
     "detekt.UseRequire": 1,
     "detekt.VariableNaming": 6,
-    "detekt.WildcardImport": 313
+    "detekt.WildcardImport": 326
   },
   "evidence_sha256": {
-    "app/build/reports/detekt/detekt.xml": "668c023c18f64b2bee8e9b20e2c24fcc32394010966c28cdb79723a83a841442",
-    "app/build/reports/kover/reportDebug.xml": "ed02a96d1bd9781f55e4e1ab2ca0854ab26053f52f55d721dfbe6ec669a94d58"
+    "app/build/reports/detekt/detekt.xml": "654f3298ecaca629a7ea26fa2929d3319b2f616d6bcde11ac2a0e58b9108e667",
+    "app/build/reports/kover/reportDebug.xml": "4c98ead1bc18a845a68426ce7b92fd6166377adf7cd2d0a371de9d76150d3f13"
   },
-  "source_sha": "fc9f8786558e992f42368983c20d414a69e7bd2c"
+  "source_sha": "4563b43c41db98b694a13217f08bc06412de318b"
 }
