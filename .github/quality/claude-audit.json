@@ -1,7 +1,7 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "331baf76575aad8c2bf86515428cce10e754e2db",
-  "date": "2026-12-15",
+  "reviewed_head_sha": "b4f9591b0abeaa88887eeb8fee20d7a7cb4607dd",
+  "date": "2026-12-17",
   "reviewer": "Claude (independent auditor for the Eagle owner)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
