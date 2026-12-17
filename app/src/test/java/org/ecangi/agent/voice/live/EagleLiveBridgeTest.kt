@@ -1,6 +1,7 @@
 package org.ecangi.agent.voice.live
 
 import com.google.firebase.ai.type.FunctionCallPart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.*
@@ -75,7 +76,7 @@ class EagleLiveBridgeTest {
         var runs = 0
         var clock = 1_000L
         val b = EagleLiveBridge({ true }, { true }, { runs++; gate.await(); EagleLiveBridge.Result("w", "s") }, { true }, { clock })
-        val first = kotlinx.coroutines.async { b.handle(call(id = "a")) }
+        val first = async { b.handle(call(id = "a")) }
         kotlinx.coroutines.yield()
         clock += 7_000
         val second = b.handle(call(question = "ثاني", id = "b"))
