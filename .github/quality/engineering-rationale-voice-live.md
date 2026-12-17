@@ -1,14 +1,15 @@
 # Engineering rationale — floor change for the live voice phase (2026-12-17)
 
 Original floor: fc9f8786 — Kover :app LINE 13158/20061 (65.59%), BRANCH 12482/22272 (56.04%), Detekt total 6406.
-New floor: measured on code commit 4563b43c (CI run 50087283133, artifact quality-ratchet-evidence):
-LINE 13274/20709 (64.10%), BRANCH 12587/22731 (55.37%), Detekt total 6552.
+New floor: measured on code commit bafc01b1 (CI run 50089887153, artifact quality-ratchet-evidence),
+recorded as measured_sha; source_sha stays the original reference that anchors the checker.
+LINE 13359/20709 (64.51%), BRANCH 12641/22731 (55.61%), Detekt total 6559.
 
 Reason: the phase adds the owner-tested live voice package (about 810 lines of production code, 8 tests files)
 plus ported helpers. The Android-framework classes (service, activity, config screen, about 480 lines) cannot be
 measured by the JVM-only Kover task and are verified on the emulator and the owner's phone instead. More covered
-lines were added (+116 LINE, +105 BRANCH) but the denominator grew faster, so the ratio fell by 1.49 / 0.67 points.
-Detekt gains 146 findings in 13 rules, all in the new code (mostly MagicNumber, MaxLineLength, WildcardImport).
+lines were added (+201 LINE, +159 BRANCH) but the denominator grew faster, so the ratio fell by about 1.1 / 0.4 points.
+Detekt gains 153 findings in 13 rules, all in the new code (mostly MagicNumber, MaxLineLength, WildcardImport).
 
 Controls kept: per-rule counting, no suppression, no Detekt baseline, no Kover exclusions, the exact original
 checker. Evidence hashes and the new source SHA are recorded in ratchet-baseline.json; the pin file holds its digest.
