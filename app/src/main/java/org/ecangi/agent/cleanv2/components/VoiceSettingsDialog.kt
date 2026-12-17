@@ -50,6 +50,12 @@ fun VoiceSettingsDialog(onClose: () -> Unit) {
                     Switch(cutIn, { cutIn = it; VoiceSettings.setCutIn(context, it) })
                 }
                 Spacer(Modifier.height(8.dp))
+                TextButton(onClick = {
+                    context.startActivity(android.content.Intent(context, org.ecangi.agent.voice.live.MainActivity::class.java)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    onClose()
+                }) { Text("محادثة صوتية مباشرة (Gemini Live)") }
+                Spacer(Modifier.height(8.dp))
                 Text("قياسات هذا الهاتف", style = MaterialTheme.typography.titleSmall)
                 Text(VoiceMetrics.summary(context), style = MaterialTheme.typography.bodySmall)
             }
