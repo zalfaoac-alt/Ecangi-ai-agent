@@ -199,13 +199,13 @@ class MainActivity : Activity() {
         super.onResume()
         observing = scope.launch {
             launch { LiveVoiceService.state.collect { s ->
-                if (s.active || s.status.isNotBlank()) {
-                    starting = false
-                    status.text = s.status; metrics.text = s.metrics; transcript.text = s.transcript
-                    if (s.active) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    refresh()
-                }
+                starting = false
+                // The screen always shows the true session state, including after the app was reopened.
+                status.text = s.status.ifBlank { if (s.active) "الجلسة الصوتية تعمل." else "الجلسة الصوتية متوقفة." }
+                metrics.text = s.metrics; transcript.text = s.transcript
+                if (s.active) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                refresh()
             } }
             launch { LiveVoiceService.approvals.pending.collectLatest { pending ->
                 if (pending == null) return@collectLatest

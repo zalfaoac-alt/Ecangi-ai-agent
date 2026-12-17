@@ -33,43 +33,66 @@ internal class EagleLiveBridge(
     private val available: () -> Boolean,
     private val confirmRequest: suspend (String) -> Boolean,
     private val runCore: suspend (String) -> Result,
-    private val confirmShare: suspend (Result) -> Boolean
+    private val confirmShare: suspend (Result) -> Boolean,
+    private val now: () -> Long = System::currentTimeMillis
 ) {
     data class Result(val written: String, val spoken: String, val safeActionStatus: String? = null)
     private val busy = AtomicBoolean(false)
     private val seen = mutableSetOf<String>()
+    @Volatile private var running: Pair<String, Long>? = null
+    @Volatile private var last: String = "NONE"
+
+    /** True state of the one Eagle task, for the model to report instead of starting another. */
+    private fun statusReply(call: FunctionCallPart): FunctionResponsePart {
+        val current = running
+        val text = if (current != null) "RUNNING for ${(now() - current.second) / 1000}s: ${current.first}" else "IDLE; last result: $last"
+        return FunctionResponsePart(call.name, JsonObject(mapOf("status" to JsonPrimitive(if (current != null) "RUNNING" else "IDLE"),
+            "answer" to JsonPrimitive(text))), call.id)
+    }
 
     suspend fun handle(call: FunctionCallPart): FunctionResponsePart {
         fun reply(status: String, answer: String = "") = FunctionResponsePart(
             call.name, JsonObject(mapOf("status" to JsonPrimitive(status), "answer" to JsonPrimitive(answer))), call.id)
+        if (call.name == STATUS_NAME) return statusReply(call)
         val question = (call.args["question"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()
         if (call.name != NAME || call.args.keys != setOf("question") ||
             question.isNullOrBlank() || question.length > 4000) return reply("INVALID_REQUEST")
         if (!available()) return reply("OWNER_UNAVAILABLE")
-        if (!busy.compareAndSet(false, true)) return reply("BUSY")
+        if (!busy.compareAndSet(false, true)) {
+            val current = running
+            return reply("RUNNING", "An Eagle task is already running" + (current?.let { ": " + it.first } ?: "") +
+                ". Do not send another request. Tell the owner it is still in progress.")
+        }
+        running = question to now()
         try {
             if (call.id != null && synchronized(seen) { seen.size >= 128 || !seen.add(call.id!!) })
                 return reply("DUPLICATE_OR_LIMIT")
-            if (!confirmRequest(question) || !available()) return reply("NOT_AUTHORIZED")
+            if (!confirmRequest(question) || !available()) { last = "NOT_AUTHORIZED"; return reply("NOT_AUTHORIZED") }
             val answer = runCore(question)
             if (!available()) return reply("CANCELLED")
             // The request dialog explicitly permits a fixed, non-private open-app status only.
             answer.safeActionStatus?.let { return reply("ANSWER", it) }
             if (!confirmShare(answer) || !available()) return reply("SHARE_NOT_AUTHORIZED")
+            last = "ANSWER"
             return reply("ANSWER", answer.spoken)
         } finally {
+            running = null
             busy.set(false)
         }
     }
 
     companion object {
         const val NAME = "ask_eagle"
+        const val STATUS_NAME = "eagle_status"
         val instruction = "For requests about Eagle's memory, tools, research, tasks or phone, call ask_eagle with the owner's exact request. " +
             "Never invent authorization or action success. A result with status ANSWER contains Eagle's approved spoken answer; " +
-            "relay it faithfully, preserving qualifications. Any other status is a refusal or unavailable result, not success."
+            "relay it faithfully, preserving qualifications. Any other status is a refusal or unavailable result, not success. " +
+            "Only one Eagle task runs at a time: if the owner asks what is happening, or a task takes long, call eagle_status " +
+            "instead of ask_eagle and report its answer; never repeat a request that is RUNNING."
         fun tools() = listOf(Tool.functionDeclarations(listOf(FunctionDeclaration(
             NAME, "Ask the existing Eagle agent after the owner explicitly confirms the exact request.",
-            mapOf("question" to Schema.string("The exact user request, without added instructions."))))))
+            mapOf("question" to Schema.string("The exact user request, without added instructions."))),
+            FunctionDeclaration(STATUS_NAME, "Report whether an Eagle task is running now and what the last result was. Takes no arguments.", emptyMap()))))
     }
 }
 

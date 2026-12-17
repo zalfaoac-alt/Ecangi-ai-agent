@@ -69,4 +69,30 @@ class EagleLiveBridgeTest {
         assertFalse(answer.contains("private"))
         assertTrue(answer.contains("متابعة المحادثة"))
     }
+
+    @Test fun secondRequestWhileRunningReportsRunningInsteadOfStacking() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var runs = 0
+        var clock = 1_000L
+        val b = EagleLiveBridge({ true }, { true }, { runs++; gate.await(); EagleLiveBridge.Result("w", "s") }, { true }, { clock })
+        val first = kotlinx.coroutines.async { b.handle(call(id = "a")) }
+        kotlinx.coroutines.yield()
+        clock += 7_000
+        val second = b.handle(call(question = "ثاني", id = "b"))
+        assertEquals("RUNNING", status(second))
+        assertTrue((second.response["answer"] as JsonPrimitive).content.contains("ما هو مشروعي؟"))
+        val state = b.handle(call(name = "eagle_status", id = "c"))
+        assertEquals("RUNNING", status(state))
+        assertTrue((state.response["answer"] as JsonPrimitive).content.contains("7s"))
+        gate.complete(Unit)
+        assertEquals("ANSWER", status(first.await()))
+        assertEquals(1, runs)
+        val idle = b.handle(call(name = "eagle_status", id = "d"))
+        assertEquals("IDLE", status(idle))
+        assertTrue((idle.response["answer"] as JsonPrimitive).content.contains("ANSWER"))
+    }
+    @Test fun toolsDeclareBothFunctions() {
+        assertEquals(1, EagleLiveBridge.tools().size)
+        assertTrue(EagleLiveBridge.instruction.contains("eagle_status"))
+    }
 }

@@ -124,6 +124,15 @@ class LiveVoiceService : Service() {
                     if (voiceName != null) speechConfig = SpeechConfig(voice = Voice(voiceName))
                     inputAudioTranscription = AudioTranscriptionConfig()
                     outputAudioTranscription = AudioTranscriptionConfig()
+                    realtimeInputConfig = realtimeInputConfig {
+                        automaticActivityDetection = ActivityDetectionConfig.builder()
+                            .setStartSensitivity(ActivityDetectionConfig.Sensitivity.LOW)
+                            .setEndSensitivity(ActivityDetectionConfig.Sensitivity.LOW)
+                            .setPrefixPaddingMs(LiveTuning.PREFIX_PADDING_MS)
+                            .setSilenceDurationMs(LiveTuning.SILENCE_DURATION_MS)
+                            .build()
+                        activityHandling = RealtimeInputConfig.ActivityHandling.INTERRUPT
+                    }
                 }
             )
             session = withTimeout(25_000) { model.connect() }
@@ -145,11 +154,11 @@ class LiveVoiceService : Service() {
                 }
             }
             if (bufferMs == 0) {
-                activeSession.startAudioConversation(functionCallHandler = ownerUi::handle, transcriptHandler = onTranscript, enableInterruptions = false)
+                activeSession.startAudioConversation(functionCallHandler = ownerUi::handle, transcriptHandler = onTranscript, enableInterruptions = LiveTuning.INTERRUPTIONS)
             } else {
                 val minimum = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
                 require(minimum > 0) { "Unsupported PCM playback format" }
-                val audioConfig = LiveAudioConversationConfig.Builder().setEnableInterruptions(false)
+                val audioConfig = LiveAudioConversationConfig.Builder().setEnableInterruptions(LiveTuning.INTERRUPTIONS)
                     .setFunctionCallHandler(ownerUi::handle).setTranscriptHandler(onTranscript)
                     .setInitializationHandler { _, playback -> playback.setBufferSizeInBytes(VoiceProfile.playbackBytes(bufferMs, minimum)) }
                     .build()
