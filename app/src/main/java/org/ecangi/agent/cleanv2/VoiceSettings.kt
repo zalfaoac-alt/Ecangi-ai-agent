@@ -12,12 +12,18 @@ import android.content.Context
 object VoiceSettings {
     enum class Recognition { LOCAL, CLOUD }
     enum class Answer { FULL, SHORT }
+    enum class Language(val recognitionTag: String, val label: String) {
+        LEBANESE("ar-LB", "لبناني"), ARABIC("ar", "العربية الفصحى"), ENGLISH("en-US", "English"), FRENCH("fr-FR", "Français")
+    }
+
     private const val FILE = "eagle_voice"
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     fun recognition(c: Context) = runCatching { Recognition.valueOf(prefs(c).getString("recognition", "LOCAL")!!) }.getOrDefault(Recognition.LOCAL)
     fun setRecognition(c: Context, r: Recognition) = prefs(c).edit().putString("recognition", r.name).apply()
     fun answer(c: Context) = runCatching { Answer.valueOf(prefs(c).getString("answer", "FULL")!!) }.getOrDefault(Answer.FULL)
+    fun language(c: Context) = Language.entries.firstOrNull { it.name == prefs(c).getString("language", null) } ?: Language.LEBANESE
+    fun setLanguage(c: Context, language: Language) = prefs(c).edit().putString("language", language.name).apply()
     fun setAnswer(c: Context, a: Answer) = prefs(c).edit().putString("answer", a.name).apply()
     fun cutIn(c: Context) = prefs(c).getBoolean("cut_in", true)
     fun setCutIn(c: Context, on: Boolean) = prefs(c).edit().putBoolean("cut_in", on).apply()
