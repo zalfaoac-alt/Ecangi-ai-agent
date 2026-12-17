@@ -11,7 +11,6 @@ internal object VoiceAudioLease {
         if (foreground != null) return foreground === owner
         foreground = owner
         generation++
-        EagleAccessibilityService.instance?.pauseFloatingMic(true)
         return true
     }
 
@@ -24,6 +23,5 @@ internal object VoiceAudioLease {
     fun release(owner: Any) {
         if (foreground !== owner) return
         foreground = null
-        EagleAccessibilityService.instance?.pauseFloatingMic(false)
     }
 }

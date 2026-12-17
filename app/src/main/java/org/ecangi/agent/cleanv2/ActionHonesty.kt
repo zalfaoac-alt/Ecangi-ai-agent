@@ -157,6 +157,14 @@ object ActionHonesty {
         }
     }
 
+    /** Only the checked action summary is spoken when the written reply also contains a contradicted or unconfirmed claim. */
+    internal fun verifiedSpeech(written: String, lang: String): String? {
+        if (!written.startsWith(header(lang))) return null
+        return listOf(false, true).map { written.substringBefore("\n\n" + before(lang, it), "") }
+            .firstOrNull(String::isNotEmpty)
+    }
+
+
     /** Actual chat rendering uses only the native report, never the legacy wording heuristics. */
     fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply =
         connectorReply(guard(withOutputs(reply, records), records, question), records, question)
