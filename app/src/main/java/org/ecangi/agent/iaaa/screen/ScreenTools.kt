@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.phone.PhoneActionTools
@@ -17,6 +19,17 @@ import org.json.JSONObject
 class ScreenTools(private val context: Context, private val settleMs: Long = 800) {
     companion object {
         val NAMES = listOf("screen_read", "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "open_app")
+
+        /** Check identity and owner policy immediately before dispatch; never dereference a missing service. */
+        internal fun <T : Any> dispatchGuarded(current: () -> T?, stopped: () -> Boolean,
+                                              pkg: (T) -> String, action: (T) -> Boolean): String? {
+            val captured = current()
+                ?: return guardFor(stopped(), false, "")
+            val name = pkg(captured)
+            guardFor(stopped(), current() === captured, name)?.let { return it }
+            if (!action(captured)) return ScreenPolicy.error("UNAVAILABLE", "Action could not be performed.")
+            return null
+        }
 
         /** null = the action may run. Pure, tested on the JVM. */
         fun guardFor(stopped: Boolean, connected: Boolean, currentPackage: String): String? = when {
@@ -36,19 +49,26 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
         guardFor(ScreenPolicy.stopped.get(), s != null, s?.currentPackage.orEmpty())
     }
 
+    private suspend fun dispatchAction(action: (EagleAccessibilityService) -> Boolean): String {
+        // Service lifecycle callbacks and dispatch are serialized on Android's main thread.
+        val failure = withContext(Dispatchers.Main.immediate) {
+            dispatchGuarded(::service, ScreenPolicy.stopped::get, { it.currentPackage }, action)
+        }
+        return failure ?: afterAction(true, "Screen action")
+    }
+
     private suspend fun afterAction(done: Boolean, what: String): String {
         if (!done) return ScreenPolicy.error("UNAVAILABLE", "$what could not be performed on this screen.")
         delay(settleMs)
         return readNow()
     }
 
-    private fun readNow(s: EagleAccessibilityService? = service()): String {
-        if (s == null || service() !== s) return guardFor(ScreenPolicy.stopped.get(), false, "")!!
-        guardFor(ScreenPolicy.stopped.get(), true, s.currentPackage)?.let { return it }
+    private suspend fun readNow(s: EagleAccessibilityService? = service()): String = withContext(Dispatchers.Main.immediate) {
+        if (s == null || service() !== s) return@withContext guardFor(ScreenPolicy.stopped.get(), false, "")!!
+        guardFor(ScreenPolicy.stopped.get(), true, s.currentPackage)?.let { return@withContext it }
         val elements = s.readScreen()
-        // The active window may have changed since the accessibility event.
-        guardFor(ScreenPolicy.stopped.get(), service() === s, s.currentPackage)?.let { return it }
-        return ScreenPolicy.toJson(s.currentPackage, elements)
+        guardFor(ScreenPolicy.stopped.get(), service() === s, s.currentPackage)?.let { return@withContext it }
+        ScreenPolicy.toJson(s.currentPackage, elements)
     }
 
     private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) =
@@ -107,16 +127,19 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
         },
         tool("screen_scroll", "Scroll the screen up or down.",
             """{"type":"object","properties":{"direction":{"type":"string","enum":["up","down"]}},"required":["direction"],"additionalProperties":false}""") { a ->
+            val direction = a.opt("direction")
+            if (direction != "up" && direction != "down")
+                return@tool ScreenPolicy.error("INVALID_ARGUMENT", "Scroll direction must be up or down.")
             val m = context.resources.displayMetrics
             val x = m.widthPixels / 2
-            val (from, to) = if (a.getString("direction") == "down") m.heightPixels * 3 / 4 to m.heightPixels / 4
+            val (from, to) = if (direction == "down") m.heightPixels * 3 / 4 to m.heightPixels / 4
                 else m.heightPixels / 4 to m.heightPixels * 3 / 4
-            afterAction(service()!!.swipe(x, from, x, to), "Scroll")
+            dispatchAction { it.swipe(x, from, x, to) }
         },
         tool("screen_back", "Press the Back button.", noArgs) {
-            afterAction(service()!!.global(AccessibilityService.GLOBAL_ACTION_BACK), "Back") },
+            dispatchAction { it.global(AccessibilityService.GLOBAL_ACTION_BACK) } },
         tool("screen_home", "Go to the home screen.", noArgs) {
-            afterAction(service()!!.global(AccessibilityService.GLOBAL_ACTION_HOME), "Home") },
+            dispatchAction { it.global(AccessibilityService.GLOBAL_ACTION_HOME) } },
         tool("open_app", "Request opening an installed app by its name (for example Photos, Settings, WhatsApp). Report foreground_confirmed; if not confirmed, ask the owner to check rather than repeat. Use screen_read separately when needed.",
             """{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":80}},"required":["name"],"additionalProperties":false}""") { a ->
             val app = AppLauncher.find(context, a.getString("name"))

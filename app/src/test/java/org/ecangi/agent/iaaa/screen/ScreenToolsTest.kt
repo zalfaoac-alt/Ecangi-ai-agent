@@ -19,4 +19,25 @@ class ScreenToolsTest {
         assertEquals(7, ScreenTools.NAMES.toSet().size)
         assertTrue(ScreenTools.NAMES.all { it.matches(Regex("[a-zA-Z0-9_]{1,80}")) })
     }
+    @Test fun disconnectedServiceCannotDispatchAfterCapture() {
+        val service = Any()
+        var calls = 0
+        var dispatched = false
+        val error = ScreenTools.dispatchGuarded(
+            current = { if (calls++ == 0) service else null },
+            stopped = { false }, pkg = { "com.android.settings" },
+            action = { dispatched = true; true }
+        )
+        assertEquals("UNAVAILABLE", code(error))
+        assertFalse(dispatched)
+    }
+
+    @Test fun stoppedOrBlockedServiceCannotDispatch() {
+        val service = Any()
+        var dispatched = false
+        val action: (Any) -> Boolean = { dispatched = true; true }
+        assertEquals("STOPPED_BY_OWNER", code(ScreenTools.dispatchGuarded({ service }, { true }, { "com.android.settings" }, action)))
+        assertEquals("PERMISSION_DENIED", code(ScreenTools.dispatchGuarded({ service }, { false }, { "com.mybank.app" }, action)))
+        assertFalse(dispatched)
+    }
 }

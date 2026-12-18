@@ -130,7 +130,9 @@ class ModuleRegistry(
         } }
 
     private fun permissionAllowed(module: AgentModule): Boolean =
-        module.androidPermissions.all(permissionGranted)
+        if (module.id == org.ecangi.agent.iaaa.photos.PhotosModule.ID)
+            org.ecangi.agent.iaaa.photos.PhotosModule.hasPhotoPermission(module.androidPermissions, permissionGranted)
+        else module.androidPermissions.all(permissionGranted)
 
     private fun publish() { state.value = modules.values.map { module ->
         Row(module.id, module.name, module.description, module.risk,

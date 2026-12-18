@@ -8,6 +8,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import org.json.JSONObject
+import androidx.exifinterface.media.ExifInterface
 
 /**
  * Edits a photo into a NEW picture (Pictures/Eagle edits): rotate, flip, crop, resize, grey, change format or
@@ -39,19 +40,84 @@ object PhotoEdit {
         return maxOf(1, (w * k).toInt()) to maxOf(1, (h * k).toInt())
     }
 
-    fun apply(bytes: ByteArray, p: Plan, out: java.io.OutputStream) {
-        var b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("not a picture")
-        p.crop?.let { c ->
-            val x = (b.width * c[0] / 100).toInt(); val y = (b.height * c[1] / 100).toInt()
-            b = Bitmap.createBitmap(b, x, y, maxOf(1, (b.width * c[2] / 100).toInt() - x), maxOf(1, (b.height * c[3] / 100).toInt() - y))
+    data class Output(val width: Int, val height: Int, val sample: Int)
+
+    internal data class Orientation(val rotation: Int, val flipped: Boolean)
+
+    /** Read metadata with AndroidX, without changing the original or buffering the compressed file. */
+    internal fun orientation(open: () -> java.io.InputStream, mime: String?): Orientation {
+        if (mime == null || !ExifInterface.isSupportedMimeType(mime)) return Orientation(0, false)
+        return open().use { input ->
+            val exif = ExifInterface(input)
+            Orientation(exif.rotationDegrees, exif.isFlipped)
         }
-        if (p.rotate != 0 || p.flip) b = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply {
-            if (p.flip) postScale(-1f, 1f); if (p.rotate != 0) postRotate(p.rotate.toFloat()) }, true)
-        val (w, h) = fit(b.width, b.height, p.maxSide)
-        if (w != b.width || h != b.height) b = Bitmap.createScaledBitmap(b, w, h, true)
-        if (p.grey) b = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { g ->
-            Canvas(g).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) }) }
-        val fmt = when (p.format) { "png" -> Bitmap.CompressFormat.PNG; "webp" -> @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP; else -> Bitmap.CompressFormat.JPEG }
-        check(b.compress(fmt, p.quality, out)) { "could not save the picture" }
+    }
+
+    /** EXIF defines a horizontal flip first, followed by clockwise rotation. */
+    internal fun orient(bitmap: Bitmap, o: Orientation): Bitmap {
+        if (o.rotation == 0 && !o.flipped) return bitmap
+        val matrix = Matrix().apply {
+            if (o.flipped) postScale(-1f, 1f)
+            if (o.rotation != 0) postRotate(o.rotation.toFloat())
+        }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    }
+
+    /** Power-of-two sampling bounds decoded pixels, including very wide/tall sources. */
+    internal fun sampleSize(w: Int, h: Int, pixelBudget: Long): Int {
+        require(w > 0 && h > 0 && pixelBudget > 0)
+        var sample = 1
+        while (((w.toLong() + sample - 1) / sample) * ((h.toLong() + sample - 1) / sample) > pixelBudget) {
+            check(sample <= Int.MAX_VALUE / 2) { "Image exceeds safe decoder range" }
+            sample *= 2
+        }
+        return sample
+    }
+
+    fun apply(bytes: ByteArray, p: Plan, out: java.io.OutputStream) {
+        apply({ bytes.inputStream() }, p, out)
+    }
+
+    fun apply(open: () -> java.io.InputStream, p: Plan, out: java.io.OutputStream,
+              active: () -> Unit = {}): Output {
+        active()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open().use { BitmapFactory.decodeStream(it, null, bounds) }
+        val runtime = Runtime.getRuntime()
+        val available = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
+        // Reserve space for two ARGB bitmaps, decoder/encoder and the rest of the app.
+        val budget = (available / 32).coerceAtLeast(1)
+        val sample = sampleSize(bounds.outWidth, bounds.outHeight, budget)
+        active()
+        val orientation = orientation(open, bounds.outMimeType)
+        active()
+        var b = open().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }) } ?: error("not a picture")
+        fun replace(next: Bitmap) {
+            if (next !== b) { b.recycle(); b = next }
+            active()
+        }
+        try {
+            active()
+            // Crop coordinates and user rotations are relative to the displayed source, not raw sensor rows.
+            replace(orient(b, orientation))
+            p.crop?.let { c ->
+                val x = (b.width * c[0] / 100).toInt(); val y = (b.height * c[1] / 100).toInt()
+                replace(Bitmap.createBitmap(b, x, y, maxOf(1, (b.width * c[2] / 100).toInt() - x), maxOf(1, (b.height * c[3] / 100).toInt() - y)))
+            }
+            if (p.rotate != 0 || p.flip) replace(Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply {
+                if (p.flip) postScale(-1f, 1f); if (p.rotate != 0) postRotate(p.rotate.toFloat()) }, true))
+            val (w, h) = fit(b.width, b.height, p.maxSide)
+            if (w != b.width || h != b.height) replace(Bitmap.createScaledBitmap(b, w, h, true))
+            if (p.grey) replace(Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { g ->
+                Canvas(g).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) }) })
+            val fmt = when (p.format) { "png" -> Bitmap.CompressFormat.PNG; "webp" -> @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP; else -> Bitmap.CompressFormat.JPEG }
+            active()
+            check(b.compress(fmt, p.quality, out)) { "could not save the picture" }
+            active()
+            return Output(b.width, b.height, sample)
+        } finally { b.recycle() }
     }
 }

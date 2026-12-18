@@ -1,7 +1,8 @@
 package org.ecangi.agent.e2e
 
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -15,11 +16,16 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Tests the actual toolbar and Android TTS adapter's muted admission path, not acoustic performance. */
+/** Tests the owner's approved side-menu control and the Android TTS muted admission path, not acoustics. */
 @RunWith(AndroidJUnit4::class)
 class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
-    private fun muteControl() = compose.onNodeWithTag("eagle-output-mute")
+    private fun muteControl() = compose.onNodeWithTag("drawer-voice")
+    private fun openMuteControl() {
+        compose.onNodeWithTag("eagle-menu").performClick()
+        compose.waitForIdle()
+        muteControl().performScrollTo()
+    }
 
     @Test fun muteIsSharedBySpeechOwnersAndSurvivesActivityRecreationWithoutReplaying() {
         lateinit var alternateOwner: TtsManager
@@ -31,8 +37,13 @@ class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
             originallyMuted = alternateOwner.outputMuted.value
         }
         try {
-            if (!originallyMuted) muteControl().assertIsOff().performClick()
-            muteControl().assertIsOn()
+            openMuteControl()
+            if (!originallyMuted) {
+                muteControl().assertIsSelected().performClick()
+                openMuteControl()
+            }
+            // Drawer selection means voice output is enabled (not muted).
+            muteControl().assertIsNotSelected()
             compose.runOnIdle {
                 assertTrue(alternateOwner.outputMuted.value)
                 alternateOwner.speak("A silent test utterance.", onStart = { started++ }) { completions += it }
@@ -41,8 +52,10 @@ class VoiceOutputMuteAcceptanceTest : InstrumentationBase() {
             }
             compose.activityRule.scenario.recreate()
             compose.waitForIdle()
-            muteControl().assertIsOn().performClick()
-            muteControl().assertIsOff()
+            openMuteControl()
+            muteControl().assertIsNotSelected().performClick()
+            openMuteControl()
+            muteControl().assertIsSelected()
             compose.runOnIdle {
                 assertFalse(alternateOwner.outputMuted.value)
                 assertEquals(0, started)

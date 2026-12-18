@@ -43,18 +43,29 @@ object PhotoLogic {
     data class Hashed(val photo: Photo, val sha: String, val dhash: Long?)
 
     /** Groups of the same picture: identical files, then (if [similar]) look-alikes within [maxDistance] bits. */
-    fun groups(items: List<Hashed>, similar: Boolean, maxDistance: Int = 5): List<List<Hashed>> {
-        val exact = items.groupBy { it.sha }.values.filter { it.size > 1 }
-        if (!similar) return exact
-        val used = exact.flatten().map { it.photo.id }.toMutableSet()
-        val rest = items.filter { it.photo.id !in used && it.dhash != null }
-        val out = exact.toMutableList()
-        for (a in rest) {
-            if (a.photo.id in used) continue
-            val g = rest.filter { b -> b.photo.id !in used && distance(a.dhash!!, b.dhash!!) <= maxDistance }
-            if (g.size > 1) { out += g; used += g.map { it.photo.id } }
+    fun groups(items: List<Hashed>, similar: Boolean, maxDistance: Int = 5, active: () -> Unit = {}): List<List<Hashed>> {
+        active()
+        val exact = items.groupBy { it.sha }.values.toList()
+        if (!similar) return exact.filter { it.size > 1 }
+        // Treat byte-identical files as one unit; resized variants can join that same group.
+        // Compare to every distinct hash already in a cluster so a chain of small differences
+        // cannot silently group two perceptually distant pictures.
+        data class Cluster(val files: MutableList<Hashed>, val hashes: MutableList<Long>)
+        val clusters = mutableListOf<Cluster>()
+        for (unit in exact) {
+            active()
+            val hash = unit.firstNotNullOfOrNull { it.dhash }
+            val match = if (hash == null) null else clusters.firstOrNull { cluster ->
+                cluster.hashes.isNotEmpty() && cluster.hashes.all { distance(it, hash) <= maxDistance }
+            }
+            if (match == null) clusters += Cluster(unit.toMutableList(), listOfNotNull(hash).toMutableList())
+            else {
+                match.files.addAll(unit)
+                if (hash != null) match.hashes.add(hash)
+            }
         }
-        return out
+        active()
+        return clusters.map { it.files.toList() }.filter { it.size > 1 }
     }
 
     /** The copy to suggest keeping: the sharpest (most pixels), then the biggest file, then the oldest. */

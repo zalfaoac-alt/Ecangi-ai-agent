@@ -14,12 +14,17 @@ class PhotosModule(context: Context) : AgentModule {
         const val ID = "photos"
         /** Pure: the permission Android needs to read photos on this version. */
         fun permissionFor(sdk: Int) = if (sdk >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+        fun permissionsFor(sdk: Int): List<String> = if (sdk >= 34)
+            listOf(permissionFor(sdk), "android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+        else listOf(permissionFor(sdk))
+        fun hasPhotoPermission(permissions: List<String>, granted: (String) -> Boolean): Boolean =
+            permissions.isNotEmpty() && permissions.any(granted)
     }
     override val id = ID
     override val name = "الصور / Photos"
     override val description = "Finds, organises, de-duplicates and edits your photos. Changes ask you first; nothing is deleted for good."
     override val risk = ModuleRisk.MEDIUM
-    override val androidPermissions = listOf(permissionFor(Build.VERSION.SDK_INT))
+    override val androidPermissions = permissionsFor(Build.VERSION.SDK_INT)
     override val tools: List<NativeTool> = PhotoTools(context.applicationContext).all
     override val toolPermissions = tools.associate { it.definition.name to if (it.definition.name == "photos_describe") ToolPermission.NATIVE_PAYLOAD_APPROVAL else ToolPermission.READ_ONLY }
     override fun start() = Unit

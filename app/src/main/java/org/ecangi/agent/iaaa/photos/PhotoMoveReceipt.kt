@@ -21,12 +21,8 @@ internal object PhotoMoveReceipt {
     }
 
     fun request(args: JSONObject?): Request? {
-        val array = args?.optJSONArray("ids") ?: return null
-        if (array.length() !in 1..500) return null
-        val ids = (0 until array.length()).map { i ->
-            when (val id = array.opt(i)) { is Int -> id.toLong(); is Long -> id; else -> return null }
-        }.distinct()
-        if (ids.any { it <= 0 }) return null
+        if (args == null) return null
+        val ids = runCatching { PhotoTools.ids(args) }.getOrNull() ?: return null
         val album = (args.opt("album") as? String)?.let(PhotoLogic::safeAlbum) ?: return null
         return Request(album, ids)
     }

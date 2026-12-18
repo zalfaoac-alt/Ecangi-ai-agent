@@ -77,14 +77,24 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        disconnect()
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
-        instance = null
+        disconnect()
+        super.onDestroy()
+    }
+
+    private fun disconnect() {
+        if (instance === this) instance = null
+        synchronized(this) { clearSnapshot() }
         phoneLaunchProbe.clear()
         overlay?.remove()
         overlay = null
         activityLight?.remove()
         activityLight = null
-        super.onDestroy()
     }
 
     /** Visible elements of the active window, numbered from 1 (DroidRun Portal traversal, simplified). */

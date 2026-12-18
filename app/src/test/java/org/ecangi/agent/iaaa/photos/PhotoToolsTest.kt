@@ -43,4 +43,22 @@ class PhotoToolsTest {
         assertTrue(asked("photos_describe", "لاقيلي صور البحر")); assertTrue(asked("photos_share", "share these photos with Rita"))
         assertTrue(asked("photos_edit", "rotate this picture")); assertTrue(asked("photos_trash", "em7i hal sowar"))
     }
+
+    @Test fun photoIdsRejectCoercionAndOversizedRawSelections() {
+        for (raw in listOf("""{"ids":[1.5]}""", """{"ids":["1"]}""", """{"ids":[0]}""",
+            """{"ids":[-1]}""", """{"ids":[true]}""", """{"ids":[1,1,1]}""")) {
+            assertTrue(raw, runCatching { PhotoTools.ids(JSONObject(raw), max = 2) }.isFailure)
+        }
+        assertEquals(listOf(2147483648L, 1L), PhotoTools.ids(JSONObject("""{"ids":[2147483648,1]}""")))
+        assertNull(PhotoTools.exactId(1.5))
+        assertNull(PhotoTools.exactId("1"))
+    }
+
+    @Test fun duplicateCoverageIncludesBothRequestedHashTypes() {
+        assertFalse(PhotoTools.scanComplete(3, 3, 2, true))
+        assertFalse(PhotoTools.scanComplete(3, 2, 2, false))
+        assertTrue(PhotoTools.scanComplete(3, 3, 0, false))
+        assertTrue(PhotoTools.scanComplete(3, 3, 3, true))
+    }
+
 }

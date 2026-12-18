@@ -204,7 +204,7 @@ fun CleanChatScreen() {
             DrawerEntry.LONG_TASKS -> longTasksRequest++
             DrawerEntry.VOICE -> ttsManager.toggleOutputMuted()
             DrawerEntry.SETTINGS -> openSettings()
-        }; Unit }) { OutputFilesRow(context, export) { error = it }; PhotoWorkspacePanel(approvalDialogOpen = pending != null) }
+        }; Unit }) { OutputFilesRow(context, export) { error = it }; PhotoWorkspacePanel(approvalDialogOpen = pending != null, entryTag = "eagle-photo-workspace-drawer") }
     }) {
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = { ChatTopBar(onOpenMenu = { scope.launch { drawer.open() } }, onNewChat = { if (!busy) openChat(UUID.randomUUID().toString(), emptyList()) }, busy = busy) },

@@ -157,10 +157,25 @@ internal fun LiveWorkspacePanel(
                 PulseDot(phase.tint(), pulsing = active)
                 androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 8.dp))
                 Row(Modifier.weight(1f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(stringResource(latest.tool.title()) + " · ", Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(phase.label()), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        style = MaterialTheme.typography.labelLarge, color = phase.tint(), maxLines = 1)
+                    // An indexed extract is an observation, never a direct publisher response. Its source must
+                    // be visible even with the compact receipt closed; the expanded log already shows it.
+                    val indexed = latest.evidence?.takeIf { phase == LivePhase.OBSERVED && it.webViaIndex }
+                    if (indexed != null && !showDetails) {
+                        Text(stringResource(R.string.live_workspace_web_indexed),
+                            Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.labelLarge, color = phase.tint(), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                        indexed.webHost?.let { host ->
+                            Text(host, Modifier.weight(1f).testTag("eagle-live-web-host"),
+                                style = MaterialTheme.typography.labelSmall, color = workDetails,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    } else {
+                        Text(stringResource(latest.tool.title()) + " · ", Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(phase.label()), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.labelLarge, color = phase.tint(), maxLines = 1)
+                    }
                 }
                 TextButton(
                     onClick = { showDetails = !showDetails },
