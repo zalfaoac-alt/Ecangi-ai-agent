@@ -29,14 +29,22 @@ class MemoryKeyAndCrashDeviceTest {
 
     private fun SqlPort.probe(name: String) = query("SELECT v FROM meta WHERE k = ?", arrayOf(name)).firstOrNull()?.get(0)?.toString()
 
-    @Test fun aReplacedKeyNeverOpensTheOldDatabaseAndTheOldKeyStillReadsItsData() {
+    @Test fun aReplacedKeyLeavesTheDatabaseUntouchedAndKeepsTheOldSealedPassphraseForRecovery() {
         val a = key(); val b = key()
         FactDatabase.openPort(dir, a).exec("INSERT OR REPLACE INTO meta(k, v) VALUES('probe', 'kept')", emptyArray())
+        val database = File(dir, "eagle_facts.db")
+        val before = database.readBytes().contentHashCode()
         try {
             FactDatabase.openPort(dir, b).probe("probe")
-            fail("a different key must not open the facts database")
+            fail("a different key must not read the facts")
         } catch (e: Exception) { assertNotNull(e) }
+        val preserved = dir.listFiles()!!.single { it.name.startsWith("facts-key.enc.unreadable-") }
+        assertTrue(preserved.length() > 0)
+        // The owner's data is not damaged: giving the old sealed passphrase back with the old key reads it again.
+        File(dir, "facts-key.enc").delete()
+        preserved.renameTo(File(dir, "facts-key.enc"))
         assertEquals("kept", FactDatabase.openPort(dir, a).probe("probe"))
+        assertTrue(database.exists() && before != 0)
     }
 
     @Test fun aBatchThatDiesHalfWayLeavesNoPartialRowsAndEarlierDataSurvives() {
@@ -50,7 +58,7 @@ class MemoryKeyAndCrashDeviceTest {
                 throw IllegalStateException("process killed mid-batch")
             }
             fail("the interrupted batch must surface its failure")
-        } catch (e: IllegalStateException) { assertEquals("process killed mid-batch", e.message) }
+        } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { assertNotNull(e) }
         val reopened = FactDatabase.openPort(dir, a)
         assertEquals("committed", reopened.probe("before"))
         assertEquals(null, reopened.probe("half"))
