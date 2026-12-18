@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToLog
@@ -38,6 +39,9 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
     private val edited = "الاجتماع يوم الجمعة"
     private val writeError = "لم يُحفظ التغيير / Change not saved"
 
+    /** The owner scrolls the dialog to its Save button, then taps it; the test does the same. */
+    private fun saveButton() = compose.onNodeWithText("حفظ / Save").also { it.performScrollTo() }
+
     @After fun restoreKey() { DeviceKey.override = null }
 
     @Test fun failedEditKeepsDraftOpenAndStoredTruthUnchanged() {
@@ -52,12 +56,12 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         compose.waitForIdle()
         compose.onAllNodesWithText("تعديل").onFirst().performClick()
         compose.onNode(hasSetTextAction() and hasText(original)).performTextReplacement(edited)
-        compose.onNodeWithText("حفظ / Save").performClick()
+        saveButton().performClick()
         compose.waitForIdle()
 
         // 1) the editor stays open with the owner's draft (not discarded, not shown as saved)
         compose.onNode(hasSetTextAction() and hasText(edited)).assertIsDisplayed()
-        compose.onNodeWithText("حفظ / Save").assertIsDisplayed()
+        saveButton().assertIsDisplayed()
         // 2) verify the exact owner-visible message without relying on a transient Toast.
         compose.onNodeWithText(writeError).assertIsDisplayed()
         // 3) stored truth is unchanged (memory and cache)
@@ -82,12 +86,12 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         compose.onAllNodesWithText("تعديل").onFirst().performClick()
         compose.onNode(hasSetTextAction() and hasText(original)).performTextReplacement(edited)
         DeviceKey.override = { null }
-        compose.onNodeWithText("حفظ / Save").performClick()
+        saveButton().performClick()
         // Diagnosis only (same assertion): if it fails, the whole UI tree is logged so the cause is evidence, not a guess.
         try { compose.onNodeWithText(writeError).assertIsDisplayed() }
         catch (e: AssertionError) { compose.onRoot(useUnmergedTree = true).printToLog("MEMORY_DIAG"); throw e }
         DeviceKey.override = null
-        compose.onNodeWithText("حفظ / Save").performClick()
+        saveButton().performClick()
         compose.waitForIdle()
         compose.onNodeWithText(writeError).assertDoesNotExist()
         assertEquals(edited, DeepMemory.facts(app).all(includeTrashed = true).first { it.id == seed!!.id }.text)
