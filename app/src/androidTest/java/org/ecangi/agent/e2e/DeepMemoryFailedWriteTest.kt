@@ -18,7 +18,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.cleanv2.components.DeepMemoryScreen
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
+import org.ecangi.agent.iaaa.deepmemory.FactDatabase
 import org.ecangi.agent.iaaa.deepmemory.FactStore
+import org.ecangi.agent.iaaa.deepmemory.SqlPort
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -49,7 +51,20 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         throw e
     }
 
-    @After fun restoreKey() { DeviceKey.override = null }
+    private var second: SqlPort? = null
+
+    /**
+     * Makes every update of a stored fact fail inside the real database (a trigger that aborts it), the way a full disk
+     * or a locked file would. The facts live in rows now, so withdrawing the memory key no longer stops a store that is
+     * already open; this injects the failure where it really happens, and removing it is "the problem is fixed".
+     */
+    private fun writesFail(on: Boolean) {
+        val port = second ?: FactDatabase.openPort(app.noBackupFilesDir, DeviceKey.get()!!).also { second = it }
+        port.exec(if (on) "CREATE TRIGGER IF NOT EXISTS inject_fail BEFORE UPDATE ON facts BEGIN " +
+            "SELECT RAISE(ABORT, 'injected write failure'); END" else "DROP TRIGGER IF EXISTS inject_fail", emptyArray())
+    }
+
+    @After fun restoreWrites() { runCatching { writesFail(false) }; DeviceKey.override = null }
 
     @Test fun failedEditKeepsDraftOpenAndStoredTruthUnchanged() {
         DeviceKey.init(app)
@@ -57,8 +72,8 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         val seed = store.add(original, FactStore.Kind.FACT)
         assertNotNull("seed must be written while the key works", seed)
 
-        // Memory key unavailable: every write must fail closed.
-        DeviceKey.override = { null }
+        // Every write must fail closed.
+        writesFail(true)
         compose.setContent { DeepMemoryScreen(onDismiss = {}) }
         compose.waitForIdle()
         compose.onAllNodesWithText("تعديل").onFirst().performClick()
@@ -92,11 +107,11 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         compose.waitForIdle()
         compose.onAllNodesWithText("تعديل").onFirst().performClick()
         compose.onNode(hasSetTextAction() and hasText(original)).performTextReplacement(edited)
-        DeviceKey.override = { null }
+        writesFail(true)
         saveButton().performClick()
         // Diagnosis only (same assertion): if it fails, the whole UI tree is logged so the cause is evidence, not a guess.
         evidence { compose.onNodeWithText(writeError).assertIsDisplayed() }
-        DeviceKey.override = null
+        writesFail(false)
         saveButton().performClick()
         compose.waitForIdle()
         compose.onNodeWithText(writeError).assertDoesNotExist()
