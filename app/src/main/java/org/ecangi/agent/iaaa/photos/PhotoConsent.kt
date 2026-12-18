@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
 import android.os.Bundle
+import androidx.core.content.IntentCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -75,7 +76,7 @@ class PhotoConsent : Activity() {
         super.onCreate(savedInstanceState)
         id = intent.getStringExtra(EXTRA_ID)
         val request = waiting
-        @Suppress("DEPRECATION") val sender = intent.getParcelableExtra<IntentSender>(EXTRA_SENDER)
+        val sender = IntentCompat.getParcelableExtra(intent, EXTRA_SENDER, IntentSender::class.java)
         if (!canDispatch(request?.id, id, ScreenPolicy.stopped.get(), savedInstanceState != null, sender != null) ||
             request == null || request.answer.isCompleted || request.host?.get() != null) {
             if (savedInstanceState != null) {
