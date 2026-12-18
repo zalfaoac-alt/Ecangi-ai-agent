@@ -4,6 +4,7 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageTree
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.text.TextPosition
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -93,17 +94,34 @@ class PdfFormatAdapter : FileFormatAdapter {
         return Reading(text.toString().trim(), total, local, scanned, unread, truncated, visionStatus)
     }
 
-    /** Process just the selected page using PDFBox's page-level API instead of traversing the tree per page. */
+    /**
+     * Process just the selected page using PDFBox's page-level API instead of traversing the tree per page. Words are
+     * collected per line and written in reading order (see [BidiVisual]); PDFBox itself only reverses letters.
+     */
     private class SinglePageText(private val page: PDPage) : PDFTextStripper() {
+        private val line = ArrayList<String>()
+
         init {
             startPage = 0
-            // Canvas may emit glyph runs in visual or drawing order. Let PDFBox reconstruct
-            // line positions before its bidi normalization instead of reversing extracted words.
+            // Glyph runs may come in drawing order: position decides where a word sits in its line.
             sortByPosition = true
         }
         override fun processPages(pages: PDPageTree) {
             if (page.hasContents()) processPage(page)
         }
+        override fun writeString(text: String, textPositions: List<TextPosition>) {
+            line += BidiVisual.word(textPositions.map { it.unicode })
+        }
+        override fun writeWordSeparator() = Unit
+        private fun flushLine() {
+            if (line.isEmpty()) return
+            output.write(BidiVisual.line(line))
+            line.clear()
+        }
+        override fun writeLineSeparator() { flushLine(); super.writeLineSeparator() }
+        override fun writeParagraphSeparator() { flushLine(); super.writeParagraphSeparator() }
+        override fun writeParagraphEnd() { flushLine(); super.writeParagraphEnd() }
+        override fun writePageEnd() { flushLine(); super.writePageEnd() }
     }
 
     private class PageText : Writer() {

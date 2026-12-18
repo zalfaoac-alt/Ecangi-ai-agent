@@ -167,10 +167,13 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         output.writeText(previous)
         startSave(output)
         compose.onNodeWithText("Approve").performClick()
-        // The orchestrator only sees a write exception. Without an exact preflight receipt, report uncertainty.
+        // The write is refused and the native verdict is FAILED (a refused write is a known failure, not an unknown one);
+        // an unknown outcome would be labelled unverified. Either honest label is acceptable; success never is.
+        val failed = context.getString(R.string.live_workspace_failed)
         val unverified = context.getString(R.string.live_workspace_unverified)
-        awaitText(unverified)
-        compose.onNodeWithText(unverified).assertIsDisplayed()
+        compose.waitUntil(45_000) {
+            listOf(failed, unverified).any { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        }
         compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
         assertEquals(previous, output.readText())
     }
