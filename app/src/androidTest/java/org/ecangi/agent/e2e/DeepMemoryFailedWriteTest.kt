@@ -11,7 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.printToLog
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,6 +43,13 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
     /** The owner scrolls the dialog to its Save button, then taps it; the test does the same. */
     private fun saveButton() = compose.onNodeWithText("حفظ / Save").also { it.performScrollTo() }
 
+    /** Every window the compose rule can see (the activity and its dialog), logged as evidence when an assertion fails. */
+    private fun <T> evidence(block: () -> T): T = try { block() } catch (e: AssertionError) {
+        val roots = compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().size
+        for (i in 0 until roots) compose.onAllNodes(isRoot(), useUnmergedTree = true)[i].printToLog("MEMORY_DIAG_$i")
+        throw e
+    }
+
     @After fun restoreKey() { DeviceKey.override = null }
 
     @Test fun failedEditKeepsDraftOpenAndStoredTruthUnchanged() {
@@ -60,10 +68,10 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         compose.waitForIdle()
 
         // 1) the editor stays open with the owner's draft (not discarded, not shown as saved)
-        compose.onNode(hasSetTextAction() and hasText(edited)).assertIsDisplayed()
+        evidence { compose.onNode(hasSetTextAction() and hasText(edited)).performScrollTo().assertIsDisplayed() }
         saveButton().assertIsDisplayed()
         // 2) verify the exact owner-visible message without relying on a transient Toast.
-        compose.onNodeWithText(writeError).assertIsDisplayed()
+        evidence { compose.onNodeWithText(writeError).assertIsDisplayed() }
         // 3) stored truth is unchanged (memory and cache)
         val truth = DeepMemory.facts(app).all(includeTrashed = true).first { it.id == seed!!.id }
         assertEquals(original, truth.text)
@@ -88,8 +96,7 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         DeviceKey.override = { null }
         saveButton().performClick()
         // Diagnosis only (same assertion): if it fails, the whole UI tree is logged so the cause is evidence, not a guess.
-        try { compose.onNodeWithText(writeError).assertIsDisplayed() }
-        catch (e: AssertionError) { compose.onRoot(useUnmergedTree = true).printToLog("MEMORY_DIAG"); throw e }
+        evidence { compose.onNodeWithText(writeError).assertIsDisplayed() }
         DeviceKey.override = null
         saveButton().performClick()
         compose.waitForIdle()
