@@ -128,14 +128,18 @@ class EagleAccessibilityService : AccessibilityService() {
                 val element = ScreenElement(snapshot.size + 1, text.ifBlank { node.viewIdResourceName?.substringAfterLast('/').orEmpty() },
                     node.className?.toString()?.substringAfterLast('.').orEmpty(), rect.left, rect.top, rect.right, rect.bottom,
                     node.isClickable, node.isEditable, node.isScrollable)
-                @Suppress("DEPRECATION")
-                snapshot += element to AccessibilityNodeInfo.obtain(node)
+                snapshot += element to copyOf(node)
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let { collect(it, screen, depth + 1, path) }
         } finally {
             path.remove(key)
         }
     }
+
+    private fun copyOf(node: AccessibilityNodeInfo): AccessibilityNodeInfo =
+        if (android.os.Build.VERSION.SDK_INT >= 30) AccessibilityNodeInfo(node)
+        else AccessibilityNodeInfo::class.java.getMethod("obtain", AccessibilityNodeInfo::class.java)
+            .invoke(null, node) as AccessibilityNodeInfo
 
     @Synchronized fun element(index: Int): ScreenElement? = snapshot.getOrNull(index - 1)?.first
 

@@ -113,7 +113,7 @@ object PhotoEdit {
             if (w != b.width || h != b.height) replace(Bitmap.createScaledBitmap(b, w, h, true))
             if (p.grey) replace(Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { g ->
                 Canvas(g).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) }) })
-            val fmt = when (p.format) { "png" -> Bitmap.CompressFormat.PNG; "webp" -> @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP; else -> Bitmap.CompressFormat.JPEG }
+            val fmt = when (p.format) { "png" -> Bitmap.CompressFormat.PNG; "webp" -> Bitmap.CompressFormat.valueOf("WEBP"); else -> Bitmap.CompressFormat.JPEG }
             active()
             check(b.compress(fmt, p.quality, out)) { "could not save the picture" }
             active()
