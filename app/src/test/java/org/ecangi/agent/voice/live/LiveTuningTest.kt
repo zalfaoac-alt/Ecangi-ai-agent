@@ -12,3 +12,11 @@ class LiveTuningTest {
         assertTrue(LiveTuning.describe().contains("interrupt=true"))
     }
 }
+
+class VoiceInstructionTest {
+    @Test fun theVoiceKnowsItIsEaglesVoiceAndRoutesPhoneWorkThroughTheTool() {
+        val text = VoiceProfile.instruction(VoiceProfile.Language.MSA, null)
+        assertTrue(text.contains("ask_eagle"))
+        assertFalse(text.contains("Voice Lab"))
+    }
+}

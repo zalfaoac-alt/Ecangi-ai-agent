@@ -89,7 +89,7 @@ internal class EagleLiveBridge(
             "Only one Eagle task runs at a time: if the owner asks what is happening, or a task takes long, call eagle_status " +
             "instead of ask_eagle and report its answer; never repeat a request that is RUNNING."
         fun tools() = listOf(Tool.functionDeclarations(listOf(FunctionDeclaration(
-            NAME, "Ask the existing Eagle agent after the owner explicitly confirms the exact request.",
+            NAME, "Ask the owner's Eagle agent on this phone to do the request (open apps, read files, memory, tasks, research). The owner approves on the phone screen where needed.",
             mapOf("question" to Schema.string("The exact user request, without added instructions."))),
             FunctionDeclaration(STATUS_NAME, "Report whether an Eagle task is running now and what the last result was. Takes no arguments.", emptyMap()))))
     }
