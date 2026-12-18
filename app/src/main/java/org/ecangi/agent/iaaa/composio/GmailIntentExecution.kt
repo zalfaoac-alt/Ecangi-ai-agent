@@ -105,9 +105,15 @@ internal object GmailIntentExecution {
                 call.takeIf { turn.single &&
                     GmailIntentLookup.known("message_id", request.messageId, turn.context, turn.records) }
             }
-            slug == GmailWriteIntent.REPLY_SLUG && args.has("attachment_filename") ->
-                call.takeIf { turn.single &&
-                    GmailIntentLookup.known("thread_id", args.optString("thread_id"), turn.context, turn.records) }
+            // Every direct send or reply gets the same field validation as gmail_send / gmail_reply; a reply must
+            // also name an observed thread, and one carrying a file is the only call of its turn.
+            slug == GmailWriteIntent.REPLY_SLUG || slug == GmailWriteIntent.SEND_SLUG -> {
+                val reply = slug == GmailWriteIntent.REPLY_SLUG
+                val valid = GmailWriteIntent.map(NativeToolCall(call.id,
+                    if (reply) GmailWriteIntent.REPLY else GmailWriteIntent.SEND, args.toString())) != null
+                call.takeIf { valid && (!reply || GmailIntentLookup.known("thread_id", args.optString("thread_id"),
+                    turn.context, turn.records)) && (!args.has("attachment_filename") || turn.single) }
+            }
             else -> call
         }
     }
