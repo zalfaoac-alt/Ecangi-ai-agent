@@ -19,6 +19,8 @@ internal class LivePcmAudio private constructor(
     private val echo: AcousticEchoCanceler?
 ) {
     val output = LivePlaybackQueue()
+    /** With echo cancellation the microphone stays open while Eagle speaks, so the owner can interrupt. */
+    val echoCancelled: Boolean get() = echo != null
     suspend fun capture(canSend: () -> Boolean, onSilenced: (Boolean) -> Unit, send: suspend (ByteArray) -> Unit) {
         val buffer = ByteArray(1280)
         recorder.startRecording()
@@ -30,7 +32,8 @@ internal class LivePcmAudio private constructor(
                 if (size < 0) error("MIC_READ_$size")
                 val silenced = Build.VERSION.SDK_INT >= 29 && recorder.activeRecordingConfiguration?.isClientSilenced == true
                 if (silenced != wasSilenced) { wasSilenced = silenced; onSilenced(silenced) }
-                if (size >= 2 && !silenced && !output.muted && canSend()) send(buffer.copyOf(size and -2))
+                val open = !output.muted || echoCancelled
+                if (size >= 2 && !silenced && open && canSend()) send(buffer.copyOf(size and -2))
                 if (size < buffer.size) delay(10)
             }
         } finally { runCatching { recorder.stop() } }

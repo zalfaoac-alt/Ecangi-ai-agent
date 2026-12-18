@@ -112,9 +112,10 @@ class LiveVoiceService : Service() {
         var session: LiveSession? = null
         val started = SystemClock.elapsedRealtime()
         try {
+            var heardNow = ""
             val ownerUi = LiveEagleOwnerUi(applicationContext, { mutableState.value.active }, currentCoroutineContext()[Job]!!,
                 if (language == VoiceProfile.Language.MSA) VoiceSettings.Language.ARABIC else VoiceSettings.Language.LEBANESE,
-                approvals::request)
+                approvals::request, { heardNow })
             val model = FirebaseAI.getInstance(configured).liveModel(
                 modelName = "gemini-3.1-flash-live-preview", tools = EagleLiveBridge.tools(),
                 systemInstruction = content { text(VoiceProfile.instruction(language, voiceName) + "\n" + EagleLiveBridge.instruction) },
@@ -145,7 +146,7 @@ class LiveVoiceService : Service() {
                 scope.launch {
                     if (!mutableState.value.active) return@launch
                     val now = SystemClock.elapsedRealtime() - started
-                    incoming?.text?.let { if (firstInput < 0) firstInput = now; input = (input + it).takeLast(500) }
+                    incoming?.text?.let { if (firstInput < 0) firstInput = now; input = (input + it).takeLast(500); heardNow = input.takeLast(300) }
                     outgoing?.text?.let { if (firstOutput < 0) firstOutput = now; output = (output + it).takeLast(500) }
                     mutableState.value = mutableState.value.copy(metrics =
                         "اتصال: ${connectedMs}ms | مخزن: ${bufferMs}ms | أول وارد: ${firstInput}ms | أول صادر: ${firstOutput}ms",

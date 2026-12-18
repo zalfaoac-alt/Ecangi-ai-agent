@@ -44,7 +44,7 @@ internal class LiveDuplexTransport(
             val microphoneJob = launch {
                 audio.capture({ !pump.busy }, readiness::microphoneSilenced) { pcm ->
                     writer.withLock {
-                        if (!pump.busy && !audio.output.muted) {
+                        if (!pump.busy && (!audio.output.muted || audio.echoCancelled)) {
                             session.sendAudioRealtime(InlineData(pcm, "audio/pcm;rate=16000"))
                             readiness.microphoneSent(clock())
                         }
