@@ -32,7 +32,7 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
     val notes = try {
         MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll().mapTo(HashSet()) { it.id }
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return }
-    val related = extractionRelated(store.all(), asked, notes)
+    val related = extractionRelated(store.working(asked).filterNot { it.trashed }, asked, notes)
     val messages = FactExtractor.messages(BackupSecretValues.text(asked), related, java.time.LocalDate.now().toString())
     val seen = related.associate { it.id to it.updated }
     // The network call holds no memory lock; the result is applied afterwards inside the restore fence, against the

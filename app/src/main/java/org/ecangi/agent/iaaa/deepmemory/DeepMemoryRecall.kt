@@ -25,14 +25,22 @@ fun DeepMemory.conversationOf(sessions: List<ChatSession>, previous: List<ChatMe
     return if (upTo.takeLast(previous.size).map { it.timestamp } == previous.map { it.timestamp }) upTo else previous
 }
 
-internal fun DeepMemory.pastConversations(sessions: List<ChatSession>, question: String, previous: List<ChatMessage>): List<String> {
-    val refs = conversationRefs(sessions, previous.map { it.timestamp }.toSet())
-    val rows = refs.map { it.second }
-    val ranked = TextIndex.rank(question, rows, PAST_SNIPPETS)
-    val best = ranked.firstOrNull()?.second ?: return emptyList()
-    // C3-AUD-05: each excerpt names its conversation and message (stable ids), not a position in a list.
-    return ranked.filter { it.second >= best * 0.5 && it.second >= 1.0 }.map { rows[it.first] + " [" + refs[it.first].first + "]" }
-}
+internal fun DeepMemory.pastConversations(sessions: List<ChatSession>, question: String, previous: List<ChatMessage>,
+                                          index: ArchiveIndex? = null): List<String> =
+    // Archive index first: same ranking on the candidate rows. A failure, or an index still being built, falls back
+    // to the full scan, which stays the authority.
+    index?.let { archive ->
+        runCatching { ArchiveSearch.past(sessions, question, previous.map { it.timestamp }.toSet(), archive) }.getOrNull()
+    } ?: run {
+        val refs = conversationRefs(sessions, previous.map { it.timestamp }.toSet())
+        val rows = refs.map { it.second }
+        val ranked = TextIndex.rank(question, rows, PAST_SNIPPETS)
+        val best = ranked.firstOrNull()?.second
+        // C3-AUD-05: each excerpt names its conversation and message (stable ids), not a position in a list.
+        if (best == null) emptyList()
+        else ranked.filter { it.second >= best * 0.5 && it.second >= 1.0 }
+            .map { rows[it.first] + " [" + refs[it.first].first + "]" }
+    }
 
 /**
  * Saved notes relevant to [question], under the same rules as facts: a secret (password, code, card number) never
@@ -47,15 +55,7 @@ fun DeepMemory.conversationRows(sessions: List<ChatSession>, current: Set<Long>)
 
 /** The same rows with their stable reference: "chat:<conversation id>:<time of the owner's message>". */
 fun DeepMemory.conversationRefs(sessions: List<ChatSession>, current: Set<Long>): List<Pair<String, String>> =
-    sessions.filterNot { it.trashed }.flatMap { session ->
-        session.messages.windowed(2, 1, partialWindows = true).filter { it[0].role == "user" && it[0].timestamp !in current }
-            .map { pair ->
-                val date = java.time.Instant.ofEpochMilli(pair[0].timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                val reply = pair.getOrNull(1)?.takeIf { it.role == "assistant" && !it.localConnectorResult }?.content.orEmpty()
-                // C4-AUD-02: a secret the owner typed in a chat is never quoted back to the model.
-                "chat:${session.id}:${pair[0].timestamp}" to "[$date] Owner: ${SecretFilter.mask(pair[0].content).take(300)} | Eagle: ${SecretFilter.mask(reply).take(300)}"
-            }
-    }
+    sessions.filterNot { it.trashed }.flatMap { ArchiveSearch.rowsOf(it, current, Long.MIN_VALUE, completeOnly = false) }
 
 internal suspend fun DeepMemory.migrateOldNotes(context: Context, memory: SovereignMemory) {
     val flag = File(context.filesDir, "deepmemory/migrated")

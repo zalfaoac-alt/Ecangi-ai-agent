@@ -66,7 +66,7 @@ Return {"memory":[]} when there is nothing new."""
             // Model-extracted: provisional, and never overwriting what the owner confirmed.
             is Op.Add -> if (store.deletedByOwner(op.text)) null
                 else store.add(op.text, op.kind, source = "model", status = FactStore.Status.PROVISIONAL)
-            is Op.Update -> if (seen != null && store.all(includeTrashed = true).firstOrNull { it.id == op.id }
+            is Op.Update -> if (seen != null && store.get(op.id)
                     ?.let { it.trashed || it.updated != seen[op.id] } != false) null
                 else store.update(op.id, op.text, source = "model", byOwner = false)
         }

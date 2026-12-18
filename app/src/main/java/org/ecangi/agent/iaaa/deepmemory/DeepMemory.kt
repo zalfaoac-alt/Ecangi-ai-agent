@@ -75,7 +75,15 @@ object DeepMemory {
     var enabled: () -> Boolean = { ModelProviderFactory.modelOverride == null }
 
     @Synchronized fun facts(context: Context): FactStore = File(context.filesDir, "deepmemory/facts.json").also { DeviceKey.init(context) }.let { f ->
-        stores.getOrPut(f.path) { FactStore(f) }
+        stores.getOrPut(f.path) {
+            val old = FactStore(f)
+            // The old single file is read only for the one-time import; a damaged file stops the import.
+            val backend = FactDatabase.backend(context) {
+                if (!old.healthy()) throw SecureJson.Damaged("the old facts file is not readable; nothing was moved")
+                old.all(includeTrashed = true)
+            }
+            if (backend == null) old else FactStore(f, backend)
+        }
     }
     private val summaryStores = HashMap<String, SessionSummaries>()
 
@@ -106,7 +114,7 @@ object DeepMemory {
                 // Health first: an unavailable or damaged memory exposes nothing, not even records still in a cache.
                 if (VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE) return@stableLocalMemory unchecked(KnowledgeAuthority.Outcome.UNAVAILABLE)
                 val store = facts(context)
-                val all = store.all(includeTrashed = true)
+                val all = store.working("")
                 if (store.damaged != null || SecureJson.vaultDamaged) return@stableLocalMemory unchecked(KnowledgeAuthority.Outcome.CORRUPTED)
                 val notes = runCatching { kotlinx.coroutines.runBlocking {
                     org.ecangi.agent.iaaa.MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll() } }
@@ -132,7 +140,7 @@ object DeepMemory {
                 val question = ActionPolicy.userQuestion(prompt)
                 val unreadable = mutableListOf<String>()
                 val store = facts(context)
-                val all = store.all(includeTrashed = true)
+                val all = store.working(question)
                 val health = KnowledgeAuthority.Health(
                     unavailable = VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE,
                     corrupted = store.damaged != null || SecureJson.vaultDamaged,
@@ -145,7 +153,7 @@ object DeepMemory {
                 val summaries = summaries(context)
                 val summary = if (conversation.size > RECENT) summaries.get(key(conversation))?.text else null
                 if (summaries.damaged) unreadable += "conversation summaries"
-                val past = pastConversations(sessions, question, previous)
+                val past = pastConversations(sessions, question, previous, ArchiveHolder.get(context))
                 val project = try { relevantProject(context, question, previous) }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { unreadable += "projects"; null }
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
