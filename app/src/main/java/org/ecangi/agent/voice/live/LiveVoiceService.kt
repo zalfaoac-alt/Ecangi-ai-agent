@@ -131,7 +131,7 @@ class LiveVoiceService : Service() {
                             .setPrefixPaddingMs(LiveTuning.PREFIX_PADDING_MS)
                             .setSilenceDurationMs(LiveTuning.SILENCE_DURATION_MS)
                             .build()
-                        activityHandling = RealtimeInputConfig.ActivityHandling.INTERRUPT
+                        activityHandling = if (LiveTuning.INTERRUPTIONS) RealtimeInputConfig.ActivityHandling.INTERRUPT else RealtimeInputConfig.ActivityHandling.NO_INTERRUPTION
                     }
                 }
             )

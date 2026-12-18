@@ -10,7 +10,7 @@ internal object LiveTuning {
     const val END_SENSITIVITY_LOW = true
     const val PREFIX_PADDING_MS = 40
     const val SILENCE_DURATION_MS = 1500
-    const val INTERRUPTIONS = true
+    const val INTERRUPTIONS = false
 
     fun describe() = "silence=${SILENCE_DURATION_MS}ms prefix=${PREFIX_PADDING_MS}ms interrupt=$INTERRUPTIONS"
 }
