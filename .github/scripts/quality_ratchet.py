@@ -73,11 +73,8 @@ def read_reports(detekt_path, coverage_path, reviewed_coverage=None, checked_sou
         covered, missed = map(int, raw)
         if covered + missed == 0:
             raise ValueError(f"Empty :app {metric} coverage denominator")
-        # Completeness, not equality: a report measuring under 90% of the reviewed
-        # module is partial evidence. Growth is allowed; large deletions need a
-        # reviewed baseline update.
-        if reviewed_coverage is not None and (covered + missed) * 10 < reviewed_coverage[":app"][metric][1] * 9:
-            raise ValueError(f"Kover :app {metric} measures less than 90% of the reviewed module")
+        if reviewed_coverage is not None and covered + missed != reviewed_coverage[":app"][metric][1]:
+            raise ValueError(f"Kover :app {metric} denominator differs from the reviewed module")
         measured[metric] = [covered, covered + missed]
     return {"detekt": dict(sorted(Counter(finding_sources).items())), "coverage": {":app": measured}}
 
