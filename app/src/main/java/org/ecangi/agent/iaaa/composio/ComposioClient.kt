@@ -25,21 +25,31 @@ internal enum class ComposioError { AUTH, NOT_FOUND, RATE_LIMIT, PROVIDER, NETWO
 internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: Long? = null,
                                val charge: JSONObject? = null, val outcome: String? = null,
                                val httpStatus: Int? = null, val diagnostic: String? = null) :
-    IOException("Composio: " + code.name)
+    IOException("Composio: " + code.name) {
+    /** True when the network call ended because it timed out, not because the owner cancelled it. */
+    var timedOut: Boolean = false
+        private set
+
+    companion object {
+        fun network(timedOut: Boolean): ComposioFailure =
+            ComposioFailure(ComposioError.NETWORK).also { it.timedOut = timedOut }
+    }
+}
 
 internal class ComposioClient(
     private val credential: () -> String,
     private val sessions: ComposioSessionStore,
     client: OkHttpClient = OkHttpClient()
 ) {
-    data class Hit(val slug: String, val toolkit: String, val description: String, val schema: JSONObject, val connected: Boolean)
+    data class Hit(val slug: String, val toolkit: String, val description: String, val schema: JSONObject,
+        val connected: Boolean)
     data class Toolkit(val slug: String, val enabled: Boolean, val noAuth: Boolean, val connected: Boolean,
                        val connectionStatus: String = if (connected) "connected" else "not_connected")
     data class Execution(val resultType: String, val data: JSONObject?, val charge: JSONObject? = null)
     data class Account(val id: String, val label: String)
     data class Reviewed(val session: String, val slug: String, val toolkit: String, val action: String,
                         val tier: ComposioGate.Tier, val accounts: List<Account>, val version: String,
-                        val showsChargeWarning: Boolean)
+                        val showsChargeWarning: Boolean, val attachmentFields: Set<String> = emptySet())
 
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).authenticator(Authenticator.NONE)
@@ -48,7 +58,6 @@ internal class ComposioClient(
         .callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
     private val api = "https://backend.composio.dev/api/v3.1".toHttpUrl()
     private val base = api.newBuilder().addPathSegment("tool_router").addPathSegment("session").build()
-
     @Synchronized fun createSession(userId: String = "owner"): String {
         if (userId != "owner") throw ComposioFailure(ComposioError.PROVIDER)
         val result = call(null, null, JSONObject().put("user_id", userId)
@@ -65,7 +74,6 @@ internal class ComposioClient(
         }
         return result.getString("session_id").also(sessions::write)
     }
-
     @Synchronized fun search(useCase: String): List<Hit> {
         if (useCase.length !in 2..200) throw ComposioFailure(ComposioError.PROVIDER)
         val body = JSONObject().put("queries", JSONArray().put(JSONObject().put("use_case", useCase)))
@@ -85,7 +93,6 @@ internal class ComposioClient(
             Hit(slug, toolkit, row.optString("description").take(500), schema, toolkit in connected)
         }.take(20).toList()
     }
-
     @Synchronized fun toolkits(toolkit: String? = null): List<Toolkit> {
         if (toolkit != null && !id(toolkit)) throw ComposioFailure(ComposioError.PROVIDER)
         val items = inSession("toolkits", null, repeatRead = true, toolkitFilter = toolkit).optJSONArray("items")
@@ -109,7 +116,6 @@ internal class ComposioClient(
             Toolkit(slug, enabled, noAuth, connection == "connected", connection)
         }
     }
-
     @Synchronized fun link(toolkit: String): String {
         if (!id(toolkit)) throw ComposioFailure(ComposioError.PROVIDER)
         val result = inSession("link", JSONObject().put("toolkit", toolkit), repeatRead = false)
@@ -126,6 +132,18 @@ internal class ComposioClient(
                 if (id != null) addPathSegment(id)
                 query.forEach { (name, value) -> addQueryParameter(name, value) }
             }.build())
+    private fun categoryIds(catalog: JSONObject): Set<String> {
+        val entries = catalog.optJSONObject("meta")?.optJSONArray("categories")
+        return (0 until (entries?.length() ?: 0)).mapNotNull { i ->
+            entries?.optJSONObject(i)?.optString("slug")?.takeIf(::id)
+        }.toSet()
+    }
+
+    private fun topFailed(type: String, result: JSONObject): Boolean =
+        type != "completed" || !result.isNull("error") || result.opt("success") == false
+
+    private fun dataFailed(data: JSONObject?): Boolean =
+        data?.opt("successful") == false || data?.opt("success") == false || data?.isNull("error") == false
 
     @Synchronized fun review(slug: String, allowSessionChanges: Boolean = true): Reviewed {
         val heldSession = sessions.read()?.takeIf(::id)
@@ -139,10 +157,7 @@ internal class ComposioClient(
         if (catalog.opt("slug") != toolkit || catalog.opt("type") != "native" ||
             catalog.opt("toolkit_type") != "api" || catalog.opt("enabled") != true)
             throw ComposioFailure(ComposioError.NOT_FOUND)
-        val entries = catalog.optJSONObject("meta")?.optJSONArray("categories")
-        val categories = (0 until (entries?.length() ?: 0)).mapNotNull { i ->
-            entries?.optJSONObject(i)?.optString("slug")?.takeIf(::id)
-        }.toSet()
+        val categories = categoryIds(catalog)
         val accounts = lookup("connected_accounts", query = mapOf("toolkit_slugs" to toolkit,
             "user_ids" to "owner", "statuses" to "ACTIVE", "limit" to "25"))
         if (!accounts.isNull("next_cursor") && accounts.optString("next_cursor").isNotEmpty())
@@ -182,29 +197,37 @@ internal class ComposioClient(
         if (action.length > 1_000 || action.any { Character.getType(it) == Character.FORMAT.toInt() })
             throw ComposioFailure(ComposioError.PROVIDER)
         val version = tool.optString("version").takeIf(::id) ?: throw ComposioFailure(ComposioError.PROVIDER)
-        return Reviewed(session, slug, toolkit, action, ComposioGate.tier(tool, categories), choices, version,
-            ComposioGate.showsChargeWarning(tool, categories))
+        return Reviewed(session, slug, toolkit, action, ComposioGate.effectiveTier(toolkit, slug,
+            ComposioGate.tier(tool, categories)), choices, version,
+            ComposioGate.showsChargeWarning(tool, categories),
+            if (slug in setOf(GmailAttachmentRequest.SLUG, GmailWriteIntent.REPLY_SLUG))
+                tool.optJSONObject("input_parameters")?.optJSONObject("properties")?.keys()?.asSequence()?.toSet().orEmpty()
+            else emptySet())
     }
-
-    @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject, allowSessionChanges: Boolean = true): Execution {
+    @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject,
+                              allowSessionChanges: Boolean = true, mayRetry: () -> Boolean = { true }): Execution {
         if (review.session != sessions.read() || review.accounts.none { it.id == account } ||
             review.tier == ComposioGate.Tier.HUMAN_ONLY) throw ComposioFailure(ComposioError.PROVIDER)
-        val body = payload(review.slug, arguments).put("account", account)
-        return try { parsedExecution(call(review.session, "execute", body)) } catch (e: ComposioFailure) {
+        val body = payload(review.slug, JSONObject(arguments.toString())).put("account", account)
+        fun attempt(): Execution = try { parsedExecution(call(review.session, "execute",
+            body)) } catch (e: ComposioFailure) {
             if (e.code == ComposioError.NOT_FOUND && allowSessionChanges) sessions.write(null)
             throw e
+        }
+        return try { attempt() } catch (first: ComposioFailure) {
+            if (!allowSessionChanges || !ComposioReadRetry.eligible(review, first) ||
+                !mayRetry() || review.session != sessions.read()) throw first
+            attempt()
         }
     }
 
     /** Legacy transport fixture. Runtime calls use the account-bound overload above. */
     @Synchronized fun execute(slug: String, arguments: JSONObject): Execution =
         parsedExecution(inSession("execute", payload(slug, arguments), repeatRead = false))
-
     private fun payload(slug: String, arguments: JSONObject): JSONObject {
         if (!id(slug) || arguments.toString().length > 16_000) throw ComposioFailure(ComposioError.PROVIDER)
         return JSONObject().put("tool_slug", slug).put("arguments", arguments)
     }
-
     private fun parsedExecution(result: JSONObject): Execution {
         val charge = if (result.isNull("instant_charge")) null else JSONObject().apply {
             val row = result.optJSONObject("instant_charge")
@@ -215,14 +238,13 @@ internal class ComposioClient(
         }
         val type = result.optString("result_type")
         val data = result.optJSONObject("data")
-        if (type != "completed" || !result.isNull("error") || result.opt("success") == false ||
-            data?.opt("successful") == false || data?.opt("success") == false || data?.isNull("error") == false)
+        if (topFailed(type, result) || dataFailed(data))
             throw ComposioFailure(ComposioError.PROVIDER, charge = charge,
                 outcome = type.takeIf { it in setOf("failed", "blocked", "input_required") })
         return Execution(type, data, charge)
     }
-
-    private fun inSession(path: String, body: JSONObject?, repeatRead: Boolean, toolkitFilter: String? = null): JSONObject {
+    private fun inSession(path: String, body: JSONObject?, repeatRead: Boolean,
+        toolkitFilter: String? = null): JSONObject {
         val session = sessions.read()?.takeIf(::id) ?: createSession()
         return try {
             call(session, path, body, toolkitFilter = toolkitFilter)
@@ -233,7 +255,6 @@ internal class ComposioClient(
             call(createSession(), path, body, toolkitFilter = toolkitFilter)
         }
     }
-
     private fun call(session: String?, operation: String?, body: JSONObject?, endpoint: HttpUrl? = null,
                      toolkitFilter: String? = null): JSONObject {
         val key = credential()
@@ -272,15 +293,21 @@ internal class ComposioClient(
             }
         } catch (e: ComposioFailure) {
             throw e
+        } catch (_: java.io.InterruptedIOException) {
+            throw ComposioFailure.network(timedOut = !Thread.currentThread().isInterrupted)
         } catch (_: IOException) {
-            throw ComposioFailure(ComposioError.NETWORK)
+            throw ComposioFailure.network(timedOut = false)
         } catch (_: JSONException) {
             throw ComposioFailure(ComposioError.PROVIDER)
         }
     }
-
+    internal fun stageReplyFile(file: GmailAttachmentFiles.Snapshot): JSONObject = ComposioAttachmentTransport.stage(http,
+        call(null, null, JSONObject().put("toolkit_slug", "gmail").put("tool_slug", GmailWriteIntent.REPLY_SLUG)
+            .put("filename", file.name).put("mimetype", file.mime).put("md5", file.md5),
+            api.newBuilder().addPathSegments("files/upload/request").build()), file)
+    internal fun downloadAttachment(data: JSONObject?, part: GmailAttachmentRequest.Part) =
+        ComposioAttachmentTransport.download(http, data, part)
     internal fun grantScope() = ComposioKey.scope(credential())
-
     companion object {
         private val JSON_TYPE = "application/json".toMediaType()
         private const val MAX_HTTP = 1_048_576L

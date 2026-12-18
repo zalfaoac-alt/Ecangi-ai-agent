@@ -21,13 +21,25 @@ internal object ComposioGate {
         val instant = tool.optJSONObject("instant")
         val tags = tool.optJSONArray("tags")
         val values = (0 until (tags?.length() ?: 0)).mapNotNull { tags?.opt(it) as? String }.toSet()
-        val read = "readOnlyHint" in values && values.none { it in setOf("createHint", "updateHint", "destructiveHint") }
+        val read = "readOnlyHint" in values && values.none { it in setOf("createHint", "updateHint",
+            "destructiveHint") }
         return when {
             categories.isEmpty() || showsChargeWarning(tool, categories) -> Tier.STRICT
             read -> Tier.READ_ONLY
             instant?.opt("supported") == false -> Tier.CONFIRM
             else -> Tier.STRICT
         }
+    }
+
+    /** Catalog metadata cannot downgrade a mail mutation into an unapproved read.
+     * The exact read operation identifiers are a protocol contract, not natural-language routing.
+     */
+    fun effectiveTier(toolkit: String, slug: String, catalog: Tier): Tier = when {
+        catalog == Tier.HUMAN_ONLY -> catalog
+        toolkit.equals("github", true) && catalog != Tier.READ_ONLY -> Tier.HUMAN_ONLY
+        toolkit.equals("gmail", true) && slug !in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG,
+            GmailReadSummary.THREAD_SLUG) -> Tier.STRICT
+        else -> catalog
     }
 
     fun voiceYes(transcript: String?) = transcript?.trim() == "نعم"

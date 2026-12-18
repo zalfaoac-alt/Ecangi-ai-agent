@@ -14,7 +14,7 @@ internal object ComposioSituation {
 
     fun line(connected: List<String>): String? = connected.takeIf { it.isNotEmpty() }?.let {
         "The owner's apps connected through Composio right now (checked live this turn): ${it.joinToString()}. " +
-            (if ("gmail" in it) "For Gmail use gmail_list (list or search) and gmail_open (one listed message). " else "") +
+            (if ("gmail" in it) "For Gmail use the offered gmail_read_intent or the direct list/open/thread tools; for sending or replying use the offered write proposal and native approval. " else "") +
             "For the other apps call composio_search with that toolkit, then composio_execute, and answer from the result. " +
             "Never say you lack access to these apps or guess their content."
     }

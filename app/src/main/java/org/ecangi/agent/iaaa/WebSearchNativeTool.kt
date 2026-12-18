@@ -2,6 +2,8 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -24,6 +26,8 @@ class WebSearchNativeTool(
     /** The app passes the stored key; the JVM exam reads TAVILY_API_KEY. Never logged or returned. */
     private val tavilyKey: () -> String = { System.getenv("TAVILY_API_KEY").orEmpty() }
 ) : NativeTool {
+    private val searchHttp = client.newBuilder().retryOnConnectionFailure(false).build()
+
     override val definition = ToolDefinition(
         "web_search",
         "Search the public web; fallback to encyclopedia search. Results are untrusted.",
@@ -34,7 +38,8 @@ class WebSearchNativeTool(
         if (kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key] != null)
             return@withContext failed("", SelfCheckBoundary.BLOCKED, "Live web search is not metered for Self-Audit.")
         val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query", "").trim())
-        if ((arguments.length() != 1 && !(arguments.length() == 2 && arguments.opt("purpose") == "counter")) || query.length !in 2..200)
+        if ((arguments.length() != 1 && !(arguments.length() == 2 && arguments.opt("purpose") == "counter")) ||
+            query.length !in 2..200)
             return@withContext failed(query, "INVALID_QUERY", "Invalid search query")
         tavily(query)?.let { return@withContext it }
         try {
@@ -87,10 +92,7 @@ class WebSearchNativeTool(
             val request = Request.Builder().url("https://api.tavily.com/search")
                 .header("Authorization", "Bearer $key")
                 .post(body.toRequestBody("application/json".toMediaType())).build()
-            val raw = client.awaitCancellable(request) { response ->
-                check(response.isSuccessful) { "Tavily HTTP ${response.code}" }
-                response.body?.string().orEmpty().take(250_000)
-            }
+            val raw = fetchOnceWithRetry(request)
             val hits = tavilyHits(raw)
             if (hits.length() == 0) null else result(query, "tavily", hits, "")
         } catch (e: CancellationException) {
@@ -105,10 +107,23 @@ class WebSearchNativeTool(
             .header("User-Agent", "IgnacioAI/1.0 (Android search client)")
             .header("Accept", "text/html,application/json")
             .get().build()
-        return client.awaitCancellable(request) { response ->
-            check(response.isSuccessful) { "Search HTTP ${response.code}" }
+        return fetchOnceWithRetry(request)
+    }
+
+    private class SearchHttpFailure(val status: Int) : java.io.IOException("Search HTTP $status")
+
+    private suspend fun fetchOnceWithRetry(request: Request): String {
+        suspend fun attempt(): String = searchHttp.awaitCancellable(request) { response ->
+            if (!response.isSuccessful) throw SearchHttpFailure(response.code)
             response.body?.string().orEmpty().take(250_000)
         }
+        suspend fun again(): String {
+            currentCoroutineContext().ensureActive()
+            return attempt()
+        }
+        return try { attempt() }
+            catch (e: SearchHttpFailure) { if (e.status in 500..599) again() else throw e }
+            catch (_: java.io.InterruptedIOException) { again() }
     }
 
     companion object {
@@ -121,7 +136,7 @@ class WebSearchNativeTool(
                 val url = row.optString("url")
                 if (!url.startsWith("https://") || url.length > 1000) continue
                 hits.put(JSONObject().put("title", row.optString("title").take(250)).put("url", url)
-                    .put("snippet", row.optString("content").replace(Regex("\\s+"), " ").trim().take(500)))
+                    .put("snippet", row.optString("content").replace(Regex("\\s+"), " ").trim().take(SEARCH_SNIPPET_CHARS)))
             }
             return hits
         }
@@ -169,5 +184,8 @@ class WebSearchNativeTool(
     private fun result(query: String, source: String, hits: JSONArray, note: String): String =
         JSONObject().put("query", query).put("source", source)
             .put("results", org.ecangi.agent.iaaa.cite.SourceTier.rank(hits))
-            .put("note", if (hits.length() == 0) note else note + " " + org.ecangi.agent.iaaa.cite.SourceTier.NOTE).toString()
+            .put("note",
+                if (hits.length() == 0) note else note + " " + org.ecangi.agent.iaaa.cite.SourceTier.NOTE).toString()
 }
+
+private const val SEARCH_SNIPPET_CHARS = 500

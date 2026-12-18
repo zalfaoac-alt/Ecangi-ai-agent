@@ -50,6 +50,25 @@ class WebSearchNativeToolTest {
         }
     }
 
+    @Test fun aTransientSearchFailureRetriesTheSameProviderAndQueryExactlyOnce() = runBlocking {
+        val requests = mutableListOf<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            requests.add(request.url.toString())
+            val code = if (requests.size == 1) 503 else 200
+            val body = if (code == 503) "unavailable" else
+                """<a class="result__a" href="https://example.org">Example result</a>"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(code).message("mock").body(body.toResponseBody()).build()
+        }.build()
+        val tool = WebSearchNativeTool(http, tavilyKey = { "" })
+        val output = JSONObject(tool.execute(JSONObject().put("query", "one fixed query")))
+        assertEquals("duckduckgo", output.getString("source"))
+        assertEquals(1, output.getJSONArray("results").length())
+        assertEquals(2, requests.size)
+        assertEquals(requests[0], requests[1])
+    }
+
     @Test fun duckDuckGoResultsAreReturned() = runBlocking {
         val tool = WebSearchNativeTool(client {
             200 to """<a class="result__a" href="https://example.org">Example result</a>"""
@@ -155,7 +174,8 @@ class WebSearchNativeToolTest {
         val session = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Session()
         val client = client { requests++; 200 to "{}" }
         val tool = WebSearchNativeTool(client) { "only-a-test-fixture" }
-        val result = kotlinx.coroutines.withContext(session) { tool.execute(JSONObject().put("query", "fixture question")) }
+        val result = kotlinx.coroutines.withContext(session) { tool.execute(JSONObject().put("query",
+            "fixture question")) }
         assertTrue(result.contains("SELFCHECK_EFFECT_BLOCKED"))
         assertEquals(0, requests)
     }
