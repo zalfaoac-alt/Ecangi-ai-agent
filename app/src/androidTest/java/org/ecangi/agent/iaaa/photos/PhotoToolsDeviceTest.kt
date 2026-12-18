@@ -84,6 +84,11 @@ class PhotoToolsDeviceTest {
         return ByteArrayOutputStream().also { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)); bitmap.recycle() }.toByteArray()
     }
 
+    private fun jpeg(w: Int, h: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xff3070b0.toInt()) }
+        return ByteArrayOutputStream().also { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)); bitmap.recycle() }.toByteArray()
+    }
+
     private fun inAlbum(album: String): List<JSONObject> {
         val found = run("photos_find", JSONObject().put("album", album).put("limit", 200)).getJSONArray("photos")
         return (0 until found.length()).map { found.getJSONObject(it) }
@@ -128,7 +133,9 @@ class PhotoToolsDeviceTest {
     }
 
     @Test fun p15AFileOverTwentyMiBIsCopiedByteForByteAndAnEditKeepsItsAspectRatio() {
-        val big = ByteArray(21 * 1024 * 1024).also { Random(7).nextBytes(it) }
+        // A real JPEG followed by trailing bytes: decoders stop at the end marker, the file is still over 20 MiB.
+        val head = jpeg(64, 48)
+        val big = head + ByteArray(21 * 1024 * 1024 - head.size).also { Random(7).nextBytes(it) }
         val source = insert("big.jpg", root, big, "image/jpeg")
         val copied = run("photos_copy", JSONObject().put("ids", JSONArray(listOf(source))).put("album", "$root-copy"))
         assertEquals(1, copied.getInt("copied"))
