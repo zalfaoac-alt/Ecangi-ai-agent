@@ -62,7 +62,7 @@ class VoiceGovernanceDeviceTest {
             dialogs += "$title|$message"
             !title.startsWith("موافقة Eagle")   // the request and the sharing are allowed; any tool approval dialog is denied
         }
-        val response = ui.handle(FunctionCallPart("ask_eagle", mapOf("question" to JsonPrimitive(question)), "vg-" + UUID.randomUUID()))
+        val response = runBlocking { ui.handle(FunctionCallPart("ask_eagle", mapOf("question" to JsonPrimitive(question)), "vg-" + UUID.randomUUID())) }
         return (response.response["status"] as JsonPrimitive).content
     }
 

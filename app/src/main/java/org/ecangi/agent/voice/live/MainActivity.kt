@@ -1,5 +1,6 @@
 package org.ecangi.agent.voice.live
 
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import android.Manifest
 import android.app.AlertDialog
 import android.app.Activity
@@ -11,7 +12,6 @@ import android.widget.Button
 import android.widget.Spinner
 import android.widget.ArrayAdapter
 import android.widget.Toast
-import android.util.AtomicFile
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -91,8 +91,9 @@ class MainActivity : Activity() {
         metrics = label("القياسات: —")
         transcript = label("النص المؤقت: —")
         setContentView(ScrollView(this).apply { addView(column) })
+        DeviceKey.init(this)
         if (configFile.exists()) {
-            try { configure(LabConfig.parse(configFile.readText())) }
+            try { configure(LabConfig.parse(LabConfigStore.read(configFile))) }
             catch (e: Exception) { status.text = "E04: تعذرت تهيئة الإعداد المحفوظ (${e.javaClass.simpleName}). أعد الاستيراد." }
         }
         refresh()
@@ -134,10 +135,7 @@ class MainActivity : Activity() {
                 configure(config)
                 stage = "E06: حفظ الإعدادات محلياً"
                 withContext(Dispatchers.IO) {
-                    val file = AtomicFile(configFile)
-                    val stream = file.startWrite()
-                    try { stream.write(raw.toByteArray(Charsets.UTF_8)); file.finishWrite(stream) }
-                    catch (e: Exception) { file.failWrite(stream); throw e }
+                    LabConfigStore.write(configFile, raw)
                 }
                 status.text = "تم استيراد الإعدادات بنجاح. الخطوة التالية: رمز App Check."
                 Toast.makeText(this@MainActivity, "تم استيراد الإعدادات", Toast.LENGTH_LONG).show()

@@ -1,7 +1,6 @@
 package org.ecangi.agent.voice.live
 
 import android.content.Context
-import android.os.Looper
 import com.google.firebase.ai.type.FunctionCallPart
 import com.google.firebase.ai.type.FunctionDeclaration
 import com.google.firebase.ai.type.FunctionResponsePart
@@ -116,15 +115,15 @@ internal class LiveEagleOwnerUi(
         { answer -> confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
             answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") })
 
-    /** Firebase's callback is synchronous. Never block the Android UI thread; a stopped session cancels all work. */
-    fun handle(call: FunctionCallPart): FunctionResponsePart {
+    /** Runs in the transport's tool worker: cancelling this one request cancels its work, not the whole session. */
+    suspend fun handle(call: FunctionCallPart): FunctionResponsePart {
         fun failed(status: String) = FunctionResponsePart(call.name,
             JsonObject(mapOf("status" to JsonPrimitive(status))), call.id)
-        if (Looper.myLooper() == Looper.getMainLooper() || !available()) return failed("OWNER_UNAVAILABLE")
+        if (!available()) return failed("OWNER_UNAVAILABLE")
         return try {
-            runBlocking(Dispatchers.IO + parent) { withTimeout(120_000) { bridge.handle(call) } }
+            withContext(Dispatchers.IO) { withTimeout(120_000) { bridge.handle(call) } }
         } catch (_: TimeoutCancellationException) { failed("TIMEOUT") }
-        catch (_: CancellationException) { failed("CANCELLED") }
+        catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed("CORE_UNAVAILABLE") }
     }
 
