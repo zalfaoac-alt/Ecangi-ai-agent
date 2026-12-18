@@ -2,20 +2,20 @@
   "coverage": {
     ":app": {
       "BRANCH": [
-        12641,
-        22733
+        12723,
+        22963
       ],
       "LINE": [
-        13359,
-        20710
+        13476,
+        20956
       ]
     }
   },
   "detekt": {
-    "detekt.ComplexCondition": 96,
-    "detekt.CyclomaticComplexMethod": 162,
+    "detekt.ComplexCondition": 97,
+    "detekt.CyclomaticComplexMethod": 163,
     "detekt.DestructuringDeclarationWithTooManyEntries": 3,
-    "detekt.EmptyElseBlock": 30,
+    "detekt.EmptyElseBlock": 32,
     "detekt.EmptyFunctionBlock": 12,
     "detekt.ExceptionRaisedInUnexpectedLocation": 1,
     "detekt.ExplicitItLambdaParameter": 2,
@@ -28,19 +28,19 @@
     "detekt.LongMethod": 30,
     "detekt.LongParameterList": 58,
     "detekt.LoopWithTooManyJumpStatements": 33,
-    "detekt.MagicNumber": 1273,
+    "detekt.MagicNumber": 1297,
     "detekt.MatchingDeclarationName": 8,
-    "detekt.MaxLineLength": 4007,
+    "detekt.MaxLineLength": 4015,
     "detekt.MayBeConst": 4,
-    "detekt.NestedBlockDepth": 30,
+    "detekt.NestedBlockDepth": 32,
     "detekt.RethrowCaughtException": 1,
     "detekt.ReturnCount": 220,
     "detekt.SpreadOperator": 13,
-    "detekt.SwallowedException": 19,
+    "detekt.SwallowedException": 20,
     "detekt.ThrowingExceptionFromFinally": 1,
     "detekt.ThrowingExceptionsWithoutMessageOrCause": 2,
     "detekt.ThrowsCount": 18,
-    "detekt.TooGenericExceptionCaught": 63,
+    "detekt.TooGenericExceptionCaught": 64,
     "detekt.TooManyFunctions": 43,
     "detekt.UnusedParameter": 9,
     "detekt.UnusedPrivateMember": 2,
@@ -48,12 +48,12 @@
     "detekt.UseCheckOrError": 8,
     "detekt.UseRequire": 1,
     "detekt.VariableNaming": 6,
-    "detekt.WildcardImport": 330
+    "detekt.WildcardImport": 345
   },
   "evidence_sha256": {
-    "app/build/reports/detekt/detekt.xml": "a54ec9cc3690ba6f35addea02139b9beeacdb6da5d6b439a6debc34383344eb3",
-    "app/build/reports/kover/reportDebug.xml": "f496fccb674061a33e2aa78af5132a12c53d8f76420164b0834ee7fbc22aa658"
+    "app/build/reports/detekt/detekt.xml": "b8d6dde335322ab2c30e27993260683c0f63929a083dd3c4a7dc046aa4ea754c",
+    "app/build/reports/kover/reportDebug.xml": "7ff0c2dad8c04f6983a56daf8b6ad9ecad2359507329884834de4e3d3889400e"
   },
-  "measured_sha": "5ff8f7ed882dd5dfac9c5f9e3dd72cdbc488c67a",
+  "measured_sha": "d8e3d43e6cb258d9287da5884f970a5258323c26",
   "source_sha": "fc9f8786558e992f42368983c20d414a69e7bd2c"
 }
