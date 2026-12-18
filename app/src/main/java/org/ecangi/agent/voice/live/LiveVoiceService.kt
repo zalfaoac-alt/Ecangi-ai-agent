@@ -6,8 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.media.AudioFormat
-import android.media.AudioTrack
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
@@ -17,6 +15,7 @@ import com.google.firebase.ai.type.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.ecangi.agent.cleanv2.VoiceAudioLease
 import org.ecangi.agent.cleanv2.VoiceSettings
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -154,19 +153,11 @@ class LiveVoiceService : Service() {
                 }
             }
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) throw SecurityException("microphone")
-            if (bufferMs == 0) {
-                activeSession.startAudioConversation(functionCallHandler = ownerUi::handle, transcriptHandler = onTranscript, enableInterruptions = LiveTuning.INTERRUPTIONS)
-            } else {
-                val minimum = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-                require(minimum > 0) { "Unsupported PCM playback format" }
-                val audioConfig = LiveAudioConversationConfig.Builder().setEnableInterruptions(LiveTuning.INTERRUPTIONS)
-                    .setFunctionCallHandler(ownerUi::handle).setTranscriptHandler(onTranscript)
-                    .setInitializationHandler { _, playback -> playback.setBufferSizeInBytes(VoiceProfile.playbackBytes(bufferMs, minimum)) }
-                    .build()
-                activeSession.startAudioConversation(audioConfig)
-            }
-            android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_STARTED")
-            while (currentCoroutineContext().isActive && activeSession.isAudioConversationActive()) delay(250)
+            // Own transport: one receiver, a separate tool worker, the microphone with echo cancellation, independent playback.
+            val transport = LiveDuplexTransport(bufferMs, LiveVoiceAuthority(), ownerUi::handle, onTranscript,
+                { phase -> mutableState.update { it.copy(status = phase.label) } }, SystemClock::elapsedRealtime)
+            android.util.Log.i("EagleLive", "DUPLEX_TRANSPORT_STARTED")
+            transport.run(activeSession)
             android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_ENDED")
             mutableState.value = mutableState.value.copy(status = "انتهت الجلسة الصوتية من المحرك. يمكنك البدء مجدداً.")
         } catch (_: TimeoutCancellationException) {
