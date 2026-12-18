@@ -58,10 +58,10 @@ class VoiceGovernanceDeviceTest {
         }
         ModelProviderFactory.modelOverride = { provider }
         DeepMemory.enabled = { true }
-        val ui = LiveEagleOwnerUi(ctx, { true }, Job(), VoiceSettings.Language.ARABIC) { title, message, _ ->
+        val ui = LiveEagleOwnerUi(ctx, { true }, Job(), VoiceSettings.Language.ARABIC, confirm = { title, message, _ ->
             dialogs += "$title|$message"
             !title.startsWith("موافقة Eagle")   // the request and the sharing are allowed; any tool approval dialog is denied
-        }
+        })
         val response = runBlocking { ui.handle(FunctionCallPart("ask_eagle", mapOf("question" to JsonPrimitive(question)), "vg-" + UUID.randomUUID())) }
         return (response.response["status"] as JsonPrimitive).content
     }

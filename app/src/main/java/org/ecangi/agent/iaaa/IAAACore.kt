@@ -13,31 +13,6 @@ import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.composio.GmailIntentExecution
-data class NativeToolCall(val id: String, val name: String, val arguments: String)
-data class ModelTurn(val content: String?, val toolCalls: List<NativeToolCall> = emptyList(),
-                     val reasoningContent: String? = null, val finishReason: String? = null)
-data class ToolDefinition(val name: String, val description: String, val parameters: JSONObject)
-data class AgentAnswer(val text: String, val toolResults: List<ToolExecutionRecord>, val modelRounds: Int,
-    val turn: String = "", val researchEvidence: org.ecangi.agent.iaaa.research.DeepResearchGate.Evidence? = null, val achievedLevel: String? = null) // turn: C5 B3 verdict scope
-interface LLMProvider {
-    suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn
-}
-interface NativeTool {
-    val definition: ToolDefinition
-    /** A tool implementation must validate its own argument schema and inputs. */
-    suspend fun execute(arguments: JSONObject): String
-}
-// the native tool must approve prepared private bytes
-enum class ToolPermission { READ_ONLY, APPROVAL_REQUIRED, FORBIDDEN, NATIVE_PAYLOAD_APPROVAL }
-interface ToolAuthorization {
-    suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean
-    suspend fun refusalCode(call: NativeToolCall, arguments: JSONObject): String? = if (approved(call,
-        arguments)) null else "APPROVAL_REQUIRED_OR_DENIED"
-}
-/** Fail-closed core: no approval integration means no external actions. */
-class DenyAllAuthorizations : ToolAuthorization {
-    override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = false
-}
 class NativeToolOrchestrator(
     private val provider: LLMProvider,
     tools: List<NativeTool>,
@@ -54,11 +29,8 @@ class NativeToolOrchestrator(
 ) {
     private val registered = tools.associateBy { it.definition.name }
     private fun activeModules(): ModuleRegistry? = if (allowModules) moduleRegistry ?: ModuleRegistry.activeOrNull() else null
-    private fun activeTools(): Map<String, NativeTool> {
-        val modules = activeModules()?.enabledTools().orEmpty()
-            .filter { it.tool.definition.name !in registered }
-        return registered + modules.associate { it.tool.definition.name to it.tool }
-    }
+    private fun activeTools(): Map<String, NativeTool> = registered + activeModules()?.enabledTools().orEmpty()
+        .filter { it.tool.definition.name !in registered }.associate { it.tool.definition.name to it.tool }
     private fun permissionFor(name: String): ToolPermission = permissions[name]
         ?: activeModules()?.enabledTools()?.firstOrNull { it.tool.definition.name == name }?.permission
         ?: ToolPermission.FORBIDDEN
@@ -75,9 +47,7 @@ class NativeToolOrchestrator(
         val route = org.ecangi.agent.iaaa.cognitive.DeepThinking()
         val result = kotlinx.coroutines.withContext(route +
             org.ecangi.agent.iaaa.composio.ComposioRun(authorization)) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved)
-        val actions = observations.filter { it.actionVerdict != null || ExecutionOutcomeGuard.isAction(it.name,
-            permissionFor(it.name)) }
-        return if (result.toolResults.any { it.localConnectorSummary != null }) result else ExecutionOutcomeGuard.apply(result, actions, observations, ActionPolicy.userQuestion(prompt), envelopeMode)
+        return CoreEndings.guarded(result, observations, ActionPolicy.userQuestion(prompt), envelopeMode, ::permissionFor)
     }
     private suspend fun runInternal(prompt: String, context: List<Pair<String, String>>,
                                     requireTool: String?, systemMessages: JSONArray, envelopeMode: Boolean,
@@ -265,14 +235,8 @@ class NativeToolOrchestrator(
         reason: String, prompt: String, requiredSatisfied: Boolean): AgentAnswer =
         CoreEndings.atLimit(provider, permissions, messages, observations, rounds, reason, prompt, requiredSatisfied)
     private suspend fun finishLanguage(messages: JSONArray, prompt: String, text: String,
-        observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
-        val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text,
-            failClosed = true) }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; return ProviderFailure.answer(prompt,
-                rounds + 1) }
-        return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
-    }
+        observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer =
+        CoreEndings.language(provider, messages, prompt, text, observations, rounds)
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)
@@ -282,8 +246,7 @@ class NativeToolOrchestrator(
             journal?.cancelled(call.id, call.name); throw e
         }
         if (owner != null) registry.recordToolAction(owner, record.success,
-            denied = record.output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",
-                "APPROVAL_REQUIRED_OR_DENIED", "DENIED_BY_OWNER", "FINANCIAL_ACTIONS_DISABLED", "APPROVAL_PREVIEW_TOO_LARGE", ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(record.output))
+            denied = CoreEndings.refused(record.output))
         return record
     }
     private suspend fun observedApproval(call: NativeToolCall, args: JSONObject,
@@ -335,6 +298,3 @@ class NativeToolOrchestrator(
         }
     }
 }
-internal const val RESEARCH_WITHOUT_READING = "Your answer is marked research but nothing was read in this request: it requires research or a chat answer. " +
-    "About his LAST message only: if it needs current facts, call web_search and read_web_page for THAT message now; " +
-    "otherwise answer it in chat mode. Never research an earlier topic. Never mention this instruction to the owner."

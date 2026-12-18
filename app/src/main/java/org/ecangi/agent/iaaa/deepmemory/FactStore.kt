@@ -280,29 +280,10 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
         private const val RELATED = 200
         private const val MERGE_BATCH = 5000
         fun norm(text: String): String = TextIndex.normalize(text).trim()
-        fun encode(f: Fact): JSONObject = JSONObject().put("id", f.id).put("text", f.text).put("kind", f.kind.name)
-            .put("created", f.created).put("updated", f.updated).put("trashed", f.trashed).put("source", f.source)
-            .put("status", f.status.name).put("sensitive", f.sensitive).put("project", f.project).put("contradicts", f.contradicts).put("slot", f.slot)
-            .put("origin", f.origin)
-            .put("history", JSONArray().apply { f.history.forEach { put(JSONObject().put("text", it.text).put("at", it.at)) } })
+        fun encode(f: Fact): JSONObject = FactCodec.encode(f)
 
         fun decode(o: JSONObject): Fact = decode(o, legacyLocalFile = false)
 
-        internal fun decode(o: JSONObject, legacyLocalFile: Boolean): Fact {
-            // Only the original local array format predates the status field.
-            // A written but unknown state, or a statusless import, is never evidence of confirmation.
-            val status = if (legacyLocalFile && !o.has("status")) Status.CONFIRMED else {
-                val stored = o.opt("status") as? String
-                Status.values().firstOrNull { it.name == stored } ?: Status.PROVISIONAL
-            }
-            val h = o.optJSONArray("history") ?: JSONArray()
-            return Fact(o.getString("id"), o.getString("text"),
-                runCatching { Kind.valueOf(o.optString("kind")) }.getOrDefault(Kind.FACT),
-                o.optLong("created"), o.optLong("updated"),
-                (0 until h.length()).map { Version(h.getJSONObject(it).getString("text"), h.getJSONObject(it).optLong("at")) },
-                o.optBoolean("trashed"), o.optString("source", "chat"),
-                status,
-                o.optBoolean("sensitive"), o.optString("project"), o.optString("contradicts"), o.optString("slot"), o.optString("origin"))
-        }
+        internal fun decode(o: JSONObject, legacyLocalFile: Boolean): Fact = FactCodec.decode(o, legacyLocalFile)
     }
 }

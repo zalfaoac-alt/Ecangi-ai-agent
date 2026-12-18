@@ -7,6 +7,30 @@ import org.json.JSONObject
 
 /** The orchestrator's ending when its tool budget is used up (moved out of IAAACore to keep it under 300 lines). */
 internal object CoreEndings {
+    /** The execution-outcome guard over the actions of this run; a locally summarised connector answer is final. */
+    fun guarded(result: AgentAnswer, observations: List<ToolExecutionRecord>, question: String, envelopeMode: Boolean,
+                permissionFor: (String) -> ToolPermission): AgentAnswer {
+        val actions = observations.filter { it.actionVerdict != null ||
+            ExecutionOutcomeGuard.isAction(it.name, permissionFor(it.name)) }
+        return if (result.toolResults.any { it.localConnectorSummary != null }) result
+        else ExecutionOutcomeGuard.apply(result, actions, observations, question, envelopeMode)
+    }
+
+    /** True when the tool refused for a policy reason (not a failure of the tool itself). */
+    fun refused(output: String): Boolean = output in setOf("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED",
+        "APPROVAL_REQUIRED_OR_DENIED", "DENIED_BY_OWNER", "FINANCIAL_ACTIONS_DISABLED", "APPROVAL_PREVIEW_TOO_LARGE",
+        ActionPolicy.URL_NOT_ALLOWED) || org.ecangi.agent.iaaa.governance.ActionGate.isRefusal(output)
+
+    suspend fun language(provider: LLMProvider, messages: JSONArray, prompt: String, text: String,
+                         observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer {
+        val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text,
+            failClosed = true) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; return ProviderFailure.answer(prompt,
+                rounds + 1) }
+        return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
+    }
+
     suspend fun atLimit(provider: LLMProvider, permissions: Map<String, ToolPermission>, messages: JSONArray,
                         observations: List<ToolExecutionRecord>, rounds: Int, reason: String, prompt: String,
                         requiredSatisfied: Boolean): AgentAnswer {
