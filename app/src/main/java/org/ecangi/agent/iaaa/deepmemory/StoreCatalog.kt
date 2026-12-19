@@ -51,7 +51,6 @@ object StoreCatalog {
         Entry("memory-restore-baseline.enc", Class.EXCLUDED, "digests of what was here before a restore (sealed); removed when it is committed"),
         Entry("ignacio_basic_prefs", Class.EXCLUDED, "legacy preferences"),
         Entry("ignacio_minimal_chat", Class.EXCLUDED, "legacy chat; cleared on reset"),
-        Entry("lab-config.json", Class.SECRET, "Firebase configuration imported on this phone for the live voice session"),
         Entry("eagle_archive.db", Class.EXCLUDED, "encrypted search index of past chats; derived, rebuilt"),
         Entry("eagle_facts.db", Class.EXCLUDED, "fact rows, live copy of facts.json; backed up via that entry"),
         Entry("facts-key.enc", Class.SECRET, "passphrase of the facts database, sealed under the device key"),
