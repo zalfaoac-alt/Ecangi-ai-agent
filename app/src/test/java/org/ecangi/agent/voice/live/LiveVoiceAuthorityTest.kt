@@ -39,20 +39,9 @@ class LiveVoiceAuthorityTest {
         assertFalse(gate.claim("افتح الصور") { testScheduler.currentTime })
     }
 
-    @Test fun heardSpeechAuthorisesOnlyTheRequestItMatchesAndOnlyOnce() {
+    @Test fun anOppositeRequestWithTheSameWordsIsNotAuthorisedByTheOwnersSpeech() = runTest {
         val gate = LiveVoiceAuthority()
-        gate.input("ذكّرني بعد ساعتين بأن أتصل بالطبيب", 1_000)
-        // A different request riding on the same recent speech is refused.
-        assertFalse(gate.claimHeard("ابعث رسالة إلى أحمد تقول إنني موافق على العقد", 2_000))
-        assertTrue(gate.claimHeard("ذكرني بعد ساعتين ان اتصل بالطبيب", 2_000))
-        // The speech is spent: even the same request now needs its own approval.
-        assertFalse(gate.claimHeard("ذكرني بعد ساعتين ان اتصل بالطبيب", 3_000))
-    }
-
-    @Test fun staleOrMissingSpeechNeverAuthorises() {
-        val gate = LiveVoiceAuthority()
-        assertFalse(gate.claimHeard("افتح تطبيق الصور", 1_000))
-        gate.input("افتح تطبيق الصور", 1_000)
-        assertFalse(gate.claimHeard("افتح تطبيق الصور", 40_000))
+        gate.input("احذف الملف", testScheduler.currentTime)
+        assertFalse(gate.claim("لا تحذف الملف") { testScheduler.currentTime })
     }
 }

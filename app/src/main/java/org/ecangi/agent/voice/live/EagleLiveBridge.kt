@@ -104,7 +104,7 @@ internal class LiveEagleOwnerUi(
     private val language: VoiceSettings.Language,
     private val confirm: suspend (String, String, String) -> Boolean,
     private val heard: () -> String = { "" },
-    private val heardThisTurn: (String) -> Boolean = { false }
+    private val heardThisTurn: suspend (String) -> Boolean = { false }
 ) {
     private fun heardNote(): String =
         heard().trim().let { if (it.isEmpty()) "" else "\n\nما سمعه Eagle من كلامك:\n" + it }

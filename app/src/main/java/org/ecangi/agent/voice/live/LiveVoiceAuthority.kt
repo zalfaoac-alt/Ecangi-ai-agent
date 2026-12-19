@@ -30,22 +30,6 @@ internal class LiveVoiceAuthority {
         // Overflow must never turn a partial transcript into an authorized command.
         state.value = Proof(old.epoch, if (merged.length <= 4000) merged else "", now)
     }
-    /**
-     * True only when this request is what the owner just said: most of its words occur in the freshly heard speech.
-     * The heard speech is consumed, so it can authorise exactly one request; anything else asks for approval.
-     */
-    @Synchronized fun claimHeard(question: String, now: Long): Boolean {
-        val proof = state.value
-        if (proof.used || proof.time < 0 || now - proof.time !in 0..30_000) return false
-        val wanted = words(question)
-        if (wanted.isEmpty()) return false
-        val heard = words(proof.text).toSet()
-        if (wanted.count { it in heard } * 10 < wanted.size * 6) return false
-        state.value = proof.copy(used = true)
-        return true
-    }
-    private fun words(text: String) = normalize(text).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 2 }
-
     @Synchronized fun nextTurn() {
         state.value = Proof(state.value.epoch + 1, "", -1)
     }
