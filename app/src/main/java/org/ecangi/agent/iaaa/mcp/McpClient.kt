@@ -50,27 +50,37 @@ internal class McpClient(
         throw McpFailure("TOO_MANY_PAGES")
     }
 
-    /** A call may change things at the other end: it is never repeated by this class, whatever the outcome. */
+    /**
+     * A call may change things at the other end: it is never repeated by this class, whatever the outcome.
+     * Success needs a well-formed result. Anything unclear after the request left is OUTCOME_UNKNOWN, never success.
+     */
     @Synchronized fun callTool(name: String, arguments: JSONObject): CallResult {
         check(ready) { "initialize first" }
-        val reply = rpc("tools/call", JSONObject().put("name", name).put("arguments", arguments))
-        val content = reply.optJSONArray("content") ?: JSONArray()
+        val reply = try {
+            rpc("tools/call", JSONObject().put("name", name).put("arguments", arguments), required = true)
+        } catch (e: McpFailure) {
+            throw if (e.code in UNKNOWN_AFTER_SEND || e.code.startsWith("HTTP_5")) McpFailure("OUTCOME_UNKNOWN") else e
+        }
+        val content = reply.optJSONArray("content")
+        val flag = reply.opt("isError")
+        if (content == null || (flag != null && flag !is Boolean)) throw McpFailure("OUTCOME_UNKNOWN")
         val text = (0 until content.length()).mapNotNull { content.optJSONObject(it) }
             .filter { it.optString("type") == "text" }.joinToString("\n") { it.optString("text") }
-        return CallResult(reply.optBoolean("isError", false), text.take(MAX_TEXT))
+        return CallResult(flag == true, text.take(MAX_TEXT))
     }
 
-    private fun rpc(method: String, params: JSONObject?): JSONObject {
+    private fun rpc(method: String, params: JSONObject?, required: Boolean = false): JSONObject {
         val id = next++
         val body = transport.post(session, McpJsonRpc.request(id, method, params), token())
             ?: throw McpFailure("NO_REPLY")
         val reply = McpJsonRpc.reply(body, id) ?: throw McpFailure("NO_REPLY")
         if (reply.failed) throw McpFailure("SERVER_ERROR_${reply.errorCode}")
-        return reply.result ?: JSONObject()
+        return reply.result ?: if (required) throw McpFailure("NO_REPLY") else JSONObject()
     }
 
     companion object {
         val SUPPORTED = listOf("2025-11-25", "2025-06-18", "2025-03-26")
+        private val UNKNOWN_AFTER_SEND = setOf("NETWORK", "NO_REPLY", "EMPTY", "TOO_LARGE", "CANCELLED", "MALFORMED")
         const val MAX_PAGES = 20
         const val MAX_TOOLS = 500
         const val MAX_TEXT = 20_000

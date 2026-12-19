@@ -17,6 +17,11 @@ internal object McpLabels {
             code == "NETWORK" -> "could not reach the server"
             code == "RATE_LIMITED" -> "the server asked Eagle to slow down"
             code.startsWith("HTTP_") -> "the server answered with an error (${code.removePrefix("HTTP_")})"
+            code == "FIXTURE_INVALID" -> "the test is not valid: the expected text must be 4+ characters and not appear in the question or tool text"
+            code == "NOT_READ_ONLY" -> "only tools that say they are read-only can have a test"
+            code == "UNKNOWN_TOOL" -> "the server has no tool with this name; check the server first"
+            code == "OUTCOME_UNKNOWN" -> "the result of the last call is unknown; look at the other end before repeating"
+            code == "OUTCOME_UNKNOWN_DO_NOT_REPEAT" -> "this exact call was sent and its result is unknown, so it is not repeated"
             else -> "the check failed ($code)"
         }
         if (!arabic) return en
@@ -30,6 +35,11 @@ internal object McpLabels {
             code == "NETWORK" -> "تعذّر الوصول إلى الخادم"
             code == "RATE_LIMITED" -> "طلب الخادم من إيجل التمهّل"
             code.startsWith("HTTP_") -> "ردّ الخادم بخطأ (${code.removePrefix("HTTP_")})"
+            code == "FIXTURE_INVALID" -> "الاختبار غير صالح: النص المتوقع 4 أحرف فأكثر ولا يرد في السؤال أو وصف الأداة"
+            code == "NOT_READ_ONLY" -> "الاختبار للأدوات التي تعلن أنها للقراءة فقط"
+            code == "UNKNOWN_TOOL" -> "لا توجد أداة بهذا الاسم؛ افحص الخادم أولًا"
+            code == "OUTCOME_UNKNOWN" -> "نتيجة آخر استدعاء مجهولة؛ تحقّق من الطرف الآخر قبل التكرار"
+            code == "OUTCOME_UNKNOWN_DO_NOT_REPEAT" -> "أُرسل هذا الاستدعاء نفسه ونتيجته مجهولة، فلن يُكرَّر"
             else -> "فشل الفحص ($code)"
         }
     }

@@ -16,6 +16,7 @@ class McpHubTest {
     private fun added(hub: McpHub, fixtures: List<McpFixture> = emptyList(), cost: McpCost = McpCost.FREE, source: McpSource = McpSource.OWNER): String {
         val r = hub.add("Docs", url, source, cost, fixtures); assertTrue(r.code, r.ok); return r.text
     }
+    private fun ctr(id: String, tool: String) = store.find(id)!!.tools.firstOrNull { it.name == tool }?.contractHash ?: "none"
     private val fixture = McpFixture("lookup", "{\"q\":\"capital of France\"}", "Paris")
 
     @Test fun addingChecksTheAddressAndRefusesDuplicates() {
@@ -44,7 +45,7 @@ class McpHubTest {
         val f = FakeMcpServer(tools = listOf(FakeMcpServer.tool("lookup", true)), onCall = { _, _ -> false to "London" })
         val h = hub(f); val id = added(h, listOf(fixture)); h.refresh(id); h.runFixtures(id)
         val s = store.find(id)!!; assertEquals(McpColor.RED, h.assess(s, s.tools.single()).color)
-        assertEquals("RED_TOOL", h.call(id, "lookup", JSONObject(), McpHub.Mode.ACT).code)
+        assertEquals("RED_TOOL", h.call(id, "lookup", JSONObject(), McpHub.Mode.ACT, ctr(id, "lookup")).code)
     }
 
     @Test fun aToolThatMightWriteIsNeverProbed() {
@@ -68,42 +69,99 @@ class McpHubTest {
 
     @Test fun readingNeedsGreenAndActingAcceptsYellow() {
         val h = hub(fake(FakeMcpServer.tool("lookup", true), FakeMcpServer.tool("write"))); val id = added(h); h.refresh(id)
-        assertEquals("NEEDS_APPROVAL", h.call(id, "lookup", JSONObject(), McpHub.Mode.READ).code)
-        val act = h.call(id, "write", JSONObject(), McpHub.Mode.ACT); assertTrue(act.code, act.ok); assertEquals("done", act.text)
-        assertEquals("UNKNOWN_TOOL", h.call(id, "nope", JSONObject(), McpHub.Mode.ACT).code)
-        assertEquals("UNKNOWN_SERVER", h.call("zzz", "write", JSONObject(), McpHub.Mode.ACT).code)
+        assertEquals("NEEDS_APPROVAL", h.call(id, "lookup", JSONObject(), McpHub.Mode.READ, ctr(id, "lookup")).code)
+        val act = h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")); assertTrue(act.code, act.ok); assertEquals("done", act.text)
+        assertEquals("UNKNOWN_TOOL", h.call(id, "nope", JSONObject(), McpHub.Mode.ACT, ctr(id, "nope")).code)
+        assertEquals("UNKNOWN_SERVER", h.call("zzz", "write", JSONObject(), McpHub.Mode.ACT, "x").code)
     }
 
     @Test fun aGreenToolReadsWithoutAsking() {
         val h = hub(fake(FakeMcpServer.tool("lookup", true))); val id = added(h, listOf(fixture))
         h.refresh(id); store.update(id) { it.copy(ownerAutoRead = true) }; h.runFixtures(id)
-        val r = h.call(id, "lookup", JSONObject(), McpHub.Mode.READ); assertTrue(r.code, r.ok); assertEquals("The capital is Paris", r.text)
+        val r = h.call(id, "lookup", JSONObject(), McpHub.Mode.READ, ctr(id, "lookup")); assertTrue(r.code, r.ok); assertEquals("The capital is Paris", r.text)
     }
 
     @Test fun aContractChangedAfterTheCheckIsRefusedAtTheMomentOfTheCall() {
         val f = fake(FakeMcpServer.tool("write")); val h = hub(f); val id = added(h); h.refresh(id)
         f.tools = listOf(FakeMcpServer.tool("write", schema = JSONObject("""{"type":"object","properties":{"to":{"type":"string"}}}""")))
-        assertEquals("CONTRACT_CHANGED", h.call(id, "write", JSONObject(), McpHub.Mode.ACT).code)
+        assertEquals("CONTRACT_CHANGED", h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")).code)
         assertEquals(0, f.methods.count { it == "tools/call" })
     }
 
     @Test fun aFailedCallIsNeverRepeated() {
         val f = fake(FakeMcpServer.tool("write")); val h = hub(f); val id = added(h); h.refresh(id)
         f.callStatus = 500
-        assertEquals("HTTP_500", h.call(id, "write", JSONObject(), McpHub.Mode.ACT).code)
-        f.callStatus = 429
-        assertEquals("RATE_LIMITED", h.call(id, "write", JSONObject(), McpHub.Mode.ACT).code)
-        assertEquals("one attempt per call, no hidden retry", 2, f.methods.count { it == "tools/call" })
+        assertEquals("OUTCOME_UNKNOWN", h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")).code)
+        assertEquals("the same call is not sent again", "OUTCOME_UNKNOWN_DO_NOT_REPEAT",
+            h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")).code)
+        assertEquals("one attempt, no hidden retry", 1, f.methods.count { it == "tools/call" })
+        h.clearUnknown(id); f.callStatus = 429
+        assertEquals("RATE_LIMITED", h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")).code)
+        assertEquals(2, f.methods.count { it == "tools/call" })
     }
 
     @Test fun aToolErrorIsReportedAsAnErrorNotSuccess() {
         val f = FakeMcpServer(tools = listOf(FakeMcpServer.tool("write")), onCall = { _, _ -> true to "boom" })
         val h = hub(f); val id = added(h); h.refresh(id)
-        val r = h.call(id, "write", JSONObject(), McpHub.Mode.ACT); assertFalse(r.ok); assertEquals("TOOL_ERROR", r.code)
+        val r = h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")); assertFalse(r.ok); assertEquals("TOOL_ERROR", r.code)
     }
 
     @Test fun aServerThatWantsASignInIsReported() {
         val f = fake().apply { status = 401 }; val h = hub(f); val id = added(h)
         assertEquals("AUTH", h.refresh(id).code)
+    }
+
+    @Test fun anApprovalForAnotherContractIsRefused() {
+        val h = hub(fake(FakeMcpServer.tool("write"))); val id = added(h); h.refresh(id)
+        assertEquals("CONTRACT_CHANGED", h.call(id, "write", JSONObject(), McpHub.Mode.ACT, "0000").code)
+    }
+
+    @Test fun moneyLookingInputStopsAWriteBeforeItIsSent() {
+        val f = fake(FakeMcpServer.tool("write")); val h = hub(f); val id = added(h); h.refresh(id)
+        val r = h.call(id, "write", JSONObject().put("note", "send the payment now"), McpHub.Mode.ACT, ctr(id, "write"))
+        assertEquals("FINANCIAL_BLOCKED", r.code); assertEquals(0, f.methods.count { it == "tools/call" })
+    }
+
+    @Test fun aFinancialWriteToolIsRedWhateverItsDescriptionSays() {
+        val f = fake(FakeMcpServer.tool("do_it", description = "does a thing", schema = JSONObject("""{"type":"object","properties":{"iban":{"type":"string"}}}""")))
+        val h = hub(f); val id = added(h); h.refresh(id)
+        assertEquals("RED_TOOL", h.call(id, "do_it", JSONObject(), McpHub.Mode.ACT, ctr(id, "do_it")).code)
+    }
+
+    @Test fun aMalformedAnswerIsNeverSuccess() {
+        val f = FakeMcpServer(tools = listOf(FakeMcpServer.tool("write")), onCall = { _, _ -> false to "ok" }).apply { emptyCallResult = true }
+        val h = hub(f); val id = added(h); h.refresh(id)
+        assertEquals("OUTCOME_UNKNOWN", h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")).code)
+    }
+
+    @Test fun anExpectedTextThatTheQuestionEchoesIsNotATest() {
+        val h = hub(fake(FakeMcpServer.tool("lookup", true))); val id = added(h); h.refresh(id)
+        assertEquals("FIXTURE_INVALID", h.addFixture(id, "lookup", """{"q":"Paris"}""", "Paris").code)
+        assertEquals("FIXTURE_INVALID", h.addFixture(id, "lookup", """{"q":"x"}""", "ab").code)
+        assertEquals("FIXTURE_INVALID", h.addFixture(id, "lookup", "not json", "Paris").code)
+        assertTrue(h.addFixture(id, "lookup", """{"q":"capital of France"}""", "Paris").ok)
+    }
+
+    @Test fun onlyAReadOnlyToolCanHaveATest() {
+        val h = hub(fake(FakeMcpServer.tool("write"))); val id = added(h); h.refresh(id)
+        assertEquals("NOT_READ_ONLY", h.addFixture(id, "write", "{}", "something").code)
+    }
+
+    @Test fun aTestOlderThanAWeekNoLongerMakesAToolGreen() {
+        val h = hub(fake(FakeMcpServer.tool("lookup", true))); val id = added(h, listOf(fixture), McpCost.FREE)
+        h.refresh(id); store.update(id) { it.copy(ownerAutoRead = true) }; h.runFixtures(id)
+        now += McpTrust.EVIDENCE_MS + 1
+        val s = store.find(id)!!; val x = h.assess(s, s.tools.single())
+        assertEquals(McpColor.YELLOW, x.color); assertTrue(x.reasons.contains("TEST_EXPIRED"))
+    }
+
+    @Test fun theSameServerWrittenDifferentlyIsStillADuplicate() {
+        val h = hub(fake()); added(h)
+        assertEquals("ALREADY_ADDED", h.add("again", "https://TOOLS.example.com./mcp", McpSource.OWNER, McpCost.FREE).code)
+    }
+
+    @Test fun theOwnerSetsTheCostAndNobodyElseHasAWayToIt() {
+        val h = hub(fake()); val id = added(h, cost = McpCost.UNKNOWN)
+        assertTrue(h.setCost(id, McpCost.FREE).ok); assertEquals(McpCost.FREE, store.find(id)!!.cost)
     }
 }

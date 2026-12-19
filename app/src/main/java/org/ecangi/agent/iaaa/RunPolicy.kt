@@ -64,7 +64,10 @@ class RunPolicy(prompt: String) {
         else -> null
     }
 
-    companion object { const val ASK = "ASK_OWNER" }
+    companion object {
+        const val ASK = "ASK_OWNER"
+        private val OUTBOUND = setOf("web_search", "mcp_discover", "mcp_read")
+    }
 
     /**
      * A search after private material was read asks first only when the query carries words from that material that the
@@ -75,8 +78,11 @@ class RunPolicy(prompt: String) {
     var searchApproved = false
 
     fun searchNeedsApproval(name: String, arguments: JSONObject = JSONObject()): Boolean {
-        if (name != "web_search" || !privateData || searchApproved) return false
-        val query = arguments.optString("query").ifBlank { return true }
+        // Anything the model writes toward the outside after private material was read: a search, a registry lookup,
+        // the input of an automatic MCP read. The owner approves it unless it carries none of that material.
+        if (name !in OUTBOUND || !privateData || (name == "web_search" && searchApproved)) return false
+        val query = (if (name == "mcp_read") arguments.optJSONObject("arguments")?.toString() else arguments.optString("query"))
+            .orEmpty().ifBlank { return name != "mcp_read" }
         return ActionPolicy.distinctWords(query).any { it in privateWords && it !in ownWords }
     }
 

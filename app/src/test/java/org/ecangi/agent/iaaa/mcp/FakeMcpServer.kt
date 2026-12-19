@@ -26,6 +26,7 @@ internal class FakeMcpServer(
     var withTools = true
     var bigBody = 0
     var callStatus: Int? = null
+    var emptyCallResult = false
 
     fun client(): OkHttpClient = OkHttpClient.Builder().addInterceptor(this).followRedirects(false).build()
 
@@ -47,7 +48,7 @@ internal class FakeMcpServer(
             "initialize" -> JSONObject().put("protocolVersion", version).put("capabilities",
                 if (withTools) JSONObject().put("tools", JSONObject()) else JSONObject())
             "tools/list" -> page(params.optString("cursor"))
-            "tools/call" -> {
+            "tools/call" -> if (emptyCallResult) JSONObject() else {
                 val (error, text) = onCall(params.getString("name"), params.optJSONObject("arguments") ?: JSONObject())
                 JSONObject().put("isError", error).put("content", JSONArray().put(JSONObject().put("type", "text").put("text", text)))
             }

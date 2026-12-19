@@ -14,6 +14,9 @@ internal data class McpToolDescriptor(
     val readOnlyHint: Boolean?,
     val destructiveHint: Boolean?
 ) {
+    /** The names of the fields the tool takes (top level), for the financial check. */
+    val inputNames: String get() = inputSchema.optJSONObject("properties")?.keys()?.asSequence()?.take(40)?.joinToString(" ").orEmpty()
+
     val key: String get() = "$serverId/$name"
 
     /** Changes when the tool's contract changes: name, input schema or the effect claims. */

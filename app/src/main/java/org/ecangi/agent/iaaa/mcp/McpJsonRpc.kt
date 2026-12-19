@@ -29,7 +29,7 @@ internal object McpJsonRpc {
             if (message.has("method") || message.opt("id") != id && message.optLong("id", -1) != id) continue
             val error = message.optJSONObject("error")
             if (error != null) return Reply(null, error.optInt("code", -1), error.optString("message").take(300))
-            val result = message.optJSONObject("result") ?: return Reply(JSONObject(), null, null)
+            val result = message.optJSONObject("result") ?: return null   // neither result nor error: not a usable answer
             return Reply(result, null, null)
         }
         return null

@@ -29,7 +29,7 @@ internal class McpStore(private val file: File) {
         fun encode(servers: List<McpServer>): String = JSONObject().put("v", 1).put("servers", JSONArray().apply {
             servers.forEach { s -> put(JSONObject().put("id", s.id).put("name", s.name).put("url", s.url)
                 .put("source", s.source.name).put("cost", s.cost.name).put("auto", s.ownerAutoRead)
-                .put("checkedAt", s.checkedAt).put("error", s.lastError ?: JSONObject.NULL)
+                .put("checkedAt", s.checkedAt).put("error", s.lastError ?: JSONObject.NULL).put("unknown", JSONArray(s.unknown))
                 .put("fixtures", JSONArray().apply { s.fixtures.forEach { f ->
                     put(JSONObject().put("tool", f.tool).put("args", f.arguments).put("expect", f.expect)) } })
                 .put("tools", JSONArray().apply { s.tools.forEach { t -> put(tool(t)) } })) } }).toString()
@@ -37,7 +37,7 @@ internal class McpStore(private val file: File) {
         private fun tool(t: ToolRecord) = JSONObject().put("name", t.name).put("description", t.description.take(500))
             .put("contract", t.contractHash).put("descHash", t.descriptionHash)
             .put("readOnly", t.readOnlyHint ?: JSONObject.NULL).put("destructive", t.destructiveHint ?: JSONObject.NULL)
-            .put("fixture", t.fixture.name).put("fixtureAt", t.fixtureAt).put("verified", t.verifiedHash ?: JSONObject.NULL)
+            .put("fixture", t.fixture.name).put("fixtureAt", t.fixtureAt).put("verified", t.verifiedHash ?: JSONObject.NULL).put("inputs", t.inputNames)
 
         fun decode(text: String): List<McpServer> {
             val rows = JSONObject(text).optJSONArray("servers") ?: return emptyList()
@@ -51,13 +51,14 @@ internal class McpStore(private val file: File) {
                 .map { McpFixture(it.optString("tool"), it.optString("args"), it.optString("expect")) } }.orEmpty()
             val tools = o.optJSONArray("tools")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(::record) } }.orEmpty()
             return McpServer(o.optString("id"), o.optString("name"), o.optString("url"), source, cost, o.optBoolean("auto"),
-                fixtures, tools, o.optLong("checkedAt"), o.optString("error").takeIf { o.has("error") && !o.isNull("error") && it.isNotEmpty() })
+                fixtures, tools, o.optLong("checkedAt"), o.optString("error").takeIf { o.has("error") && !o.isNull("error") && it.isNotEmpty() },
+                o.optJSONArray("unknown")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty())
         }
 
         private fun record(o: JSONObject) = ToolRecord(o.optString("name"), o.optString("description"), o.optString("contract"),
             o.optString("descHash"), o.optBoolean("readOnly").takeIf { o.has("readOnly") && !o.isNull("readOnly") },
             o.optBoolean("destructive").takeIf { o.has("destructive") && !o.isNull("destructive") },
             runCatching { FixtureResult.valueOf(o.optString("fixture")) }.getOrDefault(FixtureResult.NONE), o.optLong("fixtureAt"),
-            o.optString("verified").takeIf { o.has("verified") && !o.isNull("verified") && it.isNotEmpty() })
+            o.optString("verified").takeIf { o.has("verified") && !o.isNull("verified") && it.isNotEmpty() }, o.optString("inputs"))
     }
 }

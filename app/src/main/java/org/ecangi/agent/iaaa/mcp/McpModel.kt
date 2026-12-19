@@ -24,7 +24,9 @@ internal data class ToolRecord(
     val fixture: FixtureResult = FixtureResult.NONE,
     val fixtureAt: Long = 0,
     /** The contract hash that was current when the fixture last passed; a different hash later means drift. */
-    val verifiedHash: String? = null
+    val verifiedHash: String? = null,
+    /** Names of the input fields, so the financial check also sees what the tool asks for. */
+    val inputNames: String = ""
 )
 
 internal data class McpServer(
@@ -38,5 +40,7 @@ internal data class McpServer(
     val fixtures: List<McpFixture> = emptyList(),
     val tools: List<ToolRecord> = emptyList(),
     val checkedAt: Long = 0,
-    val lastError: String? = null
+    val lastError: String? = null,
+    /** "key:time" of calls whose outcome is unknown; the same call is not repeated until the owner allows it. */
+    val unknown: List<String> = emptyList()
 )

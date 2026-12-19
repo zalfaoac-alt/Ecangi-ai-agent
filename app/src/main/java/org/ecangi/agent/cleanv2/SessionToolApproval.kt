@@ -39,7 +39,8 @@ open class SessionToolApproval(
     private val describeForget: suspend (JSONObject) -> String = { "" }
 ) : ToolAuthorization {
     companion object {
-        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL, PdfVisionConsent.TOOL)
+        val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL, PdfVisionConsent.TOOL,
+            "mcp_act", "mcp_add_server", "mcp_read", "mcp_discover", "council_ask")
         const val PREVIEW_LIMIT = 20_000
 
         fun clip(text: String): String =
@@ -64,6 +65,15 @@ open class SessionToolApproval(
                 "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / DuckDuckGo / Wikipedia",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()))
                 "read_web_page" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), "")
+                // What leaves the phone, shown whole: the exact server, tool, contract and input (or the exact question).
+                "mcp_act", "mcp_read" -> PendingToolApproval(call.id, call.name, arguments.optString("server") + " / " + arguments.optString("tool"),
+                    "contract: " + arguments.optString("contract").take(16) + "\n" +
+                        clip((arguments.optJSONObject("arguments") ?: JSONObject()).toString(2)))
+                "mcp_add_server" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), arguments.optString("name"))
+                "mcp_discover" -> PendingToolApproval(call.id, call.name, "registry.modelcontextprotocol.io",
+                    org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("query").trim()))
+                "council_ask" -> PendingToolApproval(call.id, call.name, "DeepSeek + Gemini",
+                    clip(org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("question").trim())))
                 "forget" -> PendingToolApproval(call.id, call.name,
                     arguments.optString("id").ifBlank { arguments.optString("key") }, clip(forgetText))
                 // Owner protocol: any classified action shows exactly what it will do (all its arguments).

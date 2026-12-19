@@ -39,4 +39,9 @@ class McpJsonRpcTest {
     @Test fun garbageGivesNothing() {
         assertNull(McpJsonRpc.reply("<html>", 1)); assertNull(McpJsonRpc.reply("", 1))
     }
+
+    @Test fun aMessageWithNeitherResultNorErrorIsNotAnAnswer() {
+        assertNull(McpJsonRpc.reply("""{"jsonrpc":"2.0","id":7}""", 7))
+        assertNull(McpJsonRpc.reply("""{"jsonrpc":"2.0","id":7,"result":"text"}""", 7))
+    }
 }

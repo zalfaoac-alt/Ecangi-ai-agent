@@ -72,4 +72,34 @@ class McpTrustTest {
         assertFalse(McpFinancial.looksFinancial("search_docs", "Searches documentation pages"))
         assertFalse(McpFinancial.looksFinancial("discharge_notes", "Reads notes"))
     }
+
+    private fun destructive(readOnly: Boolean?, destructive: Boolean?) =
+        ToolRecord("lookup", "Looks something up", "h", "d", readOnly, destructive, FixtureResult.PASS, 1, "h")
+
+    @Test fun aDeclaredDestructiveToolCanNeverBeGreen() {
+        val a = McpTrust.assess(server(), destructive(readOnly = null, destructive = true))
+        assertEquals(McpColor.YELLOW, a.color); assertTrue("DECLARED_DESTRUCTIVE" in a.reasons)
+    }
+
+    @Test fun contradictoryClaimsAreRed() {
+        assertEquals(McpColor.RED, McpTrust.assess(server(), destructive(readOnly = true, destructive = true)).color)
+    }
+
+    @Test fun aFinancialNameOnTheServerOrItsAddressCountsToo() {
+        val bank = McpServer("s", "My Bank tools", "https://a.example.com/m", McpSource.OWNER, McpCost.FREE, true)
+        assertEquals(McpColor.RED, McpTrust.assess(bank, tool(readOnly = false)).color)
+        val payments = McpServer("s", "tools", "https://payments.example.com/m", McpSource.OWNER, McpCost.FREE, true)
+        assertEquals(McpColor.RED, McpTrust.assess(payments, tool(readOnly = false)).color)
+    }
+
+    @Test fun anInnocentlyWordedToolWithAMoneyInputIsStillRed() {
+        val t = ToolRecord("do_it", "does a thing", "h", "d", false, null, FixtureResult.NONE, 0, null, "iban note")
+        assertEquals(McpColor.RED, McpTrust.assess(server(), t).color)
+    }
+
+    @Test fun moneyLookingArgumentsAreCaught() {
+        assertTrue(McpFinancial.argumentsLookFinancial(org.json.JSONObject().put("note", "please pay it")))
+        assertTrue(McpFinancial.argumentsLookFinancial(org.json.JSONObject().put("a", org.json.JSONArray().put("4111 1111 1111 1111"))))
+        assertFalse(McpFinancial.argumentsLookFinancial(org.json.JSONObject().put("query", "weather in Beirut")))
+    }
 }

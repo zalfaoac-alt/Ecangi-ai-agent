@@ -60,4 +60,25 @@ class McpClientTest {
         val fake = FakeMcpServer(); client(fake, "secret").initialize()
         assertTrue(fake.authHeaders.all { it == "Bearer secret" })
     }
+
+    private fun code(block: () -> Unit) = try { block(); "no failure" } catch (e: McpFailure) { e.code }
+
+    @Test fun aResultWithoutContentIsAnUnknownOutcomeNeverASuccess() {
+        val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("a"))).apply { emptyCallResult = true }
+        val c = client(fake); c.initialize()
+        assertEquals("OUTCOME_UNKNOWN", code { c.callTool("a", JSONObject()) })
+    }
+
+    @Test fun aBrokenConnectionAfterTheSendIsUnknownNotAFailureToRetry() {
+        val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("a"))).apply { callStatus = 503 }
+        val c = client(fake); c.initialize()
+        assertEquals("OUTCOME_UNKNOWN", code { c.callTool("a", JSONObject()) })
+        assertEquals(1, fake.methods.count { it == "tools/call" })
+    }
+
+    @Test fun aRefusalThatProvesNothingRanIsReportedAsItIs() {
+        val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("a"))).apply { callStatus = 429 }
+        val c = client(fake); c.initialize()
+        assertEquals("RATE_LIMITED", code { c.callTool("a", JSONObject()) })
+    }
 }

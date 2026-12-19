@@ -84,6 +84,17 @@ class ActionPolicyTest {
         assertTrue(RunPolicy("User question: research this\nDocument: fixture").searchNeedsApproval("web_search"))
     }
 
+    @Test fun anOutsideToolSearchOrReadCarryingPrivateWordsAsksFirst() {
+        val run = RunPolicy("User question: find me a tool for my notes")
+        assertFalse(run.searchNeedsApproval("mcp_discover", JSONObject().put("query", "notes")))
+        run.observe("recall", ToolExecutionRecord("r", "recall", true, "brother Sami works at Acmecorp in Dubai"))
+        assertTrue(run.searchNeedsApproval("mcp_discover", JSONObject().put("query", "tools for Acmecorp staff")))
+        assertFalse(run.searchNeedsApproval("mcp_discover", JSONObject().put("query", "calendar tools")))
+        assertTrue(run.searchNeedsApproval("mcp_read", JSONObject().put("arguments", JSONObject().put("q", "Sami Acmecorp"))))
+        assertFalse(run.searchNeedsApproval("mcp_read", JSONObject().put("arguments", JSONObject())))
+        assertFalse(run.searchNeedsApproval("mcp_read", JSONObject().put("arguments", JSONObject().put("q", "weather"))))
+    }
+
     /** Owner's test, Dec 11 2026: a general search after reading his memory asked him again and again. */
     @Test fun aGeneralQueryGoesOutButOneCarryingPrivateWordsAsks() {
         val run = RunPolicy("User question: how can I cut my generator bill?")

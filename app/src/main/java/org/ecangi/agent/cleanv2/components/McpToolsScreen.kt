@@ -61,6 +61,16 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                             scope.launch { withContext(Dispatchers.IO) { store.update(s.id) { it.copy(ownerAutoRead = on) } }; reload() }
                         })
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(copy("الكلفة", "Cost"), Modifier.weight(1f))
+                        listOf(McpCost.FREE to copy("مجاني", "Free"), McpCost.PAID to copy("مدفوع", "Paid"),
+                            McpCost.UNKNOWN to copy("غير معروف", "Unknown")).forEach { (cost, label) ->
+                            TextButton(onClick = { run { hub.setCost(s.id, cost) } }) { Text((if (s.cost == cost) "● " else "") + label) }
+                        }
+                    }
+                    McpTestForm(s, arabic) { tool, args, expect -> run { hub.addFixture(s.id, tool, args, expect) } }
+                    if (s.unknown.isNotEmpty()) TextButton(onClick = { run { hub.clearUnknown(s.id) } }) {
+                        Text(copy("السماح بإعادة استدعاء مجهول النتيجة", "Allow repeating a call with an unknown result")) }
                     Row {
                         TextButton(enabled = !busy, onClick = { run { hub.refresh(s.id).let { r -> if (r.ok) hub.runFixtures(s.id) else r } } }) {
                             Text(copy("فحص", "Check")) }
@@ -83,4 +93,19 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(copy("إغلاق", "Close")) } }
     )
+}
+
+/** The owner's known-answer test: a tool, an input, and a text the real answer must contain. Only this makes a tool green. */
+@Composable
+private fun McpTestForm(server: McpServer, arabic: Boolean, onAdd: (String, String, String) -> Unit) {
+    var tool by remember(server.id) { mutableStateOf("") }
+    var args by remember(server.id) { mutableStateOf("{}") }
+    var expect by remember(server.id) { mutableStateOf("") }
+    fun copy(ar: String, en: String) = if (arabic) ar else en
+    Text(copy("اختبار بجواب معروف", "Known-answer test"), style = MaterialTheme.typography.labelMedium)
+    OutlinedTextField(tool, { tool = it }, label = { Text(copy("اسم الأداة", "Tool name")) }, singleLine = true)
+    OutlinedTextField(args, { args = it }, label = { Text(copy("المدخلات JSON", "Input (JSON)")) }, singleLine = true)
+    OutlinedTextField(expect, { expect = it }, label = { Text(copy("نص يجب أن يظهر في الجواب", "Text the answer must contain")) }, singleLine = true)
+    TextButton(enabled = tool.isNotBlank() && expect.isNotBlank(), onClick = { onAdd(tool.trim(), args, expect) }) {
+        Text(copy("إضافة الاختبار", "Add test")) }
 }

@@ -36,7 +36,9 @@ internal class McpTransport(
         session.protocol?.let { builder.header("MCP-Protocol-Version", it) }
         if (!token.isNullOrBlank()) builder.header("Authorization", "Bearer $token")
         return try {
-            client.newCall(builder.build()).execute().use { response ->
+            val call = client.newCall(builder.build())
+            active += call
+            try { call.execute().use { response ->
                 response.header("Mcp-Session-Id")?.takeIf { it.length in 1..200 }?.let { session.id = it }
                 when {
                     response.code == 202 -> null
@@ -51,21 +53,30 @@ internal class McpTransport(
                         bytes.toString(Charsets.UTF_8)
                     }
                 }
-            }
+            } } finally { active -= call }
         } catch (e: McpFailure) {
             throw e
-        } catch (_: IOException) {
-            throw McpFailure("NETWORK")
+        } catch (e: IOException) {
+            throw McpFailure(if (e.message == "Canceled") "CANCELLED" else "NETWORK")
         }
     }
 
     companion object {
         const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        private val active: MutableSet<okhttp3.Call> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        /** Stops every request in flight now (the owner pressed Stop, or the run was cancelled). */
+        fun cancelAll() { active.toList().forEach { it.cancel() } }
 
         fun checkedUri(url: String): URI {
             val uri = runCatching { URI(url) }.getOrNull() ?: throw McpFailure("BAD_URL")
             if (uri.scheme != "https" || uri.userInfo != null || uri.host.isNullOrBlank() || uri.fragment != null)
                 throw McpFailure("BAD_URL")
+            // A literal address never reaches the DNS check, so it is refused here; so are single-label and local names.
+            val host = uri.host.lowercase().trimEnd('.')
+            val literal = host.startsWith("[") || host.all { it.isDigit() || it == '.' } || host.contains(':')
+            if (literal || !host.contains('.') || host == "localhost" || host.endsWith(".local") || host.endsWith(".internal") ||
+                (uri.port != -1 && uri.port != 443)) throw McpFailure("BAD_URL")
             return uri
         }
 
@@ -80,8 +91,14 @@ internal class McpTransport(
                 }
             }
 
+        /** One spelling per address, so the same server cannot be added twice under a different case or dot. */
+        fun canonicalUrl(url: String): String = checkedUri(url).let {
+            "https://" + it.host.lowercase().trimEnd('.') + (it.rawPath.takeIf { p -> p.isNotEmpty() } ?: "/") +
+                (it.rawQuery?.let { q -> "?$q" } ?: "")
+        }
+
         fun defaultClient(dns: Dns = publicOnly()): OkHttpClient = OkHttpClient.Builder()
-            .dns(dns).followRedirects(false).followSslRedirects(false)
+            .dns(dns).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .connectTimeout(8, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     }
 }

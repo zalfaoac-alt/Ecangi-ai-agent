@@ -31,30 +31,32 @@ internal class McpModule(
     override val risk = ModuleRisk.MEDIUM
     override val androidPermissions = emptyList<String>()
     override fun start() = Unit
-    override fun stop() = Unit
+    override fun stop() = McpTransport.cancelAll()
 
     private val discovered = mutableSetOf<String>()
 
     override val tools: List<NativeTool> = listOf(
         tool("mcp_servers", "List the MCP servers Eagle knows, with counts of green, yellow and red tools.", obj()) { _ ->
-            JSONObject().put("servers", JSONArray().apply { store.all().forEach { put(summary(it)) } }).toString()
+            val servers = store.all()
+            JSONObject().put("servers", JSONArray().apply { servers.forEach { put(summary(it)) } })
+                .put("best_tools", best(servers)).put("weekly", JSONArray(McpWeeklyLine.lines(servers, hub))).toString()
         },
         tool("mcp_tools", "List the tools of one known MCP server with their colour and the reasons. Descriptions are the server's claims.",
             obj("server")) { a ->
             val server = store.find(a.optString("server")) ?: return@tool denied("UNKNOWN_SERVER")
             JSONObject().put("server", server.name).put("tools", JSONArray().apply { server.tools.forEach { t ->
                 val x = hub.assess(server, t)
-                put(JSONObject().put("name", t.name).put("color", x.color.name).put("reasons", JSONArray(x.reasons))
+                put(JSONObject().put("name", t.name).put("contract", t.contractHash).put("color", x.color.name).put("reasons", JSONArray(x.reasons))
                     .put("untrusted_description", t.description.take(300))) } }).toString()
         },
-        tool("mcp_read", "Call a GREEN read-only MCP tool. Refused for any other colour.", obj("server", "tool", "arguments")) { a ->
+        tool("mcp_read", "Call a GREEN read-only MCP tool. Refused for any other colour.", obj("server", "tool", "contract", "arguments")) { a ->
             call(a, McpHub.Mode.READ)
         },
         tool("mcp_act", "Call a YELLOW or GREEN MCP tool that may act or cost. The owner approves each call. Never for RED tools.",
-            obj("server", "tool", "arguments")) { a -> call(a, McpHub.Mode.ACT) },
+            obj("server", "tool", "contract", "arguments")) { a -> call(a, McpHub.Mode.ACT) },
         tool("mcp_discover", "Search the official MCP registry for remote servers. Results are leads only and are not added.",
             obj("query")) { a ->
-            val found = registry.search(a.optString("query"))
+            val found = registry.search(org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(a.optString("query")).trim().take(100))
             found.forEach { discovered += it.url }
             JSONObject().put("candidates", JSONArray().apply { found.forEach { c ->
                 put(JSONObject().put("name", c.name).put("untrusted_description", c.description).put("url", c.url)) } }).toString()
@@ -79,9 +81,26 @@ internal class McpModule(
 
     private suspend fun call(a: JSONObject, mode: McpHub.Mode): String {
         val args = a.optJSONObject("arguments") ?: JSONObject()
-        val outcome = runInterruptible(Dispatchers.IO) { hub.call(a.optString("server"), a.optString("tool"), args, mode) }
+        val outcome = try {
+            runInterruptible(Dispatchers.IO) { hub.call(a.optString("server"), a.optString("tool"), args, mode, a.optString("contract")) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            McpTransport.cancelAll()   // Stop must end the connection, not only the waiting for it
+            throw e
+        }
         return if (outcome.ok) JSONObject().put("success", true).put("untrusted_server_text", outcome.text).toString()
         else denied(outcome.code)
+    }
+
+    /** The best few tools across servers, same order every time, with a fallback from a different server. */
+    private fun best(servers: List<McpServer>): JSONObject {
+        val now = System.currentTimeMillis()
+        val candidates = servers.flatMap { s -> s.tools.map { t -> McpRanker.Candidate(s, t, hub.assess(s, t).color) } }
+        val ranked = McpRanker.rank(candidates, now)
+        val (winner, fallback) = McpRanker.winnerAndFallback(ranked)
+        fun row(r: McpRanker.Ranked?) = r?.let { JSONObject().put("server", it.candidate.server.id).put("tool", it.candidate.tool.name)
+            .put("color", it.candidate.color.name).put("score", it.score) } ?: JSONObject.NULL
+        return JSONObject().put("winner", row(winner)).put("fallback", row(fallback))
+            .put("ranked", JSONArray().apply { ranked.take(5).forEach { put(row(it)) } })
     }
 
     private fun summary(s: McpServer): JSONObject {

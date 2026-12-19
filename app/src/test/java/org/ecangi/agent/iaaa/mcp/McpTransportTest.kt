@@ -52,4 +52,23 @@ class McpTransportTest {
         }
         try { dns("8.8.8.8", "10.0.0.1").lookup("x"); fail("a mixed answer must be refused") } catch (_: UnknownHostException) { }
     }
+
+    @Test fun literalAddressesLocalNamesAndOddPortsAreRefusedBeforeAnyLookup() {
+        listOf("https://127.0.0.1/mcp", "https://169.254.169.254/latest", "https://[::1]/mcp", "https://localhost/mcp",
+            "https://intranet/mcp", "https://printer.local/mcp", "https://a.example.com:8443/mcp", "https://10.0.0.5:443/x").forEach {
+            assertEquals(it, "BAD_URL", codeOf { McpTransport.checkedUri(it) })
+        }
+        assertEquals("a.example.com", McpTransport.checkedUri("https://a.example.com:443/mcp").host)
+    }
+
+    @Test fun oneServerHasOneSpelling() {
+        assertEquals(McpTransport.canonicalUrl("https://a.example.com/mcp"), McpTransport.canonicalUrl("https://A.Example.com./mcp"))
+        assertEquals("https://a.example.com/", McpTransport.canonicalUrl("https://a.example.com"))
+    }
+
+    @Test fun aStoppedRequestEndsAsCancelledNotAsAHang() {
+        val slow = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            McpTransport.cancelAll(); chain.proceed(chain.request()) }.build()
+        assertNotEquals("no failure", codeOf { McpTransport(slow).post(McpTransport.Session(url), McpJsonRpc.request(1, "x"), null) })
+    }
 }
