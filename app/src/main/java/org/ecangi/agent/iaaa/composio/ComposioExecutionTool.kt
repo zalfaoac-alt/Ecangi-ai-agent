@@ -17,6 +17,7 @@ import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendMeter
+import org.ecangi.agent.iaaa.promises.PromiseMailRead
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -181,7 +182,9 @@ internal class ComposioExecutionTool(
                 } else if (snapshot != null) receipt.put("attachment_uploaded", true)
                 else result?.data?.let {
                     val data = (if (review.toolkit == "gmail")
-                        GmailReadSummary.compact(slug, it) else null) ?: it
+                        GmailReadSummary.compact(slug, it,
+                            ctx[PromiseMailRead.Key] != null) else null) ?: it
+                    if (ctx[PromiseMailRead.Key] != null) receipt.put("promise_account", account)
                     val limit = if (data === it) 6_000 else 18_000
                     if (data.toString().length <= limit) receipt.put("data", data)
                     else receipt.put("data_omitted", true)

@@ -1,0 +1,20 @@
+package org.ecangi.agent.iaaa.promises
+
+import java.time.LocalDate
+
+enum class PromiseKind { OWED_BY_OWNER, OWED_TO_OWNER }
+enum class PromiseStatus { OPEN, DONE, DISMISSED }
+
+data class PromiseRecord(
+    val id: String,
+    val kind: PromiseKind,
+    val counterpartyName: String,
+    val counterpartyAddress: String,
+    val what: String,
+    val due: LocalDate?,
+    val sourceThreadId: String,
+    val sourceMessageId: String,
+    val evidenceQuote: String,
+    val createdAt: Long,
+    val status: PromiseStatus = PromiseStatus.OPEN
+)

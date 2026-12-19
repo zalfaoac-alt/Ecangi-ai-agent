@@ -74,6 +74,7 @@ fun CleanChatScreen() {
     var showSettings by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    var showPromises by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf("") }
     var keyPresent by remember { mutableStateOf(false) }
     var settingsError by remember { mutableStateOf("") }
@@ -173,6 +174,7 @@ fun CleanChatScreen() {
             DrawerEntry.CHATS -> if (!busy) showHistory = true
             DrawerEntry.TEMPORARY -> if (!busy) UUID.randomUUID().toString().let { temporaryId = it; openChat(it, emptyList()) }
             DrawerEntry.MEMORY -> showMemory = true
+            DrawerEntry.PROMISES -> if (!busy && temporaryId != currentSessionId) showPromises = true
             DrawerEntry.BACKGROUND_TASKS -> tasksRequest++
             DrawerEntry.LONG_TASKS -> longTasksRequest++
             DrawerEntry.SETTINGS -> openSettings()
@@ -225,6 +227,7 @@ fun CleanChatScreen() {
         },
         onDismiss = { showHistory = false }
     )
+    if (showPromises) PromisesScreen(approvals, onClose = { showPromises = false })
     pending?.let { request -> key(request.id) {
         ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },
             onStop = { stopController.stopAll() })

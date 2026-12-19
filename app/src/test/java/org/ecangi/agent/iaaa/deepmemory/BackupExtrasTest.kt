@@ -2,6 +2,10 @@ package org.ecangi.agent.iaaa.deepmemory
 
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.UsageLedger
+import org.ecangi.agent.iaaa.promises.PromiseKind
+import org.ecangi.agent.iaaa.promises.PromiseRecord
+import org.ecangi.agent.iaaa.promises.PromiseStatus
+import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals.Status
 import org.json.JSONArray
@@ -81,6 +85,54 @@ class BackupExtrasTest {
 
         assertEquals("running the same restore again changes nothing",
             BackupExtras.Counts(0, 0, 0, 0, 0), BackupExtras.restore(dest, parsed))
+    }
+
+    @Test fun promisesRoundTripToAnotherDeviceKeyKeepLocalDispositionAndReadOldBackup() {
+        val source = BackupExtras.Stores.of(a, MapSettings())
+        val owed = PromiseRecord("p1", PromiseKind.OWED_BY_OWNER, "A Reader", "reader@example.invalid",
+            "I will send the file.", day1, "thread-a", "message-a", "I will send the file.", 1L,
+            PromiseStatus.DONE)
+        val incoming = owed.copy(id = "p2", kind = PromiseKind.OWED_TO_OWNER, sourceThreadId = "thread-b",
+            sourceMessageId = "message-b", due = null, status = PromiseStatus.DISMISSED)
+        source.promises.merge(listOf(owed, incoming))
+        val exported = BackupExtras.export(source)
+        val legacy = JSONObject(exported.toString()).apply { remove("promises") }
+        assertTrue(requireNotNull(BackupExtras.parse(legacy)).promises.isEmpty())
+        val payload = JSONObject().put("format", "eagle-memory")
+            .put("version", 1).put(BackupExtras.FIELD, exported).toString()
+        val pass = java.util.UUID.randomUUID().toString().toCharArray()
+        val input = try {
+            val archive = PhoneTransferFile.seal(payload, pass)
+            assertTrue(MemoryCrypto.isBackup(archive))
+            assertFalse(archive.decodeToString().contains(owed.evidenceQuote))
+            PhoneTransferFile.parse(archive, pass)
+        } finally {
+            pass.fill('\u0000')
+        }
+        val parsed = requireNotNull(input.extras)
+        assertEquals(listOf(owed, incoming), parsed.promises)
+        assertFalse(input.empty)
+
+        // A new device has a different local encryption key, not a copy of the source key.
+        val destinationKey = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        DeviceKey.override = { destinationKey }
+        val dest = BackupExtras.Stores.of(b, MapSettings())
+        val kept = owed.copy(id = "local-p1", status = PromiseStatus.DISMISSED)
+        dest.promises.merge(listOf(kept))
+        BackupExtras.restore(dest, parsed)
+        BackupExtras.restore(dest, parsed)
+        assertEquals(listOf(kept, incoming), BackupExtras.Stores.of(b, MapSettings()).promises.load())
+        val sealed = File(b, PromiseStore.FILE_NAME).readBytes()
+        assertTrue(MemoryCrypto.isSealed(sealed))
+        assertTrue(runCatching { MemoryCrypto.open(key, sealed) }.isFailure)
+    }
+
+    @Test fun malformedPromisesSectionIsRejectedBeforeRestore() {
+        val source = BackupExtras.Stores.of(a, MapSettings())
+        val exported = BackupExtras.export(source)
+        val malformed = exported.put("promises", JSONArray().put(JSONObject().put("id", "p1")))
+        assertTrue(runCatching { BackupExtras.parse(malformed) }.isFailure)
+        assertEquals(emptyList<String>(), b.list()!!.toList())
     }
 
     @Test fun aSourceAddressCarryingASecretIsLeftOutOfTheBackup() {

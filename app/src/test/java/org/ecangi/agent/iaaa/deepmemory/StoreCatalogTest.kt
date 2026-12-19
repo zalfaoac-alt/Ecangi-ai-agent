@@ -53,6 +53,13 @@ class StoreCatalogTest {
         }
     }
 
+    @Test fun promisesAreBackedUpExtrasNotAnExecutableStore() {
+        val record = StoreCatalog.entries.single { it.name == "promises.json" }
+        assertEquals(StoreCatalog.Class.BACKED_UP, record.cls)
+        assertTrue(record.name in BackupExtras.covered)
+        assertTrue(record.name !in StoreCatalog.CORE)
+    }
+
     @Test fun nothingSecretOrReplayableIsCarriedByTheBackup() {
         val carried = StoreCatalog.CORE + BackupExtras.covered
         StoreCatalog.entries.filter { it.cls != StoreCatalog.Class.BACKED_UP }.forEach {

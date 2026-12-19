@@ -1,0 +1,65 @@
+package org.ecangi.agent.e2e
+
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.promises.PromiseKind
+import org.ecangi.agent.iaaa.promises.PromiseRecord
+import org.ecangi.agent.iaaa.promises.PromiseStatus
+import org.ecangi.agent.iaaa.promises.PromiseStore
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PromisesAcceptanceTest : InstrumentationBase() {
+    @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
+
+    @Test fun drawerShowsBothSectionsAndPersistsDoneAndDismiss() {
+        val store = PromiseStore(compose.activity.filesDir)
+        val seed = java.util.UUID.randomUUID().toString().replace("-", "")
+        val owed = fixture("${seed}a", PromiseKind.OWED_BY_OWNER)
+        val due = fixture("${seed}b", PromiseKind.OWED_TO_OWNER)
+        assertEquals(2, store.merge(listOf(owed, due)))
+
+        compose.onNodeWithTag("eagle-menu").performClick()
+        compose.onNodeWithTag("drawer-promises").performScrollTo().performClick()
+        compose.onNodeWithTag("promises-screen").assertIsDisplayed()
+        compose.onNodeWithTag("promises-section-owner").assertIsDisplayed()
+        awaitDisplay(owed.id)
+        compose.onNodeWithTag("promise-done-${owed.id}").performClick()
+        awaitStatus(store, owed.id, PromiseStatus.DONE)
+        compose.onNodeWithTag("promise-${owed.id}").assertDoesNotExist()
+        compose.onNodeWithTag("promises-section-other").assertIsDisplayed()
+        awaitDisplay(due.id)
+        compose.onNodeWithTag("promise-dismiss-${due.id}").performClick()
+        awaitStatus(store, due.id, PromiseStatus.DISMISSED)
+        compose.onNodeWithTag("promise-${due.id}").assertDoesNotExist()
+    }
+
+    private fun awaitDisplay(id: String) {
+        val list = compose.onNodeWithTag("promises-list")
+        compose.waitUntil { runCatching { list.performScrollToKey(id) }.isSuccess }
+        compose.onNodeWithTag("promise-$id").assertIsDisplayed()
+    }
+
+    private fun awaitStatus(store: PromiseStore, id: String, status: PromiseStatus) {
+        compose.waitUntil {
+            store.load().single { it.id == id }.status == status &&
+                compose.onAllNodes(androidx.compose.ui.test.hasTestTag("promise-$id"))
+                    .fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    private fun fixture(id: String, kind: PromiseKind) = PromiseRecord(
+        id, kind, "Fixture", "fixture@example.test", "Promise $id", null,
+        id, id, "I will send the report.", 1L, PromiseStatus.OPEN
+    )
+}

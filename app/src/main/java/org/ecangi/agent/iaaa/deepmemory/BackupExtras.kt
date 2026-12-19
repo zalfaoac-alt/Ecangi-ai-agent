@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import android.content.Context
+import org.ecangi.agent.iaaa.promises.PromiseRecord
+import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.ecangi.agent.iaaa.schedule.ScheduleStore
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.UsageLedger
@@ -31,7 +33,7 @@ object BackupExtras {
 
     /** Files and preference names this section carries (checked against StoreCatalog by a unit test). */
     val covered: Set<String> = setOf("schedules.json", "usage.json", "source_ledger.json", "improvement_log.json", "improvement_decisions.json") +
-        SETTINGS.map { it.store }
+        SETTINGS.map { it.store } + PromiseStore.FILE_NAME
 
     interface SettingsAccess {
         fun read(store: String, key: String): Any?
@@ -52,12 +54,14 @@ object BackupExtras {
         }
     }
 
-    class Stores(val usage: UsageLedger, val sources: SourceLedger, val events: FailureLog,
-                 val decisions: ImprovementProposals.Decisions, val settings: SettingsAccess, val schedules: ScheduleStore) {
+    class Stores internal constructor(val usage: UsageLedger, val sources: SourceLedger, val events: FailureLog,
+                 val decisions: ImprovementProposals.Decisions, val settings: SettingsAccess,
+                 val schedules: ScheduleStore,
+                 internal val promises: PromiseStore) {
         companion object {
             fun of(dir: File, settings: SettingsAccess) = Stores(UsageLedger(File(dir, "usage.json")), SourceLedger(dir),
                 FailureLog(File(dir, "improvement_log.json")), ImprovementProposals.Decisions(File(dir, "improvement_decisions.json")), settings,
-                ScheduleStore(File(dir, "schedules.json")))
+                ScheduleStore(File(dir, "schedules.json")), PromiseStore(dir))
             fun forApp(context: Context) = of(context.filesDir, AndroidSettings(context))
         }
     }
@@ -66,9 +70,11 @@ object BackupExtras {
         val usage: Map<LocalDate, UsageLedger.Day>, val sources: List<SourceLedger.Entry>, val events: List<FailureLog.Event>,
         val decisions: Map<String, ImprovementProposals.Status>, val settings: List<Pair<Setting, Any>>,
         /** The source ledger could not be read when this backup was made: its section is absent, not empty. */
-        val sourcesMissing: Boolean = false, val schedules: List<ScheduleStore.Entry> = emptyList()
+        val sourcesMissing: Boolean = false, val schedules: List<ScheduleStore.Entry> = emptyList(),
+        val promises: List<PromiseRecord> = emptyList()
     ) {
-        val empty get() = schedules.isEmpty() && usage.isEmpty() && sources.isEmpty() && events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
+        val empty get() = promises.isEmpty() && schedules.isEmpty() && usage.isEmpty() && sources.isEmpty() &&
+            events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
 
     data class Counts(val days: Int, val sources: Int, val events: Int, val decisions: Int, val settings: Int)
@@ -94,7 +100,9 @@ object BackupExtras {
             }
         }
         return JSONObject().put("schedules", schedules).put("v", 1).put("usage", s.usage.exportDays()).put("sources", sources).put("events", events)
-            .put("decisions", decisions).put("settings", settings).apply { if (sourceList.isFailure) put("sources_unreadable", true) }
+            .put("decisions", decisions).put("settings", settings)
+            .put("promises", PromiseStore.encode(s.promises.load()))
+            .apply { if (sourceList.isFailure) put("sources_unreadable", true) }
     }
 
     private fun valid(set: Setting, v: Any): Boolean = when (set.type) {
@@ -149,7 +157,9 @@ object BackupExtras {
             require(seen.add(entry.id)) { "Duplicate reminder id" }
             entry
         }
-        return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"), reminders)
+        val promises = if (root.has("promises")) PromiseStore.decode(root.getJSONArray("promises")) else emptyList()
+        return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"),
+            reminders, promises)
     }
 
     private fun rows(root: JSONObject, key: String): List<JSONObject> =
@@ -158,6 +168,7 @@ object BackupExtras {
     /** Adds what this phone lacks. Any store failure throws; already-applied parts are not undone but are safe to apply again. */
     fun restore(s: Stores, p: Parsed): Counts {
         if (p.schedules.isNotEmpty()) s.schedules.importForOwnerReview(p.schedules)
+        s.promises.restore(p.promises)
         return Counts(
         days = s.usage.mergeDays(p.usage),
         sources = s.sources.mergeFrom(p.sources),

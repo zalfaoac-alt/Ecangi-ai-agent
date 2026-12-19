@@ -127,12 +127,17 @@ internal object GmailReadSummary {
             ?.takeIf { it.matches(idPattern) }
 
     /** Preserve provider order and expose truncation, never raw MIME parts or attachment bytes. */
-    fun compactThread(data: JSONObject): JSONObject {
+    fun compactThread(data: JSONObject, promiseRead: Boolean = false): JSONObject {
         val rows = data.optJSONArray("messages") ?: return JSONObject().put("thread_data_unavailable", true)
         val entries = JSONArray()
         var chars = 0
         val projections = (0 until rows.length()).asSequence().mapNotNull { rows.optJSONObject(it) }
-            .map { compactMessage(it) }
+            .map { raw ->
+                compactMessage(raw).apply {
+                    if (promiseRead) put("promise_identity",
+                        org.ecangi.agent.iaaa.promises.PromiseMailRead.identities(raw) { header(raw, it) })
+                }
+            }
         for (projected in projections) {
             val length = projected.toString().length
             if (chars + length + 1 > MAX_SUMMARY_CHARS) break
@@ -145,10 +150,10 @@ internal object GmailReadSummary {
     }
 
     /** The projection the model receives for a Gmail read tool, or null for other tools. */
-    fun compact(slug: String, data: JSONObject): JSONObject? = when (slug) {
+    fun compact(slug: String, data: JSONObject, promiseRead: Boolean = false): JSONObject? = when (slug) {
         SLUG -> compactData(data)
         MESSAGE_SLUG -> compactMessage(data)
-        THREAD_SLUG -> compactThread(data)
+        THREAD_SLUG -> compactThread(data, promiseRead)
         else -> null
     }
 
