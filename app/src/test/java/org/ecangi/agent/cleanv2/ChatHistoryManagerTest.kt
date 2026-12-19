@@ -126,4 +126,13 @@ class ChatHistoryManagerTest {
         val reloaded = ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(session))).single()
         org.junit.Assert.assertEquals(levels, reloaded.messages.map { it.achievedLevel })
     }
+
+    @Test fun aRestartReturnsToTheSavedChatNotJustTheNewestOne() {
+        val a = ChatSession("a", "A", listOf(ChatMessage("user", "q", 1L)), 9L)
+        val b = ChatSession("b", "B", listOf(ChatMessage("user", "q", 1L)), 5L)
+        assertEquals("b", ChatHistoryManager.resumeSession(listOf(a, b), "b")?.id)
+        assertEquals("a", ChatHistoryManager.resumeSession(listOf(a, b), "never-saved")?.id)
+        assertEquals("a", ChatHistoryManager.resumeSession(listOf(a, b.copy(trashed = true)), "b")?.id)
+        assertNull(ChatHistoryManager.resumeSession(emptyList(), "x"))
+    }
 }

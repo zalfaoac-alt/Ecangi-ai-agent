@@ -57,8 +57,7 @@ fun CleanChatScreen() {
     var sessions by remember(context) { mutableStateOf(initialSessions) }
     // Chat id and unsent draft survive a screen restart; an unknown id falls back to the startup chat.
     var currentSessionId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
-    val startup = remember(context) { (initialSessions.firstOrNull { it.id == currentSessionId && !it.trashed }
-        ?: ChatHistoryManager.startupSession(initialSessions))?.also { currentSessionId = it.id } }
+    val startup = remember(context) { ChatHistoryManager.resumeSession(initialSessions, currentSessionId)?.also { currentSessionId = it.id } }
     var messages by remember(context) { mutableStateOf(startup?.messages ?: emptyList<ChatMessage>()) }
     var input by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<String?>(null) }; var newlyAttached by remember { mutableStateOf(false) }
