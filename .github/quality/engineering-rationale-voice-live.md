@@ -1,9 +1,9 @@
 # Engineering rationale — floor change for the live voice phase (2026-12-17)
 
-Original floor: fc9f8786 — Kover :app LINE 14378/21201 (67.82%), BRANCH 13735/23542 (58.34%), Detekt total 6241.
-New floor: measured on code commit ccd2abb9 (CI run 50549308301, artifact quality-ratchet-evidence),
+Original floor: fc9f8786 — Kover :app LINE 14454/21289 (67.89%), BRANCH 13787/23602 (58.41%), Detekt total 6267.
+New floor: measured on code commit 2ac2b42c (CI run 50553346740, artifact quality-ratchet-evidence),
 recorded as measured_sha; source_sha stays the original reference that anchors the checker.
-LINE 14378/21201 (67.82%), BRANCH 13735/23542 (58.34%), Detekt total 6241.
+LINE 14454/21289 (67.89%), BRANCH 13787/23602 (58.41%), Detekt total 6267.
 
 Reason: the phase adds the owner-tested live voice package (about 810 lines of production code, 8 tests files)
 plus ported helpers. The Android-framework classes (service, activity, config screen, about 480 lines) cannot be
