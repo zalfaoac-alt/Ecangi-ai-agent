@@ -38,4 +38,43 @@ class LiveVoiceAuthorityTest {
         gate.nextTurn()
         assertFalse(gate.claim("افتح الصور") { testScheduler.currentTime })
     }
+
+    @Test fun blankSpeechOrBlankQuestionNeverAuthorizes() = runTest {
+        val gate = LiveVoiceAuthority()
+        gate.input("   ", 0L)
+        assertFalse(gate.claim("   ") { 0L })
+        gate.input("افتح الصور", 0L)
+        assertFalse(gate.claim("") { 0L })
+    }
+    @Test fun anOldTranscriptCannotAuthorizeALaterRequest() = runTest {
+        val gate = LiveVoiceAuthority()
+        gate.input("افتح الصور", 0L)
+        assertFalse(gate.claim("افتح الصور") { 13_000L })
+    }
+    @Test fun anOverlongTranscriptIsDroppedInsteadOfAuthorizing() = runTest {
+        val gate = LiveVoiceAuthority()
+        val long = "ا".repeat(4001)
+        gate.input(long, 0L)
+        assertFalse(gate.claim(long) { 0L })
+    }
+    @Test fun aRestatedOrRepeatedFragmentDoesNotDuplicateWords() = runTest {
+        val gate = LiveVoiceAuthority()
+        gate.input("Open the", 0L)
+        gate.input("Open the photos", 10L)
+        gate.input("photos", 20L)
+        assertTrue(gate.claim("open the photos.") { 30L })
+    }
+    @Test fun speechAfterALongPauseStartsANewTranscript() = runTest {
+        val gate = LiveVoiceAuthority()
+        gate.input("افتح", 0L)
+        gate.input("الصور", 6_000L)
+        assertTrue(gate.claim("الصور") { 6_100L })
+    }
+    @Test fun startingANewTurnCancelsAClaimThatIsStillWaiting() = runTest {
+        val gate = LiveVoiceAuthority()
+        val waiting = async { gate.claim("افتح الصور") { testScheduler.currentTime } }
+        runCurrent()
+        gate.nextTurn()
+        assertFalse(waiting.await())
+    }
 }

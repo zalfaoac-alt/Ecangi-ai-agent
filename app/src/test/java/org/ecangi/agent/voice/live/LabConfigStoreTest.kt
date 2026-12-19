@@ -1,6 +1,9 @@
 package org.ecangi.agent.voice.live
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import javax.crypto.KeyGenerator
 
@@ -20,6 +23,11 @@ class LabConfigStoreTest {
 
     @Test fun aSealedFileCannotBeOpenedWithoutTheKey() {
         val sealed = LabConfigStore.encode("secret", key)
-        try { LabConfigStore.decode(sealed, null); fail() } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("KEY_UNAVAILABLE")) }
+        try {
+            LabConfigStore.decode(sealed, null)
+            fail()
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("KEY_UNAVAILABLE"))
+        }
     }
 }

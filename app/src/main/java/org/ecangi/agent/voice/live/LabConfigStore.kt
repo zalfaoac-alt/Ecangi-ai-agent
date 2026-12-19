@@ -6,7 +6,10 @@ import org.ecangi.agent.iaaa.deepmemory.MemoryCrypto
 import java.io.File
 import javax.crypto.SecretKey
 
-/** The imported Firebase configuration is sealed with the phone's own key; on the phone it is never written in plain text. */
+/**
+ * The imported Firebase configuration is sealed with the phone's own key;
+ * on the phone it is never written in plain text.
+ */
 internal object LabConfigStore {
     fun encode(raw: String, key: SecretKey?): ByteArray {
         val plain = raw.toByteArray(Charsets.UTF_8)

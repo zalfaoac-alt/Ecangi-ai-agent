@@ -20,6 +20,9 @@ import org.ecangi.agent.cleanv2.VoiceAudioLease
 import org.ecangi.agent.cleanv2.VoiceSettings
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 
+/** How much of the owner's latest speech the approval dialog shows. */
+private const val HEARD_CHARS = 300
+
 /** One foreground microphone owner; the activity is only a view of the session. */
 @OptIn(PublicPreviewAPI::class)
 class LiveVoiceService : Service() {
@@ -146,7 +149,11 @@ class LiveVoiceService : Service() {
                 scope.launch {
                     if (!mutableState.value.active) return@launch
                     val now = SystemClock.elapsedRealtime() - started
-                    incoming?.text?.let { if (firstInput < 0) firstInput = now; input = (input + it).takeLast(500); heardNow = input.takeLast(300) }
+                    incoming?.text?.let { fragment ->
+                        if (firstInput < 0) firstInput = now
+                        input = (input + fragment).takeLast(500)
+                        heardNow = input.takeLast(HEARD_CHARS)
+                    }
                     outgoing?.text?.let { if (firstOutput < 0) firstOutput = now; output = (output + it).takeLast(500) }
                     mutableState.value = mutableState.value.copy(metrics =
                         "اتصال: ${connectedMs}ms | مخزن: ${bufferMs}ms | أول وارد: ${firstInput}ms | أول صادر: ${firstOutput}ms",

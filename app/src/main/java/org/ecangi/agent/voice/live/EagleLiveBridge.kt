@@ -110,7 +110,10 @@ internal class LiveEagleOwnerUi(
     private val history = mutableListOf<ChatMessage>()
     private fun available() = parent.isActive && sessionActive() && !ScreenPolicy.stopped.get()
     private val bridge = EagleLiveBridge(::available,
-        { question -> confirm("إرسال الطلب إلى عقل Eagle", question + heardNote() + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") },
+        { question ->
+            confirm("إرسال الطلب إلى عقل Eagle",
+                question + heardNote() + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط " +
+                    "دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") },
         ::runCore,
         { answer -> confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
             answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") })
