@@ -2,44 +2,44 @@
   "coverage": {
     ":app": {
       "BRANCH": [
-        13357,
-        23045
+        13735,
+        23542
       ],
       "LINE": [
-        13969,
-        20691
+        14378,
+        21201
       ]
     }
   },
   "detekt": {
-    "detekt.ComplexCondition": 89,
-    "detekt.CyclomaticComplexMethod": 155,
+    "detekt.ComplexCondition": 90,
+    "detekt.CyclomaticComplexMethod": 161,
     "detekt.DestructuringDeclarationWithTooManyEntries": 3,
     "detekt.EmptyElseBlock": 14,
     "detekt.EmptyFunctionBlock": 16,
     "detekt.ExceptionRaisedInUnexpectedLocation": 1,
     "detekt.ExplicitItLambdaParameter": 2,
     "detekt.ForEachOnRange": 1,
-    "detekt.FunctionNaming": 53,
+    "detekt.FunctionNaming": 54,
     "detekt.FunctionOnlyReturningConstant": 2,
     "detekt.ImplicitDefaultLocale": 2,
     "detekt.InstanceOfCheckForException": 14,
     "detekt.LargeClass": 1,
     "detekt.LongMethod": 30,
-    "detekt.LongParameterList": 58,
-    "detekt.LoopWithTooManyJumpStatements": 32,
-    "detekt.MagicNumber": 1147,
+    "detekt.LongParameterList": 60,
+    "detekt.LoopWithTooManyJumpStatements": 33,
+    "detekt.MagicNumber": 1177,
     "detekt.MatchingDeclarationName": 9,
-    "detekt.MaxLineLength": 3737,
+    "detekt.MaxLineLength": 3833,
     "detekt.MayBeConst": 3,
-    "detekt.NestedBlockDepth": 33,
+    "detekt.NestedBlockDepth": 34,
     "detekt.RethrowCaughtException": 1,
-    "detekt.ReturnCount": 206,
+    "detekt.ReturnCount": 212,
     "detekt.SpreadOperator": 11,
     "detekt.SwallowedException": 16,
     "detekt.ThrowingExceptionFromFinally": 1,
     "detekt.ThrowingExceptionsWithoutMessageOrCause": 2,
-    "detekt.ThrowsCount": 19,
+    "detekt.ThrowsCount": 23,
     "detekt.TooGenericExceptionCaught": 56,
     "detekt.TooManyFunctions": 40,
     "detekt.UnusedParameter": 9,
@@ -48,12 +48,12 @@
     "detekt.UseCheckOrError": 8,
     "detekt.UseRequire": 1,
     "detekt.VariableNaming": 6,
-    "detekt.WildcardImport": 292
+    "detekt.WildcardImport": 310
   },
   "evidence_sha256": {
-    "app/build/reports/detekt/detekt.xml": "ace63c36e9dbb15d32956b6fe07cf0e5f9d397845ea6f08526af6acd222529d1",
-    "app/build/reports/kover/reportDebug.xml": "7d793635c29bfae307d0def971f2e50ae310d3aee23deff28ca78a9181458c52"
+    "app/build/reports/detekt/detekt.xml": "f12c46ec85f8ca2f0d175fa2f69515c967b3b4976c735c2c296ffae33db8d62f",
+    "app/build/reports/kover/reportDebug.xml": "9e224730e7ef9876cbc064428cf54cd3a6ed56a3b75cbde1cbf42f9eb935cd2f"
   },
-  "measured_sha": "503c5e292d8e3868ca21f05e9cd2d8a93f79cd0c",
+  "measured_sha": "ccd2abb9b22672ebe96279cb608b98bfe05a1447",
   "source_sha": "fc9f8786558e992f42368983c20d414a69e7bd2c"
 }
