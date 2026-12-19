@@ -54,13 +54,13 @@ class FactScaleDeviceTest {
         assertEquals(total.toLong(), table.count())
         assertEquals("ok", port.query("PRAGMA integrity_check", emptyArray())[0][0])
 
-        val store = FactStore(File(dir, "facts.json"), RowFactBackend(FlaggedDone(table)) { emptyList() })
+        val store = FactStore(File(dir, "facts.json"), RowFactBackend(FlaggedDone(table), legacy = { emptyList() }))
         timed("count") { assertEquals(total.toLong(), store.count()) }
         timed("profile") { assertTrue(store.profile().isNotEmpty()) }
         timed("get by id") { assertEquals("fact 777 about topic777 word1 item777", store.get("id-777")!!.text) }
         val added = timed("add one fact") { store.add("owns a quasar telescope", FactStore.Kind.FACT) }!!
         timed("add the same words again (found, not added)") { assertEquals(added.id, store.add("Owns a quasar telescope", FactStore.Kind.FACT)!!.id) }
-        val backend = RowFactBackend(FlaggedDone(table)) { emptyList() }
+        val backend = RowFactBackend(FlaggedDone(table), legacy = { emptyList() })
         timed("step: slotted") { backend.matching(FactIndex.SLOTTED, "") }
         timed("step: same subject (empty slot)") { backend.matching(FactIndex.SLOT, "") }
         timed("step: doubts of one fact") { backend.matching(FactIndex.DOUBTS, "id-1") }
@@ -109,11 +109,11 @@ class FactScaleDeviceTest {
         val dir = fresh("factbackup")
         val table = SqlFactTable(FactDatabase.openPort(dir, key))
         fill(table, count)
-        val source = FactStore(File(dir, "facts.json"), RowFactBackend(FlaggedDone(table)) { emptyList() })
+        val source = FactStore(File(dir, "facts.json"), RowFactBackend(FlaggedDone(table), legacy = { emptyList() }))
         val backup = timed("backup (toJson) of $count facts") { source.toJson() }
         assertEquals(count, backup.length())
         val target = fresh("factrestore")
-        val other = FactStore(File(target, "facts.json"), RowFactBackend(SqlFactTable(FactDatabase.openPort(target, key))) { emptyList() })
+        val other = FactStore(File(target, "facts.json"), RowFactBackend(SqlFactTable(FactDatabase.openPort(target, key)), legacy = { emptyList() }))
         assertEquals(count, timed("restore (mergeFrom)") { other.mergeFrom(backup) })
         assertEquals(count.toLong(), other.count())
         assertEquals(0, timed("restore again (nothing new)") { other.mergeFrom(backup) })
