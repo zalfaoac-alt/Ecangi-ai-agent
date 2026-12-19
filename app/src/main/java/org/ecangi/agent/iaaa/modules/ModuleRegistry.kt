@@ -194,6 +194,8 @@ class ModuleRegistry(
                 it.enableByDefault(org.ecangi.agent.iaaa.execution.ExecutionModule.ID)
                 it.register(org.ecangi.agent.iaaa.composio.ComposioModule(context))
                 it.register(org.ecangi.agent.iaaa.mcp.McpModule(context))
+                it.register(org.ecangi.agent.iaaa.council.CouncilModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.council.CouncilModule.ID)
                 it.enableByDefault(org.ecangi.agent.iaaa.mcp.McpModule.ID)
             }.also { it.enableByDefault(org.ecangi.agent.iaaa.composio.ComposioModule.ID) }
         }

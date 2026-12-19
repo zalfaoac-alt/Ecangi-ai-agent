@@ -30,7 +30,7 @@ class RunPolicy(prompt: String) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return
         if (name in ActionPolicy.UNTRUSTED_TOOLS || name in setOf("composio_search", "composio_connect",
-            "composio_execute", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover")) untrusted = true
+            "composio_execute", "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover")) untrusted = true
         if (name in org.ecangi.agent.iaaa.governance.ApprovalPolicy.OUTSIDE_CONTENT_TOOLS) outside = true
         if (name in ActionPolicy.PRIVATE_TOOLS) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output); searchApproved = false }   // new private material: ask again
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)

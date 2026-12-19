@@ -43,7 +43,7 @@ object ApprovalPolicy {
      */
     val OUTSIDE_CONTENT_TOOLS = setOf(
         "web_search", "read_web_page", "read_document", "read_saved_file", "youtube_video", "read_notifications", "composio_search", "composio_connect", "composio_execute",
-        "mcp_tools", "mcp_read", "mcp_act", "mcp_discover", "gmail_list", "gmail_open", "gmail_thread"
+        "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover", "gmail_list", "gmail_open", "gmail_thread"
     )
 
     /** null = not classified here: the tool keeps its declared permission (reads, native approvals). */

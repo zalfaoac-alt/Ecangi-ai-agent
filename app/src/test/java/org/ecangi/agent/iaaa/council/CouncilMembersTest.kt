@@ -1,0 +1,58 @@
+package org.ecangi.agent.iaaa.council
+
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.DeepSeekKeyMissing
+import org.ecangi.agent.iaaa.GeminiFallbackProvider
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelTurn
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.IOException
+
+class CouncilMembersTest {
+    @Test fun theQuestionTravelsAloneWithNoMemoryOrTools() {
+        var seen: JSONArray? = null; var tools: JSONArray? = null; var choice = ""
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools2: JSONArray, toolChoice: String): ModelTurn {
+                seen = messages; tools = tools2; choice = toolChoice; return ModelTurn("answer")
+            }
+        }
+        assertEquals("answer", runBlocking { CouncilMember.deepSeek(provider).ask("why?") })
+        assertEquals(2, seen!!.length()); assertEquals("why?", seen!!.getJSONObject(1).getString("content"))
+        assertEquals(0, tools!!.length()); assertEquals("none", choice)
+    }
+
+    @Test fun deepSeekSpeaksForItselfNotThroughTheGeminiBackup() {
+        var geminiAsked = false
+        val primary = object : LLMProvider { override suspend fun complete(m: JSONArray, t: JSONArray, c: String): ModelTurn = throw IOException("HTTP 500") }
+        val wrapped = GeminiFallbackProvider(primary, { geminiAsked = true; "{}" }, { true })
+        val a = runBlocking { CouncilMember.answer(CouncilMember.deepSeek(wrapped), "q?") }
+        assertFalse(a.ok); assertEquals("HTTP_500", a.error); assertFalse(geminiAsked)
+    }
+
+    @Test fun geminiRequestCarriesOnlyTheQuestion() {
+        val body = JSONObject(CouncilMember.geminiBody("hello"))
+        assertEquals("hello", body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text"))
+        assertEquals(1, body.getJSONArray("contents").length())
+    }
+
+    @Test fun failuresBecomeCodesThatCarryNoMessage() {
+        assertEquals("NO_KEY", CouncilMember.codeOf(DeepSeekKeyMissing()))
+        assertEquals("HTTP_429", CouncilMember.codeOf(IOException("HTTP 429 sk-secret")))
+        assertEquals("NETWORK", CouncilMember.codeOf(IOException("reset")))
+        assertEquals("FAILED", CouncilMember.codeOf(IllegalStateException("private text")))
+        assertEquals("BUDGET", CouncilMember.codeOf(org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached("deepseek", "x")))
+    }
+
+    @Test fun anEmptyAnswerIsAFailureNotAnAnswer() {
+        val a = runBlocking { CouncilMember.answer(CouncilMember("X") { "  " }, "q") }
+        assertEquals("EMPTY", a.error); assertNull(a.text)
+    }
+
+    @Test fun cancellationIsNeverSwallowed() {
+        try { runBlocking { CouncilMember.answer(CouncilMember("X") { throw kotlinx.coroutines.CancellationException("c") }, "q") }; fail() }
+        catch (_: kotlinx.coroutines.CancellationException) { }
+    }
+}

@@ -33,6 +33,7 @@ internal fun approvalTitle(tool: String): String = when (tool) {
     org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "الموافقة على إرسال الصور إلى Gemini؟ / Approve sharing photos with Gemini?"
     org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL -> "هل توافق على إرسال الصفحات الممسوحة؟ / Send scanned pages for OCR?"
     "create_document" -> "الموافقة على إنشاء المستند؟"
+    "council_ask" -> "الموافقة على سؤال أكثر من نموذج؟ / Approve asking several models?"
     "mcp_act" -> "الموافقة على استعمال أداة خارجية؟ / Approve this external tool call?"
     "mcp_add_server" -> "الموافقة على إضافة خادم أدوات؟ / Approve adding this tool server?"
     else -> "Approve saving a file?"
@@ -48,6 +49,8 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
         "Opening it could send information to that site. Address:"
     org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL -> "ستُرسل الصفحات الممسوحة من هذا الملف للتحليل. اسم الملف وعدد صفحاته: / Scanned pages of this file will be sent for OCR. File name and total pages:"
     "create_document" -> "رح ينحفظ هذا المحتوى كمستند على تلفونك:"
+    "council_ask" -> "سيُرسَل هذا السؤال وحده إلى أكثر من شركة، وقد يكلّف. لا تُرسَل ذاكرتك ولا محادثتك. / " +
+        "Only this question goes to more than one company, and it may cost. Your memory and chat are not sent:"
     "mcp_act" -> "سيُرسَل هذا الطلب إلى خادم خارجي، وقد يغيّر شيئًا هناك أو يكلّف. راجع الخادم والأداة والمدخلات. / " +
         "This request goes to an outside server and may change something there or cost money. Check the server, tool and input:"
     "mcp_add_server" -> "ستُضاف هذه الوجهة إلى قائمة الخوادم، ولن يعمل منها شيء دون موافقتك. / " +
