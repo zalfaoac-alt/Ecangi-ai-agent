@@ -96,7 +96,7 @@ object FactDatabase {
         val flag = File(dir, FLAG)
         val table = DeviceKey.get()?.let { key -> runCatching { open(dir, key) }.getOrNull() }
         return when {
-            table != null -> RowFactBackend(FlaggedFactTable(table, flag), legacy)
+            table != null -> RowFactBackend(FlaggedFactTable(table, flag), legacy) { DeviceKey.get() != null }
             flag.exists() -> UnavailableFactBackend("the facts database cannot be opened now; nothing was changed")
             else -> null
         }

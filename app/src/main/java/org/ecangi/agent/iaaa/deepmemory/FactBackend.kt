@@ -126,12 +126,18 @@ interface FactTable {
  * Row-per-fact backend. The first time, the facts of the old file are imported in ONE atomic step together with the
  * "migrated" mark; the old file is left untouched (nothing is deleted), so an interrupted import simply starts over.
  */
-class RowFactBackend(private val table: FactTable, private val legacy: () -> List<FactStore.Fact>) : FactBackend {
+class RowFactBackend(
+    private val table: FactTable,
+    private val legacy: () -> List<FactStore.Fact>,
+    private val keyPresent: () -> Boolean = { true },
+) : FactBackend {
     @Volatile override var damaged: String? = null
         private set
 
     /** Runs [step] on the table after the one-time import; an unreadable table is reported, never emptied. */
     private fun <T> rows(step: () -> T): T = try {
+        // An open database never outlives its key: once the device key is gone nothing is read or written.
+        if (!keyPresent()) throw SecureJson.Damaged("the memory key is not available")
         if (!table.migrated()) table.write(legacy().map(FactRow::of), emptyList(), markMigrated = true)
         step().also { damaged = null }
     } catch (e: SecureJson.Damaged) {

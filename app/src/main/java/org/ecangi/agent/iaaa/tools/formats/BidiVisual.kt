@@ -28,7 +28,25 @@ internal object BidiVisual {
     fun line(words: List<String>): String {
         val rtl = words.count(::isRtl)
         val ltr = words.size - rtl
-        return (if (rtl > 0 && rtl >= ltr) logical(words) else words).joinToString(" ")
+        return when {
+            rtl == 0 -> words
+            rtl >= ltr -> logical(words)
+            else -> rightToLeftGroupsRead(words)
+        }.joinToString(" ")
+    }
+
+    /** In a left-to-right line, a group of neighbouring Arabic words still reads from its right end. */
+    private fun rightToLeftGroupsRead(words: List<String>): List<String> {
+        val out = ArrayList<String>(words.size)
+        var i = 0
+        while (i < words.size) {
+            if (!isRtl(words[i])) { out += words[i++]; continue }
+            var j = i
+            while (j < words.size && isRtl(words[j])) j++
+            out += words.subList(i, j).asReversed()
+            i = j
+        }
+        return out
     }
 
     private fun logical(visual: List<String>): List<String> {

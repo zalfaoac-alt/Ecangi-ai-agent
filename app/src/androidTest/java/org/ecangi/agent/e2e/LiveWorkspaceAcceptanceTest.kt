@@ -167,13 +167,10 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
         output.writeText(previous)
         startSave(output)
         compose.onNodeWithText("Approve").performClick()
-        // The write is refused and the native verdict is FAILED (a refused write is a known failure, not an unknown one);
-        // an unknown outcome would be labelled unverified. Either honest label is acceptable; success never is.
+        // A refused write is a known failure: the only acceptable label is FAILED, never unverified and never success.
         val failed = context.getString(R.string.live_workspace_failed)
-        val unverified = context.getString(R.string.live_workspace_unverified)
-        compose.waitUntil(45_000) {
-            listOf(failed, unverified).any { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
-        }
+        compose.waitUntil(45_000) { compose.onAllNodesWithText(failed).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(context.getString(R.string.live_workspace_unverified)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.live_workspace_verified)).assertDoesNotExist()
         assertEquals(previous, output.readText())
     }
