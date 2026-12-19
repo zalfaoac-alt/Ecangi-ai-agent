@@ -24,8 +24,14 @@ object ImprovementProposals {
     const val WINDOW_MS = 14L * 24 * 60 * 60 * 1000
     const val MIN_REPEATS = 3
 
-    fun from(events: List<FailureLog.Event>, now: Long = System.currentTimeMillis()): List<Proposal> {
-        val recent = events.filter { now - it.time <= WINDOW_MS }
+    /**
+     * Until 11 Dec 2026 the source checker also measured instructions and clock questions, so weak-source events
+     * logged before this moment describe a faulty metric, not weak answers. They never form a proposal.
+     */
+    const val SOURCE_METRIC_FIXED_AT = 1_797_033_600_000L // 2026-12-12 00:00 UTC
+
+    fun from(events: List<FailureLog.Event>, now: Long = System.currentTimeMillis(), metricFixedAt: Long = SOURCE_METRIC_FIXED_AT): List<Proposal> {
+        val recent = events.filter { now - it.time <= WINDOW_MS && (it.kind != FailureLog.Kind.LOW_VERIFICATION || it.time >= metricFixedAt) }
         return recent.groupBy { it.kind to it.key }.filter { it.value.size >= MIN_REPEATS }
             .map { (group, list) -> proposal(group.first, group.second, list) }
             .sortedByDescending { it.count }

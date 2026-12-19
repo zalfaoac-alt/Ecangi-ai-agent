@@ -55,11 +55,13 @@ fun CleanChatScreen() {
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
-    var currentSessionId by remember(context) { mutableStateOf(
+    // Saved across a restart of the screen (Android may kill the app while Eagle works in another one): the same chat
+    // and the unsent draft come back instead of whatever session happens to be first on disk.
+    var currentSessionId by rememberSaveable { mutableStateOf(
         ChatHistoryManager.startupSession(initialSessions)?.id ?: UUID.randomUUID().toString()) }
     var messages by remember(context) { mutableStateOf(
-        ChatHistoryManager.startupSession(initialSessions)?.messages ?: emptyList<ChatMessage>()) }
-    var input by remember { mutableStateOf("") }
+        initialSessions.firstOrNull { it.id == currentSessionId && !it.trashed }?.messages ?: emptyList<ChatMessage>()) }
+    var input by rememberSaveable { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<String?>(null) }; var newlyAttached by remember { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
     var busy by remember { mutableStateOf(false) }

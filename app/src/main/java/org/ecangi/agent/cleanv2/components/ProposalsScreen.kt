@@ -17,16 +17,33 @@ import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals.Status
 import java.io.File
 
 /** Pure text of one proposal card, tested on the JVM. */
-internal fun proposalCardText(p: ImprovementProposals.Proposal, status: Status): String = buildString {
+internal fun proposalCardText(p: ImprovementProposals.Proposal, status: Status, arabic: Boolean? = null): String =
+    if (arabic == true) arabicCardText(p, status) else englishCardText(p, status, bilingual = arabic == null)
+
+private fun arabicCardText(p: ImprovementProposals.Proposal, status: Status): String = buildString {
+    val card = ProposalArabic.of(p)
+    appendLine(card.problem)
+    if (p.evidence.isNotEmpty()) appendLine("أمثلة: " + p.evidence.joinToString(" | "))
+    appendLine("المقترح: " + card.suggestion)
+    appendLine("الخطورة: " + card.risk)
+    append("الحالة: " + when (status) {
+        Status.NEW -> "جديد"
+        Status.APPROVED -> "موافق عليه"
+        Status.LATER -> "لاحقاً"
+        Status.REJECTED -> "مرفوض"
+    })
+}
+
+private fun englishCardText(p: ImprovementProposals.Proposal, status: Status, bilingual: Boolean): String = buildString {
     appendLine(p.problem)
     if (p.evidence.isNotEmpty()) appendLine("Examples: " + p.evidence.joinToString(" | "))
     appendLine("Suggested: " + p.suggestion)
     appendLine("Risk: " + p.risk)
     append("Status: " + when (status) {
-        Status.NEW -> "new / جديد"
-        Status.APPROVED -> "approved / موافق عليه"
-        Status.LATER -> "later / لاحقاً"
-        Status.REJECTED -> "rejected / مرفوض"
+        Status.NEW -> if (bilingual) "new / جديد" else "new"
+        Status.APPROVED -> if (bilingual) "approved / موافق عليه" else "approved"
+        Status.LATER -> if (bilingual) "later / لاحقاً" else "later"
+        Status.REJECTED -> if (bilingual) "rejected / مرفوض" else "rejected"
     })
 }
 
@@ -39,6 +56,8 @@ internal fun emptyProposalsText(): String =
 fun ProposalsScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val clipboard = LocalClipboardManager.current
+    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
+    fun say(ar: String, en: String) = if (arabic) ar else en
     val decisions = remember(context) { ImprovementProposals.Decisions(File(context.filesDir, "improvement_decisions.json")) }
     var version by remember { mutableStateOf(0) }
     val rows = remember(version) {
@@ -48,30 +67,30 @@ fun ProposalsScreen(onDismiss: () -> Unit) {
         runCatching { decisions.set(p.id, status) }
         if (status == Status.APPROVED) {
             clipboard.setText(AnnotatedString(ImprovementProposals.workOrder(p)))
-            Toast.makeText(context, "نُسخ أمر العمل / Work order copied", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, say("نُسخ أمر العمل", "Work order copied"), Toast.LENGTH_SHORT).show()
         }
         version++
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("اقتراحات التحسين / Improvements") },
+        title = { Text(say("اقتراحات التحسين", "Improvements")) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                if (rows.isEmpty()) Text(emptyProposalsText())
+                if (rows.isEmpty()) Text(say("لا اقتراحات حالياً: تظهر هنا حين يتكرر الخطأ نفسه 3 مرات خلال أسبوعين.", "No proposals yet: they appear when the same failure repeats 3 times in two weeks."))
                 rows.forEach { (p, status) ->
-                    Text(p.title, style = MaterialTheme.typography.titleSmall)
-                    Text(proposalCardText(p, status), style = MaterialTheme.typography.bodySmall)
-                    Row {
-                        TextButton(onClick = { decide(p, Status.APPROVED) }) {
-                            Text(if (status == Status.APPROVED) "نسخ / Copy" else "موافق / Approve")
+                    Text(if (arabic) ProposalArabic.of(p).title else p.title, style = MaterialTheme.typography.titleSmall)
+                    Text(proposalCardText(p, status, arabic), style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { decide(p, Status.APPROVED) }, modifier = Modifier.weight(1f)) {
+                            Text(if (status == Status.APPROVED) say("نسخ", "Copy") else say("موافق", "Approve"), maxLines = 1)
                         }
-                        TextButton(onClick = { decide(p, Status.LATER) }) { Text("لاحقاً / Later") }
-                        TextButton(onClick = { decide(p, Status.REJECTED) }) { Text("رفض / Reject") }
+                        TextButton(onClick = { decide(p, Status.LATER) }, modifier = Modifier.weight(1f)) { Text(say("لاحقاً", "Later"), maxLines = 1) }
+                        TextButton(onClick = { decide(p, Status.REJECTED) }, modifier = Modifier.weight(1f)) { Text(say("رفض", "Reject"), maxLines = 1) }
                     }
                     HorizontalDivider()
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق / Close") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(say("إغلاق", "Close")) } }
     )
 }
