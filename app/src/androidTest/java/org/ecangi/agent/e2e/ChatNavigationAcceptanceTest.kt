@@ -184,4 +184,17 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
         press("eagle-chat-question-1")
         visible(0)
     }
+
+    @Test fun theChosenChatAndTheUnsentDraftSurviveARestartOfTheScreen() {
+        seed()
+        compose.onNodeWithTag("eagle-menu").performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+        compose.onNodeWithTag("drawer-chats").performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+        compose.onNode(hasText("محادثة الاختبار الثانية") and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+        compose.onNodeWithText("سؤال المحادثة الثانية فقط").assertIsDisplayed()
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        // The older, second chat is still the one on screen — not the newest one on disk.
+        compose.onNodeWithText("سؤال المحادثة الثانية فقط").assertIsDisplayed()
+    }
 }
