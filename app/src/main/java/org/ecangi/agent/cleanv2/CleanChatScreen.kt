@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -55,11 +56,12 @@ fun CleanChatScreen() {
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
-    // Chat id and unsent draft survive a screen restart; an unknown id falls back to the startup chat.
-    var currentSessionId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
-    val startup = remember(context) { ChatHistoryManager.resumeSession(initialSessions, currentSessionId)?.also { currentSessionId = it.id } }
+    var currentSessionId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var temporaryId by rememberSaveable { mutableStateOf<String?>(null) }
+    val startup = remember(context) { ChatHistoryManager.resumeSession(initialSessions, currentSessionId, temporaryId)
+        ?.also { currentSessionId = it.id } }
     var messages by remember(context) { mutableStateOf(startup?.messages ?: emptyList<ChatMessage>()) }
-    var input by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var input by rememberSaveable { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<String?>(null) }; var newlyAttached by remember { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
     var busy by remember { mutableStateOf(false) }
@@ -87,7 +89,6 @@ fun CleanChatScreen() {
     val ttsManager = remember(context) { TtsManager(context) }
     val outputMuted by ttsManager.outputMuted.collectAsState()
     DisposableEffect(ttsManager) { onDispose { stopController.stopAll(); TemporaryChat.clear(context); ttsManager.shutdown() } }
-    var temporaryId by remember { mutableStateOf<String?>(null) }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
         stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()

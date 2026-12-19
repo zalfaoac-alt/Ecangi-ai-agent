@@ -170,16 +170,18 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 20 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin()
+        if (requestCode == 20 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin(askAgain = false)
         else if (requestCode == 20) status.text = "إذن الميكروفون مطلوب."
         else if (requestCode == 21 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) begin()
         else if (requestCode == 21) status.text = "إذن الإشعارات مطلوب لاستمرار الجلسة خارج الشاشة."
     }
 
-    private fun begin() {
+    private fun begin(askAgain: Boolean = true) {
         if (app == null || active || starting || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 21); return
+            if (askAgain) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 21)
+            else status.text = "إذن الإشعارات مطلوب لاستمرار الجلسة خارج الشاشة."
+            return
         }
         if (!LiveVoiceService.canNotify(this)) { status.text = "فعّل إشعارات Eagle لإبقاء الصوت آمناً خارج الشاشة."; return }
         if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {

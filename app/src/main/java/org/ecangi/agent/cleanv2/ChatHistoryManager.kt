@@ -28,9 +28,10 @@ object ChatHistoryManager {
 
     internal fun startupSession(sessions: List<ChatSession>): ChatSession? = sessions.firstOrNull { !it.trashed }
 
-    /** The chat the screen was showing before a restart if it is still saved, otherwise the normal startup chat. */
-    internal fun resumeSession(sessions: List<ChatSession>, savedId: String): ChatSession? =
-        sessions.firstOrNull { it.id == savedId && !it.trashed } ?: startupSession(sessions)
+    /** The chat shown before a restart if still saved, else the startup chat; a temporary chat stays blank and unsaved. */
+    internal fun resumeSession(sessions: List<ChatSession>, savedId: String, temporaryId: String? = null): ChatSession? =
+        if (savedId == temporaryId) null
+        else sessions.firstOrNull { it.id == savedId && !it.trashed } ?: startupSession(sessions)
 
     internal fun titleFor(messages: List<ChatMessage>): String {
         val first = messages.firstOrNull { it.role == "user" }?.content?.trim().orEmpty()

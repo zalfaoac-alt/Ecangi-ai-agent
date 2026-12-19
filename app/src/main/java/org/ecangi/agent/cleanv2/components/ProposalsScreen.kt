@@ -64,8 +64,9 @@ fun ProposalsScreen(onDismiss: () -> Unit) {
         decisions.visible(ImprovementProposals.from(FailureLog(File(context.filesDir, "improvement_log.json")).all()))
     }
     fun decide(p: ImprovementProposals.Proposal, status: Status) {
-        runCatching { decisions.set(p.id, status) }
-        if (status == Status.APPROVED) {
+        val saved = runCatching { decisions.set(p.id, status) }.isSuccess
+        if (!saved) Toast.makeText(context, say("تعذّر حفظ القرار", "Could not save the decision"), Toast.LENGTH_SHORT).show()
+        else if (status == Status.APPROVED) {
             clipboard.setText(AnnotatedString(ImprovementProposals.workOrder(p)))
             Toast.makeText(context, say("نُسخ أمر العمل", "Work order copied"), Toast.LENGTH_SHORT).show()
         }

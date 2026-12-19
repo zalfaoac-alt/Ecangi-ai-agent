@@ -134,5 +134,7 @@ class ChatHistoryManagerTest {
         assertEquals("a", ChatHistoryManager.resumeSession(listOf(a, b), "never-saved")?.id)
         assertEquals("a", ChatHistoryManager.resumeSession(listOf(a, b.copy(trashed = true)), "b")?.id)
         assertNull(ChatHistoryManager.resumeSession(emptyList(), "x"))
+        // A restored temporary chat never turns into a saved one, so its draft cannot reach the history.
+        assertNull(ChatHistoryManager.resumeSession(listOf(a, b), "tmp", temporaryId = "tmp"))
     }
 }
