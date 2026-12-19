@@ -38,6 +38,9 @@ object ActionGate {
         "composio_search" to Category.OWNER_CONNECTOR, "composio_connect" to Category.OWNER_CONNECTOR, "composio_execute" to Category.OWNER_CONNECTOR,
         // Gmail task tools run through composio_execute: same class (owner's phone, Dec 12 2026: unclassified, so
         // refused).
+        // Remote MCP tools: owner's request only, never unattended; each call is further narrowed by its colour (McpTrust).
+        "mcp_servers" to Category.OWNER_CONNECTOR, "mcp_tools" to Category.OWNER_CONNECTOR, "mcp_read" to Category.OWNER_CONNECTOR,
+        "mcp_act" to Category.OWNER_CONNECTOR, "mcp_discover" to Category.OWNER_CONNECTOR, "mcp_add_server" to Category.OWNER_CONNECTOR,
         "gmail_list" to Category.OWNER_CONNECTOR, "gmail_open" to Category.OWNER_CONNECTOR, "gmail_thread" to Category.OWNER_CONNECTOR,
         "youtube_video" to Category.READ, "list_schedules" to Category.READ,
         "read_calendar" to Category.PRIVATE_READ, "find_contact" to Category.PRIVATE_READ, "read_notifications" to Category.PRIVATE_READ,

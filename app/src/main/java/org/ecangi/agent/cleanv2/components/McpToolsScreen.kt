@@ -1,0 +1,86 @@
+package org.ecangi.agent.cleanv2.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.mcp.*
+import java.io.File
+
+/** The owner's list of remote tool servers. Only here can automatic reading be allowed; the model cannot do it. */
+@Composable
+internal fun McpToolsScreen(onDismiss: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
+    fun copy(ar: String, en: String) = if (arabic) ar else en
+    val store = remember(context) { McpStore(File(context.noBackupFilesDir, "mcp_servers.json")) }
+    val hub = remember(store) { McpHub(store, { McpClient(it.id, it.url) }) }
+    val scope = rememberCoroutineScope()
+    var servers by remember { mutableStateOf(emptyList<McpServer>()) }
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    fun reload() { scope.launch { servers = withContext(Dispatchers.IO) { store.all() } } }
+    fun run(work: () -> McpHub.Outcome) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) { work() }
+            message = if (outcome.ok) "" else McpLabels.error(outcome.code, arabic).orEmpty()
+            busy = false
+            reload()
+        }
+    }
+    LaunchedEffect(Unit) { reload() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(copy("أدوات من خوادم أخرى", "Tools from other servers")) },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()).testTag("mcp-screen")) {
+                Text(copy("لا يعمل شيء تلقائيًا حتى تسمح أنت. الأخضر فقط يُقرأ دون سؤال.",
+                    "Nothing runs on its own until you allow it. Only green tools read without asking."))
+                servers.forEach { s ->
+                    val colors = s.tools.groupingBy { hub.assess(s, it).color }.eachCount()
+                    Spacer(Modifier.height(10.dp))
+                    Text(s.name, style = MaterialTheme.typography.titleSmall)
+                    Text(McpLabels.summary(colors[McpColor.GREEN] ?: 0, colors[McpColor.YELLOW] ?: 0, colors[McpColor.RED] ?: 0, arabic))
+                    McpLabels.error(s.lastError, arabic)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(copy("القراءة التلقائية", "Automatic reading"), Modifier.weight(1f))
+                        Switch(checked = s.ownerAutoRead, onCheckedChange = { on ->
+                            scope.launch { withContext(Dispatchers.IO) { store.update(s.id) { it.copy(ownerAutoRead = on) } }; reload() }
+                        })
+                    }
+                    Row {
+                        TextButton(enabled = !busy, onClick = { run { hub.refresh(s.id).let { r -> if (r.ok) hub.runFixtures(s.id) else r } } }) {
+                            Text(copy("فحص", "Check")) }
+                        TextButton(enabled = !busy, onClick = { scope.launch { withContext(Dispatchers.IO) { store.remove(s.id) }; reload() } }) {
+                            Text(copy("إزالة", "Remove")) }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(name, { name = it }, label = { Text(copy("الاسم", "Name")) }, singleLine = true)
+                OutlinedTextField(url, { url = it }, label = { Text("https://…") }, singleLine = true)
+                if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
+                TextButton(enabled = !busy && url.isNotBlank(), onClick = {
+                    val n = name; val u = url.trim()
+                    run {
+                        val added = hub.add(n, u, McpSource.OWNER, McpCost.UNKNOWN)
+                        if (added.ok) { name = ""; url = ""; hub.refresh(added.text) } else added
+                    }
+                }) { Text(copy("إضافة خادم", "Add server")) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(copy("إغلاق", "Close")) } }
+    )
+}

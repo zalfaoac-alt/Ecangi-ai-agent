@@ -33,6 +33,8 @@ internal fun approvalTitle(tool: String): String = when (tool) {
     org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "الموافقة على إرسال الصور إلى Gemini؟ / Approve sharing photos with Gemini?"
     org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL -> "هل توافق على إرسال الصفحات الممسوحة؟ / Send scanned pages for OCR?"
     "create_document" -> "الموافقة على إنشاء المستند؟"
+    "mcp_act" -> "الموافقة على استعمال أداة خارجية؟ / Approve this external tool call?"
+    "mcp_add_server" -> "الموافقة على إضافة خادم أدوات؟ / Approve adding this tool server?"
     else -> "Approve saving a file?"
 }
 
@@ -46,6 +48,10 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
         "Opening it could send information to that site. Address:"
     org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL -> "ستُرسل الصفحات الممسوحة من هذا الملف للتحليل. اسم الملف وعدد صفحاته: / Scanned pages of this file will be sent for OCR. File name and total pages:"
     "create_document" -> "رح ينحفظ هذا المحتوى كمستند على تلفونك:"
+    "mcp_act" -> "سيُرسَل هذا الطلب إلى خادم خارجي، وقد يغيّر شيئًا هناك أو يكلّف. راجع الخادم والأداة والمدخلات. / " +
+        "This request goes to an outside server and may change something there or cost money. Check the server, tool and input:"
+    "mcp_add_server" -> "ستُضاف هذه الوجهة إلى قائمة الخوادم، ولن يعمل منها شيء دون موافقتك. / " +
+        "This address will be added to the server list; nothing from it runs without your approval:"
     org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "ستُرسَل الصور المذكورة والسؤال إلى Google للتحليل. اختر الرفض إذا لم توافق. / The listed photos and question will be sent to Google for analysis."
     else -> "This text will be saved as a file:"
 }
@@ -129,10 +135,12 @@ fun ChatSettingsDialog(
     var geminiPresent by remember { mutableStateOf(runCatching { geminiStore.read().isNotBlank() }.getOrDefault(false)) }
     var showModules by remember { mutableStateOf(false) }
     var showProposals by remember { mutableStateOf(false) }
+    var showMcp by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
     if (showMemory) { DeepMemoryScreen(onDismiss = { showMemory = false }); return }
     if (showModules) { ModulesScreen(onDismiss = { showModules = false }); return }
     if (showProposals) { ProposalsScreen(onDismiss = { showProposals = false }); return }
+    if (showMcp) { McpToolsScreen(onDismiss = { showMcp = false }); return }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(copy("مفاتيح الخدمات", "API keys")) },
@@ -179,6 +187,7 @@ fun ChatSettingsDialog(
                     TextButton(onClick = { showModules = true }) { Text(copy("الوحدات", "الوحدات / Modules")) }
                     TextButton(onClick = { showMemory = true }) { Text(copy("الذاكرة", "الذاكرة / Memory")) }
                 }
+                TextButton(onClick = { showMcp = true }) { Text(copy("🧰 الأدوات الخارجية", "🧰 External tools")) }
                 // Own row: a third button in the row above was pushed off narrow screens (owner could not find it).
                 var showHealth by remember { mutableStateOf(false) }
                 TextButton(onClick = { showHealth = true }) { Text(copy("🩺 صحة إيجل", "🩺 صحة إيجل / Health")) }

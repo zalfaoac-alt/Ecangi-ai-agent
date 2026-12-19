@@ -1,0 +1,52 @@
+package org.ecangi.agent.iaaa.mcp
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+
+/** One tool a server offers. Everything here is the server's CLAIM: untrusted until Eagle has tested it. */
+internal data class McpToolDescriptor(
+    val serverId: String,
+    val name: String,
+    val description: String,
+    val inputSchema: JSONObject,
+    /** MCP annotations as claimed; null = the server said nothing (the protocol's defaults are the worst case). */
+    val readOnlyHint: Boolean?,
+    val destructiveHint: Boolean?
+) {
+    val key: String get() = "$serverId/$name"
+
+    /** Changes when the tool's contract changes: name, input schema or the effect claims. */
+    val contractHash: String get() = sha256(canonical(JSONObject().put("name", name).put("schema", inputSchema)
+        .put("readOnly", readOnlyHint ?: JSONObject.NULL).put("destructive", destructiveHint ?: JSONObject.NULL)))
+
+    /** Descriptions are hashed on their own: they steer the model, so a silent edit is also drift. */
+    val descriptionHash: String get() = sha256(description)
+
+    companion object {
+        fun parse(serverId: String, json: JSONObject): McpToolDescriptor? {
+            val name = json.optString("name")
+            if (!NAME.matches(name)) return null
+            val annotations = json.optJSONObject("annotations")
+            return McpToolDescriptor(serverId, name, json.optString("description").take(2_000),
+                json.optJSONObject("inputSchema") ?: JSONObject().put("type", "object"),
+                annotations?.takeIf { it.has("readOnlyHint") }?.optBoolean("readOnlyHint"),
+                annotations?.takeIf { it.has("destructiveHint") }?.optBoolean("destructiveHint"))
+        }
+
+        private val NAME = Regex("[A-Za-z0-9_.-]{1,64}")
+
+        /** Stable text for any JSON value: object keys sorted, array order kept. */
+        fun canonical(value: Any?): String = when (value) {
+            is JSONObject -> value.keys().asSequence().sorted().joinToString(",", "{", "}") {
+                "\"${it}\":" + canonical(value.opt(it)) }
+            is JSONArray -> (0 until value.length()).joinToString(",", "[", "]") { canonical(value.opt(it)) }
+            is String -> JSONObject.quote(value)
+            JSONObject.NULL, null -> "null"
+            else -> value.toString()
+        }
+
+        fun sha256(text: String): String = MessageDigest.getInstance("SHA-256")
+            .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
+    }
+}
