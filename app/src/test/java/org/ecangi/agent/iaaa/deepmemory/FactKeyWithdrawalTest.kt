@@ -3,7 +3,7 @@ package org.ecangi.agent.iaaa.deepmemory
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -20,10 +20,7 @@ class FactKeyWithdrawalTest {
         store.add("lives in Beirut", FactStore.Kind.PROFILE, status = FactStore.Status.CONFIRMED)
         val written = table.writes
         key = false
-        try {
-            store.add("likes tea", FactStore.Kind.FACT)
-            fail("a write without the key must fail")
-        } catch (e: SecureJson.Damaged) { assertTrue(e.message!!.contains("key")) }
+        assertNull("a write without the key must not be reported as stored", store.add("likes tea", FactStore.Kind.FACT))
         assertEquals(written, table.writes)
         assertTrue(!backend.healthy())
         key = true
