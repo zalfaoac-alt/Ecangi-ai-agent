@@ -170,7 +170,8 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 20 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin(askAgain = false)
+        val micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (requestCode == 20 && micGranted) begin(askAgain = false)
         else if (requestCode == 20) status.text = "إذن الميكروفون مطلوب."
         else if (requestCode == 21 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) begin()
         else if (requestCode == 21) status.text = "إذن الإشعارات مطلوب لاستمرار الجلسة خارج الشاشة."

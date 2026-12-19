@@ -7,6 +7,7 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AudioEffect
 import android.os.Build
 import android.os.SystemClock
 import androidx.annotation.RequiresPermission
@@ -122,7 +123,10 @@ internal class LivePcmAudio private constructor(
                 track = playback
                 check(playback.state == AudioTrack.STATE_INITIALIZED) { "PLAYBACK_INIT_FAILED" }
                 echo = runCatching { if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(recorder.audioSessionId) else null }.getOrNull()
-                runCatching { echo?.enabled = true }
+                // Present is not the same as working: the canceller counts only if switching it on really succeeded.
+                val working = echo?.let { e ->
+                    runCatching { e.setEnabled(true) == AudioEffect.SUCCESS && e.enabled }.getOrDefault(false) }
+                if (working != true) { runCatching { echo?.release() }; echo = null }
                 return LivePcmAudio(recorder, playback, echo, route)
             } catch (e: Exception) {
                 runCatching { echo?.release() }; runCatching { recorder.release() }; runCatching { track?.release() }

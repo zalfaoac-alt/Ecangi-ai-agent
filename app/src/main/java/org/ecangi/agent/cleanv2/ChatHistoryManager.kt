@@ -28,8 +28,9 @@ object ChatHistoryManager {
 
     internal fun startupSession(sessions: List<ChatSession>): ChatSession? = sessions.firstOrNull { !it.trashed }
 
-    /** The chat shown before a restart if still saved, else the startup chat; a temporary chat stays blank and unsaved. */
-    internal fun resumeSession(sessions: List<ChatSession>, savedId: String, temporaryId: String? = null): ChatSession? =
+    /** The chat shown before a restart if still saved, else the startup chat; a temporary one stays blank. */
+    internal fun resumeSession(sessions: List<ChatSession>, savedId: String,
+        temporaryId: String? = null): ChatSession? =
         if (savedId == temporaryId) null
         else sessions.firstOrNull { it.id == savedId && !it.trashed } ?: startupSession(sessions)
 
@@ -206,7 +207,8 @@ object ChatHistoryManager {
     /** false = not written (history unreadable right now); update() reports it, never a silent success. */
     private fun saveLocked(context: Context, sessions: List<ChatSession>): Boolean {
         // History unreadable right now (key unavailable): chatting goes on, but nothing is written over the file.
-        if (unreadable) { loadLocked(context); if (unreadable) return false }
+        // Never re-read here: the caller merged against what it read, and a later successful read would be overwritten.
+        if (unreadable) return false
         val store = AtomicFile(File(context.filesDir, FILE_NAME))
         // No key right now: nothing is written (never plain text); the chats stay on screen and are saved next time.
         val payload = try { org.ecangi.agent.iaaa.deepmemory.SecureJson.encode(serialize(sessions)) }

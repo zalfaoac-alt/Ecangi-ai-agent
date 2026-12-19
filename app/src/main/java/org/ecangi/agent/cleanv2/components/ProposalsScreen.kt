@@ -34,7 +34,8 @@ private fun arabicCardText(p: ImprovementProposals.Proposal, status: Status): St
     })
 }
 
-private fun englishCardText(p: ImprovementProposals.Proposal, status: Status, bilingual: Boolean): String = buildString {
+private fun englishCardText(p: ImprovementProposals.Proposal, status: Status,
+    bilingual: Boolean): String = buildString {
     appendLine(p.problem)
     if (p.evidence.isNotEmpty()) appendLine("Examples: " + p.evidence.joinToString(" | "))
     appendLine("Suggested: " + p.suggestion)
@@ -65,7 +66,8 @@ fun ProposalsScreen(onDismiss: () -> Unit) {
     }
     fun decide(p: ImprovementProposals.Proposal, status: Status) {
         val saved = runCatching { decisions.set(p.id, status) }.isSuccess
-        if (!saved) Toast.makeText(context, say("تعذّر حفظ القرار", "Could not save the decision"), Toast.LENGTH_SHORT).show()
+        if (!saved) Toast.makeText(context, say("تعذّر حفظ القرار", "Could not save the " +
+            "decision"), Toast.LENGTH_SHORT).show()
         else if (status == Status.APPROVED) {
             clipboard.setText(AnnotatedString(ImprovementProposals.workOrder(p)))
             Toast.makeText(context, say("نُسخ أمر العمل", "Work order copied"), Toast.LENGTH_SHORT).show()
@@ -77,16 +79,21 @@ fun ProposalsScreen(onDismiss: () -> Unit) {
         title = { Text(say("اقتراحات التحسين", "Improvements")) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                if (rows.isEmpty()) Text(say("لا اقتراحات حالياً: تظهر هنا حين يتكرر الخطأ نفسه 3 مرات خلال أسبوعين.", "No proposals yet: they appear when the same failure repeats 3 times in two weeks."))
+                if (rows.isEmpty()) Text(say("لا اقتراحات حالياً: تظهر هنا حين يتكرر الخطأ نفسه 3 مرات خلال " +
+                    "أسبوعين.", "No proposals yet: they appear when the same failure repeats 3 times in two weeks."))
                 rows.forEach { (p, status) ->
-                    Text(if (arabic) ProposalArabic.of(p).title else p.title, style = MaterialTheme.typography.titleSmall)
+                    Text(if (arabic) ProposalArabic.of(p).title else p.title,
+                        style = MaterialTheme.typography.titleSmall)
                     Text(proposalCardText(p, status, arabic), style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(onClick = { decide(p, Status.APPROVED) }, modifier = Modifier.weight(1f)) {
-                            Text(if (status == Status.APPROVED) say("نسخ", "Copy") else say("موافق", "Approve"), maxLines = 1)
+                            Text(if (status == Status.APPROVED) say("نسخ", "Copy") else say("موافق", "Approve"),
+                                maxLines = 1)
                         }
-                        TextButton(onClick = { decide(p, Status.LATER) }, modifier = Modifier.weight(1f)) { Text(say("لاحقاً", "Later"), maxLines = 1) }
-                        TextButton(onClick = { decide(p, Status.REJECTED) }, modifier = Modifier.weight(1f)) { Text(say("رفض", "Reject"), maxLines = 1) }
+                        TextButton(onClick = { decide(p, Status.LATER) },
+                            modifier = Modifier.weight(1f)) { Text(say("لاحقاً", "Later"), maxLines = 1) }
+                        TextButton(onClick = { decide(p, Status.REJECTED) },
+                            modifier = Modifier.weight(1f)) { Text(say("رفض", "Reject"), maxLines = 1) }
                     }
                     HorizontalDivider()
                 }

@@ -30,8 +30,10 @@ object ImprovementProposals {
      */
     const val SOURCE_METRIC_FIXED_AT = 1_797_033_600_000L // 2026-12-12 00:00 UTC
 
-    fun from(events: List<FailureLog.Event>, now: Long = System.currentTimeMillis(), metricFixedAt: Long = SOURCE_METRIC_FIXED_AT): List<Proposal> {
-        val recent = events.filter { now - it.time <= WINDOW_MS && (it.kind != FailureLog.Kind.LOW_VERIFICATION || it.time >= metricFixedAt) }
+    fun from(events: List<FailureLog.Event>, now: Long = System.currentTimeMillis(),
+        metricFixedAt: Long = SOURCE_METRIC_FIXED_AT): List<Proposal> {
+        val recent = events.filter { now - it.time <= WINDOW_MS
+            && (it.kind != FailureLog.Kind.LOW_VERIFICATION || it.time >= metricFixedAt) }
         return recent.groupBy { it.kind to it.key }.filter { it.value.size >= MIN_REPEATS }
             .map { (group, list) -> proposal(group.first, group.second, list) }
             .sortedByDescending { it.count }
