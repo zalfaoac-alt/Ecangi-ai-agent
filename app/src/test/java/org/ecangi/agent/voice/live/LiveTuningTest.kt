@@ -4,6 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LiveTuningTest {
+    @Test fun configuredServerSilenceExceedsTheReportedThreeSecondPause() {
+        assertTrue(LiveTuning.SILENCE_DURATION_MS > 3000)
+    }
     @Test fun aPauseInsideASentenceDoesNotEndTheTurnAndOwnerSpeechInterrupts() {
         assertTrue(LiveTuning.SILENCE_DURATION_MS >= 1200)
         assertTrue(LiveTuning.PREFIX_PADDING_MS in 20..50)

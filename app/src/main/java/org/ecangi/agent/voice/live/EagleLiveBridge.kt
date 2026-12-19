@@ -104,7 +104,7 @@ internal class LiveEagleOwnerUi(
     private val language: VoiceSettings.Language,
     private val confirm: suspend (String, String, String) -> Boolean,
     private val heard: () -> String = { "" },
-    private val heardThisTurn: () -> Boolean = { false }
+    private val authorizeRequest: suspend (String, suspend () -> Boolean) -> Boolean = { _, confirm -> confirm() }
 ) {
     private fun heardNote(): String =
         heard().trim().let { if (it.isEmpty()) "" else "\n\nما سمعه Eagle من كلامك:\n" + it }
@@ -112,19 +112,20 @@ internal class LiveEagleOwnerUi(
     private fun available() = parent.isActive && sessionActive() && !ScreenPolicy.stopped.get()
     private val bridge = EagleLiveBridge(::available,
         // The owner's own voice was just transcribed: his request needs no second approval. Risky steps still ask by tier.
-        { question -> heardThisTurn() || confirm("إرسال الطلب إلى عقل Eagle", question + heardNote() + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") },
+        { question -> authorizeRequest(question) { confirm("إرسال الطلب إلى عقل Eagle", question + heardNote() + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") } },
         ::runCore,
         { answer -> confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
             answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") })
 
     /** Runs in the transport's tool worker: cancelling this one request cancels its work, not the whole session. */
     suspend fun handle(call: FunctionCallPart): FunctionResponsePart {
-        fun failed(status: String) = FunctionResponsePart(call.name,
-            JsonObject(mapOf("status" to JsonPrimitive(status))), call.id)
+        fun failed(status: String, spoken: String = "") = LiveToolPump.failure(call, status, spoken)
         if (!available()) return failed("OWNER_UNAVAILABLE")
         return try {
             withContext(Dispatchers.IO) { withTimeout(120_000) { bridge.handle(call) } }
-        } catch (_: TimeoutCancellationException) { failed("TIMEOUT") }
+        } catch (_: TimeoutCancellationException) {
+            failed("TIMEOUT", "انتهت مهلة الطلب ولم تتأكد النتيجة. تحقّق قبل إعادة المحاولة.")
+        }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { failed("CORE_UNAVAILABLE") }
     }
@@ -162,7 +163,8 @@ internal class LiveEagleOwnerUi(
             val safeStatus = if (audit.detect(result.toolResults)) null else LiveOpenStatus.from(result.toolResults)
             android.util.Log.i("EagleLive", if (safeStatus != null) "OPEN_STATUS_READY" else "CORE_RESULT_REQUIRES_SHARE_CONSENT")
             EagleLiveBridge.Result(voice.written, voice.spoken, safeStatus,
-                publicOnly = VoiceSharePolicy.publicOnly(result.toolResults.map { it.name }))
+                publicOnly = VoiceSharePolicy.publicOnly(
+                    result.toolResults.map { it.name }, personalContextAttached = true))
         } finally { watcher.cancelAndJoin() }
     }
 }

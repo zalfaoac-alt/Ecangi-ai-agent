@@ -19,7 +19,8 @@ internal class LivePcmAudio private constructor(
     private val echo: AcousticEchoCanceler?,
     private val route: LiveAudioRoute? = null
 ) {
-    val output = LivePlaybackQueue()
+    // 80 ms of returned 24 kHz mono PCM16 before playout; separate from AudioTrack capacity.
+    val output = LivePlaybackQueue(primingBytes = 80 * 48)
     /** With echo cancellation the microphone stays open while Eagle speaks, so the owner can interrupt. */
     val echoCancelled: Boolean get() = echo != null
     suspend fun capture(canSend: () -> Boolean, onSilenced: (Boolean) -> Unit, send: suspend (ByteArray) -> Unit) {
@@ -78,6 +79,7 @@ internal class LivePcmAudio private constructor(
                     val now = SystemClock.elapsedRealtime()
                     if (h != lastHead) { lastHead = h; lastProgress = now }
                     if (played >= written) {
+                        output.rebuffer(epoch)
                         if (emptySince < 0) emptySince = now
                         if (now - emptySince >= 120) output.drained(epoch)
                         lastProgress = now
@@ -122,7 +124,14 @@ internal class LivePcmAudio private constructor(
                 track = playback
                 check(playback.state == AudioTrack.STATE_INITIALIZED) { "PLAYBACK_INIT_FAILED" }
                 echo = runCatching { if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(recorder.audioSessionId) else null }.getOrNull()
-                runCatching { echo?.enabled = true }
+                // Creation alone does not establish that echo cancellation is enabled.
+                val echoActive = runCatching {
+                    echo?.let { it.enabled = true; it.enabled } == true
+                }.getOrDefault(false)
+                if (!echoActive) {
+                    runCatching { echo?.release() }
+                    echo = null
+                }
                 return LivePcmAudio(recorder, playback, echo, route)
             } catch (e: Exception) {
                 runCatching { echo?.release() }; runCatching { recorder.release() }; runCatching { track?.release() }

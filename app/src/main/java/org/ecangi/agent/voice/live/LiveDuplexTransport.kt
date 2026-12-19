@@ -63,7 +63,11 @@ internal class LiveDuplexTransport(
                             else message.content?.parts?.filterIsInstance<InlineDataPart>()
                                 ?.filter { it.mimeType.startsWith("audio/pcm") }
                                 ?.forEach { audio.output.offer(it.inlineData) }
-                            if (message.turnComplete) { authority.nextTurn(); readiness.turnComplete() }
+                            if (message.turnComplete) {
+                                audio.output.finishTurn()
+                                authority.nextTurn()
+                                readiness.turnComplete()
+                            }
                         }
                         is LiveServerToolCall -> pump.submit(message.functionCalls)
                         is LiveServerToolCallCancellation -> pump.cancel(message.functionIds)

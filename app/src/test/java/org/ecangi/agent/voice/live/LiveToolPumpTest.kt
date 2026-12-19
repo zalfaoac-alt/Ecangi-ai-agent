@@ -53,4 +53,18 @@ class LiveToolPumpTest {
         assertEquals(listOf("CORE_UNAVAILABLE","INVALID_CORE_RESPONSE","ANSWER"), sent.map { (it.response["status"] as JsonPrimitive).content })
         pump.close(); job.cancelAndJoin()
     }
+    @Test fun localCancellationReturnsOneCorrelatedResultAndNextCallCompletes() = runTest {
+        val sent = mutableListOf<FunctionResponsePart>()
+        val pump = LiveToolPump({ c ->
+            if (c.id == "local") throw CancellationException("fixture")
+            response(c)
+        }, { sent += it })
+        val worker = launch { pump.run() }
+        try {
+            pump.submit(listOf(call("local"), call("next"))); runCurrent()
+            assertEquals(listOf("local", "next"), sent.map { it.id })
+            assertEquals("CORE_CANCELLED", (sent.first().response["status"] as JsonPrimitive).content)
+            assertTrue((sent.first().response["answer"] as JsonPrimitive).content.isNotBlank())
+        } finally { pump.close(); worker.cancelAndJoin() }
+    }
 }

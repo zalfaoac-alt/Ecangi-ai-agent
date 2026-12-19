@@ -30,8 +30,18 @@ internal class LiveVoiceAuthority {
         // Overflow must never turn a partial transcript into an authorized command.
         state.value = Proof(old.epoch, if (merged.length <= 4000) merged else "", now)
     }
-    /** True when the owner's own voice was transcribed during this turn: a tool call came from something he actually said. */
-    fun heardThisTurn(now: Long): Boolean = state.value.let { !it.used && it.time >= 0 && now - it.time in 0..30_000 }
+    suspend fun authorize(question: String, clock: () -> Long, confirm: suspend () -> Boolean): Boolean {
+        val initial = state.value
+        if (initial.used || normalize(question).isBlank()) return false
+        if (claim(question, clock, initial.epoch)) return state.value.epoch == initial.epoch
+        if (state.value.let { it.epoch != initial.epoch || it.used }) return false
+        if (!confirm()) return false
+        return synchronized(this) {
+            val current = state.value
+            if (current.epoch != initial.epoch || current.used) false
+            else { state.value = current.copy(used = true); true }
+        }
+    }
 
     @Synchronized fun nextTurn() {
         state.value = Proof(state.value.epoch + 1, "", -1)
@@ -40,10 +50,11 @@ internal class LiveVoiceAuthority {
         !proof.used && proof.time >= 0 && now - proof.time in 0..12000 &&
             wanted.isNotBlank() && normalize(proof.text) == wanted
 
-    suspend fun claim(question: String, clock: () -> Long): Boolean {
+    suspend fun claim(question: String, clock: () -> Long): Boolean = claim(question, clock, state.value.epoch)
+
+    private suspend fun claim(question: String, clock: () -> Long, epoch: Long): Boolean {
         val wanted = normalize(question)
         if (wanted.isBlank()) return false
-        val epoch = state.value.epoch
         return withTimeoutOrNull(2200L) {
             val observed = state.first { it.epoch != epoch || matches(it, wanted, clock()) }
             if (observed.epoch != epoch) return@withTimeoutOrNull false

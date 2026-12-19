@@ -18,4 +18,8 @@ class VoiceSharePolicyTest {
         assertFalse(VoiceSharePolicy.publicOnly(listOf("photos_describe")))
         assertFalse(VoiceSharePolicy.publicOnly(listOf("read_notifications")))
     }
+    @Test fun aToollessResponseCanStillContainPrivateContext() {
+        assertFalse(VoiceSharePolicy.publicOnly(emptyList(), personalContextAttached = true))
+        assertFalse(VoiceSharePolicy.publicOnly(listOf("web_search"), personalContextAttached = true))
+    }
 }

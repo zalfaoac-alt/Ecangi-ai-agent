@@ -19,6 +19,7 @@ internal class LiveToolPump(
     private val lock = Any()
     private val cancelled = mutableSetOf<String>()
     private val running = mutableMapOf<String, Job>()
+    private var closed = false
     val busy get() = count.get() > 0
 
     fun submit(calls: List<FunctionCallPart>) {
@@ -36,7 +37,7 @@ internal class LiveToolPump(
             ids.forEach { running[it]?.cancel() }
         }
     }
-    private fun cancelled(id: String?): Boolean = synchronized(lock) { id != null && id in cancelled }
+    private fun cancelled(id: String?): Boolean = synchronized(lock) { closed || (id != null && id in cancelled) }
 
     suspend fun run() {
         for (batch in batches) {
@@ -63,7 +64,9 @@ internal class LiveToolPump(
                             }
                         } catch (e: CancellationException) {
                             currentCoroutineContext().ensureActive()
-                            // Only the specifically cancelled tool stops; the receiver and next turn survive.
+                            // A local cancellation is not a cancellation from Gemini.
+                            if (!cancelled(call.id)) results += failure(call, "CORE_CANCELLED",
+                                "توقّف الطلب قبل تأكيد النتيجة. تحقّق مما حدث قبل إعادة المحاولة.")
                         } finally { synchronized(lock) { call.id?.let { running.remove(it) } } }
                     }
                 }
@@ -73,10 +76,14 @@ internal class LiveToolPump(
         }
     }
 
-    fun close() { batches.cancel(); synchronized(lock) { running.values.forEach { it.cancel() } } }
+    fun close() = synchronized(lock) {
+        closed = true
+        batches.cancel()
+        running.values.toList().forEach { it.cancel() }
+    }
 
     companion object {
-        fun failure(call: FunctionCallPart, status: String) = FunctionResponsePart(
-            call.name, JsonObject(mapOf("status" to JsonPrimitive(status), "answer" to JsonPrimitive(""))), call.id)
+        fun failure(call: FunctionCallPart, status: String, answer: String = "") = FunctionResponsePart(
+            call.name, JsonObject(mapOf("status" to JsonPrimitive(status), "answer" to JsonPrimitive(answer))), call.id)
     }
 }

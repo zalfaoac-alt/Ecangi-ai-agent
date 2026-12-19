@@ -31,4 +31,18 @@ class LivePlaybackQueueTest {
         val q = LivePlaybackQueue(4)
         q.offer(byteArrayOf(1,2,3,4)); q.offer(byteArrayOf(5,6))
     }
+    @Test fun shortTurnPlaysOnlyAfterPrimingOrServerCompletion() {
+        val q = LivePlaybackQueue(primingBytes = 8)
+        val short = byteArrayOf(1, 2, 3, 4)
+        q.offer(short)
+        assertNull(q.poll())
+        q.finishTurn()
+        assertArrayEquals(short, q.poll()!!.data)
+        q.drained(q.generation)
+        q.offer(short)
+        assertNull(q.poll())
+        q.offer(short)
+        assertArrayEquals(short, q.poll()!!.data)
+        assertArrayEquals(short, q.poll()!!.data)
+    }
 }

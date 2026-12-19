@@ -9,7 +9,8 @@ internal object LiveTuning {
     const val START_SENSITIVITY_LOW = true
     const val END_SENSITIVITY_LOW = true
     const val PREFIX_PADDING_MS = 40
-    const val SILENCE_DURATION_MS = 2500
+    // Preserve the reported 3 s mid-sentence pause. This is acoustic, not semantic endpointing.
+    const val SILENCE_DURATION_MS = 3500
     const val INTERRUPTIONS = true
 
     fun describe() = "silence=${SILENCE_DURATION_MS}ms prefix=${PREFIX_PADDING_MS}ms interrupt=$INTERRUPTIONS"

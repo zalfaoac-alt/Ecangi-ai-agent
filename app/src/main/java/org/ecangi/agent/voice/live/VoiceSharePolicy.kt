@@ -11,5 +11,5 @@ internal object VoiceSharePolicy {
     )
 
     /** [toolNames] are the tools the request used; a plain question that used none is public. */
-    fun publicOnly(toolNames: List<String>): Boolean = toolNames.all { it in PUBLIC_TOOLS }
+    fun publicOnly(toolNames: List<String>, personalContextAttached: Boolean = false): Boolean = !personalContextAttached && toolNames.all { it in PUBLIC_TOOLS }
 }
