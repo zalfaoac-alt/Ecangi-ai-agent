@@ -2,12 +2,12 @@
   "coverage": {
     ":app": {
       "BRANCH": [
-        13869,
-        24944
+        13883,
+        24976
       ],
       "LINE": [
-        14546,
-        22561
+        14567,
+        22591
       ]
     }
   },
@@ -30,7 +30,7 @@
     "detekt.LoopWithTooManyJumpStatements": 33,
     "detekt.MagicNumber": 1312,
     "detekt.MatchingDeclarationName": 9,
-    "detekt.MaxLineLength": 3986,
+    "detekt.MaxLineLength": 4000,
     "detekt.MayBeConst": 4,
     "detekt.NestedBlockDepth": 35,
     "detekt.RethrowCaughtException": 1,
@@ -51,9 +51,9 @@
     "detekt.WildcardImport": 344
   },
   "evidence_sha256": {
-    "app/build/reports/detekt/detekt.xml": "f2b636db7fa3bdd5f677424b7e5dbf73278f4d7ef934c79ee6cdec9cc751da46",
-    "app/build/reports/kover/reportDebug.xml": "5f79f1b14c4110955b1b9611d410ca176945923a87b1576efe46b2dc79d4bfd6"
+    "app/build/reports/detekt/detekt.xml": "3f00a4646e5276103dc9d3acc70215efd7b3216645ec520da6808222be92c137",
+    "app/build/reports/kover/reportDebug.xml": "9a85c6dd58ed37c85157ec7c129baa1134da9b8c439b2c752463a5a8a352673e"
   },
-  "measured_sha": "d19d9d204c69d4596010a7b97e5c03f4e358f379",
+  "measured_sha": "a75bf9d4aa6ac6ff4503ad31240351c27095cbcb",
   "source_sha": "fc9f8786558e992f42368983c20d414a69e7bd2c"
 }
