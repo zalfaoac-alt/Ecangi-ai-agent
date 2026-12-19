@@ -25,16 +25,8 @@ class SecurityAcceptanceTest {
     @Test fun negatedActivationCommands() {
         ScreenPolicy.stopAll()
         listOf("لا تشغّل الخدمة", "لا تفعّل الخدمة", "don't enable the service", "ما بدي فعّل الخدمة").forEach {
-            assertNull(it, EnableService.reply(it, voice = false))
+            assertNull(it, EnableService.reply(it))
         }
-        assertTrue(ScreenPolicy.stopped.get())
-    }
-
-    @Test fun unauthorizedVoiceCommands() {
-        ScreenPolicy.stopAll()
-        assertNull(EnableService.reply("إيه", voice = true, now = 10))                     // a yes with nothing pending
-        assertEquals(EnableService.ASK, EnableService.reply("فعّل الخدمة", voice = true, now = 20))
-        assertNull(EnableService.reply("إيه", voice = true, now = 20 + EnableService.CONFIRM_MS + 1))  // stale yes
         assertTrue(ScreenPolicy.stopped.get())
     }
 

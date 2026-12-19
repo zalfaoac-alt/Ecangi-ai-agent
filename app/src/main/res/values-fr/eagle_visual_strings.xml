@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="eagle_visual_title">Votre espace de travail</string>
-    <string name="eagle_visual_listening">Je vous écoute…</string>
-    <string name="eagle_visual_voice_active">Conversation vocale active</string>
-    <string name="eagle_visual_idle">Touchez le micro pour parler</string>
+    <string name="eagle_visual_idle">Écrivez à Eagle ou choisissez une suggestion</string>
     <string name="eagle_action_photos">Photos</string>
     <string name="eagle_action_search">Recherche</string>
     <string name="eagle_action_jobs">Offres d’emploi</string>
@@ -11,8 +9,6 @@
     <string name="eagle_draft_search">Recherche :\u0020</string>
     <string name="eagle_draft_jobs">Recherche des offres d’emploi à\u0020</string>
     <string name="eagle_draft_quiz">Crée un quiz sur\u0020</string>
-    <string name="eagle_visual_start_voice">Démarrer la conversation vocale</string>
-    <string name="eagle_visual_end_voice">Terminer la conversation vocale</string>
     <string name="eagle_home_task_progress">Étapes vérifiées : %1$d sur %2$d</string>
     <string name="eagle_home_task_unverified">Terminée · vérification incomplète</string>
     <string name="eagle_home_task_verified">Terminée · vérifiée</string>

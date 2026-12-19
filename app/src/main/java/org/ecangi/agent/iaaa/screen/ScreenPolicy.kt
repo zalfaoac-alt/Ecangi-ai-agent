@@ -56,7 +56,7 @@ object ScreenPolicy {
     @Synchronized fun stopAll(byOwner: Boolean = false) {
         stopped.set(true)
         if (byOwner) { ownerStopped = true; keep(true) }
-        EnableService.cancelPending(); listeners.forEach { runCatching { it(true) } }
+        listeners.forEach { runCatching { it(true) } }
     }
 
     /** A failed durable resume leaves the service stopped; only an owner's decision may lift his Stop. */

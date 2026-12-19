@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="eagle_visual_title">Your workspace</string>
-    <string name="eagle_visual_listening">I’m listening…</string>
-    <string name="eagle_visual_voice_active">Voice conversation is on</string>
-    <string name="eagle_visual_idle">Tap the microphone to speak</string>
+    <string name="eagle_visual_idle">Write to Eagle or pick a suggestion</string>
     <string name="eagle_action_photos">Photos</string>
     <string name="eagle_action_search">Search</string>
     <string name="eagle_action_jobs">Jobs</string>
@@ -11,8 +9,6 @@
     <string name="eagle_draft_search">Search for\u0020</string>
     <string name="eagle_draft_jobs">Find job openings in\u0020</string>
     <string name="eagle_draft_quiz">Create a quiz about\u0020</string>
-    <string name="eagle_visual_start_voice">Start voice conversation</string>
-    <string name="eagle_visual_end_voice">End voice conversation</string>
     <string name="eagle_home_task_progress">Verified steps: %1$d of %2$d</string>
     <string name="eagle_home_task_unverified">Finished · verification incomplete</string>
     <string name="eagle_home_task_verified">Finished · verified</string>

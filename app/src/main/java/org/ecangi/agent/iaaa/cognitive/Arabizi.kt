@@ -3,7 +3,7 @@ package org.ecangi.agent.iaaa.cognitive
 /**
  * Arabizi: Lebanese (and other) Arabic written in Latin letters with numbers for Arabic sounds
  * ("kifak, shu 3am ta3mel? fta7li l whatsapp"). Recognised so Eagle answers the same way, and turned into
- * Arabic letters for the voice (an Arabic voice cannot read "3am" or "7abibi"). Pure, on the phone.
+ * Arabic letters (Latin letters kept). Pure, on the phone.
  */
 object Arabizi {
     /** Words that only Arabizi uses (not "law", "ma", "fi", "bas", "mesh", "ana" — they are also English or French). */
@@ -37,39 +37,5 @@ object Arabizi {
         // Enough Arabizi among his words (not one "law" or "5pm" in an English sentence).
         val share = (words.count { it in WORDS || it in WEAK || numbered(it) }).toDouble() / words.size
         return strong >= 2 && share >= 0.3 || strong >= 1 && share >= 0.5 || strong >= 1 && weak >= 1 && words.size <= 4
-    }
-
-    private val PAIRS = listOf("sh" to "ش", "ch" to "ش", "kh" to "خ", "gh" to "غ", "th" to "ث", "dh" to "ذ", "ou" to "و", "oo" to "و",
-        "ee" to "ي", "aa" to "ا", "ai" to "ي", "ay" to "ي")
-    private val ONE = mapOf('2' to "أ", '3' to "ع", '5' to "خ", '6' to "ط", '7' to "ح", '8' to "غ", '9' to "ق",
-        'b' to "ب", 't' to "ت", 'j' to "ج", 'd' to "د", 'r' to "ر", 'z' to "ز", 's' to "س", 'f' to "ف", 'q' to "ق", 'k' to "ك",
-        'l' to "ل", 'm' to "م", 'n' to "ن", 'h' to "ه", 'w' to "و", 'y' to "ي", 'g' to "ج", 'p' to "ب", 'v' to "ف", 'c' to "ك", 'x' to "كس",
-        'i' to "ي", 'o' to "و", 'u' to "و")
-
-    /** One Arabizi word in Arabic letters, close enough for a voice to say it ("kifak" → كيفك, "3am" → عم). */
-    fun word(w: String): String {
-        val s = w.lowercase()
-        if (s.isEmpty() || s.all { it.isDigit() }) return w
-        val out = StringBuilder(); var i = 0
-        while (i < s.length) {
-            val pair = if (i + 1 < s.length) PAIRS.firstOrNull { s.startsWith(it.first, i) } else null
-            if (pair != null) { out.append(pair.second); i += 2; continue }
-            val c = s[i]
-            when {
-                c == 'a' -> if (i == 0 || i == s.length - 1) out.append("ا")        // only at the ends: "ana" → انا, "kifak" → كيفك
-                c == 'e' -> if (i == s.length - 1) out.append("ي") else if (i == 0) out.append("ا")   // "bade" → بدي
-                i > 0 && c == s[i - 1] && c.isLetter() -> Unit                         // "nazzem" → نظم-like, no double letters
-                else -> ONE[c]?.let(out::append) ?: out.append(c)
-            }
-            i++
-        }
-        return out.toString()
-    }
-
-    /** A whole Arabizi text in Arabic letters for the voice; English words in it stay as they are. */
-    fun toArabic(text: String): String {
-        val all = detect(text)   // a whole Arabizi answer: every word; otherwise only the clearly Arabizi ones
-        return LATIN_WORD.replace(text) { m -> val w = m.value
-            if (all && w.any { it.isLetter() } || w.lowercase() in WORDS || numbered(w)) word(w) else w }
     }
 }

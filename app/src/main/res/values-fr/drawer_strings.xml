@@ -6,7 +6,6 @@
     <string name="drawer_files">Fichiers</string>
     <string name="drawer_background_tasks">Tâches en arrière-plan</string>
     <string name="drawer_long_tasks">Tâches longues</string>
-    <string name="drawer_voice">Réponses vocales</string>
     <string name="drawer_settings">Paramètres</string>
     <string name="drawer_files_and_photos">Fichiers et photos</string>
     <string name="drawer_service_enable">Activer le service</string>
@@ -16,5 +15,4 @@
     <string name="chat_input_hint">Écrire à Eagle…</string>
     <string name="chat_thinking">Réflexion…</string>
     <string name="chat_disclaimer">Eagle peut se tromper. Vérifiez les informations importantes.</string>
-    <string name="drawer_voice_speed">Vitesse de la voix</string>
 </resources>

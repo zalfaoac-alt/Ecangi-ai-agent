@@ -25,7 +25,7 @@ object CapabilityManifest {
             offModules.sorted().joinToString(", ") + ". If his request needs one of them, do not say you cannot: " +
             "tell him in one short line to turn it on in Eagle ⚙️ → «الوحدات / Modules» (and allow Android's permission), then ask him to repeat the request."
         lines += "App features the user operates: background research tasks that can be stopped " +
-            "and resume after the app reopens, voice input, read-aloud, chat history, file attachments."
+            "and resume after the app reopens, chat history, file attachments. Eagle has no voice or microphone: say so if asked."
         lines += "Not available yet: " + NOT_YET_AVAILABLE.joinToString("; ") + "."
         return lines.joinToString("\n")
     }

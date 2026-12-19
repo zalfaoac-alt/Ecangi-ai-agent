@@ -11,12 +11,6 @@ class ArabiziTest {
             assertFalse(t, Arabizi.detect(t))
     }
 
-    @Test fun theVoiceGetsArabicLetters() {
-        assertEquals("كيفك, شو عم تعمل?", Arabizi.toArabic("kifak, shu 3am ta3mel?"))
-        assertEquals("انا منيح و انتا?", Arabizi.toArabic("ana mni7 w enta?"))
-        assertEquals("what is 5G?", Arabizi.toArabic("what is 5G?"))           // English stays English
-    }
-
     @Test fun itIsRegisteredAsItsOwnWayOfWriting() {
         assertEquals(TurnBrief.Register.ARABIZI, TurnBrief.register("shu l a5bar lyom?"))
         assertTrue(TurnBrief.render(TurnBrief.of("kifak, shu 3am ta3mel?")).contains("Arabizi"))
@@ -27,6 +21,5 @@ class ArabiziTest {
                 "law", "bas", "fi", "eza you can", "ma mère et ma soeur", "Your meeting is at 5pm.", "the law says law is law"))
             assertFalse(t, Arabizi.detect(t))
         assertTrue(Arabizi.detect("em7i hal sowar"))
-        assertEquals("Your meeting is at 5pm.", Arabizi.toArabic("Your meeting is at 5pm."))
     }
 }
