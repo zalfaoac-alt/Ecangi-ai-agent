@@ -55,12 +55,11 @@ fun CleanChatScreen() {
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
-    // Saved across a restart of the screen (Android may kill the app while Eagle works in another one): the same chat
-    // and the unsent draft come back instead of whatever session happens to be first on disk.
-    var currentSessionId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(
-        ChatHistoryManager.startupSession(initialSessions)?.id ?: UUID.randomUUID().toString()) }
-    var messages by remember(context) { mutableStateOf(
-        initialSessions.firstOrNull { it.id == currentSessionId && !it.trashed }?.messages ?: emptyList<ChatMessage>()) }
+    // Chat id and unsent draft survive a screen restart; an unknown id falls back to the startup chat.
+    var currentSessionId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    val startup = remember(context) { (initialSessions.firstOrNull { it.id == currentSessionId && !it.trashed }
+        ?: ChatHistoryManager.startupSession(initialSessions))?.also { currentSessionId = it.id } }
+    var messages by remember(context) { mutableStateOf(startup?.messages ?: emptyList<ChatMessage>()) }
     var input by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<String?>(null) }; var newlyAttached by remember { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
