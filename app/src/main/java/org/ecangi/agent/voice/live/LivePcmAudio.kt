@@ -16,7 +16,8 @@ import kotlinx.coroutines.*
 internal class LivePcmAudio private constructor(
     private val recorder: AudioRecord,
     private val track: AudioTrack,
-    private val echo: AcousticEchoCanceler?
+    private val echo: AcousticEchoCanceler?,
+    private val route: LiveAudioRoute? = null
 ) {
     val output = LivePlaybackQueue()
     /** With echo cancellation the microphone stays open while Eagle speaks, so the owner can interrupt. */
@@ -93,23 +94,26 @@ internal class LivePcmAudio private constructor(
     fun close() {
         runCatching { recorder.stop() }; runCatching { echo?.release() }
         runCatching { recorder.release() }; runCatching { track.release() }
+        route?.restore()
     }
     companion object {
         @RequiresPermission(Manifest.permission.RECORD_AUDIO)
-        fun open(bufferMs: Int): LivePcmAudio {
+        fun open(bufferMs: Int, audioManager: android.media.AudioManager? = null): LivePcmAudio {
+            val route = audioManager?.let { LiveAudioRoute(it) }
             val inputMin = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val outputMin = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
             require(inputMin > 0 && outputMin > 0) { "PCM_UNSUPPORTED" }
-            val recorder = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
+            route?.start()
+            val recorder = runCatching { AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(16000)
                     .setChannelMask(AudioFormat.CHANNEL_IN_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                .setBufferSizeInBytes(maxOf(inputMin, 2560)).build()
+                .setBufferSizeInBytes(maxOf(inputMin, 2560)).build() }.getOrElse { route?.restore(); throw it }
             var track: AudioTrack? = null
             var echo: AcousticEchoCanceler? = null
             try {
                 check(recorder.state == AudioRecord.STATE_INITIALIZED) { "MIC_INIT_FAILED" }
                 val playback = AudioTrack.Builder()
-                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     .setAudioFormat(AudioFormat.Builder().setSampleRate(24000)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
@@ -119,9 +123,10 @@ internal class LivePcmAudio private constructor(
                 check(playback.state == AudioTrack.STATE_INITIALIZED) { "PLAYBACK_INIT_FAILED" }
                 echo = runCatching { if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(recorder.audioSessionId) else null }.getOrNull()
                 runCatching { echo?.enabled = true }
-                return LivePcmAudio(recorder, playback, echo)
+                return LivePcmAudio(recorder, playback, echo, route)
             } catch (e: Exception) {
                 runCatching { echo?.release() }; runCatching { recorder.release() }; runCatching { track?.release() }
+                route?.restore()
                 throw e
             }
         }

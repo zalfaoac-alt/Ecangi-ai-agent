@@ -30,6 +30,9 @@ internal class LiveVoiceAuthority {
         // Overflow must never turn a partial transcript into an authorized command.
         state.value = Proof(old.epoch, if (merged.length <= 4000) merged else "", now)
     }
+    /** True when the owner's own voice was transcribed during this turn: a tool call came from something he actually said. */
+    fun heardThisTurn(now: Long): Boolean = state.value.let { !it.used && it.time >= 0 && now - it.time in 0..30_000 }
+
     @Synchronized fun nextTurn() {
         state.value = Proof(state.value.epoch + 1, "", -1)
     }

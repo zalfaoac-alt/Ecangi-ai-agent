@@ -34,7 +34,7 @@ internal class EagleLiveBridge(
     private val confirmShare: suspend (Result) -> Boolean,
     private val now: () -> Long = System::currentTimeMillis
 ) {
-    data class Result(val written: String, val spoken: String, val safeActionStatus: String? = null)
+    data class Result(val written: String, val spoken: String, val safeActionStatus: String? = null, val publicOnly: Boolean = false)
     private val busy = AtomicBoolean(false)
     private val seen = mutableSetOf<String>()
     @Volatile private var running: Pair<String, Long>? = null
@@ -70,7 +70,7 @@ internal class EagleLiveBridge(
             if (!available()) return reply("CANCELLED")
             // The request dialog explicitly permits a fixed, non-private open-app status only.
             answer.safeActionStatus?.let { return reply("ANSWER", it) }
-            if (!confirmShare(answer) || !available()) return reply("SHARE_NOT_AUTHORIZED")
+            if (!answer.publicOnly && !confirmShare(answer) || !available()) return reply("SHARE_NOT_AUTHORIZED")
             last = "ANSWER"
             return reply("ANSWER", answer.spoken)
         } finally {
@@ -103,14 +103,16 @@ internal class LiveEagleOwnerUi(
     private val parent: Job,
     private val language: VoiceSettings.Language,
     private val confirm: suspend (String, String, String) -> Boolean,
-    private val heard: () -> String = { "" }
+    private val heard: () -> String = { "" },
+    private val heardThisTurn: () -> Boolean = { false }
 ) {
     private fun heardNote(): String =
         heard().trim().let { if (it.isEmpty()) "" else "\n\nما سمعه Eagle من كلامك:\n" + it }
     private val history = mutableListOf<ChatMessage>()
     private fun available() = parent.isActive && sessionActive() && !ScreenPolicy.stopped.get()
     private val bridge = EagleLiveBridge(::available,
-        { question -> confirm("إرسال الطلب إلى عقل Eagle", question + heardNote() + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") },
+        // The owner's own voice was just transcribed: his request needs no second approval. Risky steps still ask by tier.
+        { question -> heardThisTurn() || confirm("إرسال الطلب إلى عقل Eagle", question + heardNote() + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") },
         ::runCore,
         { answer -> confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
             answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") })
@@ -159,7 +161,8 @@ internal class LiveEagleOwnerUi(
             while (history.size > 10) history.removeAt(0)
             val safeStatus = if (audit.detect(result.toolResults)) null else LiveOpenStatus.from(result.toolResults)
             android.util.Log.i("EagleLive", if (safeStatus != null) "OPEN_STATUS_READY" else "CORE_RESULT_REQUIRES_SHARE_CONSENT")
-            EagleLiveBridge.Result(voice.written, voice.spoken, safeStatus)
+            EagleLiveBridge.Result(voice.written, voice.spoken, safeStatus,
+                publicOnly = VoiceSharePolicy.publicOnly(result.toolResults.map { it.name }))
         } finally { watcher.cancelAndJoin() }
     }
 }

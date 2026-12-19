@@ -99,7 +99,7 @@ class LiveVoiceService : Service() {
                 approvals.cancel()
                 VoiceAudioLease.release(this@LiveVoiceService)
                 job = null
-                mutableState.value = mutableState.value.copy(active = false, transcript = "")
+                mutableState.value = mutableState.value.copy(active = false)
                 stopSelf()
             }
         }
@@ -113,9 +113,10 @@ class LiveVoiceService : Service() {
         val started = SystemClock.elapsedRealtime()
         try {
             var heardNow = ""
+            val authority = LiveVoiceAuthority()
             val ownerUi = LiveEagleOwnerUi(applicationContext, { mutableState.value.active }, currentCoroutineContext()[Job]!!,
                 if (language == VoiceProfile.Language.MSA) VoiceSettings.Language.ARABIC else VoiceSettings.Language.LEBANESE,
-                approvals::request, { heardNow })
+                approvals::request, { heardNow }, { authority.heardThisTurn(SystemClock.elapsedRealtime()) })
             val model = FirebaseAI.getInstance(configured).liveModel(
                 modelName = "gemini-3.1-flash-live-preview", tools = EagleLiveBridge.tools(),
                 systemInstruction = content { text(VoiceProfile.instruction(language, voiceName) + "\n" + EagleLiveBridge.instruction) },
@@ -146,8 +147,8 @@ class LiveVoiceService : Service() {
                 scope.launch {
                     if (!mutableState.value.active) return@launch
                     val now = SystemClock.elapsedRealtime() - started
-                    incoming?.text?.let { if (firstInput < 0) firstInput = now; input = (input + it).takeLast(500); heardNow = input.takeLast(300) }
-                    outgoing?.text?.let { if (firstOutput < 0) firstOutput = now; output = (output + it).takeLast(500) }
+                    incoming?.text?.let { if (firstInput < 0) firstInput = now; input = (input + it).takeLast(3000); heardNow = input.takeLast(300) }
+                    outgoing?.text?.let { if (firstOutput < 0) firstOutput = now; output = (output + it).takeLast(3000) }
                     mutableState.value = mutableState.value.copy(metrics =
                         "اتصال: ${connectedMs}ms | مخزن: ${bufferMs}ms | أول وارد: ${firstInput}ms | أول صادر: ${firstOutput}ms",
                         transcript = "أنت: $input\nEagle: $output")
@@ -155,8 +156,9 @@ class LiveVoiceService : Service() {
             }
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) throw SecurityException("microphone")
             // Own transport: one receiver, a separate tool worker, the microphone with echo cancellation, independent playback.
-            val transport = LiveDuplexTransport(bufferMs, LiveVoiceAuthority(), ownerUi::handle, onTranscript,
-                { phase -> mutableState.update { it.copy(status = phase.label) } }, SystemClock::elapsedRealtime)
+            val transport = LiveDuplexTransport(bufferMs, authority, ownerUi::handle, onTranscript,
+                { phase -> mutableState.update { it.copy(status = phase.label) } }, SystemClock::elapsedRealtime,
+                getSystemService(android.media.AudioManager::class.java))
             android.util.Log.i("EagleLive", "DUPLEX_TRANSPORT_STARTED")
             transport.run(activeSession)
             android.util.Log.i("EagleLive", "AUDIO_CONVERSATION_ENDED")

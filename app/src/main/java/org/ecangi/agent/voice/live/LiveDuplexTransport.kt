@@ -20,12 +20,13 @@ internal class LiveDuplexTransport(
     private val handle: suspend (FunctionCallPart) -> FunctionResponsePart,
     private val onTranscript: (Transcription?, Transcription?) -> Unit,
     private val onStatus: (LiveReadiness.Phase) -> Unit,
-    private val clock: () -> Long
+    private val clock: () -> Long,
+    private val audioManager: android.media.AudioManager? = null
 ) {
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     suspend fun run(session: LiveSession) = withContext(Dispatchers.IO) {
         coroutineScope {
-            val audio = LivePcmAudio.open(bufferMs)
+            val audio = LivePcmAudio.open(bufferMs, audioManager)
             val writer = Mutex()
             val readiness = LiveReadiness()
             val pump = LiveToolPump(handle, { responses ->
@@ -42,9 +43,9 @@ internal class LiveDuplexTransport(
             val toolJob = launch { pump.run() }
             val playbackJob = launch { audio.play() }
             val microphoneJob = launch {
-                audio.capture({ !pump.busy }, readiness::microphoneSilenced) { pcm ->
+                audio.capture({ true }, readiness::microphoneSilenced) { pcm ->
                     writer.withLock {
-                        if (!pump.busy && (!audio.output.muted || audio.echoCancelled)) {
+                        if (!audio.output.muted || audio.echoCancelled) {
                             session.sendAudioRealtime(InlineData(pcm, "audio/pcm;rate=16000"))
                             readiness.microphoneSent(clock())
                         }

@@ -7,7 +7,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.Spinner
 import android.widget.ArrayAdapter
@@ -76,7 +75,7 @@ class MainActivity : Activity() {
         bufferPicker = picker(listOf(
             "إعداد Google الأصلي", "استقرار — 500ms", "شبكة ضعيفة — 1000ms",
             "شبكة ضعيفة جداً — 1500ms", "استقرار إضافي — 2000ms", "أقصى استقرار تجريبي — 3000ms"
-        ), 3)
+        ), 0)
         status = label("استورد ملف إعدادات Firebase.")
         configUi = LiveConfigUi(this, status, ::importRaw)
         importButton = button("اختيار google-services.json") { configUi.chooseFile(false) }
@@ -85,7 +84,13 @@ class MainActivity : Activity() {
         tokenButton = button("رمز App Check الخاص بالاختبار") { configUi.showDebugToken(app) }
         start = button("بدء المحادثة الصوتية") {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin()
-            else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 20)
+            else AlertDialog.Builder(this).setTitle("أذونات الصوت")
+                .setMessage("يحتاج Eagle إلى الميكروفون ليسمعك، وإلى الإشعارات ليبقى الصوت يعمل وأنت في تطبيق آخر. سيطلب أندرويد الإذنين الآن.")
+                .setPositiveButton("متابعة") { _, _ ->
+                    val wanted = if (android.os.Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+                    else arrayOf(Manifest.permission.RECORD_AUDIO)
+                    requestPermissions(wanted, 20)
+                }.setNegativeButton("إلغاء", null).show()
         }
         stop = button("إيقاف الميكروفون والمحادثة") { halt() }
         metrics = label("القياسات: —")
@@ -165,7 +170,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 20 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) begin()
+        if (requestCode == 20 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin()
         else if (requestCode == 20) status.text = "إذن الميكروفون مطلوب."
         else if (requestCode == 21 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) begin()
         else if (requestCode == 21) status.text = "إذن الإشعارات مطلوب لاستمرار الجلسة خارج الشاشة."
@@ -201,8 +206,6 @@ class MainActivity : Activity() {
                 // The screen always shows the true session state, including after the app was reopened.
                 status.text = s.status.ifBlank { if (s.active) "الجلسة الصوتية تعمل." else "الجلسة الصوتية متوقفة." }
                 metrics.text = s.metrics; transcript.text = s.transcript
-                if (s.active) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 refresh()
             } }
             launch { LiveVoiceService.approvals.pending.collectLatest { pending ->
@@ -211,7 +214,7 @@ class MainActivity : Activity() {
                     .setPositiveButton(pending.positive) { _, _ -> LiveVoiceService.approvals.decide(pending.id, true) }
                     .setNegativeButton("رفض") { _, _ -> LiveVoiceService.approvals.decide(pending.id, false) }
                     .setOnCancelListener { LiveVoiceService.approvals.decide(pending.id, false) }.create()
-                dialog.show(); dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                dialog.show()
                 try { awaitCancellation() } finally { dialog.dismiss() }
             } }
         }

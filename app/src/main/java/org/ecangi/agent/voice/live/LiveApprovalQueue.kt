@@ -1,6 +1,7 @@
 package org.ecangi.agent.voice.live
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicLong
@@ -24,7 +25,7 @@ internal class LiveApprovalQueue {
             current = request to deferred
             mutablePending.value = request
         }
-        return try { deferred.await() } finally {
+        return try { withTimeoutOrNull(60_000) { deferred.await() } ?: false } finally {
             synchronized(this) {
                 if (current?.first?.id == request.id) { current = null; mutablePending.value = null }
             }
