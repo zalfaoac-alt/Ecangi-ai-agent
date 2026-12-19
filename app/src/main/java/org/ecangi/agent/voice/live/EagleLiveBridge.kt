@@ -104,7 +104,7 @@ internal class LiveEagleOwnerUi(
     private val language: VoiceSettings.Language,
     private val confirm: suspend (String, String, String) -> Boolean,
     private val heard: () -> String = { "" },
-    private val heardThisTurn: () -> Boolean = { false }
+    private val heardThisTurn: (String) -> Boolean = { false }
 ) {
     private fun heardNote(): String =
         heard().trim().let { if (it.isEmpty()) "" else "\n\nما سمعه Eagle من كلامك:\n" + it }
@@ -112,7 +112,7 @@ internal class LiveEagleOwnerUi(
     private fun available() = parent.isActive && sessionActive() && !ScreenPolicy.stopped.get()
     private val bridge = EagleLiveBridge(::available,
         // The owner's own voice was just transcribed: his request needs no second approval. Risky steps still ask by tier.
-        { question -> heardThisTurn() || confirm("إرسال الطلب إلى عقل Eagle", question + heardNote() + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") },
+        { question -> heardThisTurn(question) || confirm("إرسال الطلب إلى عقل Eagle", question + heardNote() + "\n\nالموافقة تشمل إبلاغ Gemini بحالة فتح التطبيق فقط دون مشاركة بيانات الشاشة.", "تنفيذ الطلب") },
         ::runCore,
         { answer -> confirm("نتيجة Eagle — هل تسمح بإرسالها إلى Google للنطق؟",
             answer.written + "\n\nالنص المسموع:\n" + answer.spoken, "السماح بالنطق") })

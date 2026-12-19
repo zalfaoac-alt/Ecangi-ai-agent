@@ -244,4 +244,12 @@ class AuditReportTest {
             s.getJSONObject(1).put("error.type", "PROVIDER")
         }
     }
+
+    @Test fun aCommitIdWithALongDigitRunIsNotMaskedButCardNumbersStillAre() {
+        val commit = "276a3c8ac6daa2b2e2221248048255a627591070"   // contains a 13-digit run
+        val text = "App minimal-recovery-1 · commit $commit\ncard 4111 1111 1111 1111"
+        val out = AuditReport.maskKeepingCommits(text)
+        assertTrue(out.contains("commit $commit"))
+        assertFalse(out.contains("4111 1111 1111 1111"))
+    }
 }

@@ -6,7 +6,7 @@ import org.junit.Test
 
 class VoiceSharePolicyTest {
     @Test fun aPlainQuestionAndPublicToolsNeedNoShareApproval() {
-        assertTrue(VoiceSharePolicy.publicOnly(emptyList()))
+        assertFalse(VoiceSharePolicy.publicOnly(emptyList())); assertTrue(VoiceSharePolicy.publicOnly(listOf("get_time")))
         assertTrue(VoiceSharePolicy.publicOnly(listOf("web_search", "read_web_page")))
         assertTrue(VoiceSharePolicy.publicOnly(listOf("open_app", "remind_at")))
     }

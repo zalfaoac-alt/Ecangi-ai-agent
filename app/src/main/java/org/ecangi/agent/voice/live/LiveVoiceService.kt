@@ -116,7 +116,7 @@ class LiveVoiceService : Service() {
             val authority = LiveVoiceAuthority()
             val ownerUi = LiveEagleOwnerUi(applicationContext, { mutableState.value.active }, currentCoroutineContext()[Job]!!,
                 if (language == VoiceProfile.Language.MSA) VoiceSettings.Language.ARABIC else VoiceSettings.Language.LEBANESE,
-                approvals::request, { heardNow }, { authority.heardThisTurn(SystemClock.elapsedRealtime()) })
+                approvals::request, { heardNow }, { q -> authority.claimHeard(q, SystemClock.elapsedRealtime()) })
             val model = FirebaseAI.getInstance(configured).liveModel(
                 modelName = "gemini-3.1-flash-live-preview", tools = EagleLiveBridge.tools(),
                 systemInstruction = content { text(VoiceProfile.instruction(language, voiceName) + "\n" + EagleLiveBridge.instruction) },

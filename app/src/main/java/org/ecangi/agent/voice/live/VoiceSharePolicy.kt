@@ -7,9 +7,12 @@ package org.ecangi.agent.voice.live
 internal object VoiceSharePolicy {
     private val PUBLIC_TOOLS = setOf(
         "web_search", "read_web_page", "youtube_video", "navigate", "find_nearby", "open_app",
-        "set_alarm", "set_timer", "remind_at", "schedule_daily", "cancel_schedule"
+        "get_time", "arithmetic", "set_alarm", "set_timer", "remind_at", "schedule_daily", "cancel_schedule"
     )
 
-    /** [toolNames] are the tools the request used; a plain question that used none is public. */
-    fun publicOnly(toolNames: List<String>): Boolean = toolNames.all { it in PUBLIC_TOOLS }
+    /**
+     * [toolNames] are the tools the request used. A reply that used no tool is NOT public: the model always sees
+     * the owner's memory context, so only a reply backed by public tools may skip the share approval.
+     */
+    fun publicOnly(toolNames: List<String>): Boolean = toolNames.isNotEmpty() && toolNames.all { it in PUBLIC_TOOLS }
 }

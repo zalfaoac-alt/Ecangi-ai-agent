@@ -157,7 +157,17 @@ internal object AuditReport {
                 }
             }
         }
-        return Export(SecretFilter.mask(executive), SecretFilter.mask(technical))
+        return Export(maskKeepingCommits(executive), maskKeepingCommits(technical))
+    }
+
+    /** A 40-hex commit id is public build identity; the card-number filter must not mask its long digit runs. */
+    internal fun maskKeepingCommits(text: String): String {
+        val commits = Regex("\\b[0-9a-f]{40}\\b").findAll(text).map { it.value }.distinct().toList()
+        var shielded = text
+        commits.forEachIndexed { i, c -> shielded = shielded.replace(c, "\u0001COMMIT" + i + "\u0001") }
+        var masked = SecretFilter.mask(shielded)
+        commits.forEachIndexed { i, c -> masked = masked.replace("\u0001COMMIT" + i + "\u0001", c) }
+        return masked
     }
 
     internal enum class WeeklyKind {
