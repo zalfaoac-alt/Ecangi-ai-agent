@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "d910ebb49c7260653d71d74adf706072b4e479d4",
+  "reviewed_head_sha": "509a2d9260838d897787cdc4b453d2dd748f7d91",
   "date": "2026-12-19",
   "reviewer": "Claude (independent auditor for the Eagle owner)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Code-only quality fix on the voice candidate: no behaviour change. Removed the 5 Detekt findings the last three voice commits added (3 long lines, 1 wildcard import, 1 magic number) and added 6 boundary tests for LiveVoiceAuthority. Baseline NOT amended in this record; CI evidence decides whether a re-measure is needed. RAT-05 original bytes unavailable, recorded as limitation."
+  "notes": "Baseline amended UPWARD only, from CI run 50526982711 evidence: LINE ratio 13487/20972 >= 13476/20956, BRANCH 12754/22979 > 12723/22963, every Detekt rule <= previous (EmptyElseBlock 32->31), pin re-computed, source_sha unchanged. No source behaviour changed beyond new tests. RAT-05 original bytes unavailable, recorded as limitation."
 }
