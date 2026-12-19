@@ -60,25 +60,20 @@ class BackupExtrasDeviceTest {
         .put("events", JSONArray().put(JSONObject().put("time", 42L).put("kind", "TOOL_FAILURE").put("key", "web_search").put("example", "device fixture")))
         .put("decisions", JSONObject().put("device-p1", "APPROVED"))
         .put("settings", JSONArray()
-            .put(JSONObject().put("store", "eagle_voice").put("key", "recognition").put("value", "CLOUD"))
-            .put(JSONObject().put("store", "eagle_voice_output").put("key", "muted").put("value", true))
             .put(JSONObject().put("store", "eagle_approved_avatar_ui").put("key", "selected").put("value", "LEO")))
 
     @Test fun realRestoreAddsLedgersAndSettingsSealedWithTheDeviceKeyAndIsSafeToRepeat() = runBlocking<Unit> {
         assertTrue("the real Keystore key must be available on the emulator", DeviceKey.get() != null)
-        ctx.getSharedPreferences("eagle_voice", Context.MODE_PRIVATE).edit().putString("recognition", "LOCAL").commit()
+        ctx.getSharedPreferences("eagle_approved_avatar_ui", Context.MODE_PRIVATE).edit().clear().commit()
         val uri = backupFile(extras())
 
         val first = MemoryBackup.restore(ctx, uri)
-        assertTrue(first, first.contains("usage days: 1, sources: 1, improvement events: 1, decisions: 1, settings: 2"))
+        assertTrue(first, first.contains("usage days: 1, sources: 1, improvement events: 1, decisions: 1, settings: 1"))
         assertEquals(UsageLedger.Day(4, 400, 40, 90), UsageLedger(File(ctx.filesDir, "usage.json")).day(day))
         assertEquals(listOf(url), SourceLedger(ctx.filesDir).list().map { it.url })
         assertEquals(listOf("device fixture"), FailureLog(File(ctx.filesDir, "improvement_log.json")).strict().map { it.example })
         assertEquals(ImprovementProposals.Status.APPROVED,
             ImprovementProposals.Decisions(File(ctx.filesDir, "improvement_decisions.json")).all()["device-p1"])
-        assertEquals("a setting already on this phone wins", "LOCAL",
-            ctx.getSharedPreferences("eagle_voice", Context.MODE_PRIVATE).getString("recognition", null))
-        assertTrue(ctx.getSharedPreferences("eagle_voice_output", Context.MODE_PRIVATE).getBoolean("muted", false))
         assertEquals("LEO", ctx.getSharedPreferences("eagle_approved_avatar_ui", Context.MODE_PRIVATE).getString("selected", null))
         val vault = requireNotNull(org.ecangi.agent.iaaa.deepmemory.SecureJson.vault)
         assertTrue("sealed with the device key", MemoryCrypto.isSealed(vault.load("improvement_log.json")!!.body))
@@ -90,7 +85,7 @@ class BackupExtrasDeviceTest {
         val exported = BackupExtras.export(BackupExtras.Stores.forApp(ctx))
         assertTrue(exported.getJSONObject("usage").has(day.toString()))
         assertEquals(url, exported.getJSONArray("sources").getJSONObject(0).getString("url"))
-        assertEquals(3, exported.getJSONArray("settings").length())
+        assertEquals(1, exported.getJSONArray("settings").length())
     }
 
     @Test fun aMalformedExtrasSectionIsRefusedBeforeAnyStoreIsWritten() = runBlocking<Unit> {
@@ -99,6 +94,6 @@ class BackupExtrasDeviceTest {
         assertTrue("restore must refuse: $error", error != null)
         files.forEach { assertFalse("$it must not be written", File(ctx.filesDir, it).exists() ||
             org.ecangi.agent.iaaa.deepmemory.SecureJson.vault?.load(it) != null) }
-        assertFalse(ctx.getSharedPreferences("eagle_voice_output", Context.MODE_PRIVATE).contains("muted"))
+        assertFalse(ctx.getSharedPreferences("eagle_approved_avatar_ui", Context.MODE_PRIVATE).contains("selected"))
     }
 }

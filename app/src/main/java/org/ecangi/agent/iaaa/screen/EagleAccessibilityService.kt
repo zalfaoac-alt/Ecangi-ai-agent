@@ -46,17 +46,13 @@ class EagleAccessibilityService : AccessibilityService() {
         runCatching { ModuleRegistry.forApp(applicationContext).setEnabled(ScreenModule.ID, true, confirmed = true) }
         if (FloatingButtons.shown(this)) floatingButtons(true)   // owner's choice: off unless he turns them on
         activityLight = runCatching { ScreenActivityLight(this) }.getOrNull()
-        org.ecangi.agent.cleanv2.FloatingMicOwnership.overlayConnected()
     }
 
-    /** Main thread: shows or removes the floating Stop/microphone buttons (the owner's menu choice). */
+    /** Main thread: shows or removes the floating Stop button (the owner's menu choice). */
     fun floatingButtons(on: Boolean) {
-        if (on && overlay == null) { overlay = EagleOverlay(this).also { it.show() }; org.ecangi.agent.cleanv2.FloatingMicOwnership.overlayConnected() }
+        if (on && overlay == null) { overlay = EagleOverlay(this).also { it.show() } }
         else if (!on) { overlay?.remove(); overlay = null }
     }
-
-    /** Called on the main thread by the chat's dictation. */
-    fun pauseFloatingMic(paused: Boolean): Boolean = overlay?.pauseForDictation(paused) ?: false
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event?.packageName?.toString()?.let { if (it.isNotBlank()) currentPackage = it }

@@ -59,14 +59,9 @@ fun BackgroundTaskInputs(
     onSend: () -> Unit,
     onNormalStop: () -> Unit,
     onAttach: () -> Unit,
-    onVoice: () -> Unit,
     onError: (String) -> Unit,
-    auxiliaryBusy: Boolean = false,
-    listening: Boolean = false,
     attachment: String? = null,
     onRemoveAttachment: () -> Unit = {},
-    onTalk: (() -> Unit)? = null,
-    talking: Boolean = false,
     taskAccessory: @Composable () -> Unit = {},
     approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true,
     tasksRequest: Int = 0, longTasksRequest: Int = 0   // side-menu entries open these; the chat screen shows no links
@@ -121,11 +116,10 @@ fun BackgroundTaskInputs(
             if (showLongTaskEntry) LongTaskStatusButton(enabled = !approvalDialogOpen, onClick = { longTasksOpen = true })
             taskAccessory()
         }
-        ChatInputBar(input, onInputChange, conversationBusy(busy, tasks) || auxiliaryBusy,
+        ChatInputBar(input, onInputChange, conversationBusy(busy, tasks),
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
-            onAttach = onAttach, onVoice = onVoice,
-            onBackgroundTask = { create() }, listening = listening, attachment = attachment, onRemoveAttachment = onRemoveAttachment,
-            onTalk = onTalk, talking = talking)
+            onAttach = onAttach,
+            onBackgroundTask = { create() }, attachment = attachment, onRemoveAttachment = onRemoveAttachment)
     }
     if (longTasksOpen) LongTasksDialog(onClose = { longTasksOpen = false })
     if (panelOpen) BackgroundTasksPanel(tasks,
@@ -237,7 +231,7 @@ private fun StepCheckpoints(task: BackgroundTaskStore.Task) {
         }
         if (lines.isNotEmpty()) ChatMessageItem(
             ChatMessage("assistant", step.answer.orEmpty()),
-            onSpeak = {}, sourceLines = lines, showTimestamp = checkpointShowsChatTimestamp()
+            sourceLines = lines, showTimestamp = checkpointShowsChatTimestamp()
         )
         if (step.discarded > 0) Text("حُذفت ${step.discarded} جمل غير موثّقة")
         Spacer(Modifier.height(8.dp))

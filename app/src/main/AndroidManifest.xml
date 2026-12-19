@@ -3,12 +3,7 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <!-- VOICE-02 (owner-approved 2026-11-27): Eagle's voice on the speaker-phone path while he may cut in, so the
-         phone's echo canceller removes Eagle's own voice from the microphone; restored as soon as it stops. -->
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Reminders ring on time (the owner's own app, not on Play): exact alarms and re-planning after a restart. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -21,7 +16,6 @@
     <queries>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
-        <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <!-- Phone actions open the phone's own apps filled in; the owner confirms there. -->
         <intent><action android:name="android.intent.action.SET_ALARM" /></intent>
@@ -71,8 +65,6 @@
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
             </intent-filter>
         </activity>
-        <activity android:name="org.ecangi.agent.voice.live.MainActivity" android:exported="false" android:launchMode="singleTop" />
-        <service android:name="org.ecangi.agent.voice.live.LiveVoiceService" android:exported="false" android:foregroundServiceType="microphone" />
         <!-- Recent notifications for "what did I miss?": memory only; codes and banking apps dropped. -->
         <service
             android:name="org.ecangi.agent.iaaa.personal.EagleNotificationListener"

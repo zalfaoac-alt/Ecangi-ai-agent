@@ -55,12 +55,6 @@ class ComposioGateTest {
             ComposioGate.effectiveTier("github", "GITHUB_GET_ISSUE", ComposioGate.Tier.READ_ONLY))
     }
 
-    @Test fun voiceConfirmationAcceptsOnlyTheOwnersExactArabicYes() {
-        assertTrue(ComposioGate.voiceYes(" نعم "))
-        assertFalse(ComposioGate.voiceYes("لا، ليس نعم"))
-        assertFalse(ComposioGate.voiceYes("«نعم»"))
-        assertFalse(ComposioGate.voiceYes(null))
-    }
 
     @Test fun multipleAccountsNeverDefaultOrAcceptAnUnknownId() {
         val accounts = listOf("coup_first", "coup_second")

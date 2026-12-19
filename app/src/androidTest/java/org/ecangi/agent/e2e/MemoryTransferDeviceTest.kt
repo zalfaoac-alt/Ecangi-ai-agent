@@ -35,8 +35,7 @@ class MemoryTransferDeviceTest {
         "trash":[{"id":"trash-one","key":"old","value":"Old note","timestamp":3}],"deleted":["deleted-one"]},
         "extras":{"v":1,"usage":{"2026-04-05":{"calls":1,"input":2,"cached":3,"output":4}},
         "events":[{"time":1,"kind":"TOOL_FAILURE","key":"fixture","example":"sample"}],"decisions":{"fixture":"LATER"},
-        "settings":[{"store":"eagle_voice_output","key":"muted","value":true},
-        {"store":"eagle_voice","key":"cut_in","value":true},{"store":"eagle_approved_avatar_ui","key":"selected","value":"LEO"}]}}""").apply {
+        "settings":[{"store":"eagle_approved_avatar_ui","key":"selected","value":"LEO"}]}}""").apply {
         val sessions = getJSONArray("sessions")
         val longMessage = "synthetic text ".repeat(630)
         for (i in 2..300) sessions.put(JSONObject().put("id", "session-$i").put("title", "Fixture $i")
@@ -81,7 +80,7 @@ class MemoryTransferDeviceTest {
                 assertEquals(1, data.getJSONObject("summaries").length())
                 val extras = data.getJSONObject("extras")
                 for (section in listOf("sources", "events", "schedules")) assertEquals(section, 1, extras.getJSONArray(section).length())
-                assertTrue(extras.getJSONArray("settings").length() >= 3)
+                assertTrue(extras.getJSONArray("settings").length() >= 1)
                 assertEquals(1, extras.getJSONObject("usage").length())
                 assertEquals(1, extras.getJSONObject("decisions").length())
                 witness.writeBytes(MemoryCrypto.seal(key, "fixture".toByteArray()))

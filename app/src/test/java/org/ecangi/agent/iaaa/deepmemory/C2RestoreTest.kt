@@ -60,7 +60,7 @@ class C2RestoreTest {
         "projects":[],
         "explicit_notes":{"active":[{"id":"n1","key":"city","value":"Beirut","timestamp":1}],"trash":[]},
         "extras":{"v":1,"usage":{"2026-12-01":{"calls":2,"input":0,"cached":0,"output":0}},"sources":[],"events":[],
-          "decisions":{"p1":"LATER"},"settings":[{"store":"eagle_voice_output","key":"muted","value":true}],"sources_unreadable":true}}"""
+          "decisions":{"p1":"LATER"},"settings":[{"store":"eagle_approved_avatar_ui","key":"selected","value":"LEO"}],"sources_unreadable":true}}"""
 
     private fun extras(settings: MapSettings) = BackupExtras.Stores.of(root, settings)
 

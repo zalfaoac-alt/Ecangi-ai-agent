@@ -25,14 +25,8 @@ object BackupExtras {
 
     /** Owner choices only. Device or transient state (beep mute, permission prompts, metrics) is not listed. */
     val SETTINGS: List<Setting> = listOf(
-        Setting("eagle_voice_output", "muted", Type.BOOLEAN),
         Setting("eagle_approved_avatar_ui", "selected", Type.STRING,
-            org.ecangi.agent.cleanv2.components.ApprovedPortrait.entries.map { it.name }.toSet()),
-        Setting("eagle_voice", "recognition", Type.STRING,
-            org.ecangi.agent.cleanv2.VoiceSettings.Recognition.entries.map { it.name }.toSet()),
-        Setting("eagle_voice", "answer", Type.STRING,
-            org.ecangi.agent.cleanv2.VoiceSettings.Answer.entries.map { it.name }.toSet()),
-        Setting("eagle_voice", "cut_in", Type.BOOLEAN)
+            org.ecangi.agent.cleanv2.components.ApprovedPortrait.entries.map { it.name }.toSet())
     )
 
     /** Files and preference names this section carries (checked against StoreCatalog by a unit test). */
@@ -54,11 +48,6 @@ object BackupExtras {
             val e = p.edit()
             when (value) { is Boolean -> e.putBoolean(key, value); is String -> e.putString(key, value); else -> error("unsupported setting") }
             check(e.commit()) { "setting $store/$key was not saved" }
-            // The running app holds the voice-output mute in memory: apply the restored value now, on the main thread.
-            if (store == "eagle_voice_output" && key == "muted" && value is Boolean)
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    runCatching { org.ecangi.agent.cleanv2.VoiceOutputMute.forApp(context).setMuted(value) }
-                }
             return true
         }
     }

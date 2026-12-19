@@ -59,11 +59,10 @@ class BackupExtrasTest {
         requireNotNull(BackupExtras.parse(JSONObject(BackupExtras.export(s).toString())))
 
     @Test fun everyStoreTravelsAndRestoreOnlyAddsWhatThisPhoneLacks() {
-        val source = MapSettings(mutableMapOf("eagle_voice/recognition" to "CLOUD", "eagle_voice_output/muted" to true,
-            "eagle_voice/answer" to "BOGUS", "eagle_beep/muted" to true))
+        val source = MapSettings(mutableMapOf("eagle_approved_avatar_ui/selected" to "LEO", "eagle_beep/muted" to true))
         val parsed = roundTrip(seededSource(source))
 
-        val destSettings = MapSettings(mutableMapOf("eagle_voice/recognition" to "LOCAL"))
+        val destSettings = MapSettings()
         val dest = BackupExtras.Stores.of(b, destSettings)
         dest.usage.mergeDays(mapOf(day1 to UsageLedger.Day(1, 1, 1, 1)))
         dest.decisions.set("p1", Status.REJECTED)
@@ -74,8 +73,7 @@ class BackupExtrasTest {
         assertEquals(UsageLedger.Day(2, 40, 0, 20), dest.usage.day(day2))
         assertEquals(listOf("https://news.example/a"), dest.sources.list().map { it.url })
         assertEquals(Status.REJECTED, dest.decisions.all()["p1"]); assertEquals(Status.LATER, dest.decisions.all()["p2"])
-        assertEquals("LOCAL", destSettings.map["eagle_voice/recognition"]); assertEquals(true, destSettings.map["eagle_voice_output/muted"])
-        assertNull("invalid or non-owner settings are not carried", destSettings.map["eagle_voice/answer"])
+        assertEquals("LEO", destSettings.map["eagle_approved_avatar_ui/selected"])
         assertNull(destSettings.map["eagle_beep/muted"])
         val examples = dest.events.strict().map { it.example }
         assertFalse("a card number never leaves in the backup", examples.any { "4111" in it })
@@ -103,7 +101,7 @@ class BackupExtrasTest {
             "duplicate id" to broken { it.getJSONArray("sources").put(JSONObject(it.getJSONArray("sources").getJSONObject(0).toString())) },
             "event kind" to broken { it.getJSONArray("events").getJSONObject(0).put("kind", "ANYTHING") },
             "decision" to broken { it.getJSONObject("decisions").put("p9", "MAYBE") },
-            "setting type" to broken { it.put("settings", JSONArray().put(JSONObject().put("store", "eagle_voice").put("key", "cut_in").put("value", "yes"))) }
+            "setting type" to broken { it.put("settings", JSONArray().put(JSONObject().put("store", "eagle_approved_avatar_ui").put("key", "selected").put("value", 5))) }
         )
         cases.forEach { (name, json) ->
             assertTrue("$name must be rejected", runCatching { BackupExtras.parse(json) }.exceptionOrNull() is Exception)

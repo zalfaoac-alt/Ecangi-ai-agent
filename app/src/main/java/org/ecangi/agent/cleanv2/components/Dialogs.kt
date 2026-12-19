@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -70,15 +68,6 @@ fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolea
     var typed by remember(request.id) { mutableStateOf("") }
     var allowAlways by remember(request.id) { mutableStateOf(false) }
     val context = LocalContext.current
-    var voiceAccount by remember(request.id) { mutableStateOf<String?>(null) }
-    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val selected = voiceAccount
-        voiceAccount = null
-        val phrase = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (connector?.strict == false && selected != null && selected == account &&
-            result.resultCode == android.app.Activity.RESULT_OK &&
-            org.ecangi.agent.iaaa.composio.ComposioGate.voiceYes(phrase)) connector.submit(selected, "", false)
-    }
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
         modifier = Modifier.testTag("eagle-amber-approval").border(2.dp, EaglePalette.Amber, RoundedCornerShape(27.dp)),
@@ -103,15 +92,6 @@ fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolea
                     Checkbox(checked = allowAlways, onCheckedChange = { allowAlways = it })
                     Text("Always allow this tool for this account")
                 }
-                if (connector?.strict == false) TextButton(enabled = account != null && voiceAccount == null, onClick = {
-                    voiceAccount = account
-                    val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                            android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-LB")
-                        .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "قل نعم للموافقة على هذا الإجراء")
-                    runCatching { voice.launch(intent) }.onFailure { voiceAccount = null }
-                }) { Text("Confirm by voice") }
             }
         },
         confirmButton = {
@@ -150,7 +130,6 @@ fun ChatSettingsDialog(
     var showModules by remember { mutableStateOf(false) }
     var showProposals by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
-    var showVoice by remember { mutableStateOf(false) }
     if (showMemory) { DeepMemoryScreen(onDismiss = { showMemory = false }); return }
     if (showModules) { ModulesScreen(onDismiss = { showModules = false }); return }
     if (showProposals) { ProposalsScreen(onDismiss = { showProposals = false }); return }
@@ -201,8 +180,6 @@ fun ChatSettingsDialog(
                     TextButton(onClick = { showMemory = true }) { Text(copy("الذاكرة", "الذاكرة / Memory")) }
                 }
                 // Own row: a third button in the row above was pushed off narrow screens (owner could not find it).
-                TextButton(onClick = { showVoice = true }) { Text(copy("🎤 الصوت", "🎤 الصوت / Voice")) }
-                if (showVoice) VoiceSettingsDialog(onClose = { showVoice = false })
                 var showHealth by remember { mutableStateOf(false) }
                 TextButton(onClick = { showHealth = true }) { Text(copy("🩺 صحة إيجل", "🩺 صحة إيجل / Health")) }
                 if (showHealth) HealthDialog(onClose = { showHealth = false })

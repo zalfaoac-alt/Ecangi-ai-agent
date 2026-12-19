@@ -12,8 +12,6 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.QuestionAnswer
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WorkOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -23,7 +21,6 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
@@ -56,7 +53,6 @@ internal enum class DrawerEntry(val label: Int, val tag: String) {
     MEMORY(R.string.drawer_memory, "drawer-memory"),
     BACKGROUND_TASKS(R.string.drawer_background_tasks, "drawer-background-tasks"),
     LONG_TASKS(R.string.drawer_long_tasks, "drawer-long-tasks"),
-    VOICE(R.string.drawer_voice, "drawer-voice"),
     SETTINGS(R.string.drawer_settings, "drawer-settings");
 
     companion object {
@@ -65,20 +61,18 @@ internal enum class DrawerEntry(val label: Int, val tag: String) {
     }
 }
 
-private fun icon(entry: DrawerEntry, muted: Boolean): ImageVector = when (entry) {
+private fun icon(entry: DrawerEntry): ImageVector = when (entry) {
     DrawerEntry.CHATS -> Icons.Default.QuestionAnswer
     DrawerEntry.TEMPORARY -> Icons.Default.Description
     DrawerEntry.MEMORY -> Icons.Default.Info
     DrawerEntry.BACKGROUND_TASKS -> Icons.Default.WorkOutline
     DrawerEntry.LONG_TASKS -> Icons.Default.Checklist
-    DrawerEntry.VOICE -> if (muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp
     DrawerEntry.SETTINGS -> Icons.Default.Settings
 }
 
 @Composable
 internal fun EagleDrawerContent(
     inTemporaryChat: Boolean,
-    voiceMuted: Boolean,
     onEntry: (DrawerEntry) -> Unit,
     filesAndPhotos: @Composable () -> Unit
 ) {
@@ -90,8 +84,8 @@ internal fun EagleDrawerContent(
             DrawerEntry.shown(inTemporaryChat).forEach { entry ->
                 NavigationDrawerItem(
                     label = { Text(stringResource(entry.label)) },
-                    icon = { Icon(icon(entry, voiceMuted), contentDescription = null) },
-                    selected = entry == DrawerEntry.VOICE && !voiceMuted,
+                    icon = { Icon(icon(entry), contentDescription = null) },
+                    selected = false,
                     onClick = { onEntry(entry) },
                     modifier = Modifier.testTag(entry.tag)
                 )
@@ -136,12 +130,6 @@ private fun ServiceControls() {
         badge = { Switch(checked = floating, onCheckedChange = null) },
         selected = false, modifier = Modifier.testTag("drawer-floating"),
         onClick = { floating = !floating; FloatingButtons.set(context, floating) })
-    var speed by remember { mutableStateOf(org.ecangi.agent.cleanv2.VoiceSpeed.get(context)) }
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_voice_speed) + ": " + speed.ar) },
-        icon = { Icon(Icons.Default.Speed, contentDescription = null) },
-        selected = false, modifier = Modifier.testTag("drawer-voice-speed"),
-        onClick = { speed = org.ecangi.agent.cleanv2.VoiceSpeed.next(speed); org.ecangi.agent.cleanv2.VoiceSpeed.set(context, speed) })
     var language by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLanguage.current(context)) }
     NavigationDrawerItem(
         label = { Text(stringResource(R.string.drawer_language) + ": " + org.ecangi.agent.cleanv2.AppLanguage.label(language)) },

@@ -14,10 +14,9 @@ import org.junit.runner.RunWith
 class EagleVisualHomeAcceptanceTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
 
-    @Test fun opensOnNavyWorkspaceWithRealVoiceAndPhotoEntryPoints() {
+    @Test fun opensOnNavyWorkspaceWithPhotoEntryPoints() {
         compose.onNodeWithTag("eagle-navy-gradient").assertIsDisplayed()
         compose.onNodeWithTag("eagle-command-home").assertIsDisplayed()
-        assertMinimumTarget(compose.onNodeWithTag("eagle-primary-voice"))
         compose.onNodeWithTag("eagle-quick-actions").assertIsDisplayed()
         listOf("Search", "Jobs", "Make a quiz").forEach { name ->
             assertMinimumTarget(compose.onNode(hasText(name) and hasClickAction()))

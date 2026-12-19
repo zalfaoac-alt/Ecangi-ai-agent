@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Edit
@@ -83,7 +82,7 @@ internal fun buildEvidenceExport(
 }
 
 @Composable
-fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
+fun ChatMessageItem(message: ChatMessage,
                     sourceLines: List<AnswerSourceFlow.Line>? = null,
                     cited: CitedAnswerVerifier.Result? = null,
                     showTimestamp: Boolean = true,
@@ -204,9 +203,6 @@ fun ChatMessageItem(message: ChatMessage, onSpeak: (String) -> Unit,
                     Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
                 }
                 TextButton(onClick = copyEvidence) { Text("نسخ مع المصادر") }
-                IconButton(onClick = { onSpeak(visibleContent) }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.VolumeUp, "Listen", Modifier.size(18.dp))
-                }
                 IconButton(onClick = { shareText(context, visibleContent) }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.Share, "Share", Modifier.size(18.dp))
                 }

@@ -5,8 +5,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -16,7 +14,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 
-internal fun showVoiceInput(input: String): Boolean = input.isBlank()
 internal fun showBackgroundTaskButton(input: String, busy: Boolean) = !busy && input.isNotBlank()
 
 @Composable
@@ -27,13 +24,9 @@ fun ChatInputBar(
     onSend: () -> Unit,
     onStop: () -> Unit,
     onAttach: () -> Unit,
-    onVoice: () -> Unit,
     onBackgroundTask: () -> Unit = {},
-    listening: Boolean = false,
     attachment: String? = null,
-    onRemoveAttachment: () -> Unit = {},
-    onTalk: (() -> Unit)? = null,
-    talking: Boolean = false
+    onRemoveAttachment: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
@@ -71,26 +64,7 @@ fun ChatInputBar(
                 IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {
                     Icon(Icons.Default.Stop, contentDescription = "Stop response")
                 }
-            } else if (showVoiceInput(input) && !listening && attachment == null) {
-                // 🗣 voice conversation: speak, Eagle answers aloud and listens again (tap again to end).
-                if (onTalk != null) PressIconButton(onClick = onTalk, modifier = Modifier.padding(bottom = 4.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (talking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)) {
-                    Icon(Icons.Default.GraphicEq, contentDescription = "Voice conversation")
-                }
-                PressIconButton(
-                    onClick = onVoice,
-                    enabled = !busy,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                ) {
-                    Icon(Icons.Default.Mic, contentDescription = "Voice input",
-                        tint = MaterialTheme.colorScheme.primary)
-                }
             } else {
-                // While dictating: the red microphone stops listening; nothing is sent until the owner presses Send.
-                if (listening) IconButton(onClick = onVoice, modifier = Modifier.padding(bottom = 4.dp)) {
-                    Icon(Icons.Default.Mic, contentDescription = "Stop listening", tint = MaterialTheme.colorScheme.error)
-                }
                 if (input.isNotBlank() || attachment != null) PressIconButton(
                     onClick = onSend,
                     enabled = !busy,

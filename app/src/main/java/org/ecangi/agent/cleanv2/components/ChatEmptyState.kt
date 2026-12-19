@@ -1,15 +1,12 @@
 package org.ecangi.agent.cleanv2.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WorkOutline
 import androidx.compose.material3.*
@@ -37,7 +34,7 @@ internal fun homeTileColumnCount(contentWidthDp: Float, fontScale: Float): Int =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatEmptyState(
-    onTalk: () -> Unit, onDraft: (String) -> Unit, listening: Boolean, talking: Boolean,
+    onDraft: (String) -> Unit,
     approvalOpen: Boolean, showSavedTasks: Boolean, photo: @Composable (Modifier) -> Unit
 ) {
     var tasksOpen by androidx.compose.runtime.remember(approvalOpen) { androidx.compose.runtime.mutableStateOf(false) }
@@ -50,23 +47,10 @@ internal fun ChatEmptyState(
         verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.eagle_visual_title), style = MaterialTheme.typography.headlineSmall, color = EaglePalette.Ink)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(100.dp).background(
-            Brush.radialGradient(listOf(EaglePalette.Navy, EaglePalette.Panel, EaglePalette.Cyan.copy(alpha = .25f), EaglePalette.Navy)),
-            CircleShape), contentAlignment = Alignment.Center) {
-            IconButton(onClick = onTalk, enabled = !approvalOpen,
-                modifier = Modifier.size(83.dp).testTag("eagle-primary-voice").border(3.dp,
-                    Brush.linearGradient(listOf(EaglePalette.Cyan, ColorBlue, EaglePalette.Violet)), CircleShape)
-                    .background(EaglePalette.Navy, CircleShape)) {
-                Icon(Icons.Default.Mic, contentDescription = stringResource(
-                    if (talking) R.string.eagle_visual_end_voice else R.string.eagle_visual_start_voice),
-                    tint = EaglePalette.Ink, modifier = Modifier.size(41.dp))
-            }
+        ApprovedAvatarPortrait(Modifier.align(Alignment.Center), listening = false)
         }
-        ApprovedAvatarPortrait(Modifier.align(Alignment.CenterEnd), listening = listening)
-        }
-        Text(stringResource(if (listening) R.string.eagle_visual_listening
-            else if (talking) R.string.eagle_visual_voice_active else R.string.eagle_visual_idle),
-            color = if (listening) EaglePalette.Cyan else EaglePalette.Subtle,
+        Text(stringResource(R.string.eagle_visual_idle),
+            color = EaglePalette.Subtle,
             style = MaterialTheme.typography.titleMedium)
         val fontScale = LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -90,7 +74,6 @@ internal fun ChatEmptyState(
     }
 }
 
-private val ColorBlue = androidx.compose.ui.graphics.Color(0xFF498FFF)
 
 @Composable
 internal fun EagleActionTile(label: Int, icon: ImageVector, tint: androidx.compose.ui.graphics.Color,

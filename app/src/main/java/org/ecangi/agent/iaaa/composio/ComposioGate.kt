@@ -42,7 +42,6 @@ internal object ComposioGate {
         else -> catalog
     }
 
-    fun voiceYes(transcript: String?) = transcript?.trim() == "نعم"
 
     fun chooseAccount(accounts: List<String>, selected: String?): String? =
         if (selected == null) accounts.singleOrNull() else accounts.singleOrNull { it == selected }

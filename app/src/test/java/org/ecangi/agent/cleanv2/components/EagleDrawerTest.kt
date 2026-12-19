@@ -10,7 +10,7 @@ class EagleDrawerTest {
         val shown = DrawerEntry.shown(inTemporaryChat = false)
         assertEquals(DrawerEntry.values().toList(), shown)
         listOf(DrawerEntry.CHATS, DrawerEntry.TEMPORARY, DrawerEntry.MEMORY, DrawerEntry.BACKGROUND_TASKS,
-            DrawerEntry.LONG_TASKS, DrawerEntry.VOICE, DrawerEntry.SETTINGS).forEach { assertTrue(it in shown) }
+            DrawerEntry.LONG_TASKS, DrawerEntry.SETTINGS).forEach { assertTrue(it in shown) }
     }
 
     @Test fun aTemporaryChatDoesNotOfferAnotherTemporaryChat() {
