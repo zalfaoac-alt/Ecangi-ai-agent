@@ -46,8 +46,8 @@ internal class McpTransport(
                     !response.isSuccessful -> throw McpFailure("HTTP_${response.code}")
                     else -> {
                         val source = response.body?.source() ?: throw McpFailure("EMPTY")
-                        val bytes = source.readByteArray(maxBytes.toLong() + 1)
-                        if (bytes.size > maxBytes) throw McpFailure("TOO_LARGE")
+                        if (source.request(maxBytes.toLong() + 1)) throw McpFailure("TOO_LARGE")
+                        val bytes = source.readByteArray()
                         bytes.toString(Charsets.UTF_8)
                     }
                 }
