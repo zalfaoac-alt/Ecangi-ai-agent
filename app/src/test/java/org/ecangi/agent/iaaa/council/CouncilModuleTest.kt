@@ -164,10 +164,12 @@ class CouncilModuleTest {
         assertEquals("TOO_MANY_CALLS", run(restarted, "after restart?").getString("error_code"))
     }
 
-    @Test fun anUnreadableBrakeFileCountsAsAFullHourInsteadOfResettingTheLimit() {
-        val file = java.io.File.createTempFile("brake", ".txt").apply { writeText("not numbers\n") }
-        val module = CouncilModule(listOf(CouncilMember.of("A") { asked += it; "x" }), file)
-        assertEquals("TOO_MANY_CALLS", run(module, "does this go out?").getString("error_code"))
+    @Test fun noProviderIsCalledWhenTheBrakeRecordCannotBeTrusted() {
+        listOf("", "   \n", "not numbers\n").forEach { content ->
+            val file = java.io.File.createTempFile("brake", ".txt").apply { writeText(content) }
+            val module = CouncilModule(listOf(CouncilMember.of("A") { asked += it; "x" }), file)
+            assertEquals("TOO_MANY_CALLS", run(module, "does this go out?").getString("error_code"))
+        }
         assertTrue("nothing reached any model", asked.isEmpty())
     }
 
