@@ -73,6 +73,6 @@ class CouncilMembersTest {
         runBlocking(state) {
             CouncilMember.answer(CouncilMember("X") { seen = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]; "ok" }, "q")
         }
-        assertNull(seen)
+        assertNotNull(seen); assertNotSame(state, seen)
     }
 }

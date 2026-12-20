@@ -61,7 +61,7 @@ internal class CouncilMember(val name: String, val ask: suspend (String) -> Stri
          */
         suspend fun answer(member: CouncilMember, question: String, limit: Int = 3000,
                            timeoutMs: Long = TIMEOUT_MS): CouncilAnswer = try {
-            val text = kotlinx.coroutines.withContext(kotlin.coroutines.coroutineContext.minusKey(org.ecangi.agent.iaaa.cognitive.DeepThinking)) {
+            val text = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.cognitive.DeepThinking()) {   // its own, empty state
                 kotlinx.coroutines.withTimeout(timeoutMs) { member.ask(question).trim() }
             }
             if (text.isBlank()) CouncilAnswer(member.name, null, "EMPTY")
