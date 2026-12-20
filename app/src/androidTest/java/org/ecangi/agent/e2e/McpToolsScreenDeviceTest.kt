@@ -5,7 +5,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import org.ecangi.agent.cleanv2.components.McpToolsScreen
 import org.ecangi.agent.iaaa.mcp.McpAuthority
@@ -20,12 +23,12 @@ class McpToolsScreenDeviceTest {
         compose.setContent { McpToolsScreen {} }
         compose.onNodeWithTag("mcp-screen").assertIsDisplayed()
         compose.onNodeWithText("Add server").assertIsNotEnabled()
-        compose.onNodeWithText("https://…").performTextInput("http://insecure.example.com/mcp")
-        compose.onNodeWithText("Add server").performClick()
+        compose.onNodeWithText("https://…").performScrollTo().performTextInput("http://insecure.example.com/mcp")
+        compose.onNodeWithText("Add server").performScrollTo().performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTextCount("the address must be a plain https link") > 0
         }
-        compose.onNodeWithText("the address must be a plain https link").assertIsDisplayed()
+        compose.onNodeWithText("the address must be a plain https link").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun afterStopTheScreenSaysNothingWasSentAndItWorksAgainOnResume() {
@@ -33,11 +36,12 @@ class McpToolsScreenDeviceTest {
         McpAuthority.current = { null }
         try {
             compose.setContent { McpToolsScreen {} }
-            compose.onNodeWithText("https://…").performTextInput("https://stopped-check.example.com/mcp")
-            compose.onNodeWithText("Add server").performClick()
+            compose.onNodeWithText("https://…").performScrollTo()
+                .performTextInput("https://stopped-check.example.com/mcp")
+            compose.onNodeWithText("Add server").performScrollTo().performClick()
             val stopped = "Eagle was stopped or the module is off, so nothing was sent"
             compose.waitUntil(5_000) { compose.onAllNodesWithTextCount(stopped) > 0 }
-            compose.onNodeWithText(stopped).assertIsDisplayed()
+            compose.onAllNodesWithText(stopped).onFirst().performScrollTo().assertIsDisplayed()
         } finally {
             McpAuthority.current = before
         }
