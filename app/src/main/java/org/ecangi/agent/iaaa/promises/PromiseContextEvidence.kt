@@ -14,7 +14,8 @@ internal class PromiseContextEvidence(private val thread: List<Entry>) {
         if (needsReview(row.sourceMessageId, row.evidenceQuote)) row.copy(needsReview = true) else row
 
     private fun needsReview(sourceId: String, exactQuote: String): Boolean =
-        hasUnresolvedClauseBoundary(exactQuote) || hasLaterReference(sourceId, exactQuote)
+        PromiseOfferSurface.needsReview(exactQuote, sourcePositions[sourceId]?.let { thread[it].sentAt }) ||
+            hasUnresolvedClauseBoundary(exactQuote) || hasLaterReference(sourceId, exactQuote)
 
     // Punctuation does not prove a condition. A substantial lead-in may change the proposed promise.
     private fun hasUnresolvedClauseBoundary(evidence: String): Boolean {

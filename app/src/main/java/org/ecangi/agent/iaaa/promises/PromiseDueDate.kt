@@ -46,7 +46,7 @@ internal object PromiseDueDate {
     fun identityDate(evidence: String, sentAt: Instant?): LocalDate? =
         if (calendarDates(evidence).isEmpty()) relativeDate(evidence, sentAt) else null
 
-    private fun resolve(evidence: String, sentAt: Instant?): LocalDate? {
+    fun resolve(evidence: String, sentAt: Instant?): LocalDate? {
         val words = marks.replace(evidence.lowercase(Locale.ROOT), "")
         val literalDates = calendarDates(evidence)
         return when {
