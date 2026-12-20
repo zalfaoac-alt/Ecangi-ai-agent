@@ -61,7 +61,7 @@ class ModuleRegistry(
     @Synchronized fun invalidate(id: String) = bump(id)
 
     /** The owner's Stop ends MCP work for good: old operations cannot resume after a quick resume. */
-    fun followOwnerStop(): (Boolean) -> Unit = { stop ->
+    fun followOwnerStop(): (Boolean) -> Unit = { stop: Boolean ->
         if (stop) {
             invalidate(org.ecangi.agent.iaaa.mcp.McpModule.ID)
             org.ecangi.agent.iaaa.mcp.McpTransport.cancelAll()
