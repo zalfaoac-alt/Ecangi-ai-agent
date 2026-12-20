@@ -26,9 +26,10 @@ class McpToolsScreenDeviceTest {
         compose.onNodeWithText("https://…").performScrollTo().performTextInput("http://insecure.example.com/mcp")
         compose.onNodeWithText("Add server").performScrollTo().performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithTextCount("the address must be a plain https link") > 0
+            compose.onAllNodesWithTextCount("the address must be a plain https link without a query part") > 0
         }
-        compose.onNodeWithText("the address must be a plain https link").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("the address must be a plain https link without a query part")
+            .performScrollTo().assertIsDisplayed()
     }
 
     @Test fun afterStopTheScreenSaysNothingWasSentAndItWorksAgainOnResume() {
