@@ -171,7 +171,11 @@ internal object PromiseScan {
             val current = receipt.opt("promise_account") as? String
             check(!current.isNullOrBlank() && (account == null || account == current)) { "GMAIL_ACCOUNT_CHANGED" }
             account = current
-            return receipt.optJSONObject("data") ?: throw IncompleteRead()
+            // Only an exact, empty thread projection is recoverable; no unbound mail can enter extraction.
+            return receipt.optJSONObject("data")?.takeUnless {
+                expectedSlug == GmailReadSummary.THREAD_SLUG &&
+                    it.length() == 1 && it.opt("thread_data_unavailable") == true
+            } ?: throw IncompleteRead()
         }
         suspend fun active() {
             coroutineContext.ensureActive()
@@ -293,5 +297,4 @@ internal object PromiseScan {
         val value = row.opt("promise_message_time") as? String ?: return null
         return try { Instant.parse(value) } catch (_: DateTimeParseException) { null }
     }
-
 }

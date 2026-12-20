@@ -57,10 +57,7 @@ class PromisePublicationTest {
                 }
             }
             try {
-                assertTrue(
-                    "The encrypted write path must reach the deterministic barrier",
-                    atFinalEncode.await(10, TimeUnit.SECONDS)
-                )
+                assertTrue("The encrypted write reached the barrier", atFinalEncode.await(10, TimeUnit.SECONDS))
                 assertTrue("Primary is unchanged at Stop", original.contentEquals(file.readBytes()))
                 ScreenPolicy.stopAll()
                 assertTrue(ScreenPolicy.stopped.get())
