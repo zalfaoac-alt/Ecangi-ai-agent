@@ -42,20 +42,29 @@ internal class McpRegistrySource(
 
         private fun candidates(rows: org.json.JSONArray): List<Candidate> {
             val seen = mutableSetOf<String>()
-            return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.mapNotNull { row ->
-                val meta = row.optJSONObject("_meta")?.optJSONObject(OFFICIAL)
-                if (meta != null && meta.optString("status", "active") != "active") return@mapNotNull null
-                if (meta != null && meta.has("isLatest") && !meta.optBoolean("isLatest")) return@mapNotNull null
-                val server = row.optJSONObject("server") ?: return@mapNotNull null
-                val remotes = server.optJSONArray("remotes") ?: return@mapNotNull null
-                val remote = (0 until remotes.length()).mapNotNull { remotes.optJSONObject(it) }
-                    .firstOrNull { it.optString("type") == "streamable-http" && runCatching { McpTransport.checkedUri(it.optString("url")) }.isSuccess }
-                    ?: return@mapNotNull null
-                val url = remote.optString("url")
-                if (!seen.add(url)) return@mapNotNull null
-                Candidate(server.optString("name").take(120), server.optString("description").take(300), url, server.optString("version"))
-            }
+            return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                .mapNotNull { candidate(it) }
+                .filter { seen.add(it.url) }
         }
+
+        private fun current(row: JSONObject): Boolean {
+            val meta = row.optJSONObject("_meta")?.optJSONObject(OFFICIAL) ?: return true
+            return meta.optString("status", "active") == "active" &&
+                (!meta.has("isLatest") || meta.optBoolean("isLatest"))
+        }
+
+        private fun candidate(row: JSONObject): Candidate? {
+            val server = row.optJSONObject("server")?.takeIf { current(row) }
+            val remotes = server?.optJSONArray("remotes")
+            val remote = remotes?.let { r -> (0 until r.length()).mapNotNull { r.optJSONObject(it) } }
+                ?.firstOrNull { it.optString("type") == "streamable-http" && reachable(it.optString("url")) }
+            return if (server == null || remote == null) null else Candidate(
+                server.optString("name").take(120), server.optString("description").take(300),
+                remote.optString("url"), server.optString("version"),
+            )
+        }
+
+        private fun reachable(url: String): Boolean = runCatching { McpTransport.checkedUri(url) }.isSuccess
 
         private fun httpGet(url: String): String {
             if (McpAuthority.current() == null) throw McpFailure("STOPPED")
