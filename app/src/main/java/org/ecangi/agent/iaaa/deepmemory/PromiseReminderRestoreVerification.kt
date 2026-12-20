@@ -32,12 +32,16 @@ internal object PromiseReminderRestoreVerification {
         if (linked.isEmpty()) return 0
         val expected = incoming.schedules.associateBy { it.id }
         val saved = current().associateBy { it.id }
-        return linked.count { id ->
-            val archived = expected[id]
-            val persisted = saved[id]
-            archived == null || archived.pinnedInstant == null || persisted == null ||
-                persisted.copy(awaitingActivation = false) != archived ||
-                persisted.awaitingActivation != (previouslyLocal?.optBoolean(id, archived.enabled) ?: archived.enabled)
-        }
+        return linked.count { id -> !matches(expected[id], saved[id], previouslyLocal) }
+    }
+
+    private fun matches(
+        archived: ScheduleStore.Entry?, persisted: ScheduleStore.Entry?, previouslyLocal: JSONObject?
+    ): Boolean {
+        if (archived == null || persisted == null) return false
+        val awaiting = previouslyLocal?.optBoolean(archived.id, archived.enabled) ?: archived.enabled
+        // A legacy unpinned schedule may be restored unchanged, but a missing or changed existing pin never passes.
+        val sameSchedule = persisted.copy(awaitingActivation = false) == archived
+        return !archived.daily && sameSchedule && persisted.awaitingActivation == awaiting
     }
 }

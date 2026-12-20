@@ -31,8 +31,14 @@ class PromiseReminderRestoreVerificationTest {
             listOf(pending)
         })
         val legacy = schedule.copy(pinnedInstant = null)
-        assertEquals(1, PromiseReminderRestoreVerification.missing(input(listOf(legacy)), null) {
-            listOf(legacy.copy(awaitingActivation = true))
+        val legacyPending = legacy.copy(awaitingActivation = true)
+        assertEquals(1, PromiseReminderRestoreVerification.missing(input(), null) { listOf(legacyPending) })
+        assertEquals(0, PromiseReminderRestoreVerification.missing(input(listOf(legacy)), null) {
+            listOf(legacyPending)
+        })
+        val daily = legacy.copy(daily = true, time = "07:30")
+        assertEquals(1, PromiseReminderRestoreVerification.missing(input(listOf(daily)), null) {
+            listOf(daily.copy(awaitingActivation = true))
         })
     }
 
