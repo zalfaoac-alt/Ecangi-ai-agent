@@ -79,8 +79,11 @@ internal class McpHub(
             var passed = 0
             val results = server.fixtures.mapNotNull { f ->
                 val tool = live[f.tool] ?: return@mapNotNull null
-                if (tool.readOnlyHint != true) return@mapNotNull f.tool to FixtureResult.NONE
+                val record = server.tools.firstOrNull { it.name == f.tool } ?: return@mapNotNull f.tool to FixtureResult.NONE
                 val arguments = runCatching { JSONObject(f.arguments) }.getOrNull() ?: return@mapNotNull f.tool to FixtureResult.FAIL
+                // The same boundaries as a normal call: a tool that is RED, not read-only, declared destructive, changed
+                // since it was recorded, or fed money-looking input is never probed.
+                if (!probeAllowed(server, record, tool.contractHash, arguments)) return@mapNotNull f.tool to FixtureResult.NONE
                 val reply = runCatching { client.callTool(f.tool, arguments) }.getOrNull()
                 // Case-sensitive, and an empty or echoed expectation can never pass.
                 val ok = reply != null && !reply.isError && f.expect.length >= MIN_EXPECT && reply.text.contains(f.expect)
@@ -99,6 +102,11 @@ internal class McpHub(
             Outcome(false, e.code)
         }
     }
+
+    private fun probeAllowed(server: McpServer, record: ToolRecord, liveContract: String, arguments: JSONObject): Boolean =
+        record.readOnlyHint == true && record.destructiveHint != true && record.contractHash == liveContract &&
+            McpTrust.assess(server, record.copy(fixture = FixtureResult.NONE, verifiedHash = null), clock()).color != McpColor.RED &&
+            !McpFinancial.argumentsLookFinancial(arguments)
 
     fun assess(server: McpServer, tool: ToolRecord) = McpTrust.assess(server, tool, clock())
 

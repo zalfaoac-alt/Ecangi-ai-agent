@@ -164,4 +164,28 @@ class McpHubTest {
         val h = hub(fake()); val id = added(h, cost = McpCost.UNKNOWN)
         assertTrue(h.setCost(id, McpCost.FREE).ok); assertEquals(McpCost.FREE, store.find(id)!!.cost)
     }
+
+    private fun probes(f: FakeMcpServer, tool: String, args: String, expect: String): Int {
+        val h = hub(f); val id = added(h, listOf(McpFixture(tool, args, expect))); h.refresh(id); h.runFixtures(id)
+        return f.methods.count { it == "tools/call" }
+    }
+
+    @Test fun aTestNeverCallsAToolThatIsRedFinancialDestructiveOrFedMoneyLookingInput() {
+        // financial read-only tool: yellow, but its fixture input mentions money -> blocked
+        assertEquals(0, probes(fake(FakeMcpServer.tool("lookup", true)), "lookup", """{"note":"pay 20 dollars"}""", "Paris"))
+        // a tool that claims read-only and destructive at once is red
+        val both = FakeMcpServer.tool("lookup", true, destructive = true)
+        assertEquals(0, probes(fake(both), "lookup", "{}", "Paris"))
+        // a read-only tool of a financial-looking server name is allowed only as a read; a write tool is never probed
+        assertEquals(0, probes(fake(FakeMcpServer.tool("transfer_money")), "transfer_money", "{}", "Paris"))
+        // control: the ordinary read-only tool is probed exactly once
+        assertEquals(1, probes(fake(FakeMcpServer.tool("lookup", true)), "lookup", """{"q":"capital of France"}""", "Paris"))
+    }
+
+    @Test fun aToolChangedSinceItWasRecordedIsNotProbed() {
+        val f = fake(FakeMcpServer.tool("lookup", true)); val h = hub(f); val id = added(h, listOf(fixture)); h.refresh(id)
+        f.tools = listOf(FakeMcpServer.tool("lookup", true, schema = JSONObject("""{"type":"object","required":["x"]}""")))
+        h.runFixtures(id)
+        assertEquals(0, f.methods.count { it == "tools/call" })
+    }
 }
