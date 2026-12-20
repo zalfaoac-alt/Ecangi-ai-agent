@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -43,6 +45,11 @@ class McpToolsScreenDeviceTest {
             val stopped = "Eagle was stopped or the module is off, so nothing was sent"
             compose.waitUntil(5_000) { compose.onAllNodesWithTextCount(stopped) > 0 }
             compose.onAllNodesWithText(stopped).onFirst().performScrollTo().assertIsDisplayed()
+            // let the screen finish its own work before the test tears the composition down
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(hasText("Check") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.waitForIdle()
         } finally {
             McpAuthority.current = before
         }
