@@ -27,6 +27,11 @@ class PromiseExtractionTest {
         val records = PromiseExtraction.extract("thread_same", listOf(first, second), 1L) { output }
         assertEquals(listOf("2026-12-22", "2026-12-29"), records.map { it.due.toString() })
         assertEquals(2, records.map { it.id }.distinct().size)
+        val omittedDates = output.replace("\"2026-12-22\"", "null").replace("\"2026-12-29\"", "null")
+        val withoutDates = PromiseExtraction.extract("thread_same", listOf(first, second), 1L) { omittedDates }
+        assertEquals(records.map { it.id }, withoutDates.map { it.id })
+        assertTrue(withoutDates.all { it.due == null })
+        assertEquals(listOf("2026-12-22", "2026-12-29"), withoutDates.map { it.evidenceDate.toString() })
     }
 
     @Test

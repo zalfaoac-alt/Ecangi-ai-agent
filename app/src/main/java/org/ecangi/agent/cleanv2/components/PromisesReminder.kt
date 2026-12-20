@@ -128,7 +128,7 @@ internal class PromisesReminder(private val context: Context) {
                 checkpoint(store.load().singleOrNull { it.id == request.record.id })
             }) {
                 if (store.reserveReminder(request.record, request.beirutTime)) commit()
-                else ScreenPolicy.error("REMINDER_ATTEMPT_EXISTS", "A reminder attempt already exists.")
+                else JSONObject(ScreenPolicy.error("REMINDER_ATTEMPT_EXISTS", "A reminder attempt already exists."))
             }
         }
 

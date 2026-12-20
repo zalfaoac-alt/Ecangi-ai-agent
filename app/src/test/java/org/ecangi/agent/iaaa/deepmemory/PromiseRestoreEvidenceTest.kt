@@ -47,6 +47,20 @@ class PromiseRestoreEvidenceTest {
             PromiseRestoreEvidence.verify(listOf(same, second), listOf(local, second), baseline))
     }
 
+    @Test fun legacyCheckpointResolvesAliasesOnlyFromProvenUnchangedLocalRows() {
+        val local = row("old").copy(due = java.time.LocalDate.parse("2026-12-22"), status = PromiseStatus.DONE)
+        val incoming = local.copy(id = "new", due = null)
+        val checkpoint = PromiseRestoreEvidence.capture(listOf(local))
+        checkpoint.getJSONObject(local.id).apply {
+            remove("source")
+            put("identity", "legacy-evidence-only-hash")
+        }
+        assertEquals(PromiseRestoreEvidence.Check(0, 1, 0),
+            PromiseRestoreEvidence.verify(listOf(incoming), listOf(local), checkpoint))
+        val changed = local.copy(status = PromiseStatus.OPEN)
+        assertEquals(0, PromiseRestoreEvidence.verify(listOf(incoming), listOf(changed), checkpoint).preserved)
+    }
+
     @Test fun oldBaselineCannotCertifyPromisesButNoPromisesRetainsLegacyBehavior() {
         assertEquals(1, PromiseRestoreEvidence.verify(listOf(row("incoming")), emptyList(), null).missing)
         assertEquals(PromiseRestoreEvidence.Check(0, 0, 0),

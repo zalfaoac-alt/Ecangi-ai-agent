@@ -33,7 +33,8 @@ internal class PromiseStore(dir: File) {
             require(old == null || dedupeKey(old) == dedupeKey(row) || sourceKey(old) == sourceKey(row)) {
                 "Conflicting promise identity"
             }
-            old == null && sourceKey(row) !in sources && keys.add(dedupeKey(row)) && sources.add(sourceKey(row))
+            if (old != null || sourceKey(row) in sources || !keys.add(dedupeKey(row))) false
+            else sources.add(sourceKey(row))
         }
     }
 
@@ -179,7 +180,8 @@ internal class PromiseStore(dir: File) {
 
         private const val SOURCE_ACCOUNT = "sourceAccount"
         private const val NEEDS_REVIEW = "needsReview"
-        private val optionalFields = setOf(SOURCE_ACCOUNT, NEEDS_REVIEW, PromiseReminderHistory.FIELD)
+        private const val EVIDENCE_DATE = "evidenceDate"
+        private val optionalFields = setOf(SOURCE_ACCOUNT, NEEDS_REVIEW, EVIDENCE_DATE, PromiseReminderHistory.FIELD)
         private val account = Regex("[a-f0-9]{64}")
         private val promiseId = Regex("[A-Za-z0-9_-]{1,128}")
         private val sourceId = Regex("[A-Za-z0-9_-]{6,64}")
@@ -197,6 +199,8 @@ internal class PromiseStore(dir: File) {
         internal fun restoreIdentity(record: PromiseRecord): String = PromiseIdentity.restoreIdentity(record)
 
         private fun validate(record: PromiseRecord) {
+            val anchor = record.evidenceDate
+            require(anchor == null || anchoredDateValid(record, anchor)) { "Invalid promise date identity" }
             require(PromiseReminderHistory.valid(record.reminderHistory)) { "Invalid promise reminder history" }
             require(record.sourceAccount?.let(account::matches) != false &&
                 promiseId.matches(record.id) && sourceId.matches(record.sourceThreadId) &&
@@ -214,6 +218,9 @@ internal class PromiseStore(dir: File) {
                 "A promise contained protected data"
             }
         }
+
+        private fun anchoredDateValid(record: PromiseRecord, anchor: LocalDate): Boolean =
+            anchor.year in 1..9999 && (record.due == null || record.due == anchor)
 
         private fun unredactedAndSafe(value: String): Boolean {
             val ascii = buildString(value.length) {
@@ -240,6 +247,7 @@ internal class PromiseStore(dir: File) {
                     .put("evidenceQuote", row.evidenceQuote).put("createdAt", row.createdAt)
                     .put("status", row.status.name).put(SOURCE_ACCOUNT, row.sourceAccount).apply {
                         if (row.needsReview) put(NEEDS_REVIEW, true)
+                        row.evidenceDate?.let { put(EVIDENCE_DATE, it.toString()) }
                         if (row.reminderHistory.isNotEmpty()) {
                             put(PromiseReminderHistory.FIELD, JSONObject(row.reminderHistory.toSortedMap()))
                         }
@@ -276,7 +284,8 @@ internal class PromiseStore(dir: File) {
                     string("sourceThreadId"), string("sourceMessageId"), string("evidenceQuote"),
                     (created as Number).toLong(), status,
                     if (row.isNull(SOURCE_ACCOUNT)) null else string(SOURCE_ACCOUNT),
-                    needsReview, PromiseReminderHistory.read(row))
+                    needsReview, PromiseReminderHistory.read(row),
+                    if (row.has(EVIDENCE_DATE)) LocalDate.parse(string(EVIDENCE_DATE)) else null)
                 validate(record)
                 require(ids.add(record.id) && keys.add(dedupeKey(record)) && sources.add(sourceKey(record))) {
                     "Duplicate promise record"

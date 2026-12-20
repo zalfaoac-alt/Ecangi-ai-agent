@@ -34,16 +34,16 @@ internal object PromiseRestoreEvidence {
         if (incoming.isEmpty()) return Check(0, 0, 0)
         if (baseline == null) return Check(0, 0, incoming.size)
         val before = baseline.keys().asSequence().associateWith { baseline.getJSONObject(it) }
-        val aliases = before.entries.associate { it.value.getString("identity") to it.key }
-        val sources = before.entries.mapNotNull { (id, evidence) ->
-            (evidence.opt("source") as? String)?.let { it to id }
-        }.toMap()
         val now = actual.associateBy { it.id }.mapValues { content(it.value) }
+        // An older checkpoint lacks the updated keys. Derive them only from records proved unchanged.
+        val unchanged = actual.filter { now[it.id] == before[it.id]?.optString("content") }
+        val aliases = unchanged.associateBy(::identity)
+        val sources = unchanged.associateBy(::sourceIdentity)
         val missing = before.filter { (id, row) -> now[id] != row.getString("content") }.keys.toMutableSet()
         var restored = 0
         var preserved = 0
         for (row in incoming) {
-            val local = row.id.takeIf(before::containsKey) ?: sources[sourceIdentity(row)] ?: aliases[identity(row)]
+            val local = row.id.takeIf(before::containsKey) ?: sources[sourceIdentity(row)]?.id ?: aliases[identity(row)]?.id
             if (local != null) {
                 if (local !in missing) preserved++
             } else if (now[row.id] == content(row)) restored++

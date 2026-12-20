@@ -85,6 +85,18 @@ class PromiseStoreTest {
         assertEquals(listOf(first.copy(status = PromiseStatus.DONE), second), store.load())
     }
 
+    @Test fun groundedIdentityDatesSurviveBackupEvenWhenModelDatesWereOmitted() {
+        val first = sample().copy(evidenceDate = LocalDate.parse("2026-12-22"))
+        val second = first.copy(id = "fresh", sourceMessageId = "message_second",
+            evidenceDate = LocalDate.parse("2026-12-29"))
+        val restored = PromiseStore.decode(PromiseStore.encode(listOf(first, second)))
+        val store = PromiseStore(folder.root)
+        assertEquals(2, store.merge(restored))
+        assertEquals(0, store.merge(listOf(second.copy(id = "same_source"))))
+        assertEquals(listOf(first, second), store.load())
+        assertFalse(PromiseStore.isPersistable(first.copy(due = LocalDate.parse("2026-12-29"))))
+    }
+
     @Test fun conflictingIdentityUnderTheSameIdRejectsRestoreBeforeWritingAnyRows() {
         val row = sample().copy(sourceAccount = "a".repeat(64))
         val store = PromiseStore(folder.root)

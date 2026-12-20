@@ -133,6 +133,7 @@ internal object PromiseExtraction {
             sourceMessageId = source.id,
             evidenceQuote = evidence,
             createdAt = now,
+            evidenceDate = deadlineIdentity,
         )
     }
 

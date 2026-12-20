@@ -20,7 +20,7 @@ internal object PromiseIdentity {
         return Evidence(row.sourceAccount, row.sourceThreadId, row.kind, party, quote)
     }
 
-    fun dedupeKey(row: PromiseRecord) = DeadlineKey(evidence(row), row.due)
+    fun dedupeKey(row: PromiseRecord) = DeadlineKey(evidence(row), row.evidenceDate ?: row.due)
     fun sourceKey(row: PromiseRecord) = SourceKey(evidence(row), row.sourceMessageId)
 
     private fun encodedEvidence(key: Evidence) = JSONArray(
@@ -28,7 +28,7 @@ internal object PromiseIdentity {
     )
 
     fun restoreIdentity(row: PromiseRecord): String = encodedEvidence(evidence(row)).apply {
-        row.due?.let { put(it.toString()) }
+        dedupeKey(row).due?.let { put(it.toString()) }
     }.toString()
 
     fun restoreSourceIdentity(row: PromiseRecord): String =
