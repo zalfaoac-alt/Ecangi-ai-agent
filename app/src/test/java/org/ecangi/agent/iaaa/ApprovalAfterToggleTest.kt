@@ -44,7 +44,8 @@ class ApprovalAfterToggleTest {
         val approval = SessionToolApproval()
         val call = NativeToolCall("1", "council_ask", JSONObject().put("question", "what is two plus two?").toString())
         val answer = async(Dispatchers.Default) {
-            NativeToolOrchestrator(Script(call), emptyList(), emptyMap(), approval, moduleRegistry = registry).run("ask")
+            NativeToolOrchestrator(Script(call), emptyList(), emptyMap(), approval,
+                moduleRegistry = registry).run("ask")
         }
         val shown = withTimeout(10_000) { approval.pending.first { it != null } }!!
         registry.setEnabled(CouncilModule.ID, false); registry.setEnabled(CouncilModule.ID, true, confirmed = true)
@@ -57,14 +58,16 @@ class ApprovalAfterToggleTest {
     @Test fun anMcpApprovalFromBeforeTheModuleWasToggledSendsNothing() = runBlocking {
         val registry = registry()
         val store = McpStore(File(java.nio.file.Files.createTempDirectory("mcp").toFile(), "s.json"))
-        val module = McpModule(McpHub(store, { McpClient(it.id, it.url, McpTransport(FakeMcpServer().client())) }), store)
+        val module = McpModule(McpHub(store, { McpClient(it.id, it.url, McpTransport(FakeMcpServer().client())) }),
+            store)
         registry.register(module)
         assertTrue(registry.setEnabled(McpModule.ID, true, confirmed = true))
         val approval = SessionToolApproval()
         val args = JSONObject().put("name", "Docs").put("url", "https://tools.example.com/mcp")
         val call = NativeToolCall("1", "mcp_add_server", args.toString())
         val answer = async(Dispatchers.Default) {
-            NativeToolOrchestrator(Script(call), emptyList(), emptyMap(), approval, moduleRegistry = registry).run("add")
+            NativeToolOrchestrator(Script(call), emptyList(), emptyMap(), approval,
+                moduleRegistry = registry).run("add")
         }
         val shown = withTimeout(10_000) { approval.pending.first { it != null } }!!
         registry.setEnabled(McpModule.ID, false); registry.setEnabled(McpModule.ID, true, confirmed = true)

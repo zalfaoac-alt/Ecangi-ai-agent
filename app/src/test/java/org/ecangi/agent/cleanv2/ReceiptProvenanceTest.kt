@@ -46,7 +46,8 @@ class ReceiptProvenanceTest {
         val notice = CouncilReceipt.notice(answerWithReceipts())
         val prompt = ChatSuggestions.prompt("question", "$notice\n\nplain answer").toString()
         assertFalse(prompt.contains(marker)); assertTrue(prompt.contains("plain answer"))
-        val summary = org.ecangi.agent.iaaa.deepmemory.outboundSummary(null, listOf("assistant" to "$notice\n\nplain answer"))
+        val summary = org.ecangi.agent.iaaa.deepmemory.outboundSummary(null,
+            listOf("assistant" to "$notice\n\nplain answer"))
         assertFalse(summary.toString().contains(marker))
     }
 

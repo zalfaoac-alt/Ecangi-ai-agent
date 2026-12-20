@@ -114,7 +114,7 @@ internal object McpSchema {
             }
         }
     }
-
-    private fun sameValue(a: Any?, b: Any?): Boolean =
-        if (a is Number && b is Number) a.toDouble() == b.toDouble() else a == b
 }
+
+private fun sameValue(a: Any?, b: Any?): Boolean =
+    if (a is Number && b is Number) a.toDouble() == b.toDouble() else a == b
