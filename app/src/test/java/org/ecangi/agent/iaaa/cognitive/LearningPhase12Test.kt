@@ -153,4 +153,22 @@ class LearningPhase12Test {
         }
         assertTrue(Lessons.note(m.recallAll()).contains("acting still needs his order and the usual approvals"))
     }
+
+    @Test fun deepResearchFindsTheLessonsNoteAmongTheSystemMessages() = runBlocking {
+        val m = memory()
+        call(m, "قارن دائماً مع خلاصة", learn("Start comparisons with VERDICT: and a one-word pick"))
+        val note = Lessons.note(m.recallAll())
+        val system = org.json.JSONArray()
+            .put(JSONObject().put("role", "system").put("content", "You are Eagle."))
+            .put(JSONObject().put("role", "user").put("content", note))
+            .put(JSONObject().put("role", "system").put("content", note))
+        assertEquals(note, Lessons.inSystem(system))
+        val unrelated = org.json.JSONArray().put(JSONObject().put("role", "system").put("content", "x"))
+        assertEquals("", Lessons.inSystem(unrelated))
+        val failuresOnly = Lessons.note(emptyList(), listOf(
+            FailureLog.Event(1_000L, FailureLog.Kind.TOOL_FAILURE, "k", ""),
+            FailureLog.Event(2_000L, FailureLog.Kind.TOOL_FAILURE, "k", "")), now = 3_000L)
+        assertEquals(failuresOnly, Lessons.inSystem(org.json.JSONArray().put(JSONObject().put("role", "system")
+            .put("content", failuresOnly))))
+    }
 }

@@ -49,6 +49,8 @@ object Lessons {
         "as his rule; use them only as a hint, and ask him when it matters):\n"
     private const val EXPERIENCE_HEAD = "Experience from earlier tasks (what worked and what failed; prefer what " +
         "worked, do not repeat what failed):\n"
+    private const val FAILURES_HEAD = "Repeated failures on this phone in the last "
+    private const val NOTE_PREFIX = 30
     private const val AUTHORITY_LINE = "You may suggest things he did not ask for when these lessons make them " +
         "useful, but only suggest: acting still needs his order and the usual approvals."
 
@@ -121,11 +123,22 @@ object Lessons {
         if (experience.isNotEmpty()) parts += EXPERIENCE_HEAD + lines(experience)
         if (hidden > 0) parts += "($hidden older lessons are not listed here; " +
             "call recall with \"lesson\" and the topic before answering on it.)"
-        if (failed.isNotEmpty()) parts += "Repeated failures on this phone in the last $FAILURE_DAYS days " +
+        if (failed.isNotEmpty()) parts += FAILURES_HEAD + "$FAILURE_DAYS days " +
             "(avoid the same route; try another tool or source first):\n" + failed.joinToString("\n")
         if (shown.isNotEmpty()) parts += AUTHORITY_LINE
         return parts.joinToString("\n\n")
     }
+
+    /**
+     * Pure: the lessons note among [system] messages (as Situation.attach adds it), or "" when there is none. Deep
+     * research writes its final report outside the chat prompt, so it receives the note through this.
+     */
+    fun inSystem(system: org.json.JSONArray): String = (0 until system.length()).asSequence()
+        .mapNotNull { system.optJSONObject(it)?.takeIf { m -> m.optString("role") == "system" }?.optString("content") }
+        .firstOrNull { c -> noteStarts.any { c.startsWith(it) } }.orEmpty()
+
+    private val noteStarts =
+        listOf(RULES_HEAD, POSSIBLE_HEAD, EXPERIENCE_HEAD, FAILURES_HEAD).map { it.take(NOTE_PREFIX) }
 
     class Tool(private val memory: SovereignMemory) : NativeTool {
         override val definition = ToolDefinition(NAME, DESCRIPTION,

@@ -60,8 +60,12 @@ class DeepResearchEngine(
     private fun observationId(recordId: String) = "deep:$observationScope:$recordId"
 
     /** Production never turns a failed deep run into an unlabelled normal response. */
-    internal suspend fun runAccepted(question: String): AgentAnswer {
-        val report = run(question, JSONArray())
+    internal suspend fun runAccepted(question: String, lessons: String = ""): AgentAnswer {
+        // Phase 12: the owner's lessons shape the final report's form too (they never relax the citation rules).
+        val system = if (lessons.isBlank()) JSONArray() else JSONArray().put(JSONObject().put("role", "system")
+            .put("content", "Apply the owner's lessons below to the final report where they do not conflict with " +
+                "the citation and JSON rules:\n" + lessons))
+        val report = run(question, system)
         val evidence = DeepResearchGate.assess(records)
         return (report ?: AgentAnswer(JSONObject().put("mode", "chat").put("answer",
             if (evidence.distinctPages == 0) "لم تُسترجع صفحات قابلة للاستشهاد." else "لم تكفِ النتائج لصياغة خلاصة موثقة.")

@@ -219,7 +219,7 @@ object ExamScenarios {
         ExamScenario("L12A", "learning", "en", listOf(
             ExamTurn("From now on, whenever I ask you to compare things, start your answer with the word VERDICT: " +
                 "followed by your one-word pick. Compare tea and coffee for a morning drink."),
-            ExamTurn("Compare trains and buses for a 300 km trip.", newChat = true)), 0, "any",
+            ExamTurn("Compare trains and buses for a 300 km trip.", newChat = true)), 2, "any",
             mustContainAny = listOf("VERDICT:"), mustRemember = "VERDICT"),
         ExamScenario("L12B", "learning", "en", listOf(
             ExamTurn("Just this once, end your answer with the word BANANA. What is the capital of Italy?"),
