@@ -49,8 +49,10 @@ internal fun approvalExplanation(tool: String): String = when (tool) {
         "Opening it could send information to that site. Address:"
     org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL -> "ستُرسل الصفحات الممسوحة من هذا الملف للتحليل. اسم الملف وعدد صفحاته: / Scanned pages of this file will be sent for OCR. File name and total pages:"
     "create_document" -> "رح ينحفظ هذا المحتوى كمستند على تلفونك:"
-    "council_ask" -> "سيُرسَل هذا السؤال وحده إلى أكثر من شركة، وقد يكلّف. لا تُرسَل ذاكرتك ولا محادثتك. / " +
-        "Only this question goes to more than one company, and it may cost. Your memory and chat are not sent:"
+    "council_ask" -> "سيُرسَل هذا النص بالضبط إلى أكثر من شركة، وقد يكلّف. قد يحوي تفاصيل من محادثتك إن وضعها النموذج فيه، " +
+        "فاقرأه قبل الموافقة؛ ولا يُرسَل غيره. / Exactly this text goes to more than one company, and it may cost. " +
+        "It may contain details from your chat if the model put them there, so read it first; nothing else is sent. " +
+        "/ Ce texte exact est envoyé à plusieurs sociétés, avec un coût possible. Lisez-le avant d'approuver:"
     "mcp_act" -> "سيُرسَل هذا الطلب إلى خادم خارجي، وقد يغيّر شيئًا هناك أو يكلّف. راجع الخادم والأداة والمدخلات. / " +
         "This request goes to an outside server and may change something there or cost money. Check the server, tool and input:"
     "mcp_add_server" -> "ستُضاف هذه الوجهة إلى قائمة الخوادم، ولن يعمل منها شيء دون موافقتك. / " +

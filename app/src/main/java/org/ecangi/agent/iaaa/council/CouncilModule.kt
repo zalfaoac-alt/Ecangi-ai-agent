@@ -46,13 +46,13 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
                     JSONObject().put("type", "string").put("maxLength", MAX_QUESTION)))
                 .put("required", JSONArray().put("question")))
 
-        override suspend fun execute(arguments: JSONObject): String = ask(arguments.optString("question"))
+        override suspend fun execute(arguments: JSONObject): String =
+            cleaned(arguments)?.let { ask(it) } ?: refusal("INVALID_ARGUMENTS")
     })
 
     override val toolPermissions = mapOf(TOOL to ToolPermission.APPROVAL_REQUIRED)
 
-    private suspend fun ask(raw: String): String {
-        val question = OutboundPolicy.clean(raw).trim()
+    private suspend fun ask(question: String): String {
         val tooShort = question.length < MIN_QUESTION
         val tooLong = question.length > MAX_QUESTION
         return if (tooShort || tooLong) refusal(if (tooShort) "EMPTY_QUESTION" else "QUESTION_TOO_LONG")
@@ -125,6 +125,15 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
         }
 
     companion object {
+        /**
+         * The exact text that would leave the phone: only a string "question" and no other field. The approval card
+         * and the call use this same function, so what the owner approves is what is sent. null = not valid.
+         */
+        fun cleaned(arguments: JSONObject): String? {
+            val raw = arguments.opt("question") as? String
+            return raw?.takeIf { arguments.length() == 1 }?.let { OutboundPolicy.clean(it).trim() }
+        }
+
         const val ID = "council"
         const val TOOL = "council_ask"
         const val MIN_QUESTION = 3

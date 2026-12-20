@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.ecangi.agent.iaaa.apps.ApprovalPreview
 import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.council.CouncilModule
 import org.ecangi.agent.iaaa.ToolAuthorization
 import org.ecangi.agent.iaaa.photos.PhotoVisionApproval
 import org.ecangi.agent.iaaa.tools.PdfVisionConsent
@@ -78,7 +79,7 @@ open class SessionToolApproval(
                 "mcp_discover" -> PendingToolApproval(call.id, call.name, "registry.modelcontextprotocol.io",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("query")).trim().take(80))
                 "council_ask" -> PendingToolApproval(call.id, call.name, "DeepSeek + Gemini",
-                    org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("question").trim()))
+                    CouncilModule.cleaned(arguments) ?: "(invalid input: nothing will be sent)")
                 "forget" -> PendingToolApproval(call.id, call.name,
                     arguments.optString("id").ifBlank { arguments.optString("key") }, clip(forgetText))
                 // Owner protocol: any classified action shows exactly what it will do (all its arguments).

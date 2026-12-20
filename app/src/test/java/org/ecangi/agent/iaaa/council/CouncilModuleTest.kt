@@ -116,4 +116,30 @@ class CouncilModuleTest {
         m.start()
         assertTrue(run(m, "after start?").getBoolean("success")); assertEquals(1, calls.get())
     }
+
+    @Test fun onlyAStringQuestionAndNothingElseIsEverSent() {
+        val m = module("A" to { "x 1" })
+        val tool = m.tools.single()
+        val extra = JSONObject(runBlocking { tool.execute(JSONObject().put("question", "what is 1?").put("note", "more")) })
+        val number = JSONObject(runBlocking { tool.execute(JSONObject().put("question", 12345)) })
+        val missing = JSONObject(runBlocking { tool.execute(JSONObject()) })
+        listOf(extra, number, missing).forEach { assertEquals("INVALID_ARGUMENTS", it.getString("error_code")) }
+        assertTrue("nothing reached any model", asked.isEmpty())
+    }
+
+    @Test fun theApprovalCardAndTheSendShowTheSameText() {
+        val args = JSONObject().put("question", "  my pin: 4821 what is 1? ")
+        val shown = CouncilModule.cleaned(args)!!
+        run(module("A" to { "x 1" }), "  my pin: 4821 what is 1? ")
+        assertEquals("A:$shown", asked.single())
+        assertNull(CouncilModule.cleaned(JSONObject().put("question", 7)))
+        assertFalse(shown.contains("4821"))
+    }
+
+    @Test fun anOversizeOutputShrinksUntilItFitsWhateverTheMembersSay() {
+        val huge = "x ".repeat(5000)
+        val r = run(module("A" to { huge }, "B" to { huge }, "C" to { huge }), "tell me a long story")
+        assertTrue(r.toString().length <= CouncilModule.MAX_OUTPUT_CHARS)
+        assertTrue(r.getJSONArray("members").getJSONObject(0).getBoolean("truncated"))
+    }
 }

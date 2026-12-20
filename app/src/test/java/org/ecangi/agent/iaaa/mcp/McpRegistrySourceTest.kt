@@ -31,8 +31,8 @@ class McpRegistrySourceTest {
     @Test fun theQueryIsEncodedAndShortOnesAreIgnored() {
         var asked = ""
         val source = McpRegistrySource({ asked = it; page(row("a")) })
-        assertTrue(source.search("a").isEmpty()); assertEquals("", asked)
-        assertEquals(1, source.search("docs & more").size)
+        assertTrue(source.search("a").candidates.isEmpty()); assertEquals("", asked)
+        assertEquals(1, source.search("docs & more").candidates.size)
         assertTrue(asked, asked.startsWith(McpRegistrySource.BASE) && asked.contains("search=docs+%26+more"))
     }
 
