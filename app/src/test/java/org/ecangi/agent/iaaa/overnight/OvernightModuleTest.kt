@@ -1,0 +1,100 @@
+package org.ecangi.agent.iaaa.overnight
+
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.governance.ActionGate
+import org.ecangi.agent.iaaa.governance.ApprovalPolicy
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.time.ZoneOffset
+
+class OvernightModuleTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    private var wakes = 0
+    private val tasks by lazy { BackgroundTaskStore(temp.newFolder("tasks")) }
+    private val plan by lazy { OvernightStore(File(temp.root, "plan.json")) }
+    private val module by lazy { OvernightModule(tasks, plan, ZoneOffset.UTC) { wakes++ } }
+
+    private fun call(name: String, arguments: JSONObject) =
+        JSONObject(runBlocking { module.tools.single { it.definition.name == name }.execute(arguments) })
+
+    private fun cancel(id: String) = call(OvernightModule.CANCEL, JSONObject().put("task_id", id))
+
+    private fun add(vararg steps: Any) = call(OvernightModule.ADD, JSONObject().put("steps", JSONArray(steps.toList())))
+
+    @Test fun threeToolsAllClassifiedAndNoneAskingForSecretPermissions() {
+        val names = module.tools.map { it.definition.name }
+        assertEquals(listOf("overnight_add", "overnight_status", "overnight_cancel"), names)
+        assertTrue(module.toolPermissions.values.all { it == ToolPermission.READ_ONLY })
+        assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("overnight_add"))
+        assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("overnight_cancel"))
+        assertEquals(ActionGate.Category.PRIVATE_READ, ActionGate.categoryOf("overnight_status"))
+        assertTrue(module.androidPermissions.isEmpty())
+    }
+
+    @Test fun aPageOrDocumentCanNeverQueueNightWorkUnasked() {
+        assertTrue(ApprovalPolicy.asksFirst("overnight_add", outsideContentSeen = true))
+        assertFalse(ApprovalPolicy.asksFirst("overnight_add", outsideContentSeen = false))
+    }
+
+    @Test fun addingQueuesTheTaskForTonightAndWakesTheNightRun() {
+        val reply = add("Find open grants for rural agro-food businesses", "Check each deadline")
+        assertTrue(reply.getBoolean("success"))
+        val id = reply.getString("task_id")
+        assertEquals(listOf(id), plan.snapshot().queue)
+        assertEquals(2, tasks.get(id)?.steps?.size)
+        assertEquals(BackgroundTaskStore.State.QUEUED, tasks.get(id)?.state)
+        assertEquals(1, wakes)
+    }
+
+    @Test fun invalidRequestsQueueNothing() {
+        val tooLong = "x".repeat(OvernightModule.MAX_STEP_CHARS + 1)
+        val tooMany = JSONArray((0..BackgroundTaskStore.MAX_STEPS).map { "step $it" })
+        listOf(add(), add(" "), add(7), add(tooLong), call(OvernightModule.ADD, JSONObject().put("steps", tooMany)),
+            call(OvernightModule.ADD, JSONObject().put("steps", JSONArray().put("a")).put("send_to", "someone")),
+            call(OvernightModule.ADD, JSONObject().put("steps", "a single string")))
+            .forEach { assertEquals("INVALID_ARGUMENTS", it.getString("error_code")) }
+        assertTrue(plan.snapshot().queue.isEmpty())
+        assertTrue(tasks.list().isEmpty())
+        assertEquals(0, wakes)
+    }
+
+    @Test fun statusShowsWhatWaitsAndTheLastBrief() {
+        val id = add("Research one thing").getString("task_id")
+        val status = call(OvernightModule.STATUS, JSONObject())
+        val queued = status.getJSONArray("queued").getJSONObject(0)
+        assertEquals(id, queued.getString("task_id"))
+        assertEquals("QUEUED", queued.getString("state"))
+        assertEquals(0, queued.getInt("done_steps"))
+        assertFalse(status.getBoolean("night_in_progress"))
+        assertEquals("", status.getString("last_brief"))
+        plan.finish(OvernightStore.Last(listOf(id), OvernightRunner.ALL_DONE, 0L, 60_000L, 0, null), listOf(id))
+        assertTrue(call(OvernightModule.STATUS, JSONObject()).getString("last_brief").contains("Not finished"))
+    }
+
+    @Test fun cancellingRemovesOnlyAWaitingTask() {
+        val id = add("Research one thing").getString("task_id")
+        assertEquals("UNKNOWN_TASK", cancel("nope").getString("error_code"))
+        assertTrue(cancel(id).getBoolean("success"))
+        assertTrue(plan.snapshot().queue.isEmpty())
+        assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(id)?.state)
+        assertEquals("UNKNOWN_TASK", cancel(id).getString("error_code"))
+    }
+
+    @Test fun stepsAreTrimmedAndOnlyTheStepsFieldIsAccepted() {
+        val padded = JSONObject().put("steps", JSONArray().put(" a ").put("b"))
+        assertEquals(listOf("a", "b"), OvernightModule.stepsOf(padded))
+        assertNull(OvernightModule.stepsOf(JSONObject()))
+        assertNull(OvernightModule.stepsOf(JSONObject().put("steps", JSONArray().put("a")).put("extra", 1)))
+    }
+}
