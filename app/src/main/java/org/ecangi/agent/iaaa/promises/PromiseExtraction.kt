@@ -88,7 +88,7 @@ internal object PromiseExtraction {
 
     private fun admissibleQuote(evidence: String): Boolean {
         val unsupported = PromiseContextEvidence.isMarkedQuestion(evidence) ||
-            PromiseContextEvidence.isIsolatedQuote(evidence)
+            PromiseContextEvidence.isIsolatedQuote(evidence) || PromiseContextEvidence.OMITTED_SPEECH in evidence
         val protected = maskSecrets(evidence) != evidence || redaction.containsMatchIn(evidence)
         val hidden = evidence.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
         return !unsupported && !protected && !hidden
@@ -130,7 +130,8 @@ internal object PromiseExtraction {
                 i + width <= lines.size && quoteHeader.matches(lines.subList(i, i + width).joinToString(" "))
             }
         } ?: lines.size
-        return lines.take(end).joinToString("\n") { if (it.trimStart().startsWith(">")) "" else it }
+        val current = lines.take(end).joinToString("\n") { if (it.trimStart().startsWith(">")) "" else it }
+        return PromiseContextEvidence.withoutReportedSpeech(current)
     }
 
     private fun maskSecrets(value: String): String = PromiseMailRead.maskText(value)

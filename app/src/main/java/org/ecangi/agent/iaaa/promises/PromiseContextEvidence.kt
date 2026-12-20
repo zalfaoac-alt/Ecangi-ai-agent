@@ -66,6 +66,49 @@ internal class PromiseContextEvidence(private val thread: List<Entry>) {
         private val quoteEnds = mapOf('"' to '"', '“' to '”', '«' to '»', '「' to '」', '‘' to '’')
         private val questionEnds = setOf('?', '؟', '？', '﹖', '⁇', '⁈', '⁉')
 
+        internal const val OMITTED_SPEECH = "[quoted passage omitted]"
+        private val passageBreak = Regex("""[.!?؟。！？]\s+\S|\n\s*\n""")
+
+        // Resolve reported passages before sentence splitting, without merging the text on either side.
+        fun withoutReportedSpeech(body: String): String = buildString {
+            var copied = 0
+            var index = 0
+            while (index < body.length) {
+                val open = body[index]
+                val close = quoteEnds[open]
+                val startsInsideWord = open == '"' && body.getOrNull(index - 1)?.isLetterOrDigit() == true
+                if (close == null || startsInsideWord) {
+                    index++
+                    continue
+                }
+                val end = closingQuote(body, index, open, close)
+                val attributed = body.substring(copied, index).trimEnd().lastOrNull() in setOf(':', '：')
+                val passage = body.substring(index + 1, end ?: body.length)
+                val next = end?.plus(1) ?: body.length
+                if (attributed || end == null || passageBreak.containsMatchIn(passage)) {
+                    append(body, copied, index)
+                    append(" ").append(OMITTED_SPEECH).append("\n\n")
+                    copied = next
+                }
+                index = next
+            }
+            append(body, copied, body.length)
+        }
+
+        private fun closingQuote(body: String, start: Int, open: Char, close: Char): Int? {
+            var depth = 1
+            for (index in start + 1 until body.length) {
+                val apostrophe = body[index] == '’' &&
+                    body[index - 1].isLetter() && body.getOrNull(index + 1)?.isLetter() == true
+                if (apostrophe || body[index - 1] == '\\') continue
+                when (body[index]) {
+                    close -> if (--depth == 0) return index
+                    open -> depth++
+                }
+            }
+            return null
+        }
+
         fun isMarkedQuestion(evidence: String): Boolean =
             evidence.firstOrNull() == '¿' || evidence.trimEnd('"', '\'', '”', '»', ')', ']', '}')
                 .lastOrNull() in questionEnds
