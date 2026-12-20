@@ -26,6 +26,7 @@ class ModuleRegistry(
     private val chosen = mutableSetOf<String>()
     /** True when a state file existed but could not be read: an owner decision may be lost, so nothing defaults on. */
     @Volatile private var stateLost = false
+    private val lostMark = File(stateFile.parentFile, stateFile.name + ".lost")
     private val saved = readState()
     /** Counts every disable, stop and enable of a module: an approval card or a running operation belongs to one. */
     private val generations = HashMap<String, Long>()
@@ -56,6 +57,17 @@ class ModuleRegistry(
         audit.append(module.id, "register", ModuleAuditLog.Outcome.SUCCESS)
     }
 
+    /** Ends every operation begun so far for [id], even if it is switched back on a moment later. */
+    @Synchronized fun invalidate(id: String) = bump(id)
+
+    /** The owner's Stop ends MCP work for good: old operations cannot resume after a quick resume. */
+    fun followOwnerStop(): (Boolean) -> Unit = { stop ->
+        if (stop) {
+            invalidate(org.ecangi.agent.iaaa.mcp.McpModule.ID)
+            org.ecangi.agent.iaaa.mcp.McpTransport.cancelAll()
+        }
+    }.also { org.ecangi.agent.iaaa.screen.ScreenPolicy.addStopListener(it) }
+
     private fun bump(id: String) { generations[id] = (generations[id] ?: 0L) + 1 }
 
     /** The generation of [id] while it is enabled, or null while it is off: the fence used at network dispatch. */
@@ -64,6 +76,9 @@ class ModuleRegistry(
     /** Writes the state; a failed write never prevents the in-memory revocation or the cleanup that follows it. */
     private fun persistSafely(): Boolean {
         durable = try { persist(); true } catch (_: Exception) { false }
+        // A decision that could not be saved must never come back from an older file: the next start finds this
+        // mark and keeps everything off until the owner decides again.
+        runCatching { if (durable) lostMark.delete() else lostMark.createNewFile() }
         return durable
     }
 
@@ -165,6 +180,7 @@ class ModuleRegistry(
 
     private fun readState(): MutableMap<String, Boolean> {
         val result = mutableMapOf<String, Boolean>()
+        if (lostMark.exists()) { stateLost = true; return result }   // the last decision was never saved
         if (!stateFile.isFile) {
             // No file: a fresh install, unless the audit log shows the owner had already decided something.
             runCatching { lastOwnerActions().forEach { (module, action) -> if (action == "disable") chosen += module } }
@@ -174,7 +190,8 @@ class ModuleRegistry(
             root.optJSONArray(CHOSEN)?.let { a -> (0 until a.length()).forEach { chosen += a.optString(it) } }
                 // Older file (before choices were kept): what the owner switched off himself is in the audit log.
                 ?: runCatching { audit.read(AUDIT_WINDOW).filter { it.action == "disable" || it.action == "enable" }.forEach { chosen += it.module } }
-            root.keys().forEach { key -> if (key != CHOSEN) result[key] = root.optBoolean(key, false) }
+            if (root.optBoolean(LOST, false)) stateLost = true
+            root.keys().forEach { key -> if (key != CHOSEN && key != LOST) result[key] = root.optBoolean(key, false) }
         } catch (_: Exception) {
             // Unreadable state is not a fresh install: the owner may have switched things off. Everything stays off
             // until he switches it on himself; nothing falls back to a default.
@@ -189,7 +206,7 @@ class ModuleRegistry(
     private fun persist() {
         stateFile.parentFile?.mkdirs()
         val obj = JSONObject().also { root -> saved.forEach { (k, v) -> root.put(k, v) }
-            root.put(CHOSEN, org.json.JSONArray(chosen.sorted())) }
+            root.put(CHOSEN, org.json.JSONArray(chosen.sorted())); root.put(LOST, stateLost) }
         val tmp = File(stateFile.parentFile, stateFile.name + ".tmp")
         FileOutputStream(tmp).use { out ->
             out.write(obj.toString().toByteArray(Charsets.UTF_8)); out.fd.sync()
@@ -199,6 +216,7 @@ class ModuleRegistry(
 
     companion object {
         private const val CHOSEN = "__owner_choices"
+        private const val LOST = "__state_lost"
         private const val AUDIT_WINDOW = 500
         @Volatile private var shared: ModuleRegistry? = null
         fun activeOrNull(): ModuleRegistry? = shared
@@ -210,6 +228,7 @@ class ModuleRegistry(
                 permissionGranted = { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
             ).also {
                 shared = it
+                it.followOwnerStop()
                 // Every MCP request, from the model or from the owner's screen, asks this before it is sent.
                 org.ecangi.agent.iaaa.mcp.McpAuthority.current = {
                     if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) null

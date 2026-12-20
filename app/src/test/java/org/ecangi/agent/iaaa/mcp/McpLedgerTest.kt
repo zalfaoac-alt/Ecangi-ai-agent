@@ -59,4 +59,22 @@ class McpLedgerTest {
         assertEquals("UNRESOLVED_LIMIT", codeOf { ledger.send(id, "write", JSONObject().put("n", "new"), client()) })
         assertEquals(before, fake.methods.count { it == "tools/call" })
     }
+
+    @Test fun anErrorFromTheServerAfterAnActionStaysUnresolved() {
+        val errors = FakeMcpServer(tools = listOf(FakeMcpServer.tool("write")), onCall = { _, _ -> true to "boom" })
+        val c = McpClient("s", url, McpTransport(errors.client())).also { it.initialize() }
+        val id = server()
+        assertTrue(ledger.send(id, "write", JSONObject(), c).isError)
+        assertEquals("an error does not prove that nothing happened", 1, ledger.unresolved(id).size)
+        assertEquals("OUTCOME_UNKNOWN_DO_NOT_REPEAT", codeOf { ledger.send(id, "write", JSONObject(), c) })
+    }
+
+    @Test fun anErrorFromAReadOnlyProbeIsCertainAndLeavesNothingBehind() {
+        val tools = listOf(FakeMcpServer.tool("lookup", true))
+        val errors = FakeMcpServer(tools = tools, onCall = { _, _ -> true to "boom" })
+        val c = McpClient("s", url, McpTransport(errors.client())).also { it.initialize() }
+        val id = server()
+        assertTrue(ledger.send(id, "lookup", JSONObject(), c, certainIfError = true).isError)
+        assertTrue(ledger.unresolved(id).isEmpty())
+    }
 }

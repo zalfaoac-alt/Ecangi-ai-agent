@@ -9,7 +9,11 @@ object ReceiptMarks {
     const val START = "\u2060\u2064\u2060"
     const val END = "\u2064\u2060\u2064"
 
-    fun wrap(block: String): String = if (block.isBlank()) "" else START + block + END
+    /** The reserved mark characters are removed from the content first, so outside text can never close a receipt. */
+    fun wrap(block: String): String {
+        val clean = block.filterNot { it == '\u2060' || it == '\u2064' }
+        return if (clean.isBlank()) "" else START + clean + END
+    }
 
     fun strip(text: String): String {
         if (!text.contains(START)) return text

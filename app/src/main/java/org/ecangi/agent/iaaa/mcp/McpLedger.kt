@@ -52,7 +52,9 @@ internal class McpLedger(private val store: McpStore, private val clock: () -> L
     }
 
     /** Sends one call under the ledger's rules; throws [McpFailure] with the exact reason when it was not answered. */
-    fun send(serverId: String, tool: String, arguments: JSONObject, client: McpClient): McpClient.CallResult {
+    fun send(
+        serverId: String, tool: String, arguments: JSONObject, client: McpClient, certainIfError: Boolean = false
+    ): McpClient.CallResult {
         val key = McpToolDescriptor.sha256(serverId + "|" + tool + "|" + McpToolDescriptor.canonical(arguments))
         val reservation = reserve(serverId, tool, key)
         val entry = reservation.entry ?: throw McpFailure(reservation.code)
@@ -63,8 +65,10 @@ internal class McpLedger(private val store: McpStore, private val clock: () -> L
             if (failure.code != "OUTCOME_UNKNOWN") release(serverId, entry)
             throw failure
         }
-        release(serverId, entry)
-        return outcome.getOrThrow()
+        val result = outcome.getOrThrow()
+        // An error from the server after an action was sent does not prove nothing happened: it stays unresolved.
+        if (!result.isError || certainIfError) release(serverId, entry)
+        return result
     }
 
     companion object {

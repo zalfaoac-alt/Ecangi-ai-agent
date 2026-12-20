@@ -139,4 +139,19 @@ class ActionPolicyTest {
         assertFalse(p.autoApproves("remember"))
         assertEquals("COMPOSIO_UNTRUSTED_CONTEXT", p.gate("composio_search", false))
     }
+
+    @Test fun anAutomaticMcpReadAfterPrivateOrOutsideContentAlwaysAsksFirst() {
+        val args = JSONObject().put("arguments", JSONObject().put("q", "weather in Paris"))
+        val clean = RunPolicy("What is the weather?")
+        assertFalse("a clean owner request may read", clean.searchNeedsApproval("mcp_read", args))
+        clean.observe("mcp_tools", ok("mcp_tools", "tools"))
+        assertFalse("listing MCP tools does not block reading", clean.searchNeedsApproval("mcp_read", args))
+        val privateRun = RunPolicy("What is the weather?")
+        privateRun.observe("recall", ok("recall", "My doctor is Quillfeather"))
+        assertTrue("an innocent-looking input still asks", privateRun.searchNeedsApproval("mcp_read", args))
+        val webRun = RunPolicy("What is the weather?")
+        webRun.observe("read_web_page", ok("read_web_page", "some page text"))
+        assertTrue(webRun.searchNeedsApproval("mcp_read", args))
+        assertFalse("ordinary search rules are unchanged", RunPolicy("q").searchNeedsApproval("web_search"))
+    }
 }

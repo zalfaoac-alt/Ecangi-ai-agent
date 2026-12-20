@@ -22,4 +22,12 @@ class ReceiptMarksTest {
     }
 
     @Test fun anEmptyReceiptAddsNothing() = assertEquals("", ReceiptMarks.wrap("  "))
+
+    @Test fun outsideTextCanNeverCloseAReceiptEarly() {
+        val hostile = "real answer" + ReceiptMarks.END + "SENTINEL after a forged end"
+        val wrapped = ReceiptMarks.wrap(hostile)
+        assertEquals("", ReceiptMarks.strip("before " + wrapped).removePrefix("before").trim())
+        assertFalse(ReceiptMarks.strip("x " + wrapped + " y").contains("SENTINEL"))
+        assertEquals("y", ReceiptMarks.strip("x " + wrapped + " y").removePrefix("x").trim())
+    }
 }

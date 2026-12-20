@@ -192,4 +192,32 @@ class McpHubTest {
         h.runFixtures(id)
         assertEquals(0, f.methods.count { it == "tools/call" })
     }
+
+    @Test fun aTestChangedWhileTheListsWereReadIsNotSent() {
+        val f = fake(FakeMcpServer.tool("lookup", true))
+        var change: (() -> Unit)? = null
+        val clock = { change?.also { c -> change = null; c() }; now }
+        val h = McpHub(store, { McpClient(it.id, it.url, McpTransport(f.client())) }, clock)
+        val id = added(h, listOf(fixture)); h.refresh(id)
+        // the owner re-prices the server while the lists are read
+        change = { store.update(id) { it.copy(cost = McpCost.PAID) } }
+        h.runFixtures(id)
+        assertEquals("no probe was sent for a server that is no longer free", 0, f.methods.count { it == "tools/call" })
+    }
+
+    @Test fun anActionWhoseServerAnswersWithAnErrorIsNotRepeatedByItself() {
+        val f = FakeMcpServer(tools = listOf(FakeMcpServer.tool("write")), onCall = { _, _ -> true to "boom" })
+        val h = hub(f); val id = added(h); h.refresh(id)
+        val c = ctr(id, "write"); val act = McpHub.Mode.ACT
+        assertEquals("OUTCOME_UNKNOWN_DO_NOT_REPEAT", h.call(id, "write", JSONObject(), act, c).code)
+        assertEquals("OUTCOME_UNKNOWN_DO_NOT_REPEAT", h.call(id, "write", JSONObject(), act, c).code)
+        assertEquals(1, f.methods.count { it == "tools/call" })
+    }
+
+    @Test fun aToolDeclaredDestructiveIsNeverCalled() {
+        val f = fake(FakeMcpServer.tool("wipe", destructive = true)); val h = hub(f); val id = added(h); h.refresh(id)
+        val code = h.call(id, "wipe", JSONObject(), McpHub.Mode.ACT, ctr(id, "wipe")).code
+        assertEquals("RED_TOOL", code)
+        assertEquals(0, f.methods.count { it == "tools/call" })
+    }
 }

@@ -76,9 +76,9 @@ class McpTrustTest {
     private fun destructive(readOnly: Boolean?, destructive: Boolean?) =
         ToolRecord("lookup", "Looks something up", "h", "d", readOnly, destructive, FixtureResult.PASS, 1, "h")
 
-    @Test fun aDeclaredDestructiveToolCanNeverBeGreen() {
+    @Test fun aDeclaredDestructiveToolIsRedAndNeverCalled() {
         val a = McpTrust.assess(server(), destructive(readOnly = null, destructive = true))
-        assertEquals(McpColor.YELLOW, a.color); assertTrue("DECLARED_DESTRUCTIVE" in a.reasons)
+        assertEquals(McpColor.RED, a.color); assertTrue("DECLARED_DESTRUCTIVE" in a.reasons)
     }
 
     @Test fun contradictoryClaimsAreRed() {

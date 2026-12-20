@@ -238,4 +238,38 @@ class ModuleRegistryTest {
         assertEquals("cleanup ran although the write failed", 1, module.stops)
         assertFalse(registry.durable)
     }
+
+    @Test fun aLostDecisionStaysLostAfterTheNextRestartToo() {
+        val (_, dir) = fixture()
+        java.io.File(dir, "states.json").writeText("{not json")
+        val first = reopen(dir); first.register(FakeModule(id = "low"))
+        val second = reopen(dir); second.register(FakeModule(id = "low")); second.enableByDefault("low")
+        assertFalse("the lost decision is remembered, so nothing defaults on", second.isEnabled("low"))
+        val third = reopen(dir); third.register(FakeModule(id = "low")); third.enableByDefault("low")
+        assertFalse(third.isEnabled("low"))
+    }
+
+    @Test fun aDisableThatCouldNotBeSavedNeverComesBackAfterARestart() {
+        val (registry, dir) = fixture()
+        registry.register(FakeModule(id = "low")); assertTrue(registry.setEnabled("low", true))
+        java.io.File(dir, "states.json.tmp").mkdirs()          // the next write cannot succeed
+        registry.setEnabled("low", false)
+        assertFalse(registry.durable); assertFalse(registry.isEnabled("low"))
+        java.io.File(dir, "states.json.tmp").delete()
+        val again = reopen(dir); again.register(FakeModule(id = "low")); again.enableByDefault("low")
+        assertFalse("the older file said enabled, but the unsaved disable wins", again.isEnabled("low"))
+    }
+
+    @Test fun theOwnersStopEndsOldMcpWorkEvenIfItIsResumedAtOnce() {
+        val (registry, _) = fixture()
+        registry.register(FakeModule(id = "mcp")); registry.setEnabled("mcp", true)
+        val before = registry.generationIfEnabled("mcp")
+        val listener = registry.followOwnerStop()
+        try {
+            org.ecangi.agent.iaaa.screen.ScreenPolicy.stopAll()
+            org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = false)
+        } finally { org.ecangi.agent.iaaa.screen.ScreenPolicy.removeStopListener(listener) }
+        val after = registry.generationIfEnabled("mcp")
+        assertNotEquals("an operation begun before the Stop can never continue", before, after)
+    }
 }

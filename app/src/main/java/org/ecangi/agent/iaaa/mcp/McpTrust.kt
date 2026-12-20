@@ -26,12 +26,12 @@ internal object McpTrust {
         val red = mutableListOf<String>()
         if (financial && (!readOnly || destructive)) red += "FINANCIAL_WRITE"
         if (readOnly && destructive) red += "CONTRADICTORY_CLAIMS"
+        if (destructive) red += "DECLARED_DESTRUCTIVE"   // declared destructive: never called, even with approval
         if (tool.fixture == FixtureResult.FAIL) red += "FIXTURE_FAILED"
         if (server.cost == McpCost.CARD_REQUIRED) red += "CARD_REQUIRED"
-        if (red.isNotEmpty()) return Assessment(McpColor.RED, red)
+        if (red.isNotEmpty()) return Assessment(McpColor.RED, red.distinct())
         val yellow = mutableListOf<String>()
         if (!readOnly) yellow += "NOT_VERIFIED_READ_ONLY"
-        if (destructive) yellow += "DECLARED_DESTRUCTIVE"
         if (financial) yellow += "FINANCIAL_READ"
         if (server.cost != McpCost.FREE) yellow += "COST_NOT_FREE"
         if (tool.fixture != FixtureResult.PASS) yellow += "NO_KNOWN_ANSWER_TEST"
