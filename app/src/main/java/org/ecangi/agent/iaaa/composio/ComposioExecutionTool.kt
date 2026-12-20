@@ -1,5 +1,4 @@
 package org.ecangi.agent.iaaa.composio
-
 import android.content.Context
 import java.io.File
 import java.util.Locale
@@ -19,7 +18,6 @@ import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
-
 internal class ComposioExecutionTool(
     private val clientSource: () -> ComposioClient, private val root: File,
     private val previewLanguage: () -> String = { Locale.getDefault().language },
@@ -94,6 +92,7 @@ internal class ComposioExecutionTool(
             val remembered = !strict && trustKey != null && runInterruptible(Dispatchers.IO) {
                 synchronized(GRANT_LOCK) { grants(root).opt(trustKey) == true }
             }
+            val mayRemember = radarRead == null && review.tier.canRemember
             val selected = if (sole != null && (review.tier == ComposioGate.Tier.READ_ONLY || remembered)) null
             else approval.confirmConnector(review.toolkit, preview(review, args) +
                 (snapshot?.let { "\n\nApproved file snapshot; upload to Composio before send:\n" +
@@ -101,13 +100,14 @@ internal class ComposioExecutionTool(
                 (if (download?.operation == GmailAttachmentRequest.SAVE) "\n\nSave a new file to Downloads; never overwrite." else "") +
                 (if (strict) GmailDuplicateGuard.warning(duplicateKey, System.currentTimeMillis(),
                     previewLanguage() == "ar") else ""),
-                review.accounts.map { it.id to it.label }, strict, radarRead == null && review.tier.canRemember)
+                review.accounts.map { it.id to it.label }, strict, mayRemember)
                 ?: return refused("DENIED_OR_TIMED_OUT")
             val account = ComposioGate.chooseAccount(accounts, selected?.account) ?: return refused("ACCOUNT_REQUIRED")
-            if (radarRead != null && !radarRead.bind(account, client.grantScope())) return refused("RADAR_ACCOUNT_CHANGED")
+            if (radarRead?.bind(account, client.grantScope()) == false) return refused("RADAR_ACCOUNT_CHANGED")
             val response = runInterruptible(Dispatchers.IO) {
                 // Recheck the catalog, live owner key, chosen account and session after any wait for consent.
-                if (clientSource() !== client || ((selected != null || radarRead != null) && client.review(slug) != review))
+                val recheck = selected != null || radarRead != null
+                if (clientSource() !== client || (recheck && client.review(slug) != review))
                     return@runInterruptible refused("REVIEW_CHANGED")
                 ctx.ensureActive()
                 // Owner's budget for Composio reached: a tool that may charge is not sent (free reads still run).
@@ -192,7 +192,7 @@ internal class ComposioExecutionTool(
                 if (auditSession == null) SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result",
                     if (part != null) "ATTACHMENT_FETCHED_LOCAL_PENDING" else result?.resultType ?: "OUTCOME_UNKNOWN")
                     .put("instant_charge", result?.charge).toString())
-                if (radarRead == null && selected?.remember == true && review.tier.canRemember && result?.charge == null)
+                if (selected?.remember == true && mayRemember && result?.charge == null)
                     runCatching { synchronized(GRANT_LOCK) {
                         SecureJson.write(grantsFile(root), grants(root).put(grantKey(client, slug, account),
                             true).toString())
