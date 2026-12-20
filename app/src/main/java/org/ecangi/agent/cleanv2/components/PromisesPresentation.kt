@@ -18,8 +18,9 @@ internal object PromisesPresentation {
     private val englishDate = DateTimeFormatter.ofPattern("EEE dd MMM uuuu", Locale.ENGLISH)
 
     fun date(date: LocalDate): String = date.format(englishDate)
-    fun scopes(records: List<PromiseRecord>): List<String> = records.map { it.sourceAccount.orEmpty() }
-        .distinct().sortedWith(compareBy({ it.isEmpty() }, { it }))
+    fun scopes(records: List<PromiseRecord>, scannedAccount: String? = null): List<String> =
+        (records.map { it.sourceAccount.orEmpty() } + listOfNotNull(scannedAccount))
+            .distinct().sortedWith(compareBy({ it.isEmpty() }, { it }))
     fun scopeSuffix(scope: String, all: List<String>): String {
         val width = (MIN_ACCOUNT_LABEL_WIDTH..scope.length).firstOrNull { size ->
             all.none { it != scope && it.startsWith(scope.take(size)) }

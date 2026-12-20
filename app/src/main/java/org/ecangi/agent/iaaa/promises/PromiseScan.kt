@@ -28,7 +28,9 @@ internal object PromiseScan {
     class Mailbox(val present: () -> Boolean, val client: () -> ComposioClient)
     class Inputs(val mailbox: () -> Mailbox, val model: () -> LLMProvider)
 
-    class ScanResult(val added: Int, val partial: Boolean, val continuation: Continuation?)
+    class ScanResult(
+        val added: Int, val partial: Boolean, val continuation: Continuation?, val sourceAccount: String?
+    )
     class Cursors(
         val sent: String?,
         val received: String?,
@@ -122,7 +124,7 @@ internal object PromiseScan {
         }
         val pages = scanned.cursors?.takeIf(Cursors::hasMore)
         val next = pages?.let { Continuation(key, pinnedClient, checkNotNull(scan.account), it) }
-        ScanResult(added, scanned.partial || dropped.isNotEmpty(), next)
+        ScanResult(added, scanned.partial || dropped.isNotEmpty(), next, scanned.sourceAccount)
     }
 
     private suspend fun requireConnection(client: ComposioClient, scan: PromiseGmailRun) {

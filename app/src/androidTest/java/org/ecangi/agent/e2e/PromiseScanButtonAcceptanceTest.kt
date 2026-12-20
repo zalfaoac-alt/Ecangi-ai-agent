@@ -23,6 +23,7 @@ import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromisePublication
+import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseScan
 import org.ecangi.agent.iaaa.promises.PromiseStatus
 import org.ecangi.agent.iaaa.promises.PromiseStore
@@ -63,6 +64,12 @@ class PromiseScanButtonAcceptanceTest : InstrumentationBase() {
             }
         )
         fun fixtureRows() = store.load().filter { it.sourceThreadId == mailbox.thread }
+        val other = PromiseRecord(
+            "${mailbox.thread}_other", PromiseKind.OWED_BY_OWNER, "Other", "other@example.invalid",
+            "I will send the other report.", null, "${mailbox.thread}_other", "${mailbox.sentId}_other",
+            "I will send the other report.", 1L, sourceAccount = "0".repeat(64)
+        )
+        assertEquals(1, store.merge(listOf(other)))
 
         registry.register(ComposioModule(
             hasKey = { true }, discover = { error("No tool discovery") }, catalog = { error("No shared catalog") },
@@ -77,6 +84,9 @@ class PromiseScanButtonAcceptanceTest : InstrumentationBase() {
             assertEquals(0, mailbox.connectionChecks)
             assertEquals(0, mailbox.dispatches.size)
             assertTrue(fixtureRows().isEmpty())
+            val account = compose.onNodeWithTag("promises-account-scope")
+            val otherLabel = app.getString(R.string.promises_mail_account, "0".repeat(12))
+            account.assertTextContains(otherLabel)
             compose.onNodeWithTag("promises-scan").performClick()
             awaitNotice(app.getString(R.string.promises_module_unavailable))
             assertEquals(0, mailbox.connectionChecks)
@@ -95,11 +105,16 @@ class PromiseScanButtonAcceptanceTest : InstrumentationBase() {
 
             val checked = checkNotNull(rows.first().sourceAccount)
             val scopes = PromisesPresentation.scopes(store.load())
-            if (checked != scopes.first()) {
-                compose.onNodeWithTag("promises-account-scope").performClick()
-                compose.onNodeWithText(app.getString(R.string.promises_mail_account,
-                    PromisesPresentation.scopeSuffix(checked, scopes))).performClick()
-            }
+            val scannedLabel = app.getString(
+                R.string.promises_mail_account, PromisesPresentation.scopeSuffix(checked, scopes)
+            )
+            account.assertTextContains(scannedLabel)
+            account.performClick()
+            compose.onNodeWithText(otherLabel).performClick()
+            compose.onNodeWithTag("promises-notice").assertDoesNotExist()
+            account.performClick()
+            compose.onNodeWithText(scannedLabel).performClick()
+            awaitNotice(app.getString(R.string.promises_scan_partial, 2))
             val list = compose.onNodeWithTag("promises-list")
             byKind.values.forEach { row ->
                 list.performScrollToKey(row.id)
@@ -116,6 +131,7 @@ class PromiseScanButtonAcceptanceTest : InstrumentationBase() {
             assertEquals(2, mailbox.connectionChecks)
             assertEquals(2, mailbox.extractions)
         } finally {
+            store.setStatus(other.id, PromiseStatus.DISMISSED)
             fixtureRows().forEach { store.setStatus(it.id, PromiseStatus.DISMISSED) }
             work.deleteRecursively()
         }

@@ -72,7 +72,11 @@ internal fun PromisesScreen(
     var records by remember { mutableStateOf(emptyList<PromiseRecord>()) }
     var notice by remember { mutableStateOf<PromisesNotice?>(null) }
     var scanSummary by rememberSaveable { mutableStateOf(intArrayOf(0, -1)) }
-    fun saveScan(result: PromisesNotice) { scanSummary = intArrayOf(result.resource, result.count ?: -1) }
+    var scanAccount by rememberSaveable { mutableStateOf<String?>(null) }
+    fun saveScan(result: PromisesNotice, account: String? = null) {
+        scanSummary = intArrayOf(result.resource, result.count ?: -1)
+        scanAccount = account
+    }
     var busy by remember { mutableStateOf(true) }
     var loaded by remember { mutableStateOf(false) }
     val stopped = rememberServiceStopped()
@@ -81,7 +85,7 @@ internal fun PromisesScreen(
     }
     var selection by rememberSaveable { mutableStateOf<String?>(null) }
     var accountMenu by remember { mutableStateOf(false) }
-    val accountScopes = PromisesPresentation.scopes(records)
+    val accountScopes = PromisesPresentation.scopes(records, scanAccount)
     val visibleScope = selection?.takeIf { it in accountScopes } ?: accountScopes.firstOrNull().orEmpty()
     suspend fun refresh() {
         records = withContext(Dispatchers.IO) { store.load() }
@@ -141,7 +145,8 @@ internal fun PromisesScreen(
                 }
                 refresh()
                 nextScan = scan.continuation?.let { checkNotNull(admitted) to it }
-                saveScan(PromisesPresentation.scanNotice(scan.added, false, scan.partial))
+                scan.sourceAccount?.let { selection = it }
+                saveScan(PromisesPresentation.scanNotice(scan.added, false, scan.partial), scan.sourceAccount)
             } catch (_: PromiseScan.Unavailable) {
                 saveScan(PromisesNotice(R.string.promises_module_unavailable))
             } catch (error: CancellationException) {
@@ -209,7 +214,8 @@ internal fun PromisesScreen(
                     Text(stringResource(R.string.promises_mail_account_note),
                         style = MaterialTheme.typography.bodySmall)
                 }
-                val latestScan = scanSummary[0].takeIf { !busy && it != 0 }
+                val matchesVisibleAccount = scanAccount == null || scanAccount == visibleScope
+                val latestScan = scanSummary[0].takeIf { !busy && it != 0 && matchesVisibleAccount }
                     ?.let { PromisesNotice(it, scanSummary[1].takeIf { count -> count >= 0 }) }
                 (notice ?: latestScan)?.let {
                     val message = if (it.count == null) stringResource(it.resource)
