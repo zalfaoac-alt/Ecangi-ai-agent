@@ -115,9 +115,8 @@ internal class McpHub(
                 f.tool to when {
                     tool == null || record == null -> Verdict.RESET          // the tool is gone: its proof is gone too
                     arguments == null -> Verdict.FAIL
-                    !probeAllowed(server, record, tool.contractHash, arguments) -> Verdict.KEEP
                     // looked at again just before sending: the owner may have changed it meanwhile
-                    !stillCurrent(id, f, tool.contractHash, arguments) -> Verdict.KEEP
+                    !probeAllowed(id, f, tool.contractHash, arguments) -> Verdict.KEEP
                     else -> {
                         val reply = try {
                             ledger.send(server.id, f.tool, arguments, client, certainIfError = true)
@@ -154,21 +153,16 @@ internal class McpHub(
         }
     }
 
-    /** The owner may have changed the server, the test, the price or the contract while the lists were read. */
-    private fun stillCurrent(id: String, f: McpFixture, liveContract: String, arguments: JSONObject): Boolean {
-        val now = store.find(id)
-        val record = now?.tools?.firstOrNull { it.name == f.tool }
-        return now != null && record != null && now.cost == McpCost.FREE && f in now.fixtures &&
-            probeAllowed(now, record, liveContract, arguments)
-    }
-
-    private fun probeAllowed(
-        server: McpServer, record: ToolRecord, liveContract: String, arguments: JSONObject
-    ): Boolean =
-        record.readOnlyHint == true && record.destructiveHint != true && record.contractHash == liveContract &&
+    /** Read from the store again now: the owner may have changed the server, the test or the price meanwhile. */
+    private fun probeAllowed(id: String, f: McpFixture, liveContract: String, arguments: JSONObject): Boolean {
+        val server = store.find(id)
+        val record = server?.tools?.firstOrNull { it.name == f.tool }
+        return server != null && record != null && server.cost == McpCost.FREE && f in server.fixtures &&
+            record.readOnlyHint == true && record.destructiveHint != true && record.contractHash == liveContract &&
             McpTrust.assess(server, record, clock()).color != McpColor.RED &&   // an earlier failed test keeps it red
             McpSchema.violation(record.schema, arguments) == null &&
             !McpFinancial.argumentsLookFinancial(arguments)
+    }
 
     fun assess(server: McpServer, tool: ToolRecord) = McpTrust.assess(server, tool, clock())
 

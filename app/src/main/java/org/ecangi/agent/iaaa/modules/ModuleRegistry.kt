@@ -25,9 +25,9 @@ class ModuleRegistry(
     /** Modules the owner switched on or off himself: a default never overrides his choice. */
     private val chosen = mutableSetOf<String>()
     /** True when a state file existed but could not be read: an owner decision may be lost, so nothing defaults on. */
-    @Volatile private var stateLost = false
     private val lostMark = File(stateFile.parentFile, stateFile.name + ".lost")
-    private val saved = readState()
+    @Volatile private var stateLost = lostMark.exists()
+    private val saved = readState().also { if (lostMark.exists()) it.clear() }   // an unsaved decision: all off
     /** Counts every disable, stop and enable of a module: an approval card or a running operation belongs to one. */
     private val generations = HashMap<String, Long>()
     /** True while the last attempt to write the module state to disk failed (the in-memory state is still enforced). */
@@ -180,7 +180,6 @@ class ModuleRegistry(
 
     private fun readState(): MutableMap<String, Boolean> {
         val result = mutableMapOf<String, Boolean>()
-        if (lostMark.exists()) { stateLost = true; return result }   // the last decision was never saved
         if (!stateFile.isFile) {
             // No file: a fresh install, unless the audit log shows the owner had already decided something.
             runCatching { lastOwnerActions().forEach { (module, action) -> if (action == "disable") chosen += module } }
@@ -190,8 +189,9 @@ class ModuleRegistry(
             root.optJSONArray(CHOSEN)?.let { a -> (0 until a.length()).forEach { chosen += a.optString(it) } }
                 // Older file (before choices were kept): what the owner switched off himself is in the audit log.
                 ?: runCatching { audit.read(AUDIT_WINDOW).filter { it.action == "disable" || it.action == "enable" }.forEach { chosen += it.module } }
-            if (root.optBoolean(LOST, false)) stateLost = true
-            root.keys().forEach { key -> if (key != CHOSEN && key != LOST) result[key] = root.optBoolean(key, false) }
+            stateLost = root.optBoolean(LOST, stateLost)
+            root.remove(LOST)
+            root.keys().forEach { key -> if (key != CHOSEN) result[key] = root.optBoolean(key, false) }
         } catch (_: Exception) {
             // Unreadable state is not a fresh install: the owner may have switched things off. Everything stays off
             // until he switches it on himself; nothing falls back to a default.
