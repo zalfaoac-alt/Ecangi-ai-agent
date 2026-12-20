@@ -10,7 +10,7 @@ import java.text.Normalizer
 import java.time.LocalDate
 import java.util.Locale
 
-/** Phone-local encrypted storage. Rescans and restores only add records; owner decisions are not overwritten. */
+/** Phone-local encrypted storage. Rescans may advise review; owner decisions are not overwritten. */
 internal class PromiseStore(dir: File) {
     private val file = File(dir, FILE_NAME)
 
@@ -19,18 +19,48 @@ internal class PromiseStore(dir: File) {
     fun merge(records: List<PromiseRecord>): Int = synchronized(lock) {
         records.forEach(::validate)
         val existing = read()
-        if (records.isEmpty()) return@synchronized 0
+        val new = additions(existing, records)
+        if (new.isNotEmpty()) write(existing + new)
+        new.size
+    }
+
+    private fun additions(existing: List<PromiseRecord>, records: List<PromiseRecord>): List<PromiseRecord> {
         val identities = existing.associate { it.id to dedupeKey(it) }.toMutableMap()
         val keys = existing.mapTo(hashSetOf(), ::dedupeKey)
-        val new = records.filter { row ->
+        return records.filter { row ->
             val key = dedupeKey(row)
             val previous = identities.putIfAbsent(row.id, key)
             require(previous == null || previous.account == key.account) { "Conflicting promise account" }
             previous == null && keys.add(key)
         }
-        if (new.isNotEmpty()) write(existing + new)
+    }
+
+    /** Exact revalidation may update an advisory only; it never changes an owner's disposition. */
+    fun mergeScan(
+        records: List<PromiseRecord>,
+        sourceAccount: String?,
+        reviewed: Set<ReviewedPromiseSource>,
+        beforeWrite: () -> Unit = {}
+    ): Int = synchronized(lock) {
+        require(sourceAccount?.let(account::matches) != false && records.all { it.sourceAccount == sourceAccount }) {
+            "Conflicting promise scan account"
+        }
+        records.forEach(::validate)
+        val existing = read()
+        val incoming = records.map { if (it.needsReview) it.copy(needsReview = false) else it }
+        val new = additions(existing, incoming)
+        val corroborated = incoming.mapTo(hashSetOf()) { sourceOf(it) to dedupeKey(it) }
+        val updated = existing.map { row ->
+            val source = sourceOf(row)
+            if (sourceAccount == null || row.sourceAccount != sourceAccount ||
+                row.status != PromiseStatus.OPEN || source !in reviewed
+            ) row else row.copy(needsReview = (source to dedupeKey(row)) !in corroborated)
+        }
+        if (new.isNotEmpty() || updated != existing) write(updated + new, beforeWrite)
         new.size
     }
+
+    private fun sourceOf(row: PromiseRecord) = ReviewedPromiseSource(row.sourceThreadId, row.sourceMessageId)
 
     fun restore(records: List<PromiseRecord>) = synchronized(lock) {
         if (records.isEmpty()) return@synchronized
@@ -51,7 +81,9 @@ internal class PromiseStore(dir: File) {
     fun setStatus(id: String, status: PromiseStatus): Boolean = synchronized(lock) {
         val rows = read()
         val original = rows.firstOrNull { it.id == id } ?: return@synchronized false
-        if (original.status != status) write(rows.map { if (it.id == id) it.copy(status = status) else it })
+        if (original.status != status) {
+            write(rows.map { if (it.id == id) it.copy(status = status, needsReview = false) else it })
+        }
         true
     }
 
@@ -77,18 +109,21 @@ internal class PromiseStore(dir: File) {
         return names.any { name -> prefixes.any(name::startsWith) }
     }
 
-    private fun write(records: List<PromiseRecord>) {
+    private fun write(records: List<PromiseRecord>, beforeWrite: () -> Unit = {}) {
         if ((SecureJson.restoring || SecureJson.restoreHeld) && !SecureJson.restoreCaller()) {
             throw SecureJson.Damaged("A memory restore is incomplete; promises were not changed")
         }
         val payload = encode(records).toString()
-        if (file.exists() && !validCopy(file)) {
+        val primaryNeedsMoving = file.exists() && !validCopy(file)
+        if (primaryNeedsMoving) {
             // Valid JSON is not enough: preserve the previous usable promise schema, rather than
             // rotating an unreadable primary over it in SecureJson.write.
             val previous = File(file.path + ".prev")
             if (!validCopy(previous)) throw SecureJson.Damaged("No readable copy of promises; nothing was written")
-            SecureJson.moveAside(file, ".damaged-" + System.currentTimeMillis())
         }
+        // Admission follows validation, encoding and previous-copy checks.
+        beforeWrite()
+        if (primaryNeedsMoving) SecureJson.moveAside(file, ".damaged-" + System.currentTimeMillis())
         SecureJson.write(file, payload)
     }
 
@@ -109,6 +144,8 @@ internal class PromiseStore(dir: File) {
         )
 
         private const val SOURCE_ACCOUNT = "sourceAccount"
+        private const val NEEDS_REVIEW = "needsReview"
+        private val optionalFields = setOf(SOURCE_ACCOUNT, NEEDS_REVIEW)
         private val account = Regex("[a-f0-9]{64}")
         private val promiseId = Regex("[A-Za-z0-9_-]{1,128}")
         private val sourceId = Regex("[A-Za-z0-9_-]{6,64}")
@@ -179,7 +216,9 @@ internal class PromiseStore(dir: File) {
                     .put("what", row.what).put("due", row.due?.toString() ?: JSONObject.NULL)
                     .put("sourceThreadId", row.sourceThreadId).put("sourceMessageId", row.sourceMessageId)
                     .put("evidenceQuote", row.evidenceQuote).put("createdAt", row.createdAt)
-                    .put("status", row.status.name).put(SOURCE_ACCOUNT, row.sourceAccount))
+                    .put("status", row.status.name).put(SOURCE_ACCOUNT, row.sourceAccount).apply {
+                        if (row.needsReview) put(NEEDS_REVIEW, true)
+                    })
             }
         }
 
@@ -188,7 +227,7 @@ internal class PromiseStore(dir: File) {
             val keys = hashSetOf<DedupeKey>()
             return List(rows.length()) { index ->
                 val row = rows.getJSONObject(index)
-                require(row.keys().asSequence().filterNot { it == SOURCE_ACCOUNT }.toSet() == fields) {
+                require(row.keys().asSequence().filterNot { it in optionalFields }.toSet() == fields) {
                     "Invalid promise fields"
                 }
                 fun string(key: String) = row.get(key) as? String ?: error("Invalid promise field: $key")
@@ -203,11 +242,14 @@ internal class PromiseStore(dir: File) {
                     ?: throw IllegalArgumentException("Invalid promise kind")
                 val status = PromiseStatus.entries.firstOrNull { it.name == string("status") }
                     ?: throw IllegalArgumentException("Invalid promise status")
+                val needsReview = if (row.has(NEEDS_REVIEW)) {
+                    row.get(NEEDS_REVIEW) as? Boolean ?: error("Invalid promise review flag")
+                } else false
                 val record = PromiseRecord(string("id"), kind,
                     string("counterpartyName"), string("counterpartyAddress"), string("what"), due,
                     string("sourceThreadId"), string("sourceMessageId"), string("evidenceQuote"),
                     (created as Number).toLong(), status,
-                    if (row.isNull(SOURCE_ACCOUNT)) null else string(SOURCE_ACCOUNT))
+                    if (row.isNull(SOURCE_ACCOUNT)) null else string(SOURCE_ACCOUNT), needsReview)
                 validate(record)
                 require(ids.add(record.id) && keys.add(dedupeKey(record))) { "Duplicate promise record" }
                 record

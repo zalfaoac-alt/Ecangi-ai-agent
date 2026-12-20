@@ -188,6 +188,53 @@ class PromiseStoreTest {
         assertEquals(listOf(first), store.load())
     }
 
+    @Test fun scanFlagsOnlyOpenRowsFromExactlyReviewedVerifiedSourcesAndCanClearFlag() {
+        val original = sample().copy(sourceAccount = "a".repeat(64))
+        val unchecked = original.copy(id = "unchecked", sourceMessageId = "message-other",
+            evidenceQuote = "I will print the copy.")
+        val otherAccount = original.copy(id = "other", sourceAccount = "b".repeat(64))
+        val done = original.copy(id = "done", status = PromiseStatus.DONE, evidenceQuote = "I will make the backup.")
+        val dismissed = original.copy(id = "dismissed", status = PromiseStatus.DISMISSED,
+            evidenceQuote = "I will prepare the exhibits.")
+        val originalRows = listOf(original, unchecked, otherAccount, done, dismissed)
+        val store = PromiseStore(folder.root)
+        assertEquals(5, store.merge(originalRows))
+        val checked = setOf(ReviewedPromiseSource(original.sourceThreadId, original.sourceMessageId))
+        assertEquals(0, store.mergeScan(emptyList(), original.sourceAccount, emptySet()))
+        assertEquals(originalRows, store.load())
+        assertEquals(0, store.mergeScan(emptyList(), original.sourceAccount, checked))
+        assertEquals(listOf(original.copy(needsReview = true), unchecked, otherAccount, done, dismissed),
+            PromiseStore(folder.root).load())
+        assertEquals(0, store.mergeScan(listOf(original), original.sourceAccount, checked))
+        assertEquals(originalRows, store.load())
+    }
+
+    @Test fun legacyMissingReviewFlagAndRestorePreserveOwnerDecision() {
+        val original = sample()
+        val oldRow = PromiseStore.encode(listOf(original))
+        oldRow.getJSONObject(0).remove("needsReview")
+        assertEquals(original, PromiseStore.decode(oldRow).single())
+        val store = PromiseStore(folder.root)
+        assertEquals(1, store.merge(listOf(original.copy(status = PromiseStatus.DISMISSED))))
+        store.restore(listOf(original.copy(needsReview = true)))
+        assertEquals(listOf(original.copy(status = PromiseStatus.DISMISSED)), store.load())
+    }
+
+    @Test fun revokedScanCannotChangeEncryptedBytesAtTheWriteBoundary() {
+        val row = sample().copy(sourceAccount = "a".repeat(64))
+        val store = PromiseStore(folder.root)
+        assertEquals(1, store.merge(listOf(row)))
+        val file = java.io.File(folder.root, PromiseStore.FILE_NAME)
+        val before = file.readBytes()
+        val checked = setOf(ReviewedPromiseSource(row.sourceThreadId, row.sourceMessageId))
+        val stopped = runCatching {
+            store.mergeScan(emptyList(), row.sourceAccount, checked) { throw IllegalStateException("STOPPED") }
+        }.exceptionOrNull()
+        assertEquals("STOPPED", stopped?.message)
+        assertTrue(before.contentEquals(file.readBytes()))
+        assertEquals(listOf(row), store.load())
+    }
+
     private fun sample() = PromiseRecord(
         "p1", PromiseKind.OWED_BY_OWNER, "A Reader", "reader@example.invalid", "I will send the file.",
         LocalDate.parse("2026-12-21"), "thread-a", "message-a", "I will send the file.", 1L

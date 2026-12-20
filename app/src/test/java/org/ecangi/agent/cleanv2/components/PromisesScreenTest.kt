@@ -53,6 +53,15 @@ class PromisesScreenTest {
         assertEquals("a".repeat(12) + "b", PromisesPresentation.scopeSuffix(second, scopes))
     }
 
+    @Test fun aPromiseForReviewIsStillOpenAndOtherStatusesDoNotShowTheWarning() {
+        val flagged = row("review", PromiseKind.OWED_BY_OWNER, PromiseStatus.OPEN).copy(needsReview = true)
+        assertEquals(listOf(flagged), PromisesPresentation.open(listOf(flagged), PromiseKind.OWED_BY_OWNER))
+        assertEquals(R.string.promises_review_unconfirmed, PromisesPresentation.reviewNotice(flagged))
+        assertNull(PromisesPresentation.reviewNotice(flagged.copy(needsReview = false)))
+        assertNull(PromisesPresentation.reviewNotice(flagged.copy(status = PromiseStatus.DONE)))
+        assertNull(PromisesPresentation.reviewNotice(flagged.copy(status = PromiseStatus.DISMISSED)))
+    }
+
     @Test fun failedScanIsNotShownAsSuccess() {
         assertEquals(PromisesNotice(R.string.promises_scan_failed), PromisesPresentation.scanNotice(null, false))
         assertEquals(PromisesNotice(R.string.promises_not_connected), PromisesPresentation.scanNotice(null, true))

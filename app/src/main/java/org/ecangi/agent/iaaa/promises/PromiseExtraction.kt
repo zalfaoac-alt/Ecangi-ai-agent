@@ -46,6 +46,7 @@ internal object PromiseExtraction {
         threadId: String,
         messages: List<Message>,
         now: Long,
+        onReviewed: (Set<String>, Boolean) -> Unit = { _, _ -> },
         model: suspend (String) -> String,
     ): List<PromiseRecord> {
         require(threadId.isNotBlank() && messages.map { it.id }.distinct().size == messages.size)
@@ -73,16 +74,28 @@ internal object PromiseExtraction {
         val rows = response["promises"] as? JsonArray
             ?: throw IllegalArgumentException("Invalid promises array")
         val sources = authored.entries.filter { it.key.eligible }.associateBy { it.key.id }
-        return rows.mapNotNull { entry ->
+        var unknownSource = false
+        val rejected = mutableSetOf<String>()
+        val records = rows.mapNotNull { entry ->
             val row = entry as? JsonObject ?: throw IllegalArgumentException("Invalid promise row")
             require(row.keys == rowKeys) { "Invalid promise fields" }
             val sourceId = row.requiredString("sourceMessageId")
             val what = row.requiredString("what")
             val evidence = row.requiredString("evidenceQuote")
             val due = if (row["due"] == JsonNull) null else row.requiredString("due")
-            val source = sources[sourceId] ?: return@mapNotNull null
-            validate(threadId, source.key, what, evidence, due, now)
+            val source = sources[sourceId]
+            if (source == null) {
+                unknownSource = true
+                return@mapNotNull null
+            }
+            validate(threadId, source.key, what, evidence, due, now).also {
+                if (it == null) rejected += sourceId
+            }
         }.distinctBy { it.id }
+        val unredacted = sources.filterValues { !redaction.containsMatchIn(it.value) }.keys
+        val partial = unknownSource || rejected.isNotEmpty() || unredacted.size != sources.size
+        onReviewed(if (unknownSource) emptySet() else unredacted - rejected, partial)
+        return records
     }
 
     private fun validate(

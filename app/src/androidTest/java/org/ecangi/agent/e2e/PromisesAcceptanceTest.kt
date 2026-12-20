@@ -27,7 +27,7 @@ class PromisesAcceptanceTest : InstrumentationBase() {
     @Test fun drawerShowsBothSectionsAndPersistsDoneAndDismiss() {
         val store = PromiseStore(compose.activity.filesDir)
         val seed = java.util.UUID.randomUUID().toString().replace("-", "")
-        val owed = fixture("${seed}a", PromiseKind.OWED_BY_OWNER)
+        val owed = fixture("${seed}a", PromiseKind.OWED_BY_OWNER).copy(needsReview = true)
         val due = fixture("${seed}b", PromiseKind.OWED_TO_OWNER)
         assertEquals(2, store.merge(listOf(owed, due)))
 
@@ -37,11 +37,13 @@ class PromisesAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("promises-section-owner").assertIsDisplayed()
         awaitDisplay(owed.id)
         compose.onNodeWithTag("promise-evidence-${owed.id}").assertTextContains(owed.evidenceQuote, substring = true)
+        compose.onNodeWithTag("promise-review-${owed.id}").assertIsDisplayed()
         compose.onNodeWithTag("promise-done-${owed.id}").performClick()
         awaitStatus(store, owed.id, PromiseStatus.DONE)
         compose.onNodeWithTag("promise-${owed.id}").assertDoesNotExist()
         compose.onNodeWithTag("promises-section-other").assertIsDisplayed()
         awaitDisplay(due.id)
+        compose.onNodeWithTag("promise-review-${due.id}").assertDoesNotExist()
         compose.onNodeWithTag("promise-evidence-${due.id}").assertTextContains(due.evidenceQuote, substring = true)
         compose.onNodeWithTag("promise-dismiss-${due.id}").performClick()
         awaitStatus(store, due.id, PromiseStatus.DISMISSED)

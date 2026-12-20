@@ -28,7 +28,12 @@ import kotlin.coroutines.coroutineContext
 
 internal object PromiseScan {
     data class ScanResult(val added: Int, val partial: Boolean)
-    data class Collection(val records: List<PromiseRecord>, val partial: Boolean)
+    data class Collection(
+        val records: List<PromiseRecord>,
+        val partial: Boolean,
+        val sourceAccount: String?,
+        val reviewed: Set<ReviewedPromiseSource> = emptySet()
+    )
 
     class NotConnected : IllegalStateException("GMAIL_NOT_CONNECTED")
     class Unavailable : IllegalStateException("GMAIL_MODULE_UNAVAILABLE")
@@ -87,7 +92,15 @@ internal object PromiseScan {
         val persistable = scanned.records.filter(PromiseStore::isPersistable)
         ensureActive()
         authorized()
-        ScanResult(store.merge(persistable), scanned.partial || persistable.size != scanned.records.size)
+        val dropped = (scanned.records - persistable.toSet()).mapTo(hashSetOf()) {
+            ReviewedPromiseSource(it.sourceThreadId, it.sourceMessageId)
+        }
+        val scanContext = coroutineContext
+        val added = store.mergeScan(persistable, scanned.sourceAccount, scanned.reviewed - dropped) {
+            scanContext.ensureActive()
+            authorized()
+        }
+        ScanResult(added, scanned.partial || dropped.isNotEmpty())
     }
 
     // Gmail tool data stays on the approved primary route, never the cross-provider fallback.
@@ -144,6 +157,7 @@ internal object PromiseScan {
         val received = receivedPage.orEmpty()
         check(sent.keys.intersect(received.keys).isEmpty()) { "GMAIL_DIRECTION_AMBIGUOUS" }
         val records = mutableListOf<PromiseRecord>()
+        val reviewed = mutableSetOf<ReviewedPromiseSource>()
         for (threadId in (sent.values + received.values).distinct()) {
             active()
             val raw = thread(threadId)
@@ -199,7 +213,10 @@ internal object PromiseScan {
             }
             active()
             try {
-                records += PromiseExtraction.extract(threadId, messages, now) { input ->
+                records += PromiseExtraction.extract(threadId, messages, now, onReviewed = { sources, uncertain ->
+                    if (uncertain) partial = true
+                    sources.forEach { reviewed += ReviewedPromiseSource(threadId, it) }
+                }) { input ->
                     active()
                     try {
                         model(input)
@@ -221,7 +238,7 @@ internal object PromiseScan {
         return Collection(records.map { row ->
             checkNotNull(scope)
             row.copy(id = digest("$scope:${row.id}"), sourceAccount = scope)
-        }, partial)
+        }, partial, scope, reviewed)
     }
 
     private fun digest(value: String): String =

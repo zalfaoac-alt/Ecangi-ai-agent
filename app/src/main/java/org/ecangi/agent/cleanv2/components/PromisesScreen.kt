@@ -82,6 +82,9 @@ internal object PromisesPresentation {
         .filter { it.status == PromiseStatus.OPEN && it.kind == kind && it.sourceAccount.orEmpty() == scope }
         .sortedWith(compareBy(nullsLast()) { it.due })
 
+    fun reviewNotice(record: PromiseRecord): Int? = R.string.promises_review_unconfirmed
+        .takeIf { record.needsReview && record.status == PromiseStatus.OPEN }
+
     fun mailUrl(threadId: String): String? = threadId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }
         ?.let { "https://mail.google.com/mail/#all/$it" }
 
@@ -97,7 +100,6 @@ internal object PromisesPresentation {
         val deviceTime = at.atOffset(beirutOffset).atZoneSameInstant(deviceZone)
         return deviceTime.toLocalDateTime().takeIf { deviceZone.rules.getValidOffsets(it).size == 1 }
     }
-
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -247,6 +249,9 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
                                 Column(Modifier.padding(12.dp)) {
                                     Text("${item.counterpartyName} <${item.counterpartyAddress}>")
                                     Text(item.what)
+                                    PromisesPresentation.reviewNotice(item)?.let {
+                                        Text(stringResource(it), Modifier.testTag("promise-review-${item.id}"))
+                                    }
                                     Text(stringResource(R.string.promises_evidence, item.evidenceQuote),
                                         Modifier.testTag("promise-evidence-${item.id}"),
                                         style = MaterialTheme.typography.bodySmall)
@@ -286,7 +291,6 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
         }
     }
 }
-
 
 @Composable
 private fun promiseAccountLabel(scope: String, all: List<String>): String =

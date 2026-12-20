@@ -54,6 +54,7 @@
     <string name="promises_owed_to_me">Promesses qui me sont faites</string>
     <string name="promises_empty">Aucune promesse en cours.</string>
     <string name="promises_no_due">Pas de date prévue</string>
+    <string name="promises_review_unconfirmed">Vérifiez cette promesse : la dernière analyse ne l’a pas confirmée. Cela ne signifie pas qu’elle est tenue.</string>
     <string name="promises_evidence">Preuve : %1$s</string>
     <string name="promises_legacy_account">Anciens enregistrements non vérifiés</string>
     <string name="promises_mail_account">Compte de messagerie anonyme %1$s</string>

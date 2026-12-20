@@ -39,6 +39,8 @@ class PromiseScanTest {
                     "evidenceQuote":"I will send the draft."}]}"""
             }, 1)
         assertFalse(result.partial)
+        assertEquals(setOf(ReviewedPromiseSource("thread_123", "message_sent"),
+            ReviewedPromiseSource("thread_123", "message_inbox")), result.reviewed)
         assertEquals(1, reads)
         assertEquals(1, calls)
         assertEquals(PromiseKind.OWED_BY_OWNER, result.records.single().kind)
@@ -64,6 +66,7 @@ class PromiseScanTest {
         }, 1)
         assertEquals(1, calls)
         assertEquals("message_inbox", result.records.single().sourceMessageId)
+        assertEquals(setOf(ReviewedPromiseSource("thread_456", "message_inbox")), result.reviewed)
         assertTrue(result.partial)
     }
 
@@ -105,6 +108,7 @@ class PromiseScanTest {
         )
         assertTrue(result.partial)
         assertEquals("message_inbox", result.records.single().sourceMessageId)
+        assertEquals(setOf(ReviewedPromiseSource("thread_456", "message_inbox")), result.reviewed)
     }
 
     @Test fun wrongToolReceiptStopsBeforeFurtherReadsOrExtraction() = runBlocking {
@@ -218,6 +222,32 @@ class PromiseScanTest {
         assertNotEquals(first.sourceAccount, second.sourceAccount)
         assertTrue(first.sourceAccount.orEmpty().matches(Regex("[a-f0-9]{64}")))
         assertFalse(first.toString().contains("account_A"))
+    }
+
+    @Test fun onlyCompleteEligibleSourcesCanInformReconciliation() = runBlocking {
+        val sent = list("message_sent")
+        val empty = JSONObject().put("omitted", 0).put("more", false).put("messages", JSONArray())
+        val base = message("message_sent", "I will send the draft.", "to")
+        val unobserved = message("message_older", "I will send the report.", "from")
+        val full = JSONObject().put("thread_id", "thread_123").put("omitted", 0)
+            .put("messages", JSONArray().put(base).put(unobserved))
+        suspend fun scan(extraction: String) = PromiseScan.collect(
+            { receipt(if (it == "in:sent") sent else empty) }, { receipt(full) }, { extraction }, 1
+        )
+        val complete = scan("""{"promises":[]}""")
+        assertEquals(setOf(ReviewedPromiseSource("thread_123", "message_sent")), complete.reviewed)
+        assertTrue(complete.records.isEmpty())
+        assertNotNull(complete.sourceAccount)
+        val failed = scan("malformed")
+        assertTrue(failed.partial)
+        assertTrue(failed.reviewed.isEmpty())
+        val fabricated = scan(
+            """{"promises":[{"sourceMessageId":"message_sent","what":"Send the wrong file",
+                "due":null,"evidenceQuote":"I will send the wrong file."}]}"""
+        )
+        assertTrue(fabricated.records.isEmpty())
+        assertTrue(fabricated.partial)
+        assertTrue(fabricated.reviewed.isEmpty())
     }
 
     private fun JSONObject.removeData(): String {

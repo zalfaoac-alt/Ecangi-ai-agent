@@ -54,6 +54,7 @@
     <string name="promises_owed_to_me">Owed to me</string>
     <string name="promises_empty">No open promises.</string>
     <string name="promises_no_due">No due date</string>
+    <string name="promises_review_unconfirmed">Check this promise: the latest scan did not confirm it. This does not mean it is done.</string>
     <string name="promises_evidence">Evidence: %1$s</string>
     <string name="promises_legacy_account">Unverified legacy records</string>
     <string name="promises_mail_account">Anonymous mail account %1$s</string>
