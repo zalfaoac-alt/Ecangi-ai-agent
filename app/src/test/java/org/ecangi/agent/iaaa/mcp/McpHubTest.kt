@@ -103,7 +103,8 @@ class McpHubTest {
     @Test fun aToolErrorIsReportedAsAnErrorNotSuccess() {
         val f = FakeMcpServer(tools = listOf(FakeMcpServer.tool("write")), onCall = { _, _ -> true to "boom" })
         val h = hub(f); val id = added(h); h.refresh(id)
-        val r = h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")); assertFalse(r.ok); assertEquals("TOOL_ERROR", r.code)
+        val r = h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")); assertFalse(r.ok)
+        assertEquals("an error after an action is not proof that nothing happened", "OUTCOME_UNKNOWN_DO_NOT_REPEAT", r.code)
     }
 
     @Test fun aServerThatWantsASignInIsReported() {

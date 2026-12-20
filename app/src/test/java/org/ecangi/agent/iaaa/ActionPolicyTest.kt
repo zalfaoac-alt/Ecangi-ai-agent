@@ -91,8 +91,9 @@ class ActionPolicyTest {
         assertTrue(run.searchNeedsApproval("mcp_discover", JSONObject().put("query", "tools for Acmecorp staff")))
         assertFalse(run.searchNeedsApproval("mcp_discover", JSONObject().put("query", "calendar tools")))
         assertTrue(run.searchNeedsApproval("mcp_read", JSONObject().put("arguments", JSONObject().put("q", "Sami Acmecorp"))))
-        assertFalse(run.searchNeedsApproval("mcp_read", JSONObject().put("arguments", JSONObject())))
-        assertFalse(run.searchNeedsApproval("mcp_read", JSONObject().put("arguments", JSONObject().put("q", "weather"))))
+        // after private material every automatic MCP read asks, whatever its words are
+        assertTrue(run.searchNeedsApproval("mcp_read", JSONObject().put("arguments", JSONObject())))
+        assertTrue(run.searchNeedsApproval("mcp_read", JSONObject().put("arguments", JSONObject().put("q", "weather"))))
     }
 
     /** Owner's test, Dec 11 2026: a general search after reading his memory asked him again and again. */
