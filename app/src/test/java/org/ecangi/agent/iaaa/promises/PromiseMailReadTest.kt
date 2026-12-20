@@ -92,5 +92,44 @@ class PromiseMailReadTest {
         }
     }
 
+    @Test fun duplicateStructuredAuthorDisablesAttributionWithoutFallingBackToProviderSender() {
+        val headers = org.json.JSONArray()
+            .put(header("From", "Maya <maya@example.test>"))
+            .put(header("fRoM", "Sami <sami@example.test>"))
+            .put(header("To", "Dana <dana@example.test>"))
+        val identity = projectStructured(headers)
+        assertFalse(identity.has("from"))
+        assertFalse(identity.has("to"))
+    }
+
+    @Test fun duplicateStructuredRecipientCannotPickFirstOrFallbackButKeepsUnambiguousAuthor() {
+        val headers = org.json.JSONArray()
+            .put(header("From", "Maya <maya@example.test>"))
+            .put(header("To", "Dana <dana@example.test>"))
+            .put(header("to", "Sami <sami@example.test>"))
+        val identity = projectStructured(headers)
+        assertEquals("maya@example.test", identity.getJSONObject("from").getString("address"))
+        assertFalse(identity.has("to"))
+    }
+
+    @Test fun malformedStructuredAuthorDoesNotFallBackToLowerFidelitySender() {
+        val headers = org.json.JSONArray().put(header("From", JSONObject().put("value", "ignored")))
+            .put(header("To", "Dana <dana@example.test>"))
+        val identity = projectStructured(headers)
+        assertFalse(identity.has("from"))
+        assertFalse(identity.has("to"))
+    }
+
+    private fun projectStructured(headers: org.json.JSONArray): JSONObject {
+        val message = JSONObject().put("id", "message_123")
+            .put("sender", "Fallback <fallback@example.test>").put("to", "Fallback <fallback@example.test>")
+            .put("messageText", "I will send the file.").put("payload", JSONObject().put("headers", headers))
+        val thread = JSONObject().put("id", "thread_123").put("messages", org.json.JSONArray().put(message))
+        val result = org.ecangi.agent.iaaa.composio.GmailReadSummary.compactThread(thread, promiseRead = true)
+        return result.getJSONArray("messages").getJSONObject(0).getJSONObject("promise_identity")
+    }
+
+    private fun header(name: String, value: Any) = JSONObject().put("name", name).put("value", value)
+
     private fun JSONObject.removeTime(): JSONObject = apply { remove("internalDate") }
 }
