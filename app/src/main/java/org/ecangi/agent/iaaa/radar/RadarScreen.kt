@@ -136,7 +136,7 @@ internal fun radarScanLabel(state: RadarState, ar: Boolean): String {
         ScanState.STOPPED -> radarText(ar, "توقّف المسح", "Analyse arrêtée")
     }
     val more = if (state.sourcesWithMore.isEmpty()) "" else
-        radarText(ar, " · توجد نتائج إضافية لم تُقرأ", " · Résultats supplémentaires non lus")
+        radarText(ar, " · نتائج لم تُقرأ أو تعذّر التحقق منها", " · Résultats non lus ou non vérifiables")
     return status + more + (state.lastScanAt?.let { "\n$it" } ?: "") + "\n" + deliveryLabel(state, ar)
 }
 

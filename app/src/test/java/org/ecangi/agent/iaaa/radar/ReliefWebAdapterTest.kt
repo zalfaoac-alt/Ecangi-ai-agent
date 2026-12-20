@@ -55,6 +55,39 @@ class ReliefWebAdapterTest {
             RADAR_NOW) as AcquisitionResult.Found).notices.isEmpty())
     }
 
+    @Test fun malformedRowDoesNotDiscardOtherVerifiedNotices() {
+        val response = JSONObject(json())
+        val data = response.getJSONArray("data")
+        // One incomplete publisher item must not suppress a separate documented job.
+        data.put(JSONObject().put("id", "8"))
+        response.put("count", 2).put("totalCount", 2)
+        val result = ReliefWebAdapter.parse(response.toString(), RADAR_NOW) as AcquisitionResult.Found
+        assertEquals(listOf("7"), result.notices.map { it.first.officialId })
+        assertTrue(result.moreAvailable)
+        val (notice, proof) = result.notices.single()
+        assertEquals(Verification.CONFIRMED, OpportunityRecord.assess(notice, proof,
+            OpportunitySourceRegistry(listOf(ReliefWebAdapter.policy(true))), RADAR_NOW).verification)
+    }
+
+    @Test fun mixedResponseReportsDegradedCoverageAndKeepsVerifiedOpportunity() {
+        val response = JSONObject(json())
+        response.getJSONArray("data").put(JSONObject().put("id", "8"))
+        response.put("count", 2).put("totalCount", 2)
+        val registry = OpportunitySourceRegistry(listOf(ReliefWebAdapter.policy(true)))
+        val scan = OpportunityRadar(registry).scan(RadarScanRequest(listOf(ReliefWebAdapter.ID),
+            emptyList(), 1, RADAR_NOW), { true }) { ReliefWebAdapter.parse(response.toString(), RADAR_NOW) }
+        assertEquals(ScanState.DEGRADED, scan.state)
+        assertEquals(setOf(ReliefWebAdapter.ID), scan.sourcesWithMore)
+        assertEquals(Verification.CONFIRMED, scan.records.single().verification)
+        assertEquals("7", scan.newAlerts.single().notice.officialId)
+    }
+
+    @Test fun allMalformedRowsCannotBeReportedAsSuccessfulEmptySearch() {
+        val malformed = """{"count":1,"totalCount":1,"data":[{"id":"8"}]}"""
+        assertEquals(AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED),
+            ReliefWebAdapter.parse(malformed, RADAR_NOW))
+    }
+
     @Test fun partialCoverageAndMalformedReceiptAreExplicit() {
         assertTrue((ReliefWebAdapter.parse(json(total = 3), RADAR_NOW) as AcquisitionResult.Found).moreAvailable)
         assertEquals(AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED),
