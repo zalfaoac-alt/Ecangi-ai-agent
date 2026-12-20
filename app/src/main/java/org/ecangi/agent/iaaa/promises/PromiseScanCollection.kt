@@ -14,6 +14,7 @@ import kotlin.coroutines.coroutineContext
 
 /** Ordered fold of already authorized scan callbacks. No network, fallback, or publication decisions live here. */
 internal object PromiseScanCollection {
+    private const val UNSIGNED_BYTE_MASK = 0xff
     class Callbacks(
         val list: suspend (String) -> String,
         val nextPage: (suspend (String, String) -> String)?,
@@ -213,7 +214,7 @@ internal object PromiseScanCollection {
 
     private fun digest(value: String): String =
         MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it.toInt() and 255) }
+            .joinToString("") { "%02x".format(it.toInt() and UNSIGNED_BYTE_MASK) }
 
     private fun sourceTime(row: JSONObject): Instant? {
         val value = row.opt("promise_message_time") as? String ?: return null

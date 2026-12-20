@@ -33,7 +33,10 @@ internal object PromiseRestoreEvidence {
 
     fun verify(incoming: List<PromiseRecord>, actual: List<PromiseRecord>, baseline: JSONObject?): Check {
         if (incoming.isEmpty()) return Check(0, 0, 0)
-        if (baseline == null) return Check(0, 0, incoming.size)
+        return if (baseline == null) Check(0, 0, incoming.size) else verifyBaseline(incoming, actual, baseline)
+    }
+
+    private fun verifyBaseline(incoming: List<PromiseRecord>, actual: List<PromiseRecord>, baseline: JSONObject): Check {
         val before = baseline.keys().asSequence().associateWith { baseline.getJSONObject(it) }
         val now = actual.associateBy { it.id }.mapValues { content(it.value) }
         // An older checkpoint lacks the updated keys. Derive them only from records proved unchanged.

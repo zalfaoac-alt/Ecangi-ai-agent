@@ -18,6 +18,10 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
 
     private const val BODY_LIMIT = 6_000
     private const val HEADER_LIMIT = 200
+    private const val MAILBOX_LIMIT = 380
+    private const val ADDRESS_LIMIT = 254
+    private const val LOCAL_PART_LIMIT = 64
+    private const val LABEL_LIMIT = 80
 
     fun project(out: JSONObject, raw: JSONObject, header: (String) -> String?) {
         val body = (raw.opt("messageText") as? String) ?: (raw.opt("message_text") as? String)
@@ -34,8 +38,13 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
     private fun receivedTime(raw: JSONObject): Instant? {
         val epoch = raw.opt("internalDate")?.toString()?.toLongOrNull()
         if (epoch != null) return Instant.ofEpochMilli(epoch)
-        val value = raw.opt("messageTimestamp") as? String ?: return null
-        return try { Instant.parse(value) } catch (_: DateTimeParseException) { null }
+        return (raw.opt("messageTimestamp") as? String)?.let(::parseInstant)
+    }
+
+    private fun parseInstant(value: String): Instant? = try {
+        Instant.parse(value)
+    } catch (_: DateTimeParseException) {
+        null
     }
 
     fun identities(raw: JSONObject, header: (String) -> String?): JSONObject {
@@ -89,27 +98,43 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
     private val domainLabel = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 
     private fun mailbox(raw: String): JSONObject? {
-        if (raw.length > 380 || raw.any(Char::isISOControl)) return null
-        val text = raw.trim()
+        if (raw.length > MAILBOX_LIMIT || raw.any(Char::isISOControl)) return null
+        return parseMailbox(raw.trim())
+    }
+
+    private fun parseMailbox(text: String): JSONObject? {
         val bracket = text.lastIndexOf('<')
-        val address = if (bracket < 0) text else {
-            if (!text.endsWith(">")) return null
-            text.substring(bracket + 1, text.lastIndex).trim()
-        }
-        if (address.length > 254 || !email.matches(address)) return null
-        val local = address.substringBefore('@')
-        if (local.length > 64 || local.startsWith('.') || local.endsWith('.') || ".." in local ||
-            !address.substringAfter('@').split('.').all(domainLabel::matches)) return null
+        val address = splitAddress(text, bracket)?.takeIf(::validAddress) ?: return null
         val phrase = if (bracket < 0) "" else text.substring(0, bracket).trim()
-        val label = if (phrase.startsWith('"')) {
-            val quoted = quotedName.matchEntire(phrase)?.groupValues?.get(1) ?: return null
-            escape.replace(quoted) { it.groupValues[1] }
-        } else {
-            if (phrase.any { it in ",\"\\:()" }) return null
-            phrase
+        return label(phrase)?.let { name ->
+            val masked = maskText(name).take(LABEL_LIMIT)
+            JSONObject().put("address", address).put("name", masked.ifBlank { address })
         }
-        if (label.any { it in "<>;@" || Character.getType(it) == Character.FORMAT.toInt() }) return null
-        val masked = maskText(label).take(80)
-        return JSONObject().put("address", address).put("name", masked.ifBlank { address })
+    }
+
+    private fun splitAddress(text: String, bracket: Int): String? = when {
+        bracket < 0 -> text
+        text.endsWith(">") -> text.substring(bracket + 1, text.lastIndex).trim()
+        else -> null
+    }
+
+    private fun validAddress(address: String): Boolean {
+        if (address.length > ADDRESS_LIMIT || !email.matches(address)) return false
+        val local = address.substringBefore('@')
+        return validLocal(local) && address.substringAfter('@').split('.').all(domainLabel::matches)
+    }
+
+    private fun validLocal(local: String): Boolean =
+        local.length <= LOCAL_PART_LIMIT && !local.startsWith('.') && !local.endsWith('.') && ".." !in local
+
+    private fun label(phrase: String): String? {
+        val decoded = if (phrase.startsWith('"')) {
+            quotedName.matchEntire(phrase)?.groupValues?.get(1)?.let { quoted ->
+                escape.replace(quoted) { it.groupValues[1] }
+            }
+        } else phrase.takeUnless { name -> name.any { it in ",\"\\:()" } }
+        return decoded?.takeUnless { name ->
+            name.any { it in "<>;@" || Character.getType(it) == Character.FORMAT.toInt() }
+        }
     }
 }

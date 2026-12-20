@@ -40,6 +40,37 @@ internal object PromiseExtraction {
     private val redaction = Regex("""\[code hidden]|\[card number hidden]|•••|REDACTED""")
     private val rowKeys = setOf("sourceMessageId", "what", "due", "evidenceQuote")
 
+    private const val EVIDENCE_LIMIT = 200
+    private const val QUOTED_HEADER_LINES = 3
+
+    private data class Offered(
+        val sourceId: String, val description: String, val evidence: String, val due: String?
+    )
+
+    private fun promptData(message: Message, body: String) = buildJsonObject {
+        put("sourceMessageId", message.id)
+        put("eligible", message.eligible)
+        if (message.eligible) put("direction", message.kind.name)
+        message.sentAt?.let { put("beirutMessageDate", it.atZone(PromiseDueDate.beirut).toLocalDate().toString()) }
+        put("body", body)
+    }
+
+    private fun offeredRows(output: String): List<Offered> {
+        val response = try {
+            Json.parseToJsonElement(output) as? JsonObject
+        } catch (_: SerializationException) {
+            throw IllegalArgumentException("Invalid promise extraction JSON")
+        }
+        require(response != null && response.keys == setOf("promises")) { "Invalid promise extraction result" }
+        val rows = requireNotNull(response["promises"] as? JsonArray) { "Invalid promises array" }
+        return rows.map { entry ->
+            val row = requireNotNull(entry as? JsonObject) { "Invalid promise row" }
+            require(row.keys == rowKeys) { "Invalid promise fields" }
+            Offered(row.requiredString("sourceMessageId"), row.requiredString("what"),
+                row.requiredString("evidenceQuote"), if (row["due"] == JsonNull) null else row.requiredString("due"))
+        }
+    }
+
     suspend fun extract(
         threadId: String,
         messages: List<Message>,
@@ -51,43 +82,19 @@ internal object PromiseExtraction {
         val authored = messages.filterNot { it.automated }.associateWith { maskSecrets(authoredText(it.body)) }
             .filterValues { it.isNotBlank() }
         if (authored.keys.none { it.eligible }) return emptyList()
-        val data = JsonArray(authored.map { (message, body) ->
-            buildJsonObject {
-                put("sourceMessageId", message.id)
-                put("eligible", message.eligible)
-                if (message.eligible) put("direction", message.kind.name)
-                message.sentAt?.let {
-                    put("beirutMessageDate", it.atZone(PromiseDueDate.beirut).toLocalDate().toString())
-                }
-                put("body", body)
-            }
-        })
-        val output = model("$INSTRUCTIONS\nMAIL DATA (JSON):\n$data")
-        val response = try {
-            Json.parseToJsonElement(output) as? JsonObject
-        } catch (_: SerializationException) {
-            throw IllegalArgumentException("Invalid promise extraction JSON")
-        }
-        require(response != null && response.keys == setOf("promises")) { "Invalid promise extraction result" }
-        val rows = response["promises"] as? JsonArray
-            ?: throw IllegalArgumentException("Invalid promises array")
+        val data = JsonArray(authored.map { (message, body) -> promptData(message, body) })
+        val rows = offeredRows(model("$INSTRUCTIONS\nMAIL DATA (JSON):\n$data"))
         val sources = authored.entries.filter { it.key.eligible }.associateBy { it.key.id }
         var unknownSource = false
         val rejected = mutableSetOf<String>()
-        val records = rows.mapNotNull { entry ->
-            val row = entry as? JsonObject ?: throw IllegalArgumentException("Invalid promise row")
-            require(row.keys == rowKeys) { "Invalid promise fields" }
-            val sourceId = row.requiredString("sourceMessageId")
-            val what = row.requiredString("what")
-            val evidence = row.requiredString("evidenceQuote")
-            val due = if (row["due"] == JsonNull) null else row.requiredString("due")
-            val source = sources[sourceId]
+        val records = rows.mapNotNull { offer ->
+            val source = sources[offer.sourceId]
             if (source == null) {
                 unknownSource = true
                 return@mapNotNull null
             }
-            validate(threadId, source.key, what, evidence, due, now).also {
-                if (it == null) rejected += sourceId
+            validate(threadId, source.key, offer, now).also {
+                if (it == null) rejected += offer.sourceId
             }
         }.groupBy(PromiseIdentity::sourceKey).values.map { alternatives ->
             alternatives.firstOrNull { it.due != null } ?: alternatives.first()
@@ -98,24 +105,19 @@ internal object PromiseExtraction {
         return records
     }
 
-    private fun validate(
-        threadId: String,
-        source: Message,
-        what: String,
-        quote: String,
-        due: String?,
-        now: Long,
-    ): PromiseRecord? {
-        val evidence = normalized(quote)
-        val description = normalized(what)
-        if (evidence.isBlank() || evidence.length > 200 || description.isBlank() || description.length > 200) {
-            return null
-        }
+    private fun validLength(value: String): Boolean = value.isNotBlank() && value.length <= EVIDENCE_LIMIT
+
+    private fun admissibleQuote(evidence: String): Boolean {
         val ending = evidence.trimEnd('"', '\'', '”', '»', ')', ']', '}')
-        if (maskSecrets(evidence) != evidence || redaction.containsMatchIn(evidence) ||
-            ending.endsWith('?') || ending.endsWith('؟') ||
-            evidence.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
-        ) return null
+        val question = ending.endsWith('?') || ending.endsWith('؟')
+        val protected = maskSecrets(evidence) != evidence || redaction.containsMatchIn(evidence)
+        val hidden = evidence.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
+        return !question && !protected && !hidden
+    }
+
+    private fun validate(threadId: String, source: Message, offer: Offered, now: Long): PromiseRecord? {
+        val evidence = normalized(offer.evidence)
+        if (!validLength(evidence) || !validLength(normalized(offer.description)) || !admissibleQuote(evidence)) return null
         // Match a whole original sentence, not a convenient substring clipped out of a question or condition.
         val sentences = authoredText(source.body).split("\n\n").asSequence().flatMap { block ->
             sentenceBreak.splitToSequence(normalized(block))
@@ -128,7 +130,7 @@ internal object PromiseExtraction {
             counterpartyName = maskSecrets(source.counterpartyName),
             counterpartyAddress = maskSecrets(source.counterpartyAddress),
             what = evidence,
-            due = PromiseDueDate.verify(due, evidence, source.sentAt),
+            due = PromiseDueDate.verify(offer.due, evidence, source.sentAt),
             sourceThreadId = threadId,
             sourceMessageId = source.id,
             evidenceQuote = evidence,
@@ -141,7 +143,7 @@ internal object PromiseExtraction {
         val beforeQuoteBlock = quoteBlock.find(body)?.let { body.substring(0, it.range.first) } ?: body
         val lines = beforeQuoteBlock.lines()
         val end = lines.indices.firstOrNull { i ->
-            forwarded.matches(lines[i]) || (1..3).any { width ->
+            forwarded.matches(lines[i]) || (1..QUOTED_HEADER_LINES).any { width ->
                 i + width <= lines.size && quoteHeader.matches(lines.subList(i, i + width).joinToString(" "))
             }
         } ?: lines.size

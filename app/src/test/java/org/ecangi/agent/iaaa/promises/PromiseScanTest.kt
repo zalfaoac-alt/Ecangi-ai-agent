@@ -7,7 +7,11 @@ import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.composio.GmailReadSummary
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PromiseScanTest {

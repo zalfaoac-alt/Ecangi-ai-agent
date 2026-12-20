@@ -1,10 +1,10 @@
 package org.ecangi.agent.iaaa.promises
 
-import org.ecangi.agent.iaaa.composio.GmailPrivacyMask
-import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.promises.PromiseIdentity.dedupeKey
 import org.ecangi.agent.iaaa.promises.PromiseIdentity.sourceKey
+import org.ecangi.agent.iaaa.promises.PromiseRecordValidation.account
+import org.ecangi.agent.iaaa.promises.PromiseRecordValidation.validate
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -58,9 +58,9 @@ internal class PromiseStore(dir: File) {
         val corroborated = incoming.mapTo(hashSetOf(), ::sourceKey)
         val updated = existing.map { row ->
             val source = sourceOf(row)
-            if (sourceAccount == null || row.sourceAccount != sourceAccount ||
-                row.status != PromiseStatus.OPEN || source !in reviewed
-            ) row else row.copy(needsReview = sourceKey(row) !in corroborated)
+            val accountMatches = sourceAccount != null && row.sourceAccount == sourceAccount
+            val reviewedOpen = row.status == PromiseStatus.OPEN && source in reviewed
+            if (accountMatches && reviewedOpen) row.copy(needsReview = sourceKey(row) !in corroborated) else row
         }
         if (new.isNotEmpty() || updated != existing) {
             ensureWritable()
@@ -181,55 +181,8 @@ internal class PromiseStore(dir: File) {
         private const val SOURCE_ACCOUNT = "sourceAccount"
         private const val NEEDS_REVIEW = "needsReview"
         private const val EVIDENCE_DATE = "evidenceDate"
-        private const val MAX_CALENDAR_YEAR = 9999
         private val optionalFields = setOf(SOURCE_ACCOUNT, NEEDS_REVIEW, EVIDENCE_DATE, PromiseReminderHistory.FIELD)
-        private val account = Regex("[a-f0-9]{64}")
-        private val promiseId = Regex("[A-Za-z0-9_-]{1,128}")
-        private val sourceId = Regex("[A-Za-z0-9_-]{6,64}")
-        private val address = Regex("[A-Za-z0-9.!#\$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}")
-
-        private val domainLabel = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
-
-        private fun validAddress(value: String): Boolean {
-            if (value.length > 254 || !address.matches(value)) return false
-            val local = value.substringBefore('@')
-            return local.length <= 64 && !local.startsWith('.') && !local.endsWith('.') && ".." !in local &&
-                value.substringAfter('@').split('.').all(domainLabel::matches)
-        }
-
         internal fun restoreIdentity(record: PromiseRecord): String = PromiseIdentity.restoreIdentity(record)
-
-        private fun validate(record: PromiseRecord) {
-            val anchor = record.evidenceDate
-            require(anchor == null || anchoredDateValid(record, anchor)) { "Invalid promise date identity" }
-            require(PromiseReminderHistory.valid(record.reminderHistory)) { "Invalid promise reminder history" }
-            require(record.sourceAccount?.let(account::matches) != false &&
-                promiseId.matches(record.id) && sourceId.matches(record.sourceThreadId) &&
-                sourceId.matches(record.sourceMessageId) && validAddress(record.counterpartyAddress) &&
-                record.counterpartyName.isNotBlank() && record.counterpartyName.length <= 254 &&
-                record.counterpartyName.none(Char::isISOControl) &&
-                record.what.isNotBlank() && record.what.length <= 200 &&
-                record.evidenceQuote.isNotBlank() && record.evidenceQuote.length <= 200 &&
-                record.createdAt >= 0 && record.due?.year?.let { it in 1..MAX_CALENDAR_YEAR } != false) {
-                "Invalid promise record"
-            }
-            val text = listOf(record.id, record.counterpartyName, record.counterpartyAddress, record.what,
-                record.sourceThreadId, record.sourceMessageId, record.evidenceQuote)
-            require(text.all(::unredactedAndSafe)) {
-                "A promise contained protected data"
-            }
-        }
-
-        private fun anchoredDateValid(record: PromiseRecord, anchor: LocalDate): Boolean =
-            anchor.year in 1..MAX_CALENDAR_YEAR && (record.due == null || record.due == anchor)
-
-        private fun unredactedAndSafe(value: String): Boolean {
-            val ascii = buildString(value.length) {
-                for (ch in value) append(if (Character.isDigit(ch)) '0' + Character.digit(ch, 10) else ch)
-            }
-            return GmailPrivacyMask.mask(ascii) == ascii && BackupSecretValues.text(value) == value &&
-                "[code hidden]" !in value && "[card number hidden]" !in value
-        }
 
         fun isPersistable(record: PromiseRecord): Boolean = try {
             validate(record)
@@ -273,10 +226,14 @@ internal class PromiseStore(dir: File) {
                 } catch (_: java.time.format.DateTimeParseException) {
                     throw IllegalArgumentException("Invalid promise due date")
                 }
-                val kind = PromiseKind.entries.firstOrNull { it.name == string("kind") }
-                    ?: throw IllegalArgumentException("Invalid promise kind")
-                val status = PromiseStatus.entries.firstOrNull { it.name == string("status") }
-                    ?: throw IllegalArgumentException("Invalid promise status")
+                val kindName = string("kind")
+                val statusName = string("status")
+                val kind = requireNotNull(PromiseKind.entries.firstOrNull { it.name == kindName }) {
+                    "Invalid promise kind"
+                }
+                val status = requireNotNull(PromiseStatus.entries.firstOrNull { it.name == statusName }) {
+                    "Invalid promise status"
+                }
                 val needsReview = if (row.has(NEEDS_REVIEW)) {
                     row.get(NEEDS_REVIEW) as? Boolean ?: error("Invalid promise review flag")
                 } else false
