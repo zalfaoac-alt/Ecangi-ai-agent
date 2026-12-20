@@ -17,7 +17,7 @@ class McpHubTest {
         val r = hub.add("Docs", url, source, cost, fixtures); assertTrue(r.code, r.ok); return r.text
     }
     private fun ctr(id: String, tool: String) = store.find(id)!!.tools.firstOrNull { it.name == tool }?.contractHash ?: "none"
-    private val fixture = McpFixture("lookup", "{\"q\":\"capital of France\"}", "Paris")
+    private val fixture = McpFixture("lookup", "{\"q\":\"capital of France\"}", "Paris", McpMatch.CONTAINS)
 
     @Test fun addingChecksTheAddressAndRefusesDuplicates() {
         val h = hub(fake())
@@ -168,7 +168,7 @@ class McpHubTest {
     private fun probes(f: FakeMcpServer, tool: String, args: String, expect: String): Int {
         val own = McpStore(File(File.createTempFile("mcp", "").also { it.delete(); it.mkdirs() }, "mcp_servers.json"))
         val h = McpHub(own, { McpClient(it.id, it.url, McpTransport(f.client())) }, { now })
-        val id = h.add("Docs", url, McpSource.OWNER, McpCost.FREE, listOf(McpFixture(tool, args, expect))).text
+        val id = h.add("Docs", url, McpSource.OWNER, McpCost.FREE, listOf(McpFixture(tool, args, expect, McpMatch.CONTAINS))).text
         h.refresh(id); h.runFixtures(id)
         return f.methods.count { it == "tools/call" }
     }

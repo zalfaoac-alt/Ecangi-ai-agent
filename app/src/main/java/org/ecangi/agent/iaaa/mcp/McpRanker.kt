@@ -6,7 +6,7 @@ internal object McpRanker {
     data class Ranked(val candidate: Candidate, val score: Int)
 
     fun score(c: Candidate, now: Long): Int {
-        val provenance = when (c.server.source) { McpSource.OWNER -> 25; McpSource.CATALOG -> 20; McpSource.REGISTRY -> 5 }
+        val provenance = when (c.server.source) { McpSource.OWNER -> 25; McpSource.CATALOG -> 20; McpSource.REGISTRY -> 5; McpSource.MODEL -> 0 }
         val cost = when (c.server.cost) { McpCost.FREE -> 20; McpCost.UNKNOWN -> 5; else -> 0 }
         val ageDays = if (c.tool.fixtureAt <= 0) Long.MAX_VALUE else (now - c.tool.fixtureAt) / DAY
         val health = if (ageDays <= 7) 10 else if (ageDays <= 30) 5 else 0

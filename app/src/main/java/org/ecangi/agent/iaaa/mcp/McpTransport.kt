@@ -26,8 +26,17 @@ internal class McpTransport(
 ) {
     class Session(val url: String, var id: String? = null, var protocol: String? = null)
 
+    /** The authority generation this transport was made in; null when it was made while MCP was not allowed. */
+    private val born: Long? = McpAuthority.current()
+
+    private fun requireAllowed() {
+        val now = McpAuthority.current()
+        if (born == null || now == null || now != born) throw McpFailure("STOPPED")
+    }
+
     /** POSTs [body]. Returns the response text, or null for an accepted notification (HTTP 202). */
-    fun post(session: Session, body: String, token: String?): String? {
+    fun post(session: Session, body: String, token: String?, replyTo: Long? = null): String? {
+        requireAllowed()
         val uri = checkedUri(session.url)
         val builder = Request.Builder().url(uri.toString())
             .header("Accept", "application/json, text/event-stream")
@@ -38,6 +47,8 @@ internal class McpTransport(
         return try {
             val call = client.newCall(builder.build())
             active += call
+            // Checked again after registration: a Stop between the first check and here cancels this call too.
+            if (McpAuthority.current() != born) call.cancel()
             try { call.execute().use { response ->
                 response.header("Mcp-Session-Id")?.takeIf { it.length in 1..200 }?.let { session.id = it }
                 when {
@@ -48,9 +59,12 @@ internal class McpTransport(
                     !response.isSuccessful -> throw McpFailure("HTTP_${response.code}")
                     else -> {
                         val source = response.body?.source() ?: throw McpFailure("EMPTY")
-                        if (source.request(maxBytes.toLong() + 1)) throw McpFailure("TOO_LARGE")
-                        val bytes = source.readByteArray()
-                        bytes.toString(Charsets.UTF_8)
+                        val stream = response.header("Content-Type").orEmpty().startsWith("text/event-stream", ignoreCase = true)
+                        if (stream && replyTo != null) readUntilReply(source, replyTo)
+                        else {
+                            if (source.request(maxBytes.toLong() + 1)) throw McpFailure("TOO_LARGE")
+                            source.readByteArray().toString(Charsets.UTF_8)
+                        }
                     }
                 }
             } } finally { active -= call }
@@ -61,16 +75,41 @@ internal class McpTransport(
         }
     }
 
+    /**
+     * A server-sent stream may stay open after the answer: read event by event and stop at the first complete event that
+     * answers [id], so a server that keeps the connection alive cannot hold the call until the deadline.
+     */
+    private fun readUntilReply(source: okio.BufferedSource, id: Long): String {
+        val text = StringBuilder()
+        var bytes = 0L
+        while (true) {
+            val line = source.readUtf8Line() ?: return text.toString()   // the stream ended
+            bytes += line.length + 1
+            if (bytes > maxBytes) throw McpFailure("TOO_LARGE")
+            text.append(line).append('\n')
+            if (line.isEmpty() && McpJsonRpc.reply(text.toString(), id) != null) return text.toString()
+        }
+    }
+
     companion object {
         const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        /** One request, start to finish: a stream of slow chunks cannot outlast this. */
+        const val CALL_DEADLINE_SECONDS = 60L
         private val active: MutableSet<okhttp3.Call> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        /** Lets the registry lookup be cancelled by the same Stop as every other MCP request. */
+        fun <T> tracked(call: okhttp3.Call, block: () -> T): T {
+            active += call
+            try { return block() } finally { active -= call }
+        }
 
         /** Stops every request in flight now (the owner pressed Stop, or the run was cancelled). */
         fun cancelAll() { active.toList().forEach { it.cancel() } }
 
         fun checkedUri(url: String): URI {
             val uri = runCatching { URI(url) }.getOrNull() ?: throw McpFailure("BAD_URL")
-            if (uri.scheme != "https" || uri.userInfo != null || uri.host.isNullOrBlank() || uri.fragment != null)
+            // A query string is where API keys usually travel: such an address is refused, never stored or shown.
+            if (uri.scheme != "https" || uri.userInfo != null || uri.host.isNullOrBlank() || uri.fragment != null || uri.rawQuery != null)
                 throw McpFailure("BAD_URL")
             // A literal address never reaches the DNS check, so it is refused here; so are single-label and local names.
             val host = uri.host.lowercase().trimEnd('.')
@@ -93,12 +132,12 @@ internal class McpTransport(
 
         /** One spelling per address, so the same server cannot be added twice under a different case or dot. */
         fun canonicalUrl(url: String): String = checkedUri(url).let {
-            "https://" + it.host.lowercase().trimEnd('.') + (it.rawPath.takeIf { p -> p.isNotEmpty() } ?: "/") +
-                (it.rawQuery?.let { q -> "?$q" } ?: "")
+            "https://" + it.host.lowercase().trimEnd('.') + (it.rawPath.takeIf { p -> p.isNotEmpty() } ?: "/")
         }
 
         fun defaultClient(dns: Dns = publicOnly()): OkHttpClient = OkHttpClient.Builder()
-            .dns(dns).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
-            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+            .dns(dns).proxy(java.net.Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(CALL_DEADLINE_SECONDS, TimeUnit.SECONDS).build()
     }
 }

@@ -27,7 +27,8 @@ object SecretFilter {
 
     /** Copies kept outside the app (the backup) carry "•••" where a secret was typed. Only the secret span changes:
      *  digits and other text outside it keep their original form. */
-    fun mask(text: String): String {
+    fun mask(raw: String): String {
+        val text = org.ecangi.agent.iaaa.ReceiptMarks.strip(raw)   // Eagle receipts never leave for a model
         val spans = PATTERNS.flatMap { p -> p.findAll(asciiDigits(text)).map { it.range } }.sortedBy { it.first }
         val out = StringBuilder()
         var pos = 0

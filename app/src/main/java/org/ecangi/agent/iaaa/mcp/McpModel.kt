@@ -1,7 +1,11 @@
 package org.ecangi.agent.iaaa.mcp
 
-/** Where a server came from. Only the owner adding it himself, or the bundled catalog, counts as a known publisher. */
-internal enum class McpSource { OWNER, CATALOG, REGISTRY }
+/**
+ * Where a server's address came from, recorded truthfully whatever the owner later approves. OWNER: typed by him or
+ * written in his own message. CATALOG: bundled. REGISTRY: listed by the official registry (a lead, not an endorsement).
+ * MODEL: proposed by the model with no owner or registry source. Approving an add never upgrades its origin.
+ */
+internal enum class McpSource { OWNER, CATALOG, REGISTRY, MODEL }
 
 /** What the owner or the catalog says the server costs. Unknown is never treated as free. */
 internal enum class McpCost { FREE, UNKNOWN, PAID, CARD_REQUIRED }
@@ -10,8 +14,16 @@ internal enum class FixtureResult { NONE, PASS, FAIL }
 
 internal enum class McpColor { GREEN, YELLOW, RED }
 
-/** A known-answer test for a read-only tool: call it with [arguments], the text must contain [expect]. */
-internal data class McpFixture(val tool: String, val arguments: String, val expect: String)
+/** How the answer is compared: EXACT = the whole trimmed answer equals the expectation; CONTAINS = it appears inside. */
+internal enum class McpMatch { EXACT, CONTAINS }
+
+/**
+ * A known-answer test for a read-only tool: call it with [arguments]; the answer must match [expect] as [match] says.
+ * CONTAINS cannot tell "Paris" from "Not Paris", so only EXACT is offered by default.
+ */
+internal data class McpFixture(
+    val tool: String, val arguments: String, val expect: String, val match: McpMatch = McpMatch.EXACT
+)
 
 /** What Eagle recorded about one tool the last time it checked it. */
 internal data class ToolRecord(
@@ -26,7 +38,9 @@ internal data class ToolRecord(
     /** The contract hash that was current when the fixture last passed; a different hash later means drift. */
     val verifiedHash: String? = null,
     /** Names of the input fields, so the financial check also sees what the tool asks for. */
-    val inputNames: String = ""
+    val inputNames: String = "",
+    /** The tool's exact input schema as canonical JSON, or null when it is too large or too deep to be checked. */
+    val schema: String? = null
 )
 
 internal data class McpServer(

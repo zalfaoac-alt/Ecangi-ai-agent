@@ -38,9 +38,17 @@ object ProviderFailure {
         }
     }
 
-    fun answer(prompt: String, rounds: Int, kind: Kind = Kind.CONNECTION): AgentAnswer {
+    /** Tools whose completed results the owner must still see even when the model fails afterwards. */
+    val NATIVE_RECEIPT_TOOLS = setOf("council_ask", "mcp_act", "mcp_read", "mcp_add_server")
+
+    /**
+     * The failure answer. Results of external calls that already happened ([observations], native receipts only) are
+     * kept, so the owner sees what was really sent and returned; with them the answer is not a bare failure.
+     */
+    fun answer(prompt: String, rounds: Int, kind: Kind = Kind.CONNECTION,
+               observations: List<ToolExecutionRecord> = emptyList()): AgentAnswer {
         val text = message(ToolLimitEnding.languageOf(ActionPolicy.userQuestion(prompt)), kind)
         return AgentAnswer(JSONObject().put("mode", "chat").put("answer", text)
-            .put("citations", JSONArray()).toString(), emptyList(), rounds)
+            .put("citations", JSONArray()).toString(), observations.filter { it.name in NATIVE_RECEIPT_TOOLS }, rounds)
     }
 }

@@ -44,13 +44,17 @@ internal class McpRegistrySource(
         }
 
         private fun httpGet(url: String): String {
+            if (McpAuthority.current() == null) throw McpFailure("STOPPED")
             val client = OkHttpClient.Builder().followRedirects(false).connectTimeout(8, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS).build()
-            client.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).execute().use { r ->
-                if (!r.isSuccessful) throw McpFailure("HTTP_${r.code}")
-                val source = r.body?.source() ?: throw McpFailure("EMPTY")
-                if (source.request(MAX_BYTES.toLong() + 1)) throw McpFailure("TOO_LARGE")
-                return source.readByteArray().toString(Charsets.UTF_8)
+            val call = client.newCall(Request.Builder().url(url).header("Accept", "application/json").build())
+            return McpTransport.tracked(call) {
+                call.execute().use { r ->
+                    if (!r.isSuccessful) throw McpFailure("HTTP_${r.code}")
+                    val source = r.body?.source() ?: throw McpFailure("EMPTY")
+                    if (source.request(MAX_BYTES.toLong() + 1)) throw McpFailure("TOO_LARGE")
+                    source.readByteArray().toString(Charsets.UTF_8)
+                }
             }
         }
     }

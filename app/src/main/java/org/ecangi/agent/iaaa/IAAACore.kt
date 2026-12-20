@@ -62,7 +62,7 @@ class NativeToolOrchestrator(
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
         context.takeLast(10).forEach { (role, content) ->
             require(role == "user" || role == "assistant")
-            messages.put(JSONObject().put("role", role).put("content", content.take(4000)))
+            messages.put(JSONObject().put("role", role).put("content", ReceiptMarks.strip(content).take(4000)))
         }
         val deviceTime = java.time.ZonedDateTime.now(deviceClock ?: java.time.Clock.systemDefaultZone())
             .truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
@@ -89,7 +89,7 @@ class NativeToolOrchestrator(
                 throw e
             } catch (e: Exception) {
                 if (ProviderErrors.isCredential(e)) throw e
-                return ProviderFailure.answer(prompt, round)
+                return ProviderFailure.answer(prompt, round, observations = observations)
             }
             if (reply.finishReason == "length") {
                 if (requireTool != null && !requiredSucceeded)
@@ -98,7 +98,7 @@ class NativeToolOrchestrator(
                     .put("content", if (envelopeMode) ChatPrompts.truncatedRetry() else IAAAPrompts.truncatedReply()))
                 val revision = try { provider.complete(shorter, JSONArray(), "none") }
                     catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; return ProviderFailure.answer(prompt, round + 1) }
+                    catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; return ProviderFailure.answer(prompt, round + 1, observations = observations) }
                 val revised = revision.content?.trim().orEmpty()
                 val safe = if (revision.finishReason == "length" || revision.toolCalls.isNotEmpty() ||
                     revised.isEmpty()) AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER else revised
@@ -110,7 +110,7 @@ class NativeToolOrchestrator(
                     throw IllegalStateException("Required tool was not executed: $requireTool")
                 }
                 val text = reply.content?.trim().orEmpty()
-                if (text.isEmpty()) return ProviderFailure.answer(prompt, round, ProviderFailure.Kind.EMPTY)
+                if (text.isEmpty()) return ProviderFailure.answer(prompt, round, ProviderFailure.Kind.EMPTY, observations)
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
                     // Owner protocol: no word list decides routing. Only structural contradictions between the reply
                     // and
@@ -157,7 +157,7 @@ class NativeToolOrchestrator(
                     }
                     if (revision.finishReason == "length") AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER
                     else if (revision.toolCalls.isNotEmpty()) "" else revision.content?.trim().orEmpty()
-                }) } catch (_: ProviderFailure.Exception) { return ProviderFailure.answer(prompt, round + 1) }
+                }) } catch (_: ProviderFailure.Exception) { return ProviderFailure.answer(prompt, round + 1, observations = observations) }
                 return AgentAnswer(checked.raw, observations.toList(),
                     round + checked.retries)
             }

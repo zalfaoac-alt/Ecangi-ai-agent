@@ -4,7 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
+import kotlin.coroutines.coroutineContext
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
@@ -30,13 +30,14 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
     override val risk = ModuleRisk.MEDIUM
     override val androidPermissions = emptyList<String>()
 
-    @Volatile private var stopped = false
-    private val running: MutableSet<Job> = ConcurrentHashMap.newKeySet()
+    private val lock = Any()
+    private var stopped = false
+    private val running = HashSet<Job>()
 
-    override fun start() { stopped = false }
+    override fun start() = synchronized(lock) { stopped = false }
 
-    /** Disabling the module ends any council in flight and refuses new ones. */
-    override fun stop() { stopped = true; running.toList().forEach { it.cancel() } }
+    /** Disabling the module ends any council in flight and refuses new ones; one lock makes check and cancel atomic. */
+    override fun stop() = synchronized(lock) { stopped = true; running.toList().forEach { it.cancel() } }
 
     override val tools: List<NativeTool> = listOf(object : NativeTool {
         override val definition = ToolDefinition(TOOL, DESCRIPTION,
@@ -51,20 +52,21 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
     override val toolPermissions = mapOf(TOOL to ToolPermission.APPROVAL_REQUIRED)
 
     private suspend fun ask(raw: String): String {
-        if (stopped) return refusal("MODULE_STOPPED")
         val question = OutboundPolicy.clean(raw).trim()
         if (question.length < MIN_QUESTION) return refusal("EMPTY_QUESTION")
         if (question.length > MAX_QUESTION) return refusal("QUESTION_TOO_LONG")
-        if (!allowNow()) return refusal("TOO_MANY_CALLS")
-        val job = currentCoroutineContext()[Job]
-        job?.let { running += it }
-        try {
-            val first = coroutineScope {
-                members.map { m -> async { CouncilMember.answer(m, question, MAX_MEMBER_CHARS) } }.map { it.await() }
+        return coroutineScope {
+            val own = coroutineContext[Job]!!   // only this council is cancelled by a stop, not the whole chat run
+            // Checking the stop flag and registering the run happen under the lock stop() takes, so a stop can never
+            // fall between them and let a new council start.
+            val admitted = synchronized(lock) { if (stopped) false else { running += own; true } }
+            if (!admitted) return@coroutineScope refusal("MODULE_STOPPED")
+            try {
+                if (!allowNow()) return@coroutineScope refusal("TOO_MANY_CALLS")
+                fit(members.map { m -> async { CouncilMember.answer(m, question, MAX_MEMBER_CHARS) } }.map { it.await() })
+            } finally {
+                synchronized(lock) { running -= own }
             }
-            return fit(first)
-        } finally {
-            job?.let { running -= it }
         }
     }
 
@@ -74,8 +76,10 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
         var current = answers
         while (true) {
             val out = render(current, CouncilCompare.compare(current))
-            if (out.length <= MAX_OUTPUT_CHARS || limit <= MIN_MEMBER_CHARS) return out
-            limit = limit * 3 / 4
+            // Never returns an oversize result: below the usual floor it keeps shrinking, down to no text at all.
+            if (out.length <= MAX_OUTPUT_CHARS || limit == 0) return out
+            limit = if (limit > MIN_MEMBER_CHARS) limit * 3 / 4 else limit / 2
+            if (limit < 16) limit = 0
             current = current.map { it.cutTo(limit) }
         }
     }

@@ -24,7 +24,14 @@ class ModuleRegistry(
     private val modules = linkedMapOf<String, AgentModule>()
     /** Modules the owner switched on or off himself: a default never overrides his choice. */
     private val chosen = mutableSetOf<String>()
+    /** True when a state file existed but could not be read: a prior owner decision may be lost, so nothing defaults on. */
+    @Volatile private var stateLost = false
     private val saved = readState()
+    /** Counts every disable, stop and enable of a module: an approval card or a running operation belongs to one. */
+    private val generations = HashMap<String, Long>()
+    /** True while the last attempt to write the module state to disk failed (the in-memory state is still enforced). */
+    @Volatile var durable: Boolean = true
+        private set
     private val state = MutableStateFlow<List<Row>>(emptyList())
     val rows: StateFlow<List<Row>> = state
 
@@ -49,6 +56,17 @@ class ModuleRegistry(
         audit.append(module.id, "register", ModuleAuditLog.Outcome.SUCCESS)
     }
 
+    private fun bump(id: String) { generations[id] = (generations[id] ?: 0L) + 1 }
+
+    /** The generation of [id] while it is enabled, or null while it is off: the fence used at network dispatch. */
+    @Synchronized fun generationIfEnabled(id: String): Long? = if (isEnabled(id)) generations[id] ?: 0L else null
+
+    /** Writes the state; a failed write never prevents the in-memory revocation or the cleanup that follows it. */
+    private fun persistSafely(): Boolean {
+        durable = try { persist(); true } catch (_: Exception) { false }
+        return durable
+    }
+
     @Synchronized fun setEnabled(id: String, enabled: Boolean, confirmed: Boolean = false, byOwner: Boolean = true): Boolean {
         val module = modules[id] ?: return false
         if (byOwner) chosen += id
@@ -61,7 +79,8 @@ class ModuleRegistry(
             return try {
                 module.start()
                 saved[id] = true
-                persist(); publish()
+                bump(id)
+                persistSafely(); publish()
                 audit.append(id, "enable", ModuleAuditLog.Outcome.SUCCESS)
                 true
             } catch (_: Exception) {
@@ -71,8 +90,9 @@ class ModuleRegistry(
             }
         }
         saved[id] = false // Reject new calls synchronously before stopping workers.
-        persist(); publish()
-        var success = true
+        bump(id)
+        val written = persistSafely(); publish()
+        var success = written
         try { cancelTag(module.workTag) } catch (_: Exception) { success = false }
         try { module.stop() } catch (_: Exception) { success = false }
         audit.append(id, "disable", if (success) ModuleAuditLog.Outcome.SUCCESS
@@ -81,9 +101,8 @@ class ModuleRegistry(
     }
 
     @Synchronized fun stopAll(): Boolean {
-        modules.keys.forEach { saved[it] = false; chosen += it }  // the owner's "stop all": defaults never undo it
-        persist(); publish() // Fail closed before any cleanup begins.
-        var success = true
+        modules.keys.forEach { saved[it] = false; chosen += it; bump(it) }  // the owner's "stop all": defaults never undo it
+        var success = persistSafely(); publish() // Fail closed before any cleanup begins.
         modules.values.forEach { module ->
             try { cancelTag(module.workTag) } catch (_: Exception) { success = false }
             try { module.stop() } catch (_: Exception) { success = false }
@@ -98,7 +117,7 @@ class ModuleRegistry(
         val module = modules[id] ?: return
         // Owner protocol (Dec 10 2026): every capability is on by default, whatever its risk; his own on/off choice in
         // Eagle's settings always wins, and a missing Android permission still keeps a module off until he grants it.
-        if (module.available && id !in chosen && saved[id] != true) setEnabled(id, true, confirmed = true, byOwner = false)
+        if (module.available && !stateLost && id !in chosen && saved[id] != true) setEnabled(id, true, confirmed = true, byOwner = false)
     }
 
     /** Credentials can become available while the registry and its settings screen are already open. */
@@ -121,10 +140,13 @@ class ModuleRegistry(
     /** Every module tool passes the central ActionGate (Stop, presence, kind of action, the owner's words) before it runs. */
     /** Built once per tool: the orchestrator compares tool identity between lookups, so it must stay the same object. */
     private val guarded = HashMap<String, NativeTool>()
+    private fun guardKey(module: AgentModule, name: String) = "${module.id}/$name#${generations[module.id] ?: 0L}"
     @Synchronized fun enabledTools(): List<BoundTool> = modules.values.filter { isEnabled(it.id) }
         .flatMap { module -> module.tools.map { tool ->
             val permission = module.toolPermissions.getValue(tool.definition.name)
-            BoundTool(module.id, guarded.getOrPut(tool.definition.name) {
+            // Keyed by generation: after a disable and re-enable the tool is a new object, so a card that was
+            // waiting for the owner before the change can no longer pass the orchestrator's identity check.
+            BoundTool(module.id, guarded.getOrPut(guardKey(module, tool.definition.name)) {
                 org.ecangi.agent.iaaa.governance.ActionGate.guard(tool, permission)
             }, permission)
         } }
@@ -141,15 +163,26 @@ class ModuleRegistry(
 
     private fun readState(): MutableMap<String, Boolean> {
         val result = mutableMapOf<String, Boolean>()
-        if (!stateFile.isFile) return result
+        if (!stateFile.isFile) {
+            // No file: a fresh install, unless the audit log shows the owner had already decided something.
+            runCatching { lastOwnerActions().forEach { (module, action) -> if (action == "disable") chosen += module } }
+            return result
+        }
         try { val root = JSONObject(stateFile.readText())
             root.optJSONArray(CHOSEN)?.let { a -> (0 until a.length()).forEach { chosen += a.optString(it) } }
                 // Older file (before choices were kept): what the owner switched off himself is in the audit log.
                 ?: runCatching { audit.read(500).filter { it.action == "disable" || it.action == "enable" }.forEach { chosen += it.module } }
             root.keys().forEach { key -> if (key != CHOSEN) result[key] = root.optBoolean(key, false) }
-        } catch (_: Exception) { /* Corrupt state defaults disabled. */ }
+        } catch (_: Exception) {
+            // Unreadable state is not a fresh install: the owner may have switched things off. Everything stays off
+            // until he switches it on himself; nothing falls back to a default.
+            stateLost = true; result.clear()
+        }
         return result
     }
+
+    private fun lastOwnerActions(): Map<String, String> = audit.read(500)
+        .filter { it.action == "disable" || it.action == "enable" }.associate { it.module to it.action }
 
     private fun persist() {
         stateFile.parentFile?.mkdirs()
@@ -174,6 +207,11 @@ class ModuleRegistry(
                 permissionGranted = { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
             ).also {
                 shared = it
+                // Every MCP request, from the model or from the owner's screen, asks this before it is sent.
+                org.ecangi.agent.iaaa.mcp.McpAuthority.current = {
+                    if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) null
+                    else it.generationIfEnabled(org.ecangi.agent.iaaa.mcp.McpModule.ID)
+                }
                 it.register(org.ecangi.agent.iaaa.screen.ScreenModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.screen.ScreenModule.ID)
                 it.register(org.ecangi.agent.iaaa.phone.PhoneModule(context))

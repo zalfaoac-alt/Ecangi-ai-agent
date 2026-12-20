@@ -106,4 +106,14 @@ class CouncilModuleTest {
         repeat(CouncilModule.MAX_PER_HOUR) { assertTrue(run(m, "question $it?").getBoolean("success")) }
         assertEquals("TOO_MANY_CALLS", run(m, "one more?").getString("error_code"))
     }
+
+    @Test fun theSameInstanceRefusesAfterStopAndWorksAgainAfterStart() {
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val m = CouncilModule(listOf(CouncilMember.of("A") { calls.incrementAndGet(); "fine" }))
+        m.stop()
+        assertEquals("MODULE_STOPPED", run(m, "after stop?").getString("error_code"))
+        assertEquals("COU-08: no member is asked while stopped", 0, calls.get())
+        m.start()
+        assertTrue(run(m, "after start?").getBoolean("success")); assertEquals(1, calls.get())
+    }
 }

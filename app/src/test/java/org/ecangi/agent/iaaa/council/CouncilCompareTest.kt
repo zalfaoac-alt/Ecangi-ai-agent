@@ -67,4 +67,39 @@ class CouncilCompareTest {
         val many = (1..60).joinToString(" ")
         assertTrue(CouncilCompare.compare(listOf(a("A", many), a("B", many))).limits.contains("MORE_THAN_40_NUMBERS"))
     }
+
+    @Test fun separatorsAreReadOneWayWhateverTheLayout() {
+        assertEquals(listOf("0.125"), CouncilCompare.numbers("0,125"))
+        assertEquals(listOf("1234.56"), CouncilCompare.numbers("1,234.56"))
+        assertEquals(listOf("1234.56"), CouncilCompare.numbers("1.234,56"))
+        assertEquals(listOf("1234567"), CouncilCompare.numbers("1,234,567"))
+        assertEquals(listOf("1234567"), CouncilCompare.numbers("1.234.567"))
+        assertEquals(listOf("1234"), CouncilCompare.numbers("\u06F1\u06F2\u06F3\u06F4"))
+        assertEquals(listOf("3.5"), CouncilCompare.numbers("\u06F3\u066B\u06F5"))
+    }
+
+    @Test fun theSameNumberWithAnotherUnitOrCountIsNotTheSame() {
+        assertEquals(CouncilCompare.Verdict.UNITS_DIFFER,
+            CouncilCompare.compare(listOf(a("A", "2 kg and 2 m"), a("B", "2 kg"))).verdict)
+        val gap = CouncilCompare.compare(listOf(a("A", "it is 5 kg"), a("B", "it is 5")))
+        assertTrue(gap.limits.contains("NUMBER_WITHOUT_ITS_UNIT_IN_ONE_ANSWER"))
+    }
+
+    @Test fun aComparisonOnACutAnswerIsNeverReportedAsNoDifference() {
+        val cut = a("A", "It is 5.").copy(truncated = true, fullLength = 9000)
+        val r = CouncilCompare.compare(listOf(cut, a("B", "It is 5.")))
+        assertEquals(CouncilCompare.Verdict.NO_DIFFERENCE_IN_CUT_ANSWERS, r.verdict)
+        assertTrue(r.limits.contains("COMPARED_ON_CUT_ANSWER"))
+    }
+
+    @Test fun singleAndEmptyReportsStillCarryTheirLimits() {
+        val single = CouncilCompare.compare(listOf(a("A", "one"), failed("B")))
+        assertTrue(single.limits.contains("WORD_NUMBERS_FRACTIONS_DATES_NOT_COMPARED"))
+        assertTrue(CouncilCompare.compare(emptyList()).limits.isNotEmpty())
+    }
+
+    @Test fun cuttingAnAnswerNeverSplitsAnEmoji() {
+        val cut = a("A", "ab\uD83D\uDE00cd").cutTo(3)
+        assertEquals("ab", cut.text); assertTrue(cut.truncated)
+    }
 }

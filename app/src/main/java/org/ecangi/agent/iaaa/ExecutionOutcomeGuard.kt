@@ -22,7 +22,7 @@ internal object ExecutionOutcomeGuard {
                        val contentVerified: Boolean = false)
 
     fun isAction(tool: String, permission: ToolPermission? = null): Boolean =
-        if (tool == "composio_execute") true else when (ActionGate.categoryOf(tool)) {
+        if (tool == "composio_execute" || tool == "mcp_act") true else when (ActionGate.categoryOf(tool)) {
             ActionGate.Category.READ, ActionGate.Category.PRIVATE_READ, ActionGate.Category.OWNER_CONNECTOR -> false
             ActionGate.Category.DEVICE_CONTROL -> tool != "screen_read"
             ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.Category.EXTERNAL_COMM -> true
@@ -36,6 +36,7 @@ internal object ExecutionOutcomeGuard {
 
     /** Computed once with the dispatched arguments when available; only the bounded verdict is retained. */
     fun verdict(record: ToolExecutionRecord, arguments: JSONObject? = null): StepVerifier.Verdict {
+        if (record.name == "mcp_act") return remoteVerdict(record)
         val original = StepVerifier.verify(record.name, record.success, record.output, arguments)
         val j = file(record)
         val saved = j?.opt("saved") == true && j.opt("filename") is String &&
@@ -52,6 +53,14 @@ internal object ExecutionOutcomeGuard {
         }
         return original
     }
+
+    /** A remote tool's reply is a claim: at best the request was sent and answered, never that the effect is verified. */
+    private fun remoteVerdict(record: ToolExecutionRecord): StepVerifier.Verdict =
+        when (runCatching { JSONObject(record.output).optString("native_status") }.getOrDefault("")) {
+            "SENT_REPLY_RECEIVED_EFFECT_UNVERIFIED" -> StepVerifier.Verdict(Status.EXECUTED, "request sent, server replied; effect not verified")
+            "OUTCOME_UNKNOWN" -> StepVerifier.Verdict(Status.UNCONFIRMED, "result unknown; not repeated")
+            else -> StepVerifier.Verdict(Status.FAILED, "not sent, refused, or the server reported an error")
+        }
 
     fun assess(records: List<ToolExecutionRecord>): List<Outcome> = records
         .filter { it.actionVerdict != null || isAction(it.name) }

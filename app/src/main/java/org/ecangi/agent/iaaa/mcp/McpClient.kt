@@ -10,7 +10,11 @@ internal class McpClient(
     private val transport: McpTransport = McpTransport(),
     private val token: () -> String? = { null }
 ) {
-    data class CallResult(val isError: Boolean, val text: String)
+    /** [truncated]: the server's text was longer than Eagle keeps. [unsupported]: the answer had non-text content Eagle cannot show. */
+    data class CallResult(
+        val isError: Boolean, val text: String, val truncated: Boolean = false, val unsupported: Boolean = false,
+        val fullLength: Int = text.length
+    )
 
     private val session = McpTransport.Session(url)
     private var next = 1L
@@ -38,7 +42,7 @@ internal class McpClient(
         repeat(MAX_PAGES) {
             val params = cursor?.let { JSONObject().put("cursor", it) }
             val reply = rpc("tools/list", params)
-            val rows: JSONArray = reply.optJSONArray("tools") ?: JSONArray()
+            val rows: JSONArray = reply.optJSONArray("tools") ?: throw McpFailure("MALFORMED")
             for (i in 0 until rows.length()) {
                 val tool = rows.optJSONObject(i)?.let { McpToolDescriptor.parse(serverId, it) } ?: continue
                 if (tool.name in tools) throw McpFailure("DUPLICATE_TOOL")
@@ -64,14 +68,28 @@ internal class McpClient(
         val content = reply.optJSONArray("content")
         val flag = reply.opt("isError")
         if (content == null || (flag != null && flag !is Boolean)) throw McpFailure("OUTCOME_UNKNOWN")
-        val text = (0 until content.length()).mapNotNull { content.optJSONObject(it) }
-            .filter { it.optString("type") == "text" }.joinToString("\n") { it.optString("text") }
-        return CallResult(flag == true, text.take(MAX_TEXT))
+        val parts = mutableListOf<String>()
+        var unsupported = false
+        for (i in 0 until content.length()) {
+            val item = content.opt(i) as? JSONObject ?: throw McpFailure("OUTCOME_UNKNOWN")   // a non-object entry
+            when (item.opt("type")) {
+                "text" -> parts += item.opt("text") as? String ?: throw McpFailure("OUTCOME_UNKNOWN")
+                is String -> unsupported = true
+                else -> throw McpFailure("OUTCOME_UNKNOWN")
+            }
+        }
+        val text = parts.joinToString("\n")
+        val kept = if (text.length > MAX_TEXT) safeCut(text, MAX_TEXT) else text
+        return CallResult(flag == true, kept, text.length > MAX_TEXT, unsupported, text.length)
     }
+
+    /** Never cuts between the two halves of a surrogate pair. */
+    private fun safeCut(text: String, limit: Int): String =
+        text.take(limit).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }
 
     private fun rpc(method: String, params: JSONObject?, required: Boolean = false): JSONObject {
         val id = next++
-        val body = transport.post(session, McpJsonRpc.request(id, method, params), token())
+        val body = transport.post(session, McpJsonRpc.request(id, method, params), token(), replyTo = id)
             ?: throw McpFailure("NO_REPLY")
         val reply = McpJsonRpc.reply(body, id) ?: throw McpFailure("NO_REPLY")
         if (reply.failed) throw McpFailure("SERVER_ERROR_${reply.errorCode}")

@@ -22,7 +22,7 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     fun copy(ar: String, en: String) = if (arabic) ar else en
-    val store = remember(context) { McpStore(File(context.noBackupFilesDir, "mcp_servers.json")) }
+    val store = remember(context) { McpStore.at(File(context.noBackupFilesDir, "mcp_servers.json")) }
     val hub = remember(store) { McpHub(store, { McpClient(it.id, it.url) }) }
     val scope = rememberCoroutineScope()
     var servers by remember { mutableStateOf(emptyList<McpServer>()) }

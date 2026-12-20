@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
 import org.ecangi.agent.iaaa.AgentAnswer
+import org.ecangi.agent.iaaa.ReceiptMarks
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.research.DeepResearchGate
 import org.json.JSONObject
@@ -11,15 +12,18 @@ import org.json.JSONObject
  */
 internal object CouncilReceipt {
     private const val SEPARATOR = "\n\n"
+    private const val MEMBER_SHOWN = 3_000
 
     /** Pure: the owner-facing block for every council call in [records]; empty when there was none. */
     fun block(records: List<ToolExecutionRecord>): String =
-        records.filter { it.name == "council_ask" }.mapNotNull { render(it) }.joinToString(SEPARATOR)
+        records.mapNotNull {
+            when (it.name) { "council_ask" -> render(it); in McpReceipt.TOOLS -> McpReceipt.render(it); else -> null }
+        }.joinToString(SEPARATOR)
 
     /** What goes in front of the reply: the research notice, if any, then the council receipt. */
     fun notice(response: AgentAnswer): String =
-        listOf(response.researchEvidence?.let(DeepResearchGate::notice).orEmpty(), block(response.toolResults))
-            .filter { it.isNotBlank() }.joinToString(SEPARATOR)
+        listOf(response.researchEvidence?.let(DeepResearchGate::notice).orEmpty(),
+            ReceiptMarks.wrap(block(response.toolResults))).filter { it.isNotBlank() }.joinToString(SEPARATOR)
 
     private fun render(record: ToolExecutionRecord): String? {
         val json = runCatching { JSONObject(record.output) }.getOrNull() ?: return null   // refused before it ran
@@ -47,7 +51,7 @@ internal object CouncilReceipt {
             if (m.optBoolean("provider_cut")) add("the model itself stopped at its output limit")
         }
         val flag = if (cut.isEmpty()) "" else " [${cut.joinToString("; ")} / مقتطع]"
-        return "• $name$flag:\n${m.optString("untrusted_answer")}"
+        return "• $name$flag:\n${ReceiptText.safe(m.optString("untrusted_answer"), MEMBER_SHOWN)}"
     }
 }
 

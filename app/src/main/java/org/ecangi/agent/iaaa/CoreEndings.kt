@@ -27,7 +27,7 @@ internal object CoreEndings {
             failClosed = true) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; return ProviderFailure.answer(prompt,
-                rounds + 1) }
+                rounds + 1, observations = observations) }
         return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
     }
 

@@ -172,4 +172,66 @@ class ModuleRegistryTest {
         val again = reopen(dir); again.register(FakeModule(id = "low")); again.enableByDefault("low")
         assertFalse(again.isEnabled("low"))
     }
+
+    @Test fun aToolIsANewObjectAfterDisableAndEnableSoOldCardsDie() {
+        val (registry, _) = fixture()
+        val module = FakeModule(); registry.register(module)
+        registry.setEnabled(module.id, true, confirmed = true)
+        val before = registry.enabledTools().single().tool
+        registry.setEnabled(module.id, false); registry.setEnabled(module.id, true, confirmed = true)
+        assertNotSame("X-02: a card waiting before the change must fail the identity check", before,
+            registry.enabledTools().single().tool)
+        assertEquals(registry.generationIfEnabled(module.id), registry.generationIfEnabled(module.id))
+    }
+
+    @Test fun theGenerationChangesOnEveryStopAndIsNullWhileOff() {
+        val (registry, _) = fixture()
+        val module = FakeModule(); registry.register(module)
+        assertNull(registry.generationIfEnabled(module.id))
+        registry.setEnabled(module.id, true, confirmed = true)
+        val first = registry.generationIfEnabled(module.id)!!
+        registry.setEnabled(module.id, false)
+        assertNull(registry.generationIfEnabled(module.id))
+        registry.setEnabled(module.id, true, confirmed = true)
+        assertTrue(registry.generationIfEnabled(module.id)!! > first)
+    }
+
+    @Test fun aCorruptStateFileKeepsEverythingOffInsteadOfFallingBackToDefaults() {
+        val (first, folder) = fixture()
+        val a = FakeModule(); first.register(a); first.setEnabled(a.id, true, confirmed = true)
+        first.setEnabled(a.id, false)                                   // the owner switched it off
+        java.io.File(folder, "states.json").writeText("{ truncated")
+        val again = ModuleRegistry(java.io.File(folder, "states.json"),
+            ModuleAuditLog(java.io.File(folder, "audit.jsonl")))
+        val b = FakeModule(); again.register(b); again.enableByDefault(b.id)
+        assertFalse("X-07: no default may re-enable after state damage", again.isEnabled(b.id))
+        assertTrue("the owner can still switch it on himself", again.setEnabled(b.id, true, confirmed = true))
+    }
+
+    @Test fun aFreshInstallStillGetsItsDefaults() {
+        val (registry, _) = fixture()
+        val module = FakeModule(); registry.register(module); registry.enableByDefault(module.id)
+        assertTrue(registry.isEnabled(module.id))
+    }
+
+    @Test fun anOwnerOffChoiceSurvivesALostStateFileThroughTheAuditLog() {
+        val (first, folder) = fixture()
+        val a = FakeModule(); first.register(a); first.setEnabled(a.id, true, confirmed = true); first.setEnabled(a.id, false)
+        java.io.File(folder, "states.json").delete()
+        val again = ModuleRegistry(java.io.File(folder, "states.json"), ModuleAuditLog(java.io.File(folder, "audit.jsonl")))
+        val b = FakeModule(); again.register(b); again.enableByDefault(b.id)
+        assertFalse(again.isEnabled(b.id))
+    }
+
+    @Test fun aFailedDiskWriteStillStopsTheModuleAndIsDisclosed() {
+        val (registry, folder) = fixture()
+        val module = FakeModule(); registry.register(module); registry.setEnabled(module.id, true, confirmed = true)
+        val file = java.io.File(folder, "states.json"); file.delete(); file.mkdirs()   // a directory: the rename must fail
+        java.io.File(file, "x").writeText("x")
+        val result = registry.setEnabled(module.id, false)
+        assertFalse("the disable reports that it was not stored", result)
+        assertFalse(registry.isEnabled(module.id))
+        assertEquals("cleanup ran although the write failed", 1, module.stops)
+        assertFalse(registry.durable)
+    }
 }

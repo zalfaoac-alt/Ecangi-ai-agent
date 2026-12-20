@@ -105,7 +105,8 @@ internal fun extractionRelated(all: List<FactStore.Fact>, question: String, acti
 
 /** C4-AUD-08: the summary input sent to a provider, with the secrets removed from the earlier summary and each message. */
 internal fun outboundSummary(before: String?, newer: List<Pair<String, String>>): org.json.JSONArray =
-    SessionSummaries.messages(before?.let { BackupSecretValues.text(it) }, newer.map { (role, text) -> role to BackupSecretValues.text(text) })
+    SessionSummaries.messages(before?.let { BackupSecretValues.text(it) }, newer.map { (role, text) ->
+        role to BackupSecretValues.text(org.ecangi.agent.iaaa.ReceiptMarks.strip(text)) })
 
 /**
  * C4-AUD-03: a fact derived from a note is used only while that note is in memory. Trashed (or deleted) notes take
