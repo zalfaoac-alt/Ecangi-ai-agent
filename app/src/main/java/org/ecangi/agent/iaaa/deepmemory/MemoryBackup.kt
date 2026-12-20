@@ -220,7 +220,7 @@ object MemoryBackup {
                 // C2-AUD-02: what was here before, as digests (sealed), so the result is checked for content, not presence.
                 val baselineFile = File(context.filesDir, "memory-restore-baseline.enc")
                 if (!journal.pending()) MemoryRestoreVerification.Baseline.write(baselineFile,
-                    MemoryRestoreVerification.Baseline.capture(actual(), capturePromises = hasPromises))
+                    MemoryRestoreVerification.Baseline.capture(actual(), hasPromises, input.extras))
                 else if (at == stageCount) journal.rewind(bytes)   // applied but not verified: apply again, then verify
                 SecureJson.restoreHeld = true
                 var step = "checkpoint"

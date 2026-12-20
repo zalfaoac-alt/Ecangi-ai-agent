@@ -40,7 +40,7 @@ internal object MemoryRestoreVerification {
         fun get(k: String, id: String): String? = map(k).optString(id).takeIf { map(k).has(id) }
         fun encode(): String = o.toString()
         companion object {
-            fun capture(a: Actual, capturePromises: Boolean = false): Baseline {
+            fun capture(a: Actual, capturePromises: Boolean = false, incoming: BackupExtras.Parsed? = null): Baseline {
                 val o = JSONObject()
                 fun put(section: String, pairs: Sequence<Pair<String, Any>>) =
                     o.put(section, JSONObject().apply { pairs.forEach { (k, v) -> put(k, v.toString()) } })
@@ -64,7 +64,10 @@ internal object MemoryRestoreVerification {
                     put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { s -> x.settings.read(s.store, s.key)?.let { "${s.store}/${s.key}" to it } })
                 }
                 if (capturePromises) {
-                    o.put("promises", PromiseRestoreEvidence.capture(checkNotNull(a.extras).promises.load()))
+                    val stores = checkNotNull(a.extras)
+                    o.put("promises", PromiseRestoreEvidence.capture(stores.promises.load()))
+                    o.put(PromiseReminderRestoreVerification.BASELINE,
+                        PromiseReminderRestoreVerification.capture(incoming, stores.schedules))
                 }
                 return Baseline(o)
             }
@@ -79,10 +82,7 @@ internal object MemoryRestoreVerification {
         }
     }
     fun verify(input: MemoryRestoreInput, a: Actual, b: Baseline?): Result {
-        if (b == null) {
-            val missing = missing(input, a)
-            return Result(0, 0, 0, if (missing.isEmpty()) emptyList() else missing)
-        }
+        if (b == null) return Result(0, 0, 0, missing(input, a))
         var restored = 0; var preserved = 0; var excluded = 0
         val missing = linkedMapOf<String, Int>()
         fun miss(s: String) { missing[s] = (missing[s] ?: 0) + 1 }
@@ -174,6 +174,9 @@ internal object MemoryRestoreVerification {
                 checkNotNull(stores).promises.load(), b.o.optJSONObject("promises"))
             restored += check.restored; preserved += check.preserved
             if (check.missing > 0) missing["promises"] = check.missing
+        }
+        if (extras != null) section(PromiseReminderRestoreVerification.SECTION) {
+            PromiseReminderRestoreVerification.verify(extras, b.o, stores?.schedules, missing)
         }
         if (extras != null && stores != null) {
             section("usage days") {
