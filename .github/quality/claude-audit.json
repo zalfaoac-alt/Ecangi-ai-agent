@@ -1,7 +1,7 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "602768f9cb98cdfd26e48c992faff03c52dd3512",
-  "date": "2026-12-17",
+  "reviewed_head_sha": "64f185eeb0cfdea359e4f96862f26f8b89b491ff",
+  "date": "2026-12-21",
   "reviewer": "Claude (independent auditor for the Eagle owner)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Gradle run BUILD SUCCESSFUL locally (Dot); Kover effective-config test OK; Detekt names are repo-relative; RAT-05 original bytes unavailable, recorded as limitation; no baseline metric changed."
+  "notes": "Authorizes CI on this exact head only; not an acceptance. Phase 12 Learning & Autonomy on the existing lessons store. No measurement floor change. Independent verification belongs to GPT."
 }
