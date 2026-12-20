@@ -86,7 +86,7 @@ class PromiseStoreTest {
     }
 
     @Test fun groundedIdentityDatesSurviveBackupEvenWhenModelDatesWereOmitted() {
-        val first = sample().copy(evidenceDate = LocalDate.parse("2026-12-22"))
+        val first = sample().copy(due = null, evidenceDate = LocalDate.parse("2026-12-22"))
         val second = first.copy(id = "fresh", sourceMessageId = "message_second",
             evidenceDate = LocalDate.parse("2026-12-29"))
         val restored = PromiseStore.decode(PromiseStore.encode(listOf(first, second)))
