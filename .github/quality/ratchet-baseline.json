@@ -2,18 +2,18 @@
   "coverage": {
     ":app": {
       "BRANCH": [
-        13992,
-        23887
+        14348,
+        24399
       ],
       "LINE": [
-        14675,
-        21542
+        15069,
+        21998
       ]
     }
   },
   "detekt": {
-    "detekt.ComplexCondition": 92,
-    "detekt.CyclomaticComplexMethod": 164,
+    "detekt.ComplexCondition": 91,
+    "detekt.CyclomaticComplexMethod": 162,
     "detekt.DestructuringDeclarationWithTooManyEntries": 3,
     "detekt.EmptyElseBlock": 14,
     "detekt.EmptyFunctionBlock": 16,
@@ -28,13 +28,13 @@
     "detekt.LongMethod": 31,
     "detekt.LongParameterList": 60,
     "detekt.LoopWithTooManyJumpStatements": 33,
-    "detekt.MagicNumber": 1187,
+    "detekt.MagicNumber": 1179,
     "detekt.MatchingDeclarationName": 9,
-    "detekt.MaxLineLength": 3904,
+    "detekt.MaxLineLength": 3872,
     "detekt.MayBeConst": 3,
     "detekt.NestedBlockDepth": 34,
     "detekt.RethrowCaughtException": 1,
-    "detekt.ReturnCount": 217,
+    "detekt.ReturnCount": 216,
     "detekt.SpreadOperator": 11,
     "detekt.SwallowedException": 18,
     "detekt.ThrowingExceptionFromFinally": 1,
@@ -51,9 +51,9 @@
     "detekt.WildcardImport": 314
   },
   "evidence_sha256": {
-    "app/build/reports/detekt/detekt.xml": "8b1374107aab3ed09d51a6086b76c31229692963196610ed62bf8cad9a04b1b9",
-    "app/build/reports/kover/reportDebug.xml": "00d20a68d39499c1e896c034ceb200f41a73cffde20f5c24859c786f833ee855"
+    "app/build/reports/detekt/detekt.xml": "3b6a3c9052afed9c2226c7fe92d3f48ca6082eeac487ba8e36a833134e7f829e",
+    "app/build/reports/kover/reportDebug.xml": "b183965a7e496ba82c280afd69c2867e5c59d5d2d7286783e97bbbbec9320426"
   },
-  "measured_sha": "3996a0d272e92b3bd2e184676b175d5fc5c7a0ac",
+  "measured_sha": "f23b2912b07bd1593a64676be21a57ddae460ff9",
   "source_sha": "fc9f8786558e992f42368983c20d414a69e7bd2c"
 }
