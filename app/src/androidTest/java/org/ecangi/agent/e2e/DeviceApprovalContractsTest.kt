@@ -57,7 +57,7 @@ class DeviceApprovalContractsTest : InstrumentationBase() {
         compose.runOnUiThread {
             compose.activity.setContent {
                 MaterialTheme {
-                    val pending by approvals.pending.collectAsState()
+                    val pending by approvals.pending.collectAsState(Dispatchers.Main.immediate)
                     pending?.let { request -> key(request.id) {
                         ToolApprovalDialog(request, approvals::decide, onStop = {})
                     } }
