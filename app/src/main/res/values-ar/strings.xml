@@ -43,8 +43,8 @@
     <string name="promises_scan">افحص البريد</string>
     <string name="promises_scan_older">افحص البريد الأقدم</string>
     <string name="promises_scan_scope">يفحص كل ضغط حتى 20 رسالة مُرسلة و20 رسالة واردة، بما فيها الواردة المؤرشفة.</string>
-    <string name="promises_scan_done">اكتمل فحص هذه الدفعة. الوعود الجديدة: %1$d.</string>
-    <string name="promises_scan_partial">المسح جزئي؛ تعذّر فحص بعض الرسائل أو تأكيد بعض النتائج. العناصر الجديدة: %1$d.</string>
+    <string name="promises_scan_done">اكتمل فحص هذه الدفعة. الاقتراحات الجديدة: %1$d.</string>
+    <string name="promises_scan_partial">المسح جزئي؛ تعذّر فحص بعض الرسائل أو تحتاج بعض النتائج إلى مراجعة. الاقتراحات الجديدة: %1$d.</string>
     <string name="promises_scan_failed">تعذّر إكمال فحص Gmail.</string>
     <string name="promises_scan_stopped">توقّف فحص Gmail.</string>
     <string name="promises_module_unavailable">الوحدة المطلوبة غير متاحة. راجع الوحدات في إعدادات إيجل.</string>
@@ -55,7 +55,8 @@
     <string name="promises_owed_to_me">وعود قُطعت لي</string>
     <string name="promises_empty">لا وعود مفتوحة.</string>
     <string name="promises_no_due">لا موعد محدّد</string>
-    <string name="promises_review_unconfirmed">راجع هذا الوعد: لم يؤكّده الفحص الأخير. هذا لا يعني أنه تمّ.</string>
+    <string name="promises_review_unconfirmed">بحاجة إلى مراجعة: لم يُثبت الفحص أن هذا التزام قائم.</string>
+    <string name="promises_proposal">اقتراح مستخرج من البريد، غير مؤكّد.</string>
     <string name="promises_evidence">الدليل: %1$s</string>
     <string name="promises_legacy_account">سجلات قديمة غير موثّقة</string>
     <string name="promises_mail_account">حساب بريد غير مسمّى %1$s</string>

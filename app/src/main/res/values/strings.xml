@@ -43,8 +43,8 @@
     <string name="promises_scan">Scan mail</string>
     <string name="promises_scan_older">Scan older mail</string>
     <string name="promises_scan_scope">Each tap checks up to 20 sent and 20 received messages, including archived received mail.</string>
-    <string name="promises_scan_done">This batch is complete. New promises: %1$d.</string>
-    <string name="promises_scan_partial">Partial scan. Some mail could not be checked or some results could not be confirmed. New entries: %1$d.</string>
+    <string name="promises_scan_done">This batch is complete. New suggestions: %1$d.</string>
+    <string name="promises_scan_partial">Partial scan. Some mail could not be checked or some suggestions need review. New suggestions: %1$d.</string>
     <string name="promises_scan_failed">Could not complete the Gmail scan.</string>
     <string name="promises_scan_stopped">Gmail scan stopped.</string>
     <string name="promises_module_unavailable">Required module unavailable. Check Modules in Eagle settings.</string>
@@ -55,7 +55,8 @@
     <string name="promises_owed_to_me">Owed to me</string>
     <string name="promises_empty">No open promises.</string>
     <string name="promises_no_due">No due date</string>
-    <string name="promises_review_unconfirmed">Check this promise: the latest scan did not confirm it. This does not mean it is done.</string>
+    <string name="promises_review_unconfirmed">Needs review: the scan did not establish that this is an outstanding commitment.</string>
+    <string name="promises_proposal">Suggested from email. Not independently verified.</string>
     <string name="promises_evidence">Evidence: %1$s</string>
     <string name="promises_legacy_account">Unverified legacy records</string>
     <string name="promises_mail_account">Anonymous mail account %1$s</string>

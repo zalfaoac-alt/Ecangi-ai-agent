@@ -43,8 +43,8 @@
     <string name="promises_scan">Analyser les e-mails</string>
     <string name="promises_scan_older">Analyser les e-mails plus anciens</string>
     <string name="promises_scan_scope">Chaque analyse vérifie jusqu’à 20 messages envoyés et 20 messages reçus, y compris les messages archivés.</string>
-    <string name="promises_scan_done">Analyse de ce lot terminée. Nouvelles promesses : %1$d.</string>
-    <string name="promises_scan_partial">Analyse partielle : certains messages ou résultats restent à vérifier. Nouvelles entrées : %1$d.</string>
+    <string name="promises_scan_done">Analyse de ce lot terminée. Nouvelles suggestions : %1$d.</string>
+    <string name="promises_scan_partial">Analyse partielle : certains messages ou résultats restent à vérifier. Nouvelles suggestions : %1$d.</string>
     <string name="promises_scan_failed">Impossible de terminer l’analyse de Gmail.</string>
     <string name="promises_scan_stopped">Analyse de Gmail arrêtée.</string>
     <string name="promises_module_unavailable">Module requis indisponible. Vérifiez les modules dans les réglages d’Eagle.</string>
@@ -55,7 +55,8 @@
     <string name="promises_owed_to_me">Promesses qui me sont faites</string>
     <string name="promises_empty">Aucune promesse en cours.</string>
     <string name="promises_no_due">Pas de date prévue</string>
-    <string name="promises_review_unconfirmed">Vérifiez cette promesse : la dernière analyse ne l’a pas confirmée. Cela ne signifie pas qu’elle est tenue.</string>
+    <string name="promises_review_unconfirmed">À vérifier : l’analyse n’a pas établi qu’il s’agit d’un engagement en cours.</string>
+    <string name="promises_proposal">Suggestion extraite d’un e-mail, non vérifiée.</string>
     <string name="promises_evidence">Preuve : %1$s</string>
     <string name="promises_legacy_account">Anciens enregistrements non vérifiés</string>
     <string name="promises_mail_account">Compte de messagerie anonyme %1$s</string>

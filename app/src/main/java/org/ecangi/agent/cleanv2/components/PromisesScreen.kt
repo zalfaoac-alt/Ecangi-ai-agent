@@ -184,8 +184,9 @@ private fun promiseCard(row: PromiseRecord, controls: CardControls) {
         Column(Modifier.padding(12.dp)) {
             Text("${row.counterpartyName} <${row.counterpartyAddress}>")
             Text(row.what)
-            PromisesPresentation.reviewNotice(row)?.let {
-                Text(stringResource(it), Modifier.testTag("promise-review-${row.id}"))
+            PromisesPresentation.evidenceNotice(row)?.let {
+                val tag = if (row.needsReview) "promise-review" else "promise-proposal"
+                Text(stringResource(it), Modifier.testTag("$tag-${row.id}"), style = MaterialTheme.typography.bodySmall)
             }
             Text(stringResource(R.string.promises_evidence, row.evidenceQuote),
                 Modifier.testTag("promise-evidence-${row.id}"), style = MaterialTheme.typography.bodySmall)

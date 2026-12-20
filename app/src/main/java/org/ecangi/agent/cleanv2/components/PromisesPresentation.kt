@@ -32,6 +32,9 @@ internal object PromisesPresentation {
         .sortedWith(compareBy(nullsLast()) { it.due })
     fun reviewNotice(record: PromiseRecord): Int? = R.string.promises_review_unconfirmed
         .takeIf { record.needsReview && record.status == PromiseStatus.OPEN }
+    // A matching quote verifies the wording, not whether the sender really committed to act.
+    fun evidenceNotice(record: PromiseRecord): Int? =
+        reviewNotice(record) ?: R.string.promises_proposal.takeIf { record.status == PromiseStatus.OPEN }
     fun mailUrl(threadId: String): String? = threadId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }
         ?.let { "https://mail.google.com/mail/#all/$it" }
     fun scanNotice(count: Int?, notConnected: Boolean, partial: Boolean = false): PromisesNotice = when {

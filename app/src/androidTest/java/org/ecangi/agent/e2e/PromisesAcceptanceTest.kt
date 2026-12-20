@@ -46,6 +46,7 @@ class PromisesAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("promises-section-other").assertIsDisplayed()
         awaitDisplay(due.id)
         compose.onNodeWithTag("promise-review-${due.id}").assertDoesNotExist()
+        compose.onNodeWithTag("promise-proposal-${due.id}").assertIsDisplayed()
         compose.onNodeWithTag("promise-evidence-${due.id}").assertTextContains(due.evidenceQuote, substring = true)
         compose.onNodeWithTag("promise-dismiss-${due.id}").performClick()
         awaitStatus(store, due.id, PromiseStatus.DISMISSED)
