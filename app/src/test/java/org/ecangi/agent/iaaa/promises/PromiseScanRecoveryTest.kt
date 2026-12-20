@@ -13,11 +13,15 @@ import org.junit.Test
 import java.io.IOException
 
 class PromiseScanRecoveryTest {
-    @Test fun incompleteContextInSealedMiddleThreadPreservesTheTwoOtherThreads() = runBlocking {
+    @Test fun unavailableProjectionInSealedMiddleThreadPreservesTheTwoOtherThreads() = runBlocking {
         for (order in listOf(listOf("a", "b", "c"), listOf("c", "b", "a"))) {
             val fixture = Fixture(order)
-            val result = fixture.scan { id, rows, _ ->
-                if (id == "b") rows.put("unavailable context row")
+            val result = fixture.scan { id, _, receipt ->
+                if (id == "b") {
+                    val unavailable = GmailReadSummary.compactThread(JSONObject().put("id", "thread_b"), true)
+                    assertTrue(unavailable.getBoolean("thread_data_unavailable"))
+                    receipt.put("data", unavailable)
+                }
             }
             val good = order.filterNot { it == "b" }
             assertTrue(result.partial)
@@ -36,10 +40,12 @@ class PromiseScanRecoveryTest {
         assertEquals(listOf("message_a"), result.records.map { it.sourceMessageId })
     }
 
-    @Test fun malformedContextCannotHideAForeignReceiptOrMissingSelectedMessage() = runBlocking {
+    @Test fun incompleteProjectionCannotHideInvalidReceiptsOrUnboundMessages() = runBlocking {
         val problems: Map<String, (JSONArray, JSONObject) -> Unit> = mapOf(
             "GMAIL_ACCOUNT_CHANGED" to { _, outer -> outer.put("promise_account", "foreign_account") },
-            "GMAIL_THREAD_MISMATCH" to { _, outer -> outer.getJSONObject("data").put("thread_id", "thread_other") },
+            "GMAIL_THREAD_MISMATCH" to { _, outer ->
+                outer.getJSONObject("data").put("thread_id", "thread_other").put("thread_data_unavailable", true)
+            },
             "GMAIL_RECEIPT_MISMATCH" to { _, outer -> outer.put("toolkit", "foreign") },
             "GMAIL_CHARGE_REPORTED" to { _, outer -> outer.put("instant_charge", JSONObject()) },
             "GMAIL_READ_UNCONFIRMED" to { _, outer -> outer.put("result_type", "OUTCOME_UNKNOWN") },
@@ -50,10 +56,7 @@ class PromiseScanRecoveryTest {
             val fixture = Fixture()
             val thrown = runCatching {
                 fixture.scan { id, rows, outer ->
-                    if (id == "b") {
-                        mutate(rows, outer)
-                        rows.put("unavailable context row")
-                    }
+                    if (id == "b") mutate(rows, outer)
                 }
             }.exceptionOrNull()
             assertEquals(expected, thrown?.message)
