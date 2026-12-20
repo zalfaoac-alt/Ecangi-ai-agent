@@ -6,6 +6,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /**
@@ -106,7 +107,7 @@ class ScheduleStore(private val file: File) {
             require(raw is String) { "Invalid pinned reminder instant" }
             val value = Instant.parse(raw)
             value.toEpochMilli()
-            require(value.toString() == raw && value.nano == 0 && value.epochSecond % 60 == 0L) {
+            require(value.toString() == raw && value == value.truncatedTo(ChronoUnit.MINUTES)) {
                 "Invalid pinned reminder instant"
             }
             return value
@@ -118,10 +119,11 @@ class ScheduleStore(private val file: File) {
 
     fun add(daily: Boolean, time: String, text: String, days: String = "", pinnedInstant: Instant? = null): Entry =
         synchronized(LOCK) {
-        val entries = read()
-        val id = generateSequence { UUID.randomUUID().toString().take(8) }.first { id -> entries.none { it.id == id } }
-        Entry(id, daily, time, text.trim(), days = days, pinnedInstant = pinnedInstant).also { write(entries + it) }
-    }
+            val entries = read()
+            val id = generateSequence { UUID.randomUUID().toString().take(8) }
+                .first { id -> entries.none { it.id == id } }
+            Entry(id, daily, time, text.trim(), days = days, pinnedInstant = pinnedInstant).also { write(entries + it) }
+        }
 
     fun update(id: String, change: (Entry) -> Entry): Entry? = synchronized(LOCK) {
         val list = read()

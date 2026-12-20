@@ -88,8 +88,10 @@ class PromiseActionsAcceptanceTest : InstrumentationBase() {
             compose.waitUntil(10_000) { !linkedId(row.id, key).isNullOrBlank() }
             val alarm = schedules.all().single { it.text == row.what }
             assertEquals(alarm.id, linkedId(row.id, key))
-            val expected = LocalDateTime.ofInstant(selected.atZone(beirut).toInstant(), ZoneId.systemDefault())
+            val instant = selected.atZone(beirut).toInstant()
+            val expected = LocalDateTime.ofInstant(instant, ZoneId.systemDefault())
             assertEquals(expected, LocalDateTime.parse(alarm.time))
+            assertEquals(instant, alarm.pinnedInstant)
             assertTrue(alarm.alarmRegistration in setOf("exact", "inexact"))
             assertTrue(alarm.alarmRegisteredAt.isNotBlank())
             assertTrue(alarm.notificationStateAtRegistration.isNotBlank())

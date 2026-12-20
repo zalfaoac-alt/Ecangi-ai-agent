@@ -61,11 +61,13 @@ internal object ScheduleReceipt {
     fun requestedPinned(args: JSONObject, now: ZonedDateTime, pin: PinnedReminder): ReminderTime? {
         val local = minuteTime(args.opt("when")) ?: return null
         val target = pin.target
-        if (args.has("in_minutes") || local != target.toLocalDateTime() || !target.isAfter(now) ||
-            local.atZone(target.zone).toInstant() != target.toInstant()) return null
-        val instant = runCatching { ScheduleStore.readPinnedInstant(target.toInstant().toString()) }.getOrNull()
-            ?: return null
-        return ReminderTime(local, now.withZoneSameInstant(target.zone).truncatedTo(ChronoUnit.MINUTES), null, instant)
+        val matchesPicker = !args.has("in_minutes") && local == target.toLocalDateTime()
+        val representable = local.atZone(target.zone).toInstant() == target.toInstant()
+        return if (matchesPicker && representable && target.isAfter(now)) {
+            runCatching { ScheduleStore.readPinnedInstant(target.toInstant().toString()) }.getOrNull()?.let {
+                ReminderTime(local, now.withZoneSameInstant(target.zone).truncatedTo(ChronoUnit.MINUTES), null, it)
+            }
+        } else null
     }
 
     /** Persist and read back the exact computed minute before returning the native receipt. */
@@ -133,10 +135,10 @@ internal object ScheduleReceipt {
         out: JSONObject, args: JSONObject, at: LocalDateTime, base: ZonedDateTime
     ): ReminderTime? {
         if (!out.has("pinned_instant")) return requestedReminder(args, base)
-        val instant = runCatching { ScheduleStore.readPinnedInstant(out.get("pinned_instant")) }.getOrNull()
-            ?: return null
         val target = at.atZone(base.zone)
-        return if (target.toInstant() == instant) requestedPinned(args, base, PinnedReminder(target)) else null
+        return runCatching { ScheduleStore.readPinnedInstant(out.get("pinned_instant")) }.getOrNull()
+            ?.takeIf { it == target.toInstant() }
+            ?.let { requestedPinned(args, base, PinnedReminder(target)) }
     }
 
     private val weekdays = listOf("mon monday lun lundi اثنين إثنين تنين", "tue tuesday mar mardi ثلاثاء تلاتا",

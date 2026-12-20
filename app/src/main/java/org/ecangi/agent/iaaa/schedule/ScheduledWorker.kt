@@ -179,8 +179,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 }.getOrElse { "NOTIFICATION_PREFLIGHT_FAILED:" + it.javaClass.simpleName }
                 trace(e.id, "alarm_registered", "$detail target=$millis notification=$notificationState")
                 val saved = store(context).update(e.id) { current ->
-                    if (!current.runnable || current.daily || current.time != e.time ||
-                        current.pinnedInstant != e.pinnedInstant) current else current.copy(
+                    val sameTarget = current.time == e.time && current.pinnedInstant == e.pinnedInstant
+                    if (!current.runnable || current.daily || !sameTarget) current else current.copy(
                         alarmRegistration = registered.name.lowercase(java.util.Locale.ROOT),
                         alarmRegisteredAt = Instant.now().toString(), registrationDetail = detail,
                         notificationStateAtRegistration = notificationState)
