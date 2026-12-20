@@ -43,5 +43,27 @@ class PromiseMailReadTest {
         assertFalse(out.has("promise_message_time"))
     }
 
+    @Test fun singleQuotedDisplayNameWithCommaIsNotMistakenForSeveralRecipients() {
+        val metadata = PromiseMailRead.identities(JSONObject()
+            .put("to", """"Reader, Maya" <maya@example.test>""")) { null }
+        val party = metadata.getJSONObject("to")
+        assertEquals("Reader, Maya", party.getString("name"))
+        assertEquals("maya@example.test", party.getString("address"))
+    }
+
+    @Test fun ambiguousAndMalformedMailboxesAreNeverAttributedToOneRecipient() {
+        val values = listOf(
+            """"Reader, Maya" <maya@example.test>, Sam <sam@example.test>""",
+            """"Reader <maya@example.test>""",
+            "Group: <maya@example.test>",
+            "\nmaya@example.test",
+            ".maya@example.test",
+            "maya@-host.example"
+        )
+        values.forEach { value ->
+            assertFalse(value, PromiseMailRead.identities(JSONObject().put("to", value)) { null }.has("to"))
+        }
+    }
+
     private fun JSONObject.removeTime(): JSONObject = apply { remove("internalDate") }
 }

@@ -44,15 +44,32 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
                 systemSender.containsMatchIn(from?.optString("address").orEmpty()))
     }
 
+    private val quotedName = Regex("""^"((?:[^"\\]|\\["\\])*)"$""")
+    private val escape = Regex("""\\(["\\])""")
+    private val domainLabel = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
+
     private fun mailbox(raw: String): JSONObject? {
+        if (raw.length > 380 || raw.any(Char::isISOControl)) return null
         val text = raw.trim()
-        if (text.length > 380 || text.any(Char::isISOControl)) return null
-        val address = if (text.endsWith(">")) text.substringAfterLast('<').dropLast(1).trim() else text
+        val bracket = text.lastIndexOf('<')
+        val address = if (bracket < 0) text else {
+            if (!text.endsWith(">")) return null
+            text.substring(bracket + 1, text.lastIndex).trim()
+        }
         if (address.length > 254 || !email.matches(address)) return null
-        val label = if ('<' in text) text.substringBeforeLast('<').trim().trim('"') else ""
-        // Skip multi-recipient rows rather than guessing which person the promise is owed to.
-        if (label.any { it in "<>,;@" }) return null
-        val masked = GmailPrivacyMask.mask(label.take(80))
+        val local = address.substringBefore('@')
+        if (local.length > 64 || local.startsWith('.') || local.endsWith('.') || ".." in local ||
+            !address.substringAfter('@').split('.').all(domainLabel::matches)) return null
+        val phrase = if (bracket < 0) "" else text.substring(0, bracket).trim()
+        val label = if (phrase.startsWith('"')) {
+            val quoted = quotedName.matchEntire(phrase)?.groupValues?.get(1) ?: return null
+            escape.replace(quoted) { it.groupValues[1] }
+        } else {
+            if (phrase.any { it in ",\"\\:()" }) return null
+            phrase
+        }
+        if (label.any { it in "<>;@" || Character.getType(it) == Character.FORMAT.toInt() }) return null
+        val masked = BackupSecretValues.text(GmailPrivacyMask.mask(label)).take(80)
         return JSONObject().put("address", address).put("name", masked.ifBlank { address })
     }
 }
