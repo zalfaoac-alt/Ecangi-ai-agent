@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "a6fe8571d27928d9c672b978d68292a6e0fd82cc",
+  "reviewed_head_sha": "92dd1dc375b580ea72f9e802a73e2c7e6cd5c64c",
   "date": "2026-12-20",
   "reviewer": "Claude (head engineer, author of the changes; independent verification is GPT's)",
   "evidence": {
