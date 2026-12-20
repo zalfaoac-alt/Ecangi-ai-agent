@@ -2,6 +2,8 @@ package org.ecangi.agent.e2e
 
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -34,11 +36,13 @@ class PromisesAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("promises-screen").assertIsDisplayed()
         compose.onNodeWithTag("promises-section-owner").assertIsDisplayed()
         awaitDisplay(owed.id)
+        compose.onNodeWithTag("promise-evidence-${owed.id}").assertTextContains(owed.evidenceQuote, substring = true)
         compose.onNodeWithTag("promise-done-${owed.id}").performClick()
         awaitStatus(store, owed.id, PromiseStatus.DONE)
         compose.onNodeWithTag("promise-${owed.id}").assertDoesNotExist()
         compose.onNodeWithTag("promises-section-other").assertIsDisplayed()
         awaitDisplay(due.id)
+        compose.onNodeWithTag("promise-evidence-${due.id}").assertTextContains(due.evidenceQuote, substring = true)
         compose.onNodeWithTag("promise-dismiss-${due.id}").performClick()
         awaitStatus(store, due.id, PromiseStatus.DISMISSED)
         compose.onNodeWithTag("promise-${due.id}").assertDoesNotExist()
@@ -46,7 +50,10 @@ class PromisesAcceptanceTest : InstrumentationBase() {
 
     private fun awaitDisplay(id: String) {
         val list = compose.onNodeWithTag("promises-list")
-        compose.waitUntil { runCatching { list.performScrollToKey(id) }.isSuccess }
+        compose.waitUntil {
+            compose.onAllNodes(hasTestTag("promises-loaded")).fetchSemanticsNodes().isNotEmpty()
+        }
+        list.performScrollToKey(id)
         compose.onNodeWithTag("promise-$id").assertIsDisplayed()
     }
 

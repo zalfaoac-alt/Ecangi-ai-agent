@@ -46,6 +46,7 @@
     <string name="promises_scan_partial">Partial scan. Some mail could not be checked. New promises: %1$d.</string>
     <string name="promises_scan_failed">Could not complete the Gmail scan.</string>
     <string name="promises_scan_stopped">Gmail scan stopped.</string>
+    <string name="promises_module_unavailable">Required module unavailable. Check Modules in Eagle settings.</string>
     <string name="promises_not_connected">Gmail is not connected.</string>
     <string name="promises_load_failed">Could not read saved promises.</string>
     <string name="promises_update_failed">Could not save the promise status.</string>
@@ -53,6 +54,10 @@
     <string name="promises_owed_to_me">Owed to me</string>
     <string name="promises_empty">No open promises.</string>
     <string name="promises_no_due">No due date</string>
+    <string name="promises_evidence">Evidence: %1$s</string>
+    <string name="promises_legacy_account">Unverified legacy records</string>
+    <string name="promises_mail_account">Anonymous mail account %1$s</string>
+    <string name="promises_mail_account_note">View mail uses the account active in Gmail. Switch accounts if needed.</string>
     <string name="promises_view_mail">View mail</string>
     <string name="promises_open_failed">Could not open the Gmail conversation.</string>
     <string name="promises_done">Done</string>

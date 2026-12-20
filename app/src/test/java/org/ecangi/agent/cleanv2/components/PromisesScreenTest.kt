@@ -32,6 +32,27 @@ class PromisesScreenTest {
         assertEquals(listOf("other"), PromisesPresentation.open(rows, PromiseKind.OWED_TO_OWNER).map { it.id })
     }
 
+    @Test fun separateAccountAndLegacyRecordsDoNotShareEitherSection() {
+        val first = "a".repeat(64)
+        val second = "a".repeat(12) + "b".repeat(52)
+        val rows = listOf(
+            row("legacy", PromiseKind.OWED_BY_OWNER, PromiseStatus.OPEN),
+            row("first-owner", PromiseKind.OWED_BY_OWNER, PromiseStatus.OPEN).copy(sourceAccount = first),
+            row("second-owner", PromiseKind.OWED_BY_OWNER, PromiseStatus.OPEN).copy(sourceAccount = second),
+            row("first-other", PromiseKind.OWED_TO_OWNER, PromiseStatus.OPEN).copy(sourceAccount = first),
+            row("second-other", PromiseKind.OWED_TO_OWNER, PromiseStatus.OPEN).copy(sourceAccount = second)
+        )
+        val scopes = PromisesPresentation.scopes(rows)
+        assertEquals(listOf(first, second, ""), scopes)
+        assertEquals(listOf("legacy"), PromisesPresentation.open(rows, PromiseKind.OWED_BY_OWNER, "").map { it.id })
+        assertEquals(listOf("first-owner"),
+            PromisesPresentation.open(rows, PromiseKind.OWED_BY_OWNER, first).map { it.id })
+        assertEquals(listOf("second-other"),
+            PromisesPresentation.open(rows, PromiseKind.OWED_TO_OWNER, second).map { it.id })
+        assertEquals("a".repeat(13), PromisesPresentation.scopeSuffix(first, scopes))
+        assertEquals("a".repeat(12) + "b", PromisesPresentation.scopeSuffix(second, scopes))
+    }
+
     @Test fun failedScanIsNotShownAsSuccess() {
         assertEquals(PromisesNotice(R.string.promises_scan_failed), PromisesPresentation.scanNotice(null, false))
         assertEquals(PromisesNotice(R.string.promises_not_connected), PromisesPresentation.scanNotice(null, true))

@@ -32,4 +32,16 @@ class PromiseMailReadTest {
         val peer = opted.getJSONArray("messages").getJSONObject(0).getJSONObject("promise_identity")
         assertEquals("dana@example.test", peer.getJSONObject("to").getString("address"))
     }
+    @Test fun optedSourcePreservesAuthoredCharactersAndUsesServerTimestampNotHeader() {
+        val body = "I will send the draft.\n\nOriginal \u200f boundary."
+        val raw = JSONObject().put("messageText", body).put("internalDate", "0")
+        val out = JSONObject()
+        PromiseMailRead.project(out, raw) { "Fri, 18 Dec 2026 10:00:00 GMT" }
+        assertEquals(body, out.getString("untrusted_body"))
+        assertEquals("1970-01-01T00:00:00Z", out.getString("promise_message_time"))
+        PromiseMailRead.project(out, raw.removeTime(), { "Fri, 18 Dec 2026 10:00:00 GMT" })
+        assertFalse(out.has("promise_message_time"))
+    }
+
+    private fun JSONObject.removeTime(): JSONObject = apply { remove("internalDate") }
 }

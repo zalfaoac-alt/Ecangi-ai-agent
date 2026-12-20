@@ -1,17 +1,25 @@
 package org.ecangi.agent.iaaa.promises
 
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.GeminiFallbackProvider
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.composio.GmailReadSummary
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
 class PromiseScanTest {
-    private fun receipt(data: JSONObject, account: String = "account_fixture") = JSONObject()
-        .put("success", true).put("read_only", true).put("promise_account", account).put("data", data).toString()
+    private fun receipt(
+        data: JSONObject, account: String = "account_fixture",
+        slug: String = if (data.has("thread_id")) GmailReadSummary.THREAD_SLUG else GmailReadSummary.SLUG
+    ) = JSONObject().put("success", true).put("read_only", true).put("promise_account", account).put("data", data)
+        .put("toolkit", "gmail").put("slug", slug).put("result_type", "completed").toString()
 
-    private fun list(id: String) = JSONObject().put("omitted", 0).put("messages", JSONArray()
-        .put(JSONObject().put("message_id", id).put("thread_id", "thread_123")))
+    private fun list(id: String, thread: String = "thread_123") = JSONObject().put("omitted", 0)
+        .put("more", false).put("messages", JSONArray()
+        .put(JSONObject().put("message_id", id).put("thread_id", thread)))
 
     private fun message(id: String, text: String, peer: String) = JSONObject()
         .put("message_id", id).put("untrusted_body", text).put("promise_identity",
@@ -77,6 +85,145 @@ class PromiseScanTest {
             { receipt(mail) }, { error("must not extract from an incomplete thread") }, 1)
         assertTrue(result.partial)
         assertTrue(result.records.isEmpty())
+    }
+
+    @Test fun sealedThreadReceiptWithMissingDataDoesNotDiscardOtherCompletedThreads() = runBlocking {
+        val sent = list("message_sent")
+        val received = list("message_inbox", "thread_456")
+        val lost = receipt(JSONObject()).let(::JSONObject).removeData()
+        val body = "I will send the list."
+        val mail = JSONObject().put("thread_id", "thread_456").put("omitted", 0)
+            .put("messages", JSONArray().put(message("message_inbox", body, "from")))
+        val result = PromiseScan.collect(
+            { receipt(if (it == "in:sent") sent else received) },
+            { if (it == "thread_123") lost else receipt(mail, slug = GmailReadSummary.THREAD_SLUG) },
+            {
+                """{"promises":[{"sourceMessageId":"message_inbox","what":"$body",
+                    "due":null,"evidenceQuote":"$body"}]}"""
+            },
+            1
+        )
+        assertTrue(result.partial)
+        assertEquals("message_inbox", result.records.single().sourceMessageId)
+    }
+
+    @Test fun wrongToolReceiptStopsBeforeFurtherReadsOrExtraction() = runBlocking {
+        var reads = 0
+        val thrown = runCatching {
+            PromiseScan.collect({
+                reads++
+                receipt(list("message_sent"), slug = GmailReadSummary.MESSAGE_SLUG)
+            }, { error("must not read a thread") }, { error("must not extract") }, 1)
+        }.exceptionOrNull()
+        assertEquals("GMAIL_RECEIPT_MISMATCH", thrown?.message)
+        assertEquals(1, reads)
+    }
+
+    @Test fun revocationAtThreadReceiptPreventsModelDispatch() = runBlocking {
+        var enabled = true
+        val sent = list("message_sent")
+        val empty = JSONObject().put("omitted", 0).put("more", false).put("messages", JSONArray())
+        val mail = JSONObject().put("thread_id", "thread_123").put("omitted", 0)
+            .put("messages", JSONArray().put(message("message_sent", "I will send the draft.", "to")))
+        val failure = runCatching {
+            PromiseScan.collect({ receipt(if (it == "in:sent") sent else empty) },
+                { enabled = false; receipt(mail) }, { error("must not dispatch model after revocation") },
+                1, { if (!enabled) throw PromiseScan.Unavailable() })
+        }.exceptionOrNull()
+        assertTrue(failure is PromiseScan.Unavailable)
+    }
+
+    @Test fun costOrUnknownOutcomeStopsBeforeSecondPage() = runBlocking {
+        listOf("charge", "unknown").forEach { outcome ->
+            var reads = 0
+            val error = runCatching {
+                PromiseScan.collect({
+                    reads++
+                    JSONObject(receipt(list("message_sent"))).apply {
+                        if (outcome == "charge") put("instant_charge", JSONObject())
+                        else put("result_type", "OUTCOME_UNKNOWN")
+                    }.toString()
+                }, { error("must not read thread") }, { error("must not dispatch model") }, 1)
+            }.exceptionOrNull()
+            assertEquals(if (outcome == "charge") "GMAIL_CHARGE_REPORTED" else "GMAIL_READ_UNCONFIRMED", error?.message)
+            assertEquals(1, reads)
+        }
+    }
+
+    @Test fun invalidCompletedExtractionPreservesEarlierRecordsAndLaterThreads() = runBlocking {
+        val list = list("message_first", "thread_111").apply {
+            getJSONArray("messages").put(JSONObject().put("message_id", "message_second")
+                .put("thread_id", "thread_222"))
+        }
+        val empty = JSONObject().put("omitted", 0).put("more", false).put("messages", JSONArray())
+        val text = "I will send the file."
+        for (bad in 1..2) {
+            var calls = 0
+            val result = PromiseScan.collect({ receipt(if (it == "in:sent") list else empty) }, { thread ->
+                val id = if (thread == "thread_111") "message_first" else "message_second"
+                receipt(JSONObject().put("thread_id", thread).put("omitted", 0)
+                    .put("messages", JSONArray().put(message(id, text, "to"))))
+            }, { prompt ->
+                calls++
+                if (calls == bad) "invalid JSON" else {
+                    val id = if (prompt.contains("message_first")) "message_first" else "message_second"
+                    """{"promises":[{"sourceMessageId":"$id","what":"$text","due":null,"evidenceQuote":"$text"}]}"""
+                }
+            }, 1)
+            assertTrue(result.partial)
+            assertEquals(2, calls)
+            assertEquals(if (bad == 1) "message_second" else "message_first", result.records.single().sourceMessageId)
+        }
+    }
+
+    @Test fun privateMailUsesOnlyTheExistingPrimaryProviderWhenItFails() = runBlocking {
+        val fixture = JSONArray().put(JSONObject().put("role", "user").put("content", "synthetic masked mail"))
+        var primaryCalls = 0
+        var secondCompanyCalls = 0
+        val primary = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                primaryCalls++
+                assertEquals(fixture.toString(), messages.toString())
+                assertEquals(0, tools.length())
+                assertEquals("none", toolChoice)
+                throw java.io.IOException("DeepSeek HTTP 402")
+            }
+        }
+        val productionWrapper = GeminiFallbackProvider(primary, { secondCompanyCalls++; "{}" }, { true })
+        val failure = runCatching {
+            PromiseScan.extractionProvider(productionWrapper).complete(fixture, JSONArray(), "none")
+        }.exceptionOrNull()
+        assertEquals("DeepSeek HTTP 402", failure?.message)
+        assertEquals(1, primaryCalls)
+        assertEquals(0, secondCompanyCalls)
+    }
+
+    @Test fun scopedRecordIdsAreStableWithoutExposingTheConnectedAccountId() = runBlocking {
+        val text = "I will send the list."
+        val mail = JSONObject().put("thread_id", "thread_123").put("omitted", 0)
+            .put("messages", JSONArray().put(message("message_sent", text, "to")))
+        val empty = JSONObject().put("omitted", 0).put("more", false).put("messages", JSONArray())
+        suspend fun scan(account: String) = PromiseScan.collect(
+            { receipt(if (it == "in:sent") list("message_sent") else empty, account) },
+            { receipt(mail, account) },
+            {
+                """{"promises":[{"sourceMessageId":"message_sent","what":"$text",
+                    "due":null,"evidenceQuote":"$text"}]}"""
+            }, 1
+        ).records.single()
+        val first = scan("account_A")
+        val second = scan("account_B")
+        assertEquals(first, scan("account_A"))
+        assertNotEquals(first.id, second.id)
+        assertNotEquals(first.sourceAccount, second.sourceAccount)
+        assertTrue(first.sourceAccount.orEmpty().matches(Regex("[a-f0-9]{64}")))
+        assertFalse(first.toString().contains("account_A"))
+    }
+
+    private fun JSONObject.removeData(): String {
+        remove("data")
+        put("data_omitted", true)
+        return put("slug", GmailReadSummary.THREAD_SLUG).toString()
     }
 
     @Test fun changedAccountAbortsTheScanBeforeAnyModelCall() = runBlocking {

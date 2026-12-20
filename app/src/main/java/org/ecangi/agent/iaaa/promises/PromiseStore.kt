@@ -17,13 +17,17 @@ internal class PromiseStore(dir: File) {
     fun load(): List<PromiseRecord> = synchronized(lock) { read() }
 
     fun merge(records: List<PromiseRecord>): Int = synchronized(lock) {
-        if (records.isEmpty()) return@synchronized 0
         records.forEach(::validate)
         val existing = read()
-        val ids = existing.mapTo(hashSetOf()) { it.id }
+        if (records.isEmpty()) return@synchronized 0
+        val identities = existing.associate { it.id to dedupeKey(it) }.toMutableMap()
         val keys = existing.mapTo(hashSetOf(), ::dedupeKey)
-        val new = records.filter { it.id !in ids && dedupeKey(it) !in keys &&
-            ids.add(it.id) && keys.add(dedupeKey(it)) }
+        val new = records.filter { row ->
+            val key = dedupeKey(row)
+            val previous = identities.putIfAbsent(row.id, key)
+            require(previous == null || previous.account == key.account) { "Conflicting promise account" }
+            previous == null && keys.add(key)
+        }
         if (new.isNotEmpty()) write(existing + new)
         new.size
     }
@@ -53,16 +57,46 @@ internal class PromiseStore(dir: File) {
 
     private fun read(): List<PromiseRecord> {
         val existed = SecureJson.exists(file)
+        // SecureJson keeps damaged copies on disk. Their absence from the primary path does not mean
+        // the tracker is new, even after a restart. Only an explicit, authorized restore can fill it.
+        if (!existed && !SecureJson.restoreCaller() && hasDisplacedCopies()) {
+            throw SecureJson.Damaged("Promises were set aside; restore from an approved backup")
+        }
         var records: List<PromiseRecord>? = null
         SecureJson.read(file) { records = decode(JSONArray(it)) }
         return records ?: if (existed) throw SecureJson.Damaged("Promises storage could not be read") else emptyList()
+    }
+
+    private fun hasDisplacedCopies(): Boolean {
+        val dir = checkNotNull(file.parentFile)
+        if (!dir.exists()) return false
+        val prefixes = listOf("", ".prev", ".tmp", ".prev.tmp", ".bak", ".new").flatMap { companion ->
+            listOf(".damaged-", ".lost-key-").map { suffix -> file.name + companion + suffix }
+        }
+        val names = dir.list() ?: throw SecureJson.Damaged("Promises storage directory could not be read")
+        return names.any { name -> prefixes.any(name::startsWith) }
     }
 
     private fun write(records: List<PromiseRecord>) {
         if ((SecureJson.restoring || SecureJson.restoreHeld) && !SecureJson.restoreCaller()) {
             throw SecureJson.Damaged("A memory restore is incomplete; promises were not changed")
         }
-        SecureJson.write(file, encode(records).toString())
+        val payload = encode(records).toString()
+        if (file.exists() && !validCopy(file)) {
+            // Valid JSON is not enough: preserve the previous usable promise schema, rather than
+            // rotating an unreadable primary over it in SecureJson.write.
+            val previous = File(file.path + ".prev")
+            if (!validCopy(previous)) throw SecureJson.Damaged("No readable copy of promises; nothing was written")
+            SecureJson.moveAside(file, ".damaged-" + System.currentTimeMillis())
+        }
+        SecureJson.write(file, payload)
+    }
+
+    private fun validCopy(copy: File): Boolean = try {
+        decode(JSONArray(SecureJson.decode(copy.readBytes())))
+        true
+    } catch (_: Exception) {
+        false
     }
 
     companion object {
@@ -74,19 +108,60 @@ internal class PromiseStore(dir: File) {
             "sourceThreadId", "sourceMessageId", "evidenceQuote", "createdAt", "status"
         )
 
-        private fun dedupeKey(record: PromiseRecord): Pair<String, String> =
-            record.sourceThreadId to spaces.replace(Normalizer.normalize(record.what, Normalizer.Form.NFC), " ")
-                .trim().lowercase(Locale.ROOT)
+        private const val SOURCE_ACCOUNT = "sourceAccount"
+        private val account = Regex("[a-f0-9]{64}")
+        private val promiseId = Regex("[A-Za-z0-9_-]{1,128}")
+        private val sourceId = Regex("[A-Za-z0-9_-]{6,64}")
+        private val address = Regex("[A-Za-z0-9.!#\$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}")
+
+        private val domainLabel = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
+
+        private fun validAddress(value: String): Boolean {
+            if (value.length > 254 || !address.matches(value)) return false
+            val local = value.substringBefore('@')
+            return local.length <= 64 && !local.startsWith('.') && !local.endsWith('.') && ".." !in local &&
+                value.substringAfter('@').split('.').all(domainLabel::matches)
+        }
+
+        private data class DedupeKey(
+            val account: String?,
+            val thread: String,
+            val kind: PromiseKind,
+            val party: String,
+            val evidence: String
+        )
+
+        private fun dedupeKey(record: PromiseRecord): DedupeKey {
+            val party = record.counterpartyAddress.substringBeforeLast('@') + "@" +
+                record.counterpartyAddress.substringAfterLast('@').lowercase(Locale.ROOT)
+            val evidence = spaces.replace(Normalizer.normalize(record.evidenceQuote, Normalizer.Form.NFC), " ").trim()
+            return DedupeKey(record.sourceAccount, record.sourceThreadId, record.kind, party, evidence)
+        }
 
         private fun validate(record: PromiseRecord) {
-            require(listOf(record.id, record.counterpartyAddress, record.what, record.sourceThreadId,
-                record.sourceMessageId, record.evidenceQuote).all(String::isNotBlank) &&
-                record.evidenceQuote.length <= 200 && record.createdAt >= 0) { "Invalid promise record" }
+            require(record.sourceAccount?.let(account::matches) != false &&
+                promiseId.matches(record.id) && sourceId.matches(record.sourceThreadId) &&
+                sourceId.matches(record.sourceMessageId) && validAddress(record.counterpartyAddress) &&
+                record.counterpartyName.isNotBlank() && record.counterpartyName.length <= 254 &&
+                record.counterpartyName.none(Char::isISOControl) &&
+                record.what.isNotBlank() && record.what.length <= 200 &&
+                record.evidenceQuote.isNotBlank() && record.evidenceQuote.length <= 200 &&
+                record.createdAt >= 0 && record.due?.year?.let { it in 1..9999 } != false) {
+                "Invalid promise record"
+            }
             val text = listOf(record.id, record.counterpartyName, record.counterpartyAddress, record.what,
                 record.sourceThreadId, record.sourceMessageId, record.evidenceQuote)
-            require(text.all { GmailPrivacyMask.mask(it) == it && BackupSecretValues.text(it) == it }) {
+            require(text.all(::unredactedAndSafe)) {
                 "A promise contained protected data"
             }
+        }
+
+        private fun unredactedAndSafe(value: String): Boolean {
+            val ascii = buildString(value.length) {
+                for (ch in value) append(if (Character.isDigit(ch)) '0' + Character.digit(ch, 10) else ch)
+            }
+            return GmailPrivacyMask.mask(ascii) == ascii && BackupSecretValues.text(value) == value &&
+                "[code hidden]" !in value && "[card number hidden]" !in value
         }
 
         fun isPersistable(record: PromiseRecord): Boolean = try {
@@ -104,16 +179,18 @@ internal class PromiseStore(dir: File) {
                     .put("what", row.what).put("due", row.due?.toString() ?: JSONObject.NULL)
                     .put("sourceThreadId", row.sourceThreadId).put("sourceMessageId", row.sourceMessageId)
                     .put("evidenceQuote", row.evidenceQuote).put("createdAt", row.createdAt)
-                    .put("status", row.status.name))
+                    .put("status", row.status.name).put(SOURCE_ACCOUNT, row.sourceAccount))
             }
         }
 
         fun decode(rows: JSONArray): List<PromiseRecord> {
             val ids = hashSetOf<String>()
-            val keys = hashSetOf<Pair<String, String>>()
+            val keys = hashSetOf<DedupeKey>()
             return List(rows.length()) { index ->
                 val row = rows.getJSONObject(index)
-                require(row.keys().asSequence().toSet() == fields) { "Invalid promise fields" }
+                require(row.keys().asSequence().filterNot { it == SOURCE_ACCOUNT }.toSet() == fields) {
+                    "Invalid promise fields"
+                }
                 fun string(key: String) = row.get(key) as? String ?: error("Invalid promise field: $key")
                 val created = row.get("createdAt")
                 require(created is Int || created is Long) { "Invalid promise creation time" }
@@ -129,7 +206,8 @@ internal class PromiseStore(dir: File) {
                 val record = PromiseRecord(string("id"), kind,
                     string("counterpartyName"), string("counterpartyAddress"), string("what"), due,
                     string("sourceThreadId"), string("sourceMessageId"), string("evidenceQuote"),
-                    (created as Number).toLong(), status)
+                    (created as Number).toLong(), status,
+                    if (row.isNull(SOURCE_ACCOUNT)) null else string(SOURCE_ACCOUNT))
                 validate(record)
                 require(ids.add(record.id) && keys.add(dedupeKey(record))) { "Duplicate promise record" }
                 record

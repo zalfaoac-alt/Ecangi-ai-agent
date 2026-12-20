@@ -1,11 +1,10 @@
 package org.ecangi.agent.cleanv2.components
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -17,16 +16,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,23 +46,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.SessionToolApproval
-import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.composio.ComposioModule
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseScan
 import org.ecangi.agent.iaaa.promises.PromiseStatus
 import org.ecangi.agent.iaaa.promises.PromiseStore
-import org.ecangi.agent.iaaa.schedule.ScheduleReceipt
-import org.ecangi.agent.iaaa.schedule.ScheduleTools
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
-import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-internal data class PromisesNotice(val resource: Int, val count: Int? = null)
+internal data class PromisesNotice(val resource: Int, val count: Int? = null, val detail: String? = null)
 
 internal object PromisesPresentation {
     val beirut: ZoneId = ZoneId.of("Asia/Beirut")
@@ -67,8 +68,18 @@ internal object PromisesPresentation {
 
     fun date(date: LocalDate): String = date.format(englishDate)
 
-    fun open(records: List<PromiseRecord>, kind: PromiseKind): List<PromiseRecord> = records
-        .filter { it.status == PromiseStatus.OPEN && it.kind == kind }
+    fun scopes(records: List<PromiseRecord>): List<String> = records.map { it.sourceAccount.orEmpty() }
+        .distinct().sortedWith(compareBy({ it.isEmpty() }, { it }))
+
+    fun scopeSuffix(scope: String, all: List<String>): String {
+        val width = (12..scope.length).firstOrNull { size ->
+            all.none { it != scope && it.startsWith(scope.take(size)) }
+        } ?: scope.length
+        return scope.take(width)
+    }
+
+    fun open(records: List<PromiseRecord>, kind: PromiseKind, scope: String = ""): List<PromiseRecord> = records
+        .filter { it.status == PromiseStatus.OPEN && it.kind == kind && it.sourceAccount.orEmpty() == scope }
         .sortedWith(compareBy(nullsLast()) { it.due })
 
     fun mailUrl(threadId: String): String? = threadId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }
@@ -94,12 +105,23 @@ internal object PromisesPresentation {
 internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // Do not start dormant modules just by looking at saved promises.
+    val registry = ModuleRegistry.activeOrNull()
+    val picker = remember(context) { PromisesReminder(context) }
+    DisposableEffect(picker) {
+        picker.attach()
+        onDispose { picker.close() }
+    }
     val store = remember(context) { PromiseStore(context.filesDir) }
     var records by remember { mutableStateOf(emptyList<PromiseRecord>()) }
     var notice by remember { mutableStateOf<PromisesNotice?>(null) }
     var busy by remember { mutableStateOf(true) }
     var loaded by remember { mutableStateOf(false) }
     val stopped = rememberServiceStopped()
+    var selection by rememberSaveable { mutableStateOf<String?>(null) }
+    var accountMenu by remember { mutableStateOf(false) }
+    val accountScopes = PromisesPresentation.scopes(records)
+    val visibleScope = selection?.takeIf { it in accountScopes } ?: accountScopes.firstOrNull().orEmpty()
     suspend fun refresh() {
         records = withContext(Dispatchers.IO) { store.load() }
         loaded = true
@@ -126,18 +148,25 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
     }
     fun scan() {
         if (busy || stopped) return
+        fun canRead() = ModuleRegistry.activeOrNull() === registry && registry?.isEnabled(ComposioModule.ID) == true
+        if (!canRead()) {
+            notice = PromisesNotice(R.string.promises_module_unavailable)
+            return
+        }
         busy = true
         notice = null
         scope.launch {
             try {
                 val scan = withContext(Dispatchers.IO) {
-                    ScreenPolicy.stoppable { PromiseScan.run(context.applicationContext, approvals) }
+                    ScreenPolicy.stoppable { PromiseScan.run(context.applicationContext, approvals, ::canRead) }
                 }
                 refresh()
                 notice = PromisesPresentation.scanNotice(scan.added, false, scan.partial)
             } catch (error: CancellationException) {
                 currentCoroutineContext().ensureActive()
                 notice = PromisesNotice(R.string.promises_scan_stopped)
+            } catch (_: PromiseScan.Unavailable) {
+                notice = PromisesNotice(R.string.promises_module_unavailable)
             } catch (_: PromiseScan.NotConnected) {
                 notice = PromisesPresentation.scanNotice(null, true)
             } catch (_: Exception) {
@@ -147,50 +176,20 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
     }
     fun reminder(record: PromiseRecord) {
         if (busy || stopped) return
-        val today = LocalDate.now(PromisesPresentation.beirut)
-        val initial = record.due?.takeIf { it >= today } ?: today
-        DatePickerDialog(context, { _, year, month, day ->
-            TimePickerDialog(context, { _, hour, minute ->
-                val chosen = LocalDate.of(year, month + 1, day).atTime(hour, minute)
-                val deviceMinute = PromisesPresentation.reminderMinute(chosen, ZoneId.systemDefault())
-                if (deviceMinute == null || !deviceMinute.isAfter(LocalDateTime.now())) {
-                    notice = PromisesNotice(R.string.promises_reminder_invalid)
-                } else if (!busy) {
-                    busy = true
-                    notice = null
-                    scope.launch {
-                        try {
-                            val result = withContext(Dispatchers.IO + PhoneIntents.Owner("Promises reminder button")) {
-                                ScreenPolicy.stoppable {
-                                    val tool = ScheduleTools(context.applicationContext).all
-                                        .single { it.definition.name == "remind_at" }
-                                    JSONObject(tool.execute(JSONObject().put("when", deviceMinute.toString())
-                                        .put("text", record.what)))
-                                }
-                            }
-                            val registered = result.optString("alarm_registration")
-                            notice = PromisesNotice(when {
-                                ScheduleReceipt.recordedReminder(result) == null ||
-                                    registered !in setOf("exact", "inexact") -> R.string.promises_reminder_unconfirmed
-                                result.has("notification_block_reason") -> R.string.promises_reminder_notifications
-                                registered == "inexact" -> R.string.promises_reminder_late
-                                else -> R.string.promises_reminder_saved
-                            })
-                        } catch (error: CancellationException) {
-                            currentCoroutineContext().ensureActive()
-                            notice = PromisesNotice(R.string.promises_reminder_unconfirmed)
-                        } catch (_: Exception) {
-                            notice = PromisesNotice(R.string.promises_reminder_unconfirmed)
-                        } finally { busy = false }
-                    }
+        picker.choose(record, registry, { notice = it }) { request ->
+            if (!busy) {
+                busy = true
+                notice = null
+                scope.launch {
+                    try { notice = picker.register(request, store, registry) }
+                    catch (error: CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                        notice = PromisesNotice(R.string.promises_reminder_unconfirmed)
+                    } catch (_: Exception) {
+                        notice = PromisesNotice(R.string.promises_reminder_unconfirmed)
+                    } finally { busy = false }
                 }
-            }, 9, 0, false).apply {
-                setTitle(context.getString(R.string.promises_reminder_time))
-                show()
             }
-        }, initial.year, initial.monthValue - 1, initial.dayOfMonth).apply {
-            setTitle(context.getString(R.string.promises_reminder_time))
-            show()
         }
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -203,9 +202,28 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
                 Button(onClick = ::scan, enabled = !busy && !stopped, modifier = Modifier.testTag("promises-scan")) {
                     Text(stringResource(R.string.promises_scan))
                 }
-                Text(stringResource(R.string.promises_scan_scope))
+                Text(stringResource(R.string.promises_scan_scope),
+                    if (loaded) Modifier.testTag("promises-loaded") else Modifier)
+                if (accountScopes.isNotEmpty()) Box {
+                    val label = promiseAccountLabel(visibleScope, accountScopes)
+                    if (accountScopes.size == 1) Text(label, Modifier.testTag("promises-account-scope"))
+                    else TextButton(enabled = !busy, onClick = { accountMenu = true },
+                        modifier = Modifier.testTag("promises-account-scope")) { Text(label) }
+                    DropdownMenu(expanded = accountMenu, onDismissRequest = { accountMenu = false }) {
+                        accountScopes.forEach { scope ->
+                            DropdownMenuItem(text = { Text(promiseAccountLabel(scope, accountScopes)) },
+                                onClick = { selection = scope; accountMenu = false })
+                        }
+                    }
+                }
+                if (records.any { it.status == PromiseStatus.OPEN && it.sourceAccount.orEmpty() == visibleScope }) {
+                    Text(stringResource(R.string.promises_mail_account_note),
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 notice?.let {
-                    Text(if (it.count == null) stringResource(it.resource) else stringResource(it.resource, it.count),
+                    val message = if (it.count == null) stringResource(it.resource)
+                    else stringResource(it.resource, it.count)
+                    Text(it.detail?.let { detail -> "$message\n$detail" } ?: message,
                         Modifier.testTag("promises-notice"))
                 }
                 LazyColumn(
@@ -216,7 +234,7 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
                         val section = if (kind == PromiseKind.OWED_BY_OWNER) "owner" else "other"
                         val title = if (kind == PromiseKind.OWED_BY_OWNER) R.string.promises_i_owe
                         else R.string.promises_owed_to_me
-                        val rows = PromisesPresentation.open(records, kind)
+                        val rows = PromisesPresentation.open(records, kind, visibleScope)
                         item {
                             Text(stringResource(title), Modifier.testTag("promises-section-$section"),
                                 style = MaterialTheme.typography.titleMedium)
@@ -229,6 +247,9 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
                                 Column(Modifier.padding(12.dp)) {
                                     Text("${item.counterpartyName} <${item.counterpartyAddress}>")
                                     Text(item.what)
+                                    Text(stringResource(R.string.promises_evidence, item.evidenceQuote),
+                                        Modifier.testTag("promise-evidence-${item.id}"),
+                                        style = MaterialTheme.typography.bodySmall)
                                     Text(item.due?.let(PromisesPresentation::date)
                                         ?: stringResource(R.string.promises_no_due))
                                     FlowRow {
@@ -265,3 +286,9 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
         }
     }
 }
+
+
+@Composable
+private fun promiseAccountLabel(scope: String, all: List<String>): String =
+    if (scope.isEmpty()) stringResource(R.string.promises_legacy_account)
+    else stringResource(R.string.promises_mail_account, PromisesPresentation.scopeSuffix(scope, all))

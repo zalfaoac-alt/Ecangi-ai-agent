@@ -16,5 +16,7 @@ data class PromiseRecord(
     val sourceMessageId: String,
     val evidenceQuote: String,
     val createdAt: Long,
-    val status: PromiseStatus = PromiseStatus.OPEN
+    val status: PromiseStatus = PromiseStatus.OPEN,
+    /** Opaque namespace of a confirmed connected mailbox; null for unverified legacy rows. */
+    val sourceAccount: String? = null
 )

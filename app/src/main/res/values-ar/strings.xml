@@ -46,6 +46,7 @@
     <string name="promises_scan_partial">المسح جزئي؛ تعذّر فحص بعض الرسائل. الوعود الجديدة: %1$d.</string>
     <string name="promises_scan_failed">تعذّر إكمال فحص Gmail.</string>
     <string name="promises_scan_stopped">توقّف فحص Gmail.</string>
+    <string name="promises_module_unavailable">الوحدة المطلوبة غير متاحة. راجع الوحدات في إعدادات إيجل.</string>
     <string name="promises_not_connected">حساب Gmail غير مرتبط.</string>
     <string name="promises_load_failed">تعذّرت قراءة الوعود المحفوظة.</string>
     <string name="promises_update_failed">تعذّر حفظ حالة الوعد.</string>
@@ -53,6 +54,10 @@
     <string name="promises_owed_to_me">وعود قُطعت لي</string>
     <string name="promises_empty">لا وعود مفتوحة.</string>
     <string name="promises_no_due">لا موعد محدّد</string>
+    <string name="promises_evidence">الدليل: %1$s</string>
+    <string name="promises_legacy_account">سجلات قديمة غير موثّقة</string>
+    <string name="promises_mail_account">حساب بريد غير مسمّى %1$s</string>
+    <string name="promises_mail_account_note">عرض البريد يستخدم الحساب النشط في Gmail. بدّل الحساب عند الحاجة.</string>
     <string name="promises_view_mail">افتح الرسالة</string>
     <string name="promises_open_failed">تعذّر فتح محادثة Gmail.</string>
     <string name="promises_done">تمّ</string>

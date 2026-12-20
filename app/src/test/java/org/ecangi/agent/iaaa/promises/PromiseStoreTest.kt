@@ -61,6 +61,133 @@ class PromiseStoreTest {
         }
     }
 
+    @Test fun distinctDirectionPartyAndEvidenceDoNotCollapseWithSameSummary() {
+        val row = sample()
+        val other = row.copy(id = "p2", kind = PromiseKind.OWED_TO_OWNER)
+        val anotherParty = row.copy(id = "p3", counterpartyAddress = "another@example.invalid")
+        val anotherEvidence = row.copy(id = "p4", evidenceQuote = "I will send the second file.")
+        val store = PromiseStore(folder.root)
+        assertEquals(4, store.merge(listOf(row, other, anotherParty, anotherEvidence)))
+        assertEquals(listOf(row, other, anotherParty, anotherEvidence), store.load())
+        assertEquals(0, store.merge(listOf(row.copy(id = "repeat", what = "Send the file"))))
+    }
+
+    @Test fun damagedCopiesRemainUnavailableOnSecondReadAndDoNotAcceptNormalWrites() {
+        val primary = File(folder.root, PromiseStore.FILE_NAME)
+        val previous = File(primary.path + ".prev")
+        primary.writeText("broken primary")
+        previous.writeText("broken previous")
+        repeat(2) {
+            assertTrue(runCatching { PromiseStore(folder.root).load() }.exceptionOrNull() is SecureJson.Damaged)
+        }
+        assertTrue(runCatching { PromiseStore(folder.root).merge(listOf(sample())) }.isFailure)
+        assertFalse(primary.exists())
+        assertEquals(setOf("broken primary", "broken previous"),
+            folder.root.listFiles().orEmpty().filter { ".damaged-" in it.name }.map(File::readText).toSet())
+    }
+
+    @Test fun goodPreviousSurvivesWriteAfterReadingWrongSchemaPrimary() {
+        val row = sample()
+        val primary = File(folder.root, PromiseStore.FILE_NAME)
+        val previous = File(primary.path + ".prev")
+        val store = PromiseStore(folder.root)
+        previous.writeBytes(SecureJson.encode(PromiseStore.encode(listOf(row)).toString()))
+        primary.writeBytes(SecureJson.encode("""[{"invalid":"schema"}]"""))
+        val safeBackup = previous.readBytes()
+        assertEquals(listOf(row), store.load())
+        assertTrue(store.setStatus(row.id, PromiseStatus.DONE))
+        assertEquals(PromiseStatus.DONE, store.load().single().status)
+        assertTrue(safeBackup.contentEquals(previous.readBytes()))
+    }
+
+    @Test fun unavailableDeviceKeyDoesNotReplaceOrSetAsideEncryptedPromises() {
+        val store = PromiseStore(folder.root)
+        assertEquals(1, store.merge(listOf(sample())))
+        val file = File(folder.root, PromiseStore.FILE_NAME)
+        val bytes = file.readBytes()
+        DeviceKey.override = { null }
+        try {
+            assertTrue(runCatching { store.load() }.exceptionOrNull() is SecureJson.Damaged)
+            assertTrue(runCatching { store.setStatus(sample().id, PromiseStatus.DONE) }.isFailure)
+            assertTrue(bytes.contentEquals(file.readBytes()))
+            assertFalse(folder.root.listFiles().orEmpty().any { ".damaged-" in it.name })
+        } finally {
+            DeviceKey.override = { key }
+        }
+        assertEquals(listOf(sample()), store.load())
+    }
+
+    @Test fun authorizedRestoreCanPopulateAStoreThatWasSetAside() {
+        val primary = File(folder.root, PromiseStore.FILE_NAME)
+        primary.writeText("unreadable prior data")
+        val store = PromiseStore(folder.root)
+        assertTrue(runCatching { store.load() }.isFailure)
+        val restoring = SecureJson.restoring
+        val writer = SecureJson.restoreWriter.get()
+        try {
+            SecureJson.restoring = true
+            SecureJson.restoreWriter.set(true)
+            store.restore(listOf(sample()))
+        } finally {
+            SecureJson.restoreWriter.set(writer)
+            SecureJson.restoring = restoring
+        }
+        assertEquals(listOf(sample()), store.load())
+        assertTrue(folder.root.listFiles().orEmpty().any { ".damaged-" in it.name })
+    }
+
+    @Test fun wrongShapeAndUnicodeSecretsAreRejectedBeforeWrite() {
+        val row = sample()
+        val unsafeRows = listOf(row.copy(sourceMessageId = "../invalid"),
+            row.copy(counterpartyName = " "), row.copy(counterpartyAddress = "not-an-email"),
+            row.copy(counterpartyAddress = ".reader@-example.invalid"),
+            row.copy(what = "x".repeat(201)),
+            row.copy(evidenceQuote = "Verification code: " + "١٢٣" + "٤٥٦"))
+        val store = PromiseStore(folder.root)
+        unsafeRows.forEach {
+            assertFalse(PromiseStore.isPersistable(it))
+            assertTrue(runCatching { store.merge(listOf(row, it)) }.isFailure)
+        }
+        assertEquals(emptyList<PromiseRecord>(), store.load())
+    }
+
+    @Test fun distinctGmailAccountsWithSameProviderIdsKeepIndependentDispositions() {
+        val row = sample()
+        val encoded = PromiseStore.encode(listOf(row, row.copy(id = "p2")))
+        encoded.getJSONObject(0).put("sourceAccount", "a".repeat(64))
+        encoded.getJSONObject(1).put("sourceAccount", "b".repeat(64))
+        val scoped = PromiseStore.decode(encoded)
+        val store = PromiseStore(folder.root)
+        assertEquals(2, store.merge(scoped))
+        assertTrue(store.setStatus(row.id, PromiseStatus.DONE))
+        assertEquals(listOf(PromiseStatus.DONE, PromiseStatus.OPEN), store.load().map { it.status })
+        assertEquals(0, store.merge(scoped))
+    }
+
+    @Test fun legacyBackupWithoutAccountRemainsUnverifiedAndIndependentOfNewScan() {
+        val original = sample()
+        val legacy = PromiseStore.encode(listOf(original))
+        assertFalse(legacy.getJSONObject(0).has("sourceAccount"))
+        val unbound = PromiseStore.decode(legacy).single()
+        assertEquals(null, unbound.sourceAccount)
+        val verified = original.copy(id = "p2", sourceAccount = "a".repeat(64))
+        val store = PromiseStore(folder.root)
+        store.restore(listOf(unbound))
+        assertEquals(1, store.merge(listOf(verified)))
+        assertEquals(listOf(unbound, verified), PromiseStore(folder.root).load())
+    }
+
+    @Test fun conflictingLocalIdAndInvalidAccountCannotModifyExistingRows() {
+        val first = sample().copy(sourceAccount = "a".repeat(64))
+        val store = PromiseStore(folder.root)
+        assertEquals(1, store.merge(listOf(first)))
+        assertTrue(runCatching { store.merge(listOf(first.copy(sourceAccount = "b".repeat(64)))) }.isFailure)
+        val encoded = PromiseStore.encode(listOf(first))
+        encoded.getJSONObject(0).put("sourceAccount", "account-provider-id")
+        assertTrue(runCatching { PromiseStore.decode(encoded) }.isFailure)
+        assertEquals(listOf(first), store.load())
+    }
+
     private fun sample() = PromiseRecord(
         "p1", PromiseKind.OWED_BY_OWNER, "A Reader", "reader@example.invalid", "I will send the file.",
         LocalDate.parse("2026-12-21"), "thread-a", "message-a", "I will send the file.", 1L

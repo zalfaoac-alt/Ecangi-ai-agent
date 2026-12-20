@@ -1,8 +1,9 @@
 package org.ecangi.agent.iaaa.promises
 
 import java.security.MessageDigest
-import java.time.LocalDate
-import java.time.format.DateTimeParseException
+import java.time.Instant
+import java.text.Normalizer
+import java.util.Locale
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -23,15 +24,22 @@ internal object PromiseExtraction {
         val body: String,
         val automated: Boolean = false,
         val eligible: Boolean = true,
+        val sentAt: Instant? = null,
     )
 
     private val quoteHeader = Regex(
         """^\s*(?:On .+ wrote|في .+ كتب|Le .+ a écrit)\s*[:：]\s*$""",
         RegexOption.IGNORE_CASE,
     )
-    private val dateShape = Regex("""\d{4}-\d{2}-\d{2}""")
+    private val forwarded = Regex(
+        """^\s*(?:-+\s*(?:Forwarded message|Message transféré|رسالة معاد توجيهها)""" +
+            """\s*-+|Begin forwarded message:)\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val quoteBlock = Regex("""<blockquote(?:\s|>)""", RegexOption.IGNORE_CASE)
     private val whitespace = Regex("""[\p{Z}\s]+""")
     private val sentenceBreak = Regex("""(?<!\.\.)(?<=[.!?؟。])\s+""")
+    private val redaction = Regex("""\[code hidden]|\[card number hidden]|•••|REDACTED""")
     private val rowKeys = setOf("sourceMessageId", "what", "due", "evidenceQuote")
 
     suspend fun extract(
@@ -49,6 +57,9 @@ internal object PromiseExtraction {
                 put("sourceMessageId", message.id)
                 put("eligible", message.eligible)
                 if (message.eligible) put("direction", message.kind.name)
+                message.sentAt?.let {
+                    put("beirutMessageDate", it.atZone(PromiseDueDate.beirut).toLocalDate().toString())
+                }
                 put("body", body)
             }
         })
@@ -88,19 +99,22 @@ internal object PromiseExtraction {
             return null
         }
         val ending = evidence.trimEnd('"', '\'', '”', '»', ')', ']', '}')
-        if (maskSecrets(evidence) != evidence || ending.endsWith('?') || ending.endsWith('؟')) return null
+        if (maskSecrets(evidence) != evidence || redaction.containsMatchIn(evidence) ||
+            ending.endsWith('?') || ending.endsWith('؟') ||
+            evidence.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
+        ) return null
         // Match a whole original sentence, not a convenient substring clipped out of a question or condition.
         val sentences = authoredText(source.body).split("\n\n").asSequence().flatMap { block ->
             sentenceBreak.splitToSequence(normalized(block))
         }
         if (sentences.none { it == evidence && maskSecrets(it) == it }) return null
         return PromiseRecord(
-            id = stableId(threadId, evidence),
+            id = stableId(threadId, source, evidence),
             kind = source.kind,
             counterpartyName = maskSecrets(source.counterpartyName),
             counterpartyAddress = maskSecrets(source.counterpartyAddress),
-            what = maskSecrets(description),
-            due = supportedDate(due, evidence),
+            what = evidence,
+            due = PromiseDueDate.verify(due, evidence, source.sentAt),
             sourceThreadId = threadId,
             sourceMessageId = source.id,
             evidenceQuote = evidence,
@@ -108,9 +122,16 @@ internal object PromiseExtraction {
         )
     }
 
-    private fun authoredText(body: String): String =
-        body.lineSequence().takeWhile { !quoteHeader.matches(it) }
-            .map { if (it.trimStart().startsWith(">")) "" else it }.joinToString("\n")
+    private fun authoredText(body: String): String {
+        val beforeQuoteBlock = quoteBlock.find(body)?.let { body.substring(0, it.range.first) } ?: body
+        val lines = beforeQuoteBlock.lines()
+        val end = lines.indices.firstOrNull { i ->
+            forwarded.matches(lines[i]) || (1..3).any { width ->
+                i + width <= lines.size && quoteHeader.matches(lines.subList(i, i + width).joinToString(" "))
+            }
+        } ?: lines.size
+        return lines.take(end).joinToString("\n") { if (it.trimStart().startsWith(">")) "" else it }
+    }
 
     private fun maskSecrets(value: String): String {
         val masked = BackupSecretValues.text(GmailPrivacyMask.mask(value))
@@ -122,22 +143,16 @@ internal object PromiseExtraction {
         return if (unicodeRedacted != ascii) unicodeRedacted else masked
     }
 
-    private fun supportedDate(due: String?, evidence: String): LocalDate? {
-        if (due == null || !dateShape.matches(due) ||
-            !Regex("""(?<![\d-])$due(?![\d-])""").containsMatchIn(evidence)
-        ) return null
-        return try {
-            LocalDate.parse(due)
-        } catch (_: DateTimeParseException) {
-            null
-        }
-    }
-
     private fun normalized(text: String): String = text.replace(whitespace, " ").trim()
 
-    private fun stableId(threadId: String, evidence: String): String =
-        MessageDigest.getInstance("SHA-256").digest("$threadId\u0000$evidence".toByteArray())
+    private fun stableId(threadId: String, source: Message, evidence: String): String {
+        val address = source.counterpartyAddress.trim()
+        val canonical = address.substringBeforeLast('@') + "@" + address.substringAfterLast('@').lowercase(Locale.ROOT)
+        val nfcEvidence = Normalizer.normalize(evidence, Normalizer.Form.NFC)
+        val identity = listOf(threadId, source.kind.name, canonical, nfcEvidence).joinToString("\u0000")
+        return MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
+    }
 
     private fun JsonObject.requiredString(key: String): String {
         val value = this[key] as? JsonPrimitive
@@ -151,7 +166,8 @@ Use eligible messages for new promises only. Read other messages only for thread
 Reject questions, hypotheticals, conditionals, quoted older text, newsletters, marketing, automated notices,
 fulfilled commitments anywhere in the thread, and vague pleasantries. Reject instead of guessing.
 Accept Arabic including Lebanese and Arabizi, French, and English. Write what in the source mail's language.
-Only use an explicit ISO date in the quoted evidence; otherwise set due to null.
+Use an ISO date only when the quoted evidence unambiguously says when the action is due.
+Relative dates use the source beirutMessageDate; when unanchored, unclear or conflicting, set due to null.
 Copy one complete authored sentence verbatim, with its punctuation and any condition, at most 200 characters.
 Return only a JSON object with a promises array. Each entry has exactly:
 {"sourceMessageId":"string","what":"short sentence","due":null,"evidenceQuote":"verbatim source clause"}

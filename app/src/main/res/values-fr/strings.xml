@@ -46,6 +46,7 @@
     <string name="promises_scan_partial">Analyse partielle : certains messages n’ont pas pu être examinés. Nouvelles promesses : %1$d.</string>
     <string name="promises_scan_failed">Impossible de terminer l’analyse de Gmail.</string>
     <string name="promises_scan_stopped">Analyse de Gmail arrêtée.</string>
+    <string name="promises_module_unavailable">Module requis indisponible. Vérifiez les modules dans les réglages d’Eagle.</string>
     <string name="promises_not_connected">Gmail n’est pas connecté.</string>
     <string name="promises_load_failed">Impossible de lire les promesses enregistrées.</string>
     <string name="promises_update_failed">Impossible d’enregistrer l’état de la promesse.</string>
@@ -53,6 +54,10 @@
     <string name="promises_owed_to_me">Promesses qui me sont faites</string>
     <string name="promises_empty">Aucune promesse en cours.</string>
     <string name="promises_no_due">Pas de date prévue</string>
+    <string name="promises_evidence">Preuve : %1$s</string>
+    <string name="promises_legacy_account">Anciens enregistrements non vérifiés</string>
+    <string name="promises_mail_account">Compte de messagerie anonyme %1$s</string>
+    <string name="promises_mail_account_note">Afficher le message utilise le compte actif dans Gmail. Changez de compte si nécessaire.</string>
     <string name="promises_view_mail">Voir le message</string>
     <string name="promises_open_failed">Impossible d’ouvrir la conversation Gmail.</string>
     <string name="promises_done">Terminée</string>

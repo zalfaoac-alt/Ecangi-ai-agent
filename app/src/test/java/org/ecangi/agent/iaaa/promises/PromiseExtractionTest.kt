@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.promises
 
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -171,6 +172,81 @@ class PromiseExtractionTest {
         }
     }
 
+    @Test
+    fun displayedCommitmentCannotInventAnActionAbsentFromEvidence() = runBlocking {
+        val evidence = "I will send the report."
+        val result = extract(listOf(mail(evidence)), reply(row(evidence, what = "Pay Dana tomorrow."))).single()
+        assertEquals(evidence, result.what)
+        assertNull(result.due)
+    }
+
+    @Test
+    fun sameSentenceFromOppositePartiesHasDistinctStableIdentity() = runBlocking {
+        val evidence = "I will send the report."
+        val outgoing = mail(evidence)
+        val incoming = outgoing.copy(id = "incoming", kind = PromiseKind.OWED_TO_OWNER)
+        val result = extract(listOf(outgoing, incoming), reply(row(evidence), row(evidence, id = "incoming")))
+        assertEquals(2, result.map { it.id }.distinct().size)
+        assertEquals(setOf(PromiseKind.OWED_BY_OWNER, PromiseKind.OWED_TO_OWNER), result.map { it.kind }.toSet())
+    }
+
+    @Test
+    fun relativeDueDateUsesBeirutMessageDayNotScanOrDeviceDay() = runBlocking {
+        val sent = Instant.parse("2026-12-31T22:30:00Z") // Jan 1 in Beirut.
+        val texts = listOf(
+            "I will send the draft tomorrow.",
+            "Je vous enverrai le devis demain.",
+            "بكرا ببعتلك الفاتورة.", // Beginning-position marker is allowed.
+            "Bokra beb3atlak l fatoura.",
+            "سأرسل إليك العقد غداً.",
+        )
+        for (evidence in texts) repeat(3) {
+            val source = mail(evidence).copy(sentAt = sent)
+            val result = extract(listOf(source), reply(row(evidence, due = "2027-01-02"))).single()
+            assertEquals(LocalDate.of(2027, 1, 2), result.due)
+        }
+    }
+
+    @Test
+    fun relativeDueDateRejectsConflictingAndUnanchoredInterpretations() = runBlocking {
+        val sent = Instant.parse("2026-12-31T22:30:00Z")
+        val conflict = "I will send the draft tomorrow or next Friday."
+        assertNull(extract(listOf(mail(conflict).copy(sentAt = sent)),
+            reply(row(conflict, due = "2027-01-02"))).single().due)
+        val unanchored = "I will send the draft tomorrow."
+        assertNull(extract(listOf(mail(unanchored)), reply(row(unanchored, due = "2027-01-02"))).single().due)
+    }
+
+    @Test
+    fun privacyMaskPlaceholdersAndFormatCharactersCannotGroundEvidence() = runBlocking {
+        for (evidence in listOf(
+            "I will send the code [code hidden].",
+            "I will send the card [card number hidden].",
+            "I will send the secret •••.",
+            "I will send the link https://example.test/?token=REDACTED.",
+            "I will send the \u202Edraft.",
+        )) {
+            assertTrue(extract(listOf(mail(evidence)), reply(row(evidence))).isEmpty())
+        }
+    }
+
+    @Test
+    fun wrappedReplyHeadersAndForwardedSectionsCannotGroundNewPromises() = runBlocking {
+        val quote = "I will send the report."
+        val boundaries = listOf(
+            "On Monday Pat <pat@example.test>\nwrote:",
+            "Le lundi Pat\na écrit :",
+            "في يوم الاثنين\nكتب:",
+            "---------- Forwarded message ---------",
+            "<blockquote>",
+        )
+        for (boundary in boundaries) {
+            assertTrue(extract(listOf(mail("Thank you.\n$boundary\n$quote")), reply(row(quote))) {
+                assertFalse(it.contains(quote))
+            }.isEmpty())
+        }
+    }
+
     private suspend fun extract(
         messages: List<PromiseExtraction.Message>,
         output: String,
@@ -192,8 +268,10 @@ class PromiseExtractionTest {
     private fun reply(vararg rows: JsonObject): String =
         buildJsonObject { put("promises", JsonArray(rows.toList())) }.toString()
 
-    private fun row(quote: String, due: String? = null, what: String = quote): JsonObject = buildJsonObject {
-        put("sourceMessageId", "message")
+    private fun row(
+        quote: String, due: String? = null, what: String = quote, id: String = "message"
+    ) = buildJsonObject {
+        put("sourceMessageId", id)
         put("what", what)
         put("due", if (due == null) JsonNull else JsonPrimitive(due))
         put("evidenceQuote", quote)

@@ -5,6 +5,7 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ToolLimitEnding
 import org.ecangi.agent.iaaa.execution.StepVerifier
+import org.ecangi.agent.iaaa.promises.PromiseMailRead
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -134,8 +135,7 @@ internal object GmailReadSummary {
         val projections = (0 until rows.length()).asSequence().mapNotNull { rows.optJSONObject(it) }
             .map { raw ->
                 compactMessage(raw).apply {
-                    if (promiseRead) put("promise_identity",
-                        org.ecangi.agent.iaaa.promises.PromiseMailRead.identities(raw) { header(raw, it) })
+                    if (promiseRead) PromiseMailRead.project(this, raw) { header(raw, it) }
                 }
             }
         for (projected in projections) {
