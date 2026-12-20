@@ -68,12 +68,12 @@ open class SessionToolApproval(
                 // What leaves the phone, shown whole: the exact server, tool, contract and input (or the exact question).
                 "mcp_act", "mcp_read" -> PendingToolApproval(call.id, call.name, arguments.optString("server") + " / " + arguments.optString("tool"),
                     "contract: " + arguments.optString("contract").take(16) + "\n" +
-                        clip((arguments.optJSONObject("arguments") ?: JSONObject()).toString(2)))
+                        (arguments.optJSONObject("arguments") ?: JSONObject()).toString(2))
                 "mcp_add_server" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), arguments.optString("name"))
                 "mcp_discover" -> PendingToolApproval(call.id, call.name, "registry.modelcontextprotocol.io",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("query").trim()))
                 "council_ask" -> PendingToolApproval(call.id, call.name, "DeepSeek + Gemini",
-                    clip(org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("question").trim())))
+                    org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("question").trim()))
                 "forget" -> PendingToolApproval(call.id, call.name,
                     arguments.optString("id").ifBlank { arguments.optString("key") }, clip(forgetText))
                 // Owner protocol: any classified action shows exactly what it will do (all its arguments).
@@ -106,7 +106,11 @@ open class SessionToolApproval(
             else -> ""
         }
         if (fullBuiltIn.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
-        val full = describe(call, arguments, forgetText, preview)
+        val shown = describe(call, arguments, forgetText, preview)
+        val full = OutboundProvenance.outgoing(call.name, arguments)?.takeIf { OutboundProvenance.applies(call.name) }
+            ?.let { text -> shown.copy(preview = OutboundProvenance.note(text,
+                kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]) + "\n\n" + shown.preview) }
+            ?: shown
         if (full.target.length > PREVIEW_LIMIT || full.preview.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
         val description = full.copy(id = UUID.randomUUID().toString())
         val decision = ask(description) { before == arguments.toString() } ?: return "APPROVAL_REQUIRED_OR_DENIED"

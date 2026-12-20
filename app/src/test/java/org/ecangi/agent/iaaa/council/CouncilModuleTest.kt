@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.council
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.governance.ActionGate
@@ -10,7 +11,7 @@ import org.junit.Test
 class CouncilModuleTest {
     private val asked = mutableListOf<String>()
     private fun module(vararg replies: Pair<String, () -> String>) =
-        CouncilModule(replies.map { (n, r) -> CouncilMember(n) { q -> asked += "$n:$q"; r() } })
+        CouncilModule(replies.map { (n, r) -> CouncilMember.of(n) { q -> asked += "$n:$q"; r() } })
 
     private fun run(m: CouncilModule, q: String) =
         JSONObject(runBlocking { m.tools.single().execute(JSONObject().put("question", q)) })
@@ -26,7 +27,7 @@ class CouncilModuleTest {
         val r = run(module("A" to { "x 1" }, "B" to { "x 1" }), "my pin: 4821 what is 1?")
         assertEquals(2, asked.size); assertEquals(1, asked.map { it.substringAfter(":") }.toSet().size)
         assertFalse(asked.any { it.contains("4821") })
-        assertEquals("NO_DIFFERENCE_FOUND", r.getString("verdict"))
+        assertEquals("NO_DIFFERENCE_FOUND", r.getString("verdict")); assertTrue(r.getJSONArray("comparison_limits").length() > 0)
     }
 
     @Test fun differingNumbersAreReportedAndAnswersAreMarkedUntrusted() {
@@ -55,18 +56,49 @@ class CouncilModuleTest {
         assertTrue(asked.isEmpty())
     }
 
-    @Test fun theOwnerSummaryNamesEveryFailureAndEveryCutInBothLanguages() {
-        val r = run(module("A" to { "x".repeat(5000) }, "B" to { throw java.io.IOException("HTTP 402") }), "question?")
-        val summary = (0 until r.getJSONArray("owner_summary").length()).map { r.getJSONArray("owner_summary").getString(it) }
-        assertTrue(summary.toString(), summary.any { it.contains("cut:") && it.contains("مقتطع") })
-        assertTrue(summary.toString(), summary.any { it.contains("failed (HTTP_402)") && it.contains("فشل") })
-        assertTrue(r.getJSONArray("members").getJSONObject(0).getBoolean("truncated"))
+    @Test fun aCutAnswerCarriesItsTrueLengthAndTheWholeResultIsValidJsonWithinTheLimit() {
+        val r = run(module("A" to { "x".repeat(9000) }, "B" to { "y\n\"".repeat(4500) }), "question?")
+        val text = r.toString()
+        assertTrue(text.length <= CouncilModule.MAX_OUTPUT_CHARS)
+        val members = r.getJSONArray("members")
+        (0 until members.length()).map { members.getJSONObject(it) }.forEach {
+            assertTrue(it.getBoolean("truncated")); assertTrue(it.getInt("full_length") >= 9000)
+            assertTrue(it.getString("untrusted_answer").length < it.getInt("full_length"))
+        }
     }
 
-    @Test fun theWholeAnswerFitsTheToolResultLimitWithNothingLost() {
-        val r = run(module("A" to { "x".repeat(9000) }, "B" to { "y".repeat(9000) }), "question?")
-        assertTrue(r.toString().length < 8000)
-        assertEquals(2, r.getJSONArray("members").length()); assertTrue(r.has("owner_summary"))
+    @Test fun theModelIsNeverClaimedAndEveryMemberIsAskedExactlyOnce() {
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val r = run(module("A" to { calls.incrementAndGet(); "x" }, "B" to { calls.incrementAndGet(); throw java.io.IOException("HTTP 500") }), "question?")
+        assertEquals(2, calls.get())
+        val first = r.getJSONArray("members").getJSONObject(0)
+        assertEquals("not reported by the provider", first.getString("model")); assertEquals(1, first.getInt("asks_by_council"))
+    }
+
+    @Test fun aDisabledModuleSendsNothingAndInFlightCouncilsEnd() {
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m = CouncilModule(listOf(CouncilMember.of("A") { started.complete(Unit); kotlinx.coroutines.delay(60_000); "late" }))
+        val job = kotlinx.coroutines.GlobalScope.launch { runCatching { m.tools.single().execute(JSONObject().put("question", "slow one?")) } }
+        runBlocking { started.await(); m.stop(); kotlinx.coroutines.withTimeout(5_000) { job.join() } }
+        assertTrue(job.isCompleted)
+        asked.clear()
+        assertEquals("MODULE_STOPPED", run(m, "again?").getString("error_code"))
+        m.start()
+        assertTrue(run(CouncilModule(listOf(CouncilMember.of("A") { "ok" })), "fine?").getBoolean("success"))
+    }
+
+    @Test fun cancellingTheCallerCancelsTheMembers() {
+        val cancelled = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m = CouncilModule(listOf(CouncilMember.of("A") {
+            started.complete(Unit)
+            try { kotlinx.coroutines.delay(60_000) } catch (e: kotlinx.coroutines.CancellationException) { cancelled.complete(Unit); throw e }
+            "late"
+        }))
+        runBlocking {
+            val job = launch { m.tools.single().execute(JSONObject().put("question", "slow one?")) }
+            started.await(); job.cancel(); kotlinx.coroutines.withTimeout(5_000) { cancelled.await() }
+        }
     }
 
     @Test fun anHourlyBrakeStopsRunawayCost() {

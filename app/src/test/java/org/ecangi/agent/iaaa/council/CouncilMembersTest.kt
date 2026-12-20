@@ -47,23 +47,23 @@ class CouncilMembersTest {
     }
 
     @Test fun anEmptyAnswerIsAFailureNotAnAnswer() {
-        val a = runBlocking { CouncilMember.answer(CouncilMember("X") { "  " }, "q") }
+        val a = runBlocking { CouncilMember.answer(CouncilMember.of("X") { "  " }, "q") }
         assertEquals("EMPTY", a.error); assertNull(a.text)
     }
 
     @Test fun cancellationIsNeverSwallowed() {
-        try { runBlocking { CouncilMember.answer(CouncilMember("X") { throw kotlinx.coroutines.CancellationException("c") }, "q") }; fail() }
+        try { runBlocking { CouncilMember.answer(CouncilMember.of("X") { throw kotlinx.coroutines.CancellationException("c") }, "q") }; fail() }
         catch (_: kotlinx.coroutines.CancellationException) { }
     }
 
     @Test fun aLongAnswerIsCutAndTheCutIsReported() {
-        val a = runBlocking { CouncilMember.answer(CouncilMember("X") { "a".repeat(50) }, "q", limit = 10) }
+        val a = runBlocking { CouncilMember.answer(CouncilMember.of("X") { "a".repeat(50) }, "q", limit = 10) }
         assertEquals(10, a.text!!.length); assertTrue(a.truncated); assertEquals(50, a.fullLength)
-        assertFalse(runBlocking { CouncilMember.answer(CouncilMember("X") { "short" }, "q") }.truncated)
+        assertFalse(runBlocking { CouncilMember.answer(CouncilMember.of("X") { "short" }, "q") }.truncated)
     }
 
     @Test fun aSlowMemberTimesOutInsteadOfHangingTheCouncil() {
-        val a = runBlocking { CouncilMember.answer(CouncilMember("X") { kotlinx.coroutines.delay(10_000); "late" }, "q", timeoutMs = 50) }
+        val a = runBlocking { CouncilMember.answer(CouncilMember.of("X") { kotlinx.coroutines.delay(10_000); "late" }, "q", timeoutMs = 50) }
         assertEquals("TIMEOUT", a.error)
     }
 
@@ -71,8 +71,20 @@ class CouncilMembersTest {
         val state = org.ecangi.agent.iaaa.cognitive.DeepThinking()
         var seen: Any? = "unset"
         runBlocking(state) {
-            CouncilMember.answer(CouncilMember("X") { seen = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]; "ok" }, "q")
+            CouncilMember.answer(CouncilMember.of("X") { seen = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]; "ok" }, "q")
         }
         assertNotNull(seen); assertNotSame(state, seen)
+    }
+
+    @Test fun aProviderThatStoppedAtItsOutputLimitIsReported() {
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =
+                ModelTurn("half an ans", finishReason = "length")
+        }
+        val a = runBlocking { CouncilMember.answer(CouncilMember.deepSeek(provider), "q?") }
+        assertTrue(a.providerCut); assertFalse(a.truncated)
+        assertTrue(CouncilMember.geminiCut("""{"candidates":[{"finishReason":"MAX_TOKENS"}]}"""))
+        assertFalse(CouncilMember.geminiCut("""{"candidates":[{"finishReason":"STOP"}]}"""))
+        assertFalse(CouncilMember.geminiCut("not json"))
     }
 }

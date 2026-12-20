@@ -54,4 +54,17 @@ class CouncilCompareTest {
         val r = CouncilCompare.compare(listOf(a("A", "It is 5 and more"), a("B", "It is 5.")))
         assertEquals(CouncilCompare.Verdict.NO_DIFFERENCE_FOUND, r.verdict)
     }
+
+    @Test fun anAmbiguousSeparatorIsDisclosedNotGuessed() {
+        val r = CouncilCompare.compare(listOf(a("A", "about 1.234 people"), a("B", "about 1,234 people")))
+        assertTrue(r.limits.contains("AMBIGUOUS_SEPARATOR"))
+        assertTrue(CouncilCompare.compare(listOf(a("A", "it is 3.5"), a("B", "it is 3.5"))).limits.none { it == "AMBIGUOUS_SEPARATOR" })
+    }
+
+    @Test fun whatTheComparisonCannotDoIsAlwaysSaid() {
+        val r = CouncilCompare.compare(listOf(a("A", "five"), a("B", "six")))
+        assertTrue(r.limits.contains("WORD_NUMBERS_FRACTIONS_DATES_NOT_COMPARED"))
+        val many = (1..60).joinToString(" ")
+        assertTrue(CouncilCompare.compare(listOf(a("A", many), a("B", many))).limits.contains("MORE_THAN_40_NUMBERS"))
+    }
 }

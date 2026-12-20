@@ -69,7 +69,7 @@ class McpApprovalFlowTest {
 
     @Test fun theCouncilQuestionIsShownWholeBeforeAnyModelIsAsked() {
         val asked = mutableListOf<String>()
-        val council = CouncilModule(listOf(CouncilMember("A") { asked += it; "x 1" }, CouncilMember("B") { asked += it; "x 1" }))
+        val council = CouncilModule(listOf(CouncilMember.of("A") { asked += it; "x 1" }, CouncilMember.of("B") { asked += it; "x 1" }))
         val (shown, answer) = drive(SessionToolApproval(), council.tools, council.toolPermissions,
             NativeToolCall("3", "council_ask", JSONObject().put("question", "what is one plus one?").toString()), true)
         assertTrue(shown.preview.contains("what is one plus one?")); assertEquals(2, asked.size)
@@ -78,7 +78,7 @@ class McpApprovalFlowTest {
 
     @Test fun refusingTheCouncilSendsNothing() {
         val asked = mutableListOf<String>()
-        val council = CouncilModule(listOf(CouncilMember("A") { asked += it; "x" }))
+        val council = CouncilModule(listOf(CouncilMember.of("A") { asked += it; "x" }))
         val (_, answer) = drive(SessionToolApproval(), council.tools, council.toolPermissions,
             NativeToolCall("3", "council_ask", JSONObject().put("question", "private?").toString()), false)
         assertFalse(answer.toolResults.single().success); assertTrue(asked.isEmpty())

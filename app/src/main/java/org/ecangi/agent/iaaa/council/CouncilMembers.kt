@@ -11,12 +11,17 @@ import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** What a member said, and whether the provider itself stopped at its own output limit. */
+internal data class Reply(val text: String, val providerCut: Boolean = false)
+
 /** One model the council can ask. [ask] gets only the cleaned question; it has no tools and no memory. */
-internal class CouncilMember(val name: String, val ask: suspend (String) -> String) {
+internal class CouncilMember(val name: String, val ask: suspend (String) -> Reply) {
     companion object {
-        const val SYSTEM = "You are one member of a panel of independent models. Answer the question directly and briefly. " +
-            "Say plainly when you are unsure. Reply in the language of the question. " +
-            "You have no tools, no web access and no memory of the asker."
+        fun of(name: String, ask: suspend (String) -> String) = CouncilMember(name) { Reply(ask(it)) }
+
+        const val SYSTEM = "You are one member of a panel of independent models. " +
+            "Answer the question directly and briefly. Say plainly when you are unsure. " +
+            "Reply in the language of the question. You have no tools, no web access and no memory of the asker."
 
         fun messages(question: String): JSONArray = JSONArray()
             .put(JSONObject().put("role", "system").put("content", SYSTEM))
@@ -27,14 +32,21 @@ internal class CouncilMember(val name: String, val ask: suspend (String) -> Stri
             .put("contents", JSONArray().put(JSONObject().put("role", "user")
                 .put("parts", JSONArray().put(JSONObject().put("text", question))))).toString()
 
+        /** Pure: true when Gemini says it stopped because it ran out of output room. */
+        fun geminiCut(raw: String): Boolean = runCatching {
+            JSONObject(raw).getJSONArray("candidates").getJSONObject(0).optString("finishReason") == "MAX_TOKENS"
+        }.getOrDefault(false)
+
         fun deepSeek(provider: LLMProvider) = CouncilMember("DeepSeek") { q ->
             // The factory's provider falls back to Gemini on failure; the council needs DeepSeek's own voice.
             val own = (provider as? GeminiFallbackProvider)?.primary ?: provider
-            own.complete(messages(q), JSONArray(), "none").content.orEmpty()
+            val turn = own.complete(messages(q), JSONArray(), "none")
+            Reply(turn.content.orEmpty(), turn.finishReason == "length")
         }
 
         fun gemini(client: GeminiVisionClient) = CouncilMember("Gemini") { q ->
-            FilePickerHelper.visionTextFromResponse(client.generate(geminiBody(q)))
+            val raw = client.generate(geminiBody(q))
+            Reply(FilePickerHelper.visionTextFromResponse(raw), geminiCut(raw))
         }
 
         fun production(context: Context): List<CouncilMember> = listOf(
@@ -61,11 +73,12 @@ internal class CouncilMember(val name: String, val ask: suspend (String) -> Stri
          */
         suspend fun answer(member: CouncilMember, question: String, limit: Int = 3000,
                            timeoutMs: Long = TIMEOUT_MS): CouncilAnswer = try {
-            val text = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.cognitive.DeepThinking()) {   // its own, empty state
-                kotlinx.coroutines.withTimeout(timeoutMs) { member.ask(question).trim() }
+            val reply = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.cognitive.DeepThinking()) {   // its own state
+                kotlinx.coroutines.withTimeout(timeoutMs) { member.ask(question) }
             }
+            val text = reply.text.trim()
             if (text.isBlank()) CouncilAnswer(member.name, null, "EMPTY")
-            else CouncilAnswer(member.name, text.take(limit), null, text.length > limit, text.length)
+            else CouncilAnswer(member.name, text.take(limit), null, text.length > limit, text.length, reply.providerCut)
         } catch (c: kotlinx.coroutines.TimeoutCancellationException) {
             CouncilAnswer(member.name, null, "TIMEOUT")
         } catch (c: CancellationException) {

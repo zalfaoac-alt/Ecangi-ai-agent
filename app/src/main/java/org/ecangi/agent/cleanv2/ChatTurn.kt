@@ -246,7 +246,7 @@ object ChatTurn {
             response.toolResults, question)
         val labelled = MemoryAnswerLabel.attach(guarded, response.toolResults, question)
         val rendered = labelled.copy(message = labelled.message.copy(achievedLevel = response.achievedLevel))
-        val notice = response.researchEvidence?.let(org.ecangi.agent.iaaa.research.DeepResearchGate::notice).orEmpty()
+        val notice = CouncilReceipt.notice(response)
         if (notice.isBlank()) return rendered
         fun prefix(body: String) = notice + body.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()
         val cited = rendered.cited?.let { it.copy(answer = prefix(it.answer.ifBlank { it.plainText })) }

@@ -2,8 +2,14 @@ package org.ecangi.agent.iaaa.council
 
 /** What the members said: an answer, or an honest failure code. Never both. */
 internal data class CouncilAnswer(val member: String, val text: String?, val error: String?,
-                                  val truncated: Boolean = false, val fullLength: Int = 0) {
+                                  val truncated: Boolean = false, val fullLength: Int = 0,
+                                  val providerCut: Boolean = false) {
     val ok get() = text != null
+
+    /** Cuts further to fit the tool-output limit, keeping the true full length so the cut is always reported. */
+    fun cutTo(limit: Int): CouncilAnswer =
+        if (text == null || text.length <= limit) this
+        else copy(text = text.take(limit), truncated = true, fullLength = maxOf(fullLength, text.length))
 }
 
 /**
@@ -13,11 +19,18 @@ internal data class CouncilAnswer(val member: String, val text: String?, val err
 internal object CouncilCompare {
     enum class Verdict { SINGLE_ANSWER, NO_ANSWER, NUMBERS_DIFFER, UNITS_DIFFER, NO_DIFFERENCE_FOUND }
 
-    data class Report(val verdict: Verdict, val onlyIn: Map<String, List<String>>, val sharedWordsPercent: Int)
+    data class Report(
+        val verdict: Verdict,
+        val onlyIn: Map<String, List<String>>,
+        val sharedWordsPercent: Int,
+        /** What this comparison could not do for these particular answers; always shown to the owner. */
+        val limits: List<String> = emptyList()
+    )
 
     // A sign counts only when it does not follow a letter or digit ("2020-2021" is two numbers, "-5" is minus five).
     private val NUMBER = Regex("(?<![\\p{L}\\p{N}])([-−])?([0-9٠-٩]+(?:[.,٫٬][0-9٠-٩]+)*)(?:\\s?(\\p{L}+))?")
     private const val MAX_NUMBERS = 40
+    private val AMBIGUOUS = Regex("(?<![0-9٠-٩])[0-9٠-٩]{1,3}[.,٫٬][0-9٠-٩]{3}(?![0-9٠-٩])")
 
     /** Pure: the numbers in [text] with sign, digits unified, thousand separators removed, in order of first appearance. */
     fun numbers(text: String): List<String> = numbersWithUnits(text).map { it.first }.distinct().take(MAX_NUMBERS)
@@ -33,6 +46,14 @@ internal object CouncilCompare {
             .replace('٫', '.').replace('٬', ',')
         // "1,234" and "1,234,567" are thousand separators; "3,5" and "3.5" are decimals.
         return if (Regex("\\d{1,3}(,\\d{3})+").matches(latin)) latin.replace(",", "") else latin.replace(',', '.')
+    }
+
+    /** Separator ambiguity ("1.234": one thousand two hundred thirty-four, or 1.234?) and numbers beyond the first 40. */
+    private fun limitsOf(good: List<CouncilAnswer>): List<String> = buildList {
+        val texts = good.map { it.text!! }
+        if (texts.any { AMBIGUOUS.containsMatchIn(it) }) add("AMBIGUOUS_SEPARATOR")
+        if (texts.any { NUMBER.findAll(it).count() > MAX_NUMBERS }) add("MORE_THAN_40_NUMBERS")
+        add("WORD_NUMBERS_FRACTIONS_DATES_NOT_COMPARED")
     }
 
     /** A shared number whose following words are completely different in two answers is not "the same number". */
@@ -63,6 +84,6 @@ internal object CouncilCompare {
             !unitsAgree -> Verdict.UNITS_DIFFER   // same numbers on different words: may be only a language difference
             else -> Verdict.NO_DIFFERENCE_FOUND
         }
-        return Report(verdict, onlyIn, percent)
+        return Report(verdict, onlyIn, percent, limitsOf(good))
     }
 }
