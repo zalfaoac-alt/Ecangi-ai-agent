@@ -107,9 +107,11 @@ internal object PromiseScan {
                         throw IncompleteRead()
                     }
                     turn.content ?: throw IncompleteRead()
-                }, System.currentTimeMillis(), ::authorized,
-                nextPage = { query, cursor -> gmail.promisePage(query, PromiseMailboxPages.PAGE_SIZE, cursor) },
-                cursors = continuation?.pages, pinnedAccount = continuation?.account)
+                }, System.currentTimeMillis(), CollectionAccess(
+                    checkAuthority = ::authorized,
+                    nextPage = { query, cursor -> gmail.promisePage(query, PromiseMailboxPages.PAGE_SIZE, cursor) },
+                    cursors = continuation?.pages, pinnedAccount = continuation?.account
+                ))
         }
         ensureActive()
         authorized()
@@ -145,16 +147,21 @@ internal object PromiseScan {
     internal fun extractionProvider(configured: LLMProvider): LLMProvider =
         if (configured is GeminiFallbackProvider) configured.primary else configured
 
+    class CollectionAccess(
+        val checkAuthority: () -> Unit = {},
+        val nextPage: (suspend (String, String) -> String)? = null,
+        val cursors: Cursors? = null,
+        val pinnedAccount: String? = null
+    )
+
     internal suspend fun collect(
         list: suspend (String) -> String,
         thread: suspend (String) -> String,
         model: suspend (String) -> String,
         now: Long,
-        checkAuthority: () -> Unit = {},
-        nextPage: (suspend (String, String) -> String)? = null,
-        cursors: Cursors? = null,
-        pinnedAccount: String? = null
+        access: CollectionAccess = CollectionAccess()
     ): Collection = PromiseScanCollection.collect(
-        PromiseScanCollection.Callbacks(list, nextPage, thread, model, checkAuthority), now, cursors, pinnedAccount
+        PromiseScanCollection.Callbacks(list, access.nextPage, thread, model, access.checkAuthority),
+        now, access.cursors, access.pinnedAccount
     )
 }

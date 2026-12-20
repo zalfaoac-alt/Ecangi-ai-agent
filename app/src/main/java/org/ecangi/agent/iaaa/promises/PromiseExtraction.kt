@@ -4,12 +4,7 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.text.Normalizer
 import java.util.Locale
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -38,14 +33,9 @@ internal object PromiseExtraction {
     private val whitespace = Regex("""[\p{Z}\s]+""")
     private val sentenceBreak = Regex("""(?<!\.\.)(?<=[.!?؟。])\s+""")
     private val redaction = Regex("""\[code hidden]|\[card number hidden]|•••|REDACTED""")
-    private val rowKeys = setOf("sourceMessageId", "what", "due", "evidenceQuote")
 
     private const val EVIDENCE_LIMIT = 200
     private const val QUOTED_HEADER_LINES = 3
-
-    private data class Offered(
-        val sourceId: String, val description: String, val evidence: String, val due: String?
-    )
 
     private fun promptData(message: Message, body: String) = buildJsonObject {
         put("sourceMessageId", message.id)
@@ -53,22 +43,6 @@ internal object PromiseExtraction {
         if (message.eligible) put("direction", message.kind.name)
         message.sentAt?.let { put("beirutMessageDate", it.atZone(PromiseDueDate.beirut).toLocalDate().toString()) }
         put("body", body)
-    }
-
-    private fun offeredRows(output: String): List<Offered> {
-        val response = try {
-            Json.parseToJsonElement(output) as? JsonObject
-        } catch (_: SerializationException) {
-            throw IllegalArgumentException("Invalid promise extraction JSON")
-        }
-        require(response != null && response.keys == setOf("promises")) { "Invalid promise extraction result" }
-        val rows = requireNotNull(response["promises"] as? JsonArray) { "Invalid promises array" }
-        return rows.map { entry ->
-            val row = requireNotNull(entry as? JsonObject) { "Invalid promise row" }
-            require(row.keys == rowKeys) { "Invalid promise fields" }
-            Offered(row.requiredString("sourceMessageId"), row.requiredString("what"),
-                row.requiredString("evidenceQuote"), if (row["due"] == JsonNull) null else row.requiredString("due"))
-        }
     }
 
     suspend fun extract(
@@ -83,7 +57,7 @@ internal object PromiseExtraction {
             .filterValues { it.isNotBlank() }
         if (authored.keys.none { it.eligible }) return emptyList()
         val data = JsonArray(authored.map { (message, body) -> promptData(message, body) })
-        val rows = offeredRows(model("$INSTRUCTIONS\nMAIL DATA (JSON):\n$data"))
+        val rows = PromiseOfferedRows.parse(model("$INSTRUCTIONS\nMAIL DATA (JSON):\n$data"))
         val sources = authored.entries.filter { it.key.eligible }.associateBy { it.key.id }
         var unknownSource = false
         val rejected = mutableSetOf<String>()
@@ -115,7 +89,7 @@ internal object PromiseExtraction {
         return !question && !protected && !hidden
     }
 
-    private fun validate(threadId: String, source: Message, offer: Offered, now: Long): PromiseRecord? {
+    private fun validate(threadId: String, source: Message, offer: PromiseOfferedRows.Offered, now: Long): PromiseRecord? {
         val evidence = normalized(offer.evidence)
         if (!validLength(evidence) || !validLength(normalized(offer.description)) || !admissibleQuote(evidence)) return null
         // Match a whole original sentence, not a convenient substring clipped out of a question or condition.
@@ -162,12 +136,6 @@ internal object PromiseExtraction {
         val identity = fields.joinToString("\u0000")
         return MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
-    }
-
-    private fun JsonObject.requiredString(key: String): String {
-        val value = this[key] as? JsonPrimitive
-        require(value != null && value.isString) { "Invalid promise field type: $key" }
-        return value.content
     }
 
     private const val INSTRUCTIONS = """Extract only explicit, concrete, outstanding promises from this Gmail thread.

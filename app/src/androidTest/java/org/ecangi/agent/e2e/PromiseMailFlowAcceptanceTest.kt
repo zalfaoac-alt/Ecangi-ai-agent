@@ -63,7 +63,9 @@ class PromiseMailFlowAcceptanceTest : InstrumentationBase() {
                     { thread -> gateway.thread.execute(JSONObject().put("thread_id", thread)) },
                     { prompt -> fixture.extract(prompt) },
                     now = 1,
-                    nextPage = { query, cursor -> gateway.promisePage(query, 10, cursor) }
+                    access = PromiseScan.CollectionAccess(nextPage = { query, cursor ->
+                        gateway.promisePage(query, 10, cursor)
+                    })
                 )
             }
         }

@@ -13,15 +13,10 @@ import kotlin.coroutines.CoroutineContext
 internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRead.Key) {
     object Key : CoroutineContext.Key<PromiseMailRead>
 
-    private val email = Regex("[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     private val systemSender = Regex("(?i)^(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon)@")
 
     private const val BODY_LIMIT = 6_000
     private const val HEADER_LIMIT = 200
-    private const val MAILBOX_LIMIT = 380
-    private const val ADDRESS_LIMIT = 254
-    private const val LOCAL_PART_LIMIT = 64
-    private const val LABEL_LIMIT = 80
 
     fun project(out: JSONObject, raw: JSONObject, header: (String) -> String?) {
         val body = (raw.opt("messageText") as? String) ?: (raw.opt("message_text") as? String)
@@ -81,60 +76,16 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
             .filter { it.optString("name").equals(name, ignoreCase = true) }.take(2).toList()
         return when (matching.size) {
             0 -> MailboxHeader.Missing
-            1 -> (matching.single().opt("value") as? String)?.let(::mailbox)?.let { MailboxHeader.Single(it) }
+            1 -> (matching.single().opt("value") as? String)?.let(PromiseMailboxAddress::parse)?.let { MailboxHeader.Single(it) }
                 ?: MailboxHeader.Ambiguous
             else -> MailboxHeader.Ambiguous
         }
     }
 
     private fun selectMailbox(header: MailboxHeader, fallback: () -> String): JSONObject? = when (header) {
-        MailboxHeader.Missing -> mailbox(fallback())
+        MailboxHeader.Missing -> PromiseMailboxAddress.parse(fallback())
         MailboxHeader.Ambiguous -> null
         is MailboxHeader.Single -> header.party
     }
 
-    private val quotedName = Regex("""^"((?:[^"\\]|\\["\\])*)"$""")
-    private val escape = Regex("""\\(["\\])""")
-    private val domainLabel = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
-
-    private fun mailbox(raw: String): JSONObject? {
-        if (raw.length > MAILBOX_LIMIT || raw.any(Char::isISOControl)) return null
-        return parseMailbox(raw.trim())
-    }
-
-    private fun parseMailbox(text: String): JSONObject? {
-        val bracket = text.lastIndexOf('<')
-        val address = splitAddress(text, bracket)?.takeIf(::validAddress) ?: return null
-        val phrase = if (bracket < 0) "" else text.substring(0, bracket).trim()
-        return label(phrase)?.let { name ->
-            val masked = maskText(name).take(LABEL_LIMIT)
-            JSONObject().put("address", address).put("name", masked.ifBlank { address })
-        }
-    }
-
-    private fun splitAddress(text: String, bracket: Int): String? = when {
-        bracket < 0 -> text
-        text.endsWith(">") -> text.substring(bracket + 1, text.lastIndex).trim()
-        else -> null
-    }
-
-    private fun validAddress(address: String): Boolean {
-        if (address.length > ADDRESS_LIMIT || !email.matches(address)) return false
-        val local = address.substringBefore('@')
-        return validLocal(local) && address.substringAfter('@').split('.').all(domainLabel::matches)
-    }
-
-    private fun validLocal(local: String): Boolean =
-        local.length <= LOCAL_PART_LIMIT && !local.startsWith('.') && !local.endsWith('.') && ".." !in local
-
-    private fun label(phrase: String): String? {
-        val decoded = if (phrase.startsWith('"')) {
-            quotedName.matchEntire(phrase)?.groupValues?.get(1)?.let { quoted ->
-                escape.replace(quoted) { it.groupValues[1] }
-            }
-        } else phrase.takeUnless { name -> name.any { it in ",\"\\:()" } }
-        return decoded?.takeUnless { name ->
-            name.any { it in "<>;@" || Character.getType(it) == Character.FORMAT.toInt() }
-        }
-    }
 }

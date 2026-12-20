@@ -54,14 +54,16 @@ object BackupExtras {
         }
     }
 
-    class Stores internal constructor(val usage: UsageLedger, val sources: SourceLedger, val events: FailureLog,
-                 val decisions: ImprovementProposals.Decisions, val settings: SettingsAccess,
-                 val schedules: ScheduleStore,
-                 internal val promises: PromiseStore) {
+    class Stores private constructor(dir: File, val settings: SettingsAccess) {
+        val usage = UsageLedger(File(dir, "usage.json"))
+        val sources = SourceLedger(dir)
+        val events = FailureLog(File(dir, "improvement_log.json"))
+        val decisions = ImprovementProposals.Decisions(File(dir, "improvement_decisions.json"))
+        val schedules = ScheduleStore(File(dir, "schedules.json"))
+        internal val promises = PromiseStore(dir)
+
         companion object {
-            fun of(dir: File, settings: SettingsAccess) = Stores(UsageLedger(File(dir, "usage.json")), SourceLedger(dir),
-                FailureLog(File(dir, "improvement_log.json")), ImprovementProposals.Decisions(File(dir, "improvement_decisions.json")), settings,
-                ScheduleStore(File(dir, "schedules.json")), PromiseStore(dir))
+            fun of(dir: File, settings: SettingsAccess) = Stores(dir, settings)
             fun forApp(context: Context) = of(context.filesDir, AndroidSettings(context))
         }
     }
@@ -118,10 +120,11 @@ object BackupExtras {
         require(root.optInt("v", -1) == 1) { "unsupported extras section" }
         val usage = linkedMapOf<LocalDate, UsageLedger.Day>()
         root.optJSONObject("usage")?.let { u -> u.keys().forEach { k ->
-            val day = runCatching { LocalDate.parse(k) }.getOrNull() ?: throw IllegalArgumentException("invalid usage day")
+            val day = requireNotNull(runCatching { LocalDate.parse(k) }.getOrNull()) { "invalid usage day" }
             val o = u.getJSONObject(k)
-            val n = listOf("calls", "input", "cached", "output").map { f -> (o.opt(f) as? Number)?.toLong()?.takeIf { it >= 0 }
-                ?: throw IllegalArgumentException("invalid usage counts") }
+            val n = listOf("calls", "input", "cached", "output").map { f ->
+                requireNotNull((o.opt(f) as? Number)?.toLong()?.takeIf { it >= 0 }) { "invalid usage counts" }
+            }
             usage[day] = UsageLedger.Day(n[0], n[1], n[2], n[3])
         } }
         val ids = HashSet<String>()
@@ -134,14 +137,17 @@ object BackupExtras {
             e
         }
         val events = rows(root, "events").map { o ->
-            val kind = runCatching { FailureLog.Kind.valueOf(o.getString("kind")) }.getOrNull() ?: throw IllegalArgumentException("invalid event kind")
+            val kind = requireNotNull(runCatching { FailureLog.Kind.valueOf(o.getString("kind")) }.getOrNull()) {
+                "invalid event kind"
+            }
             FailureLog.Event(o.getLong("time"), kind, o.getString("key"), o.optString("example"))
         }
         val decisions = linkedMapOf<String, ImprovementProposals.Status>()
         root.optJSONObject("decisions")?.let { d -> d.keys().forEach { k ->
             require(k.isNotBlank()) { "empty decision identifier" }
-            decisions[k] = runCatching { ImprovementProposals.Status.valueOf(d.getString(k)) }.getOrNull()
-                ?: throw IllegalArgumentException("invalid decision status")
+            decisions[k] = requireNotNull(runCatching { ImprovementProposals.Status.valueOf(d.getString(k)) }.getOrNull()) {
+                "invalid decision status"
+            }
         } }
         val settings = rows(root, "settings").mapNotNull { o ->
             // A setting this version does not know is skipped (newer backup); a known setting with a bad value is rejected.

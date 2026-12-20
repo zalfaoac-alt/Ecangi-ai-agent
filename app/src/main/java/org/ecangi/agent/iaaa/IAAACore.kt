@@ -202,14 +202,11 @@ class NativeToolOrchestrator(
                 observations.add(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output,
                     record.actionVerdict?.status)
                 policy.observe(call.name, record)
-                GmailIntentExecution.finishInsight(proposal, record,
-                    org.ecangi.agent.iaaa.composio.GmailEnding(observations, provider, question, round, envelopeMode),
-                    deviceTime.zone)?.let { return it }
-                org.ecangi.agent.iaaa.composio.GmailReadSummary.finish(record, observations, provider, question,
-                    deviceTime.zone, round, envelopeMode)?.let { return it }
-                GmailIntentExecution.finishAfter(proposal, record,
-                    org.ecangi.agent.iaaa.composio.GmailEnding(observations, provider, question, round,
-                        envelopeMode))?.let { return it }
+                val gmailEnding = org.ecangi.agent.iaaa.composio.GmailEnding(
+                    observations, provider, question, round, envelopeMode)
+                GmailIntentExecution.finishInsight(proposal, record, gmailEnding, deviceTime.zone)?.let { return it }
+                org.ecangi.agent.iaaa.composio.GmailReadSummary.finish(record, gmailEnding, deviceTime.zone)?.let { return it }
+                GmailIntentExecution.finishAfter(proposal, record, gmailEnding)?.let { return it }
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
                 if (requireTool == null && envelopeMode && scope != EvidenceScope.SUPPLIED)

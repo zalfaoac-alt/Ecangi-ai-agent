@@ -102,11 +102,11 @@ class PromiseScanTest {
                 assertFalse(prompt.contains("third-fixture"))
                 """{"promises":[]}"""
             }, 1,
-            nextPage = { query, cursor ->
+            PromiseScan.CollectionAccess(nextPage = { query, cursor ->
                 assertEquals("in:sent", query)
                 cursors += cursor
                 receipt(second)
-            }
+            })
         )
         assertEquals(listOf("cursor-fixture"), cursors)
         assertEquals(listOf("message_first", "message_second"), ids)
@@ -193,7 +193,7 @@ class PromiseScanTest {
         val failure = runCatching {
             PromiseScan.collect({ receipt(if (it == "in:sent") sent else empty) },
                 { enabled = false; receipt(mail) }, { error("must not dispatch model after revocation") },
-                1, { if (!enabled) throw PromiseScan.Unavailable() })
+                1, PromiseScan.CollectionAccess(checkAuthority = { if (!enabled) throw PromiseScan.Unavailable() }))
         }.exceptionOrNull()
         assertTrue(failure is PromiseScan.Unavailable)
     }
@@ -343,10 +343,10 @@ class PromiseScanTest {
                     """{"promises":[{"sourceMessageId":"message_older","what":"Send the draft","due":null,
                         "evidenceQuote":"I will send the draft."}]}"""
                 },
-                now = 1, nextPage = { query, cursor ->
+                now = 1, access = PromiseScan.CollectionAccess(nextPage = { query, cursor ->
                     replayed += query to cursor
                     receipt(list(old, parent), account = listedAccount)
-                }, cursors = cursors, pinnedAccount = "account_fixture"
+                }, cursors = cursors, pinnedAccount = "account_fixture")
             )
         }
         val result = mode("account_fixture")

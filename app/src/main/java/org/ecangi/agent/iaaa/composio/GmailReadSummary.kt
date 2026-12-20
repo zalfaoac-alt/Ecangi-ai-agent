@@ -1,7 +1,6 @@
 package org.ecangi.agent.iaaa.composio
 
 import org.ecangi.agent.iaaa.AgentAnswer
-import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ToolLimitEnding
 import org.ecangi.agent.iaaa.execution.StepVerifier
@@ -269,17 +268,16 @@ internal object GmailReadSummary {
         it.source + "\n" + it.body
     }
 
-    suspend fun finish(record: ToolExecutionRecord, observations: List<ToolExecutionRecord>, provider: LLMProvider,
-                       question: String, zone: ZoneId, round: Int, envelope: Boolean): AgentAnswer? {
+    fun finish(record: ToolExecutionRecord, ending: GmailEnding, zone: ZoneId): AgentAnswer? {
         val actual = receipt(record) ?: return null
-        val display = display(actual, question, zone)
+        val display = display(actual, ending.question, zone)
         // The list is native: a model rewrite was only ever accepted when identical, so it was a paid call for nothing.
         val content = display.source + "\n" + display.body
-        val text = if (envelope) JSONObject().put("mode", "chat").put("answer", content)
+        val text = if (ending.envelope) JSONObject().put("mode", "chat").put("answer", content)
             .put("citations", JSONArray()).put("claimed_actions", JSONArray()).toString() else content
         return AgentAnswer(text,
-            observations.map { if (it.id == record.id) it.copy(localConnectorSummary = content) else it },
-            round)
+            ending.records.map { if (it.id == record.id) it.copy(localConnectorSummary = content) else it },
+            ending.round)
     }
 }
 

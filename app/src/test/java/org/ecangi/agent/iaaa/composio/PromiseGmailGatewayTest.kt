@@ -134,7 +134,7 @@ class PromiseGmailGatewayTest {
                             {"sourceMessageId":"message_received","what":"$fromPeer","due":null,
                              "evidenceQuote":"$fromPeer"}
                         ]}"""
-                    }, 10, nextPage = { query, cursor -> gmail.promisePage(query, 10, cursor) }
+                    }, 10, PromiseScan.CollectionAccess(nextPage = { query, cursor -> gmail.promisePage(query, 10, cursor) })
                 )
             }
             val store = PromiseStore(root)
