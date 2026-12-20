@@ -26,3 +26,20 @@ internal class PromiseGmailRun(
         review.tier == ComposioGate.Tier.READ_ONLY && !review.showsChargeWarning &&
         review.slug in setOf(GmailReadSummary.SLUG, GmailReadSummary.THREAD_SLUG)
 }
+
+/** A scoped synchronous guard; ordinary connector operations on another thread are unaffected. */
+internal class ComposioDispatchFence {
+    private val guard = ThreadLocal<() -> Unit>()
+    fun check() { guard.get()?.invoke() }
+    fun <T> run(active: (() -> Unit)?, block: () -> T): T {
+        if (active == null) return block()
+        val previous = guard.get()
+        guard.set(active)
+        return try { block() } finally {
+            if (previous == null) guard.remove() else guard.set(previous)
+        }
+    }
+}
+
+internal fun <T> ComposioClient.withDispatchFence(active: (() -> Unit)?, block: () -> T): T =
+    dispatchFence.run(active, block)

@@ -37,17 +37,7 @@ internal class ComposioClient(
         .callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
     private val api = "https://backend.composio.dev/api/v3.1".toHttpUrl()
     private val base = api.newBuilder().addPathSegment("tool_router").addPathSegment("session").build()
-    private val dispatchFence = ThreadLocal<() -> Unit>()
-
-    /** Applies only around a synchronous, owner-admitted scan call on this thread. */
-    internal fun <T> withDispatchFence(active: (() -> Unit)?, block: () -> T): T {
-        if (active == null) return block()
-        val previous = dispatchFence.get()
-        dispatchFence.set(active)
-        return try { block() } finally {
-            if (previous == null) dispatchFence.remove() else dispatchFence.set(previous)
-        }
-    }
+    internal val dispatchFence = ComposioDispatchFence()
     @Synchronized fun createSession(userId: String = "owner"): String {
         if (userId != "owner") throw ComposioFailure(ComposioError.PROVIDER)
         val result = call(null, null, JSONObject().put("user_id", userId)
@@ -267,9 +257,9 @@ internal class ComposioClient(
         }
         return try {
             val call = http.newCall(builder.build())
-            dispatchFence.get()?.invoke()
+            dispatchFence.check()
             call.execute().use { response ->
-                dispatchFence.get()?.invoke()
+                dispatchFence.check()
                 if (!response.isSuccessful) {
                     val code = when (response.code) {
                         401 -> ComposioError.AUTH

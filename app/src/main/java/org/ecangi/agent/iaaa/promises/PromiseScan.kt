@@ -17,6 +17,7 @@ import org.ecangi.agent.iaaa.composio.GmailIntentLookup
 import org.ecangi.agent.iaaa.composio.GmailReadSummary
 import org.ecangi.agent.iaaa.composio.GmailTools
 import org.ecangi.agent.iaaa.composio.PromiseGmailRun
+import org.ecangi.agent.iaaa.composio.withDispatchFence
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.spend.SpendMeter
