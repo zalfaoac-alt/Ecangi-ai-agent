@@ -47,15 +47,7 @@ class PromiseScanButtonAcceptanceTest : InstrumentationBase() {
         val registry = ModuleRegistry(work.resolve("modules.json"), ModuleAuditLog(work.resolve("audit.jsonl")))
         val mailbox = OfflinePromiseMailbox()
         val store = PromiseStore(app.filesDir)
-        val provider = object : LLMProvider {
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-                assertEquals(1, messages.length())
-                assertEquals("user", messages.getJSONObject(0).getString("role"))
-                assertEquals(0, tools.length())
-                assertEquals("none", toolChoice)
-                return ModelTurn(mailbox.extract(messages.getJSONObject(0).getString("content")))
-            }
-        }
+        val provider = providerFor(mailbox)
         val entry = PromisePublication.Entry(
             registry = registry,
             scan = { context, approvals, lease, continuation ->
@@ -95,35 +87,7 @@ class PromiseScanButtonAcceptanceTest : InstrumentationBase() {
             compose.onNodeWithTag("promises-scan").performClick()
             awaitNotice(app.getString(R.string.promises_scan_partial, 2))
             val rows = fixtureRows()
-            val byKind = rows.associateBy { it.kind }
-            assertEquals(2, rows.size)
-            assertEquals(PromiseKind.entries.toSet(), byKind.keys)
-            assertEquals(3, mailbox.dispatches.size)
-            assertEquals(1, mailbox.connectionChecks)
-            assertEquals(1, mailbox.extractions)
-            assertTrue(mailbox.dispatches.all { it.getString("account") == OfflinePromiseMailbox.ACCOUNT })
-
-            val checked = checkNotNull(rows.first().sourceAccount)
-            val scopes = PromisesPresentation.scopes(store.load())
-            val scannedLabel = app.getString(
-                R.string.promises_mail_account, PromisesPresentation.scopeSuffix(checked, scopes)
-            )
-            account.assertTextContains(scannedLabel)
-            account.performClick()
-            compose.onNodeWithText(otherLabel).performClick()
-            compose.onNodeWithTag("promises-notice").assertDoesNotExist()
-            account.performClick()
-            compose.onNodeWithText(scannedLabel).performClick()
-            awaitNotice(app.getString(R.string.promises_scan_partial, 2))
-            val list = compose.onNodeWithTag("promises-list")
-            byKind.values.forEach { row ->
-                list.performScrollToKey(row.id)
-                compose.onNodeWithTag("promise-${row.id}").assertIsDisplayed()
-                compose.onNodeWithTag("promise-evidence-${row.id}")
-                    .assertTextContains(row.evidenceQuote, substring = true)
-            }
-            assertEquals(mailbox.sentId, byKind.getValue(PromiseKind.OWED_BY_OWNER).sourceMessageId)
-            assertEquals(mailbox.receivedId, byKind.getValue(PromiseKind.OWED_TO_OWNER).sourceMessageId)
+            assertFirstScan(mailbox, rows, store, otherLabel)
             compose.onNodeWithTag("promises-scan").performClick()
             awaitNotice(app.getString(R.string.promises_scan_partial, 0))
             assertEquals(rows, fixtureRows())
@@ -134,6 +98,58 @@ class PromiseScanButtonAcceptanceTest : InstrumentationBase() {
             store.setStatus(other.id, PromiseStatus.DISMISSED)
             fixtureRows().forEach { store.setStatus(it.id, PromiseStatus.DISMISSED) }
             work.deleteRecursively()
+        }
+    }
+
+    private fun providerFor(mailbox: OfflinePromiseMailbox) = object : LLMProvider {
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            assertEquals(1, messages.length())
+            assertEquals("user", messages.getJSONObject(0).getString("role"))
+            assertEquals(0, tools.length())
+            assertEquals("none", toolChoice)
+            return ModelTurn(mailbox.extract(messages.getJSONObject(0).getString("content")))
+        }
+    }
+
+    private fun assertFirstScan(
+        mailbox: OfflinePromiseMailbox, rows: List<PromiseRecord>, store: PromiseStore, otherLabel: String
+    ) {
+        val byKind = rows.associateBy { it.kind }
+        assertEquals(2, rows.size)
+        assertEquals(PromiseKind.entries.toSet(), byKind.keys)
+        assertEquals(3, mailbox.dispatches.size)
+        assertEquals(1, mailbox.connectionChecks)
+        assertEquals(1, mailbox.extractions)
+        assertTrue(mailbox.dispatches.all { it.getString("account") == OfflinePromiseMailbox.ACCOUNT })
+
+        assertAccountAndRows(rows, store, otherLabel)
+        assertEquals(mailbox.sentId, byKind.getValue(PromiseKind.OWED_BY_OWNER).sourceMessageId)
+        assertEquals(mailbox.receivedId, byKind.getValue(PromiseKind.OWED_TO_OWNER).sourceMessageId)
+    }
+
+    private fun assertAccountAndRows(
+        rows: List<PromiseRecord>, store: PromiseStore, otherLabel: String
+    ) {
+        val app = compose.activity.applicationContext
+        val account = compose.onNodeWithTag("promises-account-scope")
+        val checked = checkNotNull(rows.first().sourceAccount)
+        val scopes = PromisesPresentation.scopes(store.load())
+        val scannedLabel = app.getString(
+            R.string.promises_mail_account, PromisesPresentation.scopeSuffix(checked, scopes)
+        )
+        account.assertTextContains(scannedLabel)
+        account.performClick()
+        compose.onNodeWithText(otherLabel).performClick()
+        compose.onNodeWithTag("promises-notice").assertDoesNotExist()
+        account.performClick()
+        compose.onNodeWithText(scannedLabel).performClick()
+        awaitNotice(app.getString(R.string.promises_scan_partial, 2))
+        val list = compose.onNodeWithTag("promises-list")
+        rows.forEach { row ->
+            list.performScrollToKey(row.id)
+            compose.onNodeWithTag("promise-${row.id}").assertIsDisplayed()
+            compose.onNodeWithTag("promise-evidence-${row.id}")
+                .assertTextContains(row.evidenceQuote, substring = true)
         }
     }
 
