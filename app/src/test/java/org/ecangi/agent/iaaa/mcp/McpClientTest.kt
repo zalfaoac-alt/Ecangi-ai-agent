@@ -61,8 +61,6 @@ class McpClientTest {
         assertTrue(fake.authHeaders.all { it == "Bearer secret" })
     }
 
-    private fun code(block: () -> Unit) = try { block(); "no failure" } catch (e: McpFailure) { e.code }
-
     @Test fun aResultWithoutContentIsAnUnknownOutcomeNeverASuccess() {
         val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("a"))).apply { emptyCallResult = true }
         val c = client(fake); c.initialize()
