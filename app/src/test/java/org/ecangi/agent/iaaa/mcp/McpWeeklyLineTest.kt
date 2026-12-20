@@ -14,7 +14,7 @@ class McpWeeklyLineTest {
 
     @Test fun measuredFactsAppearAndNothingElse() {
         val s = McpServer("s", "Docs", "https://a.example.com/m", McpSource.OWNER, McpCost.FREE, true, emptyList(),
-            listOf(ToolRecord("a", "d", "h", "d", true, null, FixtureResult.PASS, 1, "h"), ToolRecord("b", "d", "h", "d", null, null, FixtureResult.FAIL, 1)),
+            listOf(ToolRecord("a", "d", "h", "d", true, null, FixtureResult.PASS, System.currentTimeMillis(), "h"), ToolRecord("b", "d", "h", "d", null, null, FixtureResult.FAIL, 1)),
             1_700_000_000_000L, "NETWORK")
         val line = McpWeeklyLine.lines(listOf(s), hub).single()
         assertTrue(line, line.contains("green 1") && line.contains("red 1") && line.contains("tests passed 1, failed 1") &&

@@ -90,7 +90,7 @@ class McpModuleTest {
     @Test fun aServerFailureBecomesACodeNotACrash() {
         val id = serverId(); fake.status = 500
         val r = run("mcp_act", JSONObject().put("server", id).put("tool", "write").put("contract", ctr(id, "write")).put("arguments", JSONObject()))
-        assertFalse(r.getBoolean("success")); assertEquals("OUTCOME_UNKNOWN", r.getString("error_code"))
+        assertFalse(r.getBoolean("success")); assertEquals("a refusal before anything was sent is just a failure", "HTTP_500", r.getString("error_code"))
     }
 
     @Test fun theListShowsTheContractAndTheBestToolsAndTheWeeklyLine() {
