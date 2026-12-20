@@ -1,5 +1,4 @@
 package org.ecangi.agent.iaaa.deepmemory
-
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.projects.ProjectStore
@@ -7,16 +6,7 @@ import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
-
-/**
- * C2 (requirements 7, 8; audit C2-AUD-02): after the restore stages, every backup record is checked against the
- * CONTENT the store's own merge rule must have produced, using a baseline of what was here before the restore:
- * - restored: the record was not here (or the backup's version is the newer one) and now holds exactly the backup's content;
- * - preserved: the store's rule kept the local record (it was here, or newer) and it is unchanged;
- * - excluded: left out by rule (a secret fact; an old improvement event beyond the log's capacity);
- * - missing: anything else (absent, or present with other content). A restore with anything missing is not reported
- *   as successful. Nothing local is changed to make the check pass.
- */
+/** Compare final restore content against the sealed pre-restore baseline. */
 internal object MemoryRestoreVerification {
     class Actual(
         val facts: FactStore,
@@ -40,7 +30,6 @@ internal object MemoryRestoreVerification {
     private fun eventKey(e: FailureLog.Event) = h(e.time, e.kind, e.key, e.example)
     private fun cleanEvent(e: FailureLog.Event) = e.copy(key = e.key.take(80),
         example = e.example.replace(Regex("\\s+"), " ").trim().take(FailureLog.MAX_EXAMPLE))
-
     /**
      * What was here before the restore, as digests only (no memory text), sealed with the device key on disk so an
      * interrupted restore is verified against the same baseline when it resumes. Removed when the restore is committed.
@@ -51,7 +40,7 @@ internal object MemoryRestoreVerification {
         fun get(k: String, id: String): String? = map(k).optString(id).takeIf { map(k).has(id) }
         fun encode(): String = o.toString()
         companion object {
-            fun capture(a: Actual): Baseline {
+            fun capture(a: Actual, capturePromises: Boolean = false): Baseline {
                 val o = JSONObject()
                 fun put(section: String, pairs: Sequence<Pair<String, Any>>) =
                     o.put(section, JSONObject().apply { pairs.forEach { (k, v) -> put(k, v.toString()) } })
@@ -74,6 +63,9 @@ internal object MemoryRestoreVerification {
                     put("decisions", x.decisions.strict().entries.asSequence().map { (k, v) -> k to v.name })
                     put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { s -> x.settings.read(s.store, s.key)?.let { "${s.store}/${s.key}" to it } })
                 }
+                if (capturePromises) {
+                    o.put("promises", PromiseRestoreEvidence.capture(checkNotNull(a.extras).promises.load()))
+                }
                 return Baseline(o)
             }
             fun write(file: File, b: Baseline) {
@@ -95,7 +87,6 @@ internal object MemoryRestoreVerification {
         val missing = linkedMapOf<String, Int>()
         fun miss(s: String) { missing[s] = (missing[s] ?: 0) + 1 }
         fun section(name: String, block: () -> Unit) = runCatching(block).onFailure { missing["$name unreadable"] = 1 }
-
         section("facts") {
             val here = a.facts.all(includeTrashed = true).associateBy { it.id }
             for (i in 0 until input.facts.length()) {
@@ -178,6 +169,12 @@ internal object MemoryRestoreVerification {
         }
         val extras = input.extras
         val stores = a.extras
+        if (!extras?.promises.isNullOrEmpty()) section("promises") {
+            val check = PromiseRestoreEvidence.verify(checkNotNull(extras).promises,
+                checkNotNull(stores).promises.load(), b.o.optJSONObject("promises"))
+            restored += check.restored; preserved += check.preserved
+            if (check.missing > 0) missing["promises"] = check.missing
+        }
         if (extras != null && stores != null) {
             section("usage days") {
                 extras.usage.forEach { (day, d) ->
@@ -230,7 +227,6 @@ internal object MemoryRestoreVerification {
         }
         return Result(restored, preserved, excluded, missing.map { (k, n) -> "$k ($n)" })
     }
-
     /** Presence-only check, used only when no baseline exists (a checkpoint written by an earlier version). */
     fun missing(input: MemoryRestoreInput, a: Actual): List<String> {
         val out = mutableListOf<String>()
@@ -272,6 +268,7 @@ internal object MemoryRestoreVerification {
                 (notes.active + notes.trash).count { it.id !in ids && it.id !in here.deleted && !org.ecangi.agent.iaaa.SovereignMemory.holdsSecret(it) }
             }
         }
+        if (!input.extras?.promises.isNullOrEmpty()) out += "promises (verification baseline unavailable)"
         val extras = input.extras
         val stores = a.extras
         if (extras != null && stores != null) {

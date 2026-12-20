@@ -175,6 +175,10 @@ internal class PromiseStore(dir: File) {
             return DedupeKey(record.sourceAccount, record.sourceThreadId, record.kind, party, evidence)
         }
 
+        internal fun restoreIdentity(record: PromiseRecord): String = dedupeKey(record).let {
+            JSONArray(listOf(it.account, it.thread, it.kind.name, it.party, it.evidence)).toString()
+        }
+
         private fun validate(record: PromiseRecord) {
             require(record.sourceAccount?.let(account::matches) != false &&
                 promiseId.matches(record.id) && sourceId.matches(record.sourceThreadId) &&

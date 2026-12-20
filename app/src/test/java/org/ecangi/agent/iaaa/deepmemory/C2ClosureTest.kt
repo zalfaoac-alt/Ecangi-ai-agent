@@ -5,6 +5,10 @@ import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.UsageLedger
+import org.ecangi.agent.iaaa.promises.PromiseKind
+import org.ecangi.agent.iaaa.promises.PromiseRecord
+import org.ecangi.agent.iaaa.promises.PromiseStatus
+import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -88,6 +92,28 @@ class C2ClosureTest {
         val ids = w.notes.active.map { it.id }.toSet()
         w.notes = SovereignMemory.Snapshot(w.notes.active + input.explicit!!.active.filter { it.id !in ids }, emptyList())
         BackupExtras.restore(w.extras, input.extras!!)
+    }
+
+    @Test fun promiseChangedAfterExtrasRestoreIsRejectedByFinalVerification() {
+        val world = World()
+        val promise = PromiseRecord("c2-review-fixture", PromiseKind.OWED_BY_OWNER,
+            "Fixture", "fixture@example.invalid", "I will send the notes.", null,
+            "fixture-thread", "fixture-message", "I will send the notes.", 1L, needsReview = true)
+        val extras = JSONObject().put("v", 1).put("promises", PromiseStore.encode(listOf(promise)))
+        val input = MemoryRestoreInput.parse(JSONObject().put("format", "eagle-memory").put("version", 1)
+            .put(BackupExtras.FIELD, extras).toString())
+        val baselineFile = f("p11-review-baseline.enc")
+        MemoryRestoreVerification.Baseline.write(baselineFile,
+            MemoryRestoreVerification.Baseline.capture(world.actual(), capturePromises = true))
+        BackupExtras.restore(world.extras, requireNotNull(input.extras))
+        assertEquals(listOf(promise), BackupExtras.Stores.of(root, world.settings).promises.load())
+        val reopened = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
+            emptyList(), null, BackupExtras.Stores.of(root, world.settings))
+        val baseline = requireNotNull(MemoryRestoreVerification.Baseline.read(baselineFile))
+        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(input, reopened, baseline).missing)
+        assertTrue(world.extras.promises.setStatus(promise.id, PromiseStatus.DISMISSED))
+        val result = MemoryRestoreVerification.verify(input, reopened, baseline)
+        assertTrue(result.missing.any { it.startsWith("promises") })
     }
 
     @Test fun verificationChecksContentAndKeepsLegitimateLocalRecords() {

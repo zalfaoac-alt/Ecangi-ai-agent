@@ -1,0 +1,48 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import java.security.MessageDigest
+import org.ecangi.agent.iaaa.promises.PromiseRecord
+import org.ecangi.agent.iaaa.promises.PromiseStore
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal object PromiseRestoreEvidence {
+    data class Check(val restored: Int, val preserved: Int, val missing: Int)
+
+    private fun digest(value: String) = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    private fun identity(row: PromiseRecord) = digest(PromiseStore.restoreIdentity(row))
+
+    private fun content(row: PromiseRecord): String {
+        val json = PromiseStore.encode(listOf(row)).getJSONObject(0)
+        return digest(JSONArray(json.keys().asSequence().sorted().map { key ->
+            JSONArray().put(key).put(json.get(key))
+        }.toList()).toString())
+    }
+
+    fun capture(rows: List<PromiseRecord>) = JSONObject().apply {
+        rows.forEach { row ->
+            put(row.id, JSONObject().put("identity", identity(row)).put("content", content(row)))
+        }
+    }
+
+    fun verify(incoming: List<PromiseRecord>, actual: List<PromiseRecord>, baseline: JSONObject?): Check {
+        if (incoming.isEmpty()) return Check(0, 0, 0)
+        if (baseline == null) return Check(0, 0, incoming.size)
+        val before = baseline.keys().asSequence().associateWith { baseline.getJSONObject(it) }
+        val aliases = before.entries.associate { it.value.getString("identity") to it.key }
+        val now = actual.associateBy { it.id }.mapValues { content(it.value) }
+        val missing = before.filter { (id, row) -> now[id] != row.getString("content") }.keys.toMutableSet()
+        var restored = 0
+        var preserved = 0
+        for (row in incoming) {
+            val local = row.id.takeIf(before::containsKey) ?: aliases[identity(row)]
+            if (local != null) {
+                if (local !in missing) preserved++
+            } else if (now[row.id] == content(row)) restored++
+            else missing += row.id
+        }
+        return Check(restored, preserved, missing.size)
+    }
+}
