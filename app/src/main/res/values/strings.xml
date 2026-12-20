@@ -44,7 +44,7 @@
     <string name="promises_scan_older">Scan older mail</string>
     <string name="promises_scan_scope">Each tap checks up to 20 sent and 20 received messages, including archived received mail.</string>
     <string name="promises_scan_done">This batch is complete. New promises: %1$d.</string>
-    <string name="promises_scan_partial">Partial scan. Some mail could not be checked. New promises: %1$d.</string>
+    <string name="promises_scan_partial">Partial scan. Some mail could not be checked or some results could not be confirmed. New entries: %1$d.</string>
     <string name="promises_scan_failed">Could not complete the Gmail scan.</string>
     <string name="promises_scan_stopped">Gmail scan stopped.</string>
     <string name="promises_module_unavailable">Required module unavailable. Check Modules in Eagle settings.</string>

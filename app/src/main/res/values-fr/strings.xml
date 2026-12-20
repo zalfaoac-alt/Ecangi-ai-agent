@@ -44,7 +44,7 @@
     <string name="promises_scan_older">Analyser les e-mails plus anciens</string>
     <string name="promises_scan_scope">Chaque analyse vérifie jusqu’à 20 messages envoyés et 20 messages reçus, y compris les messages archivés.</string>
     <string name="promises_scan_done">Analyse de ce lot terminée. Nouvelles promesses : %1$d.</string>
-    <string name="promises_scan_partial">Analyse partielle : certains messages n’ont pas pu être examinés. Nouvelles promesses : %1$d.</string>
+    <string name="promises_scan_partial">Analyse partielle : certains messages ou résultats restent à vérifier. Nouvelles entrées : %1$d.</string>
     <string name="promises_scan_failed">Impossible de terminer l’analyse de Gmail.</string>
     <string name="promises_scan_stopped">Analyse de Gmail arrêtée.</string>
     <string name="promises_module_unavailable">Module requis indisponible. Vérifiez les modules dans les réglages d’Eagle.</string>

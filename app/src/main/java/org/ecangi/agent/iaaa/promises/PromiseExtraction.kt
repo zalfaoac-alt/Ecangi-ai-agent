@@ -59,6 +59,9 @@ internal object PromiseExtraction {
         val data = JsonArray(authored.map { (message, body) -> promptData(message, body) })
         val rows = PromiseOfferedRows.parse(model("$INSTRUCTIONS\nMAIL DATA (JSON):\n$data"))
         val sources = authored.entries.filter { it.key.eligible }.associateBy { it.key.id }
+        val context = PromiseContextEvidence(authored.map { (message, body) ->
+            PromiseContextEvidence.Entry(message.id, message.sentAt, sentences(body).toList())
+        })
         var unknownSource = false
         val rejected = mutableSetOf<String>()
         val records = rows.mapNotNull { offer ->
@@ -67,14 +70,16 @@ internal object PromiseExtraction {
                 unknownSource = true
                 return@mapNotNull null
             }
-            validate(threadId, source.key, offer, now).also {
-                if (it == null) rejected += offer.sourceId
+            validate(threadId, source.key, offer, now)?.let(context::mark) ?: run {
+                rejected += offer.sourceId
+                null
             }
         }.groupBy(PromiseIdentity::sourceKey).values.map { alternatives ->
             alternatives.firstOrNull { it.due != null } ?: alternatives.first()
         }.distinctBy { it.id }
         val unredacted = sources.filterValues { !redaction.containsMatchIn(it.value) }.keys
-        val partial = unknownSource || rejected.isNotEmpty() || unredacted.size != sources.size
+        val partial = unknownSource || rejected.isNotEmpty() || unredacted.size != sources.size ||
+            records.any(PromiseRecord::needsReview)
         onReviewed(if (unknownSource) emptySet() else unredacted - rejected, partial)
         return records
     }
@@ -82,21 +87,21 @@ internal object PromiseExtraction {
     private fun validLength(value: String): Boolean = value.isNotBlank() && value.length <= EVIDENCE_LIMIT
 
     private fun admissibleQuote(evidence: String): Boolean {
-        val ending = evidence.trimEnd('"', '\'', '”', '»', ')', ']', '}')
-        val question = ending.endsWith('?') || ending.endsWith('؟')
+        val unsupported = PromiseContextEvidence.isMarkedQuestion(evidence) ||
+            PromiseContextEvidence.isIsolatedQuote(evidence)
         val protected = maskSecrets(evidence) != evidence || redaction.containsMatchIn(evidence)
         val hidden = evidence.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
-        return !question && !protected && !hidden
+        return !unsupported && !protected && !hidden
     }
 
-    private fun validate(threadId: String, source: Message, offer: PromiseOfferedRows.Offered, now: Long): PromiseRecord? {
+    private fun validate(
+        threadId: String, source: Message, offer: PromiseOfferedRows.Offered, now: Long,
+    ): PromiseRecord? {
         val evidence = normalized(offer.evidence)
-        if (!validLength(evidence) || !validLength(normalized(offer.description)) || !admissibleQuote(evidence)) return null
-        // Match a whole original sentence, not a convenient substring clipped out of a question or condition.
-        val sentences = authoredText(source.body).split("\n\n").asSequence().flatMap { block ->
-            sentenceBreak.splitToSequence(normalized(block))
-        }
-        if (sentences.none { it == evidence && maskSecrets(it) == it }) return null
+        val hasValidLengths = validLength(evidence) && validLength(normalized(offer.description))
+        // Match a whole original sentence, not a substring clipped out of a question or condition.
+        val wholeSentence = sentences(authoredText(source.body)).any { it == evidence && maskSecrets(it) == it }
+        if (!hasValidLengths || !admissibleQuote(evidence) || !wholeSentence) return null
         val deadlineIdentity = PromiseDueDate.identityDate(evidence, source.sentAt)
         return PromiseRecord(
             id = stableId(threadId, source, evidence, deadlineIdentity),
@@ -111,6 +116,10 @@ internal object PromiseExtraction {
             createdAt = now,
             evidenceDate = deadlineIdentity,
         )
+    }
+
+    private fun sentences(body: String): Sequence<String> = body.split("\n\n").asSequence().flatMap { block ->
+        sentenceBreak.splitToSequence(normalized(block))
     }
 
     private fun authoredText(body: String): String {

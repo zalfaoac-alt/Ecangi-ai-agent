@@ -53,9 +53,8 @@ internal class PromiseStore(dir: File) {
         val body = PromisePublication.read(file, disk::validateJson)
         if (body == null) disk.ensureNotDisplaced()
         val existing = body?.let { decode(JSONArray(it)) }.orEmpty()
-        val incoming = records.map { if (it.needsReview) it.copy(needsReview = false) else it }
-        val new = additions(existing, incoming)
-        val corroborated = incoming.mapTo(hashSetOf(), ::sourceKey)
+        val new = additions(existing, records)
+        val corroborated = records.filterNot(PromiseRecord::needsReview).mapTo(hashSetOf(), ::sourceKey)
         val updated = existing.map { row ->
             val source = sourceOf(row)
             val accountMatches = sourceAccount != null && row.sourceAccount == sourceAccount

@@ -263,6 +263,22 @@ class PromiseStoreTest {
         assertEquals(originalRows, store.load())
     }
 
+    @Test fun contextualUncertaintyPersistsWithoutReplacingOwnerDisposition() {
+        val first = sample().copy(sourceAccount = "a".repeat(64))
+        val uncertain = first.copy(needsReview = true)
+        val checked = setOf(ReviewedPromiseSource(first.sourceThreadId, first.sourceMessageId))
+        val store = PromiseStore(folder.root)
+        assertEquals(1, store.mergeScan(listOf(uncertain), first.sourceAccount, checked))
+        assertEquals(listOf(uncertain), PromiseStore(folder.root).load())
+        assertEquals(0, store.mergeScan(listOf(first), first.sourceAccount, checked))
+        assertEquals(listOf(first), store.load())
+        assertEquals(0, store.mergeScan(listOf(uncertain), first.sourceAccount, checked))
+        assertEquals(listOf(uncertain), store.load())
+        assertTrue(store.setStatus(first.id, PromiseStatus.DONE))
+        assertEquals(0, store.mergeScan(listOf(uncertain), first.sourceAccount, checked))
+        assertEquals(listOf(first.copy(status = PromiseStatus.DONE)), store.load())
+    }
+
     @Test fun legacyMissingReviewFlagAndRestorePreserveOwnerDecision() {
         val original = sample()
         val oldRow = PromiseStore.encode(listOf(original))

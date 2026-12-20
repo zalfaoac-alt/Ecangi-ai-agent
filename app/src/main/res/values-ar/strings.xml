@@ -44,7 +44,7 @@
     <string name="promises_scan_older">افحص البريد الأقدم</string>
     <string name="promises_scan_scope">يفحص كل ضغط حتى 20 رسالة مُرسلة و20 رسالة واردة، بما فيها الواردة المؤرشفة.</string>
     <string name="promises_scan_done">اكتمل فحص هذه الدفعة. الوعود الجديدة: %1$d.</string>
-    <string name="promises_scan_partial">المسح جزئي؛ تعذّر فحص بعض الرسائل. الوعود الجديدة: %1$d.</string>
+    <string name="promises_scan_partial">المسح جزئي؛ تعذّر فحص بعض الرسائل أو تأكيد بعض النتائج. العناصر الجديدة: %1$d.</string>
     <string name="promises_scan_failed">تعذّر إكمال فحص Gmail.</string>
     <string name="promises_scan_stopped">توقّف فحص Gmail.</string>
     <string name="promises_module_unavailable">الوحدة المطلوبة غير متاحة. راجع الوحدات في إعدادات إيجل.</string>
