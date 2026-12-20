@@ -62,3 +62,15 @@ test('lost response stays unknown after restart and is never retried', async t =
     assert.equal(calls, 1);
   } finally { next.close(); }
 });
+
+test('a stop while approval is pending prevents dispatch', async t => {
+  const stop = new AbortController();
+  let requests = 0;
+  const sender = createSender(options({
+    confirm: async () => { stop.abort(); return true; },
+    request: async () => { requests++; },
+  }));
+  t.after(() => sender.close());
+  assert.equal((await sender.send(draft, stop.signal)).status, 'stopped');
+  assert.equal(requests, 0);
+});

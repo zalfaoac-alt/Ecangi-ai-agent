@@ -1,0 +1,61 @@
+import { timingSafeEqual } from 'node:crypto';
+
+const maxBody = 24 * 1024;
+function authorized(header, token) {
+  if (!token || typeof header !== 'string') return false;
+  const got = Buffer.from(header);
+  const expected = Buffer.from('Bearer ' + token);
+  return got.length === expected.length && timingSafeEqual(got, expected);
+}
+
+export function ownerRoutes({ inbox, sender = null, readToken, sendToken }) {
+  for (const token of [readToken, sendToken]) {
+    if (token != null && !/^[\x21-\x7e]{32,200}$/.test(token)) throw new Error('Invalid owner token');
+  }
+  if (sendToken && (!sender || sendToken === readToken)) throw new Error('Send requires a separate grant');
+  return async (request, response, path) => {
+    const reading = path === '/eagle/whatsapp/search';
+    const sending = path === '/eagle/whatsapp/send';
+    if (!reading && !sending) return false;
+    const finish = (code, result) => {
+      if (response.destroyed) return;
+      response.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      response.end(JSON.stringify(result));
+    };
+    const abort = new AbortController();
+    response.on('close', () => abort.abort());
+    if (request.method !== 'POST' || !authorized(request.headers.authorization, reading ? readToken : sendToken)) {
+      request.resume();
+      finish(403, { status: 'denied' });
+      return true;
+    }
+    try {
+      const chunks = [];
+      let bytes = 0;
+      for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+        bytes += chunk.length;
+        if (bytes > maxBody) {
+          request.resume();
+          finish(413, { status: 'too_large' });
+          return true;
+        }
+        chunks.push(chunk);
+      }
+      const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (reading) {
+        if (!/^\d{5,20}$/.test(data.from ?? '') || typeof data.query !== 'string' || data.query.length > 200) {
+          finish(400, { status: 'invalid_search' });
+        } else {
+          const messages = inbox.search({ from: data.from, query: data.query, limit: 10 });
+          const anchor = inbox.search({ from: data.from, limit: 1 })[0]?.id ?? '';
+          finish(200, { status: 'ok', messages, anchor });
+        }
+      } else {
+        finish(200, await sender.send(data, abort.signal));
+      }
+    } catch (error) {
+      finish(error instanceof SyntaxError ? 400 : 503, { status: 'unavailable' });
+    }
+    return true;
+  };
+}

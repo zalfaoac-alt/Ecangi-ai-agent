@@ -32,7 +32,8 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
   }
 
   return {
-    async send(draft) {
+    async send(draft, signal) {
+      if (signal?.aborted) return { status: 'stopped' };
       const { id, recipient, text } = draft ?? {};
       if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{16,100}$/.test(id) ||
           typeof recipient !== 'string' || !validNumber.test(recipient) ||
@@ -45,6 +46,7 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
       if (existing) return existing;
       if (!inWindow(recipient)) return { status: 'template_required' };
       if (await confirm(Object.freeze({ id, recipient, text })) !== true) return { status: 'denied' };
+      if (signal?.aborted) return { status: 'stopped' };
       if (!inWindow(recipient)) return { status: 'template_required' };
       if (claim.run(draftTag, payload).changes !== 1) return prior(draftTag, payload);
       try {
@@ -52,7 +54,7 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
           method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
           body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual',
             to: recipient, type: 'text', text: { body: text, preview_url: false } }),
-          redirect: 'error', signal: AbortSignal.timeout(10_000),
+          redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(10_000), ...(signal ? [signal] : [])]),
         });
         if (!result.ok) return { status: 'outcome_unknown' };
         const messageId = (await result.json())?.messages?.[0]?.id;

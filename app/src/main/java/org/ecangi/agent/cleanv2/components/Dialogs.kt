@@ -74,7 +74,12 @@ internal fun oneLanguage(text: String, arabic: Boolean): String {
 
 /** Approve, Deny, or Deny and stop the whole request (the owner can stop at any moment). */
 @Composable
-fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolean) -> Unit, onStop: () -> Unit) {
+fun ToolApprovalDialog(
+    request: PendingToolApproval,
+    onDecision: (String, Boolean) -> Unit,
+    secure: Boolean = false,
+    onStop: () -> Unit
+) {
     val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     val connector = request.connector
     var account by remember(request.id) { mutableStateOf(connector?.accounts?.singleOrNull()?.first) }
@@ -83,6 +88,8 @@ fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolea
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
+        properties = androidx.compose.ui.window.DialogProperties(securePolicy = if (secure)
+            androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit),
         modifier = Modifier.testTag("eagle-amber-approval").border(2.dp, EaglePalette.Amber, RoundedCornerShape(27.dp)),
         shape = RoundedCornerShape(27.dp),
         containerColor = EaglePalette.Panel,

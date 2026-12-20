@@ -72,6 +72,7 @@ fun CleanChatScreen() {
     // A damaged data file found while loading is reported once, never hidden.
     var error by remember { mutableStateOf((StorageRecovery.takeNotes() + listOfNotNull(failedSend?.let { SendPlan.interruptedNotice(it.message.content) })).joinToString(" ")) }
     var showSettings by remember { mutableStateOf(false) }
+    var showWhatsApp by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var keyDraft by remember { mutableStateOf("") }
@@ -80,7 +81,10 @@ fun CleanChatScreen() {
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
-    val approvals = remember { SessionToolApproval({ org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) } }
+    val approvals = remember { SessionToolApproval({
+        org.ecangi.agent.iaaa.whatsapp.WhatsAppActions.preview(it)
+            ?: org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it)
+    }) { args -> forgetPreview(memory, args) } }
     val pending by approvals.pending.collectAsState()
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
@@ -176,7 +180,15 @@ fun CleanChatScreen() {
             DrawerEntry.BACKGROUND_TASKS -> tasksRequest++
             DrawerEntry.LONG_TASKS -> longTasksRequest++
             DrawerEntry.SETTINGS -> openSettings()
-        }; Unit }) { OutputFilesRow(context, export) { error = it }; PhotoWorkspacePanel(approvalDialogOpen = pending != null, entryTag = "eagle-photo-workspace-drawer") }
+        }; Unit }) {
+            OutputFilesRow(context, export) { error = it }
+            PhotoWorkspacePanel(approvalDialogOpen = pending != null, entryTag = "eagle-photo-workspace-drawer")
+            if (!busy && temporaryId != currentSessionId && pending == null) {
+                androidx.compose.material3.TextButton(onClick = { scope.launch { drawer.close() }; showWhatsApp = true }) {
+                    Text("واتساب للأعمال")
+                }
+            }
+        }
     }) {
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = { ChatTopBar(onOpenMenu = { scope.launch { drawer.open() } }, onNewChat = { if (!busy) openChat(UUID.randomUUID().toString(), emptyList()) }, busy = busy) },
@@ -225,8 +237,11 @@ fun CleanChatScreen() {
         },
         onDismiss = { showHistory = false }
     )
+    if (showWhatsApp) org.ecangi.agent.cleanv2.components.WhatsAppBusinessDialog(context, approvals, stopController, memory) {
+        showWhatsApp = false
+    }
     pending?.let { request -> key(request.id) {
-        ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },
+        ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) }, secure = showWhatsApp,
             onStop = { stopController.stopAll() })
     } }
     if (showMemory) MemoryDialog(memory, SourceLedger(context.filesDir), onDismiss = { showMemory = false })

@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { openInbox } from './inbox.mjs';
+import { ownerRoutes } from './owner-routes.mjs';
+import { createSender } from './sender.mjs';
 
 const maxBody = 256 * 1024;
 
@@ -30,12 +32,13 @@ function textMessages(payload, numberId) {
   return records;
 }
 
-export function createWebhook({ appSecret, verifyToken, numberId, inbox }) {
+export function createWebhook({ appSecret, verifyToken, numberId, inbox, owner = null }) {
   if (!appSecret || !verifyToken || !/^\d{5,30}$/.test(numberId ?? '') || !inbox) {
     throw new Error('Webhook requires explicit Meta configuration and an inbox');
   }
   return createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost');
+    if (owner && await owner(request, response, url.pathname)) return;
     const finish = (code, body = '') => {
       response.writeHead(code, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
       response.end(body);
@@ -94,5 +97,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!path || !/^[a-fA-F0-9]{64}$/.test(encoded ?? '')) throw new Error('Set the inbox file and 32-byte hex key');
   process.umask(0o077);
   const inbox = openInbox(path, Buffer.from(encoded, 'hex'));
-  createWebhook({ appSecret, verifyToken, numberId, inbox }).listen(Number(PORT), '127.0.0.1');
+  const { WHATSAPP_EAGLE_READ_TOKEN: readToken, WHATSAPP_EAGLE_SEND_TOKEN: sendToken,
+    WHATSAPP_GRAPH_TOKEN: token, WHATSAPP_GRAPH_VERSION: version, WHATSAPP_OUTBOX_FILE: outbox } = process.env;
+  if (sendToken && !outbox) throw new Error('Send requires a durable outbox path');
+  // The separate owner send grant is issued only to Eagle. Eagle releases each exact request after its local approval.
+  const sender = sendToken ? createSender({ file: outbox, key: Buffer.from(encoded, 'hex'),
+    token, numberId, version, inbox, confirm: async () => true }) : null;
+  const owner = ownerRoutes({ inbox, sender, readToken, sendToken });
+  createWebhook({ appSecret, verifyToken, numberId, inbox, owner }).listen(Number(PORT), '127.0.0.1');
 }
