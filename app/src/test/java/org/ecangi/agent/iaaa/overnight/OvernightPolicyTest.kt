@@ -9,20 +9,16 @@ import java.time.ZoneOffset
 
 class OvernightPolicyTest {
     private val beirut = ZoneId.of("Asia/Beirut")
+    private val opened = Instant.parse("2026-12-20T00:05:00Z")
 
     private fun at(text: String) = Instant.parse(text)
 
+    /** Defaults: inside the owner's switches on, no budget reached, no night open; [change] adjusts one case. */
     private fun decide(
         now: String,
         zone: ZoneId = ZoneOffset.UTC,
-        stopped: Boolean = false,
-        enabled: Boolean = true,
-        budget: Boolean = false,
-        started: String? = null,
-        steps: Int = 0,
-    ) = OvernightPolicy.decide(
-        OvernightPolicy.Conditions(at(now), zone, stopped, enabled, budget, started?.let { at(it) }, steps),
-    )
+        change: (OvernightPolicy.Conditions) -> OvernightPolicy.Conditions = { it },
+    ) = OvernightPolicy.decide(change(OvernightPolicy.Conditions(at(now), zone, false, true, false)))
 
     @Test fun beforeTheNightItWaitsForMidnightInThePhonesZone() {
         // 8:00 PM in Beirut on Monday: tonight starts at 12:00 AM Beirut = 22:00 UTC.
@@ -45,30 +41,32 @@ class OvernightPolicyTest {
     }
 
     @Test fun anOpenNightEndsAtItsClosingHour() {
-        assertEquals(Decision.Run, decide("2026-12-20T06:59:00Z", started = "2026-12-20T00:05:00Z"))
+        assertEquals(Decision.Run, decide("2026-12-20T06:59:00Z") { it.copy(nightStartedAt = opened) })
         assertEquals(Decision.End(OvernightPolicy.WINDOW_CLOSED),
-            decide("2026-12-20T07:00:00Z", started = "2026-12-20T00:05:00Z"))
+            decide("2026-12-20T07:00:00Z") { it.copy(nightStartedAt = opened) })
         assertEquals(Decision.End(OvernightPolicy.WINDOW_CLOSED),
-            decide("2026-12-21T03:00:00Z", started = "2026-12-20T00:05:00Z"))
+            decide("2026-12-21T03:00:00Z") { it.copy(nightStartedAt = opened) })
     }
 
     @Test fun stopAndSwitchingOffEndTheNightEvenBeforeItStarts() {
-        assertEquals(Decision.End(OvernightPolicy.STOPPED), decide("2026-12-20T12:00:00Z", stopped = true))
-        assertEquals(Decision.End(OvernightPolicy.MODULE_OFF), decide("2026-12-20T02:00:00Z", enabled = false))
+        assertEquals(Decision.End(OvernightPolicy.STOPPED), decide("2026-12-20T12:00:00Z") { it.copy(stopped = true) })
+        assertEquals(Decision.End(OvernightPolicy.MODULE_OFF),
+            decide("2026-12-20T02:00:00Z") { it.copy(moduleEnabled = false) })
     }
 
     @Test fun theBudgetIsCheckedWhenTheNightComesNotBefore() {
         assertEquals(Decision.Wait(at("2026-12-21T00:00:00Z"), OvernightPolicy.BEFORE_WINDOW),
-            decide("2026-12-20T12:00:00Z", budget = true))
-        assertEquals(Decision.End(OvernightPolicy.BUDGET), decide("2026-12-20T02:00:00Z", budget = true))
+            decide("2026-12-20T12:00:00Z") { it.copy(budgetReached = true) })
+        assertEquals(Decision.End(OvernightPolicy.BUDGET),
+            decide("2026-12-20T02:00:00Z") { it.copy(budgetReached = true) })
     }
 
     @Test fun aNightNeverRunsMoreThanTheStepLimit() {
-        val started = "2026-12-20T00:05:00Z"
         val limit = OvernightPolicy.MAX_STEPS_PER_NIGHT
-        assertEquals(Decision.Run, decide("2026-12-20T02:00:00Z", started = started, steps = limit - 1))
+        assertEquals(Decision.Run,
+            decide("2026-12-20T02:00:00Z") { it.copy(nightStartedAt = opened, stepsTonight = limit - 1) })
         assertEquals(Decision.End(OvernightPolicy.STEP_LIMIT),
-            decide("2026-12-20T02:00:00Z", started = started, steps = limit))
+            decide("2026-12-20T02:00:00Z") { it.copy(nightStartedAt = opened, stepsTonight = limit) })
     }
 
     @Test fun unfinishedWorkResumesAtTheNextNightNotAtOnce() {
