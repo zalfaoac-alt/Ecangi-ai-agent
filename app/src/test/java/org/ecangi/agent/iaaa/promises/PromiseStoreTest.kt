@@ -72,6 +72,19 @@ class PromiseStoreTest {
         assertEquals(0, store.merge(listOf(row.copy(id = "repeat", what = "Send the file"))))
     }
 
+    @Test fun completedOldDeadlineCannotSuppressNewDeadlineButSameSourceStillDedupes() {
+        val first = sample().copy(due = LocalDate.parse("2026-12-22"))
+        val second = first.copy(id = "fresh", sourceMessageId = "message_second", due = LocalDate.parse("2026-12-29"))
+        val store = PromiseStore(folder.root)
+        assertEquals(1, store.merge(listOf(first)))
+        assertTrue(store.setStatus(first.id, PromiseStatus.DONE))
+        assertEquals(1, store.merge(listOf(second)))
+        assertEquals(0, store.merge(listOf(second.copy(id = "legacy_id", due = null))))
+        assertEquals(listOf(first.copy(status = PromiseStatus.DONE), second), store.load())
+        store.restore(listOf(second.copy(id = "imported_id", due = null)))
+        assertEquals(listOf(first.copy(status = PromiseStatus.DONE), second), store.load())
+    }
+
     @Test fun conflictingIdentityUnderTheSameIdRejectsRestoreBeforeWritingAnyRows() {
         val row = sample().copy(sourceAccount = "a".repeat(64))
         val store = PromiseStore(folder.root)

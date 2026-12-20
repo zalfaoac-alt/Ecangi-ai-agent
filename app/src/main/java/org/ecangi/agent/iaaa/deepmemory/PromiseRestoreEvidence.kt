@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import java.security.MessageDigest
+import org.ecangi.agent.iaaa.promises.PromiseIdentity
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.json.JSONArray
@@ -14,6 +15,8 @@ internal object PromiseRestoreEvidence {
 
     private fun identity(row: PromiseRecord) = digest(PromiseStore.restoreIdentity(row))
 
+    private fun sourceIdentity(row: PromiseRecord) = digest(PromiseIdentity.restoreSourceIdentity(row))
+
     private fun content(row: PromiseRecord): String {
         val json = PromiseStore.encode(listOf(row)).getJSONObject(0)
         return digest(JSONArray(json.keys().asSequence().sorted().map { key ->
@@ -23,7 +26,7 @@ internal object PromiseRestoreEvidence {
 
     fun capture(rows: List<PromiseRecord>) = JSONObject().apply {
         rows.forEach { row ->
-            put(row.id, JSONObject().put("identity", identity(row)).put("content", content(row)))
+            put(row.id, JSONObject().put("identity", identity(row)).put("source", sourceIdentity(row)).put("content", content(row)))
         }
     }
 
@@ -32,12 +35,15 @@ internal object PromiseRestoreEvidence {
         if (baseline == null) return Check(0, 0, incoming.size)
         val before = baseline.keys().asSequence().associateWith { baseline.getJSONObject(it) }
         val aliases = before.entries.associate { it.value.getString("identity") to it.key }
+        val sources = before.entries.mapNotNull { (id, evidence) ->
+            (evidence.opt("source") as? String)?.let { it to id }
+        }.toMap()
         val now = actual.associateBy { it.id }.mapValues { content(it.value) }
         val missing = before.filter { (id, row) -> now[id] != row.getString("content") }.keys.toMutableSet()
         var restored = 0
         var preserved = 0
         for (row in incoming) {
-            val local = row.id.takeIf(before::containsKey) ?: aliases[identity(row)]
+            val local = row.id.takeIf(before::containsKey) ?: sources[sourceIdentity(row)] ?: aliases[identity(row)]
             if (local != null) {
                 if (local !in missing) preserved++
             } else if (now[row.id] == content(row)) restored++

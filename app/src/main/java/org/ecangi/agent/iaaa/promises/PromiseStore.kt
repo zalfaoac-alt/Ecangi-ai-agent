@@ -3,13 +3,13 @@ package org.ecangi.agent.iaaa.promises
 import org.ecangi.agent.iaaa.composio.GmailPrivacyMask
 import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.promises.PromiseIdentity.dedupeKey
+import org.ecangi.agent.iaaa.promises.PromiseIdentity.sourceKey
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.text.Normalizer
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.util.Locale
 
 /** Phone-local encrypted storage. Rescans may advise review; owner decisions are not overwritten. */
 internal class PromiseStore(dir: File) {
@@ -25,13 +25,15 @@ internal class PromiseStore(dir: File) {
     }
 
     private fun additions(existing: List<PromiseRecord>, records: List<PromiseRecord>): List<PromiseRecord> {
-        val identities = existing.associate { it.id to dedupeKey(it) }.toMutableMap()
+        val byId = existing.associateBy { it.id }.toMutableMap()
         val keys = existing.mapTo(hashSetOf(), ::dedupeKey)
+        val sources = existing.mapTo(hashSetOf(), ::sourceKey)
         return records.filter { row ->
-            val key = dedupeKey(row)
-            val previous = identities.putIfAbsent(row.id, key)
-            require(previous == null || previous == key) { "Conflicting promise identity" }
-            previous == null && keys.add(key)
+            val old = byId.putIfAbsent(row.id, row)
+            require(old == null || dedupeKey(old) == dedupeKey(row) || sourceKey(old) == sourceKey(row)) {
+                "Conflicting promise identity"
+            }
+            old == null && sourceKey(row) !in sources && keys.add(dedupeKey(row)) && sources.add(sourceKey(row))
         }
     }
 
@@ -52,12 +54,12 @@ internal class PromiseStore(dir: File) {
         val existing = body?.let { decode(JSONArray(it)) }.orEmpty()
         val incoming = records.map { if (it.needsReview) it.copy(needsReview = false) else it }
         val new = additions(existing, incoming)
-        val corroborated = incoming.mapTo(hashSetOf()) { sourceOf(it) to dedupeKey(it) }
+        val corroborated = incoming.mapTo(hashSetOf(), ::sourceKey)
         val updated = existing.map { row ->
             val source = sourceOf(row)
             if (sourceAccount == null || row.sourceAccount != sourceAccount ||
                 row.status != PromiseStatus.OPEN || source !in reviewed
-            ) row else row.copy(needsReview = (source to dedupeKey(row)) !in corroborated)
+            ) row else row.copy(needsReview = sourceKey(row) !in corroborated)
         }
         if (new.isNotEmpty() || updated != existing) {
             ensureWritable()
@@ -79,9 +81,10 @@ internal class PromiseStore(dir: File) {
         val byKey = saved.associateBy(::dedupeKey)
         val localIds = before.associateBy { it.id }
         val localKeys = before.associateBy(::dedupeKey)
+        val localSources = before.associateBy(::sourceKey)
         check(before.all { byId[it.id] == it }) { "A local promise changed during restore" }
         check(records.all { row ->
-            val local = localIds[row.id] ?: localKeys[dedupeKey(row)]
+            val local = localIds[row.id] ?: localSources[sourceKey(row)] ?: localKeys[dedupeKey(row)]
             if (local != null) byId[local.id] == local else byId[row.id] == row && byKey[dedupeKey(row)] == row
         }) { "Restored promises differ" }
     }
@@ -169,7 +172,6 @@ internal class PromiseStore(dir: File) {
     companion object {
         const val FILE_NAME = "promises.json"
         private val lock = Any()
-        private val spaces = Regex("[\\s\\p{Z}]+")
         private val fields = setOf(
             "id", "kind", "counterpartyName", "counterpartyAddress", "what", "due",
             "sourceThreadId", "sourceMessageId", "evidenceQuote", "createdAt", "status"
@@ -192,24 +194,7 @@ internal class PromiseStore(dir: File) {
                 value.substringAfter('@').split('.').all(domainLabel::matches)
         }
 
-        private data class DedupeKey(
-            val account: String?,
-            val thread: String,
-            val kind: PromiseKind,
-            val party: String,
-            val evidence: String
-        )
-
-        private fun dedupeKey(record: PromiseRecord): DedupeKey {
-            val party = record.counterpartyAddress.substringBeforeLast('@') + "@" +
-                record.counterpartyAddress.substringAfterLast('@').lowercase(Locale.ROOT)
-            val evidence = spaces.replace(Normalizer.normalize(record.evidenceQuote, Normalizer.Form.NFC), " ").trim()
-            return DedupeKey(record.sourceAccount, record.sourceThreadId, record.kind, party, evidence)
-        }
-
-        internal fun restoreIdentity(record: PromiseRecord): String = dedupeKey(record).let {
-            JSONArray(listOf(it.account, it.thread, it.kind.name, it.party, it.evidence)).toString()
-        }
+        internal fun restoreIdentity(record: PromiseRecord): String = PromiseIdentity.restoreIdentity(record)
 
         private fun validate(record: PromiseRecord) {
             require(PromiseReminderHistory.valid(record.reminderHistory)) { "Invalid promise reminder history" }
@@ -264,7 +249,8 @@ internal class PromiseStore(dir: File) {
 
         fun decode(rows: JSONArray): List<PromiseRecord> {
             val ids = hashSetOf<String>()
-            val keys = hashSetOf<DedupeKey>()
+            val keys = hashSetOf<PromiseIdentity.DeadlineKey>()
+            val sources = hashSetOf<PromiseIdentity.SourceKey>()
             return List(rows.length()) { index ->
                 val row = rows.getJSONObject(index)
                 require(row.keys().asSequence().filterNot { it in optionalFields }.toSet() == fields) {
@@ -292,7 +278,9 @@ internal class PromiseStore(dir: File) {
                     if (row.isNull(SOURCE_ACCOUNT)) null else string(SOURCE_ACCOUNT),
                     needsReview, PromiseReminderHistory.read(row))
                 validate(record)
-                require(ids.add(record.id) && keys.add(dedupeKey(record))) { "Duplicate promise record" }
+                require(ids.add(record.id) && keys.add(dedupeKey(record)) && sources.add(sourceKey(record))) {
+                    "Duplicate promise record"
+                }
                 record
             }
         }

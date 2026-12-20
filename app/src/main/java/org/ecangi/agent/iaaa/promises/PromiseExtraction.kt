@@ -89,6 +89,8 @@ internal object PromiseExtraction {
             validate(threadId, source.key, what, evidence, due, now).also {
                 if (it == null) rejected += sourceId
             }
+        }.groupBy(PromiseIdentity::sourceKey).values.map { alternatives ->
+            alternatives.firstOrNull { it.due != null } ?: alternatives.first()
         }.distinctBy { it.id }
         val unredacted = sources.filterValues { !redaction.containsMatchIn(it.value) }.keys
         val partial = unknownSource || rejected.isNotEmpty() || unredacted.size != sources.size
@@ -119,13 +121,14 @@ internal object PromiseExtraction {
             sentenceBreak.splitToSequence(normalized(block))
         }
         if (sentences.none { it == evidence && maskSecrets(it) == it }) return null
+        val verifiedDue = PromiseDueDate.verify(due, evidence, source.sentAt)
         return PromiseRecord(
-            id = stableId(threadId, source, evidence),
+            id = stableId(threadId, source, evidence, verifiedDue),
             kind = source.kind,
             counterpartyName = maskSecrets(source.counterpartyName),
             counterpartyAddress = maskSecrets(source.counterpartyAddress),
             what = evidence,
-            due = PromiseDueDate.verify(due, evidence, source.sentAt),
+            due = verifiedDue,
             sourceThreadId = threadId,
             sourceMessageId = source.id,
             evidenceQuote = evidence,
@@ -148,11 +151,12 @@ internal object PromiseExtraction {
 
     private fun normalized(text: String): String = text.replace(whitespace, " ").trim()
 
-    private fun stableId(threadId: String, source: Message, evidence: String): String {
+    private fun stableId(threadId: String, source: Message, evidence: String, due: java.time.LocalDate?): String {
         val address = source.counterpartyAddress.trim()
         val canonical = address.substringBeforeLast('@') + "@" + address.substringAfterLast('@').lowercase(Locale.ROOT)
         val nfcEvidence = Normalizer.normalize(evidence, Normalizer.Form.NFC)
-        val identity = listOf(threadId, source.kind.name, canonical, nfcEvidence).joinToString("\u0000")
+        val fields = listOf(threadId, source.kind.name, canonical, nfcEvidence) + listOfNotNull(due?.toString())
+        val identity = fields.joinToString("\u0000")
         return MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
     }

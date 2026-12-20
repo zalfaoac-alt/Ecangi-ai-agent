@@ -35,6 +35,18 @@ class PromiseRestoreEvidenceTest {
         assertEquals(1, PromiseRestoreEvidence.verify(listOf(imported), listOf(kept), baseline).missing)
     }
 
+    @Test fun sameSourcePreservesLocalDispositionButAnotherDeadlineMustExistAfterRestore() {
+        val local = row("local").copy(due = java.time.LocalDate.parse("2026-12-22"), status = PromiseStatus.DONE)
+        val same = local.copy(id = "different", due = null)
+        val second = local.copy(id = "second", sourceMessageId = "message-b",
+            due = java.time.LocalDate.parse("2026-12-29"))
+        val baseline = PromiseRestoreEvidence.capture(listOf(local))
+        assertEquals(PromiseRestoreEvidence.Check(0, 1, 1),
+            PromiseRestoreEvidence.verify(listOf(same, second), listOf(local), baseline))
+        assertEquals(PromiseRestoreEvidence.Check(1, 1, 0),
+            PromiseRestoreEvidence.verify(listOf(same, second), listOf(local, second), baseline))
+    }
+
     @Test fun oldBaselineCannotCertifyPromisesButNoPromisesRetainsLegacyBehavior() {
         assertEquals(1, PromiseRestoreEvidence.verify(listOf(row("incoming")), emptyList(), null).missing)
         assertEquals(PromiseRestoreEvidence.Check(0, 0, 0),
