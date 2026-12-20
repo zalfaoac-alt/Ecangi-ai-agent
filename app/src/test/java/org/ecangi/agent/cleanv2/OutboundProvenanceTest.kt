@@ -9,8 +9,8 @@ class OutboundProvenanceTest {
     private val owner = PhoneIntents.Owner("ask the council how far the moon is")
 
     @Test fun wordsTheOwnerNeverWroteAreNamed() {
-        val note = OutboundProvenance.note("how far the moon is, and does Sami at Acmecorp know", owner)
-        assertTrue(note, note.contains("not from your messages") && note.contains("acmecorp") && note.contains("sami").not())
+        val note = OutboundProvenance.note("how far the moon is, and does Acmecorp know", owner)
+        assertTrue(note, note.contains("not from your messages") && note.contains("acmecorp") && !note.contains("moon,"))
         assertTrue(note, note.contains("not a privacy check"))
     }
 

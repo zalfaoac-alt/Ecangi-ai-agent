@@ -19,7 +19,7 @@ class CouncilMembersTest {
                 seen = messages; tools = tools2; choice = toolChoice; return ModelTurn("answer")
             }
         }
-        assertEquals("answer", runBlocking { CouncilMember.deepSeek(provider).ask("why?") })
+        assertEquals("answer", runBlocking { CouncilMember.deepSeek(provider).ask("why?").text })
         assertEquals(2, seen!!.length()); assertEquals("why?", seen!!.getJSONObject(1).getString("content"))
         assertEquals(0, tools!!.length()); assertEquals("none", choice)
     }
