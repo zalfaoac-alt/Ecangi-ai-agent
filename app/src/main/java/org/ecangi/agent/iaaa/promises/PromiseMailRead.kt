@@ -61,9 +61,13 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
         class Single(val party: JSONObject) : MailboxHeader
     }
 
-    private fun structuredMailbox(headers: JSONArray?, name: String): MailboxHeader {
-        if (headers == null) return MailboxHeader.Missing
-        if (headers.length() > HEADER_LIMIT) return MailboxHeader.Ambiguous
+    private fun structuredMailbox(headers: JSONArray?, name: String): MailboxHeader = when {
+        headers == null -> MailboxHeader.Missing
+        headers.length() > HEADER_LIMIT -> MailboxHeader.Ambiguous
+        else -> matchingMailbox(headers, name)
+    }
+
+    private fun matchingMailbox(headers: JSONArray, name: String): MailboxHeader {
         val matching = (0 until headers.length()).asSequence().mapNotNull(headers::optJSONObject)
             .filter { it.optString("name").equals(name, ignoreCase = true) }.take(2).toList()
         return when (matching.size) {
