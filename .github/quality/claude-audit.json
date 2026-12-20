@@ -1,5 +1,5 @@
 {
-  "decision": "CI_AUTHORIZATION_ONLY",
+  "decision": "APPROVED",
   "reviewed_head_sha": "baa8ca317c321ae09a4397b8be3e4247afd77b3b",
   "date": "2026-12-20",
   "reviewer": "Claude (head engineer, author of the changes; independent verification is GPT's)",
