@@ -181,6 +181,7 @@ internal class PromiseStore(dir: File) {
         private const val SOURCE_ACCOUNT = "sourceAccount"
         private const val NEEDS_REVIEW = "needsReview"
         private const val EVIDENCE_DATE = "evidenceDate"
+        private const val MAX_CALENDAR_YEAR = 9999
         private val optionalFields = setOf(SOURCE_ACCOUNT, NEEDS_REVIEW, EVIDENCE_DATE, PromiseReminderHistory.FIELD)
         private val account = Regex("[a-f0-9]{64}")
         private val promiseId = Regex("[A-Za-z0-9_-]{1,128}")
@@ -209,7 +210,7 @@ internal class PromiseStore(dir: File) {
                 record.counterpartyName.none(Char::isISOControl) &&
                 record.what.isNotBlank() && record.what.length <= 200 &&
                 record.evidenceQuote.isNotBlank() && record.evidenceQuote.length <= 200 &&
-                record.createdAt >= 0 && record.due?.year?.let { it in 1..9999 } != false) {
+                record.createdAt >= 0 && record.due?.year?.let { it in 1..MAX_CALENDAR_YEAR } != false) {
                 "Invalid promise record"
             }
             val text = listOf(record.id, record.counterpartyName, record.counterpartyAddress, record.what,
@@ -220,7 +221,7 @@ internal class PromiseStore(dir: File) {
         }
 
         private fun anchoredDateValid(record: PromiseRecord, anchor: LocalDate): Boolean =
-            anchor.year in 1..9999 && (record.due == null || record.due == anchor)
+            anchor.year in 1..MAX_CALENDAR_YEAR && (record.due == null || record.due == anchor)
 
         private fun unredactedAndSafe(value: String): Boolean {
             val ascii = buildString(value.length) {

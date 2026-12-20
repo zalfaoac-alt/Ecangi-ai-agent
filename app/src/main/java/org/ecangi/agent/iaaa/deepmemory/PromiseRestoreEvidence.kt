@@ -26,7 +26,8 @@ internal object PromiseRestoreEvidence {
 
     fun capture(rows: List<PromiseRecord>) = JSONObject().apply {
         rows.forEach { row ->
-            put(row.id, JSONObject().put("identity", identity(row)).put("source", sourceIdentity(row)).put("content", content(row)))
+            put(row.id, JSONObject().put("identity", identity(row))
+                .put("source", sourceIdentity(row)).put("content", content(row)))
         }
     }
 
@@ -43,7 +44,8 @@ internal object PromiseRestoreEvidence {
         var restored = 0
         var preserved = 0
         for (row in incoming) {
-            val local = row.id.takeIf(before::containsKey) ?: sources[sourceIdentity(row)]?.id ?: aliases[identity(row)]?.id
+            val local = row.id.takeIf(before::containsKey) ?: sources[sourceIdentity(row)]?.id
+                ?: aliases[identity(row)]?.id
             if (local != null) {
                 if (local !in missing) preserved++
             } else if (now[row.id] == content(row)) restored++

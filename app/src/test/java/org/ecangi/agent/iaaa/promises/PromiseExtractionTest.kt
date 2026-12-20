@@ -22,8 +22,10 @@ class PromiseExtractionTest {
             "Fixture", "peer@example.test", text, sentAt = java.time.Instant.parse("2026-12-21T10:00:00Z"))
         val second = first.copy(id = "message_second", sentAt = java.time.Instant.parse("2026-12-28T10:00:00Z"))
         val output = """{"promises":[
-            {"sourceMessageId":"message_first","what":"Send the invoice","due":"2026-12-22","evidenceQuote":"$text"},
-            {"sourceMessageId":"message_second","what":"Send the invoice","due":"2026-12-29","evidenceQuote":"$text"}]}"""
+            {"sourceMessageId":"message_first","what":"Send the invoice",
+             "due":"2026-12-22","evidenceQuote":"$text"},
+            {"sourceMessageId":"message_second","what":"Send the invoice",
+             "due":"2026-12-29","evidenceQuote":"$text"}]}"""
         val records = PromiseExtraction.extract("thread_same", listOf(first, second), 1L) { output }
         assertEquals(listOf("2026-12-22", "2026-12-29"), records.map { it.due.toString() })
         assertEquals(2, records.map { it.id }.distinct().size)

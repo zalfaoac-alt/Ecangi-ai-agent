@@ -96,7 +96,7 @@ internal class PromisesReminder(private val context: Context) {
                 val activeRegistry = checkNotNull(registry)
                 val job = currentCoroutineContext()
                 val pin = ScheduleReceipt.PinnedReminder(request.deviceMinute.atZone(request.deviceZone)) { commit ->
-                    commitReservation(store, request, activeRegistry, admitted, { current ->
+                    commitReservation(store, request, activeRegistry, { current ->
                         job.ensureActive()
                         if (!mayDispatch(request, current, generation.get(), ScreenPolicy.stopped.get(),
                                 ModuleRegistry.activeOrNull() === activeRegistry, ZoneId.systemDefault())) {
@@ -121,10 +121,10 @@ internal class PromisesReminder(private val context: Context) {
 
         internal fun commitReservation(
             store: PromiseStore, request: Request, registry: ModuleRegistry,
-            generation: ModuleRegistry.OperationGeneration,
             checkpoint: (PromiseRecord?) -> Unit, commit: () -> JSONObject
         ): JSONObject = store.reminderTransaction {
-            guardedCommit(registry, generation, {
+            val admitted = checkNotNull(request.moduleGeneration)
+            guardedCommit(registry, admitted, {
                 checkpoint(store.load().singleOrNull { it.id == request.record.id })
             }) {
                 if (store.reserveReminder(request.record, request.beirutTime)) commit()
@@ -165,10 +165,12 @@ internal class PromisesReminder(private val context: Context) {
         fun outcome(request: Request, receipt: JSONObject): PromisesNotice {
             val actual = ScheduleReceipt.recordedReminder(receipt)
             val registration = receipt.optString("alarm_registration")
+            val expected = ScheduleReceipt.RecordedReminder(
+                request.deviceMinute.toString(), request.deviceZone.id,
+                request.deviceMinute.atZone(request.deviceZone).toInstant()
+            )
             if (!ScheduleReceipt.matches("remind_at", receipt, arguments(request)) ||
-                actual?.time != request.deviceMinute.toString() || actual.zone != request.deviceZone.id ||
-                actual.pinnedInstant != request.deviceMinute.atZone(request.deviceZone).toInstant() ||
-                registration !in setOf("exact", "inexact")) {
+                actual != expected || registration !in setOf("exact", "inexact")) {
                 return PromisesNotice(R.string.promises_reminder_unconfirmed)
             }
             val message = when {

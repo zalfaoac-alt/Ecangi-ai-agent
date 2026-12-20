@@ -178,8 +178,7 @@ internal object PromiseScanCollection {
     // An already identified automated history row would be filtered from extraction even with a body.
     // Its absence still makes the scan partial, and no selected or unidentified row can take this path.
     private fun verifiedAutomation(meta: JSONObject?): Boolean {
-        if (meta?.opt("automated") != true) return false
-        val author = meta.optJSONObject("from") ?: return false
+        val author = meta?.takeIf { it.opt("automated") == true }?.optJSONObject("from") ?: return false
         return (author.opt("address") as? String)?.isNotBlank() == true &&
             (author.opt("name") as? String)?.isNotBlank() == true
     }

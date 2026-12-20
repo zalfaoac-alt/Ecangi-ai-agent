@@ -11,11 +11,11 @@ internal object PromiseReminderRestoreVerification {
     private fun ids(incoming: BackupExtras.Parsed) = incoming.promises.asSequence()
         .flatMap { it.reminderHistory.values.asSequence() }.filter { it.isNotEmpty() }.toSet()
 
-    fun capture(incoming: BackupExtras.Parsed?, schedules: ScheduleStore): JSONObject = JSONObject().apply {
+    fun capture(incoming: BackupExtras.Parsed?, schedules: ScheduleStore): JSONObject {
         val linked = incoming?.let(::ids).orEmpty()
-        if (linked.isNotEmpty()) {
-            schedules.transferSnapshot().forEach { if (it.id in linked) put(it.id, it.awaitingActivation) }
-        }
+        if (linked.isEmpty()) return JSONObject()
+        val saved = schedules.transferSnapshot().filter { it.id in linked }
+        return JSONObject().apply { saved.forEach { put(it.id, it.awaitingActivation) } }
     }
 
     fun verify(

@@ -36,18 +36,20 @@ class PromisesReminderTest {
     @Test fun rejectedBeforeCommitCanRetryButUnknownOutcomeCannotDuplicate() = withScheduleFixture { registry, store ->
         val lease = checkNotNull(registry.operationGeneration(ScheduleModule.ID))
         val denied = runCatching {
-            PromisesReminder.commitReservation(store, request, registry, lease, {
+            PromisesReminder.commitReservation(store, request.copy(moduleGeneration = lease), registry, {
                 throw kotlinx.coroutines.CancellationException("expired before write")
             }) { error("must not dispatch") }
         }
         assertTrue(denied.exceptionOrNull() is kotlinx.coroutines.CancellationException)
         assertTrue(store.load().single().reminderHistory.isEmpty())
         assertTrue(runCatching {
-            PromisesReminder.commitReservation(store, request, registry, lease, {}) { error("outcome unknown") }
+            PromisesReminder.commitReservation(store, request.copy(moduleGeneration = lease), registry, {}) {
+                error("outcome unknown")
+            }
         }.isFailure)
         assertEquals("", store.load().single().reminderHistory[at.toString()])
         val current = request.copy(record = store.load().single())
-        val refused = PromisesReminder.commitReservation(store, current, registry, lease, {}) {
+        val refused = PromisesReminder.commitReservation(store, current.copy(moduleGeneration = lease), registry, {}) {
             error("must not duplicate")
         }
         assertEquals("REMINDER_ATTEMPT_EXISTS", refused.getJSONObject("error").getString("code"))
@@ -59,17 +61,22 @@ class PromisesReminderTest {
             assertTrue(registry.setEnabled(ScheduleModule.ID, false))
             assertTrue(registry.setEnabled(ScheduleModule.ID, true, confirmed = true))
             assertTrue(runCatching {
-                PromisesReminder.commitReservation(store, request, registry, old, {}) { error("stale dispatch") }
+                PromisesReminder.commitReservation(store, request.copy(moduleGeneration = old), registry, {}) {
+                    error("stale dispatch")
+                }
             }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
             assertTrue(store.load().single().reminderHistory.isEmpty())
             val current = checkNotNull(registry.operationGeneration(ScheduleModule.ID))
             registry.invalidateForStop()
             assertTrue(runCatching {
-                PromisesReminder.commitReservation(store, request, registry, current, {}) { error("stopped dispatch") }
+                PromisesReminder.commitReservation(store, request.copy(moduleGeneration = current), registry, {}) {
+                    error("stopped dispatch")
+                }
             }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
             assertTrue(store.load().single().reminderHistory.isEmpty())
             val fresh = checkNotNull(registry.operationGeneration(ScheduleModule.ID))
-            val result = PromisesReminder.commitReservation(store, request, registry, fresh, {}) {
+            val admitted = request.copy(moduleGeneration = fresh)
+            val result = PromisesReminder.commitReservation(store, admitted, registry, {}) {
                 JSONObject().put("registered", true)
             }
             assertTrue(result.getBoolean("registered"))
