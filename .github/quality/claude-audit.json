@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "b36c2daa1ea05f8429f30ad604fee350074f58c9",
+  "reviewed_head_sha": "6d16b68054a8369111e13039ce0b6cfc28419904",
   "date": "2026-12-20",
   "reviewer": "Claude (head engineer, author of the changes; independent verification is GPT's)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Authorizes CI on this exact head only; not an acceptance. Phase 10 Overnight (new overnight module, two tool classifications, one approval entry, module registration). The measurement floor is unchanged in this commit. Independent verification belongs to GPT."
+  "notes": "Authorizes CI on this exact head only; not an acceptance. Phase 10 Overnight with the StoreCatalog entry and the test-helper fix. The measurement floor is unchanged in this commit. Independent verification belongs to GPT."
 }
