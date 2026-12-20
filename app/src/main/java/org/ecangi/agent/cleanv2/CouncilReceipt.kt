@@ -47,3 +47,4 @@ internal object CouncilReceipt {
         return "• $name$flag:\n${m.optString("untrusted_answer")}"
     }
 }
+
