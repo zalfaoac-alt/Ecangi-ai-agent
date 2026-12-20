@@ -16,6 +16,7 @@ import org.ecangi.agent.iaaa.mcp.McpStore
 import org.ecangi.agent.iaaa.mcp.McpTransport
 import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -91,7 +92,7 @@ class ApprovalAfterToggleTest {
         val calls = listOf("what is two plus two?", "what is three plus three?").mapIndexed { i, q ->
             NativeToolCall("c$i", "council_ask", JSONObject().put("question", q).toString())
         }
-        val answer = async(Dispatchers.Default) {
+        val answer = async(Dispatchers.Default + PhoneIntents.Owner("ask the council twice")) {
             NativeToolOrchestrator(TwoCalls(calls), emptyList(), emptyMap(), approval,
                 moduleRegistry = registry).run("ask")
         }
