@@ -10,9 +10,13 @@ internal class McpRefusal(
     fun check(
         serverId: String, tool: String, arguments: JSONObject, mode: McpHub.Mode, contract: String
     ): McpHub.Outcome? {
-        val server = store.find(serverId) ?: return McpHub.Outcome(false, "UNKNOWN_SERVER")
-        val record = server.tools.firstOrNull { it.name == tool } ?: return McpHub.Outcome(false, "UNKNOWN_TOOL")
-        return toolState(server, record, mode, contract, arguments) ?: argumentsState(record, arguments)
+        val server = store.find(serverId)
+        val record = server?.tools?.firstOrNull { it.name == tool }
+        return when {
+            server == null -> McpHub.Outcome(false, "UNKNOWN_SERVER")
+            record == null -> McpHub.Outcome(false, "UNKNOWN_TOOL")
+            else -> toolState(server, record, mode, contract, arguments) ?: argumentsState(record, arguments)
+        }
     }
 
     private fun toolState(

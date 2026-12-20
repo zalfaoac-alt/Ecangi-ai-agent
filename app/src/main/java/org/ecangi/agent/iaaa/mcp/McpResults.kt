@@ -25,7 +25,8 @@ internal object McpResults {
 
     /** The result of a call that was sent, or refused before sending. */
     fun render(outcome: McpHub.Outcome, a: JSONObject): String {
-        if (!outcome.ok && outcome.code != "TOOL_ERROR") return named(denied(outcome.code, nativeStatus(outcome.code)), a)
+        val refused = !outcome.ok && outcome.code != "TOOL_ERROR"
+        if (refused) return named(denied(outcome.code, nativeStatus(outcome.code)), a)
         val cut = McpTextCut.cut(outcome.text)
         return named(JSONObject().put("success", outcome.ok).put("native_status", nativeStatus(outcome.code))
             .put("untrusted_server_text", cut.text).put("truncated", outcome.truncated || cut.truncated)

@@ -118,7 +118,8 @@ internal class McpHub(
                     !probeAllowed(server, record, tool.contractHash, arguments) -> Verdict.KEEP
                     else -> {
                         val reply = try { ledger.send(server.id, f.tool, arguments, client) } catch (e: McpFailure) {
-                            if (e.code in McpLedger.NOT_SENT) return@associate f.tool to Verdict.KEEP else null   // no test ran
+                            // no test ran when the request never left
+                            if (e.code in McpLedger.NOT_SENT) return@associate f.tool to Verdict.KEEP else null
                         } catch (_: Exception) { null }
                         val ok = reply != null && !reply.isError && !reply.truncated && !reply.unsupported &&
                             f.expect.length >= MIN_EXPECT && f.accepts(reply.text)

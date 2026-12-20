@@ -45,4 +45,13 @@ class McpRankerTest {
     @Test fun noCandidatesMeansNoWinner() {
         assertEquals(null to null, McpRanker.winnerAndFallback(emptyList()))
     }
+
+    @Test fun anUnrelatedToolIsNeverOfferedAsAFallback() {
+        val other = McpRanker.Candidate(server("b"), ToolRecord("weather", "d", "h", "d", true, null, FixtureResult.PASS, now, "h"),
+            McpColor.GREEN, 100)
+        val ranked = McpRanker.rank(listOf(cand("a"), other), now)
+        val (winner, fallback) = McpRanker.winnerAndFallback(ranked)
+        assertEquals("a", winner!!.candidate.server.id)
+        assertNull("a different kind of tool is not a replacement", fallback)
+    }
 }

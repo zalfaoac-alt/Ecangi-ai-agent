@@ -25,12 +25,13 @@ class McpModuleTest {
     private fun ctr(id: String, tool: String) = store.find(id)!!.tools.first { it.name == tool }.contractHash
 
     /** The owner's own message names the address, as it does when he types it in the chat. */
-    private fun asOwner(text: String, block: () -> Unit) = runBlocking {
-        kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(text)) { block() }
-    }
+    private fun runAsOwner(text: String, tool: String, args: JSONObject): JSONObject = JSONObject(
+        runBlocking(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(text)) {
+            module.tools.single { it.definition.name == tool }.execute(args)
+        })
 
     private fun serverId(): String {
-        asOwner("add this server $url") { run("mcp_add_server", JSONObject().put("name", "Docs").put("url", url)) }
+        runAsOwner("add this server $url", "mcp_add_server", JSONObject().put("name", "Docs").put("url", url))
         return store.all().single().id
     }
 

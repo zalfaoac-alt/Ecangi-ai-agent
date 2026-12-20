@@ -31,6 +31,8 @@ internal object CouncilReceipt {
             ?: return refused(json.optString("error_code", "REFUSED"))
         val lines = mutableListOf("Council of models / مجلس النماذج")
         for (i in 0 until members.length()) lines += member(members.getJSONObject(i))
+        lines += "Attempts and cost: not reported by the providers / المحاولات والتكلفة غير معلنة / " +
+            "tentatives et coût non communiqués"
         lines += "Comparison: ${json.optString("verdict")} (words in common ${json.optInt("shared_words_percent")}%)"
         val only = json.optJSONObject("numbers_only_in")
         only?.keys()?.forEach { lines += "Numbers only in $it: ${only.optJSONArray(it)}" }
@@ -45,7 +47,7 @@ internal object CouncilReceipt {
     private fun member(m: JSONObject): String {
         val name = m.optString("name")
         val shown = m.optString("untrusted_answer").length
-        if (!m.has("untrusted_answer")) return "• $name: failed (${m.optString("error_code")}) / فشل"
+        if (!m.has("untrusted_answer")) return "• $name: failed (${m.optString("error_code")}) / فشل / échec"
         val cut = buildList {
             if (m.optBoolean("truncated")) add("cut to $shown of ${m.optInt("full_length")} chars")
             if (m.optBoolean("provider_cut")) add("the model itself stopped at its output limit")

@@ -97,7 +97,8 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
         return true
     }
 
-    private fun refusal(code: String) = JSONObject().put("success", false).put("error_code", code).toString()
+    private fun refusal(code: String) = JSONObject().put("success", false).put("error_code", code)
+        .apply { if (code == "TOO_MANY_CALLS") put("limit_scope", "counted since the app started") }.toString()
 
     private fun render(answers: List<CouncilAnswer>, report: CouncilCompare.Report) = JSONObject()
         .put("success", report.verdict != CouncilCompare.Verdict.NO_ANSWER)
@@ -111,7 +112,9 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
 
     private fun member(a: CouncilAnswer) = JSONObject().put("name", a.member)
         .put("model", "not reported by the provider")
-        .put("asks_by_council", 1)   // a provider may try fallback models inside one ask; that is not counted
+        .put("asks_by_council", 1)
+        // The shared retry and fallback logic may send more than one request per ask; the providers do not report it.
+        .put("provider_attempts", "not_reported").put("cost", "unknown")
         .apply {
             if (a.ok) {
                 put("untrusted_answer", a.text).put("truncated", a.truncated)

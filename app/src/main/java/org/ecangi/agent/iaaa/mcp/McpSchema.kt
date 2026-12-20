@@ -46,7 +46,7 @@ internal object McpSchema {
 
     private fun check(schema: JSONObject, value: Any?, path: String): String? =
         typeViolation(schema, value, path) ?: choiceViolation(schema, value, path)
-            ?: stringViolation(schema, value, path) ?: numberViolation(schema, value, path)
+            ?: scalarViolation(schema, value, path)
             ?: when (value) {
                 is JSONObject -> checkObject(schema, value, path)
                 is JSONArray -> checkArray(schema, value, path)
@@ -75,20 +75,14 @@ internal object McpSchema {
         return when { !inEnum -> "$path:enum"; !constOk -> "$path:const"; else -> null }
     }
 
-    private fun stringViolation(schema: JSONObject, value: Any?, path: String): String? {
-        val text = value as? String ?: return null
+    private fun scalarViolation(schema: JSONObject, value: Any?, path: String): String? {
+        val length = (value as? String)?.length
+        val n = (value as? Number)?.toDouble()
         return when {
-            schema.has("maxLength") && text.length > schema.optInt("maxLength") -> "$path:maxLength"
-            schema.has("minLength") && text.length < schema.optInt("minLength") -> "$path:minLength"
-            else -> null
-        }
-    }
-
-    private fun numberViolation(schema: JSONObject, value: Any?, path: String): String? {
-        val n = (value as? Number)?.toDouble() ?: return null
-        return when {
-            schema.has("maximum") && n > schema.optDouble("maximum") -> "$path:maximum"
-            schema.has("minimum") && n < schema.optDouble("minimum") -> "$path:minimum"
+            length != null && schema.has("maxLength") && length > schema.optInt("maxLength") -> "$path:maxLength"
+            length != null && schema.has("minLength") && length < schema.optInt("minLength") -> "$path:minLength"
+            n != null && schema.has("maximum") && n > schema.optDouble("maximum") -> "$path:maximum"
+            n != null && schema.has("minimum") && n < schema.optDouble("minimum") -> "$path:minimum"
             else -> null
         }
     }

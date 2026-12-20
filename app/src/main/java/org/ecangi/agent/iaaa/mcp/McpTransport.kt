@@ -77,7 +77,7 @@ internal class McpTransport(
     }
 
     /**
-     * A server-sent stream may stay open after the answer: read event by event and stop at the first complete event that
+     * A server-sent stream may stay open after the answer: read event by event and stop at the first complete one that
      * answers [id], so a server that keeps the connection alive cannot hold the call until the deadline.
      */
     private fun readUntilReply(source: okio.BufferedSource, id: Long): String {

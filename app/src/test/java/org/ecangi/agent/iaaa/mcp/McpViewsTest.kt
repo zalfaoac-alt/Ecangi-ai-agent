@@ -14,7 +14,8 @@ class McpViewsTest {
     private fun server(tools: List<ToolRecord>) = McpServer("s", "Docs", "https://a.example.com/m", McpSource.OWNER,
         McpCost.FREE, false, emptyList(), tools, 1L, null)
 
-    private fun tool(n: Int) = ToolRecord("tool_$n", "d".repeat(50), "h$n", "d", null, null, FixtureResult.NONE, 0, null)
+    private fun tool(n: Int) =
+        ToolRecord("tool_$n", "d".repeat(50), "h$n", "d", null, null, FixtureResult.NONE, 0, null)
 
     @Test fun aLongListIsPagedAndEveryPageFitsTheLimit() {
         val s = server((1..200).map { tool(it) }); var offset = 0; var seen = 0
@@ -34,7 +35,8 @@ class McpViewsTest {
 
     @Test fun theSummaryCountsColoursAndNothingQualifiesWhenThereAreNoTools() {
         val sum = views.summary(server(listOf(tool(1))))
-        assertEquals(1, sum.getInt("tools")); assertEquals(1, sum.getInt("yellow")); assertEquals(0, sum.getInt("green"))
+        assertEquals(1, sum.getInt("tools")); assertEquals(1, sum.getInt("yellow"))
+        assertEquals(0, sum.getInt("green"))
         assertTrue(views.best(listOf(server(emptyList()))).isNull("winner"))
     }
 }

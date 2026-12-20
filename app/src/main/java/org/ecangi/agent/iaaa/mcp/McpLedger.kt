@@ -17,7 +17,8 @@ internal class McpLedger(private val store: McpStore, private val clock: () -> L
 
     private fun parse(entry: String): Unresolved? {
         val parts = entry.split(':', limit = PARTS)
-        return if (parts.size < 2) null else Unresolved(parts[0], parts[1].toLongOrNull() ?: 0, parts.getOrElse(2) { "" })
+        return if (parts.size < 2) null
+        else Unresolved(parts[0], parts[1].toLongOrNull() ?: 0, parts.getOrElse(2) { "" })
     }
 
     /** One exact item (or all, when [key] is null) may be repeated again; false when the server is unknown. */

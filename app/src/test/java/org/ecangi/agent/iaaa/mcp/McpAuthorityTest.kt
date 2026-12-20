@@ -49,10 +49,15 @@ class McpAuthorityTest {
     @Test fun theOwnersScreenPathIsRefusedToo() {
         McpAuthority.current = { null }
         val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("lookup", true)))
-        val hub = McpHub(McpStore(File(dir, "a.json")), { McpClient(it.id, it.url, McpTransport(fake.client())) })
-        val added = hub.add("Docs", url, McpSource.OWNER, McpCost.FREE)
-        assertTrue("the add saves nothing it could not check or says so", fake.methods.isEmpty())
-        assertFalse(added.ok && added.code == "OK" && fake.methods.isNotEmpty())
+        val store = McpStore(File(dir, "a.json"))
+        val hub = McpHub(store, { McpClient(it.id, it.url, McpTransport(fake.client())) })
+        val id = hub.add("Docs", url, McpSource.OWNER, McpCost.FREE).text
+        val refreshed = hub.refresh(id)
+        assertFalse(refreshed.ok); assertEquals("STOPPED", refreshed.code)
+        assertTrue("zero requests reached the wire", fake.methods.isEmpty())
+        McpAuthority.current = { 1L }
+        assertTrue("the same screen action works again after resuming", hub.refresh(id).ok)
+        assertTrue(fake.methods.contains("tools/list"))
     }
 
     @Test fun resumingAllowsTheSameOperationAgain() {

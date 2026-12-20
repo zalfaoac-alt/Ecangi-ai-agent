@@ -21,11 +21,21 @@ internal object McpRanker {
         .sortedWith(compareByDescending<Ranked> { it.score }.thenBy { it.candidate.latencyMs }
             .thenBy { it.candidate.server.id + "/" + it.candidate.tool.name })
 
-    /** The best tool and a fallback from a DIFFERENT server, so one outage cannot take out both. */
+    /**
+     * The best tool and a fallback from a DIFFERENT server, so one outage cannot take out both. A fallback must offer
+     * the same tool name with the same input fields: a trust score says nothing about what a tool is for, so an
+     * unrelated tool is never offered as a replacement.
+     */
     fun winnerAndFallback(ranked: List<Ranked>): Pair<Ranked?, Ranked?> {
         val winner = ranked.firstOrNull() ?: return null to null
-        return winner to ranked.firstOrNull { it.candidate.server.id != winner.candidate.server.id }
+        val same = ranked.firstOrNull {
+            it.candidate.server.id != winner.candidate.server.id && sameKind(it.candidate.tool, winner.candidate.tool)
+        }
+        return winner to same
     }
+
+    private fun sameKind(a: ToolRecord, b: ToolRecord) =
+        a.name.equals(b.name, ignoreCase = true) && a.inputNames == b.inputNames
 
     private const val DAY = 86_400_000L
 }

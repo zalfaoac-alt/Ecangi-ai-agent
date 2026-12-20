@@ -53,8 +53,10 @@ internal class McpViews(private val hub: McpHub) {
         fun row(r: McpRanker.Ranked?) = r?.let {
             JSONObject().put("server", it.candidate.server.id).put("tool", it.candidate.tool.name)
                 .put("color", it.candidate.color.name).put("score", it.score)
+                .put("latency_ms", it.candidate.latencyMs.takeIf { ms -> ms != Long.MAX_VALUE } ?: "unknown")
         } ?: JSONObject.NULL
-        return JSONObject().put("winner", row(winner)).put("fallback", row(fallback))
+        return JSONObject().put("basis", "trust_only_not_task_fit").put("winner", row(winner))
+            .put("fallback", row(fallback))
             .put("ranked", JSONArray().apply { ranked.take(RANKED_SHOWN).forEach { put(row(it)) } })
     }
 

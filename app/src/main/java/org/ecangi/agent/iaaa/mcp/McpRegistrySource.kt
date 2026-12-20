@@ -12,12 +12,17 @@ internal class McpRegistrySource(
 ) {
     data class Candidate(val name: String, val description: String, val url: String, val version: String)
 
-    /** Candidates for [query]: active, latest version, with a remote streamable-http https endpoint. */
-    fun search(query: String, limit: Int = 20): List<Candidate> {
+    /** One page of leads; [more] is true when the registry says further pages exist that were not read. */
+    class Page(val candidates: List<Candidate>, val more: Boolean)
+
+    /**
+     * Candidates for [query]: active, latest version, with a remote streamable-http https endpoint. Only the first page
+     * is read, and the result says so. An answer that is not a registry page at all is a failure, never "no results".
+     */
+    fun search(query: String, limit: Int = 20): Page {
         val text = query.trim().take(80)
-        if (text.length < 2) return emptyList()
         val url = "$BASE?limit=${limit.coerceIn(1, 50)}&version=latest&search=" + URLEncoder.encode(text, "UTF-8")
-        return parse(get(url))
+        return if (text.length < 2) Page(emptyList(), false) else page(get(url)) ?: throw McpFailure("MALFORMED")
     }
 
     companion object {
@@ -25,8 +30,17 @@ internal class McpRegistrySource(
         private const val OFFICIAL = "io.modelcontextprotocol.registry/official"
         private const val MAX_BYTES = 1_000_000
 
-        fun parse(json: String): List<Candidate> {
-            val rows = runCatching { JSONObject(json).optJSONArray("servers") }.getOrNull() ?: return emptyList()
+        fun parse(json: String): List<Candidate> = page(json)?.candidates.orEmpty()
+
+        /** null = not a registry page (malformed), which is different from a page with no usable servers. */
+        fun page(json: String): Page? {
+            val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
+            val rows = root.optJSONArray("servers") ?: return null
+            val more = root.optJSONObject("metadata")?.optString("nextCursor").orEmpty().isNotEmpty()
+            return Page(candidates(rows), more)
+        }
+
+        private fun candidates(rows: org.json.JSONArray): List<Candidate> {
             val seen = mutableSetOf<String>()
             return (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.mapNotNull { row ->
                 val meta = row.optJSONObject("_meta")?.optJSONObject(OFFICIAL)

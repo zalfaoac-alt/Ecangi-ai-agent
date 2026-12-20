@@ -70,10 +70,12 @@ internal class McpModule(
         tool("mcp_discover", "Search the official MCP registry for remote servers. Results are leads only and are not added.",
             obj("query")) { a ->
             val query = org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(a.optString("query")).trim().take(QUERY_CHARS)
-            val found = registry.search(query)
+            val page = registry.search(query)
+            val found = page.candidates
             found.forEach { c ->
                 runCatching { McpTransport.canonicalUrl(c.url) }.getOrNull()?.let { discovered += it } }
-            JSONObject().put("candidates", JSONArray().apply { found.forEach { c ->
+            JSONObject().put("complete", !page.more).put("pages_read", 1)
+                .put("candidates", JSONArray().apply { found.forEach { c ->
                 put(JSONObject().put("name", c.name).put("untrusted_description", c.description).put("url", c.url)) } }).toString()
         },
         tool("mcp_add_server", "Add one remote MCP server by https URL. The owner approves. It starts YELLOW: nothing runs unasked.",

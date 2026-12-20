@@ -35,4 +35,16 @@ class McpRegistrySourceTest {
         assertEquals(1, source.search("docs & more").size)
         assertTrue(asked, asked.startsWith(McpRegistrySource.BASE) && asked.contains("search=docs+%26+more"))
     }
+
+    @Test fun aMalformedAnswerIsAFailureNotAnEmptyResult() {
+        val source = McpRegistrySource({ "<html>" })
+        try { source.search("docs"); org.junit.Assert.fail("expected MALFORMED") }
+        catch (e: McpFailure) { assertEquals("MALFORMED", e.code) }
+        assertTrue(McpRegistrySource.page("{\"servers\":[]}")!!.candidates.isEmpty())
+    }
+
+    @Test fun furtherPagesAreReportedNotSilentlyDropped() {
+        val more = McpRegistrySource.page("{\"servers\":[],\"metadata\":{\"nextCursor\":\"abc\"}}")!!
+        assertTrue(more.more); assertFalse(McpRegistrySource.page("{\"servers\":[]}")!!.more)
+    }
 }

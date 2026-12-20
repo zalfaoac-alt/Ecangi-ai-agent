@@ -18,7 +18,8 @@ class McpResultsTest {
     @Test fun aRepliedCallIsSentAndEffectUnverifiedWithTheServerTextAsData() {
         val j = JSONObject(McpResults.render(McpHub.Outcome(true, "OK", "done"), a))
         assertEquals("SENT_REPLY_RECEIVED_EFFECT_UNVERIFIED", j.getString("native_status"))
-        assertEquals("done", j.getString("untrusted_server_text")); assertFalse(j.getBoolean("effect_verified_by_eagle"))
+        assertEquals("done", j.getString("untrusted_server_text"))
+        assertFalse(j.getBoolean("effect_verified_by_eagle"))
     }
 
     @Test fun aToolErrorIsReportedAsTheServersErrorAndAnUnknownOutcomeAsUnknown() {
