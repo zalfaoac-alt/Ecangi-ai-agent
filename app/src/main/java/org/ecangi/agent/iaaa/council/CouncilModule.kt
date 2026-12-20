@@ -116,7 +116,9 @@ internal class CouncilModule(
     }
 
     private fun refusal(code: String) = JSONObject().put("success", false).put("error_code", code)
-        .apply { if (code == "TOO_MANY_CALLS") put("limit_scope", "counted over the last hour, kept across restarts") }.toString()
+        .apply {
+            if (code == "TOO_MANY_CALLS") put("limit_scope", "counted over the last hour, kept across restarts")
+        }.toString()
 
     private fun render(answers: List<CouncilAnswer>, report: CouncilCompare.Report) = JSONObject()
         .put("success", report.verdict != CouncilCompare.Verdict.NO_ANSWER)
