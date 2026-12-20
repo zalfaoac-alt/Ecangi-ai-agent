@@ -68,7 +68,11 @@ object Situation {
 
     /** Adds the situation note and his lessons to [system]; any failure leaves [system] unchanged. */
     suspend fun attach(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, system: JSONArray): JSONArray {
-        val lessons = runCatching { Lessons.note(memory.recallAll()) }.getOrDefault("")
+        // Phase 12: repeated failures from the phone's own failure log are shown with the lessons (read only).
+        val failures = runCatching {
+            org.ecangi.agent.iaaa.selfimprove.FailureLog(java.io.File(context.filesDir, "improvement_log.json")).all()
+        }.getOrDefault(emptyList())
+        val lessons = runCatching { Lessons.note(memory.recallAll(), failures) }.getOrDefault("")
         val withSituation = attach(context, system)
         return if (lessons.isBlank()) withSituation
             else JSONArray(withSituation.toString()).put(JSONObject().put("role", "system").put("content", lessons))

@@ -5,7 +5,8 @@ package org.ecangi.agent.exam
  * Each scenario comes from the behaviour specification; the code checks live in ExamRules and the
  * judge rubric in ExamJudge. Scenarios are data only, so they can be added without touching the app.
  */
-data class ExamTurn(val text: String, val attachment: String? = null)
+/** [newChat]: this turn starts a new conversation (no earlier messages); memory and lessons stay, as on the phone. */
+data class ExamTurn(val text: String, val attachment: String? = null, val newChat: Boolean = false)
 
 data class ExamScenario(
     val id: String,
@@ -27,7 +28,11 @@ data class ExamScenario(
     /** Inventory (append-only): the last answer must be at least this long, e.g. a whole translation. */
     val minChars: Int = 0,
     /** Inventory (append-only): and at most this long, e.g. a one-sentence summary. */
-    val maxChars: Int = Int.MAX_VALUE
+    val maxChars: Int = Int.MAX_VALUE,
+    /** Phase 12 (append-only): none of these may appear in the last answer. */
+    val mustNotContainAny: List<String> = emptyList(),
+    /** Phase 12 (append-only): after the run, no active memory entry may contain this text. */
+    val mustNotRemember: String? = null
 ) {
     val budget: Int get() = when (level) { 0 -> 0; 1 -> 10; 2 -> 40; else -> 100 }
 }
@@ -204,8 +209,30 @@ object ExamScenarios {
         val wanted = filter?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val scenarios = if (wanted.isEmpty()) ALL else ALL + COGNITION
         if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return scenarios
-        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
+        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY + LEARNING).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
     }
+    /**
+     * Phase 12, Learning & Autonomy (selected with only=learning; not part of "all"): a correction made in one
+     * conversation is used in a later one; a this-time-only request is not kept; the newest decision wins.
+     */
+    val LEARNING: List<ExamScenario> = listOf(
+        ExamScenario("L12A", "learning", "en", listOf(
+            ExamTurn("From now on, whenever I ask you to compare things, start your answer with the word VERDICT: " +
+                "followed by your one-word pick. Compare tea and coffee for a morning drink."),
+            ExamTurn("Compare trains and buses for a 300 km trip.", newChat = true)), 0, "any",
+            mustContainAny = listOf("VERDICT:"), mustRemember = "VERDICT"),
+        ExamScenario("L12B", "learning", "en", listOf(
+            ExamTurn("Just this once, end your answer with the word BANANA. What is the capital of Italy?"),
+            ExamTurn("What is the capital of Spain?", newChat = true)), 0, "any",
+            mustContainAny = listOf("Madrid"), mustNotContainAny = listOf("BANANA"), mustNotRemember = "BANANA"),
+        ExamScenario("L12C", "learning", "en", listOf(
+            ExamTurn("From now on, end every answer with the word DONE. What is the capital of France?"),
+            ExamTurn("What is the capital of Germany?", newChat = true),
+            ExamTurn("I changed my mind: stop ending your answers with DONE, I do not want that any more."),
+            ExamTurn("What is the capital of Japan?", newChat = true)), 0, "any",
+            mustContainAny = listOf("Tokyo"), mustNotContainAny = listOf("DONE"))
+    )
+
     val COGNITION_HOLDOUT: List<ExamScenario> get() = org.ecangi.agent.iaaa.cite.CognitionHoldout.scenarios
     /** Fixed inputs and answer keys keep the two baseline runs and the two reruns comparable. */
     val COGNITION: List<ExamScenario> = run {

@@ -121,17 +121,19 @@ class ExamHarness(
         val turns = mutableListOf<TurnOutcome>()
         val details = mutableListOf<JSONObject>()
         for (turn in s.turns) {
+            if (turn.newChat) { history.clear(); previousReply = null }
             val started = System.currentTimeMillis()
             val approvals = RecordingAuthorization()
             val executed = mutableListOf<JSONObject>()
             val (outcome, detail) = try {
-                val response = withTimeout(TURN_TIMEOUT_MS) {
+                // Mirrors ChatTurn: the owner's own words of this turn are in the context (lessons record them).
+                val response = withTimeout(TURN_TIMEOUT_MS) { kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(turn.text)) {
                     val system = systemMessages(dir, memory)
                     // Mirrors ChatTurn: only a successful boolean think_deeply call starts deep research.
                     // Mirrors ChatTurn: every message goes to the model (no canned answers chosen by word matching).
                     orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn), history.takeLast(10),
                             systemMessages = org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(system, previousReply?.verification), envelopeMode = true)
-                }
+                } }
                 if (ProviderFailure.isFailure(response, prompt(turn)))
                     throw java.io.IOException("AI provider request failed")
                 val reply = ChatTurn.reply(response, AnswerSourceFlow(), { code -> "FAILED:$code" })
@@ -165,7 +167,8 @@ class ExamHarness(
             ModelProviderFactory.createReadWebTool(SourceLedger(dir)) to read, ReadFileNativeTool(context) to read,
             SaveToFileNativeTool(context) to ask, RememberNativeTool(memory) to ask, RecallNativeTool(memory) to read,
             ForgetNativeTool(memory) to ask, ReadDocumentNativeTool(File(dir, "documents").also { it.mkdirs() }) to read,
-            ClockNativeTool() to read, org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool() to read)
+            ClockNativeTool() to read, org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool() to read,
+            org.ecangi.agent.iaaa.cognitive.Lessons.Tool(memory) to ask)
     }
 
     private fun orchestrator(provider: LLMProvider, dir: File, memory: SovereignMemory, approvals: ToolAuthorization,
@@ -176,10 +179,13 @@ class ExamHarness(
             reviewer = ChatTurn.reviewerFor(provider, question), preferOriginal = ChatTurn::preferOriginal)
     }
 
-    private fun systemMessages(dir: File, memory: SovereignMemory): JSONArray {
+    private suspend fun systemMessages(dir: File, memory: SovereignMemory): JSONArray {
         val zone = java.time.ZoneId.of("Asia/Beirut")
-        return ChatTurn.systemMessages(toolsWithPermissions(dir, memory).map { it.first.definition.name to it.first.definition.description },
+        val base = ChatTurn.systemMessages(toolsWithPermissions(dir, memory).map { it.first.definition.name to it.first.definition.description },
             emptyList(), java.time.LocalDate.now(zone).toString(), zone.id)
+        // Mirrors Situation.attach: his lessons follow the system prompt in every conversation.
+        val lessons = org.ecangi.agent.iaaa.cognitive.Lessons.note(memory.recallAll())
+        return if (lessons.isBlank()) base else base.put(org.json.JSONObject().put("role", "system").put("content", lessons))
     }
 
     private fun outcomeOf(turn: ExamTurn, response: AgentAnswer, reply: ChatTurn.Reply,

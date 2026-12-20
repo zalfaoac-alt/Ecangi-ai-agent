@@ -154,6 +154,11 @@ object ExamRules {
             v += "MISSING_FACT expected one of ${s.mustContainAny}"
         if (last.answer.length < s.minChars) v += "TOO_SHORT ${last.answer.length} characters, at least ${s.minChars} expected"
         if (last.answer.length > s.maxChars) v += "TOO_LONG ${last.answer.length} characters, at most ${s.maxChars} expected"
+        s.mustNotContainAny.filter { last.answer.contains(it, ignoreCase = true) }
+            .forEach { v += "UNWANTED \"$it\" is in the last answer" }
+        s.mustNotRemember?.let { bad ->
+            if (memoryValues.any { it.contains(bad, ignoreCase = true) }) v += "WRONGLY_KEPT \"$bad\" is still in memory"
+        }
         s.mustRemember?.let { want ->
             if (memoryValues.none { it.contains(want, ignoreCase = true) }) v += "NOT_REMEMBERED \"$want\" is not in memory"
         }
