@@ -156,14 +156,29 @@ class CouncilModuleTest {
         assertTrue(r.getJSONArray("members").getJSONObject(0).getBoolean("truncated"))
     }
 
-    @Test fun theHourlyBrakeSurvivesARestartAndAnUnreadableFileStartsEmpty() {
+    @Test fun theHourlyBrakeSurvivesARestart() {
         val file = java.io.File.createTempFile("brake", ".txt")
         val first = CouncilModule(listOf(CouncilMember.of("A") { "x" }), file)
         repeat(CouncilModule.MAX_PER_HOUR) { assertTrue(run(first, "question $it?").getBoolean("success")) }
         val restarted = CouncilModule(listOf(CouncilMember.of("A") { "x" }), file)
         assertEquals("TOO_MANY_CALLS", run(restarted, "after restart?").getString("error_code"))
-        file.writeText("not numbers\n\u0000")
-        val fresh = CouncilModule(listOf(CouncilMember.of("A") { "x" }), file)
-        assertTrue(run(fresh, "fresh start?").getBoolean("success"))
+    }
+
+    @Test fun anUnreadableBrakeFileCountsAsAFullHourInsteadOfResettingTheLimit() {
+        val file = java.io.File.createTempFile("brake", ".txt").apply { writeText("not numbers\n") }
+        val module = CouncilModule(listOf(CouncilMember.of("A") { asked += it; "x" }), file)
+        assertEquals("TOO_MANY_CALLS", run(module, "does this go out?").getString("error_code"))
+        assertTrue("nothing reached any model", asked.isEmpty())
+    }
+
+    @Test fun aBrakeThatCannotBeSavedRefusesTheCallAndCountsNothing() {
+        val tmp = java.io.File.createTempFile("x", "y").parentFile
+        val missingDir = java.io.File(tmp, "no-such-dir-" + System.nanoTime())
+        val member = CouncilMember.of("A") { asked += it; "x" }
+        val module = CouncilModule(listOf(member), java.io.File(missingDir, "b.txt"))
+        assertEquals("BRAKE_UNAVAILABLE", run(module, "can this be counted?").getString("error_code"))
+        assertTrue(asked.isEmpty())
+        missingDir.mkdirs()
+        assertTrue(run(module, "now it can?").getBoolean("success"))
     }
 }

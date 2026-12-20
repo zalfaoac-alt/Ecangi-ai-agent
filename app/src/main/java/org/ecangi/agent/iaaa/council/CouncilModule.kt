@@ -68,7 +68,7 @@ internal class CouncilModule(
             val admitted = synchronized(lock) { if (stopped) false else { running += own; true } }
             if (!admitted) return@coroutineScope refusal("MODULE_STOPPED")
             try {
-                if (!allowNow()) return@coroutineScope refusal("TOO_MANY_CALLS")
+                brake()?.let { return@coroutineScope refusal(it) }
                 fit(members.map { m -> async { CouncilMember.answer(m, question,
                     MAX_MEMBER_CHARS) } }.map { it.await() })
             } finally {
@@ -94,25 +94,30 @@ internal class CouncilModule(
     private val recent = ArrayDeque<Long>()
     private var loaded = false
 
-    /** The brake survives a restart: the times are kept in a small file; a file that cannot be read starts empty. */
+    /**
+     * The brake survives a restart. A missing file is a first run; a file that exists but cannot be read counts as a
+     * full hour of use (the cost safeguard is never silently reset) and heals itself when that hour has passed.
+     */
     private fun load() {
         if (loaded) return
         loaded = true
-        brakeFile?.let { f ->
-            runCatching { f.readLines().mapNotNull { it.trim().toLongOrNull() }.sorted() }
-                .getOrDefault(emptyList()).forEach { recent.addLast(it) }
-        }
+        val file = brakeFile?.takeIf { it.exists() } ?: return
+        val times = runCatching { file.readLines().filter { it.isNotBlank() }.map { it.trim().toLong() } }.getOrNull()
+        val now = System.currentTimeMillis()
+        (times?.sorted() ?: List(MAX_PER_HOUR) { now }).forEach { recent.addLast(it) }
     }
 
-    /** A cost brake: at most [MAX_PER_HOUR] councils an hour, however the model behaves. */
-    @Synchronized private fun allowNow(): Boolean {
+    /** A cost brake: at most [MAX_PER_HOUR] councils an hour. Returns a refusal code, or null when allowed. */
+    @Synchronized private fun brake(): String? {
         load()
         val now = System.currentTimeMillis()
         while (recent.isNotEmpty() && (now - recent.first() > HOUR_MS || recent.first() > now)) recent.removeFirst()
-        if (recent.size >= MAX_PER_HOUR) return false
-        recent.addLast(now)
-        brakeFile?.let { f -> runCatching { f.writeText(recent.joinToString("\n")) } }
-        return true
+        val saved = if (recent.size >= MAX_PER_HOUR) null else {
+            recent.addLast(now)
+            brakeFile?.let { f -> runCatching { f.writeText(recent.joinToString("\n")) }.isSuccess } ?: true
+        }
+        if (saved == false) recent.removeLast()
+        return when (saved) { null -> "TOO_MANY_CALLS"; false -> "BRAKE_UNAVAILABLE"; else -> null }
     }
 
     private fun refusal(code: String) = JSONObject().put("success", false).put("error_code", code)
