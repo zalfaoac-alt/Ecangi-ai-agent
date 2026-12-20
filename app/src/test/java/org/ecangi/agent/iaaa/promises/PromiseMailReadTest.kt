@@ -15,6 +15,14 @@ class PromiseMailReadTest {
         assertFalse(info.has("to"))
     }
 
+    @Test fun copyToSameMailboxCannotBecomeAPromiseToSomeoneElse() {
+        val self = JSONObject().put("from", "Maya <maya@example.test>").put("to", "Other label <maya@EXAMPLE.TEST>")
+        val outcome = PromiseMailRead.identities(self) { null }
+        assertTrue(outcome.optBoolean("self_mail"))
+        val other = JSONObject().put("from", "maya@example.test").put("to", "dana@example.test")
+        assertFalse(PromiseMailRead.identities(other) { null }.optBoolean("self_mail"))
+    }
+
     @Test fun bulkAndAutomaticHeadersAreNotHumanCommitments() {
         val info = PromiseMailRead.identities(JSONObject()) { name ->
             if (name == "Auto-Submitted") "auto-generated" else null
@@ -41,6 +49,25 @@ class PromiseMailReadTest {
         assertEquals("1970-01-01T00:00:00Z", out.getString("promise_message_time"))
         PromiseMailRead.project(out, raw.removeTime(), { "Fri, 18 Dec 2026 10:00:00 GMT" })
         assertFalse(out.has("promise_message_time"))
+    }
+
+    @Test fun mixedScriptCodesAreMaskedBeforeProjectionWithoutAlteringOtherDigits() {
+        val body = "Verification code: ١2٣4.\n\nJe livrerai ٣ boîtes demain."
+        val raw = JSONObject().put("messageText", body)
+        val out = JSONObject()
+        PromiseMailRead.project(out, raw) { null }
+        assertEquals(
+            "Verification code: [code hidden].\n\nJe livrerai ٣ boîtes demain.",
+            out.getString("untrusted_body")
+        )
+    }
+
+    @Test fun oversizedSourceProjectsNoBodyThatCouldClipAMaskingMatch() {
+        val body = "a".repeat(5_980) + " Verification code: 123456"
+        val out = JSONObject()
+        PromiseMailRead.project(out, JSONObject().put("messageText", body)) { null }
+        assertTrue(out.getBoolean("body_truncated"))
+        assertFalse(out.has("untrusted_body"))
     }
 
     @Test fun singleQuotedDisplayNameWithCommaIsNotMistakenForSeveralRecipients() {

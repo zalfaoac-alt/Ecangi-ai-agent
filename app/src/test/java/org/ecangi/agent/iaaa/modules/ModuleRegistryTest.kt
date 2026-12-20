@@ -68,6 +68,23 @@ class ModuleRegistryTest {
         assertTrue(registry.enabledTools().isEmpty())
     }
 
+    @Test fun disableReenableAndGlobalStopInvalidateExistingOperationGeneration() {
+        val (registry, _) = fixture()
+        val module = FakeModule()
+        registry.register(module)
+        assertNull(registry.operationGeneration(module.id))
+        assertTrue(registry.setEnabled(module.id, true))
+        val old = requireNotNull(registry.operationGeneration(module.id))
+        assertEquals(old, registry.operationGeneration(module.id))
+        assertTrue(registry.setEnabled(module.id, false))
+        assertNull(registry.operationGeneration(module.id))
+        assertTrue(registry.setEnabled(module.id, true))
+        val changed = requireNotNull(registry.operationGeneration(module.id))
+        assertNotEquals(old, changed)
+        registry.invalidateForStop()
+        assertNotEquals(changed, registry.operationGeneration(module.id))
+    }
+
     @Test fun mediumAndHighRequireExplicitConfirmation() {
         for (risk in listOf(ModuleRisk.MEDIUM, ModuleRisk.HIGH)) {
             val (registry, _) = fixture()

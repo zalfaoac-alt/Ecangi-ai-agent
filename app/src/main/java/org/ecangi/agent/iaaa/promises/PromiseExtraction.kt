@@ -12,8 +12,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.ecangi.agent.iaaa.composio.GmailPrivacyMask
-import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
 
 internal object PromiseExtraction {
     internal data class Message(
@@ -146,15 +144,7 @@ internal object PromiseExtraction {
         return lines.take(end).joinToString("\n") { if (it.trimStart().startsWith(">")) "" else it }
     }
 
-    private fun maskSecrets(value: String): String {
-        val masked = BackupSecretValues.text(GmailPrivacyMask.mask(value))
-        // Catch mixed-script sequences covered only by Gmail's code-pattern policy.
-        val ascii = buildString(masked.length) {
-            for (ch in masked) append(if (Character.isDigit(ch)) '0' + Character.digit(ch, 10) else ch)
-        }
-        val unicodeRedacted = GmailPrivacyMask.mask(ascii)
-        return if (unicodeRedacted != ascii) unicodeRedacted else masked
-    }
+    private fun maskSecrets(value: String): String = PromiseMailRead.maskText(value)
 
     private fun normalized(text: String): String = text.replace(whitespace, " ").trim()
 

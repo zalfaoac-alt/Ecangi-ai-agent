@@ -9,7 +9,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.composio.ComposioModule
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStatus
@@ -47,6 +50,31 @@ class PromisesAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("promise-dismiss-${due.id}").performClick()
         awaitStatus(store, due.id, PromiseStatus.DISMISSED)
         compose.onNodeWithTag("promise-${due.id}").assertDoesNotExist()
+    }
+
+    @Test fun scanRefusalSurvivesClosingAndReopeningWithoutMakingGmailAvailable() {
+        val registry = ModuleRegistry.forApp(compose.activity)
+        val wasEnabled = registry.isEnabled(ComposioModule.ID)
+        registry.setEnabled(ComposioModule.ID, false, byOwner = false)
+        try {
+            openPromises()
+            compose.waitUntil {
+                compose.onAllNodes(hasTestTag("promises-loaded")).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("promises-scan").performClick()
+            val refusal = compose.activity.getString(R.string.promises_module_unavailable)
+            compose.onNodeWithTag("promises-notice").assertTextContains(refusal)
+            compose.onNodeWithTag("promises-close").performClick()
+            openPromises()
+            compose.onNodeWithTag("promises-notice").assertTextContains(refusal)
+        } finally {
+            if (wasEnabled) registry.setEnabled(ComposioModule.ID, true, confirmed = true, byOwner = false)
+        }
+    }
+
+    private fun openPromises() {
+        compose.onNodeWithTag("eagle-menu").performClick()
+        compose.onNodeWithTag("drawer-promises").performScrollTo().performClick()
     }
 
     private fun awaitDisplay(id: String) {

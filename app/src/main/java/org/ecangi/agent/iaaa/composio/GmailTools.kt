@@ -26,6 +26,18 @@ internal class GmailTools(private val execution: NativeTool) {
             .apply { if (!query.isNullOrEmpty()) put("query", query) }
     }
 
+    /** Opaque provider cursors only come from the owner-initiated scan, not the model-facing list schema. */
+    suspend fun promisePage(query: String, size: Int, cursor: String?): String {
+        val scan = kotlin.coroutines.coroutineContext[PromiseGmailRun] ?: invalid()
+        scan.requireActive()
+        if (size !in 1..20 || query.length !in 1..300 || query.any(Char::isISOControl)) invalid()
+        if (cursor != null && (PromiseGmailRun.validCursor(cursor) == null || scan.account == null)) invalid()
+        val args = JSONObject().put("max_results", size).put("verbose", false)
+            .put("include_payload", false).put("query", query)
+        if (cursor != null) args.put("page_token", cursor)
+        return execution.execute(JSONObject().put("tool_slug", GmailReadSummary.SLUG).put("arguments", args))
+    }
+
     val open: NativeTool = tool(OPEN,
         "Open ONE Gmail message the owner refers to (for example \"read the first one\" or " +
         "\"what does the Cloudflare email say\") using the message_id from the list already shown in this conversation, " +

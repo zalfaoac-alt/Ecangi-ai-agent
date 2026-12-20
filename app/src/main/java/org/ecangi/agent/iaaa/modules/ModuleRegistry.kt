@@ -25,6 +25,19 @@ class ModuleRegistry(
     /** Modules the owner switched on or off himself: a default never overrides his choice. */
     private val chosen = mutableSetOf<String>()
     private val saved = readState()
+    // Same module-generation convention as the shared MCP dispatch fence.
+    private val generations = HashMap<String, Long>()
+    private val stopGeneration = java.util.concurrent.atomic.AtomicLong()
+    internal data class OperationGeneration(val module: Long, val stop: Long)
+
+    private fun bump(id: String) { generations[id] = (generations[id] ?: 0L) + 1 }
+
+    @Synchronized fun generationIfEnabled(id: String): Long? = if (isEnabled(id)) generations[id] ?: 0L else null
+
+    @Synchronized internal fun operationGeneration(id: String): OperationGeneration? =
+        generationIfEnabled(id)?.let { OperationGeneration(it, stopGeneration.get()) }
+
+    internal fun invalidateForStop() { stopGeneration.incrementAndGet() }
     private val state = MutableStateFlow<List<Row>>(emptyList())
     val rows: StateFlow<List<Row>> = state
 
@@ -61,6 +74,7 @@ class ModuleRegistry(
             return try {
                 module.start()
                 saved[id] = true
+                bump(id)
                 persist(); publish()
                 audit.append(id, "enable", ModuleAuditLog.Outcome.SUCCESS)
                 true
@@ -71,6 +85,7 @@ class ModuleRegistry(
             }
         }
         saved[id] = false // Reject new calls synchronously before stopping workers.
+        bump(id)
         persist(); publish()
         var success = true
         try { cancelTag(module.workTag) } catch (_: Exception) { success = false }
@@ -81,7 +96,8 @@ class ModuleRegistry(
     }
 
     @Synchronized fun stopAll(): Boolean {
-        modules.keys.forEach { saved[it] = false; chosen += it }  // the owner's "stop all": defaults never undo it
+        // The owner's "stop all": defaults never undo it.
+        modules.keys.forEach { saved[it] = false; chosen += it; bump(it) }
         persist(); publish() // Fail closed before any cleanup begins.
         var success = true
         modules.values.forEach { module ->
@@ -174,6 +190,10 @@ class ModuleRegistry(
                 permissionGranted = { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
             ).also {
                 shared = it
+                // No registry lock in the listener: module shutdown can itself call the global Stop.
+                org.ecangi.agent.iaaa.screen.ScreenPolicy.addStopListener { stopped ->
+                    if (stopped) it.invalidateForStop()
+                }
                 it.register(org.ecangi.agent.iaaa.screen.ScreenModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.screen.ScreenModule.ID)
                 it.register(org.ecangi.agent.iaaa.phone.PhoneModule(context))

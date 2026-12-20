@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.app.Dialog
 import android.app.TimePickerDialog
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -32,11 +33,9 @@ internal class PromisesReminder(private val context: Context) {
         val beirutTime: LocalDateTime,
         val deviceMinute: LocalDateTime,
         val deviceZone: ZoneId,
-        val generation: Long
+        val generation: Long,
+        val moduleGeneration: ModuleRegistry.OperationGeneration? = null
     )
-
-    private data class Attempt(val promiseId: String, val minute: LocalDateTime)
-    private val attempted = mutableSetOf<Attempt>()
     private val generation = AtomicLong()
     private val onStop: (Boolean) -> Unit = { if (it) generation.incrementAndGet() }
     private var dialog: Dialog? = null
@@ -56,7 +55,8 @@ internal class PromisesReminder(private val context: Context) {
         show: (PromisesNotice) -> Unit,
         onRequest: (Request) -> Unit
     ) {
-        if (!enabled(registry)) {
+        val admitted = lease(registry)
+        if (admitted == null) {
             show(PromisesNotice(R.string.promises_module_unavailable))
             return
         }
@@ -66,16 +66,16 @@ internal class PromisesReminder(private val context: Context) {
         val initial = record.due?.takeIf { it >= today } ?: today
         val title = context.getString(R.string.promises_reminder_time)
         dialog = DatePickerDialog(context, { _, year, month, day ->
-            if (generation.get() == token && enabled(registry) && !ScreenPolicy.stopped.get()) {
+            if (generation.get() == token && lease(registry) == admitted && !ScreenPolicy.stopped.get()) {
                 dialog = TimePickerDialog(context, { _, hour, minute ->
-                    if (generation.get() == token) {
+                    if (generation.get() == token && lease(registry) == admitted && !ScreenPolicy.stopped.get()) {
                         val at = LocalDate.of(year, month + 1, day).atTime(hour, minute)
                         val zone = ZoneId.systemDefault()
                         val target = PromisesPresentation.reminderMinute(at, zone)
                         if (target == null || !target.isAfter(LocalDateTime.now(zone))) {
                             show(PromisesNotice(R.string.promises_reminder_invalid))
                         } else {
-                            onRequest(Request(record, at, target, zone, token))
+                            onRequest(Request(record, at, target, zone, token, admitted))
                         }
                     }
                 }, 9, 0, false).apply { setTitle(title); show() }
@@ -83,35 +83,40 @@ internal class PromisesReminder(private val context: Context) {
         }, initial.year, initial.monthValue - 1, initial.dayOfMonth).apply { setTitle(title); show() }
     }
 
-    suspend fun register(request: Request, store: PromiseStore, registry: ModuleRegistry?): PromisesNotice {
-        val attempt = Attempt(request.record.id, request.beirutTime)
-        if (!attempted.add(attempt)) return PromisesNotice(R.string.promises_reminder_unconfirmed)
-        var dispatched = false
-        return try {
-            withContext(Dispatchers.IO + PhoneIntents.Owner("Promises reminder button")) {
-                ScreenPolicy.stoppable {
-                    if (!enabled(registry)) return@stoppable PromisesNotice(R.string.promises_module_unavailable)
-                    val current = store.load().singleOrNull { it.id == request.record.id }
-                    val tool = registry?.enabledTools()?.singleOrNull {
-                        it.moduleId == ScheduleModule.ID && it.tool.definition.name == "remind_at"
-                    }?.tool
-                    currentCoroutineContext().ensureActive()
-                    val admitted = mayDispatch(request, current, generation.get(), ScreenPolicy.stopped.get(),
-                        enabled(registry), ZoneId.systemDefault())
-                    if (tool == null || !admitted) return@stoppable PromisesNotice(R.string.promises_reminder_unconfirmed)
-                    dispatched = true
-                    val receipt = JSONObject(tool.execute(arguments(request)))
-                    outcome(request, receipt)
+    suspend fun register(request: Request, store: PromiseStore, registry: ModuleRegistry?): PromisesNotice =
+        withContext(Dispatchers.IO + PhoneIntents.Owner("Promises reminder button")) {
+            ScreenPolicy.stoppable {
+                val admitted = request.moduleGeneration
+                if (admitted == null || lease(registry) != admitted) {
+                    return@stoppable PromisesNotice(R.string.promises_module_unavailable)
                 }
+                val current = store.load().singleOrNull { it.id == request.record.id }
+                val tool = registry?.enabledTools()?.singleOrNull {
+                    it.moduleId == ScheduleModule.ID && it.tool.definition.name == "remind_at"
+                }?.tool
+                val job = currentCoroutineContext()
+                fun active() {
+                    job.ensureActive()
+                    if (!mayDispatch(request, current, generation.get(), ScreenPolicy.stopped.get(),
+                            lease(registry) == admitted, ZoneId.systemDefault())) {
+                        throw CancellationException("Promise reminder scope changed")
+                    }
+                }
+                if (tool == null || !store.reserveReminder(request.record, request.beirutTime, ::active)) {
+                    return@stoppable PromisesNotice(R.string.promises_reminder_unconfirmed)
+                }
+                active()
+                val receipt = JSONObject(tool.execute(arguments(request)))
+                val notice = outcome(request, receipt)
+                if (notice.resource != R.string.promises_reminder_unconfirmed) {
+                    store.linkReminder(request.record.id, request.beirutTime, receipt.getString("id"))
+                }
+                notice
             }
-        } finally {
-            // An uncertain result is not permission to repeat the same request during this screen visit.
-            if (!dispatched) attempted.remove(attempt)
         }
-    }
 
-    private fun enabled(registry: ModuleRegistry?): Boolean =
-        registry != null && ModuleRegistry.activeOrNull() === registry && registry.isEnabled(ScheduleModule.ID)
+    private fun lease(registry: ModuleRegistry?): ModuleRegistry.OperationGeneration? =
+        registry?.takeIf { ModuleRegistry.activeOrNull() === it }?.operationGeneration(ScheduleModule.ID)
 
     companion object {
         private val englishTime = DateTimeFormatter.ofPattern("EEE dd MMM uuuu, h:mm a", Locale.ENGLISH)

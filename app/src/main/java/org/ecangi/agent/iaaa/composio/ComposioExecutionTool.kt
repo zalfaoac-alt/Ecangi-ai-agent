@@ -17,7 +17,6 @@ import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendMeter
-import org.ecangi.agent.iaaa.promises.PromiseMailRead
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -43,6 +42,8 @@ internal class ComposioExecutionTool(
     override suspend fun execute(arguments: JSONObject): String {
         val ctx = coroutineContext
         val turn = ctx[ComposioRun] ?: return refused("PERMISSION_DENIED")
+        val promise = ctx[PromiseGmailRun]
+        promise?.requireActive?.invoke()
         val auditSession = ctx[SelfCheckBoundary.Key]
         val paid = auditSession?.let { it.paid ?: return refused(SelfCheckBoundary.BLOCKED) }
         val approval = turn.authorization as? SessionToolApproval ?: return refused("PERMISSION_DENIED")
@@ -75,9 +76,15 @@ internal class ComposioExecutionTool(
         var entry: JSONObject? = null
         return try {
             val client = runInterruptible(Dispatchers.IO) { clientSource() }
-            val review = runInterruptible(Dispatchers.IO) { client.review(slug,
-                allowSessionChanges = auditSession == null) }
+            val review = runInterruptible(Dispatchers.IO) {
+                client.withDispatchFence(promise?.requireActive) {
+                    client.review(slug, allowSessionChanges = auditSession == null)
+                }
+            }
             app = review.toolkit
+            val unboundCursor = args.has("page_token") && promise?.account == null
+            if (promise != null && (!promise.isReadAllowed(review) || unboundCursor))
+                return refused("GMAIL_SCAN_READ_NOT_ALLOWED")
             if (review.tier == ComposioGate.Tier.HUMAN_ONLY) return refused("OWNER_MUST_COMPLETE")
             val strict = review.tier == ComposioGate.Tier.STRICT // Gmail writes are forced STRICT by catalog review.
             if (attaching && (review.toolkit != "gmail" || !strict)) return refused("ATTACHMENT_REVIEW_UNSAFE")
@@ -88,26 +95,34 @@ internal class ComposioExecutionTool(
                 snapshot = runInterruptible(Dispatchers.IO) { checkNotNull(attachmentFiles).snapshot(source) }
             }
             val accounts = review.accounts.map { it.id }
+            val pinned = promise?.account
+            if (pinned != null && pinned !in accounts) return refused("GMAIL_ACCOUNT_CHANGED")
             val sole = accounts.singleOrNull()
             if (auditSession != null && auditBlocked(review, sole, slug)) return refused(SelfCheckBoundary.BLOCKED)
             val trustKey = sole?.let { grantKey(client, slug, it) }
-            val remembered = !strict && trustKey != null && runInterruptible(Dispatchers.IO) {
+            val remembered = promise == null && !strict && trustKey != null && runInterruptible(Dispatchers.IO) {
                 synchronized(GRANT_LOCK) { grants(root).opt(trustKey) == true }
             }
-            val selected = if (sole != null && (review.tier == ComposioGate.Tier.READ_ONLY || remembered)) null
+            val selected = if (pinned != null || (sole != null &&
+                    (review.tier == ComposioGate.Tier.READ_ONLY || remembered))) null
             else approval.confirmConnector(review.toolkit, preview(review, args) +
                 (snapshot?.let { "\n\nApproved file snapshot; upload to Composio before send:\n" +
                     it.preview().toString(2) } ?: "") +
                 (if (download?.operation == GmailAttachmentRequest.SAVE) "\n\nSave a new file to Downloads; never overwrite." else "") +
                 (if (strict) GmailDuplicateGuard.warning(duplicateKey, System.currentTimeMillis(),
                     previewLanguage() == "ar") else ""),
-                review.accounts.map { it.id to it.label }, strict, review.tier.canRemember)
+                review.accounts.map { it.id to it.label }, strict, promise == null && review.tier.canRemember)
                 ?: return refused("DENIED_OR_TIMED_OUT")
-            val account = ComposioGate.chooseAccount(accounts, selected?.account) ?: return refused("ACCOUNT_REQUIRED")
+            val account = ComposioGate.chooseAccount(accounts, pinned ?: selected?.account)
+                ?: return refused("ACCOUNT_REQUIRED")
             val response = runInterruptible(Dispatchers.IO) {
                 // Recheck the catalog, live owner key, chosen account and session after any wait for consent.
-                if (clientSource() !== client || (selected != null && client.review(slug) != review))
-                    return@runInterruptible refused("REVIEW_CHANGED")
+                if (clientSource() !== client) return@runInterruptible refused("REVIEW_CHANGED")
+                if (selected != null) {
+                    val currentReview = client.withDispatchFence(promise?.requireActive) { client.review(slug) }
+                    if (currentReview != review) return@runInterruptible refused("REVIEW_CHANGED")
+                }
+                promise?.bind(account)
                 ctx.ensureActive()
                 // Owner's budget for Composio reached: a tool that may charge is not sent (free reads still run).
                 if (review.showsChargeWarning &&
@@ -156,9 +171,13 @@ internal class ComposioExecutionTool(
                 val result = if (part?.inline != null) null else try {
                     dispatched = true
                     if (strict) GmailDuplicateGuard.record(duplicateKey, System.currentTimeMillis())
-                    client.execute(review, account, actualArgs, allowSessionChanges = auditSession == null, mayRetry = {
-                        ctx.ensureActive(); !stopped() && clientSource() === client
-                    }).also { measured = chargeMicros(it.charge) }
+                    client.withDispatchFence(promise?.requireActive) {
+                        client.execute(review, account, actualArgs, allowSessionChanges = auditSession == null,
+                            mayRetry = {
+                                ctx.ensureActive()
+                                promise == null && !stopped() && clientSource() === client
+                            })
+                    }.also { measured = chargeMicros(it.charge) }
                 } catch (e: ComposioFailure) {
                     measured = chargeMicros(e.charge)
                     throw e
@@ -183,8 +202,8 @@ internal class ComposioExecutionTool(
                 else result?.data?.let {
                     val data = (if (review.toolkit == "gmail")
                         GmailReadSummary.compact(slug, it,
-                            ctx[PromiseMailRead.Key] != null) else null) ?: it
-                    if (ctx[PromiseMailRead.Key] != null) receipt.put("promise_account", account)
+                            promise != null) else null) ?: it
+                    if (promise != null) receipt.put("promise_account", account)
                     val limit = if (data === it) 6_000 else 18_000
                     if (data.toString().length <= limit) receipt.put("data", data)
                     else receipt.put("data_omitted", true)
@@ -192,7 +211,7 @@ internal class ComposioExecutionTool(
                 if (auditSession == null) SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result",
                     if (part != null) "ATTACHMENT_FETCHED_LOCAL_PENDING" else result?.resultType ?: "OUTCOME_UNKNOWN")
                     .put("instant_charge", result?.charge).toString())
-                if (selected?.remember == true && review.tier.canRemember && result?.charge == null)
+                if (promise == null && selected?.remember == true && review.tier.canRemember && result?.charge == null)
                     runCatching { synchronized(GRANT_LOCK) {
                         SecureJson.write(grantsFile(root), grants(root).put(grantKey(client, slug, account),
                             true).toString())

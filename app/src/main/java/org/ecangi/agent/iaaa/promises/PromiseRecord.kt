@@ -21,5 +21,7 @@ data class PromiseRecord(
     val status: PromiseStatus = PromiseStatus.OPEN,
     /** Opaque namespace of a confirmed connected mailbox; null for unverified legacy rows. */
     val sourceAccount: String? = null,
-    val needsReview: Boolean = false
+    val needsReview: Boolean = false,
+    /** Manually attempted Beirut minute -> verified schedule id (empty if unconfirmed). */
+    val reminderHistory: Map<String, String> = emptyMap()
 )

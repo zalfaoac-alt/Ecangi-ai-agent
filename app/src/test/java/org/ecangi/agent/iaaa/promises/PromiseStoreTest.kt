@@ -72,6 +72,35 @@ class PromiseStoreTest {
         assertEquals(0, store.merge(listOf(row.copy(id = "repeat", what = "Send the file"))))
     }
 
+    @Test fun conflictingIdentityUnderTheSameIdRejectsRestoreBeforeWritingAnyRows() {
+        val row = sample().copy(sourceAccount = "a".repeat(64))
+        val store = PromiseStore(folder.root)
+        assertEquals(1, store.merge(listOf(row)))
+        val primary = File(folder.root, PromiseStore.FILE_NAME)
+        val before = primary.readBytes()
+        val different = row.copy(id = "independent", evidenceQuote = "I will send the invoice.")
+        val conflict = row.copy(evidenceQuote = "I will send the contract.")
+        assertTrue(runCatching { store.restore(listOf(different, conflict)) }.isFailure)
+        assertTrue(before.contentEquals(primary.readBytes()))
+        assertEquals(listOf(row), store.load())
+    }
+
+    @Test fun sameReminderCannotBeDispatchedAgainAfterReopenAndIsPortable() {
+        val row = sample()
+        val store = PromiseStore(folder.root)
+        store.merge(listOf(row))
+        val minute = java.time.LocalDateTime.parse("2035-04-05T10:30")
+        assertTrue(store.reserveReminder(row, minute))
+        val reopened = PromiseStore(folder.root)
+        assertFalse(reopened.reserveReminder(reopened.load().single(), minute))
+        reopened.linkReminder(row.id, minute, "1234abcd")
+        val archive = PromiseStore.decode(PromiseStore.encode(reopened.load()))
+        assertEquals(mapOf(minute.toString() to "1234abcd"), archive.single().reminderHistory)
+        val copy = PromiseStore(folder.newFolder("destination"))
+        copy.restore(archive)
+        assertFalse(copy.reserveReminder(copy.load().single(), minute))
+    }
+
     @Test fun damagedCopiesRemainUnavailableOnSecondReadAndDoNotAcceptNormalWrites() {
         val primary = File(folder.root, PromiseStore.FILE_NAME)
         val previous = File(primary.path + ".prev")

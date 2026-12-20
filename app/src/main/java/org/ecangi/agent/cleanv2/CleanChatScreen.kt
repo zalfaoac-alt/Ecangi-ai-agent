@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -75,6 +76,7 @@ fun CleanChatScreen() {
     var showMemory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var showPromises by remember { mutableStateOf(false) }
+    val promisesState = rememberSaveableStateHolder()
     var keyDraft by remember { mutableStateOf("") }
     var keyPresent by remember { mutableStateOf(false) }
     var settingsError by remember { mutableStateOf("") }
@@ -227,7 +229,9 @@ fun CleanChatScreen() {
         },
         onDismiss = { showHistory = false }
     )
-    if (showPromises) PromisesScreen(approvals, onClose = { showPromises = false })
+    if (showPromises) promisesState.SaveableStateProvider("promises-screen") {
+        PromisesScreen(approvals, onClose = { showPromises = false })
+    }
     pending?.let { request -> key(request.id) {
         ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },
             onStop = { stopController.stopAll() })

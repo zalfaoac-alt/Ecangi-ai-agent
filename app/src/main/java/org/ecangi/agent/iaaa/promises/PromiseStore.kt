@@ -8,6 +8,7 @@ import org.json.JSONObject
 import java.io.File
 import java.text.Normalizer
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.Locale
 
 /** Phone-local encrypted storage. Rescans may advise review; owner decisions are not overwritten. */
@@ -30,7 +31,7 @@ internal class PromiseStore(dir: File) {
         return records.filter { row ->
             val key = dedupeKey(row)
             val previous = identities.putIfAbsent(row.id, key)
-            require(previous == null || previous.account == key.account) { "Conflicting promise account" }
+            require(previous == null || previous == key) { "Conflicting promise identity" }
             previous == null && keys.add(key)
         }
     }
@@ -85,6 +86,28 @@ internal class PromiseStore(dir: File) {
             write(rows.map { if (it.id == id) it.copy(status = status, needsReview = false) else it })
         }
         true
+    }
+
+    fun reserveReminder(record: PromiseRecord, minute: LocalDateTime, beforeWrite: () -> Unit = {}): Boolean =
+        synchronized(lock) {
+            val rows = read()
+            val current = rows.singleOrNull { it.id == record.id }
+            val key = minute.toString()
+            if (current == null || current != record || current.status != PromiseStatus.OPEN ||
+                key in current.reminderHistory) return@synchronized false
+            val next = current.copy(reminderHistory = current.reminderHistory + (key to ""))
+            write(rows.map { if (it.id == current.id) next else it }, beforeWrite)
+            true
+        }
+
+    fun linkReminder(recordId: String, minute: LocalDateTime, scheduleId: String) = synchronized(lock) {
+        require(PromiseReminderHistory.validId(scheduleId))
+        val rows = read()
+        val current = rows.singleOrNull { it.id == recordId } ?: return@synchronized
+        val key = minute.toString()
+        if (current.reminderHistory[key] != "") return@synchronized
+        val next = current.copy(reminderHistory = current.reminderHistory + (key to scheduleId))
+        write(rows.map { if (it.id == recordId) next else it })
     }
 
     private fun read(): List<PromiseRecord> {
@@ -145,7 +168,7 @@ internal class PromiseStore(dir: File) {
 
         private const val SOURCE_ACCOUNT = "sourceAccount"
         private const val NEEDS_REVIEW = "needsReview"
-        private val optionalFields = setOf(SOURCE_ACCOUNT, NEEDS_REVIEW)
+        private val optionalFields = setOf(SOURCE_ACCOUNT, NEEDS_REVIEW, PromiseReminderHistory.FIELD)
         private val account = Regex("[a-f0-9]{64}")
         private val promiseId = Regex("[A-Za-z0-9_-]{1,128}")
         private val sourceId = Regex("[A-Za-z0-9_-]{6,64}")
@@ -180,6 +203,7 @@ internal class PromiseStore(dir: File) {
         }
 
         private fun validate(record: PromiseRecord) {
+            require(PromiseReminderHistory.valid(record.reminderHistory)) { "Invalid promise reminder history" }
             require(record.sourceAccount?.let(account::matches) != false &&
                 promiseId.matches(record.id) && sourceId.matches(record.sourceThreadId) &&
                 sourceId.matches(record.sourceMessageId) && validAddress(record.counterpartyAddress) &&
@@ -222,6 +246,9 @@ internal class PromiseStore(dir: File) {
                     .put("evidenceQuote", row.evidenceQuote).put("createdAt", row.createdAt)
                     .put("status", row.status.name).put(SOURCE_ACCOUNT, row.sourceAccount).apply {
                         if (row.needsReview) put(NEEDS_REVIEW, true)
+                        if (row.reminderHistory.isNotEmpty()) {
+                            put(PromiseReminderHistory.FIELD, JSONObject(row.reminderHistory.toSortedMap()))
+                        }
                     })
             }
         }
@@ -253,7 +280,8 @@ internal class PromiseStore(dir: File) {
                     string("counterpartyName"), string("counterpartyAddress"), string("what"), due,
                     string("sourceThreadId"), string("sourceMessageId"), string("evidenceQuote"),
                     (created as Number).toLong(), status,
-                    if (row.isNull(SOURCE_ACCOUNT)) null else string(SOURCE_ACCOUNT), needsReview)
+                    if (row.isNull(SOURCE_ACCOUNT)) null else string(SOURCE_ACCOUNT),
+                    needsReview, PromiseReminderHistory.read(row))
                 validate(record)
                 require(ids.add(record.id) && keys.add(dedupeKey(record))) { "Duplicate promise record" }
                 record

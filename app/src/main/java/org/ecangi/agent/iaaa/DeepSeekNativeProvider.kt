@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa
 
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
+import org.ecangi.agent.iaaa.promises.PromiseMailRead
 import org.ecangi.agent.iaaa.selfcheck.AuditPaidCalls
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendInterceptor
@@ -58,7 +59,20 @@ class DeepSeekNativeProvider(
                 (body.contains("model", ignoreCase = true) || body.contains("thinking", ignoreCase = true))
     }
 
-    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+        if (kotlin.coroutines.coroutineContext[PromiseMailRead.Key] == null) completeChat(messages, tools, toolChoice)
+        else completePrivateExtraction(messages, tools, toolChoice)
+
+    private suspend fun completePrivateExtraction(
+        messages: JSONArray, tools: JSONArray, toolChoice: String
+    ): ModelTurn {
+        require(models.isNotEmpty())
+        // Private thread extraction is one attempt, not a chat turn with failover.
+        val index = startIndex(preferred, fellBackAt, System.currentTimeMillis()).coerceIn(0, models.lastIndex)
+        return completeWith(models[index], messages, tools, toolChoice)
+    }
+
+    private suspend fun completeChat(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         require(models.isNotEmpty())
         // Deep thinking (the model asked for it this request): strongest model, thinking on. Any failure other than a
         // missing key falls back to the normal fast path, so depth never costs the owner his answer.
@@ -115,7 +129,8 @@ class DeepSeekNativeProvider(
                 it.paid ?: throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Audit mode does not authorize live calls.")
             }
             val payload = body.toString().toRequestBody("application/json".toMediaType())
-            val outbound = if (paid == null) payload else object : RequestBody() {
+            val oneShot = paid != null || kotlin.coroutines.coroutineContext[PromiseMailRead.Key] != null
+            val outbound = if (!oneShot) payload else object : RequestBody() {
                 override fun contentType() = payload.contentType()
                 override fun contentLength() = payload.contentLength()
                 override fun isOneShot() = true
@@ -129,7 +144,7 @@ class DeepSeekNativeProvider(
                 .tag(org.ecangi.agent.iaaa.selfcheck.TraceRuntime.TransportEvidence::class.java, traceTransport)
                 .post(outbound)
                 .build()
-            val transport = if (paid == null) client else client.newBuilder().retryOnConnectionFailure(false)
+            val transport = if (!oneShot) client else client.newBuilder().retryOnConnectionFailure(false)
                 .followRedirects(false).followSslRedirects(false).build()
             try {
                 transport.awaitCancellable(request) { response ->

@@ -68,7 +68,7 @@ internal object GmailReadSummary {
     }
 
     /** Drop raw bodies/tokens before the receipt size check, so a long email cannot hide its headers. */
-    fun compactData(data: JSONObject): JSONObject {
+    fun compactData(data: JSONObject, promiseRead: Boolean = false): JSONObject {
         val rows = data.optJSONArray("messages") ?: return JSONObject()
         val entries = JSONArray()
         for (i in 0 until minOf(LIMIT, rows.length())) {
@@ -80,6 +80,14 @@ internal object GmailReadSummary {
         }
         return JSONObject().put("messages", entries).put("omitted", rows.length() - entries.length())
             .put("more", data.optString("nextPageToken").isNotBlank())
+            .apply {
+                if (promiseRead) {
+                    val raw = data.opt("nextPageToken") ?: data.opt("next_page_token")
+                    val cursor = PromiseGmailRun.validCursor(raw)
+                    put("more", raw != null && raw != JSONObject.NULL && raw != "")
+                    if (cursor != null) put("promise_next_page", cursor)
+                }
+            }
     }
 
     /**
@@ -151,7 +159,7 @@ internal object GmailReadSummary {
 
     /** The projection the model receives for a Gmail read tool, or null for other tools. */
     fun compact(slug: String, data: JSONObject, promiseRead: Boolean = false): JSONObject? = when (slug) {
-        SLUG -> compactData(data)
+        SLUG -> compactData(data, promiseRead)
         MESSAGE_SLUG -> compactMessage(data)
         THREAD_SLUG -> compactThread(data, promiseRead)
         else -> null

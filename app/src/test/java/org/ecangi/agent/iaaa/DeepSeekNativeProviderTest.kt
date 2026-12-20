@@ -112,6 +112,35 @@ class DeepSeekNativeProviderTest {
         DeepSeekNativeProvider.preferred = 0
     }
 
+    @Test fun promiseExtractionDoesNotReplayAnUnknownModelRequest() = runBlocking {
+        val saved = DeepSeekNativeProvider.preferred
+        val previousFallback = DeepSeekNativeProvider.fellBackAt
+        val seen = mutableListOf<JSONObject>()
+        val singleWrite = AtomicReference<Boolean>()
+        val base = firstFails(400, """{"error":{"message":"Model Not Exist"}}""", seen)
+        try {
+            DeepSeekNativeProvider.preferred = 0
+            val observed = base.newBuilder().apply {
+                interceptors().add(0, okhttp3.Interceptor { chain ->
+                    singleWrite.set(chain.request().body?.isOneShot())
+                    chain.proceed(chain.request())
+                })
+            }.build()
+            val provider = DeepSeekNativeProvider({ "synthetic-only" }, client = observed)
+            val error = runCatching {
+                kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.promises.PromiseMailRead) {
+                    provider.complete(JSONArray(), JSONArray(), "none")
+                }
+            }.exceptionOrNull()
+            assertEquals(1, seen.size)
+            assertTrue(error is IOException)
+            assertEquals(true, singleWrite.get())
+        } finally {
+            DeepSeekNativeProvider.preferred = saved
+            DeepSeekNativeProvider.fellBackAt = previousFallback
+        }
+    }
+
     @Test fun otherErrorsAreNotRetriedAndKeepTheirCode() = runBlocking {
         DeepSeekNativeProvider.preferred = 0
         val seen = mutableListOf<JSONObject>()

@@ -8,7 +8,18 @@ internal object GmailPrivacyMask {
     private val after = Regex("(?i)((?:$WORDS)\\D{0,25}?)($DIGITS)(?!\\d)")
     private val before = Regex("(?i)(?<!\\d)$DIGITS(?!\\d)(?=\\D{0,25}?(?:$WORDS))")
 
-    fun mask(text: String): String = text.replace(card, "[card number hidden]")
-        .replace(after) { it.groupValues[1] + "[code hidden]" }
-        .replace(before, "[code hidden]")
+    private fun unicodeDigits(pattern: Regex): Regex = Regex(pattern.pattern.replace("\\d", "\\p{Nd}"))
+    private val unicodeCard = unicodeDigits(card)
+    private val unicodeAfter = unicodeDigits(after)
+    private val unicodeBefore = unicodeDigits(before)
+
+    fun mask(text: String): String = maskWith(text, card, after, before)
+
+    // Promise evidence must preserve non-secret characters; only redact the matching Unicode digit spans.
+    internal fun maskUnicode(text: String): String = maskWith(text, unicodeCard, unicodeAfter, unicodeBefore)
+
+    private fun maskWith(text: String, cardPattern: Regex, afterPattern: Regex, beforePattern: Regex): String =
+        text.replace(cardPattern, "[card number hidden]")
+            .replace(afterPattern) { it.groupValues[1] + "[code hidden]" }
+            .replace(beforePattern, "[code hidden]")
 }

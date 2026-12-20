@@ -79,6 +79,36 @@ class PromiseScanTest {
         assertTrue(result.records.isEmpty())
     }
 
+    @Test fun secondPageIsBoundedBeforeExtractionAndCursorNeverReachesTheModel() = runBlocking {
+        val empty = JSONObject().put("omitted", 0).put("messages", JSONArray()).put("more", false)
+        val first = list("message_first", "thread_first").put("more", true).put("promise_next_page", "cursor-fixture")
+        val second = list("message_second", "thread_second").put("more", true).put("promise_next_page", "third-fixture")
+        val cursors = mutableListOf<String>()
+        val ids = mutableListOf<String>()
+        val result = PromiseScan.collect(
+            { receipt(if (it == "in:sent") first else empty) },
+            { thread ->
+                val id = "message_" + thread.substringAfter('_')
+                ids += id
+                receipt(JSONObject().put("thread_id", thread).put("omitted", 0)
+                    .put("messages", JSONArray().put(message(id, "I will send the draft.", "to"))))
+            },
+            { prompt ->
+                assertFalse(prompt.contains("cursor-fixture"))
+                assertFalse(prompt.contains("third-fixture"))
+                """{"promises":[]}"""
+            }, 1,
+            nextPage = { query, cursor ->
+                assertEquals("in:sent", query)
+                cursors += cursor
+                receipt(second)
+            }
+        )
+        assertEquals(listOf("cursor-fixture"), cursors)
+        assertEquals(listOf("message_first", "message_second"), ids)
+        assertTrue(result.partial)
+    }
+
     @Test fun fullThreadWithUnavailableBodyDoesNotProducePromises() = runBlocking {
         val empty = JSONObject().put("omitted", 0).put("messages", JSONArray())
         val unavailable = message("message_sent", "I will send the draft.", "to").put("body_truncated", true)
@@ -109,6 +139,33 @@ class PromiseScanTest {
         assertTrue(result.partial)
         assertEquals("message_inbox", result.records.single().sourceMessageId)
         assertEquals(setOf(ReviewedPromiseSource("thread_456", "message_inbox")), result.reviewed)
+    }
+
+    @Test fun malformedCompletedThreadProjectionDoesNotLoseOtherThreads() = runBlocking {
+        val sent = list("message_first", "thread_111").apply {
+            getJSONArray("messages").put(JSONObject().put("message_id", "message_bad").put("thread_id", "thread_222"))
+        }
+        val received = list("message_last", "thread_333")
+        val body = "I will send the file."
+        val calls = mutableListOf<String>()
+        val result = PromiseScan.collect({ receipt(if (it == "in:sent") sent else received) }, { thread ->
+            val row = when (thread) {
+                "thread_111" -> message("message_first", body, "to")
+                "thread_222" -> message("message_bad", body, "to").put("promise_identity", "not an object")
+                else -> message("message_last", body, "from")
+            }
+            receipt(JSONObject().put("thread_id", thread).put("omitted", 0).put("messages", JSONArray().put(row)))
+        }, { prompt ->
+            assertFalse(prompt.contains("message_bad"))
+            val id = if (prompt.contains("message_first")) "message_first" else "message_last"
+            calls += id
+            """{"promises":[{"sourceMessageId":"$id","what":"$body","due":null,"evidenceQuote":"$body"}]}"""
+        }, 1)
+        assertTrue(result.partial)
+        assertEquals(listOf("message_first", "message_last"), calls)
+        assertEquals(calls, result.records.map { it.sourceMessageId })
+        assertEquals(setOf(ReviewedPromiseSource("thread_111", "message_first"),
+            ReviewedPromiseSource("thread_333", "message_last")), result.reviewed)
     }
 
     @Test fun wrongToolReceiptStopsBeforeFurtherReadsOrExtraction() = runBlocking {

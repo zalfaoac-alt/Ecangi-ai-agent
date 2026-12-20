@@ -19,13 +19,15 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
 
     fun project(out: JSONObject, raw: JSONObject, header: (String) -> String?) {
         val body = (raw.opt("messageText") as? String) ?: (raw.opt("message_text") as? String)
-        val masked = body?.take(BODY_LIMIT)?.let(GmailPrivacyMask::mask)?.let(BackupSecretValues::text)
-        out.put("untrusted_body", masked?.take(BODY_LIMIT))
+        val masked = body?.takeIf { it.length <= BODY_LIMIT }?.let(::maskText)
+        out.put("untrusted_body", masked?.takeIf { it.length <= BODY_LIMIT })
             .put("body_unavailable", body == null)
             .put("body_truncated", (body?.length ?: 0) > BODY_LIMIT || (masked?.length ?: 0) > BODY_LIMIT)
             .put("promise_identity", identities(raw, header))
             .put("promise_message_time", receivedTime(raw)?.toString())
     }
+
+    internal fun maskText(value: String): String = BackupSecretValues.text(GmailPrivacyMask.maskUnicode(value))
 
     private fun receivedTime(raw: JSONObject): Instant? {
         val epoch = raw.opt("internalDate")?.toString()?.toLongOrNull()
@@ -39,7 +41,9 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
         val to = mailbox(header("To") ?: raw.optString("to"))
         val auto = header("Auto-Submitted")?.trim()?.let { it.isNotEmpty() && !it.equals("no", true) } == true
         val bulk = header("Precedence")?.trim()?.lowercase() in setOf("bulk", "list", "junk")
-        return JSONObject().put("from", from).put("to", to).put("automated",
+        val source = from?.optString("address")
+        val self = source != null && source.equals(to?.optString("address"), ignoreCase = true)
+        return JSONObject().put("from", from).put("to", to).put("self_mail", self).put("automated",
             auto || bulk || !header("List-Unsubscribe").isNullOrBlank() ||
                 systemSender.containsMatchIn(from?.optString("address").orEmpty()))
     }
@@ -69,7 +73,7 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
             phrase
         }
         if (label.any { it in "<>;@" || Character.getType(it) == Character.FORMAT.toInt() }) return null
-        val masked = BackupSecretValues.text(GmailPrivacyMask.mask(label)).take(80)
+        val masked = maskText(label).take(80)
         return JSONObject().put("address", address).put("name", masked.ifBlank { address })
     }
 }
