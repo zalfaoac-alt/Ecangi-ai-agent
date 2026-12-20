@@ -34,10 +34,10 @@ internal class McpRegistrySource(
 
         /** null = not a registry page (malformed), which is different from a page with no usable servers. */
         fun page(json: String): Page? {
-            val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
-            val rows = root.optJSONArray("servers") ?: return null
-            val more = root.optJSONObject("metadata")?.optString("nextCursor").orEmpty().isNotEmpty()
-            return Page(candidates(rows), more)
+            val root = runCatching { JSONObject(json) }.getOrNull()
+            val rows = root?.optJSONArray("servers")
+            val more = root?.optJSONObject("metadata")?.optString("nextCursor").orEmpty().isNotEmpty()
+            return if (rows == null) null else Page(candidates(rows), more)
         }
 
         private fun candidates(rows: org.json.JSONArray): List<Candidate> {
