@@ -38,7 +38,9 @@ class ScheduleTools(private val context: Context) {
             if (duration != null && (a.has("when") || (a.opt("in_minutes") as? Number)?.toLong() != duration ||
                     a.opt("in_minutes") !is Int && a.opt("in_minutes") !is Long))
                 return@tool ScreenPolicy.error("INVALID_ARGUMENT", "The owner explicitly requested $duration minutes. Pass in_minutes=$duration; no reminder has been saved.")
-            val requested = ScheduleReceipt.requestedReminder(a, now, owner?.startedAt ?: now)
+            val pin = kotlin.coroutines.coroutineContext[ScheduleReceipt.PinnedReminder]
+            val requested = (if (pin == null) ScheduleReceipt.requestedReminder(a, now, owner?.startedAt ?: now)
+                else ScheduleReceipt.requestedPinned(a, now, pin))
                 ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "Use exactly one future minute-aligned when or positive integer in_minutes. The time must be representable in the device timezone.")
             val text = (a.opt("text") as? String)?.trim().orEmpty()
             if (text.isEmpty()) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "reminder text is missing")

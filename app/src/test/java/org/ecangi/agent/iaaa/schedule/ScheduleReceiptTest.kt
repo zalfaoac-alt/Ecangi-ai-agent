@@ -7,6 +7,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class ScheduleReceiptTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -80,6 +84,46 @@ class ScheduleReceiptTest {
         assertNull(days("mon,error"))
         assertNull(days("monopoly"))
         assertNull(days("mon,"))
+    }
+
+    @Test fun pinnedPromiseKeepsTheSameInstantThroughDispatchReopenAndZoneReplan() {
+        val file = File(tmp.root, "promises-zone.json")
+        val target = ZonedDateTime.parse("2050-12-22T07:00Z[UTC]")
+        val newZone = ZoneId.of("America/New_York")
+        val now = ZonedDateTime.parse("2050-12-20T18:00Z").withZoneSameInstant(newZone)
+        val args = JSONObject().put("when", "2050-12-22T07:00").put("text", "Synthetic promise")
+        val pin = ScheduleReceipt.PinnedReminder(target)
+        val request = checkNotNull(ScheduleReceipt.requestedPinned(args, now, pin))
+        val store = ScheduleStore(file)
+        val receipt = ScheduleReceipt.recordReminder(store, request, args.getString("text")) {
+            assertEquals(target.toInstant(), ScheduledWorker.alarmInstant(it, now.toLocalDateTime(), newZone))
+        }
+        val reopened = ScheduleStore(file).get(receipt.getString("id"))!!
+        assertEquals(target.toInstant(), reopened.pinnedInstant)
+        val imported = ScheduleStore.decodeTransfer(ScheduleStore.encode(reopened))
+        listOf(newZone, ZoneId.of("UTC"), ZoneId.of("Asia/Beirut")).forEach { zone ->
+            assertEquals(target.toInstant(), ScheduledWorker.alarmInstant(imported, now.toLocalDateTime(), zone))
+        }
+        assertEquals(target.toInstant(), ScheduleReceipt.recordedReminder(receipt)?.pinnedInstant)
+        assertTrue(ScheduleReceipt.matches("remind_at", receipt, args))
+        val wrong = receipt.put("pinned_instant", "2050-12-22T08:00:00Z")
+        assertFalse(ScheduleReceipt.matches("remind_at", wrong, args))
+        assertNull(ScheduledWorker.alarmInstant(imported.copy(enabled = false), now.toLocalDateTime(), newZone))
+    }
+
+    @Test fun ordinaryReminderKeepsLegacyClockAndMismatchCannotUsePinnedRequest() {
+        val now = ZonedDateTime.parse("2050-12-20T18:00Z")
+        val zone = ZoneId.of("America/New_York")
+        val args = JSONObject().put("when", "2050-12-22T07:00")
+        val old = checkNotNull(ScheduleReceipt.requestedReminder(args, now))
+        assertNull(old.pinnedInstant)
+        val entry = ScheduleStore.Entry("a", false, old.at.toString(), "Ordinary reminder")
+        assertFalse(ScheduleStore.encode(entry).has("pinnedInstant"))
+        assertEquals(Instant.parse("2050-12-22T12:00:00Z"),
+            ScheduledWorker.alarmInstant(entry, LocalDateTime.parse("2050-12-20T18:00"), zone))
+        val pin = ScheduleReceipt.PinnedReminder(ZonedDateTime.parse("2050-12-22T08:00Z"))
+        assertNull(ScheduleReceipt.requestedPinned(args, now, pin))
+        assertNull(ScheduleReceipt.requestedPinned(args.put("when", "2050-12-22T08:00").put("in_minutes", 4), now, pin))
     }
 
     /** P3: a relative request is bound to the device clock and the exact persisted minute, not model arithmetic. */

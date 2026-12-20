@@ -137,6 +137,12 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             else -> runCatching { LocalDateTime.parse(e.time) }.getOrNull()
         }
 
+        internal fun alarmInstant(e: ScheduleStore.Entry, now: LocalDateTime, zone: ZoneId): Instant? = when {
+            !e.runnable -> null
+            e.pinnedInstant != null -> e.pinnedInstant
+            else -> nextRun(e, now)?.atZone(zone)?.toInstant()
+        }
+
         /** Pure: a stable alarm number per entry (its 8-hex id), so two entries never replace each other's alarm. */
         fun requestCode(id: String): Int = runCatching { id.toLong(16).toInt() }.getOrElse { id.hashCode() }
 
@@ -146,8 +152,9 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         fun plan(context: Context, e: ScheduleStore.Entry, now: LocalDateTime = LocalDateTime.now()): AlarmRegistration {
             val alarms = checkNotNull(context.getSystemService(AlarmManager::class.java)) { "AlarmManager unavailable" }
             val operation = pending(context, e.id)
-            val at = nextRun(e, now) ?: run { alarms.cancel(operation); return AlarmRegistration.CANCELLED }
-            val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val at = alarmInstant(e, now, ZoneId.systemDefault())
+                ?: run { alarms.cancel(operation); return AlarmRegistration.CANCELLED }
+            val millis = at.toEpochMilli()
             val exact = android.os.Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
             var detail = if (exact) "exact" else "EXACT_ALARM_ACCESS_UNAVAILABLE"
             val registered = if (exact) {
@@ -172,7 +179,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 }.getOrElse { "NOTIFICATION_PREFLIGHT_FAILED:" + it.javaClass.simpleName }
                 trace(e.id, "alarm_registered", "$detail target=$millis notification=$notificationState")
                 val saved = store(context).update(e.id) { current ->
-                    if (!current.runnable || current.daily || current.time != e.time) current else current.copy(
+                    if (!current.runnable || current.daily || current.time != e.time ||
+                        current.pinnedInstant != e.pinnedInstant) current else current.copy(
                         alarmRegistration = registered.name.lowercase(java.util.Locale.ROOT),
                         alarmRegisteredAt = Instant.now().toString(), registrationDetail = detail,
                         notificationStateAtRegistration = notificationState)

@@ -2,9 +2,12 @@ package org.ecangi.agent.iaaa.schedule
 
 import org.json.JSONObject
 import java.security.MessageDigest
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /** Local read-back is not proof that Android will wake the device or deliver a notification. */
 internal object ScheduleReceipt {
@@ -18,8 +21,15 @@ internal object ScheduleReceipt {
             .put("note", "Local state read back. Android delivery has not been verified.")
     }
 
-    data class ReminderTime(val at: LocalDateTime, val deviceMinute: ZonedDateTime, val inMinutes: Long?)
-    data class RecordedReminder(val time: String, val zone: String)
+    /** Only the native, owner-tapped Promises picker installs this context; no model argument grants it. */
+    class PinnedReminder(val target: ZonedDateTime) : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<PinnedReminder>
+    }
+
+    data class ReminderTime(
+        val at: LocalDateTime, val deviceMinute: ZonedDateTime, val inMinutes: Long?, val pinnedInstant: Instant? = null
+    )
+    data class RecordedReminder(val time: String, val zone: String, val pinnedInstant: Instant? = null)
 
     private fun positiveMinutes(value: Any?): Long? = when (value) {
         is Int -> value.toLong().takeIf { it > 0 }
@@ -48,16 +58,27 @@ internal object ScheduleReceipt {
         }.getOrNull()
     }
 
+    fun requestedPinned(args: JSONObject, now: ZonedDateTime, pin: PinnedReminder): ReminderTime? {
+        val local = minuteTime(args.opt("when")) ?: return null
+        val target = pin.target
+        if (args.has("in_minutes") || local != target.toLocalDateTime() || !target.isAfter(now) ||
+            local.atZone(target.zone).toInstant() != target.toInstant()) return null
+        val instant = runCatching { ScheduleStore.readPinnedInstant(target.toInstant().toString()) }.getOrNull()
+            ?: return null
+        return ReminderTime(local, now.withZoneSameInstant(target.zone).truncatedTo(ChronoUnit.MINUTES), null, instant)
+    }
+
     /** Persist and read back the exact computed minute before returning the native receipt. */
     fun recordReminder(store: ScheduleStore, requested: ReminderTime, text: String,
                        register: (ScheduleStore.Entry) -> Unit): JSONObject {
-        val entry = store.add(false, requested.at.toString(), text)
+        val entry = store.add(false, requested.at.toString(), text, pinnedInstant = requested.pinnedInstant)
         var registrationFailure: Exception? = null
         val receipt = persisted("remind_at", store, entry) {
             try { register(it) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { registrationFailure = e }
         }.put("device_time", requested.deviceMinute.toString()).apply {
             requested.inMinutes?.let { put("requested_in_minutes", it) }
+            entry.pinnedInstant?.let { put("pinned_instant", it.toString()) }
         }
         registrationFailure?.let { failure ->
             val detail = "ALARM_REGISTRATION_FAILED:" + failure.javaClass.simpleName
@@ -103,9 +124,19 @@ internal object ScheduleReceipt {
         val args = if (out.has("requested_in_minutes")) {
             JSONObject().put("in_minutes", positiveMinutes(out.opt("requested_in_minutes")) ?: return null)
         } else JSONObject().put("when", at.toString())
-        val requested = requestedReminder(args, base) ?: return null
+        val requested = recordedRequest(out, args, at, base) ?: return null
         if (requested.at != at || out.opt("time") != at.toString()) return null
-        return RecordedReminder(at.toString(), base.zone.id)
+        return RecordedReminder(at.toString(), base.zone.id, requested.pinnedInstant)
+    }
+
+    private fun recordedRequest(
+        out: JSONObject, args: JSONObject, at: LocalDateTime, base: ZonedDateTime
+    ): ReminderTime? {
+        if (!out.has("pinned_instant")) return requestedReminder(args, base)
+        val instant = runCatching { ScheduleStore.readPinnedInstant(out.get("pinned_instant")) }.getOrNull()
+            ?: return null
+        val target = at.atZone(base.zone)
+        return if (target.toInstant() == instant) requestedPinned(args, base, PinnedReminder(target)) else null
     }
 
     private val weekdays = listOf("mon monday lun lundi اثنين إثنين تنين", "tue tuesday mar mardi ثلاثاء تلاتا",

@@ -36,7 +36,7 @@ class PromisesReminderTest {
         .put("receipt", "schedule-local-state-v1").put("operation", "remind_at").put("id", "recorded")
         .put("enabled", true).put("daily", false).put("days", "").put("time", time).put("delivery_verified", false)
         .put("instruction_hash", expectedHash).put("device_time", "2026-12-21T14:00Z[$zone]")
-        .put("alarm_registration", "exact")
+        .put("alarm_registration", "exact").put("pinned_instant", "2026-12-21T15:00:00Z")
 
     @Test fun readBackMustMatchRequestedMinuteAndZoneBeforeClaimingScheduled() {
         assertEquals(PromisesNotice(R.string.promises_reminder_saved, detail = "Mon 21 Dec 2026, 5:00 PM (Asia/Beirut)"),
@@ -47,6 +47,10 @@ class PromisesReminderTest {
             PromisesReminder.outcome(request, receipt(zone = "Etc/UTC")).resource)
         assertEquals(R.string.promises_reminder_unconfirmed,
             PromisesReminder.outcome(request, receipt().put("alarm_registration", "failed")).resource)
+        val withoutPin = receipt().apply { remove("pinned_instant") }
+        assertEquals(R.string.promises_reminder_unconfirmed, PromisesReminder.outcome(request, withoutPin).resource)
+        assertEquals(R.string.promises_reminder_unconfirmed,
+            PromisesReminder.outcome(request, receipt().put("pinned_instant", "2026-12-21T16:00:00Z")).resource)
         assertEquals(R.string.promises_reminder_unconfirmed,
             PromisesReminder.outcome(request, receipt().put("instruction_hash", "a".repeat(64))).resource)
     }

@@ -106,7 +106,8 @@ internal class PromisesReminder(private val context: Context) {
                     return@stoppable PromisesNotice(R.string.promises_reminder_unconfirmed)
                 }
                 active()
-                val receipt = JSONObject(tool.execute(arguments(request)))
+                val pin = ScheduleReceipt.PinnedReminder(request.deviceMinute.atZone(request.deviceZone))
+                val receipt = withContext(pin) { JSONObject(tool.execute(arguments(request))) }
                 val notice = outcome(request, receipt)
                 if (notice.resource != R.string.promises_reminder_unconfirmed) {
                     store.linkReminder(request.record.id, request.beirutTime, receipt.getString("id"))
@@ -139,6 +140,7 @@ internal class PromisesReminder(private val context: Context) {
             val registration = receipt.optString("alarm_registration")
             if (!ScheduleReceipt.matches("remind_at", receipt, arguments(request)) ||
                 actual?.time != request.deviceMinute.toString() || actual.zone != request.deviceZone.id ||
+                actual.pinnedInstant != request.deviceMinute.atZone(request.deviceZone).toInstant() ||
                 registration !in setOf("exact", "inexact")) {
                 return PromisesNotice(R.string.promises_reminder_unconfirmed)
             }

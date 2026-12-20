@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.schedule
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.UUID
@@ -30,7 +31,11 @@ class ScheduleStore(private val file: File) {
                      val alarmReceivedAt: String = "",
                      val deliveryPath: String = "",
                      val notificationStateAtRegistration: String = "",
-                     val awaitingActivation: Boolean = false) {
+                     val awaitingActivation: Boolean = false,
+                     val pinnedInstant: Instant? = null) {
+        init {
+            require(pinnedInstant == null || !daily) { "Only one-time reminders can pin an instant" }
+        }
         val runnable get() = enabled && !awaitingActivation
     }
 
@@ -68,7 +73,9 @@ class ScheduleStore(private val file: File) {
             .put("days", e.days).put("lastStatus", e.lastStatus).put("retryAt", e.retryAt)
             .put("alarmRegistration", e.alarmRegistration).put("alarmRegisteredAt", e.alarmRegisteredAt)
             .put("registrationDetail", e.registrationDetail).put("alarmReceivedAt", e.alarmReceivedAt)
-            .put("deliveryPath", e.deliveryPath).put("notificationStateAtRegistration", e.notificationStateAtRegistration)
+            .put("deliveryPath", e.deliveryPath).put("notificationStateAtRegistration", e.notificationStateAtRegistration).apply {
+                e.pinnedInstant?.let { put("pinnedInstant", it.toString()) }
+            }
 
         /** Decode an owned portable record, validating supplied fields before using legacy defaults. */
         internal fun decodeTransfer(row: JSONObject): Entry {
@@ -92,16 +99,28 @@ class ScheduleStore(private val file: File) {
             o.optBoolean("enabled", true), o.optString("lastRun"), o.optString("lastResult"), o.optBoolean("missed"),
             o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"),
             o.optString("alarmRegistration"), o.optString("alarmRegisteredAt"), o.optString("registrationDetail"),
-            o.optString("alarmReceivedAt"), o.optString("deliveryPath"), o.optString("notificationStateAtRegistration"), o.optBoolean("awaitingActivation"))
+            o.optString("alarmReceivedAt"), o.optString("deliveryPath"), o.optString("notificationStateAtRegistration"), o.optBoolean("awaitingActivation"),
+            if (o.has("pinnedInstant")) readPinnedInstant(o.get("pinnedInstant")) else null)
+
+        internal fun readPinnedInstant(raw: Any): Instant {
+            require(raw is String) { "Invalid pinned reminder instant" }
+            val value = Instant.parse(raw)
+            value.toEpochMilli()
+            require(value.toString() == raw && value.nano == 0 && value.epochSecond % 60 == 0L) {
+                "Invalid pinned reminder instant"
+            }
+            return value
+        }
     }
 
     fun all(): List<Entry> = synchronized(LOCK) { read() }
     fun get(id: String): Entry? = synchronized(LOCK) { read().firstOrNull { it.id == id } }
 
-    fun add(daily: Boolean, time: String, text: String, days: String = ""): Entry = synchronized(LOCK) {
+    fun add(daily: Boolean, time: String, text: String, days: String = "", pinnedInstant: Instant? = null): Entry =
+        synchronized(LOCK) {
         val entries = read()
         val id = generateSequence { UUID.randomUUID().toString().take(8) }.first { id -> entries.none { it.id == id } }
-        Entry(id, daily, time, text.trim(), days = days).also { write(entries + it) }
+        Entry(id, daily, time, text.trim(), days = days, pinnedInstant = pinnedInstant).also { write(entries + it) }
     }
 
     fun update(id: String, change: (Entry) -> Entry): Entry? = synchronized(LOCK) {
