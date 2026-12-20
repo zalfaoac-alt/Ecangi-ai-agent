@@ -197,8 +197,11 @@ class McpHubTest {
     @Test fun aTestChangedWhileTheListsWereReadIsNotSent() {
         val f = fake(FakeMcpServer.tool("lookup", true))
         var change: (() -> Unit)? = null
-        val clock = { change?.also { c -> change = null; c() }; now }
-        val h = McpHub(store, { McpClient(it.id, it.url, McpTransport(f.client())) }, clock)
+        val open = { s: McpServer ->
+            change?.also { c -> change = null; c() }
+            McpClient(s.id, s.url, McpTransport(f.client()))
+        }
+        val h = McpHub(store, open, { now })
         val id = added(h, listOf(fixture)); h.refresh(id)
         // the owner re-prices the server while the lists are read
         change = { store.update(id) { it.copy(cost = McpCost.PAID) } }
