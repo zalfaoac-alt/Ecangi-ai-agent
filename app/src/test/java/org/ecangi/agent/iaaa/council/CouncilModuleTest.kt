@@ -54,4 +54,24 @@ class CouncilModuleTest {
         assertEquals("QUESTION_TOO_LONG", run(m, "a".repeat(2001)).getString("error_code"))
         assertTrue(asked.isEmpty())
     }
+
+    @Test fun theOwnerSummaryNamesEveryFailureAndEveryCutInBothLanguages() {
+        val r = run(module("A" to { "x".repeat(5000) }, "B" to { throw java.io.IOException("HTTP 402") }), "question?")
+        val summary = (0 until r.getJSONArray("owner_summary").length()).map { r.getJSONArray("owner_summary").getString(it) }
+        assertTrue(summary.toString(), summary.any { it.contains("cut:") && it.contains("مقتطع") })
+        assertTrue(summary.toString(), summary.any { it.contains("failed (HTTP_402)") && it.contains("فشل") })
+        assertTrue(r.getJSONArray("members").getJSONObject(0).getBoolean("truncated"))
+    }
+
+    @Test fun theWholeAnswerFitsTheToolResultLimitWithNothingLost() {
+        val r = run(module("A" to { "x".repeat(9000) }, "B" to { "y".repeat(9000) }), "question?")
+        assertTrue(r.toString().length < 8000)
+        assertEquals(2, r.getJSONArray("members").length()); assertTrue(r.has("owner_summary"))
+    }
+
+    @Test fun anHourlyBrakeStopsRunawayCost() {
+        val m = module("A" to { "x" })
+        repeat(CouncilModule.MAX_PER_HOUR) { assertTrue(run(m, "question $it?").getBoolean("success")) }
+        assertEquals("TOO_MANY_CALLS", run(m, "one more?").getString("error_code"))
+    }
 }

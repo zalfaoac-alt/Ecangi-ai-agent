@@ -55,4 +55,24 @@ class CouncilMembersTest {
         try { runBlocking { CouncilMember.answer(CouncilMember("X") { throw kotlinx.coroutines.CancellationException("c") }, "q") }; fail() }
         catch (_: kotlinx.coroutines.CancellationException) { }
     }
+
+    @Test fun aLongAnswerIsCutAndTheCutIsReported() {
+        val a = runBlocking { CouncilMember.answer(CouncilMember("X") { "a".repeat(50) }, "q", limit = 10) }
+        assertEquals(10, a.text!!.length); assertTrue(a.truncated); assertEquals(50, a.fullLength)
+        assertFalse(runBlocking { CouncilMember.answer(CouncilMember("X") { "short" }, "q") }.truncated)
+    }
+
+    @Test fun aSlowMemberTimesOutInsteadOfHangingTheCouncil() {
+        val a = runBlocking { CouncilMember.answer(CouncilMember("X") { kotlinx.coroutines.delay(10_000); "late" }, "q", timeoutMs = 50) }
+        assertEquals("TIMEOUT", a.error)
+    }
+
+    @Test fun theCouncilDoesNotTouchTheCallersDeepThinkingState() {
+        val state = org.ecangi.agent.iaaa.cognitive.DeepThinking()
+        var seen: Any? = "unset"
+        runBlocking(state) {
+            CouncilMember.answer(CouncilMember("X") { seen = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]; "ok" }, "q")
+        }
+        assertNull(seen)
+    }
 }

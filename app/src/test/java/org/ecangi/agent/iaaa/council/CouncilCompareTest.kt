@@ -33,4 +33,25 @@ class CouncilCompareTest {
         val r = CouncilCompare.compare(listOf(a("A", "It is 5"), a("B", "It is unknown")))
         assertEquals(CouncilCompare.Verdict.NUMBERS_DIFFER, r.verdict); assertEquals(listOf("5"), r.onlyIn["A"])
     }
+
+    @Test fun theSameNumberInTwoScriptsIsNotADifference() {
+        val r = CouncilCompare.compare(listOf(a("A", "384,400 km"), a("B", "٣٨٤٬٤٠٠ km")))
+        assertEquals(CouncilCompare.Verdict.NO_DIFFERENCE_FOUND, r.verdict)
+        assertEquals(listOf("384400"), CouncilCompare.numbers("٣٨٤٬٤٠٠"))
+    }
+
+    @Test fun aMinusSignIsPartOfTheNumber() {
+        assertEquals(CouncilCompare.Verdict.NUMBERS_DIFFER, CouncilCompare.compare(listOf(a("A", "It is -5 degrees"), a("B", "It is 5 degrees"))).verdict)
+        assertEquals(listOf("2020", "2021"), CouncilCompare.numbers("2020-2021"))
+    }
+
+    @Test fun theSameNumbersOnSwappedUnitsAreFlagged() {
+        val r = CouncilCompare.compare(listOf(a("A", "2 kg and 5 meters"), a("B", "5 kg and 2 meters")))
+        assertEquals(CouncilCompare.Verdict.UNITS_DIFFER, r.verdict)
+    }
+
+    @Test fun anAndAfterANumberIsNotAUnitDisagreement() {
+        val r = CouncilCompare.compare(listOf(a("A", "It is 5 and more"), a("B", "It is 5.")))
+        assertEquals(CouncilCompare.Verdict.NO_DIFFERENCE_FOUND, r.verdict)
+    }
 }

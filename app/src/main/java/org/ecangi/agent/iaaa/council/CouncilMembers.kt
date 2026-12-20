@@ -15,7 +15,8 @@ import org.json.JSONObject
 internal class CouncilMember(val name: String, val ask: suspend (String) -> String) {
     companion object {
         const val SYSTEM = "You are one member of a panel of independent models. Answer the question directly and briefly. " +
-            "Say plainly when you are unsure. You have no tools, no web access and no memory of the asker."
+            "Say plainly when you are unsure. Reply in the language of the question. " +
+            "You have no tools, no web access and no memory of the asker."
 
         fun messages(question: String): JSONArray = JSONArray()
             .put(JSONObject().put("role", "system").put("content", SYSTEM))
@@ -52,9 +53,21 @@ internal class CouncilMember(val name: String, val ask: suspend (String) -> Stri
             }
         }
 
-        suspend fun answer(member: CouncilMember, question: String): CouncilAnswer = try {
-            val text = member.ask(question).trim()
-            if (text.isBlank()) CouncilAnswer(member.name, null, "EMPTY") else CouncilAnswer(member.name, text.take(4000), null)
+        const val TIMEOUT_MS = 60_000L
+
+        /**
+         * One member's answer, cut to [limit] characters with the cut reported, never silent. The member runs outside
+         * the caller's deep-thinking state (its route and counters belong to the owner's own question) and with a deadline.
+         */
+        suspend fun answer(member: CouncilMember, question: String, limit: Int = 3000,
+                           timeoutMs: Long = TIMEOUT_MS): CouncilAnswer = try {
+            val text = kotlinx.coroutines.withContext(kotlin.coroutines.coroutineContext.minusKey(org.ecangi.agent.iaaa.cognitive.DeepThinking)) {
+                kotlinx.coroutines.withTimeout(timeoutMs) { member.ask(question).trim() }
+            }
+            if (text.isBlank()) CouncilAnswer(member.name, null, "EMPTY")
+            else CouncilAnswer(member.name, text.take(limit), null, text.length > limit, text.length)
+        } catch (c: kotlinx.coroutines.TimeoutCancellationException) {
+            CouncilAnswer(member.name, null, "TIMEOUT")
         } catch (c: CancellationException) {
             throw c
         } catch (e: Throwable) {
