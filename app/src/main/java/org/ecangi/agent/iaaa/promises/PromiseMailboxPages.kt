@@ -5,31 +5,54 @@ import org.ecangi.agent.iaaa.composio.PromiseGmailRun
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** At most two pages of ten messages per direction; receipts and cursors stay local to the scan. */
+/** At most two pages of ten messages per direction per owner tap; receipts and cursors stay local to the scan. */
 internal object PromiseMailboxPages {
     const val PAGE_SIZE = 10
     private const val SINGLE_PAGE_LIMIT = 20
-    data class Result(val rows: Map<String, String>?, val partial: Boolean)
+    class Result(
+        val rows: Map<String, String>?,
+        val partial: Boolean,
+        val nextCursor: String? = null,
+        val seen: Set<String> = emptySet()
+    )
 
     suspend fun read(
         paginated: Boolean,
         active: suspend () -> Unit,
+        startCursor: String? = null,
+        seen: Set<String> = emptySet(),
         load: suspend (String?) -> JSONObject?
     ): Result {
         val limit = if (paginated) PAGE_SIZE else SINGLE_PAGE_LIMIT
-        val first = readPage(load = { active(); load(null) }, limit) ?: return Result(null, true)
-        val cursor = first.cursor
-        val next = if (!paginated || cursor == null) null else readPage(load = { active(); load(cursor) }, limit)
-        return combined(first, next)
+        if (startCursor != null && startCursor in seen) return Result(null, true, seen = seen)
+        val first = readPage(load = { active(); load(startCursor) }, limit)
+        val walked = startCursor?.let { seen + it } ?: seen
+        return if (first == null) Result(null, true, startCursor, seen)
+        else advance(first, walked, paginated) { cursor ->
+            readPage(load = { active(); load(cursor) }, limit)
+        }
     }
 
-    private fun combined(first: Page, next: Page?): Result {
-        if (next == null) return Result(first.rows, first.partial)
+    private suspend fun advance(
+        first: Page,
+        seen: Set<String>,
+        paginated: Boolean,
+        load: suspend (String) -> Page?
+    ): Result {
+        val cursor = first.cursor?.takeUnless(seen::contains)
+        if (!paginated || cursor == null) return Result(first.rows, first.partial, seen = seen)
+        val next = load(cursor)
+        return if (next == null) Result(first.rows, true, cursor, seen)
+        else combined(first, next, seen + cursor)
+    }
+
+    private fun combined(first: Page, next: Page, seen: Set<String>): Result {
         check(first.rows.keys.intersect(next.rows.keys).all { first.rows[it] == next.rows[it] }) {
             "GMAIL_PAGE_CONFLICT"
         }
         val overlap = first.rows.keys.any(next.rows::containsKey)
-        return Result(first.rows + next.rows, first.omitted || next.partial || overlap)
+        return Result(first.rows + next.rows, first.omitted || next.partial || overlap,
+            next.cursor?.takeUnless(seen::contains), seen)
     }
 
     private data class Page(

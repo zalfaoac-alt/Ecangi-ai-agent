@@ -14,7 +14,6 @@ import java.util.Locale
 /** Phone-local encrypted storage. Rescans may advise review; owner decisions are not overwritten. */
 internal class PromiseStore(dir: File) {
     private val file = File(dir, FILE_NAME)
-
     fun load(): List<PromiseRecord> = synchronized(lock) { read() }
 
     fun merge(records: List<PromiseRecord>): Int = synchronized(lock) {
@@ -41,13 +40,16 @@ internal class PromiseStore(dir: File) {
         records: List<PromiseRecord>,
         sourceAccount: String?,
         reviewed: Set<ReviewedPromiseSource>,
+        publication: PromisePublication.Permit = PromisePublication.foregroundOnly,
         beforeWrite: () -> Unit = {}
     ): Int = synchronized(lock) {
         require(sourceAccount?.let(account::matches) != false && records.all { it.sourceAccount == sourceAccount }) {
             "Conflicting promise scan account"
         }
         records.forEach(::validate)
-        val existing = read()
+        val body = PromisePublication.read(file, ::validateJson)
+        if (body == null) ensureNotDisplaced()
+        val existing = body?.let { decode(JSONArray(it)) }.orEmpty()
         val incoming = records.map { if (it.needsReview) it.copy(needsReview = false) else it }
         val new = additions(existing, incoming)
         val corroborated = incoming.mapTo(hashSetOf()) { sourceOf(it) to dedupeKey(it) }
@@ -57,12 +59,17 @@ internal class PromiseStore(dir: File) {
                 row.status != PromiseStatus.OPEN || source !in reviewed
             ) row else row.copy(needsReview = (source to dedupeKey(row)) !in corroborated)
         }
-        if (new.isNotEmpty() || updated != existing) write(updated + new, beforeWrite)
+        if (new.isNotEmpty() || updated != existing) {
+            ensureWritable()
+            PromisePublication.store(file, encode(updated + new).toString(), ::validateJson, publication) {
+                ensureWritable()
+                beforeWrite()
+            }
+        }
         new.size
     }
 
     private fun sourceOf(row: PromiseRecord) = ReviewedPromiseSource(row.sourceThreadId, row.sourceMessageId)
-
     fun restore(records: List<PromiseRecord>) = synchronized(lock) {
         if (records.isEmpty()) return@synchronized
         val before = read()
@@ -112,16 +119,17 @@ internal class PromiseStore(dir: File) {
 
     private fun read(): List<PromiseRecord> {
         val existed = SecureJson.exists(file)
-        // SecureJson keeps damaged copies on disk. Their absence from the primary path does not mean
-        // the tracker is new, even after a restart. Only an explicit, authorized restore can fill it.
-        if (!existed && !SecureJson.restoreCaller() && hasDisplacedCopies()) {
-            throw SecureJson.Damaged("Promises were set aside; restore from an approved backup")
-        }
+        if (!existed) ensureNotDisplaced()
         var records: List<PromiseRecord>? = null
         SecureJson.read(file) { records = decode(JSONArray(it)) }
         return records ?: if (existed) throw SecureJson.Damaged("Promises storage could not be read") else emptyList()
     }
 
+    private fun ensureNotDisplaced() {
+        if (!SecureJson.restoreCaller() && hasDisplacedCopies()) {
+            throw SecureJson.Damaged("Promises were set aside; restore from an approved backup")
+        }
+    }
     private fun hasDisplacedCopies(): Boolean {
         val dir = checkNotNull(file.parentFile)
         if (!dir.exists()) return false
@@ -132,15 +140,18 @@ internal class PromiseStore(dir: File) {
         return names.any { name -> prefixes.any(name::startsWith) }
     }
 
-    private fun write(records: List<PromiseRecord>, beforeWrite: () -> Unit = {}) {
+    private fun ensureWritable() {
         if ((SecureJson.restoring || SecureJson.restoreHeld) && !SecureJson.restoreCaller()) {
             throw SecureJson.Damaged("A memory restore is incomplete; promises were not changed")
         }
+    }
+
+    private fun write(records: List<PromiseRecord>, beforeWrite: () -> Unit = {}) {
+        ensureWritable()
         val payload = encode(records).toString()
         val primaryNeedsMoving = file.exists() && !validCopy(file)
         if (primaryNeedsMoving) {
-            // Valid JSON is not enough: preserve the previous usable promise schema, rather than
-            // rotating an unreadable primary over it in SecureJson.write.
+            // Preserve a previous copy with a valid promise schema.
             val previous = File(file.path + ".prev")
             if (!validCopy(previous)) throw SecureJson.Damaged("No readable copy of promises; nothing was written")
         }
@@ -150,13 +161,11 @@ internal class PromiseStore(dir: File) {
         SecureJson.write(file, payload)
     }
 
+    private fun validateJson(body: String) { decode(JSONArray(body)) }
     private fun validCopy(copy: File): Boolean = try {
-        decode(JSONArray(SecureJson.decode(copy.readBytes())))
+        validateJson(SecureJson.decode(copy.readBytes()))
         true
-    } catch (_: Exception) {
-        false
-    }
-
+    } catch (_: Exception) { false }
     companion object {
         const val FILE_NAME = "promises.json"
         private val lock = Any()

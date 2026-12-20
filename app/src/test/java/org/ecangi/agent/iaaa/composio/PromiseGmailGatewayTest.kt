@@ -207,4 +207,22 @@ class PromiseGmailGatewayTest {
             assertEquals(1, fixture.dispatches.size)
         } finally { root.deleteRecursively() }
     }
+    @Test fun olderCardDispatchWithNewRunStillPinsTheOriginalAccountBeforeAnyGmailRead() = runBlocking {
+        val fixture = Fixture()
+        val root = Files.createTempDirectory("promise-gmail-older").toFile()
+        try {
+            val gmail = GmailTools(ComposioExecutionTool({ fixture.client }, root))
+            suspend fun older(account: String) = withContext(PhoneIntents.Owner("Scan older Gmail") +
+                ComposioRun(SessionToolApproval()) + PromiseGmailRun {}.also { it.bind(account) }) {
+                JSONObject(gmail.promisePage("in:sent", 10, "older-fixture"))
+            }
+            assertTrue(older("coup_first").getBoolean("success"))
+            fixture.accounts = listOf("coup_replacement")
+            assertFalse(older("coup_first").getBoolean("success"))
+            assertEquals(1, fixture.dispatches.size)
+            val request = fixture.dispatches.single()
+            assertEquals("coup_first", request.getString("account"))
+            assertEquals("older-fixture", request.getJSONObject("arguments").getString("page_token"))
+        } finally { root.deleteRecursively() }
+    }
 }

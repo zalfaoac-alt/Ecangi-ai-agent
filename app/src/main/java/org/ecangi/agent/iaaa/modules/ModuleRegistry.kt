@@ -37,6 +37,8 @@ class ModuleRegistry(
     @Synchronized internal fun operationGeneration(id: String): OperationGeneration? =
         generationIfEnabled(id)?.let { OperationGeneration(it, stopGeneration.get()) }
 
+    internal fun sameStopGeneration(generation: OperationGeneration): Boolean = stopGeneration.get() == generation.stop
+
     internal fun invalidateForStop() { stopGeneration.incrementAndGet() }
     private val state = MutableStateFlow<List<Row>>(emptyList())
     val rows: StateFlow<List<Row>> = state

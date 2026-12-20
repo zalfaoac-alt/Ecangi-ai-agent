@@ -321,4 +321,37 @@ class PromiseScanTest {
         }.exceptionOrNull()
         assertEquals("GMAIL_ACCOUNT_CHANGED", error?.message)
     }
+    @Test fun olderBatchUsesOnlyItsPinnedDirectionAndAccountForThreadEvidence() = runBlocking {
+        val old = "message_older"
+        val parent = "thread_older"
+        val replayed = mutableListOf<Pair<String, String>>()
+        val cursors = PromiseScan.Cursors("opaque_marker", null)
+        val mode: suspend (String) -> PromiseScan.Collection = { listedAccount ->
+            PromiseScan.collect(
+                { error("A continuation must not restart either direction") },
+                {
+                    assertEquals(parent, it)
+                    receipt(JSONObject().put("thread_id", parent).put("omitted", 0)
+                        .put("messages", JSONArray().put(message(old, "I will send the draft.", "to"))))
+                },
+                { prompt ->
+                    assertFalse(prompt.contains("opaque_marker"))
+                    """{"promises":[{"sourceMessageId":"message_older","what":"Send the draft","due":null,
+                        "evidenceQuote":"I will send the draft."}]}"""
+                },
+                now = 1, nextPage = { query, cursor ->
+                    replayed += query to cursor
+                    receipt(list(old, parent), account = listedAccount)
+                }, cursors = cursors, pinnedAccount = "account_fixture"
+            )
+        }
+        val result = mode("account_fixture")
+        assertEquals(listOf("in:sent" to "opaque_marker"), replayed)
+        assertEquals(old, result.records.single().sourceMessageId)
+        assertFalse(result.partial)
+        assertFalse(checkNotNull(result.cursors).hasMore())
+        val rejected = runCatching { mode("different_account") }.exceptionOrNull()
+        assertEquals("GMAIL_ACCOUNT_CHANGED", rejected?.message)
+    }
+
 }

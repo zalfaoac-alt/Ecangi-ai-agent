@@ -46,58 +46,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.SessionToolApproval
-import org.ecangi.agent.iaaa.composio.ComposioModule
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.promises.PromiseKind
+import org.ecangi.agent.iaaa.promises.PromisePublication
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseScan
 import org.ecangi.agent.iaaa.promises.PromiseStatus
 import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-internal data class PromisesNotice(val resource: Int, val count: Int? = null, val detail: String? = null)
-
-internal object PromisesPresentation {
-    val beirut: ZoneId = ZoneId.of("Asia/Beirut")
-    private val englishDate = DateTimeFormatter.ofPattern("EEE dd MMM uuuu", Locale.ENGLISH)
-
-    fun date(date: LocalDate): String = date.format(englishDate)
-    fun scopes(records: List<PromiseRecord>): List<String> = records.map { it.sourceAccount.orEmpty() }
-        .distinct().sortedWith(compareBy({ it.isEmpty() }, { it }))
-    fun scopeSuffix(scope: String, all: List<String>): String {
-        val width = (12..scope.length).firstOrNull { size ->
-            all.none { it != scope && it.startsWith(scope.take(size)) }
-        } ?: scope.length
-        return scope.take(width)
-    }
-    fun open(records: List<PromiseRecord>, kind: PromiseKind, scope: String = ""): List<PromiseRecord> = records
-        .filter { it.status == PromiseStatus.OPEN && it.kind == kind && it.sourceAccount.orEmpty() == scope }
-        .sortedWith(compareBy(nullsLast()) { it.due })
-    fun reviewNotice(record: PromiseRecord): Int? = R.string.promises_review_unconfirmed
-        .takeIf { record.needsReview && record.status == PromiseStatus.OPEN }
-    fun mailUrl(threadId: String): String? = threadId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }
-        ?.let { "https://mail.google.com/mail/#all/$it" }
-    fun scanNotice(count: Int?, notConnected: Boolean, partial: Boolean = false): PromisesNotice = when {
-        notConnected -> PromisesNotice(R.string.promises_not_connected)
-        count == null || count < 0 -> PromisesNotice(R.string.promises_scan_failed)
-        partial -> PromisesNotice(R.string.promises_scan_partial, count)
-        else -> PromisesNotice(R.string.promises_scan_done, count)
-    }
-    fun reminderMinute(at: LocalDateTime, deviceZone: ZoneId): LocalDateTime? {
-        val beirutOffset = beirut.rules.getValidOffsets(at).singleOrNull() ?: return null
-        val deviceTime = at.atOffset(beirutOffset).atZoneSameInstant(deviceZone)
-        return deviceTime.toLocalDateTime().takeIf { deviceZone.rules.getValidOffsets(it).size == 1 }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit) {
+internal fun PromisesScreen(
+    approvals: SessionToolApproval, onClose: () -> Unit, scanEntry: PromisePublication.Entry? = null
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val registry = ModuleRegistry.activeOrNull()
@@ -114,6 +76,9 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
     var busy by remember { mutableStateOf(true) }
     var loaded by remember { mutableStateOf(false) }
     val stopped = rememberServiceStopped()
+    var nextScan by remember(registry, scanEntry) {
+        mutableStateOf<Pair<ModuleRegistry.OperationGeneration, PromiseScan.Continuation>?>(null)
+    }
     var selection by rememberSaveable { mutableStateOf<String?>(null) }
     var accountMenu by remember { mutableStateOf(false) }
     val accountScopes = PromisesPresentation.scopes(records)
@@ -142,25 +107,40 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
             finally { busy = false }
         }
     }
-    fun scan() {
+    fun scan(older: Boolean) {
         if (busy || stopped) return
-        val admitted = registry?.operationGeneration(ComposioModule.ID)
-        fun canRead() = admitted != null && ModuleRegistry.activeOrNull() === registry &&
-            registry?.operationGeneration(ComposioModule.ID) == admitted
-        if (!canRead()) {
+        val lease = (scanEntry?.registry ?: registry)?.let { target ->
+            PromisePublication.admit(target) { scanEntry != null || ModuleRegistry.activeOrNull() === target }
+        }
+        val admitted = lease?.generation
+        val continuation = nextScan?.takeIf { older && it.first == admitted }?.second
+        val unavailable = when {
+            lease == null -> R.string.promises_module_unavailable
+            older && continuation == null -> R.string.promises_scan_stopped
+            else -> null
+        }
+        if (unavailable != null) {
+            nextScan = null
             notice = null
-            saveScan(PromisesNotice(R.string.promises_module_unavailable))
+            saveScan(PromisesNotice(unavailable))
             return
         }
+        val activeLease = checkNotNull(lease)
+        if (!older) nextScan = null
         busy = true
         notice = null
         saveScan(PromisesNotice(R.string.promises_scan_stopped))
         scope.launch {
             try {
                 val scan = withContext(Dispatchers.IO) {
-                    ScreenPolicy.stoppable { PromiseScan.run(context.applicationContext, approvals, ::canRead) }
+                    ScreenPolicy.stoppable {
+                        val app = context.applicationContext
+                        if (scanEntry == null) PromiseScan.run(app, approvals, activeLease, continuation)
+                        else scanEntry.scan(app, approvals, activeLease, continuation)
+                    }
                 }
                 refresh()
+                nextScan = scan.continuation?.let { checkNotNull(admitted) to it }
                 saveScan(PromisesPresentation.scanNotice(scan.added, false, scan.partial))
             } catch (_: PromiseScan.Unavailable) {
                 saveScan(PromisesNotice(R.string.promises_module_unavailable))
@@ -201,8 +181,15 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
                         Text(stringResource(R.string.promises_close))
                     }
                 }
-                Button(onClick = ::scan, enabled = !busy && !stopped, modifier = Modifier.testTag("promises-scan")) {
-                    Text(stringResource(R.string.promises_scan))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { scan(false) }, enabled = !busy && !stopped,
+                        modifier = Modifier.testTag("promises-scan")) {
+                        Text(stringResource(R.string.promises_scan))
+                    }
+                    if (nextScan != null) TextButton(onClick = { scan(true) }, enabled = !busy && !stopped,
+                        modifier = Modifier.testTag("promises-scan-older")) {
+                        Text(stringResource(R.string.promises_scan_older))
+                    }
                 }
                 Text(stringResource(R.string.promises_scan_scope),
                     if (loaded) Modifier.testTag("promises-loaded") else Modifier)

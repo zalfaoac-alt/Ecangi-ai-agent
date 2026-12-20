@@ -10,6 +10,7 @@ import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.iaaa.GeminiFallbackProvider
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.composio.ComposioClient
 import org.ecangi.agent.iaaa.composio.ComposioExecutionTool
 import org.ecangi.agent.iaaa.composio.ComposioKey
 import org.ecangi.agent.iaaa.composio.ComposioRun
@@ -29,12 +30,32 @@ import java.time.format.DateTimeParseException
 import kotlin.coroutines.coroutineContext
 
 internal object PromiseScan {
-    data class ScanResult(val added: Int, val partial: Boolean)
+    class Mailbox(val present: () -> Boolean, val client: () -> ComposioClient)
+    class Inputs(val mailbox: () -> Mailbox, val model: () -> LLMProvider)
+
+    class ScanResult(val added: Int, val partial: Boolean, val continuation: Continuation?)
+    class Cursors(
+        val sent: String?,
+        val received: String?,
+        val seenSent: Set<String> = emptySet(),
+        val seenReceived: Set<String> = emptySet()
+    ) {
+        fun hasMore() = sent != null || received != null
+    }
+
+    // Raw provider account and opaque cursors remain in memory for this screen only.
+    class Continuation(
+        val key: Mailbox,
+        val client: ComposioClient,
+        val account: String,
+        val pages: Cursors
+    )
     data class Collection(
         val records: List<PromiseRecord>,
         val partial: Boolean,
         val sourceAccount: String?,
-        val reviewed: Set<ReviewedPromiseSource> = emptySet()
+        val reviewed: Set<ReviewedPromiseSource> = emptySet(),
+        val cursors: Cursors? = null
     )
 
     class NotConnected : IllegalStateException("GMAIL_NOT_CONNECTED")
@@ -45,30 +66,29 @@ internal object PromiseScan {
     private const val RECEIVED = "-in:sent -in:drafts -in:spam -in:trash"
 
     suspend fun run(
-        context: Context, approvals: SessionToolApproval, canReadGmail: () -> Boolean
+        context: Context, approvals: SessionToolApproval, lease: PromisePublication.Lease,
+        continuation: Continuation? = null,
+        inputs: Inputs = Inputs(
+            { ComposioKey(context).let { Mailbox(it::present, it::client) } },
+            { ModelProviderFactory.create(context) }
+        )
     ): ScanResult = withContext(Dispatchers.IO) {
         val scanContext = coroutineContext
         fun authorized() {
             scanContext.ensureActive()
             if (ScreenPolicy.stopped.get()) throw CancellationException("STOPPED_BY_OWNER")
-            if (!canReadGmail()) throw Unavailable()
+            if (!lease.active()) throw Unavailable()
         }
         authorized()
-        val key = ComposioKey(context)
+        val key = continuation?.key ?: inputs.mailbox()
         if (!key.present()) throw NotConnected()
         val pinnedClient = runInterruptible { key.client() }
         val scan = PromiseGmailRun(::authorized)
-        val toolkit = runInterruptible {
-            pinnedClient.withDispatchFence(scan.requireActive) {
-                pinnedClient.toolkits("gmail").singleOrNull { it.slug == "gmail" }
-            }
+        if (continuation != null) {
+            check(continuation.client === pinnedClient) { "GMAIL_KEY_CHANGED" }
+            scan.bind(continuation.account)
         }
-        ensureActive()
-        authorized()
-        if (toolkit?.connectionStatus in setOf("not_connected", "pending") || toolkit?.enabled == false) {
-            throw NotConnected()
-        }
-        check(toolkit?.connected == true) { "GMAIL_CONNECTION_UNVERIFIED" }
+        requireConnection(pinnedClient, scan)
         val gmail = GmailTools(ComposioExecutionTool(
             clientSource = {
                 authorized()
@@ -77,9 +97,9 @@ internal object PromiseScan {
             root = context.noBackupFilesDir,
             previewLanguage = { context.resources.configuration.locales[0].language },
             spend = SpendMeter.Store(context),
-            stopped = { ScreenPolicy.stopped.get() || !canReadGmail() }
+            stopped = { !lease.active() }
         ))
-        val provider = extractionProvider(ModelProviderFactory.create(context))
+        val provider = extractionProvider(inputs.model())
         val store = PromiseStore(context.filesDir)
         val scanned = withContext(PhoneIntents.Owner("Scan Gmail for commitments") +
             ComposioRun(approvals) + PromiseMailRead + scan) {
@@ -91,7 +111,8 @@ internal object PromiseScan {
                     if (turn.toolCalls.isNotEmpty() || turn.finishReason == "length") throw IncompleteRead()
                     turn.content ?: throw IncompleteRead()
                 }, System.currentTimeMillis(), ::authorized,
-                nextPage = { query, cursor -> gmail.promisePage(query, PromiseMailboxPages.PAGE_SIZE, cursor) })
+                nextPage = { query, cursor -> gmail.promisePage(query, PromiseMailboxPages.PAGE_SIZE, cursor) },
+                cursors = continuation?.pages, pinnedAccount = continuation?.account)
         }
         ensureActive()
         authorized()
@@ -101,11 +122,26 @@ internal object PromiseScan {
         val dropped = (scanned.records - persistable.toSet()).mapTo(hashSetOf()) {
             ReviewedPromiseSource(it.sourceThreadId, it.sourceMessageId)
         }
-        val added = store.mergeScan(persistable, scanned.sourceAccount, scanned.reviewed - dropped) {
+        val added = store.mergeScan(persistable, scanned.sourceAccount, scanned.reviewed - dropped, lease) {
             scanContext.ensureActive()
-            authorized()
         }
-        ScanResult(added, scanned.partial || dropped.isNotEmpty())
+        val pages = scanned.cursors?.takeIf(Cursors::hasMore)
+        val next = pages?.let { Continuation(key, pinnedClient, checkNotNull(scan.account), it) }
+        ScanResult(added, scanned.partial || dropped.isNotEmpty(), next)
+    }
+
+    private suspend fun requireConnection(client: ComposioClient, scan: PromiseGmailRun) {
+        val toolkit = runInterruptible {
+            client.withDispatchFence(scan.requireActive) {
+                client.toolkits("gmail").singleOrNull { it.slug == "gmail" }
+            }
+        }
+        coroutineContext.ensureActive()
+        scan.requireActive()
+        if (toolkit?.connectionStatus in setOf("not_connected", "pending") || toolkit?.enabled == false) {
+            throw NotConnected()
+        }
+        check(toolkit?.connected == true) { "GMAIL_CONNECTION_UNVERIFIED" }
     }
 
     // Gmail tool data stays on the approved primary route, never the cross-provider fallback.
@@ -118,9 +154,11 @@ internal object PromiseScan {
         model: suspend (String) -> String,
         now: Long,
         checkAuthority: () -> Unit = {},
-        nextPage: (suspend (String, String) -> String)? = null
+        nextPage: (suspend (String, String) -> String)? = null,
+        cursors: Cursors? = null,
+        pinnedAccount: String? = null
     ): Collection {
-        var account: String? = null
+        var account = pinnedAccount
         var partial = false
         fun data(raw: String, expectedSlug: String): JSONObject {
             val receipt = JSONObject(raw)
@@ -140,19 +178,20 @@ internal object PromiseScan {
             if (ScreenPolicy.stopped.get()) throw CancellationException("STOPPED_BY_OWNER")
             checkAuthority()
         }
-        suspend fun page(query: String): Map<String, String>? {
-            val result = PromiseMailboxPages.read(nextPage != null, ::active) { cursor ->
+        suspend fun page(query: String, start: String?, seen: Set<String>): PromiseMailboxPages.Result {
+            if (cursors != null && start == null) return PromiseMailboxPages.Result(emptyMap(), false)
+            val result = PromiseMailboxPages.read(nextPage != null, ::active, start, seen) { cursor ->
                 val raw = if (cursor == null) list(query) else checkNotNull(nextPage)(query, cursor)
                 try { data(raw, GmailReadSummary.SLUG) } catch (_: IncompleteRead) { null }
             }
             if (result.partial) partial = true
-            return result.rows
+            return result
         }
-        val sentPage = page(SENT)
-        val receivedPage = page(RECEIVED)
-        check(sentPage != null || receivedPage != null) { "GMAIL_NO_VERIFIED_LIST" }
-        val sent = sentPage.orEmpty()
-        val received = receivedPage.orEmpty()
+        val sentPage = page(SENT, cursors?.sent, cursors?.seenSent.orEmpty())
+        val receivedPage = page(RECEIVED, cursors?.received, cursors?.seenReceived.orEmpty())
+        check(sentPage.rows != null || receivedPage.rows != null) { "GMAIL_NO_VERIFIED_LIST" }
+        val sent = sentPage.rows.orEmpty()
+        val received = receivedPage.rows.orEmpty()
         check(sent.keys.intersect(received.keys).isEmpty()) { "GMAIL_DIRECTION_AMBIGUOUS" }
         val records = mutableListOf<PromiseRecord>()
         val reviewed = mutableSetOf<ReviewedPromiseSource>()
@@ -239,7 +278,8 @@ internal object PromiseScan {
         return Collection(records.map { row ->
             checkNotNull(scope)
             row.copy(id = digest("$scope:${row.id}"), sourceAccount = scope)
-        }, partial, scope, reviewed)
+        }, partial, scope, reviewed,
+            Cursors(sentPage.nextCursor, receivedPage.nextCursor, sentPage.seen, receivedPage.seen))
     }
 
     private fun digest(value: String): String =
