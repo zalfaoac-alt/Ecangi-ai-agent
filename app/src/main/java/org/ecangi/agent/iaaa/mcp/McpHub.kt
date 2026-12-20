@@ -13,10 +13,14 @@ internal class McpHub(
 ) {
     class Outcome(val ok: Boolean, val code: String, val text: String = "")
 
-    fun add(name: String, url: String, source: McpSource, cost: McpCost, fixtures: List<McpFixture> = emptyList()): Outcome {
+    fun add(
+        name: String, url: String, source: McpSource, cost: McpCost,
+        fixtures: List<McpFixture> = emptyList()
+    ): Outcome {
         val canonical = runCatching { McpTransport.canonicalUrl(url) }.getOrElse { return Outcome(false, "BAD_URL") }
         if (store.all().size >= McpStore.MAX_SERVERS) return Outcome(false, "TOO_MANY_SERVERS")
-        if (store.all().any { runCatching { McpTransport.canonicalUrl(it.url) }.getOrNull() == canonical }) return Outcome(false, "ALREADY_ADDED")
+        val known = store.all().any { runCatching { McpTransport.canonicalUrl(it.url) }.getOrNull() == canonical }
+        if (known) return Outcome(false, "ALREADY_ADDED")
         val id = "s" + McpToolDescriptor.sha256(canonical).take(10)
         store.put(McpServer(id, name.trim().take(60).ifEmpty { id }, canonical, source, cost, fixtures = fixtures))
         return Outcome(true, "ADDED", id)
@@ -34,12 +38,14 @@ internal class McpHub(
             client.initialize()
             val tools = client.listTools()
             var count = 0
-            store.update(id) { current ->   // the old records are read inside the update, so a test finished meanwhile is not lost
+            // The old records are read inside the update, so a test finished meanwhile is not lost.
+            store.update(id) { current ->
                 val before = current.tools.associateBy { it.name }
                 val records = tools.map { t ->
                     val old = before[t.name]
                     val same = old != null && old.contractHash == t.contractHash
-                    ToolRecord(t.name, t.description, t.contractHash, t.descriptionHash, t.readOnlyHint, t.destructiveHint,
+                    ToolRecord(t.name, t.description, t.contractHash, t.descriptionHash,
+                        t.readOnlyHint, t.destructiveHint,
                         if (same) old!!.fixture else FixtureResult.NONE, if (same) old!!.fixtureAt else 0,
                         if (same) old!!.verifiedHash else null, t.inputNames)
                 }
@@ -63,9 +69,13 @@ internal class McpHub(
         if (record.readOnlyHint != true) return Outcome(false, "NOT_READ_ONLY")
         val args = runCatching { JSONObject(arguments) }.getOrNull() ?: return Outcome(false, "FIXTURE_INVALID")
         val wanted = expect.trim()
-        val echoed = listOf(args.toString(), record.name, record.description).any { it.contains(wanted, ignoreCase = true) }
-        if (wanted.length !in MIN_EXPECT..MAX_EXPECT || echoed || server.fixtures.size >= MAX_FIXTURES) return Outcome(false, "FIXTURE_INVALID")
-        store.update(id) { it.copy(fixtures = it.fixtures.filter { f -> f.tool != tool } + McpFixture(tool, args.toString(), wanted)) }
+        val echoed = listOf(args.toString(), record.name, record.description)
+            .any { it.contains(wanted, ignoreCase = true) }
+        val badSize = wanted.length !in MIN_EXPECT..MAX_EXPECT || server.fixtures.size >= MAX_FIXTURES
+        if (badSize || echoed) return Outcome(false, "FIXTURE_INVALID")
+        store.update(id) {
+            it.copy(fixtures = it.fixtures.filter { f -> f.tool != tool } + McpFixture(tool, args.toString(), wanted))
+        }
         return Outcome(true, "FIXTURE_ADDED")
     }
 
@@ -79,23 +89,27 @@ internal class McpHub(
             var passed = 0
             val results = server.fixtures.mapNotNull { f ->
                 val tool = live[f.tool] ?: return@mapNotNull null
-                val record = server.tools.firstOrNull { it.name == f.tool } ?: return@mapNotNull f.tool to FixtureResult.NONE
-                val arguments = runCatching { JSONObject(f.arguments) }.getOrNull() ?: return@mapNotNull f.tool to FixtureResult.FAIL
-                // The same boundaries as a normal call: a tool that is RED, not read-only, declared destructive, changed
-                // since it was recorded, or fed money-looking input is never probed.
-                if (!probeAllowed(server, record, tool.contractHash, arguments)) return@mapNotNull f.tool to FixtureResult.NONE
+                val skipped = f.tool to FixtureResult.NONE
+                val record = server.tools.firstOrNull { it.name == f.tool } ?: return@mapNotNull skipped
+                val arguments = runCatching { JSONObject(f.arguments) }.getOrNull()
+                    ?: return@mapNotNull f.tool to FixtureResult.FAIL
+                // The same boundaries as a normal call: a tool that is RED, not read-only, declared destructive,
+                // changed since it was recorded, or fed money-looking input is never probed.
+                if (!probeAllowed(server, record, tool.contractHash, arguments)) return@mapNotNull skipped
                 val reply = runCatching { client.callTool(f.tool, arguments) }.getOrNull()
                 // Case-sensitive, and an empty or echoed expectation can never pass.
-                val ok = reply != null && !reply.isError && f.expect.length >= MIN_EXPECT && reply.text.contains(f.expect)
+                val ok = reply != null && !reply.isError && f.expect.length >= MIN_EXPECT &&
+                    reply.text.contains(f.expect)
                 if (ok) passed++
                 f.tool to if (ok) FixtureResult.PASS else FixtureResult.FAIL
             }.toMap()
             store.update(id) { s -> s.copy(tools = s.tools.map { t ->
                 val r = results[t.name] ?: return@map t
                 val liveHash = live[t.name]?.contractHash
-                // A test counts only for the exact contract that was just tested; if it moved meanwhile, nothing is recorded.
+                // A test counts only for the exact contract just tested; if it moved meanwhile, nothing is recorded.
                 if (r == FixtureResult.NONE || liveHash != t.contractHash) t
-                else t.copy(fixture = r, fixtureAt = clock(), verifiedHash = if (r == FixtureResult.PASS) liveHash else null)
+                else t.copy(fixture = r, fixtureAt = clock(),
+                    verifiedHash = if (r == FixtureResult.PASS) liveHash else null)
             }) }
             Outcome(true, "TESTED", "$passed/${server.fixtures.size}")
         } catch (e: McpFailure) {
@@ -103,16 +117,21 @@ internal class McpHub(
         }
     }
 
-    private fun probeAllowed(server: McpServer, record: ToolRecord, liveContract: String, arguments: JSONObject): Boolean =
-        record.readOnlyHint == true && record.destructiveHint != true && record.contractHash == liveContract &&
-            McpTrust.assess(server, record.copy(fixture = FixtureResult.NONE, verifiedHash = null), clock()).color != McpColor.RED &&
+    private fun probeAllowed(
+        server: McpServer, record: ToolRecord, liveContract: String, arguments: JSONObject
+    ): Boolean {
+        val untested = record.copy(fixture = FixtureResult.NONE, verifiedHash = null)
+        return record.readOnlyHint == true && record.destructiveHint != true && record.contractHash == liveContract &&
+            McpTrust.assess(server, untested, clock()).color != McpColor.RED &&
             !McpFinancial.argumentsLookFinancial(arguments)
+    }
 
     fun assess(server: McpServer, tool: ToolRecord) = McpTrust.assess(server, tool, clock())
 
     /** Lets the owner repeat a call whose outcome was unknown (he looked at the other end himself). */
     fun clearUnknown(id: String): Outcome =
-        if (store.update(id) { it.copy(unknown = emptyList()) } == null) Outcome(false, "UNKNOWN_SERVER") else Outcome(true, "OK")
+        if (store.update(id) { it.copy(unknown = emptyList()) } == null) Outcome(false, "UNKNOWN_SERVER")
+        else Outcome(true, "OK")
 
     /**
      * Calls one tool after re-reading its contract. [contract] is the hash the owner approved (it must still be the
@@ -128,9 +147,13 @@ internal class McpHub(
         if (color == McpColor.RED) return Outcome(false, "RED_TOOL")
         if (mode == Mode.READ && color != McpColor.GREEN) return Outcome(false, "NEEDS_APPROVAL")
         if (arguments.toString().length > MAX_ARGUMENTS) return Outcome(false, "ARGUMENTS_TOO_LARGE")
-        if (record.readOnlyHint != true && McpFinancial.argumentsLookFinancial(arguments)) return Outcome(false, "FINANCIAL_BLOCKED")
+        if (record.readOnlyHint != true && McpFinancial.argumentsLookFinancial(arguments))
+            return Outcome(false, "FINANCIAL_BLOCKED")
         val key = McpToolDescriptor.sha256(serverId + "|" + tool + "|" + McpToolDescriptor.canonical(arguments))
-        if (server.unknown.any { it.startsWith("$key:") && clock() - it.substringAfter(':').toLong() < UNKNOWN_WINDOW_MS })
+        val repeated = server.unknown.any {
+            it.startsWith("$key:") && clock() - it.substringAfter(':').toLong() < UNKNOWN_WINDOW_MS
+        }
+        if (repeated)
             return Outcome(false, "OUTCOME_UNKNOWN_DO_NOT_REPEAT")
         return try {
             val client = open(server).also { it.initialize() }
@@ -140,7 +163,8 @@ internal class McpHub(
             Outcome(!result.isError, if (result.isError) "TOOL_ERROR" else "OK", result.text)
         } catch (e: McpFailure) {
             if (e.code == "OUTCOME_UNKNOWN") store.update(serverId) { s ->
-                s.copy(unknown = (s.unknown.filter { clock() - it.substringAfter(':').toLong() < UNKNOWN_WINDOW_MS } + "$key:${clock()}").takeLast(50))
+                val recent = s.unknown.filter { clock() - it.substringAfter(':').toLong() < UNKNOWN_WINDOW_MS }
+                s.copy(unknown = (recent + "$key:${clock()}").takeLast(50))
             }
             Outcome(false, e.code)
         }

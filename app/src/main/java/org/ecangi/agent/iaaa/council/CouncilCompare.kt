@@ -32,10 +32,10 @@ internal object CouncilCompare {
     private const val MAX_NUMBERS = 40
     private val AMBIGUOUS = Regex("(?<![0-9٠-٩])[0-9٠-٩]{1,3}[.,٫٬][0-9٠-٩]{3}(?![0-9٠-٩])")
 
-    /** Pure: the numbers in [text] with sign, digits unified, thousand separators removed, in order of first appearance. */
+    /** Pure: numbers in [text] with sign, digits unified, thousand separators removed, in order of appearance. */
     fun numbers(text: String): List<String> = numbersWithUnits(text).map { it.first }.distinct().take(MAX_NUMBERS)
 
-    /** Pure: each number with the word right after it ("5 kg" -> 5 to "kg"), so "2 kg and 5 m" differs from "5 kg and 2 m". */
+    /** Pure: each number with the word right after it ("5 kg" -> 5 to "kg"), so "2 kg, 5 m" differs from "5 kg, 2 m". */
     fun numbersWithUnits(text: String): List<Pair<String, String>> = NUMBER.findAll(text).map { m ->
         val sign = if (m.groupValues[1].isNotEmpty()) "-" else ""
         (sign + normalise(m.groupValues[2])) to m.groupValues[3].lowercase()
@@ -48,7 +48,7 @@ internal object CouncilCompare {
         return if (Regex("\\d{1,3}(,\\d{3})+").matches(latin)) latin.replace(",", "") else latin.replace(',', '.')
     }
 
-    /** Separator ambiguity ("1.234": one thousand two hundred thirty-four, or 1.234?) and numbers beyond the first 40. */
+    /** Separator ambiguity ("1.234": a thousand or a decimal?) and numbers beyond the first 40. */
     private fun limitsOf(good: List<CouncilAnswer>): List<String> = buildList {
         val texts = good.map { it.text!! }
         if (texts.any { AMBIGUOUS.containsMatchIn(it) }) add("AMBIGUOUS_SEPARATOR")

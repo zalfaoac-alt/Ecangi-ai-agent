@@ -24,8 +24,7 @@ internal object CouncilReceipt {
     private fun render(record: ToolExecutionRecord): String? {
         val json = runCatching { JSONObject(record.output) }.getOrNull() ?: return null   // refused before it ran
         val members = json.optJSONArray("members")
-            ?: return "Council of models / مجلس النماذج: nothing was sent (${json.optString("error_code", "REFUSED")}) / " +
-                "لم يُرسل شيء (${json.optString("error_code", "REFUSED")})"
+            ?: return refused(json.optString("error_code", "REFUSED"))
         val lines = mutableListOf("Council of models / مجلس النماذج")
         for (i in 0 until members.length()) lines += member(members.getJSONObject(i))
         lines += "Comparison: ${json.optString("verdict")} (words in common ${json.optInt("shared_words_percent")}%)"
@@ -36,11 +35,15 @@ internal object CouncilReceipt {
         return lines.joinToString("\n")
     }
 
+    private fun refused(code: String) =
+        "Council of models / مجلس النماذج: nothing was sent ($code) / لم يُرسل شيء ($code)"
+
     private fun member(m: JSONObject): String {
         val name = m.optString("name")
+        val shown = m.optString("untrusted_answer").length
         if (!m.has("untrusted_answer")) return "• $name: failed (${m.optString("error_code")}) / فشل"
         val cut = buildList {
-            if (m.optBoolean("truncated")) add("cut to ${m.optString("untrusted_answer").length} of ${m.optInt("full_length")} chars")
+            if (m.optBoolean("truncated")) add("cut to $shown of ${m.optInt("full_length")} chars")
             if (m.optBoolean("provider_cut")) add("the model itself stopped at its output limit")
         }
         val flag = if (cut.isEmpty()) "" else " [${cut.joinToString("; ")} / مقتطع]"

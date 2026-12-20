@@ -2,7 +2,11 @@ package org.ecangi.agent.cleanv2
 
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.json.JSONArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OutboundProvenanceTest {
@@ -10,12 +14,14 @@ class OutboundProvenanceTest {
 
     @Test fun wordsTheOwnerNeverWroteAreNamed() {
         val note = OutboundProvenance.note("how far the moon is, and does Acmecorp know", owner)
-        assertTrue(note, note.contains("not from your messages") && note.contains("acmecorp") && !note.contains("moon,"))
+        assertTrue(note, note.contains("not from your messages") && note.contains("acmecorp"))
+        assertFalse(note, note.contains("moon,"))
         assertTrue(note, note.contains("not a privacy check"))
     }
 
     @Test fun aQuestionMadeOfTheOwnersOwnWordsSaysSo() {
-        assertTrue(OutboundProvenance.note("how far the moon is", owner).contains("Every longer word is in your own messages"))
+        val note = OutboundProvenance.note("how far the moon is", owner)
+        assertTrue(note.contains("Every longer word is in your own messages"))
     }
 
     @Test fun anUnknownOwnerIsAdmittedNotGuessed() {
@@ -25,7 +31,8 @@ class OutboundProvenanceTest {
     @Test fun theOutgoingTextIsTakenFromTheRightArgument() {
         assertEquals("q?", OutboundProvenance.outgoing("council_ask", JSONObject().put("question", "q?")))
         assertEquals("find tools", OutboundProvenance.outgoing("mcp_discover", JSONObject().put("query", "find tools")))
-        val nested = JSONObject().put("arguments", JSONObject().put("a", "one").put("b", org.json.JSONArray().put("two")))
+        val inner = JSONObject().put("a", "one").put("b", JSONArray().put("two"))
+        val nested = JSONObject().put("arguments", inner)
         assertTrue(OutboundProvenance.outgoing("mcp_act", nested)!!.let { it.contains("one") && it.contains("two") })
         assertNull(OutboundProvenance.outgoing("recall", JSONObject()))
         assertFalse(OutboundProvenance.applies("web_search"))
