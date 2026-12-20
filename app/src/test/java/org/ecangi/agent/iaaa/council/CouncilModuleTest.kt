@@ -157,7 +157,7 @@ class CouncilModuleTest {
     }
 
     @Test fun theHourlyBrakeSurvivesARestart() {
-        val file = java.io.File.createTempFile("brake", ".txt")
+        val file = java.io.File(java.io.File(System.getProperty("java.io.tmpdir")), "brake-" + System.nanoTime() + ".txt")
         val first = CouncilModule(listOf(CouncilMember.of("A") { "x" }), file)
         repeat(CouncilModule.MAX_PER_HOUR) { assertTrue(run(first, "question $it?").getBoolean("success")) }
         val restarted = CouncilModule(listOf(CouncilMember.of("A") { "x" }), file)
