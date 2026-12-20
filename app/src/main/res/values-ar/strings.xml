@@ -43,6 +43,7 @@
     <string name="promises_scan">افحص البريد</string>
     <string name="promises_scan_scope">يفحص حتى 20 رسالة حديثة مُرسلة و20 رسالة حديثة واردة، بما فيها الواردة المؤرشفة.</string>
     <string name="promises_scan_done">اكتمل الفحص. الوعود الجديدة: %1$d.</string>
+    <string name="promises_scan_partial">المسح جزئي؛ تعذّر فحص بعض الرسائل. الوعود الجديدة: %1$d.</string>
     <string name="promises_scan_failed">تعذّر إكمال فحص Gmail.</string>
     <string name="promises_scan_stopped">توقّف فحص Gmail.</string>
     <string name="promises_not_connected">حساب Gmail غير مرتبط.</string>

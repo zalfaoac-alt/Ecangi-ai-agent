@@ -30,10 +30,53 @@ class PromiseScanTest {
                 """{"promises":[{"sourceMessageId":"message_sent","what":"Send the draft","due":null,
                     "evidenceQuote":"I will send the draft."}]}"""
             }, 1)
+        assertFalse(result.partial)
         assertEquals(1, reads)
         assertEquals(1, calls)
-        assertEquals(PromiseKind.OWED_BY_OWNER, result.single().kind)
-        assertEquals("dana@example.test", result.single().counterpartyAddress)
+        assertEquals(PromiseKind.OWED_BY_OWNER, result.records.single().kind)
+        assertEquals("dana@example.test", result.records.single().counterpartyAddress)
+    }
+
+    @Test fun truncatedThreadNeverReachesModelAndDoesNotHideOtherThreads() = runBlocking {
+        val truncated = list("message_sent")
+        val complete = list("message_inbox").apply {
+            getJSONArray("messages").getJSONObject(0).put("thread_id", "thread_456")
+        }
+        val known = JSONObject().put("thread_id", "thread_456").put("omitted", 0)
+            .put("messages", JSONArray().put(message("message_inbox", "I will send the list.", "from")))
+        var calls = 0
+        val result = PromiseScan.collect({ receipt(if (it == "in:sent") truncated else complete) }, {
+            if (it == "thread_123") receipt(JSONObject().put("thread_id", it).put("omitted", 1))
+            else receipt(known)
+        }, {
+            calls++
+            assertFalse(it.contains("message_sent"))
+            """{"promises":[{"sourceMessageId":"message_inbox","what":"Send the list","due":null,
+                "evidenceQuote":"I will send the list."}]}"""
+        }, 1)
+        assertEquals(1, calls)
+        assertEquals("message_inbox", result.records.single().sourceMessageId)
+        assertTrue(result.partial)
+    }
+
+    @Test fun providerSecondPageIsReportedAsPartialWithoutInventingMoreResults() = runBlocking {
+        val empty = JSONObject().put("omitted", 0).put("messages", JSONArray())
+        val result = PromiseScan.collect({
+            receipt(if (it == "in:sent") JSONObject(empty.toString()).put("more", true) else empty)
+        }, { error("must not read an unobserved thread") }, { error("must not call model") }, 1)
+        assertTrue(result.partial)
+        assertTrue(result.records.isEmpty())
+    }
+
+    @Test fun fullThreadWithUnavailableBodyDoesNotProducePromises() = runBlocking {
+        val empty = JSONObject().put("omitted", 0).put("messages", JSONArray())
+        val unavailable = message("message_sent", "I will send the draft.", "to").put("body_truncated", true)
+        val mail = JSONObject().put("thread_id", "thread_123").put("omitted", 0)
+            .put("messages", JSONArray().put(unavailable))
+        val result = PromiseScan.collect({ receipt(if (it == "in:sent") list("message_sent") else empty) },
+            { receipt(mail) }, { error("must not extract from an incomplete thread") }, 1)
+        assertTrue(result.partial)
+        assertTrue(result.records.isEmpty())
     }
 
     @Test fun changedAccountAbortsTheScanBeforeAnyModelCall() = runBlocking {

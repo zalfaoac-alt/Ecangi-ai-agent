@@ -74,9 +74,10 @@ internal object PromisesPresentation {
     fun mailUrl(threadId: String): String? = threadId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }
         ?.let { "https://mail.google.com/mail/#all/$it" }
 
-    fun scanNotice(count: Int?, notConnected: Boolean): PromisesNotice = when {
+    fun scanNotice(count: Int?, notConnected: Boolean, partial: Boolean = false): PromisesNotice = when {
         notConnected -> PromisesNotice(R.string.promises_not_connected)
         count == null || count < 0 -> PromisesNotice(R.string.promises_scan_failed)
+        partial -> PromisesNotice(R.string.promises_scan_partial, count)
         else -> PromisesNotice(R.string.promises_scan_done, count)
     }
 
@@ -129,11 +130,11 @@ internal fun PromisesScreen(approvals: SessionToolApproval, onClose: () -> Unit)
         notice = null
         scope.launch {
             try {
-                val added = withContext(Dispatchers.IO) {
+                val scan = withContext(Dispatchers.IO) {
                     ScreenPolicy.stoppable { PromiseScan.run(context.applicationContext, approvals) }
                 }
                 refresh()
-                notice = PromisesPresentation.scanNotice(added, false)
+                notice = PromisesPresentation.scanNotice(scan.added, false, scan.partial)
             } catch (error: CancellationException) {
                 currentCoroutineContext().ensureActive()
                 notice = PromisesNotice(R.string.promises_scan_stopped)

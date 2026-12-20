@@ -43,6 +43,7 @@
     <string name="promises_scan">Scan mail</string>
     <string name="promises_scan_scope">Checks up to 20 recent sent and 20 recent received messages, including archived received mail.</string>
     <string name="promises_scan_done">Scan complete. New promises: %1$d.</string>
+    <string name="promises_scan_partial">Partial scan. Some mail could not be checked. New promises: %1$d.</string>
     <string name="promises_scan_failed">Could not complete the Gmail scan.</string>
     <string name="promises_scan_stopped">Gmail scan stopped.</string>
     <string name="promises_not_connected">Gmail is not connected.</string>

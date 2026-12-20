@@ -18,12 +18,15 @@ import org.json.JSONObject
 import kotlin.coroutines.coroutineContext
 
 internal object PromiseScan {
+    data class ScanResult(val added: Int, val partial: Boolean)
+    data class Collection(val records: List<PromiseRecord>, val partial: Boolean)
+
     class NotConnected : IllegalStateException("GMAIL_NOT_CONNECTED")
     private const val LIMIT = 20
     private const val SENT = "in:sent"
     private const val RECEIVED = "-in:sent -in:drafts -in:spam -in:trash"
 
-    suspend fun run(context: Context, approvals: SessionToolApproval): Int = withContext(Dispatchers.IO) {
+    suspend fun run(context: Context, approvals: SessionToolApproval): ScanResult = withContext(Dispatchers.IO) {
         check(!ScreenPolicy.stopped.get()) { "STOPPED_BY_OWNER" }
         val key = ComposioKey(context)
         if (!key.present()) throw NotConnected()
@@ -35,7 +38,7 @@ internal object PromiseScan {
         val gmail = GmailTools(ComposioExecutionTool(key, context))
         val provider = ModelProviderFactory.create(context)
         val store = PromiseStore(context.filesDir)
-        val records = withContext(PhoneIntents.Owner("Scan Gmail for commitments") +
+        val scanned = withContext(PhoneIntents.Owner("Scan Gmail for commitments") +
             ComposioRun(approvals) + PromiseMailRead) {
             collect({ query -> gmail.list.execute(JSONObject().put("query", query).put("max_results", LIMIT)) },
                 { thread -> gmail.thread.execute(JSONObject().put("thread_id", thread)) },
@@ -48,7 +51,8 @@ internal object PromiseScan {
         }
         ensureActive()
         check(!ScreenPolicy.stopped.get()) { "STOPPED_BY_OWNER" }
-        store.merge(records.filter(PromiseStore::isPersistable))
+        val persistable = scanned.records.filter(PromiseStore::isPersistable)
+        ScanResult(store.merge(persistable), scanned.partial || persistable.size != scanned.records.size)
     }
 
     internal suspend fun collect(
@@ -56,7 +60,7 @@ internal object PromiseScan {
         thread: suspend (String) -> String,
         model: suspend (String) -> String,
         now: Long
-    ): List<PromiseRecord> {
+    ): Collection {
         var account: String? = null
         fun data(raw: String): JSONObject {
             val receipt = JSONObject(raw)
@@ -66,38 +70,60 @@ internal object PromiseScan {
             account = current
             return checkNotNull(receipt.optJSONObject("data")) { "GMAIL_DATA_UNAVAILABLE" }
         }
-        val sent = observations(data(list(SENT)))
-        val received = observations(data(list(RECEIVED)))
+        val sentPage = data(list(SENT))
+        val receivedPage = data(list(RECEIVED))
+        var partial = sentPage.optBoolean("more") || receivedPage.optBoolean("more")
+        val sent = observations(sentPage)
+        val received = observations(receivedPage)
         check(sent.keys.intersect(received.keys).isEmpty()) { "GMAIL_DIRECTION_AMBIGUOUS" }
-        return (sent.values + received.values).distinct().flatMap { threadId ->
+        val records = mutableListOf<PromiseRecord>()
+        for (threadId in (sent.values + received.values).distinct()) {
             coroutineContext.ensureActive()
             check(!ScreenPolicy.stopped.get()) { "STOPPED_BY_OWNER" }
             val mail = data(thread(threadId))
-            check(mail.optString("thread_id") == threadId &&
-                mail.optInt("omitted", -1) == 0 && !mail.optBoolean("more")) { "GMAIL_THREAD_INCOMPLETE" }
+            check(mail.optString("thread_id") == threadId) { "GMAIL_THREAD_MISMATCH" }
+            val omitted = mail.optInt("omitted", -1)
+            check(omitted >= 0) { "GMAIL_THREAD_INVALID" }
+            if (omitted > 0 || mail.optBoolean("more")) {
+                partial = true
+                continue
+            }
             val rows = mail.getJSONArray("messages")
             val ids = mutableSetOf<String>()
-            val messages = List(rows.length()) { index ->
+            val messages = mutableListOf<PromiseExtraction.Message>()
+            var bodyIncomplete = false
+            for (index in 0 until rows.length()) {
                 val row = rows.getJSONObject(index)
                 val id = checkNotNull(GmailIntentLookup.id(row.opt("message_id"))) { "GMAIL_MESSAGE_ID_INVALID" }
                 check(ids.add(id)) { "GMAIL_THREAD_DUPLICATE_MESSAGE" }
                 val body = row.opt("untrusted_body") as? String
-                check(body != null && !row.optBoolean("body_unavailable") &&
-                    !row.optBoolean("body_truncated")) { "GMAIL_BODY_INCOMPLETE" }
+                if (body == null || row.optBoolean("body_unavailable") || row.optBoolean("body_truncated")) {
+                    bodyIncomplete = true
+                    continue
+                }
                 val meta = row.getJSONObject("promise_identity")
                 val outgoing = sent[id] == threadId
                 val incoming = received[id] == threadId
                 val peer = meta.optJSONObject(if (outgoing) "to" else "from")
                 val address = peer?.optString("address").orEmpty()
                 val name = peer?.optString("name").orEmpty()
-                PromiseExtraction.Message(id, if (outgoing) PromiseKind.OWED_BY_OWNER else PromiseKind.OWED_TO_OWNER,
-                    name, address, body, automated = meta.optBoolean("automated"),
-                    eligible = (outgoing || incoming) && address.isNotBlank() && name.isNotBlank())
+                val eligible = (outgoing || incoming) && address.isNotBlank() && name.isNotBlank()
+                val automated = meta.optBoolean("automated")
+                if ((outgoing || incoming) && !eligible && !automated) partial = true
+                messages += PromiseExtraction.Message(
+                    id, if (outgoing) PromiseKind.OWED_BY_OWNER else PromiseKind.OWED_TO_OWNER,
+                    name, address, body, automated = automated, eligible = eligible
+                )
             }
             check((sent.filterValues { it == threadId }.keys + received.filterValues { it == threadId }.keys)
                 .all { it in ids }) { "GMAIL_THREAD_MISSING_MESSAGE" }
-            PromiseExtraction.extract(threadId, messages, now, model)
+            if (bodyIncomplete) {
+                partial = true
+                continue
+            }
+            records += PromiseExtraction.extract(threadId, messages, now, model)
         }
+        return Collection(records, partial)
     }
 
     private fun observations(data: JSONObject): Map<String, String> {

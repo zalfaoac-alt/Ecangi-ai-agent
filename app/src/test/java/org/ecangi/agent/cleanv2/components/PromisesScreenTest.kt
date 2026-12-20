@@ -39,6 +39,11 @@ class PromisesScreenTest {
         assertEquals(PromisesNotice(R.string.promises_scan_done, 0), PromisesPresentation.scanNotice(0, false))
     }
 
+    @Test fun truncatedScanNeverShowsCompleteEvenWithZeroNewPromises() {
+        assertEquals(PromisesNotice(R.string.promises_scan_partial, 0),
+            PromisesPresentation.scanNotice(0, false, partial = true))
+    }
+
     @Test fun sourceLinkUsesOnlyExactThreadIdAndFixedGmailHost() {
         assertEquals("https://mail.google.com/mail/#all/thread123", PromisesPresentation.mailUrl("thread123"))
         assertNull(PromisesPresentation.mailUrl("https://example.test"))
