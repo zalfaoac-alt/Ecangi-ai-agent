@@ -104,7 +104,8 @@ class ApprovalAfterToggleTest {
         val records = answer.await().toolResults
         assertEquals(2, seen.size)
         assertEquals(2, records.size)
-        assertEquals(setOf("what is two plus two?", "what is three plus three?"), asked.toSet())
+        val why = records.joinToString { it.output.take(120) }
+        assertEquals(why, setOf("what is two plus two?", "what is three plus three?"), asked.toSet())
         assertEquals("each text was sent exactly once", 2, asked.size)
     }
 }
