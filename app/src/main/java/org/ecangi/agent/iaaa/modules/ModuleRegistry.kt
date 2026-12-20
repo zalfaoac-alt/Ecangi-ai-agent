@@ -193,6 +193,8 @@ class ModuleRegistry(
                 it.register(org.ecangi.agent.iaaa.execution.ExecutionModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.execution.ExecutionModule.ID)
                 it.register(org.ecangi.agent.iaaa.composio.ComposioModule(context))
+                it.register(org.ecangi.agent.iaaa.creative.InsightModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.creative.InsightModule.ID)
             }.also { it.enableByDefault(org.ecangi.agent.iaaa.composio.ComposioModule.ID) }
         }
     }
