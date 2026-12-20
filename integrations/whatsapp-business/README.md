@@ -1,0 +1,11 @@
+# Phase 13 — WhatsApp Business
+
+This checkpoint implements the server-side inbox for Meta WhatsApp Business Platform Cloud API. It verifies the Meta challenge and POST signature over the original bytes, accepts text events only for the configured business phone number, commits before acknowledging receipt, and deduplicates retries by the Meta message ID. The server writes encrypted message content to SQLite. Its internal per-sender search covers the most recent 1,000 received text messages for that sender. Message bodies are untrusted data. There is no public inbox read route.
+
+Cloud API supplies the inbox through webhooks for subscribed numbers. This checkpoint retrieves events it received after setup. Existing handset history, media and non-text content are outside this initial inbox. It requires the owner's Meta app, WhatsApp Business Account and number subscription. Nothing is deployed or connected to a live Meta account.
+
+Use Node 24 and run `node --test integrations/whatsapp-business/*.test.mjs`. For an owner-authorized deployment, provide the server-only variables `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_INBOX_FILE`, and `WHATSAPP_INBOX_KEY` (a 32-byte, hex-encoded key kept out of Git). The service listens on loopback. A TLS reverse proxy must forward only `/webhooks/whatsapp`. Use a private data directory and durable storage. Keep the key backed up separately from that storage. Never log webhook bodies or verification parameters.
+
+Next: integrate an owner-authenticated read surface with Eagle's existing privacy gates, add summaries and drafts, and tie consent to the exact recipient and text. Sending requires a durable dispatch record and a verified customer-service window or an approved template. A timeout after dispatch must remain outcome unknown. Wire approved facts and obligations into Eagle's existing memory and insights only after the owner selects what to keep.
+
+Official references: [Meta WhatsApp Cloud API](https://developers.facebook.com/docs/whatsapp/cloud-api/) · [Meta Webhooks](https://developers.facebook.com/docs/whatsapp/cloud-api/webhooks/) · [Meta sample implementations](https://github.com/fbsamples/whatsapp-api-examples).

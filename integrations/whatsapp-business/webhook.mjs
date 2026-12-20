@@ -1,0 +1,98 @@
+import { createServer } from 'node:http';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { openInbox } from './inbox.mjs';
+
+const maxBody = 256 * 1024;
+
+function equalText(left, right) {
+  const a = Buffer.from(left ?? '');
+  const b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function textMessages(payload, numberId) {
+  const records = [];
+  if (payload?.object !== 'whatsapp_business_account') return records;
+  for (const entry of payload.entry ?? []) {
+    for (const change of entry.changes ?? []) {
+      const value = change.value;
+      if (change.field !== 'messages' || value?.messaging_product !== 'whatsapp' ||
+          value.metadata?.phone_number_id !== numberId) continue;
+      for (const message of value.messages ?? []) {
+        if (message.type !== 'text' || typeof message.id !== 'string' || !message.id || message.id.length > 512 ||
+            !/^\d{5,20}$/.test(message.from ?? '') || !/^\d{1,12}$/.test(message.timestamp ?? '') ||
+            typeof message.text?.body !== 'string' || message.text.body.length > 4096) continue;
+        records.push({ id: message.id, from: message.from, timestamp: Number(message.timestamp), body: message.text.body });
+      }
+    }
+  }
+  return records;
+}
+
+export function createWebhook({ appSecret, verifyToken, numberId, inbox }) {
+  if (!appSecret || !verifyToken || !/^\d{5,30}$/.test(numberId ?? '') || !inbox) {
+    throw new Error('Webhook requires explicit Meta configuration and an inbox');
+  }
+  return createServer(async (request, response) => {
+    const url = new URL(request.url, 'http://localhost');
+    const finish = (code, body = '') => {
+      response.writeHead(code, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+      response.end(body);
+    };
+    if (url.pathname !== '/webhooks/whatsapp') return finish(404);
+    if (request.method === 'GET') {
+      const challenge = url.searchParams.get('hub.challenge') ?? '';
+      if (url.searchParams.get('hub.mode') !== 'subscribe' ||
+          !equalText(url.searchParams.get('hub.verify_token'), verifyToken) || !/^\d{1,100}$/.test(challenge)) {
+        return finish(403);
+      }
+      return finish(200, challenge);
+    }
+    if (request.method !== 'POST') return finish(405);
+    const signature = request.headers['x-hub-signature-256'];
+    if (typeof signature !== 'string' || !/^sha256=[a-f0-9]{64}$/.test(signature)) return finish(401);
+    if (Number(request.headers['content-length']) > maxBody) {
+      request.resume();
+      return finish(413);
+    }
+    const chunks = [];
+    let size = 0;
+    try {
+      for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+        size += chunk.length;
+        if (size > maxBody) {
+          request.resume();
+          return finish(413);
+        }
+        chunks.push(chunk);
+      }
+    } catch {
+      return finish(400);
+    }
+    const body = Buffer.concat(chunks);
+    const expected = 'sha256=' + createHmac('sha256', appSecret).update(body).digest('hex');
+    if (!equalText(signature, expected)) return finish(401);
+    let records;
+    try {
+      records = textMessages(JSON.parse(body.toString('utf8')), numberId);
+    } catch {
+      return finish(400);
+    }
+    try {
+      if (records.length) inbox.store(records);
+      return finish(200);
+    } catch {
+      return finish(503);
+    }
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { WHATSAPP_INBOX_FILE: path, WHATSAPP_INBOX_KEY: encoded, WHATSAPP_APP_SECRET: appSecret,
+    WHATSAPP_VERIFY_TOKEN: verifyToken, WHATSAPP_PHONE_NUMBER_ID: numberId, PORT = '8400' } = process.env;
+  if (!path || !/^[a-fA-F0-9]{64}$/.test(encoded ?? '')) throw new Error('Set the inbox file and 32-byte hex key');
+  process.umask(0o077);
+  const inbox = openInbox(path, Buffer.from(encoded, 'hex'));
+  createWebhook({ appSecret, verifyToken, numberId, inbox }).listen(Number(PORT), '127.0.0.1');
+}
