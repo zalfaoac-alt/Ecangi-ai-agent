@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import org.ecangi.agent.cleanv2.components.McpToolsScreen
+import org.ecangi.agent.iaaa.mcp.McpAuthority
 import org.junit.Rule
 import org.junit.Test
 
@@ -25,6 +26,21 @@ class McpToolsScreenDeviceTest {
             compose.onAllNodesWithTextCount("the address must be a plain https link") > 0
         }
         compose.onNodeWithText("the address must be a plain https link").assertIsDisplayed()
+    }
+
+    @Test fun afterStopTheScreenSaysNothingWasSentAndItWorksAgainOnResume() {
+        val before = McpAuthority.current
+        McpAuthority.current = { null }
+        try {
+            compose.setContent { McpToolsScreen {} }
+            compose.onNodeWithText("https://…").performTextInput("https://stopped-check.example.com/mcp")
+            compose.onNodeWithText("Add server").performClick()
+            val stopped = "Eagle was stopped or the module is off, so nothing was sent"
+            compose.waitUntil(5_000) { compose.onAllNodesWithTextCount(stopped) > 0 }
+            compose.onNodeWithText(stopped).assertIsDisplayed()
+        } finally {
+            McpAuthority.current = before
+        }
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTextCount(text: String) =

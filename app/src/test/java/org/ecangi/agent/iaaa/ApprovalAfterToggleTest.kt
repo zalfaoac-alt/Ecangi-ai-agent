@@ -74,4 +74,37 @@ class ApprovalAfterToggleTest {
         approval.decide(shown.id, true)
         assertEquals("MODULE_DISABLED", answer.await().toolResults.single().output)
     }
+
+    private class TwoCalls(private val calls: List<NativeToolCall>) : LLMProvider {
+        private var round = 0
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+            if (round++ == 0) ModelTurn(null, calls) else ModelTurn("done")
+    }
+
+    /** Q-03: two council asks in one run each get their own card and send their own exact text once. */
+    @Test fun twoCouncilAsksInOneRunEachNeedTheirOwnApprovalAndSendTheirOwnTextOnce() = runBlocking {
+        val asked = mutableListOf<String>()
+        val registry = registry()
+        registry.register(CouncilModule(listOf(CouncilMember.of("A") { asked += it; "x" })))
+        assertTrue(registry.setEnabled(CouncilModule.ID, true, confirmed = true))
+        val approval = SessionToolApproval()
+        val calls = listOf("what is two plus two?", "what is three plus three?").mapIndexed { i, q ->
+            NativeToolCall("c$i", "council_ask", JSONObject().put("question", q).toString())
+        }
+        val answer = async(Dispatchers.Default) {
+            NativeToolOrchestrator(TwoCalls(calls), emptyList(), emptyMap(), approval,
+                moduleRegistry = registry).run("ask")
+        }
+        val seen = mutableSetOf<String>()
+        repeat(2) {
+            val card = withTimeout(10_000) { approval.pending.first { it != null && it.id !in seen } }!!
+            seen += card.id
+            approval.decide(card.id, true)
+        }
+        val records = answer.await().toolResults
+        assertEquals(2, seen.size)
+        assertEquals(2, records.size)
+        assertEquals(setOf("what is two plus two?", "what is three plus three?"), asked.toSet())
+        assertEquals("each text was sent exactly once", 2, asked.size)
+    }
 }
