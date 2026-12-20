@@ -8,6 +8,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PromiseScanCollectionTest {
@@ -29,9 +30,57 @@ class PromiseScanCollectionTest {
         assertEquals(listOf("gate", "sent", "gate", "received", "gate", "thread", "gate", "gate"), fixture.events)
     }
 
+    @Test fun unreadableAutomatedHistoryDoesNotHideVerifiedNewPromise() = runBlocking {
+        val fixture = OrderedScan().apply {
+            returnsPromise = true
+            historical = historyRow(true)
+        }
+        val result = fixture.collect()
+        assertTrue(result.partial)
+        assertEquals("message_a", result.records.single().sourceMessageId)
+        assertEquals("I will send the file.", result.records.single().evidenceQuote)
+        assertEquals(setOf(ReviewedPromiseSource("thread_a", "message_a")), result.reviewed)
+        assertFalse(fixture.modelInput.orEmpty().contains("historical"))
+    }
+
+    @Test fun missingHumanOrUnidentifiedHistoryStillBlocksThread() = runBlocking {
+        val noAuthor = historyRow(true).apply { getJSONObject("promise_identity").remove("from") }
+        for (history in listOf(historyRow(false), historyRow("true"), historyRow(null), noAuthor)) {
+            val fixture = OrderedScan().apply { historical = history; returnsPromise = true }
+            val result = fixture.collect()
+            assertTrue(result.partial)
+            assertTrue(result.records.isEmpty())
+            assertTrue(result.reviewed.isEmpty())
+            assertFalse(fixture.events.contains("model"))
+        }
+    }
+
+    @Test fun unreadableSelectedAutomationAndOmittedParentStillBlockThread() = runBlocking {
+        val selected = OrderedScan().apply { historical = historyRow(true); selectedHistory = true }
+        val omitted = OrderedScan().apply { historical = historyRow(true); omittedCount = 1 }
+        for (fixture in listOf(selected, omitted)) {
+            val result = fixture.collect()
+            assertTrue(result.partial)
+            assertTrue(result.records.isEmpty())
+            assertTrue(result.reviewed.isEmpty())
+            assertFalse(fixture.events.contains("model"))
+        }
+    }
+
+    private fun historyRow(automated: Any?): JSONObject = JSONObject().put("message_id", "historical")
+        .put("body_unavailable", true).apply {
+            if (automated != null) put("promise_identity", JSONObject().put("automated", automated).put("from",
+                JSONObject().put("name", "System").put("address", "noreply@example.test")))
+        }
+
     private class OrderedScan {
         val events = mutableListOf<String>()
         var onCheck: () -> Unit = {}
+        var historical: JSONObject? = null
+        var selectedHistory = false
+        var omittedCount = 0
+        var returnsPromise = false
+        var modelInput: String? = null
 
         suspend fun collect() = PromiseScanCollection.collect(
             PromiseScanCollection.Callbacks(::list, null, ::thread, ::model, ::check),
@@ -46,7 +95,12 @@ class PromiseScanCollectionTest {
         private fun list(query: String): String {
             val sent = query == "in:sent"
             events += if (sent) "sent" else "received"
-            return receipt(GmailReadSummary.SLUG, page(if (sent) JSONArray().put(row()) else JSONArray()))
+            val messages = JSONArray()
+            if (sent) messages.put(row())
+            if (!sent && selectedHistory) {
+                messages.put(JSONObject().put("message_id", "historical").put("thread_id", "thread_a"))
+            }
+            return receipt(GmailReadSummary.SLUG, page(messages))
         }
 
         private fun thread(threadId: String): String {
@@ -55,13 +109,21 @@ class PromiseScanCollectionTest {
             val peer = JSONObject().put("name", "Fixture").put("address", "fixture@example.test")
             val message = row().put("untrusted_body", "I will send the file.")
                 .put("promise_identity", JSONObject().put("to", peer))
-            return receipt(GmailReadSummary.THREAD_SLUG, page(JSONArray().put(message)).put("thread_id", threadId))
+            val messages = JSONArray()
+            historical?.let { messages.put(it) }
+            messages.put(message)
+            return receipt(GmailReadSummary.THREAD_SLUG,
+                page(messages).put("thread_id", threadId).put("omitted", omittedCount))
         }
 
         private fun model(prompt: String): String {
             events += "model"
             check(prompt.contains("message_a"))
-            return """{"promises":[]}"""
+            modelInput = prompt
+            val quote = "I will send the file."
+            return if (!returnsPromise) """{"promises":[]}""" else JSONObject().put("promises",
+                JSONArray().put(JSONObject().put("sourceMessageId", "message_a")
+                    .put("what", quote).put("due", JSONObject.NULL).put("evidenceQuote", quote))).toString()
         }
 
         private fun row() = JSONObject().put("message_id", "message_a").put("thread_id", "thread_a")

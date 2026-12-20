@@ -159,11 +159,11 @@ internal object PromiseScanCollection {
             check(ids.add(id)) { "GMAIL_THREAD_DUPLICATE_MESSAGE" }
             val body = row.opt("untrusted_body") as? String
             val meta = row.optJSONObject("promise_identity")
+            val kind = listed.direction(id, threadId)
             if (body == null || meta == null || incompleteBody(row)) {
-                incomplete = true
+                if (kind == null && verifiedAutomation(meta)) partial = true else incomplete = true
                 continue
             }
-            val kind = listed.direction(id, threadId)
             val projected = projectMessage(id, kind, row, meta, body)
             if (projected.partial) partial = true
             messages += projected.message
@@ -174,6 +174,15 @@ internal object PromiseScanCollection {
 
     private fun incompleteBody(row: JSONObject): Boolean =
         row.optBoolean("body_unavailable") || row.optBoolean("body_truncated")
+
+    // An already identified automated history row would be filtered from extraction even with a body.
+    // Its absence still makes the scan partial, and no selected or unidentified row can take this path.
+    private fun verifiedAutomation(meta: JSONObject?): Boolean {
+        if (meta?.opt("automated") != true) return false
+        val author = meta.optJSONObject("from") ?: return false
+        return (author.opt("address") as? String)?.isNotBlank() == true &&
+            (author.opt("name") as? String)?.isNotBlank() == true
+    }
 
     private class ProjectedMessage(val message: PromiseExtraction.Message, val partial: Boolean)
 
