@@ -1,0 +1,105 @@
+package org.ecangi.agent.iaaa.overnight
+
+import org.ecangi.agent.iaaa.StorageRecovery
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Tonight's plan: the task ids waiting for the night, the night in progress, the lease of the last overnight step and
+ * the last night's outcome. It holds only ids, times, counts and reason codes: the owner's instructions and the
+ * findings stay sealed in the overnight task store. Every change is written atomically; an unreadable file is set
+ * aside (never overwritten) and the owner is told by [StorageRecovery].
+ */
+class OvernightStore(private val file: File) {
+    data class Night(val startedAt: Long, val steps: Int, val spendAtStart: Long?)
+
+    data class Last(
+        val ids: List<String>,
+        val reason: String,
+        val startedAt: Long,
+        val endedAt: Long,
+        val steps: Int,
+        val spendMicros: Long?,
+    )
+
+    data class Snapshot(
+        val queue: List<String> = emptyList(),
+        val night: Night? = null,
+        val lease: String? = null,
+        val last: Last? = null,
+    )
+
+    fun snapshot(): Snapshot = read()
+
+    fun enqueue(id: String) = change { it.copy(queue = it.queue.filter { queued -> queued != id } + id) }
+
+    /** True when [id] was waiting and is now removed. */
+    fun remove(id: String): Boolean = synchronized(LOCK) {
+        val state = read()
+        val found = id in state.queue
+        if (found) write(state.copy(queue = state.queue.filter { queued -> queued != id }))
+        found
+    }
+
+    fun beginNight(at: Long, spend: Long?) = change { it.copy(night = Night(at, 0, spend)) }
+    fun setLease(lease: String) = change { it.copy(lease = lease) }
+    fun countStep() = change { state -> state.copy(night = state.night?.let { it.copy(steps = it.steps + 1) }) }
+
+    /** Closes the night: the outcome is kept for the morning brief and [keep] stays queued for the next night. */
+    fun finish(last: Last, keep: List<String>) = change { it.copy(queue = keep, night = null, last = last) }
+
+    private fun change(modify: (Snapshot) -> Snapshot) = synchronized(LOCK) { write(modify(read())) }
+
+    private fun read(): Snapshot {
+        if (!file.exists()) return Snapshot()
+        return runCatching { parse(JSONObject(file.readText())) }.getOrElse {
+            StorageRecovery.moveAside(file, "The overnight plan file")
+            Snapshot()
+        }
+    }
+
+    private fun write(state: Snapshot) = StorageRecovery.writeAtomically(file, serialize(state).toString())
+
+    private companion object {
+        val LOCK = Any()
+        const val QUEUE = "queue"
+        const val NIGHT = "night"
+        const val LEASE = "lease"
+        const val LAST = "last"
+        const val IDS = "ids"
+        const val REASON = "reason"
+        const val STARTED = "started_at"
+        const val ENDED = "ended_at"
+        const val STEPS = "steps"
+        const val SPEND = "spend_micros"
+
+        fun parse(root: JSONObject): Snapshot {
+            val night = root.optJSONObject(NIGHT)?.let { n ->
+                Night(n.getLong(STARTED), n.getInt(STEPS), optLong(n, SPEND))
+            }
+            val last = root.optJSONObject(LAST)?.let { l ->
+                Last(strings(l.getJSONArray(IDS)), l.getString(REASON), l.getLong(STARTED), l.getLong(ENDED),
+                    l.getInt(STEPS), optLong(l, SPEND))
+            }
+            return Snapshot(strings(root.getJSONArray(QUEUE)), night, root.optString(LEASE).ifEmpty { null }, last)
+        }
+
+        fun serialize(state: Snapshot): JSONObject {
+            val root = JSONObject().put(QUEUE, JSONArray(state.queue)).put(LEASE, state.lease.orEmpty())
+            state.night?.let { n ->
+                root.put(NIGHT, JSONObject().put(STARTED, n.startedAt).put(STEPS, n.steps).put(SPEND, n.spendAtStart))
+            }
+            state.last?.let { l ->
+                root.put(LAST, JSONObject().put(IDS, JSONArray(l.ids)).put(REASON, l.reason)
+                    .put(STARTED, l.startedAt).put(ENDED, l.endedAt).put(STEPS, l.steps).put(SPEND, l.spendMicros))
+            }
+            return root
+        }
+
+        fun strings(list: JSONArray): List<String> = (0 until list.length()).map { list.getString(it) }
+
+        fun optLong(obj: JSONObject, key: String): Long? =
+            if (obj.has(key) && !obj.isNull(key)) obj.getLong(key) else null
+    }
+}

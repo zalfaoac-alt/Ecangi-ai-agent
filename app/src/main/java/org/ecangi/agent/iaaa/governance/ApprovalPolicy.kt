@@ -23,7 +23,9 @@ object ApprovalPolicy {
         "compose_message", "save_to_file", "create_document", "remember", "learn_lesson", "project_update",
         "task_start", "goal_plan", "photos_move", "photos_copy", "photos_edit", "photos_restore",
         // Typing or tapping in another app after a web page or document was read: a page can never order it.
-        "screen_tap", "screen_type"
+        "screen_tap", "screen_type",
+        // Night research spends money while he sleeps: a page or document can never queue it unasked.
+        "overnight_add"
     )
 
     /** FREE actions that never ask: they open or move around and change nothing lasting by themselves. */

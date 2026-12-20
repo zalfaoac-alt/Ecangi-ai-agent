@@ -60,7 +60,10 @@ object ActionGate {
         "photos_find" to Category.PRIVATE_READ, "photos_albums" to Category.PRIVATE_READ, "photos_duplicates" to Category.PRIVATE_READ,
         "photos_move" to Category.DEVICE_REVERSIBLE, "photos_copy" to Category.DEVICE_REVERSIBLE, "photos_edit" to Category.DEVICE_REVERSIBLE,
         "photos_trash" to Category.DEVICE_REVERSIBLE, "photos_restore" to Category.DEVICE_REVERSIBLE, "photos_describe" to Category.EXTERNAL_COMM,
-        "photos_share" to Category.EXTERNAL_COMM
+        "photos_share" to Category.EXTERNAL_COMM,
+        // Overnight work: queueing research for the night changes nothing on the phone; it runs read-only later.
+        "overnight_add" to Category.DEVICE_REVERSIBLE, "overnight_cancel" to Category.DEVICE_REVERSIBLE,
+        "overnight_status" to Category.PRIVATE_READ
     )
 
     /** An unknown (future) tool has no category and is refused until it is classified here. */
