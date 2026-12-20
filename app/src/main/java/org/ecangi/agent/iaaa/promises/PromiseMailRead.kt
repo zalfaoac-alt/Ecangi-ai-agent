@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.format.DateTimeParseException
 import org.ecangi.agent.iaaa.composio.GmailPrivacyMask
 import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -16,6 +17,7 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
     private val systemSender = Regex("(?i)^(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon)@")
 
     private const val BODY_LIMIT = 6_000
+    private const val HEADER_LIMIT = 200
 
     fun project(out: JSONObject, raw: JSONObject, header: (String) -> String?) {
         val body = (raw.opt("messageText") as? String) ?: (raw.opt("message_text") as? String)
@@ -37,8 +39,13 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
     }
 
     fun identities(raw: JSONObject, header: (String) -> String?): JSONObject {
-        val from = mailbox(header("From") ?: raw.optString("from").ifBlank { raw.optString("sender") })
-        val to = mailbox(header("To") ?: raw.optString("to"))
+        val entries = raw.optJSONObject("payload")?.optJSONArray("headers") ?: raw.optJSONArray("headers")
+        val author = structuredMailbox(entries, "From")
+        val recipient = structuredMailbox(entries, "To")
+        val from = selectMailbox(author) { header("From") ?: raw.optString("from").ifBlank { raw.optString("sender") } }
+        // Without an unambiguous structured author, a recipient alone cannot distinguish self-mail.
+        val to = if (author == MailboxHeader.Ambiguous) null
+        else selectMailbox(recipient) { header("To") ?: raw.optString("to") }
         val auto = header("Auto-Submitted")?.trim()?.let { it.isNotEmpty() && !it.equals("no", true) } == true
         val bulk = header("Precedence")?.trim()?.lowercase() in setOf("bulk", "list", "junk")
         val source = from?.optString("address")
@@ -46,6 +53,31 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
         return JSONObject().put("from", from).put("to", to).put("self_mail", self).put("automated",
             auto || bulk || !header("List-Unsubscribe").isNullOrBlank() ||
                 systemSender.containsMatchIn(from?.optString("address").orEmpty()))
+    }
+
+    private sealed interface MailboxHeader {
+        data object Missing : MailboxHeader
+        data object Ambiguous : MailboxHeader
+        class Single(val party: JSONObject) : MailboxHeader
+    }
+
+    private fun structuredMailbox(headers: JSONArray?, name: String): MailboxHeader {
+        if (headers == null) return MailboxHeader.Missing
+        if (headers.length() > HEADER_LIMIT) return MailboxHeader.Ambiguous
+        val matching = (0 until headers.length()).asSequence().mapNotNull(headers::optJSONObject)
+            .filter { it.optString("name").equals(name, ignoreCase = true) }.take(2).toList()
+        return when (matching.size) {
+            0 -> MailboxHeader.Missing
+            1 -> (matching.single().opt("value") as? String)?.let(::mailbox)?.let { MailboxHeader.Single(it) }
+                ?: MailboxHeader.Ambiguous
+            else -> MailboxHeader.Ambiguous
+        }
+    }
+
+    private fun selectMailbox(header: MailboxHeader, fallback: () -> String): JSONObject? = when (header) {
+        MailboxHeader.Missing -> mailbox(fallback())
+        MailboxHeader.Ambiguous -> null
+        is MailboxHeader.Single -> header.party
     }
 
     private val quotedName = Regex("""^"((?:[^"\\]|\\["\\])*)"$""")
