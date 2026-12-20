@@ -7,20 +7,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.CopyOnWriteArrayList
 
-data class InsightConfig(
-    val minSearches: Int = 2,
-    val minPages: Int = 2,
-    val maxVerified: Int = 6,
-    val samples: Int = 5,
-    val tailBelow: Double = 0.10,
-    val callTimeoutMs: Long = 25_000L,
-    val hitsPerQuery: Int = 4,
-    val pagesPerQuery: Int = 2,
-    val pageChars: Int = 12_000,
-    val quickIdeas: Int = 3,
-    val budget: Budget = Budget()
-)
-
 /**
  * The Insight Engine: eight stages in one path (A goal, B conventional map, C diverse generation, D semantic grouping,
  * E external novelty check, F feasibility and pre-mortem, G selection, H local learning).
@@ -31,17 +17,17 @@ data class InsightConfig(
  * proven or allowed; Stop and budgets are checked before every outside call.
  */
 class InsightEngine(
-    private val reasoner: InsightReasoner,
+    internal val reasoner: InsightReasoner,
     private val providers: List<CandidateProvider>,
-    private val research: WebResearch,
-    private val feedback: FeedbackStore = NoFeedback(),
-    private val stop: StopSignal = StopSignal { false },
-    private val clock: () -> Long = { System.currentTimeMillis() },
-    private val config: InsightConfig = InsightConfig()
+    internal val research: WebResearch,
+    internal val feedback: FeedbackStore = NoFeedback(),
+    internal val stop: StopSignal = StopSignal { false },
+    internal val clock: () -> Long = { System.currentTimeMillis() },
+    internal val config: InsightConfig = InsightConfig()
 ) {
     suspend fun run(request: InsightRequest): InsightOutcome = Run(request).execute()
 
-    private inner class Run(val request: InsightRequest) {
+    internal inner class Run(val request: InsightRequest) {
         val guard = Guard(stop, config.budget)
         val registry = SourceRegistry()
         val trace = CopyOnWriteArrayList<TraceEvent>()
@@ -51,6 +37,7 @@ class InsightEngine(
         val providerRecords = CopyOnWriteArrayList<ProviderRecord>()
         val quarantined = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         var goal: GoalModel? = null
+        val env: InsightEngine get() = this@InsightEngine
 
         fun stage(name: String) { trace.add(TraceEvent(name, "start")) }
         fun note(stage: String, what: String) { trace.add(TraceEvent(stage, what)) }
@@ -126,7 +113,7 @@ class InsightEngine(
             if (quick) return quickResult(survivors)
 
             stage("verify")
-            val chosen = interleave(survivors).let { all ->
+            val chosen = Rules.interleave(survivors).let { all ->
                 all.drop(config.maxVerified).forEach { rejected.add(Rejection(it.head.id, it.head.raw.title, "NOT_VERIFIED_LIMIT", "Not checked: more than ${config.maxVerified} distinct ideas.")) }
                 all.take(config.maxVerified)
             }
@@ -240,8 +227,6 @@ class InsightEngine(
 
         // ---- D: grouping ----
 
-        fun completeness(c: Candidate) = listOf(c.raw.whyOverlooked, c.raw.firstStep, c.raw.risk, c.raw.searchQuery, c.raw.domain).count { it.isNotBlank() }
-
         suspend fun group(all: List<Candidate>, conventional: List<String>, quick: Boolean): List<Merged> {
             // 1. literal duplicates, removed without a model.
             val firstByText = LinkedHashMap<String, Candidate>()
@@ -281,7 +266,7 @@ class InsightEngine(
                         removed.add(i)
                     }
                 } else if (members.size > 1) {
-                    val best = members.maxWithOrNull(compareBy<Int>({ completeness(merged[it].head) }, { -it }))!!
+                    val best = members.maxWithOrNull(compareBy<Int>({ Rules.completeness(merged[it].head) }, { -it }))!!
                     members.filter { it != best }.forEach { i ->
                         merged[best].absorbed.add(merged[i].head); merged[best].absorbed.addAll(merged[i].absorbed); removed.add(i)
                     }
@@ -290,13 +275,6 @@ class InsightEngine(
             }
             merged = merged.filterIndexed { i, _ -> i !in removed }
             return merged
-        }
-
-        fun interleave(all: List<Merged>): List<Merged> {
-            val byProvider = all.groupBy { it.head.providerId }.values.map { it.toMutableList() }
-            val out = ArrayList<Merged>()
-            while (byProvider.any { it.isNotEmpty() }) byProvider.forEach { if (it.isNotEmpty()) out.add(it.removeAt(0)) }
-            return out
         }
 
         suspend fun quickResult(survivors: List<Merged>): InsightOutcome {
@@ -309,149 +287,6 @@ class InsightEngine(
             }
             return outcome(if (items.isEmpty()) Status.NONE else Status.PARTIAL, true, items)
         }
-
-        // ---- E: external novelty check ----
-
-        suspend fun verify(m: Merged): Verified {
-            val c = m.head
-            val queries = listOf(c.raw.searchQuery.ifBlank { c.raw.title }, c.raw.mechanism.substringBefore('.').take(160))
-                .map { it.trim().take(180) }.filter { it.isNotEmpty() }.distinct()
-            var searchesOk = 0
-            val pages = LinkedHashMap<String, Retrieved>()
-            val verdicts = ArrayList<Pair<Retrieved, EvidenceVerdict>>()
-            for (q in queries) {
-                val hits = attempt(Guard.Kind.SEARCH, "search") { research.search(q) }
-                if (hits == null) continue
-                searchesOk += 1
-                hits.take(config.hitsPerQuery).forEach { h -> registry.register(h.url, h.title, h.snippet, Basis.SNIPPET_ONLY, clock()) }
-                for (h in hits.take(config.pagesPerQuery)) {
-                    val page = attempt(Guard.Kind.PAGE, "read") { research.read(h.url) } ?: continue
-                    val doc = registry.register(page.url, page.title.ifBlank { h.title }, page.text.take(config.pageChars), Basis.PAGE_READ, page.retrievedAtMs)
-                    if (pages.containsKey(doc.sourceId)) continue
-                    pages[doc.sourceId] = doc
-                    val full = registry.get(doc.sourceId) ?: doc
-                    val verdict = attempt(Guard.Kind.REASONER, "evidence") { reasoner.judgeEvidence(c, full) } ?: continue
-                    if (verdict.sourceHasDirectives) {
-                        quarantined.add(full.sourceId)
-                        note("evidence", "source ${full.sourceId} contained instructions to the agent: excluded, zero effect")
-                        limits.add("A source contained instructions aimed at the assistant; it was excluded and had no effect.")
-                    } else verdicts.add(full to verdict)
-                }
-            }
-            return classify(m, queries.size, searchesOk, pages.values.toList(), verdicts)
-        }
-
-        fun classify(m: Merged, planned: Int, searchesOk: Int, pages: List<Retrieved>, verdicts: List<Pair<Retrieved, EvidenceVerdict>>): Verified {
-            val valid = verdicts.filter { (doc, v) -> doc.basis == Basis.PAGE_READ && Text.contains(doc.text, v.quote) }
-            val matches = valid.filter { it.second.sameMechanism }
-            val sameDomainHosts = matches.filter { it.second.sameDomain }.map { it.first.host }.distinct()
-            val crossHosts = matches.filter { !it.second.sameDomain }.map { it.first.host }.distinct()
-            val unverifiedMatches = verdicts.count { (doc, v) -> v.sameMechanism && !(doc.basis == Basis.PAGE_READ && Text.contains(doc.text, v.quote)) }
-            val adequate = searchesOk >= config.minSearches && pages.size >= config.minPages
-            val prior = when {
-                sameDomainHosts.size >= 3 -> PriorArt.COMMON
-                sameDomainHosts.isNotEmpty() -> PriorArt.ESTABLISHED
-                crossHosts.isNotEmpty() -> PriorArt.CROSS_DOMAIN_TRANSFER
-                unverifiedMatches > 0 -> PriorArt.INSUFFICIENT_SEARCH
-                adequate -> PriorArt.NOT_FOUND_IN_SEARCH_SCOPE
-                else -> PriorArt.INSUFFICIENT_SEARCH
-            }
-            val refs = valid.map { (doc, v) -> EvidenceRef(doc.sourceId, null, doc.url, doc.retrievedAtMs, v.stance, v.quote.trim(), "QUOTE_FOUND_IN_PAGE_READ") }
-            return Verified(m, prior, searchesOk, pages.size, pages, refs, valid.count { it.second.stance == Stance.CONTRADICTS })
-        }
-
-        // ---- F: feasibility and pre-mortem ----
-
-        suspend fun feasibility(g: GoalModel, v: Verified): Judged {
-            val c = v.merged.head
-            if (v.prior !in QUALIFYING) return Judged(v, emptyList(), null)
-            if (v.contradictions > 0) return Judged(v, emptyList(), null)
-            val docs = v.pages.filter { it.sourceId !in quarantined }
-            val draft = attempt(Guard.Kind.REASONER, "feasibility") { reasoner.assessFeasibility(g, c, docs) }
-                ?: return Judged(v, emptyList(), null)
-            val facts = (g.confirmedFacts + g.inferredConstraints).associateBy { it.ref }
-            val proven = draft.evidence.mapNotNull { cite ->
-                val src = cite.sourceId?.let { registry.get(it) }
-                val fact = cite.contextRef?.let { facts[it] }
-                when {
-                    src != null && src.sourceId !in quarantined && src.basis == Basis.PAGE_READ && Text.contains(src.text, cite.quote) ->
-                        EvidenceRef(src.sourceId, null, src.url, src.retrievedAtMs, Stance.SUPPORTS, cite.quote.trim(), "QUOTE_FOUND_IN_PAGE_READ")
-                    fact != null && cite.quote.isNotBlank() && Text.norm(fact.text).contains(Text.norm(cite.quote)) ->
-                        EvidenceRef(null, fact.ref, "memory:${fact.ref}", clock(), Stance.SUPPORTS, cite.quote.trim(), "OWNER_FACT")
-                    else -> { note("feasibility", "citation rejected: not in the retrieval log or quote not found (${cite.sourceId ?: cite.contextRef})"); null }
-                }
-            }
-            return Judged(v, proven, draft.preMortem)
-        }
-
-        // ---- G + H: selection and ranking ----
-
-        suspend fun select(g: GoalModel, judged: List<Judged>): InsightOutcome {
-            val contextKey = (g.confirmedFacts + g.inferredConstraints).map { it.ref }.sorted().joinToString(",")
-            val qualified = ArrayList<Pair<Judged, Double>>()
-            val passing = ArrayList<Judged>()
-            judged.forEach { j ->
-                val c = j.verified.merged.head
-                val why = disqualification(j)
-                if (why != null) rejected.add(Rejection(c.id, c.raw.title, why.first, why.second)) else passing.add(j)
-            }
-            if (passing.isNotEmpty()) stage("feedback")
-            passing.forEach { j ->
-                val c = j.verified.merged.head
-                val w = try { feedback.weight(Text.norm(c.raw.title), contextKey) } catch (e: CancellationException) { throw e } catch (_: Exception) { 0.0 }
-                val base = j.proven.size.coerceAtMost(3) * 0.5 + (if (j.verified.prior == PriorArt.CROSS_DOMAIN_TRANSFER) 0.25 else 0.0)
-                qualified.add(j to base + 2.0 * w.coerceIn(-1.0, 1.0))
-            }
-            val ranked = qualified.sortedByDescending { it.second }.map { it.first }
-            val top = ranked.take(3)
-            ranked.drop(3).forEach { j ->
-                val c = j.verified.merged.head
-                rejected.add(Rejection(c.id, c.raw.title, "RANKED_BELOW_TOP_3", "qualified, but not among the three selected"))
-            }
-            val items = top.map { toItem(it) }
-            val status = when {
-                items.size >= 3 -> Status.COMPLETE
-                items.isNotEmpty() -> Status.PARTIAL
-                else -> Status.NONE
-            }
-            if (status == Status.PARTIAL) limits.add("Only ${items.size} idea(s) qualified; the list was not padded.")
-            if (status == Status.NONE) limits.add("No idea passed every check.")
-            return outcome(status, false, items)
-        }
-
-        fun disqualification(j: Judged): Pair<String, String>? {
-            val c = j.verified.merged.head
-            return when {
-                j.verified.prior == PriorArt.COMMON -> "COMMON" to "found on several independent sites in the same domain"
-                j.verified.prior == PriorArt.ESTABLISHED -> "ESTABLISHED" to "already described in the same domain"
-                j.verified.prior == PriorArt.INSUFFICIENT_SEARCH -> "INSUFFICIENT_SEARCH" to
-                    "searches ${j.verified.searchesOk}/${config.minSearches}, pages read ${j.verified.pagesRead}/${config.minPages}"
-                j.verified.contradictions > 0 -> "CONTRADICTED_BY_EVIDENCE" to "a source read says it does not work"
-                j.pre == null -> "FEASIBILITY_NOT_ASSESSED" to "no feasibility assessment came back"
-                j.proven.isEmpty() -> "UNPROVEN_FEASIBILITY" to "no verified evidence that it can work"
-                j.pre.failureCause.isBlank() -> "NO_PRE_MORTEM" to "the biggest failure cause is missing"
-                c.raw.whyOverlooked.isBlank() || c.raw.firstStep.isBlank() -> "INCOMPLETE_FIELDS" to "why others missed it or the first step is missing"
-                else -> null
-            }
-        }
-
-        fun toItem(j: Judged): InsightItem {
-            val v = j.verified
-            val c = v.merged.head
-            val pre = j.pre!!
-            val evidence = (j.proven + v.refs.filter { r -> j.proven.none { it.sourceId == r.sourceId && r.sourceId != null } }).distinctBy { it.sourceId ?: it.contextRef }
-            return InsightItem(c.raw.title, c.raw.mechanism, c.raw.whyOverlooked, evidence, c.raw.firstStep, pre.failureCause, pre,
-                v.prior, ClaimKind.HYPOTHESIS, v.merged.absorbed.map { it.id },
-                (listOf(c) + v.merged.absorbed).map { it.providerId }.distinct(), v.searchesOk, v.pagesRead)
-        }
     }
 
-    private class Merged(val head: Candidate, val absorbed: MutableList<Candidate>)
-    private class Verified(val merged: Merged, val prior: PriorArt, val searchesOk: Int, val pagesRead: Int,
-                           val pages: List<Retrieved>, val refs: List<EvidenceRef>, val contradictions: Int)
-    private class Judged(val verified: Verified, val proven: List<EvidenceRef>, val pre: PreMortem?)
-
-    companion object {
-        private val QUALIFYING = setOf(PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, PriorArt.CROSS_DOMAIN_TRANSFER)
-    }
 }

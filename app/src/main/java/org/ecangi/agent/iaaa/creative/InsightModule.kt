@@ -20,14 +20,18 @@ import java.io.File
  * Insight Engine (phase 6) as a module. It reuses the app's own provider, web search, page reader, source ledger and
  * explicit memory; the central ActionGate classifies its tools, and Stop reaches every stage through ScreenPolicy.
  */
-class InsightModule(private val context: Context) : AgentModule {
+class InsightModule internal constructor(
+    private val memory: () -> SovereignMemory,
+    private val newEngine: () -> InsightEngine
+) : AgentModule {
+    constructor(context: Context) : this(
+        { MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") } }, { engineFor(context) })
+
     override val id = ID
     override val name = "Insight / Insight Engine"
     override val description = "Finds non-obvious options for an open goal and tests them against real sources."
     override val risk = ModuleRisk.LOW
     override val androidPermissions = emptyList<String>()
-
-    private fun memory(): SovereignMemory = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
 
     /** The owner's own explicit notes, minus secrets and Eagle's own bookkeeping, each tied to its memory entry. */
     private suspend fun ownerContext(@Suppress("UNUSED_PARAMETER") goal: String): OwnerContext = OwnerContext(
@@ -36,28 +40,8 @@ class InsightModule(private val context: Context) : AgentModule {
             .sortedByDescending { it.timestamp }.take(40)
             .map { ContextFact("mem:${it.id}", "${it.key}: ${it.value}".take(400)) })
 
-    private fun newEngine(): InsightEngine {
-        val whole = ModelProviderFactory.create(context)
-        val deepseek = (whole as? GeminiFallbackProvider)?.primary ?: whole
-        val search = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
-        val read = ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir))
-        val geminiKey = { GroqKeyStore(context, "gemini") }
-        return InsightEngine(
-            ModelInsightReasoner(deepseek),
-            listOf(
-                LlmCandidateProvider("deepseek", deepseek) { runCatching { GroqKeyStore(context, "deepseek").read().isNotBlank() }.getOrDefault(false) },
-                GeminiCandidateProvider(
-                    { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ geminiKey().read() }).generate(body) },
-                    { runCatching { geminiKey().read().isNotBlank() }.getOrDefault(false) })
-            ),
-            ToolWebResearch(search, read),
-            MemoryFeedbackStore(memory()),
-            StopSignal { ScreenPolicy.stopped.get() }
-        )
-    }
-
     override val tools: List<NativeTool> = listOf(
-        CreativeInsightNativeTool(::newEngine, ::ownerContext),
+        CreativeInsightNativeTool({ newEngine() }, { g -> ownerContext(g) }),
         InsightFeedbackNativeTool(object : FeedbackStore {
             override suspend fun weight(mechanismKey: String, contextKey: String) = 0.0
             override suspend fun record(feedback: OwnerFeedback) = MemoryFeedbackStore(memory()).record(feedback)
@@ -68,4 +52,24 @@ class InsightModule(private val context: Context) : AgentModule {
     override fun stop() = Unit
 
     companion object { const val ID = "insight" }
+}
+
+private fun engineFor(context: Context): InsightEngine {
+    val whole = ModelProviderFactory.create(context)
+    val deepseek = (whole as? GeminiFallbackProvider)?.primary ?: whole
+    val search = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
+    val read = ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir))
+    val geminiKey = { GroqKeyStore(context, "gemini") }
+    return InsightEngine(
+        ModelInsightReasoner(deepseek),
+        listOf(
+            LlmCandidateProvider("deepseek", deepseek) { runCatching { GroqKeyStore(context, "deepseek").read().isNotBlank() }.getOrDefault(false) },
+            GeminiCandidateProvider(
+                { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ geminiKey().read() }).generate(body) },
+                { runCatching { geminiKey().read().isNotBlank() }.getOrDefault(false) })
+        ),
+        ToolWebResearch(search, read),
+        MemoryFeedbackStore(MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }),
+        StopSignal { ScreenPolicy.stopped.get() }
+    )
 }
