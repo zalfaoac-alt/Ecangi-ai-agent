@@ -39,6 +39,7 @@ object StoreCatalog {
         Entry("eagle_lock", Class.EXCLUDED, "app lock depends on this phone's screen lock; owner re-enables"),
         Entry("execution/tasks.json", Class.EXCLUDED, "task state; restore could replay steps (EAG-020)"),
         Entry("execution/goals.json", Class.EXCLUDED, "goal state; same replay risk"),
+        Entry("radar_state.json", Class.EXCLUDED, "device-bound source consent and notification ledger; never replay on another phone"),
         Entry("background_tasks.json", Class.EXCLUDED, "background task state"),
         Entry("schedules.json", Class.BACKED_UP, "reminder records, held until owner activation on destination"),
         Entry("eagle_stop", Class.EXCLUDED, "stop state must never be restored"),

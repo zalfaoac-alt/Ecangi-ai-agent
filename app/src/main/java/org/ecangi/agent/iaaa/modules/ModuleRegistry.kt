@@ -192,6 +192,8 @@ class ModuleRegistry(
                 it.enableByDefault(org.ecangi.agent.iaaa.documents.DocumentsModule.ID)
                 it.register(org.ecangi.agent.iaaa.execution.ExecutionModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.execution.ExecutionModule.ID)
+                it.register(org.ecangi.agent.iaaa.radar.RadarModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.radar.RadarModule.ID)
                 it.register(org.ecangi.agent.iaaa.composio.ComposioModule(context))
             }.also { it.enableByDefault(org.ecangi.agent.iaaa.composio.ComposioModule.ID) }
         }

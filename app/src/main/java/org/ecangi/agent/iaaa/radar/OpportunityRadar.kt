@@ -7,7 +7,8 @@ internal enum class ScanState { COMPLETE, DEGRADED, BUDGET_EXHAUSTED, STOPPED }
 internal enum class SourceFailure { NOT_AUTHORIZED, ACCESS_FAILED, RECEIPT_MISMATCH }
 
 internal sealed interface AcquisitionResult {
-    data class Found(val notices: List<Pair<OpportunityNotice, SourceEvidence>>) : AcquisitionResult
+    data class Found(val notices: List<Pair<OpportunityNotice, SourceEvidence>>,
+        val moreAvailable: Boolean = false) : AcquisitionResult
     data class Unavailable(val cause: SourceFailure) : AcquisitionResult
 }
 
@@ -24,7 +25,8 @@ internal data class RadarScan(
     /** Local proposals only. No notification or outbound action has been dispatched. */
     val newAlerts: List<OpportunityRecord>,
     val unavailable: Map<String, SourceFailure>,
-    val attemptedSources: Int
+    val attemptedSources: Int,
+    val sourcesWithMore: Set<String> = emptySet()
 )
 
 /**
@@ -45,10 +47,10 @@ internal class OpportunityRadar(private val registry: OpportunitySourceRegistry)
             ensureActive(active)
             val state = when {
                 exhausted -> ScanState.BUDGET_EXHAUSTED
-                progress.unavailable.isNotEmpty() -> ScanState.DEGRADED
+                progress.unavailable.isNotEmpty() || progress.more.isNotEmpty() -> ScanState.DEGRADED
                 else -> ScanState.COMPLETE
             }
-            RadarScan(state, records, alerts, progress.unavailable.toMap(), progress.attempts)
+            RadarScan(state, records, alerts, progress.unavailable.toMap(), progress.attempts, progress.more.toSet())
         } catch (_: CancellationException) {
             RadarScan(ScanState.STOPPED, request.previous.toList(), emptyList(),
                 progress.unavailable.toMap(), progress.attempts)
@@ -84,7 +86,10 @@ internal class OpportunityRadar(private val registry: OpportunitySourceRegistry)
         ensureActive(active)
         when (result) {
             is AcquisitionResult.Unavailable -> progress.unavailable[id] = result.cause
-            is AcquisitionResult.Found -> acceptReceipts(id, result.notices, now, active, progress)
+            is AcquisitionResult.Found -> {
+                if (result.moreAvailable) progress.more += id
+                acceptReceipts(id, result.notices, now, active, progress)
+            }
         }
     }
 
@@ -115,6 +120,7 @@ internal class OpportunityRadar(private val registry: OpportunitySourceRegistry)
     private class ScanProgress {
         val received = mutableListOf<OpportunityRecord>()
         val unavailable = linkedMapOf<String, SourceFailure>()
+        val more = linkedSetOf<String>()
         var attempts = 0
     }
 }

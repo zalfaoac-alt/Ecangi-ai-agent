@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.radar
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
 
@@ -31,12 +33,14 @@ class OpportunityRecordTest {
 
     @Test fun expiredAndUnknownDeadlinesAreNotOpen() {
         assertEquals(Opening.EXPIRED, radarRecord(notice = radarNotice().copy(deadline = RADAR_NOW)).opening(RADAR_NOW))
-        assertEquals(Opening.OPEN, radarRecord(notice = radarNotice().copy(deadline = RADAR_NOW.plusSeconds(60))).opening(RADAR_NOW))
+        assertEquals(Opening.OPEN,
+            radarRecord(notice = radarNotice().copy(deadline = RADAR_NOW.plusSeconds(60))).opening(RADAR_NOW))
         assertEquals(Opening.UNKNOWN, radarRecord().opening(RADAR_NOW))
     }
 
     @Test fun companyOnlyTenderIsNeverAdvertisedAsIndividualEmployment() {
-        val record = radarRecord(notice = radarNotice().copy(category = NoticeCategory.TENDER, audience = Audience.ORGANIZATION))
+        val record = radarRecord(notice = radarNotice().copy(category = NoticeCategory.TENDER,
+            audience = Audience.ORGANIZATION))
         assertEquals(NoticeCategory.TENDER, record.notice.category)
         assertEquals(Audience.ORGANIZATION, record.notice.audience)
         val contradiction = radarRecord(notice = radarNotice().copy(audience = Audience.ORGANIZATION))
@@ -44,14 +48,17 @@ class OpportunityRecordTest {
     }
 
     @Test fun unmatchedQuoteOrFutureRetrievalCannotConfirmANotice() {
-        assertNotEquals(Verification.CONFIRMED, radarRecord(evidence = radarEvidence().copy(quote = "invented")).verification)
-        assertNotEquals(Verification.CONFIRMED, radarRecord(evidence = radarEvidence().copy(observedAt = RADAR_NOW.plusSeconds(1))).verification)
+        assertNotEquals(Verification.CONFIRMED,
+            radarRecord(evidence = radarEvidence().copy(quote = "invented")).verification)
+        assertNotEquals(Verification.CONFIRMED,
+            radarRecord(evidence = radarEvidence().copy(observedAt = RADAR_NOW.plusSeconds(1))).verification)
     }
 
     @Test fun malformedOrCrossDomainReceiptCannotConfirmANotice() {
         listOf("https://jobs.example.evil/notice/7", "https://jobs.example@evil.example/notice",
             "http://jobs.example/notice", "https://jobs.example:8443/notice").forEach { url ->
-            assertNotEquals(Verification.CONFIRMED, radarRecord(evidence = radarEvidence().copy(url = url)).verification)
+            assertNotEquals(Verification.CONFIRMED,
+                radarRecord(evidence = radarEvidence().copy(url = url)).verification)
         }
     }
 }

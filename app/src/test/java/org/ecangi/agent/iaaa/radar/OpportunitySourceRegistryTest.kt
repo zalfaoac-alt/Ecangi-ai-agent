@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.radar
 
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpportunitySourceRegistryTest {
@@ -23,7 +24,8 @@ class OpportunitySourceRegistryTest {
     }
 
     @Test fun nonOfficialAlertCannotElevateAClaimEvenWhenAcquisitionAllowed() {
-        val registry = OpportunitySourceRegistry(listOf(radarPolicy().copy(official = false, method = AcquisitionMethod.GMAIL)))
+        val registry = OpportunitySourceRegistry(listOf(radarPolicy().copy(official = false,
+            method = AcquisitionMethod.GMAIL)))
         assertTrue(registry.canAcquire("jobs"))
         assertFalse(registry.confirms(radarNotice(), radarEvidence(), RADAR_NOW))
     }
@@ -31,7 +33,8 @@ class OpportunitySourceRegistryTest {
     @Test fun nonSuccessfulEmptyAndTitlelessEvidenceAreNotConfirmation() {
         val registry = OpportunitySourceRegistry(listOf(radarPolicy()))
         for (receipt in listOf(radarEvidence().copy(httpStatus = 404),
-            radarEvidence().copy(quote = ""), radarEvidence().copy(quote = "Different item", rawText = "Different item"))) {
+            radarEvidence().copy(quote = ""), radarEvidence().copy(quote = "Different item",
+                rawText = "Different item"))) {
             assertFalse(registry.confirms(radarNotice(), receipt, RADAR_NOW))
         }
     }

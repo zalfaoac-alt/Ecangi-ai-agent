@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.radar
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpportunityMatcherTest {
@@ -14,7 +17,8 @@ class OpportunityMatcherTest {
     }
 
     @Test fun missingInformationCreatesAnExplicitRangeAndNoEligibilityAssumption() {
-        val result = OpportunityMatcher.assess("rev-2", MatchInput("rev-2", Eligibility.UNKNOWN, values - MatchCriterion.ELIGIBILITY))
+        val result = OpportunityMatcher.assess("rev-2", MatchInput("rev-2", Eligibility.UNKNOWN,
+            values - MatchCriterion.ELIGIBILITY))
         assertEquals(80.0, result.minimum, 0.0)
         assertEquals(100.0, result.maximum, 0.0)
         assertTrue(result.provisional)
@@ -25,6 +29,18 @@ class OpportunityMatcherTest {
         val result = OpportunityMatcher.assess("rev-2", MatchInput("rev-2", Eligibility.INELIGIBLE, values))
         assertFalse(result.recommendable)
         assertEquals(Eligibility.INELIGIBLE, result.eligibility)
+    }
+
+    @Test fun customWeightsStayLocalAndMustSumToOneHundred() {
+        val custom = MatchWeights(MatchCriterion.entries.associateWith {
+            if (it == MatchCriterion.GEOGRAPHY) 100 else 0
+        })
+        val result = OpportunityMatcher.assess("rev", MatchInput("rev", Eligibility.UNKNOWN, mapOf(
+            MatchCriterion.GEOGRAPHY to CriterionAssessment(75, "Documented"))), custom)
+        assertEquals(75.0, result.minimum, 0.0)
+        assertEquals(75.0, result.maximum, 0.0)
+        assertTrue(result.provisional)
+        assertThrows(IllegalArgumentException::class.java) { MatchWeights(mapOf(MatchCriterion.SKILLS to 100)) }
     }
 
     @Test fun oldProfileAssessmentIsInvalidatedAfterCorrection() {
@@ -54,7 +70,8 @@ class OpportunityMatcherTest {
         assertEquals("eligible", ranked.first().record.notice.officialId)
         assertEquals(RankDisposition.RECOMMEND, ranked.first().disposition)
         assertEquals(RankDisposition.EXCLUDED, ranked.single { it.record.notice.officialId == "expired" }.disposition)
-        assertEquals(RankDisposition.EXCLUDED, ranked.single { it.record.notice.officialId == "ineligible" }.disposition)
+        assertEquals(RankDisposition.EXCLUDED,
+            ranked.single { it.record.notice.officialId == "ineligible" }.disposition)
     }
 
     @Test fun speculativeSignalAndUnknownDeadlineRemainReviewNotVerifiedOpenRecommendations() {

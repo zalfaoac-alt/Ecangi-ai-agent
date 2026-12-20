@@ -16,6 +16,16 @@ internal enum class MatchCriterion(val weight: Int) {
     GOAL(GOAL_WEIGHT), STABILITY(STABILITY_WEIGHT), GEOGRAPHY(GEOGRAPHY_WEIGHT)
 }
 
+internal data class MatchWeights(val values: Map<MatchCriterion,
+    Int> = MatchCriterion.entries.associateWith { it.weight }) {
+    init {
+        require(values.keys == MatchCriterion.entries.toSet() &&
+            values.values.all { it in 0..MAX_CRITERION } && values.values.sum() == MAX_CRITERION)
+    }
+
+    operator fun get(criterion: MatchCriterion): Int = values.getValue(criterion)
+}
+
 internal enum class Eligibility { ELIGIBLE, INELIGIBLE, UNKNOWN }
 internal data class CriterionAssessment(val value: Int, val explanation: String)
 internal data class MatchInput(
@@ -44,25 +54,26 @@ internal data class RankedOpportunity(
 
 /** Only fresh, evidence-backed criterion assessments contribute. Missing inputs are an explicit range. */
 internal object OpportunityMatcher {
-    fun assess(currentProfileRevision: String, input: MatchInput): MatchRange {
+    fun assess(currentProfileRevision: String, input: MatchInput, weights: MatchWeights = MatchWeights()): MatchRange {
         val fresh = currentProfileRevision.isNotBlank() && currentProfileRevision == input.profileRevision
         val accepted = if (fresh) input.criteria.filterValues {
             it.value in 0..MAX_CRITERION && it.explanation.isNotBlank()
         } else emptyMap()
         val missing = MatchCriterion.entries.toSet() - accepted.keys
         val earned = accepted.entries.sumOf { (factor, assessment) ->
-            factor.weight * assessment.value
+            weights[factor] * assessment.value
         } / MAX_CRITERION.toDouble()
-        val remaining = missing.sumOf { it.weight }
+        val remaining = missing.sumOf { weights[it] }
         val eligibility = if (fresh) input.eligibility else Eligibility.UNKNOWN
         return MatchRange(earned, earned + remaining, eligibility, missing, accepted.mapValues { it.value.explanation })
     }
     fun rank(
         currentProfileRevision: String,
         now: Instant,
-        items: List<Pair<OpportunityRecord, MatchInput>>
+        items: List<Pair<OpportunityRecord, MatchInput>>,
+        weights: MatchWeights = MatchWeights()
     ): List<RankedOpportunity> = items.map { (record, input) ->
-        val match = assess(currentProfileRevision, input)
+        val match = assess(currentProfileRevision, input, weights)
         val disposition = when {
             record.decision == OwnerDecision.REJECTED || record.decision == OwnerDecision.APPLIED ||
                 record.opening(now) == Opening.EXPIRED || match.eligibility == Eligibility.INELIGIBLE ->

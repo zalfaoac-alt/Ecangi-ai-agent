@@ -29,6 +29,7 @@ internal fun moduleDescription(id: String, original: String, arabic: Boolean): S
     "schedule" -> "يرسل تذكيرات في الوقت الذي تختاره وإشعارات للمهام اليومية مثل موجز الصباح وتنبيهات الوظائف."
     "photos" -> "يعثر على الصور وينظّمها ويعدّلها ويزيل النسخ المكرّرة. يطلب موافقتك قبل التغيير ولا يحذف الصور نهائياً."
     "long_tasks" -> "يخطّط للمهام الطويلة وينفّذها خطوة بخطوة في الخلفية، ثم يتحقّق من الخطوات ويعرض النتيجة."
+    "radar" -> "يرصد الفرص من المصادر المأذون بها ويعرضها للمراجعة من دون إرسال أو تقديم تلقائي."
     "composio" -> "يعثر على أدوات التطبيقات ويجهّز لك رابط الربط بها."
     else -> original
 }
@@ -64,6 +65,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     var confirmId by remember { mutableStateOf<String?>(null) }
     var showAudit by remember { mutableStateOf(false) }
+    var showRadar by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     val pending = rows.firstOrNull { it.id == confirmId }
     val context = LocalContext.current
@@ -86,6 +88,10 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                 org.ecangi.agent.iaaa.photos.PhotosModule.permissionsFor(android.os.Build.VERSION.SDK_INT)) {
                 context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
             }) "" else if (arabic) "لم تُمنح أذونات الصور" else "Accès aux photos non accordé"
+    }
+    if (showRadar && rows.any { it.id == "radar" && it.enabled }) {
+        org.ecangi.agent.iaaa.radar.radarScreen { showRadar = false }
+        return
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -121,6 +127,9 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                                     Text((if (arabic) "أذونات أندرويد: " else "Android permissions: ") +
                                         row.permissions.joinToString { modulePermission(it, arabic) },
                                         style = MaterialTheme.typography.bodySmall)
+                                if (row.id == "radar" && row.enabled) TextButton(onClick = { showRadar = true }) {
+                                    Text(if (arabic) "فتح الرادار" else "Ouvrir le radar")
+                                }
                                 if (row.id == org.ecangi.agent.iaaa.photos.PhotosModule.ID && row.enabled &&
                                     android.os.Build.VERSION.SDK_INT >= 34 &&
                                     context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) !=

@@ -1,15 +1,18 @@
 package org.ecangi.agent.iaaa.radar
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpportunityRadarTest {
     @Test fun prohibitedSourceNeverDispatchesAndBudgetPreservesVerifiedResult() {
         val ids = mutableListOf<String>()
-        val registry = OpportunitySourceRegistry(listOf(radarPolicy("blocked", permission = SourcePermission.PROHIBITED),
+        val registry = OpportunitySourceRegistry(listOf(radarPolicy("blocked",
+            permission = SourcePermission.PROHIBITED),
             radarPolicy(), radarPolicy("later")))
         val engine = OpportunityRadar(registry)
-        val outcome = engine.scan(RadarScanRequest(listOf("blocked", "jobs", "later"), emptyList(), 1, RADAR_NOW), { true }) { id ->
+        val outcome = engine.scan(RadarScanRequest(listOf("blocked", "jobs", "later"), emptyList(), 1, RADAR_NOW),
+            { true }) { id ->
             ids += id
             AcquisitionResult.Found(listOf(radarNotice() to radarEvidence()))
         }

@@ -60,11 +60,12 @@ internal object ApplicationDraftBuilder {
     private fun localDraft(
         record: OpportunityRecord, selected: List<ConfirmedFact>, language: DraftLanguage
     ): DraftResult.Ready {
+        val recipient = record.notice.organization ?: record.notice.publisher
         val body = when (language) {
-            DraftLanguage.ARABIC -> "إلى ${record.notice.publisher}\nالموضوع: ${record.notice.title}\n" +
+            DraftLanguage.ARABIC -> "إلى $recipient\nالموضوع: ${record.notice.title}\n" +
                 "أودّ إبداء اهتمامي بهذه الفرصة.\n" +
                 selected.joinToString("\n") { "- ${it.value}" } + "\nمع التقدير."
-            DraftLanguage.FRENCH -> "À ${record.notice.publisher}\nObjet : ${record.notice.title}\n" +
+            DraftLanguage.FRENCH -> "À $recipient\nObjet : ${record.notice.title}\n" +
                 "Je souhaite exprimer mon intérêt pour cette opportunité.\n" +
                 selected.joinToString("\n") { "- ${it.value}" } + "\nCordialement."
         }

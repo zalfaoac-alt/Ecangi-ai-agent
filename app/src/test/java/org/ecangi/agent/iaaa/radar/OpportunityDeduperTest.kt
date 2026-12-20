@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.radar
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpportunityDeduperTest {
@@ -24,10 +25,12 @@ class OpportunityDeduperTest {
     @Test fun staleOrUnverifiedRevisionCannotReplaceOfficialDeadline() {
         val prior = verifiedAt(5, "new", 200)
         val stale = verifiedAt(30, "old", 100)
-        val lead = radarRecord(notice = radarNotice().copy(deadline = RADAR_NOW.plusSeconds(500), origin = NoticeOrigin.LEAD),
+        val lead = radarRecord(notice = radarNotice().copy(deadline = RADAR_NOW.plusSeconds(500),
+            origin = NoticeOrigin.LEAD),
             evidence = radarEvidence().copy(receiptId = "lead", observedAt = RADAR_NOW))
         val merged = OpportunityDeduper.merge(listOf(prior), listOf(stale, lead))
-        assertEquals(RADAR_NOW.plusSeconds(200), merged.single { it.verification == Verification.CONFIRMED }.notice.deadline)
+        assertEquals(RADAR_NOW.plusSeconds(200),
+            merged.single { it.verification == Verification.CONFIRMED }.notice.deadline)
     }
 
     @Test fun differentOfficialIdsCannotBeMergedByIdenticalTitles() {

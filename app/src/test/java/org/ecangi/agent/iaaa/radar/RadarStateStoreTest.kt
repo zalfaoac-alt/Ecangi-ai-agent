@@ -1,0 +1,91 @@
+package org.ecangi.agent.iaaa.radar
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RadarStateStoreTest {
+    private fun store(): RadarStateStore = RadarStateStore(MemoryPersistence())
+    private class MemoryPersistence : RadarPersistence {
+        var state = RadarState()
+        override fun read() = state
+        override fun write(next: RadarState) { state = next }
+    }
+    private val config = RadarConfig("Lebanon", "registered", recurring = true, notifications = true, approved = true)
+    private fun result() = RadarScan(ScanState.COMPLETE, listOf(radarRecord()), listOf(radarRecord()), emptyMap(), 1)
+
+    @Test fun staleScanCannotCommitAfterStopAndReenable() {
+        val store = store()
+        val first = store.configure(config)
+        store.disable()
+        val second = store.configure(config)
+        assertNotEquals(first.generation, second.generation)
+        assertNull(store.commit(first.generation, result(), RADAR_NOW, true))
+        assertTrue(store.snapshot().records.isEmpty())
+        assertNotNull(store.commit(second.generation, result(), RADAR_NOW, true))
+    }
+
+    @Test fun commitPersistsAlertReservationBeforeNotificationAndDoesNotReviveItOnNextScan() {
+        val store = store()
+        val state = store.configure(config)
+        val written = requireNotNull(store.commit(state.generation, result(), RADAR_NOW, true))
+        assertEquals(AlertDelivery.RESERVED, written.delivery)
+        assertEquals(1, written.alertCount)
+        assertFalse(store.finishDelivery(state.generation + 1, written.scanSerial, AlertDelivery.POSTED))
+        assertEquals(AlertDelivery.RESERVED, store.snapshot().delivery)
+        val next = requireNotNull(store.commit(state.generation, result().copy(newAlerts = emptyList()),
+            RADAR_NOW.plusSeconds(5), true))
+        assertEquals(AlertDelivery.UNKNOWN, next.delivery)
+        assertFalse(store.finishDelivery(state.generation, written.scanSerial, AlertDelivery.POSTED))
+    }
+
+    @Test fun stopKeepsExistingRecordsAndDisablesRecurringAndNotificationConsent() {
+        val store = store()
+        val state = store.configure(config)
+        store.commit(state.generation, result(), RADAR_NOW, true)
+        val stopped = store.disable()
+        assertEquals(1, stopped.records.size)
+        assertFalse(requireNotNull(stopped.config).recurring)
+        assertFalse(requireNotNull(stopped.config).notifications)
+        assertNull(store.commit(state.generation, result(), RADAR_NOW, true))
+    }
+
+    @Test fun codecRoundTripPreservesDecisionEvidenceAndDeviceBoundConsent() {
+        val saved = RadarState(generation = 7, config = config,
+            records = listOf(radarRecord().copy(decision = OwnerDecision.REJECTED)),
+            lastScanAt = RADAR_NOW, lastScanState = ScanState.DEGRADED, scanSerial = 8,
+            delivery = AlertDelivery.BLOCKED, alertCount = 2)
+        assertEquals(saved, RadarStateCodec.decode(RadarStateCodec.encode(saved)))
+        assertThrows(Exception::class.java) { RadarStateCodec.decode("{\"version\":1,\"records\":[{}]}") }
+    }
+
+    @Test fun concurrentOwnerImportSurvivesScanCommitAndRescanCannotReserveDuplicate() {
+        val store = store()
+        val configured = store.configure(config)
+        val lead = radarRecord().copy(notice = radarNotice().copy(officialId = "manual-lead",
+            origin = NoticeOrigin.LEAD, category = NoticeCategory.STRATEGIC_TARGET),
+            verification = Verification.UNVERIFIED, evidence = emptySet(), lastVerified = null)
+        assertNotNull(store.importLead(configured.generation, lead))
+        val first = requireNotNull(store.commit(configured.generation, result(), RADAR_NOW, true))
+        assertEquals(2, first.records.size)
+        assertEquals(AlertDelivery.RESERVED, first.delivery)
+        assertTrue(store.finishDelivery(first.generation, first.scanSerial, AlertDelivery.POSTED))
+        val again = requireNotNull(store.commit(configured.generation, result(), RADAR_NOW.plusSeconds(5), true))
+        assertEquals(2, again.records.size)
+        assertEquals(AlertDelivery.POSTED, again.delivery)
+        assertEquals(1, again.alertCount)
+    }
+
+    @Test fun failedStateWriteDoesNotReportSuccess() {
+        val store = RadarStateStore(object : RadarPersistence {
+            override fun read() = RadarState(config = config)
+            override fun write(next: RadarState) { error("storage unavailable") }
+        })
+        assertThrows(IllegalStateException::class.java) { store.commit(0, result(), RADAR_NOW, true) }
+    }
+}

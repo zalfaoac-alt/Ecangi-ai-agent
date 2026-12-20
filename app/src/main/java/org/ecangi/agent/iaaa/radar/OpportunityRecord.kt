@@ -28,7 +28,8 @@ internal data class OpportunityNotice(
     val audience: Audience,
     val compensation: String?,
     val applicationMethod: String?,
-    val origin: NoticeOrigin
+    val origin: NoticeOrigin,
+    val organization: String? = null
 ) {
     init {
         require(publisher.isNotBlank() && title.isNotBlank())

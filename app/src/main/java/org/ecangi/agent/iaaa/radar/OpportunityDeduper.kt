@@ -23,8 +23,9 @@ internal object OpportunityDeduper {
     }
 
     fun sameIdentity(left: OpportunityNotice, right: OpportunityNotice): Boolean = when {
-        left.publisher != right.publisher || left.category != right.category -> false
+        left.publisher != right.publisher -> false
         left.officialId != null && right.officialId != null -> left.officialId == right.officialId
+        left.category != right.category -> false
         else -> sameComposite(left, right)
     }
 
