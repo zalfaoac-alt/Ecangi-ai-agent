@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.schedule
 
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -42,7 +43,7 @@ class ScheduleStore(private val file: File) {
 
     companion object {
         private val LOCK = Any()
-        fun timeOfDay(s: String): LocalTime? = runCatching { LocalTime.parse(s.trim().padStart(5, '0')) }.getOrNull()
+        fun timeOfDay(s: String): LocalTime? = runCatching { LocalTime.parse(s.trim().padStart(TIME_LENGTH, '0')) }.getOrNull()
 
         /** Next time a daily entry runs, strictly after [now]. */
         fun nextDaily(now: LocalDateTime, time: LocalTime): LocalDateTime =
@@ -50,10 +51,10 @@ class ScheduleStore(private val file: File) {
 
         /** Pure: next run on one of [days] (ISO 1..7; empty = every day), strictly after [now]. */
         fun nextOn(now: LocalDateTime, time: LocalTime, days: Set<Int>): LocalDateTime =
-            (0..7).map { now.toLocalDate().plusDays(it.toLong()).atTime(time) }
+            (0..isoWeek.last).map { now.toLocalDate().plusDays(it.toLong()).atTime(time) }
                 .first { it.isAfter(now) && (days.isEmpty() || it.dayOfWeek.value in days) }
 
-        fun daySet(days: String): Set<Int> = days.split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { d -> d in 1..7 } }.toSet()
+        fun daySet(days: String): Set<Int> = days.split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { d -> d in isoWeek } }.toSet()
 
         private val DAY_NAMES = mapOf("mon" to 1, "tue" to 2, "wed" to 3, "thu" to 4, "fri" to 5, "sat" to 6, "sun" to 7,
             "اثنين" to 1, "إثنين" to 1, "تنين" to 1, "ثلاثاء" to 2, "تلاتا" to 2, "اربعا" to 3, "أربعاء" to 3, "اربعاء" to 3, "خميس" to 4, "جمعة" to 5, "سبت" to 6, "أحد" to 7, "احد" to 7,
@@ -61,12 +62,25 @@ class ScheduleStore(private val file: File) {
 
         /** Pure: "mon,thu" / "الاثنين، الخميس" / "1,4" → "1,4". */
         fun parseDays(text: String): String {
-            val t = text.lowercase()
-            if (Regex("weekdays|أيام الأسبوع|ايام الاسبوع|jours de semaine|en semaine").containsMatchIn(t)) return "1,2,3,4,5"
-            if (Regex("weekend|عطلة الأسبوع|ويكند|week-end").containsMatchIn(t)) return "6,7"
-            return t.split(',', '،', ' ', '/').map { it.trim().removePrefix("و").removePrefix("ال").removePrefix("يوم") }
-                .mapNotNull { w -> w.toIntOrNull()?.takeIf { it in 1..7 } ?: DAY_NAMES.entries.firstOrNull { w.isNotEmpty() && w.startsWith(it.key) }?.value }
-                .toSortedSet().joinToString(",")
+            val normalized = text.lowercase()
+            return when {
+                weekdaysPattern.containsMatchIn(normalized) -> "1,2,3,4,5"
+                weekendPattern.containsMatchIn(normalized) -> "6,7"
+                else -> normalized.split(',', '،', ' ', '/').mapNotNull(::parseDay)
+                    .toSortedSet().joinToString(",")
+            }
+        }
+
+        private val weekdaysPattern = Regex("weekdays|أيام الأسبوع|ايام الاسبوع|jours de semaine|en semaine")
+        private val weekendPattern = Regex("weekend|عطلة الأسبوع|ويكند|week-end")
+        private val isoWeek = 1..7
+        private const val TIME_LENGTH = 5
+        private const val ID_LENGTH = 8
+
+        private fun parseDay(token: String): Int? {
+            val day = token.trim().removePrefix("و").removePrefix("ال").removePrefix("يوم")
+            return day.toIntOrNull()?.takeIf { it in isoWeek }
+                ?: DAY_NAMES.entries.firstOrNull { day.isNotEmpty() && day.startsWith(it.key) }?.value
         }
 
         fun encode(e: Entry): JSONObject = JSONObject().put("id", e.id).put("daily", e.daily).put("time", e.time).put("text", e.text)
@@ -90,7 +104,7 @@ class ScheduleStore(private val file: File) {
             require(if (entry.daily) timeOfDay(entry.time) != null else runCatching { LocalDateTime.parse(entry.time) }.isSuccess) {
                 "Invalid reminder time"
             }
-            require(entry.days.isEmpty() || entry.days.split(',').all { it.trim().toIntOrNull() in 1..7 }) {
+            require(entry.days.isEmpty() || entry.days.split(',').all { it.trim().toIntOrNull() in isoWeek }) {
                 "Invalid reminder days"
             }
             return entry.copy(awaitingActivation = false) // portable archives never grant activation
@@ -120,7 +134,7 @@ class ScheduleStore(private val file: File) {
     fun add(daily: Boolean, time: String, text: String, days: String = "", pinnedInstant: Instant? = null): Entry =
         synchronized(LOCK) {
             val entries = read()
-            val id = generateSequence { UUID.randomUUID().toString().take(8) }
+            val id = generateSequence { UUID.randomUUID().toString().take(ID_LENGTH) }
                 .first { id -> entries.none { it.id == id } }
             Entry(id, daily, time, text.trim(), days = days, pinnedInstant = pinnedInstant).also { write(entries + it) }
         }
@@ -135,7 +149,7 @@ class ScheduleStore(private val file: File) {
 
     /** Check the current file itself, not recovery from an earlier version. Keep concurrent edits out while registering. */
     internal fun confirmAndRegister(expected: Entry, register: (Entry) -> Unit) = synchronized(LOCK) {
-        val array = JSONArray(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes()))
+        val array = JSONArray(SecureJson.decode(file.readBytes()))
         val stored = (0 until array.length()).map { decode(array.getJSONObject(it)) }.singleOrNull { it.id == expected.id }
         check(stored == expected) { "Schedule write could not be read back" }
         register(expected)
@@ -143,15 +157,15 @@ class ScheduleStore(private val file: File) {
 
     /** Sealed with the phone's key (reminder texts are private); a missing key keeps the file untouched. */
     private fun read(): List<Entry> {
-        val text = try { org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return emptyList() }
-            catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { throw e }   // never treated as "no reminders" and overwritten
+        // A missing key throws Damaged; unlike an absent store, it must never be overwritten.
+        val text = SecureJson.text(file) ?: return emptyList()
         return runCatching { val a = JSONArray(text); (0 until a.length()).map { decode(a.getJSONObject(it)) } }
             .getOrElse { runCatching { file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis())) }; emptyList() }
     }
 
     /** Use strict reads during transfer. A broken record must not become an empty export or merge target. */
     fun transferSnapshot(): List<Entry> = synchronized(LOCK) {
-        val text = org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return@synchronized emptyList()
+        val text = SecureJson.text(file) ?: return@synchronized emptyList()
         val rows = JSONArray(text)
         (0 until rows.length()).map { decode(rows.getJSONObject(it)) }.also { list ->
             require(list.distinctBy { it.id }.size == list.size) { "Duplicate reminder identifiers" }
@@ -176,7 +190,7 @@ class ScheduleStore(private val file: File) {
         if (current != updated) write(updated)
     }
 
-    private fun write(list: List<Entry>) = org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, JSONArray().apply {
+    private fun write(list: List<Entry>) = SecureJson.write(file, JSONArray().apply {
         list.forEach { entry -> put(encode(entry).apply { if (entry.awaitingActivation) put("awaitingActivation", true) }) }
     }.toString())
 }
