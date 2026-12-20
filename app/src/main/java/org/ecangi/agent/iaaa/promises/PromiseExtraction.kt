@@ -121,14 +121,14 @@ internal object PromiseExtraction {
             sentenceBreak.splitToSequence(normalized(block))
         }
         if (sentences.none { it == evidence && maskSecrets(it) == it }) return null
-        val verifiedDue = PromiseDueDate.verify(due, evidence, source.sentAt)
+        val deadlineIdentity = PromiseDueDate.identityDate(evidence, source.sentAt)
         return PromiseRecord(
-            id = stableId(threadId, source, evidence, verifiedDue),
+            id = stableId(threadId, source, evidence, deadlineIdentity),
             kind = source.kind,
             counterpartyName = maskSecrets(source.counterpartyName),
             counterpartyAddress = maskSecrets(source.counterpartyAddress),
             what = evidence,
-            due = verifiedDue,
+            due = PromiseDueDate.verify(due, evidence, source.sentAt),
             sourceThreadId = threadId,
             sourceMessageId = source.id,
             evidenceQuote = evidence,

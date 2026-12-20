@@ -20,13 +20,22 @@ internal object PromiseDueDate {
 
     fun verify(proposed: String?, evidence: String, sentAt: Instant?): LocalDate? {
         val expected = proposed?.takeIf { iso.matches(it) }?.let(::parse) ?: return null
+        return resolve(evidence, sentAt)?.takeIf { it == expected }
+    }
+
+    // Explicit ISO dates are already part of the evidence identity. Relative dates need the source clock,
+    // and a missing or mistaken model output must never change an identity for the same source.
+    fun identityDate(evidence: String, sentAt: Instant?): LocalDate? =
+        if (isoToken.containsMatchIn(evidence)) null else resolve(evidence, sentAt)
+
+    private fun resolve(evidence: String, sentAt: Instant?): LocalDate? {
         val words = marks.replace(evidence.lowercase(Locale.ROOT), "")
         val literals = isoToken.findAll(words).map { it.value }.toList()
         val tomorrowHits = tomorrow.findAll(words).count()
         val fridayHits = friday.findAll(words).count()
         val relativeHits = tomorrowHits + fridayHits
         if (literals.size + relativeHits != 1) return null
-        val resolved = if (literals.isNotEmpty()) parse(literals.single()) else {
+        return if (literals.isNotEmpty()) parse(literals.single()) else {
             val sentDay = sentAt?.atZone(beirut)?.toLocalDate() ?: return null
             when {
                 tomorrowHits == 1 -> sentDay.plusDays(1)
@@ -35,7 +44,6 @@ internal object PromiseDueDate {
                 else -> null
             }
         }
-        return resolved?.takeIf { it == expected }
     }
 
     private fun parse(value: String): LocalDate? = try {
