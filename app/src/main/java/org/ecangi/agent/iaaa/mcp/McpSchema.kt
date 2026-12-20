@@ -13,7 +13,8 @@ internal object McpSchema {
     const val MAX_DEPTH = 6
     const val MAX_NODES = 200
     private val KNOWN = setOf("type", "properties", "required", "additionalProperties", "enum", "items", "description",
-        "title", "default", "minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems", "format", "examples",
+        "title", "default", "minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems", "format",
+            "examples",
         "\$schema", "const")
 
     /** Canonical schema text when it is small, shallow and fully understood; otherwise null. */
@@ -24,73 +25,100 @@ internal object McpSchema {
     }
 
     private fun understood(node: Any?, depth: Int, count: IntArray): Boolean {
-        if (depth > MAX_DEPTH || ++count[0] > MAX_NODES) return false
-        if (node !is JSONObject) return false
-        if (node.keys().asSequence().any { it !in KNOWN }) return false
-        node.optJSONObject("properties")?.let { p ->
-            if (!p.keys().asSequence().all { understood(p.opt(it), depth + 1, count) }) return false
-        }
-        if (node.has("properties") && node.optJSONObject("properties") == null) return false
-        node.opt("items")?.let { if (!understood(it, depth + 1, count)) return false }
-        val additional = node.opt("additionalProperties")
-        if (additional != null && additional !is Boolean) return false
-        return true
+        val within = depth <= MAX_DEPTH && ++count[0] <= MAX_NODES
+        return within && node is JSONObject && node.keys().asSequence().all { it in KNOWN } &&
+            propertiesUnderstood(node, depth, count) &&
+            (node.opt("items")?.let { understood(it, depth + 1, count) } ?: true) &&
+            node.opt("additionalProperties").let { it == null || it is Boolean }
     }
 
-    /** null = valid; otherwise a short reason. [schema] must be text produced by [bounded]. */
+    private fun propertiesUnderstood(node: JSONObject, depth: Int, count: IntArray): Boolean {
+        val props = node.optJSONObject("properties")
+        return if (props == null) !node.has("properties")
+        else props.keys().asSequence().all { understood(props.opt(it), depth + 1, count) }
+    }
+
+    /** null = valid; otherwise a short reason. [schemaText] must be text produced by [bounded]. */
     fun violation(schemaText: String?, arguments: JSONObject): String? {
         val schema = schemaText?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return "SCHEMA_UNAVAILABLE"
         return check(schema, arguments, "arguments")
     }
 
-    private fun check(schema: JSONObject, value: Any?, path: String): String? {
-        schema.opt("type")?.let { t ->
-            val ok = when (t) {
-                "object" -> value is JSONObject
-                "array" -> value is JSONArray
-                "string" -> value is String
-                "boolean" -> value is Boolean
-                "integer" -> value is Int || value is Long
-                "number" -> value is Number
-                "null" -> value == JSONObject.NULL
-                else -> return "$path:type"
+    private fun check(schema: JSONObject, value: Any?, path: String): String? =
+        typeViolation(schema, value, path) ?: choiceViolation(schema, value, path)
+            ?: stringViolation(schema, value, path) ?: numberViolation(schema, value, path)
+            ?: when (value) {
+                is JSONObject -> checkObject(schema, value, path)
+                is JSONArray -> checkArray(schema, value, path)
+                else -> null
             }
-            if (!ok) return "$path:type"
+
+    private fun typeViolation(schema: JSONObject, value: Any?, path: String): String? {
+        val type = schema.opt("type") ?: return null
+        val ok = when (type) {
+            "object" -> value is JSONObject
+            "array" -> value is JSONArray
+            "string" -> value is String
+            "boolean" -> value is Boolean
+            "integer" -> value is Int || value is Long
+            "number" -> value is Number
+            "null" -> value == JSONObject.NULL
+            else -> false
         }
-        schema.optJSONArray("enum")?.let { e ->
-            if ((0 until e.length()).none { sameValue(e.opt(it), value) }) return "$path:enum"
+        return if (ok) null else "$path:type"
+    }
+
+    private fun choiceViolation(schema: JSONObject, value: Any?, path: String): String? {
+        val options = schema.optJSONArray("enum")
+        val inEnum = options == null || (0 until options.length()).any { sameValue(options.opt(it), value) }
+        val constOk = !schema.has("const") || sameValue(schema.opt("const"), value)
+        return when { !inEnum -> "$path:enum"; !constOk -> "$path:const"; else -> null }
+    }
+
+    private fun stringViolation(schema: JSONObject, value: Any?, path: String): String? {
+        val text = value as? String ?: return null
+        return when {
+            schema.has("maxLength") && text.length > schema.optInt("maxLength") -> "$path:maxLength"
+            schema.has("minLength") && text.length < schema.optInt("minLength") -> "$path:minLength"
+            else -> null
         }
-        if (schema.has("const") && !sameValue(schema.opt("const"), value)) return "$path:const"
-        if (value is String) {
-            if (schema.has("maxLength") && value.length > schema.optInt("maxLength")) return "$path:maxLength"
-            if (schema.has("minLength") && value.length < schema.optInt("minLength")) return "$path:minLength"
+    }
+
+    private fun numberViolation(schema: JSONObject, value: Any?, path: String): String? {
+        val n = (value as? Number)?.toDouble() ?: return null
+        return when {
+            schema.has("maximum") && n > schema.optDouble("maximum") -> "$path:maximum"
+            schema.has("minimum") && n < schema.optDouble("minimum") -> "$path:minimum"
+            else -> null
         }
-        if (value is Number) {
-            if (schema.has("maximum") && value.toDouble() > schema.optDouble("maximum")) return "$path:maximum"
-            if (schema.has("minimum") && value.toDouble() < schema.optDouble("minimum")) return "$path:minimum"
+    }
+
+    private fun checkArray(schema: JSONObject, value: JSONArray, path: String): String? {
+        val count = when {
+            schema.has("maxItems") && value.length() > schema.optInt("maxItems") -> "maxItems"
+            schema.has("minItems") && value.length() < schema.optInt("minItems") -> "minItems"
+            else -> null
         }
-        if (value is JSONObject) return checkObject(schema, value, path)
-        if (value is JSONArray) {
-            if (schema.has("maxItems") && value.length() > schema.optInt("maxItems")) return "$path:maxItems"
-            if (schema.has("minItems") && value.length() < schema.optInt("minItems")) return "$path:minItems"
-            val items = schema.optJSONObject("items") ?: return null
-            for (i in 0 until value.length()) check(items, value.opt(i), "$path[$i]")?.let { return it }
+        val items = schema.optJSONObject("items")
+        return count?.let { "$path:$it" } ?: items?.let { sub ->
+            (0 until value.length()).firstNotNullOfOrNull { i -> check(sub, value.opt(i), "$path[$i]") }
         }
-        return null
     }
 
     private fun checkObject(schema: JSONObject, value: JSONObject, path: String): String? {
         val props = schema.optJSONObject("properties") ?: JSONObject()
-        schema.optJSONArray("required")?.let { r ->
-            for (i in 0 until r.length()) if (!value.has(r.optString(i))) return "$path.${r.optString(i)}:required"
+        val required = schema.optJSONArray("required")
+        val missing = required?.let { r ->
+            (0 until r.length()).map { r.optString(it) }.firstOrNull { !value.has(it) }?.let { "$path.$it:required" }
         }
-        for (key in value.keys()) {
+        return missing ?: value.keys().asSequence().firstNotNullOfOrNull { key ->
             val sub = props.optJSONObject(key)
-            if (sub == null) {
-                if (schema.opt("additionalProperties") == false) return "$path.$key:unexpected"
-            } else check(sub, value.opt(key), "$path.$key")?.let { return it }
+            when {
+                sub != null -> check(sub, value.opt(key), "$path.$key")
+                schema.opt("additionalProperties") == false -> "$path.$key:unexpected"
+                else -> null
+            }
         }
-        return null
     }
 
     private fun sameValue(a: Any?, b: Any?): Boolean =

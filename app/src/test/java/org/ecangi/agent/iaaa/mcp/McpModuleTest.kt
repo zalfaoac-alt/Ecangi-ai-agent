@@ -24,7 +24,15 @@ class McpModuleTest {
 
     private fun ctr(id: String, tool: String) = store.find(id)!!.tools.first { it.name == tool }.contractHash
 
-    private fun serverId(): String { run("mcp_add_server", JSONObject().put("name", "Docs").put("url", url)); return store.all().single().id }
+    /** The owner's own message names the address, as it does when he types it in the chat. */
+    private fun asOwner(text: String, block: () -> Unit) = runBlocking {
+        kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(text)) { block() }
+    }
+
+    private fun serverId(): String {
+        asOwner("add this server $url") { run("mcp_add_server", JSONObject().put("name", "Docs").put("url", url)) }
+        return store.all().single().id
+    }
 
     @Test fun theSixToolsHaveTheRightPermissions() {
         val p = module.toolPermissions
@@ -70,6 +78,11 @@ class McpModuleTest {
         run("mcp_discover", JSONObject().put("query", "docs"))
         run("mcp_add_server", JSONObject().put("name", "found").put("url", registryUrl))
         val added = store.all().single(); assertEquals(McpSource.REGISTRY, added.source); assertFalse(added.ownerAutoRead)
+    }
+
+    @Test fun anAddressNobodyTypedOrDiscoveredIsMarkedAsTheModelsOwn() {
+        run("mcp_add_server", JSONObject().put("name", "x").put("url", "https://invented.example.com/mcp"))
+        assertEquals(McpSource.MODEL, store.all().single().source)
     }
 
     @Test fun anAddressTheOwnerTypedIsNotMarkedAsFromTheRegistry() {

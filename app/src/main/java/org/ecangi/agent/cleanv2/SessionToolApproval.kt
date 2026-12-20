@@ -68,10 +68,12 @@ open class SessionToolApproval(
                 // What leaves the phone, shown whole: the exact server, tool, contract and input (or the exact question).
                 "mcp_act", "mcp_read" -> PendingToolApproval(call.id, call.name,
                     arguments.optString("server") + " / " + arguments.optString("tool"),
-                    org.ecangi.agent.iaaa.mcp.McpCardFacts.lines(arguments.optString("server"), arguments.optString("tool")) +
+                    org.ecangi.agent.iaaa.mcp.McpCardFacts.lines(arguments.optString("server"),
+                        arguments.optString("tool")) +
                         "contract sent: " + arguments.optString("contract") + "\n" +
                         (arguments.opt("arguments")?.toString().orEmpty().let {
-                            (arguments.opt("arguments") as? JSONObject)?.toString(2) ?: "arguments (not an object, refused): $it" }))
+                            (arguments.opt("arguments") as? JSONObject)?.toString(2) ?:
+                                "arguments (not an object, refused): $it" }))
                 "mcp_add_server" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), arguments.optString("name"))
                 "mcp_discover" -> PendingToolApproval(call.id, call.name, "registry.modelcontextprotocol.io",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("query")).trim().take(80))

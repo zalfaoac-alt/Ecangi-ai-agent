@@ -30,7 +30,8 @@ class McpSchemaTest {
 
     @Test fun anOversizeOrTooDeepSchemaIsNotCheckable() {
         var deep = JSONObject().put("type", "string")
-        repeat(McpSchema.MAX_DEPTH + 2) { deep = JSONObject().put("type", "object").put("properties", JSONObject().put("a", deep)) }
+        repeat(McpSchema.MAX_DEPTH + 2) { deep = JSONObject().put("type", "object").put("properties",
+            JSONObject().put("a", deep)) }
         assertNull(McpSchema.bounded(deep))
         val big = JSONObject().put("type", "object").put("description", "x".repeat(McpSchema.MAX_CHARS + 1))
         assertNull(McpSchema.bounded(big))

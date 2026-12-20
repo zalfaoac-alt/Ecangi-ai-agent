@@ -18,7 +18,8 @@ internal data class CouncilAnswer(val member: String, val text: String?, val err
  * it never claims the answers are right, and "nothing differs" is not proof that they agree.
  */
 internal object CouncilCompare {
-    enum class Verdict { SINGLE_ANSWER, NO_ANSWER, NUMBERS_DIFFER, UNITS_DIFFER, NO_DIFFERENCE_FOUND, NO_DIFFERENCE_IN_CUT_ANSWERS }
+    enum class Verdict { SINGLE_ANSWER, NO_ANSWER, NUMBERS_DIFFER, UNITS_DIFFER, NO_DIFFERENCE_FOUND,
+        NO_DIFFERENCE_IN_CUT_ANSWERS }
 
     data class Report(
         val verdict: Verdict,
@@ -44,25 +45,27 @@ internal object CouncilCompare {
         (sign + normalise(m.groupValues[2])) to m.groupValues[3].lowercase()
     }.take(MAX_NUMBERS).toList()
 
+    private val GROUPED_COMMA = Regex("[1-9][0-9]{0,2}(,[0-9]{3})+")
+    private val GROUPED_DOT = Regex("[1-9][0-9]{0,2}(\\.[0-9]{3}){2,}")
+    private const val ARABIC_ZERO = '٠'
+    private const val PERSIAN_ZERO = '۰'
+
     /**
      * One spelling per value. Both separators present: the last one is the decimal mark ("1,234.56" and "1.234,56" are
-     * 1234.56). One kind repeated, in groups of three: thousands. A single separator before exactly three digits is
-     * ambiguous ("1,234" is read as a thousand, "1.234" as a decimal) and is disclosed in the limits; "0,125" is a decimal.
+     * 1234.56). One kind repeated in groups of three is thousands. A single separator before exactly three digits is
+     * ambiguous ("1,234" is read as a thousand, "1.234" as a decimal) and is disclosed in the limits; "0,125" is a
+     * decimal.
      */
     private fun normalise(raw: String): String {
-        val latin = raw.map { when (it) { in '٠'..'٩' -> '0' + (it - '٠'); in '۰'..'۹' -> '0' + (it - '۰'); else -> it } }
-            .joinToString("").replace('٫', '.').replace('٬', ',')
-        val seps = latin.filter { it == '.' || it == ',' }
-        if (seps.isEmpty()) return latin
-        val last = latin.last { it == '.' || it == ',' }
-        val other = if (last == '.') ',' else '.'
-        if (other in latin) return latin.replace(other.toString(), "").replace(',', '.')
-        val groups = latin.split(last)
-        val grouped = groups.drop(1).all { it.length == 3 } && groups.first().length in 1..3 && !groups.first().startsWith("0")
+        val t = raw.map {
+            when (it) { in '٠'..'٩' -> '0' + (it - ARABIC_ZERO); in '۰'..'۹' -> '0' + (it - PERSIAN_ZERO); else -> it }
+        }.joinToString("").replace('٫', '.').replace('٬', ',')
         return when {
-            seps.length > 1 -> if (grouped) latin.replace(last.toString(), "") else latin
-            grouped && last == ',' -> latin.replace(",", "")
-            else -> latin.replace(',', '.')
+            GROUPED_COMMA.matches(t) -> t.replace(",", "")
+            GROUPED_DOT.matches(t) -> t.replace(".", "")
+            '.' in t && ',' in t ->
+                if (t.lastIndexOf('.') > t.lastIndexOf(',')) t.replace(",", "") else t.replace(".", "").replace(',', '.')
+            else -> t.replace(',', '.')
         }
     }
 
@@ -104,7 +107,8 @@ internal object CouncilCompare {
         val withWords = good.map { g -> numbersWithUnits(g.text!!).groupBy({ it.first }, { it.second }) }
         val unitsAgree = unitsAgree(withWords.map { m -> m.mapValues { e -> e.value.filter { w -> w.isNotEmpty() } }
             .filterValues { it.isNotEmpty() } })
-        val gap = withWords.indices.any { i -> withWords.indices.any { j -> withWords[i].keys.intersect(withWords[j].keys).any { n ->
+        val gap = withWords.indices.any { i -> withWords.indices.any { j ->
+            withWords[i].keys.intersect(withWords[j].keys).any { n ->
             withWords[i].getValue(n).any { it.isNotEmpty() } && withWords[j].getValue(n).all { it.isEmpty() } } } }
         val percent = if (union.isEmpty()) 0 else common.size * 100 / union.size
         val partial = good.any { it.truncated || it.providerCut }

@@ -53,9 +53,10 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
 
     private suspend fun ask(raw: String): String {
         val question = OutboundPolicy.clean(raw).trim()
-        if (question.length < MIN_QUESTION) return refusal("EMPTY_QUESTION")
-        if (question.length > MAX_QUESTION) return refusal("QUESTION_TOO_LONG")
-        return coroutineScope {
+        val tooShort = question.length < MIN_QUESTION
+        val tooLong = question.length > MAX_QUESTION
+        return if (tooShort || tooLong) refusal(if (tooShort) "EMPTY_QUESTION" else "QUESTION_TOO_LONG")
+        else coroutineScope {
             val own = coroutineContext[Job]!!   // only this council is cancelled by a stop, not the whole chat run
             // Checking the stop flag and registering the run happen under the lock stop() takes, so a stop can never
             // fall between them and let a new council start.
@@ -63,7 +64,8 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
             if (!admitted) return@coroutineScope refusal("MODULE_STOPPED")
             try {
                 if (!allowNow()) return@coroutineScope refusal("TOO_MANY_CALLS")
-                fit(members.map { m -> async { CouncilMember.answer(m, question, MAX_MEMBER_CHARS) } }.map { it.await() })
+                fit(members.map { m -> async { CouncilMember.answer(m, question,
+                    MAX_MEMBER_CHARS) } }.map { it.await() })
             } finally {
                 synchronized(lock) { running -= own }
             }
@@ -78,8 +80,8 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
             val out = render(current, CouncilCompare.compare(current))
             // Never returns an oversize result: below the usual floor it keeps shrinking, down to no text at all.
             if (out.length <= MAX_OUTPUT_CHARS || limit == 0) return out
-            limit = if (limit > MIN_MEMBER_CHARS) limit * 3 / 4 else limit / 2
-            if (limit < 16) limit = 0
+            limit = if (limit > MIN_MEMBER_CHARS) limit * SHRINK_NUM / SHRINK_DEN else limit / 2
+            if (limit < SMALLEST_CUT) limit = 0
             current = current.map { it.cutTo(limit) }
         }
     }
@@ -126,6 +128,9 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
         const val MAX_QUESTION = 2000
         const val MAX_MEMBER_CHARS = 3000
         const val MIN_MEMBER_CHARS = 200
+        private const val SHRINK_NUM = 3
+        private const val SHRINK_DEN = 4
+        private const val SMALLEST_CUT = 16
         const val MAX_OUTPUT_CHARS = 7000
         const val MAX_PER_HOUR = 10
         private const val HOUR_MS = 3_600_000L

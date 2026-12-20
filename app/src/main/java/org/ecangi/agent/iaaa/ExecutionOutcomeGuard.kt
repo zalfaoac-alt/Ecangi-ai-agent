@@ -54,10 +54,11 @@ internal object ExecutionOutcomeGuard {
         return original
     }
 
-    /** A remote tool's reply is a claim: at best the request was sent and answered, never that the effect is verified. */
+    /** A remote tool's reply is a claim: at best the request was sent and answered, never a verified effect. */
     private fun remoteVerdict(record: ToolExecutionRecord): StepVerifier.Verdict =
         when (runCatching { JSONObject(record.output).optString("native_status") }.getOrDefault("")) {
-            "SENT_REPLY_RECEIVED_EFFECT_UNVERIFIED" -> StepVerifier.Verdict(Status.EXECUTED, "request sent, server replied; effect not verified")
+            "SENT_REPLY_RECEIVED_EFFECT_UNVERIFIED" -> StepVerifier.Verdict(Status.EXECUTED,
+                "request sent, server replied; effect not verified")
             "OUTCOME_UNKNOWN" -> StepVerifier.Verdict(Status.UNCONFIRMED, "result unknown; not repeated")
             else -> StepVerifier.Verdict(Status.FAILED, "not sent, refused, or the server reported an error")
         }

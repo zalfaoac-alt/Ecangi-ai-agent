@@ -38,11 +38,13 @@ internal object McpTrust {
         if (tool.fixture == FixtureResult.PASS && tool.verifiedHash != tool.contractHash) yellow += "CONTRACT_CHANGED"
         if (tool.fixture == FixtureResult.PASS && now > 0 && now - tool.fixtureAt > EVIDENCE_MS) yellow += "TEST_EXPIRED"
         // A clock that moved backwards must not make an old or invented test look fresh.
-        if (tool.fixture == FixtureResult.PASS && now > 0 && tool.fixtureAt - now > CLOCK_SKEW_MS) yellow += "TEST_TIME_IN_FUTURE"
+        if (tool.fixture == FixtureResult.PASS && now > 0 &&
+            tool.fixtureAt - now > CLOCK_SKEW_MS) yellow += "TEST_TIME_IN_FUTURE"
         // The last look at the server failed: what was recorded may no longer be true, so nothing runs unasked.
         if (server.lastError != null) yellow += "LAST_CHECK_FAILED"
         if (!server.ownerAutoRead) yellow += "OWNER_DID_NOT_ALLOW_AUTO_READ"
-        if ((server.source == McpSource.REGISTRY || server.source == McpSource.MODEL) && !server.ownerAutoRead) yellow += "UNKNOWN_PUBLISHER"
+        if ((server.source == McpSource.REGISTRY || server.source == McpSource.MODEL) &&
+            !server.ownerAutoRead) yellow += "UNKNOWN_PUBLISHER"
         return Assessment(if (yellow.isEmpty()) McpColor.GREEN else McpColor.YELLOW, yellow.distinct())
     }
 }

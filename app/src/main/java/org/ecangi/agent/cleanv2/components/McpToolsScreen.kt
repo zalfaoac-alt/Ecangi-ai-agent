@@ -20,7 +20,9 @@ import java.io.File
 @Composable
 internal fun McpToolsScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
+    val lang = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language.let { if (it == "ar" ||
+        it == "fr") it else "en" }
+    val arabic = lang == "ar"
     fun copy(ar: String, en: String) = if (arabic) ar else en
     val store = remember(context) { McpStore.at(File(context.noBackupFilesDir, "mcp_servers.json")) }
     val hub = remember(store) { McpHub(store, { McpClient(it.id, it.url) }) }
@@ -36,7 +38,7 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
         busy = true
         scope.launch {
             val outcome = withContext(Dispatchers.IO) { work() }
-            message = if (outcome.ok) "" else McpLabels.error(outcome.code, arabic).orEmpty()
+            message = if (outcome.ok) "" else McpLabels.error(outcome.code, lang).orEmpty()
             busy = false
             reload()
         }
@@ -53,8 +55,9 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                     val colors = s.tools.groupingBy { hub.assess(s, it).color }.eachCount()
                     Spacer(Modifier.height(10.dp))
                     Text(s.name, style = MaterialTheme.typography.titleSmall)
-                    Text(McpLabels.summary(colors[McpColor.GREEN] ?: 0, colors[McpColor.YELLOW] ?: 0, colors[McpColor.RED] ?: 0, arabic))
-                    McpLabels.error(s.lastError, arabic)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    Text(McpLabels.summary(colors[McpColor.GREEN] ?: 0, colors[McpColor.YELLOW] ?: 0,
+                        colors[McpColor.RED] ?: 0, lang))
+                    McpLabels.error(s.lastError, lang)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(copy("القراءة التلقائية", "Automatic reading"), Modifier.weight(1f))
                         Switch(checked = s.ownerAutoRead, onCheckedChange = { on ->

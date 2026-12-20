@@ -14,10 +14,11 @@ class McpCardFactsTest {
     }
 
     @Test fun theCardNamesAddressOriginColourCostAndContract() {
-        McpCardFacts.lookup = { _, _ -> McpCardFacts.Facts("Docs", "https://x.example/mcp", "YELLOW", listOf("NO_FIXTURE"),
-            "FREE", "REGISTRY", true, null, "abc123") }
+        McpCardFacts.lookup = { _, _ -> McpCardFacts.Facts("Docs", "https://x.example/mcp", "REGISTRY",
+            "colour: YELLOW (NO_FIXTURE)\ncost: FREE", "server says read-only: true, destructive: nothing", "abc123") }
         val t = McpCardFacts.lines("s", "lookup")
-        listOf("Docs", "https://x.example/mcp", "REGISTRY", "YELLOW", "NO_FIXTURE", "FREE", "abc123", "read-only: true", "destructive: nothing")
+        listOf("Docs", "https://x.example/mcp", "REGISTRY", "YELLOW", "NO_FIXTURE", "FREE", "abc123", "read-only: true",
+            "destructive: nothing")
             .forEach { assertTrue(it, t.contains(it)) }
     }
 }

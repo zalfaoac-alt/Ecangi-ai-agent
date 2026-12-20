@@ -56,7 +56,8 @@ internal class McpStore(private val file: File) {
             val cost = runCatching { McpCost.valueOf(o.optString("cost")) }.getOrDefault(McpCost.UNKNOWN)
             val fixtures = o.optJSONArray("fixtures")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }
                 .map { McpFixture(it.optString("tool"), it.optString("args"), it.optString("expect"),
-                    runCatching { McpMatch.valueOf(it.optString("match")) }.getOrDefault(McpMatch.CONTAINS)) } }.orEmpty()
+                    runCatching { McpMatch.valueOf(it.optString("match")) }.getOrDefault(McpMatch.CONTAINS))
+            } }.orEmpty()
             val tools = o.optJSONArray("tools")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(::record) } }.orEmpty()
             return McpServer(o.optString("id"), o.optString("name"), o.optString("url"), source, cost, o.optBoolean("auto"),
                 fixtures, tools, o.optLong("checkedAt"), o.optString("error").takeIf { o.has("error") && !o.isNull("error") && it.isNotEmpty() },
@@ -67,7 +68,8 @@ internal class McpStore(private val file: File) {
             o.optString("descHash"), o.optBoolean("readOnly").takeIf { o.has("readOnly") && !o.isNull("readOnly") },
             o.optBoolean("destructive").takeIf { o.has("destructive") && !o.isNull("destructive") },
             runCatching { FixtureResult.valueOf(o.optString("fixture")) }.getOrDefault(FixtureResult.NONE), o.optLong("fixtureAt"),
-            o.optString("verified").takeIf { o.has("verified") && !o.isNull("verified") && it.isNotEmpty() }, o.optString("inputs"),
+            o.optString("verified").takeIf { o.has("verified") && !o.isNull("verified") && it.isNotEmpty() },
+                o.optString("inputs"),
             o.optString("schema").takeIf { o.has("schema") && !o.isNull("schema") && it.isNotEmpty() })
     }
 }

@@ -33,17 +33,18 @@ internal data class McpToolDescriptor(
     companion object {
         fun parse(serverId: String, json: JSONObject): McpToolDescriptor? {
             val name = json.optString("name")
-            if (!NAME.matches(name)) return null
             val annotations = json.optJSONObject("annotations")
             // A schema that is present but not an object is an unknown shape: the tool is not usable, not defaulted.
-            val schema = if (json.has("inputSchema")) json.optJSONObject("inputSchema") ?: return null
+            val schema = if (json.has("inputSchema")) json.optJSONObject("inputSchema")
                 else JSONObject().put("type", "object")
-            return McpToolDescriptor(serverId, name, json.optString("description").take(2_000), schema,
+            if (!NAME.matches(name) || schema == null) return null
+            return McpToolDescriptor(serverId, name, json.optString("description").take(DESCRIPTION_CHARS), schema,
                 annotations?.takeIf { it.has("readOnlyHint") }?.optBoolean("readOnlyHint"),
                 annotations?.takeIf { it.has("destructiveHint") }?.optBoolean("destructiveHint"))
         }
 
         private val NAME = Regex("[A-Za-z0-9_.-]{1,64}")
+        private const val DESCRIPTION_CHARS = 2_000
 
         /** Stable text for any JSON value: object keys sorted, array order kept. */
         fun canonical(value: Any?): String = when (value) {

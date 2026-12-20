@@ -168,7 +168,8 @@ class McpHubTest {
     private fun probes(f: FakeMcpServer, tool: String, args: String, expect: String): Int {
         val own = McpStore(File(File.createTempFile("mcp", "").also { it.delete(); it.mkdirs() }, "mcp_servers.json"))
         val h = McpHub(own, { McpClient(it.id, it.url, McpTransport(f.client())) }, { now })
-        val id = h.add("Docs", url, McpSource.OWNER, McpCost.FREE, listOf(McpFixture(tool, args, expect, McpMatch.CONTAINS))).text
+        val id = h.add("Docs", url, McpSource.OWNER, McpCost.FREE, listOf(McpFixture(tool, args, expect,
+            McpMatch.CONTAINS))).text
         h.refresh(id); h.runFixtures(id)
         return f.methods.count { it == "tools/call" }
     }

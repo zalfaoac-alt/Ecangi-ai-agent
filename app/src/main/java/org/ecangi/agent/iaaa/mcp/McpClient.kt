@@ -10,7 +10,10 @@ internal class McpClient(
     private val transport: McpTransport = McpTransport(),
     private val token: () -> String? = { null }
 ) {
-    /** [truncated]: the server's text was longer than Eagle keeps. [unsupported]: the answer had non-text content Eagle cannot show. */
+    /**
+     * [truncated]: the server's text was longer than Eagle keeps.
+     * [unsupported]: the answer had non-text content Eagle cannot show.
+     */
     data class CallResult(
         val isError: Boolean, val text: String, val truncated: Boolean = false, val unsupported: Boolean = false,
         val fullLength: Int = text.length
@@ -68,19 +71,27 @@ internal class McpClient(
         val content = reply.optJSONArray("content")
         val flag = reply.opt("isError")
         if (content == null || (flag != null && flag !is Boolean)) throw McpFailure("OUTCOME_UNKNOWN")
-        val parts = mutableListOf<String>()
-        var unsupported = false
-        for (i in 0 until content.length()) {
-            val item = content.opt(i) as? JSONObject ?: throw McpFailure("OUTCOME_UNKNOWN")   // a non-object entry
-            when (item.opt("type")) {
-                "text" -> parts += item.opt("text") as? String ?: throw McpFailure("OUTCOME_UNKNOWN")
-                is String -> unsupported = true
-                else -> throw McpFailure("OUTCOME_UNKNOWN")
-            }
-        }
+        val (parts, unsupported) = readContent(content)
         val text = parts.joinToString("\n")
         val kept = if (text.length > MAX_TEXT) safeCut(text, MAX_TEXT) else text
         return CallResult(flag == true, kept, text.length > MAX_TEXT, unsupported, text.length)
+    }
+
+    /** The text parts, and whether anything else came with them; a malformed entry is an unknown outcome. */
+    private fun readContent(content: JSONArray): Pair<List<String>, Boolean> {
+        val parts = mutableListOf<String>()
+        var unsupported = false
+        for (i in 0 until content.length()) {
+            val item = content.opt(i) as? JSONObject
+            val type = item?.opt("type")
+            val text = item?.opt("text") as? String
+            when {
+                type == "text" && text != null -> parts += text
+                type is String && type != "text" -> unsupported = true
+                else -> throw McpFailure("OUTCOME_UNKNOWN")
+            }
+        }
+        return parts to unsupported
     }
 
     /** Never cuts between the two halves of a surrogate pair. */

@@ -159,11 +159,12 @@ class ModuleRegistryTest {
         assertFalse(revoked.isEnabled("perm"))
     }
 
-    @Test fun corruptConfigurationStartsClean() {
+    @Test fun corruptConfigurationNeverTurnsAModuleBackOn() {
         val (_, dir) = fixture()
         java.io.File(dir, "states.json").writeText("{not json")
         val r = reopen(dir); r.register(FakeModule(id = "low")); r.enableByDefault("low")
-        assertTrue(r.isEnabled("low"))
+        assertFalse("the owner's earlier choice is unknown, so nothing is switched on", r.isEnabled("low"))
+        r.setEnabled("low", true); assertTrue("the owner can still switch it on himself", r.isEnabled("low"))
     }
 
     @Test fun stopAllIsNeverUndoneByDefaults() {
@@ -216,9 +217,11 @@ class ModuleRegistryTest {
 
     @Test fun anOwnerOffChoiceSurvivesALostStateFileThroughTheAuditLog() {
         val (first, folder) = fixture()
-        val a = FakeModule(); first.register(a); first.setEnabled(a.id, true, confirmed = true); first.setEnabled(a.id, false)
+        val a = FakeModule(); first.register(a); first.setEnabled(a.id, true, confirmed = true); first.setEnabled(a.id,
+            false)
         java.io.File(folder, "states.json").delete()
-        val again = ModuleRegistry(java.io.File(folder, "states.json"), ModuleAuditLog(java.io.File(folder, "audit.jsonl")))
+        val again = ModuleRegistry(java.io.File(folder, "states.json"), ModuleAuditLog(java.io.File(folder,
+            "audit.jsonl")))
         val b = FakeModule(); again.register(b); again.enableByDefault(b.id)
         assertFalse(again.isEnabled(b.id))
     }
@@ -226,7 +229,8 @@ class ModuleRegistryTest {
     @Test fun aFailedDiskWriteStillStopsTheModuleAndIsDisclosed() {
         val (registry, folder) = fixture()
         val module = FakeModule(); registry.register(module); registry.setEnabled(module.id, true, confirmed = true)
-        val file = java.io.File(folder, "states.json"); file.delete(); file.mkdirs()   // a directory: the rename must fail
+        val file = java.io.File(folder, "states.json"); file.delete()
+        file.mkdirs()   // a directory: the rename must fail
         java.io.File(file, "x").writeText("x")
         val result = registry.setEnabled(module.id, false)
         assertFalse("the disable reports that it was not stored", result)

@@ -14,7 +14,7 @@ internal enum class FixtureResult { NONE, PASS, FAIL }
 
 internal enum class McpColor { GREEN, YELLOW, RED }
 
-/** How the answer is compared: EXACT = the whole trimmed answer equals the expectation; CONTAINS = it appears inside. */
+/** How the answer is compared: EXACT = the whole trimmed answer equals the expectation; CONTAINS = appears inside. */
 internal enum class McpMatch { EXACT, CONTAINS }
 
 /**
@@ -23,7 +23,9 @@ internal enum class McpMatch { EXACT, CONTAINS }
  */
 internal data class McpFixture(
     val tool: String, val arguments: String, val expect: String, val match: McpMatch = McpMatch.EXACT
-)
+) {
+    fun accepts(text: String) = if (match == McpMatch.EXACT) text.trim() == expect else text.contains(expect)
+}
 
 /** What Eagle recorded about one tool the last time it checked it. */
 internal data class ToolRecord(

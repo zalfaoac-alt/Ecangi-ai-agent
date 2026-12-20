@@ -15,15 +15,20 @@ internal object McpReceipt {
         val json = runCatching { JSONObject(record.output) }.getOrNull() ?: return null
         val head = "External tool / أداة خارجية / Outil externe: " +
             json.optString("server").ifBlank { "?" } + " › " + json.optString("tool").ifBlank { record.name }
-        if (record.name == "mcp_add_server") return head + "\n" + addStatus(json)
-        val status = json.optString("native_status").ifBlank { return null }
+        return if (record.name == "mcp_add_server") head + "\n" + addStatus(json) else callLines(json, head)
+    }
+
+    private fun callLines(json: JSONObject, head: String): String? {
+        val status = json.optString("native_status").ifBlank { null } ?: return null
         val lines = mutableListOf(head, statusLine(status, json.optString("error_code")))
-        if (json.has("untrusted_server_text") && json.optString("untrusted_server_text").isNotEmpty()) {
+        if (json.optString("untrusted_server_text").isNotEmpty()) {
             lines += "Server text, not verified / نص الخادم غير موثّق / Texte du serveur non vérifié:"
             lines += ReceiptText.safe(json.optString("untrusted_server_text"), SERVER_TEXT_SHOWN)
         }
-        if (json.optBoolean("truncated")) lines += "Cut: ${json.optInt("full_length")} chars in the full answer / مقتطع / tronqué"
-        if (json.optBoolean("unsupported_content")) lines += "The answer had content Eagle cannot show / محتوى غير مدعوم / contenu non pris en charge"
+        if (json.optBoolean("truncated"))
+            lines += "Cut: ${json.optInt("full_length")} chars in the full answer / مقتطع / tronqué"
+        if (json.optBoolean("unsupported_content"))
+            lines += "Content Eagle cannot show / محتوى غير مدعوم / contenu non pris en charge"
         return lines.joinToString("\n")
     }
 
@@ -34,10 +39,12 @@ internal object McpReceipt {
 
     private fun statusLine(status: String, code: String) = when (status) {
         "SENT_REPLY_RECEIVED_EFFECT_UNVERIFIED" ->
-            "Sent, and the server replied. Eagle cannot verify any effect. / أُرسل وردّ الخادم؛ لا يستطيع إيجل التحقق من الأثر. / " +
+            "Sent, and the server replied. Eagle cannot verify any effect. / " +
+                "أُرسل وردّ الخادم؛ لا يستطيع إيجل التحقق من الأثر. / " +
                 "Envoyé, le serveur a répondu; Eagle ne peut pas vérifier l'effet."
         "SERVER_REPORTED_ERROR" ->
-            "Sent; the server reported an error. / أُرسل وأبلغ الخادم عن خطأ. / Envoyé; le serveur a signalé une erreur."
+            "Sent; the server reported an error. / أُرسل وأبلغ الخادم عن خطأ. / " +
+                "Envoyé; le serveur a signalé une erreur."
         "OUTCOME_UNKNOWN" ->
             "Result UNKNOWN: it may or may not have happened. It will not be repeated; check at the other end. / " +
                 "النتيجة مجهولة؛ قد يكون نُفّذ وقد لا يكون، ولن يُكرَّر. تحقّق من الطرف الآخر. / " +

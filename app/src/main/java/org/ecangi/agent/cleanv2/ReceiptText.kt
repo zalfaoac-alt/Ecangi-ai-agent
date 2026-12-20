@@ -7,7 +7,8 @@ package org.ecangi.agent.cleanv2
 internal object ReceiptText {
     private const val FSI = '\u2068'
     private const val PDI = '\u2069'
-    private val CONTROLS = Regex("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]")
+    private val CONTROLS = Regex(
+        "[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]")
 
     fun safe(text: String, limit: Int): String {
         val cut = text.take(limit).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }

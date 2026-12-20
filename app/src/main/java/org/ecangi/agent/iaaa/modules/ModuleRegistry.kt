@@ -24,7 +24,7 @@ class ModuleRegistry(
     private val modules = linkedMapOf<String, AgentModule>()
     /** Modules the owner switched on or off himself: a default never overrides his choice. */
     private val chosen = mutableSetOf<String>()
-    /** True when a state file existed but could not be read: a prior owner decision may be lost, so nothing defaults on. */
+    /** True when a state file existed but could not be read: an owner decision may be lost, so nothing defaults on. */
     @Volatile private var stateLost = false
     private val saved = readState()
     /** Counts every disable, stop and enable of a module: an approval card or a running operation belongs to one. */
@@ -101,7 +101,8 @@ class ModuleRegistry(
     }
 
     @Synchronized fun stopAll(): Boolean {
-        modules.keys.forEach { saved[it] = false; chosen += it; bump(it) }  // the owner's "stop all": defaults never undo it
+        // the owner's "stop all": defaults never undo it
+        modules.keys.forEach { saved[it] = false; chosen += it; bump(it) }
         var success = persistSafely(); publish() // Fail closed before any cleanup begins.
         modules.values.forEach { module ->
             try { cancelTag(module.workTag) } catch (_: Exception) { success = false }
@@ -117,7 +118,8 @@ class ModuleRegistry(
         val module = modules[id] ?: return
         // Owner protocol (Dec 10 2026): every capability is on by default, whatever its risk; his own on/off choice in
         // Eagle's settings always wins, and a missing Android permission still keeps a module off until he grants it.
-        if (module.available && !stateLost && id !in chosen && saved[id] != true) setEnabled(id, true, confirmed = true, byOwner = false)
+        val undecided = !stateLost && id !in chosen && saved[id] != true
+        if (module.available && undecided) setEnabled(id, true, confirmed = true, byOwner = false)
     }
 
     /** Credentials can become available while the registry and its settings screen are already open. */
@@ -171,7 +173,7 @@ class ModuleRegistry(
         try { val root = JSONObject(stateFile.readText())
             root.optJSONArray(CHOSEN)?.let { a -> (0 until a.length()).forEach { chosen += a.optString(it) } }
                 // Older file (before choices were kept): what the owner switched off himself is in the audit log.
-                ?: runCatching { audit.read(500).filter { it.action == "disable" || it.action == "enable" }.forEach { chosen += it.module } }
+                ?: runCatching { audit.read(AUDIT_WINDOW).filter { it.action == "disable" || it.action == "enable" }.forEach { chosen += it.module } }
             root.keys().forEach { key -> if (key != CHOSEN) result[key] = root.optBoolean(key, false) }
         } catch (_: Exception) {
             // Unreadable state is not a fresh install: the owner may have switched things off. Everything stays off
@@ -181,7 +183,7 @@ class ModuleRegistry(
         return result
     }
 
-    private fun lastOwnerActions(): Map<String, String> = audit.read(500)
+    private fun lastOwnerActions(): Map<String, String> = audit.read(AUDIT_WINDOW)
         .filter { it.action == "disable" || it.action == "enable" }.associate { it.module to it.action }
 
     private fun persist() {
@@ -197,6 +199,7 @@ class ModuleRegistry(
 
     companion object {
         private const val CHOSEN = "__owner_choices"
+        private const val AUDIT_WINDOW = 500
         @Volatile private var shared: ModuleRegistry? = null
         fun activeOrNull(): ModuleRegistry? = shared
         @Synchronized fun forApp(context: Context): ModuleRegistry {

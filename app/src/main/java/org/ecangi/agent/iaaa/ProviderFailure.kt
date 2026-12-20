@@ -51,4 +51,12 @@ object ProviderFailure {
         return AgentAnswer(JSONObject().put("mode", "chat").put("answer", text)
             .put("citations", JSONArray()).toString(), observations.filter { it.name in NATIVE_RECEIPT_TOOLS }, rounds)
     }
+
+    /** The model answered nothing: the real tool records are still kept. */
+    fun empty(prompt: String, rounds: Int, observations: List<ToolExecutionRecord>) =
+        answer(prompt, rounds, Kind.EMPTY, observations)
+
+    /** The model went away during round [round]: the real tool records are still kept. */
+    fun gone(prompt: String, round: Int, observations: List<ToolExecutionRecord>) =
+        answer(prompt, round + 1, observations = observations)
 }

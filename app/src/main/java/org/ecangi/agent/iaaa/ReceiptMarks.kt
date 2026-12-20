@@ -15,13 +15,12 @@ object ReceiptMarks {
         if (!text.contains(START)) return text
         val out = StringBuilder()
         var pos = 0
-        while (true) {
+        while (pos >= 0) {
             val s = text.indexOf(START, pos)
-            if (s < 0) { out.append(text, pos, text.length); break }
-            out.append(text, pos, s)
-            val e = text.indexOf(END, s + START.length)
-            if (e < 0) break
-            pos = e + END.length
+            val e = if (s < 0) -1 else text.indexOf(END, s + START.length)
+            out.append(text, pos, if (s < 0) text.length else s)
+            // no more marks: done; an unclosed mark drops everything after it
+            pos = if (s < 0 || e < 0) -1 else e + END.length
         }
         return out.toString().trim()
     }

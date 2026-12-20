@@ -78,7 +78,8 @@ internal class CouncilMember(val name: String, val ask: suspend (String) -> Repl
             }
             val text = reply.text.trim()
             if (text.isBlank()) CouncilAnswer(member.name, null, "EMPTY")
-            else CouncilAnswer(member.name, CouncilText.cut(text, limit), null, text.length > limit, text.length, reply.providerCut)
+            else CouncilAnswer(member.name, CouncilText.cut(text, limit), null, text.length > limit, text.length,
+                reply.providerCut)
         } catch (c: kotlinx.coroutines.TimeoutCancellationException) {
             CouncilAnswer(member.name, null, "TIMEOUT")
         } catch (c: CancellationException) {

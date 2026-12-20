@@ -12,7 +12,7 @@ class ReceiptTextTest {
 
     @Test fun directionControlsAndMarkupAreNeutralisedAndEveryLineIsSetApart() {
         val out = ReceiptText.safe("a\u202Eb `x` **y** <z>\nline two", 100)
-        assertFalse(out.contains('\u202E')); assertFalse(out.contains('`')); assertFalse(out.contains('*')); assertFalse(out.contains('<'))
+        listOf('\u202E', '`', '*', '<').forEach { assertFalse(it.toString(), out.contains(it)) }
         assertTrue(out.lines().size == 2 && out.lines().all { it.contains("│ ") })
     }
 

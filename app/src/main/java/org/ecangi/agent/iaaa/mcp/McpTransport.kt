@@ -59,7 +59,8 @@ internal class McpTransport(
                     !response.isSuccessful -> throw McpFailure("HTTP_${response.code}")
                     else -> {
                         val source = response.body?.source() ?: throw McpFailure("EMPTY")
-                        val stream = response.header("Content-Type").orEmpty().startsWith("text/event-stream", ignoreCase = true)
+                        val stream = response.header("Content-Type").orEmpty().startsWith("text/event-stream",
+                            ignoreCase = true)
                         if (stream && replyTo != null) readUntilReply(source, replyTo)
                         else {
                             if (source.request(maxBytes.toLong() + 1)) throw McpFailure("TOO_LARGE")
@@ -109,8 +110,8 @@ internal class McpTransport(
         fun checkedUri(url: String): URI {
             val uri = runCatching { URI(url) }.getOrNull() ?: throw McpFailure("BAD_URL")
             // A query string is where API keys usually travel: such an address is refused, never stored or shown.
-            if (uri.scheme != "https" || uri.userInfo != null || uri.host.isNullOrBlank() || uri.fragment != null || uri.rawQuery != null)
-                throw McpFailure("BAD_URL")
+            val plain = uri.userInfo == null && uri.fragment == null && uri.rawQuery == null
+            if (uri.scheme != "https" || !plain || uri.host.isNullOrBlank()) throw McpFailure("BAD_URL")
             // A literal address never reaches the DNS check, so it is refused here; so are single-label and local names.
             val host = uri.host.lowercase().trimEnd('.')
             val literal = host.startsWith("[") || host.all { it.isDigit() || it == '.' } || host.contains(':')
@@ -136,7 +137,8 @@ internal class McpTransport(
         }
 
         fun defaultClient(dns: Dns = publicOnly()): OkHttpClient = OkHttpClient.Builder()
-            .dns(dns).proxy(java.net.Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+            .dns(dns).proxy(java.net.Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
+            .retryOnConnectionFailure(false)
             .connectTimeout(8, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
             .callTimeout(CALL_DEADLINE_SECONDS, TimeUnit.SECONDS).build()
     }

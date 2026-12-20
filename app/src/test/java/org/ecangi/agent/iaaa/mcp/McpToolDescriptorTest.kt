@@ -32,9 +32,10 @@ class McpToolDescriptorTest {
         assertNotEquals(a.contractHash, typeChanged.contractHash); assertNotEquals(a.contractHash, hintChanged.contractHash)
     }
 
-    @Test fun aDescriptionEditIsHashedSeparately() {
+    @Test fun aDescriptionEditChangesTheContractWhatTheOwnerApprovedIsWhatHeSaw() {
         val a = parse(FakeMcpServer.tool("a", description = "one")); val b = parse(FakeMcpServer.tool("a", description = "two"))
-        assertEquals(a.contractHash, b.contractHash); assertNotEquals(a.descriptionHash, b.descriptionHash)
+        assertNotEquals(a.contractHash, b.contractHash); assertNotEquals(a.descriptionHash, b.descriptionHash)
+        assertEquals(a.contractHash, parse(FakeMcpServer.tool("a", description = "one")).contractHash)
     }
 
     @Test fun arrayOrderIsPartOfTheMeaning() {

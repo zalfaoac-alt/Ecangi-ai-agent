@@ -40,7 +40,8 @@ internal object McpJsonRpc {
     }
 
     /** The id must be a JSON integer equal to ours: no string "1", no 1.0, no other coercion. */
-    private fun sameId(value: Any?, id: Long): Boolean = (value is Int || value is Long) && (value as Number).toLong() == id
+    private fun sameId(value: Any?, id: Long): Boolean = (value is Int || value is Long) &&
+        (value as Number).toLong() == id
 
     private fun eventData(stream: String): List<String> {
         val out = mutableListOf<String>()
