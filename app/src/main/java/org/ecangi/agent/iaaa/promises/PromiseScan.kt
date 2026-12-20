@@ -41,7 +41,6 @@ internal object PromiseScan {
     class Unavailable : CancellationException("GMAIL_MODULE_UNAVAILABLE")
     private class IncompleteRead : IllegalArgumentException("GMAIL_DATA_INCOMPLETE")
     private class ExtractionUnavailable : IllegalStateException("PROMISE_MODEL_UNAVAILABLE")
-    private const val PAGE_SIZE = 10
     private const val SENT = "in:sent"
     private const val RECEIVED = "-in:sent -in:drafts -in:spam -in:trash"
 
@@ -84,7 +83,7 @@ internal object PromiseScan {
         val store = PromiseStore(context.filesDir)
         val scanned = withContext(PhoneIntents.Owner("Scan Gmail for commitments") +
             ComposioRun(approvals) + PromiseMailRead + scan) {
-            collect({ query -> gmail.promisePage(query, PAGE_SIZE, null) },
+            collect({ query -> gmail.promisePage(query, PromiseMailboxPages.PAGE_SIZE, null) },
                 { thread -> gmail.thread.execute(JSONObject().put("thread_id", thread)) },
                 { prompt ->
                     val input = JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
@@ -92,7 +91,7 @@ internal object PromiseScan {
                     if (turn.toolCalls.isNotEmpty() || turn.finishReason == "length") throw IncompleteRead()
                     turn.content ?: throw IncompleteRead()
                 }, System.currentTimeMillis(), ::authorized,
-                nextPage = { query, cursor -> gmail.promisePage(query, PAGE_SIZE, cursor) })
+                nextPage = { query, cursor -> gmail.promisePage(query, PromiseMailboxPages.PAGE_SIZE, cursor) })
         }
         ensureActive()
         authorized()
@@ -198,9 +197,10 @@ internal object PromiseScan {
                 val name = peer?.optString("name").orEmpty()
                 val attributed = address.isNotBlank() && name.isNotBlank()
                 val self = meta.optBoolean("self_mail")
-                val eligible = (outgoing || incoming) && attributed && !self
+                val selected = outgoing || incoming
+                val eligible = selected && attributed && !self
                 val automated = meta.optBoolean("automated")
-                if ((outgoing || incoming) && !attributed && !automated) partial = true
+                if (selected && !attributed && !automated) partial = true
                 messages += PromiseExtraction.Message(
                     id, if (outgoing) PromiseKind.OWED_BY_OWNER else PromiseKind.OWED_TO_OWNER,
                     name, address, body, automated = automated, eligible = eligible, sentAt = sourceTime(row)

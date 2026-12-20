@@ -7,6 +7,8 @@ import org.json.JSONObject
 
 /** At most two pages of ten messages per direction; receipts and cursors stay local to the scan. */
 internal object PromiseMailboxPages {
+    const val PAGE_SIZE = 10
+    private const val SINGLE_PAGE_LIMIT = 20
     data class Result(val rows: Map<String, String>?, val partial: Boolean)
 
     suspend fun read(
@@ -14,10 +16,15 @@ internal object PromiseMailboxPages {
         active: suspend () -> Unit,
         load: suspend (String?) -> JSONObject?
     ): Result {
-        val limit = if (paginated) 10 else 20
+        val limit = if (paginated) PAGE_SIZE else SINGLE_PAGE_LIMIT
         val first = readPage(load = { active(); load(null) }, limit) ?: return Result(null, true)
-        if (!paginated || first.cursor == null) return Result(first.rows, first.partial)
-        val next = readPage(load = { active(); load(first.cursor) }, limit) ?: return Result(first.rows, true)
+        val cursor = first.cursor
+        val next = if (!paginated || cursor == null) null else readPage(load = { active(); load(cursor) }, limit)
+        return combined(first, next)
+    }
+
+    private fun combined(first: Page, next: Page?): Result {
+        if (next == null) return Result(first.rows, first.partial)
         check(first.rows.keys.intersect(next.rows.keys).all { first.rows[it] == next.rows[it] }) {
             "GMAIL_PAGE_CONFLICT"
         }
@@ -34,6 +41,10 @@ internal object PromiseMailboxPages {
 
     private suspend fun readPage(load: suspend () -> JSONObject?, limit: Int): Page? {
         val page = load() ?: return null
+        return parsePage(page, limit)
+    }
+
+    private fun parsePage(page: JSONObject, limit: Int): Page? {
         val omitted = page.optInt("omitted", -1)
         val rows = page.optJSONArray("messages") ?: return null
         check(omitted >= 0 && rows.length() <= limit) { "GMAIL_LIST_INVALID" }

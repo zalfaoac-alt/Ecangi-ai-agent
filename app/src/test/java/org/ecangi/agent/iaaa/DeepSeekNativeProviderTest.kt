@@ -141,6 +141,35 @@ class DeepSeekNativeProviderTest {
         }
     }
 
+    @Test fun revokedPromiseAdmissionNeverReachesModelTransportAndFreshAdmissionDoes() = runBlocking {
+        val request = AtomicReference<JSONObject>()
+        val listener = object : okhttp3.EventListener() {
+            var revoke = false
+            var active = true
+            override fun callStart(call: okhttp3.Call) {
+                if (revoke) active = false
+            }
+        }
+        val client = fakeResponse("stop", request).newBuilder().eventListener(listener).build()
+        val provider = DeepSeekNativeProvider({ "synthetic-only" }, client = client)
+        suspend fun extract() = kotlinx.coroutines.withContext(
+            org.ecangi.agent.iaaa.promises.PromiseMailRead +
+                org.ecangi.agent.iaaa.composio.PromiseGmailRun {
+                    if (!listener.active) throw kotlinx.coroutines.CancellationException("revoked fixture")
+                }
+        ) { provider.complete(JSONArray(), JSONArray(), "none") }
+
+        listener.revoke = true
+        val failure = runCatching { extract() }.exceptionOrNull()
+        assertEquals("revoked requests cannot enter the model HTTP chain", null, request.get())
+        assertTrue(failure is kotlinx.coroutines.CancellationException)
+
+        listener.revoke = false
+        listener.active = true
+        assertEquals("[]", extract().content)
+        assertTrue(request.get() != null)
+    }
+
     @Test fun otherErrorsAreNotRetriedAndKeepTheirCode() = runBlocking {
         DeepSeekNativeProvider.preferred = 0
         val seen = mutableListOf<JSONObject>()

@@ -8,8 +8,10 @@ internal class PromiseGmailRun(
     val requireActive: () -> Unit
 ) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<PromiseGmailRun> {
+        private const val MAX_CURSOR_LENGTH = 1024
+
         fun validCursor(value: Any?): String? = (value as? String)?.takeIf { token ->
-            token.length in 1..1024 && token.all { it.code in 33..126 }
+            token.length in 1..MAX_CURSOR_LENGTH && token.all { it in '!'..'~' }
         }
     }
 

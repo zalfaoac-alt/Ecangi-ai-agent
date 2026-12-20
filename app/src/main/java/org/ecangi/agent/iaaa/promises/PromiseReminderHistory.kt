@@ -8,13 +8,14 @@ import org.json.JSONObject
 internal object PromiseReminderHistory {
     const val FIELD = "reminderHistory"
     private const val MAX_ENTRIES = 100
+    private const val MAX_ISO_YEAR = 9999
     private val scheduleId = Regex("[a-fA-F0-9]{8}")
 
     fun validId(id: String): Boolean = scheduleId.matches(id)
 
     fun valid(history: Map<String, String>): Boolean = history.size <= MAX_ENTRIES && history.all { (minute, id) ->
         val at = try { LocalDateTime.parse(minute) } catch (_: DateTimeParseException) { null }
-        at != null && at.year in 1..9999 && at.second == 0 && at.nano == 0 && at.toString() == minute &&
+        at != null && at.year in 1..MAX_ISO_YEAR && at.second == 0 && at.nano == 0 && at.toString() == minute &&
             (id.isEmpty() || validId(id))
     }
 

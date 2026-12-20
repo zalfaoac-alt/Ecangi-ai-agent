@@ -103,8 +103,8 @@ internal class ComposioExecutionTool(
             val remembered = promise == null && !strict && trustKey != null && runInterruptible(Dispatchers.IO) {
                 synchronized(GRANT_LOCK) { grants(root).opt(trustKey) == true }
             }
-            val selected = if (pinned != null || (sole != null &&
-                    (review.tier == ComposioGate.Tier.READ_ONLY || remembered))) null
+            val singleAccountNeedsNoPicker = sole != null && (review.tier == ComposioGate.Tier.READ_ONLY || remembered)
+            val selected = if (pinned != null || singleAccountNeedsNoPicker) null
             else approval.confirmConnector(
                 review.toolkit, ComposioApprovalPreview.text(review, args, previewLanguage()) +
                 (snapshot?.let { "\n\nApproved file snapshot; upload to Composio before send:\n" +
@@ -212,7 +212,8 @@ internal class ComposioExecutionTool(
                 if (auditSession == null) SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result",
                     if (part != null) "ATTACHMENT_FETCHED_LOCAL_PENDING" else result?.resultType ?: "OUTCOME_UNKNOWN")
                     .put("instant_charge", result?.charge).toString())
-                if (promise == null && selected?.remember == true && review.tier.canRemember && result?.charge == null)
+                val rememberRequested = promise == null && selected?.remember == true
+                if (rememberRequested && review.tier.canRemember && result?.charge == null)
                     runCatching { synchronized(GRANT_LOCK) {
                         SecureJson.write(grantsFile(root), grants(root).put(grantKey(client, slug, account),
                             true).toString())

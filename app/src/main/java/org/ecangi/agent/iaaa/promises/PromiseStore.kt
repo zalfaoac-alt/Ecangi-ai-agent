@@ -93,10 +93,10 @@ internal class PromiseStore(dir: File) {
             val rows = read()
             val current = rows.singleOrNull { it.id == record.id }
             val key = minute.toString()
-            if (current == null || current != record || current.status != PromiseStatus.OPEN ||
-                key in current.reminderHistory) return@synchronized false
-            val next = current.copy(reminderHistory = current.reminderHistory + (key to ""))
-            write(rows.map { if (it.id == current.id) next else it }, beforeWrite)
+            val eligible = current == record && record.status == PromiseStatus.OPEN
+            if (!eligible || key in record.reminderHistory) return@synchronized false
+            val next = record.copy(reminderHistory = record.reminderHistory + (key to ""))
+            write(rows.map { if (it.id == record.id) next else it }, beforeWrite)
             true
         }
 
