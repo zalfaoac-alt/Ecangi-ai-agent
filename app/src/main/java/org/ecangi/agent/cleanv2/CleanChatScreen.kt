@@ -230,7 +230,7 @@ fun CleanChatScreen() {
         onDismiss = { showHistory = false }
     )
     if (showPromises) promisesState.SaveableStateProvider("promises-screen") {
-        PromisesScreen(approvals, onClose = { showPromises = false })
+        promisesScreen(approvals, onClose = { showPromises = false })
     }
     pending?.let { request -> key(request.id) {
         ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },

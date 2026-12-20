@@ -36,6 +36,10 @@ internal class PromisesReminder(private val context: Context) {
         val generation: Long,
         val moduleGeneration: ModuleRegistry.OperationGeneration? = null
     )
+    internal data class DispatchState(
+        val generation: Long, val stopped: Boolean, val enabled: Boolean, val deviceZone: ZoneId
+    )
+
     private val generation = AtomicLong()
     private val onStop: (Boolean) -> Unit = { if (it) generation.incrementAndGet() }
     private var dialog: Dialog? = null
@@ -78,7 +82,7 @@ internal class PromisesReminder(private val context: Context) {
                             onRequest(Request(record, at, target, zone, token, admitted))
                         }
                     }
-                }, 9, 0, false).apply { setTitle(title); show() }
+                }, DEFAULT_REMINDER_HOUR, 0, false).apply { setTitle(title); show() }
             }
         }, initial.year, initial.monthValue - 1, initial.dayOfMonth).apply { setTitle(title); show() }
     }
@@ -98,8 +102,11 @@ internal class PromisesReminder(private val context: Context) {
                 val pin = ScheduleReceipt.PinnedReminder(request.deviceMinute.atZone(request.deviceZone)) { commit ->
                     commitReservation(store, request, activeRegistry, { current ->
                         job.ensureActive()
-                        if (!mayDispatch(request, current, generation.get(), ScreenPolicy.stopped.get(),
-                                ModuleRegistry.activeOrNull() === activeRegistry, ZoneId.systemDefault())) {
+                        val dispatch = DispatchState(
+                            generation.get(), ScreenPolicy.stopped.get(),
+                            ModuleRegistry.activeOrNull() === activeRegistry, ZoneId.systemDefault()
+                        )
+                        if (!mayDispatch(request, current, dispatch)) {
                             throw CancellationException("Promise reminder scope changed")
                         }
                     }, commit)
@@ -117,6 +124,7 @@ internal class PromisesReminder(private val context: Context) {
         registry?.takeIf { ModuleRegistry.activeOrNull() === it }?.operationGeneration(ScheduleModule.ID)
 
     companion object {
+        private const val DEFAULT_REMINDER_HOUR = 9
         private val englishTime = DateTimeFormatter.ofPattern("EEE dd MMM uuuu, h:mm a", Locale.ENGLISH)
 
         internal fun commitReservation(
@@ -152,12 +160,9 @@ internal class PromisesReminder(private val context: Context) {
         fun mayDispatch(
             request: Request,
             current: PromiseRecord?,
-            generation: Long,
-            stopped: Boolean,
-            enabled: Boolean,
-            deviceZone: ZoneId
-        ): Boolean = enabled && !stopped && request.generation == generation && request.deviceZone == deviceZone &&
-            current?.status == PromiseStatus.OPEN && current == request.record
+            state: DispatchState
+        ): Boolean = state.enabled && !state.stopped && request.generation == state.generation &&
+            request.deviceZone == state.deviceZone && current?.status == PromiseStatus.OPEN && current == request.record
 
         private fun arguments(request: Request): JSONObject = JSONObject()
             .put("when", request.deviceMinute.toString()).put("text", request.record.what)

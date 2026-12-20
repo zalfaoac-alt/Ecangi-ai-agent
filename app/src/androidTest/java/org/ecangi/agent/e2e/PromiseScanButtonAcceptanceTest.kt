@@ -15,7 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.cleanv2.components.PromisesPresentation
-import org.ecangi.agent.cleanv2.components.PromisesScreen
+import org.ecangi.agent.cleanv2.components.promisesScreen
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.composio.ComposioModule
@@ -79,7 +79,7 @@ class PromiseScanButtonAcceptanceTest : InstrumentationBase() {
         assertTrue(!ScreenPolicy.stopped.get())
         try {
             val approvals = SessionToolApproval()
-            compose.setContent { MaterialTheme { PromisesScreen(approvals, onClose = {}, scanEntry = entry) } }
+            compose.setContent { MaterialTheme { promisesScreen(approvals, onClose = {}, scanEntry = entry) } }
             compose.waitUntil { compose.onAllNodes(hasTestTag("promises-loaded")).fetchSemanticsNodes().isNotEmpty() }
             assertEquals(0, mailbox.connectionChecks)
             assertEquals(0, mailbox.dispatches.size)

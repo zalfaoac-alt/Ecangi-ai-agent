@@ -7,7 +7,9 @@ import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStatus
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.MessageDigest
 import java.time.LocalDateTime
@@ -21,14 +23,15 @@ class PromisesReminderTest {
     private val request = PromisesReminder.Request(record, at, at.minusHours(2), utc, 7L)
 
     @Test fun staleClosedChangedDisabledAndStoppedRequestsAreRefused() {
-        assertTrue(PromisesReminder.mayDispatch(request, record, 7L, false, true, utc))
-        assertFalse(PromisesReminder.mayDispatch(request, record, 7L, false, false, utc))
-        assertFalse(PromisesReminder.mayDispatch(request, record, 7L, true, true, utc))
-        assertFalse(PromisesReminder.mayDispatch(request, record, 8L, false, true, utc))
-        assertFalse(PromisesReminder.mayDispatch(request, record, 7L, false, true, ZoneId.of("Europe/Paris")))
-        assertFalse(PromisesReminder.mayDispatch(request, null, 7L, false, true, utc))
-        assertFalse(PromisesReminder.mayDispatch(request, record.copy(what = "changed"), 7L, false, true, utc))
-        assertFalse(PromisesReminder.mayDispatch(request, record.copy(status = PromiseStatus.DONE), 7L, false, true, utc))
+        val ready = PromisesReminder.DispatchState(7L, false, true, utc)
+        assertTrue(PromisesReminder.mayDispatch(request, record, ready))
+        assertFalse(PromisesReminder.mayDispatch(request, record, ready.copy(enabled = false)))
+        assertFalse(PromisesReminder.mayDispatch(request, record, ready.copy(stopped = true)))
+        assertFalse(PromisesReminder.mayDispatch(request, record, ready.copy(generation = 8L)))
+        assertFalse(PromisesReminder.mayDispatch(request, record, ready.copy(deviceZone = ZoneId.of("Europe/Paris"))))
+        assertFalse(PromisesReminder.mayDispatch(request, null, ready))
+        assertFalse(PromisesReminder.mayDispatch(request, record.copy(what = "changed"), ready))
+        assertFalse(PromisesReminder.mayDispatch(request, record.copy(status = PromiseStatus.DONE), ready))
     }
 
     @get:org.junit.Rule val folder = org.junit.rules.TemporaryFolder()
@@ -121,8 +124,8 @@ class PromisesReminderTest {
         .put("alarm_registration", "exact").put("pinned_instant", "2026-12-21T15:00:00Z")
 
     @Test fun readBackMustMatchRequestedMinuteAndZoneBeforeClaimingScheduled() {
-        assertEquals(PromisesNotice(R.string.promises_reminder_saved, detail = "Mon 21 Dec 2026, 5:00 PM (Asia/Beirut)"),
-            PromisesReminder.outcome(request, receipt()))
+        val saved = PromisesNotice(R.string.promises_reminder_saved, detail = "Mon 21 Dec 2026, 5:00 PM (Asia/Beirut)")
+        assertEquals(saved, PromisesReminder.outcome(request, receipt()))
         assertEquals(R.string.promises_reminder_unconfirmed,
             PromisesReminder.outcome(request, receipt(time = "2026-12-21T15:05")).resource)
         assertEquals(R.string.promises_reminder_unconfirmed,
