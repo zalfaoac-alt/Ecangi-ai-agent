@@ -155,4 +155,15 @@ class CouncilModuleTest {
         assertTrue(r.toString().length <= CouncilModule.MAX_OUTPUT_CHARS)
         assertTrue(r.getJSONArray("members").getJSONObject(0).getBoolean("truncated"))
     }
+
+    @Test fun theHourlyBrakeSurvivesARestartAndAnUnreadableFileStartsEmpty() {
+        val file = java.io.File.createTempFile("brake", ".txt")
+        val first = CouncilModule(listOf(CouncilMember.of("A") { "x" }), file)
+        repeat(CouncilModule.MAX_PER_HOUR) { assertTrue(run(first, "question $it?").getBoolean("success")) }
+        val restarted = CouncilModule(listOf(CouncilMember.of("A") { "x" }), file)
+        assertEquals("TOO_MANY_CALLS", run(restarted, "after restart?").getString("error_code"))
+        file.writeText("not numbers\n\u0000")
+        val fresh = CouncilModule(listOf(CouncilMember.of("A") { "x" }), file)
+        assertTrue(run(fresh, "fresh start?").getBoolean("success"))
+    }
 }

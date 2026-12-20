@@ -13,6 +13,7 @@ import org.ecangi.agent.iaaa.modules.AgentModule
 import org.ecangi.agent.iaaa.modules.ModuleRisk
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -21,8 +22,12 @@ import java.util.concurrent.ConcurrentHashMap
  * of its words did not come from his own messages. Answers come back as untrusted text and are shown to him by the app
  * itself ([org.ecangi.agent.cleanv2.CouncilReceipt]), not only through the main model's retelling.
  */
-internal class CouncilModule(private val members: List<CouncilMember>) : AgentModule {
-    constructor(context: Context) : this(CouncilMember.production(context.applicationContext))
+internal class CouncilModule(
+    private val members: List<CouncilMember>,
+    private val brakeFile: File? = null,
+) : AgentModule {
+    constructor(context: Context) : this(CouncilMember.production(context.applicationContext),
+        File(context.applicationContext.noBackupFilesDir, "council_brake.txt"))
 
     override val id = ID
     override val name = "Council of models"
@@ -87,18 +92,31 @@ internal class CouncilModule(private val members: List<CouncilMember>) : AgentMo
     }
 
     private val recent = ArrayDeque<Long>()
+    private var loaded = false
+
+    /** The brake survives a restart: the times are kept in a small file; a file that cannot be read starts empty. */
+    private fun load() {
+        if (loaded) return
+        loaded = true
+        brakeFile?.let { f ->
+            runCatching { f.readLines().mapNotNull { it.trim().toLongOrNull() }.sorted() }
+                .getOrDefault(emptyList()).forEach { recent.addLast(it) }
+        }
+    }
 
     /** A cost brake: at most [MAX_PER_HOUR] councils an hour, however the model behaves. */
     @Synchronized private fun allowNow(): Boolean {
+        load()
         val now = System.currentTimeMillis()
-        while (recent.isNotEmpty() && now - recent.first() > HOUR_MS) recent.removeFirst()
+        while (recent.isNotEmpty() && (now - recent.first() > HOUR_MS || recent.first() > now)) recent.removeFirst()
         if (recent.size >= MAX_PER_HOUR) return false
         recent.addLast(now)
+        brakeFile?.let { f -> runCatching { f.writeText(recent.joinToString("\n")) } }
         return true
     }
 
     private fun refusal(code: String) = JSONObject().put("success", false).put("error_code", code)
-        .apply { if (code == "TOO_MANY_CALLS") put("limit_scope", "counted since the app started") }.toString()
+        .apply { if (code == "TOO_MANY_CALLS") put("limit_scope", "counted over the last hour, kept across restarts") }.toString()
 
     private fun render(answers: List<CouncilAnswer>, report: CouncilCompare.Report) = JSONObject()
         .put("success", report.verdict != CouncilCompare.Verdict.NO_ANSWER)
