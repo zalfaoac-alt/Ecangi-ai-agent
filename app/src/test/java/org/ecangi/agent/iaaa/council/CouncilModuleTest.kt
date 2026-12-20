@@ -172,7 +172,7 @@ class CouncilModuleTest {
     }
 
     @Test fun aBrakeThatCannotBeSavedRefusesTheCallAndCountsNothing() {
-        val tmp = java.io.File.createTempFile("x", "y").parentFile
+        val tmp = java.io.File(System.getProperty("java.io.tmpdir"))
         val missingDir = java.io.File(tmp, "no-such-dir-" + System.nanoTime())
         val member = CouncilMember.of("A") { asked += it; "x" }
         val module = CouncilModule(listOf(member), java.io.File(missingDir, "b.txt"))
