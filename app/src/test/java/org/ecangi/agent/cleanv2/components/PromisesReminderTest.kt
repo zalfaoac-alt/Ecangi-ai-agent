@@ -1,6 +1,8 @@
 package org.ecangi.agent.cleanv2.components
 
 import org.ecangi.agent.R
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.schedule.ScheduleModule
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStatus
@@ -27,6 +29,79 @@ class PromisesReminderTest {
         assertFalse(PromisesReminder.mayDispatch(request, null, 7L, false, true, utc))
         assertFalse(PromisesReminder.mayDispatch(request, record.copy(what = "changed"), 7L, false, true, utc))
         assertFalse(PromisesReminder.mayDispatch(request, record.copy(status = PromiseStatus.DONE), 7L, false, true, utc))
+    }
+
+    @get:org.junit.Rule val folder = org.junit.rules.TemporaryFolder()
+
+    @Test fun rejectedBeforeCommitCanRetryButUnknownOutcomeCannotDuplicate() = withScheduleFixture { registry, store ->
+        val lease = checkNotNull(registry.operationGeneration(ScheduleModule.ID))
+        val denied = runCatching {
+            PromisesReminder.commitReservation(store, request, registry, lease, {
+                throw kotlinx.coroutines.CancellationException("expired before write")
+            }) { error("must not dispatch") }
+        }
+        assertTrue(denied.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertTrue(store.load().single().reminderHistory.isEmpty())
+        assertTrue(runCatching {
+            PromisesReminder.commitReservation(store, request, registry, lease, {}) { error("outcome unknown") }
+        }.isFailure)
+        assertEquals("", store.load().single().reminderHistory[at.toString()])
+        val current = request.copy(record = store.load().single())
+        val refused = PromisesReminder.commitReservation(store, current, registry, lease, {}) {
+            error("must not duplicate")
+        }
+        assertEquals("REMINDER_ATTEMPT_EXISTS", refused.getJSONObject("error").getString("code"))
+    }
+
+    @Test fun revocationAfterUiAdmissionCannotReserveOrRegisterAndFreshLeaseCanRetry() =
+        withScheduleFixture { registry, store ->
+            val old = checkNotNull(registry.operationGeneration(ScheduleModule.ID))
+            assertTrue(registry.setEnabled(ScheduleModule.ID, false))
+            assertTrue(registry.setEnabled(ScheduleModule.ID, true, confirmed = true))
+            assertTrue(runCatching {
+                PromisesReminder.commitReservation(store, request, registry, old, {}) { error("stale dispatch") }
+            }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+            assertTrue(store.load().single().reminderHistory.isEmpty())
+            val current = checkNotNull(registry.operationGeneration(ScheduleModule.ID))
+            registry.invalidateForStop()
+            assertTrue(runCatching {
+                PromisesReminder.commitReservation(store, request, registry, current, {}) { error("stopped dispatch") }
+            }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+            assertTrue(store.load().single().reminderHistory.isEmpty())
+            val fresh = checkNotNull(registry.operationGeneration(ScheduleModule.ID))
+            val result = PromisesReminder.commitReservation(store, request, registry, fresh, {}) {
+                JSONObject().put("registered", true)
+            }
+            assertTrue(result.getBoolean("registered"))
+        }
+
+    private fun withScheduleFixture(block: (ModuleRegistry, org.ecangi.agent.iaaa.promises.PromiseStore) -> Unit) {
+        val prior = org.ecangi.agent.iaaa.deepmemory.DeviceKey.override
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(128) }.generateKey()
+        org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = { key }
+        try {
+            org.ecangi.agent.iaaa.screen.ScreenPolicy.resume()
+            val root = folder.newFolder()
+            val registry = ModuleRegistry(java.io.File(root, "modules.json"),
+                org.ecangi.agent.iaaa.modules.ModuleAuditLog(java.io.File(root, "audit.jsonl")))
+            registry.register(object : org.ecangi.agent.iaaa.modules.AgentModule {
+                override val id = ScheduleModule.ID
+                override val name = "Schedules"
+                override val description = "Synthetic reminder gate"
+                override val risk = org.ecangi.agent.iaaa.modules.ModuleRisk.LOW
+                override val androidPermissions = emptyList<String>()
+                override val tools = emptyList<org.ecangi.agent.iaaa.NativeTool>()
+                override val toolPermissions = emptyMap<String, org.ecangi.agent.iaaa.ToolPermission>()
+                override fun start() = Unit
+                override fun stop() = Unit
+            })
+            assertTrue(registry.setEnabled(ScheduleModule.ID, true, confirmed = true))
+            val store = org.ecangi.agent.iaaa.promises.PromiseStore(root)
+            assertEquals(1, store.merge(listOf(record)))
+            block(registry, store)
+        } finally {
+            org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = prior
+        }
     }
 
     private val expectedHash = MessageDigest.getInstance("SHA-256").digest(record.what.toByteArray())

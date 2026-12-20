@@ -45,17 +45,20 @@ class ScheduleTools(private val context: Context) {
             val text = (a.opt("text") as? String)?.trim().orEmpty()
             if (text.isEmpty()) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "reminder text is missing")
             val s = store
-            var registration: ScheduledWorker.AlarmRegistration? = null
-            ScheduleReceipt.recordReminder(s, requested, text) { registration = ScheduledWorker.plan(context, it) }.apply {
-                registration?.let { put("alarm_registration", it.name.lowercase(java.util.Locale.ROOT)) }
-                val stored = s.get(optString("id"))
-                stored?.let {
-                    put("registration_detail", it.registrationDetail)
-                    put("notification_state_at_registration", it.notificationStateAtRegistration)
+            val commit: () -> JSONObject = {
+                var registration: ScheduledWorker.AlarmRegistration? = null
+                ScheduleReceipt.recordReminder(s, requested, text) { registration = ScheduledWorker.plan(context, it) }.apply {
+                    registration?.let { put("alarm_registration", it.name.lowercase(java.util.Locale.ROOT)) }
+                    val stored = s.get(optString("id"))
+                    stored?.let {
+                        put("registration_detail", it.registrationDetail)
+                        put("notification_state_at_registration", it.notificationStateAtRegistration)
+                    }
+                    if (registration == ScheduledWorker.AlarmRegistration.INEXACT)
+                        put("warning", "Exact alarm access is unavailable. The saved target minute is ${requested.at}; Android may deliver it late. Check Alarms & reminders special access.")
                 }
-                if (registration == ScheduledWorker.AlarmRegistration.INEXACT)
-                    put("warning", "Exact alarm access is unavailable. The saved target minute is ${requested.at}; Android may deliver it late. Check Alarms & reminders special access.")
-            }.toString()
+            }
+            (if (pin == null) commit() else pin.commit(commit)).toString()
         },
         tool("schedule_daily", true, "Every day (or only on some week days, e.g. days \"mon,thu\") at HH:MM, run the owner's " +
             "instruction (weather and dollar rate, job alerts) and notify him the answer.",

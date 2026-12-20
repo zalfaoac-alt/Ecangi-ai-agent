@@ -97,7 +97,7 @@ internal class PromiseStore(dir: File) {
         }
         true
     }
-
+    fun <T> reminderTransaction(block: () -> T): T = synchronized(lock, block)
     fun reserveReminder(record: PromiseRecord, minute: LocalDateTime, beforeWrite: () -> Unit = {}): Boolean =
         synchronized(lock) {
             val rows = read()

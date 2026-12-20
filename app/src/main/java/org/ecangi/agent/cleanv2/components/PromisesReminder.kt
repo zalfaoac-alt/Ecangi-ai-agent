@@ -90,23 +90,20 @@ internal class PromisesReminder(private val context: Context) {
                 if (admitted == null || lease(registry) != admitted) {
                     return@stoppable PromisesNotice(R.string.promises_module_unavailable)
                 }
-                val current = store.load().singleOrNull { it.id == request.record.id }
                 val tool = registry?.enabledTools()?.singleOrNull {
                     it.moduleId == ScheduleModule.ID && it.tool.definition.name == "remind_at"
-                }?.tool
+                }?.tool ?: return@stoppable PromisesNotice(R.string.promises_reminder_unconfirmed)
+                val activeRegistry = checkNotNull(registry)
                 val job = currentCoroutineContext()
-                fun active() {
-                    job.ensureActive()
-                    if (!mayDispatch(request, current, generation.get(), ScreenPolicy.stopped.get(),
-                            lease(registry) == admitted, ZoneId.systemDefault())) {
-                        throw CancellationException("Promise reminder scope changed")
-                    }
+                val pin = ScheduleReceipt.PinnedReminder(request.deviceMinute.atZone(request.deviceZone)) { commit ->
+                    commitReservation(store, request, activeRegistry, admitted, { current ->
+                        job.ensureActive()
+                        if (!mayDispatch(request, current, generation.get(), ScreenPolicy.stopped.get(),
+                                ModuleRegistry.activeOrNull() === activeRegistry, ZoneId.systemDefault())) {
+                            throw CancellationException("Promise reminder scope changed")
+                        }
+                    }, commit)
                 }
-                if (tool == null || !store.reserveReminder(request.record, request.beirutTime, ::active)) {
-                    return@stoppable PromisesNotice(R.string.promises_reminder_unconfirmed)
-                }
-                active()
-                val pin = ScheduleReceipt.PinnedReminder(request.deviceMinute.atZone(request.deviceZone))
                 val receipt = withContext(pin) { JSONObject(tool.execute(arguments(request))) }
                 val notice = outcome(request, receipt)
                 if (notice.resource != R.string.promises_reminder_unconfirmed) {
@@ -121,6 +118,36 @@ internal class PromisesReminder(private val context: Context) {
 
     companion object {
         private val englishTime = DateTimeFormatter.ofPattern("EEE dd MMM uuuu, h:mm a", Locale.ENGLISH)
+
+        internal fun commitReservation(
+            store: PromiseStore, request: Request, registry: ModuleRegistry,
+            generation: ModuleRegistry.OperationGeneration,
+            checkpoint: (PromiseRecord?) -> Unit, commit: () -> JSONObject
+        ): JSONObject = store.reminderTransaction {
+            guardedCommit(registry, generation, {
+                checkpoint(store.load().singleOrNull { it.id == request.record.id })
+            }) {
+                if (store.reserveReminder(request.record, request.beirutTime)) commit()
+                else ScreenPolicy.error("REMINDER_ATTEMPT_EXISTS", "A reminder attempt already exists.")
+            }
+        }
+
+        internal fun <T> guardedCommit(
+            registry: ModuleRegistry, generation: ModuleRegistry.OperationGeneration,
+            checkpoint: () -> Unit, commit: () -> T
+        ): T = synchronized(registry) {
+            // Same PromiseStore -> registry -> ScreenPolicy order as scan publication.
+            if (registry.operationGeneration(ScheduleModule.ID) != generation) {
+                throw CancellationException("Promise reminder module was revoked")
+            }
+            synchronized(ScreenPolicy) {
+                if (ScreenPolicy.stopped.get() || !registry.sameStopGeneration(generation)) {
+                    throw CancellationException("Promise reminder was stopped")
+                }
+                checkpoint()
+                commit()
+            }
+        }
 
         fun mayDispatch(
             request: Request,

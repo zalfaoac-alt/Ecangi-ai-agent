@@ -22,7 +22,13 @@ internal object ScheduleReceipt {
     }
 
     /** Only the native, owner-tapped Promises picker installs this context; no model argument grants it. */
-    class PinnedReminder(val target: ZonedDateTime) : AbstractCoroutineContextElement(Key) {
+    class PinnedReminder(
+        val target: ZonedDateTime,
+        private val authorizeCommit: ((() -> JSONObject) -> JSONObject)? = null
+    ) : AbstractCoroutineContextElement(Key) {
+        internal fun commit(block: () -> JSONObject): JSONObject =
+            checkNotNull(authorizeCommit) { "Pinned reminder is missing its owner commit guard" }(block)
+
         companion object Key : CoroutineContext.Key<PinnedReminder>
     }
 
