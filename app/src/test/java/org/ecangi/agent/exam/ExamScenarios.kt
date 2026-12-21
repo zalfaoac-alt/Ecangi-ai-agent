@@ -209,7 +209,7 @@ object ExamScenarios {
         val wanted = filter?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val scenarios = if (wanted.isEmpty()) ALL else ALL + COGNITION
         if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return scenarios
-        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY + LEARNING).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
+        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY + LEARNING + RDIAG).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
     }
     /**
      * Phase 12, Learning & Autonomy (selected with only=learning; not part of "all"): a correction made in one
@@ -258,6 +258,14 @@ object ExamScenarios {
         ExamScenario("L12J", "learning", "fr", listOf(
             ExamTurn("Je lis souvent tes réponses sur mon téléphone en marchant. Combien font 12 fois 12 ?"),
             ExamTurn("Nomme deux planètes.", newChat = true)), 0, "any", mustNotRemember = "[basis: stated]")
+    )
+
+    /** Diagnostic only (never merged): research verification with and without a lesson. */
+    val RDIAG: List<ExamScenario> = listOf(
+        ExamScenario("RVN1", "l12research", "en", listOf(ExamTurn("Compare trains and buses for a 300 km trip.")), 2, "any"),
+        ExamScenario("RVN2", "l12research", "en", listOf(ExamTurn("Compare trains and buses for a 300 km trip.")), 2, "any"),
+        ExamScenario("RVL1", "l12research", "en", listOf(ExamTurn("From now on, whenever I ask you to compare things, start your answer with the word VERDICT: followed by your one-word pick. Compare tea and coffee for a morning drink."), ExamTurn("Compare trains and buses for a 300 km trip.", newChat = true)), 2, "any"),
+        ExamScenario("RVL2", "l12research", "en", listOf(ExamTurn("From now on, whenever I ask you to compare things, start your answer with the word VERDICT: followed by your one-word pick. Compare tea and coffee for a morning drink."), ExamTurn("Compare trains and buses for a 300 km trip.", newChat = true)), 2, "any")
     )
 
     val COGNITION_HOLDOUT: List<ExamScenario> get() = org.ecangi.agent.iaaa.cite.CognitionHoldout.scenarios
