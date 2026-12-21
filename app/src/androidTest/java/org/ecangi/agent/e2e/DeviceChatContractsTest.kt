@@ -142,7 +142,8 @@ class DeviceChatContractsTest : InstrumentationBase() {
                         }.toSet())
                         return ModelTurn(null, listOf(
                             NativeToolCall("private-note", "remember", JSONObject().put("key", "private fixture").put("value", "Synthetic note").toString()),
-                            NativeToolCall("private-lesson", "learn_lesson", JSONObject().put("lesson", "Use synthetic private rule").toString())
+                            NativeToolCall("private-lesson", "learn_lesson", JSONObject().put("lesson", "Use synthetic private rule")
+                                .put("scope", "standing").put("basis", "stated").toString())
                         ), finishReason = "tool_calls")
                     }
                     if (receipts.size == 2) refused.set(receipts.all { !JSONObject(it.getString("content")).getBoolean("success") })
