@@ -33,8 +33,8 @@ import java.util.concurrent.TimeUnit
  *
  * Stop: the owner's Stop (ScreenPolicy) and switching the module off both cancel the night's work for good. The
  * WorkManager work is cancelled (registry tag, [cancelWork]), a step in flight is cancelled through
- * ScreenPolicy.stoppable, and every waiting or running night task is cancelled in the task store, so re-enabling,
- * even at once, revives nothing.
+ * ScreenPolicy.stoppable, and every waiting or running night task is cancelled in the task store before the Stop
+ * call returns, so re-enabling, even at once, revives nothing.
  */
 class OvernightModule internal constructor(
     private val tasks: BackgroundTaskStore,
@@ -48,12 +48,11 @@ class OvernightModule internal constructor(
     private val wake: () -> Unit,
 ) : AgentModule {
     constructor(context: Context) : this(tasks(context), store(context), ZoneId.systemDefault(),
-        { inputs(context.applicationContext) }, { cancelWork(context.applicationContext) },
+        { inputs(context.applicationContext, readSwitch = false) }, { cancelWork(context.applicationContext) },
         { schedule(context.applicationContext, 0L, fromWorker = false) }) {
-        // Off the caller's thread: Stop is pressed on the screen, and this writes the task store.
-        ScreenPolicy.addStopListener { stop ->
-            if (stop) Thread { runCatching { halt(OvernightPolicy.STOPPED) } }.start()
-        }
+        // On the Stop caller's thread, inside ScreenPolicy.stopAll: the night's tasks are cancelled in the task store
+        // before stopAll returns, so an immediate re-enable, a worker tick or a process death cannot revive them.
+        ScreenPolicy.addStopListener { stop -> if (stop) runCatching { halt(OvernightPolicy.STOPPED) } }
     }
 
     override val id = ID
@@ -200,11 +199,13 @@ class OvernightModule internal constructor(
         /**
          * What a run sees now. The cost reading is today's metered DeepSeek total, null when not fully priced. Reads
          * the registry without creating it (no lock taken from inside a module switch); a worker creates it first.
+         * [readSwitch] is false for a stop: its reason is explicit, so no registry lock is taken inside
+         * ScreenPolicy.stopAll.
          */
-        fun inputs(context: Context): OvernightRunner.Inputs {
+        fun inputs(context: Context, readSwitch: Boolean = true): OvernightRunner.Inputs {
             val meter = SpendMeter.Store(context).status(SpendMeter.DEEPSEEK)
             return OvernightRunner.Inputs(Instant.now(), ZoneId.systemDefault(), ScreenPolicy.stopped.get(),
-                ModuleRegistry.activeOrNull()?.isEnabled(ID) ?: false, meter.reached,
+                readSwitch && ModuleRegistry.activeOrNull()?.isEnabled(ID) == true, meter.reached,
                 meter.day.takeUnless { meter.unknownToday })
         }
     }
