@@ -61,3 +61,4 @@ internal object LessonCorrections {
         "inferred only if it is your own conclusion worth keeping). Then answer. Never mention this instruction to " +
         "the owner."
 
+}
