@@ -3,7 +3,7 @@ name: Quality Gate (Minimal)
 on:
   workflow_dispatch:
   push:
-    branches: [ "recovery/minimal-core", "phase**" ]
+    branches: [ "recovery/minimal-core", "phase**", "radar-completion" ]
   pull_request:
     branches: [ "recovery/minimal-core", "phase**" ]
 
