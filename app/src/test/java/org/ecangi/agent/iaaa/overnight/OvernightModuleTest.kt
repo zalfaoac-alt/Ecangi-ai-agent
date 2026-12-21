@@ -5,6 +5,7 @@ import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.governance.ApprovalPolicy
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -113,6 +114,24 @@ class OvernightModuleTest {
         assertEquals(1, cancels)
         assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(id)?.state)
         assertEquals(OvernightPolicy.STOPPED, plan.snapshot().last?.reason)
+    }
+
+    @Test fun aStopReadsNoSwitchAndAnIncompletelyPricedDayHasNoCost() {
+        val priced = SpendMeter.Status(day = 40_000L, month = 90_000L, unknownToday = false, budget = 50_000L)
+        val unpriced = priced.copy(unknownToday = true)
+        var reads = 0
+        val stop = OvernightModule.inputsOf(priced, stopped = true, readSwitch = false) { reads++; true }
+        assertEquals(0, reads)
+        assertFalse(stop.moduleEnabled)
+        assertTrue(stop.stopped)
+        assertEquals(40_000L, stop.spendMicros)
+        assertTrue(OvernightModule.inputsOf(priced, stopped = false, readSwitch = true) { true }.moduleEnabled)
+        assertFalse(OvernightModule.inputsOf(priced, stopped = false, readSwitch = true) { null }.moduleEnabled)
+        assertFalse(OvernightModule.inputsOf(priced, stopped = false, readSwitch = true) { false }.moduleEnabled)
+        val unknown = OvernightModule.inputsOf(unpriced, stopped = false, readSwitch = true) { true }
+        assertNull("a reply today had no price data", unknown.spendMicros)
+        assertTrue(stop.budgetReached)
+        assertFalse(OvernightModule.inputsOf(priced.copy(budget = null), false, true) { true }.budgetReached)
     }
 
     @Test fun stepsAreTrimmedAndOnlyTheStepsFieldIsAccepted() {

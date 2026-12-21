@@ -202,11 +202,15 @@ class OvernightModule internal constructor(
          * [readSwitch] is false for a stop: its reason is explicit, so no registry lock is taken inside
          * ScreenPolicy.stopAll.
          */
-        fun inputs(context: Context, readSwitch: Boolean = true): OvernightRunner.Inputs {
-            val meter = SpendMeter.Store(context).status(SpendMeter.DEEPSEEK)
-            return OvernightRunner.Inputs(Instant.now(), ZoneId.systemDefault(), ScreenPolicy.stopped.get(),
-                readSwitch && ModuleRegistry.activeOrNull()?.isEnabled(ID) == true, meter.reached,
-                meter.day.takeUnless { meter.unknownToday })
-        }
+        fun inputs(context: Context, readSwitch: Boolean = true): OvernightRunner.Inputs =
+            inputsOf(SpendMeter.Store(context).status(SpendMeter.DEEPSEEK), ScreenPolicy.stopped.get(), readSwitch) {
+                ModuleRegistry.activeOrNull()?.isEnabled(ID)
+            }
+
+        /** Pure: the switch is read only when [readSwitch]; a cost is passed on only when today is fully priced. */
+        fun inputsOf(meter: SpendMeter.Status, stopped: Boolean, readSwitch: Boolean,
+                     switch: () -> Boolean?): OvernightRunner.Inputs =
+            OvernightRunner.Inputs(Instant.now(), ZoneId.systemDefault(), stopped, readSwitch && switch() == true,
+                meter.reached, meter.day.takeUnless { meter.unknownToday })
     }
 }
