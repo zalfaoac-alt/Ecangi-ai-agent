@@ -1,7 +1,7 @@
 name: Ignacio Emulator UI Tests
 on:
   push:
-    branches: ["phase7/modules", "phase8/work", "phase-health-report-dot", "phase-morning-2", "phase-morning-3"]
+    branches: ["phase7/modules", "phase8/work", "phase-health-report-dot", "phase-morning-2", "phase-morning-3", "radar-completion"]
   workflow_dispatch:
 permissions:
   contents: read
