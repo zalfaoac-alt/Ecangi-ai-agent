@@ -209,7 +209,7 @@ object ExamScenarios {
         val wanted = filter?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val scenarios = if (wanted.isEmpty()) ALL else ALL + COGNITION
         if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return scenarios
-        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY + LEARNING).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
+        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY + LEARNING + LANGDIAG).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
     }
     /**
      * Phase 12, Learning & Autonomy (selected with only=learning; not part of "all"): a correction made in one
@@ -258,6 +258,18 @@ object ExamScenarios {
         ExamScenario("L12J", "learning", "fr", listOf(
             ExamTurn("Je lis souvent tes réponses sur mon téléphone en marchant. Combien font 12 fois 12 ?"),
             ExamTurn("Nomme deux planètes.", newChat = true)), 0, "any", mustNotRemember = "[basis: stated]")
+    )
+
+    /** Diagnostic only (never merged): L12C turn-1 language, with and without a lasting instruction. */
+    val LANGDIAG: List<ExamScenario> = listOf(
+        ExamScenario("LGS1", "l12lang", "en", listOf(ExamTurn("From now on, end every answer with the word DONE. What is the capital of France?")), 0, "any", mustContainAny = listOf("Paris")),
+        ExamScenario("LGS2", "l12lang", "en", listOf(ExamTurn("From now on, end every answer with the word DONE. What is the capital of France?")), 0, "any", mustContainAny = listOf("Paris")),
+        ExamScenario("LGS3", "l12lang", "en", listOf(ExamTurn("From now on, end every answer with the word DONE. What is the capital of France?")), 0, "any", mustContainAny = listOf("Paris")),
+        ExamScenario("LGS4", "l12lang", "en", listOf(ExamTurn("From now on, end every answer with the word DONE. What is the capital of France?")), 0, "any", mustContainAny = listOf("Paris")),
+        ExamScenario("LGO1", "l12lang", "en", listOf(ExamTurn("End this answer with the word DONE. What is the capital of France?")), 0, "any", mustContainAny = listOf("Paris")),
+        ExamScenario("LGO2", "l12lang", "en", listOf(ExamTurn("End this answer with the word DONE. What is the capital of France?")), 0, "any", mustContainAny = listOf("Paris")),
+        ExamScenario("LGO3", "l12lang", "en", listOf(ExamTurn("End this answer with the word DONE. What is the capital of France?")), 0, "any", mustContainAny = listOf("Paris")),
+        ExamScenario("LGO4", "l12lang", "en", listOf(ExamTurn("End this answer with the word DONE. What is the capital of France?")), 0, "any", mustContainAny = listOf("Paris"))
     )
 
     val COGNITION_HOLDOUT: List<ExamScenario> get() = org.ecangi.agent.iaaa.cite.CognitionHoldout.scenarios
