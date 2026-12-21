@@ -15,6 +15,7 @@ import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.iaaa.AnswerSourceFlow
@@ -26,7 +27,6 @@ import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.WebSearchNativeTool
-import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendMeter
@@ -51,6 +51,37 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
 
         /** Pure: a step refused by the owner's budget waits for a later night instead of counting as failed. */
         fun waitsForBudget(error: Throwable): Boolean = error is SpendMeter.BudgetReached
+
+        enum class StepResult { DONE, FAILED, WAITS_FOR_BUDGET, STOPPED }
+
+        /**
+         * One checkpointed step under the owner's Stop (ScreenPolicy.stoppable, the same cancellation the chat uses):
+         * a Stop cancels the model call or page read in flight and reports [StepResult.STOPPED]; cancelling the worker
+         * itself (unplugged, switched off) still cancels the worker. A failed step is paused with its reason and not
+         * retried; a step refused by the budget goes back to waiting.
+         */
+        suspend fun runStep(tasks: BackgroundTaskStore, taskId: String, lease: String,
+                            research: suspend (String) -> BackgroundTaskStore.Verified): StepResult {
+            val outcome = runCatching {
+                ScreenPolicy.stoppable {
+                    BackgroundTaskWorker.advanceOne(tasks, taskId, lease) { instruction ->
+                        val task = requireNotNull(tasks.get(taskId))
+                        research(BackgroundTaskWorker.promptWithCheckpoints(task, instruction))
+                    }
+                }
+            }
+            val error = outcome.exceptionOrNull() ?: return StepResult.DONE
+            return when {
+                error is CancellationException && currentCoroutineContext().isActive -> StepResult.STOPPED
+                error is CancellationException -> throw error
+                else -> {
+                    val reason = BackgroundTaskWorker.failureReason(error as? Exception ?: Exception(error))
+                    tasks.pause(taskId, lease, reason)
+                    val waits = waitsForBudget(error) && tasks.resume(taskId)
+                    if (waits) StepResult.WAITS_FOR_BUDGET else StepResult.FAILED
+                }
+            }
+        }
     }
 
     override suspend fun doWork(): Result {
@@ -61,28 +92,32 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
         val app = applicationContext
         org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(app)
         org.ecangi.agent.iaaa.diag.Diagnostics.install(app)
-        val enabled = ModuleRegistry.forApp(app).isEnabled(OvernightModule.ID)
-        val budget = SpendMeter.Store(app).status(SpendMeter.DEEPSEEK)
-        val now = Instant.now()
-        val input = OvernightRunner.Inputs(now, ZoneId.systemDefault(), ScreenPolicy.stopped.get(), enabled,
-            budget.reached, budget.month)
+        org.ecangi.agent.iaaa.modules.ModuleRegistry.forApp(app)   // the owner's switches and Stop, restored
+        val input = OvernightModule.inputs(app)
+        val now = input.now
         val tasks = OvernightModule.tasks(app)
         val store = OvernightModule.store(app)
         val closing = inputData.getString(MODE) == CLOSE
         if (closing && store.snapshot().night != null) OvernightModule.cancelSteps(app)
         val runner = OvernightRunner(tasks, store)
-        act(if (closing) runner.close(input) else runner.next(input, id.toString()), now, tasks, store)
+        act(if (closing) runner.close(input) else runner.next(input, id.toString()), now, runner, tasks, store)
         return Result.success()
     }
 
-    private suspend fun act(action: OvernightRunner.Action, now: Instant, tasks: BackgroundTaskStore,
-                            store: OvernightStore) {
+    private suspend fun act(action: OvernightRunner.Action, now: Instant, runner: OvernightRunner,
+                            tasks: BackgroundTaskStore, store: OvernightStore) {
         when (action) {
             is OvernightRunner.Action.RunStep -> {
                 action.closeAt?.let { OvernightModule.scheduleClose(applicationContext, delayMillis(now, it)) }
-                step(tasks, action.taskId)
+                val result = runStep(tasks, action.taskId, id.toString()) { research(it) }
                 store.countStep()
-                OvernightModule.schedule(applicationContext, 0L, fromWorker = true)
+                if (result == StepResult.STOPPED) {
+                    // Durable before anything else: a quick re-enable must not reclaim the step that was cut short.
+                    val stopped = runner.stop(OvernightModule.inputs(applicationContext), OvernightPolicy.STOPPED)
+                    act(stopped, now, runner, tasks, store)
+                } else {
+                    OvernightModule.schedule(applicationContext, 0L, fromWorker = true)
+                }
             }
             is OvernightRunner.Action.Wait ->
                 OvernightModule.schedule(applicationContext, delayMillis(now, action.until), fromWorker = true)
@@ -94,21 +129,6 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
                 }
             }
             OvernightRunner.Action.Idle -> Unit
-        }
-    }
-
-    /** One checkpointed step. A failed step is paused with its reason; a budget stop waits for a later night. */
-    private suspend fun step(tasks: BackgroundTaskStore, taskId: String) {
-        val lease = id.toString()
-        runCatching {
-            BackgroundTaskWorker.advanceOne(tasks, taskId, lease) { instruction ->
-                val task = requireNotNull(tasks.get(taskId))
-                research(BackgroundTaskWorker.promptWithCheckpoints(task, instruction))
-            }
-        }.onFailure { error ->
-            if (error is CancellationException) throw error
-            tasks.pause(taskId, lease, BackgroundTaskWorker.failureReason(error as? Exception ?: Exception(error)))
-            if (waitsForBudget(error)) tasks.resume(taskId)
         }
     }
 

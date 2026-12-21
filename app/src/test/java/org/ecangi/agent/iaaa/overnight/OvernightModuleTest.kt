@@ -91,6 +91,30 @@ class OvernightModuleTest {
         assertEquals("UNKNOWN_TASK", cancel(id).getString("error_code"))
     }
 
+    @Test fun switchingOffAndStraightBackOnRevivesNothing() {
+        var cancels = 0
+        val switchable = OvernightModule(tasks, plan, ZoneOffset.UTC, cancelWork = { cancels++ }) { wakes++ }
+        val id = add("Research one thing").getString("task_id")
+        switchable.stop()
+        switchable.start()
+        assertEquals(1, cancels)
+        assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(id)?.state)
+        assertTrue(plan.snapshot().queue.isEmpty())
+        val status = call(OvernightModule.STATUS, JSONObject())
+        assertEquals(0, status.getJSONArray("queued").length())
+        assertTrue(status.getString("last_brief").contains("Cancelled"))
+    }
+
+    @Test fun theOwnersStopCancelsTheWorkAndTheTasks() {
+        var cancels = 0
+        val stoppable = OvernightModule(tasks, plan, ZoneOffset.UTC, cancelWork = { cancels++ }) { wakes++ }
+        val id = add("Research one thing").getString("task_id")
+        stoppable.halt(OvernightPolicy.STOPPED)
+        assertEquals(1, cancels)
+        assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(id)?.state)
+        assertEquals(OvernightPolicy.STOPPED, plan.snapshot().last?.reason)
+    }
+
     @Test fun stepsAreTrimmedAndOnlyTheStepsFieldIsAccepted() {
         val padded = JSONObject().put("steps", JSONArray().put(" a ").put("b"))
         assertEquals(listOf("a", "b"), OvernightModule.stepsOf(padded))

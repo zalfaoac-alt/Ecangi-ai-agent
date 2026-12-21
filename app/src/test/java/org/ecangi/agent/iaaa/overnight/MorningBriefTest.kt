@@ -45,7 +45,10 @@ class MorningBriefTest {
         val waiting = tasks.create(listOf("Read the tender notice", "Summarise the deadlines"))
         val text = brief(listOf(done.id, stopped.id, waiting.id, "gone"), 40_000L)
         assertTrue(text.contains("12:00 AM to 4:12 AM"))
-        assertTrue(text.contains("Cost tonight: $0.04 (DeepSeek, as metered)"))
+        assertTrue(text.contains("Estimated DeepSeek cost: $0.04 (estimate from token counts"))
+        assertTrue("the scope of the figure is stated", text.contains("all Eagle use of DeepSeek during the night"))
+        assertTrue(text.contains("web search and other providers not included"))
+        assertFalse("never presented as a bill", text.contains("Cost tonight"))
         assertTrue(text.contains("1. Done: Find grants for rural agro-food businesses. 1 verified findings"))
         assertTrue(text.contains("1 unsupported dropped"))
         assertTrue(text.contains(finding))
@@ -57,7 +60,7 @@ class MorningBriefTest {
 
     @Test fun anUnmeteredCostIsUnknownNeverZero() {
         val text = brief(emptyList(), null)
-        assertTrue(text.contains("Cost tonight: unknown"))
+        assertTrue(text.contains("Estimated DeepSeek cost: unknown"))
         assertFalse(text.contains("$0.00"))
     }
 

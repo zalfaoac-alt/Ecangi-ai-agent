@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.overnight
 import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.overnight.OvernightRunner.Action
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -94,10 +95,42 @@ class OvernightRunnerTest {
     }
 
     @Test fun stopEndsTheNightAndNothingIsRescheduled() {
-        queued("step one", "step two")
+        val task = queued("step one", "step two")
         runner.next(input("2026-12-20T01:00:00Z"), "w1")
         assertEquals(Action.Finished(OvernightPolicy.STOPPED, null, true),
             runner.next(input("2026-12-20T01:05:00Z", stopped = true), "w2"))
+        assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(task.id)?.state)
+    }
+
+    @Test fun stopDuringARunningStepCancelsItForGoodAndAQuickReEnableRevivesNothing() {
+        val task = queued("step one", "step two")
+        runner.next(input("2026-12-20T01:00:00Z"), "w1")
+        val inFlight = requireNotNull(tasks.begin(task.id, "w1"))
+        val stopped = runner.stop(input("2026-12-20T01:02:00Z", stopped = true), OvernightPolicy.STOPPED)
+        assertEquals(Action.Finished(OvernightPolicy.STOPPED, null, true), stopped)
+        assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(task.id)?.state)
+        assertFalse("a late checkpoint is refused", tasks.complete(task.id, "w1", inFlight.id, proof("late finding.")))
+        // Re-enabled a second later: the cut-short step is not reclaimed and the request does not come back.
+        assertEquals(Action.Idle, runner.next(input("2026-12-20T01:02:01Z"), "w2"))
+        assertFalse(tasks.reclaimDeadLease(task.id, "w1"))
+        assertTrue(plan.snapshot().queue.isEmpty())
+        assertEquals(OvernightPolicy.STOPPED, plan.snapshot().last?.reason)
+    }
+
+    @Test fun stopBeforeTheNightCancelsWaitingWorkSoItNeverStartsLater() {
+        val task = queued("only step")
+        val stopped = runner.stop(input("2026-12-20T20:00:00Z", stopped = true), OvernightPolicy.STOPPED)
+        assertEquals(Action.Finished(OvernightPolicy.STOPPED, null, false), stopped)
+        assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(task.id)?.state)
+        assertEquals(Action.Idle, runner.next(input("2026-12-21T01:00:00Z"), "w1"))
+    }
+
+    @Test fun switchingOvernightOffCancelsLikeStopAndStopTwiceChangesNothing() {
+        val task = queued("only step")
+        runner.stop(input("2026-12-20T01:00:00Z"), OvernightPolicy.MODULE_OFF)
+        val again = runner.stop(input("2026-12-20T01:00:01Z"), OvernightPolicy.MODULE_OFF)
+        assertEquals(Action.Finished(OvernightPolicy.MODULE_OFF, null, false), again)
+        assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(task.id)?.state)
     }
 
     @Test fun aFailedStepIsNotRetried() {

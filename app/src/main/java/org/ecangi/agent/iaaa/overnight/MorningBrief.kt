@@ -10,19 +10,25 @@ import java.util.Locale
 /**
  * The one-page morning brief: what the night did, task by task, in plain words. Pure. Findings shown are only the
  * verified sentences the task store kept (each quoted from a source that was read); nothing is summarised by a model
- * here, so the brief cannot claim more than was proven. A cost the meter did not see is shown as unknown, never $0.
+ * here, so the brief cannot claim more than was proven.
+ *
+ * Cost is an estimate, never presented as a bill: the meter prices DeepSeek's reported token counts at DeepSeek's
+ * published rates. It covers every Eagle use of DeepSeek during the night, not only this work, and does not include
+ * web search or another model provider. When any reply had no price data it is shown as unknown, never $0.
  */
 object MorningBrief {
     private const val TITLE_CHARS = 70
     private const val FINDING_CHARS = 160
+    private const val COST_SCOPE = " (estimate from token counts at DeepSeek's published prices; all Eagle use " +
+        "of DeepSeek during the night; web search and other providers not included)"
     private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
     fun build(last: OvernightStore.Last, task: (String) -> BackgroundTaskStore.Task?, zone: ZoneId): String {
-        val cost = last.spendMicros?.let { SpendMeter.usd(it) + " (DeepSeek, as metered)" } ?: "unknown"
+        val cost = last.spendMicros?.let { SpendMeter.usd(it) + COST_SCOPE } ?: "unknown (a reply had no price data)"
         val head = listOf(
             "Eagle overnight brief: ${time(last.startedAt, zone)} to ${time(last.endedAt, zone)}",
             "Night ended: ${reasonText(last.reason)}",
-            "Steps run: ${last.steps}. Cost tonight: $cost",
+            "Steps run: ${last.steps}. Estimated DeepSeek cost: $cost",
         )
         val items = last.ids.mapIndexed { index, id -> "${index + 1}. " + item(task(id)) }
         return (head + items).joinToString("\n")

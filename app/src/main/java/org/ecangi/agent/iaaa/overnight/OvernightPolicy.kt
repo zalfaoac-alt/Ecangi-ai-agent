@@ -12,6 +12,11 @@ import java.time.temporal.ChronoUnit
  * plugged in, and on an unmetered network. Inside the night Eagle prefers DeepSeek's off-peak price: during a peak
  * hour it waits for the next off-peak hour, but only while that still leaves time to work before the night ends.
  * The owner's Stop and switching the module off end the night at once; his budget and a step limit end it too.
+ *
+ * Peak hours come from SpendMeter.isPeak, which follows DeepSeek's published schedule: Monday to Friday, 01:00-04:00
+ * and 06:00-10:00 UTC, weekends off-peak (api-docs.deepseek.com/quick_start/pricing, checked 2026-12-21). Chinese
+ * public holidays are off-peak there but not modelled here: on such a day Eagle may wait when it need not, but it
+ * never treats a peak hour as off-peak.
  */
 object OvernightPolicy {
     const val END_HOUR = 7

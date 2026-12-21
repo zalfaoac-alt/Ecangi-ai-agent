@@ -12,6 +12,7 @@ import java.time.ZoneId
  * the brief tells the owner why. Research only; nothing leaves the phone toward a person.
  */
 class OvernightRunner(private val tasks: BackgroundTaskStore, private val store: OvernightStore) {
+    /** [spendMicros]: today's metered DeepSeek total, or null when a reply today had no price data. */
     data class Inputs(
         val now: Instant,
         val zone: ZoneId,
@@ -39,6 +40,13 @@ class OvernightRunner(private val tasks: BackgroundTaskStore, private val store:
             else -> act(input, lease, plan, open)
         }
     }
+
+    /**
+     * The owner's Stop or switching overnight work off. Every waiting or running night task is cancelled durably,
+     * so a step cut short is never reclaimed and a quick Stop then re-enable revives nothing; a late checkpoint is
+     * refused by the task store. Idempotent: the Stop listener, the module switch and the worker may all call it.
+     */
+    fun stop(input: Inputs, reason: String): Action = finish(input, reason)
 
     /** The closing run at the night's end: closes the night if one is still open. */
     fun close(input: Inputs): Action =
@@ -69,14 +77,17 @@ class OvernightRunner(private val tasks: BackgroundTaskStore, private val store:
     private fun finish(input: Inputs, reason: String): Action {
         val plan = store.snapshot()
         val night = plan.night
-        val keep = open(plan).map { it.id }
-        if (night != null) {
-            val last = OvernightStore.Last(plan.queue, reason, night.startedAt, input.now.toEpochMilli(), night.steps,
-                spent(night.spendAtStart, input.spendMicros))
+        val halted = reason == OvernightPolicy.STOPPED || reason == OvernightPolicy.MODULE_OFF
+        val open = open(plan)
+        if (halted) open.forEach { tasks.cancel(it.id) }
+        val keep = if (halted) emptyList() else open.map { it.id }
+        if (night != null || (halted && open.isNotEmpty())) {
+            val startedAt = night?.startedAt ?: input.now.toEpochMilli()
+            val last = OvernightStore.Last(plan.queue, reason, startedAt, input.now.toEpochMilli(), night?.steps ?: 0,
+                night?.let { spent(it.spendAtStart, input.spendMicros) })
             store.finish(last, keep)
         }
-        val resumes = keep.isNotEmpty() && reason != OvernightPolicy.STOPPED && reason != OvernightPolicy.MODULE_OFF
-        val resumeAt = if (resumes) OvernightPolicy.nextStartAfter(input.now, input.zone) else null
+        val resumeAt = if (keep.isNotEmpty()) OvernightPolicy.nextStartAfter(input.now, input.zone) else null
         return Action.Finished(reason, resumeAt, night != null)
     }
 
@@ -94,7 +105,10 @@ class OvernightRunner(private val tasks: BackgroundTaskStore, private val store:
         const val ALL_DONE = "all_done"
         const val NOTHING_RUNNABLE = "nothing_runnable"
 
-        /** Pure: tonight's metered cost; null when unknown (no reading, or the month rolled over in the night). */
+        /**
+         * Pure: the night's estimated DeepSeek cost, from the meter's day totals (token counts at DeepSeek's published
+         * prices, not a bill). null when unknown: no reading, a reply without price data, or the day rolled over.
+         */
         fun spent(atStart: Long?, now: Long?): Long? =
             if (atStart == null || now == null || now < atStart) null else now - atStart
     }

@@ -13,10 +13,14 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.modules.AgentModule
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.modules.ModuleRisk
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
@@ -25,16 +29,32 @@ import java.util.concurrent.TimeUnit
  * phone charges on Wi-Fi, preferring DeepSeek's off-peak price, and ends with a morning brief. Verified research
  * only: read-only tools, every kept sentence quoted from a page that was read; nothing is sent, bought or changed.
  * Queueing needs the owner's own words (ActionGate) and asks first after outside content was read (ApprovalPolicy),
- * so a page or a document can never queue night work. Switching the module off cancels its work (registry tag).
+ * so a page or a document can never queue night work.
+ *
+ * Stop: the owner's Stop (ScreenPolicy) and switching the module off both cancel the night's work for good. The
+ * WorkManager work is cancelled (registry tag, [cancelWork]), a step in flight is cancelled through
+ * ScreenPolicy.stoppable, and every waiting or running night task is cancelled in the task store, so re-enabling,
+ * even at once, revives nothing.
  */
 class OvernightModule internal constructor(
     private val tasks: BackgroundTaskStore,
     private val store: OvernightStore,
     private val zone: ZoneId,
+    private val inputs: () -> OvernightRunner.Inputs = {
+        OvernightRunner.Inputs(Instant.now(), zone, stopped = true, moduleEnabled = false, budgetReached = false,
+            spendMicros = null)
+    },
+    private val cancelWork: () -> Unit = {},
     private val wake: () -> Unit,
 ) : AgentModule {
     constructor(context: Context) : this(tasks(context), store(context), ZoneId.systemDefault(),
-        { schedule(context.applicationContext, 0L, fromWorker = false) })
+        { inputs(context.applicationContext) }, { cancelWork(context.applicationContext) },
+        { schedule(context.applicationContext, 0L, fromWorker = false) }) {
+        // Off the caller's thread: Stop is pressed on the screen, and this writes the task store.
+        ScreenPolicy.addStopListener { stop ->
+            if (stop) Thread { runCatching { halt(OvernightPolicy.STOPPED) } }.start()
+        }
+    }
 
     override val id = ID
     override val name = "Overnight work"
@@ -44,8 +64,14 @@ class OvernightModule internal constructor(
     override val androidPermissions = emptyList<String>()
     override fun start() = Unit
 
-    /** Nothing runs in-process: the registry cancels this module's WorkManager work by its tag. */
-    override fun stop() = Unit
+    /** Switching overnight work off: the registry cancels the work by its tag; the night's tasks are cancelled too. */
+    override fun stop() = halt(OvernightPolicy.MODULE_OFF)
+
+    /** Cancels the work, then every waiting or running night task, durably. */
+    internal fun halt(reason: String) {
+        cancelWork()
+        OvernightRunner(tasks, store).stop(inputs(), reason)
+    }
 
     override val tools: List<NativeTool> = listOf(
         tool(ADD, ADD_TEXT, ADD_SCHEMA) { add(it) },
@@ -163,6 +189,23 @@ class OvernightModule internal constructor(
 
         fun cancelSteps(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        }
+
+        /** Stop: the step chain and the closing run both end. */
+        fun cancelWork(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK)
+            WorkManager.getInstance(context).cancelUniqueWork(CLOSE_WORK)
+        }
+
+        /**
+         * What a run sees now. The cost reading is today's metered DeepSeek total, null when not fully priced. Reads
+         * the registry without creating it (no lock taken from inside a module switch); a worker creates it first.
+         */
+        fun inputs(context: Context): OvernightRunner.Inputs {
+            val meter = SpendMeter.Store(context).status(SpendMeter.DEEPSEEK)
+            return OvernightRunner.Inputs(Instant.now(), ZoneId.systemDefault(), ScreenPolicy.stopped.get(),
+                ModuleRegistry.activeOrNull()?.isEnabled(ID) ?: false, meter.reached,
+                meter.day.takeUnless { meter.unknownToday })
         }
     }
 }
