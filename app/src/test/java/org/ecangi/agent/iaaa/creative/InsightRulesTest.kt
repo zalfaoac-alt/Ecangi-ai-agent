@@ -55,4 +55,37 @@ class InsightRulesTest {
         fun m(id: String, p: String) = Merged(Candidate(id, p, RawCandidate(id, id, "", "", "")), mutableListOf())
         assertEquals(listOf("a1", "b1", "a2", "a3"), Rules.interleave(listOf(m("a1", "A"), m("a2", "A"), m("a3", "A"), m("b1", "B"))).map { it.head.id })
     }
+
+    private fun verified(pages: List<Retrieved>, searches: Int, vararg v: Pair<Retrieved, EvidenceVerdict>) =
+        Rules.classify(config, Merged(cand, mutableListOf()), 2, searches, pages, v.toList())
+
+    @Test fun pagesWhoseAssessmentFailedDoNotCountAsEnoughSearching() {
+        val p1 = doc("S1", "a.example"); val p2 = doc("S2", "b.example")
+        // two pages were read but only one assessment came back: not sufficient
+        val one = verified(listOf(p1, p2), 2, p1 to verdict(false, false))
+        assertEquals(PriorArt.INSUFFICIENT_SEARCH, one.prior)
+        assertEquals(1, one.pagesEvaluated)
+        // both assessments came back: sufficient (positive control)
+        assertEquals(PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, verified(listOf(p1, p2), 2, p1 to verdict(false, false), p2 to verdict(false, false)).prior)
+    }
+
+    @Test fun anIrrelevantPageWithNoQuoteStillCountsButAContradictionWithoutAQuoteDoesNot() {
+        val p1 = doc("S1", "a.example"); val p2 = doc("S2", "b.example")
+        val noQuote = EvidenceVerdict(false, false, Stance.NEUTRAL, "")
+        assertEquals(PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, verified(listOf(p1, p2), 2, p1 to noQuote, p2 to noQuote).prior)
+        val fakeContradiction = EvidenceVerdict(false, false, Stance.CONTRADICTS, "words that are not on the page at all")
+        assertEquals(PriorArt.INSUFFICIENT_SEARCH, verified(listOf(p1, p2), 2, p1 to fakeContradiction, p2 to noQuote).prior)
+    }
+
+    @Test fun aPositiveClaimWithAQuoteNotOnThePageIsNotAssessedEvidence() {
+        val p1 = doc("S1", "a.example"); val p2 = doc("S2", "b.example")
+        val bad = EvidenceVerdict(true, true, Stance.SUPPORTS, "words that are not on the page at all")
+        assertEquals(PriorArt.INSUFFICIENT_SEARCH, verified(listOf(p1, p2), 2, p1 to bad, p2 to verdict(false, false)).prior)
+    }
+
+    @Test fun anIdeaNeedsAtLeastOneReadPageThatSupportsItNotOnlyAnOwnerFact() {
+        val ok = Verified(Merged(cand, mutableListOf()), PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, 2, 2, emptyList(), emptyList(), 0)
+        val ownerOnly = EvidenceRef(null, "mem:1", "memory:mem:1", 0, Stance.SUPPORTS, "q", "OWNER_FACT")
+        assertEquals("UNPROVEN_FEASIBILITY", Rules.disqualification(config, Judged(ok, listOf(ownerOnly), PreMortem("f", "s", "m")))!!.first)
+    }
 }

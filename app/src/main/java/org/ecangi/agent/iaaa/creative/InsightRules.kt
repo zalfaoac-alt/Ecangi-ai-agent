@@ -16,7 +16,8 @@ data class InsightConfig(
 
 internal class Merged(val head: Candidate, val absorbed: MutableList<Candidate>)
 internal class Verified(val merged: Merged, val prior: PriorArt, val searchesOk: Int, val pagesRead: Int,
-                        val pages: List<Retrieved>, val refs: List<EvidenceRef>, val contradictions: Int)
+                        val pages: List<Retrieved>, val refs: List<EvidenceRef>, val contradictions: Int,
+                        val pagesEvaluated: Int = pagesRead)
 internal class Judged(val verified: Verified, val proven: List<EvidenceRef>, val pre: PreMortem?)
 
 /** The engine's deterministic decisions, kept pure so they are testable without any model, provider or network. */
@@ -38,7 +39,11 @@ internal object Rules {
         val sameDomainHosts = matches.filter { it.second.sameDomain }.map { it.first.host }.distinct()
         val crossHosts = matches.filter { !it.second.sameDomain }.map { it.first.host }.distinct()
         val unverifiedMatches = verdicts.count { (doc, v) -> v.sameMechanism && !(doc.basis == Basis.PAGE_READ && Text.contains(doc.text, v.quote)) }
-        val adequate = searchesOk >= config.minSearches && pages.size >= config.minPages
+        // Only a page whose assessment came back complete counts: a failed, quarantined or unverified assessment does not.
+        val evaluated = verdicts.filter { (doc, v) ->
+            (doc.basis == Basis.PAGE_READ && Text.contains(doc.text, v.quote)) || (!v.sameMechanism && v.stance != Stance.CONTRADICTS)
+        }.map { it.first.sourceId }.distinct().size
+        val adequate = searchesOk >= config.minSearches && evaluated >= config.minPages
         val prior = when {
             sameDomainHosts.size >= 3 -> PriorArt.COMMON
             sameDomainHosts.isNotEmpty() -> PriorArt.ESTABLISHED
@@ -48,7 +53,7 @@ internal object Rules {
             else -> PriorArt.INSUFFICIENT_SEARCH
         }
         val refs = valid.map { (doc, v) -> EvidenceRef(doc.sourceId, null, doc.url, doc.retrievedAtMs, v.stance, v.quote.trim(), "QUOTE_FOUND_IN_PAGE_READ") }
-        return Verified(m, prior, searchesOk, pages.size, pages, refs, valid.count { it.second.stance == Stance.CONTRADICTS })
+        return Verified(m, prior, searchesOk, pages.size, pages, refs, valid.count { it.second.stance == Stance.CONTRADICTS }, evaluated)
     }
 
     fun disqualification(config: InsightConfig, j: Judged): Pair<String, String>? {
@@ -57,10 +62,10 @@ internal object Rules {
             j.verified.prior == PriorArt.COMMON -> "COMMON" to "found on several independent sites in the same domain"
             j.verified.prior == PriorArt.ESTABLISHED -> "ESTABLISHED" to "already described in the same domain"
             j.verified.prior == PriorArt.INSUFFICIENT_SEARCH -> "INSUFFICIENT_SEARCH" to
-                "searches ${j.verified.searchesOk}/${config.minSearches}, pages read ${j.verified.pagesRead}/${config.minPages}"
+                "searches ${j.verified.searchesOk}/${config.minSearches}, pages assessed ${j.verified.pagesEvaluated}/${config.minPages}"
             j.verified.contradictions > 0 -> "CONTRADICTED_BY_EVIDENCE" to "a source read says it does not work"
             j.pre == null -> "FEASIBILITY_NOT_ASSESSED" to "no feasibility assessment came back"
-            j.proven.isEmpty() -> "UNPROVEN_FEASIBILITY" to "no verified evidence that it can work"
+            j.proven.none { it.sourceId != null } -> "UNPROVEN_FEASIBILITY" to "no page that was read and assessed supports it"
             j.pre.failureCause.isBlank() -> "NO_PRE_MORTEM" to "the biggest failure cause is missing"
             c.raw.whyOverlooked.isBlank() || c.raw.firstStep.isBlank() -> "INCOMPLETE_FIELDS" to "why others missed it or the first step is missing"
             else -> null
@@ -71,7 +76,7 @@ internal object Rules {
         val v = j.verified
         val c = v.merged.head
         val pre = j.pre!!
-        val evidence = (j.proven + v.refs.filter { r -> j.proven.none { it.sourceId == r.sourceId && r.sourceId != null } }).distinctBy { it.sourceId ?: it.contextRef }
+        val evidence = (j.proven + v.refs.filter { r -> r.stance == Stance.SUPPORTS && j.proven.none { it.sourceId == r.sourceId && r.sourceId != null } }).distinctBy { it.sourceId ?: it.contextRef }
         return InsightItem(c.raw.title, c.raw.mechanism, c.raw.whyOverlooked, evidence, c.raw.firstStep, pre.failureCause, pre,
             v.prior, ClaimKind.HYPOTHESIS, v.merged.absorbed.map { it.id },
             (listOf(c) + v.merged.absorbed).map { it.providerId }.distinct(), v.searchesOk, v.pagesRead)

@@ -90,7 +90,7 @@ class InsightEngine(
             var conventional = emptyList<String>()
             if (!quick) {
                 stage("conventional")
-                conventional = attempt(Guard.Kind.REASONER, "conventional") { reasoner.conventionalMechanisms(g) }
+                conventional = attempt(Guard.Kind.REASONER, "conventional") { reasoner.conventionalMechanisms(g.copy(successCriteria = emptyList(), confirmedFacts = emptyList(), inferredConstraints = emptyList(), assumptions = emptyList(), missingInfo = emptyList())) }
                     ?.map { it.trim() }?.filter { it.isNotEmpty() }?.take(12) ?: emptyList<String>().also {
                         limits.add("The conventional-solution map is missing; common ideas were caught only by the search check.")
                     }
@@ -176,9 +176,10 @@ class InsightEngine(
                 g.assumptions.forEach { append("ASSUMPTION (unconfirmed): ").append(it).append('\n') }
                 conventional.forEach { append("CONVENTIONAL, DO NOT PROPOSE: ").append(it).append('\n') }
             }
+            // Only the owner's own words and the conventional list (derived from those words alone): derived success
+            // criteria may echo memory, so they stay out of anything that leaves for a second company.
             val publicBrief = buildString {
                 append("GOAL: ").append(g.goal).append('\n')
-                if (g.successCriteria.isNotEmpty()) append("SUCCESS: ").append(g.successCriteria.joinToString("; ")).append('\n')
                 conventional.forEach { append("CONVENTIONAL, DO NOT PROPOSE: ").append(it).append('\n') }
             }
             return GenerationPrompt(system, brief, publicBrief, request.language, config.samples, config.tailBelow)

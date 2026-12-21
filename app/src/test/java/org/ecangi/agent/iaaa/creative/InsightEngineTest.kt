@@ -95,7 +95,8 @@ class InsightEngineTest {
 
     @Test fun publicBriefNeverCarriesOwnerFactsOrMemory() {
         val ctx = OwnerContext(listOf(ContextFact("mem:1", "The owner runs a bakery with 3 employees")))
-        val reasoner = FakeReasoner(goal = {
+        var conventionalSaw: GoalModel? = null
+        val reasoner = FakeReasoner(conventional = { g -> conventionalSaw = g; listOf("The usual way") }, goal = {
             GoalDraft(listOf("more customers"), facts = listOf(ClaimedFact("The owner runs a bakery with 3 employees", "mem:1")),
                 constraints = emptyList(), assumptions = listOf("Customers are local"), missingInfo = emptyList())
         })
@@ -105,6 +106,11 @@ class InsightEngineTest {
         assertTrue(prompt.brief.contains("bakery"))
         assertTrue(!prompt.publicBrief.contains("bakery") && !prompt.publicBrief.contains("OWNER FACT") && !prompt.publicBrief.contains("Customers are local"))
         assertTrue(prompt.publicBrief.contains("GOAL:"))
+        // derived success criteria may echo memory: they stay out of what a second company receives, and the conventional
+        // list it receives was derived from the owner's own words alone
+        assertTrue(!prompt.publicBrief.contains("more customers"))
+        val saw = conventionalSaw!!
+        assertTrue(saw.successCriteria.isEmpty() && saw.confirmedFacts.isEmpty() && saw.inferredConstraints.isEmpty() && saw.assumptions.isEmpty())
     }
 
     @Test fun t01_confirmedFactsAndInferredConstraintsKeepTheirMemoryReference() {
@@ -253,7 +259,7 @@ class InsightEngineTest {
 
     @Test fun t11_aCommonMechanismIsDetectedWhenPriorArtIsChecked() {
         fun verdictFor(sameDomain: Boolean) = { c: Candidate, d: Retrieved ->
-            if (c.raw.title == "Idea 1") EvidenceVerdict(true, sameDomain, Stance.NEUTRAL, FakeReasoner.quoteOf(d)) else EvidenceVerdict(false, false, Stance.SUPPORTS, FakeReasoner.quoteOf(d))
+            if (c.raw.title == "Idea 1") EvidenceVerdict(true, sameDomain, Stance.SUPPORTS, FakeReasoner.quoteOf(d)) else EvidenceVerdict(false, false, Stance.SUPPORTS, FakeReasoner.quoteOf(d))
         }
         val ps = { listOf(FakeProvider("p1", listOf(idea(1), idea(2), idea(3), idea(4)))) }
         // many sites in the same field: COMMON

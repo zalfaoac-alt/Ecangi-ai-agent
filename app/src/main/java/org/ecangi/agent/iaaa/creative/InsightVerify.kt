@@ -10,6 +10,11 @@ internal suspend fun InsightEngine.Run.verify(m: Merged): Verified {
         val c = m.head
         val queries = listOf(c.raw.searchQuery.ifBlank { c.raw.title }, c.raw.mechanism.substringBefore('.').take(160))
             .map { it.trim().take(180) }.filter { it.isNotEmpty() }.distinct()
+            .filter { q ->
+                val leaks = Text.leaksOwnerFact(q, request.context.facts)
+                if (leaks) note("search", "query not sent: it repeats a stored owner fact")
+                !leaks
+            }
         var searchesOk = 0
         val pages = LinkedHashMap<String, Retrieved>()
         val verdicts = ArrayList<Pair<Retrieved, EvidenceVerdict>>()
@@ -21,7 +26,7 @@ internal suspend fun InsightEngine.Run.verify(m: Merged): Verified {
             for (h in hits.take(env.config.pagesPerQuery)) {
                 val page = attempt(Guard.Kind.PAGE, "read") { env.research.read(h.url) } ?: continue
                 val doc = registry.register(page.url, page.title.ifBlank { h.title }, page.text.take(env.config.pageChars), Basis.PAGE_READ, page.retrievedAtMs)
-                if (pages.containsKey(doc.sourceId)) continue
+                if (pages.containsKey(doc.sourceId) || doc.sourceId in quarantined) continue
                 pages[doc.sourceId] = doc
                 val full = registry.get(doc.sourceId) ?: doc
                 val verdict = attempt(Guard.Kind.REASONER, "evidence") { env.reasoner.judgeEvidence(c, full) } ?: continue
@@ -41,7 +46,9 @@ internal suspend fun InsightEngine.Run.feasibility(g: GoalModel, v: Verified): J
         val c = v.merged.head
         if (v.prior !in Rules.QUALIFYING) return Judged(v, emptyList(), null)
         if (v.contradictions > 0) return Judged(v, emptyList(), null)
-        val docs = v.pages.filter { it.sourceId !in quarantined }
+        // Only pages that were assessed for THIS idea and found to support it may be shown to the judge or cited.
+        val supporting = v.refs.filter { it.stance == Stance.SUPPORTS }.mapNotNull { it.sourceId }.toSet()
+        val docs = v.pages.filter { it.sourceId in supporting && it.sourceId !in quarantined }
         val draft = attempt(Guard.Kind.REASONER, "feasibility") { env.reasoner.assessFeasibility(g, c, docs) }
             ?: return Judged(v, emptyList(), null)
         val facts = (g.confirmedFacts + g.inferredConstraints).associateBy { it.ref }
@@ -49,7 +56,7 @@ internal suspend fun InsightEngine.Run.feasibility(g: GoalModel, v: Verified): J
             val src = cite.sourceId?.let { registry.get(it) }
             val fact = cite.contextRef?.let { facts[it] }
             when {
-                src != null && src.sourceId !in quarantined && src.basis == Basis.PAGE_READ && Text.contains(src.text, cite.quote) ->
+                src != null && src.sourceId in supporting && src.sourceId !in quarantined && src.basis == Basis.PAGE_READ && Text.contains(src.text, cite.quote) ->
                     EvidenceRef(src.sourceId, null, src.url, src.retrievedAtMs, Stance.SUPPORTS, cite.quote.trim(), "QUOTE_FOUND_IN_PAGE_READ")
                 fact != null && cite.quote.isNotBlank() && Text.norm(fact.text).contains(Text.norm(cite.quote)) ->
                     EvidenceRef(null, fact.ref, "memory:${fact.ref}", env.clock(), Stance.SUPPORTS, cite.quote.trim(), "OWNER_FACT")

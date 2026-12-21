@@ -174,4 +174,9 @@ internal object Text {
         val q = norm(quote)
         return q.length >= 12 && norm(body).contains(q)
     }
+    /** True when [query] repeats a stored owner fact (the whole line or its value) word for word: stored facts never leave in a search. */
+    fun leaksOwnerFact(query: String, facts: List<ContextFact>): Boolean {
+        val q = norm(query)
+        return facts.any { f -> listOf(f.text, f.text.substringAfter(": ", "")).map(::norm).any { it.length >= 12 && q.contains(it) } }
+    }
 }
