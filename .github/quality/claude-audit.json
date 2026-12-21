@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "c042b71cf4e1ab27b450b5167a7fcf8b97e602e4",
+  "reviewed_head_sha": "fc7d51f2944021c3a572f118f4cb0402076d5af9",
   "date": "2026-12-21",
   "reviewer": "Claude (independent auditor for the Eagle owner)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Authorizes CI on this exact head only; not an acceptance. Phase 12 verification fix (required scope/basis) and governance tests. Independent verification belongs to GPT."
+  "notes": "Authorizes CI on this exact head only; not an acceptance. Phase 12 verification fix; floor from measured run 50760981339 (see engineering-rationale-phase12-learning.md). Independent verification belongs to GPT."
 }
