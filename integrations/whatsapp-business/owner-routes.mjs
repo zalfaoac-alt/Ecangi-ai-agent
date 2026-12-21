@@ -16,7 +16,8 @@ export function ownerRoutes({ inbox, sender = null, readToken, sendToken }) {
   return async (request, response, path) => {
     const reading = path === '/eagle/whatsapp/search';
     const sending = path === '/eagle/whatsapp/send';
-    if (!reading && !sending) return false;
+    const checking = path === '/eagle/whatsapp/status';
+    if (!reading && !sending && !checking) return false;
     const finish = (code, result) => {
       if (response.destroyed) return;
       response.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -50,6 +51,8 @@ export function ownerRoutes({ inbox, sender = null, readToken, sendToken }) {
           const anchor = inbox.search({ from: data.from, limit: 1 })[0]?.id ?? '';
           finish(200, { status: 'ok', messages, anchor });
         }
+      } else if (checking) {
+        finish(200, sender.status(data.id));
       } else {
         finish(200, await sender.send(data, abort.signal));
       }

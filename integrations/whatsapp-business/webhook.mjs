@@ -13,9 +13,10 @@ function equalText(left, right) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function textMessages(payload, numberId) {
+function whatsappEvents(payload, numberId) {
   const records = [];
-  if (payload?.object !== 'whatsapp_business_account') return records;
+  const receipts = [];
+  if (payload?.object !== 'whatsapp_business_account') return { records, receipts };
   for (const entry of payload.entry ?? []) {
     for (const change of entry.changes ?? []) {
       const value = change.value;
@@ -27,12 +28,13 @@ function textMessages(payload, numberId) {
             typeof message.text?.body !== 'string' || message.text.body.length > 4096) continue;
         records.push({ id: message.id, from: message.from, timestamp: Number(message.timestamp), body: message.text.body });
       }
+      for (const receipt of value.statuses ?? []) if (receipt && typeof receipt === 'object') receipts.push(receipt);
     }
   }
-  return records;
+  return { records, receipts };
 }
 
-export function createWebhook({ appSecret, verifyToken, numberId, inbox, owner = null }) {
+export function createWebhook({ appSecret, verifyToken, numberId, inbox, owner = null, sender = null }) {
   if (!appSecret || !verifyToken || !/^\d{5,30}$/.test(numberId ?? '') || !inbox) {
     throw new Error('Webhook requires explicit Meta configuration and an inbox');
   }
@@ -76,14 +78,15 @@ export function createWebhook({ appSecret, verifyToken, numberId, inbox, owner =
     const body = Buffer.concat(chunks);
     const expected = 'sha256=' + createHmac('sha256', appSecret).update(body).digest('hex');
     if (!equalText(signature, expected)) return finish(401);
-    let records;
+    let events;
     try {
-      records = textMessages(JSON.parse(body.toString('utf8')), numberId);
+      events = whatsappEvents(JSON.parse(body.toString('utf8')), numberId);
     } catch {
       return finish(400);
     }
     try {
-      if (records.length) inbox.store(records);
+      if (events.records.length) inbox.store(events.records);
+      if (events.receipts.length) sender?.recordReceipts(events.receipts);
       return finish(200);
     } catch {
       return finish(503);
@@ -104,5 +107,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const sender = sendToken ? createSender({ file: outbox, key: Buffer.from(encoded, 'hex'),
     token, numberId, version, inbox, confirm: async () => true }) : null;
   const owner = ownerRoutes({ inbox, sender, readToken, sendToken });
-  createWebhook({ appSecret, verifyToken, numberId, inbox, owner }).listen(Number(PORT), '127.0.0.1');
+  createWebhook({ appSecret, verifyToken, numberId, inbox, owner, sender }).listen(Number(PORT), '127.0.0.1');
 }

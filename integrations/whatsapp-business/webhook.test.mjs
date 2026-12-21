@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openInbox } from './inbox.mjs';
 import { createWebhook } from './webhook.mjs';
+import { createSender } from './sender.mjs';
+import { ownerRoutes } from './owner-routes.mjs';
 
 const secret = 'synthetic-app-secret';
 const verifyToken = 'synthetic-verify';
@@ -19,8 +21,8 @@ function message(id = 'wamid.fixture', phone = numberId) {
       messages: [{ id, from: sender, timestamp: '1730000000', type: 'text', text: { body: text } }] },
   }] }] });
 }
-async function start(t, inbox) {
-  const server = createWebhook({ appSecret: secret, verifyToken, numberId, inbox });
+async function start(t, inbox, options = {}) {
+  const server = createWebhook({ appSecret: secret, verifyToken, numberId, inbox, ...options });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   return 'http://127.0.0.1:' + server.address().port + '/webhooks/whatsapp';
@@ -69,4 +71,42 @@ test('authorized event is durable, encrypted, searchable by sender and deduplica
 test('storage failure tells Meta to retry instead of acknowledging receipt', async t => {
   const url = await start(t, { store() { throw new Error('fixture'); } });
   assert.equal((await post(url, message())).status, 503);
+});
+
+test('only matching signed Meta receipts update delivery and reads never dispatch', async t => {
+  const inbox = openInbox(':memory:', randomBytes(32));
+  const id = 'fixture-draft-0001';
+  const emittedId = 'wamid.delivery-fixture';
+  const sendToken = 'synthetic-send-grant-delivery-fixture';
+  const readToken = 'synthetic-read-grant-delivery-fixture';
+  let dispatches = 0;
+  const service = createSender({ file: ':memory:', key: randomBytes(32), token: 'synthetic', numberId,
+    version: 'v99.0', inbox, now: () => 1730000000000, confirm: async () => true,
+    request: async () => { dispatches++; return Response.json({ messages: [{ id: emittedId }] }); } });
+  t.after(() => { service.close(); inbox.close(); });
+  const owner = ownerRoutes({ inbox, sender: service, readToken, sendToken });
+  const url = await start(t, inbox, { sender: service, owner });
+  const event = (status, phone = numberId, recipient = sender, providerId = emittedId) =>
+    JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: {
+      messaging_product: 'whatsapp', metadata: { phone_number_id: phone },
+      statuses: [{ id: providerId, status, recipient_id: recipient }],
+    } }] }] });
+  const lookup = token => fetch(new URL('/eagle/whatsapp/status', url), { method: 'POST',
+    headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({ id }) });
+  const state = async () => (await (await lookup(sendToken)).json()).status;
+
+  assert.equal((await post(url, message())).status, 200);
+  assert.equal((await service.send({ id, recipient: sender, text })).status, 'accepted');
+  assert.equal((await lookup(readToken)).status, 403);
+  assert.equal(await state(), 'accepted');
+  assert.equal((await post(url, event('delivered'), 'sha256=' + '0'.repeat(64))).status, 401);
+  await post(url, event('delivered', '9876543210'));
+  await post(url, event('delivered', numberId, '96170000124'));
+  await post(url, event('delivered', numberId, sender, 'wamid.unrelated'));
+  assert.equal(await state(), 'accepted');
+  assert.equal((await post(url, event('delivered'))).status, 200);
+  assert.equal(await state(), 'delivered');
+  await post(url, event('sent'));
+  assert.equal(await state(), 'delivered');
+  assert.equal(dispatches, 1);
 });

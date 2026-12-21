@@ -65,6 +65,7 @@ internal fun WhatsAppBusinessDialog(
     var note by remember { mutableStateOf("") }
     var project by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
+    var lastAttempt by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val idle = job == null
     val hasConversation = history.length() > 0 && recipientLoaded == recipient && sourceOrigin == url
 
@@ -145,10 +146,17 @@ internal fun WhatsAppBusinessDialog(
                         onClick = { run { dispatching ->
                             val payload = WhatsAppActions.draft(recipient, anchor, draft)
                             if (WhatsAppActions.approved(approvals, WhatsAppActions.SEND, payload)) {
+                                lastAttempt = Triple(url, recipient, payload.getString("id"))
                                 dispatching()
                                 status = whatsAppSendStatus(gateway.post(url, "send", sendToken, payload).getString("status"))
                             } else status = "تم رفض الإرسال."
                         } }) { Text("راجع الإرسال") }
+                    lastAttempt?.takeIf { it.first == url && it.second == recipient }?.let { attempt ->
+                        TextButton(enabled = idle && sendToken.isNotBlank(), onClick = { run {
+                            val receipt = gateway.post(url, "status", sendToken, JSONObject().put("id", attempt.third))
+                            status = whatsAppSendStatus(receipt.getString("status"))
+                        } }) { Text("تحقّق من حالة آخر رسالة") }
+                    }
                     OutlinedTextField(note, { note = it.take(2400) }, enabled = idle,
                         label = { Text("معلومة أو التزام تختاره للحفظ") })
                     TextButton(enabled = idle && note.isNotBlank(), onClick = { run {
@@ -180,6 +188,11 @@ internal fun WhatsAppBusinessDialog(
 }
 
 internal fun whatsAppSendStatus(code: String): String = when (code) {
+    "sent" -> "أرسل واتساب الرسالة. التسليم لم يتأكد بعد."
+    "delivered" -> "أكّد واتساب تسليم الرسالة."
+    "read" -> "أكّد واتساب قراءة الرسالة."
+    "failed" -> "أبلغ واتساب عن فشل الرسالة."
+    "not_found" -> "لا توجد محاولة مسجلة لهذه الرسالة."
     "accepted" -> "قبل واتساب الرسالة. لم يُتحقّق بعد من التسليم."
     "already_accepted" -> "سبق أن قبل واتساب هذه الرسالة."
     "template_required" -> "انتهت نافذة الرد النصي. يلزم قالب معتمد."

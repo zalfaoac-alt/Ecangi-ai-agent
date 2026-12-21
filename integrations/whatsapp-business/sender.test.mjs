@@ -74,3 +74,21 @@ test('a stop while approval is pending prevents dispatch', async t => {
   assert.equal((await sender.send(draft, stop.signal)).status, 'stopped');
   assert.equal(requests, 0);
 });
+
+test('a delivery event arriving before the Graph response remains visible after restart', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'eagle-wa-delivery-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const messageId = 'wamid.fixture-earlier';
+  const settings = options({ file: join(dir, 'outbox.sqlite'), request: async () => {
+    sender.recordReceipts([{ id: messageId, recipient_id: draft.recipient, status: 'read' }]);
+    return Response.json({ messages: [{ id: messageId }] });
+  } });
+  const sender = createSender(settings);
+  assert.equal((await sender.send(draft)).status, 'accepted');
+  sender.close();
+  const reopened = createSender(settings);
+  try {
+    assert.deepEqual(reopened.status(draft.id), { status: 'read' });
+    assert.deepEqual(await reopened.send(draft), { status: 'read' });
+  } finally { reopened.close(); }
+});

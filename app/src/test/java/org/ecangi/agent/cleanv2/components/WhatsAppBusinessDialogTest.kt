@@ -10,4 +10,11 @@ class WhatsAppBusinessDialogTest {
         assertTrue(whatsAppSendStatus("outcome_unknown").contains("غير مؤكدة"))
         assertFalse(whatsAppSendStatus("outcome_unknown").contains("قبل واتساب"))
     }
+
+    @Test fun signedDeliveryAndFailureHaveDistinctLabels() {
+        assertTrue(whatsAppSendStatus("delivered").contains("أكّد واتساب تسليم"))
+        assertTrue(whatsAppSendStatus("read").contains("قراءة"))
+        assertTrue(whatsAppSendStatus("failed").contains("فشل"))
+        assertTrue(whatsAppSendStatus("sent").contains("لم يتأكد"))
+    }
 }
