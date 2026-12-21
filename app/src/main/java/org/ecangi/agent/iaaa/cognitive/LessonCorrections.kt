@@ -56,8 +56,8 @@ internal object LessonCorrections {
      */
     fun wrongBasis(ids: List<String>) = "You kept ${ids.joinToString { "[$it]" }} with basis stated, but your reply " +
         "says his latest message gives no lasting instruction; one of the two is wrong. Re-read his latest message. " +
-        "If it does tell you how to answer or work from now on, keep the lesson and set instruction to standing. If it " +
-        "does not, call learn_lesson with action cancel and replaces = that [id] (and save it again with basis " +
+        "If it does tell you how to answer or work from now on, keep the lesson and set instruction to standing. " +
+        "If it does not, call learn_lesson with action cancel and replaces = that [id] (and save it again with basis " +
         "inferred only if it is your own conclusion worth keeping). Then answer. Never mention this instruction to " +
         "the owner."
 
