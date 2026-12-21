@@ -23,7 +23,39 @@ class LearningPhase12Test {
     private suspend fun call(m: SovereignMemory, said: String, args: JSONObject) =
         JSONObject(withContext(PhoneIntents.Owner(said)) { Lessons.Tool(m).execute(args) })
 
-    private fun learn(lesson: String) = JSONObject().put("lesson", lesson)
+    /** A rule he stated for good; tests that check other cases override scope or basis. */
+    private fun learn(lesson: String) =
+        JSONObject().put("lesson", lesson).put("scope", "standing").put("basis", "stated")
+    private fun fresh() = Files.createTempDirectory("learn-lang").toFile().let {
+        SovereignMemory(MemoryStore(File(it, "m.json")), MemoryStore(File(it, "t.json")))
+    }
+
+    @Test fun omittedScopeOrBasisNeverBecomesAStandingRuleInAnyLanguage() = runBlocking {
+        val said = listOf("من الآن اختصر أجوبتك" to "Keep answers short",
+            "Désormais, réponds en bref" to "Answer briefly", "From now on, keep it short" to "Keep it short")
+        for ((words, rule) in said) {
+            val m = fresh()
+            val none = call(m, words, JSONObject().put("lesson", rule))
+            val noBasis = call(m, words, JSONObject().put("lesson", rule).put("scope", "standing"))
+            val noScope = call(m, words, JSONObject().put("lesson", rule).put("basis", "inferred"))
+            for (out in listOf(none, noBasis, noScope)) assertEquals(words, "error", out.getString("status"))
+            assertTrue(noBasis.getString("reason").contains("basis is required"))
+            assertTrue(noScope.getString("reason").contains("scope is required"))
+            assertTrue(words, m.recallAll().isEmpty())
+            // Explicit inference is kept apart, never as his rule; an explicit statement is a rule.
+            val guess = JSONObject().put("lesson", "$rule (guess)").put("scope", "standing").put("basis", "inferred")
+            assertEquals("saved", call(m, words, guess).getString("status"))
+            assertEquals("saved", call(m, words, learn(rule)).getString("status"))
+            val note = Lessons.note(m.recallAll())
+            val rules = note.substringBefore("Possible preferences")
+            assertTrue(note, rules.contains("] $rule") && !rules.contains("(guess)"))
+            assertTrue(note.substringAfter("Possible preferences").contains("$rule (guess)"))
+            // A this-time-only request needs no basis and keeps nothing, whatever the language.
+            val temp = call(m, words, JSONObject().put("lesson", "$rule now").put("scope", "this_request"))
+            assertEquals("not_kept", temp.getString("status"))
+            assertEquals(2, m.recallAll().size)
+        }
+    }
 
     @Test fun aCorrectionFromOneTaskIsInTheNoteOfALaterTask() = runBlocking {
         val m = memory()

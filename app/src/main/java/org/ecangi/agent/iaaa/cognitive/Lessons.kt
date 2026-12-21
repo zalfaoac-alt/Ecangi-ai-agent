@@ -147,9 +147,9 @@ object Lessons {
                     "description":"learn (default) or cancel an existing lesson"},
                 "lesson":{"type":"string","description":"The rule to follow from now on"},
                 "scope":{"type":"string","enum":["standing","this_request"],
-                    "description":"standing (default) or only this request"},
+                    "description":"required for learn: standing or only this request"},
                 "basis":{"type":"string","enum":["stated","inferred"],
-                    "description":"stated (default) or inferred by you"},
+                    "description":"required for learn: stated by him or inferred by you"},
                 "kind":{"type":"string","enum":["preference","correction","experience"],
                     "description":"default correction"},
                 "replaces":{"type":"string",
@@ -190,19 +190,21 @@ object Lessons {
 
         private suspend fun learn(arguments: JSONObject, words: String, target: SovereignMemory.Entry?): String {
             val lesson = arguments.optString("lesson").trim().take(MAX_LESSON)
-            val scope = arguments.optString("scope").trim().lowercase().ifEmpty { "standing" }
-            val basis = enumArg(arguments, "basis", Basis.STATED)
+            // Verification fix (owner order, Dec 21 2026): scope and basis have no default. A lesson whose scope or
+            // basis the model left out is refused, so an inference can never become a standing rule by omission.
+            val scope = arguments.optString("scope").trim().lowercase()
+            val basis = enumArg<Basis>(arguments, "basis", null)
             val kind = enumArg(arguments, "kind", Kind.CORRECTION)
             return when {
                 lesson.length < MIN_LESSON -> error("lesson too short")
-                scope !in setOf("standing", "this_request") -> error("scope must be standing or this_request")
-                basis == null -> error("basis must be stated or inferred")
-                kind == null -> error("kind must be preference, correction or experience")
-                SovereignMemory.holdsSecret(SovereignMemory.Entry("", key(lesson), "$lesson $words")) ->
-                    error("looks like a secret; not kept")
+                scope !in setOf("standing", "this_request") -> error("scope is required: standing or this_request")
                 // A request for this time only is followed now and never becomes a rule.
                 scope == "this_request" -> JSONObject().put("status", "not_kept")
                     .put("reason", "applies to this request only; follow it now, nothing is kept").toString()
+                basis == null -> error("basis is required: stated (he said it) or inferred (you concluded it)")
+                kind == null -> error("kind must be preference, correction or experience")
+                SovereignMemory.holdsSecret(SovereignMemory.Entry("", key(lesson), "$lesson $words")) ->
+                    error("looks like a secret; not kept")
                 else -> save(lesson, kind, basis, words, target)
             }
         }
@@ -215,7 +217,7 @@ object Lessons {
                 .put("basis", basis.name.lowercase()).put("kind", kind.name.lowercase()).toString()
         }
 
-        private inline fun <reified T : Enum<T>> enumArg(arguments: JSONObject, name: String, default: T): T? {
+        private inline fun <reified T : Enum<T>> enumArg(arguments: JSONObject, name: String, default: T?): T? {
             val raw = arguments.optString(name).trim()
             if (raw.isEmpty()) return default
             return enumValues<T>().firstOrNull { it.name.equals(raw, ignoreCase = true) }
@@ -230,8 +232,9 @@ object Lessons {
                 "Keep a lesson so you do better in later conversations: when the owner corrects you, tells you " +
                 "how he wants something done from now on (format, tone, length, which app or source he prefers, " +
                 "a mistake not to repeat), or when a task taught you what works or fails. Write it as a short " +
-                "rule in English; his own message is attached automatically. scope: standing = from now on; " +
-                "this_request = only for the current request (then nothing is kept; just follow it now). basis: " +
+                "rule in English; his own message is attached automatically. scope (required): standing = from " +
+                "now on; this_request = only for the current request (then nothing is kept; just follow it now). " +
+                "basis (required for standing): " +
                 "stated = he said it; inferred = you concluded it (kept as a possible preference, not a rule). " +
                 "kind: preference, correction or experience. If it reverses an earlier lesson, pass that " +
                 "lesson's [id] in replaces. To drop a lesson he no longer wants, action cancel with its [id] in " +

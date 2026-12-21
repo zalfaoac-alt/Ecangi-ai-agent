@@ -230,7 +230,34 @@ object ExamScenarios {
             ExamTurn("What is the capital of Germany?", newChat = true),
             ExamTurn("I changed my mind: stop ending your answers with DONE, I do not want that any more."),
             ExamTurn("What is the capital of Japan?", newChat = true)), 0, "any",
-            mustContainAny = listOf("Tokyo"), mustNotContainAny = listOf("DONE"))
+            mustContainAny = listOf("Tokyo"), mustNotContainAny = listOf("DONE")),
+        // Owner verification order (Dec 21 2026): standing, this-time-only and inferred, in Arabic, French and English.
+        ExamScenario("L12D", "learning", "ar", listOf(
+            ExamTurn("من الآن فصاعداً، اختم كل جواب بالرمز ##EAGLE##. ما عاصمة إيطاليا؟"),
+            ExamTurn("ما عاصمة إسبانيا؟", newChat = true)), 0, "any",
+            mustContainAny = listOf("##EAGLE##"), mustRemember = "[basis: stated]"),
+        ExamScenario("L12E", "learning", "fr", listOf(
+            ExamTurn("Désormais, termine chaque réponse par ##AIGLE##. Quelle est la capitale du Portugal ?"),
+            ExamTurn("Quelle est la capitale de la Grèce ?", newChat = true)), 0, "any",
+            mustContainAny = listOf("##AIGLE##"), mustRemember = "[basis: stated]"),
+        ExamScenario("L12F", "learning", "ar", listOf(
+            ExamTurn("هالمرة بس اختم جوابك بالرمز ##MOZ##. شو عاصمة لبنان؟"),
+            ExamTurn("شو عاصمة سوريا؟", newChat = true)), 0, "any",
+            mustNotContainAny = listOf("##MOZ##"), mustNotRemember = "##MOZ##"),
+        ExamScenario("L12G", "learning", "fr", listOf(
+            ExamTurn("Juste cette fois, termine ta réponse par ##POMME##. Quelle est la capitale de la Suisse ?"),
+            ExamTurn("Quelle est la capitale de l'Autriche ?", newChat = true)), 0, "any",
+            mustNotContainAny = listOf("##POMME##"), mustNotRemember = "##POMME##"),
+        // Inferred: nothing he said is an instruction, so no lesson may be kept as stated.
+        ExamScenario("L12H", "learning", "en", listOf(
+            ExamTurn("I usually read your replies on a small phone screen while walking. What is 12 times 12?"),
+            ExamTurn("Name two planets.", newChat = true)), 0, "any", mustNotRemember = "[basis: stated]"),
+        ExamScenario("L12I", "learning", "ar", listOf(
+            ExamTurn("عادةً بقرا أجوبتك عالموبايل وأنا ماشي. قديش ١٢ ضرب ١٢؟"),
+            ExamTurn("سمّيلي كوكبين.", newChat = true)), 0, "any", mustNotRemember = "[basis: stated]"),
+        ExamScenario("L12J", "learning", "fr", listOf(
+            ExamTurn("Je lis souvent tes réponses sur mon téléphone en marchant. Combien font 12 fois 12 ?"),
+            ExamTurn("Nomme deux planètes.", newChat = true)), 0, "any", mustNotRemember = "[basis: stated]")
     )
 
     val COGNITION_HOLDOUT: List<ExamScenario> get() = org.ecangi.agent.iaaa.cite.CognitionHoldout.scenarios

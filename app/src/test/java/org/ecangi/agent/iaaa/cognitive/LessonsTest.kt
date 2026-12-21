@@ -13,12 +13,16 @@ import org.junit.Test
 import java.nio.file.Files
 
 class LessonsTest {
+    /** A rule he stated for good (scope and basis are required, Dec 21 2026). */
+    private fun standing(lesson: String) =
+        JSONObject().put("lesson", lesson).put("scope", "standing").put("basis", "stated")
+
     private fun memory() = SovereignMemory(MemoryStore(Files.createTempDirectory("mem").resolve("m.json").toFile()))
 
     /** Runs the tool inside a turn whose owner message is [said], as ChatTurn does. */
     private suspend fun learn(m: SovereignMemory, lesson: String, said: String, replaces: String? = null) =
         JSONObject(withContext(PhoneIntents.Owner(said)) {
-            Lessons.Tool(m).execute(JSONObject().put("lesson", lesson).also { o -> replaces?.let { o.put("replaces", it) } })
+            Lessons.Tool(m).execute(standing(lesson).also { o -> replaces?.let { o.put("replaces", it) } })
         })
 
     @Test fun aCorrectionIsKeptAndComesBackAsARuleInEveryConversation() = runBlocking {
@@ -37,9 +41,9 @@ class LessonsTest {
         assertFalse(Lessons.key("Use short answers") == Lessons.key("Use tables for comparisons"))
         val m = memory()
         val temp = withContext(org.ecangi.agent.cleanv2.TemporaryChat + PhoneIntents.Owner("كن مختصراً")) {
-            Lessons.Tool(m).execute(JSONObject().put("lesson", "Be brief always")) }
+            Lessons.Tool(m).execute(standing("Be brief always")) }
         assertEquals("error", JSONObject(temp).getString("status"))
-        val noOwner = Lessons.Tool(m).execute(JSONObject().put("lesson", "Be brief always"))
+        val noOwner = Lessons.Tool(m).execute(standing("Be brief always"))
         assertEquals("error", JSONObject(noOwner).getString("status"))
         assertTrue(m.recallAll().isEmpty())
         assertEquals("", Lessons.note(emptyList()))
@@ -91,7 +95,7 @@ class LessonsTest {
     @Test fun lessonKeepsTheOwnersRealMessageNotModelWords() = runBlocking {   // GPT L4-F07
         val m = memory()
         val out = withContext(PhoneIntents.Owner("لا تذكر التقويم إطلاقاً")) {
-            Lessons.Tool(m).execute(JSONObject().put("lesson", "Never mention the calendar").put("owner_words", "invented by the model")) }
+            Lessons.Tool(m).execute(standing("Never mention the calendar").put("owner_words", "invented by the model")) }
         assertEquals("saved", JSONObject(out).getString("status"))
         val e = m.recallAll().single()
         assertTrue(e.value, e.value.contains("[owner: لا تذكر التقويم إطلاقاً]"))
