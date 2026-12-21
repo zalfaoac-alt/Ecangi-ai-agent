@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.overnight.OvernightStoreTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-21T10:09:00" hostname="runnervmdxvd2" time="0.009">
+  <properties/>
+  <testcase name="removingReportsWhetherTheTaskWasWaiting" classname="org.ecangi.agent.iaaa.overnight.OvernightStoreTest" time="0.001"/>
+  <testcase name="thePlanHoldsIdsAndCodesOnly" classname="org.ecangi.agent.iaaa.overnight.OvernightStoreTest" time="0.002"/>
+  <testcase name="aQueuedTaskIsKeptOnceInOrderAndSurvivesARestart" classname="org.ecangi.agent.iaaa.overnight.OvernightStoreTest" time="0.001"/>
+  <testcase name="aDamagedPlanIsSetAsideNotOverwrittenOrTrusted" classname="org.ecangi.agent.iaaa.overnight.OvernightStoreTest" time="0.001"/>
+  <testcase name="aNightIsCountedClosedAndKeptForTheBrief" classname="org.ecangi.agent.iaaa.overnight.OvernightStoreTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

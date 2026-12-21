@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-21T10:09:00" hostname="runnervmdxvd2" time="0.005">
+  <properties/>
+  <testcase name="unfinishedWorkResumesAtTheNextNightNotAtOnce" classname="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" time="0.001"/>
+  <testcase name="atAPeakHourItRunsAnywayWhenNoOffPeakTimeIsLeftTonight" classname="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" time="0.001"/>
+  <testcase name="anOpenNightEndsAtItsClosingHour" classname="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" time="0.001"/>
+  <testcase name="theWindowFollowsTheZoneTheNightIsIn" classname="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" time="0.0"/>
+  <testcase name="atAPeakHourItWaitsForTheNextOffPeakHourWhenTimeRemains" classname="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" time="0.001"/>
+  <testcase name="theBudgetIsCheckedWhenTheNightComesNotBefore" classname="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" time="0.0"/>
+  <testcase name="beforeTheNightItWaitsForMidnightInThePhonesZone" classname="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" time="0.0"/>
+  <testcase name="insideTheNightAtAnOffPeakHourItRuns" classname="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" time="0.0"/>
+  <testcase name="stopAndSwitchingOffEndTheNightEvenBeforeItStarts" classname="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" time="0.001"/>
+  <testcase name="aNightNeverRunsMoreThanTheStepLimit" classname="org.ecangi.agent.iaaa.overnight.OvernightPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
