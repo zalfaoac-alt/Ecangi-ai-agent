@@ -1,0 +1,67 @@
+name: Phase 12 diagnostic - base vs candidate on the two failing UI tests
+on:
+  push:
+    branches: ["diagnostics/phase12-android-compare"]
+permissions:
+  contents: read
+jobs:
+  compare:
+    name: ${{ matrix.label }} API ${{ matrix.api }}
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
+        label: [base, candidate]
+        include:
+          - label: base
+            ref: e6c9214c
+          - label: candidate
+            ref: 56a790d33f0105563bd00ad6529aed5d7665e029
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    steps:
+      - run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL; sudo docker image prune --all --force || true
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Use the tested source tree
+        run: |
+          git checkout --detach ${{ matrix.ref }}
+          git rev-parse HEAD | tee tested-sha.txt
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: CI only - Google's Maven Central mirror (as the official workflow)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Emulator, same setup as the official workflow, the two tests 8 times
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: |
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+            for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" || true; done
+            bash .github/scripts/reset-emulator-launcher.sh || true
+            mkdir -p out; for i in 1 2 3 4 5 6 7 8; do adb logcat -c || true; gradle --no-daemon :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.SilentTurnAcceptanceTest#interruptedPersistedTurnMustOfferRetryAfterRecreation,org.ecangi.agent.e2e.LiveWorkspaceAcceptanceTest#realSavedBytesAppearAsVerifiedOnlyAfterExplicitApproval" || true; mkdir -p out/$i; cp app/build/outputs/androidTest-results/connected/*/*.xml out/$i/ 2>/dev/null || cp -r app/build/outputs/androidTest-results/connected/. out/$i/ || true; adb logcat -d -v threadtime -s TestRunner FrameTracker InputMethodManager > out/$i/logcat.txt || true; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compare-${{ matrix.label }}-api${{ matrix.api }}
+          path: |
+            out/
+            tested-sha.txt
