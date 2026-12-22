@@ -75,7 +75,7 @@ object VoiceText {
     fun forSpeech(markdown: String): String = MarkdownLite.plain(markdown)
         .replace(Regex("\\[\\d{1,2}]"), "")
         .replace(Regex("https?://\\S+"), "")
-        .replace(Regex("[*_`#>|]"), " ")
+        .replace(Regex("[*_`#>|—]"), " ")
         .replace(Regex("[ \\t]{2,}"), " ")
         .replace(Regex("\\n{3,}"), "\n\n")
         .trim()

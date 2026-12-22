@@ -37,8 +37,8 @@ import org.ecangi.agent.iaaa.cite.SourceGroups
 
 // pure:start
 /** One styled range of a laid-out line. Kept free of Compose types so it is unit-tested on the JVM. */
-internal enum class RunKind { BOLD, ITALIC, CODE, CITE, UNVERIFIED, DERIVED }
-internal data class InlineRun(val start: Int, val end: Int, val kind: RunKind, val n: Int = 0)
+internal enum class RunKind { BOLD, ITALIC, CODE, CITE, UNVERIFIED, DERIVED, STRIKE, UNDERLINE, LINK, MATH }
+internal data class InlineRun(val start: Int, val end: Int, val kind: RunKind, val n: Int = 0, val url: String = "")
 internal data class LaidText(val text: String, val runs: List<InlineRun>)
 
 /** Flattens MarkdownLite inlines into display text plus style runs; flags become visible labels. */
@@ -54,6 +54,8 @@ internal fun layoutInlines(inlines: List<MarkdownLite.Inline>, unverifiedLabel: 
                 is MarkdownLite.Italic -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.ITALIC) }
                 is MarkdownLite.Code -> { sb.append(node.text); runs += InlineRun(start, sb.length, RunKind.CODE) }
                 is MarkdownLite.Cite -> { sb.append("[${node.n}]"); runs += InlineRun(start, sb.length, RunKind.CITE, node.n) }
+                is MarkdownLite.Strike, is MarkdownLite.Underline, is MarkdownLite.Link,
+                is MarkdownLite.Math, is MarkdownLite.Check -> RichExtras.extra(node, sb, runs) { walk(it) }
                 is MarkdownLite.Flag -> {
                     if (sb.isNotEmpty() && !sb.last().isWhitespace()) sb.append(' ')
                     val s = sb.length
@@ -106,6 +108,7 @@ private data class InlineColors(val cite: Color, val error: Color, val muted: Co
 private fun annotated(laid: LaidText, colors: InlineColors, clickable: Set<Int>, onCite: (Int) -> Unit): AnnotatedString =
     buildAnnotatedString {
         append(laid.text)
+        RichExtras.autolink(this, laid, colors.cite)
         laid.runs.forEach { r ->
             when (r.kind) {
                 RunKind.BOLD -> addStyle(SpanStyle(fontWeight = FontWeight.Bold), r.start, r.end)
@@ -118,6 +121,7 @@ private fun annotated(laid: LaidText, colors: InlineColors, clickable: Set<Int>,
                     if (active) addLink(LinkAnnotation.Clickable(tag = "cite:${r.n}", styles = null,
                         linkInteractionListener = LinkInteractionListener { onCite(r.n) }), r.start, r.end)
                 }
+                RunKind.STRIKE, RunKind.UNDERLINE, RunKind.MATH, RunKind.LINK -> RichExtras.style(this, r, colors.cite)
                 RunKind.UNVERIFIED -> addStyle(SpanStyle(color = colors.error, fontSize = 0.8.em), r.start, r.end)
                 RunKind.DERIVED -> addStyle(SpanStyle(color = colors.muted, fontSize = 0.8.em), r.start, r.end)
             }
@@ -146,28 +150,16 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
                         MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
                         .copy(fontWeight = FontWeight.Bold, color = scheme.onSurface, textDirection = dir(t))) }
                     is MarkdownLite.Paragraph -> text(block.inlines).let { t -> Text(t, style = body.copy(textDirection = dir(t))) }
-                    is MarkdownLite.BulletList -> block.items.forEach { item ->
-                        text(item).let { t -> ListRow("•", t, body.copy(textDirection = dir(t))) } }
-                    is MarkdownLite.OrderedList -> block.items.forEachIndexed { k, item ->
-                        text(item).let { t -> ListRow("${block.start + k}.", t, body.copy(textDirection = dir(t))) } }
+                    is MarkdownLite.BulletList, is MarkdownLite.OrderedList ->
+                        RichExtras.listRows(block, text, body, dir)
+                    is MarkdownLite.Quote -> RichExtras.quote(text(block.inlines), body, scheme.primary, dir)
                     is MarkdownLite.Table -> TableView(block, text, rtl)
-                    is MarkdownLite.CodeBlock -> Surface(color = scheme.surfaceVariant, shape = RoundedCornerShape(6.dp)) {
-                        Text(block.text, Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
-                    }
+                    is MarkdownLite.CodeBlock -> codeBlockView(block.text, block.lang)
                     MarkdownLite.Rule -> HorizontalDivider()
                 }
             }
         }
     }
-    }
-}
-
-@Composable
-private fun ListRow(bullet: String, content: AnnotatedString, style: TextStyle) {
-    Row(Modifier.padding(start = 4.dp)) {
-        Text(bullet, style = style, modifier = Modifier.width(24.dp))
-        Text(content, style = style)
     }
 }
 
