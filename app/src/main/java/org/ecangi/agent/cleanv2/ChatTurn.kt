@@ -150,7 +150,7 @@ object ChatTurn {
         org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, answer.text, answer.toolResults)   // C5.4: verdicts reach reply()
         SelfObservation.observe(improvementLog, question, answer, observedResearchShare(answer, question, prompt.startsWith("User question: ")), prompt)
         ProviderFailure.unavailableOrNull(answer, prompt)?.let { throw it }
-        return answer
+        return if (temporary) answer else org.ecangi.agent.iaaa.learning.ExperienceObserver.observed(context, answer)
     }
     internal fun savedProvenance(question: String, previous: List<ChatMessage>): AgentAnswer? =
         ReplyFollowUp.provenanceAnswer(question, previous.lastOrNull { it.role == "assistant" }?.verification)

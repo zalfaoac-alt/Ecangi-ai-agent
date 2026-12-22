@@ -1,0 +1,94 @@
+package org.ecangi.agent.e2e
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.cleanv2.components.learningScreen
+import org.ecangi.agent.iaaa.AgentAnswer
+import org.ecangi.agent.iaaa.MemoryProvider
+import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.cognitive.Lessons
+import org.ecangi.agent.iaaa.deepmemory.MemoryCrypto
+import org.ecangi.agent.iaaa.learning.ExperienceObserver
+import org.ecangi.agent.iaaa.learning.ExperienceStore
+import org.ecangi.agent.iaaa.learning.LearningModule
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.time.LocalDateTime
+
+/** Advanced Learning on Android: real encrypted store, real memory, the real screen and his taps. */
+@RunWith(AndroidJUnit4::class)
+class LearningAcceptanceTest : InstrumentationBase() {
+    @get:Rule(order = 2) val compose = createComposeRule()
+    private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+    private val file get() = File(app.filesDir, ExperienceStore.FILE_NAME)
+    private val memory get() = MemoryProvider.getOrInit { File(app.filesDir, "sovereign_memory.json") }
+    private val now = LocalDateTime.now()
+    private val refusal = AgentAnswer("", listOf(ToolExecutionRecord("1", "dial", false, "DENIED_BY_OWNER")), 1)
+
+    private fun clean() {
+        listOf("", ".prev", ".tmp").forEach { File(file.path + it).delete() }
+        runBlocking {
+            memory.recallAll().filter { it.key.startsWith(Lessons.PREFIX) }.forEach { memory.forgetKey(it.key) }
+        }
+    }
+    @Before fun start() {
+        clean()
+        ScreenPolicy.resume(byOwner = true)
+        assertTrue(ModuleRegistry.forApp(app).setEnabled(LearningModule.ID, true))
+    }
+    @After fun end() { ScreenPolicy.resume(byOwner = true); clean() }
+
+    private fun declines() = ExperienceObserver.store(app).load().days.values.sumOf { it.tools["dial"]?.declined ?: 0 }
+
+    @Test fun nothingIsCountedWhileSwitchedOffOrStopped() {
+        ExperienceObserver.observed(app, refusal, now)
+        assertEquals(1, declines())
+        assertTrue("sealed with the phone's key", MemoryCrypto.isSealed(file.readBytes()))
+        assertTrue(ModuleRegistry.forApp(app).setEnabled(LearningModule.ID, false))
+        ExperienceObserver.observed(app, refusal, now)
+        assertTrue(ModuleRegistry.forApp(app).setEnabled(LearningModule.ID, true))
+        ScreenPolicy.stopAll(byOwner = true)
+        ExperienceObserver.observed(app, refusal, now)
+        ScreenPolicy.resume(byOwner = true)
+        assertEquals(1, declines())
+    }
+
+    @Test fun hisTapTurnsARepeatedRefusalIntoARuleAndHisTapDropsIt() {
+        repeat(2) { ExperienceObserver.observed(app, refusal, now) }
+        repeat(2) { ExperienceObserver.observed(app, refusal, now.minusDays(1)) }
+        fun note() = runBlocking { Lessons.note(memory.recallAll()) }
+        assertEquals("", note())
+        compose.setContent { MaterialTheme { learningScreen {} } }
+        compose.waitUntil(WAIT) {
+            compose.onAllNodes(hasTestTag("learning-declined:dial")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("learning-declined:dial").performScrollTo().assertIsDisplayed()
+        assertEquals("showing it changes nothing", "", note())
+        compose.onNodeWithTag("approve-declined:dial").performScrollTo().performClick()
+        compose.waitUntil(WAIT) { note().contains("He often declines dial") }
+        val key = runBlocking { memory.recallAll().single { it.key.startsWith(Lessons.PREFIX) }.key }
+        compose.waitUntil(WAIT) { compose.onAllNodes(hasTestTag("drop-$key")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("drop-$key").performScrollTo().performClick()
+        compose.waitUntil(WAIT) { note().isEmpty() }
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodes(hasTestTag("learning-declined:dial")).fetchSemanticsNodes().isEmpty())
+    }
+
+    private companion object { const val WAIT = 20_000L }
+}

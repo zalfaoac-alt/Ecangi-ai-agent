@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
@@ -30,6 +31,8 @@ internal fun moduleDescription(id: String, original: String, arabic: Boolean): S
     "photos" -> "يعثر على الصور وينظّمها ويعدّلها ويزيل النسخ المكرّرة. يطلب موافقتك قبل التغيير ولا يحذف الصور نهائياً."
     "long_tasks" -> "يخطّط للمهام الطويلة وينفّذها خطوة بخطوة في الخلفية، ثم يتحقّق من الخطوات ويعرض النتيجة."
     "radar" -> "يرصد الفرص من المصادر المأذون بها ويعرضها للمراجعة من دون إرسال أو تقديم تلقائي."
+    "learning" -> "يعدّ على هاتفك فقط ما نجح وما فشل وما رفضته، ويقترح عليك قواعد. " +
+        "لا تُطبَّق قاعدة إلا بموافقتك، ولا تغيّر أي صلاحية."
     "composio" -> "يعثر على أدوات التطبيقات ويجهّز لك رابط الربط بها."
     else -> original
 }
@@ -66,6 +69,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     var confirmId by remember { mutableStateOf<String?>(null) }
     var showAudit by remember { mutableStateOf(false) }
     var showRadar by remember { mutableStateOf(false) }
+    var showLearning by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     val pending = rows.firstOrNull { it.id == confirmId }
     val context = LocalContext.current
@@ -91,6 +95,10 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     }
     if (showRadar && rows.any { it.id == "radar" && it.enabled }) {
         org.ecangi.agent.iaaa.radar.radarScreen { showRadar = false }
+        return
+    }
+    if (showLearning && rows.any { it.id == "learning" && it.enabled }) {
+        learningScreen { showLearning = false }
         return
     }
     AlertDialog(
@@ -129,6 +137,9 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                                         style = MaterialTheme.typography.bodySmall)
                                 if (row.id == "radar" && row.enabled) TextButton(onClick = { showRadar = true }) {
                                     Text(if (arabic) "فتح الرادار" else "Ouvrir le radar")
+                                }
+                                if (row.id == "learning" && row.enabled) TextButton(onClick = { showLearning = true }) {
+                                    Text(LearningText.of(LocalConfiguration.current).open)
                                 }
                                 if (row.id == org.ecangi.agent.iaaa.photos.PhotosModule.ID && row.enabled &&
                                     android.os.Build.VERSION.SDK_INT >= 34 &&
