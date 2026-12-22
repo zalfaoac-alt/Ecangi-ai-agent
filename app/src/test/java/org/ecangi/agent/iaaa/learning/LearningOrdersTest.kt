@@ -67,7 +67,9 @@ class LearningOrdersTest {
             assertEquals("", note())
             days("x", Outcome.FAILED, 4, today.plusDays(1), 3)
             today = today.plusDays(4)
-            assertEquals(listOf("weak:x"), review().view().suggestions.map { it.id })
+            // Eleven nights in a row also show a working habit; only the withdrawn rule matters here.
+            val back = review().view().suggestions.filter { it.kind == SuggestionKind.WEAK_ROUTE }
+            assertEquals(listOf("weak:x"), back.map { it.id })
         }
     }
 
