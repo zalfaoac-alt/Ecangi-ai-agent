@@ -33,6 +33,16 @@ class ModuleRegistry(
     /** True while the last attempt to write the module state to disk failed (the in-memory state is still enforced). */
     @Volatile var durable: Boolean = true
         private set
+    private val stopGeneration = java.util.concurrent.atomic.AtomicLong()
+    internal data class OperationGeneration(val module: Long, val stop: Long)
+
+    @Synchronized internal fun operationGeneration(id: String): OperationGeneration? =
+        generationIfEnabled(id)?.let { OperationGeneration(it, stopGeneration.get()) }
+
+    internal fun sameStopGeneration(generation: OperationGeneration): Boolean = stopGeneration.get() == generation.stop
+
+    internal fun invalidateForStop() { stopGeneration.incrementAndGet() }
+
     private val state = MutableStateFlow<List<Row>>(emptyList())
     val rows: StateFlow<List<Row>> = state
 
@@ -63,6 +73,7 @@ class ModuleRegistry(
     /** The owner's Stop ends MCP work for good: old operations cannot resume after a quick resume. */
     fun followOwnerStop(): (Boolean) -> Unit = { stop: Boolean ->
         if (stop) {
+            invalidateForStop()
             invalidate(org.ecangi.agent.iaaa.mcp.McpModule.ID)
             org.ecangi.agent.iaaa.mcp.McpTransport.cancelAll()
         }
@@ -258,6 +269,12 @@ class ModuleRegistry(
                 it.register(org.ecangi.agent.iaaa.council.CouncilModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.council.CouncilModule.ID)
                 it.enableByDefault(org.ecangi.agent.iaaa.mcp.McpModule.ID)
+                it.register(org.ecangi.agent.iaaa.creative.InsightModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.creative.InsightModule.ID)
+                it.register(org.ecangi.agent.iaaa.radar.RadarModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.radar.RadarModule.ID)
+                it.register(org.ecangi.agent.iaaa.overnight.OvernightModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.overnight.OvernightModule.ID)
             }.also { it.enableByDefault(org.ecangi.agent.iaaa.composio.ComposioModule.ID) }
         }
     }

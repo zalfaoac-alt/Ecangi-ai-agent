@@ -31,9 +31,22 @@ object ModelProviderFactory {
                 org.ecangi.agent.iaaa.spend.SpendMeter.usd(s.month), org.ecangi.agent.iaaa.spend.SpendMeter.usd(s.budget ?: 0)) })
     }
 
+    /** One centrally named primary, without the chat fallback. Changing primary providers changes this identity;
+     * feature-specific consent must be checked against it before any content leaves the device. */
+    internal const val PRIMARY_PROVIDER_ID = "deepseek"
+    internal fun primary(context: Context, wireGuard: okhttp3.Interceptor? = null,
+                         responseGuard: okhttp3.Interceptor? = null): LLMProvider {
+        val metered = client(context)
+        val selected = if (wireGuard == null && responseGuard == null) metered else metered.newBuilder().apply {
+            wireGuard?.let { addNetworkInterceptor(it) }
+            responseGuard?.let { addInterceptor(it) }
+        }.build()
+        return DeepSeekNativeProvider({ GroqKeyStore(context, "deepseek").read() }, client = selected)
+    }
+
     fun create(context: Context): LLMProvider = modelOverride?.invoke(context)
         ?: GeminiFallbackProvider(
-            DeepSeekNativeProvider({ GroqKeyStore(context, "deepseek").read() }, client = client(context)),
+            primary(context),
             gemini = { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ GroqKeyStore(context, "gemini").read() }).generate(body) },
             geminiReady = { runCatching { GroqKeyStore(context, "gemini").read().isNotBlank() }.getOrDefault(false) })
 

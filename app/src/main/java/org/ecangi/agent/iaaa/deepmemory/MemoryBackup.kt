@@ -1,5 +1,4 @@
 package org.ecangi.agent.iaaa.deepmemory
-
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -14,7 +13,6 @@ import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-
 /**
  * The owner's own copy of everything Eagle remembers: conversations, facts (with their history) and summaries.
  * Written into alternating encrypted backup files in the folder he chooses (AES-256-GCM, key from his backup
@@ -33,7 +31,6 @@ object MemoryBackup {
     private const val KEY = "backup_key"
     private val storageLock = Mutex()
     private val restoreAccess = MemoryRestoreAccess()
-
     private fun explicitMemory(context: Context) = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
 
     /** Sets (or changes) the backup passphrase: the derived key is kept on the phone sealed by Android Keystore. */
@@ -148,7 +145,7 @@ object MemoryBackup {
         // Never write a backup from memory that could not be read: it would replace the one good copy.
         if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return null
         val explicit = explicitMemory(context).snapshotForBackup()
-        return build(facts.toJson(), summaries, sessions)
+        return build(facts.backupJson() ?: return null, summaries, sessions)
             .put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit))
             .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
                 .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } })
@@ -192,6 +189,8 @@ object MemoryBackup {
 
     /** Checkpoint each stage and read all records back under the restore lock. */
     private suspend fun applyInput(context: Context, bytes: ByteArray, input: MemoryRestoreInput, decides: Boolean): String {
+        val hasPromises = !input.extras?.promises.isNullOrEmpty()
+        require(!hasPromises || MemoryCrypto.isBackup(bytes)) { "Promises require an encrypted Eagle backup" }
         val count = 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1)
         // C2-AUD-02: only a checkpoint written by an earlier version (no "B" mark) may be verified without a baseline.
         val probe = restoreJournal(context, count, baselined = true)
@@ -220,7 +219,8 @@ object MemoryBackup {
                     extrasStores.takeIf { input.extras != null })
                 // C2-AUD-02: what was here before, as digests (sealed), so the result is checked for content, not presence.
                 val baselineFile = File(context.filesDir, "memory-restore-baseline.enc")
-                if (!journal.pending()) MemoryRestoreVerification.Baseline.write(baselineFile, MemoryRestoreVerification.Baseline.capture(actual()))
+                if (!journal.pending()) MemoryRestoreVerification.Baseline.write(baselineFile,
+                    MemoryRestoreVerification.Baseline.capture(actual(), hasPromises, input.extras))
                 else if (at == stageCount) journal.rewind(bytes)   // applied but not verified: apply again, then verify
                 SecureJson.restoreHeld = true
                 var step = "checkpoint"

@@ -42,6 +42,8 @@ object ActionGate {
         "mcp_servers" to Category.OWNER_CONNECTOR, "mcp_tools" to Category.OWNER_CONNECTOR, "mcp_read" to Category.OWNER_CONNECTOR,
         "council_ask" to Category.OWNER_CONNECTOR, "mcp_act" to Category.OWNER_CONNECTOR, "mcp_discover" to Category.OWNER_CONNECTOR, "mcp_add_server" to Category.OWNER_CONNECTOR,
         "gmail_list" to Category.OWNER_CONNECTOR, "gmail_open" to Category.OWNER_CONNECTOR, "gmail_thread" to Category.OWNER_CONNECTOR,
+        // Insight Engine: the analysis only reads public pages; recording the owner's verdict needs his own words.
+        "creative_insight" to Category.READ, "insight_feedback" to Category.DEVICE_REVERSIBLE,
         "youtube_video" to Category.READ, "list_schedules" to Category.READ,
         "read_calendar" to Category.PRIVATE_READ, "find_contact" to Category.PRIVATE_READ, "read_notifications" to Category.PRIVATE_READ,
         "set_alarm" to Category.DEVICE_REVERSIBLE, "set_timer" to Category.DEVICE_REVERSIBLE, "navigate" to Category.DEVICE_REVERSIBLE,
@@ -60,7 +62,10 @@ object ActionGate {
         "photos_find" to Category.PRIVATE_READ, "photos_albums" to Category.PRIVATE_READ, "photos_duplicates" to Category.PRIVATE_READ,
         "photos_move" to Category.DEVICE_REVERSIBLE, "photos_copy" to Category.DEVICE_REVERSIBLE, "photos_edit" to Category.DEVICE_REVERSIBLE,
         "photos_trash" to Category.DEVICE_REVERSIBLE, "photos_restore" to Category.DEVICE_REVERSIBLE, "photos_describe" to Category.EXTERNAL_COMM,
-        "photos_share" to Category.EXTERNAL_COMM
+        "photos_share" to Category.EXTERNAL_COMM,
+        // Overnight work: queueing research for the night changes nothing on the phone; it runs read-only later.
+        "overnight_add" to Category.DEVICE_REVERSIBLE, "overnight_cancel" to Category.DEVICE_REVERSIBLE,
+        "overnight_status" to Category.PRIVATE_READ
     )
 
     /** An unknown (future) tool has no category and is refused until it is classified here. */

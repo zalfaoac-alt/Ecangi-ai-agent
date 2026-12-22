@@ -175,7 +175,7 @@ class OwnerProtocolTest {
             "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "open_app",
             "photos_move", "photos_copy", "photos_trash", "photos_restore", "photos_edit", "photos_share",
             "project_update", "remind_at", "schedule_daily", "cancel_schedule", "create_document", "task_start", "goal_plan",
-            "save_to_file", "remember", "forget")
+            "save_to_file", "remember", "forget", "insight_feedback")
         for (t in tools) assertTrue(t, ApprovalPolicy.tierOf(t) != null)
         val acting = setOf(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.Category.EXTERNAL_COMM, ActionGate.Category.DEVICE_CONTROL)
         for (t in tools) if (ActionGate.categoryOf(t) in acting) assertTrue(t, ApprovalPolicy.tierOf(t) != null)

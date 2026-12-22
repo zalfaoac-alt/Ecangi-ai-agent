@@ -37,6 +37,7 @@ internal class ComposioClient(
         .callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
     private val api = "https://backend.composio.dev/api/v3.1".toHttpUrl()
     private val base = api.newBuilder().addPathSegment("tool_router").addPathSegment("session").build()
+    internal val dispatchFence = ComposioDispatchFence()
     @Synchronized fun createSession(userId: String = "owner"): String {
         if (userId != "owner") throw ComposioFailure(ComposioError.PROVIDER)
         val result = call(null, null, JSONObject().put("user_id", userId)
@@ -255,7 +256,10 @@ internal class ComposioClient(
             })
         }
         return try {
-            http.newCall(builder.build()).execute().use { response ->
+            val call = http.newCall(builder.build())
+            dispatchFence.check()
+            call.execute().use { response ->
+                dispatchFence.check()
                 if (!response.isSuccessful) {
                     val code = when (response.code) {
                         401 -> ComposioError.AUTH

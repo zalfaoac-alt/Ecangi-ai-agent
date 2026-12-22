@@ -99,6 +99,29 @@ class MemoryTransferDeviceTest {
                 store.approveTransferred(setOf(held.id))
                 assertNotNull(ScheduledWorker.nextRun(requireNotNull(store.get(held.id)), java.time.LocalDateTime.now()))
             }
+            "sigkill-write" -> {
+                // On a dedicated emulator only. The host kills this process after the uncommitted writes.
+                val directory = File(context.cacheDir, "transfer-sigkill-db").also { it.mkdirs() }
+                val db = org.ecangi.agent.iaaa.deepmemory.FactDatabase.openPort(directory, key)
+                db.exec("INSERT OR REPLACE INTO meta(k, v) VALUES('before', 'kept')", emptyArray())
+                db.transaction {
+                    db.exec("INSERT OR REPLACE INTO meta(k, v) VALUES('during', 'uncommitted')", emptyArray())
+                    assertEquals("uncommitted", db.query("SELECT v FROM meta WHERE k = 'during'", emptyArray()).single()[0])
+                    java.io.FileOutputStream(File(context.cacheDir, "transfer-sigkill.ready")).use {
+                        it.write(android.os.Process.myPid().toString().toByteArray()); it.fd.sync()
+                    }
+                    // Real SIGKILL arrives from the host; returning from this block is always a failure.
+                    java.util.concurrent.CountDownLatch(1).await()
+                    fail("host did not kill the process during the transaction")
+                }
+            }
+            "sigkill-verify" -> {
+                val directory = File(context.cacheDir, "transfer-sigkill-db")
+                val db = org.ecangi.agent.iaaa.deepmemory.FactDatabase.openPort(directory, key)
+                assertEquals("ok", db.query("PRAGMA integrity_check", emptyArray()).single()[0])
+                assertEquals("kept", db.query("SELECT v FROM meta WHERE k = 'before'", emptyArray()).single()[0])
+                assertTrue(db.query("SELECT v FROM meta WHERE k = 'during'", emptyArray()).isEmpty())
+            }
             else -> fail("Unknown transfer phase")
         }
     }

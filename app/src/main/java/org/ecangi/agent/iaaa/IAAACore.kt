@@ -113,8 +113,7 @@ class NativeToolOrchestrator(
                 if (text.isEmpty()) return ProviderFailure.empty(prompt, round, observations)
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
                     // Owner protocol: no word list decides routing. Only structural contradictions between the reply
-                    // and
-                    // this turn's records are corrected, each once (TurnCorrections).
+                    // and this turn's records are corrected, each once (TurnCorrections).
                     val correction = if (round < maxRounds) TurnCorrections.next(text, question, observations,
                         activeTools().keys, correctionsSent) else null
                     if (correction != null) { TraceRuntime.correction()
@@ -202,20 +201,18 @@ class NativeToolOrchestrator(
                 observations.add(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output,
                     record.actionVerdict?.status)
                 policy.observe(call.name, record)
-                GmailIntentExecution.finishInsight(proposal, record,
-                    org.ecangi.agent.iaaa.composio.GmailEnding(observations, provider, question, round, envelopeMode),
-                    deviceTime.zone)?.let { return it }
-                org.ecangi.agent.iaaa.composio.GmailReadSummary.finish(record, observations, provider, question,
-                    deviceTime.zone, round, envelopeMode)?.let { return it }
-                GmailIntentExecution.finishAfter(proposal, record,
-                    org.ecangi.agent.iaaa.composio.GmailEnding(observations, provider, question, round,
-                        envelopeMode))?.let { return it }
+                val gmailEnding = org.ecangi.agent.iaaa.composio.GmailEnding(
+                    observations, provider, question, round, envelopeMode)
+                GmailIntentExecution.finishInsight(proposal, record, gmailEnding, deviceTime.zone)?.let { return it }
+                org.ecangi.agent.iaaa.composio.GmailReadSummary.finish(record, gmailEnding, deviceTime.zone)?.let { return it }
+                GmailIntentExecution.finishAfter(proposal, record, gmailEnding)?.let { return it }
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
                 if (requireTool == null && envelopeMode && scope != EvidenceScope.SUPPLIED)
                     org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(),
                         question,
-                        maxTotalToolCalls - totalToolCalls) { request ->
+                        maxTotalToolCalls - totalToolCalls,
+                        org.ecangi.agent.iaaa.cognitive.Lessons.inSystem(systemMessages)) { request ->
                         executeOne(request, policy).also {
                             if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(it.name, it.output,
                                 boundAuditId)

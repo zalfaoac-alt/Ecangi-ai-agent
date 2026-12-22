@@ -42,7 +42,9 @@ class DeviceRestartContractsTest {
         var ready = false
         try {
             val receipt = withContext(PhoneIntents.Owner(owner)) {
-                JSONObject(Lessons.Tool(m).execute(JSONObject().put("lesson", rule)))
+                // Phase 12: scope and basis are required; this is a rule the owner stated for good.
+                JSONObject(Lessons.Tool(m).execute(JSONObject().put("lesson", rule).put("scope", "standing")
+                    .put("basis", "stated")))
             }
             assertEquals("saved", receipt.getString("status"))
             val id = receipt.getString("id")

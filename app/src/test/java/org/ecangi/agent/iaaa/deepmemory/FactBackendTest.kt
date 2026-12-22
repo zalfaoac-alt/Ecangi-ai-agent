@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,5 +26,40 @@ class FactBackendTest {
         backend.byId("x")
         backend.withNorm("y")
         assertEquals(listOf(FactIndex.ID, FactIndex.NORM), asked)
+    }
+
+    private class FixtureTable(private val raw: String, private val scanPrefix: String? = null) : FactTable {
+        var imported = false
+        var writes = 0
+        override fun migrated() = imported
+        override fun bodies(by: FactIndex, value: String) = listOf(raw)
+        override fun forEachBody(each: (String) -> Unit) {
+            scanPrefix?.let(each)
+            each(raw)
+        }
+        override fun search(match: String, limit: Int) = listOf(raw)
+        override fun count() = 1L
+        override fun write(upserts: List<FactRow>, removed: Collection<String>, markMigrated: Boolean) {
+            writes++
+            imported = imported || markMigrated
+        }
+    }
+    @Test fun aCorruptedAuthoritativeRowIsNeverSilentlyReportedAsAbsent() {
+        val table = FixtureTable("{malformed").also { it.imported = true }
+        val backend = RowFactBackend(table, { error("Migrated store must never fall back") })
+        assertTrue(runCatching { backend.matching(FactIndex.ID,"fixture") }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(backend.damaged != null)
+        assertFalse(backend.healthy())
+        assertTrue(runCatching { backend.write(emptyList(), emptyList()) }.exceptionOrNull() is SecureJson.Damaged)
+        assertEquals(0, table.writes)
+    }
+
+    @Test fun aValidPrefixBeforeACorruptedFactIsNeverBackedUp() {
+        val valid = FactStore.Fact("fixture", "synthetic fact", FactStore.Kind.FACT, 1L, 1L)
+        val partial = FixtureTable("{malformed", FactStore.encode(valid).toString()).also { it.imported = true }
+        val fresh = RowFactBackend(partial, { error("No fallback") })
+        val store = FactStore(java.io.File("unused"), fresh)
+        assertEquals(null, store.backupJson())
+        assertFalse(store.healthy())
     }
 }

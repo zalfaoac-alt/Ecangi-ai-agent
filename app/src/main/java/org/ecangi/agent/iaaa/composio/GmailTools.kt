@@ -17,13 +17,30 @@ internal class GmailTools(private val execution: NativeTool) {
         "{\"query\":\"from:ignace newer_than:7d\",\"max_results\":10}. Eagle shows the list to the owner itself.",
         JSONObject("""{"type":"object","properties":{"query":{"type":"string","description":"Gmail search query; omit for the latest messages"},"max_results":{"type":"integer","minimum":1,"maximum":20}},"required":["max_results"],"additionalProperties":false}""")
     ) { args ->
-        val max = (args.opt("max_results") as? Number)?.toInt()?.takeIf { it in 1..20 } ?: return@tool invalid()
+        val max = (args.opt("max_results") as? Number)?.toInt()
+            ?.takeIf { it in 1..MAX_LIST_RESULTS } ?: return@tool invalid()
         val query = (args.opt("query") as? String)?.trim()
-        if (query != null && (query.length > 300 || query.any { it.isISOControl() })) return@tool invalid()
+        if (query != null && (query.length > MAX_SEARCH_LENGTH || query.any(Char::isISOControl))) {
+            return@tool invalid()
+        }
         if (args.keys().asSequence().any { it !in setOf("query", "max_results") }) return@tool invalid()
         GmailReadSummary.SLUG to JSONObject().put("max_results", max).put("verbose", false).put("include_payload",
             false)
             .apply { if (!query.isNullOrEmpty()) put("query", query) }
+    }
+
+    /** Opaque provider cursors only come from the owner-initiated scan, not the model-facing list schema. */
+    suspend fun promisePage(query: String, size: Int, cursor: String?): String {
+        val scan = kotlin.coroutines.coroutineContext[PromiseGmailRun] ?: invalid()
+        scan.requireActive()
+        if (size !in 1..MAX_LIST_RESULTS || query.length !in 1..MAX_SEARCH_LENGTH || query.any(Char::isISOControl)) {
+            invalid()
+        }
+        if (cursor != null && (PromiseGmailRun.validCursor(cursor) == null || scan.account == null)) invalid()
+        val args = JSONObject().put("max_results", size).put("verbose", false)
+            .put("include_payload", false).put("query", query)
+        if (cursor != null) args.put("page_token", cursor)
+        return execution.execute(JSONObject().put("tool_slug", GmailReadSummary.SLUG).put("arguments", args))
     }
 
     val open: NativeTool = tool(OPEN,
@@ -63,6 +80,8 @@ internal class GmailTools(private val execution: NativeTool) {
     }
 
     companion object {
+        private const val MAX_LIST_RESULTS = 20
+        private const val MAX_SEARCH_LENGTH = 300
         const val LIST = "gmail_list"
         const val OPEN = "gmail_open"
         const val THREAD = "gmail_thread"

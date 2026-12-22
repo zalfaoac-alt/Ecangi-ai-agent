@@ -2,9 +2,12 @@ package org.ecangi.agent.iaaa.schedule
 
 import org.json.JSONObject
 import java.security.MessageDigest
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /** Local read-back is not proof that Android will wake the device or deliver a notification. */
 internal object ScheduleReceipt {
@@ -18,46 +21,58 @@ internal object ScheduleReceipt {
             .put("note", "Local state read back. Android delivery has not been verified.")
     }
 
-    data class ReminderTime(val at: LocalDateTime, val deviceMinute: ZonedDateTime, val inMinutes: Long?)
-    data class RecordedReminder(val time: String, val zone: String)
+    /** Only the native, owner-tapped Promises picker installs this context; no model argument grants it. */
+    class PinnedReminder(
+        val target: ZonedDateTime,
+        private val authorizeCommit: ((() -> JSONObject) -> JSONObject)? = null
+    ) : AbstractCoroutineContextElement(Key) {
+        internal fun commit(block: () -> JSONObject): JSONObject =
+            checkNotNull(authorizeCommit) { "Pinned reminder is missing its owner commit guard" }(block)
 
-    private fun positiveMinutes(value: Any?): Long? = when (value) {
-        is Int -> value.toLong().takeIf { it > 0 }
-        is Long -> value.takeIf { it > 0 }
-        else -> null
+        companion object Key : CoroutineContext.Key<PinnedReminder>
     }
 
-    private fun minuteTime(value: Any?): LocalDateTime? = (value as? String)?.let {
-        runCatching { LocalDateTime.parse(it.trim()) }.getOrNull()?.takeIf { t -> t.second == 0 && t.nano == 0 }
-    }
+    data class ReminderTime(
+        val at: LocalDateTime, val deviceMinute: ZonedDateTime, val inMinutes: Long?, val pinnedInstant: Instant? = null
+    )
+    data class RecordedReminder(val time: String, val zone: String, val pinnedInstant: Instant? = null)
 
     /** Device-clock arithmetic. The existing worker stores local minutes; reject a minute that cannot
      * round-trip to the same instant (a gap or the later occurrence of an overlapping DST minute). */
     fun requestedReminder(args: JSONObject, now: ZonedDateTime, reference: ZonedDateTime = now): ReminderTime? {
         if (args.has("when") == args.has("in_minutes")) return null
-        val duration = if (args.has("in_minutes")) positiveMinutes(args.opt("in_minutes")) ?: return null else null
-        val minute = (if (duration != null) reference.withZoneSameInstant(now.zone) else now).truncatedTo(ChronoUnit.MINUTES)
-        return runCatching {
-            val target = if (duration != null) minute.plusMinutes(duration)
-                else (minuteTime(args.opt("when")) ?: return null).atZone(now.zone)
-            val local = target.toLocalDateTime()
-            if (duration == null && local != minuteTime(args.opt("when"))) return null
-            if (!target.isAfter(now) || local.atZone(now.zone).toInstant() != target.toInstant()) return null
-            target.toInstant().toEpochMilli()
-            ReminderTime(local, minute, duration)
-        }.getOrNull()
+        val duration = positiveMinutes(args.opt("in_minutes"))
+        val absolute = minuteTime(args.opt("when"))
+        return when {
+            duration != null -> reminderFromTarget(now, reference.withZoneSameInstant(now.zone), duration, null)
+            absolute != null -> reminderFromTarget(now, now, null, absolute)
+            else -> null
+        }
+    }
+
+    fun requestedPinned(args: JSONObject, now: ZonedDateTime, pin: PinnedReminder): ReminderTime? {
+        val local = minuteTime(args.opt("when")) ?: return null
+        val target = pin.target
+        val matchesPicker = !args.has("in_minutes") && local == target.toLocalDateTime()
+        val representable = local.atZone(target.zone).toInstant() == target.toInstant()
+        return if (matchesPicker && representable && target.isAfter(now)) {
+            runCatching { ScheduleStore.readPinnedInstant(target.toInstant().toString()) }.getOrNull()?.let {
+                ReminderTime(local, now.withZoneSameInstant(target.zone).truncatedTo(ChronoUnit.MINUTES), null, it)
+            }
+        } else null
     }
 
     /** Persist and read back the exact computed minute before returning the native receipt. */
     fun recordReminder(store: ScheduleStore, requested: ReminderTime, text: String,
                        register: (ScheduleStore.Entry) -> Unit): JSONObject {
-        val entry = store.add(false, requested.at.toString(), text)
+        val entry = store.add(false, requested.at.toString(), text, pinnedInstant = requested.pinnedInstant)
         var registrationFailure: Exception? = null
         val receipt = persisted("remind_at", store, entry) {
             try { register(it) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { registrationFailure = e }
         }.put("device_time", requested.deviceMinute.toString()).apply {
             requested.inMinutes?.let { put("requested_in_minutes", it) }
+            entry.pinnedInstant?.let { put("pinned_instant", it.toString()) }
         }
         registrationFailure?.let { failure ->
             val detail = "ALARM_REGISTRATION_FAILED:" + failure.javaClass.simpleName
@@ -78,56 +93,45 @@ internal object ScheduleReceipt {
         val clean = org.ecangi.agent.iaaa.cite.NumberTokens.normalizeDigits(ownerText)
             .replace(Regex("[\\p{M}ـ]"), "")
         val m = explicitArabic.find(clean) ?: return null
-        if (Regex("(?:^|\\s)(?:بعد|كل)(?:\\s|$)").containsMatchIn(clean.substring(m.range.last + 1))) return null
+        val furtherTiming = Regex("(?:^|\\s)(?:بعد|كل)(?:\\s|$)")
         return when {
+            furtherTiming.containsMatchIn(clean.substring(m.range.last + 1)) -> null
             m.groupValues[2].isNotEmpty() -> m.groupValues[2].toLongOrNull()?.takeIf { it > 0 }
             m.groupValues[1].startsWith("دقيقت") -> 2L
             else -> 1L
         }
     }
 
-    private fun deviceMinute(out: JSONObject): ZonedDateTime? =
-        (out.opt("device_time") as? String)?.let { value ->
-            runCatching { ZonedDateTime.parse(value) }.getOrNull()?.takeIf { it.second == 0 && it.nano == 0 && it.toString() == value }
-        }
-
     /** Local read-back can be reported even when the dispatched arguments are no longer available.
      * This is NOT a verdict that the owner's intended request or Android delivery was verified. */
-    fun recordedReminder(out: JSONObject?): RecordedReminder? {
-        if (out == null || !hasLocalState("remind_at", out) || out.opt("daily") != false || out.opt("days") != "" ||
-            out.has("error") || out.opt("ok") == false) return null
-        val at = minuteTime(out.opt("time")) ?: return null
-        val base = deviceMinute(out) ?: return null
-        val digest = out.opt("instruction_hash") as? String ?: return null
-        if (digest.length != 64 || digest.any { it !in "0123456789abcdef" }) return null
-        val args = if (out.has("requested_in_minutes")) {
-            JSONObject().put("in_minutes", positiveMinutes(out.opt("requested_in_minutes")) ?: return null)
-        } else JSONObject().put("when", at.toString())
-        val requested = requestedReminder(args, base) ?: return null
-        if (requested.at != at || out.opt("time") != at.toString()) return null
-        return RecordedReminder(at.toString(), base.zone.id)
-    }
+    fun recordedReminder(out: JSONObject?): RecordedReminder? =
+        out?.takeIf { hasLocalState("remind_at", it) && isReminderReceipt(it) }?.let { receipt ->
+            val at = minuteTime(receipt.opt("time")) ?: return@let null
+            val base = deviceMinute(receipt) ?: return@let null
+            val request = if (receipt.has("requested_in_minutes")) {
+                val duration = positiveMinutes(receipt.opt("requested_in_minutes")) ?: return@let null
+                JSONObject().put("in_minutes", duration)
+            } else JSONObject().put("when", at.toString())
+            val requested = recordedRequest(receipt, request, at, base)
+            if (requested?.at == at && receipt.opt("time") == at.toString()) {
+                RecordedReminder(at.toString(), base.zone.id, requested.pinnedInstant)
+            } else null
+        }
 
-    private val weekdays = listOf("mon monday lun lundi اثنين إثنين تنين", "tue tuesday mar mardi ثلاثاء تلاتا",
-        "wed wednesday mer mercredi أربعاء اربعاء اربعا", "thu thursday jeu jeudi خميس",
-        "fri friday ven vendredi جمعة", "sat saturday sam samedi سبت", "sun sunday dim dimanche أحد احد")
-        .flatMapIndexed { index, day -> day.split(' ').map { it to index + 1 } }.toMap()
+    private fun recordedRequest(
+        out: JSONObject, args: JSONObject, at: LocalDateTime, base: ZonedDateTime
+    ): ReminderTime? {
+        if (!out.has("pinned_instant")) return requestedReminder(args, base)
+        val target = at.atZone(base.zone)
+        return runCatching { ScheduleStore.readPinnedInstant(out.get("pinned_instant")) }.getOrNull()
+            ?.takeIf { it == target.toInstant() }
+            ?.let { requestedPinned(args, base, PinnedReminder(target)) }
+    }
 
     /** Tool field uses explicit weekday codes or whole names. Never discard a partially invalid selector. */
     fun requestedDays(args: JSONObject): String? {
-        if (!args.has("days")) return ""
-        val text = (args.opt("days") as? String)?.trim() ?: return null
-        if (text.isEmpty()) return ""
-        val normalized = text.lowercase(java.util.Locale.ROOT)
-        when (normalized) {
-            "daily", "every day", "كل يوم" -> return ""
-            "weekdays", "أيام الأسبوع", "ايام الاسبوع", "jours de semaine", "en semaine" -> return "1,2,3,4,5"
-            "weekend", "عطلة الأسبوع", "ويكند", "week-end" -> return "6,7"
-        }
-        return normalized.split(',', '،').map { part ->
-            val key = part.trim().removePrefix("ال")
-            weekdays[key] ?: key.toIntOrNull()?.takeIf { it in 1..7 } ?: return null
-        }.toSortedSet().joinToString(",")
+        val text = if (args.has("days")) args.opt("days") as? String else ""
+        return text?.trim()?.lowercase(java.util.Locale.ROOT)?.let(::normalizeDays)
     }
 
     fun hasLocalState(tool: String, out: JSONObject?): Boolean =
@@ -137,39 +141,102 @@ internal object ScheduleReceipt {
 
     fun matches(tool: String, out: JSONObject?, args: JSONObject?): Boolean {
         if (out == null || args == null || !hasLocalState(tool, out)) return false
-        if (tool == "cancel_schedule") return out.opt("enabled") == false && out.opt("id") == args.opt("id")
-        if (out.opt("enabled") != true || out.opt("daily") != (tool == "schedule_daily")) return false
-        val time: String
-        val text: String
-        val days: String
-        when (tool) {
-            "remind_at" -> {
-                if (args.has("when") == args.has("in_minutes")) return false
-                if (args.has("in_minutes")) {
-                    val minutes = positiveMinutes(args.opt("in_minutes")) ?: return false
-                    if (positiveMinutes(out.opt("requested_in_minutes")) != minutes) return false
-                    val base = deviceMinute(out) ?: return false
-                    time = requestedReminder(args, base)?.at?.toString() ?: return false
-                } else {
-                    if (out.has("requested_in_minutes")) return false
-                    time = minuteTime(args.opt("when"))?.toString() ?: return false
-                    if (out.has("device_time") && recordedReminder(out)?.time != time) return false
-                }
-                text = (args.opt("text") as? String)?.trim() ?: return false
-                days = ""
-            }
-            "schedule_daily" -> {
-                val clock = ScheduleStore.timeOfDay(args.opt("time") as? String ?: return false) ?: return false
-                if (clock.second != 0 || clock.nano != 0) return false
-                time = clock.toString()
-                text = (args.opt("instruction") as? String)?.trim() ?: return false
-                days = requestedDays(args) ?: return false
-            }
-            else -> return false
+        val enabled = out.opt("enabled")
+        return when {
+            tool == "cancel_schedule" -> enabled == false && out.opt("id") == args.opt("id")
+            enabled != true || out.opt("daily") != (tool == "schedule_daily") -> false
+            tool == "remind_at" -> matchReminder(out, args)
+            tool == "schedule_daily" -> matchDaily(out, args)
+            else -> false
         }
-        return text.isNotEmpty() && out.opt("time") == time && out.opt("days") == days && out.opt("instruction_hash") == digest(text)
+    }
+}
+
+private fun positiveMinutes(value: Any?): Long? = when (value) {
+    is Int -> value.toLong().takeIf { it > 0 }
+    is Long -> value.takeIf { it > 0 }
+    else -> null
+}
+
+private fun minuteTime(value: Any?): LocalDateTime? = (value as? String)?.let {
+    runCatching { LocalDateTime.parse(it.trim()) }.getOrNull()?.takeIf { t -> t.second == 0 && t.nano == 0 }
+}
+
+private fun deviceMinute(out: JSONObject): ZonedDateTime? =
+    (out.opt("device_time") as? String)?.let { value ->
+        runCatching { ZonedDateTime.parse(value) }.getOrNull()?.takeIf { it.second == 0 && it.nano == 0 && it.toString() == value }
     }
 
-    private fun digest(text: String): String =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+private val weekdays = listOf("mon monday lun lundi اثنين إثنين تنين", "tue tuesday mar mardi ثلاثاء تلاتا",
+    "wed wednesday mer mercredi أربعاء اربعاء اربعا", "thu thursday jeu jeudi خميس",
+    "fri friday ven vendredi جمعة", "sat saturday sam samedi سبت", "sun sunday dim dimanche أحد احد")
+    .flatMapIndexed { index, day -> day.split(' ').map { it to index + 1 } }.toMap()
+
+private fun digest(text: String): String =
+    MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+private val instructionHash = Regex("[0-9a-f]{64}")
+private val isoWeek = 1..7
+
+private fun isReminderReceipt(out: JSONObject): Boolean {
+    val hash = out.opt("instruction_hash") as? String
+    return out.opt("daily") == false && out.opt("days") == "" && out.opt("ok") != false &&
+        hash?.let(instructionHash::matches) == true
+}
+
+private fun reminderFromTarget(
+    now: ZonedDateTime, reference: ZonedDateTime, duration: Long?, absolute: LocalDateTime?
+): ScheduleReceipt.ReminderTime? = runCatching {
+    val minute = reference.truncatedTo(ChronoUnit.MINUTES)
+    val target = if (duration != null) minute.plusMinutes(duration) else checkNotNull(absolute).atZone(now.zone)
+    val local = target.toLocalDateTime()
+    val valid = (absolute == null || local == absolute) && target.isAfter(now) &&
+        local.atZone(now.zone).toInstant() == target.toInstant()
+    if (valid) {
+        target.toInstant().toEpochMilli()
+        ScheduleReceipt.ReminderTime(local, minute, duration)
+    } else null
+}.getOrNull()
+
+private fun normalizeDays(normalized: String): String? {
+    return when (normalized) {
+        "", "daily", "every day", "كل يوم" -> ""
+        "weekdays", "أيام الأسبوع", "ايام الاسبوع", "jours de semaine", "en semaine" -> "1,2,3,4,5"
+        "weekend", "عطلة الأسبوع", "ويكند", "week-end" -> "6,7"
+        else -> normalized.split(',', '،').map { part ->
+            val key = part.trim().removePrefix("ال")
+            weekdays[key] ?: key.toIntOrNull()?.takeIf { it in isoWeek } ?: return null
+        }.toSortedSet().joinToString(",")
+    }
+}
+
+private fun matchReminder(out: JSONObject, args: JSONObject): Boolean {
+    val relative = args.has("in_minutes")
+    if (args.has("when") == relative) return false
+    val time = if (relative) relativeReceiptTime(out, args) else {
+        minuteTime(args.opt("when"))?.toString()?.takeIf {
+            !out.has("requested_in_minutes") && (!out.has("device_time") || ScheduleReceipt.recordedReminder(out)?.time == it)
+        }
+    }
+    return matchDetails(out, time, "", args.opt("text"))
+}
+
+private fun relativeReceiptTime(out: JSONObject, args: JSONObject): String? {
+    val duration = positiveMinutes(args.opt("in_minutes"))
+    val base = deviceMinute(out)
+    val actual = positiveMinutes(out.opt("requested_in_minutes"))
+    return if (duration != null && duration == actual && base != null) {
+        ScheduleReceipt.requestedReminder(args, base)?.at?.toString()
+    } else null
+}
+
+private fun matchDaily(out: JSONObject, args: JSONObject): Boolean {
+    val clock = (args.opt("time") as? String)?.let(ScheduleStore::timeOfDay)
+        ?.takeIf { it.second == 0 && it.nano == 0 }
+    return matchDetails(out, clock?.toString(), ScheduleReceipt.requestedDays(args), args.opt("instruction"))
+}
+
+private fun matchDetails(out: JSONObject, time: String?, days: String?, value: Any?): Boolean {
+    val text = (value as? String)?.trim().orEmpty()
+    return time != null && days != null && text.isNotEmpty() && out.opt("time") == time &&
+        out.opt("days") == days && out.opt("instruction_hash") == digest(text)
 }

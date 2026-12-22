@@ -40,6 +40,30 @@ class ArchiveFilesTest {
         assertEquals(fresh, ArchiveFiles.passphrase(file, key))
     }
 
+    @Test fun authoritativePassphraseIsPreservedWhenDeviceKeyIsWrong() {
+        val file = File(tmp.root, "facts-key.enc")
+        val original = ArchiveFiles.authoritativePassphrase(file, key, false)
+        val before = file.readBytes()
+        val wrong = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        assertTrue(runCatching { ArchiveFiles.authoritativePassphrase(file, wrong, true) }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(before.contentEquals(file.readBytes()))
+        assertEquals(original, ArchiveFiles.authoritativePassphrase(file, key, true))
+        assertEquals(listOf("facts-key.enc"), tmp.root.listFiles()!!.map { it.name })
+    }
+
+    @Test fun missingAuthoritativePassphraseIsNeverRegenerated() {
+        val file = File(tmp.root, "facts-key.enc")
+        assertTrue(runCatching { ArchiveFiles.authoritativePassphrase(file, key, true) }.exceptionOrNull() is SecureJson.Damaged)
+        assertFalse(file.exists())
+        assertTrue(tmp.root.listFiles()!!.isEmpty())
+    }
+
+    @Test fun invalidAuthoritativePassphraseIsNeverRotatedEvenWithoutDatabase() {
+        val file = File(tmp.root, "facts-key.enc").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        assertTrue(runCatching { ArchiveFiles.authoritativePassphrase(file, key, false) }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(file.readBytes().contentEquals(byteArrayOf(1, 2, 3)))
+    }
+
     @Test fun twoFreshPassphrasesDiffer() {
         val a = ArchiveFiles.passphrase(File(tmp.root, "a.enc"), key)
         val b = ArchiveFiles.passphrase(File(tmp.root, "b.enc"), key)

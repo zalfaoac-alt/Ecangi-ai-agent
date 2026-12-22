@@ -1,0 +1,97 @@
+package org.ecangi.agent.iaaa.overnight
+
+import okhttp3.Interceptor
+import okio.Buffer
+import org.ecangi.agent.iaaa.GeminiFallbackProvider
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.spend.SpendInterceptor
+import org.ecangi.agent.iaaa.spend.SpendMeter
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+
+/** Every unattended model dispatch must retain the owner's exact queued provider, known price and explicit budget. */
+internal class OvernightAuthorization(
+    private val queuedProvider: () -> String?,
+    private val currentProvider: () -> String,
+    private val budget: (String) -> SpendMeter.Status,
+    private val active: () -> Boolean,
+) {
+    class Refused(val code: String) : ProviderFailure.Unavailable(code)
+
+    fun requireAuthorized(): String {
+        val provider = currentProvider()
+        val error = when {
+            !active() -> Refused(INACTIVE)
+            !supported(provider) || queuedProvider() != provider -> Refused(REAUTHORIZE)
+            else -> budgetError(provider)
+        }
+        if (error != null) throw error
+        return provider
+    }
+
+    private fun budgetError(provider: String): ProviderFailure.Unavailable? {
+        val meter = budget(provider)
+        val known = meter.budget != null && !meter.unknownMonth && !meter.unknownToday
+        val valid = meter.month >= 0 && meter.day >= 0
+        return when {
+            !known || !valid -> Refused(UNKNOWN_BUDGET)
+            meter.reached -> SpendMeter.BudgetReached(provider, "The owner's chosen provider budget was reached.")
+            else -> null
+        }
+    }
+
+    /** No accidental chat fallback wrapper is permitted to dispatch a secondary provider. */
+    fun model(primary: LLMProvider): LLMProvider = object : LLMProvider {
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            requireAuthorized()
+            if (primary is GeminiFallbackProvider) throw Refused(REAUTHORIZE)
+            return primary.complete(messages, tools, toolChoice)
+        }
+    }
+
+    /** Recheck each wire attempt after the regular spend meter, including model-name retries. */
+    fun wireGuard(recordUnknown: (String) -> Unit): Interceptor = Interceptor { chain ->
+        val provider = requireAuthorized()
+        val request = chain.request()
+        val model = runCatching {
+            val body = Buffer()
+            request.body?.writeTo(body)
+            JSONObject(body.readUtf8()).getString("model")
+        }.getOrNull()
+        if (model == null || SpendMeter.family(model) == null) throw Refused(UNKNOWN_PRICE)
+        val response = try { chain.proceed(request) } catch (error: IOException) {
+            recordUnknown(provider)
+            throw error
+        }
+        if (response.code >= SERVER_ERROR) recordUnknown(provider)
+        response
+    }
+
+    /** Application interceptor sees decompressed replies; an unreadable or unpriced reply must stop later dispatch. */
+    fun responseGuard(recordUnknown: (String) -> Unit): Interceptor = Interceptor { chain ->
+        val provider = requireAuthorized()
+        val response = chain.proceed(chain.request())
+        if (response.isSuccessful) {
+            val priced = runCatching {
+                SpendInterceptor({ budget(provider) }, { _, _ -> }, { "" })
+                    .cost(response.peekBody(PRICE_BODY_LIMIT).string())?.micros != null
+            }.getOrDefault(false)
+            if (!priced) recordUnknown(provider)
+        }
+        response
+    }
+
+    companion object {
+        const val REAUTHORIZE = "overnight_provider_reauthorization_required"
+        const val UNKNOWN_BUDGET = "overnight_budget_unavailable"
+        const val UNKNOWN_PRICE = "overnight_price_unknown"
+        const val INACTIVE = "overnight_inactive"
+        private const val PRICE_BODY_LIMIT = 8_000_000L
+        private const val SERVER_ERROR = 500
+        fun supported(provider: String) = provider == SpendMeter.DEEPSEEK
+        fun needsReauthorization(code: String?) = code in setOf(REAUTHORIZE, UNKNOWN_BUDGET, UNKNOWN_PRICE)
+    }
+}

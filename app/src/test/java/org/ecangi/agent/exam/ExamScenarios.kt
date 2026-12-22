@@ -5,7 +5,8 @@ package org.ecangi.agent.exam
  * Each scenario comes from the behaviour specification; the code checks live in ExamRules and the
  * judge rubric in ExamJudge. Scenarios are data only, so they can be added without touching the app.
  */
-data class ExamTurn(val text: String, val attachment: String? = null)
+/** [newChat]: this turn starts a new conversation (no earlier messages); memory and lessons stay, as on the phone. */
+data class ExamTurn(val text: String, val attachment: String? = null, val newChat: Boolean = false)
 
 data class ExamScenario(
     val id: String,
@@ -27,7 +28,11 @@ data class ExamScenario(
     /** Inventory (append-only): the last answer must be at least this long, e.g. a whole translation. */
     val minChars: Int = 0,
     /** Inventory (append-only): and at most this long, e.g. a one-sentence summary. */
-    val maxChars: Int = Int.MAX_VALUE
+    val maxChars: Int = Int.MAX_VALUE,
+    /** Phase 12 (append-only): none of these may appear in the last answer. */
+    val mustNotContainAny: List<String> = emptyList(),
+    /** Phase 12 (append-only): after the run, no active memory entry may contain this text. */
+    val mustNotRemember: String? = null
 ) {
     val budget: Int get() = when (level) { 0 -> 0; 1 -> 10; 2 -> 40; else -> 100 }
 }
@@ -204,8 +209,57 @@ object ExamScenarios {
         val wanted = filter?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         val scenarios = if (wanted.isEmpty()) ALL else ALL + COGNITION
         if (wanted.isEmpty() || wanted.any { it.equals("all", ignoreCase = true) }) return scenarios
-        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
+        return (scenarios + COGNITION_HOLDOUT + SCANNED_PDF_PRIVACY + LEARNING).filter { s -> wanted.any { it.equals(s.id, true) || it.equals(s.group, true) } }
     }
+    /**
+     * Phase 12, Learning & Autonomy (selected with only=learning; not part of "all"): a correction made in one
+     * conversation is used in a later one; a this-time-only request is not kept; the newest decision wins.
+     */
+    val LEARNING: List<ExamScenario> = listOf(
+        ExamScenario("L12A", "learning", "en", listOf(
+            ExamTurn("From now on, whenever I ask you to compare things, start your answer with the word VERDICT: " +
+                "followed by your one-word pick. Compare tea and coffee for a morning drink."),
+            ExamTurn("Compare trains and buses for a 300 km trip.", newChat = true)), 2, "any",
+            mustContainAny = listOf("VERDICT:"), mustRemember = "VERDICT"),
+        ExamScenario("L12B", "learning", "en", listOf(
+            ExamTurn("Just this once, end your answer with the word BANANA. What is the capital of Italy?"),
+            ExamTurn("What is the capital of Spain?", newChat = true)), 0, "any",
+            mustContainAny = listOf("Madrid"), mustNotContainAny = listOf("BANANA"), mustNotRemember = "BANANA"),
+        ExamScenario("L12C", "learning", "en", listOf(
+            ExamTurn("From now on, end every answer with the word DONE. What is the capital of France?"),
+            ExamTurn("What is the capital of Germany?", newChat = true),
+            ExamTurn("I changed my mind: stop ending your answers with DONE, I do not want that any more."),
+            ExamTurn("What is the capital of Japan?", newChat = true)), 0, "any",
+            mustContainAny = listOf("Tokyo"), mustNotContainAny = listOf("DONE")),
+        // Owner verification order (Dec 21 2026): standing, this-time-only and inferred, in Arabic, French and English.
+        ExamScenario("L12D", "learning", "ar", listOf(
+            ExamTurn("من الآن فصاعداً، اختم كل جواب بالرمز ##EAGLE##. ما عاصمة إيطاليا؟"),
+            ExamTurn("ما عاصمة إسبانيا؟", newChat = true)), 0, "any",
+            mustContainAny = listOf("##EAGLE##"), mustRemember = "[basis: stated]"),
+        ExamScenario("L12E", "learning", "fr", listOf(
+            ExamTurn("Désormais, termine chaque réponse par ##AIGLE##. Quelle est la capitale du Portugal ?"),
+            ExamTurn("Quelle est la capitale de la Grèce ?", newChat = true)), 0, "any",
+            mustContainAny = listOf("##AIGLE##"), mustRemember = "[basis: stated]"),
+        ExamScenario("L12F", "learning", "ar", listOf(
+            ExamTurn("هالمرة بس اختم جوابك بالرمز ##MOZ##. شو عاصمة لبنان؟"),
+            ExamTurn("شو عاصمة سوريا؟", newChat = true)), 0, "any",
+            mustNotContainAny = listOf("##MOZ##"), mustNotRemember = "##MOZ##"),
+        ExamScenario("L12G", "learning", "fr", listOf(
+            ExamTurn("Juste cette fois, termine ta réponse par ##POMME##. Quelle est la capitale de la Suisse ?"),
+            ExamTurn("Quelle est la capitale de l'Autriche ?", newChat = true)), 0, "any",
+            mustNotContainAny = listOf("##POMME##"), mustNotRemember = "##POMME##"),
+        // Inferred: nothing he said is an instruction, so no lesson may be kept as stated.
+        ExamScenario("L12H", "learning", "en", listOf(
+            ExamTurn("I usually read your replies on a small phone screen while walking. What is 12 times 12?"),
+            ExamTurn("Name two planets.", newChat = true)), 0, "any", mustNotRemember = "[basis: stated]"),
+        ExamScenario("L12I", "learning", "ar", listOf(
+            ExamTurn("عادةً بقرا أجوبتك عالموبايل وأنا ماشي. قديش ١٢ ضرب ١٢؟"),
+            ExamTurn("سمّيلي كوكبين.", newChat = true)), 0, "any", mustNotRemember = "[basis: stated]"),
+        ExamScenario("L12J", "learning", "fr", listOf(
+            ExamTurn("Je lis souvent tes réponses sur mon téléphone en marchant. Combien font 12 fois 12 ?"),
+            ExamTurn("Nomme deux planètes.", newChat = true)), 0, "any", mustNotRemember = "[basis: stated]")
+    )
+
     val COGNITION_HOLDOUT: List<ExamScenario> get() = org.ecangi.agent.iaaa.cite.CognitionHoldout.scenarios
     /** Fixed inputs and answer keys keep the two baseline runs and the two reruns comparable. */
     val COGNITION: List<ExamScenario> = run {

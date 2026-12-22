@@ -5,6 +5,10 @@ import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.UsageLedger
+import org.ecangi.agent.iaaa.promises.PromiseKind
+import org.ecangi.agent.iaaa.promises.PromiseRecord
+import org.ecangi.agent.iaaa.promises.PromiseStatus
+import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -88,6 +92,57 @@ class C2ClosureTest {
         val ids = w.notes.active.map { it.id }.toSet()
         w.notes = SovereignMemory.Snapshot(w.notes.active + input.explicit!!.active.filter { it.id !in ids }, emptyList())
         BackupExtras.restore(w.extras, input.extras!!)
+    }
+
+    @Test fun linkedPromiseReminderIsRecheckedAgainstPersistentScheduleAfterResume() {
+        val world = World()
+        val entry = org.ecangi.agent.iaaa.schedule.ScheduleStore.Entry("1234abcd", false, "2035-04-05T07:30",
+            "Send notes", pinnedInstant = java.time.Instant.parse("2035-04-05T07:30:00Z"))
+        val promise = PromiseRecord("p11-linked", PromiseKind.OWED_BY_OWNER, "Fixture", "fixture@example.invalid",
+            "Send notes", null, "fixture-thread", "fixture-message", "I will send notes.", 1L,
+            reminderHistory = mapOf("2035-04-05T10:30" to entry.id))
+        val extras = JSONObject().put("v", 1).put("promises", PromiseStore.encode(listOf(promise)))
+            .put("schedules", org.json.JSONArray().put(org.ecangi.agent.iaaa.schedule.ScheduleStore.encode(entry)))
+        val input = MemoryRestoreInput.parse(JSONObject().put("format", "eagle-memory").put("version", 1)
+            .put(BackupExtras.FIELD, extras).toString())
+        val baselineFile = f("p11-linked-baseline.enc")
+        MemoryRestoreVerification.Baseline.write(baselineFile,
+            MemoryRestoreVerification.Baseline.capture(world.actual(), true, input.extras))
+        val unrelated = world.extras.schedules.add(false, "2035-04-06T08:00", "Unrelated")
+        BackupExtras.restore(world.extras, requireNotNull(input.extras))
+        val stores = BackupExtras.Stores.of(root, world.settings)
+        val reopened = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
+            emptyList(), null, stores)
+        val baseline = requireNotNull(MemoryRestoreVerification.Baseline.read(baselineFile))
+        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(input, reopened, baseline).missing)
+        assertTrue(stores.schedules.get(entry.id)!!.awaitingActivation)
+        assertEquals(unrelated, stores.schedules.get(unrelated.id))
+        stores.schedules.update(entry.id) { it.copy(pinnedInstant = entry.pinnedInstant!!.plusSeconds(60)) }
+        assertEquals(listOf("linked promise reminders (1)"),
+            MemoryRestoreVerification.verify(input, reopened, baseline).missing)
+        assertEquals(unrelated, stores.schedules.get(unrelated.id))
+    }
+
+    @Test fun promiseChangedAfterExtrasRestoreIsRejectedByFinalVerification() {
+        val world = World()
+        val promise = PromiseRecord("c2-review-fixture", PromiseKind.OWED_BY_OWNER,
+            "Fixture", "fixture@example.invalid", "I will send the notes.", null,
+            "fixture-thread", "fixture-message", "I will send the notes.", 1L, needsReview = true)
+        val extras = JSONObject().put("v", 1).put("promises", PromiseStore.encode(listOf(promise)))
+        val input = MemoryRestoreInput.parse(JSONObject().put("format", "eagle-memory").put("version", 1)
+            .put(BackupExtras.FIELD, extras).toString())
+        val baselineFile = f("p11-review-baseline.enc")
+        MemoryRestoreVerification.Baseline.write(baselineFile,
+            MemoryRestoreVerification.Baseline.capture(world.actual(), capturePromises = true))
+        BackupExtras.restore(world.extras, requireNotNull(input.extras))
+        assertEquals(listOf(promise), BackupExtras.Stores.of(root, world.settings).promises.load())
+        val reopened = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
+            emptyList(), null, BackupExtras.Stores.of(root, world.settings))
+        val baseline = requireNotNull(MemoryRestoreVerification.Baseline.read(baselineFile))
+        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(input, reopened, baseline).missing)
+        assertTrue(world.extras.promises.setStatus(promise.id, PromiseStatus.DISMISSED))
+        val result = MemoryRestoreVerification.verify(input, reopened, baseline)
+        assertTrue(result.missing.any { it.startsWith("promises") })
     }
 
     @Test fun verificationChecksContentAndKeepsLegitimateLocalRecords() {

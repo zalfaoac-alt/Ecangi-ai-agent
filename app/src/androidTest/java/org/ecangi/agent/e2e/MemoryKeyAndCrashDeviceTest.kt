@@ -34,18 +34,39 @@ class MemoryKeyAndCrashDeviceTest {
         val a = key(); val b = key()
         FactDatabase.openPort(dir, a).exec("INSERT OR REPLACE INTO meta(k, v) VALUES('probe', 'kept')", emptyArray())
         val database = File(dir, "eagle_facts.db")
-        val before = database.readBytes().contentHashCode()
+        val sealed = File(dir, "facts-key.enc")
+        val before = database.readBytes()
+        val sealedBefore = sealed.readBytes()
+        assertTrue(before.isNotEmpty() && sealedBefore.isNotEmpty())
         try {
             FactDatabase.openPort(dir, b).probe("probe")
             fail("a different key must not read the facts")
         } catch (e: Exception) { assertNotNull(e) }
-        val preserved = dir.listFiles()!!.single { it.name.startsWith("facts-key.enc.unreadable-") }
-        assertTrue(preserved.length() > 0)
-        // The owner's data is not damaged: giving the old sealed passphrase back with the old key reads it again.
-        File(dir, "facts-key.enc").delete()
-        preserved.renameTo(File(dir, "facts-key.enc"))
+        // The authority must be unchanged in place, not moved aside or regenerated.
+        assertTrue(sealed.isFile)
+        org.junit.Assert.assertArrayEquals(sealedBefore, sealed.readBytes())
+        org.junit.Assert.assertArrayEquals(before, database.readBytes())
+        assertTrue(dir.listFiles()!!.none { it.name.startsWith("facts-key.enc.unreadable-") })
         assertEquals("kept", FactDatabase.openPort(dir, a).probe("probe"))
-        assertTrue(database.exists() && before != 0)
+        assertTrue(database.exists())
+    }
+
+    @Test fun missingAuthoritativeKeyDoesNotRegenerateOrModifyExistingDatabase() {
+        val a = key()
+        FactDatabase.openPort(dir, a).exec("INSERT OR REPLACE INTO meta(k, v) VALUES('probe', 'kept')", emptyArray())
+        val sealed = File(dir, "facts-key.enc")
+        val original = sealed.readBytes()
+        val database = File(dir, "eagle_facts.db")
+        val before = database.readBytes()
+        assertTrue(sealed.delete()) // synthetic fixture only
+        try {
+            FactDatabase.openPort(dir, a)
+            fail("an existing database cannot be opened by regenerating its missing key")
+        } catch (e: Exception) { assertNotNull(e) }
+        assertTrue(!sealed.exists())
+        org.junit.Assert.assertArrayEquals(before, database.readBytes())
+        sealed.writeBytes(original)
+        assertEquals("kept", FactDatabase.openPort(dir, a).probe("probe"))
     }
 
     @Test fun aBatchThatDiesHalfWayLeavesNoPartialRowsAndEarlierDataSurvives() {

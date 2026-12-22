@@ -1,10 +1,10 @@
 package org.ecangi.agent.iaaa.composio
 
 import org.ecangi.agent.iaaa.AgentAnswer
-import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ToolLimitEnding
 import org.ecangi.agent.iaaa.execution.StepVerifier
+import org.ecangi.agent.iaaa.promises.PromiseMailRead
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -67,7 +67,7 @@ internal object GmailReadSummary {
     }
 
     /** Drop raw bodies/tokens before the receipt size check, so a long email cannot hide its headers. */
-    fun compactData(data: JSONObject): JSONObject {
+    fun compactData(data: JSONObject, promiseRead: Boolean = false): JSONObject {
         val rows = data.optJSONArray("messages") ?: return JSONObject()
         val entries = JSONArray()
         for (i in 0 until minOf(LIMIT, rows.length())) {
@@ -79,6 +79,14 @@ internal object GmailReadSummary {
         }
         return JSONObject().put("messages", entries).put("omitted", rows.length() - entries.length())
             .put("more", data.optString("nextPageToken").isNotBlank())
+            .apply {
+                if (promiseRead) {
+                    val raw = data.opt("nextPageToken") ?: data.opt("next_page_token")
+                    val cursor = PromiseGmailRun.validCursor(raw)
+                    put("more", raw != null && raw != JSONObject.NULL && raw != "")
+                    if (cursor != null) put("promise_next_page", cursor)
+                }
+            }
     }
 
     /**
@@ -127,12 +135,16 @@ internal object GmailReadSummary {
             ?.takeIf { it.matches(idPattern) }
 
     /** Preserve provider order and expose truncation, never raw MIME parts or attachment bytes. */
-    fun compactThread(data: JSONObject): JSONObject {
+    fun compactThread(data: JSONObject, promiseRead: Boolean = false): JSONObject {
         val rows = data.optJSONArray("messages") ?: return JSONObject().put("thread_data_unavailable", true)
         val entries = JSONArray()
         var chars = 0
         val projections = (0 until rows.length()).asSequence().mapNotNull { rows.optJSONObject(it) }
-            .map { compactMessage(it) }
+            .map { raw ->
+                compactMessage(raw).apply {
+                    if (promiseRead) PromiseMailRead.project(this, raw) { header(raw, it) }
+                }
+            }
         for (projected in projections) {
             val length = projected.toString().length
             if (chars + length + 1 > MAX_SUMMARY_CHARS) break
@@ -145,10 +157,10 @@ internal object GmailReadSummary {
     }
 
     /** The projection the model receives for a Gmail read tool, or null for other tools. */
-    fun compact(slug: String, data: JSONObject): JSONObject? = when (slug) {
-        SLUG -> compactData(data)
+    fun compact(slug: String, data: JSONObject, promiseRead: Boolean = false): JSONObject? = when (slug) {
+        SLUG -> compactData(data, promiseRead)
         MESSAGE_SLUG -> compactMessage(data)
-        THREAD_SLUG -> compactThread(data)
+        THREAD_SLUG -> compactThread(data, promiseRead)
         else -> null
     }
 
@@ -256,17 +268,16 @@ internal object GmailReadSummary {
         it.source + "\n" + it.body
     }
 
-    suspend fun finish(record: ToolExecutionRecord, observations: List<ToolExecutionRecord>, provider: LLMProvider,
-                       question: String, zone: ZoneId, round: Int, envelope: Boolean): AgentAnswer? {
+    fun finish(record: ToolExecutionRecord, ending: GmailEnding, zone: ZoneId): AgentAnswer? {
         val actual = receipt(record) ?: return null
-        val display = display(actual, question, zone)
+        val display = display(actual, ending.question, zone)
         // The list is native: a model rewrite was only ever accepted when identical, so it was a paid call for nothing.
         val content = display.source + "\n" + display.body
-        val text = if (envelope) JSONObject().put("mode", "chat").put("answer", content)
+        val text = if (ending.envelope) JSONObject().put("mode", "chat").put("answer", content)
             .put("citations", JSONArray()).put("claimed_actions", JSONArray()).toString() else content
         return AgentAnswer(text,
-            observations.map { if (it.id == record.id) it.copy(localConnectorSummary = content) else it },
-            round)
+            ending.records.map { if (it.id == record.id) it.copy(localConnectorSummary = content) else it },
+            ending.round)
     }
 }
 

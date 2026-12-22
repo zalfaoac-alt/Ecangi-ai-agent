@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -50,7 +51,8 @@ class CleanChatActivity : ComponentActivity() {
 }
 @Composable
 fun CleanChatScreen() {
-    val context = LocalContext.current.applicationContext
+    val uiContext = LocalContext.current
+    val context = uiContext.applicationContext
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
@@ -72,15 +74,21 @@ fun CleanChatScreen() {
     // A damaged data file found while loading is reported once, never hidden.
     var error by remember { mutableStateOf((StorageRecovery.takeNotes() + listOfNotNull(failedSend?.let { SendPlan.interruptedNotice(it.message.content) })).joinToString(" ")) }
     var showSettings by remember { mutableStateOf(false) }
+    var showWhatsApp by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    var showPromises by remember { mutableStateOf(false) }
+    val promisesState = rememberSaveableStateHolder()
     var keyDraft by remember { mutableStateOf("") }
     var keyPresent by remember { mutableStateOf(false) }
     var settingsError by remember { mutableStateOf("") }
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
-    val approvals = remember { SessionToolApproval({ org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it) }) { args -> forgetPreview(memory, args) } }
+    val approvals = remember { SessionToolApproval({
+        org.ecangi.agent.iaaa.whatsapp.WhatsAppActions.preview(it, uiContext.getString(R.string.wa_project_preview))
+            ?: org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it)
+    }) { args -> forgetPreview(memory, args) } }
     val pending by approvals.pending.collectAsState()
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
@@ -135,7 +143,7 @@ fun CleanChatScreen() {
                     org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(context); if (!temporary) ChatHistoryManager.saveSessions(context, firstSnapshot)
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
-                val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt))?.let { ChatMessage("assistant", it) } ?: run {
+                val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt, voice = false, channel = "chat"))?.let { ChatMessage("assistant", it) } ?: run {
                 val reply = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned run..reply
                 val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment, attachedThisSend) }
@@ -173,10 +181,19 @@ fun CleanChatScreen() {
             DrawerEntry.CHATS -> if (!busy) showHistory = true
             DrawerEntry.TEMPORARY -> if (!busy) UUID.randomUUID().toString().let { temporaryId = it; openChat(it, emptyList()) }
             DrawerEntry.MEMORY -> showMemory = true
+            DrawerEntry.PROMISES -> if (!busy && temporaryId != currentSessionId) showPromises = true
             DrawerEntry.BACKGROUND_TASKS -> tasksRequest++
             DrawerEntry.LONG_TASKS -> longTasksRequest++
             DrawerEntry.SETTINGS -> openSettings()
-        }; Unit }) { OutputFilesRow(context, export) { error = it }; PhotoWorkspacePanel(approvalDialogOpen = pending != null, entryTag = "eagle-photo-workspace-drawer") }
+        }; Unit }) {
+            OutputFilesRow(context, export) { error = it }
+            PhotoWorkspacePanel(approvalDialogOpen = pending != null, entryTag = "eagle-photo-workspace-drawer")
+            if (!busy && temporaryId != currentSessionId && pending == null) {
+                androidx.compose.material3.TextButton(onClick = { scope.launch { drawer.close() }; showWhatsApp = true }) {
+                    Text(androidx.compose.ui.res.stringResource(R.string.wa_title))
+                }
+            }
+        }
     }) {
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = { ChatTopBar(onOpenMenu = { scope.launch { drawer.open() } }, onNewChat = { if (!busy) openChat(UUID.randomUUID().toString(), emptyList()) }, busy = busy) },
@@ -225,8 +242,14 @@ fun CleanChatScreen() {
         },
         onDismiss = { showHistory = false }
     )
+    if (showPromises) promisesState.SaveableStateProvider("promises-screen") {
+        promisesScreen(approvals, onClose = { showPromises = false })
+    }
+    if (showWhatsApp) org.ecangi.agent.cleanv2.components.WhatsAppBusinessDialog(uiContext, approvals, stopController, memory) {
+        showWhatsApp = false
+    }
     pending?.let { request -> key(request.id) {
-        ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) },
+        ToolApprovalDialog(request, { id, allowed -> approvals.decide(id, allowed) }, secure = showWhatsApp,
             onStop = { stopController.stopAll() })
     } }
     if (showMemory) MemoryDialog(memory, SourceLedger(context.filesDir), onDismiss = { showMemory = false })

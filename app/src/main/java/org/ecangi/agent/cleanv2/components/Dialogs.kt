@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalContext
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.R
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.PendingToolApproval
@@ -74,22 +75,35 @@ internal fun oneLanguage(text: String, arabic: Boolean): String {
 
 /** Approve, Deny, or Deny and stop the whole request (the owner can stop at any moment). */
 @Composable
-fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolean) -> Unit, onStop: () -> Unit) {
+fun ToolApprovalDialog(
+    request: PendingToolApproval,
+    onDecision: (String, Boolean) -> Unit,
+    secure: Boolean = false,
+    onStop: () -> Unit
+) {
     val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     val connector = request.connector
     var account by remember(request.id) { mutableStateOf(connector?.accounts?.singleOrNull()?.first) }
     var typed by remember(request.id) { mutableStateOf("") }
     var allowAlways by remember(request.id) { mutableStateOf(false) }
     val context = LocalContext.current
+    val specialLabels = if (request.tool == "overnight_add")
+        R.string.overnight_approve_title to R.string.overnight_approve_body
+        else whatsAppApprovalResources(request.tool, secure)
+    val titleText = specialLabels?.first?.let(context::getString) ?: oneLanguage(approvalTitle(request.tool), arabic)
+    val bodyText = specialLabels?.second?.let(context::getString) ?: oneLanguage(approvalExplanation(request.tool), arabic)
+    fun label(id: Int, ar: String, en: String) = if (specialLabels != null) context.getString(id) else if (arabic) ar else en
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
+        properties = androidx.compose.ui.window.DialogProperties(securePolicy = if (secure)
+            androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit),
         modifier = Modifier.testTag("eagle-amber-approval").border(2.dp, EaglePalette.Amber, RoundedCornerShape(27.dp)),
         shape = RoundedCornerShape(27.dp),
         containerColor = EaglePalette.Panel,
-        title = { Text(oneLanguage(approvalTitle(request.tool), arabic), color = EaglePalette.Amber) },
+        title = { Text(titleText, color = EaglePalette.Amber) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                Text(oneLanguage(approvalExplanation(request.tool), arabic))
+                Text(bodyText)
                 if (request.target.isNotBlank()) Text(request.target, style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(vertical = 6.dp))
                 if (request.preview.isNotBlank()) Text(request.preview, style = MaterialTheme.typography.bodySmall)
@@ -113,12 +127,12 @@ fun ToolApprovalDialog(request: PendingToolApproval, onDecision: (String, Boolea
                 else account?.let { connector.submit(it, typed, allowAlways) }
             }, enabled = connector == null || (account != null && (!connector.strict || typed == "CONFIRM")),
                 colors = ButtonDefaults.buttonColors(containerColor = EaglePalette.Green,
-                    contentColor = EaglePalette.Abyss)) { Text(if (arabic) "نفّذ" else "Approve") }
+                    contentColor = EaglePalette.Abyss)) { Text(label(R.string.wa_approve, "نفّذ", "Approve")) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { onDecision(request.id, false); onStop() }) { Text(if (arabic) "لا، وأوقف الطلب" else "Deny and stop") }
-                TextButton(onClick = { onDecision(request.id, false) }) { Text(if (arabic) "لا" else "Deny") }
+                TextButton(onClick = { onDecision(request.id, false); onStop() }) { Text(label(R.string.wa_deny_stop, "لا، وأوقف الطلب", "Deny and stop")) }
+                TextButton(onClick = { onDecision(request.id, false) }) { Text(label(R.string.wa_deny, "لا", "Deny")) }
             }
         }
     )

@@ -104,19 +104,25 @@ class ScheduleDeliveryAndroidTest {
         val at = LocalDateTime.now().plusMinutes(1).withSecond(0).withNano(0).let { if (it.isBefore(LocalDateTime.now().plusSeconds(20))) it.plusMinutes(1) else it }
         val e = entry(at)
         ScheduledWorker.plan(ctx, e)
+        assertTrue("Android registered the exact wake-up before Doze",
+            millis(at, ZoneId.systemDefault()) in ourAlarms())
         idleWasDisabled = shell("dumpsys deviceidle enabled deep").trim() == "0"
         shell("dumpsys deviceidle enable")
         shell("dumpsys battery unplug")
         val idle = shell("dumpsys deviceidle force-idle")
         android.util.Log.i("EAGLE_ALARM_DUMP", "force-idle: $idle")
-        assertEquals("the phone is really in deep Doze", "IDLE", shell("dumpsys deviceidle get deep").trim())
+        val deepState = shell("dumpsys deviceidle get deep").trim()
+        android.util.Log.i("EAGLE_ALARM_DUMP", "deep state after force-idle: $deepState")
+        assertEquals("the phone is really in deep Doze", "IDLE", deepState)
         val deadline = System.currentTimeMillis() + 150_000
+        android.util.Log.i("EAGLE_ALARM_DUMP", "awaiting alarm target=${millis(at, ZoneId.systemDefault())} deadline=$deadline")
         var fired: ScheduleStore.Entry? = null
         while (System.currentTimeMillis() < deadline) {
             fired = ScheduledWorker.store(ctx).get(e.id)?.takeIf { !it.enabled && it.lastRun.isNotEmpty() }
             if (fired != null) break
             Thread.sleep(2_000)
         }
+        android.util.Log.i("EAGLE_ALARM_DUMP", "alarm wait finished: fired=${fired != null}")
         assertTrue("Android delivered the alarm in Doze and the reminder ran (state: ${ScheduledWorker.store(ctx).get(e.id)})", fired != null)
         assertTrue("it ran at or after its minute", LocalDateTime.parse(fired!!.lastRun) >= at.withSecond(0))
         val evidence = ScheduleStore.encode(fired!!)

@@ -53,10 +53,26 @@ class StoreCatalogTest {
         }
     }
 
+    @Test fun promisesAreBackedUpExtrasNotAnExecutableStore() {
+        val record = StoreCatalog.entries.single { it.name == "promises.json" }
+        assertEquals(StoreCatalog.Class.BACKED_UP, record.cls)
+        assertTrue(record.name in BackupExtras.covered)
+        assertTrue(record.name !in StoreCatalog.CORE)
+    }
+
     @Test fun nothingSecretOrReplayableIsCarriedByTheBackup() {
         val carried = StoreCatalog.CORE + BackupExtras.covered
         StoreCatalog.entries.filter { it.cls != StoreCatalog.Class.BACKED_UP }.forEach {
             assertTrue("${it.name} must not be in the backup", it.name !in carried)
         }
+    }
+
+    @Test fun integratedRadarOvernightAndStopStateNeverReplayAcrossBackup() {
+        val entries = StoreCatalog.entries.associateBy { it.name }
+        listOf("radar_state.json", "overnight_plan.json", "eagle_stop_guard.created").forEach { name ->
+            assertEquals(StoreCatalog.Class.EXCLUDED, entries[name]?.cls)
+            assertTrue(name !in StoreCatalog.CORE + BackupExtras.covered)
+        }
+        assertEquals(StoreCatalog.Class.BACKED_UP, entries["promises.json"]?.cls)
     }
 }

@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.spend
 
 import android.content.Context
+import android.content.SharedPreferences
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -74,10 +75,14 @@ object SpendMeter {
         val reached: Boolean get() = budget != null && month >= budget
     }
 
-    class Store(context: Context, private val zone: ZoneId = ZoneId.systemDefault()) {
-        private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    class Store internal constructor(private val prefs: SharedPreferences, private val zone: ZoneId) {
+        constructor(context: Context, zone: ZoneId = ZoneId.systemDefault()) :
+            this(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE), zone)
 
-        @Synchronized fun record(provider: String, at: Instant, micros: Long?) {
+        // All store instances in the app process share the same preferences and read-modify-write totals.
+        private companion object { val LOCK = Any() }
+
+        fun record(provider: String, at: Instant, micros: Long?) = synchronized(LOCK) {
             val day = at.atZone(zone).toLocalDate()
             val edit = prefs.edit()
             if (micros == null) edit.putBoolean("$provider:unknown:$day", true).putBoolean("$provider:unknown:${month(day)}", true)
@@ -88,16 +93,20 @@ object SpendMeter {
             edit.apply()
         }
 
-        @Synchronized fun status(provider: String, today: LocalDate = LocalDate.now(zone)) = Status(
-            prefs.getLong("$provider:day:$today", 0), prefs.getLong("$provider:month:${month(today)}", 0),
-            prefs.getBoolean("$provider:unknown:$today", false),
-            prefs.getLong("$provider:budget", -1).takeIf { it >= 0 }, prefs.getBoolean("$provider:unknown:${month(today)}", false))
+        fun status(provider: String, today: LocalDate = LocalDate.now(zone)) = synchronized(LOCK) {
+            Status(
+                prefs.getLong("$provider:day:$today", 0), prefs.getLong("$provider:month:${month(today)}", 0),
+                prefs.getBoolean("$provider:unknown:$today", false),
+                prefs.getLong("$provider:budget", -1).takeIf { it >= 0 },
+                prefs.getBoolean("$provider:unknown:${month(today)}", false))
+        }
 
         /** Only the owner calls this (settings); null removes the budget. Saved at once so a restart keeps it. */
-        @Synchronized fun setBudget(provider: String, usd: Double?) {
+        fun setBudget(provider: String, usd: Double?) = synchronized(LOCK) {
             val edit = prefs.edit()
             if (usd == null || usd < 0) edit.remove("$provider:budget") else edit.putLong("$provider:budget", Math.round(usd * MICROS))
             edit.commit()
+            Unit
         }
 
         private fun month(day: LocalDate) = day.toString().take(7)

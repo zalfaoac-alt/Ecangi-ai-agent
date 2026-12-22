@@ -17,4 +17,15 @@ class DialogsTest {
         }
         assertTrue(approvalExplanation("read_web_page").contains("send information"))
     }
+
+    @Test fun whatsAppExternalSendAndLocalSaveNeverShareAnApprovalLabel() {
+        val send = whatsAppApprovalResources("whatsapp_business_send", true)
+        val analyze = whatsAppApprovalResources("whatsapp_business_analyze", true)
+        val save = whatsAppApprovalResources("remember", true)
+        val project = whatsAppApprovalResources("whatsapp_business_commitment", true)
+        assertEquals(org.ecangi.agent.R.string.wa_approve_send_title to org.ecangi.agent.R.string.wa_approve_send_body, send)
+        assertEquals(4, listOf(send, analyze, save, project).distinct().size)
+        assertNull(whatsAppApprovalResources("remember", false))
+        assertNull(whatsAppApprovalResources("save_to_file", false))
+    }
 }

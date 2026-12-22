@@ -52,13 +52,16 @@ internal enum class DrawerEntry(val label: Int, val tag: String) {
     CHATS(R.string.drawer_chats, "drawer-chats"),
     TEMPORARY(R.string.drawer_temporary, "drawer-temporary"),
     MEMORY(R.string.drawer_memory, "drawer-memory"),
+    PROMISES(R.string.promises_title, "drawer-promises"),
     BACKGROUND_TASKS(R.string.drawer_background_tasks, "drawer-background-tasks"),
     LONG_TASKS(R.string.drawer_long_tasks, "drawer-long-tasks"),
     SETTINGS(R.string.drawer_settings, "drawer-settings");
 
     companion object {
         /** Pure: the entries shown; a temporary chat (no history, no files) offers no new temporary chat inside it. */
-        fun shown(inTemporaryChat: Boolean): List<DrawerEntry> = values().filter { !(inTemporaryChat && it == TEMPORARY) }
+        fun shown(inTemporaryChat: Boolean): List<DrawerEntry> = values().filter {
+            !inTemporaryChat || it !in setOf(TEMPORARY, PROMISES)
+        }
     }
 }
 
@@ -66,6 +69,7 @@ private fun icon(entry: DrawerEntry): ImageVector = when (entry) {
     DrawerEntry.CHATS -> Icons.Default.QuestionAnswer
     DrawerEntry.TEMPORARY -> Icons.Default.Description
     DrawerEntry.MEMORY -> Icons.Default.Info
+    DrawerEntry.PROMISES -> Icons.Default.Checklist
     DrawerEntry.BACKGROUND_TASKS -> Icons.Default.WorkOutline
     DrawerEntry.LONG_TASKS -> Icons.Default.Checklist
     DrawerEntry.SETTINGS -> Icons.Default.Settings

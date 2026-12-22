@@ -71,6 +71,23 @@ class ModuleRegistryTest {
         assertTrue(registry.enabledTools().isEmpty())
     }
 
+    @Test fun disableReenableAndGlobalStopInvalidateExistingOperationGeneration() {
+        val (registry, _) = fixture()
+        val module = FakeModule()
+        registry.register(module)
+        assertNull(registry.operationGeneration(module.id))
+        assertTrue(registry.setEnabled(module.id, true))
+        val old = requireNotNull(registry.operationGeneration(module.id))
+        assertEquals(old, registry.operationGeneration(module.id))
+        assertTrue(registry.setEnabled(module.id, false))
+        assertNull(registry.operationGeneration(module.id))
+        assertTrue(registry.setEnabled(module.id, true))
+        val changed = requireNotNull(registry.operationGeneration(module.id))
+        assertNotEquals(old, changed)
+        registry.invalidateForStop()
+        assertNotEquals(changed, registry.operationGeneration(module.id))
+    }
+
     @Test fun mediumAndHighRequireExplicitConfirmation() {
         for (risk in listOf(ModuleRisk.MEDIUM, ModuleRisk.HIGH)) {
             val (registry, _) = fixture()
@@ -274,6 +291,31 @@ class ModuleRegistryTest {
         } finally { org.ecangi.agent.iaaa.screen.ScreenPolicy.removeStopListener(listener) }
         val after = registry.generationIfEnabled("mcp")
         assertNotEquals("an operation begun before the Stop can never continue", before, after)
+    }
+
+    @Test fun oneOwnerStopInvalidatesBothIndependentReadsAndMcpButModuleDisableIsLocal() {
+        val (registry, _) = fixture()
+        val gmail = FakeModule(id = "gmail-fixture")
+        val radar = FakeModule(id = "radar-fixture")
+        val mcp = FakeModule(id = "mcp")
+        listOf(gmail, radar, mcp).forEach { registry.register(it); assertTrue(registry.setEnabled(it.id, true)) }
+        val firstGmail = requireNotNull(registry.operationGeneration(gmail.id))
+        val firstRadar = requireNotNull(registry.operationGeneration(radar.id))
+        val firstMcp = registry.generationIfEnabled(mcp.id)
+        registry.setEnabled(gmail.id, false)
+        registry.setEnabled(gmail.id, true)
+        assertNotEquals(firstGmail, registry.operationGeneration(gmail.id))
+        assertEquals(firstRadar, registry.operationGeneration(radar.id))
+        val freshGmail = requireNotNull(registry.operationGeneration(gmail.id))
+        val listener = registry.followOwnerStop()
+        try {
+            org.ecangi.agent.iaaa.screen.ScreenPolicy.stopAll()
+            org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = false)
+            assertFalse(registry.sameStopGeneration(firstRadar))
+            assertFalse(registry.sameStopGeneration(freshGmail))
+            assertNotEquals(firstMcp, registry.generationIfEnabled(mcp.id))
+            assertTrue(registry.sameStopGeneration(requireNotNull(registry.operationGeneration(gmail.id))))
+        } finally { org.ecangi.agent.iaaa.screen.ScreenPolicy.removeStopListener(listener) }
     }
 
     @Test fun ownerStopDoesNotWaitForRegistryDuringScreenDisable() {

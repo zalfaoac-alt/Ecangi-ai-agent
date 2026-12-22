@@ -1,14 +1,18 @@
 package org.ecangi.agent.iaaa
 
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
+import org.ecangi.agent.iaaa.composio.PromiseGmailRun
+import org.ecangi.agent.iaaa.promises.PromiseMailRead
 import org.ecangi.agent.iaaa.selfcheck.AuditPaidCalls
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendInterceptor
 import org.ecangi.agent.iaaa.spend.SpendMeter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Call
 import okhttp3.Callback
@@ -20,6 +24,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InterruptedIOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import java.util.concurrent.TimeUnit
@@ -58,7 +63,20 @@ class DeepSeekNativeProvider(
                 (body.contains("model", ignoreCase = true) || body.contains("thinking", ignoreCase = true))
     }
 
-    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+        if (kotlin.coroutines.coroutineContext[PromiseMailRead.Key] == null) completeChat(messages, tools, toolChoice)
+        else completePrivateExtraction(messages, tools, toolChoice)
+
+    private suspend fun completePrivateExtraction(
+        messages: JSONArray, tools: JSONArray, toolChoice: String
+    ): ModelTurn {
+        require(models.isNotEmpty())
+        // Private thread extraction is one attempt, not a chat turn with failover.
+        val index = startIndex(preferred, fellBackAt, System.currentTimeMillis()).coerceIn(0, models.lastIndex)
+        return completeWith(models[index], messages, tools, toolChoice)
+    }
+
+    private suspend fun completeChat(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
         require(models.isNotEmpty())
         // Deep thinking (the model asked for it this request): strongest model, thinking on. Any failure other than a
         // missing key falls back to the normal fast path, so depth never costs the owner his answer.
@@ -115,7 +133,9 @@ class DeepSeekNativeProvider(
                 it.paid ?: throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Audit mode does not authorize live calls.")
             }
             val payload = body.toString().toRequestBody("application/json".toMediaType())
-            val outbound = if (paid == null) payload else object : RequestBody() {
+            val promise = kotlin.coroutines.coroutineContext[PromiseGmailRun]
+            val oneShot = paid != null || kotlin.coroutines.coroutineContext[PromiseMailRead.Key] != null
+            val outbound = if (!oneShot) payload else object : RequestBody() {
                 override fun contentType() = payload.contentType()
                 override fun contentLength() = payload.contentLength()
                 override fun isOneShot() = true
@@ -129,9 +149,12 @@ class DeepSeekNativeProvider(
                 .tag(org.ecangi.agent.iaaa.selfcheck.TraceRuntime.TransportEvidence::class.java, traceTransport)
                 .post(outbound)
                 .build()
-            val transport = if (paid == null) client else client.newBuilder().retryOnConnectionFailure(false)
-                .followRedirects(false).followSslRedirects(false).build()
+            val transport = if (!oneShot) client else client.newBuilder().retryOnConnectionFailure(false)
+                .followRedirects(false).followSslRedirects(false).apply {
+                    if (promise != null) requirePromiseAuthority(promise)
+                }.build()
             try {
+                promise?.requireActive?.invoke()
                 transport.awaitCancellable(request) { response ->
                     if (!response.isSuccessful) {
                         // The error body never contains the key; a short excerpt makes failures understandable.
@@ -162,14 +185,29 @@ class DeepSeekNativeProvider(
                             else message.optString("reasoning_content", ""),
                         finishReason = finishReason
                     )
-                }
+                }.also { promise?.requireActive?.invoke() }
             } catch (e: IOException) {
+                promise?.requireActive?.invoke()
                 // Link only this actual failed transport's propagated exception; successful HTTP
                 // followed by parsing failure has no failed transport event to associate.
                 traceTransport?.propagated(e)
                 throw e
             }
         }
+
+    private fun OkHttpClient.Builder.requirePromiseAuthority(scope: PromiseGmailRun) {
+        val checkAuthority = Interceptor { chain ->
+            try {
+                scope.requireActive()
+            } catch (revoked: CancellationException) {
+                // Across the OkHttp dispatcher, report an IOException without leaking a runtime exception.
+                throw InterruptedIOException("Promise extraction revoked").apply { initCause(revoked) }
+            }
+            chain.proceed(chain.request())
+        }
+        interceptors().add(0, checkAuthority)
+        addNetworkInterceptor(checkAuthority)
+    }
 }
 
 /**

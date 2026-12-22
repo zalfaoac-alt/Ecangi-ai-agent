@@ -22,7 +22,11 @@ class AuditReportTest {
         for (text in listOf(out.executive, out.technical)) {
             for (privateValue in listOf("DEMO_OWNER_MESSAGE", "DEMO_FILE_CONTENT", "DEMO_PRIVATE_KEY"))
                 assertFalse(text.contains(privateValue))
-            assertFalse(org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(text))
+            // The report shows the build's 40-hex commit id on purpose (public build identity, exempt from masking in
+            // AuditReport); a commit like d0123518 8824481... holds a 14-digit run that the card pattern matches,
+            // so the check runs on the text without commit ids (found on CI run 50690160617, head d0123518).
+            val withoutCommits = text.replace(Regex("\\b[0-9a-f]{40}\\b"), "<commit>")
+            assertFalse(org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(withoutCommits))
             assertTrue(text.contains("PM"))
         }
     }
