@@ -27,7 +27,8 @@ object ModelProviderFactory {
         val store = org.ecangi.agent.iaaa.spend.SpendMeter.Store(app)
         return org.ecangi.agent.iaaa.spend.SpendInterceptor({ store.status(org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK) },
             { at, micros -> store.record(org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK, at, micros) },
-            { s -> app.getString(org.ecangi.agent.R.string.spend_budget_reached, "DeepSeek",
+            { s -> org.ecangi.agent.cleanv2.AppLanguage.localized(app).getString(
+                org.ecangi.agent.R.string.spend_budget_reached, "DeepSeek",
                 org.ecangi.agent.iaaa.spend.SpendMeter.usd(s.month), org.ecangi.agent.iaaa.spend.SpendMeter.usd(s.budget ?: 0)) })
     }
 

@@ -24,7 +24,7 @@ internal object RadarNotification {
 
     fun post(context: Context): AlertDelivery = try {
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
-        val ar = context.resources.configuration.locales[0].language == "ar"
+        val ar = org.ecangi.agent.cleanv2.AppLanguage.current(context) == "ar"
         manager.createNotificationChannel(NotificationChannel(CHANNEL,
             if (ar) "رادار الفرص" else "Radar des opportunités", NotificationManager.IMPORTANCE_DEFAULT))
         if (!allowed(Build.VERSION.SDK_INT,

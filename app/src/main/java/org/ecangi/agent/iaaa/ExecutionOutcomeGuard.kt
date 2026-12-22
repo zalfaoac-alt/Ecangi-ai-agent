@@ -228,7 +228,8 @@ internal object ExecutionOutcomeGuard {
                 o.status == Status.FAILED -> if (o.record.output == "APPROVAL_PREVIEW_TOO_LARGE")
                     l("لم يُنفَّذ: المحتوى أطول من أن يُعرض عليك كاملاً. اطلب محتوى أقصر.", "Non exécuté : le contenu est trop long pour vous être montré. Demandez plus court.",
                         "Not done: the content is too long to show you in full. Ask for something shorter.")
-                else l("فشل ولم يُنفَّذ.", "Échec, rien n’a été fait.", "Failed; nothing was done.")
+                else FailureReasons.line(FailureReasons.code(o.record.output), lang)
+                    ?: l("فشل ولم يُنفَّذ.", "Échec, rien n’a été fait.", "Failed; nothing was done.")
                 o.status == Status.PARTIAL -> l("نُفّذ جزئياً فقط.", "Fait en partie seulement.", "Only partly done.")
                 o.status == Status.UNCONFIRMED -> l("لم أتأكد من النتيجة؛ تحقّق قبل إعادة المحاولة.", "Résultat non confirmé ; vérifiez avant de réessayer.",
                     "I could not confirm the result; check before retrying.")
