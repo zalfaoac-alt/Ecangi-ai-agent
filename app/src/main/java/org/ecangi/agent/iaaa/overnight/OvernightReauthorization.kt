@@ -31,7 +31,7 @@ internal class OvernightReauthorization(
             generation == null || task == null || !eligible(task, provider) ->
                 OvernightModule.refusal("INVALID_ARGUMENTS", "Task is not waiting for provider reauthorization.")
             !available(status) ->
-                OvernightModule.refusal(OvernightAuthorization.UNKNOWN_BUDGET, "An explicit known budget is required.")
+                OvernightModule.refusal(OvernightAuthorization.UNKNOWN_BUDGET, "The budget you set cannot be checked.")
             else -> consent(task, provider, requireNotNull(status), generation)
         }
     }
@@ -48,8 +48,8 @@ internal class OvernightReauthorization(
 
     private fun budgetPreview(provider: String, shown: SpendMeter.Status, resumeId: String?) =
         JSONObject().put("provider", provider).put("resume_task_id", resumeId)
-            .put("monthly_budget_usd", SpendMeter.usd(requireNotNull(shown.budget)))
-            .put("monthly_budget_usd_micros", shown.budget)
+            .put("monthly_budget_usd", shown.budget?.let(SpendMeter::usd) ?: NO_BUDGET)
+            .put("monthly_budget_usd_micros", shown.budget ?: JSONObject.NULL)
             .put("metered_month_usd_estimate", SpendMeter.usd(shown.month))
             .put("metered_month_usd_micros", shown.month)
 
@@ -113,12 +113,13 @@ internal class OvernightReauthorization(
     }
 
     private fun available(status: SpendMeter.Status?): Boolean = status?.let {
-        val known = it.budget != null && !it.unknownMonth && !it.unknownToday
+        val known = it.budget == null || (!it.unknownMonth && !it.unknownToday)
         val valid = it.day >= 0 && it.month >= 0
         known && valid && !it.reached
     } == true
 
     companion object {
+        private const val NO_BUDGET = "none set (no owner-defined monthly cap; usage is metered)"
         private const val PREVIEW_LIMIT = 18_000
         private const val PART_CHARS = 2000
 

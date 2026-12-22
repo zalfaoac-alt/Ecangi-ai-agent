@@ -106,7 +106,7 @@ class OvernightModule internal constructor(
     private suspend fun queue(steps: List<String>, provider: String): String {
         val generation = fence.capture()
         return if (generation == null || !reauthorization.authorizeNew(steps, provider))
-            refusal("APPROVAL_REQUIRED_OR_DENIED", "Known budget and exact owner approval are required.")
+            refusal("APPROVAL_REQUIRED_OR_DENIED", "Exact owner approval and a checkable budget (if set) are required.")
         else fence.commit(generation) {
             val task = tasks.create(steps)
             store.enqueue(task.id, provider)
@@ -114,7 +114,7 @@ class OvernightModule internal constructor(
             JSONObject().put(SUCCESS, true).put(TASK_ID, task.id).put("steps", steps.size)
                 .put("queued_for_tonight", store.snapshot().queue.size).put("provider", provider)
                 .put("runs", "Tonight between 12:00 AM and ${OvernightPolicy.END_HOUR}:00 AM, " +
-                    "only while charging on Wi-Fi, with the owner's explicit provider budget.")
+                    "only while charging on Wi-Fi, within the owner's budget if he set one.")
                 .put("note", "Tell the owner in his language: it runs tonight, keeps only findings backed by sources " +
                     "and he gets a morning brief. Nothing is sent or changed.").toString()
         } ?: refusal(OvernightAuthorization.INACTIVE, "Night work was stopped.")
@@ -169,7 +169,7 @@ class OvernightModule internal constructor(
         private const val ADD_TEXT = "Queue research for tonight. Use when the owner asks for something to be done " +
             "overnight, tonight or while he sleeps, or for long research he does not need now. Give 1 to 12 steps; " +
             "each step is researched on the web and only sentences quoted from pages read are kept. Runs 12:00 AM " +
-            "to 7:00 AM while the phone charges on Wi-Fi; an explicit primary-provider budget is required. " +
+            "to 7:00 AM while the phone charges on Wi-Fi; any monthly budget the owner set is enforced. " +
             "If status says provider reauthorization is needed, " +
             "use resume_task_id only after the owner explicitly asks. " +
             "He gets a morning brief. Reading only: nothing is sent."

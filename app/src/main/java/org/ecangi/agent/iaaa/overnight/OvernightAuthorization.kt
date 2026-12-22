@@ -12,7 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
-/** Every unattended model dispatch must retain the owner's exact queued provider, known price and explicit budget. */
+/** Every unattended model dispatch keeps the owner's queued provider, a known price and any budget he set. */
 internal class OvernightAuthorization(
     private val queuedProvider: () -> String?,
     private val currentProvider: () -> String,
@@ -34,7 +34,9 @@ internal class OvernightAuthorization(
 
     private fun budgetError(provider: String): ProviderFailure.Unavailable? {
         val meter = budget(provider)
-        val known = meter.budget != null && !meter.unknownMonth && !meter.unknownToday
+        // No configured budget is the owner's "no cap" policy: nothing is blocked for lack of one.
+        // A configured budget must be enforceable, so unknown usage under a budget still refuses.
+        val known = meter.budget == null || (!meter.unknownMonth && !meter.unknownToday)
         val valid = meter.month >= 0 && meter.day >= 0
         return when {
             !known || !valid -> Refused(UNKNOWN_BUDGET)
