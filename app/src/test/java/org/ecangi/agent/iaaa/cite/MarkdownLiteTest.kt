@@ -55,7 +55,7 @@ class MarkdownLiteTest {
     }
 
     @Test fun fencedCodeIsKeptVerbatim() {
-        assertEquals(CodeBlock("val a = **b**\n[1]"), MarkdownLite.parse("```kotlin\nval a = **b**\n[1]\n```").single())
+        assertEquals(CodeBlock("val a = **b**\n[1]", "kotlin"), MarkdownLite.parse("```kotlin\nval a = **b**\n[1]\n```").single())
     }
 
     @Test fun plainTextHasNoSyntaxMarkersOrFlags() {
