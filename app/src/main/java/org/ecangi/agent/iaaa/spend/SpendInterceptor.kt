@@ -33,6 +33,7 @@ class SpendInterceptor(
                 in 500..599 -> "HTTP_5XX"
                 else -> "PROVIDER"
             }
+            if (response.isSuccessful && isStream(response)) return tapped(response)
             if (response.isSuccessful) {
                 val body = runCatching { response.peekBody(8_000_000).string() }.getOrNull()
                 body?.let(::cost)?.let {
@@ -45,6 +46,18 @@ class SpendInterceptor(
             trace?.finish(actual, wireError)
             if (permit != null) audit.afterDispatch(permit, actual)
         }
+    }
+
+    private fun isStream(response: Response) =
+        response.header("Content-Type").orEmpty().contains("text/event-stream", ignoreCase = true)
+
+    /** A streamed reply is metered when its stream ends (or is cut), never by buffering it first. */
+    private fun tapped(response: Response): Response {
+        val body = response.body ?: return response
+        val tap = StreamUsageTap(body) { line ->
+            record(clock(), line?.let(::cost)?.micros)
+        }
+        return response.newBuilder().body(tap).build()
     }
 
     data class Cost(val micros: Long?)

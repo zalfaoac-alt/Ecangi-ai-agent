@@ -65,6 +65,7 @@ fun CleanChatScreen() {
     var selectedAttachment by remember { mutableStateOf<String?>(null) }; var newlyAttached by remember { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
     var busy by remember { mutableStateOf(false) }
+    var draftText by remember { mutableStateOf("") }
     var runningJob by remember { mutableStateOf<Job?>(null) }
     var liveJournal by remember(currentSessionId) { mutableStateOf<LiveExecutionJournal?>(null) }
     val stopController = remember { StopController() }
@@ -145,7 +146,7 @@ fun CleanChatScreen() {
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt))?.let { ChatMessage("assistant", it) } ?: run {
                 val reply = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned run..reply
-                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.stream.ReplyStream(sink = { draftText = it }) + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment, attachedThisSend) }
                 }
                 withContext(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }
@@ -166,7 +167,7 @@ fun CleanChatScreen() {
             } catch (e: Exception) {
                 if (currentSessionId == sessionId) { if (!answered) failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); error = ChatErrorText.forError(e, prompt) }
             } finally {
-                try { journal.endObservation() } finally { stopController.remove("chat"); runningJob = null; busy = false }
+                try { journal.endObservation() } finally { stopController.remove("chat"); runningJob = null; busy = false; draftText = "" }
             }
         }
         stopController.register("chat") { runningJob?.cancel() }; runningJob?.start()
@@ -224,6 +225,7 @@ fun CleanChatScreen() {
                         org.ecangi.agent.cleanv2.components.ComposioConnectCard(liveJournal, inChat = true)
                         FollowUpChips(followUps) { input = it; followUps = emptyList() }
                     }
+                    if (busy && draftText.isNotBlank()) liveDraft(draftText)
                 }
             ) { msg ->
                 ChatMessageItem(msg,

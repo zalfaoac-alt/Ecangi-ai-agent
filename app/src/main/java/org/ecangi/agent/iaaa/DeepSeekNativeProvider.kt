@@ -7,8 +7,10 @@ import org.ecangi.agent.iaaa.selfcheck.AuditPaidCalls
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendInterceptor
 import org.ecangi.agent.iaaa.spend.SpendMeter
+import org.ecangi.agent.iaaa.stream.DeepSeekStreamRead
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.MediaType.Companion.toMediaType
@@ -132,6 +134,8 @@ class DeepSeekNativeProvider(
                     throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Audit cost meter is unavailable.")
                 it.paid ?: throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Audit mode does not authorize live calls.")
             }
+            val live = DeepSeekStreamRead.streamFor(currentCoroutineContext())
+            if (live != null) DeepSeekStreamRead.decorate(body)
             val payload = body.toString().toRequestBody("application/json".toMediaType())
             val promise = kotlin.coroutines.coroutineContext[PromiseGmailRun]
             val oneShot = paid != null || kotlin.coroutines.coroutineContext[PromiseMailRead.Key] != null
@@ -164,6 +168,7 @@ class DeepSeekNativeProvider(
                             throw UnknownModelException("DeepSeek HTTP ${response.code} (model $model): $detail")
                         throw IOException("DeepSeek HTTP ${response.code}" + if (detail.isBlank()) "" else ": $detail")
                     }
+                    live?.let { return@awaitCancellable DeepSeekStreamRead.read(response, it) }
                     val raw = response.body?.string() ?: throw IOException("Empty HTTP body")
                     val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
                     val message = choice.getJSONObject("message")
