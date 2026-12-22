@@ -39,7 +39,12 @@ class OpenAiCompatibleProvider(
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false)
         .connectTimeout(CONNECT_SECONDS, TimeUnit.SECONDS).readTimeout(READ_SECONDS, TimeUnit.SECONDS)
-        .callTimeout(CALL_SECONDS, TimeUnit.SECONDS).build()
+        .callTimeout(CALL_SECONDS, TimeUnit.SECONDS)
+        // Last network interceptor: after connection and existing authorization guards, just before the wire.
+        .addNetworkInterceptor { chain ->
+            chain.request().tag(DispatchAccounting::class.java)?.dispatched()
+            chain.proceed(chain.request())
+        }.build()
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
         withContext(Dispatchers.IO) {
@@ -70,41 +75,67 @@ class OpenAiCompatibleProvider(
             checkNotNull(turn)
         }
 
+    /** Per actual attempt, not per logical turn: an unresolved dispatched request costs an unknown amount. */
+    private class DispatchAccounting(private val meter: ModelMeter) {
+        private var sent = false
+        private var finished = false
+        private var settled = false
+        @Synchronized fun dispatched() { sent = true; if (finished) unknownIfNeeded() }
+        @Synchronized fun usage(micros: Long?) {
+            if (!settled) { settled = true; meter.after(micros) }
+        }
+        // A definite, non-success HTTP rejection does not represent a completed inference.
+        @Synchronized fun rejected() { settled = true }
+        @Synchronized fun finish() { finished = true; unknownIfNeeded() }
+        private fun unknownIfNeeded() { if (sent && !settled) usage(null) }
+    }
+
     /** Null only when the service asks for the other name of the output limit. */
     private suspend fun send(body: JSONObject): ModelTurn? {
         requireCurrent()
         meter.before()
+        val accounting = DispatchAccounting(meter)
         val request = Request.Builder().url(model.endpoint).header("Authorization", "Bearer $key")
+            .tag(DispatchAccounting::class.java, accounting)
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
-        return http.awaitCancellable(request) { response ->
-            if (response.isSuccessful && model.stream &&
-                response.header("Content-Type").orEmpty().startsWith("text/event-stream", ignoreCase = true)) {
-                val json = try { ProviderStream.read(checkNotNull(response.body).source()) }
-                    catch (e: CompatibleRefusal) { meter.after(null); throw e }
-                    catch (e: CompatibleHttpError) { meter.after(null); throw e }
-                    catch (_: Exception) { meter.after(null); throw IOException("Backup stream was not readable") }
-                meter.after(model.costMicros(json.optJSONObject("usage")))
-                turn(json)
-            } else {
-                val raw = response.body?.string().orEmpty()
-                if (response.isSuccessful) read(raw)
-                else {
-                    val error = compatibleHttpFailure(response.code, raw)
-                    if (error is CompatibleRefusal) throw error
-                    // Only an unsupported output field gets the existing compatibility attempt.
-                    if (response.code == BAD_REQUEST && body.has("max_tokens") && "max_completion_tokens" in raw) null
-                    else throw error
+        try {
+            return http.awaitCancellable(request) { response ->
+                // Once a successful response arrives, even an unreadable body has unknown cost.
+                if (response.isSuccessful) accounting.dispatched()
+                else if (response.code in 300..399 || response.code in DEFINITE_REJECTIONS) accounting.rejected()
+                if (response.isSuccessful && model.stream &&
+                    response.header("Content-Type").orEmpty().startsWith("text/event-stream", ignoreCase = true)) {
+                    val json = try { ProviderStream.read(checkNotNull(response.body).source()) }
+                        catch (e: CompatibleRefusal) { throw e }
+                        catch (e: CompatibleHttpError) { throw e }
+                        catch (_: Exception) { throw IOException("Backup stream was not readable") }
+                    accounting.usage(model.costMicros(json.optJSONObject("usage")))
+                    turn(json)
+                } else {
+                    val raw = response.body?.string().orEmpty()
+                    if (response.isSuccessful) read(raw, accounting)
+                    else {
+                        val error = compatibleHttpFailure(response.code, raw)
+                        if (error is CompatibleRefusal) throw error
+                        // Only an unsupported output field gets the existing compatibility attempt.
+                        if (response.code == BAD_REQUEST && body.has("max_tokens") && "max_completion_tokens" in raw) null
+                        else throw error
+                    }
                 }
             }
+        } finally {
+            // Runs also when awaitCancellable cancels or fails before its response reader.
+            accounting.finish()
         }
     }
 
     /** A reply of the wrong shape is reported without its text or a parser message that quotes it. */
-    private fun read(raw: String): ModelTurn {
+    private fun read(raw: String, accounting: DispatchAccounting): ModelTurn {
         val json = runCatching { JSONObject(raw) }.getOrNull()
-        meter.after(model.costMicros(json?.optJSONObject("usage")))
+        accounting.usage(model.costMicros(json?.optJSONObject("usage")))
         return try { json?.let(::turn) ?: throw IOException("Backup reply was not readable") }
         catch (e: CompatibleRefusal) { throw e }
+        catch (e: CompatibleHttpError) { throw e }
         catch (_: Exception) { throw IOException("Backup reply was not readable") }
     }
 
@@ -114,6 +145,7 @@ class OpenAiCompatibleProvider(
         private const val CALL_SECONDS = 120L
         private const val MAX_TOKENS = 8192
         private const val BAD_REQUEST = 400
+        private val DEFINITE_REJECTIONS = setOf(400, 401, 402, 403, 404, 405, 413, 415, 422, 429, 451)
 
         /** Pure: the request. DeepSeek's private thinking text is dropped: other services reject the field. */
         internal fun body(model: String, messages: JSONArray, tools: JSONArray, toolChoice: String): JSONObject {
@@ -129,11 +161,13 @@ class OpenAiCompatibleProvider(
 
         /** Pure: the reply. A reply cut at the output limit never carries tool calls: they could be incomplete. */
         internal fun turn(json: JSONObject): ModelTurn {
+            compatibleEnvelopeFailure(json)?.let { throw it }
             val choice = json.getJSONArray("choices").getJSONObject(0)
             val message = choice.getJSONObject("message")
             val finish = choice.optString("finish_reason").takeIf { it.isNotBlank() && it != "null" }
             if (finish == "content_filter" || (!message.isNull("refusal") && message.optString("refusal").isNotBlank()))
                 throw CompatibleRefusal()
+            if (finish == "error") throw CompatibleHttpError(400)
             val calls = message.optJSONArray("tool_calls").takeIf { finish != "length" } ?: JSONArray()
             return ModelTurn(if (message.isNull("content")) null else message.optString("content"),
                 (0 until calls.length()).map { call(calls.getJSONObject(it), it) }, finishReason = finish)

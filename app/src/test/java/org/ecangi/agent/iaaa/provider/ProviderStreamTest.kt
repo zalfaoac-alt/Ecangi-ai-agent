@@ -22,6 +22,19 @@ class ProviderStreamTest {
         assertEquals(8,s.getJSONObject("usage").getInt("completion_tokens"))
     }
 
+    @Test fun explicitStructuredMidStreamRefusalsAreTerminalForTopAndChoiceEnvelopes() {
+        listOf(
+            """{"error":{"code":403,"metadata":{"error_type":"content_policy_violation"}},"choices":[{"index":0,"finish_reason":"error","delta":{}}]}""",
+            """{"choices":[{"index":0,"error":{"code":451},"finish_reason":"error","delta":{}}]}""",
+            """{"error":{"code":"provider_error","metadata":{"error_type":"content_policy_violation"}}}""",
+            """{"error":{"code":500},"choices":[{"index":0,"finish_reason":"content_filter"}]}""",
+            """{"choices":[{"index":0,"finish_reason":"error","delta":{"refusal":"private text"}}]}"""
+        ).forEach { event ->
+            val failure=runCatching { ProviderStream.read(events(event,"[DONE]")) }.exceptionOrNull()
+            assertTrue("Structured policy errors must stop",failure is CompatibleRefusal)
+        }
+    }
+
     @Test fun noPartialToolCallIsPublishedForTruncationOrFilter() {
         val partial = """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c","function":{"name":"send","arguments":"{"}}]},"finish_reason":null}]}"""
         assertTrue(runCatching { ProviderStream.read(events(partial)) }.isFailure)

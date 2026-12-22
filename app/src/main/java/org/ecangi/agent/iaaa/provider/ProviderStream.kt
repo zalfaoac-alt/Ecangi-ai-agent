@@ -51,7 +51,7 @@ internal object ProviderStream {
                     .put("message", message))).also { usage?.let { u -> it.put("usage", u) } }
             }
             val json = try { JSONObject(raw) } catch (_: Exception) { throw IOException("Provider stream event was not readable") }
-            if (json.has("error")) throw compatibleHttpFailure(400, raw)
+            compatibleEnvelopeFailure(json)?.let { throw it }
             json.optJSONObject("usage")?.let { usage = it }
             val choices = json.optJSONArray("choices") ?: continue
             if (choices.length() > 1) throw IOException("Unexpected multiple provider choices")
@@ -61,6 +61,7 @@ internal object ProviderStream {
             val reason = choice.optString("finish_reason").takeUnless { it.isBlank() || it == "null" }
             if (reason == "content_filter" || (!delta.isNull("refusal") && delta.optString("refusal").isNotBlank()))
                 throw CompatibleRefusal()
+            if (reason == "error") throw CompatibleHttpError(400)
             if (!delta.isNull("content")) text.append(delta.optString("content"))
             val pieces = delta.optJSONArray("tool_calls") ?: JSONArray()
             for (i in 0 until pieces.length()) {

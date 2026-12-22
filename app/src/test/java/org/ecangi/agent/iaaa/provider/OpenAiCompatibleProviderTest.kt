@@ -2,6 +2,11 @@ package org.ecangi.agent.iaaa.provider
 
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.SocketPolicy
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -145,6 +150,71 @@ class OpenAiCompatibleProviderTest {
         checks = 0
         assertTrue(revoked(3).exceptionOrNull() is ProviderFailure.Unavailable)
         assertEquals(1,sent.size)
+    }
+
+    @Test fun successfulJsonEnvelopeWithExplicitRefusalIsTerminal() = runBlocking {
+        val e = runCatching { provider(200 to """{"error":{"code":403,"metadata":{"error_type":"content_policy_violation"},"message":"secret"}}""")
+            .complete(messages,tools,"auto") }.exceptionOrNull()
+        assertTrue(e is CompatibleRefusal)
+        assertFalse(e?.message.orEmpty().contains("secret"))
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun disconnectedAfterPostRecordsUnknownOnceAndCapBlocksSecondCall() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+            val client = OkHttpClient.Builder().addInterceptor { c ->
+                c.proceed(c.request().newBuilder().url(server.url("/v1/chat/completions")).build())
+            }.build()
+            val cap = object : ModelMeter {
+                override fun before() { if (meter.costs.contains(null)) throw ProviderFailure.Unavailable("unknown spend") }
+                override fun after(micros: Long?) { meter.after(micros) }
+            }
+            val p = OpenAiCompatibleProvider(model, "dummy", cap, client)
+            assertTrue(runCatching { p.complete(messages,tools,"auto") }.isFailure)
+            assertEquals(1,server.requestCount)
+            assertEquals(listOf<Long?>(null),meter.costs)
+            assertTrue(runCatching { p.complete(messages,tools,"auto") }.exceptionOrNull() is ProviderFailure.Unavailable)
+            assertEquals(1,server.requestCount)
+            assertEquals(listOf<Long?>(null),meter.costs)
+        }
+    }
+
+    @Test fun cancellationAfterPostRecordsUnknownOnce() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+            val client = OkHttpClient.Builder().addInterceptor { c ->
+                c.proceed(c.request().newBuilder().url(server.url("/v1/chat/completions")).build())
+            }.build()
+            val p = OpenAiCompatibleProvider(model.copy(stream=true),"dummy",meter,client)
+            val job = async(Dispatchers.IO) { p.complete(messages,tools,"auto") }
+            assertTrue(server.takeRequest(5,TimeUnit.SECONDS) != null)
+            job.cancelAndJoin()
+            assertTrue(job.isCancelled)
+            assertEquals(listOf<Long?>(null),meter.costs)
+        }
+    }
+
+    @Test fun brokenSuccessfulBodyIsUnknownButDefiniteRejectionDoesNotCharge() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(401).setBody("denied"))
+            server.enqueue(MockResponse().setBody("x".repeat(4096)).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
+            val client=OkHttpClient.Builder().addInterceptor { c ->
+                c.proceed(c.request().newBuilder().url(server.url("/v1/chat/completions")).build())
+            }.build()
+            val p=OpenAiCompatibleProvider(model,"dummy",meter,client)
+            assertTrue(runCatching { p.complete(messages,tools,"auto") }.isFailure)
+            assertTrue(meter.costs.isEmpty())
+            assertTrue(runCatching { p.complete(messages,tools,"auto") }.isFailure)
+            assertEquals(listOf<Long?>(null),meter.costs)
+            assertEquals(2,server.requestCount)
+        }
+    }
+
+    @Test fun dnsFailureBeforeWireDoesNotRecordSpend() = runBlocking {
+        val client=OkHttpClient.Builder().dns(object : okhttp3.Dns { override fun lookup(hostname: String): List<java.net.InetAddress> = throw java.net.UnknownHostException("controlled") }).build()
+        assertTrue(runCatching { OpenAiCompatibleProvider(model,"dummy",meter,client).complete(messages,tools,"auto") }.isFailure)
+        assertTrue(meter.costs.isEmpty())
     }
 
     @Test fun aCutReplyNeverCarriesToolCalls() {

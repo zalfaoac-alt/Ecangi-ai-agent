@@ -119,7 +119,7 @@ private fun backupSection() {
     var model by remember { mutableStateOf(saved?.model.orEmpty()) }
     var input by remember { mutableStateOf(saved?.prices?.input?.toString().orEmpty()) }
     var output by remember { mutableStateOf(saved?.prices?.output?.toString().orEmpty()) }
-    var key by remember { mutableStateOf("") }
+    var key by remember { mutableStateOf("") }; var draftAddress by remember { mutableStateOf("") }
     var stream by remember { mutableStateOf(saved?.stream == true) }
     var contextLimit by remember { mutableStateOf(saved?.contextLimit?.toString().orEmpty()) }
     var discovered by remember { mutableStateOf<List<DiscoveredModel>>(emptyList()) }
@@ -143,25 +143,25 @@ private fun backupSection() {
         else -> R.string.independence_host_notice
     }), style = MaterialTheme.typography.bodySmall)
     providerPresets(!busy) { preset ->
-        name = preset.label; url = preset.url; key = ""; model = ""; discovered = emptyList()
+        name = preset.label; url = preset.url; key = ""; draftAddress = ""; model = ""; discovered = emptyList()
         input = ""; output = ""; contextLimit = ""; catalogStatus = null
     }
     settingField(name, R.string.independence_name) { name = it }
-    settingField(url, R.string.independence_url) { url = it; discovered = emptyList(); catalogStatus = null }
+    settingField(url, R.string.independence_url) { key = BackupModel.draftKey(key, draftAddress, it); url = it; discovered = emptyList(); catalogStatus = null }
     settingField(model, R.string.independence_model) { model = it }
     settingChoice(stream, !busy, R.string.independence_stream) { stream = it }
     settingField(contextLimit, R.string.independence_context) { contextLimit = it }
     Text(stringResource(R.string.independence_context_help), style = MaterialTheme.typography.bodySmall)
     settingField(input, R.string.independence_input) { input = it }
     settingField(output, R.string.independence_output) { output = it }
-    settingField(key, R.string.independence_key, secret = true) { key = it; discovered = emptyList(); catalogStatus = null }
+    settingField(key, R.string.independence_key, secret = true) { key = it; draftAddress = url; discovered = emptyList(); catalogStatus = null }
     TextButton(enabled = !busy, onClick = {
-        val address = url; val credential = key.trim().ifBlank { store.keyFor(address) }
+        val address = url; val credential = BackupModel.draftKey(key, draftAddress, address).ifBlank { store.keyFor(address) }
         busy = true; discovered = emptyList(); catalogStatus = R.string.independence_testing
         scope.launch {
             try {
                 val result = ProviderCatalog().discover(address, credential)
-                if (url == address && key.trim().ifBlank { store.keyFor(address) } == credential) {
+                if (url == address && BackupModel.draftKey(key, draftAddress, address).ifBlank { store.keyFor(address) } == credential) {
                     discovered = result; catalogStatus = R.string.independence_catalog_ready
                 }
             } catch (e: CancellationException) { throw e }
@@ -186,10 +186,10 @@ private fun backupSection() {
                 if (old == null || old.baseUrl != it.baseUrl || old.model != it.model) it
                 else it.copy(shareAll = old.shareAll, first = old.first, passed = old.passed, sees = old.sees)
             }
-        if (typed == null || !runCatching { store.save(typed, key) }.getOrDefault(false)) {
+        if (typed == null || !runCatching { store.save(typed, BackupModel.draftKey(key, draftAddress, typed.baseUrl)) }.getOrDefault(false)) {
             status = R.string.independence_invalid
         } else {
-            key = ""
+            key = ""; draftAddress = ""
             busy = true
             status = R.string.independence_testing
             scope.launch {
@@ -208,7 +208,7 @@ private fun backupSection() {
             change { it.copy(first = on) }
         }
         TextButton(enabled = !busy, onClick = {
-            store.remove(); saved = null; status = null; name = ""; url = ""; model = ""; input = ""; output = ""; key = ""; stream = false; contextLimit = ""; discovered = emptyList(); catalogStatus = null
+            store.remove(); saved = null; status = null; name = ""; url = ""; model = ""; input = ""; output = ""; key = ""; draftAddress = ""; stream = false; contextLimit = ""; discovered = emptyList(); catalogStatus = null
         }) { Text(stringResource(R.string.independence_remove)) }
     }
 }

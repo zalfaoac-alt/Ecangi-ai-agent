@@ -120,6 +120,10 @@ data class BackupModel(
             override fun clear() = store.clear()
         }
 
+        /** A typed secret belongs only to the valid origin at which the owner entered it. */
+        internal fun draftKey(value: String, enteredAt: String, destination: String): String =
+            value.trim().takeIf { sameOrigin(enteredAt, destination) }.orEmpty()
+
         internal fun sameOrigin(first: String, second: String): Boolean {
             val a = address(first)?.toHttpUrlOrNull() ?: return false
             val b = address(second)?.toHttpUrlOrNull() ?: return false

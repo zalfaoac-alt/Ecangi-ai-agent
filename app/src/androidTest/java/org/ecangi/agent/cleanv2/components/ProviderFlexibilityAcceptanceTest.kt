@@ -6,6 +6,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.semantics.SemanticsProperties
+
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.R
@@ -18,6 +21,22 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ProviderFlexibilityAcceptanceTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun manualHostAndPortEditsClearDraftCredentialAndPresetClearsItToo() {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        compose.setContent { MaterialTheme { independenceEntry() } }
+        compose.onNodeWithText(context.getString(R.string.independence_title), substring=true).performClick()
+        val address=compose.onNodeWithText(context.getString(R.string.independence_url))
+        val key=compose.onNodeWithText(context.getString(R.string.independence_key))
+        fun enter(url:String) { address.performScrollTo().performTextReplacement(url) }
+        fun fill() { key.performScrollTo().performTextReplacement("dummy-key") }
+        fun empty() { assertEquals("",key.performScrollTo().fetchSemanticsNode().config[SemanticsProperties.EditableText].text) }
+        enter("https://a.example/v1"); fill()
+        enter("https://b.example/v1"); empty()
+        fill(); enter("https://b.example:8443/v1"); empty()
+        fill(); compose.onNodeWithText(context.getString(R.string.independence_presets)).performScrollTo().performClick()
+        compose.onNodeWithText("Together AI").performClick(); empty()
+    }
 
     @Test fun choosingAPresetOnlyFillsTheFormAndNeverActivatesAProvider() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

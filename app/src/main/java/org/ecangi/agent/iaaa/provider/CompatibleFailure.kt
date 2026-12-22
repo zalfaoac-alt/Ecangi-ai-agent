@@ -23,10 +23,44 @@ class CompatibleHttpError(val code: Int) : IOException("Backup HTTP $code") {
 class CompatibleRefusal(val code: Int? = null) :
     ProviderFailure.Unavailable(code?.let { "Backup HTTP $it" } ?: "Backup provider refused this response")
 
-internal fun compatibleHttpFailure(code: Int, raw: String): IOException {
-    val error = runCatching { JSONObject(raw).optJSONObject("error") }.getOrNull()
-    val category = error?.optString("code").orEmpty()
-    return if (code in setOf(403, 451) ||
-        category in setOf("content_filter", "content_policy_violation", "safety_violation"))
-        CompatibleRefusal(code) else CompatibleHttpError(code)
+private val refusalCategories = setOf("content_filter", "content_policy_violation", "safety_violation")
+private fun policyCode(value: Any?): Boolean = value?.toString()?.lowercase(java.util.Locale.ROOT) in refusalCategories
+private fun httpCode(value: Any?): Int? = value?.toString()?.toIntOrNull()?.takeIf { it in 400..599 }
+
+private fun structuredErrors(json: JSONObject): List<Any> = buildList {
+    if (!json.isNull("error")) json.opt("error")?.let(::add)
+    val choices = json.optJSONArray("choices") ?: return@buildList
+    for (i in 0 until choices.length()) {
+        val choice = choices.optJSONObject(i) ?: continue
+        if (!choice.isNull("error")) choice.opt("error")?.let(::add)
+    }
 }
+
+/** Never infer a refusal from free-form remote text. Numeric codes and explicit structured metadata only. */
+internal fun compatibleEnvelopeFailure(json: JSONObject, httpStatus: Int? = null): IOException? {
+    val errors = structuredErrors(json)
+    val objects = errors.filterIsInstance<JSONObject>()
+    val embeddedCodes = objects.mapNotNull { httpCode(it.opt("code")) }
+    val choices = json.optJSONArray("choices")
+    val refusedChoice = (0 until (choices?.length() ?: 0)).any { index ->
+        val choice = choices?.optJSONObject(index) ?: return@any false
+        choice.optString("finish_reason") == "content_filter" ||
+            listOf(choice.optJSONObject("message"), choice.optJSONObject("delta")).any { part ->
+                part != null && !part.isNull("refusal") && part.optString("refusal").isNotBlank()
+            }
+    }
+    val refused = refusedChoice || httpStatus in setOf(403, 451) || embeddedCodes.any { it in setOf(403, 451) } ||
+        objects.any { error ->
+            val metadata = error.optJSONObject("metadata")
+            policyCode(error.opt("code")) || policyCode(error.opt("type")) ||
+                policyCode(metadata?.opt("error_type")) || policyCode(metadata?.opt("code"))
+        }
+    if (refused) return CompatibleRefusal(httpStatus?.takeIf { it in setOf(403, 451) }
+        ?: embeddedCodes.firstOrNull { it in setOf(403, 451) })
+    return if (errors.isNotEmpty() || httpStatus != null)
+        CompatibleHttpError(httpStatus ?: embeddedCodes.firstOrNull() ?: 400) else null
+}
+
+internal fun compatibleHttpFailure(code: Int, raw: String): IOException =
+    compatibleEnvelopeFailure(runCatching { JSONObject(raw) }.getOrElse { JSONObject() }, code)
+        ?: CompatibleHttpError(code)
