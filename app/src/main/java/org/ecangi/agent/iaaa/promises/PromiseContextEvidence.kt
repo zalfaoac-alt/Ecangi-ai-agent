@@ -7,15 +7,17 @@ import java.util.Locale
 /** A later authored reference may change a promise. Surface uncertainty, never infer fulfillment. */
 internal class PromiseContextEvidence(private val thread: List<Entry>) {
     data class Entry(val id: String, val sentAt: Instant?, val sentences: List<String>)
+    data class Projection(val text: String, val complete: Boolean)
 
     private val sourcePositions = thread.mapIndexed { index, entry -> entry.id to index }.toMap()
 
-    fun mark(row: PromiseRecord): PromiseRecord =
-        if (needsReview(row.sourceMessageId, row.evidenceQuote)) row.copy(needsReview = true) else row
+    fun mark(row: PromiseRecord, incomplete: Boolean = false): PromiseRecord =
+        if (incomplete || needsReview(row.sourceMessageId, row.evidenceQuote)) row.copy(needsReview = true) else row
 
     private fun needsReview(sourceId: String, exactQuote: String): Boolean =
         PromiseOfferSurface.needsReview(exactQuote, sourcePositions[sourceId]?.let { thread[it].sentAt }) ||
-            hasUnresolvedClauseBoundary(exactQuote) || hasLaterReference(sourceId, exactQuote)
+            hasUnresolvedClauseBoundary(exactQuote) || hasAmbiguousTerminalQuote(exactQuote) ||
+            hasLaterReference(sourceId, exactQuote)
 
     // Punctuation does not prove a condition. A substantial lead-in may change the proposed promise.
     private fun hasUnresolvedClauseBoundary(evidence: String): Boolean {
@@ -41,7 +43,7 @@ internal class PromiseContextEvidence(private val thread: List<Entry>) {
     }
 
     private fun hasReference(sentence: String, original: List<String>, expected: Set<List<String>>): Boolean {
-        if (isIsolatedQuote(sentence)) return false
+        if (isIsolatedQuote(sentence) || containsQuotedSentence(sentence)) return false
         val followUp = words(sentence)
         // A repeated opening can be a boilerplate prefix for an entirely different request.
         val sharedOpening = original.zip(followUp).takeWhile { (before, after) -> before == after }.size
@@ -68,31 +70,74 @@ internal class PromiseContextEvidence(private val thread: List<Entry>) {
 
         internal const val OMITTED_SPEECH = "[quoted passage omitted]"
         private val passageBreak = Regex("""[.!?؟。！？]\s+\S|\n\s*\n""")
+        private val paragraphBreak = Regex("""\n[^\S\n]*\n""")
+        private val sentenceEnds = questionEnds + setOf('.', '!', '。', '！')
 
-        // Resolve reported passages before sentence splitting, without merging the text on either side.
-        fun withoutReportedSpeech(body: String): String = buildString {
-            var copied = 0
+        // A complete sentence inside quotation marks may belong to another speaker, even without a colon.
+        // A quoted object name without a sentence boundary remains eligible for exact authored evidence.
+        fun containsQuotedSentence(evidence: String): Boolean {
             var index = 0
-            while (index < body.length) {
-                val open = body[index]
+            while (index < evidence.length) {
+                val open = evidence[index]
                 val close = quoteEnds[open]
-                val startsInsideWord = open == '"' && body.getOrNull(index - 1)?.isLetterOrDigit() == true
-                if (close == null || startsInsideWord) {
+                if (close == null || startsInsideWord(evidence, index)) {
                     index++
                     continue
                 }
-                val end = closingQuote(body, index, open, close)
-                val attributed = body.substring(copied, index).trimEnd().lastOrNull() in setOf(':', '：')
-                val passage = body.substring(index + 1, end ?: body.length)
-                val next = end?.plus(1) ?: body.length
-                if (attributed || end == null || passageBreak.containsMatchIn(passage)) {
-                    append(body, copied, index)
-                    append(" ").append(OMITTED_SPEECH).append("\n\n")
-                    copied = next
+                val end = closingQuote(evidence, index, open, close)
+                if (end == null || evidence.substring(index + 1, end).trimEnd().lastOrNull() in sentenceEnds) {
+                    return true
                 }
-                index = next
+                index = end + 1
             }
-            append(body, copied, body.length)
+            return false
+        }
+
+        // Without internal sentence punctuation, a terminal paired quote can be a document name
+        // or someone else's words. The syntax alone cannot prove the author made the commitment.
+        private fun hasAmbiguousTerminalQuote(evidence: String): Boolean {
+            val terminal = evidence.trimEnd { it.isWhitespace() || it in sentenceEnds }
+            val last = terminal.lastOrNull() ?: return false
+            return terminal.indices.any { index ->
+                val open = terminal[index]
+                quoteEnds[open] == last && !startsInsideWord(terminal, index) &&
+                    closingQuote(terminal, index, open, last) == terminal.lastIndex
+            }
+        }
+
+        private fun startsInsideWord(body: String, index: Int): Boolean =
+            body[index] == '"' && body.getOrNull(index - 1)?.isLetterOrDigit() == true
+
+        // Resolve reported passages before sentence splitting, without merging the text on either side.
+        fun withoutReportedSpeech(body: String): Projection {
+            var complete = true
+            val text = buildString {
+                var copied = 0
+                var index = 0
+                while (index < body.length) {
+                    val open = body[index]
+                    val close = quoteEnds[open]
+                    if (close == null || startsInsideWord(body, index)) {
+                        index++
+                        continue
+                    }
+                    val end = closingQuote(body, index, open, close)
+                    val attributed = body.substring(copied, index).trimEnd().lastOrNull() in setOf(':', '：')
+                    // Only an unclosed quotation is recovered at a paragraph boundary. A balanced
+                    // multi-paragraph quotation is still omitted in full.
+                    val next = end?.plus(1) ?: paragraphBreak.find(body, index + 1)?.range?.first ?: body.length
+                    val passage = body.substring(index + 1, end ?: next)
+                    if (end == null) complete = false
+                    if (attributed || end == null || passageBreak.containsMatchIn(passage)) {
+                        append(body, copied, index)
+                        append(" ").append(OMITTED_SPEECH).append("\n\n")
+                        copied = next
+                    }
+                    index = next
+                }
+                append(body, copied, body.length)
+            }
+            return Projection(text, complete)
         }
 
         private fun closingQuote(body: String, start: Int, open: Char, close: Char): Int? {

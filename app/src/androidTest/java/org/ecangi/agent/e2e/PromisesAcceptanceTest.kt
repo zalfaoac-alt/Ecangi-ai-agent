@@ -5,12 +5,14 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.components.PromisesPresentation
 import org.ecangi.agent.iaaa.composio.ComposioModule
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.promises.PromiseKind
@@ -36,6 +38,17 @@ class PromisesAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("eagle-menu").performClick()
         compose.onNodeWithTag("drawer-promises").performScrollTo().performClick()
         compose.onNodeWithTag("promises-screen").assertIsDisplayed()
+        compose.waitUntil {
+            compose.onAllNodes(hasTestTag("promises-loaded")).fetchSemanticsNodes().isNotEmpty()
+        }
+        // This fixture is legacy (no mailbox namespace); other acceptance tests can leave
+        // verified account rows in the real store. Select the fixture's scope as the owner would.
+        val legacy = compose.activity.getString(R.string.promises_legacy_account)
+        if (PromisesPresentation.scopes(store.load()).first() != "") {
+            compose.onNodeWithTag("promises-account-scope").performClick()
+            compose.onNodeWithText(legacy).performClick()
+        }
+        compose.onNodeWithTag("promises-account-scope").assertTextContains(legacy)
         compose.onNodeWithTag("promises-section-owner").assertIsDisplayed()
         awaitDisplay(owed.id)
         compose.onNodeWithTag("promise-evidence-${owed.id}").assertTextContains(owed.evidenceQuote, substring = true)

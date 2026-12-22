@@ -53,9 +53,15 @@ internal object PromiseExtraction {
         model: suspend (String) -> String,
     ): List<PromiseRecord> {
         require(threadId.isNotBlank() && messages.map { it.id }.distinct().size == messages.size)
-        val authored = messages.filterNot { it.automated }.associateWith { maskSecrets(authoredText(it.body)) }
-            .filterValues { it.isNotBlank() }
-        if (authored.keys.none { it.eligible }) return emptyList()
+        val projected = messages.filterNot { it.automated }.associateWith { authoredText(it.body) }
+        // An unresolved human passage can contain fulfillment or correction of any promise in the thread.
+        // It must not be used to reclassify stored commitments as if all their context had been reviewed.
+        val incomplete = projected.values.any { !it.complete }
+        val authored = projected.mapValues { (_, body) -> maskSecrets(body.text) }.filterValues { it.isNotBlank() }
+        if (authored.keys.none { it.eligible }) {
+            onReviewed(emptySet(), incomplete)
+            return emptyList()
+        }
         val data = JsonArray(authored.map { (message, body) -> promptData(message, body) })
         val rows = PromiseOfferedRows.parse(model("$INSTRUCTIONS\nMAIL DATA (JSON):\n$data"))
         val sources = authored.entries.filter { it.key.eligible }.associateBy { it.key.id }
@@ -70,7 +76,7 @@ internal object PromiseExtraction {
                 unknownSource = true
                 return@mapNotNull null
             }
-            validate(threadId, source.key, offer, now)?.let(context::mark) ?: run {
+            validate(threadId, source.key, offer, now)?.let { context.mark(it, incomplete) } ?: run {
                 rejected += offer.sourceId
                 null
             }
@@ -78,9 +84,9 @@ internal object PromiseExtraction {
             alternatives.firstOrNull { it.due != null } ?: alternatives.first()
         }.distinctBy { it.id }
         val unredacted = sources.filterValues { !redaction.containsMatchIn(it.value) }.keys
-        val partial = unknownSource || rejected.isNotEmpty() || unredacted.size != sources.size ||
+        val partial = incomplete || unknownSource || rejected.isNotEmpty() || unredacted.size != sources.size ||
             records.any(PromiseRecord::needsReview)
-        onReviewed(if (unknownSource) emptySet() else unredacted - rejected, partial)
+        onReviewed(if (incomplete || unknownSource) emptySet() else unredacted - rejected, partial)
         return records
     }
 
@@ -88,7 +94,9 @@ internal object PromiseExtraction {
 
     private fun admissibleQuote(evidence: String): Boolean {
         val unsupported = PromiseContextEvidence.isMarkedQuestion(evidence) ||
-            PromiseContextEvidence.isIsolatedQuote(evidence) || PromiseContextEvidence.OMITTED_SPEECH in evidence
+            PromiseContextEvidence.isIsolatedQuote(evidence) ||
+            PromiseContextEvidence.containsQuotedSentence(evidence) ||
+            PromiseContextEvidence.OMITTED_SPEECH in evidence
         val protected = maskSecrets(evidence) != evidence || redaction.containsMatchIn(evidence)
         val hidden = evidence.any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
         return !unsupported && !protected && !hidden
@@ -100,7 +108,7 @@ internal object PromiseExtraction {
         val evidence = normalized(offer.evidence)
         val hasValidLengths = validLength(evidence) && validLength(normalized(offer.description))
         // Match a whole original sentence, not a substring clipped out of a question or condition.
-        val wholeSentence = sentences(authoredText(source.body)).any { it == evidence && maskSecrets(it) == it }
+        val wholeSentence = sentences(authoredText(source.body).text).any { it == evidence && maskSecrets(it) == it }
         if (!hasValidLengths || !admissibleQuote(evidence) || !wholeSentence) return null
         val deadlineIdentity = PromiseDueDate.identityDate(evidence, source.sentAt)
         return PromiseRecord(
@@ -122,7 +130,7 @@ internal object PromiseExtraction {
         sentenceBreak.splitToSequence(normalized(block))
     }
 
-    private fun authoredText(body: String): String {
+    private fun authoredText(body: String): PromiseContextEvidence.Projection {
         val beforeQuoteBlock = quoteBlock.find(body)?.let { body.substring(0, it.range.first) } ?: body
         val lines = beforeQuoteBlock.lines()
         val end = lines.indices.firstOrNull { i ->
@@ -131,7 +139,9 @@ internal object PromiseExtraction {
             }
         } ?: lines.size
         val current = lines.take(end).joinToString("\n") { if (it.trimStart().startsWith(">")) "" else it }
-        return PromiseContextEvidence.withoutReportedSpeech(current)
+        val speech = PromiseContextEvidence.withoutReportedSpeech(current)
+        // Unlike explicitly quoted lines, a cutoff may discard authored text after the marked block.
+        return speech.copy(complete = speech.complete && end == lines.size && beforeQuoteBlock == body)
     }
 
     private fun maskSecrets(value: String): String = PromiseMailRead.maskText(value)
