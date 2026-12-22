@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.creative.InMemoryFeedbackStore
 import org.ecangi.agent.iaaa.creative.InsightModule
@@ -110,7 +111,10 @@ class PredictiveAcceptanceTest : InstrumentationBase() {
                     MaterialTheme { predictiveScreen(registry) {} }
                 }
             }
+            assertEquals("Intelligence prédictive", localized.getString(R.string.predictive_title))
+            EmulatorEvidence.capture("01_localized_predictive_dialog")
             compose.onNodeWithText("Intelligence prédictive").assertIsDisplayed()
+            compose.onNodeWithText(localized.getString(R.string.predictive_privacy)).assertIsDisplayed()
             assertFalse(runtime.consent.value.daily)
             compose.onNodeWithTag("predictive-radar").performClick()
             compose.onNodeWithTag("predictive-daily").performScrollTo().performClick()
