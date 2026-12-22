@@ -18,7 +18,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun radarSettings(config: RadarConfig?, busy: Boolean, ar: Boolean, save: (RadarConfig) -> Unit) {
+internal fun radarSettings(config: RadarConfig?, busy: Boolean, ar: Boolean, profile: ConfirmedProfile?,
+                           providerId: String, save: (RadarConfig) -> Unit) {
     var country by remember(config) { mutableStateOf(config?.country.orEmpty()) }
     var appName by remember(config) { mutableStateOf(config?.appName.orEmpty()) }
     var approved by remember(config) { mutableStateOf(config?.approved == true) }
@@ -37,13 +38,31 @@ internal fun radarSettings(config: RadarConfig?, busy: Boolean, ar: Boolean, sav
         recurring, !busy) { recurring = it }
     radarCheck(radarText(ar, "إشعار محلي اختياري", "Notification locale facultative"),
         notifications, !busy) { notifications = it }
+    var semanticConsent by remember(config, profile?.revision, providerId) {
+        mutableStateOf(config?.semanticConsent?.takeIf {
+            it.providerId == providerId && it.profileRevision == profile?.revision
+        })
+    }
+    var editConsent by remember { mutableStateOf(false) }
+    TextButton(enabled = !busy && approved && profile != null, onClick = { editConsent = true }) {
+        Text(radarText(ar, "إذن تقييم الملاءمة المهنية", "Autorisation d’adéquation professionnelle"))
+    }
+    if (semanticConsent != null) {
+        Text(radarText(ar, "المزوّد المأذون: ", "Fournisseur autorisé : ") + providerId)
+        TextButton(enabled = !busy, onClick = { semanticConsent = null }) {
+            Text(radarText(ar, "إلغاء إذن التقييم", "Révoquer l’autorisation"))
+        }
+    }
+    if (editConsent && profile != null) radarSemanticConsentDialog(profile, providerId, semanticConsent, ar,
+        { semanticConsent = it; editConsent = false }, { editConsent = false })
     var editWeights by remember { mutableStateOf(false) }
     var weights by remember(config) { mutableStateOf(config?.weights ?: MatchWeights()) }
     TextButton(enabled = !busy, onClick = { editWeights = true }) {
         Text(radarText(ar, "أوزان التوافق", "Poids d’adéquation"))
     }
     if (editWeights) radarWeightsDialog(weights, ar, { weights = it; editWeights = false }) { editWeights = false }
-    val next = RadarConfig(country, appName, recurring && approved, notifications && approved, approved, weights)
+    val next = RadarConfig(country, appName, recurring && approved, notifications && approved, approved, weights,
+        semanticConsent.takeIf { approved })
     TextButton(enabled = !busy && (!approved || ReliefWebAdapter.request(next) != null),
         onClick = { save(next) }) { Text(radarText(ar, "حفظ الإعدادات", "Enregistrer")) }
 }
@@ -76,3 +95,39 @@ private fun radarWeightsDialog(weights: MatchWeights, ar: Boolean, save: (MatchW
 
 internal fun validRadarWeights(values: Map<MatchCriterion, String>): MatchWeights? =
     runCatching { MatchWeights(values.mapValues { it.value.toInt() }) }.getOrNull()
+
+@Composable
+private fun radarSemanticConsentDialog(profile: ConfirmedProfile, providerId: String,
+                                       consent: RadarSemanticConsent?, ar: Boolean,
+                                       save: (RadarSemanticConsent) -> Unit, close: () -> Unit) {
+    val eligible = remember(profile.revision) { RadarSemanticMatcher.selectableFacts(profile) }
+    var chosen by remember(profile.revision, consent) { mutableStateOf(consent?.factIds.orEmpty()) }
+    var scheduled by remember(profile.revision, consent) { mutableStateOf(consent?.recurring == true) }
+    AlertDialog(onDismissRequest = close,
+        title = { Text(radarText(ar, "الموافقة على مشاركة حقائق مهنية محددة", "Autoriser des faits professionnels sélectionnés")) },
+        text = {
+            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                Text(radarText(ar,
+                    "يُرسل إلى المزوّد المحدد أدناه نص الحقائق التي تختارها فقط وعناوين الفرص العامة. طلب واحد كحد أقصى لكل مسح، وقد يكون مدفوعاً. لا إرسال إلى مزوّد احتياطي؛ يتوقف الإذن عند تغيير المزوّد أو الملف.",
+                    "Seuls les faits cochés et les titres publics sont transmis au fournisseur ci-dessous. Une requête par analyse au maximum, éventuellement payante. Aucun fournisseur de secours ; l’autorisation expire si le fournisseur ou le profil change."))
+                Text(providerId)
+                Text(radarText(ar, "اختر حتى ثماني حقائق تثبت خبرتك المهنية.", "Choisissez jusqu’à huit faits attestant votre expérience professionnelle."))
+                eligible.forEach { fact ->
+                    radarCheck(fact.value, fact.id in chosen, fact.id in chosen ||
+                        chosen.size < RadarSemanticMatcher.MAX_FACTS) {
+                        chosen = if (it) chosen + fact.id else chosen - fact.id
+                    }
+                }
+                if (eligible.isEmpty()) Text(radarText(ar, "لا توجد حقائق مناسبة للمشاركة.", "Aucun fait sélectionnable."))
+                radarCheck(radarText(ar, "أسمح بالتقييم أيضاً في المسح المجدول ضمن ميزانية المزوّد القائمة",
+                    "J’autorise aussi les analyses planifiées dans le budget existant du fournisseur"),
+                    scheduled, true) { scheduled = it }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = chosen.isNotEmpty() && chosen.size <= RadarSemanticMatcher.MAX_FACTS &&
+                chosen.all { id -> eligible.any { it.id == id } }, onClick = {
+                save(RadarSemanticConsent(providerId, profile.revision, chosen, scheduled))
+            }) { Text(radarText(ar, "أوافق على المزوّد والحقائق", "Autoriser le fournisseur et les faits")) }
+        }, dismissButton = { TextButton(onClick = close) { Text(radarText(ar, "إلغاء", "Annuler")) } })
+}

@@ -12,7 +12,8 @@ internal data class RadarConfig(
     val recurring: Boolean,
     val notifications: Boolean,
     val approved: Boolean = false,
-    val weights: MatchWeights = MatchWeights()
+    val weights: MatchWeights = MatchWeights(),
+    val semanticConsent: RadarSemanticConsent? = null
 ) {
     override fun toString(): String =
         "RadarConfig(recurring=$recurring, notifications=$notifications, approved=$approved)"

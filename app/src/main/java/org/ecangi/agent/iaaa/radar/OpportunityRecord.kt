@@ -65,7 +65,8 @@ internal data class OpportunityRecord(
     val evidence: Set<EvidenceReference>,
     val lastVerified: Instant?,
     val decision: OwnerDecision = OwnerDecision.NONE,
-    val notified: Boolean = false
+    val notified: Boolean = false,
+    val professional: RadarProfessionalAssessment? = null
 ) {
     fun opening(now: Instant): Opening = when {
         verification != Verification.CONFIRMED -> Opening.UNKNOWN

@@ -39,21 +39,41 @@ internal object RadarStateCodec {
     private fun configJson(c: RadarConfig) = JSONObject().put("country", c.country).put("appName", c.appName)
         .put("recurring", c.recurring).put("notifications", c.notifications).put("approved", c.approved)
         .put("weights", JSONObject(c.weights.values.mapKeys { it.key.name }))
+        .put("semanticConsent", c.semanticConsent?.let(::consentJson) ?: JSONObject.NULL)
 
     private fun readConfig(j: JSONObject) = RadarConfig(j.getString("country"), j.getString("appName"),
         j.getBoolean("recurring"), j.getBoolean("notifications"), j.getBoolean("approved"),
-        MatchWeights(MatchCriterion.entries.associateWith { j.getJSONObject("weights").getInt(it.name) }))
+        MatchWeights(MatchCriterion.entries.associateWith { j.getJSONObject("weights").getInt(it.name) }),
+        j.optJSONObject("semanticConsent")?.let(::readConsent))
+
+    private fun consentJson(c: RadarSemanticConsent) = JSONObject().put("provider", c.providerId)
+        .put("profileRevision", c.profileRevision).put("factIds", JSONArray(c.factIds.sorted()))
+        .put("recurring", c.recurring)
+
+    private fun readConsent(j: JSONObject) = RadarSemanticConsent(j.getString("provider"),
+        j.getString("profileRevision"), j.getJSONArray("factIds").strings(), j.getBoolean("recurring"))
+
+    private fun JSONArray.strings(): Set<String> = (0 until length()).map(::getString).toSet()
+
+    private fun assessmentJson(a: RadarProfessionalAssessment) = JSONObject()
+        .put("consent", consentJson(a.consent)).put("title", a.title)
+        .put("verdict", a.verdict.name).putNullable("factId", a.factId)
+
+    private fun readAssessment(j: JSONObject) = RadarProfessionalAssessment(readConsent(j.getJSONObject("consent")),
+        j.getString("title"), ProfessionalVerdict.valueOf(j.getString("verdict")), j.optional("factId"))
 
     private object RecordCodec {
         fun encode(r: OpportunityRecord) = JSONObject().put("notice", noticeJson(r.notice))
             .put("verification", r.verification.name).put("evidence", JSONArray(r.evidence.map(::evidenceJson)))
             .putNullable("lastVerified", r.lastVerified?.toString()).put("decision",
                 r.decision.name).put("notified", r.notified)
+            .put("professional", r.professional?.let(::assessmentJson) ?: JSONObject.NULL)
 
         fun decode(j: JSONObject) = OpportunityRecord(readNotice(j.getJSONObject("notice")),
             Verification.valueOf(j.getString("verification")),
                 j.getJSONArray("evidence").objects(::readEvidence).toSet(),
-            j.optionalInstant("lastVerified"), OwnerDecision.valueOf(j.getString("decision")), j.getBoolean("notified"))
+            j.optionalInstant("lastVerified"), OwnerDecision.valueOf(j.getString("decision")), j.getBoolean("notified"),
+            j.optJSONObject("professional")?.let(::readAssessment))
 
         fun noticeJson(n: OpportunityNotice) = JSONObject().put("publisher", n.publisher)
             .putNullable("officialId", n.officialId).put("category", n.category.name).put("title", n.title)

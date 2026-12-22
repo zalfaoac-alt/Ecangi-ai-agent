@@ -29,6 +29,7 @@ internal class RadarStateStore(private val persistence: RadarPersistence) {
 
     @Synchronized fun configure(config: RadarConfig): RadarState {
         require(ReliefWebAdapter.request(config) != null || !config.approved)
+        require(config.approved || config.semanticConsent == null)
         val old = snapshot()
         return save(old.copy(generation = Math.incrementExact(old.generation), config = config,
             delivery = unresolved(old.delivery)))
@@ -37,7 +38,7 @@ internal class RadarStateStore(private val persistence: RadarPersistence) {
     @Synchronized fun disable(): RadarState {
         val old = snapshot()
         return save(old.copy(generation = Math.incrementExact(old.generation),
-            config = old.config?.copy(recurring = false, notifications = false, approved = false),
+            config = old.config?.copy(recurring = false, notifications = false, approved = false, semanticConsent = null),
             delivery = unresolved(old.delivery)))
     }
 

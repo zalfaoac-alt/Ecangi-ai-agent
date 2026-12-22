@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.iaaa.ModelProviderFactory
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,7 +77,10 @@ internal fun radarScreen(onClose: () -> Unit) {
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
                 if (state != null) {
-                    radarSettings(state!!.config, busy, arabic) { config -> run({ runtime.configure(config) }) }
+                    val providerId = ModelProviderFactory.PRIMARY_PROVIDER_ID
+                    radarSettings(state!!.config, busy, arabic, profile, providerId) { config ->
+                        run({ runtime.configure(config) })
+                    }
                     TextButton(enabled = !busy && state?.config?.approved == true, onClick = {
                         run({ runtime.scan(null, recurring = false) })
                     }) { Text(radarText(arabic, "مسح المصدر الآن", "Analyser la source")) }
@@ -92,10 +96,11 @@ internal fun radarScreen(onClose: () -> Unit) {
                     }
                     Text(radarScanLabel(state!!, arabic))
                     radarSourceLabels(state!!, arabic)
-                    RadarRanker.rank(state!!, profile, Instant.now()).forEach { ranked ->
+                    RadarRanker.rank(state!!, profile, Instant.now(), providerId).forEach { ranked ->
                         val record = ranked.record
                         HorizontalDivider()
-                        radarRecordRow(ranked, arabic, busy, onDecide = { decision ->
+                        val assessment = RadarSemanticMatcher.current(record, state!!.config, profile, providerId)
+                        radarRecordRow(ranked, profile, assessment, arabic, busy, onDecide = { decision ->
                             run({ runtime.decide(record.notice, decision) })
                         }, onDraft = { draftFor = record })
                     }
@@ -144,7 +149,8 @@ internal fun radarScanLabel(state: RadarState, ar: Boolean): String {
 }
 
 @Composable
-private fun radarRecordRow(ranked: RankedOpportunity, ar: Boolean, busy: Boolean,
+private fun radarRecordRow(ranked: RankedOpportunity, profile: ConfirmedProfile?,
+                           assessment: RadarProfessionalAssessment?, ar: Boolean, busy: Boolean,
                            onDecide: (OwnerDecision) -> Unit, onDraft: () -> Unit) {
     val record = ranked.record
     val n = record.notice
@@ -171,6 +177,13 @@ private fun radarRecordRow(ranked: RankedOpportunity, ar: Boolean, busy: Boolean
     }
     Text(opening)
     radarMatchSummary(ranked.match, ar)
+    if (MatchCriterion.FUNCTION in ranked.match.explanations) {
+        Text(radarText(ar, "ملاءمة وظيفية مؤقتة، وليست إثباتاً للأهلية أو المهارات.",
+            "Adéquation de fonction provisoire, pas une preuve de compétences ou d’admissibilité."))
+        assessment?.factId?.let { id ->
+            profile?.facts?.singleOrNull { it.id == id }?.value?.let { Text(it) }
+        }
+    }
     SelectionContainer { Text(record.evidence.firstOrNull()?.url.orEmpty()) }
     radarRecordActions(record, ar, busy, onDecide, onDraft)
 }

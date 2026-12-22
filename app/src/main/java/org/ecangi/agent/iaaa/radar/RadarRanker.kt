@@ -7,7 +7,8 @@ import java.time.Instant
  */
 internal object RadarRanker {
     private const val FULL_ALIGNMENT = 100
-    fun rank(state: RadarState, profile: ConfirmedProfile?, now: Instant): List<RankedOpportunity> {
+    fun rank(state: RadarState, profile: ConfirmedProfile?, now: Instant,
+             providerId: String = ""): List<RankedOpportunity> {
         val config = state.config
         val revision = profile?.revision?.takeIf(String::isNotBlank) ?: "explicit-settings"
         val inputs = state.records.map { record ->
@@ -22,26 +23,28 @@ internal object RadarRanker {
                     FULL_ALIGNMENT, "Official country matches explicit owner setting"))
             } else emptyMap()
             val professional = if (safe.verification == Verification.CONFIRMED)
-                professionalAlignment(safe.notice.title, profile) else emptyMap()
+                professionalAlignment(safe, config, profile, providerId) else emptyMap()
             safe to MatchInput(revision, Eligibility.UNKNOWN, geography + professional)
         }
         return OpportunityMatcher.rank(revision, now, inputs, config?.weights ?: MatchWeights())
     }
-    /** Literal title evidence is a provisional signal, never proof of eligibility or skills. */
-    private fun professionalAlignment(title: String, profile: ConfirmedProfile?): Map<MatchCriterion, CriterionAssessment> {
-        val terms = tokens(title)
-        if (terms.isEmpty()) return emptyMap()
-        val matching = profile?.facts.orEmpty().filter { fact ->
-            fact.sourceId.isNotBlank() && terms.any { it in tokens(fact.value) }
+    /** No shared-word heuristic can distinguish negation, attribution or a different profession. */
+    private fun professionalAlignment(record: OpportunityRecord, config: RadarConfig?, profile: ConfirmedProfile?,
+                                      providerId: String): Map<MatchCriterion, CriterionAssessment> {
+        val assessment = RadarSemanticMatcher.current(record, config, profile, providerId)
+        if (assessment != null) return if (assessment.verdict == ProfessionalVerdict.ALIGNED) {
+            val fact = profile?.facts?.singleOrNull { it.id == assessment.factId } ?: return emptyMap()
+            mapOf(MatchCriterion.FUNCTION to CriterionAssessment(FULL_ALIGNMENT,
+                "Provisional semantic function alignment; confirmed reference: ${fact.sourceId}"))
+        } else emptyMap()
+        val title = record.notice.title.trim()
+        if (title.split(Regex("\\s+")).size < 2) return emptyMap()
+        val exact = profile?.facts.orEmpty().filter {
+            it.sourceId.isNotBlank() && it.value.trim().equals(title, ignoreCase = true)
         }
-        if (matching.isEmpty()) return emptyMap()
-        val shared = matching.flatMap { tokens(it.value) }.toSet().intersect(terms)
-        val value = shared.size * FULL_ALIGNMENT / terms.size
-        return mapOf(MatchCriterion.FUNCTION to CriterionAssessment(value,
-            "Literal title overlap: " + shared.sorted().joinToString(", ") +
-                "; confirmed references: " + matching.joinToString(", ") { it.sourceId }))
+        if (exact.isEmpty()) return emptyMap()
+        return mapOf(MatchCriterion.FUNCTION to CriterionAssessment(FULL_ALIGNMENT,
+            "Exact profile title, not proof of qualifications; confirmed references: " +
+                exact.joinToString(", ") { it.sourceId }))
     }
-
-    private fun tokens(value: String): Set<String> = Regex("[\\p{L}\\p{N}]+")
-        .findAll(value.lowercase(java.util.Locale.ROOT)).map { it.value }.filter { it.length > 2 }.toSet()
 }

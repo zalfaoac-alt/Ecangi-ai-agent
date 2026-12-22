@@ -55,7 +55,11 @@ internal object OpportunityDeduper {
             notice = selected.notice.copy(officialId = retainedId),
             evidence = mergeEvidence(old, new),
             decision = old.decision,
-            notified = old.notified
+            notified = old.notified,
+            professional = new.professional?.takeIf { new.notice.title == selected.notice.title &&
+                new.lastVerified == selected.lastVerified } ?: old.professional?.takeIf {
+                old.notice.title == selected.notice.title
+            }
         )
     }
 
