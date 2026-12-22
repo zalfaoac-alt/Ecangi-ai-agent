@@ -10,6 +10,12 @@ import org.junit.Test
 
 /** The owner's four tiers (Dec 10 2026), pure. */
 class ApprovalPolicyTest {
+    @Test fun financialToolsAlwaysAskAndUnknownToolsAreNotSecondGuessedHere() {
+        assertTrue(ApprovalPolicy.asksFirst("transfer_money", outsideContentSeen = false))
+        assertTrue(ApprovalPolicy.asksFirst("payment", outsideContentSeen = true))
+        assertFalse(ApprovalPolicy.asksFirst("no_such_tool_exists", outsideContentSeen = true))
+    }
+
     @Test fun everydayActionsAreFreeAndNeverAskOnHisOwnRequest() {
         for (tool in listOf("set_alarm", "set_timer", "remind_at", "schedule_daily", "save_to_file", "create_document",
                 "remember", "compose_message", "navigate", "open_app", "screen_tap", "screen_type", "project_update")) {

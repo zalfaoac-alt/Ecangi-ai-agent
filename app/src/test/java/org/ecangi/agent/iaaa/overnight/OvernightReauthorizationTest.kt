@@ -141,6 +141,22 @@ class OvernightReauthorizationTest {
         assertTrue(plan.snapshot().providers.isEmpty())
     }
 
+    @Test fun resumeUnderASetBudgetWithUnknownSpendIsRefusedWithoutAskingAndStaysPaused() = runBlocking {
+        val tasks = BackgroundTaskStore(temp.newFolder("unknown"))
+        val plan = OvernightStore(File(temp.root, "unknown-plan.json"))
+        val task = pausedForReauthorization(tasks, plan, listOf("first"))
+        var asked = 0
+        val module = OvernightModule(tasks, plan, ZoneOffset.UTC,
+            providerStatus = { meter.copy(unknownMonth = true) },
+            approveReauthorization = { asked++; true }) {}
+        val reply = JSONObject(module.tools.first().execute(JSONObject().put("resume_task_id", task.id)))
+        assertFalse(reply.getBoolean("success"))
+        assertEquals(OvernightAuthorization.UNKNOWN_BUDGET, reply.getString("error_code"))
+        assertEquals(0, asked)
+        assertEquals(BackgroundTaskStore.State.PAUSED, tasks.get(task.id)?.state)
+        assertTrue(plan.snapshot().providers.isEmpty())
+    }
+
     @Test fun disableAndReenableDuringApprovalCannotRebindAStaleTask() = runBlocking {
         val tasks = BackgroundTaskStore(temp.newFolder("revoked"))
         val plan = OvernightStore(File(temp.root, "revoked-plan.json"))
