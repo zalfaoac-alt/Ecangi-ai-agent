@@ -57,7 +57,8 @@ fun SpendCard() {
         Text(context.getString(org.ecangi.agent.R.string.spend_title), style = MaterialTheme.typography.titleSmall)
         listOf(org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK to "DeepSeek", org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO to "Composio",
             org.ecangi.agent.iaaa.spend.SpendMeter.GEMINI to "Gemini",
-            org.ecangi.agent.iaaa.spend.SpendMeter.BACKUP to context.getString(org.ecangi.agent.R.string.independence_backup))
+            org.ecangi.agent.iaaa.spend.SpendMeter.BACKUP to
+                context.getString(org.ecangi.agent.R.string.independence_backup))
             .forEach { (id, name) -> BudgetRow(store, id, name) }
     }
 }

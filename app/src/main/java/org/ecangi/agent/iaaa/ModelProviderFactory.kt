@@ -3,6 +3,8 @@ package org.ecangi.agent.iaaa
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.iaaa.provider.BackupMind
+import org.ecangi.agent.iaaa.provider.BackupRoute
 
 /** Production always uses the approved DeepSeek adapter and public-page reader. */
 object ModelProviderFactory {
@@ -31,10 +33,19 @@ object ModelProviderFactory {
                 org.ecangi.agent.iaaa.spend.SpendMeter.usd(s.month), org.ecangi.agent.iaaa.spend.SpendMeter.usd(s.budget ?: 0)) })
     }
 
-    /** One centrally named primary, without the chat fallback. Changing primary providers changes this identity;
-     * feature-specific consent must be checked against it before any content leaves the device. */
     internal const val PRIMARY_PROVIDER_ID = "deepseek"
+
+    /** The identity of the owner's main mind now. Features that asked his consent bind it to this identity, so choosing
+     * another main mind (or changing its address, name or key) makes them ask again before any content goes there. */
+    internal fun primaryId(context: Context): String = BackupMind.main(context)?.id ?: PRIMARY_PROVIDER_ID
+
+    /** The main mind alone, without the chat fallback: the one he chose, otherwise DeepSeek. */
     internal fun primary(context: Context, wireGuard: okhttp3.Interceptor? = null,
+                         responseGuard: okhttp3.Interceptor? = null): LLMProvider =
+        BackupMind.main(context)?.provider(context, wireGuard, responseGuard)
+            ?: deepSeek(context, wireGuard, responseGuard)
+
+    internal fun deepSeek(context: Context, wireGuard: okhttp3.Interceptor? = null,
                          responseGuard: okhttp3.Interceptor? = null): LLMProvider {
         val metered = client(context)
         val selected = if (wireGuard == null && responseGuard == null) metered else metered.newBuilder().apply {
@@ -47,8 +58,8 @@ object ModelProviderFactory {
     fun create(context: Context): LLMProvider = modelOverride?.invoke(context)
         ?: GeminiFallbackProvider(
             primary(context),
-            backup = org.ecangi.agent.iaaa.provider.BackupRoute.of(context),
-            online = { org.ecangi.agent.iaaa.provider.BackupRoute.online(context) },
+            backup = BackupRoute.of(context),
+            online = { BackupMind.online(context) },
             gemini = { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ GroqKeyStore(context, "gemini").read() }).generate(body) },
             geminiReady = { runCatching { GroqKeyStore(context, "gemini").read().isNotBlank() }.getOrDefault(false) })
 

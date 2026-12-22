@@ -13,7 +13,8 @@ internal class ComposioKey(context: Context) {
     private val direct = DirectGmailAccount.Store(context)
 
     /** A direct Gmail login alone is enough for mail to work, with no Composio account at all. */
-    fun present(): Boolean = direct.read() != null || runCatching { credentials.read().isNotBlank() }.getOrDefault(false)
+    fun present(): Boolean = direct.read() != null ||
+        runCatching { credentials.read().isNotBlank() }.getOrDefault(false)
 
     private var active: Pair<String, ComposioClient>? = null
 

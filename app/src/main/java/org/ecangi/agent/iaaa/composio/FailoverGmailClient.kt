@@ -14,7 +14,7 @@ internal class FailoverGmailClient(
 ) : ComposioClient(credential, sessions, http) {
     private var directSince: Long? = null
 
-    /** A few minutes on one route, so approval and execution see the same review and no step waits for a dead service. */
+    /** Some minutes on one route: approval and execution see the same review, and no step waits for a dead service. */
     private fun onDirect(): Boolean = directSince?.let { clock() - it < STAY_MS } == true
 
     @Synchronized override fun review(slug: String, allowSessionChanges: Boolean): Reviewed =
@@ -23,16 +23,22 @@ internal class FailoverGmailClient(
         else try {
             super.review(slug, allowSessionChanges)
         } catch (e: ComposioFailure) {
-            // A self-check measures Composio itself, so it must see the failure.
-            if (!allowSessionChanges) throw e
+            // A self-check measures Composio itself, so it must see the failure; Stop is not a failure of Composio.
+            if (!allowSessionChanges || Thread.currentThread().isInterrupted) throw e
             directSince = clock()
             direct.reviewed(slug)
         }
 
     @Synchronized override fun execute(review: Reviewed, account: String, arguments: JSONObject,
                                        allowSessionChanges: Boolean, mayRetry: () -> Boolean): Execution {
-        if (review.session != DirectGmail.SESSION)
-            return super.execute(review, account, arguments, allowSessionChanges, mayRetry)
+        if (review.session != DirectGmail.SESSION) return try {
+            super.execute(review, account, arguments, allowSessionChanges, mayRetry)
+        } catch (e: ComposioFailure) {
+            // This call is not repeated here: he approved one account. His next Gmail request goes direct.
+            val gmailRead = review.toolkit == "gmail" && review.tier == ComposioGate.Tier.READ_ONLY
+            if (gmailRead && allowSessionChanges && !Thread.currentThread().isInterrupted) directSince = clock()
+            throw e
+        }
         if (review.accounts.none { it.id == account }) throw ComposioFailure(ComposioError.PROVIDER)
         return direct.execute(review.slug, arguments, dispatchFence::check)
     }

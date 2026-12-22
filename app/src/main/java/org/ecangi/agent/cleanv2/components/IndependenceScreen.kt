@@ -39,7 +39,7 @@ import org.ecangi.agent.iaaa.composio.ComposioFailure
 import org.ecangi.agent.iaaa.composio.DirectGmailAccount
 import org.ecangi.agent.iaaa.composio.GmailImapMailbox
 import org.ecangi.agent.iaaa.provider.BackupModel
-import org.ecangi.agent.iaaa.provider.BackupRoute
+import org.ecangi.agent.iaaa.provider.BackupMind
 import org.ecangi.agent.iaaa.provider.ModelExam
 import org.ecangi.agent.iaaa.provider.OpenAiCompatibleProvider
 
@@ -76,7 +76,7 @@ internal fun IndependenceEntry() {
 
 @Composable
 private fun Field(value: String, @StringRes label: Int, secret: Boolean = false, onChange: (String) -> Unit) =
-    OutlinedTextField(value = value, onValueChange = onChange, label = { Text(stringResource(label)) }, singleLine = true,
+    OutlinedTextField(value, onChange, label = { Text(stringResource(label)) }, singleLine = true,
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
 
 @Composable
@@ -86,12 +86,16 @@ private fun Choice(on: Boolean, enabled: Boolean, @StringRes label: Int, onChang
         Switch(checked = on, onCheckedChange = onChange, enabled = enabled)
     }
 
-private suspend fun examine(context: Context, store: BackupModel.Store): ModelExam.Result = withContext(Dispatchers.IO) {
+private suspend fun examine(context: Context, store: BackupModel.Store) = withContext(Dispatchers.IO) {
     val model = checkNotNull(store.read())
     val key = store.key()
-    val receipt = "R" + java.util.UUID.randomUUID().toString().take(8)
-    ModelExam.run(OpenAiCompatibleProvider(model, key, BackupRoute.meter(context, model.name)), receipt).also { result ->
-        if (result == ModelExam.Result.PASSED) store.update { it.copy(passed = model.fingerprint(key)) }
+    val provider = OpenAiCompatibleProvider(model, key, BackupMind.meter(context, model.name))
+    val receipt = "R" + java.util.UUID.randomUUID().toString().substringBefore('-')
+    ModelExam.run(provider, receipt).also { result ->
+        if (result == ModelExam.Result.PASSED) {
+            val sees = BackupSight.exam(provider)
+            store.update { it.copy(passed = model.fingerprint(key), sees = sees) }
+        }
     }
 }
 
@@ -109,7 +113,9 @@ private fun BackupSection() {
     var key by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember {
-        mutableStateOf(saved?.let { if (it.accepted(store.key())) R.string.independence_passed else R.string.independence_not_tested })
+        mutableStateOf(saved?.let {
+            if (it.accepted(store.key())) R.string.independence_passed else R.string.independence_not_tested
+        })
     }
     fun change(edit: (BackupModel) -> BackupModel) { store.update(edit); saved = store.read() }
     Text(stringResource(R.string.independence_backup), style = MaterialTheme.typography.titleMedium)
@@ -124,7 +130,10 @@ private fun BackupSection() {
         val old = saved
         val typed = BackupModel.of(name, url, model, input, output)
             // Consent was given to one company; a new address starts without it.
-            ?.let { if (old?.host == it.host) it.copy(shareAll = old.shareAll, first = old.first, passed = old.passed) else it }
+            ?.let {
+                if (old?.host != it.host) it
+                else it.copy(shareAll = old.shareAll, first = old.first, passed = old.passed, sees = old.sees)
+            }
         if (typed == null || !runCatching { store.save(typed, key) }.getOrDefault(false)) {
             status = R.string.independence_invalid
         } else {
@@ -137,6 +146,7 @@ private fun BackupSection() {
         }
     }) { Text(stringResource(R.string.independence_save_test)) }
     status?.let { Text(stringResource(it)) }
+    if (saved?.sees == true) Text(stringResource(R.string.independence_sees))
     saved?.let { current ->
         Choice(current.shareAll, !busy, R.string.independence_share) { on ->
             change { it.copy(shareAll = on, first = it.first && on) }
@@ -177,7 +187,8 @@ private fun MailSection() {
     saved?.let { Text(stringResource(R.string.independence_mail_ready, it)) }
     TextButton(onClick = {
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(APP_PASSWORDS)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(APP_PASSWORDS))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }) { Text(stringResource(R.string.independence_mail_get)) }
     Field(address, R.string.independence_mail_address) { address = it }

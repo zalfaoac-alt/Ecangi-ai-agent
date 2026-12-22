@@ -2,7 +2,12 @@ package org.ecangi.agent.iaaa.composio
 
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 internal class FakeMailbox : DirectMailbox {
@@ -16,7 +21,7 @@ internal class FakeMailbox : DirectMailbox {
             .put("payload", JSONObject().put("headers", JSONArray("""[{"name":"Subject","value":"Hello"}]""")))), "uid-7")
     }
     override fun message(id: String) = JSONObject().put("messageId", id).put("messageText", "body")
-    override fun thread(id: String) = JSONArray().put(message("18c0000000000001"))
+    override fun thread(id: String) = DirectMailbox.Page(JSONArray().put(message("18c0000000000001")), "earlier")
     override fun attachment(messageId: String, partId: String, limit: Int) = fileBytes
     override fun send(mail: DirectMailbox.Outgoing, beforeSend: () -> Unit) { beforeSend(); sent = mail }
     override fun check() = Unit
@@ -53,8 +58,8 @@ class DirectGmailTest {
         gmail.execute(GmailWriteIntent.SEND_SLUG, JSONObject("""{"recipient_email":"a@x.com","subject":"S","body":"B",
             "extra_recipients":["b@x.com"],"cc":["c@x.com"],"bcc":["d@x.com"]}""")) {}
         val mail = checkNotNull(box.sent)
-        assertEquals(listOf("a@x.com", "b@x.com"), mail.to)
-        assertEquals(listOf("c@x.com") to listOf("d@x.com"), mail.cc to mail.bcc)
+        assertEquals(listOf("a@x.com", "b@x.com"), mail.people.to)
+        assertEquals(listOf("c@x.com") to listOf("d@x.com"), mail.people.cc to mail.people.bcc)
         assertEquals("S" to "B", mail.subject to mail.body)
         assertNull(mail.file)
     }
@@ -82,5 +87,10 @@ class DirectGmailTest {
             gmail.execute(GmailWriteIntent.SEND_SLUG, JSONObject()) { error("stopped") }
         }
         assertNull(box.sent)
+    }
+
+    @Test fun aCutConversationIsReported() {
+        val data = gmail.execute(GmailReadSummary.THREAD_SLUG, JSONObject("""{"thread_id":"18c0000000000001"}""")) {}.data
+        assertTrue(GmailReadSummary.compactThread(checkNotNull(data)).getBoolean("more"))
     }
 }

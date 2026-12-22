@@ -1,7 +1,11 @@
 package org.ecangi.agent.iaaa.composio
 
 import com.sun.mail.smtp.SMTPSendFailedException
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.UnknownHostException
 import javax.mail.AuthenticationFailedException

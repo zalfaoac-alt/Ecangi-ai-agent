@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.composio
 
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -13,7 +16,7 @@ import javax.mail.internet.MimeMessage
 class OutgoingMailTest {
     private val session = Session.getInstance(Properties())
     private fun mail(to: String = "a@x.com", subject: String? = "موضوع", file: DirectMailbox.File? = null) =
-        DirectMailbox.Outgoing(listOf(to), listOf("c@x.com"), listOf("d@x.com"), subject, "سطر أول\nسطر ثانٍ", null, file)
+        DirectMailbox.Outgoing(DirectMailbox.People(listOf(to), listOf("c@x.com"), listOf("d@x.com")), subject, "سطر أول\nسطر ثانٍ", null, file)
     private fun wire(message: MimeMessage) = MimeMessage(session,
         ByteArrayOutputStream().apply { message.writeTo(this) }.toByteArray().inputStream())
 

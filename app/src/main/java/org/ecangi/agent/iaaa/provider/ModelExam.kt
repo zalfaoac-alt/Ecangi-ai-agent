@@ -1,12 +1,13 @@
 package org.ecangi.agent.iaaa.provider
 
-import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
+import java.io.IOException
 
 /**
  * A short live exam on what Eagle cannot work without: calling a tool with exact values, using what the tool returned,
@@ -37,20 +38,36 @@ object ModelExam {
         if (call == null) Result.NO_TOOLS else {
             messages.put(assistant(asked, call)).put(message("tool", JSONObject().put("sum", FIRST + SECOND)
                 .put("receipt", receipt).toString()).put("tool_call_id", call.id))
-            if (good(provider.complete(messages, tools, "auto").content, receipt)) Result.PASSED else Result.WRONG_ANSWER
+            val reply = provider.complete(messages, tools, "auto").content
+            if (good(reply, receipt)) Result.PASSED else Result.WRONG_ANSWER
         }
-    } catch (e: CancellationException) {
-        throw e
     } catch (_: ProviderFailure.Unavailable) {
         Result.BUDGET
-    } catch (e: Exception) {
+    } catch (e: IOException) {
         val text = e.message.orEmpty()
         when {
             Regex(REJECTED).containsMatchIn(text) -> Result.BAD_KEY
             Regex(REFUSED_REQUEST).containsMatchIn(text) -> Result.NO_TOOLS
             else -> Result.UNREACHABLE
         }
+    } catch (_: JSONException) {
+        Result.UNREACHABLE   // an address that answers with a web page is not this kind of service
     }
+
+    /** Optional: whether it reads a picture of [digits]. Failing it only means pictures stay with Gemini. */
+    suspend fun sees(provider: LLMProvider, png: String, digits: String): Boolean = try {
+        val content = parts("Which number is written in this picture? Reply with the digits only.",
+            listOf("data:image/png;base64,$png"))
+        digits in provider.complete(JSONArray().put(JSONObject().put("role", "user").put("content", content)),
+            JSONArray(), "none").content.orEmpty().filter(Char::isDigit)
+    } catch (_: IOException) { false } catch (_: JSONException) { false }
+
+    /** Pure: one question with pictures, in the shared chat format. */
+    fun parts(text: String, pictures: List<String>): JSONArray = JSONArray()
+        .put(JSONObject().put("type", "text").put("text", text)).also { all ->
+            pictures.forEach { all.put(JSONObject().put("type", "image_url")
+                .put("image_url", JSONObject().put("url", it))) }
+        }
 
     private fun message(role: String, content: String) = JSONObject().put("role", role).put("content", content)
 

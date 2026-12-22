@@ -8,9 +8,14 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.composio.PromiseGmailRun
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpenAiCompatibleProviderTest {
@@ -88,5 +93,27 @@ class OpenAiCompatibleProviderTest {
         val e = runCatching { provider().complete(messages, tools, "auto") }.exceptionOrNull()
         assertTrue(e is ProviderFailure.Unavailable)
         assertTrue(sent.isEmpty())
+    }
+
+    @Test fun aSelfCheckNeverSpendsHere() = runBlocking {
+        val e = kotlinx.coroutines.withContext(SelfCheckBoundary()) {
+            runCatching { provider().complete(messages, tools, "auto") }.exceptionOrNull()
+        }
+        assertTrue(e is ProviderFailure.Unavailable)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test fun aRevokedMailScanSendsNothingAndPublishesNothing() = runBlocking {
+        val ok = 200 to """{"choices":[{"message":{"content":"ok"}}]}"""
+        var checks = 0
+        suspend fun scan(revokedAt: Int) = kotlinx.coroutines.withContext(PromiseGmailRun {
+            if (++checks == revokedAt) throw kotlinx.coroutines.CancellationException("revoked")
+        }) { runCatching { provider(ok).complete(messages, JSONArray(), "none") } }
+        assertTrue(scan(1).isFailure)
+        assertTrue(sent.isEmpty())
+        checks = 0
+        assertTrue(scan(2).isFailure)
+        checks = 0
+        assertEquals("ok", scan(9).getOrThrow().content)
     }
 }

@@ -2,6 +2,8 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.cleanv2.FilePickerHelper
+import org.ecangi.agent.iaaa.provider.BackupRoute
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -15,7 +17,7 @@ class GeminiFallbackProvider(
     val primary: LLMProvider,
     private val gemini: suspend (String) -> String,
     private val geminiReady: () -> Boolean,
-    private val backup: org.ecangi.agent.iaaa.provider.BackupRoute?,
+    private val backup: BackupRoute?,
     private val online: () -> Boolean
 ) : LLMProvider {
     /** Without a backup model: Gemini's text-only answer, exactly as before. */
@@ -88,27 +90,33 @@ class GeminiFallbackProvider(
     private var transient = 0
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-        val route = backup?.takeIf { org.ecangi.agent.iaaa.provider.BackupRoute.allowed() }
-        val led = route?.leads() == true
-        if (led) route?.attempt(messages, tools, toolChoice)?.let { return it }
-        return primaryOr(messages, tools, toolChoice, route.takeUnless { led })
+        val route = backup?.takeIf { BackupRoute.allowed() }
+        val leading = route?.takeIf { it.engaged }
+        return leading?.attempt(messages, tools, toolChoice)
+            ?: primaryOr(messages, tools, toolChoice, route.takeIf { leading == null })
     }
 
     private suspend fun primaryOr(messages: JSONArray, tools: JSONArray, toolChoice: String,
-                                  route: org.ecangi.agent.iaaa.provider.BackupRoute?): ModelTurn = try {
+                                  route: BackupRoute?): ModelTurn = try {
         primary.complete(messages, tools, toolChoice).also { transient = 0 }
     } catch (e: Throwable) {
         if (e is IOException) transient++
-        if (kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Key] != null ||
-            !(fallsBack(e, transient) || outage(e, transient, online))) throw e
-        route?.attempt(messages, tools, toolChoice) ?: geminiAnswer(messages, e)
+        val gone = fallsBack(e, transient) || outage(e, transient, online)
+        val next = route?.takeIf { gone || it.takesAnyFailure(e) }
+        val checking = kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key] != null
+        if (checking || !gone && next == null) throw e
+        next?.attempt(messages, tools, toolChoice) ?: geminiAnswer(messages, e.takeIf { gone }) ?: throw e
     }
 
-    private suspend fun geminiAnswer(messages: JSONArray, e: Throwable): ModelTurn {
-        if (!geminiReady()) throw e
+    /** Null when Gemini may not or could not answer; the original error is then reported unchanged. */
+    private suspend fun geminiAnswer(messages: JSONArray, cause: Throwable?): ModelTurn? {
+        if (cause == null || !geminiReady()) return null
         val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages))) }
-            catch (c: CancellationException) { throw c } catch (_: Throwable) { throw e }
-        if (text.isBlank()) throw e
+            catch (c: CancellationException) { throw c } catch (_: Throwable) { "" }
+        return if (text.isBlank()) null else geminiTurn(messages, text)
+    }
+
+    private suspend fun geminiTurn(messages: JSONArray, text: String): ModelTurn {
         // The owner's own words (not a format-retry prompt) decide the notice's language.
         val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
             ?: (messages.length() - 1 downTo 0).mapNotNull { messages.optJSONObject(it) }.firstOrNull { it.optString("role") == "user" }?.optString("content")

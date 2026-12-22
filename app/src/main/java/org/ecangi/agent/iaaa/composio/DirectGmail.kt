@@ -25,21 +25,26 @@ internal class DirectGmail(private val account: DirectGmailAccount, private val 
 
     fun execute(slug: String, args: JSONObject, active: () -> Unit): ComposioClient.Execution {
         active()
-        val data = when (slug) {
+        return ComposioClient.Execution("completed", Detached.run { halted -> data(slug, args, halted) })
+    }
+
+    private fun data(slug: String, args: JSONObject, halted: () -> Boolean): JSONObject =
+        when (slug) {
             GmailReadSummary.SLUG -> mailbox.list(args.optString("query").ifBlank { null },
                 args.optInt("max_results", DEFAULT_LIST), args.optString("page_token").ifBlank { null }).let {
                 JSONObject().put("messages", it.messages).put("nextPageToken", it.next.orEmpty())
             }
             GmailReadSummary.MESSAGE_SLUG -> mailbox.message(args.getString("message_id"))
-            GmailReadSummary.THREAD_SLUG -> args.getString("thread_id").let {
-                JSONObject().put("threadId", it).put("messages", mailbox.thread(it))
+            GmailReadSummary.THREAD_SLUG -> args.getString("thread_id").let { id ->
+                val page = mailbox.thread(id)
+                JSONObject().put("threadId", id).put("messages", page.messages).put("nextPageToken", page.next.orEmpty())
             }
             GmailAttachmentRequest.SLUG -> fetch(args)
-            GmailWriteIntent.SEND_SLUG, GmailWriteIntent.REPLY_SLUG -> send(slug, args, active)
+            GmailWriteIntent.SEND_SLUG, GmailWriteIntent.REPLY_SLUG -> send(slug, args) {
+                if (halted()) throw java.io.InterruptedIOException("Stopped before sending")
+            }
             else -> throw ComposioFailure(ComposioError.NOT_FOUND)
         }
-        return ComposioClient.Execution("completed", data)
-    }
 
     private fun fetch(args: JSONObject): JSONObject {
         val token = java.util.UUID.randomUUID().toString()
@@ -52,7 +57,8 @@ internal class DirectGmail(private val account: DirectGmailAccount, private val 
     fun take(data: JSONObject?): ByteArray {
         val held = fetched
         fetched = null
-        return held?.takeIf { it.first == data?.optString(TOKEN) }?.second ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE")
+        return held?.takeIf { it.first == data?.optString(TOKEN) }?.second
+            ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE")
     }
 
     /** The approved file never leaves the phone before the send itself. */
@@ -62,22 +68,23 @@ internal class DirectGmail(private val account: DirectGmailAccount, private val 
         return JSONObject().put(TOKEN, token)
     }
 
-    private fun send(slug: String, args: JSONObject, active: () -> Unit): JSONObject {
+    private fun send(slug: String, args: JSONObject, beforeSend: () -> Unit): JSONObject {
         val reply = slug == GmailWriteIntent.REPLY_SLUG
         val file = args.optJSONObject("attachment")?.let { wanted ->
             staged?.takeIf { it.first == wanted.optString(TOKEN) }?.second ?: attachmentFail("ATTACHMENT_UPLOAD_FAILED")
         }
         staged = null
-        mailbox.send(DirectMailbox.Outgoing(
-            listOf(args.getString("recipient_email")) + strings(args, "extra_recipients"),
-            strings(args, "cc"), strings(args, "bcc"), if (reply) null else args.getString("subject"),
+        val people = DirectMailbox.People(listOf(args.getString("recipient_email")) +
+            strings(args, "extra_recipients"), strings(args, "cc"), strings(args, "bcc"))
+        mailbox.send(DirectMailbox.Outgoing(people, if (reply) null else args.getString("subject"),
             args.getString(if (reply) "message_body" else "body"), if (reply) args.getString("thread_id") else null,
-            file?.let { DirectMailbox.File(it.name, it.mime, it.bytes) }), active)
+            file?.let { DirectMailbox.File(it.name, it.mime, it.bytes) }), beforeSend)
         return JSONObject().put("accepted_by", "smtp.gmail.com")
     }
 
-    private fun strings(args: JSONObject, key: String): List<String> = (args.optJSONArray(key) ?: JSONArray()).let { list ->
-        (0 until list.length()).map(list::getString)
+    private fun strings(args: JSONObject, key: String): List<String> {
+        val list = args.optJSONArray(key) ?: JSONArray()
+        return (0 until list.length()).map(list::getString)
     }
 
     companion object {

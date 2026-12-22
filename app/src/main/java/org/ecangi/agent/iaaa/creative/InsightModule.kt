@@ -57,14 +57,15 @@ class InsightModule internal constructor(
 
 private fun engineFor(context: Context): InsightEngine {
     val whole = ModelProviderFactory.create(context)
-    val deepseek = (whole as? GeminiFallbackProvider)?.primary ?: whole
+    val main = (whole as? GeminiFallbackProvider)?.primary ?: whole
+    val mainId = org.ecangi.agent.iaaa.spend.SpendMeter.account(ModelProviderFactory.primaryId(context))
     val search = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
     val read = ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir))
     val geminiKey = { GroqKeyStore(context, "gemini") }
     return InsightEngine(
-        ModelInsightReasoner(deepseek),
+        ModelInsightReasoner(main),
         listOf(
-            LlmCandidateProvider("deepseek", deepseek) { runCatching { GroqKeyStore(context, "deepseek").read().isNotBlank() }.getOrDefault(false) },
+            LlmCandidateProvider(mainId, main) { mainId != "deepseek" || runCatching { GroqKeyStore(context, "deepseek").read().isNotBlank() }.getOrDefault(false) },
             GeminiCandidateProvider(
                 { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ geminiKey().read() }).generate(body) },
                 { runCatching { geminiKey().read().isNotBlank() }.getOrDefault(false) })

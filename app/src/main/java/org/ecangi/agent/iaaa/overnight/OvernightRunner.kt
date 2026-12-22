@@ -88,7 +88,7 @@ class OvernightRunner(private val tasks: BackgroundTaskStore, private val store:
         if (night != null || (halted && (open + awaitingOwner).isNotEmpty())) {
             val startedAt = night?.startedAt ?: input.now.toEpochMilli()
             val last = OvernightStore.Last(plan.queue, reason, startedAt, input.now.toEpochMilli(), night?.steps ?: 0,
-                night?.let { spent(it.spendAtStart, input.spendMicros) })
+                night?.let { spent(it.spendAtStart, input.spendMicros) }, input.providerId)
             store.finish(last, keep)
         }
         val resumeAt = if (!halted && open.isNotEmpty()) OvernightPolicy.nextStartAfter(input.now, input.zone) else null

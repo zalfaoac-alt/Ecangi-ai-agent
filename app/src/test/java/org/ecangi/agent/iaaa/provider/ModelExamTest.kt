@@ -40,4 +40,20 @@ class ModelExamTest {
         assertEquals(ModelExam.Result.UNREACHABLE, run(java.net.UnknownHostException("x")))
         assertEquals(ModelExam.Result.BUDGET, run(ProviderFailure.Unavailable("budget")))
     }
+
+    @Test fun aWebPageInsteadOfAServiceIsUnreachable() =
+        assertEquals(ModelExam.Result.UNREACHABLE, run(org.json.JSONException("<html>")))
+
+    @Test fun thePictureTestNeedsTheRightNumber() = runBlocking {
+        suspend fun sees(answer: Any) = ModelExam.sees(object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                assertEquals("data:image/png;base64,QQ==", messages.getJSONObject(0).getJSONArray("content")
+                    .getJSONObject(1).getJSONObject("image_url").getString("url"))
+                return if (answer is Exception) throw answer else ModelTurn(answer as String)
+            }
+        }, "QQ==", "48213")
+        assertEquals(true, sees("48 213"))
+        assertEquals(false, sees("48214"))
+        assertEquals(false, sees(IOException("Backup HTTP 400: no images")))
+    }
 }

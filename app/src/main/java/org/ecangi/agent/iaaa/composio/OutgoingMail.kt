@@ -21,13 +21,14 @@ internal object OutgoingMail {
     fun build(session: Session, from: String, mail: DirectMailbox.Outgoing, origin: Origin?): MimeMessage {
         val message = MimeMessage(session)
         message.setFrom(InternetAddress(from))
-        recipients(message, Message.RecipientType.TO, mail.to)
-        recipients(message, Message.RecipientType.CC, mail.cc)
-        recipients(message, Message.RecipientType.BCC, mail.bcc)
+        recipients(message, Message.RecipientType.TO, mail.people.to)
+        recipients(message, Message.RecipientType.CC, mail.people.cc)
+        recipients(message, Message.RecipientType.BCC, mail.people.bcc)
         message.setSubject(mail.subject ?: replySubject(origin?.subject), UTF_8)
         origin?.messageId?.let {
             message.setHeader("In-Reply-To", it)
-            message.setHeader("References", listOfNotNull(origin.references?.trim()?.ifBlank { null }, it).joinToString(" "))
+            val earlier = origin.references?.trim()?.ifBlank { null }
+            message.setHeader("References", listOfNotNull(earlier, it).joinToString(" "))
         }
         message.sentDate = Date()
         val file = mail.file

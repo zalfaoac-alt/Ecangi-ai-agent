@@ -21,6 +21,7 @@ class OvernightStore(private val file: File) {
         val endedAt: Long,
         val steps: Int,
         val spendMicros: Long?,
+        val provider: String = org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK,
     )
 
     data class Snapshot(
@@ -81,6 +82,7 @@ class OvernightStore(private val file: File) {
         const val ENDED = "ended_at"
         const val STEPS = "steps"
         const val SPEND = "spend_micros"
+        const val PROVIDER = "provider"
 
         fun parse(root: JSONObject): Snapshot {
             val night = root.optJSONObject(NIGHT)?.let { n ->
@@ -88,7 +90,8 @@ class OvernightStore(private val file: File) {
             }
             val last = root.optJSONObject(LAST)?.let { l ->
                 Last(strings(l.getJSONArray(IDS)), l.getString(REASON), l.getLong(STARTED), l.getLong(ENDED),
-                    l.getInt(STEPS), optLong(l, SPEND))
+                    l.getInt(STEPS), optLong(l, SPEND),
+                    l.optString(PROVIDER).ifEmpty { org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK })
             }
             val queue = strings(root.getJSONArray(QUEUE))
             val bindings = root.optJSONObject(PROVIDERS)
@@ -106,7 +109,8 @@ class OvernightStore(private val file: File) {
             }
             state.last?.let { l ->
                 root.put(LAST, JSONObject().put(IDS, JSONArray(l.ids)).put(REASON, l.reason)
-                    .put(STARTED, l.startedAt).put(ENDED, l.endedAt).put(STEPS, l.steps).put(SPEND, l.spendMicros))
+                    .put(STARTED, l.startedAt).put(ENDED, l.endedAt).put(STEPS, l.steps).put(SPEND, l.spendMicros)
+                    .put(PROVIDER, l.provider))
             }
             return root
         }

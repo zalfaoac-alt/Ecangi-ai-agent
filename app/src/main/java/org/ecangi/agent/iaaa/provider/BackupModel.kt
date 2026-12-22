@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONObject
 import java.security.MessageDigest
 
@@ -11,20 +12,28 @@ import java.security.MessageDigest
  * Provider independence (owner's order, Dec 22 2026): one more thinking model, from any service that speaks the
  * OpenAI chat format, added in settings by address, key and model name. No app update is needed to change it.
  * [shareAll] is the owner's consent that it may see his memory and tool results; it is off until he turns it on.
- * [passed] is the fingerprint of the exact address, model and key that passed [ModelExam]; any change voids it.
+ * [sees] is set when it also read the test picture. [passed] is the fingerprint of the exact address, model and key that passed [ModelExam]; any change voids it.
  */
 data class BackupModel(
     val name: String, val baseUrl: String, val model: String, val prices: Prices,
-    val shareAll: Boolean = false, val first: Boolean = false, val passed: String = ""
+    val shareAll: Boolean = false, val first: Boolean = false, val passed: String = "", val sees: Boolean = false
 ) {
     /** USD per one million tokens, typed by the owner; zero for a free service. */
     data class Prices(val input: Double, val output: Double)
+
+    /** The main mind needs his consent to see everything; without it this model is only a text backup. */
+    val main: Boolean get() = first && shareAll
 
     val host: String get() = baseUrl.toHttpUrlOrNull()?.host.orEmpty()
     val endpoint: String get() = "$baseUrl/chat/completions"
 
     fun fingerprint(key: String): String = MessageDigest.getInstance("SHA-256")
-        .digest("$baseUrl\n$model\n$key".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and BYTE) }
+        .digest("$baseUrl\n$model\n$key".toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it.toInt() and BYTE) }
+
+    /** Readable for him in approvals, and different after any change of address, model or key. */
+    fun id(key: String): String = SpendMeter.BACKUP + ":" + host + "/" + model.filter { it in '!'..'~' }.take(MAX_ID) +
+        "#" + fingerprint(key).take(SHORT)
 
     fun accepted(key: String): Boolean = key.isNotBlank() && passed == fingerprint(key)
 
@@ -41,7 +50,7 @@ data class BackupModel(
 
     fun toJson(): String = JSONObject().put("name", name).put("url", baseUrl).put("model", model)
         .put("input", prices.input).put("output", prices.output).put("share", shareAll).put("first", first)
-        .put("passed", passed).toString()
+        .put("passed", passed).put("sees", sees).toString()
 
     /** Only the non-secret part is kept here; the key stays in the encrypted key store. */
     class Store internal constructor(private val prefs: SharedPreferences, private val keys: Keys) {
@@ -60,7 +69,8 @@ data class BackupModel(
             if (usable) {
                 write(null)
                 if (fresh.isNotEmpty()) keys.save(fresh)
-                write(model.copy(passed = model.passed.takeIf { it == model.fingerprint(key()) }.orEmpty()))
+                val same = model.passed == model.fingerprint(key())
+                write(if (same) model else model.copy(passed = "", sees = false))
             }
             return usable
         }
@@ -81,6 +91,8 @@ data class BackupModel(
         private const val FIELD = "model"
         private const val BYTE = 255
         private const val MAX_TEXT = 200
+        private const val MAX_ID = 60
+        private const val SHORT = 8
         private const val SUFFIX = "/chat/completions"
 
         private fun secure(context: Context) = object : Store.Keys {
@@ -103,7 +115,8 @@ data class BackupModel(
             val prices = price(input)?.let { i -> price(output)?.let { o -> Prices(i, o) } }
             val id = model.trim().takeIf { it.length in 1..MAX_TEXT && it.none(Char::isISOControl) }
             return if (base == null || prices == null || id == null) null
-            else BackupModel(name.trim().take(MAX_TEXT).ifBlank { base.toHttpUrlOrNull()?.host.orEmpty() }, base, id, prices)
+            else BackupModel(name.trim().take(MAX_TEXT).ifBlank { base.toHttpUrlOrNull()?.host.orEmpty() },
+                base, id, prices)
         }
 
         private fun price(text: String): Double? =
@@ -113,7 +126,7 @@ data class BackupModel(
             val o = JSONObject(text)
             of(o.getString("name"), o.getString("url"), o.getString("model"), o.get("input").toString(),
                 o.get("output").toString())?.copy(shareAll = o.optBoolean("share"), first = o.optBoolean("first"),
-                passed = o.optString("passed"))
+                passed = o.optString("passed"), sees = o.optBoolean("sees"))
         }.getOrNull()
     }
 }

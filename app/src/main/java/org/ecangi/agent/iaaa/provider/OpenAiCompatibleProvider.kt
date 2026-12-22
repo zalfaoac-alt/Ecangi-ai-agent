@@ -10,6 +10,10 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.awaitCancellable
+import org.ecangi.agent.iaaa.cognitive.DeepThinking
+import org.ecangi.agent.iaaa.composio.PromiseGmailRun
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -21,7 +25,10 @@ interface ModelMeter {
     fun after(micros: Long?)
 }
 
-/** The full tool-calling chat format most services share. It never follows a redirect, so the key stays with its host. */
+/**
+ * The full tool-calling chat format most services share. It never follows a redirect, so the key stays with its host,
+ * and the connection layer never sends a request twice on its own.
+ */
 class OpenAiCompatibleProvider(
     private val model: BackupModel,
     private val key: String,
@@ -29,33 +36,39 @@ class OpenAiCompatibleProvider(
     client: OkHttpClient = OkHttpClient()
 ) : LLMProvider {
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
+        .retryOnConnectionFailure(false)
         .connectTimeout(CONNECT_SECONDS, TimeUnit.SECONDS).readTimeout(READ_SECONDS, TimeUnit.SECONDS)
         .callTimeout(CALL_SECONDS, TimeUnit.SECONDS).build()
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
         withContext(Dispatchers.IO) {
+            // A self-check may spend only through the meter it reserved, which counts DeepSeek alone.
+            if (coroutineContext[SelfCheckBoundary.Key] != null)
+                throw SpendMeter.BudgetReached(SpendMeter.BACKUP, "This provider is not metered for Self-Audit.")
             val body = body(model.model, messages, tools, toolChoice)
-            try {
-                send(body)
-            } catch (e: OtherLimitName) {
-                // Newer models of some services accept only the second name of the output limit.
-                body.put("max_completion_tokens", body.remove("max_tokens"))
-                send(body)
-            }
+            val active = coroutineContext[PromiseGmailRun]?.requireActive ?: {}
+            active()
+            val first = send(body)
+            // Newer models of some services accept only the second name of the output limit.
+            val turn = first ?: send(body.put("max_completion_tokens", body.remove("max_tokens")))
+            active()
+            coroutineContext[DeepThinking]?.completed(DeepThinking.FAST)
+            checkNotNull(turn)
         }
 
-    private class OtherLimitName(message: String) : IOException(message)
-
-    private suspend fun send(body: JSONObject): ModelTurn {
+    /** Null only when the service asks for the other name of the output limit. */
+    private suspend fun send(body: JSONObject): ModelTurn? {
         meter.before()
         val request = Request.Builder().url(model.endpoint).header("Authorization", "Bearer $key")
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         return http.awaitCancellable(request) { response ->
             val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw failure(response.code, raw, body.has("max_tokens"))
-            val json = JSONObject(raw)
-            meter.after(model.costMicros(json.optJSONObject("usage")))
-            turn(json)
+            if (response.isSuccessful) {
+                val json = JSONObject(raw)
+                meter.after(model.costMicros(json.optJSONObject("usage")))
+                turn(json)
+            } else if (response.code == BAD_REQUEST && body.has("max_tokens") && "max_completion_tokens" in raw) null
+            else throw IOException("Backup HTTP ${response.code}: " + raw.replace(Regex("\\s+"), " ").take(ERROR_CHARS))
         }
     }
 
@@ -67,17 +80,12 @@ class OpenAiCompatibleProvider(
         private const val ERROR_CHARS = 160
         private const val BAD_REQUEST = 400
 
-        private fun failure(code: Int, raw: String, firstName: Boolean): IOException {
-            val text = "Backup HTTP $code: " + raw.replace(Regex("\\s+"), " ").take(ERROR_CHARS)
-            return if (code == BAD_REQUEST && firstName && "max_completion_tokens" in raw) OtherLimitName(text)
-                else IOException(text)
-        }
-
         /** Pure: the request. DeepSeek's private thinking text is dropped: other services reject the field. */
         internal fun body(model: String, messages: JSONArray, tools: JSONArray, toolChoice: String): JSONObject {
             val clean = JSONArray()
             for (i in 0 until messages.length()) {
-                messages.optJSONObject(i)?.let { clean.put(JSONObject(it.toString()).apply { remove("reasoning_content") }) }
+                val message = messages.optJSONObject(i) ?: continue
+                clean.put(JSONObject(message.toString()).apply { remove("reasoning_content") })
             }
             return JSONObject().put("model", model).put("messages", clean).put("max_tokens", MAX_TOKENS).apply {
                 if (tools.length() > 0) put("tools", tools).put("tool_choice", toolChoice)

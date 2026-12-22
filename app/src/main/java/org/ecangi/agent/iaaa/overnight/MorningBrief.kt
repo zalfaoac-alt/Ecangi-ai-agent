@@ -19,29 +19,34 @@ import java.util.Locale
 object MorningBrief {
     private const val TITLE_CHARS = 70
     private const val FINDING_CHARS = 160
-    private const val COST_SCOPE = " (estimate from token counts at DeepSeek's published prices; all Eagle use " +
-        "of DeepSeek during the night; web search and other providers not included)"
+    /** Pure: the owner's name for the night's mind: DeepSeek, or the address and model he chose. */
+    private fun mind(provider: String) = if (provider == SpendMeter.DEEPSEEK) "DeepSeek"
+        else provider.substringAfter(':').substringBefore('#')
+
+    private fun scope(provider: String) = " (estimate from token counts at " +
+        (if (provider == SpendMeter.DEEPSEEK) "DeepSeek's published prices" else "the prices you entered") +
+        "; all Eagle use of ${mind(provider)} during the night; web search and other providers not included)"
     private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
     fun build(last: OvernightStore.Last, task: (String) -> BackgroundTaskStore.Task?, zone: ZoneId): String {
-        val cost = last.spendMicros?.let { SpendMeter.usd(it) + COST_SCOPE }
+        val cost = last.spendMicros?.let { SpendMeter.usd(it) + scope(last.provider) }
             ?: "unknown (cost data or provider authorization unavailable)"
         val head = listOf(
             "Eagle overnight brief: ${time(last.startedAt, zone)} to ${time(last.endedAt, zone)}",
-            "Night ended: ${reasonText(last.reason)}",
-            "Steps run: ${last.steps}. Estimated DeepSeek cost: $cost",
+            "Night ended: ${reasonText(last.reason, last.provider)}",
+            "Steps run: ${last.steps}. Estimated ${mind(last.provider)} cost: $cost",
         )
         val items = last.ids.mapIndexed { index, id -> "${index + 1}. " + item(task(id)) }
         return (head + items).joinToString("\n")
     }
 
     /** Pure: the owner-facing words for a reason code. */
-    fun reasonText(code: String): String = when (code) {
+    fun reasonText(code: String, provider: String = SpendMeter.DEEPSEEK): String = when (code) {
         OvernightRunner.ALL_DONE -> "no more work it could do tonight."
         OvernightRunner.NOTHING_RUNNABLE -> "the remaining work could not be started."
         OvernightPolicy.WINDOW_CLOSED -> "the night window closed at ${OvernightPolicy.END_HOUR}:00 AM."
         OvernightPolicy.STEP_LIMIT -> "the safety limit of ${OvernightPolicy.MAX_STEPS_PER_NIGHT} steps a night."
-        OvernightPolicy.BUDGET -> "your DeepSeek budget was reached."
+        OvernightPolicy.BUDGET -> "your ${mind(provider)} budget was reached."
         OvernightPolicy.STOPPED -> "you pressed Stop."
         OvernightPolicy.MODULE_OFF -> "overnight work was switched off."
         else -> code

@@ -111,9 +111,9 @@ internal class RadarRuntime private constructor(private val context: Context) {
         }
         currentCoroutineContext().ensureActive()
         if (!sameGeneration() || scan.state == ScanState.STOPPED) return null
-        val providerId = ModelProviderFactory.PRIMARY_PROVIDER_ID
+        val providerId = ModelProviderFactory.primaryId(context)
         val currentProfile = { sameGeneration() && RadarProfile.read(context)?.revision == profile?.revision }
-        val budget = SpendMeter.Store(context).status(providerId)
+        val budget = SpendMeter.Store(context).status(SpendMeter.account(providerId))
         val assessed = RadarSemanticMatcher.assess(scan.records, config, profile, providerId, recurring,
             budget.budget != null && !budget.reached && !budget.unknownMonth, now, currentProfile) {
             ModelProviderFactory.primary(context)

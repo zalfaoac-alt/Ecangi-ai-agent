@@ -20,7 +20,7 @@
     <string name="independence_no_tools">هذا النموذج لا يشغّل أدوات إيجل بشكل صحيح. اختر نموذجاً آخر.</string>
     <string name="independence_wrong_answer">استعمل النموذج الأداة لكنه لم يجب بشكل صحيح بالعربية. اختر نموذجاً آخر.</string>
     <string name="independence_share">اسمح له برؤية ذاكرتي ونتائج الأدوات. عند الإيقاف يجيب بالكلام فقط.</string>
-    <string name="independence_first">اجعله العقل الأساسي، وDeepSeek البديل.</string>
+    <string name="independence_first">اجعله العقل الأساسي في إيجل كله، وDeepSeek البديل. سيطلب العمل الليلي والرادار موافقتك من جديد.</string>
     <string name="independence_remove">إزالة</string>
     <string name="independence_mail">Gmail المباشر</string>
     <string name="independence_mail_help">يعمل عندما يتوقف Composio. يحتاج إلى كلمة مرور تطبيقات من Google، وهي تفتح بريدك كله، وتبقى مشفّرة على هذا الهاتف. لا تتيحها Google إلا مع تفعيل التحقق بخطوتين.</string>
@@ -31,4 +31,5 @@
     <string name="independence_mail_invalid">راجع العنوان وكلمة مرور التطبيقات (16 حرفاً). كلمة مرور Google العادية لا تعمل هنا.</string>
     <string name="independence_mail_refused">رفضت Google هذا الدخول. لم يُحفظ شيء.</string>
     <string name="independence_mail_failed">تعذّر الوصول إلى Gmail. لم يُحفظ شيء.</string>
+    <string name="independence_sees">يقرأ الصور أيضاً: يتولى الصور المرفقة عندما يتوقف Gemini.</string>
 </resources>

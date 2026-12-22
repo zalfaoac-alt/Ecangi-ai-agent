@@ -7,12 +7,13 @@ import org.json.JSONObject
 internal interface DirectMailbox {
     class Page(val messages: JSONArray, val next: String?)
     class File(val name: String, val mime: String, val bytes: ByteArray)
-    class Outgoing(val to: List<String>, val cc: List<String>, val bcc: List<String>, val subject: String?,
-                   val body: String, val threadId: String?, val file: File?)
+    class People(val to: List<String>, val cc: List<String>, val bcc: List<String>)
+    class Outgoing(val people: People, val subject: String?, val body: String, val threadId: String?, val file: File?)
 
     fun list(query: String?, max: Int, cursor: String?): Page
     fun message(id: String): JSONObject
-    fun thread(id: String): JSONArray
+    /** [Page.next] is set when older messages of a very long conversation were left out. */
+    fun thread(id: String): Page
     fun attachment(messageId: String, partId: String, limit: Int): ByteArray
 
     /** [beforeSend] runs last, just before anything leaves the phone. */
@@ -26,4 +27,22 @@ internal object GmailId {
     fun toServer(id: String): Long = runCatching { java.lang.Long.parseUnsignedLong(id, HEX) }.getOrNull()
         ?: throw ComposioFailure(ComposioError.NOT_FOUND)
     fun fromServer(id: Long): String = java.lang.Long.toHexString(id)
+}
+
+/**
+ * Mail connections cannot be interrupted while they wait for the network. The work therefore runs on its own thread:
+ * the owner's Stop returns at once, and work that was already stopped may finish reading but never sends.
+ */
+internal object Detached {
+    fun <T> run(work: (halted: () -> Boolean) -> T): T {
+        val halted = java.util.concurrent.atomic.AtomicBoolean()
+        val task = java.util.concurrent.FutureTask { work(halted::get) }
+        Thread(task, "eagle-mail").apply { isDaemon = true }.start()
+        return try { task.get() } catch (e: java.util.concurrent.ExecutionException) {
+            throw e.cause ?: e
+        } catch (e: InterruptedException) {
+            halted.set(true)
+            throw e
+        }
+    }
 }

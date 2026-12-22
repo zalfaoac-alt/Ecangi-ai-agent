@@ -20,6 +20,9 @@ object SpendMeter {
     const val GEMINI = "gemini"
     /** The owner's own backup model, whichever service it is. */
     const val BACKUP = "backup"
+
+    /** Pure: the meter an exact provider identity is counted under: every version of his own model shares one. */
+    fun account(provider: String): String = provider.substringBefore(':')
     private const val PREFS = "eagle_spend"
     private const val MICROS = 1_000_000.0
 

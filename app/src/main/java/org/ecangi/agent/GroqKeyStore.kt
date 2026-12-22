@@ -48,6 +48,8 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
     private fun securePrefs(): SharedPreferences =
         prefs ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
     private val field = "${provider}_key"
+    /** Both keys open the same Gmail tools, so a change of either refreshes them. */
+    private val mailKey = provider in setOf("composio", "gmail_direct")
 
     @Synchronized fun read(): String {
         if (prefs == null) return ""
@@ -87,7 +89,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         require(value.length <= 512)
         saveEncrypted(value)
         check(legacyPrefs.edit().remove(field).commit()) { "Plaintext cleanup failed" }
-        if (provider in setOf("composio", "gmail_direct")) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
+        if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 
     private fun saveEncrypted(value: String) {
@@ -99,6 +101,6 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         check(securePrefs().edit().remove(field).commit()) { "API key removal failed" }
         check(legacyPrefs.edit().remove(field).commit()) { "Legacy key removal failed" }
         check(securePrefs().getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
-        if (provider in setOf("composio", "gmail_direct")) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
+        if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 }

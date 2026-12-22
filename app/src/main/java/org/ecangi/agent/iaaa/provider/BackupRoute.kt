@@ -1,11 +1,11 @@
 package org.ecangi.agent.iaaa.provider
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import kotlinx.coroutines.CancellationException
-import org.ecangi.agent.R
+import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.iaaa.GeminiFallbackProvider
 import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.ToolLimitEnding
@@ -14,30 +14,32 @@ import org.ecangi.agent.iaaa.governance.OutboundPolicy
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.promises.PromiseMailRead
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
-import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.Instant
 import kotlin.coroutines.coroutineContext
 
 /**
- * The owner's own second mind inside one request. With his consent it gets the same conversation, memory and tools as
- * DeepSeek; without it, only what the text-only backup may see and no tools. Once it takes over it finishes the
+ * The second mind inside one request. With the owner's consent ([full]) it gets the same conversation, memory and tools
+ * as the main one; without it, only what the text-only backup may see and no tools. Once it takes over it finishes the
  * request, so a long task does not wait for a dead service before every step.
  */
-class BackupRoute(private val model: BackupModel, private val provider: LLMProvider) {
-    @Volatile private var engaged = false
-    /** The main mind needs his consent to see everything; without it this model is only a text backup. */
-    private val main = model.first && model.shareAll
+class BackupRoute(private val name: String, private val full: Boolean, private val provider: LLMProvider,
+                  private val main: Main = Main.DEEPSEEK) {
+    /** Whose place this route takes. */
+    enum class Main { DEEPSEEK, OWNERS_MODEL }
 
-    /** True when this step should go here before DeepSeek is tried. */
-    fun leads(): Boolean = main || engaged
+    @Volatile var engaged = false
+        private set
+
+    /** When the main mind is his own model, any refusal of it (a removed model, for example) goes to DeepSeek. */
+    fun takesAnyFailure(e: Throwable): Boolean = main == Main.OWNERS_MODEL && e is Exception &&
+        e !is CancellationException && e !is ProviderFailure.Unavailable
 
     /** The answer, or null when this model could not answer. Reaching its budget is reported, never bypassed. */
     suspend fun attempt(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? {
         val turn = try {
-            if (model.shareAll) provider.complete(messages, tools, choice)
-            else provider.complete(OutboundPolicy.forFallback(messages), JSONArray(), "none")
+            if (full) provider.complete(messages, tools, choice)
+            else provider.complete(limited(messages), JSONArray(), "none")
         } catch (e: CancellationException) {
             throw e
         } catch (e: ProviderFailure.Unavailable) {
@@ -45,22 +47,20 @@ class BackupRoute(private val model: BackupModel, private val provider: LLMProvi
         } catch (_: Exception) {
             null
         }?.takeIf { !it.content.isNullOrBlank() || it.toolCalls.isNotEmpty() }
-        engaged = turn != null && !main
+        engaged = turn != null
         return turn?.let { finish(it, messages) }
     }
 
     private suspend fun finish(turn: ModelTurn, messages: JSONArray): ModelTurn {
-        val depth = coroutineContext[DeepThinking]
-        if (main) {
-            depth?.completed(DeepThinking.FAST)
-            return turn
+        // DeepSeek keeps and reports its own depth; another model never claims one.
+        if (main == Main.DEEPSEEK) coroutineContext[DeepThinking]?.let {
+            it.abandonDeep()
+            it.completed(DeepThinking.FALLBACK_MODEL)
         }
-        depth?.abandonDeep()
-        depth?.completed(DeepThinking.FALLBACK_MODEL)
         val text = turn.content
-        if (text.isNullOrBlank() || turn.toolCalls.isNotEmpty()) return turn
         val language = ToolLimitEnding.languageOf(coroutineContext[PhoneIntents.Owner]?.text ?: lastQuestion(messages))
-        return turn.copy(content = marked(text, notice(model.name, model.shareAll, language)))
+        return if (text.isNullOrBlank() || turn.toolCalls.isNotEmpty()) turn
+            else turn.copy(content = marked(text, notice(name, full, language)))
     }
 
     companion object {
@@ -68,31 +68,22 @@ class BackupRoute(private val model: BackupModel, private val provider: LLMProvi
         suspend fun allowed(): Boolean =
             coroutineContext[SelfCheckBoundary.Key] == null && coroutineContext[PromiseMailRead.Key] == null
 
-        /** The configured model, only when its exact address, name and key passed the exam. */
-        fun of(context: Context): BackupRoute? {
-            val store = BackupModel.Store(context)
-            val model = store.read()
-            val key = store.key()
-            return if (model == null || !model.accepted(key)) null
-            else BackupRoute(model, OpenAiCompatibleProvider(model, key, meter(context, model.name)))
-        }
-
-        fun meter(context: Context, name: String): ModelMeter = object : ModelMeter {
-            private val store = SpendMeter.Store(context)
-            override fun before() {
-                val now = store.status(SpendMeter.BACKUP)
-                if (now.reached) throw SpendMeter.BudgetReached(SpendMeter.BACKUP, context.getString(
-                    R.string.spend_budget_reached, name, SpendMeter.usd(now.month), SpendMeter.usd(now.budget ?: 0)))
+        /** His model behind DeepSeek, or DeepSeek behind his model when he made that the main mind. */
+        fun of(context: Context): BackupRoute? = BackupMind.of(context)?.let { mind ->
+            when {
+                !mind.model.main -> BackupRoute(mind.model.name, mind.model.shareAll, mind.provider(context))
+                GroqKeyStore(context, "deepseek").read().isBlank() -> null
+                else -> BackupRoute("DeepSeek", true, ModelProviderFactory.deepSeek(context), Main.OWNERS_MODEL)
             }
-            override fun after(micros: Long?) = store.record(SpendMeter.BACKUP, Instant.now(), micros)
         }
 
-        /** Android's own check that the active network really reaches the internet. */
-        fun online(context: Context): Boolean = runCatching {
-            val manager = context.getSystemService(ConnectivityManager::class.java)
-            manager.getNetworkCapabilities(manager.activeNetwork)
-                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-        }.getOrDefault(false)
+        /** Told that it has no tools here, so it never claims an action or a search. */
+        private fun limited(messages: JSONArray): JSONArray {
+            val allowed = OutboundPolicy.forFallback(messages)
+            return JSONArray().put(JSONObject().put("role", "system").put("content", GeminiFallbackProvider.NOTE)).also {
+                for (i in 0 until allowed.length()) it.put(allowed.get(i))
+            }
+        }
 
         private fun lastQuestion(messages: JSONArray): String = (messages.length() - 1 downTo 0)
             .mapNotNull { messages.optJSONObject(it) }.firstOrNull { it.optString("role") == "user" }
@@ -101,8 +92,10 @@ class BackupRoute(private val model: BackupModel, private val provider: LLMProvi
         /** Pure: said by Eagle itself, so the owner always knows which mind answered and with what limits. */
         internal fun notice(name: String, full: Boolean, language: String): String = when (language) {
             "ar" -> "⚠️ رد من المزوّد البديل ($name)" + if (full) "." else " بدون أدوات ولا بحث ولا ذاكرة."
-            "fr" -> "⚠️ Réponse du fournisseur de secours ($name)" + if (full) "." else ", sans outils, recherche ni mémoire."
-            else -> "⚠️ Answer from the backup provider ($name)" + if (full) "." else ", without tools, search or memory."
+            "fr" -> "⚠️ Réponse du fournisseur de secours ($name)" +
+                if (full) "." else ", sans outils, recherche ni mémoire."
+            else -> "⚠️ Answer from the backup provider ($name)" +
+                if (full) "." else ", without tools, search or memory."
         }
 
         /** Pure: puts [notice] once on an answer. Structured replies that are not answers stay untouched. */

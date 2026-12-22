@@ -2,6 +2,7 @@ package org.ecangi.agent.e2e
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.composio.ComposioFailure
 import org.ecangi.agent.iaaa.composio.DirectGmailAccount
 import org.ecangi.agent.iaaa.composio.DirectMailbox
@@ -16,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
@@ -38,8 +40,8 @@ class ProviderIndependenceDeviceTest {
         val session = Session.getInstance(Properties())
         val file = DirectMailbox.File("تقرير.pdf", "application/pdf", byteArrayOf(1, 2, 3))
         OutgoingMail.handlers()
-        val built = OutgoingMail.build(session, account.address, DirectMailbox.Outgoing(listOf("a@example.com"),
-            emptyList(), emptyList(), "موضوع", "نص", null, file), null)
+        val built = OutgoingMail.build(session, account.address, DirectMailbox.Outgoing(
+            DirectMailbox.People(listOf("a@example.com"), emptyList(), emptyList()), "موضوع", "نص", null, file), null)
         val read = MimeMessage(session, ByteArrayOutputStream().apply { built.writeTo(this) }.toByteArray().inputStream())
         assertEquals("نص", MailMessageJson.text(read)?.trim())
         var bytes = ByteArray(0)
@@ -59,7 +61,11 @@ class ProviderIndependenceDeviceTest {
         assertNull(BackupRoute.of(context))
         store.update { it.copy(passed = it.fingerprint("synthetic-key")) }
         assertNotNull(BackupRoute.of(context))
+        assertEquals("deepseek", ModelProviderFactory.primaryId(context))
+        store.update { it.copy(shareAll = true, first = true) }
+        assertTrue(ModelProviderFactory.primaryId(context).startsWith("backup:a.example/m#"))
         store.remove()
+        assertEquals("deepseek", ModelProviderFactory.primaryId(context))
         assertNull(BackupRoute.of(context))
     }
 

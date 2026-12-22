@@ -20,7 +20,7 @@
     <string name="independence_no_tools">Ce modèle n\'exécute pas correctement les outils d\'Eagle. Choisissez-en un autre.</string>
     <string name="independence_wrong_answer">Le modèle a utilisé l\'outil mais n\'a pas bien répondu en arabe. Choisissez-en un autre.</string>
     <string name="independence_share">L\'autoriser à voir ma mémoire et les résultats des outils. Sinon, il répond par du texte seul.</string>
-    <string name="independence_first">En faire le cerveau principal, avec DeepSeek en secours.</string>
+    <string name="independence_first">En faire le cerveau principal partout dans Eagle, avec DeepSeek en secours. Le travail de nuit et le Radar redemanderont votre accord.</string>
     <string name="independence_remove">Supprimer</string>
     <string name="independence_mail">Gmail direct</string>
     <string name="independence_mail_help">Utilisé si Composio s\'arrête. Il faut un mot de passe d\'application Google, qui ouvre toute votre boîte ; il reste chiffré sur ce téléphone. Google ne le propose qu\'avec la validation en deux étapes.</string>
@@ -31,4 +31,5 @@
     <string name="independence_mail_invalid">Vérifiez l\'adresse et le mot de passe d\'application (16 lettres). Votre mot de passe Google habituel ne fonctionne pas ici.</string>
     <string name="independence_mail_refused">Google a refusé cette connexion. Rien n\'a été enregistré.</string>
     <string name="independence_mail_failed">Gmail injoignable. Rien n\'a été enregistré.</string>
+    <string name="independence_sees">Il lit aussi les images : il prend le relais pour les images jointes si Gemini s\'arrête.</string>
 </resources>

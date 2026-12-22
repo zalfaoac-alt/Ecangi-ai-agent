@@ -1,8 +1,13 @@
 package org.ecangi.agent.iaaa.provider
 
 import android.content.SharedPreferences
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
 
@@ -89,4 +94,37 @@ class BackupModelTest {
     }
 
     @Test fun damagedSettingsAreIgnored() { assertNull(BackupModel.fromJson("{")) }
+
+    @Test fun itIsTheMainMindOnlyWithHisConsentToSeeEverything() {
+        assertFalse(model().copy(first = true).main)
+        assertTrue(model().copy(first = true, shareAll = true).main)
+    }
+
+    @Test fun hisApprovalNamesTheModelAndEndsWithAnyChange() {
+        val id = model().id("k1")
+        assertTrue(id, id.startsWith("backup:api.one.example/m-1#"))
+        assertEquals("backup", SpendMeter.account(id))
+        assertEquals("deepseek", SpendMeter.account("deepseek"))
+        assertNotEquals(id, model().id("k2"))
+        assertNotEquals(id, model().copy(model = "m-2").id("k1"))
+        assertFalse(id.contains("k1"))
+    }
+
+    @Test fun unattendedWorkAcceptsOnlyTheApprovedModelAtKnownPrices() {
+        val prices = BackupMind(model(), "k1").prices
+        assertTrue(prices.known("m-1"))
+        assertFalse(prices.known("m-2"))
+        assertEquals(5L, prices.cost("""{"usage":{"prompt_tokens":2,"completion_tokens":2}}"""))
+        assertNull(prices.cost("""{"choices":[]}"""))
+    }
+
+    @Test fun readingPicturesIsForgottenWithTheExam() {
+        val store = BackupModel.Store(prefs(), Keys())
+        store.save(model(), "k1")
+        store.update { it.copy(passed = it.fingerprint("k1"), sees = true) }
+        store.save(checkNotNull(store.read()), "")
+        assertTrue(checkNotNull(store.read()).sees)
+        store.save(checkNotNull(store.read()), "k2")
+        assertFalse(checkNotNull(store.read()).sees)
+    }
 }
