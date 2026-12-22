@@ -113,7 +113,8 @@ internal class ComposioExecutionTool(
             val selected = if (pinned != null || singleAccountNeedsNoPicker) null
             else approval.confirmConnector(
                 review.toolkit, ComposioApprovalPreview.text(review, args, previewLanguage()) +
-                (snapshot?.let { "\n\nApproved file snapshot; upload to Composio before send:\n" +
+                (snapshot?.let { "\n\nApproved file snapshot; " + (if (review.session == DirectGmail.SESSION)
+                    "sent directly through Gmail:\n" else "upload to Composio before send:\n") +
                     it.preview().toString(2) } ?: "") +
                 (if (download?.operation == GmailAttachmentRequest.SAVE) "\n\nSave a new file to Downloads; never overwrite." else "") +
                 (if (strict) GmailDuplicateGuard.warning(duplicateKey, System.currentTimeMillis(),

@@ -7,13 +7,15 @@ import org.json.JSONObject
 import java.io.IOException
 
 /**
- * When DeepSeek cannot answer (no connection to it, its servers fail, the balance is empty, the key is rejected),
+ * When DeepSeek cannot answer, the owner's own backup model ([backup]) takes over when he has set one. Otherwise (no connection to it, its servers fail, the balance is empty, the key is rejected),
  * the same conversation goes to Gemini — the key and host Eagle already uses for images — without tools, and
  * the answer says so. If Gemini fails too, the original DeepSeek error is reported unchanged.
  */
 class GeminiFallbackProvider(
     val primary: LLMProvider,
     private val gemini: suspend (String) -> String,
+    private val backup: org.ecangi.agent.iaaa.provider.BackupRoute? = null,
+    private val online: () -> Boolean = { false },
     private val geminiReady: () -> Boolean
 ) : LLMProvider {
     companion object {
@@ -73,15 +75,33 @@ class GeminiFallbackProvider(
             else -> false
         }
         const val TRANSIENT_TRIES = 3
+
+        /** Pure: DeepSeek's own address cannot be reached while the phone's internet works: its outage, not ours. */
+        fun outage(e: Throwable, transientSoFar: Int, online: () -> Boolean): Boolean =
+            (e is java.net.UnknownHostException || e is java.net.ConnectException) &&
+                transientSoFar >= TRANSIENT_TRIES && online()
     }
     private var transient = 0
 
-    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = try {
+    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+        val route = backup?.takeIf { org.ecangi.agent.iaaa.provider.BackupRoute.allowed() }
+        val led = route?.leads() == true
+        if (led) route?.attempt(messages, tools, toolChoice)?.let { return it }
+        return primaryOr(messages, tools, toolChoice, route.takeUnless { led })
+    }
+
+    private suspend fun primaryOr(messages: JSONArray, tools: JSONArray, toolChoice: String,
+                                  route: org.ecangi.agent.iaaa.provider.BackupRoute?): ModelTurn = try {
         primary.complete(messages, tools, toolChoice).also { transient = 0 }
     } catch (e: Throwable) {
         if (e is IOException) transient++
         if (kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Key] != null ||
-            !fallsBack(e, transient) || !geminiReady()) throw e
+            !(fallsBack(e, transient) || outage(e, transient, online))) throw e
+        route?.attempt(messages, tools, toolChoice) ?: geminiAnswer(messages, e)
+    }
+
+    private suspend fun geminiAnswer(messages: JSONArray, e: Throwable): ModelTurn {
+        if (!geminiReady()) throw e
         val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages))) }
             catch (c: CancellationException) { throw c } catch (_: Throwable) { throw e }
         if (text.isBlank()) throw e
@@ -92,6 +112,6 @@ class GeminiFallbackProvider(
             it.abandonDeep()
             it.completed(org.ecangi.agent.iaaa.cognitive.DeepThinking.FALLBACK_MODEL)
         }
-        ModelTurn(withBanner(text, ToolLimitEnding.languageOf(owner.orEmpty())), finishReason = "stop")
+        return ModelTurn(withBanner(text, ToolLimitEnding.languageOf(owner.orEmpty())), finishReason = "stop")
     }
 }

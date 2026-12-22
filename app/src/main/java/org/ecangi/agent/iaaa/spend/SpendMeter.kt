@@ -17,6 +17,9 @@ import java.time.ZoneOffset
 object SpendMeter {
     const val DEEPSEEK = "deepseek"
     const val COMPOSIO = "composio"
+    const val GEMINI = "gemini"
+    /** The owner's own backup model, whichever service it is. */
+    const val BACKUP = "backup"
     private const val PREFS = "eagle_spend"
     private const val MICROS = 1_000_000.0
 

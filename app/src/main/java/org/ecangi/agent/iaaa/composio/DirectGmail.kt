@@ -1,0 +1,96 @@
+package org.ecangi.agent.iaaa.composio
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The same Gmail operations Eagle already asks for, answered by Google directly. It only replaces the transport: the
+ * owner's approval, duplicate warning, action log and privacy masking stay where they are.
+ */
+internal class DirectGmail(private val account: DirectGmailAccount, private val mailbox: DirectMailbox) {
+    @Volatile private var staged: Pair<String, GmailAttachmentFiles.Snapshot>? = null
+    @Volatile private var fetched: Pair<String, ByteArray>? = null
+
+    fun supports(slug: String): Boolean = slug in actions
+
+    fun toolkit() = ComposioClient.Toolkit("gmail", enabled = true, noAuth = false, connected = true)
+
+    fun reviewed(slug: String): ComposioClient.Reviewed = ComposioClient.Reviewed(SESSION, slug, "gmail",
+        actions.getValue(slug), if (slug in READS) ComposioGate.Tier.READ_ONLY else ComposioGate.Tier.STRICT,
+        listOf(ComposioClient.Account(account.id, account.address)), "direct-1", false, when (slug) {
+            GmailWriteIntent.REPLY_SLUG -> setOf("attachment", "thread_id", "recipient_email", "message_body")
+            GmailAttachmentRequest.SLUG -> setOf("message_id", "attachment_id", "file_name")
+            else -> emptySet()
+        })
+
+    fun execute(slug: String, args: JSONObject, active: () -> Unit): ComposioClient.Execution {
+        active()
+        val data = when (slug) {
+            GmailReadSummary.SLUG -> mailbox.list(args.optString("query").ifBlank { null },
+                args.optInt("max_results", DEFAULT_LIST), args.optString("page_token").ifBlank { null }).let {
+                JSONObject().put("messages", it.messages).put("nextPageToken", it.next.orEmpty())
+            }
+            GmailReadSummary.MESSAGE_SLUG -> mailbox.message(args.getString("message_id"))
+            GmailReadSummary.THREAD_SLUG -> args.getString("thread_id").let {
+                JSONObject().put("threadId", it).put("messages", mailbox.thread(it))
+            }
+            GmailAttachmentRequest.SLUG -> fetch(args)
+            GmailWriteIntent.SEND_SLUG, GmailWriteIntent.REPLY_SLUG -> send(slug, args, active)
+            else -> throw ComposioFailure(ComposioError.NOT_FOUND)
+        }
+        return ComposioClient.Execution("completed", data)
+    }
+
+    private fun fetch(args: JSONObject): JSONObject {
+        val token = java.util.UUID.randomUUID().toString()
+        fetched = token to mailbox.attachment(args.getString("message_id"), args.getString("attachment_id"),
+            GmailAttachmentRequest.MAX_BYTES)
+        return JSONObject().put(TOKEN, token)
+    }
+
+    /** The mail server only estimates an attachment's size, so the real bytes are handed over once, by token. */
+    fun take(data: JSONObject?): ByteArray {
+        val held = fetched
+        fetched = null
+        return held?.takeIf { it.first == data?.optString(TOKEN) }?.second ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE")
+    }
+
+    /** The approved file never leaves the phone before the send itself. */
+    fun stage(file: GmailAttachmentFiles.Snapshot): JSONObject {
+        val token = java.util.UUID.randomUUID().toString()
+        staged = token to file
+        return JSONObject().put(TOKEN, token)
+    }
+
+    private fun send(slug: String, args: JSONObject, active: () -> Unit): JSONObject {
+        val reply = slug == GmailWriteIntent.REPLY_SLUG
+        val file = args.optJSONObject("attachment")?.let { wanted ->
+            staged?.takeIf { it.first == wanted.optString(TOKEN) }?.second ?: attachmentFail("ATTACHMENT_UPLOAD_FAILED")
+        }
+        staged = null
+        mailbox.send(DirectMailbox.Outgoing(
+            listOf(args.getString("recipient_email")) + strings(args, "extra_recipients"),
+            strings(args, "cc"), strings(args, "bcc"), if (reply) null else args.getString("subject"),
+            args.getString(if (reply) "message_body" else "body"), if (reply) args.getString("thread_id") else null,
+            file?.let { DirectMailbox.File(it.name, it.mime, it.bytes) }), active)
+        return JSONObject().put("accepted_by", "smtp.gmail.com")
+    }
+
+    private fun strings(args: JSONObject, key: String): List<String> = (args.optJSONArray(key) ?: JSONArray()).let { list ->
+        (0 until list.length()).map(list::getString)
+    }
+
+    companion object {
+        const val SESSION = "direct-gmail"
+        private const val TOKEN = "direct_token"
+        private const val DEFAULT_LIST = 10
+        private val READS = setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG, GmailReadSummary.THREAD_SLUG)
+        private val actions = mapOf(
+            GmailReadSummary.SLUG to "List Gmail messages directly from Google",
+            GmailReadSummary.MESSAGE_SLUG to "Open a Gmail message directly from Google",
+            GmailReadSummary.THREAD_SLUG to "Read a Gmail conversation directly from Google",
+            GmailAttachmentRequest.SLUG to "Get a Gmail attachment directly from Google",
+            GmailWriteIntent.SEND_SLUG to "Send an email directly through Gmail, without Composio",
+            GmailWriteIntent.REPLY_SLUG to "Reply to an email directly through Gmail, without Composio")
+    }
+}

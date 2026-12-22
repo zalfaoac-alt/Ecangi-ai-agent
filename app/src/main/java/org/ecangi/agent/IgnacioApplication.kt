@@ -9,6 +9,7 @@ class IgnacioApplication : Application() {
         super.onCreate()
         org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(this)
         VaultInstaller.install(this)
+        org.ecangi.agent.iaaa.spend.GeminiMeter.install(this)
         org.ecangi.agent.iaaa.diag.Diagnostics.attachRecorder(this)
     }
 }

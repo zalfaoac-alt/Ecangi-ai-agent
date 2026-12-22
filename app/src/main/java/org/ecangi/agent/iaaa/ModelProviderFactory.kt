@@ -47,6 +47,8 @@ object ModelProviderFactory {
     fun create(context: Context): LLMProvider = modelOverride?.invoke(context)
         ?: GeminiFallbackProvider(
             primary(context),
+            backup = org.ecangi.agent.iaaa.provider.BackupRoute.of(context),
+            online = { org.ecangi.agent.iaaa.provider.BackupRoute.online(context) },
             gemini = { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ GroqKeyStore(context, "gemini").read() }).generate(body) },
             geminiReady = { runCatching { GroqKeyStore(context, "gemini").read().isNotBlank() }.getOrDefault(false) })
 

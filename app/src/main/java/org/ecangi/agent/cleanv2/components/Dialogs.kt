@@ -213,7 +213,7 @@ fun ChatSettingsDialog(
                 var showHealth by remember { mutableStateOf(false) }
                 TextButton(onClick = { showHealth = true }) { Text(copy("🩺 صحة إيجل", "🩺 صحة إيجل / Health")) }
                 if (showHealth) HealthDialog(onClose = { showHealth = false })
-                UsageCard(); SpendCard()
+                IndependenceEntry(); UsageCard(); SpendCard()
                 var locked by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLock.enabled(context)) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(copy("قفل إيجل ببصمة الهاتف", "قفل Eagle ببصمة الهاتف / Lock"), Modifier.weight(1f))

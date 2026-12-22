@@ -1,0 +1,60 @@
+package org.ecangi.agent.iaaa.composio
+
+import org.json.JSONObject
+
+/**
+ * Composio first; when it cannot serve Gmail, Google directly. The switch happens only while a request is still being
+ * reviewed, before the owner approves and before anything is sent. A mail whose sending failed or is uncertain is
+ * therefore never sent again by the other route.
+ */
+internal class FailoverGmailClient(
+    credential: () -> String, sessions: ComposioSessionStore, private val direct: DirectGmail,
+    http: okhttp3.OkHttpClient = okhttp3.OkHttpClient(),
+    private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MILLI }
+) : ComposioClient(credential, sessions, http) {
+    private var directSince: Long? = null
+
+    /** A few minutes on one route, so approval and execution see the same review and no step waits for a dead service. */
+    private fun onDirect(): Boolean = directSince?.let { clock() - it < STAY_MS } == true
+
+    @Synchronized override fun review(slug: String, allowSessionChanges: Boolean): Reviewed =
+        if (!direct.supports(slug)) super.review(slug, allowSessionChanges)
+        else if (onDirect()) direct.reviewed(slug)
+        else try {
+            super.review(slug, allowSessionChanges)
+        } catch (e: ComposioFailure) {
+            // A self-check measures Composio itself, so it must see the failure.
+            if (!allowSessionChanges) throw e
+            directSince = clock()
+            direct.reviewed(slug)
+        }
+
+    @Synchronized override fun execute(review: Reviewed, account: String, arguments: JSONObject,
+                                       allowSessionChanges: Boolean, mayRetry: () -> Boolean): Execution {
+        if (review.session != DirectGmail.SESSION)
+            return super.execute(review, account, arguments, allowSessionChanges, mayRetry)
+        if (review.accounts.none { it.id == account }) throw ComposioFailure(ComposioError.PROVIDER)
+        return direct.execute(review.slug, arguments, dispatchFence::check)
+    }
+
+    @Synchronized override fun toolkits(toolkit: String?): List<Toolkit> {
+        val wanted = toolkit == null || toolkit.equals("gmail", true)
+        val listed = try { super.toolkits(toolkit) } catch (e: ComposioFailure) {
+            if (wanted) emptyList() else throw e
+        }
+        val connected = listed.any { it.slug.equals("gmail", true) && it.connected }
+        return if (!wanted || connected) listed
+            else listed.filterNot { it.slug.equals("gmail", true) } + direct.toolkit()
+    }
+
+    override fun stageReplyFile(file: GmailAttachmentFiles.Snapshot): JSONObject =
+        if (onDirect()) direct.stage(file) else super.stageReplyFile(file)
+
+    override fun downloadAttachment(data: JSONObject?, part: GmailAttachmentRequest.Part): ByteArray =
+        if (onDirect()) direct.take(data) else super.downloadAttachment(data, part)
+
+    private companion object {
+        const val STAY_MS = 10 * 60_000L
+        const val NANOS_PER_MILLI = 1_000_000L
+    }
+}

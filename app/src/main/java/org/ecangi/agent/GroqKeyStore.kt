@@ -8,7 +8,7 @@ import androidx.security.crypto.MasterKey
 
 /** Simple synchronous persistence for both chat providers. Never log API key values. */
 class GroqKeyStore(context: Context, private val provider: String = "groq") {
-    init { require(provider in setOf("groq", "gemini", "openrouter", "cloudflare", "deepseek", "tavily", "exa", "composio")) }
+    init { require(provider in setOf("groq", "gemini", "openrouter", "cloudflare", "deepseek", "tavily", "exa", "composio", "backup_model", "gmail_direct")) }
     private val contextNoBackupDir = context.applicationContext.noBackupFilesDir
     private val legacyPrefs = context.applicationContext.getSharedPreferences("ignacio_basic_prefs", Context.MODE_PRIVATE)
     private val prefs: SharedPreferences? by lazy {
@@ -87,7 +87,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         require(value.length <= 512)
         saveEncrypted(value)
         check(legacyPrefs.edit().remove(field).commit()) { "Plaintext cleanup failed" }
-        if (provider == "composio") org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
+        if (provider in setOf("composio", "gmail_direct")) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 
     private fun saveEncrypted(value: String) {
@@ -99,6 +99,6 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         check(securePrefs().edit().remove(field).commit()) { "API key removal failed" }
         check(legacyPrefs.edit().remove(field).commit()) { "Legacy key removal failed" }
         check(securePrefs().getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
-        if (provider == "composio") org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
+        if (provider in setOf("composio", "gmail_direct")) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 }

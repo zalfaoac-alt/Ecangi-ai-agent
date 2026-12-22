@@ -1,0 +1,86 @@
+package org.ecangi.agent.iaaa.composio
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+internal class FakeMailbox : DirectMailbox {
+    val log = mutableListOf<String>()
+    var sent: DirectMailbox.Outgoing? = null
+    var fileBytes = byteArrayOf(1, 2, 3)
+    override fun list(query: String?, max: Int, cursor: String?): DirectMailbox.Page {
+        log += "list:$query:$max:$cursor"
+        return DirectMailbox.Page(JSONArray().put(JSONObject().put("messageId", "18c0000000000001").put("threadId",
+            "18c0000000000001").put("labelIds", JSONArray(listOf("INBOX", "UNREAD"))).put("internalDate", "1766400000000")
+            .put("payload", JSONObject().put("headers", JSONArray("""[{"name":"Subject","value":"Hello"}]""")))), "uid-7")
+    }
+    override fun message(id: String) = JSONObject().put("messageId", id).put("messageText", "body")
+    override fun thread(id: String) = JSONArray().put(message("18c0000000000001"))
+    override fun attachment(messageId: String, partId: String, limit: Int) = fileBytes
+    override fun send(mail: DirectMailbox.Outgoing, beforeSend: () -> Unit) { beforeSend(); sent = mail }
+    override fun check() = Unit
+}
+
+class DirectGmailTest {
+    private val box = FakeMailbox()
+    private val account = checkNotNull(DirectGmailAccount.of("owner@gmail.com", "abcdefghijklmnop"))
+    private val gmail = DirectGmail(account, box)
+
+    @Test fun readsKeepTheirTierAndWritesAreAlwaysStrict() {
+        listOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG, GmailReadSummary.THREAD_SLUG).forEach {
+            assertEquals(ComposioGate.Tier.READ_ONLY, gmail.reviewed(it).tier)
+        }
+        listOf(GmailWriteIntent.SEND_SLUG, GmailWriteIntent.REPLY_SLUG, GmailAttachmentRequest.SLUG).forEach {
+            assertEquals(ComposioGate.Tier.STRICT, gmail.reviewed(it).tier)
+        }
+        assertEquals("owner@gmail.com", gmail.reviewed(GmailReadSummary.SLUG).accounts.single().label)
+        assertFalse(gmail.supports("GMAIL_DELETE_MESSAGE"))
+    }
+
+    @Test fun aListGoesThroughTheExistingReader() {
+        val data = checkNotNull(gmail.execute(GmailReadSummary.SLUG, JSONObject("""{"max_results":3,"query":"is:unread"}""")) {}.data)
+        assertEquals("list:is:unread:3:null", box.log.single())
+        val row = GmailReadSummary.compactData(data).getJSONArray("messages").getJSONObject(0)
+        assertEquals("Hello", row.getString("subject"))
+        assertEquals(true, row.get("unread"))
+        assertEquals("18c0000000000001", row.getString("message_id"))
+        assertTrue(GmailReadSummary.compactData(data).getBoolean("more"))
+        assertEquals("uid-7", GmailReadSummary.compactData(data, true).getString("promise_next_page"))
+    }
+
+    @Test fun exactlyTheApprovedMailIsSent() {
+        gmail.execute(GmailWriteIntent.SEND_SLUG, JSONObject("""{"recipient_email":"a@x.com","subject":"S","body":"B",
+            "extra_recipients":["b@x.com"],"cc":["c@x.com"],"bcc":["d@x.com"]}""")) {}
+        val mail = checkNotNull(box.sent)
+        assertEquals(listOf("a@x.com", "b@x.com"), mail.to)
+        assertEquals(listOf("c@x.com") to listOf("d@x.com"), mail.cc to mail.bcc)
+        assertEquals("S" to "B", mail.subject to mail.body)
+        assertNull(mail.file)
+    }
+
+    @Test fun aReplyCarriesOnlyTheStagedFileOnce() {
+        val file = GmailAttachmentFiles.Snapshot("a.txt", "a.txt", "text/plain", "hi".toByteArray())
+        val args = JSONObject("""{"recipient_email":"a@x.com","message_body":"B","thread_id":"18c0000000000001"}""")
+            .put("attachment", gmail.stage(file))
+        gmail.execute(GmailWriteIntent.REPLY_SLUG, args) {}
+        assertEquals("a.txt", box.sent?.file?.name)
+        assertEquals("18c0000000000001", box.sent?.threadId)
+        box.sent = null
+        assertThrows(GmailAttachmentFailure::class.java) { gmail.execute(GmailWriteIntent.REPLY_SLUG, args) {} }
+        assertNull(box.sent)
+    }
+
+    @Test fun attachmentBytesAreHandedOverOnce() {
+        val data = gmail.execute(GmailAttachmentRequest.SLUG, JSONObject("""{"message_id":"m","attachment_id":"p-1"}""")) {}.data
+        assertArrayEquals(byteArrayOf(1, 2, 3), gmail.take(data))
+        assertThrows(GmailAttachmentFailure::class.java) { gmail.take(data) }
+    }
+
+    @Test fun stopPreventsTheWork() {
+        assertThrows(IllegalStateException::class.java) {
+            gmail.execute(GmailWriteIntent.SEND_SLUG, JSONObject()) { error("stopped") }
+        }
+        assertNull(box.sent)
+    }
+}
