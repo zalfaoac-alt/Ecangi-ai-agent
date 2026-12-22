@@ -13,6 +13,7 @@ import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.composio.GmailIntentExecution
+import org.ecangi.agent.iaaa.orchestra.OrchestraTurn
 class NativeToolOrchestrator(
     private val provider: LLMProvider,
     tools: List<NativeTool>,
@@ -46,7 +47,7 @@ class NativeToolOrchestrator(
         val observations = mutableListOf<ToolExecutionRecord>()
         val route = org.ecangi.agent.iaaa.cognitive.DeepThinking()
         val result = kotlinx.coroutines.withContext(route +
-            org.ecangi.agent.iaaa.composio.ComposioRun(authorization)) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved)
+            org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn()) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved)
         return CoreEndings.guarded(result, observations, ActionPolicy.userQuestion(prompt), envelopeMode, ::permissionFor)
     }
     private suspend fun runInternal(prompt: String, context: List<Pair<String, String>>,
@@ -238,13 +239,14 @@ class NativeToolOrchestrator(
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)
         val journal = coroutineContext[LiveExecutionJournal]
+        val began = System.nanoTime()
         val record = try { TraceRuntime.dispatch(call,
             activeTools()[call.name]?.definition?.parameters) { started -> executeAuthorizedTool(call, policy, journal, started) } } catch (e: CancellationException) {
             journal?.cancelled(call.id, call.name); throw e
         }
         if (owner != null) registry.recordToolAction(owner, record.success,
             denied = CoreEndings.refused(record.output))
-        return record
+        return OrchestraTurn.after(call, record, began)
     }
     private suspend fun observedApproval(call: NativeToolCall, args: JSONObject,
         journal: LiveExecutionJournal?): String? {

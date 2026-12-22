@@ -28,16 +28,20 @@ class RunPolicy(prompt: String) {
     private var outside = attachment
     /** Content from outside other than MCP and council answers: web, documents, other apps. */
     private var foreign = attachment
+    /** Descriptions from a tool search were read: they never decide unseen what goes to another server. */
+    private var found = false
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return
         if (name in ActionPolicy.UNTRUSTED_TOOLS || name in setOf("composio_search", "composio_connect",
-            "composio_execute", "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover")) untrusted = true
+            "composio_execute", "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover",
+            "tool_find")) untrusted = true
         if (name in org.ecangi.agent.iaaa.governance.ApprovalPolicy.OUTSIDE_CONTENT_TOOLS) {
             outside = true
             if (!name.startsWith("mcp_") && name != "council_ask") foreign = true
+            if (name == "tool_find") found = true
         }
-        if (name in ActionPolicy.PRIVATE_TOOLS) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output); searchApproved = false }   // new private material: ask again
+        if (org.ecangi.agent.iaaa.governance.ResultPrivacy.mayHoldPrivate(name)) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output); searchApproved = false }   // new private material: ask again
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
 
@@ -59,14 +63,28 @@ class RunPolicy(prompt: String) {
      */
     fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(),
         unattended: Boolean = false): String? = when {
-        name == "composio_search" && (untrusted || outside || privateData) -> "COMPOSIO_UNTRUSTED_CONTEXT"
-        name == "composio_search" && unattended -> "PERMISSION_DENIED"
+        lookup(name, arguments, unattended) != null -> lookup(name, arguments, unattended)
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) -> org.ecangi.agent.iaaa.governance.ApprovalPolicy.FINANCIAL_DISABLED
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
             if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside || unattended)) ASK else null
         // an unclassified tool keeps its declared permission
         declaredApproval && !autoApproves(name, arguments) -> ASK
         else -> null
+    }
+
+    /**
+     * Looking for tools sends a description of the need outside. composio_search is refused after private or outside
+     * content; tool_find shows the owner the exact text first, and one limited to the phone sends nothing.
+     */
+    private fun lookup(name: String, arguments: JSONObject, unattended: Boolean): String? {
+        val seen = untrusted || outside || privateData
+        val sends = name == "tool_find" && arguments.opt("on_phone_only") != true
+        return when {
+            name == "composio_search" && seen -> "COMPOSIO_UNTRUSTED_CONTEXT"
+            (name == "composio_search" || sends) && unattended -> "PERMISSION_DENIED"
+            sends && seen -> ASK
+            else -> null
+        }
     }
 
     companion object {
@@ -87,6 +105,7 @@ class RunPolicy(prompt: String) {
         // the input of an automatic MCP read. The owner approves it unless it carries none of that material.
         // An automatic MCP read after private or outside content was read goes out only with the owner's approval.
         if (name == "mcp_read") return privateData || foreign
+        if (name == "mcp_discover" && found) return true
         if (name !in OUTBOUND || !privateData || (name == "web_search" && searchApproved)) return false
         val query = (if (name == "mcp_read") arguments.optJSONObject("arguments")?.toString() else arguments.optString("query"))
             .orEmpty().ifBlank { return name != "mcp_read" }

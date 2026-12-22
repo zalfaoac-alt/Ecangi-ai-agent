@@ -185,6 +185,15 @@ class ActionHonestyTest {
         assertNull(rendered.message.unverifiedLabel)
     }
 
+    @Test fun findingAToolIsNotAnAchievementThatKeepsTheModelsClaim() {
+        val claim = "تم إنجاز المهمة."
+        val reply = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", claim), null, null)
+        val status = rec("composio_search", true,
+            """{"success":true,"toolkit":"gmail","connection_status":"connected","tools":[]}""")
+        val found = listOf("tool_find", "tool_details").map { rec(it, true, """{"success":true}""") }
+        assertFalse(ActionHonesty.attach(reply, found + status, "ابحث في Gmail").message.content.contains(claim))
+    }
+
     @Test fun activeGmailWithSearchHitsCannotBecomeAdviceToRelink() {
         val content = "الربط لسا ما مكتمل. اضغط ربط Gmail."
         val reply = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", content), null, null)

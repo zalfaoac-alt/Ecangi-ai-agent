@@ -96,7 +96,8 @@ class McpHubTest {
             h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")).code)
         assertEquals("one attempt, no hidden retry", 1, f.methods.count { it == "tools/call" })
         h.clearUnknown(id); f.callStatus = 429
-        assertEquals("RATE_LIMITED", h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")).code)
+        // DTO-01: a server that refuses an action after receiving it does not prove that nothing happened.
+        assertEquals("OUTCOME_UNKNOWN", h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")).code)
         assertEquals(2, f.methods.count { it == "tools/call" })
     }
 

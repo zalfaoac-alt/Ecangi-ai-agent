@@ -33,6 +33,13 @@ class ApprovalTextsTest {
         assertTrue(oneLanguage(approvalExplanation("mcp_discover"), true).contains("لن يُضاف شيء"))
     }
 
+    @Test fun aToolSearchSaysWhereItsTextGoesAndThatNothingRuns() {
+        assertTrue(oneLanguage(approvalTitle("tool_find"), false).contains("tools"))
+        assertTrue(oneLanguage(approvalExplanation("tool_find"), false).contains("nothing is run"))
+        assertTrue(oneLanguage(approvalTitle("tool_find"), true).contains("أدوات"))
+        assertTrue(oneLanguage(approvalExplanation("tool_find"), true).contains("لن يُشغَّل شيء"))
+    }
+
     @Test fun everyApprovableToolExceptSaveToFileHasItsOwnTitle() {
         val generic = org.ecangi.agent.cleanv2.SessionToolApproval.APPROVABLE
             .filter { it != "save_to_file" && approvalTitle(it) == fileTitle }

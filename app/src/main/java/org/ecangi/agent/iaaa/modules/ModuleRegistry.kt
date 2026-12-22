@@ -76,6 +76,7 @@ class ModuleRegistry(
             invalidateForStop()
             invalidate(org.ecangi.agent.iaaa.mcp.McpModule.ID)
             org.ecangi.agent.iaaa.mcp.McpTransport.cancelAll()
+            org.ecangi.agent.iaaa.composio.ComposioDiscovery.cancelAll()
         }
     }.also { org.ecangi.agent.iaaa.screen.ScreenPolicy.addStopListener(it) }
 
@@ -275,6 +276,8 @@ class ModuleRegistry(
                 it.enableByDefault(org.ecangi.agent.iaaa.radar.RadarModule.ID)
                 it.register(org.ecangi.agent.iaaa.overnight.OvernightModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.overnight.OvernightModule.ID)
+                it.register(org.ecangi.agent.iaaa.orchestra.OrchestraModule(context, it))
+                it.enableByDefault(org.ecangi.agent.iaaa.orchestra.OrchestraModule.ID)
             }.also { it.enableByDefault(org.ecangi.agent.iaaa.composio.ComposioModule.ID) }
         }
     }

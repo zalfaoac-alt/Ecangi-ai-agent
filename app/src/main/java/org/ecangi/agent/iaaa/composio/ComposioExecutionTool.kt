@@ -12,6 +12,7 @@ import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.mcp.EffectProof
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
@@ -73,7 +74,7 @@ internal class ComposioExecutionTool(
         var snapshot: GmailAttachmentFiles.Snapshot? = null
         var downloaded: ByteArray? = null
         var downloadMime = "application/octet-stream"
-        var dispatched = false
+        val phase = ComposioDispatchProof()
         var app: String? = null
         var audit: File? = null
         var entry: JSONObject? = null
@@ -86,6 +87,7 @@ internal class ComposioExecutionTool(
             }
             if (radarRead != null && !radarRead.permits(review)) return refused("RADAR_READ_ONLY_REQUIRED")
             app = review.toolkit
+            phase.reviewed(review)
             val unboundCursor = args.has("page_token") && promise?.account == null
             if (promise != null && (!promise.isReadAllowed(review) || unboundCursor))
                 return refused("GMAIL_SCAN_READ_NOT_ALLOWED")
@@ -109,7 +111,8 @@ internal class ComposioExecutionTool(
                 synchronized(GRANT_LOCK) { grants(root).opt(trustKey) == true }
             }
             val mayRemember = radarRead == null && promise == null && review.tier.canRemember
-            val singleAccountNeedsNoPicker = sole != null && (review.tier == ComposioGate.Tier.READ_ONLY || remembered)
+            val singleAccountNeedsNoPicker = sole != null && !turn.carriesFound(args, ctx[PhoneIntents.Owner]) &&
+                (review.tier == ComposioGate.Tier.READ_ONLY || remembered)   // text found outside: he sees it first
             val selected = if (pinned != null || singleAccountNeedsNoPicker) null
             else approval.confirmConnector(
                 review.toolkit, ComposioApprovalPreview.text(review, args, previewLanguage()) +
@@ -167,6 +170,7 @@ internal class ComposioExecutionTool(
                         remove("attachment_filename")
                         active()
                         zoned(slug, this)
+                        phase.staging()
                         put("attachment", client.stageReplyFile(checkNotNull(snapshot)))
                         active()
                         if (client.review(slug, allowSessionChanges = false) != review)
@@ -178,7 +182,7 @@ internal class ComposioExecutionTool(
                 val permit = paid?.beforeDispatch(SpendMeter.COMPOSIO)
                 var measured: Long? = null
                 val result = if (part?.inline != null) null else try {
-                    dispatched = true
+                    phase.sending()
                     if (strict) GmailDuplicateGuard.record(duplicateKey, System.currentTimeMillis())
                     client.withDispatchFence(readFence) {
                         client.execute(review, account, actualArgs, allowSessionChanges = auditSession == null,
@@ -247,29 +251,28 @@ internal class ComposioExecutionTool(
             } }
             JSONObject(refused(e.code)).put("slug", slug).put("toolkit", app).put("result_type", "failed").toString()
         } catch (e: ComposioFailure) {
-            val status = e.outcome ?: if (dispatched && e.code in setOf(ComposioError.NETWORK, ComposioError.PROVIDER))
-                "OUTCOME_UNKNOWN" else "blocked"
-            if (status == "OUTCOME_UNKNOWN" || (dispatched && e.charge != null)) turn.markUnresolved()
-            if (dispatched) e.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO,
-                java.time.Instant.now(),
-                org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""), c.optString("currency",
-                    ""))) }
+            val status = phase.status(e)
+            if (status == "OUTCOME_UNKNOWN" || (phase.sent && e.charge != null)) turn.markUnresolved()
+            if (phase.sent) e.charge?.let { c ->
+                spend?.record(SpendMeter.COMPOSIO, java.time.Instant.now(), chargeMicros(c))
+            }
             if (audit != null) runInterruptible(Dispatchers.IO) { runCatching {
                 SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", status)
                     .put("instant_charge", e.charge).toString())
             } }
             // Live exam, Dec 11 2026: the model named tools that do not exist (GMAIL_LIST_MESSAGES) and then gave up.
-            val known = if (!dispatched && e.code == ComposioError.NOT_FOUND) turn.discovered() else emptyList()
+            val known = if (!phase.sent && e.code == ComposioError.NOT_FOUND) turn.discovered() else emptyList()
             JSONObject(refused(e.code.name)).put("slug", slug).put("toolkit", app).put("result_type", status)
-                .put("instant_charge", e.charge).put("retry_after_seconds", e.retryAfterSeconds).apply {
+                .put("instant_charge", e.charge).put("retry_after_seconds", e.retryAfterSeconds)
+                .put(EffectProof.FIELD, phase.proof(e.charge != null, turn.unresolved)).apply {
                     if (known.isNotEmpty()) put("tool_does_not_exist_use_one_of", JSONArray(known))
-                    else if (!dispatched && e.code == ComposioError.NOT_FOUND) put("hint",
+                    else if (!phase.sent && e.code == ComposioError.NOT_FOUND) put("hint",
                         "call composio_search first; use only a tool_slug it returns")
                 }.toString()
         } catch (_: Exception) {
-            if (dispatched) turn.markUnresolved()
-            JSONObject(refused("PROVIDER")).put("result_type",
-                if (dispatched) "OUTCOME_UNKNOWN" else "blocked").toString()
+            if (phase.sent) turn.markUnresolved()
+            JSONObject(refused("PROVIDER")).put("result_type", if (phase.sent) "OUTCOME_UNKNOWN" else "blocked")
+                .put(EffectProof.FIELD, phase.proof(charged = false, turn.unresolved)).toString()
         } finally {
             snapshot?.bytes?.fill(0)
             downloaded?.fill(0)

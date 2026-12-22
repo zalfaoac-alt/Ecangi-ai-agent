@@ -41,7 +41,7 @@ open class SessionToolApproval(
 ) : ToolAuthorization {
     companion object {
         val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL, PdfVisionConsent.TOOL,
-            "mcp_act", "mcp_add_server", "mcp_read", "mcp_discover", "council_ask")
+            "mcp_act", "mcp_add_server", "mcp_read", "mcp_discover", "council_ask", "tool_find")
         const val PREVIEW_LIMIT = 20_000
 
         fun clip(text: String): String =
@@ -78,6 +78,8 @@ open class SessionToolApproval(
                 "mcp_add_server" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), arguments.optString("name"))
                 "mcp_discover" -> PendingToolApproval(call.id, call.name, "registry.modelcontextprotocol.io",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.clean(arguments.optString("query")).trim().take(80))
+                "tool_find" -> PendingToolApproval(call.id, call.name, "Composio + registry.modelcontextprotocol.io",
+                    org.ecangi.agent.iaaa.orchestra.ToolRequest.outgoing(arguments))
                 "council_ask" -> PendingToolApproval(call.id, call.name, "DeepSeek + Gemini",
                     CouncilModule.cleaned(arguments) ?: "(invalid input: nothing will be sent)")
                 "forget" -> PendingToolApproval(call.id, call.name,
@@ -142,6 +144,7 @@ open class SessionToolApproval(
     }
 
     private suspend fun ask(description: PendingToolApproval, stillValid: () -> Boolean): Decision? {
+        coroutineContext[org.ecangi.agent.iaaa.orchestra.OrchestraTurn]?.waitedForOwner()
         val request = Waiting(description.id, description.connector != null, CompletableDeferred())
         mutex.withLock {
             if (waiting.get() != null || !stillValid()) return null

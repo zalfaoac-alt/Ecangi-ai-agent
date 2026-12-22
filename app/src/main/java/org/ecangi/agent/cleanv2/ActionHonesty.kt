@@ -227,7 +227,8 @@ object ActionHonesty {
         if (links.isEmpty() && status.isEmpty()) return reply
         val notice = (status + failures).distinct().joinToString("\n")
         val usefulFallback = ExecutionOutcomeGuard.assess(records).isNotEmpty() ||
-            records.any { it.name !in setOf("composio_connect", "composio_search", "think_deeply") && it.success }
+            records.any { it.name !in setOf("composio_connect", "composio_search", "think_deeply", "tool_find",
+                "tool_details") && it.success }
         fun prefix(body: String) = listOf(notice, body).filter { it.isNotBlank() }.joinToString("\n\n")
         val cited = reply.cited?.takeIf { it.mode == CitedAnswerVerifier.Mode.RESEARCH && (notice.isBlank() ||
             usefulFallback) }
