@@ -17,6 +17,7 @@ private val TITLES: Map<String, String> = mapOf(
     "mcp_act" to "الموافقة على استعمال أداة خارجية؟ / Approve this external tool call?",
     "mcp_read" to "الموافقة على قراءة من خادم خارجي؟ / Approve reading from an external server?",
     "mcp_discover" to "الموافقة على البحث في سجل الخوادم؟ / Approve searching the server registry?",
+    "tool_find" to "الموافقة على البحث عن أدوات لهذه المهمة؟ / Approve searching for tools for this task?",
     "mcp_add_server" to "الموافقة على إضافة خادم أدوات؟ / Approve adding this tool server?"
 )
 
@@ -51,6 +52,10 @@ private val EXPLANATIONS: Map<String, String> = mapOf(
         "changes nothing, but it will see the input. Check the server, tool and input:",
     "mcp_discover" to "ستُرسَل عبارة البحث هذه إلى سجل خوادم MCP الرسمي لإيجاد خوادم؛ لن يُضاف شيء ولن يُشغَّل شيء. / " +
         "This search phrase goes to the official MCP server registry to find servers; nothing is added or run:",
+    "tool_find" to "اطّلع Eagle على محتوى خاص أو خارجي في هذا الطلب. ستُرسَل هذه الأوصاف وحدها إلى Composio، " +
+        "والموضوع بين القوسين إلى سجل خوادم MCP؛ ولن يُشغَّل شيء. / " +
+        "Eagle read private or outside content in this request. Only these descriptions go to Composio, and the " +
+        "topic in brackets to the MCP server registry; nothing is run:",
     "mcp_add_server" to "ستُضاف هذه الوجهة إلى قائمة الخوادم، ولن يعمل منها شيء دون موافقتك. / " +
         "This address will be added to the server list; nothing from it runs without your approval:",
     org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL to

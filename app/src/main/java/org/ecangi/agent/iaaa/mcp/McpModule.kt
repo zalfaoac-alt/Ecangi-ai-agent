@@ -113,7 +113,7 @@ internal class McpModule(
             McpTransport.cancelAll()   // Stop must end the connection, not only the waiting for it
             throw e
         }
-        return McpResults.render(outcome, a)
+        return McpResults.render(outcome, a, mode)
     }
 
     /** Where the address came from: the owner's own words, the registry listing, or only the model. */

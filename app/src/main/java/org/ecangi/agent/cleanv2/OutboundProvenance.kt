@@ -10,13 +10,14 @@ import org.json.JSONObject
  * messages. It compares words only: it is not a privacy check and says so. No list of "private words" is involved.
  */
 internal object OutboundProvenance {
-    private val CARRIES_TEXT = setOf("council_ask", "mcp_act", "mcp_read", "mcp_discover")
+    private val CARRIES_TEXT = setOf("council_ask", "mcp_act", "mcp_read", "mcp_discover", "tool_find")
     private const val MAX_SHOWN = 20
 
     /** Pure: the text a call sends outward, as the model wrote it. */
     fun outgoing(tool: String, arguments: JSONObject): String? = when (tool) {
         "council_ask" -> arguments.optString("question")
         "mcp_discover" -> arguments.optString("query")
+        "tool_find" -> org.ecangi.agent.iaaa.orchestra.ToolRequest.outgoing(arguments)
         "mcp_act", "mcp_read" -> strings(arguments.optJSONObject("arguments"))
         else -> null
     }

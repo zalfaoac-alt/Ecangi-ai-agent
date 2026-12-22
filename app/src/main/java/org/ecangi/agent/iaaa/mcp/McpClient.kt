@@ -66,11 +66,12 @@ internal class McpClient(
         val reply = try {
             rpc("tools/call", JSONObject().put("name", name).put("arguments", arguments), required = true)
         } catch (e: McpFailure) {
-            throw if (e.code in UNKNOWN_AFTER_SEND || e.code.startsWith("HTTP_5")) McpFailure("OUTCOME_UNKNOWN") else e
+            val unclear = e.code in UNKNOWN_AFTER_SEND || e.code.startsWith("HTTP_5")
+            throw if (unclear) McpFailure("OUTCOME_UNKNOWN", e.code, sent = true) else e
         }
         val content = reply.optJSONArray("content")
         val flag = reply.opt("isError")
-        if (content == null || (flag != null && flag !is Boolean)) throw McpFailure("OUTCOME_UNKNOWN")
+        if (content == null || (flag != null && flag !is Boolean)) throw McpFailure("OUTCOME_UNKNOWN", sent = true)
         val (parts, unsupported) = readContent(content)
         val text = parts.joinToString("\n")
         val kept = if (text.length > MAX_TEXT) safeCut(text, MAX_TEXT) else text
@@ -88,7 +89,7 @@ internal class McpClient(
             when {
                 type == "text" && text != null -> parts += text
                 type is String && type != "text" -> unsupported = true
-                else -> throw McpFailure("OUTCOME_UNKNOWN")
+                else -> throw McpFailure("OUTCOME_UNKNOWN", sent = true)
             }
         }
         return parts to unsupported
@@ -101,10 +102,10 @@ internal class McpClient(
     private fun rpc(method: String, params: JSONObject?, required: Boolean = false): JSONObject {
         val id = next++
         val body = transport.post(session, McpJsonRpc.request(id, method, params), token(), replyTo = id)
-            ?: throw McpFailure("NO_REPLY")
-        val reply = McpJsonRpc.reply(body, id) ?: throw McpFailure("NO_REPLY")
-        if (reply.failed) throw McpFailure("SERVER_ERROR_${reply.errorCode}")
-        return reply.result ?: if (required) throw McpFailure("NO_REPLY") else JSONObject()
+            ?: throw McpFailure("NO_REPLY", sent = true)
+        val reply = McpJsonRpc.reply(body, id) ?: throw McpFailure("NO_REPLY", sent = true)
+        if (reply.failed) throw McpFailure("SERVER_ERROR_${reply.errorCode}", sent = true)
+        return reply.result ?: if (required) throw McpFailure("NO_REPLY", sent = true) else JSONObject()
     }
 
     companion object {

@@ -24,8 +24,8 @@ internal class McpRefusal(
     ): McpHub.Outcome? {
         val color = assess(server, record).color
         val code = when {
+            color == McpColor.RED -> "RED_TOOL"   // first: a forbidden tool is never reported as merely out of date
             record.contractHash != contract -> "CONTRACT_CHANGED"
-            color == McpColor.RED -> "RED_TOOL"
             mode == McpHub.Mode.READ && color != McpColor.GREEN -> "NEEDS_APPROVAL"
             arguments.toString().length > McpHub.MAX_ARGUMENTS -> "ARGUMENTS_TOO_LARGE"
             else -> null

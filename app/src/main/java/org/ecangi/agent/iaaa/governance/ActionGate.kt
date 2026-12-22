@@ -41,6 +41,7 @@ object ActionGate {
         // Remote MCP tools: owner's request only, never unattended; each call is further narrowed by its colour (McpTrust).
         "mcp_servers" to Category.OWNER_CONNECTOR, "mcp_tools" to Category.OWNER_CONNECTOR, "mcp_read" to Category.OWNER_CONNECTOR,
         "council_ask" to Category.OWNER_CONNECTOR, "mcp_act" to Category.OWNER_CONNECTOR, "mcp_discover" to Category.OWNER_CONNECTOR, "mcp_add_server" to Category.OWNER_CONNECTOR,
+        "tool_find" to Category.OWNER_CONNECTOR, "tool_details" to Category.OWNER_CONNECTOR,
         "gmail_list" to Category.OWNER_CONNECTOR, "gmail_open" to Category.OWNER_CONNECTOR, "gmail_thread" to Category.OWNER_CONNECTOR,
         // Insight Engine: the analysis only reads public pages; recording the owner's verdict needs his own words.
         "creative_insight" to Category.READ, "insight_feedback" to Category.DEVICE_REVERSIBLE,
