@@ -31,7 +31,7 @@ class LearningOrdersTest {
     /** Runs [order] and kills the app at its [cut]-th pause between two writes; true when there was such a pause. */
     private suspend fun killed(cut: Int, order: suspend (LearningReview) -> Unit): Boolean {
         var pause = 0
-        val dying = LearningReview(store(), memory(), { today }) { if (++pause == cut) throw AppKilled() }
+        val dying = LearningReview(store(), memory(), { if (++pause == cut) throw AppKilled() }) { today }
         return runCatching { order(dying) }.exceptionOrNull() is AppKilled
     }
 

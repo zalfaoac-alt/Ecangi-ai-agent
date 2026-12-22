@@ -10,8 +10,7 @@ import java.time.LocalDate
  * existing memory: it shapes how Eagle works and can never change approvals, safety rules or permissions.
  */
 class LearningReview(private val store: ExperienceStore, private val memory: SovereignMemory,
-                     private val today: () -> LocalDate = { LocalDate.now() },
-                     written: () -> Unit = {}) {
+                     written: () -> Unit = {}, private val today: () -> LocalDate = { LocalDate.now() }) {
     private val orders = LearningOrders(store, memory, written)
     /** [origin] is the approved suggestion a rule came from, so the screen can say it in his language. */
     data class Rule(val key: String, val text: String, val kind: Lessons.Kind, val origin: String? = null)
