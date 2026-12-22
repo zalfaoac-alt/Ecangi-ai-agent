@@ -49,9 +49,8 @@ class InsightEngine(
         }
 
         /**
-         * One outside call: reserved against Stop and budget first, bounded in time, never throws except on cancellation.
-         * [why] receives the reason when nothing usable came back: "stopped", "budget", "timeout" or "failed".
-         */
+         * One outside call: reserved against Stop and budget first, bounded by [timeoutMs], never throws but on cancel.
+         * [why] receives the reason when nothing usable came back: "stopped", "budget", "timeout" or "failed". */
         suspend fun <T : Any> attempt(kind: Guard.Kind, label: String, why: (String) -> Unit = {},
                                       timeoutMs: Long = config.callTimeoutMs, block: suspend () -> T?): T? {
             if (!guard.tryUse(kind)) {
