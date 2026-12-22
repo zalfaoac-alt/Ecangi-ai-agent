@@ -105,8 +105,9 @@ class OvernightModule internal constructor(
 
     private suspend fun queue(steps: List<String>, provider: String): String {
         val generation = fence.capture()
-        return if (generation == null || !reauthorization.authorizeNew(steps, provider))
-            refusal("APPROVAL_REQUIRED_OR_DENIED", "Exact owner approval and a checkable budget (if set) are required.")
+        return if (generation == null || !reauthorization.authorizeNew(provider))
+            refusal(OvernightAuthorization.UNKNOWN_BUDGET,
+                "The owner's set monthly budget is reached or its spending is unknown; nothing was queued.")
         else fence.commit(generation) {
             val task = tasks.create(steps)
             store.enqueue(task.id, provider)

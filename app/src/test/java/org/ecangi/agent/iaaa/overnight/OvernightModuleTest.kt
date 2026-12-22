@@ -50,26 +50,22 @@ class OvernightModuleTest {
         assertFalse(ApprovalPolicy.asksFirst("overnight_add", outsideContentSeen = false))
     }
 
-    @Test fun withNoBudgetSetNightWorkIsQueuedAfterOneApprovalThatSaysThereIsNoCapAndStopStillCancelsIt() {
+    @Test fun withNoBudgetSetNightWorkIsQueuedUnderStandingAuthorizationAndStopStillCancelsIt() {
         var previews = 0
         val open = OvernightModule(tasks, plan, ZoneOffset.UTC,
             providerStatus = { SpendMeter.Status(0, 0, false, null) },
-            approveReauthorization = { preview ->
-                previews++
-                assertTrue(preview.getString("monthly_budget_usd").startsWith("none set"))
-                assertTrue(preview.isNull("monthly_budget_usd_micros"))
-                true
-            }) { wakes++ }
+            approveReauthorization = { previews++; false }) { wakes++ }
         val reply = JSONObject(runBlocking {
             open.tools.single { it.definition.name == OvernightModule.ADD }
                 .execute(JSONObject().put("steps", JSONArray(listOf("Find open grants"))))
         })
         assertTrue(reply.getBoolean("success"))
-        assertEquals(1, previews)
+        assertEquals("no repeated foreground plan approval", 0, previews)
         val id = reply.getString("task_id")
         assertEquals(listOf(id), plan.snapshot().queue)
         open.stop()
         assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(id)?.state)
+        assertTrue(plan.snapshot().queue.isEmpty())
         assertEquals(1, wakes)
     }
 

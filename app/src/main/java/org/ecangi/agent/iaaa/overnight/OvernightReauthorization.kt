@@ -36,15 +36,13 @@ internal class OvernightReauthorization(
         }
     }
 
-    /** New paid night work is authorized on the identical provider, budget and ordered steps before storage. */
-    suspend fun authorizeNew(steps: List<String>, provider: String): Boolean {
-        val shown = meter(provider)
-        if (!OvernightAuthorization.supported(provider) || !available(shown)) return false
-        val status = requireNotNull(shown)
-        val approved = approvePlan(steps, provider, status)
-        val fresh = meter(provider)
-        return approved && available(fresh) && fresh?.budget == status.budget
-    }
+    /**
+     * New night work the owner asked for in his own words runs under his standing authorization: overnight_add is a
+     * guarded FREE action (RunPolicy asks first after outside content or when unattended), so no repeated foreground
+     * plan approval. Only the provider and any budget he set are checked. Reauthorization still needs his approval.
+     */
+    fun authorizeNew(provider: String): Boolean =
+        OvernightAuthorization.supported(provider) && available(meter(provider))
 
     private fun budgetPreview(provider: String, shown: SpendMeter.Status, resumeId: String?) =
         JSONObject().put("provider", provider).put("resume_task_id", resumeId)
