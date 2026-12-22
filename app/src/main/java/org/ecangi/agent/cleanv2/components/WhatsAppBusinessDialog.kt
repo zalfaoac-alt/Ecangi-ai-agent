@@ -236,7 +236,7 @@ internal fun WhatsAppBusinessDialog(
                     if (evidenceRef.isBlank()) Text(label(R.string.wa_source_required))
                     val canSave = idle && note.isNotBlank() && evidenceRef.isNotBlank() && safeNote
                     TextButton(enabled = canSave, onClick = { run {
-                        val value = "من واتساب للأعمال: $note [source: $evidenceRef]"
+                        val value = "${label(R.string.wa_note_prefix)} $note [source: $evidenceRef]"
                         val args = JSONObject().put("key", "WhatsApp Business").put("value", value)
                         if (WhatsAppActions.approved(approvals, "remember", args)) {
                             val receipt = withContext(Dispatchers.IO) {
@@ -253,7 +253,7 @@ internal fun WhatsAppBusinessDialog(
                         val target = withContext(Dispatchers.IO) { store.find(project) }
                         if (target == null) status = label(R.string.wa_project_missing)
                         else {
-                            val entry = "من واتساب للأعمال: $note [source: $evidenceRef]"
+                            val entry = "${label(R.string.wa_note_prefix)} $note [source: $evidenceRef]"
                             val args = JSONObject().put("project", target.name).put("entry", entry)
                             if (WhatsAppActions.approved(approvals, WhatsAppActions.COMMITMENT, args)) {
                                 val saved = withContext(Dispatchers.IO) { store.addEntry(target.id, "action", entry) }

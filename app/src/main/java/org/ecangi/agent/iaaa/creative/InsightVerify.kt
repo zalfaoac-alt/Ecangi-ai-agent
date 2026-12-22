@@ -19,7 +19,8 @@ internal suspend fun InsightEngine.Run.verify(m: Merged): Verified {
         val pages = LinkedHashMap<String, Retrieved>()
         val verdicts = ArrayList<Pair<Retrieved, EvidenceVerdict>>()
         for (q in queries) {
-            val hits = attempt(Guard.Kind.SEARCH, "search") {
+            val hits = attempt(Guard.Kind.SEARCH, "search",
+                timeoutMs = env.config.callTimeoutMs + if (c.privateResearch) env.config.approvalWaitMs else 0L) {
                 if (c.privateResearch) env.research.searchPrivate(q) else env.research.search(q)
             }
             if (hits == null) {

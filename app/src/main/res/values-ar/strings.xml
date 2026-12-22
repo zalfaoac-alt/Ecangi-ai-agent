@@ -99,6 +99,7 @@
     <string name="wa_choose_source">اختر كمصدر للمعلومة</string>
     <string name="wa_reply_preferences">تفضيلات الرد</string>
     <string name="wa_reply_context">لإعداد الرد، امسح مرشح البحث وافتح أحدث سياق للمحادثة.</string>
+    <string name="wa_note_prefix">من واتساب للأعمال:</string>
     <string name="wa_ready_review">جاهز للمراجعة.</string>
     <string name="wa_draft_suggest">اقترح مسودة</string>
     <string name="wa_summarize">لخّص واستخرج الالتزامات</string>

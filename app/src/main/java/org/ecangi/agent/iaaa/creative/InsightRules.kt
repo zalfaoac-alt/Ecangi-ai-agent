@@ -7,6 +7,8 @@ data class InsightConfig(
     val samples: Int = 5,
     val tailBelow: Double = 0.10,
     val callTimeoutMs: Long = 25_000L,
+    /** Extra time for a search that first waits for the owner's approval. */
+    val approvalWaitMs: Long = 120_000L,
     val hitsPerQuery: Int = 4,
     val pagesPerQuery: Int = 2,
     val pageChars: Int = 12_000,

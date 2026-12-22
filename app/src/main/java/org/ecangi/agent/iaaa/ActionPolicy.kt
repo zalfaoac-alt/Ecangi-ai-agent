@@ -17,9 +17,10 @@ object ActionPolicy {
     private val PRIVATE_PHOTO_TOOLS = setOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe")
     val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall",
         "screen_read",
-        "read_calendar", "find_contact", "read_notifications", "youtube_video") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
+        "read_calendar", "find_contact", "read_notifications", "youtube_video",
+        "creative_insight", "overnight_status") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
     val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file", "screen_read",
-        "read_calendar", "find_contact", "read_notifications") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
+        "read_calendar", "find_contact", "read_notifications", "creative_insight", "overnight_status") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
     const val URL_NOT_ALLOWED = "URL_NOT_FROM_SEARCH_OR_USER_DENIED"
 
     private val REMEMBER = Regex(

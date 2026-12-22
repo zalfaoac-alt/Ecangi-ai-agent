@@ -99,6 +99,7 @@
     <string name="wa_choose_source">Choose as source</string>
     <string name="wa_reply_preferences">Reply preferences</string>
     <string name="wa_reply_context">To prepare a reply, clear the filter and open the latest conversation context.</string>
+    <string name="wa_note_prefix">From WhatsApp Business:</string>
     <string name="wa_ready_review">Ready for review.</string>
     <string name="wa_draft_suggest">Suggest a draft</string>
     <string name="wa_summarize">Summarize and extract commitments</string>

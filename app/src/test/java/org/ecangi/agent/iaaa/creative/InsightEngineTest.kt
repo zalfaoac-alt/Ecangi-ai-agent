@@ -550,4 +550,27 @@ class InsightEngineTest {
             assertFalse("hard-coded: $it", Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(text))
         }
     }
+
+    @Test fun aPrivateSearchWaitingForTheOwnerIsNotCutOffByTheNetworkTimeout() {
+        class SlowApproval : WebResearch {
+            val searches = CopyOnWriteArrayList<String>()
+            override suspend fun search(query: String): List<SearchHit>? = null
+            override suspend fun searchPrivate(query: String): List<SearchHit>? {
+                delay(400)   // the owner reads the exact query before approving
+                searches.add(query)
+                return listOf(SearchHit("https://a.example.com/p", "A", "snippet a"),
+                    SearchHit("https://b.example.com/p", "B", "snippet b"))
+            }
+            override suspend fun read(url: String): PageText? =
+                PageText(url, "T", "Text of $url: the process works in practice and teams report results over months.",
+                    1_000L)
+        }
+        val ctx = OwnerContext(listOf(ContextFact("mem:1", "The owner runs a bakery with 3 employees")))
+        val research = SlowApproval()
+        val providers = listOf(FakeProvider("p1", listOf(idea(1), idea(2), idea(3))))
+        val config = InsightConfig(callTimeoutMs = 100L, approvalWaitMs = 5_000L)
+        val out = run(engine(providers = providers, research = research, config = config), request(ctx = ctx))
+        assertTrue("private searches ran after the owner's slow approval", research.searches.isNotEmpty())
+        assertFalse(out.limits.any { it.contains("private-context search was withheld") })
+    }
 }

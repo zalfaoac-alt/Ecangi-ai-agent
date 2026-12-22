@@ -52,7 +52,8 @@ class InsightEngine(
          * One outside call: reserved against Stop and budget first, bounded in time, never throws except on cancellation.
          * [why] receives the reason when nothing usable came back: "stopped", "budget", "timeout" or "failed".
          */
-        suspend fun <T : Any> attempt(kind: Guard.Kind, label: String, why: (String) -> Unit = {}, block: suspend () -> T?): T? {
+        suspend fun <T : Any> attempt(kind: Guard.Kind, label: String, why: (String) -> Unit = {},
+                                      timeoutMs: Long = config.callTimeoutMs, block: suspend () -> T?): T? {
             if (!guard.tryUse(kind)) {
                 val stopped = guard.stopped()
                 note(label, if (stopped) "not called: owner stopped" else "not called: budget reached ($kind)")
@@ -60,7 +61,7 @@ class InsightEngine(
                 return null
             }
             return try {
-                val result = withTimeoutOrNull(config.callTimeoutMs) { block() }
+                val result = withTimeoutOrNull(timeoutMs) { block() }
                 when {
                     result == null -> { note(label, "no result (failed, timed out or empty)"); why("timeout"); null }
                     guard.stopped() -> { note(label, "result discarded: owner stopped"); why("stopped"); null }

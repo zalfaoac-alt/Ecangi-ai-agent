@@ -22,7 +22,10 @@ class ScreenModule(context: Context) : AgentModule {
     override val androidPermissions = emptyList<String>()
     override val tools: List<NativeTool> = screenTools.all
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
-    override fun start() { ScreenPolicy.resume() }
-    /** Switching the module off ends the running work, but is not the owner's Stop: other modules keep working. */
-    override fun stop() { ScreenPolicy.stopAll(); ScreenPolicy.resume() }
+    override fun start() { ScreenPolicy.moduleOff.set(false); ScreenPolicy.resume() }
+    /**
+     * Switching the module off refuses further screen actions, but is not the owner's Stop: it broadcasts nothing,
+     * so no other module is cancelled and Radar approval and the overnight queue stay as they are.
+     */
+    override fun stop() { ScreenPolicy.stopAll(workOnly = true) }
 }

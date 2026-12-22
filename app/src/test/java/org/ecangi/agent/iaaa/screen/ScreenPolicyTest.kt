@@ -96,4 +96,27 @@ class ScreenPolicyTest {
     @Test fun stoppableReturnsTheResultWhenNotStopped() = runBlocking {
         assertEquals(42, ScreenPolicy.stoppable { 42 })
     }
+
+    @Test fun switchingScreenControlOffRefusesScreenActionsButCancelsAndBroadcastsNothing() = runBlocking {
+        val heard = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val listener: (Boolean) -> Unit = { heard += it }   // what Radar, Overnight and MCP register
+        ScreenPolicy.addStopListener(listener)
+        try {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val run = async { ScreenPolicy.stoppable { started.complete(Unit); release.await(); 7 } }
+            started.await()
+            ScreenPolicy.moduleOff.set(true)   // exactly what ScreenModule.stop() does
+            release.complete(Unit)
+            assertEquals("a running request, e.g. a night step, is not cancelled", 7, run.await())
+            assertTrue("nobody hears a module switch-off: $heard", heard.isEmpty())
+            assertFalse(ScreenPolicy.stopped.get())
+            ScreenPolicy.stopAll()   // the real Stop still reaches every listener
+            assertEquals(listOf(true), heard.toList())
+        } finally {
+            ScreenPolicy.removeStopListener(listener)
+            ScreenPolicy.moduleOff.set(false)
+            ScreenPolicy.resume()
+        }
+    }
 }

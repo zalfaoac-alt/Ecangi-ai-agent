@@ -25,6 +25,8 @@ object ScreenPolicy {
     internal const val PUBLISHED_ELEMENTS = 120
     /** Set by the floating Stop button; lifted only by the owner's direct order (long press on ▶, «فعّل الخدمة»). */
     val stopped = AtomicBoolean(false)
+    /** Screen control switched off (not the owner's Stop): screen actions refuse; nothing else is cancelled. */
+    val moduleOff = AtomicBoolean(false)
     private val listeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
 
     @Volatile private var saved: OwnerStopDecision? = null

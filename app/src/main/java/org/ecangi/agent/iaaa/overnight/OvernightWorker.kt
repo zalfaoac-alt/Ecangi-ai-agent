@@ -147,7 +147,7 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
         )
         authorization.requireAuthorized()
         val tools = listOf<NativeTool>(
-            WebSearchNativeTool(tavilyKey = { "" }), // search providers without an unattended meter stay off
+            WebSearchNativeTool(tavilyKey = { "" }), // paid key off; keyless search still runs
             ModelProviderFactory.createReadWebTool(SourceLedger(app.filesDir)),
         )
         val permissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }

@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.mcp
 
+import okio.buffer
 import org.junit.Assert.*
 import org.junit.Test
 import java.net.InetAddress
@@ -70,5 +71,51 @@ class McpTransportTest {
         val slow = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
             McpTransport.cancelAll(); chain.proceed(chain.request()) }.build()
         assertNotEquals("no failure", codeOf { McpTransport(slow).post(McpTransport.Session(url), McpJsonRpc.request(1, "x"), null) })
+    }
+
+    private fun stream(text: String) = okio.Buffer().writeUtf8(text)
+    private val answer = "data: {\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{}}\n\n"
+
+    @Test fun anEndlessLineWithoutANewlineIsRefusedWithoutBufferingIt() {
+        val endless = object : okio.Source {
+            var served = 0L
+            override fun read(sink: okio.Buffer, byteCount: Long): Long {
+                served += byteCount; sink.write(ByteArray(byteCount.toInt()) { 'a'.code.toByte() }); return byteCount
+            }
+            override fun timeout() = okio.Timeout.NONE
+            override fun close() = Unit
+        }
+        val transport = McpTransport(FakeMcpServer().client(), maxBytes = 1000)
+        assertEquals("TOO_LARGE", codeOf { transport.readUntilReply(endless.buffer(), 7) })
+        assertTrue("read far more than the cap: ${endless.served}", endless.served < 100_000)
+    }
+
+    @Test fun aFloodOfEmptyLinesIsLinearAndStillFindsTheLaterAnswer() {
+        val transport = McpTransport(FakeMcpServer().client(), maxBytes = 1_000)
+        val flood = "\n".repeat(800)
+        assertEquals(flood, transport.readUntilReply(stream(flood), 7))
+        assertEquals(flood + answer, transport.readUntilReply(stream(flood + answer), 7))
+    }
+
+    @Test fun anEventForAnotherIdDoesNotEndTheReadAndOnlyTheRightAnswerDoes() {
+        val transport = McpTransport(FakeMcpServer().client(), maxBytes = 10_000)
+        val other = "data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\"}\n\n"
+        val tail = "data: {\"jsonrpc\":\"2.0\",\"id\":8,\"result\":{}}\n\n"
+        val source = stream(other + tail + answer + "data: never read\n\n")
+        assertEquals(other + tail + answer, transport.readUntilReply(source, 7))
+        assertEquals("data: never read\n\n", source.readUtf8())
+    }
+
+    @Test fun theCapCountsRealBytesNotCharacters() {
+        val transport = McpTransport(FakeMcpServer().client(), maxBytes = 100)
+        val line = "data: " + "\u20ac".repeat(30) + "\n"   // 36 characters, 96 bytes with the newline
+        assertEquals(36 + 1, line.length)
+        assertEquals("TOO_LARGE", codeOf { transport.readUntilReply(stream(line + line), 7) })
+    }
+
+    @Test fun aStreamLargerThanTheCapIsRefused() {
+        val transport = McpTransport(FakeMcpServer().client(), maxBytes = 100)
+        assertEquals("TOO_LARGE", codeOf { transport.readUntilReply(stream("data: " + "b".repeat(200) + "\n\n"), 7) })
+        assertEquals("TOO_LARGE", codeOf { transport.readUntilReply(stream("data: x\n".repeat(30)), 7) })
     }
 }

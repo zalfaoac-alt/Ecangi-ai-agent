@@ -45,14 +45,16 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
 
     private fun service() = EagleAccessibilityService.instance
 
+    private fun halted() = ScreenPolicy.stopped.get() || ScreenPolicy.moduleOff.get()
+
     private fun guard(): String? = service().let { s ->
-        guardFor(ScreenPolicy.stopped.get(), s != null, s?.currentPackage.orEmpty())
+        guardFor(halted(), s != null, s?.currentPackage.orEmpty())
     }
 
     private suspend fun dispatchAction(action: (EagleAccessibilityService) -> Boolean): String {
         // Service lifecycle callbacks and dispatch are serialized on Android's main thread.
         val failure = withContext(Dispatchers.Main.immediate) {
-            dispatchGuarded(::service, ScreenPolicy.stopped::get, { it.currentPackage }, action)
+            dispatchGuarded(::service, ::halted, { it.currentPackage }, action)
         }
         return failure ?: afterAction(true, "Screen action")
     }
@@ -64,10 +66,10 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
     }
 
     private suspend fun readNow(s: EagleAccessibilityService? = service()): String = withContext(Dispatchers.Main.immediate) {
-        if (s == null || service() !== s) return@withContext guardFor(ScreenPolicy.stopped.get(), false, "")!!
-        guardFor(ScreenPolicy.stopped.get(), true, s.currentPackage)?.let { return@withContext it }
+        if (s == null || service() !== s) return@withContext guardFor(halted(), false, "")!!
+        guardFor(halted(), true, s.currentPackage)?.let { return@withContext it }
         val elements = s.readScreen()
-        guardFor(ScreenPolicy.stopped.get(), service() === s, s.currentPackage)?.let { return@withContext it }
+        guardFor(halted(), service() === s, s.currentPackage)?.let { return@withContext it }
         ScreenPolicy.toJson(s.currentPackage, elements)
     }
 
