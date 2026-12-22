@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -19,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.components.PromisesPresentation
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromiseRecord
@@ -146,6 +148,15 @@ class PromiseActionsAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("eagle-menu").performClick()
         compose.onNodeWithTag("drawer-promises").performScrollTo().performClick()
         compose.waitUntil { compose.onAllNodes(hasTestTag("promises-loaded")).fetchSemanticsNodes().isNotEmpty() }
+        // Our fixture is a legacy record. Other acceptance tests deliberately retain account-scoped
+        // dismissed records; select the fixture's actual scope rather than assuming the first account.
+        val scopes = PromisesPresentation.scopes(promiseStore.load())
+        val legacy = app.getString(R.string.promises_legacy_account)
+        if (scopes.size > 1) {
+            compose.onNodeWithTag("promises-account-scope").performClick()
+            compose.onNodeWithText(legacy).performClick()
+        }
+        compose.onNodeWithTag("promises-account-scope").assertTextContains(legacy)
         compose.onNodeWithTag("promises-list").performScrollToKey(id)
         compose.onNodeWithTag("promise-$id").assertIsDisplayed()
         return row
