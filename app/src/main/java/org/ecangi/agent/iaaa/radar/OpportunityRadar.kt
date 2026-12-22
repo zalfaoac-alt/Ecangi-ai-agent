@@ -43,7 +43,7 @@ internal class OpportunityRadar(private val registry: OpportunitySourceRegistry)
             val exhausted = scanSources(request, active, acquire, progress)
             ensureActive(active)
             val records = OpportunityDeduper.merge(request.previous, progress.received)
-            val alerts = newAlerts(records, request)
+            val alerts = newAlerts(records, request, progress.received)
             ensureActive(active)
             val state = when {
                 exhausted -> ScanState.BUDGET_EXHAUSTED
@@ -104,13 +104,15 @@ internal class OpportunityRadar(private val registry: OpportunitySourceRegistry)
         }
     }
 
-    private fun newAlerts(records: List<OpportunityRecord>, request: RadarScanRequest): List<OpportunityRecord> =
+    private fun newAlerts(records: List<OpportunityRecord>, request: RadarScanRequest,
+        received: List<OpportunityRecord>): List<OpportunityRecord> =
         records.filter { record ->
             !record.notified && record.decision == OwnerDecision.NONE &&
                 record.verification == Verification.CONFIRMED &&
                 (record.opening(request.now) == Opening.OPEN ||
                     record.notice.category == NoticeCategory.EMERGING_SIGNAL) &&
-                record.lastVerified == request.now
+                received.any { it.verification == Verification.CONFIRMED &&
+                    OpportunityDeduper.sameIdentity(it.notice, record.notice) }
         }
 
     private fun ensureActive(active: () -> Boolean) {
