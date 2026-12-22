@@ -47,9 +47,16 @@ class BackupMindTest {
         current = BackupMind(model, "new-key").id
         assertTrue(call().exceptionOrNull() is OvernightAuthorization.Refused)
         current = mind.id
-        status = status.copy(budget = null)
+        status = status.copy(unknownMonth = true)   // a budget he set must be checkable
         assertTrue(call().exceptionOrNull() is OvernightAuthorization.Refused)
+        status = SpendMeter.Status(0, 1_000_000, false, 1_000_000)
+        assertTrue(call().exceptionOrNull() is SpendMeter.BudgetReached)
         assertEquals(0, sent)
+    }
+
+    @Test fun withNoBudgetSetNightWorkIsNotCapped() {
+        status = SpendMeter.Status(0, 5_000_000, true, null)
+        assertEquals("ok", call().getOrThrow())
     }
 
     @Test fun aReplyWithoutTokenCountsStopsLaterCallsAsUnknownCost() {
