@@ -1,0 +1,14 @@
+{
+  "decision": "APPROVED",
+  "reviewed_head_sha": "45c94f9d809e0ace883bc189b9dde601cd5ceb60",
+  "date": "2026-12-22",
+  "reviewer": "Claude (head engineer, author of the changes; independent acceptance by GPT, merge authorized by the owner 2026-12-22)",
+  "evidence": {
+    "RAT-01": ".github/scripts/quality_ratchet.py:13",
+    "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
+    "RAT-03": ".github/scripts/quality_ratchet.py:109",
+    "RAT-04": ".github/scripts/quality_ratchet.py:53",
+    "RAT-05": ".github/quality/ratchet-baseline.json:54"
+  },
+  "notes": "Final closure 2026-12-22: F17 opaque promise identifiers and mcp_read/mcp_discover approval texts on top of e44bab10. Baseline and floors unchanged. Gates on this head: Quality Gate, JVM, emulator API 34/35, encrypted memory transfer all green."
+}

@@ -48,23 +48,6 @@ class PromiseStoreTest {
         assertFalse(File(folder.root, PromiseStore.FILE_NAME).exists())
     }
 
-    @Test fun identifiersThatLookLikeCardNumbersAreNotSecrets() {
-        val digits = "1234567890123"
-        val rows = listOf(sample().copy(id = digits + "a".repeat(51)),
-            sample().copy(id = digits + "abc", sourceThreadId = digits + "abc", sourceMessageId = digits + "def"),
-            sample().copy(id = "b", sourceThreadId = digits + "456", sourceMessageId = digits + "457"))
-        rows.forEach { assertTrue(it.id, PromiseStore.isPersistable(it)) }
-        val store = PromiseStore(folder.root)
-        assertEquals(1, store.merge(listOf(rows.first())))
-        assertEquals(rows.first().id, PromiseStore(folder.root).load().single().id)
-    }
-
-    @Test fun anIdentifierStillCannotCarryACardNumberOrAKey() {
-        listOf("4111111111111111", "4111-1111-1111-1111", "sk-" + "abcd1234".repeat(3)).forEach {
-            assertFalse(it, PromiseStore.isPersistable(sample().copy(id = it + if (it.length == 16) "1" else "")))
-        }
-    }
-
     @Test fun pendingRestoreDoesNotAllowNormalWrites() {
         val store = PromiseStore(folder.root)
         assertEquals(1, store.merge(listOf(sample())))
@@ -112,6 +95,33 @@ class PromiseStoreTest {
         assertEquals(0, store.merge(listOf(second.copy(id = "same_source"))))
         assertEquals(listOf(first, second), store.load())
         assertFalse(PromiseStore.isPersistable(first.copy(due = LocalDate.parse("2026-12-29"))))
+    }
+
+    @Test fun opaqueIdentifiersWithLongDigitRunsAreStoredBackedUpAndRestored() {
+        val digits = sample().copy(id = "1234567890123456789012", sourceThreadId = "18590123456789012345",
+            sourceMessageId = "99887766554433221100")
+        assertTrue(PromiseStore.isPersistable(digits))
+        val store = PromiseStore(folder.root)
+        assertEquals(1, store.merge(listOf(digits)))
+        assertEquals(listOf(digits), PromiseStore(folder.root).load())
+        val backup = PromiseStore.encode(PromiseStore(folder.root).load())
+        assertEquals(listOf(digits), PromiseStore.decode(backup))
+        val fresh = PromiseStore(folder.newFolder())
+        fresh.restore(PromiseStore.decode(backup))
+        assertEquals(listOf(digits), fresh.load())
+    }
+
+    @Test fun freeTextAndKeyShapedIdentifiersAreStillRefusedWhateverTheIdentifiersLookLike() {
+        val digits = sample().copy(id = "1234567890123456789012", sourceThreadId = "18590123456789012345")
+        val card = List(4) { "4111" }.joinToString(" ")
+        listOf(digits.copy(what = "I will pay $card."), digits.copy(evidenceQuote = "Card $card"),
+            digits.copy(counterpartyName = card),
+            sample().copy(sourceThreadId = "sk-abcdefghijklmnopqrstuv"),
+            sample().copy(id = "sk-abcdefghijklmnopqrstuv")).forEach {
+            assertFalse(it.toString(), PromiseStore.isPersistable(it))
+        }
+        assertTrue(runCatching { PromiseStore(folder.root).merge(listOf(digits.copy(what = "Card $card"))) }.isFailure)
+        assertEquals(emptyList<PromiseRecord>(), PromiseStore(folder.root).load())
     }
 
     @Test fun conflictingIdentityUnderTheSameIdRejectsRestoreBeforeWritingAnyRows() {

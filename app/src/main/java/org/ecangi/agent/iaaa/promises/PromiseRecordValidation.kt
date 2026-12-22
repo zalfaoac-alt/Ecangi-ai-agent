@@ -14,6 +14,7 @@ internal object PromiseRecordValidation {
     private const val DECIMAL_RADIX = 10
     val account = Regex("[a-f0-9]{64}")
     private val promiseId = Regex("[A-Za-z0-9_-]{1,128}")
+    private val digitRun = Regex("[0-9]+")
     private val sourceId = Regex("[A-Za-z0-9_-]{6,64}")
     private val address = Regex("[A-Za-z0-9.!#\$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}")
 
@@ -32,8 +33,10 @@ internal object PromiseRecordValidation {
         require(PromiseReminderHistory.valid(record.reminderHistory)) { "Invalid promise reminder history" }
         require(validIdentity(record) && validContent(record) && validTime(record)) { "Invalid promise record" }
         val text = listOf(record.counterpartyName, record.counterpartyAddress, record.what, record.evidenceQuote)
-        val identifiers = listOf(record.id, record.sourceThreadId, record.sourceMessageId)
-        require(text.all(::unredactedAndSafe) && identifiers.all(::safeIdentifier)) {
+        // Opaque identifiers are already limited to letters, digits, "_" and "-". A long run of digits in one is just
+        // part of the identifier, not a card or code, so runs are collapsed; key-like shapes are still refused.
+        val opaque = listOf(record.id, record.sourceThreadId, record.sourceMessageId).map { digitRun.replace(it, "d") }
+        require((text + opaque).all(::unredactedAndSafe)) {
             "A promise contained protected data"
         }
     }
@@ -56,17 +59,6 @@ internal object PromiseRecordValidation {
 
     private fun anchoredDateValid(record: PromiseRecord, anchor: LocalDate): Boolean =
         anchor.year in 1..MAX_CALENDAR_YEAR && (record.due == null || record.due == anchor)
-
-    /**
-     * Identifiers are made by Eagle (SHA-256) or Gmail (16 hexadecimal characters), not typed by anyone. Their random
-     * digits often look like a card number, which used to reject about 4 of 100 real promises and their whole scan.
-     * Any other identifier still may not be a bare number or carry a key.
-     */
-    private fun safeIdentifier(value: String): Boolean = account.matches(value) || gmailId.matches(value) ||
-        value.any(Char::isLetter) && unredactedAndSafe(value.replace(digit, "x")) || unredactedAndSafe(value)
-
-    private val gmailId = Regex("[a-f0-9]{16}")
-    private val digit = Regex("[0-9]")
 
     private fun unredactedAndSafe(value: String): Boolean {
         val ascii = buildString(value.length) {
