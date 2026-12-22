@@ -53,7 +53,10 @@ internal object OpportunityDeduper {
         val retainedId = selected.notice.officialId ?: old.notice.officialId ?: new.notice.officialId
         return selected.copy(
             notice = selected.notice.copy(officialId = retainedId),
-            evidence = old.evidence + new.evidence,
+            evidence = (old.evidence + new.evidence)
+                .sortedByDescending { it.observedAt }
+                .distinctBy { listOf(it.sourceId, it.url, it.quote, it.verified) }
+                .toSet(),
             decision = old.decision,
             notified = old.notified
         )
