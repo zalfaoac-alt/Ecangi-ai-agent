@@ -66,6 +66,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     debugImplementation("com.google.firebase:firebase-appcheck-debug")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     implementation("org.jsoup:jsoup:1.24.1")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // Phase 4 (memory): encrypted SQLite with FTS5 for the archive index; the same pairing mainstream encrypted apps use.
