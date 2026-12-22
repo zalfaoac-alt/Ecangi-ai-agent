@@ -21,9 +21,12 @@ import kotlin.coroutines.coroutineContext
 
 /** Turns one finished chat request into counts. It reads the native records of the run, never the model's words. */
 object ExperienceObserver {
-    /** Faults of the tool or its service. A wrong input, an item that does not exist or a lost network is not one. */
-    private val faults = setOf(Code.TIMEOUT, Code.RATE_LIMIT, Code.AUTHENTICATION_REQUIRED, Code.UNSUPPORTED,
-        Code.WEB_ACCESS_DENIED, Code.REMOTE_ERROR, Code.STORAGE_ERROR, Code.ALARM_REGISTRATION_FAILED)
+    /**
+     * Faults of the tool or its service. A wrong input, a missing item or a lost network is not one; nor (audit AL-03)
+     * is a missing sign-in, a website that refuses robots, or a request the tool was never meant to do.
+     */
+    private val faults = setOf(Code.TIMEOUT, Code.RATE_LIMIT, Code.REMOTE_ERROR, Code.STORAGE_ERROR,
+        Code.ALARM_REGISTRATION_FAILED)
     /** The tool refused what the model gave it: the model's mistake, not a weak tool. */
     private val badInput = setOf("TOOL_FAILED:IllegalArgumentException", "TOOL_FAILED:JSONException")
 

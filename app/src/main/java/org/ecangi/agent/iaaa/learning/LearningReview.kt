@@ -10,7 +10,9 @@ import java.time.LocalDate
  * existing memory: it shapes how Eagle works and can never change approvals, safety rules or permissions.
  */
 class LearningReview(private val store: ExperienceStore, private val memory: SovereignMemory,
-                     private val today: () -> LocalDate = { LocalDate.now() }) {
+                     private val today: () -> LocalDate = { LocalDate.now() },
+                     written: () -> Unit = {}) {
+    private val orders = LearningOrders(store, memory, written)
     /** [origin] is the approved suggestion a rule came from, so the screen can say it in his language. */
     data class Rule(val key: String, val text: String, val kind: Lessons.Kind, val origin: String? = null)
     data class View(val suggestions: List<Suggestion>, val guesses: List<Rule>, val rules: List<Rule>,
@@ -19,6 +21,7 @@ class LearningReview(private val store: ExperienceStore, private val memory: Sov
     private suspend fun lessons() = memory.recallAll().filter { it.key.startsWith(Lessons.PREFIX) }
 
     suspend fun view(): View {
+        orders.finishInterrupted()
         val state = store.load()
         val entries = lessons().sortedByDescending { it.timestamp }
         val (guesses, rules) = entries.partition { Lessons.basis(it) == Lessons.Basis.INFERRED }
@@ -42,18 +45,14 @@ class LearningReview(private val store: ExperienceStore, private val memory: Sov
     }
 
     private suspend fun keep(s: Suggestion): Boolean {
-        val (text, kind) = lesson(s) ?: return false
-        // The rule first, the ruling second: an interruption in between only shows the same card again.
-        val key = Lessons.key(text)
-        memory.remember(key, Lessons.value(text, kind, Lessons.Basis.STATED, APPROVAL_NOTE))
-        store.rule(s.id, OwnerRuling(Ruling.APPROVED, today(), key))
+        val (text, _) = lesson(s) ?: return false
+        orders.give(s.id, OwnerRuling(Ruling.APPROVING, today(), Lessons.key(text)))
         return true
     }
 
     private suspend fun retire(id: String): Boolean {
         val ruling = store.load().rulings[id] ?: return false
-        memory.forgetKey(ruling.lesson)
-        store.rule(id, OwnerRuling(Ruling.RETIRED, today()))
+        orders.give(id, OwnerRuling(Ruling.RETIRING, today(), ruling.lesson))
         return true
     }
 

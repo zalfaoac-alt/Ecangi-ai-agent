@@ -53,8 +53,12 @@ data class LearningDay(val parts: Map<DayPart, Int> = emptyMap(), val tools: Map
         tools + outcomes.map { (tool, o) -> tool to (tools[tool] ?: Tally()).with(o) })
 }
 
-/** RETIRED = a rule he approved, later withdrawn because newer evidence no longer supports it. */
-enum class Ruling { APPROVED, REJECTED, RETIRED }
+/**
+ * RETIRED = a rule he approved, later withdrawn because newer evidence no longer supports it. APPROVING and RETIRING
+ * (audit AL-01, AL-02) = he has tapped and the rule in memory is being written or removed; if the app dies in between,
+ * the next look at the screen finishes what he ordered.
+ */
+enum class Ruling { APPROVED, REJECTED, RETIRED, APPROVING, RETIRING }
 
 /** The owner's decision on one suggestion; [lesson] is the memory key of the rule his approval created. */
 data class OwnerRuling(val ruling: Ruling, val day: LocalDate, val lesson: String = "")

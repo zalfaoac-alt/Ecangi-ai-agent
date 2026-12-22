@@ -8,15 +8,16 @@ experience: what worked, what failed, what the owner declined, and when he works
 1. **Observe** (`ExperienceObserver`): after each chat request he typed, one outcome per tool (how it ended) and one
    count for the part of the day. Counts only, sealed with the phone's key; no question, answer, name or address. Not
    counted: scheduled tasks (they run through `ChatTurn` too), temporary chats, self-audit, Stop, module off, restore in
-   progress. Only a proven technical fault counts as a failure (`ToolFailureHistory.Code`); wrong input, a missing item
-   or a lost network does not. Only a refused action (call, delete, share, send) counts as declined, never a refused
+   progress. Only a proven technical fault counts as a failure (`ToolFailureHistory.Code`); wrong input, a missing item,
+   a lost network, a missing sign-in or a website that refuses robots does not. Only a refused action (call, delete, share, send) counts as declined, never a refused
    search, page or save.
 2. **Suggest** (`LearningAnalyst`, `LearningStats`): deterministic, no model call. A pattern is suggested only when a
    99% Wilson interval supports it over several separate days. Working time counts days, not messages. The trend line
    compares the same tools in both fortnights (Mantel-Haenszel). `LearningSimulationTest` measures false alarms over a
    simulated year of daily looks.
 3. **Decide** (`LearningReview`, `learningScreen`): only the owner's tap makes a rule. The class is not a tool, so the
-   model cannot call it. The rule is an ordinary lesson in the existing memory.
+   model cannot call it. The rule is an ordinary lesson in the existing memory. His order is
+   written before the rule and closed after it, so an app that dies in between finishes the order the next time.
 4. **Correct itself**: when evidence after the approval contradicts a rule, Eagle suggests dropping it.
 
 Limits kept: approvals, red lines, Stop, permissions and code are never read from or changed by learning. Eagle never

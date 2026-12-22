@@ -22,9 +22,10 @@ class ExperienceObserverTest {
     /** Found in the deep audit: these were counted against the tool and could brand a good one as weak. */
     @Test fun aWrongInputAMissingItemOrALostNetworkIsNotAWeakTool() {
         for (code in listOf("INVALID_ARGUMENT", "NOT_FOUND", "NEEDS_OWNER", "TAP_SCREEN_CHANGED", "INVALID_PLAN",
-            "NO_NETWORK", "WHATSAPP_NOT_INSTALLED"))
+            "NO_NETWORK", "WHATSAPP_NOT_INSTALLED", "AUTH", "AUTHENTICATION_REQUIRED", "UNSUPPORTED"))
             assertNull(code, ExperienceObserver.outcome(ran("x", """{"ok":false,"error":{"code":"$code"}}""")))
-        assertNull(ExperienceObserver.outcome(ran("read_web_page", page(404))))
+        for (code in listOf(401, 403, 404))
+            assertNull("$code", ExperienceObserver.outcome(ran("read_web_page", page(code))))
         assertNull(ExperienceObserver.outcome(ran("forget", """{"status":"error","reason":"missing id or key"}""")))
         assertNull(ExperienceObserver.outcome(ran("x", "plain words")))
         for (crash in listOf("IllegalArgumentException", "JSONException", "UnknownHostException"))
@@ -54,7 +55,6 @@ class ExperienceObserverTest {
         assertEquals(Outcome.WORKED, ExperienceObserver.outcome(ran("web_search", """{"results":[]}""")))
         val timeout = """{"ok":false,"error":{"code":"TIMEOUT"}}"""
         assertEquals(Outcome.FAILED, ExperienceObserver.outcome(ran("web_search", timeout)))
-        assertEquals(Outcome.FAILED, ExperienceObserver.outcome(ran("read_web_page", page(403))))
         assertEquals(Outcome.FAILED, ExperienceObserver.outcome(ran("read_web_page", page(503))))
         for (crash in listOf("SocketTimeoutException", "IOException", "IllegalStateException"))
             assertEquals(crash, Outcome.FAILED, ExperienceObserver.outcome(refused("web_search", "TOOL_FAILED:$crash")))
@@ -80,7 +80,7 @@ class ExperienceObserverTest {
     }
 
     @Test fun aRequestCountsEachToolOnceByHowItEnded() {
-        val fail = ran("read_web_page", page(403))
+        val fail = ran("read_web_page", page(503))
         val good = ran("read_web_page", """{"sourceId":"s"}""")
         assertEquals(mapOf("read_web_page" to Outcome.FAILED), ExperienceObserver.outcomes(List(10) { fail }))
         assertEquals(mapOf("read_web_page" to Outcome.WORKED), ExperienceObserver.outcomes(listOf(fail, good, fail)))
