@@ -69,18 +69,33 @@ class DeviceApprovalContractsTest : InstrumentationBase() {
                 mapOf("recall" to ToolPermission.READ_ONLY, "web_search" to ToolPermission.READ_ONLY),
                 approvals, allowModules = false).run("Find fixture information")
         }
+        // Pending is published on the worker before Android measures the dialog window.
+        // Keep the existing deadline, but synchronize with the visible card and its exact preview.
+        val dialog = compose.onNodeWithTag("eagle-amber-approval")
+        fun awaitVisibleApproval(expectedQuery: String, previousId: String? = null) {
+            compose.waitUntil(45_000L) {
+                val request = approvals.pending.value
+                request != null && request.id != previousId && request.preview.contains(expectedQuery) &&
+                    dialog.isDisplayed() && compose.onNodeWithText(request.preview).isDisplayed() &&
+                    approvals.pending.value?.id == request.id
+            }
+        }
         try {
-            compose.waitUntil(45_000L) { approvals.pending.value != null }
+            awaitVisibleApproval("Zephyrine news")
             val first = requireNotNull(approvals.pending.value)
             assertTrue(first.preview.contains("Zephyrine news"))
             assertTrue("No search before approval", queries.isEmpty())
-            compose.onNodeWithTag("eagle-amber-approval").assertIsDisplayed()
+            dialog.assertIsDisplayed()
+            compose.onNodeWithText(first.preview).assertIsDisplayed()
             compose.onAllNodesWithTag("eagle-amber-approval").assertCountEquals(1)
             compose.onNode(hasText("Approve") or hasText("نفّذ")).performClick()
-            compose.waitUntil(45_000L) { approvals.pending.value?.id?.let { it != first.id } == true }
+            awaitVisibleApproval("Quillfeather clinic", first.id)
             val second = requireNotNull(approvals.pending.value)
             assertTrue(second.preview.contains("Quillfeather clinic"))
+            assertNotEquals(first.id, second.id)
             assertEquals(listOf("Zephyrine news", "Acmecorp Zephyrine"), queries.toList())
+            dialog.assertIsDisplayed()
+            compose.onNodeWithText(second.preview).assertIsDisplayed()
             compose.onAllNodesWithTag("eagle-amber-approval").assertCountEquals(1)
             compose.onNode(hasText("Approve") or hasText("نفّذ")).performClick()
             compose.waitUntil(45_000L) { result.isCompleted }
