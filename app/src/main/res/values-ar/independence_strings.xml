@@ -19,7 +19,7 @@
     <string name="independence_budget">بلغت ميزانية العقل البديل.</string>
     <string name="independence_no_tools">هذا النموذج لا يشغّل أدوات إيجل بشكل صحيح. اختر نموذجاً آخر.</string>
     <string name="independence_wrong_answer">استعمل النموذج الأداة لكنه لم يجب بشكل صحيح بالعربية. اختر نموذجاً آخر.</string>
-    <string name="independence_share">اسمح له برؤية ذاكرتي ونتائج الأدوات. عند الإيقاف يجيب بالكلام فقط.</string>
+    <string name="independence_share">اسمح له برؤية ذاكرتي ونتائج الأدوات. عند الإيقاف لا يرى إلا سؤالك الحالي، ويجيب بالكلام فقط.</string>
     <string name="independence_first">اجعله العقل الأساسي في إيجل كله، وDeepSeek البديل. المهام الليلية المنتظرة والرادار ستطلب موافقتك من جديد.</string>
     <string name="independence_remove">إزالة</string>
     <string name="independence_mail">Gmail المباشر</string>

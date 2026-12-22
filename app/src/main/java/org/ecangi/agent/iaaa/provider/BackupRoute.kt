@@ -20,8 +20,8 @@ import kotlin.coroutines.coroutineContext
 
 /**
  * The second mind inside one request. With the owner's consent ([full]) it gets the same conversation, memory and tools
- * as the main one; without it, only what the text-only backup may see and no tools. Once it takes over it finishes the
- * request, so a long task does not wait for a dead service before every step.
+ * as the main one; without it, only his current question, and any tool it asks for is refused. Once it takes over it
+ * finishes the request, so a long task does not wait for a dead service before every step.
  */
 class BackupRoute(private val name: String, private val full: Boolean, private val provider: LLMProvider,
                   private val main: Main = Main.DEEPSEEK) {
@@ -39,7 +39,8 @@ class BackupRoute(private val name: String, private val full: Boolean, private v
     suspend fun attempt(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? {
         val turn = try {
             if (full) provider.complete(messages, tools, choice)
-            else provider.complete(limited(messages), JSONArray(), "none")
+            // It was offered no tools, so a tool request from it is not an answer and never reaches the tool gate.
+            else limited(messages)?.let { provider.complete(it, JSONArray(), "none").copy(toolCalls = emptyList()) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: ProviderFailure.Unavailable) {
@@ -78,8 +79,9 @@ class BackupRoute(private val name: String, private val full: Boolean, private v
         }
 
         /** Told that it has no tools here, so it never claims an action or a search. */
-        private fun limited(messages: JSONArray): JSONArray {
-            val allowed = OutboundPolicy.forFallback(messages)
+        private suspend fun limited(messages: JSONArray): JSONArray? {
+            val words = coroutineContext[PhoneIntents.Owner]?.text
+            val allowed = OutboundPolicy.questionOnly(messages, words) ?: return null
             val note = JSONObject().put("role", "system").put("content", GeminiFallbackProvider.NOTE)
             return JSONArray().put(note).also {
                 for (i in 0 until allowed.length()) it.put(allowed.get(i))

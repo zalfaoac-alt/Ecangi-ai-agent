@@ -42,6 +42,10 @@ class FailoverGmailClientTest {
 
     @Test fun otherAppsAndSelfChecksStillSeeTheFailure() {
         assertThrows(ComposioFailure::class.java) { client().review("GITHUB_LIST_ISSUES") }
+        val alreadyDirect = client().also { it.review(GmailReadSummary.SLUG) }
+        assertThrows(ComposioFailure::class.java) {
+            alreadyDirect.review(GmailReadSummary.SLUG, allowSessionChanges = false)
+        }
         assertThrows(ComposioFailure::class.java) {
             client().review(GmailReadSummary.SLUG, allowSessionChanges = false)
         }
@@ -69,8 +73,17 @@ class FailoverGmailClientTest {
     @Test fun filesFollowTheRouteInUse() {
         val c = client()
         val file = GmailAttachmentFiles.Snapshot("a.txt", "a.txt", "text/plain", "hi".toByteArray())
-        assertThrows(IOException::class.java) { c.stageReplyFile(file) }
+        val approved = c.review(GmailWriteIntent.REPLY_SLUG)
+        val calls = composioCalls
+        now = 60 * 60_000L   // he took an hour to approve: the file still never touches Composio
+        assertTrue(c.stageReplyFile(file, approved).has("direct_token"))
+        assertEquals(approved, c.recheck(approved))
+        assertEquals(GmailReadSummary.MESSAGE_SLUG, c.recheck(approved, GmailReadSummary.MESSAGE_SLUG).slug)
+        assertEquals(calls, composioCalls)
+        // And the other way: approved for Composio, never staged for the direct route.
         c.review(GmailWriteIntent.REPLY_SLUG)
-        assertTrue(c.stageReplyFile(file).has("direct_token"))
+        val composio = approved.copy(session = "composio-session")
+        assertThrows(IOException::class.java) { c.stageReplyFile(file, composio) }
+        assertThrows(ComposioFailure::class.java) { c.recheck(composio) }
     }
 }

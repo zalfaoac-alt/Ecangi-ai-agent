@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.util.Base64
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.provider.BackupMind
 import org.ecangi.agent.iaaa.provider.ModelExam
 import org.json.JSONArray
@@ -51,12 +52,12 @@ internal object BackupSight {
             }
         }
 
-    /** Pure order: Gemini, then his model, otherwise Gemini's own error unchanged. */
+    /** Pure order: Gemini, then his model, otherwise Gemini's own error. His budget or Stop ends it at once. */
     internal suspend fun first(gemini: suspend () -> String, backup: suspend () -> String?): String {
         val outcome = runCatching { gemini() }
         val error = outcome.exceptionOrNull()
-        return if (error == null || error is CancellationException) outcome.getOrThrow()
-            else backup() ?: outcome.getOrThrow()
+        val final = error == null || error is CancellationException || error is ProviderFailure.Unavailable
+        return if (final) outcome.getOrThrow() else backup() ?: outcome.getOrThrow()
     }
 
     internal suspend fun look(provider: LLMProvider, name: String, jpeg: String, question: String): String? {

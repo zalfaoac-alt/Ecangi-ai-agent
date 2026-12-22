@@ -34,14 +34,23 @@ internal object GmailId {
  * the owner's Stop returns at once, and work that was already stopped may finish reading but never sends.
  */
 internal object Detached {
-    fun <T> run(work: (halted: () -> Boolean) -> T): T {
-        val halted = java.util.concurrent.atomic.AtomicBoolean()
-        val task = java.util.concurrent.FutureTask { work(halted::get) }
+    /** Stop and the start of a send compete for one step: whichever comes first wins, and the other cannot happen. */
+    class Gate {
+        private enum class State { OPEN, STOPPED, SENDING }
+        private val state = java.util.concurrent.atomic.AtomicReference(State.OPEN)
+        fun stop() { state.compareAndSet(State.OPEN, State.STOPPED) }
+        /** True once, and only when Stop did not come first. */
+        fun startSending(): Boolean = state.compareAndSet(State.OPEN, State.SENDING)
+    }
+
+    fun <T> run(work: (Gate) -> T): T {
+        val gate = Gate()
+        val task = java.util.concurrent.FutureTask { work(gate) }
         Thread(task, "eagle-mail").apply { isDaemon = true }.start()
         return try { task.get() } catch (e: java.util.concurrent.ExecutionException) {
             throw e.cause ?: e
         } catch (e: InterruptedException) {
-            halted.set(true)
+            gate.stop()
             throw e
         }
     }

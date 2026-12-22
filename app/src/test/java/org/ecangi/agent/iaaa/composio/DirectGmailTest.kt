@@ -97,4 +97,16 @@ class DirectGmailTest {
         val data = gmail.execute(GmailReadSummary.THREAD_SLUG, args) {}.data
         assertTrue(GmailReadSummary.compactThread(checkNotNull(data)).getBoolean("more"))
     }
+
+    @Test fun theOwnersStopIsCheckedInTheSameStepThatStartsTheSend() {
+        var stopped = true
+        val guarded = DirectGmail(account, box) { start -> !stopped && start() }
+        val args = JSONObject("""{"recipient_email":"a@x.com","subject":"S","body":"B"}""")
+        val e = assertThrows(ComposioFailure::class.java) { guarded.execute(GmailWriteIntent.SEND_SLUG, args) {} }
+        assertEquals("failed", e.outcome)   // certain: nothing was sent
+        assertNull(box.sent)
+        stopped = false
+        guarded.execute(GmailWriteIntent.SEND_SLUG, args) {}
+        assertEquals("S", box.sent?.subject)
+    }
 }

@@ -129,4 +129,23 @@ class BackupModelTest {
         store.save(checkNotNull(store.read()), "k2")
         assertFalse(checkNotNull(store.read()).sees)
     }
+
+    @Test fun aClearFailureEndsAnEarlierPassAndAnUnheldExamDoesNot() {
+        val passed = model().examined(ModelExam.Result.PASSED, "k1", true)
+        assertTrue(passed.accepted("k1") && passed.sees)
+        listOf(ModelExam.Result.NO_TOOLS, ModelExam.Result.WRONG_ANSWER, ModelExam.Result.BAD_KEY).forEach {
+            val failed = passed.examined(it, "k1", false)
+            assertFalse(it.name, failed.accepted("k1") || failed.sees)
+        }
+        listOf(ModelExam.Result.UNREACHABLE, ModelExam.Result.BUDGET).forEach {
+            assertEquals(passed, passed.examined(it, "k1", false))
+        }
+    }
+
+    @Test fun aKeyThatCannotBeSentIsNotSaved() {
+        val store = BackupModel.Store(prefs(), Keys())
+        assertFalse(store.save(model(), "key\nwith a line"))
+        assertFalse(store.save(model(), "مفتاح"))
+        assertNull(store.read())
+    }
 }

@@ -283,11 +283,13 @@ internal open class ComposioClient(
             throw ComposioFailure(ComposioError.PROVIDER)
         }
     }
-    internal open fun stageReplyFile(file: GmailAttachmentFiles.Snapshot): JSONObject = ComposioAttachmentTransport.stage(
-        http, call(null, null, JSONObject().put("toolkit_slug", "gmail").put("tool_slug", GmailWriteIntent.REPLY_SLUG)
+    /** The approved operation again on its own route, never on another one. */
+    internal open fun recheck(approved: Reviewed, slug: String = approved.slug) = review(slug, false)
+    internal open fun stageReplyFile(file: GmailAttachmentFiles.Snapshot, approved: Reviewed) =
+        ComposioAttachmentTransport.stage(http, call(null, null, JSONObject().put("toolkit_slug", "gmail").put("tool_slug", GmailWriteIntent.REPLY_SLUG)
             .put("filename", file.name).put("mimetype", file.mime).put("md5", file.md5),
             api.newBuilder().addPathSegments("files/upload/request").build()), file)
-    internal open fun downloadAttachment(data: JSONObject?, part: GmailAttachmentRequest.Part): ByteArray =
+    internal open fun downloadAttachment(data: JSONObject?, part: GmailAttachmentRequest.Part, approved: Reviewed) =
         ComposioAttachmentTransport.download(http, data, part)
     internal fun grantScope() = ComposioKey.scope(credential())
     companion object {

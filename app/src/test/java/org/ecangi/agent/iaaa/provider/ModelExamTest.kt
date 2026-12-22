@@ -57,4 +57,10 @@ class ModelExamTest {
         assertEquals(false, sees("48214"))
         assertEquals(false, sees(IOException("Backup HTTP 400: no images")))
     }
+
+    @Test fun theSumMustBeRightInAnyDigits() {
+        assertEquals(ModelExam.Result.WRONG_ANSWER, run(good, ModelTurn("{\"answer\":\"المجموع 7781 R1\"}")))
+        assertEquals(ModelExam.Result.PASSED, run(good, ModelTurn("{\"answer\":\"المجموع ٧٬٧٨٢ R1\"}")))
+        assertEquals(ModelExam.Result.PASSED, run(good, ModelTurn("{\"answer\":\"المجموع 7,782 والرمز R1\"}")))
+    }
 }

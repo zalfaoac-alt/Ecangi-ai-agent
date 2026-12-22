@@ -7,7 +7,11 @@ import org.json.JSONObject
  * The same Gmail operations Eagle already asks for, answered by Google directly. It only replaces the transport: the
  * owner's approval, duplicate warning, action log and privacy masking stay where they are.
  */
-internal class DirectGmail(private val account: DirectGmailAccount, private val mailbox: DirectMailbox) {
+internal class DirectGmail(
+    private val account: DirectGmailAccount, private val mailbox: DirectMailbox,
+    /** Runs the last step before a send so that the owner's Stop cannot fall inside it. */
+    private val unlessStopped: (() -> Boolean) -> Boolean = { it() }
+) {
     @Volatile private var staged: Pair<String, GmailAttachmentFiles.Snapshot>? = null
     @Volatile private var fetched: Pair<String, ByteArray>? = null
 
@@ -25,10 +29,10 @@ internal class DirectGmail(private val account: DirectGmailAccount, private val 
 
     fun execute(slug: String, args: JSONObject, active: () -> Unit): ComposioClient.Execution {
         active()
-        return ComposioClient.Execution("completed", Detached.run { halted -> data(slug, args, halted) })
+        return ComposioClient.Execution("completed", Detached.run { gate -> data(slug, args, gate) })
     }
 
-    private fun data(slug: String, args: JSONObject, halted: () -> Boolean): JSONObject =
+    private fun data(slug: String, args: JSONObject, gate: Detached.Gate): JSONObject =
         when (slug) {
             GmailReadSummary.SLUG -> mailbox.list(args.optString("query").ifBlank { null },
                 args.optInt("max_results", DEFAULT_LIST), args.optString("page_token").ifBlank { null }).let {
@@ -42,7 +46,8 @@ internal class DirectGmail(private val account: DirectGmailAccount, private val 
             }
             GmailAttachmentRequest.SLUG -> fetch(args)
             GmailWriteIntent.SEND_SLUG, GmailWriteIntent.REPLY_SLUG -> send(slug, args) {
-                if (halted()) throw java.io.InterruptedIOException("Stopped before sending")
+                // Certain: nothing was sent.
+                if (!unlessStopped(gate::startSending)) throw ComposioFailure(ComposioError.PROVIDER, outcome = "failed")
             }
             else -> throw ComposioFailure(ComposioError.NOT_FOUND)
         }

@@ -19,11 +19,12 @@ internal class FailoverGmailClient(
 
     @Synchronized override fun review(slug: String, allowSessionChanges: Boolean): Reviewed =
         if (!direct.supports(slug)) super.review(slug, allowSessionChanges)
-        else if (onDirect()) direct.reviewed(slug)
+        // A caller that may not change anything (a self-check) measures Composio itself, even while mail goes direct.
+        else if (allowSessionChanges && onDirect()) direct.reviewed(slug)
         else try {
             super.review(slug, allowSessionChanges)
         } catch (e: ComposioFailure) {
-            // A self-check measures Composio itself, so it must see the failure; Stop is not a failure of Composio.
+            // The self-check must see Composio's failure; Stop is not a failure of Composio.
             if (!allowSessionChanges || Thread.currentThread().isInterrupted) throw e
             directSince = clock()
             direct.reviewed(slug)
@@ -53,11 +54,18 @@ internal class FailoverGmailClient(
             else listed.filterNot { it.slug.equals("gmail", true) } + direct.toolkit()
     }
 
-    override fun stageReplyFile(file: GmailAttachmentFiles.Snapshot): JSONObject =
-        if (onDirect()) direct.stage(file) else super.stageReplyFile(file)
+    /** After his approval the route is the approved one, however long he or the network took. */
+    private fun approvedDirect(approved: Reviewed) = approved.session == DirectGmail.SESSION
 
-    override fun downloadAttachment(data: JSONObject?, part: GmailAttachmentRequest.Part): ByteArray =
-        if (onDirect()) direct.take(data) else super.downloadAttachment(data, part)
+    @Synchronized override fun recheck(approved: Reviewed, slug: String): Reviewed =
+        if (approvedDirect(approved) && direct.supports(slug)) direct.reviewed(slug) else super.recheck(approved, slug)
+
+    override fun stageReplyFile(file: GmailAttachmentFiles.Snapshot, approved: Reviewed): JSONObject =
+        if (approvedDirect(approved)) direct.stage(file) else super.stageReplyFile(file, approved)
+
+    override fun downloadAttachment(data: JSONObject?, part: GmailAttachmentRequest.Part,
+                                    approved: Reviewed): ByteArray =
+        if (approvedDirect(approved)) direct.take(data) else super.downloadAttachment(data, part, approved)
 
     private companion object {
         const val STAY_MS = 10 * 60_000L

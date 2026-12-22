@@ -64,12 +64,18 @@ class OpenAiCompatibleProvider(
         return http.awaitCancellable(request) { response ->
             val raw = response.body?.string().orEmpty()
             if (response.isSuccessful) {
-                val json = JSONObject(raw)
-                meter.after(model.costMicros(json.optJSONObject("usage")))
-                turn(json)
+                read(raw)
             } else if (response.code == BAD_REQUEST && body.has("max_tokens") && "max_completion_tokens" in raw) null
-            else throw IOException("Backup HTTP ${response.code}: " + raw.replace(Regex("\\s+"), " ").take(ERROR_CHARS))
+            // Only the code: a service may repeat the key or the conversation inside its error text.
+            else throw IOException("Backup HTTP ${response.code}")
         }
+    }
+
+    /** A reply of the wrong shape is reported without its text or a parser message that quotes it. */
+    private fun read(raw: String): ModelTurn {
+        val json = runCatching { JSONObject(raw) }.getOrNull()
+        meter.after(model.costMicros(json?.optJSONObject("usage")))
+        return runCatching { json?.let(::turn) }.getOrNull() ?: throw IOException("Backup reply was not readable")
     }
 
     companion object {
@@ -77,7 +83,6 @@ class OpenAiCompatibleProvider(
         private const val READ_SECONDS = 90L
         private const val CALL_SECONDS = 120L
         private const val MAX_TOKENS = 8192
-        private const val ERROR_CHARS = 160
         private const val BAD_REQUEST = 400
 
         /** Pure: the request. DeepSeek's private thinking text is dropped: other services reject the field. */

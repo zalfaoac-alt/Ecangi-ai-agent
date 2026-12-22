@@ -8,17 +8,24 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
+import org.ecangi.agent.iaaa.cognitive.Situation
+import org.ecangi.agent.iaaa.cognitive.TurnBrief
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
+import org.ecangi.agent.iaaa.governance.OutboundPolicy
+import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.net.UnknownHostException
+import java.time.ZonedDateTime
 
 class BackupRouteTest {
     private class Fake(val act: () -> ModelTurn) : LLMProvider {
@@ -50,9 +57,56 @@ class BackupRouteTest {
         assertEquals(0, geminiCalls)
     }
 
+    private val rules = ChatPrompts.system("", "2026-12-22", "Asia/Beirut")
+    private val asked = PhoneIntents.Owner("What is the capital of Peru?")
+    private fun system(text: String) = JSONObject().put("role", "system").put("content", text)
+
+    @Test fun withoutConsentItSeesOnlyHisCurrentQuestionWhateverElseTheChatCarries() = runBlocking {
+        val now = ZonedDateTime.parse("2026-12-22T10:00:00+02:00")
+        val dentist = Situation.Event("Dentist Haddad", now.plusHours(2).toInstant().toEpochMilli(), "Zahle")
+        val clash = TurnBrief.Brief(TurnBrief.of("x").register, TurnBrief.of("x").format,
+            listOf(TurnBrief.Contradiction("I live in Tyre", "lives in Batroun")), false, null)
+        val chat = JSONArray().put(system(rules)).put(system("- lives in Jounieh\n" + DeepMemory.MARKER))
+            .put(system(Situation.compose(now, listOf(dentist), listOf("Secret project Cedar"))))
+            .put(system("Lessons: never call Karim")).put(system(TurnBrief.render(clash)))
+            .put(JSONObject().put("role", "user").put("content", "earlier private words"))
+            .put(JSONObject().put("role", "assistant").put("content", OutboundPolicy.MAIL_LIST_HEAD + ": bank letter"))
+            .put(JSONObject().put("role", "assistant").put("content", "Your salary mail says 900"))
+            .put(JSONObject().put("role", "user").put("content", asked.text + " [file: contract text]"))
+            .put(JSONObject().put("role", "tool").put("tool_call_id", "c").put("content", "notification text"))
+        val backup = Fake { ModelTurn("Lima") }
+        withContext(asked) { wrapper(dead(), BackupRoute("One", false, backup)).complete(chat, tools, "auto") }
+        val sent = backup.seen.single().first
+        listOf("Jounieh", "Haddad", "Zahle", "Cedar", "Karim", "Batroun", "earlier private", "bank letter", "salary",
+            "contract", "notification text").forEach { assertFalse(it, sent.contains(it)) }
+        assertEquals(3, JSONArray(sent).length())   // the no-tools note, Eagle's rules, his question
+        assertEquals(asked.text, JSONArray(sent).getJSONObject(2).getString("content"))
+    }
+
+    @Test fun withoutConsentASideTaskWithPrivateContentNeverReachesIt() = runBlocking {
+        val backup = Fake { ModelTurn("summary") }
+        val mail = JSONArray().put(system("Summarize this mail")).put(JSONObject().put("role", "user").put("content", "mail"))
+        val turn = withContext(asked) { wrapper(dead(), BackupRoute("One", false, backup)).complete(mail, tools, "auto") }
+        assertTrue(backup.seen.isEmpty())
+        assertTrue(turn.content.orEmpty().startsWith(GeminiFallbackProvider.banner("en")))
+    }
+
+    @Test fun withoutConsentAToolRequestFromItIsNeverPassedOn() = runBlocking {
+        val chat = JSONArray().put(system(rules)).put(JSONObject().put("role", "user").put("content", asked.text))
+        fun route(turn: ModelTurn) = BackupRoute("One", false, Fake { turn })
+        val only = withContext(asked) { route(call).attempt(chat, tools, "auto") }
+        assertNull(only)
+        val both = withContext(asked) { route(call.copy(content = "Lima")).attempt(chat, tools, "auto") }
+        assertTrue(checkNotNull(both).toolCalls.isEmpty())
+        assertTrue(both.content.orEmpty().endsWith("Lima"))
+    }
+
     @Test fun withoutConsentItGetsNeitherMemoryNorToolResultsNorTools() = runBlocking {
         val backup = Fake { ModelTurn("hello") }
-        val turn = wrapper(dead(), BackupRoute("One", false, backup)).complete(talk, tools, "auto")
+        val chat = JSONArray().put(system(rules)).also { for (i in 0 until talk.length()) it.put(talk.get(i)) }
+        val turn = withContext(asked) {
+            wrapper(dead(), BackupRoute("One", false, backup)).complete(chat, tools, "auto")
+        }
         assertFalse(backup.seen.single().first.contains("Jounieh"))
         assertFalse(backup.seen.single().first.contains("dentist"))
         assertEquals(0, backup.seen.single().second)

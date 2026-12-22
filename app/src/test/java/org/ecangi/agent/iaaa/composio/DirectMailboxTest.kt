@@ -32,10 +32,10 @@ class DirectMailboxTest {
         var stopped: Throwable? = null
         val caller = Thread {
             stopped = runCatching {
-                Detached.run { halted ->
+                Detached.run { gate ->
                     started.countDown()
                     release.await()
-                    if (!halted()) sent.set(true)
+                    if (gate.startSending()) sent.set(true)
                     finished.countDown()
                 }
             }.exceptionOrNull()
@@ -56,5 +56,21 @@ class DirectMailboxTest {
         assertEquals(ComposioError.AUTH, assertThrows(ComposioFailure::class.java) {
             Detached.run { throw ComposioFailure(ComposioError.AUTH) }
         }.code)
+    }
+
+    /** Both sides are released together many times; Stop and the start of a send must never both win. */
+    @Test fun stopAndTheStartOfASendCannotBothHappen() {
+        repeat(2_000) {
+            val gate = Detached.Gate()
+            val go = CountDownLatch(1)
+            val sender = Thread { go.await(); gate.startSending() }.apply { start() }
+            go.countDown()
+            gate.stop()
+            val afterStop = gate.startSending()
+            sender.join()
+            assertFalse(afterStop)   // once Stop returned, nothing new can start
+        }
+        assertFalse(Detached.Gate().apply { stop() }.startSending())
+        assertTrue(Detached.Gate().startSending())
     }
 }

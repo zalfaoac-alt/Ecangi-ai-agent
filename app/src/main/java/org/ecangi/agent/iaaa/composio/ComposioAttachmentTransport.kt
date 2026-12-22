@@ -33,7 +33,7 @@ internal object ComposioAttachmentTransport {
     fun resolve(client: ComposioClient, review: ComposioClient.Reviewed, account: String,
                 request: GmailAttachmentRequest, scope: Scope): GmailAttachmentRequest.Part {
         scope.active()
-        val read = client.review(GmailReadSummary.MESSAGE_SLUG, allowSessionChanges = false)
+        val read = client.recheck(review, GmailReadSummary.MESSAGE_SLUG)
         if (!safeMessageRead(read, review, account)) attachmentFail("ATTACHMENT_MESSAGE_REVIEW_UNSAFE")
         scope.active()
         val result = try {

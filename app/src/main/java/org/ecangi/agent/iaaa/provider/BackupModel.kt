@@ -38,6 +38,13 @@ data class BackupModel(
 
     fun accepted(key: String): Boolean = key.isNotBlank() && passed == fingerprint(key)
 
+    /** Pure: a clear failure ends an earlier pass; an exam that could not be held changes nothing. */
+    fun examined(result: ModelExam.Result, key: String, reads: Boolean): BackupModel = when (result) {
+        ModelExam.Result.PASSED -> copy(passed = fingerprint(key), sees = reads)
+        ModelExam.Result.UNREACHABLE, ModelExam.Result.BUDGET -> this
+        else -> copy(passed = "", sees = false)
+    }
+
     /** Pure: micro-dollars for one reply, or null when the service reported no usable token counts. */
     fun costMicros(usage: JSONObject?): Long? {
         val input = tokens(usage, "prompt_tokens")
@@ -66,7 +73,9 @@ data class BackupModel(
         /** An empty [key] keeps the saved one, but never for another host: a key is not sent to a new company. */
         fun save(model: BackupModel, key: String): Boolean {
             val fresh = key.trim()
-            val usable = fresh.isNotEmpty() || (key().isNotBlank() && read()?.host == model.host)
+            // A key goes into a request header: anything but plain characters could only fail there.
+            val plain = fresh.all { it in '!'..'~' }
+            val usable = plain && (fresh.isNotEmpty() || (key().isNotBlank() && read()?.host == model.host))
             if (usable) {
                 write(null)
                 if (fresh.isNotEmpty()) keys.save(fresh)

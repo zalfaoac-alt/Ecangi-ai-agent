@@ -93,10 +93,8 @@ private suspend fun examine(context: Context, store: BackupModel.Store) = withCo
     val provider = OpenAiCompatibleProvider(model, key, BackupMind.meter(context, model.name))
     val receipt = "R" + java.util.UUID.randomUUID().toString().substringBefore('-')
     ModelExam.run(provider, receipt).also { result ->
-        if (result == ModelExam.Result.PASSED) {
-            val sees = BackupSight.exam(provider)
-            store.update { it.copy(passed = model.fingerprint(key), sees = sees) }
-        }
+        val sees = result == ModelExam.Result.PASSED && BackupSight.exam(provider)
+        store.update { if (it.fingerprint(key) == model.fingerprint(key)) it.examined(result, key, sees) else it }
     }
 }
 

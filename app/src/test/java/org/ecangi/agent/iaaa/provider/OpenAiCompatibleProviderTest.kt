@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.provider
 
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.MockResponse
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -84,7 +86,14 @@ class OpenAiCompatibleProviderTest {
 
     @Test fun errorsCarryTheCodeAndNeverTheKey() = runBlocking {
         val e = runCatching { provider(401 to "bad").complete(messages, tools, "auto") }.exceptionOrNull()
-        assertEquals("Backup HTTP 401: bad", e?.message)
+        assertEquals("Backup HTTP 401", e?.message)
+        val echo = runCatching { provider(500 to """{"error":"Bearer key-1 rejected for: hi"}""")
+            .complete(messages, tools, "auto") }.exceptionOrNull()
+        assertEquals("Backup HTTP 500", echo?.message)
+        val page = runCatching { provider(200 to "<html>key-1 hi</html>").complete(messages, tools, "auto") }
+            .exceptionOrNull()
+        assertEquals("Backup reply was not readable", page?.message)
+        assertNull(page?.cause)
         val twice = runCatching { provider(400 to "max_completion_tokens", 400 to "max_completion_tokens")
             .complete(messages, tools, "auto") }.exceptionOrNull()
         assertTrue(twice?.message.orEmpty().startsWith("Backup HTTP 400"))
@@ -117,5 +126,23 @@ class OpenAiCompatibleProviderTest {
         assertTrue(scan(2).isFailure)
         checks = 0
         assertEquals("ok", scan(9).getOrThrow().content)
+    }
+
+    @Test fun aRedirectIsNotFollowedSoTheKeyStaysWithItsHost() = runBlocking {
+        val other = MockWebServer().apply { start() }
+        val first = MockWebServer().apply {
+            enqueue(MockResponse().setResponseCode(307).setHeader("Location", other.url("/v1/chat/completions")))
+            start()
+        }
+        val toFirst = OkHttpClient.Builder().addInterceptor { chain ->   // the model address itself must be https
+            chain.proceed(chain.request().newBuilder().url(first.url("/v1/chat/completions")).build())
+        }.build()
+        val e = runCatching { OpenAiCompatibleProvider(model, "key-1", meter, toFirst)
+            .complete(messages, tools, "auto") }.exceptionOrNull()
+        assertEquals("Backup HTTP 307", e?.message)
+        assertEquals(1, first.requestCount)
+        assertEquals(0, other.requestCount)
+        first.shutdown()
+        other.shutdown()
     }
 }

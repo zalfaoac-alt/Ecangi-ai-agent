@@ -171,10 +171,9 @@ internal class ComposioExecutionTool(
                         active()
                         zoned(slug, this)
                         phase.staging()
-                        put("attachment", client.stageReplyFile(checkNotNull(snapshot)))
+                        put("attachment", client.stageReplyFile(checkNotNull(snapshot), review))
                         active()
-                        if (client.review(slug, allowSessionChanges = false) != review)
-                            attachmentFail("ATTACHMENT_REVIEW_CHANGED")
+                        if (client.recheck(review) != review) attachmentFail("ATTACHMENT_REVIEW_CHANGED")
                     }
                     else -> zoned(slug, JSONObject(argsText))
                 }
@@ -209,7 +208,7 @@ internal class ComposioExecutionTool(
                         download?.operation == GmailAttachmentRequest.READ || review.tier == ComposioGate.Tier.READ_ONLY)
                 if (part != null) {
                     active()
-                    if (downloaded == null) downloaded = client.downloadAttachment(result?.data, part)
+                    if (downloaded == null) downloaded = client.downloadAttachment(result?.data, part, review)
                     receipt.put("attachment_operation", download?.operation)
                         .put("attachment_source", if (part.inline != null) "inline_message" else "provider_attachment")
                 } else if (snapshot != null) receipt.put("attachment_uploaded", true)

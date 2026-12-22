@@ -21,7 +21,7 @@ import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.BackgroundTaskWorker
 import org.ecangi.agent.iaaa.ModelProviderFactory
-import org.ecangi.agent.iaaa.provider.BackupMind
+import org.ecangi.agent.iaaa.provider.BoundMind
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.SourceLedger
@@ -137,9 +137,10 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
                                  store: OvernightStore): BackgroundTaskStore.Verified {
         val app = applicationContext
         val meter = SpendMeter.Store(app)
-        val mind = BackupMind.main(app)
+        val bound = BoundMind.now(app)
+        val mind = bound.own
         val authorization = OvernightAuthorization(
-            { store.snapshot().providers[taskId] }, { ModelProviderFactory.primaryId(app) },
+            { store.snapshot().providers[taskId] }, { bound.idIfCurrent() },
             { meter.status(SpendMeter.account(it)) }, {
                 !ScreenPolicy.stopped.get() && tasks.get(taskId)?.let {
                     it.state == BackgroundTaskStore.State.RUNNING && it.lease == id.toString()

@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.LLMProvider
@@ -35,5 +36,15 @@ class BackupSightTest {
         assertEquals("[Read by One, not by Gemini]\na cat",
             BackupSight.look(model { ModelTurn("a cat") }, "One", "QQ==", "?"))
         assertNull(BackupSight.look(model { throw IOException("x") }, "One", "QQ==", "?"))
+    }
+
+    @Test fun aReachedGeminiBudgetIsNotSpentElsewhere() = runBlocking {
+        var asked = false
+        val e = runCatching { BackupSight.first({ throw SpendMeter.BudgetReached("gemini", "reached") }) {
+            asked = true
+            "backup"
+        } }.exceptionOrNull()
+        assertEquals("reached", e?.message)
+        assertTrue(!asked)
     }
 }

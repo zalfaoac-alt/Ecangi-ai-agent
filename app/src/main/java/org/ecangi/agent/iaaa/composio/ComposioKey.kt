@@ -5,6 +5,7 @@ import java.io.File
 import java.security.MessageDigest
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONObject
 
 internal class ComposioKey(context: Context) {
@@ -32,7 +33,9 @@ internal class ComposioKey(context: Context) {
             override fun write(id: String?) = SecureJson.write(file, JSONObject().put("session_id", id).toString())
         }
         val client = if (mail == null) ComposioClient({ key }, store)
-            else FailoverGmailClient({ key }, store, DirectGmail(mail, GmailImapMailbox(mail)))
+            else FailoverGmailClient({ key }, store, DirectGmail(mail, GmailImapMailbox(mail)) { start ->
+                synchronized(ScreenPolicy) { !ScreenPolicy.stopped.get() && start() }
+            })
         return client.also { active = identity to it }
     }
 
