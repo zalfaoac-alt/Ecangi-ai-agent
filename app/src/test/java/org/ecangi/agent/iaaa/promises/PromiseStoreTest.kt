@@ -48,6 +48,23 @@ class PromiseStoreTest {
         assertFalse(File(folder.root, PromiseStore.FILE_NAME).exists())
     }
 
+    @Test fun identifiersThatLookLikeCardNumbersAreNotSecrets() {
+        val digits = "1234567890123"
+        val rows = listOf(sample().copy(id = digits + "a".repeat(51)),
+            sample().copy(id = digits + "abc", sourceThreadId = digits + "abc", sourceMessageId = digits + "def"),
+            sample().copy(id = "b", sourceThreadId = digits + "456", sourceMessageId = digits + "457"))
+        rows.forEach { assertTrue(it.id, PromiseStore.isPersistable(it)) }
+        val store = PromiseStore(folder.root)
+        assertEquals(1, store.merge(listOf(rows.first())))
+        assertEquals(rows.first().id, PromiseStore(folder.root).load().single().id)
+    }
+
+    @Test fun anIdentifierStillCannotCarryACardNumberOrAKey() {
+        listOf("4111111111111111", "4111-1111-1111-1111", "sk-" + "abcd1234".repeat(3)).forEach {
+            assertFalse(it, PromiseStore.isPersistable(sample().copy(id = it + if (it.length == 16) "1" else "")))
+        }
+    }
+
     @Test fun pendingRestoreDoesNotAllowNormalWrites() {
         val store = PromiseStore(folder.root)
         assertEquals(1, store.merge(listOf(sample())))
