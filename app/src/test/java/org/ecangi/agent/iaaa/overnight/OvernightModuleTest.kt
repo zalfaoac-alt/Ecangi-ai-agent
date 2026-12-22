@@ -161,5 +161,26 @@ class OvernightModuleTest {
         assertNull(OvernightModule.stepsOf(JSONObject()))
         assertNull(OvernightModule.stepsOf(JSONObject().put("steps", JSONArray().put("a")).put("extra", 1)))
     }
+
+    /** His chosen main mind works under the same standing authorization; a later change of mind asks again. */
+    @Test fun nightWorkFollowsTheMainMindHeChoseAndAnotherMindNeedsHimAgain() {
+        var mind = "backup:a.example/m#11111111"
+        var budget: Long? = null
+        val open = OvernightModule(tasks, plan, ZoneOffset.UTC,
+            providerStatus = { SpendMeter.Status(0, 0, false, budget) }, mind = { mind }) { wakes++ }
+        fun ask(name: String, arguments: JSONObject) =
+            JSONObject(runBlocking { open.tools.single { it.definition.name == name }.execute(arguments) })
+        val steps = JSONObject().put("steps", JSONArray(listOf("Find open grants")))
+        val queued = ask(OvernightModule.ADD, steps)
+        assertTrue(queued.getBoolean("success"))
+        assertEquals(mind, plan.snapshot().providers[queued.getString("task_id")])
+        fun waiting() = ask(OvernightModule.STATUS, JSONObject()).getJSONArray("queued").getJSONObject(0)
+        assertFalse(waiting().getBoolean("reauthorization_required"))
+        mind = "backup:b.example/m#22222222"
+        assertTrue(waiting().getBoolean("reauthorization_required"))
+        budget = 0
+        assertFalse(ask(OvernightModule.ADD, steps).getBoolean("success"))
+    }
+
     private companion object { const val APPROVED_BUDGET = 1000L }
 }

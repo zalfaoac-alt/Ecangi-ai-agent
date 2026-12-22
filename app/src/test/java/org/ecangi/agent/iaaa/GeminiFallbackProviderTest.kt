@@ -8,7 +8,8 @@ import org.junit.Test
 import java.io.IOException
 
 class GeminiFallbackProviderTest {
-    private val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", "rules"))
+    private val msgs = JSONArray().put(JSONObject().put("role", "system").put("content",
+        IAAAPrompts.OPENING + "rules"))
         .put(JSONObject().put("role", "user").put("content", "مرحبا"))
     private fun failing(e: Throwable) = object : LLMProvider {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = throw e

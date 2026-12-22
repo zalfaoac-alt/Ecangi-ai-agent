@@ -116,7 +116,8 @@ internal class ComposioExecutionTool(
             val selected = if (pinned != null || singleAccountNeedsNoPicker) null
             else approval.confirmConnector(
                 review.toolkit, ComposioApprovalPreview.text(review, args, previewLanguage()) +
-                (snapshot?.let { "\n\nApproved file snapshot; upload to Composio before send:\n" +
+                (snapshot?.let { "\n\nApproved file snapshot; " + (if (review.session == DirectGmail.SESSION)
+                    "sent directly through Gmail:\n" else "upload to Composio before send:\n") +
                     it.preview().toString(2) } ?: "") +
                 (if (download?.operation == GmailAttachmentRequest.SAVE) "\n\nSave a new file to Downloads; never overwrite." else "") +
                 (if (strict) GmailDuplicateGuard.warning(duplicateKey, System.currentTimeMillis(),
@@ -170,10 +171,9 @@ internal class ComposioExecutionTool(
                         active()
                         zoned(slug, this)
                         phase.staging()
-                        put("attachment", client.stageReplyFile(checkNotNull(snapshot)))
+                        put("attachment", client.stageReplyFile(checkNotNull(snapshot), review))
                         active()
-                        if (client.review(slug, allowSessionChanges = false) != review)
-                            attachmentFail("ATTACHMENT_REVIEW_CHANGED")
+                        if (client.recheck(review) != review) attachmentFail("ATTACHMENT_REVIEW_CHANGED")
                     }
                     else -> zoned(slug, JSONObject(argsText))
                 }
@@ -208,7 +208,7 @@ internal class ComposioExecutionTool(
                         download?.operation == GmailAttachmentRequest.READ || review.tier == ComposioGate.Tier.READ_ONLY)
                 if (part != null) {
                     active()
-                    if (downloaded == null) downloaded = client.downloadAttachment(result?.data, part)
+                    if (downloaded == null) downloaded = client.downloadAttachment(result?.data, part, review)
                     receipt.put("attachment_operation", download?.operation)
                         .put("attachment_source", if (part.inline != null) "inline_message" else "provider_attachment")
                 } else if (snapshot != null) receipt.put("attachment_uploaded", true)

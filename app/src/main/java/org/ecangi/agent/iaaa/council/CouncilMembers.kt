@@ -50,7 +50,7 @@ internal class CouncilMember(val name: String, val ask: suspend (String) -> Repl
         }
 
         fun production(context: Context): List<CouncilMember> = listOf(
-            deepSeek(ModelProviderFactory.create(context)),
+            deepSeek(ModelProviderFactory.modelOverride?.invoke(context) ?: ModelProviderFactory.deepSeek(context)),
             gemini(GeminiVisionClient({ GroqKeyStore(context, "gemini").read() })))
 
         /** Pure: a failure as a short code, with no message that could carry a key or private text. */
