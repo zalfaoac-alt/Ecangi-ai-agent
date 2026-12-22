@@ -27,8 +27,7 @@ internal class ComposioExecutionTool(
     private val attachmentFiles: GmailAttachmentFiles? = null
 ) : NativeTool {
     constructor(keys: ComposioKey, context: Context) : this(keys::client, context.noBackupFilesDir,
-        { org.ecangi.agent.cleanv2.AppLanguage.current(context) },
-        org.ecangi.agent.iaaa.spend.SpendMeter.Store(context),
+        { org.ecangi.agent.cleanv2.AppLanguage.current(context) }, SpendMeter.Store(context),
         attachmentFiles = GmailAttachmentFiles.forApp(context))
     private fun auditBlocked(review: ComposioClient.Reviewed, sole: String?, slug: String): Boolean =
         notReadOnlyGmail(review) || sole == null || slug !in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG)
