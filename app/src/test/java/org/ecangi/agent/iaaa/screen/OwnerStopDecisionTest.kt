@@ -2,7 +2,8 @@ package org.ecangi.agent.iaaa.screen
 
 import java.io.File
 import java.nio.file.Files
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OwnerStopDecisionTest {

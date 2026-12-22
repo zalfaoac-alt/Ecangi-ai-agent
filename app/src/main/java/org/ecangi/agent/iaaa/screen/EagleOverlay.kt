@@ -88,7 +88,11 @@ class EagleOverlay(private val context: Context) {
         stopButton.text = if (stopped) "▶" else "■"
         stopButton.contentDescription = if (stopped) STOPPED_LABEL else STOP_LABEL
         (stopButton.background as? GradientDrawable)?.setColor(if (stopped) Color.rgb(117, 117, 117) else Color.rgb(198, 40, 40))
-        if (stopped) showNotice(if (ScreenPolicy.ownerStopDurable.value) STOPPED_LABEL else context.getString(org.ecangi.agent.R.string.drawer_stop_storage_failed))
+        if (stopped) {
+            val notice = if (ScreenPolicy.ownerStopDurable.value) STOPPED_LABEL
+                else context.getString(org.ecangi.agent.R.string.drawer_stop_storage_failed)
+            showNotice(notice)
+        }
     }
 
     private fun showNotice(text: String) {

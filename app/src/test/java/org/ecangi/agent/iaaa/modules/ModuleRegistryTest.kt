@@ -6,6 +6,9 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.nio.file.Files
 
+private const val LOCK_TEST_WAIT_SECONDS = 5L
+private const val STOP_CALLBACK_WAIT_SECONDS = 2L
+
 class ModuleRegistryTest {
     private class FakeModule(
         override val id: String = "test-module",
@@ -282,7 +285,7 @@ class ModuleRegistryTest {
         val registry = ModuleRegistry(java.io.File(dir, "states.json"),
             ModuleAuditLog(java.io.File(dir, "audit.jsonl")), cancelTag = {
                 entered.countDown()
-                check(release.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                check(release.await(LOCK_TEST_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS))
             })
         registry.register(FakeModule(id = "mcp")); registry.setEnabled("mcp", true)
         val before = registry.generationIfEnabled("mcp")
@@ -302,14 +305,15 @@ class ModuleRegistryTest {
         }.apply { isDaemon = true }
         try {
             disable.start()
-            assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(entered.await(LOCK_TEST_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS))
             stop.start()
-            assertTrue("Stop must not wait for the registry monitor", stopDone.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue("Stop must not wait for the registry monitor",
+                stopDone.await(STOP_CALLBACK_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS))
         } finally {
             release.countDown()
             org.ecangi.agent.iaaa.screen.ScreenPolicy.removeStopListener(listener)
         }
-        assertTrue(disableDone.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(disableDone.await(LOCK_TEST_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS))
         assertTrue(org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())
         org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = true)
         assertNotEquals(before, registry.generationIfEnabled("mcp"))
