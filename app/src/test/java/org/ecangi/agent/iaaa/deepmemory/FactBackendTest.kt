@@ -62,4 +62,19 @@ class FactBackendTest {
         assertEquals(null, store.backupJson())
         assertFalse(store.healthy())
     }
+
+    @Test fun legacyImportRunsOnlyOnceAndAnUnavailableBackendCannotReadOrWrite() {
+        val fact = FactStore.Fact("fixture","synthetic fact",FactStore.Kind.FACT,1L,1L)
+        val table = FixtureTable(FactRow.of(fact).body)
+        var imports = 0
+        val backend = RowFactBackend(table, { imports++; listOf(fact) })
+        assertEquals(1L,backend.count())
+        assertEquals(fact,backend.byId(fact.id))
+        assertEquals(1,imports)
+        assertEquals(1,table.writes)
+        val unavailable = UnavailableFactBackend("fixture fault")
+        assertFalse(unavailable.healthy())
+        assertTrue(runCatching { unavailable.count() }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(runCatching { unavailable.write(listOf(fact),emptyList()) }.exceptionOrNull() is SecureJson.Damaged)
+    }
 }

@@ -30,4 +30,12 @@ class ComposioRunTest {
         r.discovered((1..60).map { "S$it" })
         assertEquals(20, r.discovered().size)
     }
+
+    @Test fun reservationCanonicalizesArgumentsAndStopsAfterUnresolved() {
+        val run = ComposioRun(DenyAllAuthorizations())
+        assertTrue(run.reserve("tool", JSONObject().put("a",1).put("b",2)))
+        assertFalse(run.reserve("tool", JSONObject().put("b",2).put("a",1)))
+        run.markUnresolved()
+        assertFalse(run.reserve("other", JSONObject()))
+    }
 }

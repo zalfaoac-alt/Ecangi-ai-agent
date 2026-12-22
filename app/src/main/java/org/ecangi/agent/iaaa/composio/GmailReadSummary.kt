@@ -35,7 +35,7 @@ internal object GmailReadSummary {
     }
 
     private class Fields(val sender: String, val subject: String, val time: Instant?, val unread: Boolean?,
-        val id: String?)
+        val id: String?, val sent: Boolean?)
 
     private fun header(row: JSONObject, name: String): String? {
         val entries = row.optJSONObject("payload")?.optJSONArray("headers") ?: row.optJSONArray("headers") ?: return null
@@ -62,8 +62,11 @@ internal object GmailReadSummary {
         val unread = (row.opt("unread") as? Boolean) ?: labels?.let {
             (0 until it.length()).any { i -> it.opt(i) == "UNREAD" }
         }
+        val tags = labels?.let { (0 until it.length()).mapNotNull { i -> it.opt(i) as? String }.toSet() }.orEmpty()
+        // Only exclusive provider direction labels count; drafts and conflicting/absent evidence are unknown.
+        val sent = if ("DRAFT" in tags || ("SENT" in tags) == ("INBOX" in tags)) null else "SENT" in tags
         val id = ((row.opt("messageId") as? String) ?: (row.opt("message_id") as? String) ?: (row.opt("id") as? String))?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,64}")) }
-        return Fields(clean(name, 80), clean(GmailPrivacyMask.mask(subject), 180), time, unread, id)
+        return Fields(clean(name, 80), clean(GmailPrivacyMask.mask(subject), 180), time, unread, id, sent)
     }
 
     /** Drop raw bodies/tokens before the receipt size check, so a long email cannot hide its headers. */
@@ -75,7 +78,7 @@ internal object GmailReadSummary {
             val f = fields(row)
             entries.put(JSONObject().put("message_id", f.id).put("sender", f.sender).put("subject", f.subject)
                 .put("messageTimestamp", f.time?.toString()).put("unread", f.unread)
-                .put("thread_id", threadId(row)))
+                .put("thread_id", threadId(row)).apply { if (!promiseRead) put("sent", f.sent) })
         }
         return JSONObject().put("messages", entries).put("omitted", rows.length() - entries.length())
             .put("more", data.optString("nextPageToken").isNotBlank())
@@ -92,7 +95,7 @@ internal object GmailReadSummary {
     /**
      * One message: the model reads its text as untrusted data to summarise it; links are kept as text, never followed.
      */
-    fun compactMessage(data: JSONObject): JSONObject {
+    fun compactMessage(data: JSONObject, includeChronology: Boolean = false): JSONObject {
         val f = fields(data)
         val body = (data.opt("messageText") as? String) ?: (data.opt("message_text") as? String)
         val raw = body.orEmpty()
@@ -104,6 +107,7 @@ internal object GmailReadSummary {
         // Owner's phone, Dec 12 2026: given UTC, the reply stated both times; the model gets his local time only.
         return JSONObject().put("message_id", f.id).put("sender", f.sender).put("subject", f.subject)
             .put("localTime", f.time?.atZone(ZoneId.systemDefault())?.format(dateFormat)).put("unread", f.unread)
+            .put("sent", f.sent).apply { if (includeChronology) put("messageTimestamp", f.time?.toString()) }
             .put("to", people((data.opt("to") as? String) ?: header(data, "To")))
             .put("cc", people((data.opt("cc") as? String) ?: header(data, "Cc")))
             .put("thread_id", threadId(data)).put("reply_address", replyAddress(data)).put("body_unavailable",
@@ -141,8 +145,10 @@ internal object GmailReadSummary {
         var chars = 0
         val projections = (0 until rows.length()).asSequence().mapNotNull { rows.optJSONObject(it) }
             .map { raw ->
-                compactMessage(raw).apply {
-                    if (promiseRead) PromiseMailRead.project(this, raw) { header(raw, it) }
+                compactMessage(raw, includeChronology = !promiseRead).apply {
+                    if (promiseRead) {
+                        remove("sent"); PromiseMailRead.project(this, raw) { header(raw, it) }
+                    }
                 }
             }
         for (projected in projections) {

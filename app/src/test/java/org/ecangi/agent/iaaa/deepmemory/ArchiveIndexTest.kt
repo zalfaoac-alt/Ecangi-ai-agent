@@ -21,4 +21,16 @@ class ArchiveIndexTest {
         assertTrue(ArchiveQuery.match(many)!!.split(" OR ").size <= 16)
         assertEquals(ArchiveQuery.words("alpha alpha").size, 1)
     }
+
+    @Test fun normalizedMultilingualTermsAreDeduplicatedAndSafelyQuoted() {
+        assertEquals(listOf("école","ابحاث"),ArchiveQuery.words("ÉCOLE école أبحاث ابحاث"))
+        assertEquals("\"école\" OR \"ابحاث\"",ArchiveQuery.match("ÉCOLE école أبحاث ابحاث"))
+        assertNull(ArchiveQuery.match("!!!"))
+    }
+
+    @Test fun queryIsBoundedToSixteenDistinctLiteralTerms() {
+        val input = (0..29).joinToString(" ") { "fixture$it" }
+        val expected = (0..15).joinToString(" OR ") { "\"fixture$it\"" }
+        assertEquals(expected,ArchiveQuery.match(input))
+    }
 }
