@@ -62,7 +62,7 @@ class ExecutionOutcomeGuardMoreTest {
 
     @Test fun savedFilesAreListedOnceAndOnlyWithSafeNames() {
         fun saved(name: String, id: String) = rec("save_to_file", true,
-            """{"saved":true,"filename":${org.json.JSONObject.quote(name)},"bytes":5,"readBack":true}""", id = id)
+            """{"saved":true,"filename":${org.json.JSONObject.quote(name)},"bytes":5,"readBack":true}""").copy(id = id)
         val records = listOf(saved("a.pdf", "1"), saved("a.pdf", "2"), saved("b.pdf", "3"),
             saved("dir/c.pdf", "4"), saved("d[1].pdf", "5"), saved("x".repeat(256), "6"), saved("  ", "7"))
         assertEquals(listOf("a.pdf", "b.pdf"), ExecutionOutcomeGuard.savedFiles(records))
