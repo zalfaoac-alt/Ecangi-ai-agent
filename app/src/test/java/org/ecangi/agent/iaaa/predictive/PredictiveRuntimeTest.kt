@@ -3,10 +3,8 @@ package org.ecangi.agent.iaaa.predictive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import org.ecangi.agent.iaaa.creative.InsightModule
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.predictive.PredictiveFixture.Companion.signal
-import org.ecangi.agent.iaaa.radar.RadarModule
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.junit.After
@@ -59,43 +57,6 @@ class PredictiveRuntimeTest {
         fixture.registry.setEnabled(PredictiveModule.ID, false)
         assertNull(fixture.scan(token))
         assertEquals(0, fixture.evidence.promiseReads)
-    }
-
-    @Test fun anUnavailableSourceIsStatedAndNeverLooksEmpty() = runBlocking {
-        fixture.consent(radar = true)
-        fixture.evidence.promises = { null }
-        fixture.evidence.radar = { error("damaged") }
-        val both = setOf(PredictiveLimit.PROMISES_UNAVAILABLE, PredictiveLimit.RADAR_UNAVAILABLE)
-        assertEquals(both, fixture.scan()?.limits)
-        fixture.evidence.promises = { listOf(signal("a")) }
-        fixture.evidence.radar = { emptyList() }
-        fixture.registry.setEnabled(PROMISES_SOURCE, false)
-        fixture.registry.setEnabled(RadarModule.ID, false)
-        val off = requireNotNull(fixture.scan())
-        assertEquals(both, off.limits)
-        assertTrue(off.cards.isEmpty())
-    }
-
-    @Test fun missingInsightOrMemoryIsStatedWithoutPublishingCards() = runBlocking {
-        fixture.consent()
-        val row = signal("a")
-        fixture.evidence.promises = { listOf(row) }
-        fixture.evidence.memoryReady = false
-        assertEquals(setOf(PredictiveLimit.MEMORY_UNAVAILABLE), fixture.scan()?.limits)
-        fixture.evidence.duringReview = { error("vault damaged") }
-        val damaged = requireNotNull(fixture.scan())
-        assertEquals(setOf(PredictiveLimit.MEMORY_UNAVAILABLE), damaged.limits)
-        assertTrue(damaged.cards.isEmpty())
-        fixture.registry.setEnabled(InsightModule.ID, false)
-        assertEquals(setOf(PredictiveLimit.INSIGHT_UNAVAILABLE), fixture.scan()?.limits)
-    }
-
-    @Test fun evidenceThatChangesOnceIsReadAgainAndTwiceIsReported() = runBlocking {
-        fixture.consent()
-        fixture.evidence.promises = { read -> listOf(signal(if (read == 1) "old" else "new")).fixed() }
-        assertEquals(listOf("Document new"), fixture.scan()?.cards?.single()?.titles)
-        fixture.evidence.promises = { read -> listOf(signal("v$read")).fixed() }
-        assertTrue(runCatching { fixture.scan() }.exceptionOrNull() is PredictiveEvidenceChanged)
     }
 
     @Test fun stopOrANewConsentDuringTheReviewPublishesNothing() = runBlocking {

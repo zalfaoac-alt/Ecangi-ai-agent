@@ -26,12 +26,10 @@ import java.io.File
 import java.util.UUID
 class CleanChatActivity : ComponentActivity() {
     private val predictiveReview = PredictiveReviewRequest()
-    private val predictiveStateKey = "predictive_review_requested"
     private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == RESULT_OK) {
             AppLock.awaySince = System.currentTimeMillis() + AppLock.GRACE_MS
-            window.decorView.alpha = 1f
-            predictiveReview.lockChanged(locked = false)
+            window.decorView.alpha = 1f; predictiveReview.lockChanged(locked = false)
         } else { AppLock.awaySince = null; finish() }
     }
     override fun onStart() {  // Optional lock (Settings): the phone's fingerprint / PIN on opening or after a minute away.
@@ -45,11 +43,9 @@ class CleanChatActivity : ComponentActivity() {
             AppLock.intent(this)?.let { AppLock.awaySince = AppLock.PROMPTING; window.decorView.alpha = 0f; unlock.launch(it) }
     }
     override fun onStop() {
-        predictiveReview.lockChanged(locked = true)
-        super.onStop()
-        if (!isChangingConfigurations && AppLock.awaySince != AppLock.PROMPTING) {
+        predictiveReview.lockChanged(locked = true); super.onStop()
+        if (!isChangingConfigurations && AppLock.awaySince != AppLock.PROMPTING)
             AppLock.awaySince = System.currentTimeMillis()
-        }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,7 +53,7 @@ class CleanChatActivity : ComponentActivity() {
         org.ecangi.agent.iaaa.diag.Diagnostics.install(this); org.ecangi.agent.iaaa.diag.DiagnosticsWorker.schedule(this); org.ecangi.agent.iaaa.cognitive.Proactive.schedule(this)   // Phase 5A; morning note
         Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
         if (savedInstanceState == null) IncomingShare.accept(intent)
-        predictiveReview.launched(savedInstanceState?.getBoolean(predictiveStateKey), intent.action)
+        predictiveReview.launched(savedInstanceState?.getBoolean(PredictiveReviewRequest.STATE_KEY), intent.action)
         window.statusBarColor = android.graphics.Color.rgb(230, 244, 254)   // owner's sky-blue light theme
         window.navigationBarColor = android.graphics.Color.WHITE
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -75,7 +71,7 @@ class CleanChatActivity : ComponentActivity() {
         predictiveReview.arrived(intent.action)
     }
     override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState); outState.putBoolean(predictiveStateKey, predictiveReview.requested)
+        super.onSaveInstanceState(outState); outState.putBoolean(PredictiveReviewRequest.STATE_KEY, predictiveReview.requested)
     }
 }
 @Composable

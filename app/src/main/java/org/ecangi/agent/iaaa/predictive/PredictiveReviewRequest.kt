@@ -18,4 +18,6 @@ internal class PredictiveReviewRequest {
     fun close() { requested = false }
 
     private fun asksForReview(action: String?) = action == PredictiveNotification.REVIEW_ACTION
+
+    companion object { const val STATE_KEY = "predictive_review_requested" }
 }
