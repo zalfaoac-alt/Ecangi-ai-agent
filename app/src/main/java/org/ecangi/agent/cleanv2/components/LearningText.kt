@@ -2,9 +2,11 @@ package org.ecangi.agent.cleanv2.components
 
 import android.content.res.Configuration
 import org.ecangi.agent.iaaa.ActionTitles
+import org.ecangi.agent.iaaa.learning.LearningIds
 import org.ecangi.agent.iaaa.learning.Progress
 import org.ecangi.agent.iaaa.learning.Suggestion
 import org.ecangi.agent.iaaa.learning.SuggestionKind
+import org.ecangi.agent.iaaa.learning.Trend
 
 /** Every word of the learning screen, in the language of the app (Arabic, French, otherwise English). */
 internal class LearningText(private val lang: String) {
@@ -48,23 +50,39 @@ internal class LearningText(private val lang: String) {
 
     fun requests(n: Int) = say("طلبات تعلّم منها: $n", "Demandes observées : $n", "Requests learned from: $n")
 
-    /** The measured trend, or a plain statement that there is not enough yet. Never a guess. */
-    fun progress(p: Progress): String {
-        val now = p.now?.let(::percent)
-        val before = p.before?.let(::percent)
-        return when {
-            now == null -> say("لا بيانات كافية بعد لقياس التحسّن.", "Pas encore assez de données.",
-                "Not enough data yet to measure improvement.")
-            before == null -> say("نجاح الأدوات آخر 14 يوماً: $now من ${p.runsNow}.",
-                "Réussite des outils sur 14 jours : $now de ${p.runsNow}.",
-                "Tools that worked, last 14 days: $now of ${p.runsNow}.")
-            else -> say("نجاح الأدوات: $now آخر 14 يوماً، مقابل $before في الـ14 السابقة.",
-                "Réussite des outils : $now sur 14 jours, contre $before auparavant.",
-                "Tools that worked: $now in the last 14 days, against $before before.")
-        }
+    /** The measured trend, or a plain statement that there is no clear one. Never a guess. */
+    fun progress(p: Progress): String = when (p.trend) {
+        Trend.NOT_ENOUGH -> say("لا بيانات كافية بعد لقياس التحسّن.", "Pas encore assez de données.",
+            "Not enough data yet to measure improvement.")
+        Trend.NO_CLEAR_CHANGE -> say("لا تغيّر واضح في نجاح الأدوات خلال آخر أسبوعين.",
+            "Pas de changement net dans la réussite des outils sur deux semaines.",
+            "No clear change in how often tools work over the last two weeks.")
+        Trend.BETTER -> say("تحسّن نجاح الأدوات نحو ${points(p)} نقاط مئوية في آخر أسبوعين.",
+            "La réussite des outils a gagné environ ${points(p)} points en deux semaines.",
+            "Tools work more often: about ${points(p)} points up in two weeks.")
+        Trend.WORSE -> say("تراجع نجاح الأدوات نحو ${points(p)} نقاط مئوية في آخر أسبوعين.",
+            "La réussite des outils a perdu environ ${points(p)} points en deux semaines.",
+            "Tools work less often: about ${points(p)} points down in two weeks.")
     }
 
-    private fun percent(share: Double) = "${Math.round(share * HUNDRED)}%"
+    private fun points(p: Progress) = Math.round(kotlin.math.abs(p.change ?: 0.0) * HUNDRED)
+
+    /** A rule he approved here, in his language; any other lesson keeps its stored wording. */
+    fun rule(origin: String?, stored: String): String {
+        val name = subject(origin.orEmpty().substringAfter(':'))
+        return when (origin?.let(LearningIds::kind)) {
+            SuggestionKind.DECLINED -> say("لا يقترح «$name» من تلقاء نفسه؛ ينفّذه حين تطلبه أنت.",
+                "Ne propose pas « $name » de lui-même ; le fait quand vous le demandez.",
+                "Does not propose “$name” on its own; does it when you ask.")
+            SuggestionKind.WEAK_ROUTE -> say("يجرّب بديلاً عن «$name» أولاً، ويخبرك إن فشل.",
+                "Essaie d’abord une autre voie que « $name » et signale tout échec.",
+                "Tries another way before “$name”, and tells you if it fails.")
+            SuggestionKind.WORK_TIME -> say("يقترح فترة «$name» لما ليس مستعجلاً.",
+                "Propose le moment « $name » pour ce qui n’est pas urgent.",
+                "Suggests the $name for things that are not urgent.")
+            else -> stored
+        }
+    }
 
     fun suggestion(s: Suggestion): String {
         val name = subject(s.subject)
@@ -78,9 +96,9 @@ internal class LearningText(private val lang: String) {
                 "« $name » a échoué ${s.count} fois sur ${s.total}. Essayer d’abord une autre voie ?",
                 "“$name” failed ${s.count} of ${s.total} times. Try another way first?")
             SuggestionKind.WORK_TIME -> say(
-                "${s.count} من ${s.total} من طلباتك في فترة «$name». هل أعتمدها لغير المستعجل؟",
-                "${s.count} demandes sur ${s.total} : « $name ». Préférer ce moment pour le non urgent ?",
-                "${s.count} of ${s.total} requests came in the $name. Prefer it for non-urgent things?")
+                "في ${s.count} من ${s.total} يوماً عملتَ معي غالباً في «$name». هل أعتمدها لغير المستعجل؟",
+                "${s.count} jours sur ${s.total}, surtout : « $name ». Préférer ce moment pour le non urgent ?",
+                "On ${s.count} of ${s.total} days you mostly worked in the $name. Prefer it for non-urgent things?")
             SuggestionKind.RETIRE -> say(
                 "القاعدة عن «$name» لم تعد تطابق الواقع (${s.count} من ${s.total}). هل ألغيها؟",
                 "La règle sur « $name » ne correspond plus (${s.count} sur ${s.total}). La retirer ?",

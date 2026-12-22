@@ -11,7 +11,8 @@ import java.time.LocalDate
  */
 class LearningReview(private val store: ExperienceStore, private val memory: SovereignMemory,
                      private val today: () -> LocalDate = { LocalDate.now() }) {
-    data class Rule(val key: String, val text: String, val kind: Lessons.Kind)
+    /** [origin] is the approved suggestion a rule came from, so the screen can say it in his language. */
+    data class Rule(val key: String, val text: String, val kind: Lessons.Kind, val origin: String? = null)
     data class View(val suggestions: List<Suggestion>, val guesses: List<Rule>, val rules: List<Rule>,
                     val progress: Progress, val requests: Int, val refused: Int)
 
@@ -21,7 +22,10 @@ class LearningReview(private val store: ExperienceStore, private val memory: Sov
         val state = store.load()
         val entries = lessons().sortedByDescending { it.timestamp }
         val (guesses, rules) = entries.partition { Lessons.basis(it) == Lessons.Basis.INFERRED }
-        fun rows(of: List<SovereignMemory.Entry>) = of.map { Rule(it.key, Lessons.rule(it), Lessons.kind(it)) }
+        val approved = state.rulings.filterValues { it.ruling == Ruling.APPROVED }
+        val origins = approved.entries.associate { it.value.lesson to it.key }
+        fun rows(of: List<SovereignMemory.Entry>) =
+            of.map { Rule(it.key, Lessons.rule(it), Lessons.kind(it), origins[it.key]) }
         return View(LearningAnalyst.suggestions(state, today(), entries.mapTo(HashSet()) { it.key }),
             rows(guesses), rows(rules), LearningStats.progress(state, today()),
             state.days.values.sumOf { it.parts.values.sum() },

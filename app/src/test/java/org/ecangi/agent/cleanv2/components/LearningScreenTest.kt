@@ -10,7 +10,7 @@ class LearningScreenTest {
     private val source = File("src/main/java/org/ecangi/agent/cleanv2/components/LearningScreen.kt").readText()
 
     @Test fun everyChangeWaitsForARestoreInProgress() {
-        assertTrue(source.contains("check(!MemoryBackup.restorePending(context))"))
+        assertTrue(source.contains("MemoryBackup.stableLocalMemory(context, null) {"))
         assertTrue(source.substringBefore("private suspend fun change").contains("change(context, block)"))
     }
 

@@ -42,6 +42,12 @@ data class Tally(val worked: Int = 0, val failed: Int = 0, val declined: Int = 0
 }
 
 data class LearningDay(val parts: Map<DayPart, Int> = emptyMap(), val tools: Map<String, Tally> = emptyMap()) {
+    /** The part that held most of the day's requests; null for a tie or an empty day. One day is one vote. */
+    fun mainPart(): DayPart? {
+        val most = parts.values.maxOrNull() ?: return null
+        return parts.filterValues { it == most }.keys.singleOrNull()
+    }
+
     fun plus(part: DayPart, outcomes: Map<String, Outcome>) = LearningDay(
         parts + (part to (parts[part] ?: 0) + 1),
         tools + outcomes.map { (tool, o) -> tool to (tools[tool] ?: Tally()).with(o) })
@@ -64,6 +70,13 @@ object LearningIds {
     fun declinedId(tool: String) = "declined:$tool"
     fun workId(part: DayPart) = "time:${part.name.lowercase()}"
     fun retireId(id: String) = RETIRE_PREFIX + id
+    fun kind(id: String): SuggestionKind? = when (id.substringBefore(':')) {
+        "weak" -> SuggestionKind.WEAK_ROUTE
+        "declined" -> SuggestionKind.DECLINED
+        "time" -> SuggestionKind.WORK_TIME
+        "retire" -> SuggestionKind.RETIRE
+        else -> null
+    }
     /** The approved suggestion a retirement is about, or null when [id] is not a retirement. */
     fun retired(id: String): String? = id.takeIf { it.startsWith(RETIRE_PREFIX) }?.removePrefix(RETIRE_PREFIX)
 }

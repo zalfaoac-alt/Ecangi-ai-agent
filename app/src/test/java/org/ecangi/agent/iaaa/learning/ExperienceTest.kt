@@ -22,4 +22,19 @@ class ExperienceTest {
         assertEquals(2, day.tools.getValue("web_search").runs)
         assertEquals(1, day.tools.getValue("dial").asked)
     }
+
+    @Test fun aDayIsOneVoteAndATieIsNoVote() {
+        assertEquals(DayPart.NIGHT, LearningDay(mapOf(DayPart.NIGHT to 30, DayPart.MORNING to 1)).mainPart())
+        assertEquals(null, LearningDay(mapOf(DayPart.NIGHT to 2, DayPart.MORNING to 2)).mainPart())
+        assertEquals(null, LearningDay().mainPart())
+    }
+
+    @Test fun everyIdNamesItsKind() {
+        val ids = listOf(LearningIds.declinedId("x"), LearningIds.weakId("x"), LearningIds.workId(DayPart.NIGHT),
+            LearningIds.retireId(LearningIds.weakId("x")))
+        assertEquals(SuggestionKind.entries.toList(), ids.map(LearningIds::kind))
+        assertEquals(null, LearningIds.kind("grant:x"))
+        assertEquals("weak:x", LearningIds.retired(ids.last()))
+        assertEquals(null, LearningIds.retired("weak:x"))
+    }
 }

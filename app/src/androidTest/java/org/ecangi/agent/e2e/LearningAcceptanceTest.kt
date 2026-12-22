@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.cleanv2.TemporaryChat
 import org.ecangi.agent.cleanv2.components.learningScreen
 import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.MemoryProvider
@@ -20,6 +21,7 @@ import org.ecangi.agent.iaaa.learning.ExperienceObserver
 import org.ecangi.agent.iaaa.learning.ExperienceStore
 import org.ecangi.agent.iaaa.learning.LearningModule
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,6 +32,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDateTime
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** Advanced Learning on Android: real encrypted store, real memory, the real screen and his taps. */
 @RunWith(AndroidJUnit4::class)
@@ -56,22 +60,33 @@ class LearningAcceptanceTest : InstrumentationBase() {
 
     private fun declines() = ExperienceObserver.store(app).load().days.values.sumOf { it.tools["dial"]?.declined ?: 0 }
 
+    /** The same call ChatTurn makes at the end of a request he typed, plus what [extra] marks it as. */
+    private fun count(at: LocalDateTime = now, extra: CoroutineContext = EmptyCoroutineContext) =
+        runBlocking(PhoneIntents.Owner("اتصل بسامي") + extra) { ExperienceObserver.observed(app, refusal, at) }
+
+    @Test fun aScheduledTaskOrATemporaryChatIsNotHisHabit() {
+        count(extra = PhoneIntents.Unattended)
+        count(extra = TemporaryChat)
+        assertTrue(ExperienceObserver.store(app).load().days.isEmpty())
+    }
+
     @Test fun nothingIsCountedWhileSwitchedOffOrStopped() {
-        ExperienceObserver.observed(app, refusal, now)
+        count()
         assertEquals(1, declines())
         assertTrue("sealed with the phone's key", MemoryCrypto.isSealed(file.readBytes()))
         assertTrue(ModuleRegistry.forApp(app).setEnabled(LearningModule.ID, false))
-        ExperienceObserver.observed(app, refusal, now)
+        count()
         assertTrue(ModuleRegistry.forApp(app).setEnabled(LearningModule.ID, true))
         ScreenPolicy.stopAll(byOwner = true)
-        ExperienceObserver.observed(app, refusal, now)
+        count()
         ScreenPolicy.resume(byOwner = true)
         assertEquals(1, declines())
     }
 
     @Test fun hisTapTurnsARepeatedRefusalIntoARuleAndHisTapDropsIt() {
-        repeat(2) { ExperienceObserver.observed(app, refusal, now) }
-        repeat(2) { ExperienceObserver.observed(app, refusal, now.minusDays(1)) }
+        repeat(2) { count() }
+        repeat(2) { count(now.minusDays(1)) }
+        repeat(2) { count(now.minusDays(2)) }
         fun note() = runBlocking { Lessons.note(memory.recallAll()) }
         assertEquals("", note())
         compose.setContent { MaterialTheme { learningScreen {} } }

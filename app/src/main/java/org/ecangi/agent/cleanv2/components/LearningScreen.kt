@@ -93,11 +93,13 @@ internal fun learningScreen(onDismiss: () -> Unit) {
 /** One change on his order, then the list as it really is now. Nothing is touched while memory is being restored. */
 private suspend fun change(context: Context, block: suspend (LearningReview, ExperienceStore) -> Boolean):
     Pair<Boolean, LearningReview.View> {
-    check(!MemoryBackup.restorePending(context)) { "memory restore in progress" }
-    val store = ExperienceObserver.store(context)
-    val review = LearningReview(store, MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") })
-    val done = block(review, store)
-    return done to review.view()
+    val changed = MemoryBackup.stableLocalMemory(context, null) {
+        val store = ExperienceObserver.store(context)
+        val review = LearningReview(store, MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") })
+        val done = block(review, store)
+        done to review.view()
+    }
+    return checkNotNull(changed) { "memory restore in progress" }
 }
 
 private typealias Change = suspend (LearningReview, ExperienceStore) -> Boolean
@@ -131,7 +133,7 @@ private fun learningBody(view: LearningReview.View, text: LearningText, enabled:
     heading(text.rules)
     if (view.rules.isEmpty()) Text(text.noRules, style = MaterialTheme.typography.bodySmall)
     view.rules.forEach { r ->
-        Text(r.text)
+        Text(text.rule(r.origin, r.text))
         TextButton({ act { review, _ -> review.drop(r.key) } }, Modifier.testTag("drop-${r.key}"), enabled) {
             Text(text.drop)
         }

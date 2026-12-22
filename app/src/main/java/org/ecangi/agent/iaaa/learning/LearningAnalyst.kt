@@ -12,16 +12,16 @@ data class Suggestion(val id: String, val kind: SuggestionKind, val subject: Str
 
 /**
  * Pure and deterministic: no model call, no cost, nothing leaves the phone. A pattern is suggested only when even the
- * cautious end of its confidence interval supports it, over several separate days, so one bad evening teaches nothing.
+ * cautious end of a 99% interval supports it, over several separate days, so one bad evening teaches nothing. 99%, not
+ * 95%, because the question is asked again every day: LearningSimulationTest measures the false alarms over a year.
  */
 object LearningAnalyst {
     const val WINDOW_DAYS = 30L
-    const val MIN_RUNS = 8
-    const val MIN_DECLINED = 3
-    const val MIN_TURNS = 30
-    const val MIN_WORK_DAYS = 7
+    const val MIN_RUNS = 10
+    const val MIN_DECLINED = 5
+    const val MIN_WORK_DAYS = 10
     private const val MIN_TOOL_DAYS = 3
-    private const val MIN_DECLINED_DAYS = 2
+    private const val MIN_DECLINED_DAYS = 3
     private const val DECLINED_FLOOR = 0.4
     private const val WEAK_CEILING = 0.6
     private const val RECOVERED_FLOOR = 0.6
@@ -70,20 +70,21 @@ object LearningAnalyst {
         val part = topPart(state, today)
         val id = LearningIds.workId(part)
         val days = window(state, id, today) ?: return null
-        val total = days.sumOf { it.parts.values.sum() }
-        val own = days.sumOf { it.parts[part] ?: 0 }
+        // A day is one vote, however busy: thirty messages on one evening are not a habit.
+        val worked = days.filter { it.parts.isNotEmpty() }
+        val own = worked.count { it.mainPart() == part }
         // One work-time rule at a time: a second one waits until the first is no longer in force.
         val taken = state.rulings.any { (key, r) ->
             key.startsWith("time:") && r.ruling == Ruling.APPROVED && r.lesson in active }
-        val clear = !taken && total >= MIN_TURNS && days.count { part in it.parts } >= MIN_WORK_DAYS &&
-            LearningStats.interval(own, total).start >= WORK_FLOOR
-        return if (clear) Suggestion(id, SuggestionKind.WORK_TIME, part.name, own, total) else null
+        val clear = !taken && worked.size >= MIN_WORK_DAYS &&
+            LearningStats.interval(own, worked.size).start >= WORK_FLOOR
+        return if (clear) Suggestion(id, SuggestionKind.WORK_TIME, part.name, own, worked.size) else null
     }
 
     private fun topPart(state: ExperienceState, today: LocalDate): DayPart {
         val from = today.minusDays(WINDOW_DAYS - 1)
         val days = state.days.filterKeys { it in from..today }.values
-        return DayPart.entries.maxBy { p -> days.sumOf { it.parts[p] ?: 0 } }
+        return DayPart.entries.maxBy { p -> days.count { it.mainPart() == p } }
     }
 
     /**
@@ -107,9 +108,10 @@ object LearningAnalyst {
         return when (id.substringBefore(':')) {
             "weak" -> retire(id, subject, t.worked, t.runs)
             "time" -> {
-                val total = days.sumOf { it.parts.values.sum() }
-                val own = days.sumOf { day -> day.parts.filterKeys { it.name.equals(subject, true) }.values.sum() }
-                val moved = total >= MIN_TURNS && LearningStats.interval(own, total).endInclusive < WORK_FLOOR
+                val worked = days.filter { it.parts.isNotEmpty() }
+                val total = worked.size
+                val own = worked.count { it.mainPart()?.name.equals(subject, true) }
+                val moved = total >= MIN_WORK_DAYS && LearningStats.interval(own, total).endInclusive < WORK_FLOOR
                 if (!moved) null
                 else Suggestion(LearningIds.retireId(id), SuggestionKind.RETIRE, subject, total - own, total)
             }

@@ -52,4 +52,27 @@ class LearningRestoreRowsTest {
         val legacy = JSONObject(exported.toString()).apply { remove("learning") }
         assertEquals(ExperienceState(), requireNotNull(BackupExtras.parse(legacy)).learning)
     }
+
+    /** The real restore check: what is here is kept, what is missing is added, and a loss is reported. */
+    @Test fun theRestoreCheckProvesTheLearningSectionAndNoticesALoss() {
+        val source = BackupExtras.Stores.of(tmp.newFolder(), NoSettings)
+        for (d in 0L..1L) source.learning.record(day.minusDays(d), DayPart.NIGHT, mapOf("dial" to Outcome.WORKED))
+        val dir = tmp.newFolder()
+        val dest = BackupExtras.Stores.of(dir, NoSettings)
+        dest.learning.record(day, DayPart.MORNING, mapOf("dial" to Outcome.DECLINED))
+        val parsed = requireNotNull(BackupExtras.parse(JSONObject(BackupExtras.export(source).toString())))
+        val input = MemoryRestoreInput(
+            org.json.JSONArray(), JSONObject(), emptyList(), org.json.JSONArray(), null, parsed)
+        val facts = FactStore(java.io.File(dir, "facts.json"))
+        val actual = MemoryRestoreVerification.Actual(facts, JSONObject(), emptyList(), emptyList(), null, dest)
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual)
+        assertEquals(listOf("decisions (1)"), MemoryRestoreVerification.verify(input, actual, baseline).missing)
+        BackupExtras.restore(dest, parsed)
+        val result = MemoryRestoreVerification.verify(input, actual, baseline)
+        assertEquals(emptyList<String>(), result.missing)
+        assertEquals("one day added, one kept as it was", 1 to 1, result.restored to result.preserved)
+        assertEquals(Tally(declined = 1), dest.learning.load().days.getValue(day).tools["dial"])
+        dest.learning.clearCounts()
+        assertEquals(listOf("decisions (2)"), MemoryRestoreVerification.verify(input, actual, baseline).missing)
+    }
 }

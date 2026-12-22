@@ -41,6 +41,7 @@ class LearningReviewTest {
         val view = review().view()
         assertTrue(view.suggestions.isEmpty())
         assertEquals(Lessons.Kind.EXPERIENCE, view.rules.single().kind)
+        assertEquals("weak:read_web_page", view.rules.single().origin)
         assertFalse("a second tap on a stale card does nothing", review().approve("weak:read_web_page"))
         assertEquals(1, memory().recallAll().size)
     }
@@ -60,7 +61,7 @@ class LearningReviewTest {
     }
 
     @Test fun aRefusedSuggestionStaysAwayUntilHeAsksToSeeItAgain() = runBlocking {
-        days("dial", Outcome.DECLINED, 2, today.minusDays(1), 2)
+        days("dial", Outcome.DECLINED, 2, today.minusDays(2), 3)
         assertTrue(review().reject("declined:dial"))
         days("dial", Outcome.DECLINED, 5, today.minusDays(1), 2)
         assertTrue(review().view().suggestions.isEmpty())
@@ -71,7 +72,7 @@ class LearningReviewTest {
     }
 
     @Test fun aRuleHeDropsStaysDroppedEvenIfThePatternContinues() = runBlocking {
-        days("dial", Outcome.DECLINED, 2, today.minusDays(1), 2)
+        days("dial", Outcome.DECLINED, 2, today.minusDays(2), 3)
         assertTrue(review().approve("declined:dial"))
         assertTrue(review().drop(review().view().rules.single().key))
         days("dial", Outcome.DECLINED, 5, today.minusDays(1), 2)

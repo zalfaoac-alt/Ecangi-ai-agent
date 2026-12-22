@@ -30,25 +30,42 @@ class LearningAnalystTest {
     }
 
     @Test fun refusalsCountOnlyWhenRepeatedOnSeparateDaysAndDominant() {
-        assertTrue(ids(ExperienceState(days("dial", 0 to Tally(0, 0, 3)))).isEmpty())
-        assertTrue(ids(ExperienceState(days("dial", 0 to Tally(3, 0, 2), 1 to Tally(3, 0, 1)))).isEmpty())
-        val s = ExperienceState(days("dial", 0 to Tally(0, 0, 2), 1 to Tally(0, 0, 1)))
+        assertTrue(ids(ExperienceState(days("dial", 0 to Tally(0, 0, 9), 1 to Tally(0, 0, 9)))).isEmpty())
+        val mixed = days("dial", 0 to Tally(3, 0, 2), 1 to Tally(3, 0, 2), 2 to Tally(3, 0, 2))
+        assertTrue(ids(ExperienceState(mixed)).isEmpty())
+        val few = days("dial", 0 to Tally(0, 0, 2), 1 to Tally(0, 0, 1), 2 to Tally(0, 0, 1))
+        assertTrue(ids(ExperienceState(few)).isEmpty())
+        val s = ExperienceState(days("dial", 0 to Tally(0, 0, 2), 1 to Tally(0, 0, 2), 2 to Tally(0, 0, 1)))
         assertEquals(listOf("declined:dial"), ids(s))
     }
 
+    @Test fun theWindowIsThirtyDaysAndNineRunsAreTooFew() {
+        val edge = days("dial", 30 to Tally(0, 0, 2), 28 to Tally(0, 0, 3), 27 to Tally(0, 0, 3))
+        assertTrue(ids(ExperienceState(edge)).isEmpty())
+        val nine = days("x", 0 to Tally(0, 3), 1 to Tally(0, 3), 2 to Tally(0, 3))
+        assertTrue(ids(ExperienceState(nine)).isEmpty())
+        assertEquals(listOf("weak:x"), ids(ExperienceState(nine + days("x", 3 to Tally(0, 1)))))
+    }
+
+    @Test fun oneMessageInTheEveningDoesNotMakeItAnEveningDay() {
+        val day = LearningDay(mapOf(DayPart.EVENING to 1, DayPart.MORNING to 5))
+        val s = (0..14).associate { ago(it) to if (it < 7) day else LearningDay(mapOf(DayPart.EVENING to 2)) }
+        assertTrue(ids(ExperienceState(s)).isEmpty())
+    }
+
     @Test fun evidenceOlderThanTheWindowOrDatedInTheFutureIsIgnored() {
-        val old = days("dial", 30 to Tally(0, 0, 5), 31 to Tally(0, 0, 5))
-        val future = days("dial", -1 to Tally(0, 0, 5), -2 to Tally(0, 0, 5))
+        val old = days("dial", 30 to Tally(0, 0, 5), 31 to Tally(0, 0, 5), 32 to Tally(0, 0, 5))
+        val future = days("dial", -1 to Tally(0, 0, 5), -2 to Tally(0, 0, 5), -3 to Tally(0, 0, 5))
         assertTrue(ids(ExperienceState(old)).isEmpty())
         assertTrue(ids(ExperienceState(future)).isEmpty())
-        val edge = days("dial", 29 to Tally(0, 0, 2), 28 to Tally(0, 0, 2))
+        val edge = days("dial", 29 to Tally(0, 0, 2), 28 to Tally(0, 0, 2), 27 to Tally(0, 0, 2))
         assertEquals(listOf("declined:dial"), ids(ExperienceState(edge)))
     }
 
     @Test fun aDecidedSuggestionNeverComesBack() {
-        val d = days("dial", 0 to Tally(0, 0, 4), 1 to Tally(0, 0, 4))
+        val d = days("dial", 0 to Tally(0, 0, 4), 1 to Tally(0, 0, 4), 2 to Tally(0, 0, 4))
         for (r in listOf(Ruling.APPROVED, Ruling.REJECTED)) {
-            val decided = ExperienceState(d, mapOf("declined:dial" to OwnerRuling(r, ago(0), "k")))
+            val decided = ExperienceState(d, mapOf("declined:dial" to OwnerRuling(r, ago(9), "k")))
             assertTrue(ids(decided, setOf("k")).isEmpty())
         }
     }
@@ -56,11 +73,17 @@ class LearningAnalystTest {
     private fun evenings(from: Int, to: Int, part: DayPart, n: Int) =
         (from..to).associate { ago(it) to LearningDay(mapOf(part to n)) }
 
-    @Test fun workTimeNeedsManyRequestsOverManyDaysAndAClearMajority() {
-        assertTrue(ids(ExperienceState(evenings(0, 5, DayPart.EVENING, 10))).isEmpty())
-        assertEquals(listOf("time:evening"), ids(ExperienceState(evenings(0, 7, DayPart.EVENING, 5))))
-        val mixed = (0..9).associate { ago(it) to LearningDay(mapOf(DayPart.EVENING to 3, DayPart.MORNING to 3)) }
+    @Test fun workTimeNeedsManyDaysAndAClearMajorityOfDays() {
+        assertTrue(ids(ExperienceState(evenings(0, 8, DayPart.EVENING, 10))).isEmpty())
+        assertEquals(listOf("time:evening"), ids(ExperienceState(evenings(0, 9, DayPart.EVENING, 1))))
+        val mixed = evenings(0, 7, DayPart.EVENING, 3) + evenings(8, 15, DayPart.MORNING, 3)
         assertTrue(ids(ExperienceState(mixed)).isEmpty())
+    }
+
+    @Test fun oneVeryBusyEveningIsNotAHabit() {
+        val s = evenings(0, 0, DayPart.EVENING, 200) + evenings(1, 7, DayPart.MORNING, 1) +
+            evenings(8, 12, DayPart.EVENING, 1)
+        assertTrue(ids(ExperienceState(s)).isEmpty())
     }
 
     @Test fun onlyOneWorkTimeRuleIsInForceAndItIsDoubtedWhenHisHabitMoves() {
@@ -84,7 +107,7 @@ class LearningAnalystTest {
         val rulings = mapOf("weak:x" to OwnerRuling(Ruling.APPROVED, ago(5), "k"))
         val before = ExperienceState(days("x", 6 to Tally(20), 5 to Tally(20)), rulings)
         assertTrue(ids(before, setOf("k")).isEmpty())
-        val after = ExperienceState(days("x", 4 to Tally(4), 1 to Tally(4)), rulings)
+        val after = ExperienceState(days("x", 4 to Tally(6), 1 to Tally(6)), rulings)
         assertEquals(listOf("retire:weak:x"), ids(after, setOf("k")))
         // Cancelled by him already, or he chose to keep it: silence.
         assertTrue(ids(after, emptySet()).isEmpty())
