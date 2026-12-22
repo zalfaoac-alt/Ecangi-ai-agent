@@ -15,7 +15,8 @@ internal object RadarStateCodec {
         .putNullable("lastScanAt", state.lastScanAt?.toString()).putNullable("lastScanState", state.lastScanState?.name)
         .put("delivery", state.delivery.name).put("alertCount", state.alertCount)
         .put("unavailable", JSONObject(state.unavailable.mapValues { it.value.name }))
-        .put("sourcesWithMore", JSONArray(state.sourcesWithMore.toList())).toString()
+        .put("sourcesWithMore", JSONArray(state.sourcesWithMore.toList()))
+        .put("reservedNotices", JSONArray(state.reservedNotices.map(RecordCodec::noticeJson))).toString()
 
     fun decode(text: String): RadarState {
         val root = JSONObject(text)
@@ -31,7 +32,8 @@ internal object RadarStateCodec {
             root.optional("lastScanState")?.let { ScanState.valueOf(it) }, serial,
             AlertDelivery.valueOf(root.getString("delivery")), alertCount,
             failures.keys().asSequence().associateWith { SourceFailure.valueOf(failures.getString(it)) },
-            root.getJSONArray("sourcesWithMore").let { a -> (0 until a.length()).map(a::getString).toSet() })
+            root.getJSONArray("sourcesWithMore").let { a -> (0 until a.length()).map(a::getString).toSet() },
+            root.optJSONArray("reservedNotices")?.objects(RecordCodec::readNotice) ?: emptyList())
     }
 
     private fun configJson(c: RadarConfig) = JSONObject().put("country", c.country).put("appName", c.appName)
@@ -53,14 +55,14 @@ internal object RadarStateCodec {
                 j.getJSONArray("evidence").objects(::readEvidence).toSet(),
             j.optionalInstant("lastVerified"), OwnerDecision.valueOf(j.getString("decision")), j.getBoolean("notified"))
 
-        private fun noticeJson(n: OpportunityNotice) = JSONObject().put("publisher", n.publisher)
+        fun noticeJson(n: OpportunityNotice) = JSONObject().put("publisher", n.publisher)
             .putNullable("officialId", n.officialId).put("category", n.category.name).put("title", n.title)
             .putNullable("location", n.location).putNullable("publishedAt", n.publishedAt?.toString())
             .putNullable("deadline", n.deadline?.toString()).put("audience", n.audience.name)
             .putNullable("compensation", n.compensation).putNullable("applicationMethod", n.applicationMethod)
             .put("origin", n.origin.name).putNullable("organization", n.organization)
 
-        private fun readNotice(j: JSONObject) = OpportunityNotice(j.getString("publisher"), j.optional("officialId"),
+        fun readNotice(j: JSONObject) = OpportunityNotice(j.getString("publisher"), j.optional("officialId"),
             NoticeCategory.valueOf(j.getString("category")), j.getString("title"), j.optional("location"),
             j.optionalInstant("publishedAt"), j.optionalInstant("deadline"), Audience.valueOf(j.getString("audience")),
             j.optional("compensation"), j.optional("applicationMethod"), NoticeOrigin.valueOf(j.getString("origin")),
