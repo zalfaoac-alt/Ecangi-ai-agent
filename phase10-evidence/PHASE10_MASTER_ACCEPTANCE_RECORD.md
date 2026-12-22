@@ -39,3 +39,17 @@ Owner closure order: 2026-12-22 19:51 (Asia/Beirut). Phase 10 development and in
 No merge to main, no release, no APK publication without explicit owner authorization. No baseline weakening. No scope expansion.
 
 Google Drive upload to EAGLE MASTER: pending until Drive access is restored.
+
+## Integration correction — ACCEPTED, CLOSED (GPT verdict received 2026-12-22 20:47 Asia/Beirut)
+- Branch eagle-final-premerge, frozen candidate f9ed81bf45f2add452346681ae3f972ba987c949.
+- Owner policy applied: no set budget = no cap with metering; a set budget is enforced; unknown spend under a set budget refuses;
+  new night work runs under standing authorization (no repeated foreground plan approval); provider reauthorization still needs
+  explicit owner approval; Stop / module-off cancel queued and running tasks with no automatic resumption.
+- Commits: 33580eab, 07c5ed45 (principal correction), d65c18ac (tests), df309009 + e2332801 (floor by measured denominator only).
+- CI on f9ed81bf, all SUCCESS: Minimal Core 51136125231 (JUnit 2966 passed, 0 failed, 1 skipped; Kover LINE 18582/26942,
+  BRANCH 17350/29325; Detekt 6709; no regression); Quality Gate 51136125151; Emulator 51136125187 (API 34 and API 35:
+  164 passed, 0 failed, 1 skipped each). Phase 10: 66 overnight tests passed, including all 48 originally accepted.
+- Verification limitations stated by the auditor: GPT confirmed the official CI job conclusions and reviewed the principal
+  corrective commit 07c5ed45; it did not review every other commit line by line or recompute artifact hashes.
+- Residuals and PHONE-TEST requirements above remain open and are carried into the final application acceptance.
+- Phase 10 is closed. No merge to main, release or APK publication without explicit owner authorization.
