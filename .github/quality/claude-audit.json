@@ -1,8 +1,8 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "96661498c97ed8080ce305830d276a4a2cd19862",
-  "date": "2026-12-22",
-  "reviewer": "Claude (head engineer, author of the changes; Dynamic Tool Orchestration accepted for integration by GPT, as relayed by the owner 2026-12-22)",
+  "reviewed_head_sha": "f28e0051c3b03fb6e42690d9ffaf471e794f2a1f",
+  "date": "2026-12-23",
+  "reviewer": "Claude (head engineer, author of the changes). Independent engineering acceptance of e2b72cb6018cbf269c86b622e3f7054823f0f131 by Dot, and conditional integration verification of 4391958a62f657d180001de79413b3e15d3a5beb by GPT, both as relayed by the owner; integration authorized by the owner 2026-12-23",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
     "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Integration of a3f6bbfd with eagle-final-premerge f9ed81bf; floor by measured Kover denominator only (engineering-rationale-dynamic-tool-orchestration.md). CI authorization only, not final acceptance."
+  "notes": "Integration of Phase 14 Advanced Learning (4391958a) into eagle-final-premerge 6c4671bb. After e2b72cb6 the learning code is unchanged; added: merge with Dynamic Tool Orchestration, module descriptions as a table with the same text, two compound recovery tests. Floor by measurement only (engineering-rationale-advanced-learning.md). CI authorization, not an independent acceptance."
 }
