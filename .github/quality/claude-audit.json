@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "ec09973092ac590a3936ef554d731a753ba7e336",
+  "reviewed_head_sha": "07c5ed452c95361bafbbc319ab7b04e76a3be71b",
   "date": "2026-12-22",
   "reviewer": "Claude (head engineer, author of the changes; independent acceptance by GPT, merge authorized by the owner 2026-12-22)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Final closure 2026-12-22: code of 45c94f9d (GPT accepted) plus the owner-authorized one-time floor re-measure (rationale file engineering-rationale-integration-13-phases.md). Gates on the code: Quality Gate, JVM, emulator API 34/35, encrypted memory transfer green."
+  "notes": "Phase 10 owner-policy correction 2026-12-22: 33580ea (no set budget = no cap, metered) + 07c5ed45 (standing authorization queues new night work without repeated foreground approval; provider reauthorization still needs explicit approval). Reviewed by Claude; CI authorization only, not acceptance."
 }
