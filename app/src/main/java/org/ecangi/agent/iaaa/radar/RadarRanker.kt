@@ -42,6 +42,6 @@ internal object RadarRanker {
                 "; confirmed references: " + matching.joinToString(", ") { it.sourceId }))
     }
 
-    private fun tokens(value: String): Set<String> = Regex("[\\\\p{L}\\\\p{N}]+")
+    private fun tokens(value: String): Set<String> = Regex("[\\p{L}\\p{N}]+")
         .findAll(value.lowercase(java.util.Locale.ROOT)).map { it.value }.filter { it.length > 2 }.toSet()
 }
