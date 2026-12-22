@@ -13,15 +13,20 @@ import javax.mail.Folder
 import javax.mail.Message
 import javax.mail.MessagingException
 import javax.mail.Session
+import javax.mail.Store
 import javax.mail.URLName
 import javax.mail.search.SearchTerm
 
 /** One read-only visit to the mailbox, always closed again, and how messages are found in it. */
-internal class GmailFolders(private val session: Session, private val account: DirectGmailAccount) {
+internal class GmailFolders(private val store: () -> Store, private val connect: (Store) -> Unit) {
+    constructor(session: Session, account: DirectGmailAccount) : this(
+        { GmailSSLStore(session, URLName("gimaps", IMAP_HOST, IMAP_PORT, null, account.address, null)) },
+        { it.connect(IMAP_HOST, IMAP_PORT, account.address, account.password) })
+
     fun <T> open(work: (IMAPFolder) -> T): T {
-        val store = GmailSSLStore(session, URLName("gimaps", IMAP_HOST, IMAP_PORT, null, account.address, null))
+        val store = store()
         return try {
-            store.connect(IMAP_HOST, IMAP_PORT, account.address, account.password)
+            connect(store)
             // "All Mail" has a translated name, so it is found by its role; Inbox when he hid it from mail apps.
             val listed = store.defaultFolder.list("*").filterIsInstance<IMAPFolder>()
             val all = listed.firstOrNull { ALL in it.attributes }

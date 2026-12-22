@@ -19,9 +19,9 @@ import javax.mail.URLName
  * Gmail over its own mail servers, with the maintained JavaMail library and its Gmail extension. The mailbox is always
  * opened read-only, so reading a message in Eagle never marks it read. Both connections are encrypted and verified.
  */
-internal class GmailImapMailbox(private val account: DirectGmailAccount) : DirectMailbox {
+internal class GmailImapMailbox(private val account: DirectGmailAccount, visits: GmailFolders? = null) : DirectMailbox {
     private val session: Session = Session.getInstance(properties())
-    private val folders = GmailFolders(session, account)
+    private val folders = visits ?: GmailFolders(session, account)
 
     init { OutgoingMail.handlers() }
 
