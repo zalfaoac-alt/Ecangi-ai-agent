@@ -21,6 +21,10 @@ object ModelExam {
     private const val FIRST = 4817
     private const val SECOND = 2965
     private const val DECIMAL = 10
+    /** Characters written between thousands: comma, dot, apostrophe, the Arabic ones and the kinds of space. */
+    private const val GROUP = "[,.'\u066C\u060C\u00A0\u202F\u2009 ]"
+    private val GROUPED = Regex("[0-9]{1,3}(?:$GROUP[0-9]{3})+")
+    private val NUMBER = Regex("[-\u2212]?(?:[0-9]{1,3}(?:$GROUP[0-9]{3})+(?![0-9])|[0-9]+)(?:[.,\u066B][0-9]+)*")
     private const val REJECTED = "HTTP (401|403)"
     private const val REFUSED_REQUEST = "HTTP (400|404|422)"
     private val tools = JSONArray().put(JSONObject().put("type", "function").put("function", JSONObject()
@@ -59,8 +63,9 @@ object ModelExam {
     suspend fun sees(provider: LLMProvider, png: String, digits: String): Boolean = try {
         val content = parts("Which number is written in this picture? Reply with the digits only.",
             listOf("data:image/png;base64,$png"))
-        digits in provider.complete(JSONArray().put(JSONObject().put("role", "user").put("content", content)),
-            JSONArray(), "none").content.orEmpty().filter(Char::isDigit)
+        val reply = provider.complete(JSONArray().put(JSONObject().put("role", "user").put("content", content)),
+            JSONArray(), "none").content.orEmpty()
+        numbers(reply) == listOf(digits)
     } catch (_: IOException) { false } catch (_: JSONException) { false }
 
     /** Pure: one question with pictures, in the shared chat format. */
@@ -84,10 +89,19 @@ object ModelExam {
     private fun good(content: String?, receipt: String): Boolean {
         val bare = content.orEmpty().trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val answer = runCatching { JSONObject(bare).getString("answer") }.getOrDefault("")
-        // The sum is accepted in Western or Arabic digits, with or without a thousands separator.
-        val digits = answer.replace(receipt, "").map { Character.digit(it, DECIMAL) }
-            .filter { it >= 0 }.joinToString("")
+        // Whole numbers are compared, never a run of digits: 17782 is not 7782. The two given numbers may be repeated.
+        val written = numbers(answer.replace(receipt, " # "))
+        val sum = "${FIRST + SECOND}"
         val arabic = answer.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
-        return receipt in answer && "${FIRST + SECOND}" in digits && arabic
+        return receipt in answer && arabic && sum in written && written.all { it in setOf(sum, "$FIRST", "$SECOND") }
+    }
+
+    /** Pure: every number in [text], in Western or Arabic digits; only a true thousands separator is removed. */
+    internal fun numbers(text: String): List<String> {
+        val western = text.map { c -> Character.digit(c, DECIMAL).takeIf { it >= 0 }?.digitToChar() ?: c }
+            .joinToString("")
+        return NUMBER.findAll(western).map { found ->
+            if (GROUPED.matches(found.value)) found.value.filter { it.isDigit() } else found.value
+        }.toList()
     }
 }

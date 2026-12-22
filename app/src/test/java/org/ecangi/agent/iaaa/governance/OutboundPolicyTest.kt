@@ -1,6 +1,11 @@
 package org.ecangi.agent.iaaa.governance
 
+import org.ecangi.agent.cleanv2.ChatSuggestions
+import org.ecangi.agent.iaaa.IAAAPrompts
+import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
+import org.ecangi.agent.iaaa.deepmemory.FactExtractor
+import org.ecangi.agent.iaaa.research.DeepResearchPrompts
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -42,5 +47,33 @@ class OutboundPolicyTest {
         listOf("rules", "10:00", "and now?").forEach { assertTrue(it, out.contains(it)) }
         val research = JSONArray().put(m("system", OutboundPolicy.LESSONS_HEAD + " below")).put(m("user", "q"))
         assertFalse(OutboundPolicy.forFallback(research).toString().contains(OutboundPolicy.LESSONS_HEAD))
+    }
+
+    @Test fun onlyDeclaredTasksMayReachGemini() {
+        fun may(role: String, text: String) = OutboundPolicy.mayReachGemini(JSONArray().put(m(role, text)))
+        listOf(ChatPrompts.system("", "2026-12-23", "Asia/Beirut"), DeepResearchPrompts.SYSTEM,
+            IAAAPrompts.systemMessages().getJSONObject(0).getString("content"),
+            OutboundPolicy.LESSONS_HEAD + " below", OutboundPolicy.WHATSAPP_HEAD + "Summarize").forEach {
+            assertTrue(it, may("system", it))
+        }
+        assertTrue(may("user", DeepResearchPrompts.report("q", emptyList())))
+        val memory = FactExtractor.messages("I moved to Tyre", emptyList(), "2026-12-23")
+        assertFalse(OutboundPolicy.mayReachGemini(memory))
+        assertFalse(OutboundPolicy.mayReachGemini(ChatSuggestions.prompt("q", "Your salary is 900")))
+        assertFalse(may("system", "Any future task"))
+        assertFalse(may("user", "his notes"))
+        assertFalse(OutboundPolicy.mayReachGemini(JSONArray()))
+    }
+
+    @Test fun eaglesOwnAnswersStayHereAndHisMessagesStay() {
+        val chat = JSONArray().put(m("system", ChatPrompts.OPENING)).put(m("user", "first"))
+            .put(m("assistant", "You live in Jounieh")).put(m("user", "File: x\nand now?")).put(m("assistant", "draft"))
+            .put(m("user", "Fix: draft"))
+        val out = OutboundPolicy.forFallback(chat, "and now?").toString()
+        listOf("Jounieh", "draft").forEach { assertFalse(it, out.contains(it)) }
+        listOf("first", "File: x", "and now?").forEach { assertTrue(it, out.contains(it)) }
+        val lost = OutboundPolicy.forFallback(chat, "other words").toString()
+        assertTrue(lost.contains("other words"))
+        assertFalse(lost.contains("draft"))
     }
 }

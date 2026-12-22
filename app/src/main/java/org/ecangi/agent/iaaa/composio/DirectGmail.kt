@@ -9,8 +9,8 @@ import org.json.JSONObject
  */
 internal class DirectGmail(
     private val account: DirectGmailAccount, private val mailbox: DirectMailbox,
-    /** Runs the last step before a send so that the owner's Stop cannot fall inside it. */
-    private val unlessStopped: (() -> Boolean) -> Boolean = { it() }
+    /** Asked once per operation; what it returns runs the last step before a send, unless a Stop came in between. */
+    private val permit: () -> (() -> Boolean) -> Boolean = { { begin -> begin() } }
 ) {
     @Volatile private var staged: Pair<String, GmailAttachmentFiles.Snapshot>? = null
     @Volatile private var fetched: Pair<String, ByteArray>? = null
@@ -28,11 +28,16 @@ internal class DirectGmail(
         })
 
     fun execute(slug: String, args: JSONObject, active: () -> Unit): ComposioClient.Execution {
+        // Taken before the checks: a Stop before it has already interrupted this thread, a later one ends the permit.
+        val unlessStopped = permit()
+        if (Thread.interrupted()) throw InterruptedException()   // stopped before it began
         active()
-        return ComposioClient.Execution("completed", Detached.run { gate -> data(slug, args, gate) })
+        return ComposioClient.Execution("completed", Detached.run { gate ->
+            data(slug, args) { unlessStopped(gate::startSending) }
+        })
     }
 
-    private fun data(slug: String, args: JSONObject, gate: Detached.Gate): JSONObject =
+    private fun data(slug: String, args: JSONObject, startSending: () -> Boolean): JSONObject =
         when (slug) {
             GmailReadSummary.SLUG -> mailbox.list(args.optString("query").ifBlank { null },
                 args.optInt("max_results", DEFAULT_LIST), args.optString("page_token").ifBlank { null }).let {
@@ -47,7 +52,7 @@ internal class DirectGmail(
             GmailAttachmentRequest.SLUG -> fetch(args)
             GmailWriteIntent.SEND_SLUG, GmailWriteIntent.REPLY_SLUG -> send(slug, args) {
                 // Certain: nothing was sent.
-                if (!unlessStopped(gate::startSending))
+                if (!startSending())
                     throw ComposioFailure(ComposioError.PROVIDER, outcome = "failed")
             }
             else -> throw ComposioFailure(ComposioError.NOT_FOUND)

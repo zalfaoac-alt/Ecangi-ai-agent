@@ -16,6 +16,11 @@ import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
+import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.composio.GmailEnding
+import org.ecangi.agent.iaaa.composio.GmailIntentFinish
+import org.ecangi.agent.iaaa.composio.GmailReadSummary
+import org.ecangi.agent.iaaa.composio.GmailTools
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -43,9 +48,13 @@ class BackupRouteTest {
     private val call = ModelTurn(null, listOf(NativeToolCall("1", "t", "{}")))
     private fun dead(message: String = "DeepSeek HTTP 402") = Fake { throw IOException(message) }
     private var geminiCalls = 0
+    private val geminiSaw = mutableListOf<String>()
     private fun wrapper(primary: LLMProvider, route: BackupRoute?, online: Boolean = true) = GeminiFallbackProvider(
-        primary, { geminiCalls++; """{"candidates":[{"content":{"parts":[{"text":"gemini"}]}}]}""" }, { true },
-        route, { online })
+        primary, {
+            geminiCalls++
+            geminiSaw += it
+            """{"candidates":[{"content":{"parts":[{"text":"gemini"}]}}]}"""
+        }, { true }, route, { online })
 
     @Test fun withConsentTheBackupGetsMemoryToolResultsAndTools() = runBlocking {
         val backup = Fake { call }
@@ -59,6 +68,7 @@ class BackupRouteTest {
 
     private val rules = ChatPrompts.system("", "2026-12-22", "Asia/Beirut")
     private val asked = PhoneIntents.Owner("What is the capital of Peru?")
+    private fun said(role: String, text: String) = JSONObject().put("role", role).put("content", text)
     private fun system(text: String) = JSONObject().put("role", "system").put("content", text)
 
     @Test fun withoutConsentItSeesOnlyHisCurrentQuestionWhateverElseTheChatCarries() = runBlocking {
@@ -87,11 +97,32 @@ class BackupRouteTest {
         val backup = Fake { ModelTurn("summary") }
         val mail = JSONArray().put(system("Summarize this mail"))
             .put(JSONObject().put("role", "user").put("content", "mail"))
-        val turn = withContext(asked) {
-            wrapper(dead(), BackupRoute("One", false, backup)).complete(mail, tools, "auto")
-        }
+        val e = withContext(asked) { runCatching {
+            wrapper(dead(), BackupRoute("One", false, backup)).complete(mail, tools, "auto") }.exceptionOrNull() }
+        assertEquals("DeepSeek HTTP 402", e?.message)   // the real failure is reported
         assertTrue(backup.seen.isEmpty())
-        assertTrue(turn.content.orEmpty().startsWith(GeminiFallbackProvider.banner("en")))
+        assertEquals(0, geminiCalls)
+    }
+
+    /** The auditor's path: Eagle opened a mail, DeepSeek fails, the backup may not see it, then Gemini's turn. */
+    @Test fun anOpenedMailNeverReachesGeminiInAnyRole() = runBlocking {
+        val opened = ToolExecutionRecord("1", GmailTools.THREAD, true, """{"success":true,"toolkit":"gmail",""" +
+            """"slug":"${GmailReadSummary.THREAD_SLUG}",""" +
+            """"read_only":true,"result_type":"completed","data":{"messages":[""" +
+            """{"subject":"Private diagnosis","text":"Your salary is 900"}]}}""")
+        assertTrue(GmailReadSummary.openedReceipt(opened) != null)
+        val route = BackupRoute("One", false, Fake { ModelTurn("summary") })
+        val end = GmailEnding(listOf(opened), wrapper(dead(), route), asked.text, 1, false)
+        withContext(asked) { GmailIntentFinish.finishRead(opened, end) }
+        assertEquals(0, geminiCalls)
+        // The same mail inside a chat that is being corrected: only his own words arrive.
+        val chat = JSONArray().put(system(rules)).put(said("user", asked.text))
+            .put(said("tool", "Private diagnosis")).put(said("assistant", "Your salary is 900"))
+            .put(said("user", "Correct this sentence: Your salary is 900"))
+        withContext(asked) { wrapper(dead(), null).complete(chat, tools, "auto") }
+        val sent = geminiSaw.single()
+        assertFalse(sent.contains("diagnosis") || sent.contains("salary"))
+        assertTrue(sent.contains(asked.text))
     }
 
     @Test fun withoutConsentAToolRequestFromItIsNeverPassedOn() = runBlocking {
@@ -157,7 +188,8 @@ class BackupRouteTest {
     }
 
     @Test fun whenBothFailGeminiStillAnswersAndEagleSaysSo() = runBlocking {
-        val turn = wrapper(dead(), BackupRoute("One", true, dead("Backup HTTP 500"))).complete(talk, tools, "auto")
+        val turn = wrapper(dead(), BackupRoute("One", true, dead("Backup HTTP 500")))
+            .complete(JSONArray().put(system(rules)).put(said("user", "hello")), tools, "auto")
         assertTrue(turn.content.orEmpty().startsWith(GeminiFallbackProvider.banner("en")))
     }
 

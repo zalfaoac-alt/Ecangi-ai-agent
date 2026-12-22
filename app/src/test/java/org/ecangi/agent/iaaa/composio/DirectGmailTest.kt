@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.composio
 
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.iaaa.screen.StopPermit
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -9,6 +11,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 internal class FakeMailbox : DirectMailbox {
     val log = mutableListOf<String>()
@@ -100,7 +104,7 @@ class DirectGmailTest {
 
     @Test fun theOwnersStopIsCheckedInTheSameStepThatStartsTheSend() {
         var stopped = true
-        val guarded = DirectGmail(account, box) { start -> !stopped && start() }
+        val guarded = DirectGmail(account, box, { { start -> !stopped && start() } })
         val args = JSONObject("""{"recipient_email":"a@x.com","subject":"S","body":"B"}""")
         val e = assertThrows(ComposioFailure::class.java) { guarded.execute(GmailWriteIntent.SEND_SLUG, args) {} }
         assertEquals("failed", e.outcome)   // certain: nothing was sent
@@ -108,5 +112,42 @@ class DirectGmailTest {
         stopped = false
         guarded.execute(GmailWriteIntent.SEND_SLUG, args) {}
         assertEquals("S", box.sent?.subject)
+    }
+
+    /** The interruption is left out on purpose: Stop alone must end the old send, even when he resumes at once. */
+    @Test fun resumeNeverRevivesASendFromBeforeStop() {
+        ScreenPolicy.resume(byOwner = true)
+        val waiting = CountDownLatch(1)
+        val answered = CountDownLatch(1)
+        val slow = object : DirectMailbox by box {
+            override fun send(mail: DirectMailbox.Outgoing, beforeSend: () -> Unit) {
+                waiting.countDown()
+                answered.await(5, TimeUnit.SECONDS)
+                box.send(mail, beforeSend)
+            }
+        }
+        val args = JSONObject("""{"recipient_email":"a@x.com","subject":"S","body":"B"}""")
+        var failure: Throwable? = null
+        val old = Thread { failure = runCatching {
+            DirectGmail(account, slow, StopPermit::take).execute(GmailWriteIntent.SEND_SLUG, args) {}
+        }.exceptionOrNull() }.apply { start() }
+        try {
+            assertTrue(waiting.await(5, TimeUnit.SECONDS))   // the mail server has not answered yet
+            ScreenPolicy.stopAll(byOwner = true)
+            ScreenPolicy.resume(byOwner = true)
+            assertFalse(ScreenPolicy.stopped.get())
+            answered.countDown()
+            old.join(5_000)
+            assertEquals("failed", (failure as? ComposioFailure)?.outcome)
+            assertNull(box.sent)
+            DirectGmail(account, box, StopPermit::take).execute(GmailWriteIntent.SEND_SLUG, args) {}
+            assertEquals("S", box.sent?.subject)   // new work after Resume is allowed
+        } finally { ScreenPolicy.resume(byOwner = true) }
+    }
+
+    @Test fun aThreadThatWasAlreadyStoppedStartsNothing() {
+        Thread.currentThread().interrupt()
+        assertThrows(InterruptedException::class.java) { gmail.execute(GmailReadSummary.SLUG, JSONObject()) {} }
+        assertTrue(box.log.isEmpty())
     }
 }

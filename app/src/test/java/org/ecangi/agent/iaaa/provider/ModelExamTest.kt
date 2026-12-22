@@ -55,6 +55,7 @@ class ModelExamTest {
         }, "QQ==", "48213")
         assertEquals(true, sees("48 213"))
         assertEquals(false, sees("48214"))
+        listOf("148213", "482131", "48213 or 48214").forEach { assertEquals(it, false, sees(it)) }
         assertEquals(false, sees(IOException("Backup HTTP 400: no images")))
     }
 
@@ -62,5 +63,13 @@ class ModelExamTest {
         assertEquals(ModelExam.Result.WRONG_ANSWER, run(good, ModelTurn("{\"answer\":\"المجموع 7781 R1\"}")))
         assertEquals(ModelExam.Result.PASSED, run(good, ModelTurn("{\"answer\":\"المجموع ٧٬٧٨٢ R1\"}")))
         assertEquals(ModelExam.Result.PASSED, run(good, ModelTurn("{\"answer\":\"المجموع 7,782 والرمز R1\"}")))
+    }
+
+    @Test fun aWrongNumberThatContainsTheRightDigitsFails() {
+        fun answer(sum: String) = run(good, ModelTurn("{\"answer\":\"المجموع $sum والرمز R1\"}"))
+        listOf("17782", "77820", "١٧٧٨٢", "17,782", "7,782,000", "7782.5", "-7782", "7 7 8 2", "77 82",
+            "7782 أو 7783").forEach { assertEquals(it, ModelExam.Result.WRONG_ANSWER, answer(it)) }
+        listOf("7782", "٧٧٨٢", "7,782", "٧٬٧٨٢", "7.782", "7 782", "4817 + 2965 = 7782", "7782.")
+            .forEach { assertEquals(it, ModelExam.Result.PASSED, answer(it)) }
     }
 }

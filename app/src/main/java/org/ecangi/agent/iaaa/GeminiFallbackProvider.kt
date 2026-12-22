@@ -45,8 +45,9 @@ class GeminiFallbackProvider(
         }
 
         /** Pure: OpenAI-style messages → a Gemini request (system text, then user/model turns; tool results as text). */
-        fun request(all: JSONArray): String {
-            val messages = org.ecangi.agent.iaaa.governance.OutboundPolicy.forFallback(all)  // never wider than allowed
+        fun request(all: JSONArray, ownerWords: String? = null): String {
+            // Never wider than allowed.
+            val messages = org.ecangi.agent.iaaa.governance.OutboundPolicy.forFallback(all, ownerWords)
             val system = StringBuilder(NOTE)
             val contents = JSONArray()
             for (i in 0 until messages.length()) {
@@ -111,8 +112,10 @@ class GeminiFallbackProvider(
 
     /** Null when Gemini may not or could not answer; the original error is then reported unchanged. */
     private suspend fun geminiAnswer(messages: JSONArray, cause: Throwable?): ModelTurn? {
-        if (cause == null || !geminiReady()) return null
-        val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages))) }
+        val allowed = org.ecangi.agent.iaaa.governance.OutboundPolicy.mayReachGemini(messages)
+        if (cause == null || !allowed || !geminiReady()) return null
+        val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
+        val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages, owner))) }
             catch (c: CancellationException) { throw c } catch (_: Throwable) { "" }
         return if (text.isBlank()) null else geminiTurn(messages, text)
     }
