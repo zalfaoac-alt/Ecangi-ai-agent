@@ -2,58 +2,58 @@
   "coverage": {
     ":app": {
       "BRANCH": [
-        14404,
-        24461
+        17344,
+        29331
       ],
       "LINE": [
-        15122,
-        22054
+        18584,
+        26946
       ]
     }
   },
   "detekt": {
-    "detekt.ComplexCondition": 91,
-    "detekt.CyclomaticComplexMethod": 162,
+    "detekt.ComplexCondition": 92,
+    "detekt.CyclomaticComplexMethod": 171,
     "detekt.DestructuringDeclarationWithTooManyEntries": 3,
+    "detekt.EmptyDefaultConstructor": 1,
     "detekt.EmptyElseBlock": 14,
     "detekt.EmptyFunctionBlock": 16,
     "detekt.ExceptionRaisedInUnexpectedLocation": 1,
-    "detekt.ExplicitItLambdaParameter": 2,
+    "detekt.ExplicitItLambdaParameter": 3,
     "detekt.ForEachOnRange": 2,
-    "detekt.FunctionNaming": 55,
+    "detekt.FunctionNaming": 56,
     "detekt.FunctionOnlyReturningConstant": 2,
     "detekt.ImplicitDefaultLocale": 2,
     "detekt.InstanceOfCheckForException": 14,
     "detekt.LargeClass": 1,
-    "detekt.LongMethod": 31,
-    "detekt.LongParameterList": 60,
-    "detekt.LoopWithTooManyJumpStatements": 33,
-    "detekt.MagicNumber": 1179,
+    "detekt.LongMethod": 33,
+    "detekt.LongParameterList": 71,
+    "detekt.LoopWithTooManyJumpStatements": 35,
+    "detekt.MagicNumber": 1236,
     "detekt.MatchingDeclarationName": 9,
-    "detekt.MaxLineLength": 3871,
+    "detekt.MaxLineLength": 4176,
     "detekt.MayBeConst": 3,
-    "detekt.NestedBlockDepth": 34,
-    "detekt.RethrowCaughtException": 1,
-    "detekt.ReturnCount": 216,
+    "detekt.NestedBlockDepth": 33,
+    "detekt.ReturnCount": 229,
     "detekt.SpreadOperator": 11,
-    "detekt.SwallowedException": 18,
+    "detekt.SwallowedException": 16,
     "detekt.ThrowingExceptionFromFinally": 1,
     "detekt.ThrowingExceptionsWithoutMessageOrCause": 2,
-    "detekt.ThrowsCount": 24,
+    "detekt.ThrowsCount": 25,
     "detekt.TooGenericExceptionCaught": 57,
-    "detekt.TooManyFunctions": 40,
-    "detekt.UnusedParameter": 9,
+    "detekt.TooManyFunctions": 43,
+    "detekt.UnusedParameter": 11,
     "detekt.UnusedPrivateMember": 2,
     "detekt.UnusedPrivateProperty": 3,
-    "detekt.UseCheckOrError": 8,
+    "detekt.UseCheckOrError": 15,
     "detekt.UseRequire": 1,
     "detekt.VariableNaming": 6,
-    "detekt.WildcardImport": 314
+    "detekt.WildcardImport": 313
   },
   "evidence_sha256": {
-    "app/build/reports/detekt/detekt.xml": "bec900a0f5116a183388adad60e47338b64b82dc8d91c5912c72c7b4e7482488",
-    "app/build/reports/kover/reportDebug.xml": "0558524fd201d7e350d805a4c0a4ac6061e098bd2e96a11aa5c540811b8b3965"
+    "app/build/reports/detekt/detekt.xml": "cf39ed88dc793822eb8708cc7cc5115ce5835f83eed1c612c39af5d1a41722da",
+    "app/build/reports/kover/reportDebug.xml": "c41d62746ea48358f940874f30c647ec7f15c5cb6d2c1deb6696c4a68faeaf3d"
   },
-  "measured_sha": "442b064a57d620e449d393e3585c3b124e12f318",
+  "measured_sha": "d9203b8f4668553bbf99f7af75ee42cec936ab97",
   "source_sha": "fc9f8786558e992f42368983c20d414a69e7bd2c"
 }

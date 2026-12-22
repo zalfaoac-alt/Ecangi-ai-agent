@@ -25,54 +25,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 
-internal fun approvalTitle(tool: String): String = when (tool) {
-    "composio_execute" -> "Approve external action?"
-    "forget" -> "Approve deleting memory?"
-    "remember" -> "Approve saving to memory?"
-    "web_search" -> "الموافقة على إرسال عبارة البحث؟ / Approve sending this search query?"
-    "read_web_page" -> "Approve opening this page?"
-    org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "الموافقة على إرسال الصور إلى Gemini؟ / Approve sharing photos with Gemini?"
-    org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL -> "هل توافق على إرسال الصفحات الممسوحة؟ / Send scanned pages for OCR?"
-    "create_document" -> "الموافقة على إنشاء المستند؟"
-    "council_ask" -> "الموافقة على سؤال أكثر من نموذج؟ / Approve asking several models?"
-    "mcp_act" -> "الموافقة على استعمال أداة خارجية؟ / Approve this external tool call?"
-    "mcp_add_server" -> "الموافقة على إضافة خادم أدوات؟ / Approve adding this tool server?"
-    else -> "Approve saving a file?"
-}
-
-internal fun approvalExplanation(tool: String): String = when (tool) {
-    "composio_execute" -> "Review this action and the account that will be used."
-    "forget" -> "These memory entries will be deleted:"
-    "remember" -> "The agent wants to keep this in its long-term memory. It may come from a page or " +
-        "document it read, so check that it is really yours:"
-    "web_search" -> "اطّلع Eagle على بيانات خاصة في هذا الطلب. راجع العبارة التي ستُرسَل إلى خدمة البحث. / Eagle read private material in this request. Review the query that would leave your phone."
-    "read_web_page" -> "This address was not written by you and did not come from a search result. " +
-        "Opening it could send information to that site. Address:"
-    org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL -> "ستُرسل الصفحات الممسوحة من هذا الملف للتحليل. اسم الملف وعدد صفحاته: / Scanned pages of this file will be sent for OCR. File name and total pages:"
-    "create_document" -> "رح ينحفظ هذا المحتوى كمستند على تلفونك:"
-    "council_ask" -> "سيُرسَل هذا النص بالضبط إلى أكثر من شركة، وقد يكلّف. " +
-        "قد يحوي تفاصيل من محادثتك إن وضعها النموذج فيه، " +
-        "فاقرأه قبل الموافقة؛ ولا يُرسَل غيره. / Exactly this text goes to more than one company, and it may cost. " +
-        "It may contain details from your chat if the model put them there, so read it first; nothing else is sent. " +
-        "/ Ce texte exact est envoyé à plusieurs sociétés, avec un coût possible. Lisez-le avant d'approuver:"
-    "mcp_act" -> "سيُرسَل هذا الطلب إلى خادم خارجي، وقد يغيّر شيئًا هناك أو يكلّف. " +
-        "راجع الخادم والأداة والمدخلات. / " +
-        "This request goes to an outside server and may change something there or cost money. Check the server, tool and input:"
-    "mcp_add_server" -> "ستُضاف هذه الوجهة إلى قائمة الخوادم، ولن يعمل منها شيء دون موافقتك. / " +
-        "This address will be added to the server list; nothing from it runs without your approval:"
-    org.ecangi.agent.iaaa.photos.PhotoVisionApproval.TOOL -> "ستُرسَل الصور المذكورة والسؤال إلى Google للتحليل. اختر الرفض إذا لم توافق. / The listed photos and question will be sent to Google for analysis."
-    else -> "This text will be saved as a file:"
-}
-
-/** Pure: one language only (owner's test, Dec 11 2026): "عربي / English" shows the Arabic half on an Arabic screen. */
-internal fun oneLanguage(text: String, arabic: Boolean): String {
-    val parts = text.split(" / ", limit = 2)
-    if (parts.size < 2) return text
-    val (first, second) = parts[0] to parts[1]
-    val firstIsArabic = first.any { it in '\u0600'..'\u06FF' }
-    return if (arabic == firstIsArabic) first else second
-}
-
 /** Approve, Deny, or Deny and stop the whole request (the owner can stop at any moment). */
 @Composable
 fun ToolApprovalDialog(
