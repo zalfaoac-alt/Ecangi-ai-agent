@@ -202,6 +202,7 @@ fun ChatMessageItem(message: ChatMessage,
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
                 }
+                org.ecangi.agent.cleanv2.voice.readAloudButton(message.timestamp.toString(), message.content)
                 TextButton(onClick = copyEvidence) { Text("نسخ مع المصادر") }
                 IconButton(onClick = { shareText(context, visibleContent) }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.Share, "Share", Modifier.size(18.dp))

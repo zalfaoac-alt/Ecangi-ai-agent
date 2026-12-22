@@ -14,7 +14,7 @@ import android.widget.TextView
 
 internal class DockActions(
     val send: () -> Unit, val stop: () -> Unit, val close: () -> Unit,
-    val decide: (Boolean) -> Unit, val typing: () -> Unit
+    val decide: (Boolean) -> Unit, val typing: () -> Unit, val mic: () -> Unit
 )
 
 internal class DockViews(
@@ -61,6 +61,7 @@ internal fun buildDockViews(context: Context, lang: String, actions: DockActions
     val row = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(input)
+        addView(dockRound(context, "🎤", DockStyle.GRAY) { actions.mic() })
         addView(dockRound(context, "➤", DockStyle.BLUE) { actions.send() })
         addView(dockRound(context, "■", DockStyle.RED) { actions.stop() })
         addView(dockRound(context, "✕", DockStyle.GRAY) { actions.close() }.also {

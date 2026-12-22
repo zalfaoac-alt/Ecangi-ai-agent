@@ -8,6 +8,8 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +35,9 @@ fun ChatInputBar(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         attachment?.let { Box(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 6.dp)) { AttachmentThumb(it, 64, onRemoveAttachment) } }
+        val voiceNote by org.ecangi.agent.cleanv2.voice.VoiceControls.message.collectAsState()
+        if (voiceNote.isNotBlank()) Text(voiceNote, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             PressIconButton(
                 onClick = onAttach,
@@ -59,6 +64,9 @@ fun ChatInputBar(
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface
                 )
             )
+            if (!busy && attachment == null) {
+                org.ecangi.agent.cleanv2.voice.voiceMicButton(input, onInputChange, true)
+            }
             Spacer(Modifier.width(8.dp))
             if (busy) {
                 IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {
