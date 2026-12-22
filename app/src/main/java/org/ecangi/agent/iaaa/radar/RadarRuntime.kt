@@ -84,6 +84,7 @@ internal class RadarRuntime private constructor(private val context: Context) {
                 if (!active() || !canScan(state, expectedGeneration, recurring)) return@stoppable null
                 val now = Instant.now()
                 val radar = OpportunityRadar(OpportunitySourceRegistry(RadarSources.policies(config.approved)))
+                val profile = RadarProfile.read(context)
                 val scan = runInterruptible(Dispatchers.IO) {
                     radar.scan(RadarScanRequest(listOf(ReliefWebAdapter.ID), state.records, 1, now),
                         { active() && snapshot().generation == state.generation }) {
@@ -93,7 +94,13 @@ internal class RadarRuntime private constructor(private val context: Context) {
                 currentCoroutineContext().ensureActive()
                 synchronized(ScreenPolicy) {
                     if (!active()) return@synchronized null
-                    val saved = store.commit(state.generation, scan, now, config.notifications)
+                    val ranked = RadarRanker.rank(state.copy(records = scan.records, lastScanAt = now), profile, now)
+                    val relevant = scan.newAlerts.filter { alert -> ranked.any { item ->
+                        OpportunityDeduper.sameIdentity(item.record.notice, alert.notice) &&
+                            item.disposition != RankDisposition.EXCLUDED &&
+                            MatchCriterion.FUNCTION in item.match.explanations
+                    } }
+                    val saved = store.commit(state.generation, scan.copy(newAlerts = relevant), now, config.notifications)
                     if (saved?.delivery == AlertDelivery.RESERVED) {
                         store.finishDelivery(saved.generation, saved.scanSerial, RadarNotification.post(context))
                     }
