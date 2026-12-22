@@ -1,0 +1,173 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.ecangi.agent.cleanv2.ChatSession
+import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.ecangi.agent.iaaa.SovereignMemory
+import org.ecangi.agent.iaaa.projects.ProjectStore
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+/** Content verification against a sealed baseline: restored, preserved, intentionally excluded and missing records. */
+class MemoryRestoreVerificationBaselineMoreTest {
+    private lateinit var dir: File
+    private val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+
+    @Before fun setUp() { dir = Files.createTempDirectory("mrv-base").toFile(); DeviceKey.override = { key } }
+    @After fun tearDown() { DeviceKey.override = null; dir.deleteRecursively() }
+
+    private fun store() = FactStore(File(dir, "deepmemory/facts.json"))
+    private fun emptyNotes() = SovereignMemory.Snapshot(emptyList(), emptyList())
+
+    private fun fact(id: String, text: String, updated: Long) = JSONObject().put("id", id).put("text", text)
+        .put("kind", "FACT").put("created", 1).put("updated", updated)
+
+    private fun project(id: String, name: String, updated: Long, entries: JSONArray = JSONArray()) =
+        JSONObject().put("id", id).put("name", name).put("objective", "o").put("state", "s").put("stage", "DRAFT")
+            .put("status", "ACTIVE").put("entries", entries).put("history", JSONArray()).put("updated", updated)
+
+    private fun decoded(vararg rows: JSONObject) = rows.map { ProjectStore.decode(it) }
+
+    private fun input(
+        facts: JSONArray = JSONArray(),
+        summaries: JSONObject = JSONObject(),
+        sessions: List<ChatSession> = emptyList(),
+        projects: JSONArray = JSONArray(),
+        explicit: SovereignMemory.Snapshot? = null
+    ) = MemoryRestoreInput(facts, summaries, sessions, projects, explicit)
+
+    private fun actual(
+        facts: FactStore,
+        summaries: JSONObject = JSONObject(),
+        sessions: List<ChatSession> = emptyList(),
+        projects: List<ProjectStore.Project> = emptyList(),
+        notes: SovereignMemory.Snapshot? = emptyNotes()
+    ) = MemoryRestoreVerification.Actual(facts, summaries, sessions, projects, notes, null)
+
+    private fun verify(
+        i: MemoryRestoreInput,
+        a: MemoryRestoreVerification.Actual,
+        b: MemoryRestoreVerification.Baseline
+    ) = MemoryRestoreVerification.verify(i, a, b)
+
+    private fun summary(covered: Int, text: String) = JSONObject().put("covered", covered).put("text", text)
+
+    @Test fun factsAreRestoredPreservedOrExcludedAndAnIdenticalWordingCountsAsKept() {
+        val facts = store()
+        facts.mergeFrom(JSONArray().put(fact("L", "likes tea", 10)))
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(facts))
+        val rows = JSONArray().put(fact("N", "plays chess", 5)).put(fact("L", "likes tea", 3))
+            .put(fact("D", "likes tea", 4)).put(fact("S", "password: hunter22", 6))
+        facts.mergeFrom(rows)
+        val result = verify(input(facts = rows), actual(facts), baseline)
+        assertEquals(emptyList<String>(), result.missing)
+        assertEquals(1, result.restored)
+        assertEquals(2, result.preserved)
+        assertEquals(1, result.excluded)
+    }
+
+    @Test fun aFactThatNeverArrivedIsReportedMissing() {
+        val facts = store()
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(facts))
+        val rows = JSONArray().put(fact("N", "plays chess", 5))
+        val result = verify(input(facts = rows), actual(facts), baseline)
+        assertEquals(listOf("facts (1)"), result.missing)
+        assertEquals(0, result.restored)
+    }
+
+    @Test fun aKeptFactWhoseWordingChangedWithoutHistoryIsReportedMissing() {
+        val facts = store()
+        facts.mergeFrom(JSONArray().put(fact("L", "likes tea", 10)))
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(facts))
+        val rows = JSONArray().put(fact("L", "likes coffee", 3))
+        val result = verify(input(facts = rows), actual(facts), baseline)
+        assertEquals(listOf("facts (1)"), result.missing)
+        assertEquals(0, result.preserved)
+    }
+
+    @Test fun summariesAreRestoredPreservedMaskedOrMissing() {
+        val before = JSONObject().put("b", summary(9, "local b")).put("c", summary(3, "local c"))
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), summaries = before))
+        val leaky = "my password: hunter22 for the bank"
+        val wanted = JSONObject().put("n", summary(4, "plain new summary")).put("m", summary(6, leaky))
+            .put("b", summary(3, "backup b")).put("c", summary(8, "backup c"))
+        val after = JSONObject().put("b", summary(9, "local b")).put("c", summary(3, "local c"))
+            .put("n", summary(4, "plain new summary")).put("m", summary(6, BackupSecretValues.text(leaky)))
+        val result = verify(input(summaries = wanted), actual(store(), summaries = after), baseline)
+        assertEquals(listOf("summaries (1)"), result.missing)
+        assertEquals(1, result.restored)
+        assertEquals(1, result.preserved)
+        assertEquals(1, result.excluded)
+    }
+
+    @Test fun conversationsAreCheckedByTitleAndByEveryMessage() {
+        val m1 = ChatMessage("user", "hi", 1)
+        val m2 = ChatMessage("assistant", "yo", 2)
+        val lost = ChatMessage("user", "never arrived", 9)
+        val baseline = MemoryRestoreVerification.Baseline.capture(
+            actual(store(), sessions = listOf(ChatSession("S1", "Old", listOf(m1), 1))))
+        val after = listOf(ChatSession("S1", "Old", listOf(m1, m2), 2), ChatSession("S3", "Local", emptyList(), 3))
+        val wanted = listOf(ChatSession("S1", "Old", listOf(m1, m2, lost), 9),
+            ChatSession("S2", "Gone", emptyList(), 1), ChatSession("S3", "Other", emptyList(), 1))
+        val result = verify(input(sessions = wanted), actual(store(), sessions = after), baseline)
+        assertEquals(setOf("conversation messages (1)", "conversations (2)"), result.missing.toSet())
+        assertEquals(1, result.restored)
+        assertEquals(1, result.preserved)
+    }
+
+    @Test fun projectsAndTheirEntriesAreComparedByContent() {
+        val keep = project("P1", "Alpha", 5)
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), projects = decoded(keep)))
+        val entry = JSONObject().put("id", "e9").put("kind", "note").put("text", "z").put("at", 1)
+        val wanted = JSONArray().put(project("P1", "Alpha", 3)).put(project("P2", "Beta", 7))
+            .put(project("P3", "Gamma", 7)).put(project("P4", "Right", 7))
+            .put(project("P5", "Five", 7, JSONArray().put(entry)))
+        val after = decoded(keep, project("P2", "Beta", 7), project("P4", "Wrong", 7), project("P5", "Five", 7))
+        val result = verify(input(projects = wanted), actual(store(), projects = after), baseline)
+        assertEquals(setOf("projects (2)", "project entries (1)"), result.missing.toSet())
+        assertEquals(2, result.restored)
+        assertEquals(1, result.preserved)
+    }
+
+    @Test fun explicitNotesAreRestoredPreservedExcludedOrMissing() {
+        val city = SovereignMemory.Entry("n1", "city", "Beirut", 1)
+        val pet = SovereignMemory.Entry("n2", "pet", "cat", 2)
+        val kept = SovereignMemory.Entry("n6", "tool", "saw", 6)
+        val before = SovereignMemory.Snapshot(listOf(city), emptyList(), setOf("gone"))
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), notes = before))
+        val wanted = SovereignMemory.Snapshot(
+            listOf(city, pet, SovereignMemory.Entry("n3", "password", "hunter22", 3),
+                SovereignMemory.Entry("gone", "x", "y", 4), SovereignMemory.Entry("n5", "lost", "note", 5)),
+            listOf(kept), setOf("d1", "d2", "n1"))
+        val after = SovereignMemory.Snapshot(listOf(city, pet), listOf(kept), setOf("gone", "d1"))
+        val result = verify(input(explicit = wanted), actual(store(), notes = after), baseline)
+        assertEquals(listOf("explicit notes (2)"), result.missing)
+        assertEquals(2, result.restored)
+        assertEquals(2, result.preserved)
+        assertEquals(3, result.excluded)
+    }
+
+    @Test fun unreadableNotesAreReportedAsAnUnreadableSection() {
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), notes = null))
+        val wanted = SovereignMemory.Snapshot(listOf(SovereignMemory.Entry("n1", "city", "Beirut", 1)), emptyList())
+        val result = verify(input(explicit = wanted), actual(store(), notes = null), baseline)
+        assertEquals(listOf("explicit notes unreadable (1)"), result.missing)
+    }
+
+    @Test fun baselineAccessorsExposeCapturedDigestsOnly() {
+        val facts = store()
+        facts.mergeFrom(JSONArray().put(fact("L", "likes tea", 10)))
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(facts))
+        assertEquals(true, baseline.has("facts", "L"))
+        assertEquals(false, baseline.has("facts", "other"))
+        assertEquals(null, baseline.get("facts", "other"))
+        assertEquals(true, baseline.get("facts", "L")!!.endsWith(":10"))
+        assertEquals(0, baseline.map("absent-section").length())
+        assertEquals(false, baseline.encode().contains("likes tea"))
+    }
+}
