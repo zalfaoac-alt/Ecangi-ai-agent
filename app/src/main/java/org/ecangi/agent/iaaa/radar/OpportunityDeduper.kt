@@ -53,13 +53,23 @@ internal object OpportunityDeduper {
         val retainedId = selected.notice.officialId ?: old.notice.officialId ?: new.notice.officialId
         return selected.copy(
             notice = selected.notice.copy(officialId = retainedId),
-            evidence = (old.evidence + new.evidence)
-                .sortedByDescending { it.observedAt }
-                .distinctBy { listOf(it.sourceId, it.url, it.quote, it.verified) }
-                .toSet(),
+            evidence = mergeEvidence(old, new),
             decision = old.decision,
             notified = old.notified
         )
+    }
+
+    private fun mergeEvidence(old: OpportunityRecord, new: OpportunityRecord): Set<EvidenceReference> {
+        if (conflicting(old.notice, new.notice)) return old.evidence + new.evidence
+        val latest = old.evidence.maxOfOrNull { it.observedAt }
+        val retained = old.evidence.filterNot { prior ->
+            prior.observedAt == latest && new.evidence.any { next ->
+                next.sourceId == prior.sourceId && next.url == prior.url &&
+                    next.quote == prior.quote && next.verified == prior.verified &&
+                    !next.observedAt.isBefore(prior.observedAt)
+            }
+        }
+        return (retained + new.evidence).toSet()
     }
 
     private fun conflicting(left: OpportunityNotice, right: OpportunityNotice): Boolean =
