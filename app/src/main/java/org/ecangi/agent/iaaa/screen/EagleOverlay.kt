@@ -43,7 +43,12 @@ class EagleOverlay(private val context: Context) {
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
             alpha = 0.85f
-            setOnClickListener { if (ScreenPolicy.stopped.get()) showNotice(STOPPED_LABEL) }
+            setOnClickListener {
+                if (ScreenPolicy.stopped.get()) {
+                    if (!ScreenPolicy.ownerStopDurable.value) ScreenPolicy.stopAll(byOwner = true)
+                    onStopChanged(true)
+                }
+            }
         }
         val layout = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(stopButton) }
         val params = overlayParams(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
@@ -83,7 +88,7 @@ class EagleOverlay(private val context: Context) {
         stopButton.text = if (stopped) "▶" else "■"
         stopButton.contentDescription = if (stopped) STOPPED_LABEL else STOP_LABEL
         (stopButton.background as? GradientDrawable)?.setColor(if (stopped) Color.rgb(117, 117, 117) else Color.rgb(198, 40, 40))
-        if (stopped) showNotice(STOPPED_LABEL)
+        if (stopped) showNotice(if (ScreenPolicy.ownerStopDurable.value) STOPPED_LABEL else context.getString(org.ecangi.agent.R.string.drawer_stop_storage_failed))
     }
 
     private fun showNotice(text: String) {

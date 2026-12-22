@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -143,6 +144,15 @@ private fun ServiceControls() {
 @Composable
 internal fun ServiceStoppedBar() {
     if (!rememberServiceStopped()) return
+    val stopSaved by ScreenPolicy.ownerStopDurable.collectAsState()
+    if (!stopSaved) {
+        Text(stringResource(R.string.drawer_stop_storage_failed),
+            modifier = Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error)
+        Button(onClick = { ScreenPolicy.stopAll(byOwner = true) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Text(stringResource(R.string.drawer_stop_retry))
+        }
+    }
     Button(onClick = { ScreenPolicy.resume(byOwner = true) },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("eagle-enable-service")) {
         Icon(Icons.Default.PlayArrow, contentDescription = null)

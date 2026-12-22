@@ -29,7 +29,7 @@ class ModuleRegistry(
     @Volatile private var stateLost = lostMark.exists()
     private val saved = readState().also { if (lostMark.exists()) it.clear() }   // an unsaved decision: all off
     /** Counts every disable, stop and enable of a module: an approval card or a running operation belongs to one. */
-    private val generations = HashMap<String, Long>()
+    private val generations = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** True while the last attempt to write the module state to disk failed (the in-memory state is still enforced). */
     @Volatile var durable: Boolean = true
         private set
@@ -58,7 +58,7 @@ class ModuleRegistry(
     }
 
     /** Ends every operation begun so far for [id], even if it is switched back on a moment later. */
-    @Synchronized fun invalidate(id: String) = bump(id)
+    fun invalidate(id: String) = bump(id)
 
     /** The owner's Stop ends MCP work for good: old operations cannot resume after a quick resume. */
     fun followOwnerStop(): (Boolean) -> Unit = { stop: Boolean ->
@@ -68,7 +68,8 @@ class ModuleRegistry(
         }
     }.also { org.ecangi.agent.iaaa.screen.ScreenPolicy.addStopListener(it) }
 
-    private fun bump(id: String) { generations[id] = (generations[id] ?: 0L) + 1 }
+    // Stop callbacks run while ScreenPolicy locks its transition. They must never acquire the registry monitor.
+    private fun bump(id: String) { generations.merge(id, 1L, Long::plus) }
 
     /** The generation of [id] while it is enabled, or null while it is off: the fence used at network dispatch. */
     @Synchronized fun generationIfEnabled(id: String): Long? = if (isEnabled(id)) generations[id] ?: 0L else null

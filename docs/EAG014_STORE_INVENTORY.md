@@ -28,7 +28,7 @@ Base: reviewed head 087b11a2 (unchanged). Source: grep of app/src/main for persi
 | Task execution | execution/tasks.json, execution/goals.json | Restoring it could replay consequential steps (EAG-020) |
 | Background tasks | background_tasks.json | Same replay risk |
 | Schedules | schedules.json | Restoring could re-fire alarms or sends |
-| Stop state | eagle_stop prefs | Must never be restored as "stop" or "running" |
+| Stop state | eagle_stop prefs and eagle_stop_guard.created (no-backup storage) | Must never be restored as "stop" or "running" |
 
 ## D. Never backed up: secrets and temporary data (EAG-015, EAG-016)
 | Item | Reason |

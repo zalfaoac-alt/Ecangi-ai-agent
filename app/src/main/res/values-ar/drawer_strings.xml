@@ -15,4 +15,6 @@
     <string name="chat_input_hint">اكتب لإيجل…</string>
     <string name="chat_thinking">يفكّر…</string>
     <string name="chat_disclaimer">قد يخطئ إيجل. تحقّق من المعلومات المهمة.</string>
+    <string name="drawer_stop_storage_failed">الخدمة متوقفة الآن، لكن تعذّر حفظ قرار الإيقاف. لا تعد تشغيل إيغل قبل إمكان حفظ الإيقاف.</string>
+    <string name="drawer_stop_retry">إعادة محاولة حفظ الإيقاف</string>
 </resources>

@@ -272,4 +272,46 @@ class ModuleRegistryTest {
         val after = registry.generationIfEnabled("mcp")
         assertNotEquals("an operation begun before the Stop can never continue", before, after)
     }
+
+    @Test fun ownerStopDoesNotWaitForRegistryDuringScreenDisable() {
+        val dir = Files.createTempDirectory("stop-lock-order").toFile()
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val stopDone = java.util.concurrent.CountDownLatch(1)
+        val disableDone = java.util.concurrent.CountDownLatch(1)
+        val registry = ModuleRegistry(java.io.File(dir, "states.json"),
+            ModuleAuditLog(java.io.File(dir, "audit.jsonl")), cancelTag = {
+                entered.countDown()
+                check(release.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            })
+        registry.register(FakeModule(id = "mcp")); registry.setEnabled("mcp", true)
+        val before = registry.generationIfEnabled("mcp")
+        val screen = object : AgentModule by FakeModule(id = "screen") {
+            override fun stop() {
+                org.ecangi.agent.iaaa.screen.ScreenPolicy.stopAll()
+                org.ecangi.agent.iaaa.screen.ScreenPolicy.resume()
+            }
+        }
+        registry.register(screen); registry.setEnabled(screen.id, true)
+        val listener = registry.followOwnerStop()
+        val disable = Thread { registry.setEnabled(screen.id, false); disableDone.countDown() }.apply {
+            isDaemon = true
+        }
+        val stop = Thread {
+            org.ecangi.agent.iaaa.screen.ScreenPolicy.stopAll(byOwner = true); stopDone.countDown()
+        }.apply { isDaemon = true }
+        try {
+            disable.start()
+            assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            stop.start()
+            assertTrue("Stop must not wait for the registry monitor", stopDone.await(2, java.util.concurrent.TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+            org.ecangi.agent.iaaa.screen.ScreenPolicy.removeStopListener(listener)
+        }
+        assertTrue(disableDone.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())
+        org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = true)
+        assertNotEquals(before, registry.generationIfEnabled("mcp"))
+    }
 }
