@@ -107,6 +107,8 @@ class InsightVerifyTest {
         val searched = CopyOnWriteArrayList<String>()
         val spy = object : WebResearch {
             override suspend fun search(query: String): List<SearchHit>? { searched.add(query); return web.search(query) }
+            // Even with exact owner consent, literal stored facts must never reach the dispatch port.
+            override suspend fun searchPrivate(query: String): List<SearchHit>? = search(query)
             override suspend fun read(url: String) = web.read(url)
         }
         val leaky = object : CandidateProvider {

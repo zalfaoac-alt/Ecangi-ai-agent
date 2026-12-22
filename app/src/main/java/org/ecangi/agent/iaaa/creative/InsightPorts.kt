@@ -10,6 +10,8 @@ fun interface StopSignal { fun stopped(): Boolean }
 /** One independent idea generator (one company's model). Providers never see each other's answers. */
 interface CandidateProvider {
     val id: String
+    /** Public-only providers are given a brief that cannot contain the private goal, facts or derived text. */
+    val usesPublicBrief: Boolean get() = false
     /** False when its key or quota is gone: the engine skips it and says so, it never retries to get around a limit. */
     fun available(): Boolean = true
     suspend fun propose(prompt: GenerationPrompt): List<RawCandidate>
@@ -32,6 +34,8 @@ interface InsightReasoner {
 /** Public web, through the app's existing search and page-reading tools. A null result means that call failed. */
 interface WebResearch {
     suspend fun search(query: String): List<SearchHit>?
+    /** Private-derived queries must pass an exact-payload owner approval; a new adapter fails closed by default. */
+    suspend fun searchPrivate(query: String): List<SearchHit>? = null
     suspend fun read(url: String): PageText?
 }
 
@@ -174,9 +178,17 @@ internal object Text {
         val q = norm(quote)
         return q.length >= 12 && norm(body).contains(q)
     }
-    /** True when [query] repeats a stored owner fact (the whole line or its value) word for word: stored facts never leave in a search. */
+    /** Whole normalized phrase, including short values, not a substring of an unrelated word. */
+    fun mentions(text: String, phrase: String): Boolean {
+        val needle = norm(phrase)
+        return needle.isNotEmpty() && " ${norm(text)} ".contains(" $needle ")
+    }
+    /** Literal private facts are never searched. Provenance/consent, not this comparison, protects paraphrases. */
     fun leaksOwnerFact(query: String, facts: List<ContextFact>): Boolean {
         val q = norm(query)
-        return facts.any { f -> listOf(f.text, f.text.substringAfter(": ", "")).map(::norm).any { it.length >= 12 && q.contains(it) } }
+        return facts.any { f -> listOf(f.text, f.text.substringAfter(": ", "")).any { value ->
+            val v = norm(value)
+            mentions(query, value) || (v.length >= 12 && q.contains(v))
+        } }
     }
 }

@@ -51,6 +51,8 @@ class InsightEngineTest {
         val searches = CopyOnWriteArrayList<String>()
         val reads = CopyOnWriteArrayList<String>()
         override suspend fun search(query: String): List<SearchHit>? { searches.add(query); return hits(query) }
+        // This fixture's owner approves the exact private query; the no-consent path is tested separately.
+        override suspend fun searchPrivate(query: String): List<SearchHit>? = search(query)
         override suspend fun read(url: String): PageText? { reads.add(url); return pages(url) }
         companion object { fun slug(q: String) = q.lowercase().filter { it.isLetterOrDigit() }.take(12).ifEmpty { "x" } }
     }

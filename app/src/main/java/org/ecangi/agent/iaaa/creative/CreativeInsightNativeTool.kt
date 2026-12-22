@@ -3,6 +3,8 @@ package org.ecangi.agent.iaaa.creative
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+import kotlin.coroutines.coroutineContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,9 +37,10 @@ class CreativeInsightNativeTool(
         val depth = when (arguments.optString("depth").lowercase()) { "quick" -> Depth.QUICK; "deep" -> Depth.DEEP; else -> Depth.AUTO }
         val said = arguments.optString("context").trim().take(1500)
         return try {
-            val base = ownerContext(goal)
+            val ownerGoal = coroutineContext[PhoneIntents.Owner]?.text?.trim()?.take(1500)?.takeIf { it.isNotBlank() }
+            val base = ownerContext(ownerGoal.orEmpty())
             val ctx = if (said.isEmpty()) base else OwnerContext(base.facts + ContextFact("owner:said", said))
-            val outcome = engine().run(InsightRequest(goal, language, ctx, depth))
+            val outcome = engine().run(InsightRequest(goal, language, ctx, depth, ownerGoal))
             json(outcome, language)
         } catch (e: CancellationException) {
             throw e

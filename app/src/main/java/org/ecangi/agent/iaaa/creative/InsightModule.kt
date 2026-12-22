@@ -33,9 +33,10 @@ class InsightModule internal constructor(
     override val risk = ModuleRisk.LOW
     override val androidPermissions = emptyList<String>()
 
-    /** The owner's own explicit notes, minus secrets and Eagle's own bookkeeping, each tied to its memory entry. */
-    private suspend fun ownerContext(@Suppress("UNUSED_PARAMETER") goal: String): OwnerContext = OwnerContext(
-        memory().recallAll()
+    /** Only explicitly referenced owner notes, never unrelated recent memory; selection is local, then secrets are excluded. */
+    private suspend fun ownerContext(goal: String): OwnerContext = OwnerContext(
+        (if (goal.isBlank()) emptyList() else memory().recallAll())
+            .filter { Text.mentions(goal, it.key) || Text.mentions(goal, it.value) }
             .filterNot { SovereignMemory.holdsSecret(it) || it.key.startsWith(Lessons.PREFIX) || it.key.startsWith(MemoryFeedbackStore.PREFIX) }
             .sortedByDescending { it.timestamp }.take(40)
             .map { ContextFact("mem:${it.id}", "${it.key}: ${it.value}".take(400)) })

@@ -19,8 +19,13 @@ internal suspend fun InsightEngine.Run.verify(m: Merged): Verified {
         val pages = LinkedHashMap<String, Retrieved>()
         val verdicts = ArrayList<Pair<Retrieved, EvidenceVerdict>>()
         for (q in queries) {
-            val hits = attempt(Guard.Kind.SEARCH, "search") { env.research.search(q) }
-            if (hits == null) continue
+            val hits = attempt(Guard.Kind.SEARCH, "search") {
+                if (c.privateResearch) env.research.searchPrivate(q) else env.research.search(q)
+            }
+            if (hits == null) {
+                if (c.privateResearch) limits.add("A private-context search was withheld or unavailable; exact owner approval is required.")
+                continue
+            }
             searchesOk += 1
             hits.take(env.config.hitsPerQuery).forEach { h -> registry.register(h.url, h.title, h.snippet, Basis.SNIPPET_ONLY, env.clock()) }
             for (h in hits.take(env.config.pagesPerQuery)) {

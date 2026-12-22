@@ -176,11 +176,10 @@ class InsightEngine(
                 g.assumptions.forEach { append("ASSUMPTION (unconfirmed): ").append(it).append('\n') }
                 conventional.forEach { append("CONVENTIONAL, DO NOT PROPOSE: ").append(it).append('\n') }
             }
-            // Only the owner's own words and the conventional list (derived from those words alone): derived success
-            // criteria may echo memory, so they stay out of anything that leaves for a second company.
+            // A model-created tool goal may contain private material. Use only the independently bound owner text.
             val publicBrief = buildString {
-                append("GOAL: ").append(g.goal).append('\n')
-                conventional.forEach { append("CONVENTIONAL, DO NOT PROPOSE: ").append(it).append('\n') }
+                request.publicGoal?.takeIf { it.isNotBlank() }?.let { append("GOAL: ").append(it).append('\n') }
+                if (request.publicGoal == g.goal) conventional.forEach { append("CONVENTIONAL, DO NOT PROPOSE: ").append(it).append('\n') }
             }
             return GenerationPrompt(system, brief, publicBrief, request.language, config.samples, config.tailBelow)
         }
@@ -188,15 +187,17 @@ class InsightEngine(
         suspend fun generate(g: GoalModel, conventional: List<String>, quick: Boolean): List<Candidate> {
             val prompt = promptFor(g, conventional)
             val usable = providers.filter { p ->
-                if (!p.available()) { providerRecords.add(ProviderRecord(p.id, "SKIPPED_UNAVAILABLE", 0, "key or quota not available")); false } else true
+                if (p.usesPublicBrief && prompt.publicBrief.isBlank()) {
+                    providerRecords.add(ProviderRecord(p.id, "SKIPPED_PRIVATE_GOAL", 0, "no owner-origin public goal")); false
+                } else if (!p.available()) { providerRecords.add(ProviderRecord(p.id, "SKIPPED_UNAVAILABLE", 0, "key or quota not available")); false } else true
             }.let { if (quick) it.take(1) else it }
             val replies = coroutineScope {
-                usable.map { p -> async { p to ask(p, prompt) } }.awaitAll()
+                usable.map { p -> async { p to ask(p, if (p.usesPublicBrief) prompt.copy(brief = prompt.publicBrief) else prompt) } }.awaitAll()
             }
             val out = ArrayList<Candidate>()
             var n = 0
             replies.forEach { (p, ideas) ->
-                ideas.forEach { raw -> n += 1; out.add(Candidate("c$n", p.id, raw)) }
+                ideas.forEach { raw -> n += 1; out.add(Candidate("c$n", p.id, raw, !p.usesPublicBrief && request.hasPrivateInput)) }
             }
             return out
         }

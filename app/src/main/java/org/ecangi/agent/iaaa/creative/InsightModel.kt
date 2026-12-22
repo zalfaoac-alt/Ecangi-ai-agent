@@ -23,8 +23,12 @@ data class InsightRequest(
     val goal: String,
     val language: String = "en",
     val context: OwnerContext = OwnerContext(),
-    val depth: Depth = Depth.AUTO
-)
+    val depth: Depth = Depth.AUTO,
+    /** Owner-origin text for public dispatch; null when no trusted foreground text is available. */
+    val publicGoal: String? = goal
+) {
+    internal val hasPrivateInput: Boolean get() = publicGoal != goal || context.facts.isNotEmpty()
+}
 
 data class Intent(val route: Route, val depth: Depth = Depth.AUTO)
 
@@ -60,12 +64,12 @@ data class RawCandidate(
     val probability: Double? = null
 )
 
-data class Candidate(val id: String, val providerId: String, val raw: RawCandidate)
+data class Candidate(val id: String, val providerId: String, val raw: RawCandidate, val privateResearch: Boolean = false)
 
 data class GenerationPrompt(
     val system: String,
     val brief: String,
-    /** The brief for providers that must receive less: goal, success criteria and conventional list only, never owner facts or memory. */
+    /** Owner-origin goal and, only when generated from that same goal, the public conventional map. */
     val publicBrief: String,
     val answerLanguage: String,
     val samples: Int,

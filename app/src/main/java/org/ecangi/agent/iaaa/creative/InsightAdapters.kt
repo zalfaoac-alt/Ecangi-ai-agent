@@ -3,6 +3,15 @@ package org.ecangi.agent.iaaa.creative
 import org.ecangi.agent.cleanv2.FilePickerHelper
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.composio.ComposioRun
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.coroutineContext
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
 import org.json.JSONArray
@@ -25,7 +34,7 @@ class LlmCandidateProvider(
 }
 
 /**
- * Gemini as a second, independent generator. It receives only the public brief (goal, success criteria, conventional list),
+ * Gemini as a second, independent generator. It receives only the owner-origin public brief,
  * never owner facts or memory, with secrets masked, exactly the limit OutboundPolicy sets for a second company.
  */
 class GeminiCandidateProvider(
@@ -33,8 +42,10 @@ class GeminiCandidateProvider(
     private val ready: () -> Boolean
 ) : CandidateProvider {
     override val id = "gemini"
+    override val usesPublicBrief = true
     override fun available() = ready()
     override suspend fun propose(prompt: GenerationPrompt): List<RawCandidate> {
+        if (prompt.publicBrief.isBlank()) return emptyList()
         val text = OutboundPolicy.clean(prompt.publicBrief)
         val body = JSONObject()
             .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
@@ -54,6 +65,32 @@ class ToolWebResearch(
 ) : WebResearch {
     override suspend fun search(query: String): List<SearchHit>? =
         InsightParsing.searchHits(search.execute(JSONObject().put("query", query)))
+
+    private val privateQueries = Mutex()
+    private var privateSearchDenied = false
+
+    /** The existing foreground approval UI must consent to the exact masked query. No private-derived query is silently sent. */
+    override suspend fun searchPrivate(query: String): List<SearchHit>? = privateQueries.withLock {
+        if (privateSearchDenied || !attended()) return@withLock null
+        val authorization = coroutineContext[ComposioRun]?.authorization ?: return@withLock null
+        val masked = OutboundPolicy.forSearch(query.trim())
+        if (masked.length !in 2..200) return@withLock null
+        val args = JSONObject().put("query", masked)
+        val exact = args.toString()
+        coroutineContext.ensureActive()
+        val accepted = authorization.approved(NativeToolCall(java.util.UUID.randomUUID().toString(), "web_search", exact), args)
+        coroutineContext.ensureActive()
+        if (!accepted || !attended() || args.toString() != exact) {
+            privateSearchDenied = true
+            return@withLock null
+        }
+        search(masked)
+    }
+
+    private suspend fun attended(): Boolean =
+        !SelfCheckBoundary.effectsBlocked(coroutineContext) &&
+            coroutineContext[PhoneIntents.UnattendedKey] == null &&
+            !coroutineContext[PhoneIntents.Owner]?.text.isNullOrBlank() && !ScreenPolicy.stopped.get()
 
     override suspend fun read(url: String): PageText? =
         InsightParsing.pageText(read.execute(JSONObject().put("url", url)), url, now())
