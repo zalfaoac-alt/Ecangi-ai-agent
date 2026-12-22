@@ -17,7 +17,11 @@ data class ChatSession(
     /** In the owner's chat trash: hidden from the list, never deleted, restorable. */
     val trashed: Boolean = false,
     /** Monotonic revision of the last committed owner decision, independent of message time. */
-    val trashRevision: Long = 0
+    val trashRevision: Long = 0,
+    /** Kept at the top of the list. */
+    val pinned: Boolean = false,
+    /** Out of the main list but not in the trash; still searchable and restorable. */
+    val archived: Boolean = false
 )
 
 object ChatHistoryManager {
@@ -26,7 +30,8 @@ object ChatHistoryManager {
      *  must never run while the chat screen is writing: both go through this lock. */
     private val fileLock = Any()
 
-    internal fun startupSession(sessions: List<ChatSession>): ChatSession? = sessions.firstOrNull { !it.trashed }
+    internal fun startupSession(sessions: List<ChatSession>): ChatSession? =
+        sessions.firstOrNull { !it.trashed && !it.archived }
 
     /** The chat shown before a restart if still saved, else the startup chat; a temporary one stays blank. */
     internal fun resumeSession(sessions: List<ChatSession>, savedId: String,
@@ -62,7 +67,8 @@ object ChatHistoryManager {
             }
             put(JSONObject().put("id", session.id).put("title", session.title)
                 .put("messages", messages).put("updatedAt", session.updatedAt).put("trashed", session.trashed)
-                .put("trashRevision", session.trashRevision))
+                .put("trashRevision", session.trashRevision)
+                .put("pinned", session.pinned).put("archived", session.archived))
         }
     }.toString()
 
@@ -85,7 +91,8 @@ object ChatHistoryManager {
             }.filter { it.role == "user" || it.role == "assistant" }
             ChatSession(row.getString("id"), row.getString("title"),
                 messages, row.optLong("updatedAt", System.currentTimeMillis()), row.optBoolean("trashed"),
-                row.optLong("trashRevision", 0).coerceAtLeast(0))
+                row.optLong("trashRevision", 0).coerceAtLeast(0),
+                row.optBoolean("pinned"), row.optBoolean("archived"))
         }.sortedByDescending { it.updatedAt }
     }
 
