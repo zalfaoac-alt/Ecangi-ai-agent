@@ -66,6 +66,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     var confirmId by remember { mutableStateOf<String?>(null) }
     var showAudit by remember { mutableStateOf(false) }
     var showRadar by remember { mutableStateOf(false) }
+    var showPredictive by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     val pending = rows.firstOrNull { it.id == confirmId }
     val context = LocalContext.current
@@ -91,6 +92,10 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     }
     if (showRadar && rows.any { it.id == "radar" && it.enabled }) {
         org.ecangi.agent.iaaa.radar.radarScreen { showRadar = false }
+        return
+    }
+    if (showPredictive && rows.any { it.id == "predictive" && it.enabled }) {
+        org.ecangi.agent.iaaa.predictive.predictiveScreen(registry) { showPredictive = false }
         return
     }
     AlertDialog(
@@ -120,8 +125,10 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
-                                Text(if (arabic) oneLanguage(row.name, true) else row.name, style = MaterialTheme.typography.titleMedium)
-                                Text(moduleDescription(row.id, row.description, arabic))
+                                Text(if (row.id == "predictive") androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.predictive_title)
+                                    else if (arabic) oneLanguage(row.name, true) else row.name, style = MaterialTheme.typography.titleMedium)
+                                Text(if (row.id == "predictive") androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.predictive_description)
+                                    else moduleDescription(row.id, row.description, arabic))
                                 Text((if (arabic) "مستوى الخطر: " else "Risk: ") + riskLabel(row.risk, arabic))
                                 if (row.permissions.isNotEmpty())
                                     Text((if (arabic) "أذونات أندرويد: " else "Android permissions: ") +
@@ -129,6 +136,9 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                                         style = MaterialTheme.typography.bodySmall)
                                 if (row.id == "radar" && row.enabled) TextButton(onClick = { showRadar = true }) {
                                     Text(if (arabic) "فتح الرادار" else "Ouvrir le radar")
+                                }
+                                if (row.id == "predictive" && row.enabled) TextButton(onClick = { showPredictive = true }) {
+                                    Text(androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.predictive_open))
                                 }
                                 if (row.id == org.ecangi.agent.iaaa.photos.PhotosModule.ID && row.enabled &&
                                     android.os.Build.VERSION.SDK_INT >= 34 &&

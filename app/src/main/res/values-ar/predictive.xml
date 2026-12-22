@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="predictive_title">الذكاء الاستباقي</string>
+  <string name="predictive_description">مراجعة الأدلة المحلية المصرح بها والاحتياجات المحتملة. دون إجراءات خارجية.</string>
+  <string name="predictive_privacy">اختر البيانات المحفوظة لمراجعتها على هذا الهاتف. لا تُرسل إلى نموذج أو الإنترنت. التنبيهات اليومية عامة واختيارية. يبقى تقييمك في الذاكرة المشفرة.</string>
+  <string name="predictive_promises">الالتزامات المحفوظة (كل الحسابات المحلية؛ دون قراءة البريد الحي)</string>
+  <string name="predictive_radar">فرص الرادار الملائمة وحقائق الملف الشخصي المؤكدة</string>
+  <string name="predictive_daily">مراجعة محلية يومية وتنبيه عام للنقاط الجديدة العاجلة</string>
+  <string name="predictive_save">حفظ تفويض المصادر</string>
+  <string name="predictive_refresh">راجع الآن</string>
+  <string name="predictive_busy">جارٍ فحص الأدلة المحلية…</string>
+  <string name="predictive_failed">لم يتأكد الفحص أو التغيير. لن تُستخدم نتيجة قديمة.</string>
+  <string name="predictive_as_of">مراجعة محلية في %1$s</string>
+  <string name="predictive_empty">لا توجد نقاط قريبة مدعومة بأدلة في السجلات المحلية المختارة.</string>
+  <string name="predictive_date">التاريخ المسجل (بيروت): %1$s</string>
+  <string name="predictive_rank">الملاءمة الأساسية للأولوية: %1$d/100 (ليست احتمالاً)</string>
+  <string name="predictive_overdue">انقضى موعد مسجل؛ تحقق من التنفيذ.</string>
+  <string name="predictive_due">استعد لالتزام مسجل.</string>
+  <string name="predictive_follow">راجع التزاماً مسجلاً من طرف آخر إذا لزم.</string>
+  <string name="predictive_opportunity">راجع فرصة محتملة الملاءمة قبل موعدها.</string>
+  <string name="predictive_overlap">قد تتزاحم مواعيد متقاربة على وقتك؛ خطط مسبقاً.</string>
+  <string name="predictive_hypothesis">توقع، وليس تعارضاً مؤكداً.</string>
+  <string name="predictive_recorded">استناداً إلى سجل محفوظ؛ التنفيذ الحالي غير مؤكد.</string>
+  <string name="predictive_source_backed">فرصة مدعومة بمصدر؛ الأهلية والنتيجة غير مثبتتين.</string>
+  <string name="predictive_recorded_evidence">اقتباس محفوظ</string>
+  <string name="predictive_verified_evidence">اقتباس من مصدر متحقق منه</string>
+  <string name="predictive_memory_evidence">حقيقة مؤكدة من الذاكرة</string>
+  <string name="predictive_promises_unavailable">الالتزامات المحفوظة غير متاحة أو غير مفعّلة.</string>
+  <string name="predictive_radar_unavailable">الرادار أو الملف المؤكد غير متاح أو غير مأذون به.</string>
+  <string name="predictive_insight_unavailable">فعّل Insight للاستفادة من التقييمات الموجودة.</string>
+  <string name="predictive_memory_unavailable">ذاكرة التقييم المشفرة غير متاحة؛ حُجبت المراجعة.</string>
+  <string name="predictive_useful">مفيد</string>
+  <string name="predictive_dismiss">تجاهل</string>
+  <string name="predictive_close">إغلاق</string>
+  <string name="predictive_open">فتح المراجعة الاستباقية</string>
+</resources>

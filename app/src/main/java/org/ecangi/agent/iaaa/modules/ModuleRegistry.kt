@@ -273,6 +273,7 @@ class ModuleRegistry(
                 it.enableByDefault(org.ecangi.agent.iaaa.creative.InsightModule.ID)
                 it.register(org.ecangi.agent.iaaa.radar.RadarModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.radar.RadarModule.ID)
+                it.register(org.ecangi.agent.iaaa.predictive.PredictiveModule(context))
                 it.register(org.ecangi.agent.iaaa.overnight.OvernightModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.overnight.OvernightModule.ID)
             }.also { it.enableByDefault(org.ecangi.agent.iaaa.composio.ComposioModule.ID) }

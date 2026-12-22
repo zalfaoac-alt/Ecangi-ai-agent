@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="predictive_title">Predictive Intelligence</string>
+  <string name="predictive_description">Review authorized local evidence and potential needs. No outbound actions.</string>
+  <string name="predictive_privacy">Select saved data to review on this phone. Nothing is sent to a model or the internet. Daily alerts are generic and optional. Feedback stays in encrypted memory.</string>
+  <string name="predictive_promises">Saved commitments (all locally stored accounts; no live mail access)</string>
+  <string name="predictive_radar">Relevant Radar opportunities and confirmed profile facts</string>
+  <string name="predictive_daily">Daily local review and generic alert for urgent new items</string>
+  <string name="predictive_save">Save source authorization</string>
+  <string name="predictive_refresh">Review now</string>
+  <string name="predictive_busy">Reviewing local evidence…</string>
+  <string name="predictive_failed">Review or change could not be confirmed. No old result is used.</string>
+  <string name="predictive_as_of">Local review at %1$s</string>
+  <string name="predictive_empty">No evidence-backed near-term items in the selected local records.</string>
+  <string name="predictive_date">Recorded date (Beirut): %1$s</string>
+  <string name="predictive_rank">Base priority relevance: %1$d/100 (not probability)</string>
+  <string name="predictive_overdue">A recorded deadline has passed; verify completion.</string>
+  <string name="predictive_due">Prepare for a recorded commitment.</string>
+  <string name="predictive_follow">Consider checking a recorded commitment from someone else.</string>
+  <string name="predictive_opportunity">Review a potentially relevant opportunity before its deadline.</string>
+  <string name="predictive_overlap">Nearby deadlines may compete for your time; plan ahead.</string>
+  <string name="predictive_hypothesis">Prediction, not an established conflict.</string>
+  <string name="predictive_recorded">Recorded evidence only; current completion is unknown.</string>
+  <string name="predictive_source_backed">Source-backed opportunity; eligibility and outcome are not established.</string>
+  <string name="predictive_recorded_evidence">Recorded quotation</string>
+  <string name="predictive_verified_evidence">Verified source quotation</string>
+  <string name="predictive_memory_evidence">Confirmed memory fact</string>
+  <string name="predictive_promises_unavailable">Saved commitments are unavailable or not enabled.</string>
+  <string name="predictive_radar_unavailable">Radar or confirmed profile is unavailable or not authorized.</string>
+  <string name="predictive_insight_unavailable">Enable Insight to use existing review feedback.</string>
+  <string name="predictive_memory_unavailable">Encrypted feedback memory is unavailable; review withheld.</string>
+  <string name="predictive_useful">Useful</string>
+  <string name="predictive_dismiss">Dismiss</string>
+  <string name="predictive_close">Close</string>
+  <string name="predictive_open">Open predictive review</string>
+</resources>
