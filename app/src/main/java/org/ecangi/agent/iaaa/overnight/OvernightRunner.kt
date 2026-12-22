@@ -66,7 +66,7 @@ class OvernightRunner(private val tasks: BackgroundTaskStore, private val store:
             ?: return finish(input, NOTHING_RUNNABLE)
         if (task.state == BackgroundTaskStore.State.RUNNING) tasks.reclaimDeadLease(task.id, task.lease)
         val closeAt = if (plan.night == null) {
-            store.beginNight(input.now.toEpochMilli(), input.spendMicros)
+            store.beginNight(input.now.toEpochMilli(), input.spendMicros, input.providerId)
             OvernightPolicy.endOf(input.now, input.zone)
         } else {
             null
@@ -88,12 +88,17 @@ class OvernightRunner(private val tasks: BackgroundTaskStore, private val store:
         if (night != null || (halted && (open + awaitingOwner).isNotEmpty())) {
             val startedAt = night?.startedAt ?: input.now.toEpochMilli()
             val last = OvernightStore.Last(plan.queue, reason, startedAt, input.now.toEpochMilli(), night?.steps ?: 0,
-                night?.let { spent(it.spendAtStart, input.spendMicros) })
+                cost(night, input),
+                night?.provider ?: input.providerId)
             store.finish(last, keep)
         }
         val resumeAt = if (!halted && open.isNotEmpty()) OvernightPolicy.nextStartAfter(input.now, input.zone) else null
         return Action.Finished(reason, resumeAt, night != null)
     }
+
+    /** Two different meters are never subtracted from each other: the cost is then unknown. */
+    private fun cost(night: OvernightStore.Night?, input: Inputs): Long? =
+        night?.takeIf { it.provider == input.providerId }?.let { spent(it.spendAtStart, input.spendMicros) }
 
     private fun open(plan: OvernightStore.Snapshot): List<BackgroundTaskStore.Task> =
         plan.queue.mapNotNull { tasks.get(it) }.filter {

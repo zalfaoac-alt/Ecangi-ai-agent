@@ -77,7 +77,7 @@ internal fun radarScreen(onClose: () -> Unit) {
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
                 if (state != null) {
-                    val providerId = ModelProviderFactory.PRIMARY_PROVIDER_ID
+                    val providerId = remember(state) { ModelProviderFactory.primaryId(context) }
                     radarSettings(state!!.config, busy, arabic, profile, providerId) { config ->
                         run({ runtime.configure(config) })
                     }
