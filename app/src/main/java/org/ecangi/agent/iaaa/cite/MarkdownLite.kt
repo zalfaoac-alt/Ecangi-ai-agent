@@ -144,8 +144,8 @@ object MarkdownLite {
                     if (end > i + 2) { flushText(); out += Bold(inline(text.substring(i + 2, end))); i = end + 2 }
                     else { buf.append(c).append(c); i += 2 }
                 }
-                (c == '*' || c == '_') && opensEmphasis(text, i) -> {
-                    val end = closingEmphasis(text, i)
+                (c == '*' || c == '_') && InlineExtras.opensEmphasis(text, i) -> {
+                    val end = InlineExtras.closingEmphasis(text, i)
                     if (end > 0) { flushText(); out += Italic(inline(text.substring(i + 1, end))); i = end + 1 }
                     else { buf.append(c); i++ }
                 }

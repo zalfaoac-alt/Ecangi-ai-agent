@@ -57,4 +57,24 @@ internal object InlineExtras {
         while (i < lines.size && pattern.matches(lines[i])) quoted += pattern.find(lines[i++])!!.groupValues[1]
         return MarkdownLite.Quote(parse(quoted.joinToString("\n"))) to i
     }
+
+    /** A "*" or "_" opens emphasis unless it is inside a word (snake_case) or followed by a space. */
+    fun opensEmphasis(text: String, i: Int): Boolean {
+        val next = text.getOrNull(i + 1) ?: return false
+        val prev = text.getOrNull(i - 1)
+        return !next.isWhitespace() && (text[i] == '*' || prev == null || !prev.isLetterOrDigit())
+    }
+
+    /** Index of the mark that closes the emphasis opened at [i], or -1 when the line ends first. */
+    fun closingEmphasis(text: String, i: Int): Int {
+        val mark = text[i]
+        var j = i + 1
+        while (j < text.length && text[j] != '\n') {
+            val closes = text[j] == mark && !text[j - 1].isWhitespace() &&
+                (mark == '*' || j + 1 >= text.length || !text[j + 1].isLetterOrDigit())
+            if (closes) return j
+            j++
+        }
+        return -1
+    }
 }
