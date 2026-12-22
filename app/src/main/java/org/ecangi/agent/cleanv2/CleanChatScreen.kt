@@ -62,7 +62,8 @@ class CleanChatActivity : ComponentActivity() {
     }
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent); IncomingShare.accept(intent)
-        if (intent.action == PredictiveNotification.REVIEW_ACTION) { setIntent(intent); predictiveRequested = true }
+        // The review request is saved separately; keep the original launch intent identity.
+        if (intent.action == PredictiveNotification.REVIEW_ACTION) predictiveRequested = true
     }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState); outState.putBoolean(predictiveStateKey, predictiveRequested)
