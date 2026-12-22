@@ -93,7 +93,11 @@ class OpenAiCompatibleProviderTest {
         val page = runCatching { provider(200 to "<html>key-1 hi</html>").complete(messages, tools, "auto") }
             .exceptionOrNull()
         assertEquals("Backup reply was not readable", page?.message)
-        assertNull(page?.cause)
+        listOf(e, echo, page).forEach { failure ->
+            generateSequence<Throwable>(failure) { it.cause }.take(9).forEach {
+                assertFalse(it.message.orEmpty().contains("key-1"))
+            }
+        }
         val twice = runCatching { provider(400 to "max_completion_tokens", 400 to "max_completion_tokens")
             .complete(messages, tools, "auto") }.exceptionOrNull()
         assertTrue(twice?.message.orEmpty().startsWith("Backup HTTP 400"))

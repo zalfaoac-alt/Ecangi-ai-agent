@@ -85,8 +85,11 @@ class BackupRouteTest {
 
     @Test fun withoutConsentASideTaskWithPrivateContentNeverReachesIt() = runBlocking {
         val backup = Fake { ModelTurn("summary") }
-        val mail = JSONArray().put(system("Summarize this mail")).put(JSONObject().put("role", "user").put("content", "mail"))
-        val turn = withContext(asked) { wrapper(dead(), BackupRoute("One", false, backup)).complete(mail, tools, "auto") }
+        val mail = JSONArray().put(system("Summarize this mail"))
+            .put(JSONObject().put("role", "user").put("content", "mail"))
+        val turn = withContext(asked) {
+            wrapper(dead(), BackupRoute("One", false, backup)).complete(mail, tools, "auto")
+        }
         assertTrue(backup.seen.isEmpty())
         assertTrue(turn.content.orEmpty().startsWith(GeminiFallbackProvider.banner("en")))
     }

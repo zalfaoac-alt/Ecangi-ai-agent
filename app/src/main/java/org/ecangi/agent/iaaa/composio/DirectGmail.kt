@@ -47,7 +47,8 @@ internal class DirectGmail(
             GmailAttachmentRequest.SLUG -> fetch(args)
             GmailWriteIntent.SEND_SLUG, GmailWriteIntent.REPLY_SLUG -> send(slug, args) {
                 // Certain: nothing was sent.
-                if (!unlessStopped(gate::startSending)) throw ComposioFailure(ComposioError.PROVIDER, outcome = "failed")
+                if (!unlessStopped(gate::startSending))
+                    throw ComposioFailure(ComposioError.PROVIDER, outcome = "failed")
             }
             else -> throw ComposioFailure(ComposioError.NOT_FOUND)
         }
