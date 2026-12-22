@@ -51,7 +51,7 @@ class OvernightAuthorizationTest {
             assertEquals(priorSecondaryCalls, secondaryCalls)
             // Foreground fallback is preserved, unlike overnight.
             val chat = JSONArray().put(org.json.JSONObject().put("role", "system")
-                .put("content", org.ecangi.agent.iaaa.cite.ChatPrompts.OPENING))
+                .put("content", org.ecangi.agent.iaaa.IAAAPrompts.OPENING))
             val foreground = chatFallback.complete(chat, JSONArray(), "none").content.orEmpty()
             assertTrue(foreground.contains("fallback response"))
         }

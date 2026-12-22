@@ -65,15 +65,17 @@ class OutboundPolicyTest {
         assertFalse(OutboundPolicy.mayReachGemini(JSONArray()))
     }
 
-    @Test fun eaglesOwnAnswersStayHereAndHisMessagesStay() {
-        val chat = JSONArray().put(m("system", ChatPrompts.OPENING)).put(m("user", "first"))
-            .put(m("assistant", "You live in Jounieh")).put(m("user", "File: x\nand now?")).put(m("assistant", "draft"))
-            .put(m("user", "Fix: draft"))
-        val out = OutboundPolicy.forFallback(chat, "and now?").toString()
-        listOf("Jounieh", "draft").forEach { assertFalse(it, out.contains(it)) }
-        listOf("first", "File: x", "and now?").forEach { assertTrue(it, out.contains(it)) }
-        val lost = OutboundPolicy.forFallback(chat, "other words").toString()
-        assertTrue(lost.contains("other words"))
-        assertFalse(lost.contains("draft"))
+    /** Every message under his role repeats his word; none of them is his question itself. */
+    @Test fun inHisChatOnlyTheQuestionItselfReachesGemini() {
+        val chat = JSONArray().put(m("system", ChatPrompts.OPENING)).put(m("user", "my salary story"))
+            .put(m("assistant", "You live in Jounieh")).put(m("user", "User question: salary\nDocument: contract"))
+            .put(m("assistant", "draft")).put(m("user", "Revise: Your salary is 900"))
+        val out = checkNotNull(OutboundPolicy.forGemini(chat, "salary"))
+        assertEquals(2, out.length())
+        assertEquals("salary", out.getJSONObject(1).getString("content"))
+        assertEquals(ChatPrompts.OPENING + "\n\n" + OutboundPolicy.QUESTION_ONLY,
+            out.getJSONObject(0).getString("content"))
+        assertNull(OutboundPolicy.forGemini(chat, null))   // no known owner words: nothing is guessed
+        assertNull(OutboundPolicy.forGemini(JSONArray().put(m("system", "Any task")).put(m("user", "x")), "x"))
     }
 }

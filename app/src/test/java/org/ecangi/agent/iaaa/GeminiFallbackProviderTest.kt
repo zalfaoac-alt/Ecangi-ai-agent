@@ -9,7 +9,7 @@ import java.io.IOException
 
 class GeminiFallbackProviderTest {
     private val msgs = JSONArray().put(JSONObject().put("role", "system").put("content",
-        org.ecangi.agent.iaaa.cite.ChatPrompts.OPENING + " rules"))
+        IAAAPrompts.OPENING + "rules"))
         .put(JSONObject().put("role", "user").put("content", "مرحبا"))
     private fun failing(e: Throwable) = object : LLMProvider {
         override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = throw e

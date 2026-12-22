@@ -13,8 +13,8 @@ import org.json.JSONObject
  * What may leave the phone, in one place. DeepSeek (the owner's chosen model) receives the conversation;
  * everything else gets less:
  * - Gemini backup answer: only his own chat, public web research and a WhatsApp analysis he approved for Gemini by
- *   name ([mayReachGemini]). It sees the task's own rules and his own last few messages: never his memory, tool results
- *   (calendar, contacts, notifications, pages) or Eagle's answers, which may repeat them; secrets are masked.
+ *   name ([mayReachGemini]). In his chat it sees Eagle's fixed rules and his current question, nothing else: no
+ *   attachment, memory, tool result or earlier message; secrets are masked.
  *   Any other task (a mail summary, a memory extraction) never goes there.
  *   Notes added to the rules (situation, lessons, contradictions, apps) are private unless listed here.
  * - The owner's own backup model without his consent: Eagle's fixed chat rules and his current question. Nothing else.
@@ -27,6 +27,8 @@ object OutboundPolicy {
     const val LESSONS_HEAD = "Apply the owner's lessons"
     const val WHATSAPP_HEAD = "The owner approved this analysis of WhatsApp excerpts. "
     const val HIDDEN_TOOL = "(A tool result is hidden in this backup answer.)"
+    const val QUESTION_ONLY = "You see only the owner's current question. If it depends on earlier messages, an " +
+        "attachment, his mail or his notes, say in one sentence that they are not available in this backup answer."
     const val HIDDEN_ANSWER = "(Eagle's earlier answer is hidden in this backup answer.)"
 
     fun clean(text: String): String = SecretFilter.mask(text)
@@ -40,21 +42,23 @@ object OutboundPolicy {
     }
 
     /**
-     * Pure: his chat up to his current message. What follows it (drafts, corrections that quote them) is Eagle's own
-     * work on private data.
+     * Pure: what Gemini may see, or null when nothing may go. In his chat that is his current question exactly as he
+     * wrote it, taken from the request itself ([ownerWords]) and never searched for among the messages: attachments,
+     * mail, answers and Eagle's corrections are written there too, some of them under his role.
      */
-    private fun upToHisMessage(all: List<JSONObject>, ownerWords: String?): List<JSONObject> {
-        val words = ownerWords?.trim().orEmpty()
-        val chat = all.firstOrNull()?.optString("content").orEmpty().trimStart().startsWith(ChatPrompts.OPENING)
-        if (!chat || words.isEmpty()) return all
-        val now = all.indexOfLast { it.optString("role") == "user" && words in it.optString("content") }
-        return if (now >= 0) all.take(now + 1)
-            else all.filter { it.optString("role") == "system" } + JSONObject().put("role", "user").put("content", words)
+    fun forGemini(messages: JSONArray, ownerWords: String?): JSONArray? = when {
+        !mayReachGemini(messages) -> null
+        isChat(messages) -> questionOnly(messages, ownerWords)
+        else -> forFallback(messages)
     }
 
-    /** Pure: the conversation as the Gemini backup may see it. */
-    fun forFallback(messages: JSONArray, ownerWords: String? = null): JSONArray {
-        val all = upToHisMessage((0 until messages.length()).mapNotNull { messages.optJSONObject(it) }, ownerWords)
+    private fun isChat(messages: JSONArray): Boolean = messages.optJSONObject(0)
+        ?.takeIf { it.optString("role") == "system" }
+        ?.optString("content").orEmpty().trimStart().startsWith(ChatPrompts.OPENING)
+
+    /** Pure: a task that is not his chat (public research, an approved WhatsApp analysis), without private parts. */
+    fun forFallback(messages: JSONArray): JSONArray {
+        val all = (0 until messages.length()).mapNotNull { messages.optJSONObject(it) }
         val system = all.filter { it.optString("role") == "system" }
             .filterIndexed { i, m -> publicRules(i, m.optString("content")) }
         var turns = all.filter { it.optString("role") != "system" }.takeLast(FALLBACK_TURNS)
@@ -84,11 +88,10 @@ object OutboundPolicy {
      * (a mail summary, a memory extraction) carries private content, so it never goes there at all.
      */
     fun questionOnly(messages: JSONArray, ownerWords: String?): JSONArray? {
-        val rules = messages.optJSONObject(0)?.takeIf { it.optString("role") == "system" }
-            ?.optString("content").orEmpty()
         val words = ownerWords?.let(::clean)?.trim().orEmpty()
-        return if (words.isEmpty() || !rules.trimStart().startsWith(ChatPrompts.OPENING)) null
-            else JSONArray().put(JSONObject().put("role", "system").put("content", rules))
+        return if (words.isEmpty() || !isChat(messages)) null
+            else JSONArray().put(JSONObject().put("role", "system")
+                .put("content", messages.getJSONObject(0).getString("content") + "\n\n" + QUESTION_ONLY))
                 .put(JSONObject().put("role", "user").put("content", words))
     }
 

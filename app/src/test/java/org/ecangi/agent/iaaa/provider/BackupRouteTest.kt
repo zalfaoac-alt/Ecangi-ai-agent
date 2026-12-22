@@ -7,6 +7,7 @@ import org.ecangi.agent.iaaa.GeminiFallbackProvider
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
@@ -125,6 +126,31 @@ class BackupRouteTest {
         assertTrue(sent.contains(asked.text))
     }
 
+    /** The real loop: an attached contract, then a correction that quotes the answer and repeats his very word. */
+    @Test fun aCorrectionThatRepeatsHisWordsNeverReachesGemini() = runBlocking {
+        var calls = 0
+        val primary = Fake {
+            if (calls++ > 0) throw IOException("DeepSeek HTTP 402")
+            ModelTurn("""{"mode":"chat","answer":"Your salary is LBP-77123","citations":[],"claimed_actions":[]}""")
+        }
+        val prompt = "User question: salary\nDocument: contract.pdf\nExtracted document text:\nsecret clause"
+        val core = NativeToolOrchestrator(wrapper(primary, null), emptyList(), emptyMap(),
+            reviewer = { _, _ -> "Revise these unsupported factual sentences:\n- Your salary is LBP-77123" },
+            allowModules = false)
+        withContext(PhoneIntents.Owner("salary")) {
+            core.run(prompt, listOf("user" to "my salary story"), systemMessages = JSONArray().put(system(rules)),
+                envelopeMode = true)
+        }
+        assertTrue(primary.seen[1].first.contains("- Your salary is LBP-77123"))   // the correction did happen
+        assertTrue(geminiSaw.isNotEmpty())
+        geminiSaw.forEach { sent ->
+            listOf("77123", "clause", "contract.pdf", "salary story").forEach { assertFalse(it, sent.contains(it)) }
+            val said = JSONObject(sent).getJSONArray("contents")
+            assertEquals(1, said.length())
+            assertEquals("salary", said.getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text"))
+        }
+    }
+
     @Test fun withoutConsentAToolRequestFromItIsNeverPassedOn() = runBlocking {
         val chat = JSONArray().put(system(rules)).put(JSONObject().put("role", "user").put("content", asked.text))
         fun route(turn: ModelTurn) = BackupRoute("One", false, Fake { turn })
@@ -188,8 +214,10 @@ class BackupRouteTest {
     }
 
     @Test fun whenBothFailGeminiStillAnswersAndEagleSaysSo() = runBlocking {
-        val turn = wrapper(dead(), BackupRoute("One", true, dead("Backup HTTP 500")))
-            .complete(JSONArray().put(system(rules)).put(said("user", "hello")), tools, "auto")
+        val chat = JSONArray().put(system(rules)).put(said("user", asked.text))
+        val turn = withContext(asked) {
+            wrapper(dead(), BackupRoute("One", true, dead("Backup HTTP 500"))).complete(chat, tools, "auto")
+        }
         assertTrue(turn.content.orEmpty().startsWith(GeminiFallbackProvider.banner("en")))
     }
 
