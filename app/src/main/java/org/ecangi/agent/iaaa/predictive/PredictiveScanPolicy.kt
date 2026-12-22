@@ -20,6 +20,13 @@ internal object PredictiveScanPolicy {
             .mapTo(linkedSetOf()) { it.id }.minus(previous)
     fun newAlerts(eligibleIds: Set<String>, previous: Set<String>): Set<String> = eligibleIds - previous
 
+    /**
+     * IDs to remember after an alert. A still-eligible ID is never evicted, so it cannot alert twice; IDs that are no
+     * longer eligible are pruned. An incomplete read cannot prove an ID ended, so nothing is pruned then.
+     */
+    fun alertLedger(eligibleIds: Set<String>, previous: Set<String>, complete: Boolean): Set<String> =
+        if (complete) eligibleIds else previous + eligibleIds
+
     /** Changed evidence is a typed failure, not owner cancellation. Stop/revocation always wins. */
     fun verifyEvidence(active: () -> Boolean, unchanged: () -> Boolean) {
         if (!active()) throw CancellationException("Predictive consent revoked")

@@ -75,4 +75,25 @@ class PredictiveScanPolicyTest {
         assertEquals("Dec 22, 2026, 2:00 PM", PredictiveScanPolicy.displayedTime(Instant.parse("2026-12-22T12:00:00Z")))
         assertEquals("Jul 2, 2026, 1:30 AM", PredictiveScanPolicy.displayedTime(Instant.parse("2026-07-01T22:30:00Z")))
     }
+
+    @Test fun moreThanTwoHundredActiveAlertsNeverRepeat() {
+        val active = (1..201).mapTo(linkedSetOf()) { "active-$it" }
+        val ledger = PredictiveScanPolicy.alertLedger(active, emptySet(), complete = true)
+        assertTrue(PredictiveScanPolicy.newAlerts(active, ledger).isEmpty())
+        // One new item alerts once and evicts no active item.
+        val grown = active + "new"
+        assertEquals(setOf("new"), PredictiveScanPolicy.newAlerts(grown, ledger))
+        val next = PredictiveScanPolicy.alertLedger(grown, ledger, complete = true)
+        assertTrue(PredictiveScanPolicy.newAlerts(grown, next).isEmpty())
+    }
+
+    @Test fun endedAlertsArePrunedOnlyAfterACompleteRead() {
+        val previous = setOf("active", "ended")
+        val eligible = setOf("active", "new")
+        assertEquals(eligible, PredictiveScanPolicy.alertLedger(eligible, previous, complete = true))
+        // A source that was unavailable must not make its known items alert again when it returns.
+        val partial = PredictiveScanPolicy.alertLedger(setOf("new"), previous, complete = false)
+        assertEquals(setOf("active", "ended", "new"), partial)
+        assertTrue(PredictiveScanPolicy.newAlerts(previous, partial).isEmpty())
+    }
 }

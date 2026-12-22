@@ -250,7 +250,8 @@ internal class PredictiveRuntime private constructor(private val context: Contex
                         val next = PredictiveScanPolicy.newAlerts(result.batch.alertIds, notified)
                         if (next.isNotEmpty()) {
                             // Reserve before dispatch: a crash cannot repeat a possibly delivered alert. No content persisted.
-                            val reservation = (next + notified).take(MAX_LEDGER).toSet()
+                            val reservation = PredictiveScanPolicy.alertLedger(
+                                result.batch.alertIds, notified, complete = result.limits.isEmpty())
                             if (prefs.edit().putStringSet(NOTIFIED, reservation).commit()) PredictiveNotification.post(context)
                         }
                     }
@@ -267,7 +268,6 @@ internal class PredictiveRuntime private constructor(private val context: Contex
         private const val RADAR = "saved_radar"
         private const val DAILY = "daily"
         private const val NOTIFIED = "notified_fingerprints"
-        private const val MAX_LEDGER = 200
         @Volatile private var instance: PredictiveRuntime? = null
         @Synchronized fun get(context: Context): PredictiveRuntime =
             instance ?: PredictiveRuntime(context.applicationContext).also { instance = it }
