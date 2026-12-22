@@ -95,7 +95,10 @@ object VoiceOutput {
         var rest = text.trim()
         while (rest.length > max) {
             val window = rest.take(max)
-            val breaks = listOf("\n\n", ". ", "؟ ", " ").map { window.lastIndexOf(it) }
+            // The sentence mark stays with its sentence: cut after it, not before it.
+            val breaks = listOf("\n\n" to 0, ". " to 1, "؟ " to 1, " " to 0).map { (mark, keep) ->
+                window.lastIndexOf(mark).let { if (it < 0) it else it + keep }
+            }
             val cut = breaks.firstOrNull { it > max / 2 } ?: max
             out += rest.take(cut).trim()
             rest = rest.drop(cut).trim()

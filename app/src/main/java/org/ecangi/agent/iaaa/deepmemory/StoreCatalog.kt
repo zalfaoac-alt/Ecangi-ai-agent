@@ -46,6 +46,7 @@ object StoreCatalog {
         Entry("overnight_plan.json", Class.EXCLUDED, "night plan and last outcome; restore could replay night work"),
         Entry("schedules.json", Class.BACKED_UP, "reminder records, held until owner activation on destination"),
         Entry("eagle_stop", Class.EXCLUDED, "stop state must never be restored"),
+        Entry("eagle_voice", Class.EXCLUDED, "read-aloud speed choice; a device setting, nothing private"),
         Entry("eagle_stop_guard.created", Class.EXCLUDED, "device-local Stop guard; never restored"),
         Entry("mcp_servers.json", Class.EXCLUDED, "external tool servers and test results; tied to this phone, the owner re-adds them"),
         Entry("tool_experience.json", Class.EXCLUDED, "counts of outside tool results on this phone; rebuilt by use"),
