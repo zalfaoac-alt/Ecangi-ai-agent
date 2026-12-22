@@ -29,7 +29,7 @@ worked, or named a replacement after a failure.
    done (`result_type=blocked`, `NOT_SENT_OR_REFUSED`) or the tool is a proven read. Unknown outcome: nothing offered.
 3. **No way around the owner.** His refusal, Stop, budget, financial and red-tool refusals never yield a replacement
    and never count against a tool.
-4. **Leaving the phone.** `need` and `topic` go to Composio, `topic` to the MCP registry. After private or outside
+4. **Leaving the phone.** `need` goes to Composio, `topic` to the MCP registry. After private or outside
    content the owner approves the exact text (`RunPolicy.lookup`). `on_phone_only` sends nothing. Unattended: refused.
    `composio_search` keeps its stricter refusal.
 5. **Experience orders, never permits.** It cannot change a colour, a tier or an approval.

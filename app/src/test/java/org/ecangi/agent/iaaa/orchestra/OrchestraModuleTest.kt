@@ -168,7 +168,8 @@ class OrchestraModuleTest {
             NativeToolCall("2", "composio_execute", """{"tool_slug":"DEEPL_TRANSLATE","arguments":{}}"""),
             NativeToolCall("3", "mcp_read", """{"server":"s1","tool":"translate","contract":"c","arguments":{}}""")))
         kotlinx.coroutines.withContext(PhoneIntents.Owner("translate hello")) {
-            NativeToolOrchestrator(model, emptyList(), emptyMap(), owner, moduleRegistry = registry).run("translate hello")
+            NativeToolOrchestrator(model, emptyList(), emptyMap(), owner, moduleRegistry = registry)
+                .run("translate hello")
         }
         assertTrue("the model is told what to use instead", model.seen[2].contains("next_option"))
         executors.ran
