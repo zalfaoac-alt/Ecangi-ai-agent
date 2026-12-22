@@ -61,4 +61,31 @@ class OpportunityDeduperTest {
         assertEquals(3, initial.size)
         assertEquals(3, OpportunityDeduper.merge(initial, listOf(alias)).size)
     }
+
+    @Test fun changedThenRestoredDeadlineKeepsHistoryAndStableRefreshDoesNotGrowIt() {
+        val original = verifiedAt(30, "original", 100).copy(decision = OwnerDecision.SAVED)
+        val changed = verifiedAt(20, "changed", 200)
+        val restored = verifiedAt(10, "restored", 100)
+        val refreshed = verifiedAt(5, "refresh", 100)
+        val history = OpportunityDeduper.merge(listOf(original), listOf(changed, restored, refreshed)).single()
+        assertEquals(RADAR_NOW.plusSeconds(100), history.notice.deadline)
+        assertEquals(setOf("original", "changed", "refresh"), history.evidence.map { it.receiptId }.toSet())
+        assertEquals(OwnerDecision.SAVED, history.decision)
+    }
+
+    @Test fun twoIndependentSourceReceiptsRefreshWithoutAccumulatingStableEvidence() {
+        val notice = radarNotice().copy(deadline = RADAR_NOW.plusSeconds(100))
+        fun receipt(source: String, seconds: Long) = radarRecord(notice,
+            radarEvidence(notice).copy(sourceId = source, receiptId = "$source:$seconds",
+                observedAt = RADAR_NOW.minusSeconds(seconds)), radarPolicy(id = source))
+        var records = listOf(receipt("jobs", 40))
+        records = OpportunityDeduper.merge(records, listOf(receipt("other", 39)))
+        repeat(10) { index ->
+            records = OpportunityDeduper.merge(records,
+                listOf(receipt("jobs", 38L - index * 2), receipt("other", 37L - index * 2)))
+        }
+        assertEquals(1, records.size)
+        assertEquals(2, records.single().evidence.size)
+        assertEquals(setOf("jobs", "other"), records.single().evidence.map { it.sourceId }.toSet())
+    }
 }

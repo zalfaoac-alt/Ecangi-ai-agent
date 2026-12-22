@@ -14,6 +14,7 @@ class RadarCorrectiveRegressionTest {
             records = listOf(record), lastScanAt = record.lastVerified)
         fun rank(value: String) = RadarRanker.rank(state,
             ConfirmedProfile("revision", listOf(ConfirmedFact("1", value, "memory:1"))), RADAR_NOW).single()
+        assertEquals(Verification.CONFIRMED, record.verification)
         val relevant = rank("Logistics operations manager")
         val unrelated = rank("Classical violin performer")
         assertTrue(relevant.match.minimum > unrelated.match.minimum)
@@ -29,6 +30,7 @@ class RadarCorrectiveRegressionTest {
         fun score(value: String) = RadarRanker.rank(state,
             ConfirmedProfile("revision", listOf(ConfirmedFact("1", value, "memory:1"))),
             RADAR_NOW).single().match.minimum
+        assertEquals(Verification.CONFIRMED, record.verification)
         assertTrue(score("مسؤول إدارة سلسلة الإمداد") > score("عازف موسيقى كلاسيكية"))
         assertTrue(score("Responsable de la chaîne logistique") > score("Violoniste classique"))
     }
@@ -68,7 +70,9 @@ class RadarCorrectiveRegressionTest {
         repeat(30) { index ->
             val evidence = radarEvidence(notice).copy(receiptId = "repeat-$index",
                 observedAt = RADAR_NOW.plusSeconds(index.toLong() + 1))
-            records = OpportunityDeduper.merge(records, listOf(radarRecord(notice = notice, evidence = evidence)))
+            val updated = radarRecord(notice = notice, evidence = evidence, now = evidence.observedAt)
+            assertEquals(Verification.CONFIRMED, updated.verification)
+            records = OpportunityDeduper.merge(records, listOf(updated))
         }
         assertEquals(1, records.size)
         assertEquals(1, records.single().evidence.size)

@@ -20,22 +20,42 @@ internal class RadarTransport {
     fun cancel() { activeCall.getAndSet(null)?.cancel() }
 
     fun acquire(config: RadarConfig, now: Instant, authorized: () -> Boolean): AcquisitionResult {
-        return acquirePages(config, now, authorized)
+        return acquirePages(authorized) { offset -> acquirePage(config, now, offset, authorized) }
     }
 
-    private fun acquirePages(config: RadarConfig, now: Instant, authorized: () -> Boolean): AcquisitionResult {
+    /** The production loop and deterministic test transport share the same pagination contract. */
+    internal fun acquirePages(authorized: () -> Boolean, pageAt: (Int) -> AcquisitionResult): AcquisitionResult {
         val notices = mutableListOf<Pair<OpportunityNotice, SourceEvidence>>()
-        repeat(MAX_PAGES) { page ->
+        var offset = 0
+        var failure: SourceFailure? = null
+        var filtered = 0
+        repeat(MAX_PAGES) {
             if (!authorized()) return AcquisitionResult.Unavailable(SourceFailure.NOT_AUTHORIZED)
-            when (val result = acquirePage(config, now, page * PAGE_SIZE, authorized)) {
-                is AcquisitionResult.Unavailable -> return result
+            val result = try {
+                pageAt(offset)
+            } catch (cancelled: java.util.concurrent.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
+            }
+            if (!authorized()) return AcquisitionResult.Unavailable(SourceFailure.NOT_AUTHORIZED)
+            when (result) {
+                is AcquisitionResult.Unavailable -> return if (notices.isEmpty()) result
+                    else AcquisitionResult.Found(notices, true, offset, result.cause, filtered)
                 is AcquisitionResult.Found -> {
                     notices += result.notices
-                    if (!result.moreAvailable) return AcquisitionResult.Found(notices)
+                    filtered += result.filteredRows
+                    failure = failure ?: result.failure
+                    val next = result.nextOffset
+                    if (next == null) return AcquisitionResult.Found(notices,
+                        failure != null || result.moreAvailable, failure = failure, filteredRows = filtered)
+                    if (next <= offset) return AcquisitionResult.Found(notices, true, offset,
+                        SourceFailure.ACCESS_FAILED, filtered)
+                    offset = next
                 }
             }
         }
-        return AcquisitionResult.Found(notices, moreAvailable = true)
+        return AcquisitionResult.Found(notices, true, offset, failure, filtered)
     }
 
     private fun acquirePage(config: RadarConfig, now: Instant, offset: Int, authorized: () -> Boolean): AcquisitionResult {
@@ -72,6 +92,5 @@ internal class RadarTransport {
         const val MAX_BYTES = 2L * 1024 * 1024
         const val TIMEOUT_SECONDS = 25L
         const val MAX_PAGES = 10
-        const val PAGE_SIZE = 100
     }
 }

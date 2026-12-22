@@ -88,4 +88,23 @@ class RadarStateStoreTest {
         })
         assertThrows(IllegalStateException::class.java) { store.commit(0, result(), RADAR_NOW, true) }
     }
+
+    @Test fun blockedReservationSurvivesReopenAndUnknownReceiptIsNeverRetried() {
+        val persistence = MemoryPersistence()
+        val firstStore = RadarStateStore(persistence)
+        val configured = firstStore.configure(config)
+        val first = requireNotNull(firstStore.commit(configured.generation, result(), RADAR_NOW, true))
+        persistence.state = RadarStateCodec.decode(RadarStateCodec.encode(persistence.state))
+        val reopened = RadarStateStore(persistence)
+        assertTrue(reopened.finishDelivery(first.generation, first.scanSerial, AlertDelivery.BLOCKED))
+        assertFalse(reopened.snapshot().records.single().notified)
+        val second = requireNotNull(reopened.commit(configured.generation, result(), RADAR_NOW.plusSeconds(1), true))
+        assertEquals(AlertDelivery.RESERVED, second.delivery)
+        assertTrue(reopened.finishDelivery(second.generation, second.scanSerial, AlertDelivery.UNKNOWN))
+        persistence.state = RadarStateCodec.decode(RadarStateCodec.encode(persistence.state))
+        val afterUnknown = RadarStateStore(persistence)
+        val third = requireNotNull(afterUnknown.commit(configured.generation, result(), RADAR_NOW.plusSeconds(2), true))
+        assertEquals(AlertDelivery.UNKNOWN, third.delivery)
+        assertTrue(third.records.single().notified)
+    }
 }

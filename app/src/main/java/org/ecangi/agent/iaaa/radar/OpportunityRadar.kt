@@ -8,7 +8,10 @@ internal enum class SourceFailure { NOT_AUTHORIZED, ACCESS_FAILED, RECEIPT_MISMA
 
 internal sealed interface AcquisitionResult {
     data class Found(val notices: List<Pair<OpportunityNotice, SourceEvidence>>,
-        val moreAvailable: Boolean = false) : AcquisitionResult
+        val moreAvailable: Boolean = false,
+        val nextOffset: Int? = null,
+        val failure: SourceFailure? = null,
+        val filteredRows: Int = 0) : AcquisitionResult
     data class Unavailable(val cause: SourceFailure) : AcquisitionResult
 }
 
@@ -87,7 +90,8 @@ internal class OpportunityRadar(private val registry: OpportunitySourceRegistry)
         when (result) {
             is AcquisitionResult.Unavailable -> progress.unavailable[id] = result.cause
             is AcquisitionResult.Found -> {
-                if (result.moreAvailable) progress.more += id
+                if (result.nextOffset != null || (result.moreAvailable && result.failure == null)) progress.more += id
+                result.failure?.let { progress.unavailable[id] = it }
                 acceptReceipts(id, result.notices, now, active, progress)
             }
         }

@@ -64,6 +64,8 @@ class ReliefWebAdapterTest {
         val result = ReliefWebAdapter.parse(response.toString(), RADAR_NOW) as AcquisitionResult.Found
         assertEquals(listOf("7"), result.notices.map { it.first.officialId })
         assertTrue(result.moreAvailable)
+        assertNull(result.nextOffset)
+        assertEquals(SourceFailure.ACCESS_FAILED, result.failure)
         val (notice, proof) = result.notices.single()
         assertEquals(Verification.CONFIRMED, OpportunityRecord.assess(notice, proof,
             OpportunitySourceRegistry(listOf(ReliefWebAdapter.policy(true))), RADAR_NOW).verification)
@@ -77,7 +79,8 @@ class ReliefWebAdapterTest {
         val scan = OpportunityRadar(registry).scan(RadarScanRequest(listOf(ReliefWebAdapter.ID),
             emptyList(), 1, RADAR_NOW), { true }) { ReliefWebAdapter.parse(response.toString(), RADAR_NOW) }
         assertEquals(ScanState.DEGRADED, scan.state)
-        assertEquals(setOf(ReliefWebAdapter.ID), scan.sourcesWithMore)
+        assertTrue(scan.sourcesWithMore.isEmpty())
+        assertEquals(mapOf(ReliefWebAdapter.ID to SourceFailure.ACCESS_FAILED), scan.unavailable)
         assertEquals(Verification.CONFIRMED, scan.records.single().verification)
         assertEquals("7", scan.newAlerts.single().notice.officialId)
     }

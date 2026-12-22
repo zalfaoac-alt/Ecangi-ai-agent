@@ -61,16 +61,21 @@ internal object OpportunityDeduper {
 
     private fun mergeEvidence(old: OpportunityRecord, new: OpportunityRecord): Set<EvidenceReference> {
         if (conflicting(old.notice, new.notice)) return old.evidence + new.evidence
-        val latest = old.evidence.maxOfOrNull { it.observedAt }
         val retained = old.evidence.filterNot { prior ->
-            prior.observedAt == latest && new.evidence.any { next ->
-                next.sourceId == prior.sourceId && next.url == prior.url &&
-                    next.quote == prior.quote && next.verified == prior.verified &&
+            // Keep historical revisions: only the latest observation of each source/URL
+            // can be refreshed when the notice and the evidence content are unchanged.
+            old.evidence.none { other ->
+                sameSource(prior, other) && other.observedAt.isAfter(prior.observedAt)
+            } && new.evidence.any { next ->
+                sameSource(prior, next) && next.quote == prior.quote && next.verified == prior.verified &&
                     !next.observedAt.isBefore(prior.observedAt)
             }
         }
         return (retained + new.evidence).toSet()
     }
+
+    private fun sameSource(left: EvidenceReference, right: EvidenceReference): Boolean =
+        left.sourceId == right.sourceId && left.url == right.url
 
     private fun conflicting(left: OpportunityNotice, right: OpportunityNotice): Boolean =
         left.copy(officialId = null) != right.copy(officialId = null)

@@ -76,8 +76,8 @@ internal fun radarNotice() = OpportunityNotice("Example Office", "7", NoticeCate
 
 internal fun radarEvidence(notice: OpportunityNotice = radarNotice()) = SourceEvidence(
     "jobs", "receipt-1", "https://jobs.example/notice/7",
-    "Operations coordinator", "Published notice: Operations coordinator", RADAR_NOW.minusSeconds(5), 200, notice)
+    notice.title, "Published notice: ${notice.title}", RADAR_NOW.minusSeconds(5), 200, notice)
 
 internal fun radarRecord(notice: OpportunityNotice = radarNotice(), evidence: SourceEvidence = radarEvidence(notice),
-                         policy: SourcePolicy = radarPolicy()) =
-    OpportunityRecord.assess(notice, evidence, OpportunitySourceRegistry(listOf(policy)), RADAR_NOW)
+                         policy: SourcePolicy = radarPolicy(), now: Instant = RADAR_NOW) =
+    OpportunityRecord.assess(notice, evidence, OpportunitySourceRegistry(listOf(policy)), now)

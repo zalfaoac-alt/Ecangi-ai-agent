@@ -136,8 +136,11 @@ internal fun radarScanLabel(state: RadarState, ar: Boolean): String {
         ScanState.STOPPED -> radarText(ar, "توقّف المسح", "Analyse arrêtée")
     }
     val more = if (state.sourcesWithMore.isEmpty()) "" else
-        radarText(ar, " · نتائج لم تُقرأ أو تعذّر التحقق منها", " · Résultats non lus ou non vérifiables")
-    return status + more + (state.lastScanAt?.let { "\n$it" } ?: "") + "\n" + deliveryLabel(state, ar)
+        radarText(ar, " · نتائج لم تُقرأ", " · Résultats non lus")
+    val failed = if (state.unavailable.isEmpty()) "" else
+        radarText(ar, " · تعذّر الوصول إلى مصدر أو التحقق من بعض السجلات",
+            " · Source inaccessible ou notices non vérifiables")
+    return status + more + failed + (state.lastScanAt?.let { "\n$it" } ?: "") + "\n" + deliveryLabel(state, ar)
 }
 
 @Composable

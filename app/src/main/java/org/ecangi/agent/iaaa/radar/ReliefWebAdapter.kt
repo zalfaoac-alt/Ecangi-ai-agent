@@ -55,18 +55,25 @@ internal object ReliefWebAdapter {
         val data = root.getJSONArray("data")
         val count = root.getInt("count")
         val total = root.getInt("totalCount")
-        require(count == data.length() && count in 0..LIMIT && total >= count)
+        require(offset >= 0 && count == data.length() && count in 0..LIMIT && total >= count)
+        require(count == 0 || total >= offset + count)
+        require(count != 0 || total <= offset)
         var malformed = false
+        var filtered = 0
         val notices = (0 until count).mapNotNull { index ->
             try {
-                parseRow(data.getJSONObject(index), now)
+                parseRow(data.getJSONObject(index), now).also { if (it == null) filtered++ }
             } catch (_: Exception) {
                 malformed = true
                 null
             }
         }
         if (malformed && notices.isEmpty()) AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
-        else AcquisitionResult.Found(notices, total > offset + count || malformed)
+        else {
+            val next = (offset + count).takeIf { it < total }
+            AcquisitionResult.Found(notices, next != null || malformed, next,
+                SourceFailure.ACCESS_FAILED.takeIf { malformed }, filtered)
+        }
     } catch (_: Exception) {
         AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
     }
