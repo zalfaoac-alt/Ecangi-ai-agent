@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.composio
 
 import com.sun.mail.gimap.GmailStore
+import com.sun.mail.gimap.protocol.GmailProtocol
+import com.sun.mail.imap.protocol.IMAPProtocol
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,7 +20,12 @@ import javax.mail.URLName
 
 /** The real mail library against a small server that answers with Gmail's documented extensions. */
 class GmailFoldersTest {
-    private class Plain(session: Session, url: URLName) : GmailStore(session, url, "gimap", false)
+    /** The library always encrypts; only this local test server is reached without it. */
+    private class Plain(session: Session, url: URLName) : GmailStore(session, url) {
+        override fun newIMAPProtocol(host: String, port: Int): IMAPProtocol =
+            GmailProtocol(name, host, port, session.properties, false, logger)
+    }
+
     private class Mail(val id: Long, val thread: Long, val subject: String, val flags: String, val label: String)
 
     private val mails = listOf(Mail(1278455344230334865, 1278455344230334865, "One", "\\Seen", "\\\\Inbox"),
@@ -42,7 +49,8 @@ class GmailFoldersTest {
             val command = line.substringAfter(' ')
             commands += command
             answer(command).forEach(::say)
-            say(if (command.startsWith("LOGIN") && password !in command) "$tag NO [AUTHENTICATIONFAILED] refused" else "$tag OK done")
+            val refused = command.startsWith("LOGIN") && password !in command
+            say(if (refused) "$tag NO [AUTHENTICATIONFAILED] refused" else "$tag OK done")
         }
     }
 
@@ -52,7 +60,8 @@ class GmailFoldersTest {
             "* LIST (\\All \\HasNoChildren) \"/\" \"[Gmail]/Tous\"")
         "EXAMINE" -> listOf("* FLAGS (\\Seen)", "* ${mails.size} EXISTS", "* 0 RECENT", "* OK [UIDVALIDITY 1]",
             "* OK [UIDNEXT 14]")
-        "SEARCH" -> listOf("* SEARCH" + mails.indices.filter { matches(command, mails[it]) }.joinToString("") { " ${it + 1}" })
+        "SEARCH" -> listOf("* SEARCH" + mails.indices.filter { matches(command, mails[it]) }
+            .joinToString("") { " ${it + 1}" })
         "FETCH" -> numbers(command).map { "* $it FETCH (${fields(it, mails[it - 1])})" }
         "UID" -> listOf("* " + command.split(' ')[2].toInt().minus(10) + " FETCH (UID ${command.split(' ')[2]})")
         else -> emptyList()
