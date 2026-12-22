@@ -60,6 +60,93 @@ class OpenAiCompatibleProviderTest {
         assertEquals(listOf<Long?>(20L), meter.costs)
     }
 
+    @Test fun explicitProviderRefusalCannotRequestAToolOrTriggerAFallback() {
+        val blocked = JSONObject("""{"choices":[{"finish_reason":"content_filter","message":{
+            "content":null,"refusal":"private echo","tool_calls":[{"id":"bad","function":{"name":"t","arguments":"{}"}}]}}]}""")
+        val error = runCatching { OpenAiCompatibleProvider.turn(blocked) }.exceptionOrNull()
+        assertTrue("Provider refusal must be terminal", error is ProviderFailure.Unavailable)
+        assertFalse(error?.message.orEmpty().contains("private echo"))
+    }
+
+    @Test fun forbiddenHttpResponseIsNotRoutedToAnotherProvider() = runBlocking {
+        val e = runCatching { provider(403 to "private echo").complete(messages, tools, "auto") }.exceptionOrNull()
+        assertTrue(e is ProviderFailure.Unavailable)
+        assertFalse(e?.message.orEmpty().contains("private echo"))
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun streamingModeUsesSameMeterAndRendersOnlyCompleteTurn() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody(
+                "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"bonjour\"},\"finish_reason\":\"stop\"}]}\n\n" +
+                "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":3}}\n\n" +
+                "data: [DONE]\n\n"))
+            val client = OkHttpClient.Builder().addInterceptor { c ->
+                c.proceed(c.request().newBuilder().url(server.url("/v1/chat/completions")).build())
+            }.build()
+            val answer = OpenAiCompatibleProvider(model.copy(stream = true), "key", meter, client)
+                .complete(messages, JSONArray(), "none")
+            val request = JSONObject(server.takeRequest().body.readUtf8())
+            assertTrue(request.getBoolean("stream"))
+            assertEquals("bonjour", answer.content)
+            assertEquals(listOf<Long?>(8L), meter.costs)
+        }
+    }
+
+    @Test fun oversizedContextIsRefusedBeforeNetworkInsteadOfDroppingMemory() = runBlocking {
+        val guarded = model.copy(contextLimit = 1024)
+        val history = JSONArray().put(JSONObject().put("role", "system").put("content", "م".repeat(1024)))
+        var dispatched = false
+        val client = OkHttpClient.Builder().addInterceptor { dispatched = true; error("not expected") }.build()
+        val result = runCatching { OpenAiCompatibleProvider(guarded,"key",meter,client)
+            .complete(history, JSONArray(), "none") }
+        assertTrue(result.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertFalse(dispatched)
+        assertEquals(1, history.length())
+    }
+
+    @Test fun explicitPolicyFailureNeverUsesOutputLimitCompatibilityRetry() = runBlocking {
+        val e = runCatching { provider(400 to """{"error":{"code":"content_policy_violation",
+            "message":"max_completion_tokens"}}""").complete(messages,tools,"auto") }.exceptionOrNull()
+        assertTrue(e is CompatibleRefusal)
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun ownerSelectedRouterCannotFallBackAndDisallowsDataCollection() = runBlocking {
+        val router = checkNotNull(BackupModel.of("Router","https://openrouter.ai/api/v1","a/b","1","2"))
+        val client = OkHttpClient.Builder().addInterceptor { c ->
+            sent += c.request()
+            Response.Builder().request(c.request()).protocol(Protocol.HTTP_1_1).code(200).message("ok")
+                .body("""{"choices":[{"message":{"content":"ok"}}]}""".toResponseBody()).build()
+        }.build()
+        OpenAiCompatibleProvider(router,"key",meter,client).complete(messages,tools,"auto")
+        val policy = body(0).getJSONObject("provider")
+        assertFalse(policy.getBoolean("allow_fallbacks"))
+        assertEquals("deny",policy.getString("data_collection"))
+        assertTrue(policy.getBoolean("require_parameters"))
+        assertEquals(1.0,policy.getJSONObject("max_price").getDouble("prompt"),0.0)
+        assertEquals(2.0,policy.getJSONObject("max_price").getDouble("completion"),0.0)
+    }
+
+    @Test fun ownerRevokingProviderBeforeDispatchOrBeforePublishIsTerminal() = runBlocking {
+        var checks = 0
+        val client = OkHttpClient.Builder().addInterceptor { c ->
+            sent += c.request()
+            Response.Builder().request(c.request()).protocol(Protocol.HTTP_1_1).code(200).message("ok")
+                .body("""{"choices":[{"message":{"content":"ok"}}]}""".toResponseBody()).build()
+        }.build()
+        suspend fun revoked(at: Int) = runCatching {
+            OpenAiCompatibleProvider(model,"key",meter,client) {
+                if (++checks == at) throw ProviderFailure.Unavailable("changed")
+            }.complete(messages,tools,"auto")
+        }
+        assertTrue(revoked(1).exceptionOrNull() is ProviderFailure.Unavailable)
+        assertTrue(sent.isEmpty())
+        checks = 0
+        assertTrue(revoked(3).exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals(1,sent.size)
+    }
+
     @Test fun aCutReplyNeverCarriesToolCalls() {
         val turn = OpenAiCompatibleProvider.turn(JSONObject("""{"choices":[{"finish_reason":"length",
             "message":{"content":"x","tool_calls":[{"id":"c1","function":{"name":"t","arguments":"{"}}]}}]}"""))

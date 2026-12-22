@@ -15,6 +15,14 @@ object ChatErrorText {
         fun pick(ar: String, en: String, fr: String) = when (lang) { "ar" -> ar; "fr" -> fr; else -> en }
         val message = e.message.orEmpty()
         return when {
+            e is org.ecangi.agent.iaaa.provider.CompatibleRefusal -> pick(
+                "رفض مزوّد النموذج الطلب أو الرد. هذا رفض من المزوّد وليس قيداً من إيغل.",
+                "The selected model provider refused the request or response. This is not an Eagle restriction.",
+                "Le fournisseur du modèle a refusé la demande ou la réponse. Ce n’est pas une restriction d’Eagle.")
+            e is org.ecangi.agent.iaaa.provider.CompatibleHttpError -> pick(
+                "أبلغ مزوّد النموذج عن خطأ HTTP ${e.code} (${e.kind.name}). تحقق من إعدادات المزوّد.",
+                "The selected model provider reported HTTP ${e.code} (${e.kind.name}). Check provider settings.",
+                "Le fournisseur du modèle a signalé une erreur HTTP ${e.code} (${e.kind.name}). Vérifiez ses réglages.")
             e is ProviderFailure.Unavailable -> e.text
             e is java.io.InterruptedIOException && e !is java.net.SocketTimeoutException -> pick(
                 "استغرقت الخدمة وقتاً أطول من المسموح، فأوقفتُ الطلب. حاول مجدداً.",

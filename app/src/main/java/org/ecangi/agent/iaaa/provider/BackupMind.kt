@@ -23,11 +23,18 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
 
     /** [wireGuard] sees every request as it leaves the phone; [responseGuard] sees every reply. */
     fun provider(context: Context, wireGuard: Interceptor? = null, responseGuard: Interceptor? = null): LLMProvider {
+        val current = {
+            val saved = BackupModel.Store(context)
+            if (saved.read() != model || saved.key() != key) throw BoundMind.Changed()
+        }
         val client = OkHttpClient.Builder().apply {
+            addNetworkInterceptor { chain -> current(); chain.proceed(chain.request()) }
             wireGuard?.let(::addNetworkInterceptor)
             responseGuard?.let(::addInterceptor)
         }.build()
-        return OpenAiCompatibleProvider(model, key, meter(context, model.name), client)
+        // The unattended guard prices JSON reply bodies. Keep that approved path non-streaming.
+        val wireModel = if (responseGuard != null) model.copy(stream = false) else model
+        return OpenAiCompatibleProvider(wireModel, key, meter(context, model.name), client, current)
     }
 
     companion object {
@@ -45,6 +52,8 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
             private val store = SpendMeter.Store(context)
             override fun before() {
                 val now = store.status(SpendMeter.BACKUP)
+                if (now.budget != null && (now.unknownMonth || now.unknownToday)) throw SpendMeter.BudgetReached(SpendMeter.BACKUP,
+                    context.getString(R.string.independence_unknown_spend))
                 if (now.reached) throw SpendMeter.BudgetReached(SpendMeter.BACKUP, context.getString(
                     R.string.spend_budget_reached, name, SpendMeter.usd(now.month), SpendMeter.usd(now.budget ?: 0)))
             }

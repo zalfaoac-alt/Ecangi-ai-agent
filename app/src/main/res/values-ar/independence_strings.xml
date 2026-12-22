@@ -32,4 +32,23 @@
     <string name="independence_mail_refused">رفضت Google هذا الدخول. لم يُحفظ شيء.</string>
     <string name="independence_mail_failed">تعذّر الوصول إلى Gmail. لم يُحفظ شيء.</string>
     <string name="independence_sees">يقرأ الصور أيضاً: يتولى الصور المرفقة عندما يتوقف Gemini.</string>
+    <string name="independence_refused">رفض مزوّد النموذج هذا الطلب. القرار من المزوّد وليس قيداً من إيغل.</string>
+    <string name="independence_unknown_spend">التكلفة غير معروفة مع وجود ميزانية محددة. لن يُرسل طلب مدفوع آخر.</string>
+    <string name="independence_active">المزوّد النشط: %1$s · النموذج: %2$s</string>
+    <string name="independence_remote_notice">معالجة عبر الشبكة وليست على الهاتف. قد يوجّه الوسيط الطلب إلى شركات أخرى. تحقق من الشروط وسياسة حفظ البيانات والنموذج والفوترة قبل السماح بالسياق الخاص. الأسعار يؤكدها المالك وليست عرض سعر؛ لا استئجار أو اشتراك تلقائي.</string>
+    <string name="independence_presets">اختر عنوان مزوّد</string>
+    <string name="independence_private">خادم خاص أو مستضاف ذاتياً عبر HTTPS</string>
+    <string name="independence_stream">استقبال التدفق (SSE؛ عرض الرد المكتمل فقط)</string>
+    <string name="independence_context">نافذة سياق النموذج (اختياري)</string>
+    <string name="independence_context_help">فحص تقريبي محافظ لحجم النص يحمي حد السياق؛ لا يُحذف محتوى بصمت. الخادم يحدد الاستهلاك الفعلي.</string>
+    <string name="independence_discover">اكتشاف النماذج (فحص اتصال للقراءة فقط)</string>
+    <string name="independence_catalog_ready">وصلت قائمة النماذج؛ لم تُختبر المعالجة والقدرات بعد.</string>
+    <string name="independence_catalog_failed">القائمة غير متاحة. تستطيع إدخال معرّف نموذج معروف يدوياً.</string>
+    <string name="independence_choose">اختر النموذج (%1$d من %2$d؛ اكتب للتصفية)</string>
+    <string name="independence_model_metadata">السياق المعلن: %1$s · الأدوات: %2$s · إدخال/إخراج دولار لكل مليون: %3$s / %4$s (؟ = غير معروف)</string>
+    <string name="independence_saved_model">الإعداد المحفوظ: %1$s · %2$s · %3$s</string>
+    <string name="independence_primary_dynamic">يُختار حسب المهمة</string>
+    <string name="independence_router_notice">وسيط: المعالجة والأسعار حسب المسار. طلبات OpenRouter تمنع التحويل الاحتياطي وتطلب منع جمع البيانات. يمكن تعيين مزوّد محدد في اسم نموذج Hugging Face.</string>
+    <string name="independence_managed_notice">استدلال مُدار: تسعير وفق الرموز؛ قد تختلف إعدادات الاحتفاظ بالحساب وتكلفة الأجهزة المخصصة.</string>
+    <string name="independence_host_notice">خادم HTTPS خاص: الخصوصية والحدود تتوقف على مشغّل الخادم والنشر وترخيص النموذج وتكلفة الأجهزة. لا ادعاء معالجة على الهاتف.</string>
 </resources>

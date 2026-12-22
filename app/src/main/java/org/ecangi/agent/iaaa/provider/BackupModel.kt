@@ -17,7 +17,8 @@ import java.security.MessageDigest
  */
 data class BackupModel(
     val name: String, val baseUrl: String, val model: String, val prices: Prices,
-    val shareAll: Boolean = false, val first: Boolean = false, val passed: String = "", val sees: Boolean = false
+    val shareAll: Boolean = false, val first: Boolean = false, val passed: String = "", val sees: Boolean = false,
+    val stream: Boolean = false, val contextLimit: Int? = null
 ) {
     /** USD per one million tokens, typed by the owner; zero for a free service. */
     data class Prices(val input: Double, val output: Double)
@@ -27,9 +28,11 @@ data class BackupModel(
 
     val host: String get() = baseUrl.toHttpUrlOrNull()?.host.orEmpty()
     val endpoint: String get() = "$baseUrl/chat/completions"
+    val isOpenRouter: Boolean get() = host in setOf("openrouter.ai", "eu.openrouter.ai", "us.openrouter.ai")
 
     fun fingerprint(key: String): String = MessageDigest.getInstance("SHA-256")
-        .digest("$baseUrl\n$model\n$key".toByteArray(Charsets.UTF_8))
+        .digest(("$baseUrl\n$model\n$key" + if (stream || contextLimit != null) "\n$stream\n$contextLimit" else "")
+            .toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it.toInt() and BYTE) }
 
     /** Readable for him in approvals, and different after any change of address, model or key. */
@@ -58,7 +61,7 @@ data class BackupModel(
 
     fun toJson(): String = JSONObject().put("name", name).put("url", baseUrl).put("model", model)
         .put("input", prices.input).put("output", prices.output).put("share", shareAll).put("first", first)
-        .put("passed", passed).put("sees", sees).toString()
+        .put("passed", passed).put("sees", sees).put("stream", stream).put("context", contextLimit).toString()
 
     /** Only the non-secret part is kept here; the key stays in the encrypted key store. */
     class Store internal constructor(private val prefs: SharedPreferences, private val keys: Keys) {
@@ -69,18 +72,23 @@ data class BackupModel(
 
         fun read(): BackupModel? = prefs.getString(FIELD, null)?.let(::fromJson)
         fun key(): String = runCatching { keys.read() }.getOrDefault("")
+        fun keyFor(address: String): String = if (read()?.let { sameOrigin(it.baseUrl, address) } == true) key() else ""
 
         /** An empty [key] keeps the saved one, but never for another host: a key is not sent to a new company. */
         fun save(model: BackupModel, key: String): Boolean {
             val fresh = key.trim()
             // A key goes into a request header: anything but plain characters could only fail there.
             val plain = fresh.all { it in '!'..'~' }
-            val usable = plain && (fresh.isNotEmpty() || (key().isNotBlank() && read()?.host == model.host))
+            val previous = read()
+            val previousKey = key()
+            val usable = plain && (fresh.isNotEmpty() || keyFor(model.baseUrl).isNotBlank())
             if (usable) {
                 write(null)
                 if (fresh.isNotEmpty()) keys.save(fresh)
                 val same = model.passed == model.fingerprint(key())
-                write(if (same) model else model.copy(passed = "", sees = false))
+                val changed = previous != null && previous.fingerprint(previousKey) != model.fingerprint(key())
+                val selected = if (changed) model.copy(shareAll = false, first = false) else model
+                write(if (same && !changed) selected else selected.copy(passed = "", sees = false))
             }
             return usable
         }
@@ -112,6 +120,12 @@ data class BackupModel(
             override fun clear() = store.clear()
         }
 
+        internal fun sameOrigin(first: String, second: String): Boolean {
+            val a = address(first)?.toHttpUrlOrNull() ?: return false
+            val b = address(second)?.toHttpUrlOrNull() ?: return false
+            return a.host == b.host && a.port == b.port && a.scheme == b.scheme
+        }
+
         /** Pure: a safe base address, or null. Only https, with no login, query or fragment in it. */
         fun address(raw: String): String? {
             val url = raw.trim().trimEnd('/').removeSuffix(SUFFIX).toHttpUrlOrNull() ?: return null
@@ -136,7 +150,8 @@ data class BackupModel(
             val o = JSONObject(text)
             of(o.getString("name"), o.getString("url"), o.getString("model"), o.get("input").toString(),
                 o.get("output").toString())?.copy(shareAll = o.optBoolean("share"), first = o.optBoolean("first"),
-                passed = o.optString("passed"), sees = o.optBoolean("sees"))
+                passed = o.optString("passed"), sees = o.optBoolean("sees"), stream = o.optBoolean("stream"),
+                contextLimit = o.optInt("context", 0).takeIf { it >= 1024 })
         }.getOrNull()
     }
 }

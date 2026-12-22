@@ -33,7 +33,10 @@ class BackupRoute(private val name: String, private val full: Boolean, private v
 
     /** When the main mind is his own model, any refusal of it (a removed model, for example) goes to DeepSeek. */
     fun takesAnyFailure(e: Throwable): Boolean = main == Main.OWNERS_MODEL && e is Exception &&
-        e !is CancellationException && e !is ProviderFailure.Unavailable
+        e !is CancellationException && e !is ProviderFailure.Unavailable &&
+        (e !is CompatibleHttpError || e.kind in setOf(CompatibleHttpError.Kind.AUTHENTICATION,
+            CompatibleHttpError.Kind.BALANCE, CompatibleHttpError.Kind.MODEL_NOT_FOUND,
+            CompatibleHttpError.Kind.RATE_LIMIT, CompatibleHttpError.Kind.SERVER))
 
     /** The answer, or null when this model could not answer. Reaching its budget is reported, never bypassed. */
     suspend fun attempt(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? {

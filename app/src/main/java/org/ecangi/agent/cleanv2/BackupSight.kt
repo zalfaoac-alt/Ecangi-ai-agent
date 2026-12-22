@@ -67,6 +67,7 @@ internal object BackupSight {
             .put("content", ModelExam.parts(ask, listOf("data:image/jpeg;base64,$jpeg")))
         val reply = runCatching { provider.complete(JSONArray().put(message), JSONArray(), "none").content }
         (reply.exceptionOrNull() as? CancellationException)?.let { throw it }
+        (reply.exceptionOrNull() as? ProviderFailure.Unavailable)?.let { throw it }
         return reply.getOrNull()?.takeIf { it.isNotBlank() }?.let { "[Read by $name, not by Gemini]\n$it" }
     }
 }

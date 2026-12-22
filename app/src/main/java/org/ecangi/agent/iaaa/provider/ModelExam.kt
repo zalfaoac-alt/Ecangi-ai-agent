@@ -15,7 +15,7 @@ import java.io.IOException
  * measure of how deep or accurate the model is; the repository's Eagle Exam measures that.
  */
 object ModelExam {
-    enum class Result { PASSED, UNREACHABLE, BAD_KEY, BUDGET, NO_TOOLS, WRONG_ANSWER }
+    enum class Result { PASSED, UNREACHABLE, BAD_KEY, BUDGET, REFUSED, NO_TOOLS, WRONG_ANSWER }
 
     private const val TOOL = "exam_add"
     private const val FIRST = 4817
@@ -46,6 +46,8 @@ object ModelExam {
             val reply = provider.complete(messages, tools, "auto").content
             if (good(reply, receipt)) Result.PASSED else Result.WRONG_ANSWER
         }
+    } catch (_: CompatibleRefusal) {
+        Result.REFUSED
     } catch (_: ProviderFailure.Unavailable) {
         Result.BUDGET
     } catch (e: IOException) {
