@@ -14,6 +14,7 @@ internal object PromiseRecordValidation {
     private const val DECIMAL_RADIX = 10
     val account = Regex("[a-f0-9]{64}")
     private val promiseId = Regex("[A-Za-z0-9_-]{1,128}")
+    private val digitRun = Regex("[0-9]+")
     private val sourceId = Regex("[A-Za-z0-9_-]{6,64}")
     private val address = Regex("[A-Za-z0-9.!#\$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}")
 
@@ -31,9 +32,11 @@ internal object PromiseRecordValidation {
         require(anchor == null || anchoredDateValid(record, anchor)) { "Invalid promise date identity" }
         require(PromiseReminderHistory.valid(record.reminderHistory)) { "Invalid promise reminder history" }
         require(validIdentity(record) && validContent(record) && validTime(record)) { "Invalid promise record" }
-        val text = listOf(record.id, record.counterpartyName, record.counterpartyAddress, record.what,
-            record.sourceThreadId, record.sourceMessageId, record.evidenceQuote)
-        require(text.all(::unredactedAndSafe)) {
+        val text = listOf(record.counterpartyName, record.counterpartyAddress, record.what, record.evidenceQuote)
+        // Opaque identifiers are already limited to letters, digits, "_" and "-". A long run of digits in one is just
+        // part of the identifier, not a card or code, so runs are collapsed; key-like shapes are still refused.
+        val opaque = listOf(record.id, record.sourceThreadId, record.sourceMessageId).map { digitRun.replace(it, "d") }
+        require((text + opaque).all(::unredactedAndSafe)) {
             "A promise contained protected data"
         }
     }
