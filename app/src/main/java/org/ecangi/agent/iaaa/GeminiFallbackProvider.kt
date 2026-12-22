@@ -14,10 +14,14 @@ import java.io.IOException
 class GeminiFallbackProvider(
     val primary: LLMProvider,
     private val gemini: suspend (String) -> String,
-    private val backup: org.ecangi.agent.iaaa.provider.BackupRoute? = null,
-    private val online: () -> Boolean = { false },
-    private val geminiReady: () -> Boolean
+    private val geminiReady: () -> Boolean,
+    private val backup: org.ecangi.agent.iaaa.provider.BackupRoute?,
+    private val online: () -> Boolean
 ) : LLMProvider {
+    /** Without a backup model: Gemini's text-only answer, exactly as before. */
+    constructor(primary: LLMProvider, gemini: suspend (String) -> String, geminiReady: () -> Boolean) :
+        this(primary, gemini, geminiReady, null, { false })
+
     companion object {
         const val NOTE = "DeepSeek is unavailable right now, so you answer without web search or tools. Do not claim the deep-thinking route completed."
 

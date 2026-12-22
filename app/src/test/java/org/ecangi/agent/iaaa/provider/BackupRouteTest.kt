@@ -35,7 +35,7 @@ class BackupRouteTest {
     private fun dead(message: String = "DeepSeek HTTP 402") = Fake { throw IOException(message) }
     private var geminiCalls = 0
     private fun wrapper(primary: LLMProvider, route: BackupRoute?, online: Boolean = true) = GeminiFallbackProvider(primary,
-        { geminiCalls++; """{"candidates":[{"content":{"parts":[{"text":"gemini"}]}}]}""" }, route, { online }) { true }
+        { geminiCalls++; """{"candidates":[{"content":{"parts":[{"text":"gemini"}]}}]}""" }, { true }, route, { online })
 
     @Test fun withConsentTheBackupGetsMemoryToolResultsAndTools() = runBlocking {
         val backup = Fake { call }
