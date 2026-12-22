@@ -43,7 +43,7 @@ object EagleDockText {
 
     /** The panel shows plain text: Markdown marks are removed, line breaks stay. */
     fun plain(markdown: String): String = markdown.lines().joinToString("\n") { line ->
-        line.trim().removePrefix("#").trim().replace("**", "").replace("__", "").replace("`", "")
+        line.trim().replace(Regex("^#+\\s*"), "").replace("**", "").replace("__", "").replace("`", "")
             .replace(Regex("^[*-]\\s+"), "• ")
     }.replace(Regex("\n{3,}"), "\n\n").trim()
 
