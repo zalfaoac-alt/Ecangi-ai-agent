@@ -37,11 +37,12 @@ internal object ReliefWebAdapter {
         if (approved) SourcePermission.VERIFIED else SourcePermission.UNKNOWN,
         official = true, approvalRequired = true, approved = approved)
 
-    fun request(config: RadarConfig): Request? {
+    fun request(config: RadarConfig, offset: Int = 0): Request? {
         if (!config.approved || !validAppName(config.appName) || !validCountry(config.country)) return null
         val body = JSONObject()
             .put("profile", "list")
             .put("limit", LIMIT)
+            .put("offset", offset)
             .put("filter", JSONObject().put("field", "country.name").put("value", config.country.trim()))
             .put("sort", JSONArray(listOf("$CREATED_FIELD:desc")))
             .put("fields", JSONObject().put("include", JSONArray(listOf(
@@ -49,7 +50,7 @@ internal object ReliefWebAdapter {
         return Request(ENDPOINT, body.toString())
     }
 
-    fun parse(body: String, now: Instant): AcquisitionResult = try {
+    fun parse(body: String, now: Instant, offset: Int = 0): AcquisitionResult = try {
         val root = JSONObject(body)
         val data = root.getJSONArray("data")
         val count = root.getInt("count")
@@ -65,7 +66,8 @@ internal object ReliefWebAdapter {
             }
         }
         if (malformed && notices.isEmpty()) AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
-        else AcquisitionResult.Found(notices, total > count || notices.size < count)
+        else if (malformed) AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
+        else AcquisitionResult.Found(notices, total > offset + count)
     } catch (_: Exception) {
         AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
     }
