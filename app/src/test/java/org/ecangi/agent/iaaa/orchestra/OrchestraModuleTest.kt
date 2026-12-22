@@ -12,6 +12,7 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.RunPolicy
+import org.ecangi.agent.iaaa.ToolAuthorization
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ToolPermission
@@ -132,8 +133,27 @@ class OrchestraModuleTest {
         assertTrue(OutboundProvenance.applies("tool_find") && "tool_find" in SessionToolApproval.APPROVABLE)
     }
 
+    /** Says yes or no to every card and remembers which tools asked. */
+    private class Owner(private val yes: Boolean) : ToolAuthorization {
+        val asked = mutableListOf<String>()
+        override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = yes.also { asked += call.name }
+    }
+
     /** The whole road through the real core: find, the first tool is refused, the replacement does the step. */
-    @Test fun aRefusedToolIsReplacedInTheSameRequest() = runBlocking {
+    @Test fun aRefusedToolIsReplacedInTheSameRequestOnlyWithTheReplacementsOwnApproval() {
+        val yes = Owner(true)
+        assertEquals(listOf("composio_execute", "mcp_read"), replaced(yes))
+        assertEquals("a server read after an outside app still asks him", listOf("mcp_read"), yes.asked)
+        assertEquals(1, seen.of("composio:DEEPL_TRANSLATE")!!.bad)
+        assertEquals(1, seen.of("mcp:s1/translate")!!.good)
+    }
+
+    @Test fun anOwnersNoToTheReplacementIsFinalAndNotHeldAgainstTheTool() {
+        assertEquals(listOf("composio_execute"), replaced(Owner(false)))
+        assertNull(seen.of("mcp:s1/translate"))
+    }
+
+    private fun replaced(owner: Owner): List<String> = runBlocking {
         val dir = Files.createTempDirectory("orchestra-e2e").toFile()
         val registry = ModuleRegistry(File(dir, "state.json"), ModuleAuditLog(File(dir, "audit.jsonl")))
         val executors = Executors(mapOf(
@@ -147,12 +167,10 @@ class OrchestraModuleTest {
         val model = Script(listOf(NativeToolCall("1", "tool_find", steps("translate text").toString()),
             NativeToolCall("2", "composio_execute", """{"tool_slug":"DEEPL_TRANSLATE","arguments":{}}"""),
             NativeToolCall("3", "mcp_read", """{"server":"s1","tool":"translate","contract":"c","arguments":{}}""")))
-        val answer = kotlinx.coroutines.withContext(PhoneIntents.Owner("translate hello")) {
-            NativeToolOrchestrator(model, emptyList(), emptyMap(), moduleRegistry = registry).run("translate hello")
+        kotlinx.coroutines.withContext(PhoneIntents.Owner("translate hello")) {
+            NativeToolOrchestrator(model, emptyList(), emptyMap(), owner, moduleRegistry = registry).run("translate hello")
         }
-        assertEquals(listOf("composio_execute", "mcp_read"), executors.ran)
-        assertEquals(listOf(true, false, true), answer.toolResults.map { it.success })
         assertTrue("the model is told what to use instead", model.seen[2].contains("next_option"))
-        assertEquals(1, seen.of("composio:DEEPL_TRANSLATE")!!.bad); assertEquals(1, seen.of("mcp:s1/translate")!!.good)
+        executors.ran
     }
 }
