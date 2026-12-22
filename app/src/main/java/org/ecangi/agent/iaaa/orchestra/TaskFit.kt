@@ -29,7 +29,8 @@ internal object TaskFit {
         val weight = wanted.associateWith { w ->
             // A word no tool uses is as telling as the rarest one that is used, not more: a small search stays fair.
             val users = pool.count { w in stemNames.getValue(it) || w in stemTexts.getValue(it) }.coerceAtLeast(1)
-            ln(1 + (pool.size - users + HALF) / (users + HALF))
+            // Every word keeps a base value: the action itself ("translate") is shared by exactly the right tools.
+            1 + ln(1 + (pool.size - users + HALF) / (users + HALF))
         }
         val total = weight.values.sum()
         return pool.associateWith { option ->

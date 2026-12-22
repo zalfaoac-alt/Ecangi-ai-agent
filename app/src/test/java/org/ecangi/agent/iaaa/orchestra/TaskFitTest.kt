@@ -47,6 +47,13 @@ class TaskFitTest {
         assertTrue(TaskFit.score("translate text translation", listOf(only)).getValue(only) > ToolPicker.MIN_FIT)
     }
 
+    @Test fun theActionSharedByAllRightToolsStillCounts() {
+        val named = option("mcp:s1/translate", "translate", "Translate")
+        val fuller = option("composio:DEEPL_TRANSLATE", "DEEPL_TRANSLATE", "Translate text")
+        val s = TaskFit.score("translate text", listOf(named, fuller))
+        assertTrue(s.getValue(named) >= ToolPicker.MIN_FIT && s.getValue(fuller) > s.getValue(named))
+    }
+
     @Test fun nothingToCompareIsZeroNotAnError() {
         assertTrue(TaskFit.score("anything", emptyList()).isEmpty())
         assertEquals(0.0, TaskFit.score("a of", listOf(weather)).getValue(weather), 0.0)
