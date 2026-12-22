@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "45c94f9d809e0ace883bc189b9dde601cd5ceb60",
+  "reviewed_head_sha": "d65c18aca5a47b6fcc7b63d3dd2ef65a72cbfda3",
   "date": "2026-12-22",
   "reviewer": "Claude (head engineer, author of the changes; independent acceptance by GPT, merge authorized by the owner 2026-12-22)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Final closure 2026-12-22: F17 opaque promise identifiers and mcp_read/mcp_discover approval texts on top of e44bab10. Baseline and floors unchanged. Gates on this head: Quality Gate, JVM, emulator API 34/35, encrypted memory transfer all green."
+  "notes": "Final closure 2026-12-22: owner Phase 10 policy resolution (no configured budget means no cap; set budget still enforced) on top of the GPT-accepted 45c94f9d and the owner-authorized floor re-measure. Stop/module-off behavior unchanged."
 }

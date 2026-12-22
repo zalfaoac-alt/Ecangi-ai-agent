@@ -71,8 +71,6 @@ class OvernightAuthorizationTest {
         primary = "other"
         assertTrue(attempt().exceptionOrNull() is OvernightAuthorization.Refused)
         primary = SpendMeter.DEEPSEEK
-        meter = meter.copy(budget = null)
-        assertTrue(attempt().exceptionOrNull() is OvernightAuthorization.Refused)
         meter = meter.copy(budget = BUDGET, unknownMonth = true)
         assertTrue(attempt().exceptionOrNull() is OvernightAuthorization.Refused)
         meter = meter.copy(unknownMonth = false, month = BUDGET)
@@ -81,6 +79,42 @@ class OvernightAuthorizationTest {
         active = false
         assertTrue(attempt().exceptionOrNull() is OvernightAuthorization.Refused)
         assertEquals(1, calls)
+    }
+
+    @Test fun noConfiguredBudgetMeansNoCapSoNothingIsBlockedForLackOfOne() = runBlocking {
+        var calls = 0
+        val model = auth.model(object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+                ModelTurn("ok").also { calls++ }
+        })
+        meter = SpendMeter.Status(day = 5, month = 900_000_000L, unknownToday = false, budget = null)
+        assertEquals("ok", model.complete(JSONArray(), JSONArray(), "none").content)
+        // Usage that cannot be priced is never invented, and without a cap there is nothing it could breach.
+        meter = meter.copy(unknownMonth = true, unknownToday = true)
+        assertEquals("ok", model.complete(JSONArray(), JSONArray(), "none").content)
+        assertEquals(2, calls)
+        // A budget the owner did set is still enforced, and unknown usage under it still refuses.
+        meter = meter.copy(budget = BUDGET)
+        val refused = runCatching { model.complete(JSONArray(), JSONArray(), "none") }.exceptionOrNull()
+        assertEquals(OvernightAuthorization.UNKNOWN_BUDGET, (refused as OvernightAuthorization.Refused).code)
+        // Provider identity and the module switch still apply with no budget.
+        meter = SpendMeter.Status(0, 0, false, null)
+        active = false
+        assertTrue(runCatching { auth.requireAuthorized() }.exceptionOrNull() is OvernightAuthorization.Refused)
+        assertEquals(2, calls)
+    }
+
+    @Test fun aWireFailureIsRecordedAsUnknownUsageAndNeverInventedAsCost() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START))
+            val unknown = mutableListOf<String>()
+            val client = OkHttpClient.Builder().addNetworkInterceptor(auth.wireGuard { unknown += it })
+                .retryOnConnectionFailure(false).build()
+            val request = Request.Builder().url(server.url("/model")).post(
+                """{"model":"deepseek-chat"}""".toRequestBody("application/json".toMediaType())).build()
+            assertTrue(runCatching { client.newCall(request).execute().close() }.exceptionOrNull() is IOException)
+            assertEquals(listOf(SpendMeter.DEEPSEEK), unknown)
+        }
     }
 
     @Test fun oldPlanCannotAuthorizeProviderAndExplicitBindingSurvivesRestart() {

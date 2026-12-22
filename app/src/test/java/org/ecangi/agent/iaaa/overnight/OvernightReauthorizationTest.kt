@@ -74,49 +74,90 @@ class OvernightReauthorizationTest {
     }
 
 
-    @Test fun newPaidQueueIsNotCreatedUntilExactProviderBudgetAndStepsAreApproved() = runBlocking {
+    @Test fun newQueueRunsUnderStandingAuthorizationWithoutForegroundApprovalAndHonoursASetBudget() = runBlocking {
         val tasks = BackgroundTaskStore(temp.newFolder("new"))
         val plan = OvernightStore(File(temp.root, "new-plan.json"))
         val args = JSONObject().put("steps", org.json.JSONArray(listOf("research first", "verify second")))
-        val denied = OvernightModule(tasks, plan, ZoneOffset.UTC, providerStatus = { meter }) {}
-        assertFalse(JSONObject(denied.tools.first().execute(args)).getBoolean("success"))
-        assertTrue(tasks.list().isEmpty())
-        val allowed = OvernightModule(tasks, plan, ZoneOffset.UTC, providerStatus = { meter },
-            approveReauthorization = { preview ->
-                assertEquals(SpendMeter.DEEPSEEK, preview.getString("provider"))
-                assertEquals(BUDGET, preview.getLong("monthly_budget_usd_micros"))
-                assertEquals(args.getJSONArray("steps").toString(), preview.getJSONArray("steps").toString())
-                true
-            }) {}
-        assertTrue(JSONObject(allowed.tools.first().execute(args)).getBoolean("success"))
+        var status: SpendMeter.Status? = meter.copy(budget = null, month = BUDGET * 5)
+        var prompts = 0
+        val module = OvernightModule(tasks, plan, ZoneOffset.UTC, providerStatus = { status },
+            approveReauthorization = { prompts++; false }) {}
+        val add = module.tools.first { it.definition.name == OvernightModule.ADD }
+        assertTrue("no budget set = no cap", JSONObject(add.execute(args)).getBoolean("success"))
+        assertEquals(0, prompts)
         assertEquals(listOf("research first", "verify second"), tasks.list().single().steps.map { it.instruction })
         assertEquals(SpendMeter.DEEPSEEK, plan.snapshot().providers[tasks.list().single().id])
+        for (blocked in listOf(meter.copy(month = BUDGET), meter.copy(unknownToday = true), null)) {
+            status = blocked
+            val refusal = JSONObject(add.execute(args))
+            assertFalse(refusal.getBoolean("success"))
+            assertEquals(OvernightAuthorization.UNKNOWN_BUDGET, refusal.getString("error_code"))
+            assertEquals(1, tasks.list().size)
+        }
+        status = meter
+        assertTrue(JSONObject(add.execute(args)).getBoolean("success"))
+        assertEquals(2, tasks.list().size)
+        assertEquals(0, prompts)
     }
 
-    @Test fun longAcceptedPlanShowsEveryInstructionWithoutClippingAndDeniedPartQueuesNothing() = runBlocking {
+    @Test fun longResumedPlanShowsEveryInstructionWithoutClippingAndDeniedPartRebindsNothing() = runBlocking {
         val tasks = BackgroundTaskStore(temp.newFolder("long"))
         val plan = OvernightStore(File(temp.root, "long-plan.json"))
         val steps = List(BackgroundTaskStore.MAX_STEPS) { "x".repeat(OvernightModule.MAX_STEP_CHARS) }
-        val collected = Array(steps.size) { StringBuilder() }
-        val consent = OvernightReauthorization(tasks, plan, { meter }, { part ->
-            assertTrue(part.toString(2).length <= PREVIEW_LIMIT)
-            assertEquals(SpendMeter.DEEPSEEK, part.getString("provider"))
-            collected[part.getInt("step_number") - 1].append(part.getString("step_text"))
-            true
-        }) {}
-        assertTrue(consent.authorizeNew(steps, SpendMeter.DEEPSEEK))
-        assertEquals(steps, collected.map { it.toString() })
+        val task = pausedForReauthorization(tasks, plan, steps)
+        val args = JSONObject().put("resume_task_id", task.id)
         var count = 0
         val denied = OvernightModule(tasks, plan, ZoneOffset.UTC, providerStatus = { meter },
             approveReauthorization = { ++count < 2 }) {}
-        assertFalse(JSONObject(denied.tools.first().execute(JSONObject().put("steps", org.json.JSONArray(steps))))
-            .getBoolean("success"))
-        assertTrue(tasks.list().isEmpty())
-        assertTrue(plan.snapshot().queue.isEmpty())
+        assertFalse(JSONObject(denied.tools.first().execute(args)).getBoolean("success"))
+        assertEquals(BackgroundTaskStore.State.PAUSED, tasks.get(task.id)?.state)
+        assertTrue(plan.snapshot().providers.isEmpty())
+        val collected = Array(steps.size) { StringBuilder() }
+        val allowed = OvernightModule(tasks, plan, ZoneOffset.UTC, providerStatus = { meter },
+            approveReauthorization = { part ->
+                assertTrue(part.toString(2).length <= PREVIEW_LIMIT)
+                assertEquals(SpendMeter.DEEPSEEK, part.getString("provider"))
+                collected[part.getInt("step_number") - 1].append(part.getString("step_text"))
+                true
+            }) {}
+        assertTrue(JSONObject(allowed.tools.first().execute(args)).getBoolean("success"))
+        assertEquals(steps, collected.map { it.toString() })
+        assertEquals(SpendMeter.DEEPSEEK, plan.snapshot().providers[task.id])
     }
 
+    @Test fun resumeWithoutASetBudgetShowsNoCapAndStillNeedsTheOwnersExplicitApproval() = runBlocking {
+        val tasks = BackgroundTaskStore(temp.newFolder("nocap"))
+        val plan = OvernightStore(File(temp.root, "nocap-plan.json"))
+        val task = pausedForReauthorization(tasks, plan, listOf("first"))
+        var shown: JSONObject? = null
+        val module = OvernightModule(tasks, plan, ZoneOffset.UTC, providerStatus = { meter.copy(budget = null) },
+            approveReauthorization = { shown = it; false }) {}
+        assertFalse(JSONObject(module.tools.first().execute(JSONObject().put("resume_task_id", task.id)))
+            .getBoolean("success"))
+        val preview = requireNotNull(shown)
+        assertTrue(preview.isNull("monthly_budget_usd_micros"))
+        assertTrue(preview.getString("monthly_budget_usd").startsWith("none set"))
+        assertEquals(BackgroundTaskStore.State.PAUSED, tasks.get(task.id)?.state)
+        assertTrue(plan.snapshot().providers.isEmpty())
+    }
 
-    @Test fun disableAndReenableDuringApprovalCannotCommitStaleQueueOrRebind() = runBlocking {
+    @Test fun resumeUnderASetBudgetWithUnknownSpendIsRefusedWithoutAskingAndStaysPaused() = runBlocking {
+        val tasks = BackgroundTaskStore(temp.newFolder("unknown"))
+        val plan = OvernightStore(File(temp.root, "unknown-plan.json"))
+        val task = pausedForReauthorization(tasks, plan, listOf("first"))
+        var asked = 0
+        val module = OvernightModule(tasks, plan, ZoneOffset.UTC,
+            providerStatus = { meter.copy(unknownMonth = true) },
+            approveReauthorization = { asked++; true }) {}
+        val reply = JSONObject(module.tools.first().execute(JSONObject().put("resume_task_id", task.id)))
+        assertFalse(reply.getBoolean("success"))
+        assertEquals(OvernightAuthorization.UNKNOWN_BUDGET, reply.getString("error_code"))
+        assertEquals(0, asked)
+        assertEquals(BackgroundTaskStore.State.PAUSED, tasks.get(task.id)?.state)
+        assertTrue(plan.snapshot().providers.isEmpty())
+    }
+
+    @Test fun disableAndReenableDuringApprovalCannotRebindAStaleTask() = runBlocking {
         val tasks = BackgroundTaskStore(temp.newFolder("revoked"))
         val plan = OvernightStore(File(temp.root, "revoked-plan.json"))
         lateinit var module: OvernightModule
@@ -127,19 +168,22 @@ class OvernightReauthorizationTest {
                 true
             }) {}
         val add = module.tools.first()
-        assertFalse(JSONObject(add.execute(JSONObject().put("steps", org.json.JSONArray(listOf("research")))))
-            .getBoolean("success"))
-        assertTrue(tasks.list().isEmpty())
         val legacy = tasks.create(listOf("old"))
         plan.enqueue(legacy.id)
         assertFalse(JSONObject(add.execute(JSONObject().put("resume_task_id", legacy.id))).getBoolean("success"))
         assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(legacy.id)?.state)
         assertTrue(plan.snapshot().queue.isEmpty())
+        val paused = pausedForReauthorization(tasks, plan, listOf("research"))
+        assertFalse(JSONObject(add.execute(JSONObject().put("resume_task_id", paused.id))).getBoolean("success"))
+        assertEquals(BackgroundTaskStore.State.CANCELLED, tasks.get(paused.id)?.state)
+        assertTrue(plan.snapshot().queue.isEmpty())
+        assertTrue(plan.snapshot().providers.isEmpty())
     }
 
     @Test fun stopAndQuickResumeDuringForegroundApprovalCancelsStaleCommit() = runBlocking {
         val tasks = BackgroundTaskStore(temp.newFolder("stop"))
         val plan = OvernightStore(File(temp.root, "stop-plan.json"))
+        val task = pausedForReauthorization(tasks, plan, listOf("research"))
         val module = OvernightModule(tasks, plan, ZoneOffset.UTC, providerStatus = { meter },
             approveReauthorization = {
                 org.ecangi.agent.iaaa.screen.ScreenPolicy.stopAll(byOwner = true)
@@ -148,12 +192,21 @@ class OvernightReauthorizationTest {
             }) {}
         val result = runCatching {
             org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable {
-                module.tools.first().execute(JSONObject().put("steps", org.json.JSONArray(listOf("research"))))
+                module.tools.first().execute(JSONObject().put("resume_task_id", task.id))
             }
         }
         assertTrue(result.exceptionOrNull() is kotlinx.coroutines.CancellationException)
-        assertTrue(tasks.list().isEmpty())
-        assertTrue(plan.snapshot().queue.isEmpty())
+        assertTrue(plan.snapshot().providers.isEmpty())
+        assertEquals(BackgroundTaskStore.State.PAUSED, tasks.get(task.id)?.state)
+    }
+
+    private fun pausedForReauthorization(tasks: BackgroundTaskStore, plan: OvernightStore, steps: List<String>):
+        BackgroundTaskStore.Task {
+        val task = tasks.create(steps)
+        plan.enqueue(task.id)
+        assertTrue(tasks.begin(task.id, "worker") != null)
+        assertTrue(tasks.pause(task.id, "worker", OvernightAuthorization.REAUTHORIZE))
+        return requireNotNull(tasks.get(task.id))
     }
 
     private companion object {
