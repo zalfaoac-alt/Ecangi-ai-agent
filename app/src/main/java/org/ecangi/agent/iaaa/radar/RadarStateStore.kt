@@ -14,7 +14,8 @@ internal data class RadarState(
     val delivery: AlertDelivery = AlertDelivery.NONE,
     val alertCount: Int = 0,
     val unavailable: Map<String, SourceFailure> = emptyMap(),
-    val sourcesWithMore: Set<String> = emptySet()
+    val sourcesWithMore: Set<String> = emptySet(),
+    val reservedNotices: List<OpportunityNotice> = emptyList()
 )
 
 internal interface RadarPersistence {
@@ -44,7 +45,7 @@ internal class RadarStateStore(private val persistence: RadarPersistence) {
         val old = snapshot()
         if (old.generation != generation || old.config?.approved != true || scan.state == ScanState.STOPPED) return null
         val alerts = scan.newAlerts.filter { alert -> old.records.none {
-            OpportunityDeduper.sameIdentity(it.notice, alert.notice)
+            OpportunityDeduper.sameIdentity(it.notice, alert.notice) && (it.notified || it.decision != OwnerDecision.NONE)
         } }
         val reserve = notify && old.config.notifications && alerts.isNotEmpty()
         val records = OpportunityDeduper.merge(old.records, scan.records).map { record ->
@@ -57,7 +58,8 @@ internal class RadarStateStore(private val persistence: RadarPersistence) {
             scanSerial = Math.incrementExact(old.scanSerial),
             delivery = if (reserve) AlertDelivery.RESERVED else unresolved(old.delivery),
             alertCount = if (reserve) alerts.size else old.alertCount,
-            unavailable = scan.unavailable, sourcesWithMore = scan.sourcesWithMore))
+            unavailable = scan.unavailable, sourcesWithMore = scan.sourcesWithMore,
+            reservedNotices = if (reserve) alerts.map { it.notice } else emptyList()))
     }
 
     @Synchronized fun finishDelivery(generation: Long, serial: Long, result: AlertDelivery): Boolean {
@@ -65,7 +67,11 @@ internal class RadarStateStore(private val persistence: RadarPersistence) {
         val old = snapshot()
         if (old.generation != generation || old.scanSerial != serial ||
             old.delivery != AlertDelivery.RESERVED) return false
-        save(old.copy(delivery = result))
+        val records = if (result == AlertDelivery.BLOCKED) old.records.map { record ->
+            if (old.reservedNotices.any { OpportunityDeduper.sameIdentity(it, record.notice) })
+                record.copy(notified = false) else record
+        } else old.records
+        save(old.copy(delivery = result, records = records, reservedNotices = emptyList()))
         return true
     }
 
