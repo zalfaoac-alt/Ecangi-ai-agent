@@ -8,6 +8,10 @@ internal enum class PredictiveLook { BODY, ERROR, TITLE, LABEL, SMALL }
 internal data class PredictiveLine(val text: Int?, val arg: Any? = null, val saved: String = "",
                                    val look: PredictiveLook = PredictiveLook.BODY, val tag: String? = null)
 
+/** One consent choice; [choose] gives the whole selection after the owner ticks or clears it. */
+internal data class PredictiveSource(val label: Int, val tag: String, val checked: Boolean, val enabled: Boolean,
+                                     val choose: (Boolean) -> PredictiveSelection)
+
 internal fun predictionLabel(kind: PredictionKind): Int = when (kind) {
     PredictionKind.OVERDUE_REVIEW -> R.string.predictive_overdue
     PredictionKind.UPCOMING_REVIEW -> R.string.predictive_due
@@ -37,6 +41,18 @@ internal fun limitLabel(limit: PredictiveLimit): Int = when (limit) {
 
 /** What the wording of the review is, separate from how it is drawn. */
 internal object PredictiveContent {
+    /** The daily check can be chosen only together with at least one source to check. */
+    fun sources(chosen: PredictiveSelection, idle: Boolean): List<PredictiveSource> = listOf(
+        PredictiveSource(R.string.predictive_promises, "predictive-promises", chosen.promises, idle) {
+            chosen.copy(promises = it)
+        },
+        PredictiveSource(R.string.predictive_radar, "predictive-radar", chosen.radar, idle) {
+            chosen.copy(radar = it)
+        },
+        PredictiveSource(R.string.predictive_daily, "predictive-daily", chosen.daily, idle && chosen.anySource) {
+            chosen.copy(daily = it)
+        })
+
     fun status(state: PredictiveReviewState): List<PredictiveLine> = buildList {
         if (state.busy) add(PredictiveLine(R.string.predictive_busy))
         if (state.failed) add(PredictiveLine(R.string.predictive_failed, look = PredictiveLook.ERROR))

@@ -74,7 +74,9 @@ private fun review(resources: Resources, state: PredictiveReviewState, consent: 
     Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState())
         .testTag("predictive-screen")) {
         Text(resources.getString(R.string.predictive_privacy))
-        sources(resources, selection, idle) { selection = it }
+        PredictiveContent.sources(selection, idle).forEach { source ->
+            sourceSwitch(resources.getString(source.label), source) { selection = it }
+        }
         action(resources.getString(R.string.predictive_save), idle && selection.changed(consent), "predictive-save") {
             perform { save(selection) }
         }
@@ -94,22 +96,10 @@ private fun review(resources: Resources, state: PredictiveReviewState, consent: 
 }
 
 @Composable
-private fun sources(resources: Resources, chosen: PredictiveSelection, idle: Boolean,
-                    change: (PredictiveSelection) -> Unit) {
-    sourceSwitch(resources.getString(R.string.predictive_promises), chosen.promises, idle, "predictive-promises") {
-        change(chosen.copy(promises = it))
-    }
-    sourceSwitch(resources.getString(R.string.predictive_radar), chosen.radar, idle, "predictive-radar") {
-        change(chosen.copy(radar = it))
-    }
-    sourceSwitch(resources.getString(R.string.predictive_daily), chosen.daily, idle && chosen.anySource,
-        "predictive-daily") { change(chosen.copy(daily = it)) }
-}
-
-@Composable
-private fun sourceSwitch(label: String, checked: Boolean, enabled: Boolean, tag: String, change: (Boolean) -> Unit) {
+private fun sourceSwitch(label: String, source: PredictiveSource, change: (PredictiveSelection) -> Unit) {
     Row(Modifier.fillMaxWidth()) {
-        Checkbox(checked = checked, onCheckedChange = change, enabled = enabled, modifier = Modifier.testTag(tag))
+        Checkbox(checked = source.checked, onCheckedChange = { change(source.choose(it)) }, enabled = source.enabled,
+            modifier = Modifier.testTag(source.tag))
         Text(label)
     }
 }

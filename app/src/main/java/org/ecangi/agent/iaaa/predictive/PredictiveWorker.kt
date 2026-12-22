@@ -29,8 +29,7 @@ class PredictiveWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result {
         val token = inputData.getString(TOKEN)
         val auditId = inputData.getString(SelfCheckBoundary.AUDIT_ID)
-        if (token == null || !validToken(token) ||
-            SelfCheckBoundary.effectsBlocked(currentCoroutineContext(), auditId)) return Result.failure()
+        if (token == null || !admitted(token, auditId)) return Result.failure()
         val registry = ModuleRegistry.forApp(applicationContext)
         val runtime = PredictiveRuntime.get(applicationContext)
         return attempt(runAttemptCount) {
@@ -46,6 +45,10 @@ class PredictiveWorker(context: Context, params: WorkerParameters) : CoroutineWo
         private const val DAILY_HOURS = 24L
         internal fun validToken(token: String?): Boolean = token != null &&
             runCatching { java.util.UUID.fromString(token).toString() == token }.getOrDefault(false)
+
+        /** Only a real consent token, and never a self-check run, may read the owner's evidence in the background. */
+        internal suspend fun admitted(token: String, auditId: String?): Boolean =
+            validToken(token) && !SelfCheckBoundary.effectsBlocked(currentCoroutineContext(), auditId)
 
         /** Changed evidence is retried within a bound; cancellation propagates; any other failure ends the run. */
         internal suspend fun attempt(number: Int, review: suspend () -> Unit): ListenableWorker.Result = try {
@@ -86,9 +89,12 @@ internal object PredictiveNotification {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_DEFAULT))
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        granted && manager.areNotificationsEnabled() &&
-            manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+        permitted(granted, manager.areNotificationsEnabled(), manager.getNotificationChannel(CHANNEL)?.importance)
     } catch (_: Exception) { false }
+
+    /** The phone's grant, its global switch and this channel's own switch must all allow the alert. */
+    fun permitted(granted: Boolean, enabled: Boolean, importance: Int?): Boolean =
+        granted && enabled && importance != NotificationManager.IMPORTANCE_NONE
 
     const val REVIEW_ACTION = "org.ecangi.agent.action.PREDICTIVE_REVIEW"
     internal fun reviewIntent(context: Context): Intent = Intent(context, CleanChatActivity::class.java)

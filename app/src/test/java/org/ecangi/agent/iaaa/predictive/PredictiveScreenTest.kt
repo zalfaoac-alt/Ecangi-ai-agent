@@ -53,4 +53,17 @@ class PredictiveScreenTest {
         assertEquals(R.string.predictive_recorded_evidence, evidence.first().text)
         assertEquals(listOf("I will send it", "gmail:t/m", "Dec 22, 2026, 2:00 PM"), evidence.drop(1).map { it.saved })
     }
+
+    @Test fun eachChoiceChangesOnlyItselfAndDailyNeedsASource() {
+        val none = PredictiveSelection(promises = false, radar = false, daily = false)
+        val (promises, radar, daily) = PredictiveContent.sources(none, idle = true)
+        assertTrue(promises.enabled && radar.enabled)
+        assertFalse(daily.enabled)
+        assertEquals(none.copy(promises = true), promises.choose(true))
+        assertEquals(none.copy(radar = true), radar.choose(true))
+        val ready = PredictiveContent.sources(none.copy(radar = true), idle = true).last()
+        assertTrue(ready.enabled)
+        assertEquals(none.copy(radar = true, daily = true), ready.choose(true))
+        assertTrue(PredictiveContent.sources(none.copy(radar = true), idle = false).none { it.enabled })
+    }
 }

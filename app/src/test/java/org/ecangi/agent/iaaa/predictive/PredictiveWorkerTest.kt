@@ -1,8 +1,11 @@
 package org.ecangi.agent.iaaa.predictive
 
+import android.app.NotificationManager
 import androidx.work.ListenableWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -34,5 +37,22 @@ class PredictiveWorkerTest {
     @Test fun ownerStopIsNeverReportedAsAFinishedOrRetriedRun() = runBlocking {
         val stopped = runCatching { PredictiveWorker.attempt(0) { throw CancellationException("owner Stop") } }
         assertTrue(stopped.exceptionOrNull() is CancellationException)
+    }
+
+    @Test fun aSelfCheckRunOrAMadeUpTokenNeverReadsTheOwnersEvidence() = runBlocking {
+        val token = "0f8fad5b-d9cb-469f-a165-70867728950e"
+        assertTrue(PredictiveWorker.admitted(token, null))
+        assertFalse(PredictiveWorker.admitted(token, "audit"))
+        assertFalse(PredictiveWorker.admitted("made-up", null))
+        assertFalse(withContext(SelfCheckBoundary.Session()) { PredictiveWorker.admitted(token, null) })
+    }
+
+    @Test fun anyOfTheThreePhoneSwitchesSilencesTheAlert() {
+        val normal = NotificationManager.IMPORTANCE_DEFAULT
+        assertTrue(PredictiveNotification.permitted(granted = true, enabled = true, importance = normal))
+        assertFalse(PredictiveNotification.permitted(granted = false, enabled = true, importance = normal))
+        assertFalse(PredictiveNotification.permitted(granted = true, enabled = false, importance = normal))
+        assertFalse(PredictiveNotification.permitted(granted = true, enabled = true,
+            importance = NotificationManager.IMPORTANCE_NONE))
     }
 }
