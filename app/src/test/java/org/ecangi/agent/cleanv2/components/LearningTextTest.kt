@@ -12,7 +12,8 @@ class LearningTextTest {
     private val arabic = Regex("[\\u0600-\\u06FF]")
     private fun everything(t: LearningText) = listOf(
         t.open, t.title, t.suggestions, t.noSuggestions,
-        t.guesses, t.rules, t.noRules, t.approve, t.reject, t.confirm, t.drop, t.close, t.clear, t.clearAsk, t.cancel, t.failed, t.stale,
+        t.guesses, t.rules, t.noRules, t.approve, t.reject, t.confirm, t.drop, t.close, t.clear,
+        t.clearAsk, t.cancel, t.failed, t.stale,
         t.safety, t.refused(2), t.requests(5), t.progress(Progress(null, null, 0, 0)),
         t.progress(Progress(null, 0.8, 0, 10)),
         t.progress(Progress(0.5, 0.9, 20, 20))) +
