@@ -112,9 +112,10 @@ class GeminiFallbackProvider(
 
     /** Null when Gemini may not or could not answer; the original error is then reported unchanged. */
     private suspend fun geminiAnswer(messages: JSONArray, cause: Throwable?): ModelTurn? {
-        if (cause == null || !geminiReady()) return null
         val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
-        val allowed = org.ecangi.agent.iaaa.governance.OutboundPolicy.forGemini(messages, owner) ?: return null
+        val allowed = if (cause == null || !geminiReady()) null
+            else org.ecangi.agent.iaaa.governance.OutboundPolicy.forGemini(messages, owner)
+        if (allowed == null) return null
         val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(allowed))) }
             catch (c: CancellationException) { throw c } catch (_: Throwable) { "" }
         return if (text.isBlank()) null else geminiTurn(messages, text)
