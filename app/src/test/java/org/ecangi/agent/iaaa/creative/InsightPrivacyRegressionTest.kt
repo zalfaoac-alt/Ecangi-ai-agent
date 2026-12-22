@@ -25,7 +25,9 @@ class InsightPrivacyRegressionTest {
             error("No pages in this fixture")
     }
 
-    private fun searches(context: OwnerContext, publicGoal: String? = "Find a better commercial strategy"): List<String> = runBlocking {
+    private fun searches(
+        context: OwnerContext, publicGoal: String? = "Find a better commercial strategy"
+    ): List<String> = runBlocking {
         val provider = object : CandidateProvider {
             override val id = "primary"
             override suspend fun propose(prompt: GenerationPrompt) = listOf(
@@ -43,7 +45,8 @@ class InsightPrivacyRegressionTest {
             }
             override suspend fun read(url: String): PageText? = null
         }
-        InsightEngine(Reasoner(), listOf(provider), web).run(InsightRequest("Find a better commercial strategy", context = context, publicGoal = publicGoal))
+        val request = InsightRequest("Find a better commercial strategy", context = context, publicGoal = publicGoal)
+        InsightEngine(Reasoner(), listOf(provider), web).run(request)
         outgoing
     }
 
@@ -64,6 +67,10 @@ class InsightPrivacyRegressionTest {
     }
 
     @Test fun publicOnlyGenerationStillRunsQueriesWithoutApproval() {
-        assertEquals(4, searches(OwnerContext()).size)
+        assertEquals(EXPECTED_PUBLIC_QUERIES, searches(OwnerContext()).size)
+    }
+
+    private companion object {
+        const val EXPECTED_PUBLIC_QUERIES = 4
     }
 }

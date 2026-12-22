@@ -23,7 +23,9 @@ internal suspend fun InsightEngine.Run.verify(m: Merged): Verified {
                 if (c.privateResearch) env.research.searchPrivate(q) else env.research.search(q)
             }
             if (hits == null) {
-                if (c.privateResearch) limits.add("A private-context search was withheld or unavailable; exact owner approval is required.")
+                if (c.privateResearch)
+                    limits.add("A private-context search was withheld or unavailable; " +
+                        "exact owner approval is required.")
                 continue
             }
             searchesOk += 1

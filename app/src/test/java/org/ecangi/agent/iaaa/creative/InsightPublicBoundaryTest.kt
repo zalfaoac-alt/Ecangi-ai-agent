@@ -17,7 +17,8 @@ class InsightPublicBoundaryTest {
         override suspend fun conventionalMechanisms(goal: GoalModel) = listOf(goal.goal)
         override suspend fun cluster(texts: List<String>) = emptyList<List<Int>>()
         override suspend fun judgeEvidence(candidate: Candidate, doc: Retrieved) = error("unused")
-        override suspend fun assessFeasibility(goal: GoalModel, candidate: Candidate, docs: List<Retrieved>) = error("unused")
+        override suspend fun assessFeasibility(goal: GoalModel, candidate: Candidate, docs: List<Retrieved>) =
+            error("unused")
     }
 
     @Test fun secondProviderBriefAndConventionalMapUseActualOwnerWordsNotModelToolArguments() = runBlocking {
@@ -41,7 +42,8 @@ class InsightPublicBoundaryTest {
         }
         val actual = seen.single()
         assertTrue("The primary brief may reason over relevant private context", actual.brief.contains("Riverstone"))
-        assertTrue("The public brief carries only the current owner words", actual.publicBrief.contains("Find a better commercial strategy"))
+        assertTrue("The public brief carries only the current owner words",
+            actual.publicBrief.contains("Find a better commercial strategy"))
         assertFalse("Model-derived private goal and its conventional map must not be sent to a second company",
             actual.publicBrief.contains("Riverstone"))
     }
@@ -66,7 +68,8 @@ class InsightPublicBoundaryTest {
         }
         val tool = CreativeInsightNativeTool({ InsightEngine(SpyReasoner(), listOf(provider), web) },
             { OwnerContext(listOf(ContextFact("mem:1", "Confidential project: Riverstone"))) })
-        val args = JSONObject().put("goal", "Find suppliers for Riverstone in its confidential location").put("depth", "deep")
+        val args = JSONObject().put("goal", "Find suppliers for Riverstone in its confidential location")
+            .put("depth", "deep")
         withContext(PhoneIntents.Owner("Find a better commercial strategy")) { tool.execute(args) }
         assertEquals(1, seen.size)
         assertEquals(seen.single().publicBrief, seen.single().brief)

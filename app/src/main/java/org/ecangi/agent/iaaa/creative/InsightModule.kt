@@ -33,7 +33,7 @@ class InsightModule internal constructor(
     override val risk = ModuleRisk.LOW
     override val androidPermissions = emptyList<String>()
 
-    /** Only explicitly referenced owner notes, never unrelated recent memory; selection is local, then secrets are excluded. */
+    /** Only referenced owner notes, never unrelated recent memory. Select locally and exclude secrets. */
     private suspend fun ownerContext(goal: String): OwnerContext = OwnerContext(
         (if (goal.isBlank()) emptyList() else memory().recallAll())
             .filter { Text.mentions(goal, it.key) || Text.mentions(goal, it.value) }

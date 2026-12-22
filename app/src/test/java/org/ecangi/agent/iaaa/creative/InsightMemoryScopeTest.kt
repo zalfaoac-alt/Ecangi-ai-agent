@@ -11,7 +11,9 @@ import java.io.File
 class InsightMemoryScopeTest {
     @get:Rule val dir = TemporaryFolder()
     @Test fun currentOwnerGoalSelectsRelevantMemoryButNotUnrelatedRecentNotes() = kotlinx.coroutines.runBlocking {
-        val memory = SovereignMemory(MemoryStore(File(dir.root, "scope.json")), MemoryStore(File(dir.root, "scope-trash.json")))
+        val memory = SovereignMemory(
+            MemoryStore(File(dir.root, "scope.json")), MemoryStore(File(dir.root, "scope-trash.json"))
+        )
         val related = memory.remember("business", "A small bakery")
         memory.remember("medical appointment", "Unrelated private information")
         val saw = mutableListOf<InsightRequest>()
@@ -23,7 +25,8 @@ class InsightMemoryScopeTest {
             override suspend fun conventionalMechanisms(goal: GoalModel) = error("unused")
             override suspend fun cluster(texts: List<String>) = error("unused")
             override suspend fun judgeEvidence(candidate: Candidate, doc: Retrieved) = error("unused")
-            override suspend fun assessFeasibility(goal: GoalModel, candidate: Candidate, docs: List<Retrieved>) = error("unused")
+            override suspend fun assessFeasibility(goal: GoalModel, candidate: Candidate, docs: List<Retrieved>) =
+                error("unused")
         }
         val web = object : WebResearch {
             override suspend fun search(query: String): List<SearchHit>? = null

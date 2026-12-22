@@ -74,11 +74,12 @@ class ToolWebResearch(
         if (privateSearchDenied || !attended()) return@withLock null
         val authorization = coroutineContext[ComposioRun]?.authorization ?: return@withLock null
         val masked = OutboundPolicy.forSearch(query.trim())
-        if (masked.length !in 2..200) return@withLock null
+        if (masked.length !in 2..MAX_QUERY_LENGTH) return@withLock null
         val args = JSONObject().put("query", masked)
         val exact = args.toString()
         coroutineContext.ensureActive()
-        val accepted = authorization.approved(NativeToolCall(java.util.UUID.randomUUID().toString(), "web_search", exact), args)
+        val call = NativeToolCall(java.util.UUID.randomUUID().toString(), "web_search", exact)
+        val accepted = authorization.approved(call, args)
         coroutineContext.ensureActive()
         if (!accepted || !attended() || args.toString() != exact) {
             privateSearchDenied = true
@@ -94,6 +95,10 @@ class ToolWebResearch(
 
     override suspend fun read(url: String): PageText? =
         InsightParsing.pageText(read.execute(JSONObject().put("url", url)), url, now())
+
+    private companion object {
+        const val MAX_QUERY_LENGTH = 200
+    }
 }
 
 /** The owner's approvals and ratings, kept in his own explicit memory. They only order ideas; they never decide what is true or allowed. */

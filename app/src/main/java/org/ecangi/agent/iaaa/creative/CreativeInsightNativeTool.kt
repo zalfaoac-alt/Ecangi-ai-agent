@@ -37,7 +37,8 @@ class CreativeInsightNativeTool(
         val depth = when (arguments.optString("depth").lowercase()) { "quick" -> Depth.QUICK; "deep" -> Depth.DEEP; else -> Depth.AUTO }
         val said = arguments.optString("context").trim().take(1500)
         return try {
-            val ownerGoal = coroutineContext[PhoneIntents.Owner]?.text?.trim()?.take(1500)?.takeIf { it.isNotBlank() }
+            val ownerGoal = coroutineContext[PhoneIntents.Owner]?.text?.trim()
+                ?.take(MAX_OWNER_GOAL_LENGTH)?.takeIf { it.isNotBlank() }
             val base = ownerContext(ownerGoal.orEmpty())
             val ctx = if (said.isEmpty()) base else OwnerContext(base.facts + ContextFact("owner:said", said))
             val outcome = engine().run(InsightRequest(goal, language, ctx, depth, ownerGoal))
@@ -69,7 +70,10 @@ class CreativeInsightNativeTool(
             .put("summary", InsightRender.render(o, lang)).toString()
     }
 
-    companion object { const val NAME = "creative_insight" }
+    companion object {
+        const val NAME = "creative_insight"
+        private const val MAX_OWNER_GOAL_LENGTH = 1500
+    }
 }
 
 /** Records the owner's own verdict on an idea. It only changes the order of future ideas, never what is true or allowed. */
