@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.overnight
 
+import org.ecangi.agent.iaaa.QuietHours
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -171,7 +172,7 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
             NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(app, NOTICE_ID, Intent(app, CleanChatActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notice = Notification.Builder(app, CHANNEL)
+        val notice = Notification.Builder(app, QuietHours.channelFor(app, CHANNEL))
             .setSmallIcon(android.R.drawable.ic_menu_agenda)
             .setContentTitle("Eagle: morning brief")
             .setContentText(text.lineSequence().drop(1).firstOrNull() ?: text)

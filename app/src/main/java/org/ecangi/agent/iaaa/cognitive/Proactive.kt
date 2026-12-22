@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.cognitive
 
+import org.ecangi.agent.iaaa.QuietHours
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -100,7 +101,8 @@ object Proactive {
             }
             val open = app.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
                 PendingIntent.getActivity(app, 7, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
-            val n = Notification.Builder(app, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder)
+            val n = Notification.Builder(app, QuietHours.channelFor(app, CHANNEL))
+                .setSmallIcon(android.R.drawable.ic_popup_reminder)
                 .setContentTitle("صباح الخير — ما ينتظرك اليوم").setContentText(lines.first())
                 .setStyle(Notification.BigTextStyle().bigText(lines.take(8).joinToString("\n")))
                 .setContentIntent(open).setAutoCancel(true).build()

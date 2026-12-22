@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.execution
 
+import org.ecangi.agent.iaaa.QuietHours
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -95,7 +96,8 @@ object ExecutionTasks {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle long tasks", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(context, key.hashCode(), Intent(context, CleanChatActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        manager.notify(key.hashCode() and Int.MAX_VALUE, Notification.Builder(context, CHANNEL)
+        manager.notify(key.hashCode() and Int.MAX_VALUE,
+            Notification.Builder(context, QuietHours.channelFor(context, CHANNEL))
             .setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle("Eagle").setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build())

@@ -6,6 +6,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import org.ecangi.agent.cleanv2.TextSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -44,11 +50,16 @@ private val eagleThemeColors = lightColorScheme(
 
 @Composable
 internal fun EagleVisualTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = eagleThemeColors) {
-        Box(Modifier.fillMaxSize().testTag("eagle-navy-gradient")
-            .background(Brush.verticalGradient(listOf(EaglePalette.Navy, EaglePalette.WorkspaceGlow,
-                EaglePalette.Background, Color.White)))) {
-            content()
+    val context = LocalContext.current
+    remember(context) { TextSize.load(context) }
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * TextSize.scale)) {
+        MaterialTheme(colorScheme = eagleThemeColors) {
+            Box(Modifier.fillMaxSize().testTag("eagle-navy-gradient")
+                .background(Brush.verticalGradient(listOf(EaglePalette.Navy, EaglePalette.WorkspaceGlow,
+                    EaglePalette.Background, Color.White)))) {
+                content()
+            }
         }
     }
 }

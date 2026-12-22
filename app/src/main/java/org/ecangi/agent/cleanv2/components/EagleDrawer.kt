@@ -22,6 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.TextFields
+import org.ecangi.agent.cleanv2.TextSize
+import org.ecangi.agent.iaaa.QuietHours
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Switch
@@ -136,6 +140,17 @@ private fun ServiceControls() {
         selected = false, modifier = Modifier.testTag("drawer-floating"),
         onClick = { floating = !floating; FloatingButtons.set(context, floating) })
     var language by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLanguage.current(context)) }
+    var quiet by remember { mutableStateOf(QuietHours.preset(context)) }
+    NavigationDrawerItem(
+        label = { Text(QuietHours.title(language, quiet)) },
+        icon = { Icon(Icons.Default.NotificationsOff, contentDescription = null) },
+        selected = false, modifier = Modifier.testTag("drawer-quiet-hours"),
+        onClick = { quiet = QuietHours.next(quiet); QuietHours.set(context, quiet) })
+    NavigationDrawerItem(
+        label = { Text(TextSize.title(language, TextSize.scale)) },
+        icon = { Icon(Icons.Default.TextFields, contentDescription = null) },
+        selected = false, modifier = Modifier.testTag("drawer-text-size"),
+        onClick = { TextSize.set(context, TextSize.next(TextSize.scale)) })
     NavigationDrawerItem(
         label = { Text(stringResource(R.string.drawer_language) + ": " + org.ecangi.agent.cleanv2.AppLanguage.label(language)) },
         icon = { Icon(Icons.Default.Language, contentDescription = null) },
