@@ -60,7 +60,7 @@ internal object MemoryRestoreVerification {
                         k to h(v.optLong("calls"), v.optLong("input"), v.optLong("cached"), v.optLong("output")) } })
                     put("sources", x.sources.list().asSequence().map { h(it.url, it.contentHash) to h(it.fetchedAt, it.httpCode, it.contentLength) })
                     put("events", x.events.strict().asSequence().map { eventKey(it) to "1" })
-                    put("decisions", x.decisions.strict().entries.asSequence().map { (k, v) -> k to v.name })
+                    put("decisions", x.decided().entries.asSequence().map { it.toPair() })
                     put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { s -> x.settings.read(s.store, s.key)?.let { "${s.store}/${s.key}" to it } })
                 }
                 if (capturePromises) {
@@ -212,11 +212,11 @@ internal object MemoryRestoreVerification {
                 }
             }
             section("decisions") {
-                val here = stores.decisions.strict()
-                extras.decisions.forEach { (k, v) ->
+                val here = stores.decided()
+                extras.decided().forEach { (k, v) ->
                     val before = b.get("decisions", k)
                     if (before == null) { if (here[k] == v) restored++ else miss("decisions") }
-                    else if (here[k]?.name == before) preserved++ else miss("decisions")
+                    else if (here[k] == before) preserved++ else miss("decisions")
                 }
             }
             section("settings") {
@@ -286,7 +286,7 @@ internal object MemoryRestoreVerification {
                 val oldest = here.minOfOrNull { it.time } ?: Long.MIN_VALUE
                 extras.events.count { e -> here.none { it.time == e.time && it.kind == e.kind } && !(full && e.time < oldest) }
             }
-            check("decisions") { val here = stores.decisions.strict(); extras.decisions.keys.count { it !in here } }
+            check("decisions") { val here = stores.decided(); extras.decided().keys.count { it !in here } }
             check("settings") { extras.settings.count { (set, _) -> stores.settings.read(set.store, set.key) == null } }
         }
         return out

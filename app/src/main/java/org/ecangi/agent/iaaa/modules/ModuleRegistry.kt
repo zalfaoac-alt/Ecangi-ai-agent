@@ -278,6 +278,8 @@ class ModuleRegistry(
                 it.enableByDefault(org.ecangi.agent.iaaa.overnight.OvernightModule.ID)
                 it.register(org.ecangi.agent.iaaa.orchestra.OrchestraModule(context, it))
                 it.enableByDefault(org.ecangi.agent.iaaa.orchestra.OrchestraModule.ID)
+                it.register(org.ecangi.agent.iaaa.learning.LearningModule())
+                it.enableByDefault(org.ecangi.agent.iaaa.learning.LearningModule.ID)
             }.also { it.enableByDefault(org.ecangi.agent.iaaa.composio.ComposioModule.ID) }
         }
     }
