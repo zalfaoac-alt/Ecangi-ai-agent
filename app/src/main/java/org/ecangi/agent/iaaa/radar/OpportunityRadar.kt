@@ -110,7 +110,7 @@ internal class OpportunityRadar(private val registry: OpportunitySourceRegistry)
                 record.verification == Verification.CONFIRMED &&
                 (record.opening(request.now) == Opening.OPEN ||
                     record.notice.category == NoticeCategory.EMERGING_SIGNAL) &&
-                request.previous.none { prior -> OpportunityDeduper.sameIdentity(prior.notice, record.notice) }
+                record.lastVerified == request.now
         }
 
     private fun ensureActive(active: () -> Boolean) {
