@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -98,8 +99,12 @@ class PromiseActionsAcceptanceTest : InstrumentationBase() {
             val english = selected.format(DateTimeFormatter.ofPattern("EEE dd MMM uuuu, h:mm a", Locale.ENGLISH))
             compose.onNodeWithText("$english (Asia/Beirut)", substring = true).assertIsDisplayed()
             selectDefaultBeirutMinute(row)
-            compose.onNodeWithText(app.getString(R.string.promises_reminder_unconfirmed), substring = true)
-                .assertIsDisplayed()
+            // The native picker returns before the coroutine's IO reservation and refresh finish.
+            // Await the actual visible duplicate-refusal banner, just as the first attempt awaits its link.
+            val refusal = compose.onNode(hasTestTag("promises-notice") and
+                hasText(app.getString(R.string.promises_reminder_unconfirmed), substring = true))
+            compose.waitUntil(10_000) { refusal.isDisplayed() }
+            refusal.assertIsDisplayed()
             assertEquals(listOf(alarm.id), schedules.all().filter { it.text == row.what }.map { it.id })
             assertEquals(alarm.id, linkedId(row.id, key))
         } finally {
