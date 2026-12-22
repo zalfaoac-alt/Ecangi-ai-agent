@@ -1,8 +1,8 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "4a81d96178901a76e87a26bced7aef6cba788eaf",
+  "reviewed_head_sha": "ebfd16f45c0f5c644d1e042f62b8e78b8652d975",
   "date": "2026-12-23",
-  "reviewer": "Claude (head engineer, author of these changes; not an independent audit)",
+  "reviewer": "Claude (head engineer and author of the quality batch and the R1 fix; this is not an independent audit)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
     "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Quality-only batch on integration-staging-predictive over d8e0a74e merged into 6c4671bb. CI measurement authorization only, not final acceptance; independent audit by GPT pending."
+  "notes": "Integration of d8e0a74e (accepted by GPT, as relayed by the owner) with 6c4671bb, plus R1 and the quality-only batch. Kover counts recorded with the owner's explicit approval (engineering-rationale-predictive-intelligence.md). CI authorization only, not final acceptance; GPT's independent audit of the restructured code is pending."
 }
