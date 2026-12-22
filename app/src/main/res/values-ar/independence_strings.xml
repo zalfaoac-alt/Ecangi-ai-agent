@@ -20,7 +20,7 @@
     <string name="independence_no_tools">هذا النموذج لا يشغّل أدوات إيجل بشكل صحيح. اختر نموذجاً آخر.</string>
     <string name="independence_wrong_answer">استعمل النموذج الأداة لكنه لم يجب بشكل صحيح بالعربية. اختر نموذجاً آخر.</string>
     <string name="independence_share">اسمح له برؤية ذاكرتي ونتائج الأدوات. عند الإيقاف يجيب بالكلام فقط.</string>
-    <string name="independence_first">اجعله العقل الأساسي في إيجل كله، وDeepSeek البديل. سيطلب العمل الليلي والرادار موافقتك من جديد.</string>
+    <string name="independence_first">اجعله العقل الأساسي في إيجل كله، وDeepSeek البديل. المهام الليلية المنتظرة والرادار ستطلب موافقتك من جديد.</string>
     <string name="independence_remove">إزالة</string>
     <string name="independence_mail">Gmail المباشر</string>
     <string name="independence_mail_help">يعمل عندما يتوقف Composio. يحتاج إلى كلمة مرور تطبيقات من Google، وهي تفتح بريدك كله، وتبقى مشفّرة على هذا الهاتف. لا تتيحها Google إلا مع تفعيل التحقق بخطوتين.</string>

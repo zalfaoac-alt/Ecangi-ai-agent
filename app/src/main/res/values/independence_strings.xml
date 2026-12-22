@@ -20,7 +20,7 @@
     <string name="independence_no_tools">This model does not run Eagle\'s tools correctly. Choose another model.</string>
     <string name="independence_wrong_answer">The model used the tool but did not answer correctly in Arabic. Choose another model.</string>
     <string name="independence_share">Let it see my memory and tool results. When off, it answers with text only.</string>
-    <string name="independence_first">Use it as the main mind everywhere in Eagle, with DeepSeek as the backup. Night work and Radar will ask for your approval again.</string>
+    <string name="independence_first">Use it as the main mind everywhere in Eagle, with DeepSeek as the backup. Night tasks already waiting and Radar will ask for your approval again.</string>
     <string name="independence_remove">Remove</string>
     <string name="independence_mail">Direct Gmail</string>
     <string name="independence_mail_help">Used when Composio stops. It needs a Google app password, which opens your whole mailbox; it stays encrypted on this phone. Google offers it only with 2-Step Verification on.</string>
