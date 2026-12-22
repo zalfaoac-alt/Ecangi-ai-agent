@@ -92,7 +92,7 @@ class BackupRouteTest {
 
     @Test fun aSelfCheckNeverReachesAnotherProvider() = runBlocking {
         val backup = Fake { call }
-        val e = withContext(SelfCheckBoundary()) { runCatching {
+        val e = withContext(SelfCheckBoundary.Session()) { runCatching {
             wrapper(dead(), BackupRoute("One", true, backup)).complete(talk, tools, "auto") }.exceptionOrNull() }
         assertEquals("DeepSeek HTTP 402", e?.message)
         assertTrue(backup.seen.isEmpty())

@@ -96,7 +96,7 @@ class OpenAiCompatibleProviderTest {
     }
 
     @Test fun aSelfCheckNeverSpendsHere() = runBlocking {
-        val e = kotlinx.coroutines.withContext(SelfCheckBoundary()) {
+        val e = kotlinx.coroutines.withContext(SelfCheckBoundary.Session()) {
             runCatching { provider().complete(messages, tools, "auto") }.exceptionOrNull()
         }
         assertTrue(e is ProviderFailure.Unavailable)
