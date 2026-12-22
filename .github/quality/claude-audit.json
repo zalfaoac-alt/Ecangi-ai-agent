@@ -1,8 +1,8 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "96661498c97ed8080ce305830d276a4a2cd19862",
-  "date": "2026-12-22",
-  "reviewer": "Claude (head engineer, author of the changes; Dynamic Tool Orchestration accepted for integration by GPT, as relayed by the owner 2026-12-22)",
+  "reviewed_head_sha": "73bee50ae4dfa97b2a4b88543b037ed3006cc3d1",
+  "date": "2026-12-23",
+  "reviewer": "Claude (head engineer, author of the changes; Provider Independence accepted for integration by GPT at 4f629304, as relayed by the owner 2026-12-23)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
     "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Integration of a3f6bbfd with eagle-final-premerge f9ed81bf; floor by measured Kover denominator only (engineering-rationale-dynamic-tool-orchestration.md). CI authorization only, not final acceptance."
+  "notes": "Measurement run only: records Kover and Detekt of the integrated tree before the floor is reviewed. Not an acceptance."
 }
