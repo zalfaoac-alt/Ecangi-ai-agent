@@ -66,8 +66,7 @@ internal object ReliefWebAdapter {
             }
         }
         if (malformed && notices.isEmpty()) AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
-        else if (malformed) AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
-        else AcquisitionResult.Found(notices, total > offset + count)
+        else AcquisitionResult.Found(notices, total > offset + count || malformed)
     } catch (_: Exception) {
         AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
     }
