@@ -1,8 +1,8 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "ab65425a1be21ed312402c4d74087438d2982d01",
+  "reviewed_head_sha": "e23328011842bda8c6cb9f8c58956f45000ada84",
   "date": "2026-12-22",
-  "reviewer": "Claude (head engineer, author of the changes; Dynamic Tool Orchestration accepted for integration by GPT, as relayed by the owner 2026-12-22)",
+  "reviewer": "Claude (head engineer, author of the changes; independent acceptance by GPT, merge authorized by the owner 2026-12-22)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
     "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Merge of a3f6bbfd into 9fd95ada. Authorizes the CI measurement of this exact commit; final acceptance of the consolidated candidate is GPT's and the owner's."
+  "notes": "Phase 10 owner-policy correction 2026-12-22: 33580eab budget policy, 07c5ed45 standing authorization, d65c18ac tests, df309009 floor by measured Kover denominator only (rationale engineering-rationale-phase10-owner-policy.md). CI authorization only, not acceptance."
 }
