@@ -12,7 +12,8 @@ internal class PredictiveEvidenceChanged : Exception("Predictive evidence change
 internal data class PredictiveConsent(val token: String = "", val promises: Boolean = false,
                                       val radar: Boolean = false, val daily: Boolean = false)
 internal object PredictiveScanPolicy {
-    fun admitted(consent: PredictiveConsent, token: String, background: Boolean, moduleActive: Boolean, blocked: Boolean) =
+    fun admitted(consent: PredictiveConsent, token: String, background: Boolean,
+                 moduleActive: Boolean, blocked: Boolean) =
         moduleActive && !blocked && token.isNotBlank() && token == consent.token &&
             (consent.promises || consent.radar) && (!background || consent.daily)
     fun newAlerts(cards: List<Prediction>, previous: Set<String>): Set<String> =
@@ -27,11 +28,15 @@ internal object PredictiveScanPolicy {
     fun alertLedger(eligibleIds: Set<String>, previous: Set<String>, complete: Boolean): Set<String> =
         if (complete) eligibleIds else previous + eligibleIds
 
+    fun requireActive(active: () -> Boolean) {
+        if (!active()) throw CancellationException("Predictive consent revoked")
+    }
+
     /** Changed evidence is a typed failure, not owner cancellation. Stop/revocation always wins. */
     fun verifyEvidence(active: () -> Boolean, unchanged: () -> Boolean) {
-        if (!active()) throw CancellationException("Predictive consent revoked")
+        requireActive(active)
         val same = unchanged()
-        if (!active()) throw CancellationException("Predictive consent revoked")
+        requireActive(active)
         if (!same) throw PredictiveEvidenceChanged()
     }
 

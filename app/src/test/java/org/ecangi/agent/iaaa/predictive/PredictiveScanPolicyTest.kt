@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.predictive
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.Instant
@@ -32,7 +34,9 @@ class PredictiveScanPolicyTest {
     @Test fun evidenceChangeIsDistinctFromOwnerStop() {
         val changed = runCatching { PredictiveScanPolicy.verifyEvidence({ true }) { false } }.exceptionOrNull()
         assertTrue(changed is PredictiveEvidenceChanged)
-        val revoked = runCatching { PredictiveScanPolicy.verifyEvidence({ false }) { error("revoked evidence read") } }.exceptionOrNull()
+        val revoked = runCatching {
+            PredictiveScanPolicy.verifyEvidence({ false }) { error("revoked evidence read") }
+        }.exceptionOrNull()
         assertTrue(revoked is CancellationException)
         var active = true
         val stoppedDuringRead = runCatching {

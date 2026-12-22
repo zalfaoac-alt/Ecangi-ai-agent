@@ -4,85 +4,136 @@ import org.ecangi.agent.iaaa.governance.OutboundPolicy
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStatus
-import org.ecangi.agent.iaaa.radar.*
+import org.ecangi.agent.iaaa.radar.ConfirmedFact
+import org.ecangi.agent.iaaa.radar.ConfirmedProfile
+import org.ecangi.agent.iaaa.radar.EvidenceReference
+import org.ecangi.agent.iaaa.radar.MatchCriterion
+import org.ecangi.agent.iaaa.radar.NoticeOrigin
+import org.ecangi.agent.iaaa.radar.Opening
+import org.ecangi.agent.iaaa.radar.OpportunityNotice
+import org.ecangi.agent.iaaa.radar.OpportunityRecord
+import org.ecangi.agent.iaaa.radar.OwnerDecision
+import org.ecangi.agent.iaaa.radar.ProfessionalVerdict
+import org.ecangi.agent.iaaa.radar.RadarConfig
+import org.ecangi.agent.iaaa.radar.RadarRanker
+import org.ecangi.agent.iaaa.radar.RadarSemanticMatcher
+import org.ecangi.agent.iaaa.radar.RadarSources
+import org.ecangi.agent.iaaa.radar.RadarState
+import org.ecangi.agent.iaaa.radar.RankDisposition
+import org.ecangi.agent.iaaa.radar.RankedOpportunity
+import org.ecangi.agent.iaaa.radar.SourcePermission
+import org.ecangi.agent.iaaa.radar.SourcePolicy
+import org.ecangi.agent.iaaa.radar.Verification
+import java.net.URI
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** Projects existing locally stored records. No acquisition, model calls, or connector operations. */
 internal object PredictiveSources {
-    private const val COMMITMENT_RELEVANCE = 100
-    private const val FRESH_HOURS = 48L
+    private const val MAX_RELEVANCE = 100
+    private val ACCOUNT = Regex("[a-f0-9]{64}")
 
     fun promises(rows: List<PromiseRecord>, now: Instant): List<Signal> = rows.mapNotNull { row ->
-        val account = row.sourceAccount ?: return@mapNotNull null
-        val due = row.due ?: return@mapNotNull null
-        if (row.status != PromiseStatus.OPEN || row.needsReview || row.evidenceDate != due ||
-            !account.matches(Regex("[a-f0-9]{64}")) || row.createdAt < 0 ||
-            !safe(row.what) || !safe(row.evidenceQuote)) return@mapNotNull null
-        val savedAt = Instant.ofEpochMilli(row.createdAt)
-        if (savedAt.isAfter(now)) return@mapNotNull null
-        val id = PredictiveEngine.digest(listOf("promise", account, row.id))
-        val kind = if (row.kind == PromiseKind.OWED_BY_OWNER) SignalKind.OWNER_COMMITMENT
-            else SignalKind.COUNTERPARTY_COMMITMENT
-        // This is evidence from the stored Promises record, not live proof that it remains outstanding.
-        val source = SignalEvidence("gmail:${row.sourceThreadId}/${row.sourceMessageId}", row.evidenceQuote,
-            savedAt, EvidenceKind.RECORDED)
-        Signal(id, kind, row.what, due, savedAt, COMMITMENT_RELEVANCE, listOf(source))
-    }
-
-    fun radar(state: RadarState, profile: ConfirmedProfile?, providerId: String, now: Instant, zone: ZoneId): List<Signal> {
-        val verifiedAt = state.lastScanAt ?: return emptyList()
-        val config = state.config ?: return emptyList()
-        if (!radarAvailable(state, now) || profile == null) return emptyList()
-        return RadarRanker.rank(state, profile, now, providerId).mapNotNull { ranked ->
-            val record = ranked.record
-            if (ranked.disposition == RankDisposition.EXCLUDED || record.decision == OwnerDecision.APPLIED ||
-                record.decision == OwnerDecision.REJECTED || record.lastVerified != verifiedAt ||
-                record.verification != Verification.CONFIRMED || record.opening(now) != Opening.OPEN ||
-                MatchCriterion.FUNCTION !in ranked.match.explanations) return@mapNotNull null
-            project(ranked, config, profile, providerId, now, zone)
+        val account = row.sourceAccount?.takeIf(ACCOUNT::matches)
+        val due = row.due
+        if (account == null || due == null || !grounded(row, due, now)) null else {
+            val savedAt = Instant.ofEpochMilli(row.createdAt)
+            val kind = if (row.kind == PromiseKind.OWED_BY_OWNER) SignalKind.OWNER_COMMITMENT
+                else SignalKind.COUNTERPARTY_COMMITMENT
+            // This is evidence from the stored Promises record, not live proof that it remains outstanding.
+            val source = SignalEvidence("gmail:${row.sourceThreadId}/${row.sourceMessageId}", row.evidenceQuote,
+                savedAt, EvidenceKind.RECORDED)
+            Signal(PredictiveEngine.digest(listOf("promise", account, row.id)), kind, row.what, due, savedAt,
+                MAX_RELEVANCE, listOf(source))
         }
     }
 
-    private fun project(ranked: RankedOpportunity, config: RadarConfig, profile: ConfirmedProfile,
-                        providerId: String, now: Instant, zone: ZoneId): Signal? {
+    private fun grounded(row: PromiseRecord, due: LocalDate, now: Instant): Boolean =
+        row.status == PromiseStatus.OPEN && !row.needsReview && row.evidenceDate == due && row.createdAt >= 0 &&
+            PredictiveReceipts.safe(row.what) && PredictiveReceipts.safe(row.evidenceQuote) &&
+            !Instant.ofEpochMilli(row.createdAt).isAfter(now)
+
+    /** One approved, fresh scan with the owner's confirmed profile. */
+    private data class Review(val config: RadarConfig, val profile: ConfirmedProfile, val providerId: String,
+                              val verifiedAt: Instant, val now: Instant)
+
+    fun radar(state: RadarState, profile: ConfirmedProfile?, providerId: String,
+              now: Instant, zone: ZoneId): List<Signal> {
+        if (profile == null || !radarAvailable(state, now)) return emptyList()
+        val review = Review(requireNotNull(state.config), profile, providerId, requireNotNull(state.lastScanAt), now)
+        return RadarRanker.rank(state, profile, now, providerId)
+            .filter { current(it, review) && official(it.record.notice) }.mapNotNull { project(it, review, zone) }
+    }
+
+    private fun current(ranked: RankedOpportunity, review: Review): Boolean {
         val record = ranked.record
-        val notice = record.notice
-        val officialId = notice.officialId ?: return null
-        val verifiedAt = record.lastVerified ?: return null
-        val deadline = notice.deadline ?: return null
-        if (!safe(notice.title) || notice.origin != NoticeOrigin.STRUCTURED_OFFICIAL) return null
-        val receipt = record.evidence.filter { it.verified && fresh(it.observedAt, now) && it.quote?.let(::safe) == true &&
-            it.observedAt == verifiedAt && it.quote?.contains(notice.title) == true && officialSource(it, config) }
-            .sortedBy { it.url }.firstOrNull() ?: return null
-        val assessment = RadarSemanticMatcher.current(record, config, profile, providerId)
-        val fact = if (assessment != null) {
-            if (assessment.verdict != ProfessionalVerdict.ALIGNED) return null
-            profile.facts.singleOrNull { it.id == assessment.factId }
-        } else profile.facts.filter { it.value.trim().equals(notice.title.trim(), ignoreCase = true) }
-            .minByOrNull { it.id }
-        if (fact == null || !safe(fact.value) || fact.sourceId.isBlank()) return null
+        return ranked.disposition != RankDisposition.EXCLUDED &&
+            record.decision !in setOf(OwnerDecision.APPLIED, OwnerDecision.REJECTED) &&
+            record.lastVerified == review.verifiedAt && record.verification == Verification.CONFIRMED &&
+            record.opening(review.now) == Opening.OPEN && MatchCriterion.FUNCTION in ranked.match.explanations
+    }
+
+    private fun official(notice: OpportunityNotice): Boolean = notice.officialId != null &&
+        notice.origin == NoticeOrigin.STRUCTURED_OFFICIAL && PredictiveReceipts.safe(notice.title)
+
+    private fun project(ranked: RankedOpportunity, review: Review, zone: ZoneId): Signal? {
+        val notice = ranked.record.notice
+        val receipt = ranked.record.evidence.filter {
+            PredictiveReceipts.supports(it, notice.title, review.config, review.verifiedAt)
+        }.minByOrNull { it.url }
+        val fact = confirmedFact(ranked.record, review)
+        if (receipt == null || fact == null) return null
         val evidence = listOf(
-            SignalEvidence(receipt.url, requireNotNull(receipt.quote), receipt.observedAt, EvidenceKind.VERIFIED_SOURCE),
-            SignalEvidence(fact.sourceId, fact.value, verifiedAt, EvidenceKind.CONFIRMED_CONTEXT)
+            SignalEvidence(receipt.url, receipt.quote.orEmpty(), receipt.observedAt, EvidenceKind.VERIFIED_SOURCE),
+            SignalEvidence(fact.sourceId, fact.value, review.verifiedAt, EvidenceKind.CONFIRMED_CONTEXT)
         )
-        return Signal(PredictiveEngine.digest(listOf("radar", notice.publisher, officialId)),
-            SignalKind.OPPORTUNITY, notice.title, deadline.atZone(zone).toLocalDate(), verifiedAt,
-            ranked.match.minimum.toInt().coerceIn(0, 100), evidence)
+        return Signal(PredictiveEngine.digest(listOf("radar", notice.publisher, notice.officialId.orEmpty())),
+            SignalKind.OPPORTUNITY, notice.title, requireNotNull(notice.deadline).atZone(zone).toLocalDate(),
+            review.verifiedAt, ranked.match.minimum.toInt().coerceIn(0, MAX_RELEVANCE), evidence)
+    }
+
+    private fun confirmedFact(record: OpportunityRecord, review: Review): ConfirmedFact? {
+        val facts = review.profile.facts
+        val assessment = RadarSemanticMatcher.current(record, review.config, review.profile, review.providerId)
+        val fact = if (assessment != null) facts.singleOrNull { it.id == assessment.factId }
+            ?.takeIf { assessment.verdict == ProfessionalVerdict.ALIGNED }
+        else facts.filter { it.value.trim().equals(record.notice.title.trim(), ignoreCase = true) }
+            .minByOrNull { it.id }
+        return fact?.takeIf { PredictiveReceipts.safe(it.value) && it.sourceId.isNotBlank() }
     }
 
     fun radarAvailable(state: RadarState, now: Instant): Boolean =
-        state.config?.approved == true && state.lastScanAt?.let { fresh(it, now) } == true
+        state.config?.approved == true && state.lastScanAt?.let { PredictiveReceipts.fresh(it, now) } == true
+}
+
+/** Only a receipt of one exact scan, from an approved official source and quoting the title, supports a notice. */
+internal object PredictiveReceipts {
+    private const val FRESH_HOURS = 48L
+    private const val HTTPS_PORT = 443
+    private const val UNSPECIFIED_PORT = -1
+
+    fun supports(evidence: EvidenceReference, title: String, config: RadarConfig, scannedAt: Instant): Boolean {
+        val quote = evidence.quote.orEmpty()
+        return evidence.verified && evidence.observedAt == scannedAt && safe(quote) && title in quote &&
+            officialSource(evidence, config)
+    }
 
     private fun officialSource(evidence: EvidenceReference, config: RadarConfig): Boolean {
-        val url = runCatching { java.net.URI(evidence.url) }.getOrNull() ?: return false
-        val policy = RadarSources.policies(config.approved).singleOrNull { it.id == evidence.sourceId } ?: return false
-        return policy.official && policy.permission == SourcePermission.VERIFIED && policy.approved &&
-            url.scheme.equals("https", true) && url.userInfo == null && url.port in setOf(-1, 443) &&
+        val url = runCatching { URI(evidence.url) }.getOrNull()
+        val policy = RadarSources.policies(config.approved).singleOrNull { it.id == evidence.sourceId }
+        return url != null && policy != null && trusted(policy) && direct(url) &&
             policy.domains.any { it.equals(url.host, true) }
     }
 
-    private fun safe(text: String) = text.isNotBlank() && OutboundPolicy.clean(text) == text
-    private fun fresh(at: Instant, now: Instant) = !at.isAfter(now) && Duration.between(at, now) <= Duration.ofHours(FRESH_HOURS)
+    fun trusted(policy: SourcePolicy): Boolean =
+        policy.official && policy.permission == SourcePermission.VERIFIED && policy.approved
+
+    private fun direct(url: URI): Boolean = url.scheme.equals("https", true) && url.userInfo == null &&
+        url.port in setOf(UNSPECIFIED_PORT, HTTPS_PORT)
+
+    fun safe(text: String): Boolean = text.isNotBlank() && OutboundPolicy.clean(text) == text
+    fun fresh(at: Instant, now: Instant): Boolean =
+        !at.isAfter(now) && Duration.between(at, now) <= Duration.ofHours(FRESH_HOURS)
 }

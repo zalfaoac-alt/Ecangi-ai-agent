@@ -1,8 +1,12 @@
 package org.ecangi.agent.iaaa.predictive
 
 import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.creative.FeedbackStore
 import org.ecangi.agent.iaaa.creative.InMemoryFeedbackStore
-import org.junit.Assert.*
+import org.ecangi.agent.iaaa.creative.OwnerFeedback
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -22,7 +26,8 @@ class PredictiveEngineTest {
         val items = listOf(signal("missing").copy(evidence = emptyList()),
             signal("future").copy(observedAt = now.plusSeconds(1)),
             signal("invalid", relevance = 101), signal("expired", SignalKind.OPPORTUNITY, -1),
-            signal("forged").copy(evidence = listOf(SignalEvidence("ref", "quote", now.plusSeconds(1), EvidenceKind.RECORDED))))
+            signal("forged").copy(evidence = listOf(
+                SignalEvidence("ref", "quote", now.plusSeconds(1), EvidenceKind.RECORDED))))
         assertTrue(PredictiveEngine(InMemoryFeedbackStore()).recommend(items, today, now).isEmpty())
     }
 
@@ -35,7 +40,8 @@ class PredictiveEngineTest {
     }
 
     @Test fun overdueObligationIsAReviewNotAClaimOfFailure() = runBlocking {
-        val result = PredictiveEngine(InMemoryFeedbackStore()).recommend(listOf(signal("a", day = -2)), today, now).single()
+        val result = PredictiveEngine(InMemoryFeedbackStore())
+            .recommend(listOf(signal("a", day = -2)), today, now).single()
         assertEquals(PredictionKind.OVERDUE_REVIEW, result.kind)
         assertEquals(listOf("ref:a"), result.evidence.map { it.ref })
         assertEquals(Confidence.RECORDED_ONLY, result.confidence)
@@ -43,7 +49,8 @@ class PredictiveEngineTest {
     }
 
     @Test fun relatesCloseDeadlinesWithoutClaimingCausation() = runBlocking {
-        val records = listOf(signal("a"), signal("b", SignalKind.OPPORTUNITY, 2), signal("c", SignalKind.OPPORTUNITY, 9))
+        val records = listOf(signal("a"), signal("b", SignalKind.OPPORTUNITY, 2),
+            signal("c", SignalKind.OPPORTUNITY, 9))
         val result = PredictiveEngine(InMemoryFeedbackStore()).recommend(records, today, now)
         val relationship = result.single { it.kind == PredictionKind.DEADLINE_OVERLAP }
         assertEquals(setOf("ref:a", "ref:b", "memory:b"), relationship.evidence.map { it.ref }.toSet())
@@ -89,10 +96,13 @@ class PredictiveEngineTest {
         val opportunity = signal("tomorrow", SignalKind.OPPORTUNITY, 1)
         val batch = engine.review(overdue + listOf(duty, opportunity), today, now)
         val visible = batch.cards
-        assertTrue("today hidden with $count overdue", visible.any { it.kind == PredictionKind.UPCOMING_REVIEW && it.titles == listOf(duty.title) })
-        assertTrue("tomorrow hidden with $count overdue", visible.any { it.kind == PredictionKind.OPPORTUNITY_REVIEW && it.titles == listOf(opportunity.title) })
+        assertTrue("today hidden with $count overdue", visible.any {
+            it.kind == PredictionKind.UPCOMING_REVIEW && it.titles == listOf(duty.title) })
+        assertTrue("tomorrow hidden with $count overdue", visible.any {
+            it.kind == PredictionKind.OPPORTUNITY_REVIEW && it.titles == listOf(opportunity.title) })
         assertTrue("overlap hidden with $count overdue", visible.any { it.kind == PredictionKind.DEADLINE_OVERLAP })
-        assertEquals((1..5).map { today.minusDays(it.toLong()) }, visible.filter { it.urgency == Urgency.OVERDUE }.map { it.due })
+        assertEquals((1..5).map { today.minusDays(it.toLong()) },
+            visible.filter { it.urgency == Urgency.OVERDUE }.map { it.due })
         assertEquals(count - 5, batch.hiddenOverdue)
         assertEquals(0, batch.hiddenUpcoming)
         val alerts = PredictiveScanPolicy.newAlerts(batch.alertIds, emptySet())
@@ -115,5 +125,45 @@ class PredictiveEngineTest {
         assertEquals(25, batch.hiddenUpcoming)
         assertEquals(100, batch.hiddenOverdue)
         assertEquals(145, batch.alertIds.size)
+    }
+
+    @Test fun everyIncompleteOrOutOfRangeSignalIsRefused() = runBlocking {
+        val good = signal("a")
+        val proof = good.evidence.single()
+        val refused = listOf(good.copy(id = " "), good.copy(title = " "), good.copy(relevance = -1),
+            good.copy(due = today.plusDays(31)), good.copy(evidence = listOf(proof.copy(ref = " "))),
+            good.copy(evidence = listOf(proof.copy(quote = " "))),
+            signal("b", SignalKind.OPPORTUNITY).let { it.copy(evidence = it.evidence.drop(1)) })
+        refused.forEach {
+            assertTrue("$it", PredictiveEngine(InMemoryFeedbackStore()).recommend(listOf(it), today, now).isEmpty())
+        }
+    }
+
+    @Test fun urgencyFollowsTheRecordedDateAndACounterpartyPromiseIsAFollowUp() = runBlocking {
+        val days = listOf(-1L, 0L, 2L, 3L, 7L, 8L, 30L)
+        val rows = days.map { signal("d$it", SignalKind.COUNTERPARTY_COMMITMENT, it) }
+        val cards = PredictiveEngine(InMemoryFeedbackStore()).recommend(rows, today, now)
+        assertTrue(cards.all { it.kind == PredictionKind.FOLLOW_UP })
+        assertEquals(listOf(Urgency.OVERDUE, Urgency.IMMINENT, Urgency.IMMINENT, Urgency.SOON, Urgency.SOON,
+            Urgency.LATER, Urgency.LATER), cards.sortedBy { it.due }.map { it.urgency })
+    }
+
+    @Test fun overlapPrefersTheClosestDayThenTheMoreRelevantOpportunity() = runBlocking {
+        val duty = signal("duty", day = 5, relevance = 60)
+        val rows = listOf(duty, signal("near", SignalKind.OPPORTUNITY, 5, 40),
+            signal("nearer-fit", SignalKind.OPPORTUNITY, 5, 70), signal("next-day", SignalKind.OPPORTUNITY, 6, 99))
+        val overlap = PredictiveEngine(InMemoryFeedbackStore()).recommend(rows, today, now)
+            .single { it.kind == PredictionKind.DEADLINE_OVERLAP }
+        assertEquals(listOf("Document duty", "Document nearer-fit"), overlap.titles)
+        assertEquals(60, overlap.relevance)
+    }
+
+    @Test fun aCorruptFeedbackWeightCannotDistortTheOrder() = runBlocking {
+        val corrupt = object : FeedbackStore {
+            override suspend fun weight(mechanismKey: String, contextKey: String) = Double.NaN
+            override suspend fun record(feedback: OwnerFeedback) = Unit
+        }
+        val cards = PredictiveEngine(corrupt).recommend(listOf(signal("a")), today, now)
+        assertEquals(0.0, cards.single().feedbackAdjustment, 0.0)
     }
 }

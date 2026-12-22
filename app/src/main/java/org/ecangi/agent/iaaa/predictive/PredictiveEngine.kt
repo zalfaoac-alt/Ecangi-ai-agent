@@ -3,7 +3,6 @@ package org.ecangi.agent.iaaa.predictive
 import org.ecangi.agent.iaaa.creative.FeedbackStore
 import java.time.Instant
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.creative.OwnerFeedback
@@ -29,7 +28,8 @@ internal data class PredictionBatch(
 /** Deterministic local synthesis. No provider or actions are available at this boundary. */
 internal class PredictiveEngine(private val feedback: FeedbackStore) {
     suspend fun recommend(signals: List<Signal>, today: LocalDate, now: Instant,
-                          active: () -> Boolean = { true }): List<Prediction> = review(signals, today, now, active).cards
+                          active: () -> Boolean = { true }): List<Prediction> =
+        review(signals, today, now, active).cards
 
     suspend fun review(signals: List<Signal>, today: LocalDate, now: Instant,
                        active: () -> Boolean = { true }): PredictionBatch {
@@ -38,7 +38,8 @@ internal class PredictiveEngine(private val feedback: FeedbackStore) {
             duplicates.distinct().singleOrNull()?.takeIf { valid(it, today, now) }
         }.sortedWith(compareBy<Signal> { it.due }.thenByDescending { it.relevance }.thenBy { it.id })
         // Eligibility and alert calculation are not limited by the display budget.
-        val proposals = eligible.map { checkActive(active); from(it, today) } + overlaps(eligible, today, active)
+        val proposals = eligible.map { checkActive(active); PredictiveCards.from(it, today) } +
+            PredictiveCards.overlaps(eligible, today) { checkActive(active) }
         val ranked = ArrayList<Prediction>()
         for (item in proposals) {
             checkActive(active)
@@ -65,73 +66,19 @@ internal class PredictiveEngine(private val feedback: FeedbackStore) {
 
     /** Called by an owner-operated surface; no tool or model can record feedback. */
     suspend fun respond(prediction: Prediction, response: Feedback) {
-        when (response) {
-            Feedback.USEFUL -> feedback.record(OwnerFeedback(usefulKey(prediction), contextKey(prediction), approved = true))
-            Feedback.DISMISS -> feedback.record(OwnerFeedback(dismissKey(prediction), contextKey(prediction), approved = false))
-        }
+        val useful = response == Feedback.USEFUL
+        val key = if (useful) usefulKey(prediction) else dismissKey(prediction)
+        feedback.record(OwnerFeedback(key, contextKey(prediction), approved = useful))
     }
 
     private fun valid(s: Signal, today: LocalDate, now: Instant): Boolean =
-        s.id.isNotBlank() && s.title.isNotBlank() && s.relevance in 0..100 && !s.observedAt.isAfter(now) &&
+        s.id.isNotBlank() && s.title.isNotBlank() && s.relevance in 0..MAX_RELEVANCE && !s.observedAt.isAfter(now) &&
             s.evidence.isNotEmpty() && s.evidence.all {
                 it.ref.isNotBlank() && it.quote.isNotBlank() && !it.observedAt.isAfter(now)
             } && !s.due.isAfter(today.plusDays(HORIZON)) &&
             (s.kind != SignalKind.OPPORTUNITY || (!s.due.isBefore(today) &&
                 s.evidence.any { it.kind == EvidenceKind.VERIFIED_SOURCE } &&
                 s.evidence.any { it.kind == EvidenceKind.CONFIRMED_CONTEXT }))
-
-    private fun from(s: Signal, today: LocalDate): Prediction {
-        val kind = when (s.kind) {
-            SignalKind.OPPORTUNITY -> PredictionKind.OPPORTUNITY_REVIEW
-            SignalKind.COUNTERPARTY_COMMITMENT -> PredictionKind.FOLLOW_UP
-            SignalKind.OWNER_COMMITMENT -> if (s.due.isBefore(today)) PredictionKind.OVERDUE_REVIEW
-                else PredictionKind.UPCOMING_REVIEW
-        }
-        val confidence = if (s.evidence.any { it.kind == EvidenceKind.VERIFIED_SOURCE })
-            Confidence.SOURCE_BACKED else Confidence.RECORDED_ONLY
-        return make(kind, listOf(s), s.due, s.relevance, confidence, today)
-    }
-
-    /** Close dates establish a potential planning conflict, not actual causal dependence or failure. */
-    private fun overlaps(signals: List<Signal>, today: LocalDate, active: () -> Boolean): List<Prediction> {
-        val obligations = signals.filter { it.kind == SignalKind.OWNER_COMMITMENT && !it.due.isBefore(today) }
-        val bestByDate = signals.filter { it.kind == SignalKind.OPPORTUNITY }.groupBy { it.due }
-            .mapValues { (_, sameDate) ->
-                sameDate.minWithOrNull(compareByDescending<Signal> { it.relevance }.thenBy { it.id })
-            }
-        return obligations.mapNotNull { duty ->
-            checkActive(active)
-            // A bounded date lookup preserves the same closest-day/relevance/id tie-break without a cross-product.
-            (-OVERLAP_DAYS..OVERLAP_DAYS).mapNotNull { bestByDate[duty.due.plusDays(it)] }
-                .minWithOrNull(compareBy<Signal> { kotlin.math.abs(ChronoUnit.DAYS.between(duty.due, it.due)) }
-                    .thenByDescending { it.relevance }.thenBy { it.id })?.let { opportunity ->
-                    make(PredictionKind.DEADLINE_OVERLAP, listOf(duty, opportunity), minOf(duty.due, opportunity.due),
-                        minOf(duty.relevance, opportunity.relevance), Confidence.HYPOTHESIS, today)
-                }
-        }
-    }
-
-    private fun make(kind: PredictionKind, signals: List<Signal>, due: LocalDate, relevance: Int,
-                     confidence: Confidence, today: LocalDate): Prediction {
-        val evidence = signals.flatMap { it.evidence }.distinctBy { Triple(it.ref, it.quote, it.kind) }
-        val key = ArrayList<String>()
-        key += kind.name
-        signals.sortedBy { it.id }.forEach { signal ->
-            key += listOf(signal.id, signal.kind.name, signal.title, signal.due.toString())
-            signal.evidence.sortedWith(compareBy<SignalEvidence> { it.ref }.thenBy { it.quote }).forEach {
-                key += listOf(it.ref, it.quote, it.kind.name)
-            }
-        }
-        return Prediction(digest(key), kind, signals.map { it.title }, due, relevance, confidence,
-            urgency(due, today), evidence)
-    }
-
-    private fun urgency(due: LocalDate, today: LocalDate): Urgency = when {
-        due.isBefore(today) -> Urgency.OVERDUE
-        !due.isAfter(today.plusDays(2)) -> Urgency.IMMINENT
-        !due.isAfter(today.plusDays(7)) -> Urgency.SOON
-        else -> Urgency.LATER
-    }
 
     private fun safeWeight(value: Double) = if (value.isFinite()) value.coerceIn(-1.0, 1.0) else 0.0
 
@@ -149,20 +96,23 @@ internal class PredictiveEngine(private val feedback: FeedbackStore) {
         private const val MAX_OVERDUE = 5
         private const val MAX_ADJUSTMENT = 10.0
         private const val EXACT_WEIGHT = 0.7
-        private const val OVERLAP_DAYS = 1L
+        private const val MAX_RELEVANCE = 100
+        private const val BYTE_MASK = 0xff
+        private const val NIBBLE = 4
+        private const val NIBBLE_MASK = 0x0f
 
         // Letters only, so the memory secret filter never mistakes a digest for an account number.
         internal fun digest(parts: List<String>): String {
             val hash = MessageDigest.getInstance("SHA-256")
             for (part in parts) {
                 val bytes = part.toByteArray(Charsets.UTF_8)
-                hash.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.size).array())
+                hash.update(java.nio.ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
                 hash.update(bytes)
             }
             val alphabet = "abcdefghijklmnop"
             return hash.digest().joinToString("") {
-                val n = it.toInt() and 255
-                "${alphabet[n shr 4]}${alphabet[n and 15]}"
+                val n = it.toInt() and BYTE_MASK
+                "${alphabet[n shr NIBBLE]}${alphabet[n and NIBBLE_MASK]}"
             }
         }
     }

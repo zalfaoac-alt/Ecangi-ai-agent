@@ -8,8 +8,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ListenableWorker
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -26,19 +28,16 @@ import java.util.concurrent.TimeUnit
 class PredictiveWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val token = inputData.getString(TOKEN)
-        if (!validToken(token) || SelfCheckBoundary.effectsBlocked(currentCoroutineContext(),
-                inputData.getString(SelfCheckBoundary.AUDIT_ID))) return Result.failure()
+        val auditId = inputData.getString(SelfCheckBoundary.AUDIT_ID)
+        if (token == null || !validToken(token) ||
+            SelfCheckBoundary.effectsBlocked(currentCoroutineContext(), auditId)) return Result.failure()
         val registry = ModuleRegistry.forApp(applicationContext)
         val runtime = PredictiveRuntime.get(applicationContext)
-        return try {
-            val result = runtime.scan(registry, requireNotNull(token), true)
+        return attempt(runAttemptCount) {
+            val result = runtime.scan(registry, token, true)
             currentCoroutineContext().ensureActive()
             if (result != null) runtime.notify(registry, result)
-            Result.success()
-        } catch (cancel: CancellationException) { throw cancel }
-        catch (_: PredictiveEvidenceChanged) {
-            if (PredictiveScanPolicy.retryWorkerAfterChange(runAttemptCount)) Result.retry() else Result.failure()
-        } catch (_: Exception) { Result.failure() }
+        }
     }
 
     companion object {
@@ -48,12 +47,23 @@ class PredictiveWorker(context: Context, params: WorkerParameters) : CoroutineWo
         internal fun validToken(token: String?): Boolean = token != null &&
             runCatching { java.util.UUID.fromString(token).toString() == token }.getOrDefault(false)
 
+        /** Changed evidence is retried within a bound; cancellation propagates; any other failure ends the run. */
+        internal suspend fun attempt(number: Int, review: suspend () -> Unit): ListenableWorker.Result = try {
+            review()
+            ListenableWorker.Result.success()
+        } catch (cancel: CancellationException) { throw cancel }
+        catch (_: PredictiveEvidenceChanged) {
+            if (PredictiveScanPolicy.retryWorkerAfterChange(number)) ListenableWorker.Result.retry()
+            else ListenableWorker.Result.failure()
+        } catch (_: Exception) { ListenableWorker.Result.failure() }
+
         internal fun schedule(context: Context, token: String, replace: Boolean) {
             require(validToken(token))
             val request = PeriodicWorkRequestBuilder<PredictiveWorker>(DAILY_HOURS, TimeUnit.HOURS)
                 .setInputData(workDataOf(TOKEN to token)).addTag("ignacio-module:predictive").build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK,
-                if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP, request)
+            val policy = if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
+                else ExistingPeriodicWorkPolicy.KEEP
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, policy, request)
         }
         internal fun cancel(context: Context) { WorkManager.getInstance(context).cancelUniqueWork(WORK) }
     }
@@ -74,9 +84,9 @@ internal object PredictiveNotification {
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
         val title = copy(context.resources.configuration.locales[0].language).first
         manager.createNotificationChannel(NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_DEFAULT))
-        (android.os.Build.VERSION.SDK_INT < 33 ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
-            manager.areNotificationsEnabled() &&
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        granted && manager.areNotificationsEnabled() &&
             manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     } catch (_: Exception) { false }
 
@@ -87,10 +97,10 @@ internal object PredictiveNotification {
     fun post(context: Context) {
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
         val (title, text) = copy(context.resources.configuration.locales[0].language)
-        val builder = Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(title).setContentText(text).setAutoCancel(true).setVisibility(Notification.VISIBILITY_SECRET)
-        builder.setContentIntent(PendingIntent.getActivity(context, ID, reviewIntent(context), PendingIntent.FLAG_IMMUTABLE))
-        manager.notify(ID, builder.build())
+        val review = PendingIntent.getActivity(context, ID, reviewIntent(context), PendingIntent.FLAG_IMMUTABLE)
+        manager.notify(ID, Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(title).setContentText(text).setAutoCancel(true)
+            .setVisibility(Notification.VISIBILITY_SECRET).setContentIntent(review).build())
     }
 
     fun cancel(context: Context) { context.getSystemService(NotificationManager::class.java)?.cancel(ID) }

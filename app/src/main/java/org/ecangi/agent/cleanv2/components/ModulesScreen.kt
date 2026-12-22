@@ -7,9 +7,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.modules.ModuleRisk
+import org.ecangi.agent.iaaa.predictive.PredictiveModule
+import org.ecangi.agent.iaaa.predictive.predictiveScreen
 
 internal fun needsModuleConfirmation(risk: ModuleRisk): Boolean = risk != ModuleRisk.LOW
 internal fun missingPermissions(all: List<String>, granted: (String) -> Boolean): List<String> = all.filterNot(granted)
@@ -54,6 +58,18 @@ private fun auditAction(action: String) = when (action) {
 }
 
 @Composable
+private fun rowTitle(row: ModuleRegistry.Row, arabic: Boolean): String = when {
+    row.id == PredictiveModule.ID -> stringResource(R.string.predictive_title)
+    arabic -> oneLanguage(row.name, true)
+    else -> row.name
+}
+
+@Composable
+private fun rowDescription(row: ModuleRegistry.Row, arabic: Boolean): String =
+    if (row.id == PredictiveModule.ID) stringResource(R.string.predictive_description)
+    else moduleDescription(row.id, row.description, arabic)
+
+@Composable
 fun ModulesScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val registry = remember(context) { ModuleRegistry.forApp(context) }
@@ -95,8 +111,8 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
         org.ecangi.agent.iaaa.radar.radarScreen { showRadar = false }
         return
     }
-    if (showPredictive && rows.any { it.id == "predictive" && it.enabled }) {
-        org.ecangi.agent.iaaa.predictive.predictiveScreen(registry) { showPredictive = false }
+    if (showPredictive && rows.any { it.id == PredictiveModule.ID && it.enabled }) {
+        predictiveScreen(registry) { showPredictive = false }
         return
     }
     AlertDialog(
@@ -126,10 +142,8 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
-                                Text(if (row.id == "predictive") androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.predictive_title)
-                                    else if (arabic) oneLanguage(row.name, true) else row.name, style = MaterialTheme.typography.titleMedium)
-                                Text(if (row.id == "predictive") androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.predictive_description)
-                                    else moduleDescription(row.id, row.description, arabic))
+                                Text(rowTitle(row, arabic), style = MaterialTheme.typography.titleMedium)
+                                Text(rowDescription(row, arabic))
                                 Text((if (arabic) "مستوى الخطر: " else "Risk: ") + riskLabel(row.risk, arabic))
                                 if (row.permissions.isNotEmpty())
                                     Text((if (arabic) "أذونات أندرويد: " else "Android permissions: ") +
@@ -138,8 +152,10 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                                 if (row.id == "radar" && row.enabled) TextButton(onClick = { showRadar = true }) {
                                     Text(if (arabic) "فتح الرادار" else "Ouvrir le radar")
                                 }
-                                if (row.id == "predictive" && row.enabled) TextButton(onClick = { showPredictive = true }) {
-                                    Text(androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.predictive_open))
+                                if (row.id == PredictiveModule.ID && row.enabled) {
+                                    TextButton(onClick = { showPredictive = true }) {
+                                        Text(stringResource(R.string.predictive_open))
+                                    }
                                 }
                                 if (row.id == org.ecangi.agent.iaaa.photos.PhotosModule.ID && row.enabled &&
                                     android.os.Build.VERSION.SDK_INT >= 34 &&
