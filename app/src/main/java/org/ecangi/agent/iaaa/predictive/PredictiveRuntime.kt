@@ -60,7 +60,7 @@ internal data class PredictiveResult(val lease: PredictiveLease, val asOf: Insta
 internal class PredictiveRuntime private constructor(private val context: Context) {
     private val prefs = context.getSharedPreferences("predictive_authority", Context.MODE_PRIVATE)
     private val lock = Any()
-    private val revokedMarker = File(context.noBackupFilesDir, "predictive-revoked")
+    private val revokedMarker = File(context.noBackupFilesDir, "predictive-revoked.created")
     private val state = MutableStateFlow(readConsent())
     val consent: StateFlow<PredictiveConsent> get() = state
     private var moduleActive = false
