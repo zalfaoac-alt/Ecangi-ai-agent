@@ -38,7 +38,8 @@ class ToolSourcesTest {
             listOf(app("sheets", connected = true), app("notion"), app("off", enabled = false),
                 app("open", noAuth = true)))
         assertEquals(listOf("SHEETS_READ", "NOTION_ADD", "FREE_TOOL"), found.map { it.title })
-        assertEquals(listOf(Readiness.READY, Readiness.NEEDS_CONNECTION, Readiness.READY), found.map { it.readiness })
+        assertEquals(listOf(Readiness.CONNECTED, Readiness.NEEDS_CONNECTION, Readiness.CONNECTED),
+            found.map { it.readiness })
         assertEquals("composio_execute", found[0].call.getString("tool"))
         assertEquals("composio_connect", found[1].call.getString("tool"))
         val then = found[1].call.getJSONObject("then")
@@ -46,9 +47,13 @@ class ToolSourcesTest {
         assertTrue("a price that is not known is not free", found.all { it.cost == ToolCost.UNKNOWN })
     }
 
-    @Test fun withoutTheConnectionListTheSearchsOwnFlagIsUsed() {
-        val found = ToolSources.composio(listOf(hit("A_B", "a", "x", connected = true), hit("C_D", "c", "x")), null)
-        assertEquals(listOf(Readiness.READY, Readiness.NEEDS_CONNECTION), found.map { it.readiness })
+    @Test fun withoutTheAppListNothingIsCalledConnectedOnTheSearchsWord() {
+        val found = ToolSources.composio(listOf(hit("A_B", "a", "x", connected = true), hit("C_D", "c", "x"),
+            hit("bad slug!", "a", "x", connected = true)), null)
+        assertEquals(listOf(Readiness.UNVERIFIED, Readiness.UNVERIFIED), found.map { it.readiness })
+        assertTrue(found.all { it.call.getString("tool") == "composio_connect" })
+        val off = ToolSources.composio(listOf(hit("A_B", "a", "x", connected = true)), listOf(app("a", enabled = false)))
+        assertTrue("an app the list shows as off is not offered, whatever the search says", off.isEmpty())
     }
 
     @Test fun serverToolsFollowTheirColourAndRedOnesNeverAppear() {

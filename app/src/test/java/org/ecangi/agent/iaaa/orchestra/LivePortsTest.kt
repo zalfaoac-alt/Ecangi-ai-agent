@@ -17,21 +17,26 @@ class LivePortsTest {
     private val dir = Files.createTempDirectory("live-ports").toFile()
     private val registry = ModuleRegistry(File(dir, "state.json"), ModuleAuditLog(File(dir, "audit.jsonl")))
     private val store = McpStore(File(dir, "mcp_servers.json"))
-    private val ports = LivePorts(null, store, registry)
+    private val ports = LivePorts({ null }, store, registry)
 
     @Test fun serverToolsAreProposedOnlyWhileTheirModuleIsOn() {
         store.put(OrchestraFixtures.server("s1", OrchestraFixtures.record("read_docs", "Read docs")))
         registry.register(McpModule(McpHub(store, { error("no call here") }), store))
-        assertFalse(ports.registryOn()); assertTrue(ports.knownMcp().isEmpty())
+        assertFalse(ports.begin().serversLive())
         assertTrue(registry.setEnabled(McpModule.ID, true, confirmed = true))
-        assertEquals("mcp:s1/read_docs", ports.knownMcp().single().key)
+        val scope = ports.begin()
+        assertTrue(scope.serversLive()); assertEquals("mcp:s1/read_docs", ports.knownMcp().single().key)
+        registry.setEnabled(McpModule.ID, false); registry.setEnabled(McpModule.ID, true, confirmed = true)
+        assertFalse("a quick off and on ends the old search", scope.serversLive())
+        assertTrue(ports.begin().serversLive())
         assertEquals(setOf("https://s1.example.com/mcp"), ports.knownUrls())
         assertTrue("connectors are not phone tools", ports.phone().isEmpty())
     }
 
     @Test fun withoutAKeyConnectedAppsAreOff() {
-        assertFalse(ports.composioOn())
-        assertTrue(ports.composioSearch("translate text").isEmpty() && ports.composioCatalog().isEmpty())
+        val scope = ports.begin()
+        assertFalse(scope.composioLive())
+        assertTrue(ports.composioSearch(scope, "translate text").isEmpty() && ports.composioCatalog(scope).isEmpty())
     }
 
     @Test fun theWholeSearchWorksOverTheRealPorts() {
@@ -43,7 +48,7 @@ class LivePortsTest {
             find.execute(OrchestraFixtures.steps("translate text"))
         })
         assertEquals("SWITCHED_OFF", out.getJSONObject("sources").getString("composio"))
-        assertEquals("NOTHING_FOUND", out.getJSONArray("steps").getJSONObject(0).getString("status"))
+        assertEquals("SEARCH_INCOMPLETE", out.getJSONArray("steps").getJSONObject(0).getString("status"))
         registry.setEnabled(OrchestraModule.ID, false)
     }
 }

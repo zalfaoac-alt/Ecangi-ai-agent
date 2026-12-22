@@ -13,7 +13,13 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 /** The failure kinds a caller can tell apart; the message never carries a secret. */
-internal class McpFailure(val code: String, message: String = code) : Exception(message)
+internal class McpFailure(
+    val code: String, message: String = code,
+    /** The request may have crossed to the other side. False only when Eagle itself knows that it never left. */
+    val sent: Boolean = false
+) : Exception(message) {
+    fun afterSending(): McpFailure = McpFailure(code, message ?: code, sent = true)
+}
 
 /**
  * Streamable-HTTP transport for one remote MCP server: https only, public addresses only (checked at connect time,
@@ -70,9 +76,9 @@ internal class McpTransport(
                 }
             } } finally { active -= call }
         } catch (e: McpFailure) {
-            throw e
+            throw e.afterSending()
         } catch (e: IOException) {
-            throw McpFailure(if (e.message == "Canceled") "CANCELLED" else "NETWORK")
+            throw McpFailure(if (e.message == "Canceled") "CANCELLED" else "NETWORK", sent = true)
         }
     }
 

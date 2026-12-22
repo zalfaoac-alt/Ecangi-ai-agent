@@ -17,17 +17,19 @@ internal class OrchestraViews(private val experience: ToolExperience) {
         val steps = JSONArray()
         found.picks.forEachIndexed { i, picks ->
             val step = request.steps[i]
-            val row = JSONObject().put("step", i + 1).put("need", step.need).put("status", status(picks))
+            val row = JSONObject().put("step", i + 1).put("need", step.need)
+                .put("status", status(picks, found.coverage.complete(i)))
             if (step.after.isNotEmpty()) row.put("after", JSONArray(step.after))
+            val gaps = found.coverage.gaps(i).filterValues { it != Coverage.NOT_NEEDED }
+            if (gaps.isNotEmpty()) row.put("not_fully_searched", JSONObject(gaps))
             // Said before anything runs: a chain that cannot pass its result on is not a plan.
-            val unread = picks.firstOrNull()?.option?.readableByModel == false
-            if (unread && (i + 1) in request.feeding) row.put("chain_warning", CHAIN)
+            if (picks.firstOrNull()?.serves == false) row.put("chain_warning", CHAIN)
             steps.put(row.put("options", JSONArray().apply {
                 picks.take(shown).forEachIndexed { place, pick -> put(option("${i + 1}.${place + 1}", pick, about)) }
             }))
         }
         val out = JSONObject().put("success", !found.blind).put("steps", steps)
-            .put("sources", JSONObject(found.sources)).put("note", NOTE)
+            .put("sources", JSONObject(found.coverage.summary())).put("note", NOTE)
         return if (found.blind) out.put("error_code", "SOURCES_UNAVAILABLE") else out
     }
 
@@ -42,12 +44,10 @@ internal class OrchestraViews(private val experience: ToolExperience) {
         }.toString()
     }
 
-    private fun status(picks: List<ToolPicker.Pick>): String = when (picks.firstOrNull()?.option?.readiness) {
-        null -> "NOTHING_FOUND"
-        Readiness.READY -> "FOUND"
-        Readiness.OWNER_APPROVES_CALL -> "FOUND_NEEDS_APPROVAL"
-        Readiness.NEEDS_CONNECTION -> "CONNECT_FIRST"
-        Readiness.LEAD_ONLY -> "UNKNOWN_SERVERS_ONLY"
+    private fun status(picks: List<ToolPicker.Pick>, complete: Boolean): String {
+        val best = picks.firstOrNull() ?: return if (complete) "NO_MATCH_IN_SEARCHED_SOURCES" else "SEARCH_INCOMPLETE"
+        return if (best.confirmed || best.option.readiness == Readiness.LEAD_ONLY) READY_WORDS.getValue(
+            best.option.readiness) else "UNCONFIRMED_MATCHES_ONLY"
     }
 
     private fun option(ref: String, pick: ToolPicker.Pick, about: Int): JSONObject {
@@ -55,9 +55,11 @@ internal class OrchestraViews(private val experience: ToolExperience) {
         val seen = experience.of(o.key)
         return JSONObject().put("ref", ref).put("tool", o.title.take(TITLE_CHARS))
             .put("source", o.key.substringBefore(':'))
+            .put("match", if (pick.confirmed) "FITS" else "UNCONFIRMED")
             .put("readiness", o.readiness.name).put("cost", o.cost.name).put("call", o.call)
             .put("track_record", if (seen == null) "never used" else "${seen.good} of ${seen.total} worked")
             .put("result_reaches_you", o.readableByModel)
+            .apply { if (!pick.serves) put("breaks_chain", true) }
             .apply { if (about > 0) put("untrusted_description", o.description.take(about)) }
             .apply { if (pick.resting) put("recent_failures", true) }
     }
@@ -84,6 +86,12 @@ internal class OrchestraViews(private val experience: ToolExperience) {
         private val LEVELS = listOf(ToolPicker.SHOWN to FULL_ABOUT, ToolPicker.SHOWN to SHORT_ABOUT, 2 to 0, 1 to 0)
         private const val CHAIN = "The result of this connected app is shown to the owner and does not reach you, so " +
             "a later step cannot use it. Say so, or use another option."
-        private const val NOTE = "Proposals only; nothing ran. Use option 1 of each step with its call."
+        private const val NOTE = "Proposals only; nothing ran. Use option 1 of each step with its call when it FITS. " +
+            "Never say no tool exists for a step whose search was incomplete."
+        private val READY_WORDS = mapOf(Readiness.READY to "FOUND",
+            Readiness.CONNECTED to "FOUND_APPROVAL_DECIDED_WHEN_CALLED",
+            Readiness.OWNER_APPROVES_CALL to "FOUND_NEEDS_APPROVAL",
+            Readiness.UNVERIFIED to "FOUND_CONNECTION_NOT_VERIFIED",
+            Readiness.NEEDS_CONNECTION to "CONNECT_FIRST", Readiness.LEAD_ONLY to "UNKNOWN_SERVERS_ONLY")
     }
 }

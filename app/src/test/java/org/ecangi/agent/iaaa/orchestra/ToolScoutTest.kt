@@ -36,8 +36,9 @@ class ToolScoutTest {
         val r = look(request(step("read calendar events"), step("translate text"),
             step("append a row to a spreadsheet")))
         assertEquals(listOf("phone:read_calendar", "mcp:s/translate_text", "composio:SHEETS_APPEND"), best(r))
-        assertEquals(ToolScout.OK, r.sources[ToolScout.COMPOSIO])
-        assertEquals("a covered task needs no unknown servers", ToolScout.NOT_ASKED, r.sources[ToolScout.REGISTRY])
+        assertEquals(Coverage.SEARCHED, r.coverage.summary()[ToolScout.COMPOSIO])
+        assertEquals("a covered task needs no unknown servers", Coverage.NOT_NEEDED,
+            r.coverage.summary()[ToolScout.REGISTRY])
         assertEquals(1, ports.asked.count { it == "catalog" })
     }
 
@@ -47,7 +48,8 @@ class ToolScoutTest {
         ports.known = { listOf(option("mcp:s/translate_text", "translate_text", "Translate text")) }
         val r = look(request(step("translate text")))
         assertEquals(listOf("mcp:s/translate_text"), best(r))
-        assertEquals("RATE_LIMIT", r.sources[ToolScout.COMPOSIO]); assertEquals("PROVIDER", r.sources[ToolScout.PHONE])
+        assertEquals("RATE_LIMIT", r.coverage.gaps(0)[ToolScout.COMPOSIO])
+        assertEquals("PROVIDER", r.coverage.gaps(0)[ToolScout.PHONE])
         assertFalse(r.blind)
     }
 
@@ -61,7 +63,10 @@ class ToolScoutTest {
     @Test fun aBrokenConnectionListDoesNotStopTheSearch() {
         ports.catalog = { throw ComposioFailure(ComposioError.PROVIDER) }
         ports.search = { listOf(hit("DEEPL_TRANSLATE", "deepl", "Translate text", connected = true)) }
-        assertEquals(listOf("composio:DEEPL_TRANSLATE"), best(look(request(step("translate text")))))
+        val r = look(request(step("translate text")))
+        assertEquals(listOf("composio:DEEPL_TRANSLATE"), best(r))
+        assertEquals("the gap is reported", Coverage.NO_CATALOG, r.coverage.gaps(0)[ToolScout.COMPOSIO])
+        assertEquals(Readiness.UNVERIFIED, r.picks[0][0].option.readiness)
     }
 
     @Test fun unknownServersAreSearchedOnlyForUncoveredStepsAndOnlyByTopic() {
@@ -85,8 +90,8 @@ class ToolScoutTest {
         ports.search = { ports.composioOn = false; emptyList() }
         val r = look(request(step("first need", "one"), step("second need", "two")))
         assertEquals(1, ports.asked.count { it.startsWith("composio:") })
-        assertEquals(ToolScout.OFF, r.sources[ToolScout.COMPOSIO])
-        assertEquals(ToolScout.OFF, r.sources[ToolScout.REGISTRY])
+        assertEquals(Coverage.OFF, r.coverage.gaps(1)[ToolScout.COMPOSIO])
+        assertEquals(Coverage.OFF, r.coverage.gaps(1)[ToolScout.REGISTRY])
         ports.asked.clear(); look(request(step("first need")))
         assertTrue(ports.asked.isEmpty())
     }
@@ -99,7 +104,8 @@ class ToolScoutTest {
         ports.catalog = { listOf(app("deepl", connected = true)) }
         val r = look(request(step("translate text"), step("something slow")), ms = 400)
         assertEquals("composio:DEEPL_TRANSLATE", best(r).first())
-        assertEquals(ToolScout.SLOW, r.sources[ToolScout.COMPOSIO])
+        assertEquals(null, r.coverage.gaps(0)[ToolScout.COMPOSIO])
+        assertEquals(Coverage.SLOW, r.coverage.gaps(1)[ToolScout.COMPOSIO])
     }
 
     @Test fun stopEndsTheSearchEvenWhenTheConnectionReportsANetworkError() = runBlocking {
@@ -117,11 +123,41 @@ class ToolScoutTest {
         assertTrue("nothing is asked after Stop", ports.asked.none { it.startsWith("registry") })
     }
 
-    @Test fun namesFoundAreHandedToTheExecutor() = runBlocking {
-        ports.search = { listOf(hit("DEEPL_TRANSLATE", "deepl", "x")) }
-        ports.catalog = { listOf(app("deepl")) }
-        val names = mutableListOf<String>()
-        scout().look(request(step("translate text"))) { names += it }
-        assertEquals(listOf("DEEPL_TRANSLATE"), names)
+    @Test fun eachStepSaysHowWellItWasSearched() {
+        ports.known = { listOf(option("mcp:s/translate_text", "translate_text", "Translate text")) }
+        ports.search = { if ("truck" in it) throw ComposioFailure(ComposioError.NETWORK) else emptyList() }
+        val r = look(request(step("translate text"), step("schedule a truck")))
+        assertFalse(r.blind); assertTrue(r.picks[1].isEmpty())
+        assertFalse("the failed step is not a finished search", r.coverage.complete(1))
+        assertEquals("NETWORK", r.coverage.gaps(1)[ToolScout.COMPOSIO])
+        assertEquals(Coverage.NO_TOPIC, r.coverage.gaps(1)[ToolScout.REGISTRY])
+        ports.search = { emptyList() }
+        assertTrue(look(request(step("schedule a truck", "truck"))).coverage.complete(0))
+        ports.morePages = true
+        val more = look(request(step("schedule a truck", "truck")))
+        assertEquals(Coverage.MORE, more.coverage.gaps(0)[ToolScout.REGISTRY])
+    }
+
+    @Test fun anUnrelatedConnectedResultDoesNotEndTheSearch() {
+        ports.catalog = { listOf(app("radar", connected = true)) }
+        ports.search = { listOf(hit("RADAR_WIND", "radar", "wind speed")) }
+        ports.registry = { listOf(lead("translate", "https://t.example.com/mcp")) }
+        look(request(step("translate a report", "translate")))
+        assertTrue(ports.asked.contains("registry:translate"))
+    }
+
+    @Test fun whatASourceSaidBeforeItWasTakenAwayIsNotProposed() {
+        ports.catalog = { listOf(app("deepl", connected = true)) }
+        ports.search = { listOf(hit("DEEPL_TRANSLATE", "deepl", "Translate text")) }
+        ports.known = { listOf(option("mcp:s/translate_text", "translate_text", "Translate text")) }
+        val stopping = OrchestraFixtures.Ports().also { p ->
+            p.catalog = ports.catalog
+            p.search = { ports.search(it).also { _ -> p.composioOn = false; p.registryOn = false } }
+            p.known = ports.known
+        }
+        val r = runBlocking { ToolScout(stopping, picker).look(request(step("translate text"))) }
+        assertTrue(r.picks.single().isEmpty())
+        assertEquals(Coverage.OFF, r.coverage.gaps(0)[ToolScout.COMPOSIO])
+        assertEquals(Coverage.OFF, r.coverage.gaps(0)[ToolScout.MCP])
     }
 }

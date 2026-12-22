@@ -27,6 +27,11 @@ class McpRefusalTest {
         assertEquals("CONTRACT_CHANGED", code(contract = "other"))
     }
 
+    @Test fun aForbiddenToolIsRefusedAsForbiddenEvenWhenItsContractAlsoChanged() {
+        put(plain.copy(destructiveHint = true))
+        assertEquals("RED_TOOL", code(contract = "other"))
+    }
+
     @Test fun readingNeedsGreenAndMoneyLookingInputIsStopped() {
         put(plain)
         assertEquals("NEEDS_APPROVAL", code(mode = McpHub.Mode.READ))

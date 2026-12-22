@@ -5,7 +5,7 @@ import org.json.JSONObject
 /**
  * The durable record of calls whose outcome is unknown. A call is written down BEFORE it is sent, in the same locked
  * step that checks for an unresolved identical call; if it cannot be written nothing is sent. The record is removed
- * only when the outcome is certain: an answer arrived, or the request provably never left. Anything else (a lost
+ * only when the outcome is certain: a result arrived, or the request provably never left. Anything else (a lost
  * reply, a crash, a cancel after the send) stays until the owner clears that exact item.
  */
 internal class McpLedger(private val store: McpStore, private val clock: () -> Long) {
@@ -60,10 +60,12 @@ internal class McpLedger(private val store: McpStore, private val clock: () -> L
         val entry = reservation.entry ?: throw McpFailure(reservation.code)
         val outcome = runCatching { client.callTool(tool, arguments) }
         outcome.exceptionOrNull()?.let { e ->
-            // sent, answer unclear: stays recorded; refused before or by the server: certain, so released
-            val failure = e as? McpFailure ?: McpFailure("OUTCOME_UNKNOWN", e.javaClass.simpleName)
-            if (failure.code != "OUTCOME_UNKNOWN") release(serverId, entry)
-            throw failure
+            // Certain only when the request never left. A server that answers an action with an error (HTTP 4xx, a
+            // JSON-RPC error) may have acted first, so its word does not release the record.
+            val failure = e as? McpFailure ?: McpFailure("OUTCOME_UNKNOWN", e.javaClass.simpleName, sent = true)
+            val unclear = failure.code == "OUTCOME_UNKNOWN" || (failure.sent && !certainIfError)
+            if (!unclear) release(serverId, entry)
+            throw if (unclear) McpFailure("OUTCOME_UNKNOWN", failure.code, sent = true) else failure
         }
         val result = outcome.getOrThrow()
         // An error from the server after an action was sent does not prove nothing happened: it stays unresolved.

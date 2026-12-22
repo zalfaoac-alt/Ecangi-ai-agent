@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.orchestra
 
 import org.ecangi.agent.iaaa.composio.ComposioClient
+import org.ecangi.agent.iaaa.composio.ComposioOffers
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.mcp.McpColor
 import org.ecangi.agent.iaaa.mcp.McpCost
@@ -10,11 +11,9 @@ import org.ecangi.agent.iaaa.mcp.McpTrust
 import org.ecangi.agent.iaaa.mcp.ToolRecord
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.json.JSONObject
-import java.util.Locale
 
 /** Turns what each provider offers into the same shape. Pure: no network, no permission, nothing runs here. */
 internal object ToolSources {
-    private const val COMPOSIO_HELPERS = "COMPOSIO_"
     private const val DESCRIPTION = 300
     /** These find or reach other tools, or ask outside models; they are the road, not the destination. */
     private val CONNECTORS = setOf("composio", "mcp", "council", OrchestraModule.ID)
@@ -31,22 +30,23 @@ internal object ToolSources {
                     if (free) ToolCost.FREE else ToolCost.UNKNOWN), ToolInput(call(name, null)))
         }
 
-    /** [catalog] null = the connection list could not be read; then only the search's own connection flag counts. */
+    /** [catalog] null = the app list could not be read: nothing is called connected or ready on the search's word. */
     fun composio(hits: List<ComposioClient.Hit>, catalog: List<ComposioClient.Toolkit>?): List<ToolOption> {
-        val apps = catalog?.associateBy { key(it.slug) }
-        val tools = hits.filter { !it.slug.startsWith(COMPOSIO_HELPERS, ignoreCase = true) }
-        return tools.mapIndexedNotNull { place, hit ->
-            val app = apps?.get(key(hit.toolkit))
-            val offered = apps == null || app?.enabled == true
-            val ready = if (app == null) hit.connected else app.connected || app.noAuth
-            val run = JSONObject().put("tool_slug", hit.slug)
-            val next = if (ready) call("composio_execute", run)
-                else call("composio_connect", JSONObject().put("toolkit", key(hit.toolkit)))
-                    .put("then", call("composio_execute", run))
-            val access = ToolAccess(ToolOption.COMPOSIO + key(hit.toolkit),
-                if (ready) Readiness.READY else Readiness.NEEDS_CONNECTION, ToolCost.UNKNOWN)
-            if (!offered) null else ToolOption(ToolOption.COMPOSIO + hit.slug, hit.slug,
-                hit.description.take(DESCRIPTION), access, ToolInput(next, hit.schema), place)
+        val apps = catalog?.associateBy { ComposioOffers.key(it.slug) }
+        return hits.filter { ComposioOffers.proper(it) }.mapIndexedNotNull { place, hit ->
+            val app = apps?.let { ComposioOffers.offered(hit, it) }
+            val slug = ComposioOffers.key(hit.toolkit)
+            val readiness = when {
+                app == null -> Readiness.UNVERIFIED
+                app.connected || app.noAuth -> Readiness.CONNECTED
+                else -> Readiness.NEEDS_CONNECTION
+            }
+            val run = call("composio_execute", JSONObject().put("tool_slug", hit.slug))
+            val next = if (readiness == Readiness.CONNECTED) run
+                else call("composio_connect", JSONObject().put("toolkit", slug)).put("then", run)
+            if (apps != null && app == null) null else ToolOption(ToolOption.COMPOSIO + hit.slug, hit.slug,
+                hit.description.take(DESCRIPTION),
+                ToolAccess(ToolOption.COMPOSIO + slug, readiness, ToolCost.UNKNOWN), ToolInput(next, hit.schema), place)
         }
     }
 
@@ -74,17 +74,15 @@ internal object ToolSources {
             ToolInput(call(if (green) "mcp_read" else "mcp_act", run), schema))
     }
 
-    /** Servers Eagle does not know yet: a place to look, never a tool that is ready. */
+    /** Servers Eagle does not know yet, found by name only: a place to look, never a tool that fits or is ready. */
     fun leads(found: List<McpRegistrySource.Candidate>, known: Set<String>): List<ToolOption> =
-        found.filter { it.url !in known }.mapIndexed { place, c ->
+        found.filter { it.url !in known }.map { c ->
             val add = JSONObject().put("name", c.name).put("url", c.url)
             ToolOption(ToolOption.LEAD + c.url, c.name, c.description.take(DESCRIPTION),
                 ToolAccess(ToolOption.LEAD + c.url, Readiness.LEAD_ONLY, ToolCost.UNKNOWN),
-                ToolInput(call("mcp_add_server", add)), place)
+                ToolInput(call("mcp_add_server", add)))
         }
 
     private fun call(tool: String, arguments: JSONObject?) = JSONObject().put("tool", tool)
         .apply { arguments?.let { put("arguments", it) } }
-
-    private fun key(slug: String) = slug.lowercase(Locale.ROOT)
 }

@@ -21,12 +21,12 @@ internal class ComposioModule(
     private val link: (String) -> String,
     private val ownerText: suspend () -> String?,
     private val execution: NativeTool? = null,
-    private val toolkitStatus: (String) -> ComposioClient.Toolkit? = { slug -> catalog().singleOrNull { toolkitKey(it.slug) == slug } }
+    private val toolkitStatus: (String) -> ComposioClient.Toolkit? = { slug -> catalog().singleOrNull { ComposioOffers.key(it.slug) == slug } }
 ) : AgentModule {
     private constructor(keys: ComposioKey, context: Context) : this(keys::present,
         { query -> keys.client().search(query) }, { keys.client().toolkits() }, { toolkit -> keys.client().link(toolkit) },
         { coroutineContext[PhoneIntents.Owner]?.text }, ComposioExecutionTool(keys, context),
-        { slug -> keys.client().toolkits(slug).singleOrNull { toolkitKey(it.slug) == slug } })
+        { slug -> keys.client().toolkits(slug).singleOrNull { ComposioOffers.key(it.slug) == slug } })
     constructor(context: Context) : this(ComposioKey(context), context.applicationContext)
 
     override val id = ID
@@ -36,7 +36,7 @@ internal class ComposioModule(
     override val androidPermissions = emptyList<String>()
     override val available: Boolean get() = hasKey()
     override fun start() = Unit
-    override fun stop() = clearConnection()
+    override fun stop() { clearConnection(); ComposioDiscovery.cancelAll() }
 
     override val tools = listOf(
         tool("composio_search", "Discover external app tools. Provide the toolkit slug if known to also check actual connection status.",
@@ -46,7 +46,7 @@ internal class ComposioModule(
             val revision = handoff.revision()
             val (known, found) = runInterruptible(Dispatchers.IO) {
                 val current = target?.let(toolkitStatus)
-                if (current?.connected == true) clearConnectionFor(toolkitKey(current.slug))
+                if (current?.connected == true) clearConnectionFor(ComposioOffers.key(current.slug))
                 val toolkits = if (target == null) catalog() else listOfNotNull(current)
                 current to results(discover(value), toolkits)
             }
@@ -71,8 +71,8 @@ internal class ComposioModule(
         },
         tool("composio_connect", "Check current connection status before preparing a link for the owner.", "toolkit") { input, _ ->
             val revision = handoff.revision()
-            val value = toolkitKey(input)
-            if (!ComposioClient.id(value) || !externalId(value)) return@tool denied("TOOLKIT_UNAVAILABLE")
+            val value = ComposioOffers.key(input)
+            if (!ComposioClient.id(value) || !ComposioOffers.isPublic(value)) return@tool denied("TOOLKIT_UNAVAILABLE")
             if (coroutineContext[ComposioRun]?.reserveLink(value) == false)
                 return@tool linkFailure(value, "LINK_ALREADY_ATTEMPTED")
             val current = runInterruptible(Dispatchers.IO) { toolkitStatus(value) }
@@ -120,7 +120,8 @@ internal class ComposioModule(
             if (coroutineContext[PhoneIntents.UnattendedKey] != null || ownerText().isNullOrBlank())
                 return denied("PERMISSION_DENIED")
             val target = if (withToolkit && arguments.has("toolkit")) {
-                (arguments.opt("toolkit") as? String)?.trim()?.takeIf { ComposioClient.id(it) && externalId(it) }?.let(::toolkitKey)
+                (arguments.opt("toolkit") as? String)?.trim()
+                    ?.takeIf { ComposioClient.id(it) && ComposioOffers.isPublic(it) }?.let(ComposioOffers::key)
                     ?: return denied("INVALID_ARGUMENT")
             } else null
             val value = (arguments.opt(field) as? String)?.trim()
@@ -141,13 +142,12 @@ internal class ComposioModule(
 
     private fun results(hits: List<ComposioClient.Hit>, toolkitList: List<ComposioClient.Toolkit>): JSONObject {
         // Search returns e.g. GMAIL while the session catalog reports gmail. Tool slugs themselves stay unchanged.
-        val toolkits = toolkitList.filter { it.enabled && externalId(it.slug) }.associateBy { toolkitKey(it.slug) }
+        val toolkits = toolkitList.filter { it.enabled && ComposioOffers.isPublic(it.slug) }.associateBy { ComposioOffers.key(it.slug) }
         val rows = JSONArray()
         var size = 0
-        hits.filter { externalId(it.slug) }
-            .mapNotNull { hit -> toolkits[toolkitKey(hit.toolkit)]?.let { hit to it } }
+        hits.mapNotNull { hit -> ComposioOffers.offered(hit, toolkits)?.let { hit to it } }
             .sortedByDescending { (_, state) -> state.connected || state.noAuth }.forEach { (hit, state) ->
-                val json = JSONObject().put("tool_slug", hit.slug).put("toolkit", toolkitKey(state.slug))
+                val json = JSONObject().put("tool_slug", hit.slug).put("toolkit", ComposioOffers.key(state.slug))
                     .put("description", hit.description).put("input_schema", hit.schema)
                     .put("connected", state.connected)
                     .put("connection_status", state.connectionStatus).put("no_auth", state.noAuth)
@@ -247,8 +247,5 @@ internal class ComposioModule(
             }
         }
 
-        // Official Composio session meta-tool namespace, not intent classification.
-        private fun toolkitKey(value: String) = value.lowercase(java.util.Locale.ROOT)
-        private fun externalId(value: String) = !value.startsWith("COMPOSIO_", ignoreCase = true)
     }
 }

@@ -47,4 +47,20 @@ class McpRegistrySourceTest {
         val more = McpRegistrySource.page("{\"servers\":[],\"metadata\":{\"nextCursor\":\"abc\"}}")!!
         assertTrue(more.more); assertFalse(McpRegistrySource.page("{\"servers\":[]}")!!.more)
     }
+
+    @Test fun aSearchFromAnEarlierGenerationSendsNothingAlsoWhenStoppedAtTheLastMoment() {
+        val before = McpAuthority.current
+        try {
+            var generation = 1L
+            McpAuthority.current = { generation }
+            fun code(source: McpRegistrySource) = runCatching { source.search("docs") }.exceptionOrNull()
+                .let { (it as McpFailure).code }
+            var opened = 0
+            assertEquals("STOPPED", code(McpRegistrySource.scoped(0L) { opened++ })); assertEquals(0, opened)
+            assertEquals("STOPPED", code(McpRegistrySource.scoped(null) { opened++ })); assertEquals(0, opened)
+            // The stop falls between registering the request and sending it.
+            assertEquals("STOPPED", code(McpRegistrySource.scoped(1L) { opened++; generation = 2 }))
+            assertEquals(1, opened)
+        } finally { McpAuthority.current = before }
+    }
 }

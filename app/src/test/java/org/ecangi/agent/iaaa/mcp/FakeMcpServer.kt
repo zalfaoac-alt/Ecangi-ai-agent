@@ -26,6 +26,8 @@ internal class FakeMcpServer(
     var withTools = true
     var bigBody = 0
     var callStatus: Int? = null
+    /** The server acts, then answers the call with this JSON-RPC error. */
+    var callError: Int? = null
     var emptyCallResult = false
 
     fun client(): OkHttpClient = OkHttpClient.Builder().addInterceptor(this).followRedirects(false).build()
@@ -44,6 +46,8 @@ internal class FakeMcpServer(
         if (!message.has("id")) return respond(request, 202, "")
         val id = message.getLong("id")
         val params = message.optJSONObject("params") ?: JSONObject()
+        if (method == "tools/call" && callError != null) return respond(request, 200, JSONObject().put("jsonrpc", "2.0")
+            .put("id", id).put("error", JSONObject().put("code", callError).put("message", "late failure")).toString())
         val result = when (method) {
             "initialize" -> JSONObject().put("protocolVersion", version).put("capabilities",
                 if (withTools) JSONObject().put("tools", JSONObject()) else JSONObject())

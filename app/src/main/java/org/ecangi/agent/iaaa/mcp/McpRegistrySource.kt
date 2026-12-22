@@ -66,17 +66,26 @@ internal class McpRegistrySource(
 
         private fun reachable(url: String): Boolean = runCatching { McpTransport.checkedUri(url) }.isSuccess
 
-        private fun httpGet(url: String): String {
-            if (McpAuthority.current() == null) throw McpFailure("STOPPED")
+        /** For one search begun in generation [born]: a later stop ends it, and [started] can cancel it. */
+        fun scoped(born: Long?, started: (okhttp3.Call) -> Unit) = McpRegistrySource { httpGet(it, born, started) }
+
+        private fun httpGet(url: String): String = httpGet(url, McpAuthority.current()) {}
+
+        private fun httpGet(url: String, born: Long?, started: (okhttp3.Call) -> Unit): String {
+            fun live() = born != null && McpAuthority.current() == born
+            if (!live()) throw McpFailure("STOPPED")
             val client = OkHttpClient.Builder().followRedirects(false).connectTimeout(8, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS).build()
             val call = client.newCall(Request.Builder().url(url).header("Accept", "application/json").build())
             return McpTransport.tracked(call) {
+                started(call)
+                // Asked again once the call can be cancelled: a stop in between would otherwise miss it.
+                if (!live()) throw McpFailure("STOPPED")
                 call.execute().use { r ->
                     if (!r.isSuccessful) throw McpFailure("HTTP_${r.code}")
                     val source = r.body?.source() ?: throw McpFailure("EMPTY")
                     if (source.request(MAX_BYTES.toLong() + 1)) throw McpFailure("TOO_LARGE")
-                    source.readByteArray().toString(Charsets.UTF_8)
+                    source.readByteArray().toString(Charsets.UTF_8).also { if (!live()) throw McpFailure("STOPPED") }
                 }
             }
         }

@@ -111,7 +111,9 @@ class OrchestraModuleTest {
         assertNull(clean.gate("tool_find", false, steps("translate text")))
         clean.observe("tool_find", ToolExecutionRecord("1", "tool_find", true, "{}"))
         assertTrue("found descriptions are outside content", clean.outsideContentSeen())
-        assertFalse("finding a tool does not make a proven read ask", clean.searchNeedsApproval("mcp_read"))
+        assertTrue("what a search brought never reaches a server unseen", clean.searchNeedsApproval("mcp_read"))
+        assertTrue(clean.searchNeedsApproval("mcp_discover", JSONObject().put("query", "calendar")))
+        assertFalse(RunPolicy("x").searchNeedsApproval("mcp_discover", JSONObject().put("query", "calendar")))
         val read = RunPolicy("find me a tool")
         read.observe("recall", ToolExecutionRecord("1", "recall", true, "private"))
         assertEquals(RunPolicy.ASK, read.gate("tool_find", false, steps("translate text")))
@@ -157,7 +159,7 @@ class OrchestraModuleTest {
         val dir = Files.createTempDirectory("orchestra-e2e").toFile()
         val registry = ModuleRegistry(File(dir, "state.json"), ModuleAuditLog(File(dir, "audit.jsonl")))
         val executors = Executors(mapOf(
-            "composio_execute" to """{"success":false,"error":{"code":"RATE_LIMIT"},"result_type":"blocked"}""",
+            "composio_execute" to """{"success":false,"error":{"code":"RATE_LIMIT"},"effect_proof":"NOT_DISPATCHED"}""",
             "mcp_read" to """{"success":true,"untrusted_server_text":"bonjour"}"""))
         registry.register(module); registry.register(executors)
         assertTrue(registry.setEnabled(OrchestraModule.ID, true) && registry.setEnabled("executors", true))

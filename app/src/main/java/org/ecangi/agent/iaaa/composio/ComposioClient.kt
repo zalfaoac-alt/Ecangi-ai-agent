@@ -257,8 +257,7 @@ internal class ComposioClient(
         }
         return try {
             val call = http.newCall(builder.build())
-            dispatchFence.check()
-            call.execute().use { response ->
+            dispatchFence.exchange(call) { response ->
                 dispatchFence.check()
                 if (!response.isSuccessful) {
                     val code = when (response.code) {

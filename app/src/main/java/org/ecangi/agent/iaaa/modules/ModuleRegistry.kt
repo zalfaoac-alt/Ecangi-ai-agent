@@ -76,6 +76,7 @@ class ModuleRegistry(
             invalidateForStop()
             invalidate(org.ecangi.agent.iaaa.mcp.McpModule.ID)
             org.ecangi.agent.iaaa.mcp.McpTransport.cancelAll()
+            org.ecangi.agent.iaaa.composio.ComposioDiscovery.cancelAll()
         }
     }.also { org.ecangi.agent.iaaa.screen.ScreenPolicy.addStopListener(it) }
 

@@ -144,6 +144,7 @@ open class SessionToolApproval(
     }
 
     private suspend fun ask(description: PendingToolApproval, stillValid: () -> Boolean): Decision? {
+        coroutineContext[org.ecangi.agent.iaaa.orchestra.OrchestraTurn]?.waitedForOwner()
         val request = Waiting(description.id, description.connector != null, CompletableDeferred())
         mutex.withLock {
             if (waiting.get() != null || !stillValid()) return null

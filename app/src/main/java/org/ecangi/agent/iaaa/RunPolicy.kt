@@ -28,6 +28,8 @@ class RunPolicy(prompt: String) {
     private var outside = attachment
     /** Content from outside other than MCP and council answers: web, documents, other apps. */
     private var foreign = attachment
+    /** Descriptions from a tool search were read: they never decide unseen what goes to another server. */
+    private var found = false
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return
@@ -36,9 +38,10 @@ class RunPolicy(prompt: String) {
             "tool_find")) untrusted = true
         if (name in org.ecangi.agent.iaaa.governance.ApprovalPolicy.OUTSIDE_CONTENT_TOOLS) {
             outside = true
-            if (!name.startsWith("mcp_") && name != "council_ask" && name != "tool_find") foreign = true
+            if (!name.startsWith("mcp_") && name != "council_ask") foreign = true
+            if (name == "tool_find") found = true
         }
-        if (name in ActionPolicy.PRIVATE_TOOLS) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output); searchApproved = false }   // new private material: ask again
+        if (org.ecangi.agent.iaaa.governance.ResultPrivacy.mayHoldPrivate(name)) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output); searchApproved = false }   // new private material: ask again
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
 
@@ -102,6 +105,7 @@ class RunPolicy(prompt: String) {
         // the input of an automatic MCP read. The owner approves it unless it carries none of that material.
         // An automatic MCP read after private or outside content was read goes out only with the owner's approval.
         if (name == "mcp_read") return privateData || foreign
+        if (name == "mcp_discover" && found) return true
         if (name !in OUTBOUND || !privateData || (name == "web_search" && searchApproved)) return false
         val query = (if (name == "mcp_read") arguments.optJSONObject("arguments")?.toString() else arguments.optString("query"))
             .orEmpty().ifBlank { return name != "mcp_read" }

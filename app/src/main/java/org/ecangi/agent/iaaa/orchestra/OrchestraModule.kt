@@ -62,8 +62,11 @@ internal class OrchestraModule(ports: ScoutPorts, private val experience: ToolEx
             val admitted = synchronized(lock) { !stopped && own != null && running.add(own) }
             if (!admitted) return@coroutineScope refused("MODULE_STOPPED")
             try {
-                val found = scout.look(request) { slugs -> apps?.discovered(slugs) }
-                turn?.remember(found.picks.map { row -> row.map { it.option } })
+                val found = scout.look(request)
+                val options = found.picks.flatten().map { it.option }
+                apps?.discovered(options.filter { !it.readableByModel }.map { it.title })
+                options.forEach { apps?.foundText(it.outsideText()) }
+                turn?.plan?.remember(request.steps.map { it.need }, found.picks)
                 views.result(request, found)
             } finally {
                 synchronized(lock) { running.remove(own) }
@@ -73,7 +76,7 @@ internal class OrchestraModule(ports: ScoutPorts, private val experience: ToolEx
 
     private suspend fun details(arguments: JSONObject): String {
         val ref = (arguments.opt("ref") as? String)?.takeIf { arguments.length() == 1 }.orEmpty()
-        val option = coroutineContext[OrchestraTurn]?.option(ref)
+        val option = coroutineContext[OrchestraTurn]?.plan?.option(ref)
         return if (option == null) refused("UNKNOWN_REF") else views.details(ref, option)
     }
 
@@ -107,9 +110,9 @@ internal class OrchestraModule(ports: ScoutPorts, private val experience: ToolEx
         private const val FIND_TEXT = "Find the right tools when none of your own tools clearly does the job, or a " +
             "task needs several tools. Searches Eagle's own tools, his connected apps, known tool servers and, if " +
             "needed, the public registry. Give ALL steps of the task in one call, in order: need = a short English " +
-            "description of the action, topic = one English word for the app or subject, after = numbers of earlier " +
-            "steps whose result it needs. Never put his private details in it. on_phone_only sends nothing out. " +
-            "Then call the proposed tools. If one fails, use the next_option in its result."
+            "description that starts with the verb, topic = one English word for the app or subject, after = " +
+            "numbers of earlier steps whose result it needs. Never put his private details in it. on_phone_only " +
+            "sends nothing out. Then call the proposed tools. If one fails, use the next_option in its result, if any."
 
         @Volatile private var active: ToolExperience? = null
 

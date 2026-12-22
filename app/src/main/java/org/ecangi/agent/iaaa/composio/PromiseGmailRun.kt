@@ -32,7 +32,22 @@ internal class PromiseGmailRun(
 /** A scoped synchronous guard; ordinary connector operations on another thread are unaffected. */
 internal class ComposioDispatchFence {
     private val guard = ThreadLocal<() -> Unit>()
+    private val scope = ThreadLocal<ComposioDiscovery>()
     fun check() { guard.get()?.invoke() }
+
+    /** One HTTP exchange, [read] included: checked before it leaves, cancellable while it runs inside a discovery. */
+    fun <T> exchange(call: okhttp3.Call, read: (okhttp3.Response) -> T): T {
+        val discovery = scope.get()
+        check()
+        if (discovery == null) return call.execute().use(read)
+        return discovery.track(call) { check(); call.execute().use(read) }
+    }
+
+    fun <T> discover(discovery: ComposioDiscovery, block: () -> T): T {
+        scope.set(discovery)
+        return try { run(discovery::requireLive, block) } finally { scope.remove() }
+    }
+
     fun <T> run(active: (() -> Unit)?, block: () -> T): T {
         if (active == null) return block()
         val previous = guard.get()

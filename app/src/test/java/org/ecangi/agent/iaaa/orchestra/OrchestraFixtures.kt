@@ -52,23 +52,32 @@ internal object OrchestraFixtures {
     fun request(vararg rows: JSONObject, onPhone: Boolean = false) = ToolRequest.parse(JSONObject()
         .put("steps", JSONArray(rows.toList())).put("on_phone_only", onPhone))!!
 
+    fun pick(option: ToolOption, confirmed: Boolean = true, serves: Boolean = true) =
+        ToolPicker.Pick(option, 0.9, confirmed, serves, false)
+
+    fun covered(steps: Int, vararg gaps: Pair<Int, String>) = Coverage(steps).apply {
+        setAll("composio", Coverage.SEARCHED)
+        gaps.forEach { (step, state) -> set(step, "composio", state) }
+    }
+
     class Ports : ScoutPorts {
         var phone: () -> List<ToolOption> = { emptyList() }
         var known: () -> List<ToolOption> = { emptyList() }
         @Volatile var composioOn = true
-        var registryOn = true
+        @Volatile var registryOn = true
         var search: (String) -> List<ComposioClient.Hit> = { emptyList() }
         var catalog: () -> List<ComposioClient.Toolkit> = { emptyList() }
         var registry: (String) -> List<McpRegistrySource.Candidate> = { emptyList() }
+        var morePages = false
         val asked: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf<String>())
 
+        override fun begin() = SearchScope({ composioOn }, { registryOn })
         override fun phone() = phone.invoke()
         override fun knownMcp() = known()
-        override fun composioOn() = composioOn
-        override fun composioSearch(need: String) = search(need.also { asked += "composio:$it" })
-        override fun composioCatalog() = catalog().also { asked += "catalog" }
-        override fun registryOn() = registryOn
-        override fun registrySearch(topic: String) = registry(topic.also { asked += "registry:$it" })
+        override fun composioSearch(scope: SearchScope, need: String) = search(need.also { asked += "composio:$it" })
+        override fun composioCatalog(scope: SearchScope) = catalog().also { asked += "catalog" }
+        override fun registrySearch(scope: SearchScope, topic: String) =
+            McpRegistrySource.Page(registry(topic.also { asked += "registry:$it" }), morePages)
         override fun knownUrls() = emptySet<String>()
     }
 }

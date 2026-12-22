@@ -17,7 +17,13 @@ internal class McpHub(
     class Outcome(
         val ok: Boolean, val code: String, val text: String = "",
         val truncated: Boolean = false, val unsupported: Boolean = false, val fullLength: Int = text.length
-    )
+    ) {
+        /** The tool call itself may have crossed to the server (reading its lists does not count). */
+        var sent: Boolean = false
+            private set
+
+        fun after(sent: Boolean): Outcome = also { it.sent = sent }
+    }
 
     fun add(
         name: String, url: String, source: McpSource, cost: McpCost,
@@ -183,12 +189,14 @@ internal class McpHub(
     fun call(serverId: String, tool: String, arguments: JSONObject, mode: Mode, contract: String): Outcome {
         refusal.check(serverId, tool, arguments, mode, contract)?.let { return it }
         val server = store.find(serverId) ?: return Outcome(false, "UNKNOWN_SERVER")
+        var calling = false
         return try {
             val client = open(server).also { it.initialize() }
             val live = client.listTools().firstOrNull { it.name == tool } ?: return Outcome(false, "UNKNOWN_TOOL")
             if (live.contractHash != contract) return Outcome(false, "CONTRACT_CHANGED")
             // The owner may have revoked, re-priced or changed the tool while the lists were read: look again.
             refusal.check(serverId, tool, arguments, mode, contract)?.let { return it }
+            calling = true
             val result = ledger.send(serverId, tool, arguments, client, certainIfError = mode == Mode.READ)
             val code = when {
                 result.isError && mode == Mode.ACT -> "OUTCOME_UNKNOWN_DO_NOT_REPEAT"
@@ -196,8 +204,9 @@ internal class McpHub(
                 else -> "OK"
             }
             Outcome(!result.isError, code, result.text, result.truncated, result.unsupported, result.fullLength)
+                .after(sent = true)
         } catch (e: McpFailure) {
-            Outcome(false, e.code)
+            Outcome(false, e.code).after(sent = calling && e.sent)
         }
     }
 
