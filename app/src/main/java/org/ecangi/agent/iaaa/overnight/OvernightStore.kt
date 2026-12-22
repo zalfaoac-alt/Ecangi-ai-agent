@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.overnight
 
 import org.ecangi.agent.iaaa.StorageRecovery
+import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -12,7 +13,8 @@ import java.io.File
  * aside (never overwritten) and the owner is told by [StorageRecovery].
  */
 class OvernightStore(private val file: File) {
-    data class Night(val startedAt: Long, val steps: Int, val spendAtStart: Long?)
+    data class Night(val startedAt: Long, val steps: Int, val spendAtStart: Long?,
+                     val provider: String = SpendMeter.DEEPSEEK)
 
     data class Last(
         val ids: List<String>,
@@ -21,7 +23,7 @@ class OvernightStore(private val file: File) {
         val endedAt: Long,
         val steps: Int,
         val spendMicros: Long?,
-        val provider: String = org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK,
+        val provider: String = SpendMeter.DEEPSEEK,
     )
 
     data class Snapshot(
@@ -48,7 +50,8 @@ class OvernightStore(private val file: File) {
         found
     }
 
-    fun beginNight(at: Long, spend: Long?) = change { it.copy(night = Night(at, 0, spend)) }
+    fun beginNight(at: Long, spend: Long?, provider: String = SpendMeter.DEEPSEEK) =
+        change { it.copy(night = Night(at, 0, spend, provider)) }
     fun setLease(lease: String) = change { it.copy(lease = lease) }
     fun countStep() = change { state -> state.copy(night = state.night?.let { it.copy(steps = it.steps + 1) }) }
 
@@ -86,12 +89,13 @@ class OvernightStore(private val file: File) {
 
         fun parse(root: JSONObject): Snapshot {
             val night = root.optJSONObject(NIGHT)?.let { n ->
-                Night(n.getLong(STARTED), n.getInt(STEPS), optLong(n, SPEND))
+                Night(n.getLong(STARTED), n.getInt(STEPS), optLong(n, SPEND),
+                    n.optString(PROVIDER).ifEmpty { SpendMeter.DEEPSEEK })
             }
             val last = root.optJSONObject(LAST)?.let { l ->
                 Last(strings(l.getJSONArray(IDS)), l.getString(REASON), l.getLong(STARTED), l.getLong(ENDED),
                     l.getInt(STEPS), optLong(l, SPEND),
-                    l.optString(PROVIDER).ifEmpty { org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK })
+                    l.optString(PROVIDER).ifEmpty { SpendMeter.DEEPSEEK })
             }
             val queue = strings(root.getJSONArray(QUEUE))
             val bindings = root.optJSONObject(PROVIDERS)
@@ -105,7 +109,8 @@ class OvernightStore(private val file: File) {
             val root = JSONObject().put(QUEUE, JSONArray(state.queue)).put(LEASE, state.lease.orEmpty())
                 .put(PROVIDERS, JSONObject(state.providers))
             state.night?.let { n ->
-                root.put(NIGHT, JSONObject().put(STARTED, n.startedAt).put(STEPS, n.steps).put(SPEND, n.spendAtStart))
+                root.put(NIGHT, JSONObject().put(STARTED, n.startedAt).put(STEPS, n.steps).put(SPEND, n.spendAtStart)
+                    .put(PROVIDER, n.provider))
             }
             state.last?.let { l ->
                 root.put(LAST, JSONObject().put(IDS, JSONArray(l.ids)).put(REASON, l.reason)

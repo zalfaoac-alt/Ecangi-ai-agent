@@ -59,7 +59,7 @@ internal class GmailImapMailbox(private val account: DirectGmailAccount) : Direc
             if (path == partId) part = candidate
         }
         val (bytes, complete) = (part ?: attachmentFail("ATTACHMENT_NOT_FOUND")).inputStream
-            .use { MailMessageJson.bytes(it, limit) }
+            .use { MailText.bytes(it, limit) }
         if (!complete) attachmentFail("ATTACHMENT_SIZE_UNSUPPORTED")
         bytes
     }
@@ -81,8 +81,10 @@ internal class GmailImapMailbox(private val account: DirectGmailAccount) : Direc
                 transport.sendMessage(message, message.allRecipients)
             } catch (e: MessagingException) {
                 val refused = (e as? SendFailedException)?.let(::refused) == true
-                throw if (refused) ComposioFailure(ComposioError.PROVIDER, outcome = "failed")
+                val failure = if (refused) ComposioFailure(ComposioError.PROVIDER, outcome = "failed")
                     else ComposioFailure(ComposioError.NETWORK)
+                failure.initCause(e)
+                throw failure
             }
         } finally {
             runCatching { transport.close() }
@@ -90,9 +92,9 @@ internal class GmailImapMailbox(private val account: DirectGmailAccount) : Direc
     }
 
     private fun <T> notSent(work: () -> T): T = try { work() } catch (e: ComposioFailure) {
-        throw ComposioFailure(e.code, outcome = "failed")
+        throw ComposioFailure(e.code, outcome = "failed").also { it.initCause(e) }
     } catch (e: MessagingException) {
-        throw ComposioFailure(code(e), outcome = "failed")
+        throw ComposioFailure(code(e), outcome = "failed").also { it.initCause(e) }
     }
 
     private fun origin(mail: Message) = OutgoingMail.Origin(mail.getHeader("Message-ID")?.firstOrNull(),
@@ -111,8 +113,8 @@ internal class GmailImapMailbox(private val account: DirectGmailAccount) : Direc
             ?: throw ComposioFailure(ComposioError.PROVIDER)
 
         /**
-         * True only when the server answered and accepted nobody. A connection that closed while the server was about to
-         * answer (code -1) may have sent the mail, so that stays unknown.
+         * True only when the server answered and accepted nobody. A connection that closed while the server was
+         * about to answer (code -1) may have sent the mail, so that stays unknown.
          */
         fun refused(e: SendFailedException): Boolean = e.validSentAddresses.isNullOrEmpty() &&
             (e as? SMTPSendFailedException)?.returnCode != NO_ANSWER

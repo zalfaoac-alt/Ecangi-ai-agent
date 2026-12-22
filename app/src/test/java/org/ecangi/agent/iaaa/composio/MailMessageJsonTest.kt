@@ -66,29 +66,13 @@ class MailMessageJsonTest {
         val part = request.select(MailMessageJson.full(message, ids))
         var bytes = ByteArray(0)
         MailMessageJson.walk(message) { p, path ->
-            if (path == part.attachmentId) bytes = p.inputStream.use { MailMessageJson.bytes(it, 10).first }
+            if (path == part.attachmentId) bytes = p.inputStream.use { MailText.bytes(it, 10).first }
         }
         assertArrayEquals(byteArrayOf(1, 2, 3), bytes)
     }
 
-    @Test fun aWebOnlyMessageKeepsItsLines() {
-        val text = MailMessageJson.text(mail("""
-            Subject: x
-            MIME-Version: 1.0
-            Content-Type: text/html; charset=UTF-8
-
-            <style>p{}</style><p>One</p><p>Two<br>Three</p><script>bad()</script>
-            """))
-        assertEquals("One\nTwo\nThree", text)
-    }
-
     @Test fun systemLabelsAreWrittenLikeTheGmailApi() =
         assertEquals(listOf("INBOX", "Work", "UNREAD"), MailMessageJson.labels(ids))
-
-    @Test fun aLongStreamIsCutAndReported() {
-        assertEquals(3 to false, MailMessageJson.bytes(ByteArray(5).inputStream(), 3).let { it.first.size to it.second })
-        assertEquals(5 to true, MailMessageJson.bytes(ByteArray(5).inputStream(), 5).let { it.first.size to it.second })
-    }
 
     @Test fun aListRowNeedsOnlyTheEnvelope() {
         val row = GmailReadSummary.compactData(org.json.JSONObject().put("messages",

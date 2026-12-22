@@ -72,7 +72,7 @@ class BackupRoute(private val name: String, private val full: Boolean, private v
         fun of(context: Context): BackupRoute? = BackupMind.of(context)?.let { mind ->
             when {
                 !mind.model.main -> BackupRoute(mind.model.name, mind.model.shareAll, mind.provider(context))
-                GroqKeyStore(context, "deepseek").read().isBlank() -> null
+                runCatching { GroqKeyStore(context, "deepseek").read() }.getOrDefault("").isBlank() -> null
                 else -> BackupRoute("DeepSeek", true, ModelProviderFactory.deepSeek(context), Main.OWNERS_MODEL)
             }
         }
@@ -80,7 +80,8 @@ class BackupRoute(private val name: String, private val full: Boolean, private v
         /** Told that it has no tools here, so it never claims an action or a search. */
         private fun limited(messages: JSONArray): JSONArray {
             val allowed = OutboundPolicy.forFallback(messages)
-            return JSONArray().put(JSONObject().put("role", "system").put("content", GeminiFallbackProvider.NOTE)).also {
+            val note = JSONObject().put("role", "system").put("content", GeminiFallbackProvider.NOTE)
+            return JSONArray().put(note).also {
                 for (i in 0 until allowed.length()) it.put(allowed.get(i))
             }
         }

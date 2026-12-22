@@ -65,7 +65,10 @@ private fun engineFor(context: Context): InsightEngine {
     return InsightEngine(
         ModelInsightReasoner(main),
         listOf(
-            LlmCandidateProvider(mainId, main) { mainId != "deepseek" || runCatching { GroqKeyStore(context, "deepseek").read().isNotBlank() }.getOrDefault(false) },
+            LlmCandidateProvider(mainId, main) {
+                mainId != "deepseek" ||
+                    runCatching { GroqKeyStore(context, "deepseek").read().isNotBlank() }.getOrDefault(false)
+            },
             GeminiCandidateProvider(
                 { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ geminiKey().read() }).generate(body) },
                 { runCatching { geminiKey().read().isNotBlank() }.getOrDefault(false) })

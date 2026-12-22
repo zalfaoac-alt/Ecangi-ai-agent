@@ -58,6 +58,7 @@ class BackupMindTest {
     }
 
     private companion object {
-        const val USED = """{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}"""
+        const val USED = """{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":1,
+            "completion_tokens":1}}"""
     }
 }

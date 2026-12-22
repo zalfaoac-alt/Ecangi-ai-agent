@@ -63,8 +63,8 @@ internal class GmailFolders(private val session: Session, private val account: D
         }
 
         fun ids(mail: Message): MailMessageJson.Ids = (mail as GmailMessage).let {
-            MailMessageJson.Ids(GmailId.fromServer(it.msgId), GmailId.fromServer(it.thrId), it.labels.orEmpty().toList(),
-                !it.isSet(Flags.Flag.SEEN))
+            MailMessageJson.Ids(GmailId.fromServer(it.msgId), GmailId.fromServer(it.thrId),
+                it.labels.orEmpty().toList(), !it.isSet(Flags.Flag.SEEN))
         }
     }
 }

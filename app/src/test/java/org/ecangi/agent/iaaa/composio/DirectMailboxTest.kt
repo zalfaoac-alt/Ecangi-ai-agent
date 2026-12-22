@@ -19,7 +19,8 @@ class DirectMailboxTest {
 
     @Test fun anythingElseIsNotFound() {
         listOf("latest", "", "12345678901234567").forEach {
-            assertEquals(ComposioError.NOT_FOUND, assertThrows(ComposioFailure::class.java) { GmailId.toServer(it) }.code)
+            val failure = assertThrows(ComposioFailure::class.java) { GmailId.toServer(it) }
+            assertEquals(ComposioError.NOT_FOUND, failure.code)
         }
     }
 

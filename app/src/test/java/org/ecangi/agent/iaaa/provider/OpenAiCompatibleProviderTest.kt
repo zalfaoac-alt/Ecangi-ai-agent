@@ -21,7 +21,8 @@ import org.junit.Test
 class OpenAiCompatibleProviderTest {
     private val model = checkNotNull(BackupModel.of("One", "https://api.one.example/v1", "m-1", "1", "2"))
     private val messages = JSONArray("""[{"role":"user","content":"hi"},{"role":"assistant","content":null,
-        "reasoning_content":"private","tool_calls":[{"id":"c","type":"function","function":{"name":"t","arguments":"{}"}}]}]""")
+        "reasoning_content":"private","tool_calls":[{"id":"c","type":"function",
+        "function":{"name":"t","arguments":"{}"}}]}]""")
     private val tools = JSONArray("""[{"type":"function","function":{"name":"t","parameters":{"type":"object"}}}]""")
     private val sent = mutableListOf<Request>()
     private class Meter(var stop: Boolean = false) : ModelMeter {
@@ -58,8 +59,8 @@ class OpenAiCompatibleProviderTest {
     }
 
     @Test fun aCutReplyNeverCarriesToolCalls() {
-        val turn = OpenAiCompatibleProvider.turn(JSONObject("""{"choices":[{"finish_reason":"length","message":{"content":"x",
-            "tool_calls":[{"id":"c1","function":{"name":"t","arguments":"{"}}]}}]}"""))
+        val turn = OpenAiCompatibleProvider.turn(JSONObject("""{"choices":[{"finish_reason":"length",
+            "message":{"content":"x","tool_calls":[{"id":"c1","function":{"name":"t","arguments":"{"}}]}}]}"""))
         assertTrue(turn.toolCalls.isEmpty())
     }
 
@@ -72,7 +73,8 @@ class OpenAiCompatibleProviderTest {
 
     @Test fun theOtherNameOfTheOutputLimitIsTriedOnce() = runBlocking {
         val ok = """{"choices":[{"message":{"content":"ok"}}]}"""
-        val turn = provider(400 to "Use max_completion_tokens instead", 200 to ok).complete(messages, JSONArray(), "none")
+        val turn = provider(400 to "Use max_completion_tokens instead", 200 to ok)
+            .complete(messages, JSONArray(), "none")
         assertEquals("ok", turn.content)
         assertFalse(body(1).has("max_tokens"))
         assertTrue(body(1).has("max_completion_tokens"))

@@ -22,7 +22,8 @@ class BackupModelTest {
         return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences::class.java)) { _, m, a ->
             when (m.name) {
                 "getString" -> stored[a[0]] ?: a[1]
-                "edit" -> Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences.Editor::class.java)) { p, e, v ->
+                "edit" -> Proxy.newProxyInstance(javaClass.classLoader,
+                    arrayOf(SharedPreferences.Editor::class.java)) { p, e, v ->
                     when (e.name) {
                         "putString" -> { stored[v[0] as String] = v[1] as String; p }
                         "remove" -> { stored.remove(v[0]); p }
@@ -40,7 +41,8 @@ class BackupModelTest {
     @Test fun onlyAPlainHttpsAddressIsAccepted() {
         assertEquals("https://api.one.example/v1", BackupModel.address(" https://api.one.example/v1/chat/completions "))
         assertEquals("https://api.one.example/v1/chat/completions", model().endpoint)
-        listOf("http://api.one.example/v1", "https://u:p@api.one.example/v1", "https://api.one.example/v1?k=1", "api", "")
+        listOf("http://api.one.example/v1", "https://u:p@api.one.example/v1", "https://api.one.example/v1?k=1",
+            "api", "")
             .forEach { assertNull(it, BackupModel.address(it)) }
     }
 

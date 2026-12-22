@@ -32,7 +32,8 @@ class BackupSightTest {
     }
 
     @Test fun theOwnerSeesWhichModelReadThePicture() = runBlocking {
-        assertEquals("[Read by One, not by Gemini]\na cat", BackupSight.look(model { ModelTurn("a cat") }, "One", "QQ==", "?"))
+        assertEquals("[Read by One, not by Gemini]\na cat",
+            BackupSight.look(model { ModelTurn("a cat") }, "One", "QQ==", "?"))
         assertNull(BackupSight.look(model { throw IOException("x") }, "One", "QQ==", "?"))
     }
 }

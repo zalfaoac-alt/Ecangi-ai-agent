@@ -37,7 +37,8 @@ internal class DirectGmail(private val account: DirectGmailAccount, private val 
             GmailReadSummary.MESSAGE_SLUG -> mailbox.message(args.getString("message_id"))
             GmailReadSummary.THREAD_SLUG -> args.getString("thread_id").let { id ->
                 val page = mailbox.thread(id)
-                JSONObject().put("threadId", id).put("messages", page.messages).put("nextPageToken", page.next.orEmpty())
+                JSONObject().put("threadId", id).put("messages", page.messages)
+                    .put("nextPageToken", page.next.orEmpty())
             }
             GmailAttachmentRequest.SLUG -> fetch(args)
             GmailWriteIntent.SEND_SLUG, GmailWriteIntent.REPLY_SLUG -> send(slug, args) {

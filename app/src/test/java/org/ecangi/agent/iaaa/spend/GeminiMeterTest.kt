@@ -9,7 +9,8 @@ class GeminiMeterTest {
     private val reply = """{"modelVersion":"gemini-3.6-flash","usageMetadata":{"promptTokenCount":1000000,
         "candidatesTokenCount":100000,"thoughtsTokenCount":100000}}"""
 
-    @Test fun thinkingIsCountedAsOutput() = assertEquals(3_000_000L, GeminiMeter.costMicros("gemini-flash-latest", reply))
+    @Test fun thinkingIsCountedAsOutput() =
+        assertEquals(3_000_000L, GeminiMeter.costMicros("gemini-flash-latest", reply))
 
     @Test fun anUnknownModelOrMissingCountsAreUnknownNotFree() {
         assertNull(GeminiMeter.costMicros("gemini-flash-lite-latest", """{"usageMetadata":{"promptTokenCount":5}}"""))

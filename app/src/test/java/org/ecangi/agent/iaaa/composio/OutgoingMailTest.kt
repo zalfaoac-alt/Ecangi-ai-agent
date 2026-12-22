@@ -16,7 +16,8 @@ import javax.mail.internet.MimeMessage
 class OutgoingMailTest {
     private val session = Session.getInstance(Properties())
     private fun mail(to: String = "a@x.com", subject: String? = "موضوع", file: DirectMailbox.File? = null) =
-        DirectMailbox.Outgoing(DirectMailbox.People(listOf(to), listOf("c@x.com"), listOf("d@x.com")), subject, "سطر أول\nسطر ثانٍ", null, file)
+        DirectMailbox.Outgoing(DirectMailbox.People(listOf(to), listOf("c@x.com"), listOf("d@x.com")),
+            subject, "سطر أول\nسطر ثانٍ", null, file)
     private fun wire(message: MimeMessage) = MimeMessage(session,
         ByteArrayOutputStream().apply { message.writeTo(this) }.toByteArray().inputStream())
 
@@ -50,10 +51,12 @@ class OutgoingMailTest {
         } }
         assertEquals(listOf("تقرير.pdf"), names)
         assertArrayEquals(file.bytes, bytes)
-        assertEquals("سطر أول\nسطر ثانٍ", MailMessageJson.text(read).orEmpty().replace("\r\n", "\n").trim())
+        assertEquals("سطر أول\nسطر ثانٍ", MailText.of(read).orEmpty().replace("\r\n", "\n").trim())
     }
 
     @Test fun aWrongAddressIsRefusedBeforeAnythingIsSent() {
-        assertThrows(AddressException::class.java) { OutgoingMail.build(session, "owner@gmail.com", mail(to = "a b@x"), null) }
+        assertThrows(AddressException::class.java) {
+            OutgoingMail.build(session, "owner@gmail.com", mail(to = "a b@x"), null)
+        }
     }
 }

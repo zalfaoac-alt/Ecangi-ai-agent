@@ -9,7 +9,8 @@ import org.json.JSONObject
 import java.io.IOException
 
 /**
- * When DeepSeek cannot answer, the owner's own backup model ([backup]) takes over when he has set one. Otherwise (no connection to it, its servers fail, the balance is empty, the key is rejected),
+ * When DeepSeek cannot answer, the owner's own backup model ([backup]) takes over when he has set one.
+ * Otherwise (no connection to it, its servers fail, the balance is empty, the key is rejected),
  * the same conversation goes to Gemini — the key and host Eagle already uses for images — without tools, and
  * the answer says so. If Gemini fails too, the original DeepSeek error is reported unchanged.
  */

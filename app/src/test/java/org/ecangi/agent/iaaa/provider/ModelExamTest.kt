@@ -25,7 +25,8 @@ class ModelExamTest {
 
     @Test fun ignoringTheToolOrChangingItsValuesFails() {
         assertEquals(ModelExam.Result.NO_TOOLS, run(ModelTurn("{\"answer\":\"7782\"}")))
-        assertEquals(ModelExam.Result.NO_TOOLS, run(good.copy(toolCalls = listOf(NativeToolCall("1", "exam_add", """{"a":1,"b":2}""")))))
+        val changed = NativeToolCall("1", "exam_add", """{"a":1,"b":2}""")
+        assertEquals(ModelExam.Result.NO_TOOLS, run(good.copy(toolCalls = listOf(changed))))
         assertEquals(ModelExam.Result.NO_TOOLS, run(IOException("Backup HTTP 400: tools are not supported")))
     }
 

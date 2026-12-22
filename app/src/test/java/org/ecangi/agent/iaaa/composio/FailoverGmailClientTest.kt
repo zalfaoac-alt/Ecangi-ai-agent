@@ -42,7 +42,9 @@ class FailoverGmailClientTest {
 
     @Test fun otherAppsAndSelfChecksStillSeeTheFailure() {
         assertThrows(ComposioFailure::class.java) { client().review("GITHUB_LIST_ISSUES") }
-        assertThrows(ComposioFailure::class.java) { client().review(GmailReadSummary.SLUG, allowSessionChanges = false) }
+        assertThrows(ComposioFailure::class.java) {
+            client().review(GmailReadSummary.SLUG, allowSessionChanges = false)
+        }
     }
 
     @Test fun anotherAccountCannotBeUsed() {

@@ -61,4 +61,10 @@ class OvernightStoreTest {
         assertFalse(text.contains("instruction"))
         assertNull(store().snapshot().night?.spendAtStart)
     }
+
+    @Test fun theNightRemembersWhichProviderItsCostBelongsTo() {
+        val file = java.io.File.createTempFile("night", ".json").apply { delete() }
+        OvernightStore(file).beginNight(1, 5, "backup:a/m#1")
+        assertEquals("backup:a/m#1", OvernightStore(file).snapshot().night?.provider)
+    }
 }

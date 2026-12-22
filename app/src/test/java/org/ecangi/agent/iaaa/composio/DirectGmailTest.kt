@@ -17,8 +17,9 @@ internal class FakeMailbox : DirectMailbox {
     override fun list(query: String?, max: Int, cursor: String?): DirectMailbox.Page {
         log += "list:$query:$max:$cursor"
         return DirectMailbox.Page(JSONArray().put(JSONObject().put("messageId", "18c0000000000001").put("threadId",
-            "18c0000000000001").put("labelIds", JSONArray(listOf("INBOX", "UNREAD"))).put("internalDate", "1766400000000")
-            .put("payload", JSONObject().put("headers", JSONArray("""[{"name":"Subject","value":"Hello"}]""")))), "uid-7")
+            "18c0000000000001").put("labelIds", JSONArray(listOf("INBOX", "UNREAD")))
+            .put("internalDate", "1766400000000").put("payload", JSONObject().put("headers",
+                JSONArray("""[{"name":"Subject","value":"Hello"}]""")))), "uid-7")
     }
     override fun message(id: String) = JSONObject().put("messageId", id).put("messageText", "body")
     override fun thread(id: String) = DirectMailbox.Page(JSONArray().put(message("18c0000000000001")), "earlier")
@@ -44,7 +45,8 @@ class DirectGmailTest {
     }
 
     @Test fun aListGoesThroughTheExistingReader() {
-        val data = checkNotNull(gmail.execute(GmailReadSummary.SLUG, JSONObject("""{"max_results":3,"query":"is:unread"}""")) {}.data)
+        val args = JSONObject("""{"max_results":3,"query":"is:unread"}""")
+        val data = checkNotNull(gmail.execute(GmailReadSummary.SLUG, args) {}.data)
         assertEquals("list:is:unread:3:null", box.log.single())
         val row = GmailReadSummary.compactData(data).getJSONArray("messages").getJSONObject(0)
         assertEquals("Hello", row.getString("subject"))
@@ -77,7 +79,8 @@ class DirectGmailTest {
     }
 
     @Test fun attachmentBytesAreHandedOverOnce() {
-        val data = gmail.execute(GmailAttachmentRequest.SLUG, JSONObject("""{"message_id":"m","attachment_id":"p-1"}""")) {}.data
+        val args = JSONObject("""{"message_id":"m","attachment_id":"p-1"}""")
+        val data = gmail.execute(GmailAttachmentRequest.SLUG, args) {}.data
         assertArrayEquals(byteArrayOf(1, 2, 3), gmail.take(data))
         assertThrows(GmailAttachmentFailure::class.java) { gmail.take(data) }
     }
@@ -90,7 +93,8 @@ class DirectGmailTest {
     }
 
     @Test fun aCutConversationIsReported() {
-        val data = gmail.execute(GmailReadSummary.THREAD_SLUG, JSONObject("""{"thread_id":"18c0000000000001"}""")) {}.data
+        val args = JSONObject("""{"thread_id":"18c0000000000001"}""")
+        val data = gmail.execute(GmailReadSummary.THREAD_SLUG, args) {}.data
         assertTrue(GmailReadSummary.compactThread(checkNotNull(data)).getBoolean("more"))
     }
 }

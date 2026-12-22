@@ -12,7 +12,8 @@ import java.security.MessageDigest
  * Provider independence (owner's order, Dec 22 2026): one more thinking model, from any service that speaks the
  * OpenAI chat format, added in settings by address, key and model name. No app update is needed to change it.
  * [shareAll] is the owner's consent that it may see his memory and tool results; it is off until he turns it on.
- * [sees] is set when it also read the test picture. [passed] is the fingerprint of the exact address, model and key that passed [ModelExam]; any change voids it.
+ * [sees] is set when it also read the test picture. [passed] is the fingerprint of the exact
+ * address, model and key that passed [ModelExam]; any change voids it.
  */
 data class BackupModel(
     val name: String, val baseUrl: String, val model: String, val prices: Prices,

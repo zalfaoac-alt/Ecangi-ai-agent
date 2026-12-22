@@ -53,7 +53,8 @@ class OvernightModule internal constructor(
 ) : AgentModule {
     constructor(context: Context) : this(tasks(context), store(context), ZoneId.systemDefault(),
         { inputs(context.applicationContext, readSwitch = false) }, { cancelWork(context.applicationContext) },
-        { SpendMeter.Store(context.applicationContext).status(SpendMeter.account(it)) }, OvernightReauthorization::foregroundApproval,
+        { SpendMeter.Store(context.applicationContext).status(SpendMeter.account(it)) },
+        OvernightReauthorization::foregroundApproval,
         { ModelProviderFactory.primaryId(context.applicationContext) },
         { schedule(context.applicationContext, 0L, fromWorker = false) }) {
         // On the Stop caller's thread, inside ScreenPolicy.stopAll: the night's tasks are cancelled in the task store
@@ -240,9 +241,10 @@ class OvernightModule internal constructor(
          * ScreenPolicy.stopAll.
          */
         fun inputs(context: Context, readSwitch: Boolean = true): OvernightRunner.Inputs {
-            // A stop needs no provider, so it never waits for the key store.
+            // A stop reads the provider the night was queued with, so it never waits for the key store.
             val provider = if (readSwitch) ModelProviderFactory.primaryId(context)
-                else ModelProviderFactory.PRIMARY_PROVIDER_ID
+                else store(context).snapshot().providers.values.firstOrNull()
+                    ?: ModelProviderFactory.PRIMARY_PROVIDER_ID
             return inputsOf(SpendMeter.Store(context).status(SpendMeter.account(provider)), ScreenPolicy.stopped.get(),
                 readSwitch, provider) { ModuleRegistry.activeOrNull()?.isEnabled(ID) }
         }

@@ -36,8 +36,9 @@ class BackupRouteTest {
     private val call = ModelTurn(null, listOf(NativeToolCall("1", "t", "{}")))
     private fun dead(message: String = "DeepSeek HTTP 402") = Fake { throw IOException(message) }
     private var geminiCalls = 0
-    private fun wrapper(primary: LLMProvider, route: BackupRoute?, online: Boolean = true) = GeminiFallbackProvider(primary,
-        { geminiCalls++; """{"candidates":[{"content":{"parts":[{"text":"gemini"}]}}]}""" }, { true }, route, { online })
+    private fun wrapper(primary: LLMProvider, route: BackupRoute?, online: Boolean = true) = GeminiFallbackProvider(
+        primary, { geminiCalls++; """{"candidates":[{"content":{"parts":[{"text":"gemini"}]}}]}""" }, { true },
+        route, { online })
 
     @Test fun withConsentTheBackupGetsMemoryToolResultsAndTools() = runBlocking {
         val backup = Fake { call }
@@ -105,10 +106,12 @@ class BackupRouteTest {
 
     @Test fun aReachedBudgetIsReportedAndNothingElseIsPaidInstead() = runBlocking {
         val stop = Fake { throw ProviderFailure.Unavailable("budget") }
-        val e = runCatching { wrapper(dead(), BackupRoute("One", true, stop)).complete(talk, tools, "auto") }.exceptionOrNull()
+        val e = runCatching { wrapper(dead(), BackupRoute("One", true, stop)).complete(talk, tools, "auto") }
+            .exceptionOrNull()
         assertEquals("budget", e?.message)
         val backup = Fake { call }
-        val own = runCatching { wrapper(stop, BackupRoute("One", true, backup)).complete(talk, tools, "auto") }.exceptionOrNull()
+        val own = runCatching { wrapper(stop, BackupRoute("One", true, backup)).complete(talk, tools, "auto") }
+            .exceptionOrNull()
         assertEquals("budget", own?.message)
         assertTrue(backup.seen.isEmpty())
         assertEquals(0, geminiCalls)
@@ -131,7 +134,8 @@ class BackupRouteTest {
 
     @Test fun depthIsNotClaimedForABackupAnswer() = runBlocking {
         val depth = DeepThinking()
-        withContext(depth) { wrapper(dead(), BackupRoute("One", true, Fake { ModelTurn("x") })).complete(talk, tools, "auto") }
+        val route = BackupRoute("One", true, Fake { ModelTurn("x") })
+        withContext(depth) { wrapper(dead(), route).complete(talk, tools, "auto") }
         assertEquals(DeepThinking.FALLBACK_MODEL, depth.achieved)
     }
 

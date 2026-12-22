@@ -59,7 +59,7 @@ internal fun examText(result: ModelExam.Result): Int = when (result) {
 
 /** One button in settings, so the settings list stays short. */
 @Composable
-internal fun IndependenceEntry() {
+internal fun independenceEntry() {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }) { Text("🧠 " + stringResource(R.string.independence_title)) }
     if (open) AlertDialog(
@@ -67,21 +67,21 @@ internal fun IndependenceEntry() {
         title = { Text(stringResource(R.string.independence_title)) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                BackupSection()
+                backupSection()
                 Spacer(Modifier.height(20.dp))
-                MailSection()
+                mailSection()
             }
         },
         confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.action_close)) } })
 }
 
 @Composable
-private fun Field(value: String, @StringRes label: Int, secret: Boolean = false, onChange: (String) -> Unit) =
+private fun settingField(value: String, @StringRes label: Int, secret: Boolean = false, onChange: (String) -> Unit) =
     OutlinedTextField(value, onChange, label = { Text(stringResource(label)) }, singleLine = true,
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
 
 @Composable
-private fun Choice(on: Boolean, enabled: Boolean, @StringRes label: Int, onChange: (Boolean) -> Unit) =
+private fun settingChoice(on: Boolean, enabled: Boolean, @StringRes label: Int, onChange: (Boolean) -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = on, onCheckedChange = onChange, enabled = enabled)
@@ -101,7 +101,7 @@ private suspend fun examine(context: Context, store: BackupModel.Store) = withCo
 }
 
 @Composable
-private fun BackupSection() {
+private fun backupSection() {
     val context = LocalContext.current.applicationContext
     val store = remember(context) { BackupModel.Store(context) }
     val scope = rememberCoroutineScope()
@@ -121,12 +121,12 @@ private fun BackupSection() {
     fun change(edit: (BackupModel) -> BackupModel) { store.update(edit); saved = store.read() }
     Text(stringResource(R.string.independence_backup), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.independence_backup_help), style = MaterialTheme.typography.bodySmall)
-    Field(name, R.string.independence_name) { name = it }
-    Field(url, R.string.independence_url) { url = it }
-    Field(model, R.string.independence_model) { model = it }
-    Field(input, R.string.independence_input) { input = it }
-    Field(output, R.string.independence_output) { output = it }
-    Field(key, R.string.independence_key, secret = true) { key = it }
+    settingField(name, R.string.independence_name) { name = it }
+    settingField(url, R.string.independence_url) { url = it }
+    settingField(model, R.string.independence_model) { model = it }
+    settingField(input, R.string.independence_input) { input = it }
+    settingField(output, R.string.independence_output) { output = it }
+    settingField(key, R.string.independence_key, secret = true) { key = it }
     TextButton(enabled = !busy, onClick = {
         val old = saved
         val typed = BackupModel.of(name, url, model, input, output)
@@ -149,10 +149,12 @@ private fun BackupSection() {
     status?.let { Text(stringResource(it)) }
     if (saved?.sees == true) Text(stringResource(R.string.independence_sees))
     saved?.let { current ->
-        Choice(current.shareAll, !busy, R.string.independence_share) { on ->
+        settingChoice(current.shareAll, !busy, R.string.independence_share) { on ->
             change { it.copy(shareAll = on, first = it.first && on) }
         }
-        Choice(current.first, !busy && current.shareAll, R.string.independence_first) { on -> change { it.copy(first = on) } }
+        settingChoice(current.first, !busy && current.shareAll, R.string.independence_first) { on ->
+            change { it.copy(first = on) }
+        }
         TextButton(enabled = !busy, onClick = {
             store.remove(); saved = null; status = null; name = ""; url = ""; model = ""; input = ""; output = ""
         }) { Text(stringResource(R.string.independence_remove)) }
@@ -174,7 +176,7 @@ private suspend fun connectMail(store: DirectGmailAccount.Store, account: Direct
     }
 
 @Composable
-private fun MailSection() {
+private fun mailSection() {
     val context = LocalContext.current.applicationContext
     val store = remember(context) { DirectGmailAccount.Store(context) }
     val scope = rememberCoroutineScope()
@@ -192,8 +194,8 @@ private fun MailSection() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }) { Text(stringResource(R.string.independence_mail_get)) }
-    Field(address, R.string.independence_mail_address) { address = it }
-    Field(password, R.string.independence_mail_password, secret = true) { password = it }
+    settingField(address, R.string.independence_mail_address) { address = it }
+    settingField(password, R.string.independence_mail_password, secret = true) { password = it }
     TextButton(enabled = !busy, onClick = {
         val account = DirectGmailAccount.of(address, password)
         if (account == null) status = R.string.independence_mail_invalid else {

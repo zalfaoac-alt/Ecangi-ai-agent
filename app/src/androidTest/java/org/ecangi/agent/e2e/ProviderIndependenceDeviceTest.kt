@@ -8,6 +8,7 @@ import org.ecangi.agent.iaaa.composio.DirectGmailAccount
 import org.ecangi.agent.iaaa.composio.DirectMailbox
 import org.ecangi.agent.iaaa.composio.GmailImapMailbox
 import org.ecangi.agent.iaaa.composio.MailMessageJson
+import org.ecangi.agent.iaaa.composio.MailText
 import org.ecangi.agent.iaaa.composio.OutgoingMail
 import org.ecangi.agent.iaaa.provider.BackupModel
 import org.ecangi.agent.iaaa.provider.BackupRoute
@@ -41,15 +42,17 @@ class ProviderIndependenceDeviceTest {
         val file = DirectMailbox.File("تقرير.pdf", "application/pdf", byteArrayOf(1, 2, 3))
         OutgoingMail.handlers()
         val built = OutgoingMail.build(session, account.address, DirectMailbox.Outgoing(
-            DirectMailbox.People(listOf("a@example.com"), emptyList(), emptyList()), "موضوع", "نص", null, file), null)
-        val read = MimeMessage(session, ByteArrayOutputStream().apply { built.writeTo(this) }.toByteArray().inputStream())
-        assertEquals("نص", MailMessageJson.text(read)?.trim())
+            DirectMailbox.People(listOf("a@example.com"), emptyList(), emptyList()),
+            "موضوع", "نص", null, file), null)
+        val wire = ByteArrayOutputStream().apply { built.writeTo(this) }.toByteArray()
+        val read = MimeMessage(session, wire.inputStream())
+        assertEquals("نص", MailText.of(read)?.trim())
         var bytes = ByteArray(0)
         MailMessageJson.walk(read) { part, _ -> if (part.fileName != null) bytes = part.inputStream.readBytes() }
         assertArrayEquals(file.bytes, bytes)
     }
 
-    /** A made-up account: Google refuses it or is unreachable. Either way the packaged library runs and fails cleanly. */
+    /** A made-up account: Google refuses it or is unreachable. Either way the library runs and fails cleanly. */
     @Test fun theMailLibraryConnectsAndReportsFailureCleanly() {
         assertThrows(ComposioFailure::class.java) { GmailImapMailbox(account).check() }
     }

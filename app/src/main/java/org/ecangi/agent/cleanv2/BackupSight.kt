@@ -26,10 +26,11 @@ internal object BackupSight {
     private const val BASELINE = 100f
     private const val QUALITY = 100
     private const val QUESTION_CHARS = 2000
-    private val DIGITS = 10_000..99_999
+    private const val SMALLEST = 10_000
+    private const val LARGEST = 99_999
 
     suspend fun exam(provider: LLMProvider): Boolean {
-        val digits = DIGITS.random().toString()
+        val digits = (SMALLEST..LARGEST).random().toString()
         return ModelExam.sees(provider, Base64.encodeToString(picture(digits), Base64.NO_WRAP), digits)
     }
 
