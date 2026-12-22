@@ -52,7 +52,8 @@ class ToolSourcesTest {
             hit("bad slug!", "a", "x", connected = true)), null)
         assertEquals(listOf(Readiness.UNVERIFIED, Readiness.UNVERIFIED), found.map { it.readiness })
         assertTrue(found.all { it.call.getString("tool") == "composio_connect" })
-        val off = ToolSources.composio(listOf(hit("A_B", "a", "x", connected = true)), listOf(app("a", enabled = false)))
+        val off = ToolSources.composio(listOf(hit("A_B", "a", "x", connected = true)),
+            listOf(app("a", enabled = false)))
         assertTrue("an app the list shows as off is not offered, whatever the search says", off.isEmpty())
     }
 

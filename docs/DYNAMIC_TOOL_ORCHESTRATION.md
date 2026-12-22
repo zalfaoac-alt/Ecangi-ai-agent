@@ -11,43 +11,58 @@ worked, or named a replacement after a failure.
 
 ## What it does
 
-| Part | File (`iaaa/orchestra/`) |
+| Part | File (`iaaa/orchestra/` unless named) |
 |---|---|
 | Reads the steps of a task, strictly; the approval card uses the same reading | `ToolRequest` |
 | Looks in Eagle's own module tools, connected apps, known MCP servers, then the public registry | `ToolScout`, `ToolSources`, `LivePorts` |
-| Fit to the task: weighted word cover plus the provider's own semantic order; no topic or phrase list | `TaskFit` |
-| Order: does the job, usable now, free first, reliability, speed; replacement from another origin | `ToolPicker` |
+| What one search may still do, and its open connections | `SearchScope`, `composio/ComposioDiscovery` |
+| How well each source was searched for each step | `Coverage` |
+| Fit to the task: weighted word cover, and whether the action itself is covered | `TaskFit` |
+| Order: fits, readable by a dependent step, usable now, free first, reliability, speed | `ToolPicker` |
 | Numbers only: worked / failed / speed per outside tool, bounded, sealed file | `ToolExperience` |
-| Reads a finished call's receipt; decides if a replacement is safe | `ToolOutcome`, `OrchestraTurn` |
+| "This call changed nothing", written only from what Eagle did itself | `mcp/EffectProof`, `composio/ComposioDispatchProof` |
+| What a finished call means, and the state of every step | `ToolOutcome`, `OrchestraPlan`, `OrchestraTurn` |
+| Which tool results can hold private material | `governance/ResultPrivacy` |
 | Two model tools: `tool_find`, `tool_details` | `OrchestraModule`, `OrchestraViews` |
 
-## Rules that must hold (audit these first)
+## Corrective cycle for the audit of 3bf0ed5e
 
-1. **It never runs a tool.** Execution stays in `composio_execute`, `mcp_read`, `mcp_act` and the phone tools, with
-   their checks, budget, account choice and approvals unchanged.
-2. **No repeat of an action that may have happened.** `next_option` appears only when the receipt proves nothing was
-   done (`result_type=blocked`, `NOT_SENT_OR_REFUSED`) or the tool is a proven read. Unknown outcome: nothing offered.
-3. **No way around the owner.** His refusal, Stop, budget, financial and red-tool refusals never yield a replacement
-   and never count against a tool.
-4. **Leaving the phone.** `need` goes to Composio, `topic` to the MCP registry. After private or outside
-   content the owner approves the exact text (`RunPolicy.lookup`). `on_phone_only` sends nothing. Unattended: refused.
-   `composio_search` keeps its stricter refusal.
-5. **Experience orders, never permits.** It cannot change a colour, a tier or an approval.
-6. **Stop and switch-off** cancel a search in flight; each source is checked again before each step.
-7. **A failed source is reported,** never shown as "nothing exists" (`SOURCES_UNAVAILABLE`).
+| Finding | Closed by | Proven by |
+|---|---|---|
+| DTO-01 | `McpFailure.sent`, `McpClient`, `McpLedger.send`: after an ACTION may have left, every failure (3xx, 4xx, JSON-RPC error) is OUTCOME_UNKNOWN and stays in the ledger. Reads keep their own rule. A replacement needs `effect_proof`. | `EffectProofTest`, `McpHubTest` |
+| DTO-02 | `ComposioDispatchProof` follows preflight, staged upload, sent, charged, unresolved. A provider's "blocked" is not proof. | `ComposioDispatchProofTest` (real tool, scripted HTTP) |
+| DTO-03 | `OrchestraPlan`: state per step; bound to key, contract and the ref opened with `tool_details`; success, refusal, unknown and unrecognised endings close the step, also across a new search. A key shared by two steps is never guessed. | `OrchestraPlanTest` |
+| DTO-04 | The exception is removed: after `tool_find` every `mcp_read` and `mcp_discover` shows the exact input first. A Composio read that carries words found outside, and not written by the owner, shows its card too. | `OrchestraModuleTest`, `ComposioDispatchProofTest` |
+| DTO-05 | `ResultPrivacy`: one list of tools known NOT to return private material; everything else, unknown tools included, is private. Found on the way: every screen action returns the new screen text and was not covered. | `ResultPrivacyTest` |
+| DTO-06 | A search is tied to the module generation and the owner's Stop at its start; checked before every request, including session creation and repeats; its connection is cancelled; late answers are dropped. Registry requests are re-checked after they become cancellable. | `LiveRevocationTest` (real client, fence and module registry), `ComposioDiscoveryTest`, `McpRegistrySourceTest` |
+| DTO-07 | `Coverage`: NO_MATCH_IN_SEARCHED_SOURCES only when every source was searched to the end for that step; otherwise SEARCH_INCOMPLETE with the reason. Lost app list, further registry pages and a missing topic are reported. | `CoverageTest`, `ToolScoutTest`, `OrchestraViewsTest` |
+| DTO-08 | A provider's order is only a hint. FITS needs the action and enough of the need; other hits are UNCONFIRMED; registry leads are name-only. An unconfirmed hit does not end the search. A replacement that is not confirmed is named `unconfirmed_option`. | `TaskFitTest`, `ToolPickerTest`, `OrchestraPlanTest` |
+| DTO-09 | Fit and readable output come before availability, cost and experience; only suitable tools are diversified; an option that breaks the chain is marked and never named as replacement. Time spent on a card is not counted as speed. | `ToolPickerTest`, `OrchestraTurnTest` |
+| DTO-10 | A failed read carries its native `error_code`. | `EffectProofTest` (renderer to judgement) |
+| DTO-11 | `ComposioOffers` is the one eligibility rule for both roads. Without the app list a tool is UNVERIFIED; a connected one is CONNECTED, approval decided when called. | `ComposioOffersTest`, `ToolSourcesTest` |
+| Rule 3 note | `McpRefusal` checks RED before a changed contract. | `McpRefusalTest` |
 
-## Decisions for the auditor to challenge
+One earlier assertion was tightened because it encoded DTO-01: in `McpHubTest`, an action answered with HTTP 429 is now
+OUTCOME_UNKNOWN, not RATE_LIMITED. No test was removed from the base and no threshold was changed.
 
-- `tool_find` output counts as outside content (guarded actions ask afterwards) but, like `mcp_tools`, does not by
-  itself make a proven MCP read ask.
-- `tool_find` asks after outside content where `composio_search` refuses: the owner sees the exact text.
-- Track record is excluded from backup: it describes this phone and rebuilds itself.
+## Rules that must hold
+
+1. **It never runs a tool.** Execution stays in `composio_execute`, `mcp_read`, `mcp_act` and the phone tools.
+2. **No repeat of an action that may have happened.** No `effect_proof`, no replacement.
+3. **No way around the owner.** Refusal, Stop, budget, financial and red-tool endings close the step.
+4. **Nothing unseen leaves** after private or outside content, a tool search included. Unattended: refused.
+5. **Experience orders, never permits.**
+6. **Stop and switch-off** end a search in flight for good.
+7. **An incomplete search is never "nothing exists".**
 
 ## Known limits
 
-- Results of `composio_execute` do not reach the model (`ReturnedToolResult.modelOutput`, existing rule). A later step
-  cannot read them, so such a chain is flagged (`chain_warning`) and a readable tool is preferred.
-- Composio prices are shown as UNKNOWN; its own review and budget apply at execution.
-- The public registry matches names, so it is asked only for the topic word, first page only.
-- Background tasks (`task_start`), schedules and night work cannot use it.
+- An action refused by its server (for example a missing sign-in) is now "unknown" and that exact call waits until the
+  owner clears it. This is the price of rule 2.
+- Results of `composio_execute` do not reach the model (existing rule), so a dependent step cannot read them.
+- The word that marks the action is the first word of the need; a tool that uses another verb is UNCONFIRMED.
+- Values that are only listed as choices in a tool's schema are not treated as found text.
+- `web_search` and `read_web_page` after `tool_find` keep the existing base rules.
+- Composio prices are UNKNOWN before the call. The registry is asked by topic, first page only.
+- Background tasks, schedules and night work cannot use it.
 - NOT_TESTED: a real model with real accounts, and the owner's phone.
