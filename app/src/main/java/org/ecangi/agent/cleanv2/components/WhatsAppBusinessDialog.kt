@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -35,6 +36,7 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.tools.RememberNativeTool
 import org.ecangi.agent.iaaa.whatsapp.WhatsAppActions
 import org.ecangi.agent.iaaa.whatsapp.WhatsAppGateway
+import org.ecangi.agent.iaaa.whatsapp.WhatsAppOwnerApproval
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -59,6 +61,8 @@ internal fun WhatsAppBusinessDialog(
     var recipientLoaded by remember { mutableStateOf("") }
     var sourceOrigin by remember { mutableStateOf("") }
     var anchor by remember { mutableStateOf("") }
+    var businessNumber by remember { mutableStateOf("") }
+    var pairingPublicKey by remember { mutableStateOf("") }
     var partial by remember { mutableStateOf(false) }
     var outgoingAvailable by remember { mutableStateOf(false) }
     var evidenceRef by remember { mutableStateOf("") }
@@ -71,10 +75,12 @@ internal fun WhatsAppBusinessDialog(
     var lastAttempt by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val idle = job == null
     val hasConversation = history.length() > 0 && recipientLoaded == recipient && sourceOrigin == url
+    val canReply = hasConversation && WhatsAppActions.canReply(history, query, anchor)
 
     fun clearConversation() {
         history = JSONArray()
         anchor = ""
+        businessNumber = ""
         recipientLoaded = ""
         sourceOrigin = ""
         draft = ""
@@ -126,6 +132,13 @@ internal fun WhatsAppBusinessDialog(
                     label = { Text("رمز القراءة") }, visualTransformation = PasswordVisualTransformation())
                 OutlinedTextField(sendToken, { clearConversation(); sendToken = it.take(200) }, enabled = idle,
                     label = { Text("رمز الإرسال") }, visualTransformation = PasswordVisualTransformation())
+                TextButton(enabled = idle, onClick = { run {
+                    pairingPublicKey = withContext(Dispatchers.IO) { WhatsAppOwnerApproval.publicKey() }
+                } }) { Text("مفتاح تأكيد الإرسال العام") }
+                if (pairingPublicKey.isNotBlank()) {
+                    Text("سجّل هذا المفتاح العام لدى خادم نشاطك. لا تشارك رمز الإرسال.")
+                    SelectionContainer { Text(pairingPublicKey) }
+                }
                 OutlinedTextField(recipient, {
                     clearConversation(); recipient = it.filter { c -> c in '0'..'9' }.take(20)
                 }, enabled = idle, label = { Text("رقم المستلم مع رمز البلد") })
@@ -143,6 +156,8 @@ internal fun WhatsAppBusinessDialog(
                         partial = result.getBoolean("partial")
                         outgoingAvailable = result.getBoolean("outgoingAvailable")
                         anchor = nextAnchor
+                        businessNumber = result.optString("businessNumberId")
+                            .takeIf { it.matches(Regex("[0-9]{5,30}")) }.orEmpty()
                         history = loaded
                         recipientLoaded = recipient
                         sourceOrigin = url
@@ -172,10 +187,11 @@ internal fun WhatsAppBusinessDialog(
                     }
                     OutlinedTextField(preference, { preference = it.take(300) }, enabled = idle,
                         label = { Text("تفضيلات الرد") })
+                    if (!canReply) Text("لإعداد الرد، امسح مرشح البحث وافتح أحدث سياق للمحادثة.")
                     listOf(false, true).forEach { reply ->
-                        TextButton(enabled = idle, onClick = { run {
+                        TextButton(enabled = idle && (!reply || canReply), onClick = { run {
                             val input = WhatsAppActions.analysisInput(
-                                history, preference, partial || !outgoingAvailable)
+                                history, preference, partial || !outgoingAvailable || query.isNotBlank(), anchor)
                             if (WhatsAppActions.approved(approvals, WhatsAppActions.ANALYZE, input)) {
                                 val output = WhatsAppActions.analyze(ModelProviderFactory.create(context), input, reply)
                                 if (reply) draft = output else analysis = output
@@ -186,13 +202,21 @@ internal fun WhatsAppBusinessDialog(
                     if (analysis.isNotEmpty()) Text(analysis)
                     OutlinedTextField(draft, { draft = it.take(4096) }, enabled = idle,
                         label = { Text("مسودة قابلة للتعديل") })
-                    TextButton(enabled = idle && anchor.isNotBlank() && sendToken.isNotBlank() && draft.isNotBlank(),
+                    if (businessNumber.isBlank()) Text("لم يثبت معرّف نشاط الإرسال؛ لا يمكن الإرسال.")
+                    TextButton(enabled = idle && canReply && businessNumber.isNotBlank() &&
+                        sendToken.isNotBlank() && draft.isNotBlank(),
                         onClick = { run { dispatching ->
                             val payload = WhatsAppActions.draft(recipient, anchor, draft, WhatsAppGateway.origin(url))
+                                .put("businessNumberId", businessNumber)
+                            val approvedToken = sendToken
                             if (WhatsAppActions.approved(approvals, WhatsAppActions.SEND, payload)) {
+                                val proof = withContext(Dispatchers.IO) {
+                                    WhatsAppOwnerApproval.proof(payload.getString("businessNumberId"), payload)
+                                }
+                                val signed = JSONObject(payload.toString()).put("approval", proof)
                                 lastAttempt = Triple(url, recipient, payload.getString("id"))
                                 dispatching()
-                                val sent = gateway.post(url, "send", sendToken, payload)
+                                val sent = gateway.post(payload.getString("origin"), "send", approvedToken, signed)
                                 status = whatsAppSendStatus(sent.getString("status"))
                             } else status = "تم رفض الإرسال."
                         } }) { Text("راجع الإرسال") }

@@ -29,7 +29,8 @@ internal object WhatsAppActions {
         return object : ApprovalPreview {
             override fun preview(arguments: JSONObject): PendingPreview = if (tool == SEND) {
                 val origin = arguments.optString("origin").takeIf(String::isNotBlank)
-                val destination = listOfNotNull(target, origin, "+${arguments.getString("recipient")}")
+                val account = arguments.optString("businessNumberId").takeIf(String::isNotBlank)
+                val destination = listOfNotNull(target, origin, account, "+${arguments.getString("recipient")}")
                 PendingPreview(destination.joinToString(" / "), arguments.getString("text"))
             } else PendingPreview(target, arguments.toString(2))
         }
@@ -74,9 +75,25 @@ internal object WhatsAppActions {
 
     fun safeText(text: String): String = BackupSecretValues.text(GmailPrivacyMask.mask(text))
 
-    fun analysisInput(messages: JSONArray, preference: String, partial: Boolean = false): JSONObject {
+    fun canReply(messages: JSONArray, query: String, anchor: String): Boolean =
+        query.isBlank() && anchor.isNotBlank() && (0 until messages.length()).any { index ->
+            val item = messages.getJSONObject(index)
+            item.optString("id") == anchor && item.optString("direction") == "inbound"
+        }
+
+    fun analysisInput(
+        messages: JSONArray, preference: String, partial: Boolean = false, anchor: String = ""
+    ): JSONObject {
         val excerpts = JSONArray()
-        repeat(minOf(messages.length(), 6)) { index ->
+        val selected = (0 until minOf(messages.length(), 6)).toMutableList()
+        val anchorIndex = (0 until messages.length()).firstOrNull { index ->
+            val item = messages.getJSONObject(index)
+            item.optString("id") == anchor && item.optString("direction") == "inbound"
+        }
+        if (anchorIndex != null && anchorIndex !in selected && selected.isNotEmpty()) {
+            selected[selected.lastIndex] = anchorIndex
+        }
+        selected.forEach { index ->
             val row = messages.getJSONObject(index)
             val body = safeText(row.getString("body"))
             val excerpt = JSONObject().put("id", row.getString("id")).put("timestamp", row.getLong("timestamp"))

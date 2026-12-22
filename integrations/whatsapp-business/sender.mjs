@@ -137,7 +137,7 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
     },
     async send(draft, signal) {
       if (signal?.aborted) return { status: 'stopped' };
-      const { id, recipient, text, anchor } = draft ?? {};
+      const { id, recipient, text, anchor, origin, approval } = draft ?? {};
       if (typeof id !== 'string' || !validDraftId.test(id) ||
           typeof recipient !== 'string' || !validNumber.test(recipient) ||
           typeof text !== 'string' || !text.trim() || text.length > 4096 ||
@@ -152,7 +152,8 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
       if (priorIntent.get(intent)?.draft) return { status: 'draft_conflict' };
       const before = conversationFailure(recipient, anchor);
       if (before) return { status: before };
-      if (await confirm(Object.freeze({ id, recipient, text, anchor })) !== true) return { status: 'denied' };
+      const review = origin == null ? { id, recipient, text, anchor } : { id, recipient, text, anchor, origin };
+      if (await confirm(Object.freeze(review), approval) !== true) return { status: 'denied' };
       if (signal?.aborted) return { status: 'stopped' };
       const after = conversationFailure(recipient, anchor);
       if (after) return { status: after };

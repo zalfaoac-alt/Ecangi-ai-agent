@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { openInbox } from './inbox.mjs';
 import { ownerRoutes } from './owner-routes.mjs';
 import { createSender } from './sender.mjs';
+import { createOwnerConfirmation } from './owner-approval.mjs';
 
 const maxBody = 256 * 1024;
 
@@ -101,11 +102,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   process.umask(0o077);
   const inbox = openInbox(path, Buffer.from(encoded, 'hex'), numberId);
   const { WHATSAPP_EAGLE_READ_TOKEN: readToken, WHATSAPP_EAGLE_SEND_TOKEN: sendToken,
-    WHATSAPP_GRAPH_TOKEN: token, WHATSAPP_GRAPH_VERSION: version, WHATSAPP_OUTBOX_FILE: outbox } = process.env;
+    WHATSAPP_GRAPH_TOKEN: token, WHATSAPP_GRAPH_VERSION: version, WHATSAPP_OUTBOX_FILE: outbox,
+    WHATSAPP_EAGLE_APPROVAL_PUBLIC_KEY: approvalPublicKey, WHATSAPP_EAGLE_ORIGIN: origin } = process.env;
   if (sendToken && !outbox) throw new Error('Send requires a durable outbox path');
-  // The separate owner send grant is issued only to Eagle. Eagle releases each exact request after its local approval.
+  // The bearer grant authenticates the caller; the enrolled Eagle key separately proves the exact approved draft.
   const sender = sendToken ? createSender({ file: outbox, key: Buffer.from(encoded, 'hex'),
-    token, numberId, version, inbox, confirm: async () => true }) : null;
-  const owner = ownerRoutes({ inbox, sender, readToken, sendToken });
+    token, numberId, version, inbox,
+    confirm: createOwnerConfirmation({ publicKey: approvalPublicKey, numberId, origin }) }) : null;
+  const owner = ownerRoutes({ inbox, sender, readToken, sendToken, numberId });
   createWebhook({ appSecret, verifyToken, numberId, inbox, owner, sender }).listen(Number(PORT), '127.0.0.1');
 }

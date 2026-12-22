@@ -67,6 +67,25 @@ class WhatsAppActionsTest {
         assertEquals("exact text", preview.text)
     }
 
+    @Test fun filteredOrUnseenAnchorCannotAuthorizeReplyAndKnownAnchorIsIncludedInModelContext() {
+        val rows = JSONArray()
+        repeat(8) { index ->
+            rows.put(JSONObject().put("id", "outbound-$index").put("timestamp", index.toLong())
+                .put("direction", "outbound").put("delivery", "delivered").put("body", "Reply $index"))
+        }
+        assertFalse(WhatsAppActions.canReply(rows, "", "latest-inbound"))
+        rows.put(JSONObject().put("id", "latest-inbound").put("timestamp", 1L).put("direction", "inbound")
+            .put("body", "Cancel the request"))
+        assertFalse(WhatsAppActions.canReply(rows, "invoice", "latest-inbound"))
+        assertTrue(WhatsAppActions.canReply(rows, "", "latest-inbound"))
+        val data = WhatsAppActions.analysisInput(rows, "", false, "latest-inbound")
+        val excerpts = data.getJSONArray("excerpts")
+        assertEquals(6, excerpts.length())
+        assertTrue(data.getBoolean("partial"))
+        assertTrue(data.toString().contains("Cancel the request"))
+        assertEquals("latest-inbound", excerpts.getJSONObject(5).getString("id"))
+    }
+
     @Test fun responseForAnotherRecipientIsRejected() {
         val row = JSONObject().put("from", "96170000124").put("id", "fixture")
         val response = JSONObject().put("status", "ok").put("schema", 2).put("messages", JSONArray().put(row))
