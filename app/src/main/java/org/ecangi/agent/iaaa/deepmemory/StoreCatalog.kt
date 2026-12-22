@@ -48,6 +48,7 @@ object StoreCatalog {
         Entry("eagle_stop", Class.EXCLUDED, "stop state must never be restored"),
         Entry("eagle_stop_guard.created", Class.EXCLUDED, "device-local Stop guard; never restored"),
         Entry("mcp_servers.json", Class.EXCLUDED, "external tool servers and test results; tied to this phone, the owner re-adds them"),
+        Entry("tool_experience.json", Class.EXCLUDED, "counts of outside tool results on this phone; rebuilt by use"),
         Entry("eagle_floating_buttons", Class.EXCLUDED, "per-device display choice"),
         Entry("eagle_proactive", Class.EXCLUDED, "date of the last morning note"),
         Entry("eagle_spend", Class.EXCLUDED, "spend meter and the owner's budgets (counting restarts on a new phone)"),
