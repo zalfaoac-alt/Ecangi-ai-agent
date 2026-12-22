@@ -23,6 +23,7 @@ internal object ComposioApprovalPreview {
             if (review.slug in MAIL_WRITES) localized(
                 "سيُرسَل هذا البريد باسمك فور موافقتك، ولا يمكن سحبه بعد ذلك.",
                 "This email is sent in your name the moment you approve, and cannot be recalled.") else null,
+            MailDeleteNotice.text(review.slug, args, language),
             localized("الأداة:", "Tool:") + " " + safe(review.slug),
             notice,
             fields.takeIf { it.isNotEmpty() }?.let { localized("التفاصيل:", "Details:") + "\n" + it }
