@@ -26,6 +26,12 @@ class OvernightPolicyTest {
             decide("2026-12-21T18:00:00Z", zone = beirut))
     }
 
+    @Test fun anotherProviderIsNeverAssumedPricedSoItRunsOnlyAfterTheAuthorizationCheck() {
+        assertEquals(Decision.Run, decide("2026-12-20T02:00:00Z") { it.copy(providerId = "other") })
+        assertEquals(Decision.End(OvernightPolicy.STOPPED),
+            decide("2026-12-20T02:00:00Z") { it.copy(providerId = "other", stopped = true) })
+    }
+
     @Test fun insideTheNightAtAnOffPeakHourItRuns() {
         assertEquals(Decision.Run, decide("2026-12-20T02:00:00Z"))
     }

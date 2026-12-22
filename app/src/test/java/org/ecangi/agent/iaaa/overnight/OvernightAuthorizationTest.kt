@@ -104,6 +104,19 @@ class OvernightAuthorizationTest {
         assertEquals(2, calls)
     }
 
+    @Test fun aWireFailureIsRecordedAsUnknownUsageAndNeverInventedAsCost() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AT_START))
+            val unknown = mutableListOf<String>()
+            val client = OkHttpClient.Builder().addNetworkInterceptor(auth.wireGuard { unknown += it })
+                .retryOnConnectionFailure(false).build()
+            val request = Request.Builder().url(server.url("/model")).post(
+                """{"model":"deepseek-chat"}""".toRequestBody("application/json".toMediaType())).build()
+            assertTrue(runCatching { client.newCall(request).execute().close() }.exceptionOrNull() is IOException)
+            assertEquals(listOf(SpendMeter.DEEPSEEK), unknown)
+        }
+    }
+
     @Test fun oldPlanCannotAuthorizeProviderAndExplicitBindingSurvivesRestart() {
         val file = File(temp.root, "overnight.json")
         file.writeText("""{"queue":["old"],"lease":""}""")
