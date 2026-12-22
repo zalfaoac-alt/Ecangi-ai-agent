@@ -2,18 +2,18 @@
   "coverage": {
     ":app": {
       "BRANCH": [
-        17989,
-        29983
+        18634,
+        30582
       ],
       "LINE": [
-        19201,
-        27545
+        19764,
+        28337
       ]
     }
   },
   "detekt": {
-    "detekt.ComplexCondition": 92,
-    "detekt.CyclomaticComplexMethod": 171,
+    "detekt.ComplexCondition": 91,
+    "detekt.CyclomaticComplexMethod": 170,
     "detekt.DestructuringDeclarationWithTooManyEntries": 3,
     "detekt.EmptyDefaultConstructor": 1,
     "detekt.EmptyElseBlock": 14,
@@ -21,7 +21,7 @@
     "detekt.ExceptionRaisedInUnexpectedLocation": 1,
     "detekt.ExplicitItLambdaParameter": 3,
     "detekt.ForEachOnRange": 2,
-    "detekt.FunctionNaming": 56,
+    "detekt.FunctionNaming": 55,
     "detekt.FunctionOnlyReturningConstant": 2,
     "detekt.ImplicitDefaultLocale": 2,
     "detekt.InstanceOfCheckForException": 14,
@@ -31,10 +31,10 @@
     "detekt.LoopWithTooManyJumpStatements": 35,
     "detekt.MagicNumber": 1236,
     "detekt.MatchingDeclarationName": 9,
-    "detekt.MaxLineLength": 4176,
+    "detekt.MaxLineLength": 4175,
     "detekt.MayBeConst": 3,
     "detekt.NestedBlockDepth": 32,
-    "detekt.ReturnCount": 229,
+    "detekt.ReturnCount": 228,
     "detekt.SpreadOperator": 11,
     "detekt.SwallowedException": 16,
     "detekt.ThrowingExceptionFromFinally": 1,
@@ -51,9 +51,9 @@
     "detekt.WildcardImport": 313
   },
   "evidence_sha256": {
-    "app/build/reports/detekt/detekt.xml": "36b53170e3eec9edd7445f94375704f391a1f64a3863fe95344cf16f6188091b",
-    "app/build/reports/kover/reportDebug.xml": "78a3d6dd6d4cd9fa202552dd6bb7ee7c546fd910aac2b1b06454f98933fa78a9"
+    "app/build/reports/detekt/detekt.xml": "67df3426df0e703cf1ad9fe505967c2bc0bfd126b316ba21fc5542981a30c086",
+    "app/build/reports/kover/reportDebug.xml": "28368e7094068c6e2e473be5c112384f681c6acc8f5ff5556d613b18b716e8c7"
   },
-  "measured_sha": "ac0498b3f0cda519fb3eda0f4e8a3970c78445ea",
+  "measured_sha": "79c21414bdb3e737bc4782f32968e3cca7f2e355",
   "source_sha": "fc9f8786558e992f42368983c20d414a69e7bd2c"
 }
