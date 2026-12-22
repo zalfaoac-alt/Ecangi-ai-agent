@@ -6,6 +6,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -37,6 +38,7 @@ class EagleAccessibilityService : AccessibilityService() {
     private var snapshotWindowId: Int? = null
     private var snapshotPackage = ""
     private var overlay: EagleOverlay? = null
+    private val dock by lazy { org.ecangi.agent.cleanv2.dock.EagleDock(this) }
     @Volatile private var activityLight: ScreenActivityLight? = null
 
     override fun onServiceConnected() {
@@ -55,6 +57,7 @@ class EagleAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event != null && isOverlayWindow(event.windowId)) return   // Eagle's own panels are not the app in front
         event?.packageName?.toString()?.let { if (it.isNotBlank()) currentPackage = it }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)   // P6: no duplicate buttons over Eagle itself
             event.packageName?.toString()?.takeIf { it.isNotBlank() }?.let { overlay?.ownAppInFront(it == packageName) }
@@ -70,6 +73,26 @@ class EagleAccessibilityService : AccessibilityService() {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && light?.observing() == true)
             light.windowChanged(runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull().orEmpty())
     }
+
+    private fun isOverlayWindow(windowId: Int): Boolean = runCatching {
+        windows.firstOrNull { it.id == windowId }?.let { it.type != AccessibilityWindowInfo.TYPE_APPLICATION } == true
+    }.getOrDefault(false)
+
+    /**
+     * The window Eagle works on: the active one, unless that is Eagle's own panel or chat while another app is
+     * open beside it (the bottom panel); then the top application window of the other app.
+     */
+    private fun workRoot(): AccessibilityNodeInfo? {
+        val active = runCatching { rootInActiveWindow }.getOrNull()
+        if (active != null && active.packageName?.toString() != packageName) return active
+        val other = runCatching {
+            windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.sortedByDescending { it.layer }
+                .firstNotNullOfOrNull { w -> w.root?.takeIf { it.packageName?.toString() != packageName } }
+        }.getOrNull()
+        return other ?: active
+    }
+
+    fun toggleDock() { if (dock.isShown) dock.hide() else dock.show() }
 
     override fun onInterrupt() = Unit
 
@@ -96,7 +119,7 @@ class EagleAccessibilityService : AccessibilityService() {
     /** Visible elements of the active window, numbered from 1 (DroidRun Portal traversal, simplified). */
     @Synchronized fun readScreen(): List<ScreenElement> {
         clearSnapshot()
-        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return emptyList()
+        val root = workRoot() ?: return emptyList()
         val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return emptyList()
         currentPackage = packageName
         if (ScreenPolicy.isBlockedPackage(packageName)) return emptyList()
@@ -194,7 +217,7 @@ class EagleAccessibilityService : AccessibilityService() {
         val (element, node) = snapshot.getOrNull(target.index - 1) ?: return null
         if (element !== target) return null
         return try {
-            val root = rootInActiveWindow ?: return null
+            val root = workRoot() ?: return null
             if (!node.refresh()) return null
             val active = ScreenTargetFreshness.Window(root.windowId, root.packageName?.toString().orEmpty())
             val liveWindow = ScreenTargetFreshness.Window(node.windowId, node.packageName?.toString().orEmpty())
@@ -209,7 +232,7 @@ class EagleAccessibilityService : AccessibilityService() {
                     ScreenTargetFreshness.Window(snapshotWindowId, snapshotPackage), active, target,
                     ScreenTargetFreshness.Node(liveWindow, current, node.isVisibleToUser, node.isEnabled, node.isPassword),
                     display.widthPixels, display.heightPixels, typing
-                ) && rootInActiveWindow?.let { again ->
+                ) && workRoot()?.let { again ->
                     again.windowId == active.id && again.packageName?.toString() == active.packageName
                 } == true && !ScreenPolicy.stopped.get()
             }
