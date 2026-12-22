@@ -11,6 +11,12 @@ class WhatsAppBusinessDialogTest {
         assertFalse(whatsAppSendStatus("outcome_unknown").contains("قبل واتساب"))
     }
 
+    @Test fun staleConversationRequiresNewReviewInsteadOfReportingAnUnknownSend() {
+        val text = whatsAppSendStatus("stale_conversation")
+        assertTrue(text.contains("لم يُرسل"))
+        assertTrue(text.contains("أعد قراءة"))
+    }
+
     @Test fun signedDeliveryAndFailureHaveDistinctLabels() {
         assertTrue(whatsAppSendStatus("delivered").contains("أكّد واتساب تسليم"))
         assertTrue(whatsAppSendStatus("read").contains("قراءة"))

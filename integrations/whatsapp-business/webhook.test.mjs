@@ -41,7 +41,7 @@ test('Meta challenge needs the correct verify token', async t => {
 });
 
 test('wrong signature and other phone number cannot add a message', async t => {
-  const inbox = openInbox(':memory:', randomBytes(32));
+  const inbox = openInbox(':memory:', randomBytes(32), numberId);
   t.after(() => inbox.close());
   const url = await start(t, inbox);
   assert.equal((await post(url, message(), 'sha256=' + '0'.repeat(64))).status, 401);
@@ -54,12 +54,12 @@ test('authorized event is durable, encrypted, searchable by sender and deduplica
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'inbox.sqlite');
   const key = randomBytes(32);
-  const inbox = openInbox(file, key);
+  const inbox = openInbox(file, key, numberId);
   const url = await start(t, inbox);
   assert.equal((await post(url, message())).status, 200);
   assert.equal((await post(url, message())).status, 200);
   inbox.close();
-  const reopened = openInbox(file, key);
+  const reopened = openInbox(file, key, numberId);
   try {
     assert.deepEqual(reopened.search({ from: sender, query: 'الخميس' }).map(record => record.body), [text]);
     assert.deepEqual(reopened.search({ from: '96170000124' }), []);
@@ -74,7 +74,7 @@ test('storage failure tells Meta to retry instead of acknowledging receipt', asy
 });
 
 test('only matching signed Meta receipts update delivery and reads never dispatch', async t => {
-  const inbox = openInbox(':memory:', randomBytes(32));
+  const inbox = openInbox(':memory:', randomBytes(32), numberId);
   const id = 'fixture-draft-0001';
   const emittedId = 'wamid.delivery-fixture';
   const sendToken = 'synthetic-send-grant-delivery-fixture';
@@ -96,7 +96,7 @@ test('only matching signed Meta receipts update delivery and reads never dispatc
   const state = async () => (await (await lookup(sendToken)).json()).status;
 
   assert.equal((await post(url, message())).status, 200);
-  assert.equal((await service.send({ id, recipient: sender, text })).status, 'accepted');
+  assert.equal((await service.send({ id, recipient: sender, text, anchor: 'wamid.fixture' })).status, 'accepted');
   assert.equal((await lookup(readToken)).status, 403);
   assert.equal(await state(), 'accepted');
   assert.equal((await post(url, event('delivered'), 'sha256=' + '0'.repeat(64))).status, 401);
@@ -120,7 +120,7 @@ test('only matching signed Meta receipts update delivery and reads never dispatc
 });
 
 test('bounded inbox search reports results beyond the page instead of claiming exhaustive search', () => {
-  const inbox = openInbox(':memory:', randomBytes(32));
+  const inbox = openInbox(':memory:', randomBytes(32), numberId);
   try {
     inbox.store(Array.from({ length: 1001 }, (_, i) => ({ id: 'fixture-' + i, from: sender,
       timestamp: i, body: i === 0 ? 'oldest-only' : 'recent message' })));
@@ -130,4 +130,22 @@ test('bounded inbox search reports results beyond the page instead of claiming e
     assert.equal(recent.messages.length, 10);
     assert.equal(recent.more, true);
   } finally { inbox.close(); }
+});
+
+test('a business inbox cannot be opened under a different number or encryption key', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'eagle-wa-business-scope-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'messages.sqlite');
+  const key = randomBytes(32);
+  const inbox = openInbox(path, key, numberId);
+  inbox.store([{ id: 'fixture', from: sender, timestamp: 1730000000, body: 'Private fixture' }]);
+  inbox.close();
+  let unexpected;
+  try {
+    assert.throws(() => { unexpected = openInbox(path, key, '9876543210'); }, /binding/i);
+    assert.throws(() => { unexpected = openInbox(path, randomBytes(32), numberId); }, /binding/i);
+  } finally { unexpected?.close(); }
+  const reopened = openInbox(path, key, numberId);
+  try { assert.equal(reopened.search({ from: sender })[0].body, 'Private fixture'); }
+  finally { reopened.close(); }
 });

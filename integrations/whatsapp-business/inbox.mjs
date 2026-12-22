@@ -1,13 +1,16 @@
 import { DatabaseSync } from 'node:sqlite';
+import { bindStore } from './store-binding.mjs';
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 
-export function openInbox(path, key) {
+export function openInbox(path, key, numberId) {
   if (!Buffer.isBuffer(key) || key.length !== 32) throw new Error('A 32-byte inbox key is required');
   const db = new DatabaseSync(path);
   db.exec(`CREATE TABLE IF NOT EXISTS inbox (
     fingerprint TEXT PRIMARY KEY, sender_tag TEXT NOT NULL, received INTEGER NOT NULL, sealed BLOB NOT NULL
   ) STRICT;
   CREATE INDEX IF NOT EXISTS inbox_sender_order ON inbox(sender_tag, received DESC)`);
+  try { bindStore(db, key, numberId, 'inbox'); }
+  catch (error) { db.close(); throw error; }
   const put = db.prepare('INSERT OR IGNORE INTO inbox VALUES (?, ?, ?, ?)');
   const latest = db.prepare('SELECT fingerprint, sealed FROM inbox WHERE sender_tag = ? ORDER BY received DESC, rowid DESC LIMIT 1001');
   const transaction = db.prepare('BEGIN IMMEDIATE');

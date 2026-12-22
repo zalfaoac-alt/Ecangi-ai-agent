@@ -14,8 +14,11 @@ class WhatsAppActionsTest {
         val same = WhatsAppActions.draft("96170000123", "wamid.test", "نصّ تجريبي")
         val edit = WhatsAppActions.draft("96170000123", "wamid.test", "نص آخر")
         val preview = checkNotNull(WhatsAppActions.preview(WhatsAppActions.SEND)).preview(first)
+        assertEquals("wamid.test", first.getString("anchor"))
         assertEquals(first.getString("id"), same.getString("id"))
         assertNotEquals(first.getString("id"), edit.getString("id"))
+        assertNotEquals(first.getString("id"),
+            WhatsAppActions.draft("96170000123", "wamid.new", "نصّ تجريبي").getString("id"))
         assertEquals("نصّ تجريبي", preview.text)
         assertTrue(preview.target.endsWith("+96170000123"))
     }

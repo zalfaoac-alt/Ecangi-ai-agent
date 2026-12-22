@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { bindStore } from './store-binding.mjs';
 
 const windowMs = 24 * 60 * 60 * 1000;
 const validNumber = /^\d{5,20}$/;
@@ -25,8 +26,13 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
   CREATE TABLE IF NOT EXISTS conversation_attempts (
     draft TEXT PRIMARY KEY, peer TEXT NOT NULL, created INTEGER NOT NULL, sealed BLOB NOT NULL
   ) STRICT;
-  CREATE INDEX IF NOT EXISTS conversation_peer_order ON conversation_attempts(peer, created DESC)`);
+  CREATE INDEX IF NOT EXISTS conversation_peer_order ON conversation_attempts(peer, created DESC);
+  CREATE TABLE IF NOT EXISTS dispatch_intents (intent TEXT PRIMARY KEY, draft TEXT NOT NULL) STRICT`);
+  try { bindStore(db, key, numberId, 'outbox'); }
+  catch (error) { db.close(); throw error; }
   const claim = db.prepare('INSERT OR IGNORE INTO dispatches VALUES (?, ?, 0)');
+  const claimIntent = db.prepare('INSERT OR IGNORE INTO dispatch_intents VALUES (?, ?)');
+  const priorIntent = db.prepare('SELECT draft FROM dispatch_intents WHERE intent = ?');
   const archive = db.prepare('INSERT INTO conversation_attempts VALUES (?, ?, ?, ?)');
   const historyRows = db.prepare(`SELECT a.*, dispatches.accepted, delivery.rank FROM conversation_attempts a
     JOIN dispatches USING (draft) LEFT JOIN dispatch_receipts USING (draft)
@@ -59,13 +65,21 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
     return Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString('utf8');
   }
 
-  function reserve(draft, payload, recipient, text) {
+  function reserve(draft, payload, recipient, text, intent) {
     const peer = peerTag(recipient);
     const created = Math.floor(now() / 1000);
     db.exec('BEGIN IMMEDIATE');
     try {
+      if (claimIntent.run(intent, draft).changes !== 1) {
+        db.exec('ROLLBACK');
+        return false;
+      }
       const claimed = claim.run(draft, payload).changes === 1;
-      if (claimed) archive.run(draft, peer, created, sealedText(text, draft, peer, created));
+      if (!claimed) {
+        db.exec('ROLLBACK');
+        return false;
+      }
+      archive.run(draft, peer, created, sealedText(text, draft, peer, created));
       db.exec('COMMIT');
       return claimed;
     } catch (error) {
@@ -80,11 +94,12 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
     return { status: receiptStates[lookup.get(id)?.rank] ??
       (record.accepted ? 'already_accepted' : 'outcome_unknown') };
   };
-  function inWindow(recipient) {
+  function conversationFailure(recipient, anchor) {
     const last = inbox.search({ from: recipient, limit: 1 })[0];
-    if (!last || !Number.isSafeInteger(last.timestamp)) return false;
+    if (!last || !Number.isSafeInteger(last.timestamp)) return "template_required";
     const age = now() - last.timestamp * 1000;
-    return age >= 0 && age < windowMs;
+    if (age < 0 || age >= windowMs) return 'template_required';
+    return last.id === anchor ? null : 'stale_conversation';
   }
 
   return {
@@ -122,21 +137,28 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
     },
     async send(draft, signal) {
       if (signal?.aborted) return { status: 'stopped' };
-      const { id, recipient, text } = draft ?? {};
+      const { id, recipient, text, anchor } = draft ?? {};
       if (typeof id !== 'string' || !validDraftId.test(id) ||
           typeof recipient !== 'string' || !validNumber.test(recipient) ||
-          typeof text !== 'string' || !text.trim() || text.length > 4096) {
+          typeof text !== 'string' || !text.trim() || text.length > 4096 ||
+          typeof anchor !== 'string' || !anchor || anchor.length > 512) {
         return { status: 'invalid_draft' };
       }
       const draftTag = tag('draft', id);
-      const payload = tag('payload', JSON.stringify([numberId, recipient, text]));
+      const payload = tag('payload', JSON.stringify([numberId, recipient, text, anchor]));
+      const intent = tag('intent', JSON.stringify([numberId, recipient, anchor, text]));
       const existing = prior(draftTag, payload);
       if (existing) return existing;
-      if (!inWindow(recipient)) return { status: 'template_required' };
-      if (await confirm(Object.freeze({ id, recipient, text })) !== true) return { status: 'denied' };
+      if (priorIntent.get(intent)?.draft) return { status: 'draft_conflict' };
+      const before = conversationFailure(recipient, anchor);
+      if (before) return { status: before };
+      if (await confirm(Object.freeze({ id, recipient, text, anchor })) !== true) return { status: 'denied' };
       if (signal?.aborted) return { status: 'stopped' };
-      if (!inWindow(recipient)) return { status: 'template_required' };
-      if (!reserve(draftTag, payload, recipient, text)) return prior(draftTag, payload);
+      const after = conversationFailure(recipient, anchor);
+      if (after) return { status: after };
+      if (!reserve(draftTag, payload, recipient, text, intent)) {
+        return prior(draftTag, payload) ?? { status: 'draft_conflict' };
+      }
       try {
         const result = await request('https://graph.facebook.com/' + version + '/' + numberId + '/messages', {
           method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },

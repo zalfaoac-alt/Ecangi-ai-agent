@@ -64,10 +64,11 @@ internal object WhatsAppActions {
     }
 
     fun draft(recipient: String, anchor: String, text: String, origin: String = ""): JSONObject {
-        require(recipient.matches(Regex("[0-9]{5,20}")) && anchor.isNotBlank() &&
+        require(recipient.matches(Regex("[0-9]{5,20}")) && anchor.isNotBlank() && anchor.length <= 512 &&
             text.isNotBlank() && text.length <= 4096)
         val identity = JSONArray(listOf(recipient, anchor, text)).toString().toByteArray(Charsets.UTF_8)
-        return JSONObject().put("id", FileWriteProof.digest(identity)).put("recipient", recipient).put("text", text)
+        return JSONObject().put("id", FileWriteProof.digest(identity)).put("recipient", recipient)
+            .put("text", text).put("anchor", anchor)
             .apply { if (origin.isNotBlank()) put("origin", origin) }
     }
 

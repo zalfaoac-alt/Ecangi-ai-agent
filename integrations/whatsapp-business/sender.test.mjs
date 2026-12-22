@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSender } from './sender.mjs';
 
-const draft = { id: 'test-draft-fixed-01', recipient: '96170000123', text: 'الموعد الخميس.' };
+const draft = { id: 'test-draft-fixed-01', recipient: '96170000123', text: 'الموعد الخميس.', anchor: 'wamid.inbound-fixture' };
 const time = 1_730_000_000_000;
 function options(extra) {
   return { file: ':memory:', key: randomBytes(32), token: 'fixture', numberId: '1234567890',
-    version: 'v99.0', now: () => time, inbox: { search: () => [{ timestamp: time / 1000 }] },
+    version: 'v99.0', now: () => time, inbox: { search: () => [{ id: draft.anchor, timestamp: time / 1000 }] },
     confirm: async () => true, request: async () => Response.json({ messages: [{ id: 'wamid.fixture' }] }), ...extra };
 }
 
@@ -111,10 +111,7 @@ test('read-only conversation contains encrypted outbound attempts and their trut
     assert.equal(result.messages[0].delivery, 'delivered');
     assert.equal(reopened.history({ from: '96170000124', query: '', limit: 10 }).messages.length, 0);
     assert.equal(reopened.history({ from: draft.recipient, query: 'غير موجود', limit: 10 }).messages.length, 0);
-    const differentNumber = createSender({ ...settings, numberId: '9876543210' });
-    try {
-      assert.equal(differentNumber.history({ from: draft.recipient, query: '', limit: 10 }).messages.length, 0);
-    } finally { differentNumber.close(); }
+    assert.throws(() => createSender({ ...settings, numberId: '9876543210' }), /binding/i);
     const { readFileSync } = await import('node:fs');
     const raw = readFileSync(file);
     assert.equal(raw.includes(Buffer.from(draft.text)), false);
@@ -132,4 +129,61 @@ test('lost outcome remains a labelled attempt, never confirmation or repeated se
   assert.equal(item.direction, 'outbound');
   assert.equal((await sender.send(draft)).status, 'outcome_unknown');
   assert.equal(calls, 1);
+});
+
+test('wrong storage key cannot reopen an accepted outbox and dispatch the same draft again', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'eagle-wa-key-scope-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let calls = 0;
+  const settings = options({ file: join(dir, 'outbox.sqlite'), request: async () => {
+    calls++;
+    return Response.json({ messages: [{ id: 'wamid.key-scope' }] });
+  } });
+  const first = createSender(settings);
+  assert.equal((await first.send(draft)).status, 'accepted');
+  first.close();
+  let unexpected;
+  try {
+    assert.throws(() => { unexpected = createSender({ ...settings, key: randomBytes(32) }); }, /binding/i);
+  } finally { unexpected?.close(); }
+  const reopened = createSender(settings);
+  try {
+    assert.equal((await reopened.send(draft)).status, 'already_accepted');
+    assert.equal(calls, 1);
+  } finally { reopened.close(); }
+});
+
+test('new inbound context while awaiting approval refuses the stale draft without claiming it', async t => {
+  let latest = 'new-inbound';
+  let calls = 0;
+  const sender = createSender(options({ inbox: { search: () => [{ id: latest, timestamp: time / 1000 }] },
+    confirm: async () => { latest = 'changed-inbound'; return true; },
+    request: async () => { calls++; return Response.json({ messages: [{ id: 'wamid.stale' }] }); } }));
+  t.after(() => sender.close());
+  const result = await sender.send({ ...draft, anchor: 'new-inbound' });
+  assert.equal(result.status, 'stale_conversation');
+  assert.equal(sender.status(draft.id).status, 'not_found');
+  assert.equal(calls, 0);
+});
+
+test('a new draft ID cannot bypass recipient, anchor and text deduplication', async t => {
+  let calls = 0;
+  const sender = createSender(options({ request: async () => {
+    calls++;
+    return Response.json({ messages: [{ id: 'wamid.dedup' }] });
+  } }));
+  t.after(() => sender.close());
+  assert.equal((await sender.send(draft)).status, 'accepted');
+  assert.equal((await sender.send({ ...draft, id: 'different-draft-1234' })).status, 'draft_conflict');
+  assert.equal(calls, 1);
+});
+
+test('missing or stale inbound anchors never dispatch a new request', async t => {
+  let calls = 0;
+  const sender = createSender(options({ request: async () => { calls++; } }));
+  t.after(() => sender.close());
+  const { anchor: omitted, ...withoutAnchor } = draft;
+  assert.equal((await sender.send(withoutAnchor)).status, 'invalid_draft');
+  assert.equal((await sender.send({ ...draft, anchor: 'previous-message' })).status, 'stale_conversation');
+  assert.equal(calls, 0);
 });

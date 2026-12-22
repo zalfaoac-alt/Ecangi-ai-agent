@@ -250,6 +250,7 @@ internal fun whatsAppSendStatus(code: String): String = when (code) {
     "accepted" -> "قبل واتساب الرسالة. لم يُتحقّق بعد من التسليم."
     "already_accepted" -> "سبق أن قبل واتساب هذه الرسالة."
     "template_required" -> "انتهت نافذة الرد النصي. يلزم قالب معتمد."
+    "stale_conversation" -> "وصلت رسالة جديدة. أعد قراءة المحادثة وراجع الرد؛ لم يُرسل."
     "denied", "invalid_draft", "draft_conflict", "stopped" -> "لم يُرسل هذا الطلب."
     else -> "حالة الإرسال غير مؤكدة. تحقّق من واتساب؛ لن تُعاد تلقائياً."
 }

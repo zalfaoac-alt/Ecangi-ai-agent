@@ -99,7 +99,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     WHATSAPP_VERIFY_TOKEN: verifyToken, WHATSAPP_PHONE_NUMBER_ID: numberId, PORT = '8400' } = process.env;
   if (!path || !/^[a-fA-F0-9]{64}$/.test(encoded ?? '')) throw new Error('Set the inbox file and 32-byte hex key');
   process.umask(0o077);
-  const inbox = openInbox(path, Buffer.from(encoded, 'hex'));
+  const inbox = openInbox(path, Buffer.from(encoded, 'hex'), numberId);
   const { WHATSAPP_EAGLE_READ_TOKEN: readToken, WHATSAPP_EAGLE_SEND_TOKEN: sendToken,
     WHATSAPP_GRAPH_TOKEN: token, WHATSAPP_GRAPH_VERSION: version, WHATSAPP_OUTBOX_FILE: outbox } = process.env;
   if (sendToken && !outbox) throw new Error('Send requires a durable outbox path');
