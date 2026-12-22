@@ -33,4 +33,7 @@
   <string name="predictive_dismiss">Dismiss</string>
   <string name="predictive_close">Close</string>
   <string name="predictive_open">Open predictive review</string>
+  <string name="predictive_more_overdue">Additional overdue items not shown individually: %1$d</string>
+  <string name="predictive_more_upcoming">Additional upcoming items not shown individually: %1$d</string>
+  <string name="predictive_evidence_changed">Local evidence changed again during review. Old results were cleared; review again when ready.</string>
 </resources>

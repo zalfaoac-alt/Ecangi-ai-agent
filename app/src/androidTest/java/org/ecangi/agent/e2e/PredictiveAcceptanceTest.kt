@@ -3,6 +3,8 @@ package org.ecangi.agent.e2e
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -69,6 +71,9 @@ class PredictiveAcceptanceTest : InstrumentationBase() {
                 compose.onAllNodes(hasTestTag("predictive-card-$id")).fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithTag("predictive-card-$id").performScrollTo().assertIsDisplayed()
+            val observed = org.ecangi.agent.iaaa.diag.Stamp.full(row.createdAt, ZoneId.of("Asia/Beirut"))
+            compose.onNode(hasText(observed) and hasAnyAncestor(hasTestTag("predictive-card-$id")))
+                .performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("predictive-dismiss-$id").performScrollTo().performClick()
             compose.waitUntil(20_000L) {
                 compose.onAllNodes(hasTestTag("predictive-card-$id")).fetchSemanticsNodes().isEmpty()

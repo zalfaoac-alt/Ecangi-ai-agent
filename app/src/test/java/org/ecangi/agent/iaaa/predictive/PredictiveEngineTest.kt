@@ -81,4 +81,39 @@ class PredictiveEngineTest {
         val result = runCatching { engine.recommend(listOf(signal("a"), signal("b")),today,now) { ++checks < 3 } }
         assertTrue(result.exceptionOrNull() is kotlinx.coroutines.CancellationException)
     }
+
+    private suspend fun urgentSurvivesOverdue(count: Int) {
+        val engine = PredictiveEngine(InMemoryFeedbackStore())
+        val overdue = List(count) { index -> signal("old-$index", day = -(index + 1).toLong()) }
+        val duty = signal("today", day = 0)
+        val opportunity = signal("tomorrow", SignalKind.OPPORTUNITY, 1)
+        val batch = engine.review(overdue + listOf(duty, opportunity), today, now)
+        val visible = batch.cards
+        assertTrue("today hidden with $count overdue", visible.any { it.kind == PredictionKind.UPCOMING_REVIEW && it.titles == listOf(duty.title) })
+        assertTrue("tomorrow hidden with $count overdue", visible.any { it.kind == PredictionKind.OPPORTUNITY_REVIEW && it.titles == listOf(opportunity.title) })
+        assertTrue("overlap hidden with $count overdue", visible.any { it.kind == PredictionKind.DEADLINE_OVERLAP })
+        assertEquals((1..5).map { today.minusDays(it.toLong()) }, visible.filter { it.urgency == Urgency.OVERDUE }.map { it.due })
+        assertEquals(count - 5, batch.hiddenOverdue)
+        assertEquals(0, batch.hiddenUpcoming)
+        val alerts = PredictiveScanPolicy.newAlerts(batch.alertIds, emptySet())
+        assertEquals(count + 3, alerts.size) // includes the individually hidden overdue items and overlap
+        assertTrue(visible.filter { it.urgency != Urgency.OVERDUE }.all { it.id in alerts })
+    }
+
+    @Test fun nineteenOverdueNeverHideTodayOrTomorrow() = runBlocking { urgentSurvivesOverdue(19) }
+    @Test fun twentyOverdueNeverHideTodayOrTomorrow() = runBlocking { urgentSurvivesOverdue(20) }
+    @Test fun fortyOverdueNeverHideTodayOrTomorrow() = runBlocking { urgentSurvivesOverdue(40) }
+    @Test fun oneHundredOverdueNeverHideTodayOrTomorrow() = runBlocking { urgentSurvivesOverdue(100) }
+
+    @Test fun displayOverflowNeverSilentlyDropsUpcomingOrCapsAlertEligibility() = runBlocking {
+        val engine = PredictiveEngine(InMemoryFeedbackStore())
+        val upcoming = List(45) { signal("up-$it", day = 0) }
+        val overdue = List(100) { signal("old-$it", day = -1) }
+        val batch = engine.review(upcoming + overdue, today, now)
+        assertEquals(20, batch.cards.size)
+        assertTrue(batch.cards.all { it.urgency == Urgency.IMMINENT })
+        assertEquals(25, batch.hiddenUpcoming)
+        assertEquals(100, batch.hiddenOverdue)
+        assertEquals(145, batch.alertIds.size)
+    }
 }

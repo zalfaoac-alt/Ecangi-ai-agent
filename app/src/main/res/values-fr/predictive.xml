@@ -33,4 +33,7 @@
   <string name="predictive_dismiss">Ignorer</string>
   <string name="predictive_close">Fermer</string>
   <string name="predictive_open">Ouvrir l’examen prédictif</string>
+  <string name="predictive_more_overdue">Autres éléments en retard non affichés individuellement : %1$d</string>
+  <string name="predictive_more_upcoming">Autres éléments à venir non affichés individuellement : %1$d</string>
+  <string name="predictive_evidence_changed">Les données locales ont de nouveau changé pendant la revue. Les anciens résultats sont effacés ; relancez la revue.</string>
 </resources>

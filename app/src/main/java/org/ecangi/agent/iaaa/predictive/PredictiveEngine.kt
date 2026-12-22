@@ -21,16 +21,24 @@ internal data class Prediction(val id: String, val kind: PredictionKind, val tit
                                val relevance: Int, val confidence: Confidence, val urgency: Urgency,
                                val evidence: List<SignalEvidence>, val feedbackAdjustment: Double = 0.0)
 
+internal data class PredictionBatch(
+    val cards: List<Prediction> = emptyList(), val alertIds: Set<String> = emptySet(),
+    val hiddenOverdue: Int = 0, val hiddenUpcoming: Int = 0
+)
+
 /** Deterministic local synthesis. No provider or actions are available at this boundary. */
 internal class PredictiveEngine(private val feedback: FeedbackStore) {
     suspend fun recommend(signals: List<Signal>, today: LocalDate, now: Instant,
-                          active: () -> Boolean = { true }): List<Prediction> {
+                          active: () -> Boolean = { true }): List<Prediction> = review(signals, today, now, active).cards
+
+    suspend fun review(signals: List<Signal>, today: LocalDate, now: Instant,
+                       active: () -> Boolean = { true }): PredictionBatch {
         checkActive(active)
         val eligible = signals.groupBy { it.id }.values.mapNotNull { duplicates ->
             duplicates.distinct().singleOrNull()?.takeIf { valid(it, today, now) }
         }.sortedWith(compareBy<Signal> { it.due }.thenByDescending { it.relevance }.thenBy { it.id })
-        val bounded = eligible.groupBy { it.kind }.values.flatMap { it.take(MAX_SIGNALS_PER_KIND) }
-        val proposals = bounded.map { from(it, today) } + overlaps(bounded, today, active)
+        // Eligibility and alert calculation are not limited by the display budget.
+        val proposals = eligible.map { checkActive(active); from(it, today) } + overlaps(eligible, today, active)
         val ranked = ArrayList<Prediction>()
         for (item in proposals) {
             checkActive(active)
@@ -41,9 +49,18 @@ internal class PredictiveEngine(private val feedback: FeedbackStore) {
             ranked += item.copy(feedbackAdjustment = weight.coerceIn(-1.0, 1.0) * MAX_ADJUSTMENT)
         }
         checkActive(active)
-        return ranked.sortedWith(compareBy<Prediction> { it.urgency }
+        val priority = compareBy<Prediction> { it.urgency }
             .thenByDescending { it.relevance + it.feedbackAdjustment }
-            .thenByDescending { it.confidence }.thenBy { it.due }.thenBy { it.id }).take(MAX_VISIBLE)
+            .thenByDescending { it.confidence }.thenBy { it.due }.thenBy { it.id }
+        val upcoming = ranked.filter { it.urgency != Urgency.OVERDUE }.sortedWith(priority)
+        // A backlog can use spare presentation space only, never displace upcoming evidence.
+        val overdue = ranked.filter { it.urgency == Urgency.OVERDUE }
+            .sortedWith(compareByDescending<Prediction> { it.due }.then(priority))
+        val shownUpcoming = upcoming.take(MAX_VISIBLE)
+        val shownOverdue = overdue.take(minOf(MAX_OVERDUE, MAX_VISIBLE - shownUpcoming.size))
+        val eligibleAlerts = PredictiveScanPolicy.newAlerts(upcoming + overdue, emptySet())
+        return PredictionBatch(shownUpcoming + shownOverdue, eligibleAlerts,
+            overdue.size - shownOverdue.size, upcoming.size - shownUpcoming.size)
     }
 
     /** Called by an owner-operated surface; no tool or model can record feedback. */
@@ -78,10 +95,14 @@ internal class PredictiveEngine(private val feedback: FeedbackStore) {
     /** Close dates establish a potential planning conflict, not actual causal dependence or failure. */
     private fun overlaps(signals: List<Signal>, today: LocalDate, active: () -> Boolean): List<Prediction> {
         val obligations = signals.filter { it.kind == SignalKind.OWNER_COMMITMENT && !it.due.isBefore(today) }
-        val opportunities = signals.filter { it.kind == SignalKind.OPPORTUNITY }
+        val bestByDate = signals.filter { it.kind == SignalKind.OPPORTUNITY }.groupBy { it.due }
+            .mapValues { (_, sameDate) ->
+                sameDate.minWithOrNull(compareByDescending<Signal> { it.relevance }.thenBy { it.id })
+            }
         return obligations.mapNotNull { duty ->
             checkActive(active)
-            opportunities.filter { kotlin.math.abs(ChronoUnit.DAYS.between(duty.due, it.due)) <= OVERLAP_DAYS }
+            // A bounded date lookup preserves the same closest-day/relevance/id tie-break without a cross-product.
+            (-OVERLAP_DAYS..OVERLAP_DAYS).mapNotNull { bestByDate[duty.due.plusDays(it)] }
                 .minWithOrNull(compareBy<Signal> { kotlin.math.abs(ChronoUnit.DAYS.between(duty.due, it.due)) }
                     .thenByDescending { it.relevance }.thenBy { it.id })?.let { opportunity ->
                     make(PredictionKind.DEADLINE_OVERLAP, listOf(duty, opportunity), minOf(duty.due, opportunity.due),
@@ -124,8 +145,8 @@ internal class PredictiveEngine(private val feedback: FeedbackStore) {
 
     companion object {
         private const val HORIZON = 30L
-        private const val MAX_SIGNALS_PER_KIND = 40
         private const val MAX_VISIBLE = 20
+        private const val MAX_OVERDUE = 5
         private const val MAX_ADJUSTMENT = 10.0
         private const val EXACT_WEIGHT = 0.7
         private const val OVERLAP_DAYS = 1L

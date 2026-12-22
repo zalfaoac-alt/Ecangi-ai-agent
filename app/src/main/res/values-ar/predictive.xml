@@ -33,4 +33,7 @@
   <string name="predictive_dismiss">تجاهل</string>
   <string name="predictive_close">إغلاق</string>
   <string name="predictive_open">فتح المراجعة الاستباقية</string>
+  <string name="predictive_more_overdue">عدد البنود المتأخرة الإضافية غير المعروضة منفردة: %1$d</string>
+  <string name="predictive_more_upcoming">عدد البنود المقبلة الإضافية غير المعروضة منفردة: %1$d</string>
+  <string name="predictive_evidence_changed">تغيّرت الأدلة المحلية مجدداً أثناء المراجعة. مُسحت النتائج القديمة؛ أعد المراجعة عندما تكون جاهزاً.</string>
 </resources>

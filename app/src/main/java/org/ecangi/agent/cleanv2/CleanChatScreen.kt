@@ -20,34 +20,53 @@ import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.ecangi.agent.cleanv2.components.*
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.tools.*
+import org.ecangi.agent.iaaa.predictive.PredictiveNotification
+import org.ecangi.agent.iaaa.predictive.predictiveNotificationDestination
 import java.io.File
 import java.util.UUID
 class CleanChatActivity : ComponentActivity() {
+    private var predictiveRequested by mutableStateOf(false)
+    private var predictiveUnlocked by mutableStateOf(false)
+    private val predictiveStateKey = "predictive_review_requested"
     private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == RESULT_OK) { AppLock.awaySince = System.currentTimeMillis() + AppLock.GRACE_MS; window.decorView.alpha = 1f } else { AppLock.awaySince = null; finish() }
+        if (r.resultCode == RESULT_OK) { AppLock.awaySince = System.currentTimeMillis() + AppLock.GRACE_MS; window.decorView.alpha = 1f; predictiveUnlocked = true } else { AppLock.awaySince = null; finish() }
     }
     override fun onStart() {  // Optional lock (Settings): the phone's fingerprint / PIN on opening or after a minute away.
         super.onStart()
         val on = AppLock.enabled(this)
         if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        if (AppLock.awaySince != AppLock.PROMPTING && AppLock.shouldLock(on, AppLock.phoneSecure(this), AppLock.awaySince, System.currentTimeMillis()))
+        val lockRequired = AppLock.shouldLock(on, AppLock.phoneSecure(this), AppLock.awaySince, System.currentTimeMillis())
+        predictiveUnlocked = !lockRequired
+        if (AppLock.awaySince != AppLock.PROMPTING && lockRequired)
             AppLock.intent(this)?.let { AppLock.awaySince = AppLock.PROMPTING; window.decorView.alpha = 0f; unlock.launch(it) }
     }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations && AppLock.awaySince != AppLock.PROMPTING) AppLock.awaySince = System.currentTimeMillis() }
+    override fun onStop() { predictiveUnlocked = false; super.onStop(); if (!isChangingConfigurations && AppLock.awaySince != AppLock.PROMPTING) AppLock.awaySince = System.currentTimeMillis() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this)  // storage fails closed from here on
         org.ecangi.agent.iaaa.diag.Diagnostics.install(this); org.ecangi.agent.iaaa.diag.DiagnosticsWorker.schedule(this); org.ecangi.agent.iaaa.cognitive.Proactive.schedule(this)   // Phase 5A; morning note
         Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
         if (savedInstanceState == null) IncomingShare.accept(intent)
+        predictiveRequested = savedInstanceState?.getBoolean(predictiveStateKey)
+            ?: (intent.action == PredictiveNotification.REVIEW_ACTION)
         window.statusBarColor = android.graphics.Color.rgb(230, 244, 254)   // owner's sky-blue light theme
         window.navigationBarColor = android.graphics.Color.WHITE
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true
         }
-        setContent { EagleVisualTheme { CleanChatScreen() } }
+        setContent { EagleVisualTheme {
+            CleanChatScreen()
+            // Keep the notification review in the existing locked host; no separate unlocked activity.
+            if (predictiveRequested && predictiveUnlocked) predictiveNotificationDestination { predictiveRequested = false }
+        } }
     }
-    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); IncomingShare.accept(intent) }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent); IncomingShare.accept(intent)
+        if (intent.action == PredictiveNotification.REVIEW_ACTION) { setIntent(intent); predictiveRequested = true }
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState); outState.putBoolean(predictiveStateKey, predictiveRequested)
+    }
 }
 @Composable
 fun CleanChatScreen() {

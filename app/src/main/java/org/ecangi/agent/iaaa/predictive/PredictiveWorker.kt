@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import java.util.concurrent.TimeUnit
 
@@ -33,7 +35,10 @@ class PredictiveWorker(context: Context, params: WorkerParameters) : CoroutineWo
             currentCoroutineContext().ensureActive()
             if (result != null) runtime.notify(registry, result)
             Result.success()
-        } catch (cancel: CancellationException) { throw cancel } catch (_: Exception) { Result.failure() }
+        } catch (cancel: CancellationException) { throw cancel }
+        catch (_: PredictiveEvidenceChanged) {
+            if (PredictiveScanPolicy.retryWorkerAfterChange(runAttemptCount)) Result.retry() else Result.failure()
+        } catch (_: Exception) { Result.failure() }
     }
 
     companion object {
@@ -75,14 +80,16 @@ internal object PredictiveNotification {
             manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     } catch (_: Exception) { false }
 
+    const val REVIEW_ACTION = "org.ecangi.agent.action.PREDICTIVE_REVIEW"
+    internal fun reviewIntent(context: Context): Intent = Intent(context, CleanChatActivity::class.java)
+        .setAction(REVIEW_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
     fun post(context: Context) {
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
         val (title, text) = copy(context.resources.configuration.locales[0].language)
         val builder = Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(title).setContentText(text).setAutoCancel(true).setVisibility(Notification.VISIBILITY_SECRET)
-        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            builder.setContentIntent(PendingIntent.getActivity(context, ID, it, PendingIntent.FLAG_IMMUTABLE))
-        }
+        builder.setContentIntent(PendingIntent.getActivity(context, ID, reviewIntent(context), PendingIntent.FLAG_IMMUTABLE))
         manager.notify(ID, builder.build())
     }
 

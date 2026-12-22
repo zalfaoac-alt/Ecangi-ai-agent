@@ -53,8 +53,10 @@ internal data class PredictiveLease(val consent: PredictiveConsent,
     fun matches(current: PredictiveConsent, generation: (String) -> ModuleRegistry.OperationGeneration?): Boolean =
         consent == current && generations.all { (id, expected) -> generation(id) == expected }
 }
-internal data class PredictiveResult(val lease: PredictiveLease, val asOf: Instant, val cards: List<Prediction>,
-                                     val limits: Set<PredictiveLimit>)
+internal data class PredictiveResult(val lease: PredictiveLease, val asOf: Instant, val batch: PredictionBatch,
+                                     val limits: Set<PredictiveLimit>) {
+    val cards: List<Prediction> get() = batch.cards
+}
 
 /** Local-only runtime. Reads existing stores; only owner taps can change consent/feedback. */
 internal class PredictiveRuntime private constructor(private val context: Context) {
@@ -120,9 +122,10 @@ internal class PredictiveRuntime private constructor(private val context: Contex
             val lease = capture(registry, token, background) ?: return@withContext null
             ScreenPolicy.stoppable {
                 val active = { current(registry, lease, background) }
-                val result = collect(lease, active)
+                val result = PredictiveScanPolicy.retryEvidenceOnce { collect(lease, active) }
                 currentCoroutineContext().ensureActive()
-                if (active()) result else null
+                if (!active()) throw CancellationException("Predictive consent revoked")
+                result
             }
         }
 
@@ -132,25 +135,23 @@ internal class PredictiveRuntime private constructor(private val context: Contex
         val now = Instant.now()
         val zone = ZoneId.of("Asia/Beirut")
         if (lease.generations[InsightModule.ID] == null) {
-            return PredictiveResult(lease, now, emptyList(), setOf(PredictiveLimit.INSIGHT_UNAVAILABLE))
+            return PredictiveResult(lease, now, PredictionBatch(), setOf(PredictiveLimit.INSIGHT_UNAVAILABLE))
         }
         val snapshot = sourceSnapshot(lease, now, zone, active)
         val limits = snapshot.limits.toMutableSet()
-        val cards = try {
+        val batch = try {
             check(VaultInstaller.health !in setOf(VaultInstaller.Health.DAMAGED, VaultInstaller.Health.UNAVAILABLE) &&
                 !SecureJson.vaultDamaged)
-            val projected = MemoryBackup.stableLocalMemory(context, null as List<Prediction>?) {
-                PredictiveEngine(feedbackStore().snapshot()).recommend(snapshot.signals, now.atZone(zone).toLocalDate(), now, active)
+            val projected = MemoryBackup.stableLocalMemory(context, null as PredictionBatch?) {
+                PredictiveEngine(feedbackStore().snapshot()).review(snapshot.signals, now.atZone(zone).toLocalDate(), now, active)
             }
-            if (projected == null) { limits += PredictiveLimit.MEMORY_UNAVAILABLE; emptyList() } else projected
+            if (projected == null) { limits += PredictiveLimit.MEMORY_UNAVAILABLE; PredictionBatch() } else projected
         } catch (cancel: CancellationException) { throw cancel }
-        catch (_: Exception) { limits += PredictiveLimit.MEMORY_UNAVAILABLE; emptyList() }
+        catch (_: Exception) { limits += PredictiveLimit.MEMORY_UNAVAILABLE; PredictionBatch() }
         // Re-read the selected saved evidence after ranking. A changed source, completion or profile
         // is not published as if it were the earlier snapshot. This does not query providers.
-        if (!active() || sourceSnapshot(lease, now, zone, active) != snapshot) {
-            throw CancellationException("Predictive evidence changed during the review")
-        }
-        return PredictiveResult(lease, now, cards, limits)
+        PredictiveScanPolicy.verifyEvidence(active) { sourceSnapshot(lease, now, zone, active) == snapshot }
+        return PredictiveResult(lease, now, batch, limits)
     }
 
     private fun sourceSnapshot(lease: PredictiveLease, now: Instant, zone: ZoneId, active: () -> Boolean): SourceSnapshot {
@@ -246,7 +247,7 @@ internal class PredictiveRuntime private constructor(private val context: Contex
                 synchronized(lock) {
                     if (currentLocked(registry, result.lease, true) && PredictiveNotification.allowed(context)) {
                         val notified = prefs.getStringSet(NOTIFIED, emptySet()).orEmpty()
-                        val next = PredictiveScanPolicy.newAlerts(result.cards, notified)
+                        val next = PredictiveScanPolicy.newAlerts(result.batch.alertIds, notified)
                         if (next.isNotEmpty()) {
                             // Reserve before dispatch: a crash cannot repeat a possibly delivered alert. No content persisted.
                             val reservation = (next + notified).take(MAX_LEDGER).toSet()
