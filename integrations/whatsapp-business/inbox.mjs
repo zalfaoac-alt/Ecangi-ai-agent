@@ -9,7 +9,7 @@ export function openInbox(path, key) {
   ) STRICT;
   CREATE INDEX IF NOT EXISTS inbox_sender_order ON inbox(sender_tag, received DESC)`);
   const put = db.prepare('INSERT OR IGNORE INTO inbox VALUES (?, ?, ?, ?)');
-  const latest = db.prepare('SELECT fingerprint, sealed FROM inbox WHERE sender_tag = ? ORDER BY received DESC, rowid DESC LIMIT 1000');
+  const latest = db.prepare('SELECT fingerprint, sealed FROM inbox WHERE sender_tag = ? ORDER BY received DESC, rowid DESC LIMIT 1001');
   const transaction = db.prepare('BEGIN IMMEDIATE');
 
   function fingerprint(messageId) {
@@ -50,18 +50,21 @@ export function openInbox(path, key) {
         throw error;
       }
     },
-    search({ from, query = '', limit = 30 }) {
+    searchPage({ from, query = '', limit = 30 }) {
       if (!/^\d{5,20}$/.test(from ?? '') || !Number.isInteger(limit) || limit < 1 || limit > 100 ||
           typeof query !== 'string' || query.length > 200) throw new Error('Invalid conversation search');
       const normalizedQuery = query.normalize('NFKC').toLowerCase();
       const found = [];
+      let scanned = 0;
       for (const row of latest.iterate(senderTag(from))) {
+        if (++scanned > 1000) return { messages: found, more: true };
         const item = unseal(row);
         if (item.from === from && item.body.normalize('NFKC').toLowerCase().includes(normalizedQuery)) found.push(item);
-        if (found.length === limit) break;
+        if (found.length > limit) return { messages: found.slice(0, limit), more: true };
       }
-      return found;
+      return { messages: found, more: false };
     },
+    search(args) { return this.searchPage(args).messages; },
     close() { db.close(); },
   };
 }

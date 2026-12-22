@@ -12,10 +12,8 @@ import org.json.JSONObject
 internal class WhatsAppGateway(private val client: OkHttpClient = McpTransport.defaultClient()) {
     suspend fun post(origin: String, operation: String, token: String, data: JSONObject): JSONObject {
         require(operation in setOf("search", "send", "status"))
-        val uri = McpTransport.checkedUri(origin.trim())
-        require(uri.rawPath.isNullOrEmpty() || uri.rawPath == "/")
         require(token.length in 32..200 && token.all { it in '!'..'~' })
-        val url = "https://${uri.host}/eagle/whatsapp/$operation"
+        val url = WhatsAppGateway.origin(origin) + "/eagle/whatsapp/$operation"
         val request = Request.Builder().url(url).header("Authorization", "Bearer $token")
             .post(data.toString().toRequestBody("application/json".toMediaType())).build()
         return client.awaitCancellable(request) {
@@ -26,7 +24,13 @@ internal class WhatsAppGateway(private val client: OkHttpClient = McpTransport.d
         }
     }
 
-    private companion object {
-        const val MAX_BYTES = 256L * 1024L
+    companion object {
+        fun origin(value: String): String {
+            val uri = McpTransport.checkedUri(value.trim())
+            require(uri.rawPath.isNullOrEmpty() || uri.rawPath == "/")
+            return "https://" + uri.host.lowercase(java.util.Locale.ROOT).trimEnd('.')
+        }
+
+        private const val MAX_BYTES = 256L * 1024L
     }
 }

@@ -59,6 +59,9 @@ internal fun WhatsAppBusinessDialog(
     var recipientLoaded by remember { mutableStateOf("") }
     var sourceOrigin by remember { mutableStateOf("") }
     var anchor by remember { mutableStateOf("") }
+    var partial by remember { mutableStateOf(false) }
+    var outgoingAvailable by remember { mutableStateOf(false) }
+    var evidenceRef by remember { mutableStateOf("") }
     var history by remember { mutableStateOf(JSONArray()) }
     var analysis by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
@@ -68,6 +71,21 @@ internal fun WhatsAppBusinessDialog(
     var lastAttempt by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val idle = job == null
     val hasConversation = history.length() > 0 && recipientLoaded == recipient && sourceOrigin == url
+
+    fun clearConversation() {
+        history = JSONArray()
+        anchor = ""
+        recipientLoaded = ""
+        sourceOrigin = ""
+        draft = ""
+        analysis = ""
+        note = ""
+        evidenceRef = ""
+        partial = false
+        outgoingAvailable = false
+        status = ""
+        lastAttempt = null
+    }
 
     fun run(action: suspend (() -> Unit) -> Unit) {
         if (job != null) return
@@ -101,38 +119,63 @@ internal fun WhatsAppBusinessDialog(
         dismissButton = { if (!idle) TextButton(onClick = { job?.cancel() }) { Text("إيقاف") } },
         text = {
             Column(Modifier.heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
-                Text("يعرض البحث الرسائل النصية الواردة منذ الربط. تظهر أحدث عشر مطابقات.")
-                OutlinedTextField(url, { url = it.take(300) }, enabled = idle, label = { Text("عنوان خادم HTTPS") })
-                OutlinedTextField(readToken, { readToken = it.take(200) }, enabled = idle,
+                Text("يعرض البحث أحدث عشر مطابقات من الوارد ومحاولات الإرسال المسجلة منذ تحديث السجل.")
+                OutlinedTextField(url, { clearConversation(); url = it.take(300) }, enabled = idle,
+                    label = { Text("عنوان خادم HTTPS") })
+                OutlinedTextField(readToken, { clearConversation(); readToken = it.take(200) }, enabled = idle,
                     label = { Text("رمز القراءة") }, visualTransformation = PasswordVisualTransformation())
-                OutlinedTextField(sendToken, { sendToken = it.take(200) }, enabled = idle,
+                OutlinedTextField(sendToken, { clearConversation(); sendToken = it.take(200) }, enabled = idle,
                     label = { Text("رمز الإرسال") }, visualTransformation = PasswordVisualTransformation())
-                OutlinedTextField(recipient, { recipient = it.filter { c -> c in '0'..'9' }.take(20) }, enabled = idle,
-                    label = { Text("رقم المستلم مع رمز البلد") })
-                OutlinedTextField(query, { query = it.take(200) }, enabled = idle, label = { Text("كلمة البحث") })
+                OutlinedTextField(recipient, {
+                    clearConversation(); recipient = it.filter { c -> c in '0'..'9' }.take(20)
+                }, enabled = idle, label = { Text("رقم المستلم مع رمز البلد") })
+                OutlinedTextField(query, { clearConversation(); query = it.take(200) }, enabled = idle,
+                    label = { Text("كلمة البحث") })
                 TextButton(enabled = idle && recipient.length >= 5 && readToken.isNotBlank(), onClick = {
                     run {
-                        history = JSONArray()
-                        anchor = ""
-                        draft = ""
-                        analysis = ""
-                        note = ""
+                        clearConversation()
                         val result = gateway.post(url, "search", readToken,
-                            JSONObject().put("from", recipient).put("query", query))
-                        history = WhatsAppActions.messages(result, recipient)
+                            JSONObject().put("from", recipient).put("query", query).put("conversation", true))
+                        val loaded = WhatsAppActions.messages(result, recipient)
+                        val nextAnchor = result.getString("anchor")
+                        check(nextAnchor.length <= 512 && result.opt("partial") is Boolean &&
+                            result.opt("outgoingAvailable") is Boolean)
+                        partial = result.getBoolean("partial")
+                        outgoingAvailable = result.getBoolean("outgoingAvailable")
+                        anchor = nextAnchor
+                        history = loaded
                         recipientLoaded = recipient
                         sourceOrigin = url
-                        anchor = result.optString("anchor")
-                        status = if (history.length() == 0) "لا رسائل نصية مطابقة." else "نتائج البحث جاهزة."
+                        status = when {
+                            partial && history.length() == 0 -> "لا مطابقات ضمن الجزء المفحوص؛ البحث غير شامل."
+                            history.length() == 0 -> "لا رسائل نصية مطابقة ضمن السجل المتاح."
+                            else -> "نتائج البحث جاهزة."
+                        }
                     }
                 }) { Text("بحث") }
+                if (recipientLoaded.isNotBlank()) {
+                    if (partial) Text("نتائج جزئية؛ لم تُفحص أو تُعرض جميع الرسائل.")
+                    if (!outgoingAvailable) Text("سجل محاولات الإرسال غير متاح لهذا الخادم.")
+                }
                 if (hasConversation) {
-                    repeat(history.length()) { index -> Text(history.getJSONObject(index).getString("body")) }
+                    repeat(history.length()) { index ->
+                        val item = history.getJSONObject(index)
+                        val outbound = item.getString("direction") == "outbound"
+                        val delivery = item.optString("delivery")
+                        val reference = item.getString("id") + " / " + item.getString("direction") +
+                            if (outbound) " / $delivery" else ""
+                        Text(if (outbound) "محاولة صادرة: " + whatsAppSendStatus(delivery) else "رسالة واردة")
+                        Text(item.getString("body"))
+                        TextButton(enabled = idle, onClick = { evidenceRef = reference }) {
+                            Text(if (evidenceRef == reference) "تم اختيار المصدر" else "اختر كمصدر للمعلومة")
+                        }
+                    }
                     OutlinedTextField(preference, { preference = it.take(300) }, enabled = idle,
                         label = { Text("تفضيلات الرد") })
                     listOf(false, true).forEach { reply ->
                         TextButton(enabled = idle, onClick = { run {
-                            val input = WhatsAppActions.analysisInput(history, preference)
+                            val input = WhatsAppActions.analysisInput(
+                                history, preference, partial || !outgoingAvailable)
                             if (WhatsAppActions.approved(approvals, WhatsAppActions.ANALYZE, input)) {
                                 val output = WhatsAppActions.analyze(ModelProviderFactory.create(context), input, reply)
                                 if (reply) draft = output else analysis = output
@@ -141,14 +184,16 @@ internal fun WhatsAppBusinessDialog(
                         } }) { Text(if (reply) "اقترح مسودة" else "لخّص واستخرج الالتزامات") }
                     }
                     if (analysis.isNotEmpty()) Text(analysis)
-                    OutlinedTextField(draft, { draft = it.take(4096) }, enabled = idle, label = { Text("مسودة قابلة للتعديل") })
+                    OutlinedTextField(draft, { draft = it.take(4096) }, enabled = idle,
+                        label = { Text("مسودة قابلة للتعديل") })
                     TextButton(enabled = idle && anchor.isNotBlank() && sendToken.isNotBlank() && draft.isNotBlank(),
                         onClick = { run { dispatching ->
-                            val payload = WhatsAppActions.draft(recipient, anchor, draft)
+                            val payload = WhatsAppActions.draft(recipient, anchor, draft, WhatsAppGateway.origin(url))
                             if (WhatsAppActions.approved(approvals, WhatsAppActions.SEND, payload)) {
                                 lastAttempt = Triple(url, recipient, payload.getString("id"))
                                 dispatching()
-                                status = whatsAppSendStatus(gateway.post(url, "send", sendToken, payload).getString("status"))
+                                val sent = gateway.post(url, "send", sendToken, payload)
+                                status = whatsAppSendStatus(sent.getString("status"))
                             } else status = "تم رفض الإرسال."
                         } }) { Text("راجع الإرسال") }
                     lastAttempt?.takeIf { it.first == url && it.second == recipient }?.let { attempt ->
@@ -159,20 +204,29 @@ internal fun WhatsAppBusinessDialog(
                     }
                     OutlinedTextField(note, { note = it.take(2400) }, enabled = idle,
                         label = { Text("معلومة أو التزام تختاره للحفظ") })
-                    TextButton(enabled = idle && note.isNotBlank(), onClick = { run {
-                        val args = JSONObject().put("key", "WhatsApp Business").put("value", "من واتساب للأعمال: $note")
+                    val safeNote = WhatsAppActions.safeText(note) == note
+                    if (note.isNotBlank() && !safeNote) Text("أزل البيانات السرية قبل الحفظ.")
+                    if (evidenceRef.isBlank()) Text("اختر رسالة كمصدر قبل حفظ المعلومة.")
+                    val canSave = idle && note.isNotBlank() && evidenceRef.isNotBlank() && safeNote
+                    TextButton(enabled = canSave, onClick = { run {
+                        val value = "من واتساب للأعمال: $note [source: $evidenceRef]"
+                        val args = JSONObject().put("key", "WhatsApp Business").put("value", value)
                         if (WhatsAppActions.approved(approvals, "remember", args)) {
-                            val receipt = withContext(Dispatchers.IO) { JSONObject(RememberNativeTool(memory).execute(args)) }
-                            status = if (receipt.optString("status") == "saved") "حُفظت المعلومة." else "لم تُحفظ المعلومة."
+                            val receipt = withContext(Dispatchers.IO) {
+                                JSONObject(RememberNativeTool(memory).execute(args))
+                            }
+                            status = if (receipt.optString("status") == "saved") "حُفظت المعلومة."
+                                else "لم تُحفظ المعلومة."
                         }
                     } }) { Text("راجع الحفظ في الذاكرة") }
-                    OutlinedTextField(project, { project = it.take(120) }, enabled = idle, label = { Text("اسم مشروع موجود") })
-                    TextButton(enabled = idle && note.isNotBlank() && project.isNotBlank(), onClick = { run {
+                    OutlinedTextField(project, { project = it.take(120) }, enabled = idle,
+                        label = { Text("اسم مشروع موجود") })
+                    TextButton(enabled = canSave && project.isNotBlank(), onClick = { run {
                         val store = ProjectTools.store(context)
                         val target = withContext(Dispatchers.IO) { store.find(project) }
                         if (target == null) status = "لم أجد مشروعاً واحداً مطابقاً."
                         else {
-                            val entry = "من واتساب للأعمال: $note"
+                            val entry = "من واتساب للأعمال: $note [source: $evidenceRef]"
                             val args = JSONObject().put("project", target.name).put("entry", entry)
                             if (WhatsAppActions.approved(approvals, WhatsAppActions.COMMITMENT, args)) {
                                 val saved = withContext(Dispatchers.IO) { store.addEntry(target.id, "action", entry) }

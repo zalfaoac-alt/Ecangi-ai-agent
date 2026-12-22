@@ -47,9 +47,18 @@ export function ownerRoutes({ inbox, sender = null, readToken, sendToken }) {
         if (!/^\d{5,20}$/.test(data.from ?? '') || typeof data.query !== 'string' || data.query.length > 200) {
           finish(400, { status: 'invalid_search' });
         } else {
-          const messages = inbox.search({ from: data.from, query: data.query, limit: 10 });
+          const args = { from: data.from, query: data.query, limit: 10 };
+          const incoming = inbox.searchPage(args);
           const anchor = inbox.search({ from: data.from, limit: 1 })[0]?.id ?? '';
-          finish(200, { status: 'ok', messages, anchor });
+          if (data.conversation !== true) {
+            finish(200, { status: 'ok', messages: incoming.messages, anchor });
+            return true;
+          }
+          const outgoing = sender?.history(args) ?? { messages: [], more: false };
+          const combined = [...incoming.messages.map(row => ({ ...row, direction: 'inbound' })), ...outgoing.messages]
+            .sort((a, b) => b.timestamp - a.timestamp);
+          finish(200, { status: 'ok', schema: 2, messages: combined.slice(0, 10), anchor,
+            outgoingAvailable: sender != null, partial: incoming.more || outgoing.more || combined.length > 10 });
         }
       } else if (checking) {
         finish(200, sender.status(data.id));

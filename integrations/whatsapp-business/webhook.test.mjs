@@ -108,5 +108,26 @@ test('only matching signed Meta receipts update delivery and reads never dispatc
   assert.equal(await state(), 'delivered');
   await post(url, event('sent'));
   assert.equal(await state(), 'delivered');
+  const search = await fetch(new URL('/eagle/whatsapp/search', url), { method: 'POST',
+    headers: { Authorization: 'Bearer ' + readToken },
+    body: JSON.stringify({ from: sender, query: '', conversation: true }) });
+  const conversation = await search.json();
+  assert.equal(conversation.schema, 2);
+  assert.equal(conversation.messages.length, 2);
+  assert.equal(conversation.messages.find(row => row.direction === 'outbound').delivery, 'delivered');
+  assert.equal(conversation.messages.find(row => row.direction === 'inbound').id, 'wamid.fixture');
   assert.equal(dispatches, 1);
+});
+
+test('bounded inbox search reports results beyond the page instead of claiming exhaustive search', () => {
+  const inbox = openInbox(':memory:', randomBytes(32));
+  try {
+    inbox.store(Array.from({ length: 1001 }, (_, i) => ({ id: 'fixture-' + i, from: sender,
+      timestamp: i, body: i === 0 ? 'oldest-only' : 'recent message' })));
+    assert.equal(inbox.searchPage({ from: sender, query: 'oldest-only' }).more, true);
+    assert.equal(inbox.searchPage({ from: sender, query: 'oldest-only' }).messages.length, 0);
+    const recent = inbox.searchPage({ from: sender, query: 'recent', limit: 10 });
+    assert.equal(recent.messages.length, 10);
+    assert.equal(recent.more, true);
+  } finally { inbox.close(); }
 });

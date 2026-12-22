@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 const windowMs = 24 * 60 * 60 * 1000;
@@ -21,8 +21,16 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
   ) STRICT;
   CREATE TABLE IF NOT EXISTS delivery (
     receipt TEXT PRIMARY KEY, rank INTEGER NOT NULL
-  ) STRICT`);
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS conversation_attempts (
+    draft TEXT PRIMARY KEY, peer TEXT NOT NULL, created INTEGER NOT NULL, sealed BLOB NOT NULL
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS conversation_peer_order ON conversation_attempts(peer, created DESC)`);
   const claim = db.prepare('INSERT OR IGNORE INTO dispatches VALUES (?, ?, 0)');
+  const archive = db.prepare('INSERT INTO conversation_attempts VALUES (?, ?, ?, ?)');
+  const historyRows = db.prepare(`SELECT a.*, dispatches.accepted, delivery.rank FROM conversation_attempts a
+    JOIN dispatches USING (draft) LEFT JOIN dispatch_receipts USING (draft)
+    LEFT JOIN delivery USING (receipt) WHERE a.peer = ? ORDER BY a.created DESC, a.rowid DESC LIMIT 1001`);
   const previous = db.prepare('SELECT payload, accepted FROM dispatches WHERE draft = ?');
   const accept = db.prepare('UPDATE dispatches SET accepted = 1 WHERE draft = ?');
   const bind = db.prepare('INSERT INTO dispatch_receipts VALUES (?, ?)');
@@ -32,6 +40,39 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
     LEFT JOIN dispatch_receipts USING (draft) LEFT JOIN delivery USING (receipt) WHERE dispatches.draft = ?`);
   const tag = (domain, value) => createHmac('sha256', key).update(domain).update('\0').update(value).digest('hex');
   const receiptTag = (message, recipient) => tag('receipt', JSON.stringify([numberId, message, recipient]));
+  const peerTag = recipient => tag('conversation-peer', JSON.stringify([numberId, recipient]));
+  const archiveAad = (draft, peer, created) => Buffer.from(JSON.stringify(['whatsapp-attempt-v1', draft, peer, created]));
+
+  function sealedText(text, draft, peer, created) {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    cipher.setAAD(archiveAad(draft, peer, created));
+    const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), encrypted]);
+  }
+
+  function openedText(row) {
+    const bytes = Buffer.from(row.sealed);
+    const cipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12));
+    cipher.setAAD(archiveAad(row.draft, row.peer, row.created));
+    cipher.setAuthTag(bytes.subarray(12, 28));
+    return Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString('utf8');
+  }
+
+  function reserve(draft, payload, recipient, text) {
+    const peer = peerTag(recipient);
+    const created = Math.floor(now() / 1000);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const claimed = claim.run(draft, payload).changes === 1;
+      if (claimed) archive.run(draft, peer, created, sealedText(text, draft, peer, created));
+      db.exec('COMMIT');
+      return claimed;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
   const prior = (id, payload) => {
     const record = previous.get(id);
     if (!record) return null;
@@ -47,6 +88,24 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
   }
 
   return {
+    history({ from, query = '', limit = 10 }) {
+      if (typeof from !== 'string' || !validNumber.test(from) ||
+          typeof query !== 'string' || query.length > 200 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+        throw new Error('Invalid conversation search');
+      }
+      const needle = query.normalize('NFKC').toLowerCase();
+      const messages = [];
+      let scanned = 0;
+      for (const row of historyRows.iterate(peerTag(from))) {
+        if (++scanned > 1000) return { messages, more: true };
+        const body = openedText(row);
+        if (!body.normalize('NFKC').toLowerCase().includes(needle)) continue;
+        if (messages.length === limit) return { messages, more: true };
+        messages.push({ id: row.draft, from, timestamp: row.created, body, direction: 'outbound',
+          delivery: receiptStates[row.rank] ?? (row.accepted ? 'accepted' : 'outcome_unknown') });
+      }
+      return { messages, more: false };
+    },
     status(id) {
       if (typeof id !== 'string' || !validDraftId.test(id)) return { status: 'invalid_draft' };
       const record = lookup.get(tag('draft', id));
@@ -77,7 +136,7 @@ export function createSender({ file, key, token, numberId, version, inbox, confi
       if (await confirm(Object.freeze({ id, recipient, text })) !== true) return { status: 'denied' };
       if (signal?.aborted) return { status: 'stopped' };
       if (!inWindow(recipient)) return { status: 'template_required' };
-      if (claim.run(draftTag, payload).changes !== 1) return prior(draftTag, payload);
+      if (!reserve(draftTag, payload, recipient, text)) return prior(draftTag, payload);
       try {
         const result = await request('https://graph.facebook.com/' + version + '/' + numberId + '/messages', {
           method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
