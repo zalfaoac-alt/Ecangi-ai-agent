@@ -17,6 +17,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import java.util.Collections
 
 /** The real path the model takes: orchestrator -> approval card -> tool. Direct tool calls would skip exactly what broke before. */
 class McpApprovalFlowTest {
@@ -68,7 +69,7 @@ class McpApprovalFlowTest {
     }
 
     @Test fun theCouncilQuestionIsShownWholeBeforeAnyModelIsAsked() {
-        val asked = mutableListOf<String>()
+        val asked = Collections.synchronizedList(mutableListOf<String>())
         val council = CouncilModule(listOf(CouncilMember.of("A") { asked += it; "x 1" }, CouncilMember.of("B") { asked += it; "x 1" }))
         val (shown, answer) = drive(SessionToolApproval(), council.tools, council.toolPermissions,
             NativeToolCall("3", "council_ask", JSONObject().put("question", "what is one plus one?").toString()), true)
