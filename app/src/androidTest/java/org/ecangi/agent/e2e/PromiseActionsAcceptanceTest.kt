@@ -40,9 +40,9 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
-@RunWith(AndroidJUnit4::class)
 private const val FIXTURE_ID_LENGTH = 16
 
+@RunWith(AndroidJUnit4::class)
 class PromiseActionsAcceptanceTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
     private val app get() = compose.activity.applicationContext
