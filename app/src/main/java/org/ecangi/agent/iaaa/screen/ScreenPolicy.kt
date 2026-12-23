@@ -31,6 +31,9 @@ object ScreenPolicy {
 
     @Volatile private var saved: OwnerStopDecision? = null
     private var ownerStopped = false
+    /** How many times work was stopped. Resume never lowers it, so work from before a Stop stays ended. */
+    @Volatile internal var stops = 0L
+        private set
     /** False only if neither durable storage path accepted the owner's Stop. */
     private val durableStop = MutableStateFlow(true)
     val ownerStopDurable: StateFlow<Boolean> = durableStop
@@ -51,6 +54,7 @@ object ScreenPolicy {
 
     /** The owner's Stop: ends screen control, the running request and the floating microphone at once. */
     @Synchronized fun stopAll(byOwner: Boolean = false) {
+        stops++
         stopped.set(true)
         if (byOwner) {
             ownerStopped = true

@@ -18,7 +18,11 @@ internal class OvernightAuthorization(
     private val currentProvider: () -> String,
     private val budget: (String) -> SpendMeter.Status,
     private val active: () -> Boolean,
+    private val prices: Prices = DEEPSEEK_PRICES,
 ) {
+    /** Whether a model's price is known before it is asked, and what one reply body cost (null = unknown). */
+    class Prices(val known: (String) -> Boolean, val cost: (String) -> Long?)
+
     class Refused(val code: String) : ProviderFailure.Unavailable(code)
 
     fun requireAuthorized(): String {
@@ -63,7 +67,7 @@ internal class OvernightAuthorization(
             request.body?.writeTo(body)
             JSONObject(body.readUtf8()).getString("model")
         }.getOrNull()
-        if (model == null || SpendMeter.family(model) == null) throw Refused(UNKNOWN_PRICE)
+        if (model == null || !prices.known(model)) throw Refused(UNKNOWN_PRICE)
         val response = try { chain.proceed(request) } catch (error: IOException) {
             recordUnknown(provider)
             throw error
@@ -78,8 +82,7 @@ internal class OvernightAuthorization(
         val response = chain.proceed(chain.request())
         if (response.isSuccessful) {
             val priced = runCatching {
-                SpendInterceptor({ budget(provider) }, { _, _ -> }, { "" })
-                    .cost(response.peekBody(PRICE_BODY_LIMIT).string())?.micros != null
+                prices.cost(response.peekBody(PRICE_BODY_LIMIT).string()) != null
             }.getOrDefault(false)
             if (!priced) recordUnknown(provider)
         }
@@ -87,13 +90,17 @@ internal class OvernightAuthorization(
     }
 
     companion object {
+        val DEEPSEEK_PRICES = Prices({ SpendMeter.family(it) != null }) { body ->
+            SpendInterceptor({ SpendMeter.Status(0, 0, false, null) }, { _, _ -> }, { "" }).cost(body)?.micros
+        }
         const val REAUTHORIZE = "overnight_provider_reauthorization_required"
         const val UNKNOWN_BUDGET = "overnight_budget_unavailable"
         const val UNKNOWN_PRICE = "overnight_price_unknown"
         const val INACTIVE = "overnight_inactive"
         private const val PRICE_BODY_LIMIT = 8_000_000L
         private const val SERVER_ERROR = 500
-        fun supported(provider: String) = provider == SpendMeter.DEEPSEEK
+        fun supported(provider: String) = provider == SpendMeter.DEEPSEEK ||
+            provider.startsWith(SpendMeter.BACKUP + ":")
         fun needsReauthorization(code: String?) = code in setOf(REAUTHORIZE, UNKNOWN_BUDGET, UNKNOWN_PRICE)
     }
 }

@@ -1,0 +1,72 @@
+package org.ecangi.agent.cleanv2
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.util.Base64
+import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.provider.BackupMind
+import org.ecangi.agent.iaaa.provider.ModelExam
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+
+/**
+ * A picture the owner attached himself, read by his backup model when Gemini cannot. It needs his consent to share
+ * everything and a model that passed the picture test. Photos and PDF pages he approved for Gemini by name stay there.
+ */
+internal object BackupSight {
+    private const val WIDTH = 360
+    private const val HEIGHT = 140
+    private const val TEXT_SIZE = 84f
+    private const val LEFT = 40f
+    private const val BASELINE = 100f
+    private const val QUALITY = 100
+    private const val QUESTION_CHARS = 2000
+    private const val SMALLEST = 10_000
+    private const val LARGEST = 99_999
+
+    suspend fun exam(provider: LLMProvider): Boolean {
+        val digits = (SMALLEST..LARGEST).random().toString()
+        return ModelExam.sees(provider, Base64.encodeToString(picture(digits), Base64.NO_WRAP), digits)
+    }
+
+    internal fun picture(digits: String): ByteArray {
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).apply {
+            drawColor(Color.WHITE)
+            val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+            drawText(digits, LEFT, BASELINE, ink.apply { textSize = TEXT_SIZE })
+        }
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, QUALITY, it) }.toByteArray()
+    }
+
+    suspend fun orElse(context: Context, jpeg: ByteArray, question: String, gemini: suspend () -> String): String =
+        first(gemini) {
+            BackupMind.of(context)?.takeIf { it.model.shareAll && it.model.sees }?.let { mind ->
+                look(mind.provider(context), mind.model.name, Base64.encodeToString(jpeg, Base64.NO_WRAP), question)
+            }
+        }
+
+    /** Pure order: Gemini, then his model, otherwise Gemini's own error. His budget or Stop ends it at once. */
+    internal suspend fun first(gemini: suspend () -> String, backup: suspend () -> String?): String {
+        val outcome = runCatching { gemini() }
+        val error = outcome.exceptionOrNull()
+        val final = error == null || error is CancellationException || error is ProviderFailure.Unavailable
+        return if (final) outcome.getOrThrow() else backup() ?: outcome.getOrThrow()
+    }
+
+    internal suspend fun look(provider: LLMProvider, name: String, jpeg: String, question: String): String? {
+        val ask = "Examine this image carefully. Describe visible objects, layout and readable text. Do not invent " +
+            "details; mark uncertainty. User question: " + question.take(QUESTION_CHARS)
+        val message = JSONObject().put("role", "user")
+            .put("content", ModelExam.parts(ask, listOf("data:image/jpeg;base64,$jpeg")))
+        val reply = runCatching { provider.complete(JSONArray().put(message), JSONArray(), "none").content }
+        (reply.exceptionOrNull() as? CancellationException)?.let { throw it }
+        return reply.getOrNull()?.takeIf { it.isNotBlank() }?.let { "[Read by $name, not by Gemini]\n$it" }
+    }
+}

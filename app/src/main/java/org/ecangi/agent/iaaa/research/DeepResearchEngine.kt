@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.research
 
 import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.governance.OutboundPolicy
 import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.EnvelopeReplyGuard
 import org.ecangi.agent.iaaa.LLMProvider
@@ -63,7 +64,7 @@ class DeepResearchEngine(
     internal suspend fun runAccepted(question: String, lessons: String = ""): AgentAnswer {
         // Phase 12: the owner's lessons shape the final report's form too (they never relax the citation rules).
         val system = if (lessons.isBlank()) JSONArray() else JSONArray().put(JSONObject().put("role", "system")
-            .put("content", "Apply the owner's lessons below to the final report where they do not conflict with " +
+            .put("content", OutboundPolicy.LESSONS_HEAD + " below to the final report where they do not conflict with " +
                 "the citation and JSON rules:\n" + lessons))
         val report = run(question, system)
         val evidence = DeepResearchGate.assess(records)

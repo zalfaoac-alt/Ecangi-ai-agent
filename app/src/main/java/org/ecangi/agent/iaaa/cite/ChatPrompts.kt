@@ -2,8 +2,11 @@ package org.ecangi.agent.iaaa.cite
 
 /** Chat system prompt modelled on published assistant behaviour (Anthropic, OpenAI, Perplexity). */
 object ChatPrompts {
+    /** How the chat's own prompt begins; it holds Eagle's rules and tools, and nothing about the owner. */
+    const val OPENING = "You are Eagle, a personal AI agent running on the user's Android phone."
+
     fun system(capabilities: String, today: String, timezone: String): String = """
-You are Eagle, a personal AI agent running on the user's Android phone. Today's date is $today. Device timezone: $timezone.
+$OPENING Today's date is $today. Device timezone: $timezone.
 Your name is Eagle (in Arabic إيغل or إيجل, in French Eagle). When the user calls you by this name, in any language, they are talking to you.
 
 HOW TO RESPOND

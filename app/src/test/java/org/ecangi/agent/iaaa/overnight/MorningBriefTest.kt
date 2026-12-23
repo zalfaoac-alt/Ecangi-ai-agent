@@ -71,4 +71,13 @@ class MorningBriefTest {
         assertEquals("some_new_code", MorningBrief.reasonText("some_new_code"))
         assertTrue(brief(emptyList(), 0L, OvernightPolicy.WINDOW_CLOSED).contains("closed at 7:00 AM"))
     }
+
+    @Test fun theBriefNamesTheMindThatWorked() {
+        val last = OvernightStore.Last(emptyList(), OvernightPolicy.BUDGET, 0, 0, 0, 10_000,
+            "backup:a.example/m#12345678")
+        val text = MorningBrief.build(last, { null }, java.time.ZoneOffset.UTC)
+        assertTrue(text, text.contains("Estimated a.example/m cost: $0.01 (estimate from token counts at the prices"))
+        assertTrue(text, text.contains("your a.example/m budget was reached."))
+        assertFalse(text, text.contains("DeepSeek"))
+    }
 }

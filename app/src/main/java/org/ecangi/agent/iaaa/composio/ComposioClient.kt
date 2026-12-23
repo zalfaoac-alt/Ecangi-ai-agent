@@ -15,7 +15,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-internal class ComposioClient(
+internal open class ComposioClient(
     private val credential: () -> String,
     private val sessions: ComposioSessionStore,
     client: OkHttpClient = OkHttpClient()
@@ -73,7 +73,7 @@ internal class ComposioClient(
             Hit(slug, toolkit, row.optString("description").take(500), schema, toolkit in connected)
         }.take(20).toList()
     }
-    @Synchronized fun toolkits(toolkit: String? = null): List<Toolkit> {
+    @Synchronized open fun toolkits(toolkit: String? = null): List<Toolkit> {
         if (toolkit != null && !id(toolkit)) throw ComposioFailure(ComposioError.PROVIDER)
         val items = inSession("toolkits", null, repeatRead = true, toolkitFilter = toolkit).optJSONArray("items")
             ?: throw ComposioFailure(ComposioError.PROVIDER)
@@ -125,7 +125,7 @@ internal class ComposioClient(
     private fun dataFailed(data: JSONObject?): Boolean =
         data?.opt("successful") == false || data?.opt("success") == false || data?.isNull("error") == false
 
-    @Synchronized fun review(slug: String, allowSessionChanges: Boolean = true): Reviewed {
+    @Synchronized open fun review(slug: String, allowSessionChanges: Boolean = true): Reviewed {
         val heldSession = sessions.read()?.takeIf(::id)
         if (!allowSessionChanges && heldSession == null) throw ComposioFailure(ComposioError.NOT_FOUND)
         if (!id(slug) || slug.startsWith("COMPOSIO_", true)) throw ComposioFailure(ComposioError.NOT_FOUND)
@@ -185,7 +185,7 @@ internal class ComposioClient(
                 tool.optJSONObject("input_parameters")?.optJSONObject("properties")?.keys()?.asSequence()?.toSet().orEmpty()
             else emptySet())
     }
-    @Synchronized fun execute(review: Reviewed, account: String, arguments: JSONObject,
+    @Synchronized open fun execute(review: Reviewed, account: String, arguments: JSONObject,
                               allowSessionChanges: Boolean = true, mayRetry: () -> Boolean = { true }): Execution {
         if (review.session != sessions.read() || review.accounts.none { it.id == account } ||
             review.tier == ComposioGate.Tier.HUMAN_ONLY) throw ComposioFailure(ComposioError.PROVIDER)
@@ -284,11 +284,13 @@ internal class ComposioClient(
             throw ComposioFailure(ComposioError.PROVIDER)
         }
     }
-    internal fun stageReplyFile(file: GmailAttachmentFiles.Snapshot): JSONObject = ComposioAttachmentTransport.stage(http,
-        call(null, null, JSONObject().put("toolkit_slug", "gmail").put("tool_slug", GmailWriteIntent.REPLY_SLUG)
+    /** The approved operation again on its own route, never on another one. */
+    internal open fun recheck(approved: Reviewed, slug: String = approved.slug) = review(slug, false)
+    internal open fun stageReplyFile(file: GmailAttachmentFiles.Snapshot, approved: Reviewed) =
+        ComposioAttachmentTransport.stage(http, call(null, null, JSONObject().put("toolkit_slug", "gmail").put("tool_slug", GmailWriteIntent.REPLY_SLUG)
             .put("filename", file.name).put("mimetype", file.mime).put("md5", file.md5),
             api.newBuilder().addPathSegments("files/upload/request").build()), file)
-    internal fun downloadAttachment(data: JSONObject?, part: GmailAttachmentRequest.Part) =
+    internal open fun downloadAttachment(data: JSONObject?, part: GmailAttachmentRequest.Part, approved: Reviewed) =
         ComposioAttachmentTransport.download(http, data, part)
     internal fun grantScope() = ComposioKey.scope(credential())
     companion object {

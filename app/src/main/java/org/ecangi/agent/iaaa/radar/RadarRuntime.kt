@@ -5,7 +5,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.provider.BoundMind
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -111,12 +111,13 @@ internal class RadarRuntime private constructor(private val context: Context) {
         }
         currentCoroutineContext().ensureActive()
         if (!sameGeneration() || scan.state == ScanState.STOPPED) return null
-        val providerId = ModelProviderFactory.PRIMARY_PROVIDER_ID
+        val mind = BoundMind.now(context)
+        val providerId = mind.id
         val currentProfile = { sameGeneration() && RadarProfile.read(context)?.revision == profile?.revision }
-        val budget = SpendMeter.Store(context).status(providerId)
+        val budget = SpendMeter.Store(context).status(SpendMeter.account(providerId))
         val assessed = RadarSemanticMatcher.assess(scan.records, config, profile, providerId, recurring,
             budget.budget != null && !budget.reached && !budget.unknownMonth, now, currentProfile) {
-            ModelProviderFactory.primary(context)
+            mind.provider(context)
         }
         currentCoroutineContext().ensureActive()
         return synchronized(ScreenPolicy) {

@@ -22,6 +22,7 @@ import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.BackgroundTaskWorker
 import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.provider.BoundMind
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.SourceLedger
@@ -148,14 +149,16 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
                                  store: OvernightStore): BackgroundTaskStore.Verified {
         val app = applicationContext
         val meter = SpendMeter.Store(app)
+        val bound = BoundMind.now(app)
+        val mind = bound.own
         val authorization = OvernightAuthorization(
-            { store.snapshot().providers[taskId] }, { ModelProviderFactory.PRIMARY_PROVIDER_ID },
-            { meter.status(it) }, {
+            { store.snapshot().providers[taskId] }, { bound.idIfCurrent() },
+            { meter.status(SpendMeter.account(it)) }, {
                 !ScreenPolicy.stopped.get() && tasks.get(taskId)?.let {
                     it.state == BackgroundTaskStore.State.RUNNING && it.lease == id.toString()
                 } == true &&
                     org.ecangi.agent.iaaa.modules.ModuleRegistry.activeOrNull()?.isEnabled(OvernightModule.ID) == true
-            }
+            }, mind?.prices ?: OvernightAuthorization.DEEPSEEK_PRICES
         )
         authorization.requireAuthorized()
         val tools = listOf<NativeTool>(
@@ -163,9 +166,11 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
             ModelProviderFactory.createReadWebTool(SourceLedger(app.filesDir)),
         )
         val permissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
-        val recordUnknown: (String) -> Unit = { meter.record(it, Instant.now(), null) }
-        val primary = ModelProviderFactory.primary(app, authorization.wireGuard(recordUnknown),
-            authorization.responseGuard(recordUnknown))
+        val recordUnknown: (String) -> Unit = { meter.record(SpendMeter.account(it), Instant.now(), null) }
+        val primary = authorization.wireGuard(recordUnknown).let { wire ->
+            val reply = authorization.responseGuard(recordUnknown)
+            mind?.provider(app, wire, reply) ?: ModelProviderFactory.deepSeek(app, wire, reply)
+        }
         val response = NativeToolOrchestrator(authorization.model(primary), tools, permissions, allowModules = false)
             .run(prompt)
         currentCoroutineContext().ensureActive()
