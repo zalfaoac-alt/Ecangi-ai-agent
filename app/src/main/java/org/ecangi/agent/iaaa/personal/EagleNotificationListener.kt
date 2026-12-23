@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.personal
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
@@ -29,6 +30,10 @@ class EagleNotificationListener : NotificationListenerService() {
             while (recentItems.size > KEEP) recentItems.removeLast()
         }
 
+        /** The owner switched this module off: Android still delivers notifications, Eagle keeps none of them. */
+        fun switchedOff(rows: List<ModuleRegistry.Row>?): Boolean =
+            rows.orEmpty().any { it.id == PersonalModule.ID && !it.enabled }
+
         @Synchronized fun clear() = recentItems.clear()
         @Synchronized fun recent(limit: Int): JSONArray = JSONArray().apply { recentItems.take(limit).forEach { put(JSONObject(it.toString()).apply { remove("key") }) } }
     }
@@ -38,7 +43,7 @@ class EagleNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val n = sbn ?: return
-        if (n.packageName == packageName) return
+        if (n.packageName == packageName || switchedOff(ModuleRegistry.activeOrNull()?.rows?.value)) return
         val flags = n.notification?.flags ?: return
         if (flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return  // music, downloads, summaries
         val extras = n.notification?.extras ?: return

@@ -27,6 +27,31 @@ class ScreenPolicyTest {
         listOf("Albums", "Wi-Fi", "Search", "الصور", "Paramètres").forEach { assertFalse(it, ScreenPolicy.isSensitive(it)) }
     }
 
+    @Test fun erasingThePhoneRemovingAppsAndMovingMoneyAreLeftToTheOwner() {
+        listOf("Erase all data", "Factory data reset", "Reset phone", "Reset", "Format SD card", "Wipe", "Clear data",
+            "Uninstall", "Withdraw", "Deposit", "Donate", "Place bid", "Book now", "Publish", "Submit",
+            "محو كل البيانات", "مسح جميع البيانات", "امسح كل شي", "إعادة ضبط المصنع", "إعادة تعيين الهاتف",
+            "إلغاء التثبيت", "إزالة الحساب", "سحب", "سحب الرصيد", "تبرّع", "نشر",
+            "Effacer toutes les données", "Réinitialiser le téléphone", "Désinstaller", "Retirer", "Publier").forEach {
+            assertTrue(it, ScreenPolicy.isSensitive(it))
+        }
+        listOf("Posts", "Presets", "Video format", "Clear search", "مسح رمز QR", "منشورات", "المصنع", "Settings",
+            "Display", "Battery").forEach { assertFalse(it, ScreenPolicy.isSensitive(it)) }
+    }
+
+    @Test fun tradingAndTransferAppsAreBlockedByPackageAndByName() {
+        listOf("com.etoro.openbook", "net.metaquotes.metatrader5", "com.robinhood.android", "com.kraken.trade",
+            "com.bybit.app", "com.okinc.okex.gp", "com.kubi.kucoin", "com.venmo", "co.uk.getmondo",
+            "de.number26.android", "io.metamask", "atws.app", "com.tradingview.tradingviewapp", "com.Plus500", "com.xm.webapp",
+            "com.exness.android.pa", "com.ledger.live", "eToro", "MetaTrader 5", "Kraken Pro", "OKX", "N26", "Suyool",
+            "TradingView", "XM", "Ledger Live").forEach { assertTrue(it, ScreenPolicy.isBlockedPackage(it)) }
+        listOf("com.google.android.youtube", "com.instagram.android", "com.google.android.gm", "com.spotify.music",
+            "com.google.android.calendar", "com.samsung.android.messaging", "com.sec.android.gallery3d",
+            "com.google.android.apps.maps", "com.facebook.katana", "org.telegram.messenger", "Investigation").forEach {
+            assertFalse(it, ScreenPolicy.isBlockedPackage(it))
+        }
+    }
+
     @Test fun screenJsonIsNumberedAndMarkedUntrusted() {
         val json = JSONObject(ScreenPolicy.toJson("com.android.settings",
             listOf(ScreenElement(1, "Wi-Fi", "TextView", 0, 100, 200, 160, true, false, false))))

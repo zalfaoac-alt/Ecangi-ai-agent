@@ -91,10 +91,23 @@ object ScreenPolicy {
     private val BLOCKED_PACKAGE = Regex("(?i)bank|wallet|\\bpay|paypal|wise|revolut|password|passwd|keepass|bitwarden|" +
         "1password|lastpass|dashlane|authenticator|authy|otp|\\.vault|crypto|binance|coinbase|trustwallet|" +
         // Money apps the owner uses in Lebanon, named explicitly (their package names avoid "bank"/"pay").
-        "omt|whish|western ?union|westernunion|moneygram|remit|money|cash|bob ?finance|areeba|commbank|netbank")
+        "omt|whish|western ?union|westernunion|moneygram|remit|money|cash|bob ?finance|areeba|commbank|netbank|" +
+        // Trading, card and transfer apps whose package names carry none of the words above.
+        "etoro|robinhood|webull|forex|trading212|ibkr|interactivebrokers|schwab|fidelity|visa|mastercard|stripe|" +
+        "zelle|venmo|payoneer|skrill|neteller|blom|byblos|fransa|cedrus|libanpost|sgbl|" +
+        "trading|broker|\\binvest(?:ing|ment|ments)?\\b|metaquotes|metatrader|\\bxm\\b|plus500|exness|capitalcom|" +
+        "kraken|bybit|okex|\\bokx\\b|kucoin|bitget|bitfinex|bitpay|metamask|\\bledger\\b|\\batws\\b|" +
+        "monzo|getmondo|\\bn26\\b|number26|suyool|klarna|afterpay|alipay|phonepe|gcash|mpesa")
     private val SENSITIVE = Regex("(?i)\\b(send|pay|buy|purchase|order|checkout|transfer|delete|remove|confirm|" +
-        "subscribe|sign out|log ?out|envoyer|payer|acheter|commander|virement|supprimer|confirmer)\\b|" +
-        "(إرسال|ارسال|أرسل|ارسل|دفع|ادفع|شراء|اشتر|طلب الشراء|تحويل|حذف|احذف|تأكيد|أكّد|اشتراك|تسجيل الخروج)")
+        "subscribe|sign out|log ?out|envoyer|payer|acheter|commander|virement|supprimer|confirmer|" +
+        "erase|wipe|reset|format (?:data|sd|card|storage|phone|device)|clear (?:data|storage)|uninstall|" +
+        "withdraw|deposit|donate|place bid|bid now|book now|reserve now|publish|post|submit|" +
+        "effacer|réinitialiser|réinitialisation|formater|désinstaller|retirer|retrait|publier|soumettre|réserver)\\b|" +
+        "(إرسال|ارسال|أرسل|ارسل|دفع|ادفع|شراء|اشتر|طلب الشراء|تحويل|حذف|احذف|تأكيد|أكّد|اشتراك|تسجيل الخروج|" +
+        "محو|امحُ|(?:مسح|امسح) (?:كل |جميع |كافة )?(?:ال)?(?:بيانات|محتوى|ذاكرة|هاتف|جهاز|كل|شي)|" +
+        "(?:إعادة|اعادة) (?:ضبط|تعيين|تهيئة)|ضبط المصنع|تهيئة (?:الهاتف|الجهاز|البطاقة)|" +
+        "(?:إلغاء|الغاء) (?:ال)?تثبيت|إزالة|ازالة|سحب (?:ال)?(?:مبلغ|رصيد|أموال|اموال|مال)|إيداع|ايداع|تبر[ّ]?ع|" +
+        "احجز الآن|نشر|انشر)|^\\s*سحب\\s*$")
 
     /** Banking, payment, password and authenticator apps are never controlled. */
     fun isBlockedPackage(packageName: String): Boolean = BLOCKED_PACKAGE.containsMatchIn(packageName)

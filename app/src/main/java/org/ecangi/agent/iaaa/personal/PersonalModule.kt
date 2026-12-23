@@ -19,5 +19,6 @@ class PersonalModule(context: Context) : AgentModule {
     override val tools: List<NativeTool> = PersonalTools(context.applicationContext).all
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
     override fun start() = Unit
-    override fun stop() = Unit
+    /** Switched off: what was already collected is forgotten at once. */
+    override fun stop() = EagleNotificationListener.clear()
 }

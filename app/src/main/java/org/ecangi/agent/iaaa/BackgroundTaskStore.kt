@@ -127,6 +127,16 @@ class BackgroundTaskStore(
         task.copy(state = State.CANCELLED, lease = null) to true
     } ?: false
 
+    /** The owner's Stop: every waiting or running task ends for good; a paused one still waits for his own tap. */
+    fun cancelActive(): List<String> = synchronized(lock) {
+        val tasks = load()
+        val active = tasks.filter { it.state == State.QUEUED || it.state == State.RUNNING }.map { it.id }
+        if (active.isNotEmpty()) save(tasks.map {
+            if (it.id in active) it.copy(state = State.CANCELLED, lease = null) else it
+        })
+        active
+    }
+
     fun delete(id: String): Boolean = synchronized(lock) {
         val before = load()
         val after = before.filterNot { it.id == id }

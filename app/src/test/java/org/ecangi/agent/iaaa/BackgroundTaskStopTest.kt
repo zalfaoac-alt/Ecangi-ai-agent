@@ -1,0 +1,80 @@
+package org.ecangi.agent.iaaa
+
+import org.ecangi.agent.iaaa.BackgroundTaskStore.State
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class BackgroundTaskStopTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private class Work(val duringCheck: () -> Unit = {}) : BackgroundTaskController.Scheduler {
+        val enqueued = mutableListOf<String>()
+        val cancelled = mutableListOf<String>()
+        var cancelledAll = 0
+        override fun enqueue(taskId: String, append: Boolean) { enqueued += taskId }
+        override fun cancel(taskId: String) { cancelled += taskId }
+        override fun cancelAll() { cancelledAll++ }
+        override fun isActive(taskId: String): Boolean { duringCheck(); return false }
+    }
+
+    @Before @After fun running() = ScreenPolicy.resume(byOwner = true)
+
+    @Test fun stopEndsWaitingAndRunningTasksAndNothingRevivesThem() {
+        val store = BackgroundTaskStore(folder.root)
+        val work = Work()
+        val controller = BackgroundTaskController(store, work)
+        val waiting = controller.create(listOf("one"))
+        val running = controller.create(listOf("two"))
+        val paused = controller.create(listOf("three"))
+        requireNotNull(store.begin(running.id, "w1"))
+        requireNotNull(store.begin(paused.id, "w2"))
+        assertTrue(store.pause(paused.id, "w2", "fault"))
+        val listener: (Boolean) -> Unit = { if (it) BackgroundTaskStop.cancelAll(store, work) }
+        ScreenPolicy.addStopListener(listener)
+        try {
+            ScreenPolicy.stopAll(byOwner = true)
+            ScreenPolicy.resume(byOwner = true)   // at once
+        } finally { ScreenPolicy.removeStopListener(listener) }
+        work.enqueued.clear()
+        controller.recoverAbandoned()             // he opens the app again
+        assertTrue("nothing restarts by itself: ${work.enqueued}", work.enqueued.isEmpty())
+        assertEquals(listOf(State.CANCELLED, State.CANCELLED, State.PAUSED),
+            listOf(waiting, running, paused).map { store.get(it.id)!!.state })
+        assertEquals(setOf(waiting.id, running.id), work.cancelled.toSet())
+        assertEquals(1, work.cancelledAll)
+        assertTrue("his own tap still continues a paused task", controller.resume(paused.id))
+    }
+
+    @Test fun whileStoppedNothingIsCreatedResumedOrRecovered() {
+        val store = BackgroundTaskStore(folder.root)
+        val work = Work()
+        val controller = BackgroundTaskController(store, work)
+        val left = store.create(listOf("queued before a crash"))
+        ScreenPolicy.stopAll(byOwner = true)
+        assertNull(BackgroundTaskStop.admission())
+        assertThrows(IllegalStateException::class.java) { controller.create(listOf("new")) }
+        assertFalse(controller.resume(left.id))
+        controller.recoverAbandoned()
+        assertEquals(State.CANCELLED, store.get(left.id)!!.state)
+        assertEquals(1, store.list().size)
+        assertTrue(work.enqueued.isEmpty())
+    }
+
+    @Test fun aStopWhileATaskIsBeingResumedWins() {
+        val store = BackgroundTaskStore(folder.root)
+        val work = Work(duringCheck = { ScreenPolicy.stopAll(byOwner = true); ScreenPolicy.resume(byOwner = true) })
+        val task = store.create(listOf("one"))
+        assertFalse(BackgroundTaskController(store, work).resume(task.id))
+        assertTrue(work.enqueued.isEmpty())
+        assertEquals(State.CANCELLED, store.get(task.id)!!.state)
+    }
+}

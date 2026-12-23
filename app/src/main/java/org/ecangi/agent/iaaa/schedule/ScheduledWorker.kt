@@ -253,8 +253,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         } catch (failure: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
             trace(id, "worker_storage_retry", failure.javaClass.simpleName)
             return Result.retry()
-        }
-            ?.takeIf { it.runnable } ?: return Result.success()
+        }?.takeIf { it.runnable } ?: return Result.success()
         val stamp = LocalDateTime.now().toString().take(MINUTE_STAMP_LENGTH)
         if (!e.daily) {
             return try {
@@ -265,10 +264,11 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 Result.retry()
             }
         }
-        if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
-            s.update(e.id) { it.copy(lastRun = stamp, lastStatus = "skipped_stopped", retryAt = "") }
-            notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.\n" +
-                "Not run today: Eagle is stopped. To resume, write «فعّل الخدمة» to Eagle or long-press ▶.")
+        val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()  // his Stop holds until he resumes
+        if (stopped || !org.ecangi.agent.iaaa.modules.ModuleRegistry.forApp(ctx).isEnabled(ScheduleModule.ID)) {
+            val status = if (stopped) "skipped_stopped" else "skipped_off"
+            s.update(e.id) { it.copy(lastRun = stamp, lastStatus = status, retryAt = "") }
+            if (stopped) notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), ScheduleModule.SKIPPED_STOPPED)
             s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }
             return Result.success()
         }

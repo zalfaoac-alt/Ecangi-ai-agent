@@ -23,28 +23,13 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
         }
-        try {
-            createSecure()
-        } catch (e: java.security.GeneralSecurityException) {
-            // An unreadable encrypted preferences file can result from a restored
-            // backup with no matching Android Keystore key. The old API key is lost.
-            Log.e("IgnacioKeyStore", "Encrypted preferences unreadable; attempting reset", e)
-            if (!app.deleteSharedPreferences("ignacio_secure_keys_v1")) {
-                Log.e("IgnacioKeyStore", "Could not reset encrypted preferences")
-                null
-            } else {
-                try {
-                    createSecure()
-                } catch (retry: Exception) {
-                    Log.e("IgnacioKeyStore", "Secure preferences recovery failed", retry)
-                    null
-                }
+        // Keys are never stored in plaintext as a fallback: with no secure storage there is no storage.
+        SecureKeysFault.open(::createSecure, reset = {
+            app.deleteSharedPreferences("ignacio_secure_keys_v1").also {
+                if (it) org.ecangi.agent.iaaa.StorageRecovery.report("The saved service keys can no longer be opened " +
+                    "on this phone and were removed. Please enter them again in settings.")
             }
-        } catch (e: Exception) {
-            // Never store API keys in plaintext as a fallback.
-            Log.e("IgnacioKeyStore", "Secure key storage unavailable", e)
-            null
-        }
+        }, pause = { Thread.sleep(RETRY_MS) }) { Log.e("IgnacioKeyStore", "Encrypted key storage did not open", it) }
     }
     private fun securePrefs(): SharedPreferences =
         prefs ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
@@ -104,4 +89,6 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         check(securePrefs().getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
         if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
+
+    private companion object { const val RETRY_MS = 300L }
 }
