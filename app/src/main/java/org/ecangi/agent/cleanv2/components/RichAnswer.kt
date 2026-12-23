@@ -42,7 +42,12 @@ internal data class InlineRun(val start: Int, val end: Int, val kind: RunKind, v
 internal data class LaidText(val text: String, val runs: List<InlineRun>)
 
 /** Flattens MarkdownLite inlines into display text plus style runs; flags become visible labels. */
-internal fun layoutInlines(inlines: List<MarkdownLite.Inline>, unverifiedLabel: String, derivedLabel: String): LaidText {
+internal fun layoutInlines(
+    inlines: List<MarkdownLite.Inline>,
+    unverifiedLabel: String,
+    derivedLabel: String,
+    glyphOnly: Boolean = false
+): LaidText {
     val sb = StringBuilder()
     val runs = mutableListOf<InlineRun>()
     fun walk(nodes: List<MarkdownLite.Inline>) {
@@ -59,7 +64,7 @@ internal fun layoutInlines(inlines: List<MarkdownLite.Inline>, unverifiedLabel: 
                 is MarkdownLite.Flag -> {
                     if (sb.isNotEmpty() && !sb.last().isWhitespace()) sb.append(' ')
                     val s = sb.length
-                    sb.append(if (node.derived) "↑ $derivedLabel" else "⚠ $unverifiedLabel")
+                    sb.append(FlagNote.text(node.derived, unverifiedLabel, derivedLabel, glyphOnly))
                     runs += InlineRun(s, sb.length, if (node.derived) RunKind.DERIVED else RunKind.UNVERIFIED)
                 }
             }
@@ -136,7 +141,7 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
     val unverified = stringResource(R.string.label_not_verified)
     val derived = stringResource(R.string.label_derived)
     val blocks = remember(markdown) { MarkdownLite.parse(markdown) }
-    val text: (List<MarkdownLite.Inline>) -> AnnotatedString = { annotated(layoutInlines(it, unverified, derived), colors, clickable, onCite) }
+    val text: (List<MarkdownLite.Inline>) -> AnnotatedString = { annotated(layoutInlines(it, unverified, derived, glyphOnly = true), colors, clickable, onCite) }
     val body = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface)
     // Arabic answers read right to left: alignment, list bullets and table columns follow.
     val rtl = remember(markdown) { isRightToLeft(markdown) }
@@ -158,6 +163,8 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
                     MarkdownLite.Rule -> HorizontalDivider()
                 }
             }
+            val noteStyle = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content)
+            FlagNote.lines(markdown, unverified, derived).forEach { Text(it, color = scheme.onSurfaceVariant, style = noteStyle) }
         }
     }
     }

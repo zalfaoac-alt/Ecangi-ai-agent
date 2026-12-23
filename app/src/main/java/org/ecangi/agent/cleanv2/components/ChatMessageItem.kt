@@ -188,14 +188,14 @@ fun ChatMessageItem(message: ChatMessage,
                         else -> Column(Modifier.padding(vertical = 6.dp)) {
                             SelectionContainer {
                                 Text(line.text.ifBlank { "[source]" },
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyLarge)
                             }
-                            Text("غير موثّق", color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
+                if (SourceNote.unverified(sourceLines) > 0) Text("⚠ " + stringResource(R.string.label_not_verified),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
             }
             message.outputs.forEach { OutputFileCard(it) }
             Row(verticalAlignment = Alignment.CenterVertically) {

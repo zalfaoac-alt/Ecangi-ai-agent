@@ -163,7 +163,7 @@ fun CleanChatScreen() {
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
                 if (currentSessionId == sessionId) { if (!answered) failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true)
-                    error = if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) "الخدمة متوقفة. اضغط «تفعيل الخدمة» ثم أعد المحاولة." else "تم إيقاف الطلب" }
+                    error = StopNotice.forStop(org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), prompt) }
             } catch (e: Exception) {
                 if (currentSessionId == sessionId) { if (!answered) failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); error = ChatErrorText.forError(e, prompt) }
             } finally {
