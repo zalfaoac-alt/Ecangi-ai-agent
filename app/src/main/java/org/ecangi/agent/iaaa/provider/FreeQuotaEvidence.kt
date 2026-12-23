@@ -13,10 +13,19 @@ internal object FreeQuotaEvidence {
         else -> false
     }
 
-    fun openRouterDaily(raw: String): Boolean = runCatching {
+    internal fun group(model: BackupModel, key: String): String = "free_quota_" +
+        model.copy(model = "quota", stream = false, contextLimit = null).fingerprint(key)
+
+    data class Counter(val limit: Int, val remaining: Int)
+
+    fun openRouterCounter(raw: String): Counter? = runCatching {
         val count = JSONObject(raw).getJSONObject("data").getJSONObject("free_model_daily_requests")
-        // Reject absent or invalid fields; a tier's public ceiling alone is not an exhaustion signal.
-        (count.opt("limit") as? Number)?.toDouble()?.let { it.isFinite() && it >= 1 && it % 1 == 0.0 } == true &&
-            (count.opt("remaining") as? Number)?.toDouble() == 0.0
-    }.getOrDefault(false)
+        fun integer(field: String): Int? = (count.opt(field) as? Number)?.toDouble()
+            ?.takeIf { it.isFinite() && it in 0.0..Int.MAX_VALUE.toDouble() && it % 1 == 0.0 }?.toInt()
+        val limit = integer("limit")?.takeIf { it > 0 } ?: return@runCatching null
+        val remaining = integer("remaining")?.takeIf { it <= limit } ?: return@runCatching null
+        Counter(limit, remaining)
+    }.getOrNull()
+
+    fun openRouterDaily(raw: String): Boolean = openRouterCounter(raw)?.remaining == 0
 }

@@ -165,4 +165,31 @@
     <string name="free_first_exam_failed">Model test failed. Previous saved settings unchanged.</string>
     <string name="free_first_unavailable">No approved free provider is available. Paid fallback is not authorized or the provider has changed.</string>
     <string name="free_first_save_test">Test free provider and save</string>
+
+    <string name="dynamic_provider_title">Dynamic provider registry</string>
+    <string name="dynamic_provider_help">Add any provider using the supported HTTPS protocol. Only tested, explicitly authorized profiles can take over a conversation.</string>
+    <string name="dynamic_provider_add">Add a provider</string>
+    <string name="dynamic_provider_protocol">Protocol: OpenAI-compatible HTTPS (chat completions and optional model catalog).</string>
+    <string name="dynamic_provider_catalog_consent">Authorize this provider’s read-only model catalog request (account charges may apply).</string>
+    <string name="dynamic_provider_cost_warning">A zero price typed here is not proof of a free plan. Unverified prices cannot enable free inference. OpenRouter free requests require a workspace without external BYOK billing; use a dedicated non-BYOK key.</string>
+    <string name="dynamic_provider_paid_consent">Authorize potentially chargeable model requests for this exact provider configuration.</string>
+    <string name="dynamic_provider_save">Save configuration</string>
+    <string name="dynamic_provider_saved">Configuration saved. A new or changed configuration must pass qualification before use.</string>
+    <string name="dynamic_provider_storage_error">Provider registry is unavailable. No changes were applied.</string>
+    <string name="dynamic_provider_free">Verified zero-price request contract</string>
+    <string name="dynamic_provider_paid">Paid tariff</string>
+    <string name="dynamic_provider_mixed">Mixed tariff</string>
+    <string name="dynamic_provider_unknown">Billing unverified</string>
+    <string name="dynamic_provider_disabled">Disabled</string>
+    <string name="dynamic_provider_ready">Qualified and authorized</string>
+    <string name="dynamic_provider_unqualified">Not qualified for automatic routing</string>
+    <string name="dynamic_provider_enable">Re-enable configuration</string>
+    <string name="dynamic_provider_disable">Disable provider</string>
+    <string name="dynamic_provider_remove_confirm">Remove this provider and its saved key?</string>
+    <string name="dynamic_provider_health">Observed latency: %1$s ms · failures: %2$d</string>
+    <string name="dynamic_provider_retry_at">Next eligible review: %1$s (Beirut)</string>
+    <string name="dynamic_provider_suspended">Suspended; edit and qualify again</string>
+    <string name="dynamic_provider_spend">Recorded spend today: %1$s · this month: %2$s</string>
+    <string name="dynamic_provider_spend_unknown">Some usage has unverified cost; the recorded total may be incomplete.</string>
+    <string name="dynamic_provider_quota">Reported free requests: %1$d/%2$d (checked %3$s)</string>
 </resources>

@@ -37,7 +37,7 @@ class StoreCatalogTest {
 
     @Test fun everyCatalogEntryIsStillUsedInTheSource() {
         // Names built at run time (restore journal, preferences reached through helpers) are allowed to be absent.
-        val allowedDynamic = setOf("memory-restore-progress", "eagle_diag", "eagle_stop")
+        val allowedDynamic = setOf("memory-restore-progress", "eagle_diag", "eagle_stop", "dynamic_provider_registry", "ignacio_dynamic_provider_registry_v1")
         val stale = StoreCatalog.names - sourceNames() - allowedDynamic
         assertEquals("catalog entries not found in source: $stale", emptySet<String>(), stale)
     }

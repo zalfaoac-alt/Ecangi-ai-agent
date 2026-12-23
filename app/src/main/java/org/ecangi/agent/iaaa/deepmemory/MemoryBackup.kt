@@ -131,7 +131,7 @@ object MemoryBackup {
             storageLock.withLock {
                 if (restorePending(context)) throw PhoneTransferFile.Problem(PhoneTransferFile.Failure.RESTORE_PENDING)
                 val data = PhoneTransferFile.protect(PhoneTransferFile.Failure.MEMORY_UNREADABLE) {
-                    checkNotNull(snapshot(context)).also { check(!it.getJSONObject(BackupExtras.FIELD).optBoolean("sources_unreadable")) }
+                    checkNotNull(snapshot(context)).also { check(it.getJSONObject(BackupExtras.FIELD).let { extras -> !extras.optBoolean("sources_unreadable") && !extras.optBoolean("provider_settings_unreadable") }) }
                 }
                 PhoneTransferFile.write(context, target, pass, data.toString())
             }
@@ -190,7 +190,7 @@ object MemoryBackup {
     /** Checkpoint each stage and read all records back under the restore lock. */
     private suspend fun applyInput(context: Context, bytes: ByteArray, input: MemoryRestoreInput, decides: Boolean): String {
         val hasPromises = !input.extras?.promises.isNullOrEmpty()
-        require(!hasPromises || MemoryCrypto.isBackup(bytes)) { "Promises require an encrypted Eagle backup" }
+        require((!hasPromises && (input.extras?.providerSettings?.length() ?: 0) == 0) || MemoryCrypto.isBackup(bytes)) { "Promises and provider settings require an encrypted Eagle backup" }
         val count = 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1)
         // C2-AUD-02: only a checkpoint written by an earlier version (no "B" mark) may be verified without a baseline.
         val probe = restoreJournal(context, count, baselined = true)

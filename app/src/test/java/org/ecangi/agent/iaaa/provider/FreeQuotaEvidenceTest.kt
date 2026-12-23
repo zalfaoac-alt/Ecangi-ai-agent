@@ -5,6 +5,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FreeQuotaEvidenceTest {
+    @Test fun readsValidCounterButRejectsMalformedAndImpossibleValues() {
+        val valid = FreeQuotaEvidence.openRouterCounter("""{"data":{"free_model_daily_requests":{"limit":50,"remaining":9}}}""")
+        org.junit.Assert.assertEquals(FreeQuotaEvidence.Counter(50, 9), valid)
+        for (bad in listOf("-1", "51", "\"9\"", "0.2"))
+            org.junit.Assert.assertNull(FreeQuotaEvidence.openRouterCounter("""{"data":{"free_model_daily_requests":{"limit":50,"remaining":$bad}}}"""))
+    }
+    
     @Test fun groqDailyHeaderIsNotMinuteCapacityOrUnknown() {
         assertTrue(FreeQuotaEvidence.directDaily("api.groq.com", "{}", "0"))
         assertFalse(FreeQuotaEvidence.directDaily("api.groq.com", "{}", "4"))

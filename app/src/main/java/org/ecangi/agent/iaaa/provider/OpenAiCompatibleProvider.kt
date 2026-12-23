@@ -37,6 +37,7 @@ class OpenAiCompatibleProvider(
     private val meter: ModelMeter,
     client: OkHttpClient = OkHttpClient(),
     private val freeOnly: Boolean = false,
+    private val strictDynamic: Boolean = false,
     private val requireCurrent: () -> Unit = {}
 ) : LLMProvider {
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
@@ -56,7 +57,7 @@ class OpenAiCompatibleProvider(
                 throw SpendMeter.BudgetReached(SpendMeter.BACKUP, "This provider is not metered for Self-Audit.")
             // Never treat an unchecked free-plan checkbox, local zero price, or another origin as a billing promise.
             // Enforce this even when the adapter is invoked directly, before admission, testing or any network request.
-            if (freeOnly && !FreeProviderSlot.OPEN_ROUTER.valid(model))
+            if (freeOnly && !DynamicProviderRegistry.verifiedFree(model))
                 throw org.ecangi.agent.iaaa.ProviderFailure.Unavailable("Provider has no verified zero-price request contract.")
             val body = body(model.model, messages, tools, toolChoice)
             model.contextLimit?.let { limit ->
@@ -98,6 +99,7 @@ class OpenAiCompatibleProvider(
         }
         // A definite, non-success HTTP rejection does not represent a completed inference.
         @Synchronized fun rejected() { settled = true }
+        @Synchronized fun wasDispatched() = sent || settled
         @Synchronized fun finish() { finished = true; unknownIfNeeded() }
         private fun unknownIfNeeded() { if (sent && !settled) usage(null) }
     }
@@ -142,6 +144,11 @@ class OpenAiCompatibleProvider(
                     }
                 }
             }
+        } catch (e: IOException) {
+            // Only a transport failure proven to precede wire dispatch is safe for dynamic handoff.
+            if (strictDynamic && !accounting.wasDispatched() && e !is org.ecangi.agent.iaaa.ProviderFailure.Unavailable &&
+                e !is CompatibleHttpError && e !is javax.net.ssl.SSLException) throw ProviderNotDispatched()
+            throw e
         } finally {
             // Runs also when awaitCancellable cancels or fails before its response reader.
             accounting.finish()
@@ -150,7 +157,7 @@ class OpenAiCompatibleProvider(
 
     /** Free cost is reported by the provider, never inferred from the locally entered zero tariff. */
     private fun settle(accounting: DispatchAccounting, usage: JSONObject?) {
-        if (!freeOnly) {
+        if (!freeOnly && !strictDynamic) {
             accounting.usage(model.costMicros(usage))
             return
         }
@@ -160,7 +167,7 @@ class OpenAiCompatibleProvider(
             runCatching { it.movePointRight(6).setScale(0, java.math.RoundingMode.CEILING).longValueExact() }.getOrNull()
         }
         accounting.usage(micros)
-        if (usd != null && usd.signum() > 0)
+        if (freeOnly && usd != null && usd.signum() > 0)
             throw org.ecangi.agent.iaaa.ProviderFailure.Unavailable("Free provider reported a charge; request stopped.")
     }
 

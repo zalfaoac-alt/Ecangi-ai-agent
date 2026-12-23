@@ -165,4 +165,31 @@
     <string name="free_first_exam_failed">فشل اختبار النموذج. الإعدادات المحفوظة سابقاً لم تتغير.</string>
     <string name="free_first_unavailable">لا يوجد مزوّد مجاني مأذون متاح. الانتقال إلى المدفوع غير مأذون أو تغيّر المزوّد.</string>
     <string name="free_first_save_test">اختبر المزوّد المجاني واحفظه</string>
+
+    <string name="dynamic_provider_title">سجل المزودين الديناميكي</string>
+    <string name="dynamic_provider_help">أضف أي مزود يستخدم بروتوكول HTTPS المدعوم. لا يتولى المحادثة إلا المزود الذي اجتاز الاختبار وحصل على تفويض صريح.</string>
+    <string name="dynamic_provider_add">إضافة مزود</string>
+    <string name="dynamic_provider_protocol">البروتوكول: HTTPS متوافق مع OpenAI (إكمال المحادثة ودليل النماذج الاختياري).</string>
+    <string name="dynamic_provider_catalog_consent">تفويض طلب قراءة دليل النماذج لهذا المزود (قد تترتب رسوم على الحساب).</string>
+    <string name="dynamic_provider_cost_warning">إدخال سعر صفري ليس دليلاً على المجانية. لا تسمح الأسعار غير المؤكدة بتفعيل الاستدلال المجاني. تتطلب طلبات OpenRouter المجانية مساحة عمل بلا فوترة BYOK خارجية؛ استخدم مفتاحاً مخصصاً بلا BYOK.</string>
+    <string name="dynamic_provider_paid_consent">تفويض طلبات النماذج التي قد تكون مدفوعة لإعدادات هذا المزود بالتحديد.</string>
+    <string name="dynamic_provider_save">حفظ الإعدادات</string>
+    <string name="dynamic_provider_saved">تم حفظ الإعدادات. يجب اختبار الإعدادات الجديدة أو المعدلة قبل استخدامها.</string>
+    <string name="dynamic_provider_storage_error">سجل المزودين غير متاح. لم تُطبّق أي تغييرات.</string>
+    <string name="dynamic_provider_free">طلب مضمون بسعر صفري وفق البروتوكول</string>
+    <string name="dynamic_provider_paid">تعرفة مدفوعة</string>
+    <string name="dynamic_provider_mixed">تعرفة مختلطة</string>
+    <string name="dynamic_provider_unknown">الفوترة غير مؤكدة</string>
+    <string name="dynamic_provider_disabled">معطّل</string>
+    <string name="dynamic_provider_ready">مؤهل ومفوّض</string>
+    <string name="dynamic_provider_unqualified">غير مؤهل للتبديل التلقائي</string>
+    <string name="dynamic_provider_enable">إعادة تفعيل الإعدادات</string>
+    <string name="dynamic_provider_disable">تعطيل المزود</string>
+    <string name="dynamic_provider_remove_confirm">حذف هذا المزود ومفتاحه المحفوظ؟</string>
+    <string name="dynamic_provider_health">زمن الاستجابة المرصود: %1$s مللي ثانية · الإخفاقات: %2$d</string>
+    <string name="dynamic_provider_retry_at">المراجعة التالية: %1$s (بيروت)</string>
+    <string name="dynamic_provider_suspended">معلّق؛ أعد ضبط الإعدادات وتأهيلها</string>
+    <string name="dynamic_provider_spend">الإنفاق المسجل اليوم: %1$s · هذا الشهر: %2$s</string>
+    <string name="dynamic_provider_spend_unknown">تكلفة بعض الطلبات غير مؤكدة؛ قد لا يشمل الرقم كامل الإنفاق.</string>
+    <string name="dynamic_provider_quota">الحصة المجانية المبلّغ عنها: %1$d/%2$d (آخر تحقق %3$s)</string>
 </resources>

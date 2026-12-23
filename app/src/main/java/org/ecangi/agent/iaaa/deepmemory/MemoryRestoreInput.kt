@@ -154,6 +154,6 @@ internal object Strict {
         x.opt("decisions") { d -> val o = obj(d, "decisions"); o.keys().forEach { k -> text(o.get(k), "decision") } }
         x.opt("settings") { objects(arr(it, "settings"), "setting").forEach { s -> text(s.opt("store"), "setting store"); text(s.opt("key"), "setting key")
             if (!s.has("value")) fail("setting value is missing") } }
-        x.opt("sources_unreadable") { flag(it, "sources_unreadable") }
+        x.opt("sources_unreadable") { flag(it, "sources_unreadable") }; x.opt("provider_settings_unreadable") { flag(it, "provider_settings_unreadable") }
     }
 }

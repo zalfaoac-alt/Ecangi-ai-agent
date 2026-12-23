@@ -1,0 +1,33 @@
+package org.ecangi.agent.iaaa.provider
+
+import org.json.JSONObject
+
+/** Persistent observations; cooldown expiry allows re-evaluation on the next authorized request, not paid probes. */
+internal data class DynamicProviderHealth(val estimateMillis: Long = 0, val failures: Int = 0,
+                                          val blockedUntilMillis: Long = 0, val quotaLimit: Int? = null,
+                                          val quotaRemaining: Int? = null, val quotaCheckedAtMillis: Long = 0) {
+    val score: Long get() = (if (estimateMillis > 0) estimateMillis else 1000L) + failures * 1000L
+    fun available(now: Long): Boolean = now >= blockedUntilMillis
+    fun succeeded(elapsedMillis: Long): DynamicProviderHealth =
+        copy(estimateMillis = if (estimateMillis <= 0) elapsedMillis.coerceAtLeast(1) else
+            (estimateMillis * 3 + elapsedMillis.coerceAtLeast(1)) / 4, failures = 0, blockedUntilMillis = 0)
+    fun failed(now: Long, daily: Boolean, permanent: Boolean = false): DynamicProviderHealth {
+        val count = (failures + 1).coerceAtMost(8)
+        val delay = if (daily) 900_000L else 30_000L * (1L shl count)
+        return copy(failures = count, blockedUntilMillis = if (permanent) Long.MAX_VALUE else now + delay)
+    }
+    fun quota(counter: FreeQuotaEvidence.Counter, now: Long) =
+        copy(quotaLimit = counter.limit, quotaRemaining = counter.remaining, quotaCheckedAtMillis = now)
+    fun encode(): JSONObject = JSONObject().put("latency", estimateMillis).put("failures", failures)
+        .put("until", blockedUntilMillis).put("quotaLimit", quotaLimit ?: JSONObject.NULL)
+        .put("quotaRemaining", quotaRemaining ?: JSONObject.NULL).put("quotaChecked", quotaCheckedAtMillis)
+    companion object {
+        fun decode(value: JSONObject?): DynamicProviderHealth = DynamicProviderHealth(
+            value?.optLong("latency")?.coerceIn(0, 120_000) ?: 0,
+            value?.optInt("failures")?.coerceIn(0, 8) ?: 0,
+            value?.optLong("until")?.coerceAtLeast(0) ?: 0,
+            value?.optInt("quotaLimit", -1)?.takeIf { it > 0 },
+            value?.optInt("quotaRemaining", -1)?.takeIf { it >= 0 },
+            value?.optLong("quotaChecked")?.coerceAtLeast(0) ?: 0)
+    }
+}

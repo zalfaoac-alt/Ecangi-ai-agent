@@ -79,7 +79,7 @@ internal fun independenceEntry() {
                 Spacer(Modifier.height(20.dp))
                 mailSection()
                 Spacer(Modifier.height(20.dp))
-                freeFirstSection()
+                freeFirstSection(); dynamicProviderSection()
             }
         },
         confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.action_close)) } })

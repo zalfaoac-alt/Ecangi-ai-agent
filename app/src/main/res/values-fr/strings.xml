@@ -165,4 +165,31 @@
     <string name="free_first_exam_failed">Échec du test du modèle. Les paramètres précédemment enregistrés sont inchangés.</string>
     <string name="free_first_unavailable">Aucun fournisseur gratuit autorisé disponible. Le repli payant est non autorisé ou le fournisseur a changé.</string>
     <string name="free_first_save_test">Tester et enregistrer le fournisseur gratuit</string>
+
+    <string name="dynamic_provider_title">Registre dynamique des fournisseurs</string>
+    <string name="dynamic_provider_help">Ajoutez tout fournisseur utilisant le protocole HTTPS pris en charge. Seuls les profils testés et expressément autorisés peuvent reprendre une conversation.</string>
+    <string name="dynamic_provider_add">Ajouter un fournisseur</string>
+    <string name="dynamic_provider_protocol">Protocole : HTTPS compatible OpenAI (dialogue et catalogue de modèles facultatif).</string>
+    <string name="dynamic_provider_catalog_consent">Autoriser la lecture du catalogue de ce fournisseur (des frais de compte sont possibles).</string>
+    <string name="dynamic_provider_cost_warning">Un tarif nul saisi ici ne prouve pas la gratuité. Un prix non vérifié ne permet pas une requête gratuite. Les requêtes gratuites OpenRouter nécessitent un espace sans facturation BYOK externe ; utilisez une clé dédiée sans BYOK.</string>
+    <string name="dynamic_provider_paid_consent">Autoriser les requêtes potentiellement payantes pour cette configuration précise.</string>
+    <string name="dynamic_provider_save">Enregistrer la configuration</string>
+    <string name="dynamic_provider_saved">Configuration enregistrée. Une configuration nouvelle ou modifiée doit être qualifiée avant utilisation.</string>
+    <string name="dynamic_provider_storage_error">Registre indisponible. Aucun changement appliqué.</string>
+    <string name="dynamic_provider_free">Contrat de requête à coût nul vérifié</string>
+    <string name="dynamic_provider_paid">Tarif payant</string>
+    <string name="dynamic_provider_mixed">Tarif mixte</string>
+    <string name="dynamic_provider_unknown">Facturation non vérifiée</string>
+    <string name="dynamic_provider_disabled">Désactivé</string>
+    <string name="dynamic_provider_ready">Qualifié et autorisé</string>
+    <string name="dynamic_provider_unqualified">Non qualifié pour le routage automatique</string>
+    <string name="dynamic_provider_enable">Réactiver la configuration</string>
+    <string name="dynamic_provider_disable">Désactiver le fournisseur</string>
+    <string name="dynamic_provider_remove_confirm">Supprimer ce fournisseur et sa clé enregistrée ?</string>
+    <string name="dynamic_provider_health">Latence observée : %1$s ms · échecs : %2$d</string>
+    <string name="dynamic_provider_retry_at">Prochain contrôle admissible : %1$s (Beyrouth)</string>
+    <string name="dynamic_provider_suspended">Suspendu ; modifier et qualifier à nouveau</string>
+    <string name="dynamic_provider_spend">Dépenses enregistrées aujourd’hui : %1$s · ce mois : %2$s</string>
+    <string name="dynamic_provider_spend_unknown">Le coût de certaines requêtes reste non vérifié ; le total peut être incomplet.</string>
+    <string name="dynamic_provider_quota">Requêtes gratuites déclarées : %1$d/%2$d (vérifié %3$s)</string>
 </resources>

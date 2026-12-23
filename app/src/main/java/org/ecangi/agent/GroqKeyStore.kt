@@ -7,10 +7,11 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
 /** Simple synchronous persistence for both chat providers. Never log API key values. */
-class GroqKeyStore(context: Context, private val provider: String = "groq") {
+class GroqKeyStore(context: Context, private val provider: String = "groq",
+                   private val preserveOnFailure: Boolean = false) {
     init { require(provider in setOf("groq", "gemini", "openrouter", "cloudflare", "deepseek", "tavily", "exa",
         "composio", "backup_model", "gmail_direct", "free_model_groq", "free_model_cloudflare",
-        "free_model_openrouter", "free_model_gemini")) }
+        "free_model_openrouter", "free_model_gemini", "dynamic_provider_registry")) }
     private val contextNoBackupDir = context.applicationContext.noBackupFilesDir
     private val legacyPrefs = context.applicationContext.getSharedPreferences("ignacio_basic_prefs", Context.MODE_PRIVATE)
     private val prefs: SharedPreferences? by lazy {
@@ -19,7 +20,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
             val master = MasterKey.Builder(app)
                 .setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
             return EncryptedSharedPreferences.create(
-                app, "ignacio_secure_keys_v1", master,
+                app, if (provider == "dynamic_provider_registry") "ignacio_dynamic_provider_registry_v1" else "ignacio_secure_keys_v1", master,
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
@@ -27,6 +28,11 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         try {
             createSecure()
         } catch (e: java.security.GeneralSecurityException) {
+            if (provider == "dynamic_provider_registry" || preserveOnFailure) {
+                // Never delete the dynamic registry or any other credential when its key is unavailable.
+                Log.e("IgnacioKeyStore", "Dynamic provider registry unavailable; no reset performed")
+                return@lazy null
+            }
             // An unreadable encrypted preferences file can result from a restored
             // backup with no matching Android Keystore key. The old API key is lost.
             Log.e("IgnacioKeyStore", "Encrypted preferences unreadable; attempting reset", e)
@@ -43,21 +49,26 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
             }
         } catch (e: Exception) {
             // Never store API keys in plaintext as a fallback.
-            Log.e("IgnacioKeyStore", "Secure key storage unavailable", e)
+            if (provider == "dynamic_provider_registry" || preserveOnFailure) Log.e("IgnacioKeyStore", "Encrypted registry unavailable")
+            else Log.e("IgnacioKeyStore", "Secure key storage unavailable", e)
             null
         }
     }
     private fun securePrefs(): SharedPreferences =
         prefs ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
+    private val recordStore = provider.startsWith("free_model_") || provider == "dynamic_provider_registry"
     private val field = "${provider}_key"
     /** Both keys open the same Gmail tools, so a change of either refreshes them. */
     private val mailKey = provider in setOf("composio", "gmail_direct")
 
     @Synchronized fun read(): String {
-        if (prefs == null) return ""
+        if (prefs == null) {
+            if (provider == "dynamic_provider_registry" || preserveOnFailure) error("Encrypted provider registry unavailable")
+            return ""
+        }
         val current = securePrefs().getString(field, "") ?: ""
         if (current.isNotBlank()) return current
-        if (provider.startsWith("free_model_")) return current
+        if (recordStore || preserveOnFailure) return current
         val old = legacyPrefs.getString(field, "") ?: ""
         if (old.isNotBlank()) {
             saveEncrypted(old)
@@ -89,9 +100,9 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
     }
 
     @Synchronized fun save(value: String) {
-        require(value.length <= if (provider.startsWith("free_model_")) 4096 else 512)
+        require(value.length <= if (provider == "dynamic_provider_registry") 2 * 1024 * 1024 else if (recordStore) 4096 else 512)
         saveEncrypted(value)
-        if (!provider.startsWith("free_model_")) check(legacyPrefs.edit().remove(field).commit()) { "Plaintext cleanup failed" }
+        if (!recordStore) check(legacyPrefs.edit().remove(field).commit()) { "Plaintext cleanup failed" }
         if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 
@@ -102,7 +113,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
 
     @Synchronized fun clear() {
         check(securePrefs().edit().remove(field).commit()) { "API key removal failed" }
-        if (!provider.startsWith("free_model_")) check(legacyPrefs.edit().remove(field).commit()) { "Legacy key removal failed" }
+        if (!recordStore) check(legacyPrefs.edit().remove(field).commit()) { "Legacy key removal failed" }
         check(securePrefs().getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
         if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
