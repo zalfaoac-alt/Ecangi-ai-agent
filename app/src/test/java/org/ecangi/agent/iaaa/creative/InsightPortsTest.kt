@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.creative
 
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -60,6 +61,23 @@ class InsightPortsTest {
         assertEquals(cap, granted.get())
         assertEquals(cap, guard.usage().searches)
         assertEquals(setOf(Guard.Kind.SEARCH), guard.exhausted())
+    }
+
+    /** Many callers at the same instant: exactly the allowed number of calls, never one more and never one lost. */
+    @Test fun theBudgetIsExactWhenManyCallersCompete() {
+        val allowed = 400_000
+        val callers = 8
+        val g = Guard({ false }, Budget(searches = allowed))
+        val granted = AtomicInteger()
+        val go = CountDownLatch(1)
+        val threads = (1..callers).map {
+            thread { go.await(); while (g.tryUse(Guard.Kind.SEARCH)) granted.incrementAndGet() }
+        }
+        go.countDown()
+        threads.forEach { it.join() }
+        assertEquals(allowed, granted.get())
+        assertEquals(allowed, g.usage().searches)
+        assertTrue(Guard.Kind.SEARCH in g.exhausted())
     }
 
     @Test fun aQuoteMustReallyBeInTheBodyAndLongEnough() {

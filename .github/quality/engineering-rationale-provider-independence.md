@@ -26,3 +26,10 @@ JUnit on that run: 3195 cases, 0 failed, 0 errors, 1 skipped.
 
 Integer check new_covered x old_total >= old_covered x new_total: LINE 545528725 >= 545193194; BRANCH 558013613 >= 556147924.
 Why the denominator moved: the phase adds new production files with their own tests.
+
+## One branch that depended on timing
+
+Run 51200386501 on f02b9466 measured BRANCH 18610/30916, one below the floor, with the same code. The only difference
+between the reports is InsightPorts.kt:119 (Guard.tryUse, the retry when two callers reserve a call at the same instant),
+which existed before this phase and was reached only by chance. The floor was not lowered. A test now makes eight callers
+compete and requires the exact budget (InsightPortsTest.theBudgetIsExactWhenManyCallersCompete).
