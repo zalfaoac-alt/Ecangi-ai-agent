@@ -21,6 +21,7 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TextFields
 import org.ecangi.agent.cleanv2.TextSize
@@ -146,6 +147,13 @@ private fun ServiceControls() {
         icon = { Icon(Icons.Default.NotificationsOff, contentDescription = null) },
         selected = false, modifier = Modifier.testTag("drawer-quiet-hours"),
         onClick = { quiet = QuietHours.next(quiet); QuietHours.set(context, quiet) })
+    var accountsOpen by remember { mutableStateOf(false) }
+    NavigationDrawerItem(
+        label = { Text(AccountsText.title(language)) },
+        icon = { Icon(Icons.Default.ManageAccounts, contentDescription = null) },
+        selected = false, modifier = Modifier.testTag("drawer-accounts"),
+        onClick = { accountsOpen = true })
+    if (accountsOpen) accountsDialog(language) { accountsOpen = false }
     NavigationDrawerItem(
         label = { Text(TextSize.title(language, TextSize.scale)) },
         icon = { Icon(Icons.Default.TextFields, contentDescription = null) },

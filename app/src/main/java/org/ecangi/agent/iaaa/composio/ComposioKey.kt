@@ -11,6 +11,8 @@ internal class ComposioKey(context: Context) {
     private val root = context.applicationContext.noBackupFilesDir
     private val credentials = GroqKeyStore(context.applicationContext, "composio")
 
+    init { AccountRules.install(context) }
+
     fun present(): Boolean = runCatching { credentials.read().isNotBlank() }.getOrDefault(false)
 
     private var active: Pair<String, ComposioClient>? = null

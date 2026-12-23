@@ -102,7 +102,7 @@ internal class ComposioExecutionTool(
             }
             val accounts = review.accounts.map { it.id }
             val pinned = promise?.account ?: radarRead?.boundAccount()
-            if (pinned != null && pinned !in accounts)
+            if (pinned != null && (pinned !in accounts || AccountRules.needsApproval(pinned)))
                 return refused(if (promise != null) "GMAIL_ACCOUNT_CHANGED" else "RADAR_ACCOUNT_CHANGED")
             val sole = accounts.singleOrNull()
             if (auditSession != null && auditBlocked(review, sole, slug)) return refused(SelfCheckBoundary.BLOCKED)
@@ -112,7 +112,7 @@ internal class ComposioExecutionTool(
             }
             val mayRemember = radarRead == null && promise == null && review.tier.canRemember
             val singleAccountNeedsNoPicker = sole != null && !turn.carriesFound(args, ctx[PhoneIntents.Owner]) &&
-                (review.tier == ComposioGate.Tier.READ_ONLY || remembered)   // text found outside: he sees it first
+                (review.tier == ComposioGate.Tier.READ_ONLY || remembered) && !AccountRules.needsApproval(sole)
             val selected = if (pinned != null || singleAccountNeedsNoPicker) null
             else approval.confirmConnector(
                 review.toolkit, ComposioApprovalPreview.text(review, args, previewLanguage()) +

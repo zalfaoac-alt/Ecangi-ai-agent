@@ -1,0 +1,70 @@
+package org.ecangi.agent.cleanv2.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import org.ecangi.agent.iaaa.composio.AccountRules
+
+/**
+ * The owner's say over every linked account: his own name for it, work or personal, and whether Eagle may use it at
+ * all. Changes apply to the next use; nothing here connects or disconnects an account.
+ */
+@Composable
+internal fun accountsDialog(language: String, onClose: () -> Unit) {
+    var rules by remember { mutableStateOf(AccountRules.all()) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(AccountsText.title(language)) },
+        confirmButton = { TextButton(onClick = onClose) { Text(AccountsText.close(language)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).testTag("accounts-dialog")) {
+                if (rules.isEmpty()) Text(AccountsText.empty(language))
+                rules.forEach { (id, rule) ->
+                    accountRow(language, id, rule) { change ->
+                        AccountRules.update(id, change)
+                        rules = AccountRules.all()
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun accountRow(
+    language: String,
+    id: String,
+    rule: AccountRules.Rule,
+    change: ((AccountRules.Rule) -> AccountRules.Rule) -> Unit
+) {
+    Text(rule.label.ifBlank { id } + "  ·  " + rule.toolkit, style = MaterialTheme.typography.bodySmall)
+    OutlinedTextField(
+        value = rule.alias, onValueChange = { text -> change { it.copy(alias = text) } },
+        label = { Text(AccountsText.nameHint(language)) }, singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("account-name-$id"))
+    TextButton(onClick = { change { it.copy(kind = AccountsText.other(it.kind)) } },
+        modifier = Modifier.testTag("account-kind-$id")) { Text(AccountsText.kind(language, rule.kind)) }
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Switch(checked = !rule.excluded, onCheckedChange = { on -> change { it.copy(excluded = !on) } },
+            modifier = Modifier.testTag("account-use-$id"))
+        Text(AccountsText.excluded(language, rule.excluded), Modifier.padding(start = 8.dp))
+    }
+}
