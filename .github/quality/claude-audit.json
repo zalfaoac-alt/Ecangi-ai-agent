@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "f3bac0cb7fcd92beda7b1869c79adb545f2376b4",
+  "reviewed_head_sha": "72c2a02accf96fcfbd74199bd7bb46d8646546d4",
   "date": "2026-12-22",
   "reviewer": "Claude (head engineer, author of the changes)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Mail single read approval, strict local, charts, blocked packages"
+  "notes": "Fix promise reads and chart baseline"
 }
