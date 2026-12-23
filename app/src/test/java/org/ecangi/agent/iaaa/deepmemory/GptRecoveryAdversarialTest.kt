@@ -154,7 +154,7 @@ class GptRecoveryAdversarialTest {
         val records = mutableListOf("first")
         val restore = async { gate.exclusive { entered.complete(Unit); release.await() } }
         entered.await()
-        val cancelled = async { gate.change({ false }, Unit) { records.add("cancelled"); Unit } }
+        val cancelled = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { gate.change({ false }, Unit) { records.add("cancelled"); Unit } }
         cancelled.cancelAndJoin()
         release.complete(Unit)
         restore.await()
@@ -210,6 +210,50 @@ class GptRecoveryAdversarialTest {
         val after = checkNotNull(ring.state())
         assertFalse(original.header.slots.single().salt.contentEquals(after.header.slots.single().salt))
         assertFalse("a proof using the old code must not verify its replacement", Credential.CODE_ONE in after.verified)
+    }
+
+    @Test fun acceptedUnprefixedRecoveryCodeIsMaskedToo() {
+        val fixed = object : java.security.SecureRandom() {
+            override fun nextInt(bound: Int): Int = 10
+        }
+        val bare = RecoveryCode.create(fixed).removePrefix("EAGLE-")
+        assertNotNull(RecoveryCode.normalize(bare.toCharArray()))
+        assertFalse("a restorable secret must not be left in model-bound text",
+            SecretFilter.mask("my code is " + bare).contains(bare))
+    }
+
+    @Test fun twoIndependentSameDayObservationsSurviveMerge() {
+        val day = LocalDate.of(2026, 12, 23)
+        val one = ExperienceStore(File(tmp.root, "one.json"))
+        val two = ExperienceStore(File(tmp.root, "two.json"))
+        one.absorb(listOf(Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED), "one")))
+        two.absorb(listOf(Observation(day, DayPart.MORNING, mapOf("read_web_page" to Outcome.WORKED), "two")))
+        one.mergeFrom(two.load())
+        assertEquals(setOf("dial", "read_web_page"), one.load().days.getValue(day).tools.keys)
+    }
+
+    @Test fun malformedRecordCannotBeReportedAsRestorable() {
+        val r = ring()
+        assertTrue(r.set(Credential.CODE_ONE, RecoveryCode.create().toCharArray()))
+        val state = checkNotNull(r.state())
+        val bad = JSONObject(snapshot(1, "valid")).put("facts",
+            JSONArray().put(JSONObject().put("id", "no-text"))).toString()
+        assertTrue("actual restore parser refuses the malformed record",
+            runCatching { MemoryRestoreInput.parse(bad) }.isFailure)
+        assertTrue("the backup preflight must refuse a record that restore cannot read",
+            runCatching { MemoryBackupSlots.sealed(state.key, state.header, bad) }.isFailure)
+    }
+
+    @Test fun staleCompletionCannotVerifyAChoiceThatWasCleared() {
+        val prefs = FakePreferences()
+        val ledger = BackupLedger(prefs, tmp.root, null)
+        // A queued completion belongs to a previous destination.
+        // A new choice removes the previous confirmation before its replacement is read.
+        ledger.choose(BackupTarget.FOLDER, emptyList())
+        assertEquals(0L, prefs.getLong("ok_FOLDER", 0L))
+        ledger.record(BackupTarget.FOLDER, true, 100)
+        assertEquals("a stale completion may not register a fresh success for a changed choice",
+            0L, prefs.getLong("ok_FOLDER", 0L))
     }
 
     @Test fun damagedHeaderAndWrongSecretDoNotOpenAndEgb1StillOpens() {
