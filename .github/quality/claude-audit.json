@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "3181364605ff9f1b8e571a8c4854e59a910fe6b9",
+  "reviewed_head_sha": "10fea21a844fd1574f60c0696d51ffac5f4327fb",
   "date": "2026-12-23",
   "reviewer": "Claude (head engineer and author of these changes; this is not an independent audit)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Fixes for A-1 to A-4 (GPT audit of 4e48bc2d) and A-5 (integration), combined with eagle-final-premerge e7326f86. Kover counts recorded with the owner's explicit approval (engineering-rationale-predictive-intelligence.md). CI authorization only, not final acceptance; GPT's independent audit pending."
+  "notes": "PI-01 final corrective order: a radar scan of another country, a scan whose published notices were refused, and a saved scan without a finished outcome are no longer accepted as radar evidence. Kover counts not yet recorded; this run measures them. CI authorization only, not final acceptance; GPT's independent audit pending."
 }
