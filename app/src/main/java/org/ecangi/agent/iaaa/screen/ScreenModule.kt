@@ -27,5 +27,8 @@ class ScreenModule(context: Context) : AgentModule {
      * Switching the module off refuses further screen actions, but is not the owner's Stop: it broadcasts nothing,
      * so no other module is cancelled and Radar approval and the overnight queue stay as they are.
      */
-    override fun stop() { ScreenPolicy.moduleOff.set(true) }
+    override fun stop() {
+        ScreenPolicy.switchOff()
+        EagleAccessibilityService.instance?.endScreenWork()   // waits for a dispatch in progress, then none can follow
+    }
 }

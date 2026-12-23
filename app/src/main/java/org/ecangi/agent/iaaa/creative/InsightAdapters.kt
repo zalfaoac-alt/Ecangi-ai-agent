@@ -11,6 +11,7 @@ import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.coroutineContext
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
@@ -61,7 +62,8 @@ class GeminiCandidateProvider(
 class ToolWebResearch(
     private val search: NativeTool,
     private val read: NativeTool,
-    private val now: () -> Long = { System.currentTimeMillis() }
+    private val now: () -> Long = { System.currentTimeMillis() },
+    private val limits: InsightConfig = InsightConfig()
 ) : WebResearch {
     override suspend fun search(query: String): List<SearchHit>? =
         InsightParsing.searchHits(search.execute(JSONObject().put("query", query)))
@@ -69,7 +71,11 @@ class ToolWebResearch(
     private val privateQueries = Mutex()
     private var privateSearchDenied = false
 
-    /** The existing foreground approval UI must consent to the exact masked query. No private-derived query is silently sent. */
+    /**
+     * The existing foreground approval UI must consent to the exact masked query. No private-derived query is silently
+     * sent. The owner's answer and the network each have their own limit: an answer after the first cannot send
+     * anything, and a quick answer does not lengthen the second. No answer counts as a refusal for this request.
+     */
     override suspend fun searchPrivate(query: String): List<SearchHit>? = privateQueries.withLock {
         if (privateSearchDenied || !attended()) return@withLock null
         val authorization = coroutineContext[ComposioRun]?.authorization ?: return@withLock null
@@ -79,13 +85,13 @@ class ToolWebResearch(
         val exact = args.toString()
         coroutineContext.ensureActive()
         val call = NativeToolCall(java.util.UUID.randomUUID().toString(), "web_search", exact)
-        val accepted = authorization.approved(call, args)
+        val accepted = withTimeoutOrNull(limits.approvalWaitMs) { authorization.approved(call, args) } == true
         coroutineContext.ensureActive()
         if (!accepted || !attended() || args.toString() != exact) {
             privateSearchDenied = true
             return@withLock null
         }
-        search(masked)
+        withTimeoutOrNull(limits.callTimeoutMs) { search(masked) }
     }
 
     private suspend fun attended(): Boolean =

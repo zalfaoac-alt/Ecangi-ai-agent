@@ -27,6 +27,12 @@ object ScreenPolicy {
     val stopped = AtomicBoolean(false)
     /** Screen control switched off (not the owner's Stop): screen actions refuse; nothing else is cancelled. */
     val moduleOff = AtomicBoolean(false)
+    private val offs = java.util.concurrent.atomic.AtomicLong()
+    /** How many times screen control was switched off. Switching it on never lowers it (see [ScreenPermit]). */
+    internal val switchOffs: Long get() = offs.get()
+
+    /** Counted before the flag is raised: an operation admitted earlier is ended even by a quick off and on. */
+    internal fun switchOff() { offs.incrementAndGet(); moduleOff.set(true) }
     private val listeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
 
     @Volatile private var saved: OwnerStopDecision? = null
