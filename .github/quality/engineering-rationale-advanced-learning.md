@@ -32,3 +32,32 @@ Evidence for the recorded floor: artifact quality-ratchet-evidence id 1760740610
 sha256:38cccd21182e61372858a80685435f9e16a1b4799ea96bb6f7b28ae6f96c76db.
 detekt.xml cc7a01574ea0ece5a9ec94cb244ece8e2f9846fe7c8cd63528c220974808e11c
 reportDebug.xml a26e2ea03597942f5f19b770d37667f9384c86b0a2e963d910dceaa5d2823fc0
+
+## Integration on top of Provider Independence (current floor)
+
+The integration branch moved from 6c4671bb to f02b9466 and then 97366ac5 while this phase waited, so the figures above
+are history. The floor in force was measured by the official gate, run 51203120790 on
+d079437720c51aaa35d7495b39dcd7212469f411, which stopped only because the denominators were still those of the other phase.
+3261 tests ran there, 0 failed, 1 skipped (realAgentAgainstTheSpecification).
+
+| Measure | Floor of eagle-final-premerge | Measured |
+| --- | --- | --- |
+| Kover :app LINE | 19805/28394 (69.7506%) | 20227/28918 (69.9461%) |
+| Kover :app BRANCH | 18611/30916 (60.1986%) | 18937/31297 (60.5074%) |
+| Detekt total | 6705 | 6704 (no rule higher) |
+
+Integer check: LINE 574325438 >= 572720990; BRANCH 585456292 >= 582468467.
+detekt.xml 2d0e26cd3a90ffc6101d9c5c0582d084697262f54e39a8900cdfd98edf54f62c
+reportDebug.xml 1fce1f09e7582187a0a63f836a5b4a74872c73996abc7707084effc50cb15c4a
+
+Two causes of intermittent gate failures were established and closed in tests only, no threshold lowered:
+1. InsightPorts.kt:119. Four original reports were compared: every total that was one branch lower had this line half
+   covered. The retry after a lost compareAndSet ran only when unrelated work collided. It is now exercised on purpose
+   by parallelCallersNeverSpendMoreOrLessThanTheBudget.
+2. MemoryBackupTest.secretsTypedInAChatAreMaskedInTheBackup failed in run 51203068630 at 2026-12-23T00:01:51Z. The card
+   number was masked. The test searches the whole file for 4111, and the export time in it was 1797984111xxx. The test
+   now passes a fixed time.
+
+Acceptance: Phase 14 was accepted independently by Dot at e2b72cb6018cbf269c86b622e3f7054823f0f131. The learning files
+are unchanged since. GPT verified branch head, CI results and the candidate comparison on 2026-12-23 and authorized the
+integration conditionally; it did not give final acceptance.
