@@ -1,8 +1,21 @@
 package org.ecangi.agent.cleanv2
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -57,5 +70,41 @@ object CameraCapture {
         "ar" -> "تعذّر التقاط الصورة. حاول مرة أخرى."
         "fr" -> "Impossible de prendre la photo. Réessayez."
         else -> "The photo could not be taken. Please try again."
+    }
+}
+
+/**
+ * Returns the function that opens the camera app. The finished photo arrives through [onPhoto] as an attachment name;
+ * a failure arrives through [onError] in the owner's language. [allowed] is false in a temporary chat.
+ */
+@Composable
+fun rememberCameraStarter(allowed: () -> Boolean, onPhoto: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var path by rememberSaveable { mutableStateOf<String?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val capture = path?.let(::File)
+        path = null
+        if (capture != null) scope.launch {
+            val name = withContext(Dispatchers.IO) {
+                if (taken) CameraCapture.adopt(context, capture) else null.also { capture.delete() }
+            }
+            if (name != null) onPhoto(name)
+            else if (taken) onError(CameraCapture.failureText(AppLanguage.current(context)))
+        }
+    }
+    return start@{
+        if (!allowed()) {
+            onError(TemporaryChat.ATTACHMENTS_UNAVAILABLE)
+            return@start
+        }
+        val (file, uri) = CameraCapture.newTarget(context)
+        path = file.path
+        try {
+            launcher.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            path = null
+            onError(CameraCapture.failureText(AppLanguage.current(context)))
+        }
     }
 }

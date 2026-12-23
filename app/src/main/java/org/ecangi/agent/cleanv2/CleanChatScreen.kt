@@ -111,30 +111,11 @@ fun CleanChatScreen() {
         share ?: return@collect; IncomingShare.taken()
         share.text?.let { input = if (input.isBlank()) it else input.trimEnd() + " " + it }
         share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) { selectedAttachment = it; newlyAttached = true } else error = "تعذّر استلام الملف" } } } } }
-    var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val capture = cameraPath?.let(::File)
-        cameraPath = null
-        if (capture != null) scope.launch {
-            val target = currentSessionId
-            val name = withContext(Dispatchers.IO) {
-                if (taken) CameraCapture.adopt(context, capture) else null.also { capture.delete() }
-            }
-            if (taken && name == null) error = CameraCapture.failureText(AppLanguage.current(context))
-            if (target == currentSessionId && name != null) { selectedAttachment = name; newlyAttached = true }
-        }
-    }
-    fun startCamera() {
-        if (!TemporaryChat.saved(currentSessionId, temporaryId)) {
-            error = TemporaryChat.ATTACHMENTS_UNAVAILABLE
-            return
-        }
-        val (file, uri) = CameraCapture.newTarget(context)
-        cameraPath = file.path
-        try { cameraLauncher.launch(uri) } catch (_: android.content.ActivityNotFoundException) {
-            cameraPath = null; error = CameraCapture.failureText(AppLanguage.current(context))
-        }
-    }
+    val startCamera = rememberCameraStarter(
+        allowed = { TemporaryChat.saved(currentSessionId, temporaryId) },
+        onPhoto = { selectedAttachment = it; newlyAttached = true },
+        onError = { error = it }
+    )
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -233,7 +214,7 @@ fun CleanChatScreen() {
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); sendMessage() }, onNormalStop = { stopController.stopAll() },
-                    onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null }, onCamera = ::startCamera,
+                    onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null }, onCamera = startCamera,
                     onError = { error = it }, approvalDialogOpen = pending != null, showLongTaskEntry = false)
             }
         }
