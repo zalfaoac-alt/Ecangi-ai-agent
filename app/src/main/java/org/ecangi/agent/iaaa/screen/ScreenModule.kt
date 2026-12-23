@@ -28,7 +28,7 @@ class ScreenModule(context: Context) : AgentModule {
      * so no other module is cancelled and Radar approval and the overnight queue stay as they are.
      */
     override fun stop() {
-        ScreenPolicy.switchOff()
+        ScreenPermit.switchOff()
         EagleAccessibilityService.instance?.endScreenWork()   // waits for a dispatch in progress, then none can follow
     }
 }

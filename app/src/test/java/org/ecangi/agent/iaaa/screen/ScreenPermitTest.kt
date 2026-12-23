@@ -2,7 +2,8 @@ package org.ecangi.agent.iaaa.screen
 
 import org.json.JSONObject
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ScreenPermitTest {
@@ -21,13 +22,13 @@ class ScreenPermitTest {
     @Test fun anOperationAdmittedBeforeASwitchOffIsNeverDispatched() {
         val permit = ScreenPermit.take()
         assertEquals(null to true, dispatch(permit))
-        ScreenPolicy.switchOff()
+        ScreenPermit.switchOff()
         assertEquals("SCREEN_CONTROL_OFF" to false, dispatch(permit))
     }
 
     @Test fun switchingBackOnAllowsNewWorkButNeverRevivesTheOld() {
         val old = ScreenPermit.take()
-        ScreenPolicy.switchOff()
+        ScreenPermit.switchOff()
         ScreenPolicy.moduleOff.set(false)   // what ScreenModule.start() does
         assertEquals("SCREEN_CONTROL_OFF" to false, dispatch(old))
         assertEquals(null to true, dispatch(ScreenPermit.take()))
