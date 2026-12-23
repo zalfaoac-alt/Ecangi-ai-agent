@@ -7,12 +7,12 @@ import java.time.LocalDate
 
 /**
  * The counts and the owner's rulings, sealed with the phone's key like memory. A file that cannot be opened right now
- * is never replaced. Days older than [KEEP_DAYS] are dropped when a new request is recorded; rulings are kept.
+ * is never replaced. Every day and every ruling is kept (owner's rule: nothing he authorized Eagle to remember is
+ * dropped; audit AL-MEM-04). [LearningAnalyst] looks only at its own recent window. He alone can clear the counts.
  */
 class ExperienceStore(private val file: File) {
     companion object {
         const val FILE_NAME = "learning_experience.json"
-        const val KEEP_DAYS = 120L
         /** Backup, the screen and a running request each hold their own store object over the same file. */
         private val LOCK = Any()
         private val TOOL = Regex("[a-zA-Z0-9_]{1,80}")
@@ -33,11 +33,17 @@ class ExperienceStore(private val file: File) {
     }
 
     /** One finished request of the owner's. */
-    fun record(day: LocalDate, part: DayPart, outcomes: Map<String, Outcome>) = synchronized(LOCK) {
+    fun record(day: LocalDate, part: DayPart, outcomes: Map<String, Outcome>) =
+        absorb(listOf(Observation(day, part, outcomes)))
+
+    /** Counts each observation exactly once, all of them in one write or none. */
+    fun absorb(observations: List<Observation>) = synchronized(LOCK) {
         val s = load()
-        val kept = s.days.filterKeys { it > day.minusDays(KEEP_DAYS) }
-        val safe = outcomes.filterKeys(::validTool)
-        save(s.copy(days = kept + (day to (s.days[day] ?: LearningDay()).plus(part, safe))))
+        val fresh = observations.filterNot { it.id in s.counted }
+        val days = fresh.fold(s.days) { all, o ->
+            all + (o.day to (all[o.day] ?: LearningDay()).plus(o.part, o.outcomes.filterKeys(::validTool)))
+        }
+        if (fresh.isNotEmpty()) save(s.copy(days = days, counted = observations.map { it.id }.toSet()))
     }
 
     fun rule(id: String, ruling: OwnerRuling) = synchronized(LOCK) {
@@ -59,7 +65,7 @@ class ExperienceStore(private val file: File) {
     /** Restore: adds the days and rulings this phone lacks; what is already here always wins. */
     fun mergeFrom(incoming: ExperienceState): Int = synchronized(LOCK) {
         val s = load()
-        val next = ExperienceState(incoming.days + s.days, incoming.rulings + s.rulings)
+        val next = s.copy(days = incoming.days + s.days, rulings = incoming.rulings + s.rulings)
         if (next != s) save(next)
         (next.days.size - s.days.size) + (next.rulings.size - s.rulings.size)
     }

@@ -31,6 +31,7 @@ object StoreCatalog {
         Entry("improvement_log.json", Class.BACKED_UP, "failure log (BackupExtras, masked)"),
         Entry("improvement_decisions.json", Class.BACKED_UP, "improvement decisions (BackupExtras)"),
         Entry("learning_experience.json", Class.BACKED_UP, "tool outcome counts and learning rulings (BackupExtras)"),
+        Entry("learning_inbox.json", Class.EXCLUDED, "observations waiting to be counted into learning_experience.json"),
         Entry("eagle_approved_avatar_ui", Class.BACKED_UP, "chosen portrait (BackupExtras setting)"),
         Entry("incidents.json", Class.EXCLUDED, "diagnostics tied to this phone's builds; misleading elsewhere"),
         Entry("tool-failures.json", Class.EXCLUDED, "sanitized tool-failure history tied to this phone and its builds"),

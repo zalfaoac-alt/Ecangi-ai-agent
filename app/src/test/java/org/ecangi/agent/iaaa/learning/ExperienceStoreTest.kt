@@ -41,14 +41,22 @@ class ExperienceStoreTest {
         assertEquals(setOf("ok_tool"), store().load().days.getValue(day).tools.keys)
     }
 
-    @Test fun oldDaysAreDroppedOnTheNextRequestAndRulingsStay() {
-        val old = day.minusDays(ExperienceStore.KEEP_DAYS)
-        store().record(old, DayPart.NIGHT, emptyMap())
-        store().record(old.plusDays(1), DayPart.NIGHT, emptyMap())
+    /** Owner's rule (audit AL-MEM-04): nothing he authorized Eagle to remember is dropped, however old. */
+    @Test fun noDayIsEverDropped() {
+        val old = day.minusYears(3)
+        store().record(old, DayPart.NIGHT, mapOf("dial" to Outcome.DECLINED))
         store().rule("declined:dial", OwnerRuling(Ruling.REJECTED, old))
         store().record(day, DayPart.NIGHT, emptyMap())
-        assertEquals(setOf(old.plusDays(1), day), store().load().days.keys)
+        assertEquals(setOf(old, day), store().load().days.keys)
+        assertEquals(Tally(declined = 1), store().load().days.getValue(old).tools["dial"])
         assertEquals(1, store().load().rulings.size)
+    }
+
+    @Test fun anObservationOfferedAgainIsCountedOnce() {
+        val o = Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED))
+        store().absorb(listOf(o))
+        store().absorb(listOf(o, Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED))))
+        assertEquals(Tally(worked = 2), store().load().days.getValue(day).tools["dial"])
     }
 
     @Test fun withoutTheKeyNothingIsOverwritten() {

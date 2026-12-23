@@ -61,6 +61,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     var hasPass by remember { mutableStateOf(MemoryBackup.hasPassphrase(context)) }
     var restorePending by remember { mutableStateOf(MemoryBackup.restorePending(context)) }
     var cloud by remember { mutableStateOf(DeepMemory.cloudExtraction(context)) }
+    var recovery by remember { mutableStateOf(false) }
+    if (recovery) { recoveryScreen(onDismiss = { recovery = false; hasPass = MemoryBackup.hasPassphrase(context) }); return }
     fun toast(t: String) = Toast.makeText(context, t, Toast.LENGTH_LONG).show()
     fun refresh() { version++ }
     fun factWriteApplied(saved: Boolean): Boolean {
@@ -157,6 +159,11 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                     "الاستعادة غير مكتملة. أوقفنا النسخ التلقائي مؤقتًا؛ اختر ملف النسخة نفسه للمتابعة.\nRestore incomplete. Automatic backup is paused; choose the same backup file to resume.",
                     color = MaterialTheme.colorScheme.error
                 ) else Text(backupStatus(folder, hasPass))
+                if (org.ecangi.agent.iaaa.deepmemory.MemoryWriteHealth.problems().isNotEmpty())
+                    Text("⚠️ " + androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.recovery_w_facts),
+                        color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { recovery = true }) {
+                    Text("🛟 " + androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.recovery_title)) }
                 (store.damaged ?: if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable || org.ecangi.agent.cleanv2.ChatHistoryManager.unwritable || org.ecangi.agent.iaaa.deepmemory.DeviceKey.lost) "x" else null)?.let { Text("⚠️ تعذّر فتح ملف الذاكرة؛ حُفظت نسخته جانباً. استعد من النسخة الاحتياطية. / Memory file damaged: restore from backup.", color = MaterialTheme.colorScheme.error) }
                 // Phase 1 (storage authority): a lost or unavailable memory is said plainly, never shown as empty.
                 if (org.ecangi.agent.iaaa.deepmemory.VaultInstaller.health == org.ecangi.agent.iaaa.deepmemory.VaultInstaller.Health.UNAVAILABLE)

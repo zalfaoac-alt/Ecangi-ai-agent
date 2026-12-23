@@ -117,7 +117,8 @@ internal fun PhoneTransferControls(firstLaunch: Boolean = false) {
                 Text(stringResource(if (restore) R.string.move_eagle_phone else R.string.restore_eagle_phone))
             }
             OutlinedTextField(password, { password = it }, enabled = !busy, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(), label = { Text(stringResource(R.string.transfer_pass)) })
+                visualTransformation = PasswordVisualTransformation(), label = {
+                    Text(stringResource(if (restore) R.string.recovery_type else R.string.transfer_pass)) })
             if (!restore) OutlinedTextField(repeat, { repeat = it }, enabled = !busy, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), label = { Text(stringResource(R.string.transfer_repeat)) })
             if (status == R.string.transfer_size_exceeded || status == R.string.transfer_size_read_limit) {

@@ -64,7 +64,9 @@ enum class Ruling { APPROVED, REJECTED, RETIRED, APPROVING, RETIRING }
 data class OwnerRuling(val ruling: Ruling, val day: LocalDate, val lesson: String = "")
 
 data class ExperienceState(val days: Map<LocalDate, LearningDay> = emptyMap(),
-                           val rulings: Map<String, OwnerRuling> = emptyMap())
+                           val rulings: Map<String, OwnerRuling> = emptyMap(),
+                           /** Observations of the last write, so one that is offered again is not counted twice. */
+                           val counted: Set<String> = emptySet())
 
 /** Names of suggestions: what kind, then the tool or part of the day. */
 object LearningIds {

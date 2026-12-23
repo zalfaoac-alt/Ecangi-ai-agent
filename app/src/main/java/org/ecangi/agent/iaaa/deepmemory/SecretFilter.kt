@@ -13,6 +13,7 @@ object SecretFilter {
         Regex("(?<![0-9])(?:[0-9][ -]?){13,19}(?![0-9])"),                       // card / account numbers
         Regex("\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b"),                           // IBAN
         Regex("\\b(?:sk|pk|gsk|tvly|AIza)[-_A-Za-z0-9]{16,}"),                  // API keys
+        Regex("(?i)\\bEAGLE(?:[ -]?[0-9A-Z]{4}){9}\\b"),                         // his memory recovery code
         // ASCII labels need word boundaries; labels with other letters or scripts must not use \b (Java's \b ignores them).
         Regex("(?i)(?:\\b(?:password|passcode|pin|otp|cvv|mot de passe|code secret|contrasena|senha|passwort|sifre|parola|" +
             "wachtwoord)\\b|" +

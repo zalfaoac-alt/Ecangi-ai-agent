@@ -15,9 +15,9 @@ import org.json.JSONObject
 import java.io.File
 /**
  * The owner's own copy of everything Eagle remembers: conversations, facts (with their history) and summaries.
- * Written into alternating encrypted backup files in the folder he chooses (AES-256-GCM, key from his backup
- * passphrase). The preceding good file is never touched by the current write. It opens on a new phone with
- * that passphrase and nowhere without it. No backup is written until he sets a passphrase. Older readable files
+ * Written into alternating encrypted files in every place he chooses, with dated copies beside them. The preceding
+ * good file is never touched by the current write. Any one of his credentials opens it on a new phone, and nothing
+ * else does ([BackupEnvelope]). No backup is written before he sets the first credential. Older readable files
  * (Eagle-memory.json/.md) can still be restored. Keys are never included.
  */
 object MemoryBackup {
@@ -25,37 +25,18 @@ object MemoryBackup {
     const val JSON_NAME = "Eagle-memory.json"
     const val MD_NAME = "Eagle-memory.md"
     const val SEALED_NAME = "Eagle-memory.eagle"
-    private const val PREFS = "deepmemory"
-    private const val TREE = "backup_tree"
-    private const val SALT = "backup_salt"
-    private const val KEY = "backup_key"
     private val storageLock = Mutex()
     private val restoreAccess = MemoryRestoreAccess()
     private fun explicitMemory(context: Context) = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
 
-    /** Sets (or changes) the backup passphrase: the derived key is kept on the phone sealed by Android Keystore. */
+    /** Sets or replaces the backup passphrase. The old one is not needed: the backup key stays on this phone. */
     fun setPassphrase(context: Context, pass: CharArray): Boolean {
         require(pass.size >= 8) { "at least 8 characters" }
-        val device = DeviceKey.get() ?: return false
-        val salt = MemoryCrypto.newSalt()
-        val key = MemoryCrypto.passphraseKey(pass, salt)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(SALT, b64(salt)).putString(KEY, b64(MemoryCrypto.seal(device, key.encoded))).apply()
-        return true
+        return RecoveryKeyring.of(context).set(Credential.PASSPHRASE, pass)
     }
 
-    fun hasPassphrase(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(KEY)
-
-    private fun backupKey(context: Context): Pair<javax.crypto.SecretKey, ByteArray>? {
-        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all
-        val device = DeviceKey.get() ?: return null
-        val sealed = (p[KEY] as? String)?.let(::unb64) ?: return null
-        val salt = (p[SALT] as? String)?.let(::unb64) ?: return null
-        return javax.crypto.spec.SecretKeySpec(MemoryCrypto.open(device, sealed), "AES") to salt
-    }
-
-    private fun b64(b: ByteArray) = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
-    private fun unb64(s: String) = android.util.Base64.decode(s, android.util.Base64.NO_WRAP)
+    fun hasPassphrase(context: Context): Boolean =
+        runCatching { RecoveryKeyring.of(context).state() }.getOrNull()?.credentials?.contains(Credential.PASSPHRASE) == true
 
     /** Pure: the sealed backup of [json], verified by opening it again before it is written anywhere. */
     fun seal(key: javax.crypto.SecretKey, salt: ByteArray, json: String): ByteArray =
@@ -65,14 +46,9 @@ object MemoryBackup {
         if (MemoryCrypto.isBackup(bytes)) String(MemoryCrypto.openBackup(requireNotNull(pass) { "passphrase needed" }, bytes), Charsets.UTF_8)
         else String(bytes, Charsets.UTF_8)
 
-    fun folder(context: Context): Uri? =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TREE, null)?.let(Uri::parse)
+    fun folder(context: Context): Uri? = BackupLedger(context).uris(BackupTarget.FOLDER).firstOrNull()
 
-    fun setFolder(context: Context, tree: Uri) {
-        context.contentResolver.takePersistableUriPermission(tree,
-            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(TREE, tree.toString()).apply()
-    }
+    fun setFolder(context: Context, tree: Uri) = BackupLedger(context).grant(BackupTarget.FOLDER, listOf(tree))
 
     fun build(facts: JSONArray, summaries: JSONObject, sessions: List<ChatSession>, now: Long = System.currentTimeMillis()): JSONObject =
         JSONObject().put("format", "eagle-memory").put("version", 1).put("exported", now)
@@ -117,13 +93,29 @@ object MemoryBackup {
         return byId.values.sortedByDescending { it.updatedAt }
     }
 
-    /** false = no folder or no passphrase yet (nothing private is ever written unencrypted). */
-    suspend fun autoBackup(context: Context): Boolean = storageLock.withLock {
-        if (restoreJournal(context).pending()) return@withLock false // never export a partly restored state
-        val tree = folder(context) ?: return@withLock false
-        val (key, salt) = backupKey(context) ?: return@withLock false
-        val json = snapshot(context) ?: return@withLock false
-        MemoryBackupSlots.writeVerified(context, tree, key, salt, json.toString())
+    /** true = every place he chose outside Eagle holds this snapshot. Why not, and since when: [BackupLedger]. */
+    suspend fun autoBackup(context: Context, everywhere: Boolean = false): Boolean = storageLock.withLock {
+        val ring = RecoveryKeyring.of(context).state()
+        val ledger = BackupLedger(context)
+        when {
+            restorePending(context) -> BackupRun.refuse(ledger, BackupProblem.RESTORE_PENDING) // never a partly restored state
+            DeviceKey.lost -> BackupRun.refuse(ledger, BackupProblem.MEMORY_UNREADABLE)
+            ring == null -> BackupRun.refuse(ledger, BackupProblem.NO_CREDENTIAL)
+            else -> snapshot(context)?.let { BackupRun.write(ledger, ring, it.toString(), everywhere) }
+                ?: BackupRun.refuse(ledger, BackupProblem.MEMORY_UNREADABLE)
+        }
+    }
+
+    /** A file the owner keeps apart from the phone; opened by any of his credentials. */
+    suspend fun saveOffline(context: Context, target: Uri): Boolean = storageLock.withLock {
+        val ring = RecoveryKeyring.of(context).state()
+        if (ring == null || restorePending(context)) return@withLock false
+        snapshot(context)?.let { BackupRun.offline(context, ring, it.toString(), target) } ?: false
+    }
+
+    /** Opens the newest copy on this phone with what he typed, as a new phone would. */
+    suspend fun checkCredential(context: Context, secret: CharArray): Credential = storageLock.withLock {
+        RecoveryRehearsal.run(RecoveryKeyring.of(context), BackupLedger(context).phone, secret).also { secret.fill('\u0000') }
     }
 
     suspend fun exportTransfer(context: Context, target: Uri, pass: CharArray) {
@@ -159,6 +151,10 @@ object MemoryBackup {
 
     fun holdIfPending(context: Context) { SecureJson.restoreHeld = restorePending(context) }
 
+    /** A change to memory: waits its turn and for a running restore. [unfinished] = an interrupted restore needs him first. */
+    internal suspend fun <T> changeMemory(context: Context, unfinished: T, block: suspend () -> T): T =
+        restoreAccess.change({ restorePending(context) }, unfinished, block)
+
     internal inline fun <T> stableLocalMemory(context: Context, fallback: T, block: () -> T): T =
         restoreAccess.localOr({ restorePending(context) }, fallback, block)
 
@@ -177,7 +173,11 @@ object MemoryBackup {
                         "from an unsupported version). Nothing on this phone was changed.", e) }
                 require(input.extras?.schedules.isNullOrEmpty() || MemoryCrypto.isBackup(bytes)) { "Reminders require encrypted backup" }
                 require(input.explicit == null || MemoryCrypto.isBackup(bytes)) { "Explicit notes require an encrypted Eagle backup" }
-                applyInput(context, bytes, input, decides = true)
+                applyInput(context, bytes, input, decides = true).also {
+                    // His credentials go on working here, so protection does not start from nothing on a new phone.
+                    if (pass != null && BackupEnvelope.isEnvelope(bytes)) runCatching {
+                        RecoveryKeyring.of(context).adopt(BackupEnvelope.open(pass, bytes), System.currentTimeMillis()) }
+                }
             }
         }
     } catch (e: CancellationException) { throw e }
@@ -201,7 +201,7 @@ object MemoryBackup {
         val stageCount = 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1)
         DeviceKey.init(context)
         if (DeviceKey.get() == null) throw SecureJson.Damaged(
-            if (DeviceKey.lost) "The device key was lost. Use a clean destination profile; no existing stores were replaced."
+            if (DeviceKey.lost) "The device key was lost. Prepare the recovery first (memory screen); no existing stores were replaced."
             else "The device key is unavailable. Unlock the current profile and try again; no existing stores were replaced."
         )
         // Only this coroutine may write during the restore window (C2 concurrency), on whatever thread it resumes.

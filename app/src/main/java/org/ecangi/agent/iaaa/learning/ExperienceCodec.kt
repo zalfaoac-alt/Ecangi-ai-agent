@@ -14,6 +14,7 @@ object ExperienceCodec {
         val rulings = JSONObject()
         s.rulings.toSortedMap().forEach { (id, r) -> rulings.put(id, encodeRuling(r)) }
         return JSONObject().put("v", VERSION).put("days", days).put("rulings", rulings)
+            .put("counted", org.json.JSONArray(s.counted.sorted()))
     }
 
     private fun encodeDay(d: LearningDay): JSONObject {
@@ -37,7 +38,8 @@ object ExperienceCodec {
             require(ID.matches(id)) { "invalid learning ruling id" }
             id to decodeRuling(Strict.obj(v))
         }.toMap()
-        return ExperienceState(days, rulings)
+        val counted = root.optJSONArray("counted")?.let { a -> (0 until a.length()).map { a.getString(it) } }
+        return ExperienceState(days, rulings, counted.orEmpty().toSet())
     }
 
     private fun decodeDay(o: JSONObject) = LearningDay(

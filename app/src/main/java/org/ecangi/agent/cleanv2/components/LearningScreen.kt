@@ -90,10 +90,10 @@ internal fun learningScreen(onDismiss: () -> Unit) {
     )
 }
 
-/** One change on his order, then the list as it really is now. Nothing is touched while memory is being restored. */
+/** One change on his order, then the list as it really is now. It waits for a running restore to end. */
 private suspend fun change(context: Context, block: suspend (LearningReview, ExperienceStore) -> Boolean):
     Pair<Boolean, LearningReview.View> {
-    val changed = MemoryBackup.stableLocalMemory(context, null) {
+    val changed = MemoryBackup.changeMemory(context, null) {
         val store = ExperienceObserver.store(context)
         val review = LearningReview(store, MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") })
         val done = block(review, store)

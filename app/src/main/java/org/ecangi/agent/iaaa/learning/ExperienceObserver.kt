@@ -72,22 +72,28 @@ object ExperienceObserver {
         ctx[TemporaryChat.Key] == null && ctx[SelfCheckBoundary.Key] == null &&
         !ctx[PhoneIntents.Owner]?.text.isNullOrBlank()
 
+    private val keeper = ExperienceKeeper()
+
     fun store(context: Context): ExperienceStore {
         DeviceKey.init(context)
         return ExperienceStore(File(context.filesDir, ExperienceStore.FILE_NAME))
     }
 
     /**
-     * Records [answer] and hands it back unchanged. Observing never breaks or delays a reply with an error: when the
-     * switch is off, Stop is on, nobody is waiting for the answer, or memory is being restored or unreadable, nothing
-     * is recorded.
+     * Records [answer] and hands it back unchanged. Observing never breaks a reply: when the switch is off, Stop is on
+     * or nobody is waiting for the answer, there is nothing to record. While memory is being restored or cannot be
+     * written, the observation is kept and counted later; what could not even be kept is shown to the owner.
      */
     suspend fun observed(context: Context, answer: AgentAnswer, now: LocalDateTime = LocalDateTime.now()): AgentAnswer {
         val his = his(coroutineContext)
         runCatching {
             val on = ModuleRegistry.activeOrNull()?.isEnabled(LearningModule.ID) == true
-            if (his && on && !ScreenPolicy.stopped.get()) MemoryBackup.stableLocalMemory(context, Unit) {
-                store(context).record(now.toLocalDate(), DayPart.of(now.hour), outcomes(answer.toolResults))
+            if (his && on && !ScreenPolicy.stopped.get()) {
+                val seen = Observation(now.toLocalDate(), DayPart.of(now.hour), outcomes(answer.toolResults))
+                val counts = store(context)
+                val inbox = ExperienceInbox(File(context.filesDir, ExperienceInbox.FILE_NAME))
+                val counted = MemoryBackup.stableLocalMemory(context, false) { keeper.count(counts, inbox, seen); true }
+                if (!counted) keeper.defer(inbox, seen)
             }
         }
         return answer

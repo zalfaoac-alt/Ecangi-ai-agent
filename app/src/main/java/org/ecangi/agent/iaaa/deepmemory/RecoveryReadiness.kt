@@ -1,0 +1,41 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+/** What still stands between the owner and a memory he can always get back. */
+internal enum class Missing {
+    SECOND_CREDENTIAL, CREDENTIAL_CHECK, SECOND_COPY, COPY_AWAY_FROM_PHONE, FRESH_COPY, BACKUP_WORKS
+}
+
+/** Pure rules: protection is called active only when every part was enrolled and really checked. */
+internal object RecoveryReadiness {
+    private const val DAY_MS = 86_400_000L
+    /** Automatic copies follow every answer and every twelve hours; a week without one is a fault. */
+    const val AUTOMATIC_FRESH_MS = 7 * DAY_MS
+    /** The offline file is renewed by hand. */
+    const val OFFLINE_FRESH_MS = 90 * DAY_MS
+    private const val ALERT_AFTER_MS = 2 * DAY_MS
+    private const val ALERT_EVERY_MS = 3 * DAY_MS
+    private const val CREDENTIALS = 2
+    private const val COPIES = 2
+
+    fun fresh(t: BackupTarget, s: TargetStatus, now: Long): Boolean = s.okAt > 0 &&
+        now - s.okAt <= if (t == BackupTarget.OFFLINE) OFFLINE_FRESH_MS else AUTOMATIC_FRESH_MS
+
+    fun missing(enrolled: Set<Credential>, verified: Set<Credential>, targets: Map<BackupTarget, TargetStatus>,
+                problem: BackupProblem?, now: Long): Set<Missing> {
+        // Eagle's own storage goes with the app, so it never counts as one of the two copies.
+        val outside = targets.filter { (t, s) -> t != BackupTarget.PHONE && s.chosen && s.okAt > 0 }
+        val good = outside.filter { (t, s) -> fresh(t, s, now) }
+        return buildSet {
+            if (enrolled.size < CREDENTIALS) add(Missing.SECOND_CREDENTIAL)
+            if ((enrolled intersect verified).size < minOf(CREDENTIALS, maxOf(enrolled.size, 1))) add(Missing.CREDENTIAL_CHECK)
+            if (outside.size < COPIES) add(Missing.SECOND_COPY)
+            if (outside.values.none { it.awayFromPhone }) add(Missing.COPY_AWAY_FROM_PHONE)
+            if (outside.size >= COPIES && (good.size < COPIES || good.values.none { it.awayFromPhone })) add(Missing.FRESH_COPY)
+            if (problem != null || targets.values.any { it.chosen && it.failingSince > 0 }) add(Missing.BACKUP_WORKS)
+        }
+    }
+
+    /** Tell him outside the app when copies have been failing for two days; then at most every three days. */
+    fun shouldAlert(failingSince: List<Long>, alertedAt: Long, now: Long): Boolean =
+        failingSince.any { it > 0 && now - it >= ALERT_AFTER_MS } && now - alertedAt >= ALERT_EVERY_MS
+}
