@@ -41,6 +41,59 @@ class DynamicProviderRouteTest {
         assertEquals(listOf("paid", "free", "free"), calls)
     }
 
+    @Test fun rejectedQuotaGroupReturnsAfterObservedRecoveryWithinSameRoute() = runBlocking {
+        var recovered = true
+        var secondAvailable = true
+        val a = candidate("free-a", ready = { recovered }, quotaGroup = "a") { _, _, _ ->
+            if (calls.count { it == "free-a" } == 1) {
+                recovered = false
+                throw CompatibleHttpError(429, true, true)
+            }
+            ModelTurn("recovered")
+        }
+        val b = candidate("free-b", ready = { secondAvailable }, quotaGroup = "b") { _, _, _ ->
+            if (calls.count { it == "free-b" } == 1) ModelTurn("free-b")
+            else { secondAvailable = false; throw CompatibleHttpError(429, true, true) }
+        }
+        val paid = candidate("paid", paid = true) { _, _, _ -> ModelTurn("paid") }
+        val running = route(a, b, paid)
+        assertEquals("free-b", use(running)?.content)
+        assertEquals("paid", use(running)?.content)
+        recovered = true
+        assertEquals("recovered", use(running)?.content)
+        assertEquals(listOf("free-a", "free-b", "free-b", "paid", "free-a"), calls)
+    }
+
+    @Test fun exhaustedGroupRemainsHeldUntilBoundedCooldownAndThenReturns() = runBlocking {
+        var now = 0L
+        val a = candidate("A", quotaGroup = "shared") { _, _, _ ->
+            if (now < 900_000L) throw CompatibleHttpError(429, true, true) else ModelTurn("free")
+        }
+        val sameGroup = candidate("A2", quotaGroup = "shared") { _, _, _ -> ModelTurn("wrong") }
+        val paid = candidate("paid", paid = true) { _, _, _ -> ModelTurn("paid") }
+        val r = DynamicProviderRoute({ true }, { false }, { listOf(a, sameGroup, paid) }, {"unavailable"}, { now })
+        assertEquals("paid", r.attempt(JSONArray(), JSONArray(), "auto")?.content)
+        now = 899_999
+        assertEquals("paid", r.attempt(JSONArray(), JSONArray(), "auto")?.content)
+        now++
+        assertEquals("free", r.attempt(JSONArray(), JSONArray(), "auto")?.content)
+        assertEquals(listOf("A", "paid", "paid", "A"), calls)
+    }
+
+    @Test fun configuredPaidPrimaryReturnsToPreviouslyExhaustedDynamicFree() = runBlocking {
+        var ready = true
+        val a = candidate("A", ready = { ready }) { _, _, _ ->
+            if (calls.size == 1) { ready = false; throw CompatibleHttpError(429, true, true) }
+            ModelTurn("free")
+        }
+        val route = FreeFirstRoute({ true }, { true }, { emptyList() }, {"unavailable"}, { listOf(a) })
+        assertNull(use(route)); assertTrue(route.usingPaid)
+        assertNull(use(route)); assertTrue(route.usingPaid)
+        ready = true
+        assertEquals("free", use(route)?.content); assertFalse(route.usingPaid)
+        assertEquals(listOf("A", "A"), calls)
+    }
+
     @Test fun definiteRejectionSwitchesToAnotherQualifiedFreeBeforePaid() = runBlocking {
         val first = candidate("first") { _, _, _ -> throw CompatibleHttpError(429, true, true) }
         val second = candidate("second") { _, _, _ -> ModelTurn("ok") }
@@ -85,6 +138,42 @@ class DynamicProviderRouteTest {
         use(r)
         assertEquals("preserved", use(r, history, JSONArray().put(JSONObject().put("type", "function")))?.content)
         assertEquals(listOf("A", "A", "B"), calls)
+    }
+
+    @Test fun executorVerifiedHistoryAllowsOnlyNewIdempotentReadAfterHandoff() = runBlocking {
+        val history = JSONArray().put(JSONObject().put("role", "system").put("content", "private memory")).put(
+            JSONObject().put("role", "assistant").put("tool_calls", JSONArray().put(JSONObject().put("id", "done")
+                .put("function", JSONObject().put("name", "external").put("arguments", "{}"))))).put(
+            JSONObject().put("role", "tool").put("tool_call_id", "done").put("content", "verified receipt"))
+        val tools = JSONArray().put(JSONObject().put("function", JSONObject().put("name", "external")))
+            .put(JSONObject().put("function", JSONObject().put("name", "recall")))
+        val a = candidate("A") { _, _, _ -> throw ProviderNotDispatched() }
+        val b = candidate("B") { retained, offered, choice ->
+            assertEquals(history.toString(), retained.toString())
+            assertEquals(1, offered.length())
+            assertEquals("recall", offered.getJSONObject(0).getJSONObject("function").getString("name"))
+            assertEquals("auto", choice)
+            ModelTurn(null, listOf(NativeToolCall("new", "recall", "{\"query\":\"next\"}")))
+        }
+        val r = route(a, b)
+        kotlinx.coroutines.withContext(HandoffReadScope(history.toString(), setOf("recall"), setOf("done"))) {
+            assertEquals("recall", use(r, history, tools)?.toolCalls?.single()?.name)
+        }
+        assertEquals(listOf("A", "B"), calls)
+    }
+
+    @Test fun handoffRejectsRepeatedReadWithDifferentIdOrReorderedArguments() = runBlocking {
+        val args = "{\"a\":1,\"b\":2}"
+        val history = JSONArray().put(JSONObject().put("role", "assistant").put("tool_calls", JSONArray().put(
+            JSONObject().put("id", "old").put("function", JSONObject().put("name", "recall").put("arguments", args)))))
+            .put(JSONObject().put("role", "tool").put("tool_call_id", "old").put("content", "done"))
+        val tools = JSONArray().put(JSONObject().put("function", JSONObject().put("name", "recall")))
+        val b = candidate("B") { _, _, _ ->
+            ModelTurn(null, listOf(NativeToolCall("new", "recall", "{\"b\":2,\"a\":1}")))
+        }
+        kotlinx.coroutines.withContext(HandoffReadScope(history.toString(), setOf("recall"), setOf("old"))) {
+            assertTrue(runCatching { use(route(b), history, tools) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        }
     }
 
     @Test fun hallucinatedToolAfterSwitchIsNeverReturnedToExecutor() = runBlocking {

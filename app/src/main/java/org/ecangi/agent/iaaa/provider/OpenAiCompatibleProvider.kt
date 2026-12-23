@@ -38,6 +38,7 @@ class OpenAiCompatibleProvider(
     client: OkHttpClient = OkHttpClient(),
     private val freeOnly: Boolean = false,
     private val strictDynamic: Boolean = false,
+    private val catalogFree: Boolean = false,
     private val requireCurrent: () -> Unit = {}
 ) : LLMProvider {
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
@@ -57,7 +58,7 @@ class OpenAiCompatibleProvider(
                 throw SpendMeter.BudgetReached(SpendMeter.BACKUP, "This provider is not metered for Self-Audit.")
             // Never treat an unchecked free-plan checkbox, local zero price, or another origin as a billing promise.
             // Enforce this even when the adapter is invoked directly, before admission, testing or any network request.
-            if (freeOnly && !DynamicProviderRegistry.verifiedFree(model))
+            if (freeOnly && !DynamicProviderRegistry.verifiedFree(model) && !(catalogFree && TrustedFreeContract.supports(model)))
                 throw org.ecangi.agent.iaaa.ProviderFailure.Unavailable("Provider has no verified zero-price request contract.")
             val body = body(model.model, messages, tools, toolChoice)
             model.contextLimit?.let { limit ->
@@ -72,6 +73,9 @@ class OpenAiCompatibleProvider(
                     .put("request", 0).apply { if (freeOnly) put("image", 0) })
                 .apply { if (freeOnly) put("zdr", true) })
             if (freeOnly) body.put("usage", JSONObject().put("include", true))
+            if (catalogFree) body.put("plugins", JSONArray().apply {
+                listOf("web", "file-parser", "fusion").forEach { put(JSONObject().put("id", it).put("enabled", false)) }
+            })
             if (model.stream) body.put("stream", true).put("stream_options", JSONObject().put("include_usage", true))
             val active = coroutineContext[PromiseGmailRun]?.requireActive ?: {}
             active()
@@ -112,6 +116,9 @@ class OpenAiCompatibleProvider(
         currentCoroutineContext()[PromiseGmailRun]?.requireActive?.invoke()
         requireCurrent()
         meter.before()
+        if (catalogFree && (!freeOnly || !TrustedFreeContract.supports(model) ||
+                TrustedFreeContract.Evidence.verify(model, key, http, requireCurrent) == null))
+            throw org.ecangi.agent.iaaa.ProviderFailure.Unavailable("Free provider key no longer has verified zero spend cap.")
         val accounting = DispatchAccounting(meter)
         val request = Request.Builder().url(model.endpoint).header("Authorization", "Bearer $key")
             .tag(DispatchAccounting::class.java, accounting)

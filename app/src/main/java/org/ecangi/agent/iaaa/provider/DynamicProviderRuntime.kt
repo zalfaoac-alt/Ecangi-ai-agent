@@ -25,9 +25,9 @@ internal object DynamicProviderRuntime {
         val stopGeneration = ScreenPolicy.stops
         val policyGeneration = policy.generation
         return registry.list().filter { it.eligible }.sortedBy { it.health.score }.map { profile ->
-            val ready = { policy.enabled && policy.generation == policyGeneration && registry.current(profile) &&
-                !ScreenPolicy.stopped.get() && ScreenPolicy.stops == stopGeneration &&
-                (registry.get(profile.id)?.health?.available(System.currentTimeMillis()) == true) }
+            val authorized = { policy.enabled && policy.generation == policyGeneration && registry.current(profile) &&
+                !ScreenPolicy.stopped.get() && ScreenPolicy.stops == stopGeneration }
+            val ready = { authorized() && (registry.get(profile.id)?.health?.available(System.currentTimeMillis()) == true) }
             val guard = {
                 if (ScreenPolicy.stopped.get() || ScreenPolicy.stops != stopGeneration)
                     throw CancellationException("Stopped by the owner")
@@ -37,12 +37,26 @@ internal object DynamicProviderRuntime {
             FreeFirstRoute.Candidate(profile.model.name + " / " + profile.model.model, ready,
                 adapter, id = profile.model.fingerprint(profile.credential),
                 paid = profile.billing != DynamicProviderRegistry.Billing.FREE, dynamic = true, rank = profile.health.score,
-                quotaGroup = FreeQuotaEvidence.group(profile.model, profile.credential),
+                quotaGroup = FreeQuotaEvidence.group(profile.model, profile.credential), authorized = authorized,
                 fits = { messages, tools, choice -> profile.model.contextLimit?.let { limit ->
                     OpenAiCompatibleProvider.body(profile.model.model, messages, tools, choice)
                         .toString().toByteArray(Charsets.UTF_8).size < limit
                 } ?: true })
         }
+    }
+
+    suspend fun verifyFree(context: Context, draft: DynamicProviderRegistry.Profile): DynamicProviderRegistry.Profile? {
+        val registry = DynamicProviderRegistry(context)
+        val generation = ScreenPolicy.stops
+        val current = {
+            if (ScreenPolicy.stopped.get() || ScreenPolicy.stops != generation) throw CancellationException("Stopped")
+            if (!registry.current(draft)) throw ProviderFailure.Unavailable("Provider changed.")
+        }
+        if (!draft.canVerifyFree) return null
+        val client = OkHttpClient.Builder().addNetworkInterceptor { chain -> current(); chain.proceed(chain.request()) }.build()
+        val evidence = TrustedFreeContract.Evidence.verify(draft.model, draft.credential, client, current) ?: return null
+        currentCoroutineContext().ensureActive()
+        return synchronized(ScreenPolicy) { current(); registry.verifyCatalog(draft, evidence) }
     }
 
     /** Qualification is synthetic, and may only use a verified zero-price or explicitly authorized paid profile. */
@@ -72,7 +86,7 @@ internal object DynamicProviderRuntime {
         if (!profile.canExamine) throw ProviderFailure.Unavailable("Provider cost or authorization is unverified.")
         val free = profile.billing == DynamicProviderRegistry.Billing.FREE
         val adapter = OpenAiCompatibleProvider(profile.model, profile.credential, meter, client,
-            freeOnly = free, requireCurrent = current, strictDynamic = true)
+            freeOnly = free, requireCurrent = current, strictDynamic = true, catalogFree = profile.catalogFree)
         return if (free) FreeProviderRuntime.withRouterQuota(adapter, profile.credential, client, current) else adapter
     }
 

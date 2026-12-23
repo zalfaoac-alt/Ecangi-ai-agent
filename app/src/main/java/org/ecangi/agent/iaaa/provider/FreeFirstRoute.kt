@@ -20,7 +20,8 @@ internal class FreeFirstRoute(
 ) {
     class Candidate(val name: String, val ready: () -> Boolean, val provider: LLMProvider,
                     val id: String = name, val paid: Boolean = false, val dynamic: Boolean = false, val rank: Long = 1000L, val quotaGroup: String = id,
-                    val fits: (JSONArray, JSONArray, String) -> Boolean = { _, _, _ -> true })
+                    val fits: (JSONArray, JSONArray, String) -> Boolean = { _, _, _ -> true },
+                    val authorized: () -> Boolean = ready)
     private var dynamicRoute: DynamicProviderRoute? = null
     private val attempts = kotlinx.coroutines.sync.Mutex()
     private var optedIn: Boolean? = null
@@ -50,16 +51,14 @@ internal class FreeFirstRoute(
         val usingFree = optedIn ?: enabled().also { optedIn = it }
         if (!usingFree) return null
         requireEnabled()
-        if (paidChosen) {
-            if (!paidAllowed()) throw ProviderFailure.Unavailable(unavailable())
-            return null
-        }
+        if (paidChosen && !paidAllowed()) throw ProviderFailure.Unavailable(unavailable())
+        if (paidChosen && dynamicRoute == null) return null
         if (dynamicRoute != null || (pinned == null && dynamicCandidates().isNotEmpty())) {
             val route = dynamicRoute ?: DynamicProviderRoute(
                 enabled, paidAllowed, { (dynamicCandidates() + candidates()).distinctBy { it.id } }, unavailable
             ).also { dynamicRoute = it }
-            val result = route.attempt(messages, tools, choice)
-            if (result == null) paidChosen = true
+            val result = route.attempt(messages, tools, choice, legacyPaid = paidChosen)
+            paidChosen = result == null
             return result
         }
         pinned?.let {

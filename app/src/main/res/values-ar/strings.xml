@@ -171,7 +171,7 @@
     <string name="dynamic_provider_add">إضافة مزود</string>
     <string name="dynamic_provider_protocol">البروتوكول: HTTPS متوافق مع OpenAI (إكمال المحادثة ودليل النماذج الاختياري).</string>
     <string name="dynamic_provider_catalog_consent">تفويض طلب قراءة دليل النماذج لهذا المزود (قد تترتب رسوم على الحساب).</string>
-    <string name="dynamic_provider_cost_warning">إدخال سعر صفري ليس دليلاً على المجانية. لا تسمح الأسعار غير المؤكدة بتفعيل الاستدلال المجاني. تتطلب طلبات OpenRouter المجانية مساحة عمل بلا فوترة BYOK خارجية؛ استخدم مفتاحاً مخصصاً بلا BYOK.</string>
+    <string name="dynamic_provider_cost_warning">إدخال سعر صفري ليس دليلاً على المجانية. لا تسمح الأسعار غير المؤكدة بتفعيل الاستدلال المجاني. تتطلب طلبات OpenRouter المجانية مساحة عمل بلا فوترة BYOK خارجية؛ استخدم مفتاحاً مخصصاً بلا BYOK. للنماذج الجديدة، يتحقق التأهيل من دليل الأسعار الرسمي الصفري، ويشترط حد إنفاق صفري للمفتاح يشمل رسوم BYOK.</string>
     <string name="dynamic_provider_paid_consent">تفويض طلبات النماذج التي قد تكون مدفوعة لإعدادات هذا المزود بالتحديد.</string>
     <string name="dynamic_provider_save">حفظ الإعدادات</string>
     <string name="dynamic_provider_saved">تم حفظ الإعدادات. يجب اختبار الإعدادات الجديدة أو المعدلة قبل استخدامها.</string>

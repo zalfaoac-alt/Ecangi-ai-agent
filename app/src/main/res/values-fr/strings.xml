@@ -171,7 +171,7 @@
     <string name="dynamic_provider_add">Ajouter un fournisseur</string>
     <string name="dynamic_provider_protocol">Protocole : HTTPS compatible OpenAI (dialogue et catalogue de modèles facultatif).</string>
     <string name="dynamic_provider_catalog_consent">Autoriser la lecture du catalogue de ce fournisseur (des frais de compte sont possibles).</string>
-    <string name="dynamic_provider_cost_warning">Un tarif nul saisi ici ne prouve pas la gratuité. Un prix non vérifié ne permet pas une requête gratuite. Les requêtes gratuites OpenRouter nécessitent un espace sans facturation BYOK externe ; utilisez une clé dédiée sans BYOK.</string>
+    <string name="dynamic_provider_cost_warning">Un tarif nul saisi ici ne prouve pas la gratuité. Un prix non vérifié ne permet pas une requête gratuite. Les requêtes gratuites OpenRouter nécessitent un espace sans facturation BYOK externe ; utilisez une clé dédiée sans BYOK. Pour les nouveaux modèles du catalogue, la qualification vérifie le tarif officiel nul et exige une limite de crédits nulle incluant les dépenses BYOK.</string>
     <string name="dynamic_provider_paid_consent">Autoriser les requêtes potentiellement payantes pour cette configuration précise.</string>
     <string name="dynamic_provider_save">Enregistrer la configuration</string>
     <string name="dynamic_provider_saved">Configuration enregistrée. Une configuration nouvelle ou modifiée doit être qualifiée avant utilisation.</string>

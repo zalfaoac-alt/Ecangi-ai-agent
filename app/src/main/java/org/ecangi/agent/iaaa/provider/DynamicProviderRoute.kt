@@ -14,23 +14,33 @@ import org.json.JSONArray
 internal class ProviderNotDispatched : ProviderFailure.Unavailable("Provider could not be reached before dispatch.")
 
 /**
- * A model handoff never replays the preceding turn or executes a tool. When a prior tool result
- * is present, the replacement may finish using its exact original history, but must not propose
- * new external effects: the executor has no universal idempotency contract for arbitrary tools.
- * The owner can authorize a new task after reviewing those results.
+ * A model handoff preserves exact history. The trusted native executor may authorize new
+ * idempotent reads after verified prior execution; without that proof all tools stay fenced.
+ * Model proposals never grant external-effect authorization, and completed effects are not replayed.
  */
 internal class DynamicProviderRoute(
     private val enabled: () -> Boolean,
     private val paidAllowed: () -> Boolean,
     private val candidates: () -> List<FreeFirstRoute.Candidate>,
-    private val unavailable: () -> String
+    private val unavailable: () -> String,
+    private val monotonicMillis: () -> Long = { System.nanoTime() / 1_000_000L }
 ) {
     @Volatile private var selected: FreeFirstRoute.Candidate? = null
     private val serial = Mutex()
-    private val rejected = LinkedHashSet<String>()
-    private val exhaustedGroups = LinkedHashSet<String>()
+    private data class Hold(val until: Long, val candidate: FreeFirstRoute.Candidate,
+                            val observedUnavailable: Boolean, val preventsPaid: Boolean)
+    private val rejected = LinkedHashMap<String, Hold>()
+    private val exhaustedGroups = LinkedHashMap<String, Hold>()
+    private fun holdActive(hold: Hold): Boolean = hold.until == Long.MAX_VALUE ||
+        (monotonicMillis() < hold.until && !(hold.observedUnavailable && hold.candidate.ready()))
+    private fun refreshHolds() {
+        rejected.entries.removeAll { !holdActive(it.value) }
+        exhaustedGroups.entries.removeAll { !holdActive(it.value) }
+    }
+    private fun blocked(candidate: FreeFirstRoute.Candidate): Boolean =
+        candidate.id in rejected || (!candidate.paid && candidate.quotaGroup in exhaustedGroups)
+    private fun mayEscalateToPaid() = rejected.values.none { it.preventsPaid }
     private var effectFence = false
-    private var mayEscalateToPaid = true
     val selectedName get() = selected?.name
 
     fun pinnedProvider(): LLMProvider? = selected?.let { prior ->
@@ -43,37 +53,37 @@ internal class DynamicProviderRoute(
         }
     }
 
-    suspend fun attempt(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? =
-        serial.withLock { attemptLocked(messages, tools, choice) }
+    suspend fun attempt(messages: JSONArray, tools: JSONArray, choice: String, legacyPaid: Boolean = false): ModelTurn? =
+        serial.withLock { attemptLocked(messages, tools, choice, legacyPaid) }
 
-    private suspend fun attemptLocked(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? {
+    private suspend fun attemptLocked(messages: JSONArray, tools: JSONArray, choice: String, legacyPaid: Boolean): ModelTurn? {
         ensureEnabled()
+        refreshHolds()
         val previous = selected
         if (previous == null && hasToolHistory(messages)) effectFence = true
         if (previous != null) {
             // A current profile that was revoked is not an outage or an authorization to switch.
-            if (!previous.ready()) throw ProviderFailure.Unavailable(unavailable())
+            if (!previous.authorized()) throw ProviderFailure.Unavailable(unavailable())
             // Prefer free again at the next safe model boundary, without reviving failed candidates.
-            val freeReturned = previous.paid && !effectFence && !hasToolHistory(messages) &&
-                candidates().any { !it.paid && it.id !in rejected && it.quotaGroup !in exhaustedGroups && it.ready() && it.fits(messages, tools, choice) }
+            val safeBoundary = !hasToolHistory(messages) || currentCoroutineContext()[HandoffReadScope]?.valid(messages) == true
+            val freeReturned = previous.paid && safeBoundary &&
+                candidates().any { !it.paid && !blocked(it) && it.ready() && it.fits(messages, tools, choice) }
             if (freeReturned) selected = null
-            else if (!previous.fits(messages, tools, choice)) {
-                rejected += previous.id
-                selected = null
-            } else {
+            else if (!previous.ready() || !previous.fits(messages, tools, choice)) selected = null else {
                 try { return complete(previous, messages, tools, choice) }
                 catch (e: CancellationException) { throw e }
                 catch (e: Exception) { rejectOrThrow(previous, e) }
             }
             if (hasToolHistory(messages)) effectFence = true
         }
-        val pool = candidates().filterNot { it.id in rejected || (!it.paid && it.quotaGroup in exhaustedGroups) }.sortedWith(compareBy<FreeFirstRoute.Candidate> { it.paid }.thenBy { it.rank })
+        val pool = candidates().filterNot { blocked(it) || (legacyPaid && it.paid) }.sortedWith(compareBy<FreeFirstRoute.Candidate> { it.paid }.thenBy { it.rank })
         // No unbounded retry: each candidate may be tried only once after a proven failure.
+        val handoffTools = offeredTools(messages, tools, choice)
+        val handoffChoice = if (effectFence && handoffTools.length() == 0) "none" else choice
         for (candidate in pool) {
             ensureEnabled()
-            if (!candidate.ready() || candidate.id in rejected || (!candidate.paid && candidate.quotaGroup in exhaustedGroups) || !candidate.fits(messages,
-                if (effectFence) JSONArray() else tools, if (effectFence) "none" else choice)) continue
-            if (candidate.paid && !mayEscalateToPaid) continue
+            if (!candidate.ready() || blocked(candidate) || !candidate.fits(messages, handoffTools, handoffChoice)) continue
+            if (candidate.paid && !mayEscalateToPaid()) continue
             try {
                 return complete(candidate, messages, tools, choice).also { selected = candidate }
             } catch (e: CancellationException) { throw e }
@@ -82,7 +92,8 @@ internal class DynamicProviderRoute(
         ensureEnabled()
         // Legacy paid primary approval cannot be repurposed for the dynamic pool.
         // It may be used if free options are genuinely exhausted and no prior effects need fencing.
-        if (mayEscalateToPaid && paidAllowed() && !effectFence && candidates().any { !it.paid }) return null
+        if (legacyPaid && paidAllowed()) return null
+        if (mayEscalateToPaid() && paidAllowed() && !effectFence && candidates().any { !it.paid }) return null
         throw ProviderFailure.Unavailable(unavailable())
     }
 
@@ -90,27 +101,35 @@ internal class DynamicProviderRoute(
                                  tools: JSONArray, choice: String): ModelTurn {
         ensureEnabled()
         if (!candidate.ready()) throw ProviderFailure.Unavailable(unavailable())
-        val result = candidate.provider.complete(messages, if (effectFence) JSONArray() else tools,
-            if (effectFence) "none" else choice)
+        val offered = offeredTools(messages, tools, choice)
+        val result = candidate.provider.complete(messages, offered, if (effectFence && offered.length() == 0) "none" else choice)
         ensureEnabled()
-        if (!candidate.ready()) throw ProviderFailure.Unavailable(unavailable())
-        if (effectFence && result.toolCalls.isNotEmpty())
+        if (!candidate.authorized()) throw ProviderFailure.Unavailable(unavailable())
+        if (effectFence && result.toolCalls.isNotEmpty() &&
+            currentCoroutineContext()[HandoffReadScope]?.accepts(messages, offered, result.toolCalls) != true)
             throw ProviderFailure.Unavailable("Provider handoff cannot repeat or add an external action.")
         return result
     }
 
+    private suspend fun offeredTools(messages: JSONArray, tools: JSONArray, choice: String): JSONArray =
+        if (!effectFence) tools else if (choice == "none") JSONArray()
+        else currentCoroutineContext()[HandoffReadScope]?.tools(messages, tools) ?: JSONArray()
+
     private fun rejectOrThrow(candidate: FreeFirstRoute.Candidate, e: Exception) {
+        val http = e as? CompatibleHttpError
+        val temporaryQuota = http?.definiteQuotaRejection == true && !http.dailyQuotaExhausted
+        val daily = http?.definiteQuotaRejection == true && http.dailyQuotaExhausted
+        val permanent = http?.definiteRejected == true
         when {
-            e is ProviderNotDispatched -> Unit
-            e is CompatibleHttpError && e.definiteQuotaRejection -> {
-                if (!e.dailyQuotaExhausted) mayEscalateToPaid = false
-                else if (!candidate.paid) exhaustedGroups += candidate.quotaGroup
-            }
-            e is CompatibleHttpError && e.definiteRejected -> Unit
+            e is ProviderNotDispatched || temporaryQuota || daily || permanent -> Unit
             e is ProviderFailure.Unavailable -> throw e
             else -> throw ProviderFailure.Unavailable("Provider request outcome is uncertain; no automatic retry or switch.")
         }
-        rejected += candidate.id
+        val duration = if (daily) 900_000L else 60_000L
+        val hold = Hold(if (permanent) Long.MAX_VALUE else monotonicMillis() + duration,
+            candidate, !candidate.ready(), temporaryQuota)
+        rejected[candidate.id] = hold
+        if (daily && !candidate.paid) exhaustedGroups[candidate.quotaGroup] = hold
         selected = null
     }
 

@@ -21,12 +21,15 @@ internal class DynamicProviderRegistry(private val records: Records) {
 
     class Profile internal constructor(
         val id: String, val revision: String, val model: BackupModel, internal val credential: String,
-        val enabled: Boolean, val paid: Boolean, val health: DynamicProviderHealth = DynamicProviderHealth()
+        val enabled: Boolean, val paid: Boolean, val health: DynamicProviderHealth = DynamicProviderHealth(),
+        private val catalogProof: String = ""
     ) {
         // Arbitrary provider labels are supported; only the exact documented zero-price
         // request protocol earns FREE. A tariff typed by the owner cannot serve as evidence.
+        val catalogFree get() = TrustedFreeContract.supports(model) && catalogProof == model.fingerprint(credential)
+        val canVerifyFree get() = enabled && credential.isNotBlank() && TrustedFreeContract.supports(model) && !catalogFree
         val billing get() = when {
-            verifiedFree(model) -> Billing.FREE
+            verifiedFree(model) || catalogFree -> Billing.FREE
             model.isOpenRouter && (model.prices.input > 0 || model.prices.output > 0) -> Billing.MIXED
             model.prices.input > 0 || model.prices.output > 0 -> Billing.PAID
             else -> Billing.UNKNOWN
@@ -40,7 +43,7 @@ internal class DynamicProviderRegistry(private val records: Records) {
             .put("model", model.copy(first = false, shareAll = includeKey && model.shareAll,
                 passed = if (includeKey) model.passed else "", sees = includeKey && model.sees).toJson())
             .put("enabled", includeKey && enabled).put("paid", includeKey && paid)
-            .apply { if (includeKey) { put("key", credential); put("health", health.encode()) } }
+            .apply { if (includeKey) { put("key", credential); put("health", health.encode()); put("free_catalog_proof", catalogProof) } }
 
         internal fun renewed(model: BackupModel = this.model, key: String = credential,
                               enabled: Boolean = this.enabled, paid: Boolean = this.paid) =
@@ -76,9 +79,20 @@ internal class DynamicProviderRegistry(private val records: Records) {
         updated
     }
 
+    fun verifyCatalog(expected: Profile, evidence: TrustedFreeContract.Evidence): Profile? = synchronized(lock) {
+        if (!current(expected) || !expected.canVerifyFree || evidence.fingerprint != expected.model.fingerprint(expected.credential))
+            return@synchronized null
+        val updated = Profile(expected.id, UUID.randomUUID().toString(), expected.model, expected.credential,
+            expected.enabled, false, expected.health, evidence.fingerprint)
+        replace(updated)
+        updated
+    }
+
     fun qualify(expected: Profile, result: ModelExam.Result, share: Boolean): Profile? = synchronized(lock) {
         if (result != ModelExam.Result.PASSED || !current(expected) || !expected.canExamine) return@synchronized null
-        val updated = expected.renewed(expected.model.examined(result, expected.credential, false).copy(shareAll = share))
+        val updated = Profile(expected.id, UUID.randomUUID().toString(),
+            expected.model.examined(result, expected.credential, false).copy(shareAll = share), expected.credential,
+            expected.enabled, expected.paid, expected.health, if (expected.catalogFree) expected.model.fingerprint(expected.credential) else "")
         replace(updated)
         updated
     }
@@ -98,7 +112,7 @@ internal class DynamicProviderRegistry(private val records: Records) {
     fun observe(profile: Profile, change: (DynamicProviderHealth) -> DynamicProviderHealth) = synchronized(lock) {
         val current = get(profile.id)?.takeIf { it.revision == profile.revision } ?: return@synchronized
         replace(Profile(current.id, current.revision, current.model, current.credential, current.enabled,
-            current.paid, change(current.health)))
+            current.paid, change(current.health), if (current.catalogFree) current.model.fingerprint(current.credential) else ""))
     }
 
     fun remove(id: String) = synchronized(lock) { writeAll(readAll().filterNot { it.id == id }) }
@@ -154,7 +168,8 @@ internal class DynamicProviderRegistry(private val records: Records) {
                 require(UUID.fromString(revision).toString() == revision)
                 Profile(id, revision, if (includeKey) model else clean(model), key,
                     includeKey && row.optBoolean("enabled"), includeKey && row.optBoolean("paid"),
-                    if (includeKey) DynamicProviderHealth.decode(row.optJSONObject("health")) else DynamicProviderHealth())
+                    if (includeKey) DynamicProviderHealth.decode(row.optJSONObject("health")) else DynamicProviderHealth(),
+                    if (includeKey) row.optString("free_catalog_proof") else "")
             }
         }
     }

@@ -27,6 +27,16 @@ class DynamicProviderHealthTest {
         assertEquals(quota, DynamicProviderHealth.decode(quota.encode()))
     }
 
+    @Test fun newerPositiveQuotaProofUnblocksDailyFailureButNotPermanentOrStale() {
+        val daily = DynamicProviderHealth().failed(1000, daily = true)
+        val renewed = daily.quota(FreeQuotaEvidence.Counter(50, 50), 1001)
+        assertTrue(renewed.available(1001))
+        assertFalse(daily.quota(FreeQuotaEvidence.Counter(50, 50), 999).available(1001))
+        assertFalse(daily.quota(FreeQuotaEvidence.Counter(50, 0), 1001).available(1001))
+        val permanent = DynamicProviderHealth().failed(1000, daily = false, permanent = true)
+        assertFalse(permanent.quota(FreeQuotaEvidence.Counter(50, 50), 1001).available(1001))
+    }
+
     @Test fun registryRestoresConfigurationWithoutKeysOrActivationAndNeverOverwrites() {
         val registry = DynamicProviderRegistry(object : DynamicProviderRegistry.Records {
             private var data = ""

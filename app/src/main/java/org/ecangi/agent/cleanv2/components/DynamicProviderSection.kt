@@ -220,7 +220,7 @@ private fun DynamicProviderEditor(registry: DynamicProviderRegistry, startingId:
                     Text(stringResource(dynamicBilling(profile.billing)) + " · " + stringResource(dynamicState(profile)))
                     DynamicProviderHealthText(profile)
                     DynamicToggle(share, !busy, R.string.free_first_private_consent, "share") { share = it }
-                    TextButton(enabled = !busy && !dirty && profile.canExamine && share,
+                    TextButton(enabled = !busy && !dirty && (profile.canExamine || profile.canVerifyFree) && share,
                         modifier = Modifier.testTag("dynamic-qualify"), onClick = {
                             val expected = profile
                             busy = true; status = R.string.independence_testing
@@ -229,12 +229,15 @@ private fun DynamicProviderEditor(registry: DynamicProviderRegistry, startingId:
                                     ScreenPolicy.attach(context)
                                     val generation = ScreenPolicy.stops
                                     val result = ScreenPolicy.stoppable {
-                                        val result = DynamicProviderRuntime.examine(context, expected)
+                                        val verified = if (expected.canVerifyFree) DynamicProviderRuntime.verifyFree(context, expected)
+                                            ?: return@stoppable ModelExam.Result.BUDGET else expected
+                                        if (verified !== expected) update(verified)
+                                        val result = DynamicProviderRuntime.examine(context, verified)
                                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                                         if (result == ModelExam.Result.PASSED) {
                                             val activated = synchronized(ScreenPolicy) {
                                                 if (ScreenPolicy.stopped.get() || ScreenPolicy.stops != generation) throw CancellationException("Stopped")
-                                                registry.qualify(expected, result, share)
+                                                registry.qualify(verified, result, share)
                                             }
                                             if (activated == null) throw IllegalStateException("Provider changed")
                                             update(activated)

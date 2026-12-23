@@ -171,7 +171,7 @@
     <string name="dynamic_provider_add">Add a provider</string>
     <string name="dynamic_provider_protocol">Protocol: OpenAI-compatible HTTPS (chat completions and optional model catalog).</string>
     <string name="dynamic_provider_catalog_consent">Authorize this provider’s read-only model catalog request (account charges may apply).</string>
-    <string name="dynamic_provider_cost_warning">A zero price typed here is not proof of a free plan. Unverified prices cannot enable free inference. OpenRouter free requests require a workspace without external BYOK billing; use a dedicated non-BYOK key.</string>
+    <string name="dynamic_provider_cost_warning">A zero price typed here is not proof of a free plan. Unverified prices cannot enable free inference. OpenRouter free requests require a workspace without external BYOK billing; use a dedicated non-BYOK key. For new catalog models, qualification checks the official zero-price listing and requires a zero-credit key limit that includes BYOK usage.</string>
     <string name="dynamic_provider_paid_consent">Authorize potentially chargeable model requests for this exact provider configuration.</string>
     <string name="dynamic_provider_save">Save configuration</string>
     <string name="dynamic_provider_saved">Configuration saved. A new or changed configuration must pass qualification before use.</string>
