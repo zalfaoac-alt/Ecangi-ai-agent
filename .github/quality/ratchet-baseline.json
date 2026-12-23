@@ -2,12 +2,12 @@
   "coverage": {
     ":app": {
       "BRANCH": [
-        19579,
+        19580,
         32035
       ],
       "LINE": [
-        21077,
-        29796
+        21081,
+        29801
       ]
     }
   },
@@ -51,9 +51,9 @@
     "detekt.WildcardImport": 313
   },
   "evidence_sha256": {
-    "app/build/reports/detekt/detekt.xml": "978941c000d61af675a644a630e4f17c77ab2dd40c1040591a2ab7703fb9c5d3",
-    "app/build/reports/kover/reportDebug.xml": "6b0bf0beddd422562662b4c21cb1e3b5b563b9fb80bef674065226a418bd1395"
+    "app/build/reports/detekt/detekt.xml": "fa99b340ce9c6ef46166fdb6c672def214efb0bff5c7f974c66befc4471e4b1d",
+    "app/build/reports/kover/reportDebug.xml": "ff28b6cfcdac0e15b219971019965746d20fde883b6c91e23126de8e623eeb49"
   },
-  "measured_sha": "82c0ee3e1296c24fec1447e278222c271b3e4ae9",
+  "measured_sha": "e12a3d153b06374ea649bbe9557fd853cb61dd58",
   "source_sha": "fc9f8786558e992f42368983c20d414a69e7bd2c"
 }
