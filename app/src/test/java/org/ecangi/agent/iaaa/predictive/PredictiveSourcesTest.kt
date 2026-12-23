@@ -12,14 +12,16 @@ import org.ecangi.agent.iaaa.radar.NoticeOrigin
 import org.ecangi.agent.iaaa.radar.OpportunityNotice
 import org.ecangi.agent.iaaa.radar.OpportunityRecord
 import org.ecangi.agent.iaaa.radar.OwnerDecision
-import org.ecangi.agent.iaaa.radar.RadarConfig
-import org.ecangi.agent.iaaa.radar.RadarState
-import org.ecangi.agent.iaaa.radar.Verification
-import org.ecangi.agent.iaaa.radar.RadarProfessionalAssessment
 import org.ecangi.agent.iaaa.radar.ProfessionalVerdict
+import org.ecangi.agent.iaaa.radar.RadarConfig
+import org.ecangi.agent.iaaa.radar.RadarProfessionalAssessment
 import org.ecangi.agent.iaaa.radar.RadarSemanticConsent
 import org.ecangi.agent.iaaa.radar.RadarSources
+import org.ecangi.agent.iaaa.radar.RadarState
+import org.ecangi.agent.iaaa.radar.ScanState
+import org.ecangi.agent.iaaa.radar.SourceFailure
 import org.ecangi.agent.iaaa.radar.SourcePermission
+import org.ecangi.agent.iaaa.radar.Verification
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -154,5 +156,11 @@ class PredictiveSourcesTest {
         assertEquals("memory:7", signal.evidence.last().ref)
         val unrelated = aligned.copy(verdict = ProfessionalVerdict.UNRELATED, factId = null)
         assertTrue(shown(opportunity.copy(professional = unrelated), owner, settings).isEmpty())
+    }
+
+    @Test fun aScanThatCouldNotReachItsSourceIsUnavailableNotEmpty() {
+        val failed = state(opportunity.copy(lastVerified = now.minusSeconds(86_400)))
+            .copy(lastScanState = ScanState.DEGRADED, unavailable = mapOf("reliefweb" to SourceFailure.ACCESS_FAILED))
+        assertFalse(PredictiveSources.radarAvailable(failed, now))
     }
 }

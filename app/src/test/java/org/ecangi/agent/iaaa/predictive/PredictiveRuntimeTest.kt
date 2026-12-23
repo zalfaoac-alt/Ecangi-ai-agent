@@ -125,6 +125,44 @@ class PredictiveRuntimeTest {
         assertTrue("alert" in fixture.device.log)
     }
 
+    @Test fun anItemThatIsBrieflyAbsentDoesNotAlertAgainWhenItReturns() = runBlocking {
+        fixture.consent(daily = true)
+        val (job, promise, another) = listOf(signal("job"), signal("promise"), signal("another"))
+        var rows = listOf(job, promise)
+        fixture.evidence.promises = { rows }
+        suspend fun alerts(today: List<Signal>): Int {
+            rows = today
+            runtime.notify(fixture.registry, requireNotNull(fixture.scan(background = true)))
+            return fixture.device.log.count { it == "alert" }
+        }
+        assertEquals(1, alerts(listOf(job, promise)))
+        assertEquals(2, alerts(listOf(promise, another)))
+        assertEquals(2, alerts(listOf(job, promise, another)))
+    }
+
+    @Test fun anItemCompletedAfterTheCheckIsNotAlerted() = runBlocking {
+        fixture.consent(daily = true)
+        var rows = listOf(signal("a"))
+        fixture.evidence.promises = { rows }
+        val result = requireNotNull(fixture.scan(background = true))
+        rows = emptyList()
+        val outcome = runCatching { runtime.notify(fixture.registry, result) }
+        assertFalse("alert" in fixture.device.log)
+        assertTrue(outcome.exceptionOrNull() is PredictiveEvidenceChanged)
+        assertTrue(fixture.prefs.values["notified_fingerprints"] == null)
+    }
+
+    @Test fun anItemDismissedAfterTheCheckIsNotAlerted() = runBlocking {
+        fixture.consent(daily = true)
+        val row = signal("a")
+        fixture.evidence.promises = { listOf(row) }
+        val result = requireNotNull(fixture.scan(background = true))
+        val shown = requireNotNull(fixture.scan())
+        assertTrue(runtime.feedback(fixture.registry, shown, shown.cards.single().id, Feedback.DISMISS))
+        runCatching { runtime.notify(fixture.registry, result) }
+        assertFalse("alert" in fixture.device.log)
+    }
+
     /** The same saved row on every read, so only its identity can differ between reads. */
     private fun List<Signal>.fixed() = map { row ->
         row.copy(observedAt = START, evidence = row.evidence.map { it.copy(observedAt = START) })

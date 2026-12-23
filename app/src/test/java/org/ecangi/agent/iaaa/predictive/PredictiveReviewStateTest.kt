@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.predictive
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.predictive.PredictiveFixture.Companion.signal
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -14,6 +15,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class PredictiveReviewStateTest {
     @get:Rule val dir = TemporaryFolder()
@@ -112,5 +116,25 @@ class PredictiveReviewStateTest {
         state.respond(shown, shown.cards.single().id, Feedback.USEFUL)
         assertTrue(state.failed)
         assertNull(state.result)
+    }
+
+    @Test fun aCancelledOlderReviewDoesNotEraseTheNewerOne() = runBlocking {
+        fixture.evidence.promises = { listOf(row) }
+        fixture.consent()
+        val started = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val first = AtomicBoolean(true)
+        fixture.evidence.duringReview = {
+            if (first.getAndSet(false)) { started.complete(Unit); release.await(10, TimeUnit.SECONDS) }
+        }
+        val older = launch { state.reload(consent) }
+        started.await()
+        older.cancel()
+        state.reload(consent)
+        assertEquals(1, state.visible()?.cards?.size)
+        release.countDown()
+        older.join()
+        assertEquals(1, state.visible()?.cards?.size)
+        assertFalse(state.busy || state.failed || state.evidenceChanged)
     }
 }
