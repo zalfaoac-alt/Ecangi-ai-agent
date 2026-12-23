@@ -10,7 +10,6 @@ import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.learning.ExperienceObserver
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
-import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -51,19 +50,12 @@ object MemoryBackup {
 
     fun setFolder(context: Context, tree: Uri) = BackupLedger(context).grant(BackupTarget.FOLDER, listOf(tree))
 
-    fun build(facts: JSONArray, summaries: JSONObject, sessions: List<ChatSession>, now: Long = System.currentTimeMillis()): JSONObject =
-        JSONObject().put("format", "eagle-memory").put("version", 1).put("exported", now)
-            .put("facts", BackupSecretValues.array(facts)).put("summaries", BackupSecretValues.objectCopy(summaries))
-            .put("sessions", JSONArray(ChatHistoryManager.serialize(masked(sessions))))
-
-    /** Passwords, codes and card numbers typed in a chat never leave the app in the backup. */
-    fun masked(sessions: List<ChatSession>): List<ChatSession> = BackupContents.masked(sessions)
-
-    fun markdown(facts: List<FactStore.Fact>, sessions: List<ChatSession>): String =
-        BackupContents.markdown(facts, sessions)
-
+    fun build(facts: JSONArray, summaries: JSONObject, sessions: List<ChatSession>,
+              now: Long = System.currentTimeMillis()): JSONObject = BackupContent.build(facts, summaries, sessions, now)
+    fun masked(sessions: List<ChatSession>): List<ChatSession> = BackupContent.masked(sessions)
+    fun markdown(facts: List<FactStore.Fact>, sessions: List<ChatSession>) = BackupContent.markdown(facts, sessions)
     fun mergeSessions(mine: List<ChatSession>, incoming: List<ChatSession>): List<ChatSession> =
-        BackupContents.mergeSessions(mine, incoming)
+        BackupContent.mergeSessions(mine, incoming)
 
     /** true = every place he chose outside Eagle holds this snapshot. Why not, and since when: [BackupLedger]. */
     suspend fun autoBackup(context: Context, everywhere: Boolean = false): Boolean =
