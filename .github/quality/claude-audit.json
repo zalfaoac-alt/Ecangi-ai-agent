@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "bc08b998e00e5d940509d114787bfe8149ba0cea",
+  "reviewed_head_sha": "196966e60948dd04d7c779e95e7af73380c3cd9d",
   "date": "2026-12-23",
   "reviewer": "Claude (head engineer and author of these changes; this is not an independent audit)",
   "evidence": {
