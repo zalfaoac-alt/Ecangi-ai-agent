@@ -7,9 +7,13 @@ import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.deepmemory.BackupLedger
 import org.ecangi.agent.iaaa.deepmemory.BackupTarget
 import org.ecangi.agent.iaaa.deepmemory.Credential
+import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.FakePhone
+import org.ecangi.agent.iaaa.deepmemory.InMemoryVault
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
+import org.ecangi.agent.iaaa.deepmemory.VaultInstaller
 import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.phone.PhoneIntents
@@ -40,8 +44,26 @@ class LearningClosureTest {
     private lateinit var registry: ModuleRegistry
     private lateinit var listener: (Boolean) -> Unit
 
+    /** The memory of [of] as at a start of the app: its key, and its own vault for the records that belong there. */
+    private fun open(of: FakePhone) {
+        of.start()
+        close()
+        VaultInstaller.installWith(of.filesDir) { VaultInstaller.Opened(InMemoryVault(of.filesDir), false) }
+    }
+
+    private fun close() {
+        SecureJson.vault = null
+        SecureJson.unavailableRoot = null
+        SecureJson.vaultAuthority = false
+        SecureJson.unresolved = emptySet()
+        SecureJson.restoreHeld = false
+        SecureJson.restoring = false
+        SecureJson.restoreWriter.remove()
+        DeepMemory.reopen()
+    }
+
     @Before fun start() {
-        phone.start()
+        open(phone)
         ScreenPolicy.resume(byOwner = true)
         registry = ModuleRegistry(File(tmp.root, "modules.json"), ModuleAuditLog(File(tmp.root, "audit.jsonl")))
         registry.register(LearningModule())
@@ -54,6 +76,7 @@ class LearningClosureTest {
         ScreenPolicy.removeStopListener(listener)
         ScreenPolicy.resume(byOwner = true)
         shared.set(null, before)
+        close()
         FakePhone.stop()
     }
 
@@ -110,7 +133,7 @@ class LearningClosureTest {
     private suspend fun lostPhone(secret: String): FakePhone {
         val copy = checkNotNull(ledger().phone.newest()).readBytes()
         val next = FakePhone(tmp.newFolder("new"))
-        next.start()
+        open(next)
         assertTrue(MemoryBackup.restoreBytes(next, copy, secret.toCharArray()).contains("verified"))
         return next
     }
