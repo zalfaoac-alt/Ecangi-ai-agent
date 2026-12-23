@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
+import kotlinx.coroutines.Dispatchers
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.AppLock
 import org.ecangi.agent.iaaa.deepmemory.BackupTarget
@@ -48,7 +49,8 @@ private const val FILE_NAME = "Eagle-memory-recovery.eagle"
 @Composable
 internal fun recoveryScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    // As in learningScreen: what is shown changes on the main thread only.
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     val state = remember { RecoveryState(context, scope) { id, value -> context.getString(id, value) } }
     LaunchedEffect(Unit) { state.run { "" } }
     AlertDialog(

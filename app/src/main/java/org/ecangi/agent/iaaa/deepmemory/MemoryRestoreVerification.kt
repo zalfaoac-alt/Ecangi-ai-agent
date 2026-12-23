@@ -273,8 +273,7 @@ internal object MemoryRestoreVerification {
             }
         }
         if (!input.extras?.promises.isNullOrEmpty()) out += "promises (verification baseline unavailable)"
-        val extras = input.extras
-        val stores = a.extras
+        val (extras, stores) = input.extras to a.extras
         if (extras != null && stores != null) {
             check("usage days") { extras.usage.keys.count { stores.usage.day(it) == null } }
             check("sources") {
