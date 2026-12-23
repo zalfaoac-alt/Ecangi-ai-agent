@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.cleanv2.components.RecoveryActions
 import org.ecangi.agent.iaaa.learning.DayPart
 import org.ecangi.agent.iaaa.learning.ExperienceObserver
+import org.ecangi.agent.iaaa.learning.LearningPermit
 import org.ecangi.agent.iaaa.learning.Observation
 import org.ecangi.agent.iaaa.learning.Outcome
 import org.json.JSONObject
@@ -79,10 +80,11 @@ class MemoryProtectionFlowTest {
         assertEquals(0, DeepMemory.learnLocally(phone, said))
         val day = LocalDate.of(2026, 12, 23)
         fun seen() = Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED))
-        ExperienceObserver.keep(phone, seen())
+        val permit = LearningPermit { true }
+        ExperienceObserver.keep(phone, seen(), permit)
         assertTrue(ExperienceObserver.store(phone).load().days.isEmpty())
         assertTrue(pending.delete())
-        ExperienceObserver.keep(phone, seen())
+        ExperienceObserver.keep(phone, seen(), permit)
         assertEquals(2, ExperienceObserver.store(phone).load().days.getValue(day).tools.getValue("dial").worked)
     }
 

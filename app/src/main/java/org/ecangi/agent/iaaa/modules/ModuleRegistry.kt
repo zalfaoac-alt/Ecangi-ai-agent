@@ -41,6 +41,10 @@ class ModuleRegistry(
 
     internal fun sameStopGeneration(generation: OperationGeneration): Boolean = stopGeneration.get() == generation.stop
 
+    /** Without the registry's lock, for a write that Stop or the switch may be waiting for: every disable moves on. */
+    internal fun stillCurrent(id: String, operation: OperationGeneration): Boolean =
+        sameStopGeneration(operation) && (generations[id] ?: 0L) == operation.module
+
     internal fun invalidateForStop() { stopGeneration.incrementAndGet() }
 
     private val state = MutableStateFlow<List<Row>>(emptyList())
@@ -77,6 +81,7 @@ class ModuleRegistry(
             invalidate(org.ecangi.agent.iaaa.mcp.McpModule.ID)
             org.ecangi.agent.iaaa.mcp.McpTransport.cancelAll()
             org.ecangi.agent.iaaa.composio.ComposioDiscovery.cancelAll()
+            org.ecangi.agent.iaaa.learning.LearningPermit.settle() // last: it may wait for a write to end
         }
     }.also { org.ecangi.agent.iaaa.screen.ScreenPolicy.addStopListener(it) }
 

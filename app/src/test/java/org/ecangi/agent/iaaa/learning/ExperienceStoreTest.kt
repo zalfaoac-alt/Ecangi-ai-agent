@@ -59,6 +59,21 @@ class ExperienceStoreTest {
         assertEquals(Tally(worked = 2), store().load().days.getValue(day).tools["dial"])
     }
 
+    /** An inbox write that landed but reported a failure leaves the same observation in two places. */
+    @Test fun theSameObservationTwiceInOneBatchIsCountedOnce() {
+        val o = Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED))
+        store().absorb(listOf(o, o))
+        assertEquals(Tally(worked = 1), store().load().days.getValue(day).tools["dial"])
+        assertEquals(1, store().load().days.getValue(day).parts[DayPart.NIGHT])
+    }
+
+    @Test fun anOlderObservationOfferedAgainLaterIsStillCountedOnce() {
+        val all = List(5) { Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED)) }
+        all.forEach { store().absorb(listOf(it)) }
+        store().absorb(listOf(all.first()))
+        assertEquals(Tally(worked = 5), store().load().days.getValue(day).tools["dial"])
+    }
+
     @Test fun withoutTheKeyNothingIsOverwritten() {
         store().record(day, DayPart.NIGHT, mapOf("dial" to Outcome.DECLINED))
         val before = file().readBytes()

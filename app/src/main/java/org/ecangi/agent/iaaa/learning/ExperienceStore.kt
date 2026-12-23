@@ -13,10 +13,10 @@ import java.time.LocalDate
 class ExperienceStore(private val file: File) {
     companion object {
         const val FILE_NAME = "learning_experience.json"
+        /** How many counted observations are remembered, so one offered again is not counted again. */
+        private const val REMEMBERED = 1000
         /** Backup, the screen and a running request each hold their own store object over the same file. */
         private val LOCK = Any()
-        /** How many counted observations are remembered; one that still waits is offered, and so renewed, each time. */
-        private const val REMEMBERED = 512
         private val TOOL = Regex("[a-zA-Z0-9_]{1,80}")
 
         fun validTool(name: String) = TOOL.matches(name)
@@ -38,16 +38,22 @@ class ExperienceStore(private val file: File) {
     fun record(day: LocalDate, part: DayPart, outcomes: Map<String, Outcome>) =
         absorb(listOf(Observation(day, part, outcomes)))
 
-    /** Counts each observation exactly once, all of them in one write or none. */
-    fun absorb(observations: List<Observation>) = synchronized(LOCK) {
+    /**
+     * Counts each observation exactly once, all of them in one write or none. [permitted] is asked again right before
+     * the file changes; false = it no longer held and nothing was written.
+     */
+    fun absorb(observations: List<Observation>, permitted: () -> Boolean = { true }): Boolean = synchronized(LOCK) {
         val s = load()
         val fresh = observations.distinctBy { it.id }.filterNot { it.id in s.counted }
         val days = fresh.fold(s.days) { all, o ->
             all + (o.day to (all[o.day] ?: LearningDay()).plus(o.part, o.outcomes.filterKeys(::validTool)))
         }
-        val offered = observations.map { it.id }.toSet()
-        val counted = ((s.counted - offered) + offered).toList().takeLast(REMEMBERED).toSet()
-        if (fresh.isNotEmpty()) save(s.copy(days = days, counted = counted))
+        // The newest ids are kept, and always the whole of this batch.
+        val ids = (s.counted - observations.map { it.id }.toSet()) + observations.map { it.id }
+        val kept = ids.toList().takeLast(maxOf(REMEMBERED, observations.size)).toSet()
+        val allowed = permitted()
+        if (allowed && fresh.isNotEmpty()) save(s.copy(days = days, counted = kept))
+        allowed
     }
 
     fun rule(id: String, ruling: OwnerRuling) = synchronized(LOCK) {

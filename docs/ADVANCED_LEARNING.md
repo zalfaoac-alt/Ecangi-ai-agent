@@ -31,3 +31,9 @@ Retention and failures (owner order and audit AL-MEM-02, AL-MEM-04, 2026-12-23):
 analyst still looks only at its own recent window. An observation that cannot be counted (storage failure, a running
 restore) waits sealed in `learning_inbox.json`, is counted exactly once later, and the failure is shown on the memory
 screen. See `MEMORY_RECOVERY.md`.
+
+Authorization (audit AL-01, 2026-12-23): `LearningPermit` is taken in `ChatTurn` before any tool runs and belongs to that
+request. A Stop or a switch-off ends it for good; resuming or switching on again does not revive it. It is asked again
+right before the counts or the inbox change, and Stop and the switch return only after a write already under way has
+ended (at most 2 seconds, so storage that hangs cannot hold Stop). What was stored with a valid permit is kept and
+counted once; what was never stored ends with its permit. Clearing the counts also clears what waits.

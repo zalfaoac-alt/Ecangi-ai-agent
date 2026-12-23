@@ -29,9 +29,10 @@ class ExperienceInbox(private val file: File) {
         return out
     }
 
-    fun add(o: Observation) {
+    /** [permitted] is asked again right before the file changes. */
+    fun add(o: Observation, permitted: () -> Boolean = { true }) {
         val waiting = load()
-        if (waiting.none { it.id == o.id }) save(waiting + o)
+        if (waiting.none { it.id == o.id } && permitted()) save(waiting + o)
     }
 
     /** Forgets only what was counted. */
