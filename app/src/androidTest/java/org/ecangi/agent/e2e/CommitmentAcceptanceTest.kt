@@ -43,6 +43,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.UUID
 
 /** The automatic follow-up on real Android: the worker, storage, notification and screens of the app itself. */
@@ -68,7 +69,12 @@ class CommitmentAcceptanceTest : InstrumentationBase() {
 
     private val sentence get() = "I promised Karim the $token plan tomorrow."
 
+    /** The register exactly as other tests left it: this test's own records must not change what they see. */
+    private val registerFiles = listOf("promises.json", "promises.json.prev").map { File(app.filesDir, it) }
+    private lateinit var registerBefore: List<ByteArray?>
+
     @Before fun allow() {
+        registerBefore = registerFiles.map { if (it.exists()) it.readBytes() else null }
         ModuleRegistry.forApp(app).setEnabled(CommitmentModule.ID, true, confirmed = true)
         states.change { CommitmentState(CommitmentSettings(sources = setOf(CommitmentSource.CHATS))) }
         ModelProviderFactory.modelOverride = { Reader() }
@@ -77,6 +83,9 @@ class CommitmentAcceptanceTest : InstrumentationBase() {
     @After fun restore() {
         ScreenPolicy.resume(byOwner = true)
         states.change { CommitmentState() }
+        registerFiles.zip(registerBefore).forEach { (file, bytes) ->
+            if (bytes == null) file.delete() else file.writeBytes(bytes)
+        }
     }
 
     private fun writeInChat() {
