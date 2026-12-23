@@ -112,4 +112,5 @@
     <string name="commit_brief_blocked">Blocked: %1$d</string>
     <string name="commit_brief_review">Needs your answer: %1$d</string>
     <string name="commit_brief_unchecked">Not fully checked: %1$s</string>
+    <string name="commit_everything">All sources</string>
 </resources>

@@ -15,6 +15,8 @@ internal data class PromisesNotice(val resource: Int, val count: Int? = null, va
 
 internal object PromisesPresentation {
     private const val MIN_ACCOUNT_LABEL_WIDTH = 12
+    /** Every source together: mail, chats, files and WhatsApp in one list, most urgent first. */
+    const val EVERYTHING = "*"
     val beirut: ZoneId = ZoneId.of("Asia/Beirut")
     private val englishDate = DateTimeFormatter.ofPattern("EEE dd MMM uuuu", Locale.ENGLISH)
 
@@ -29,8 +31,10 @@ internal object PromisesPresentation {
         return scope.take(width)
     }
     fun open(records: List<PromiseRecord>, kind: PromiseKind, scope: String = ""): List<PromiseRecord> = records
-        .filter { it.status == PromiseStatus.OPEN && it.kind == kind && it.sourceAccount.orEmpty() == scope }
+        .filter { it.status == PromiseStatus.OPEN && it.kind == kind && shows(scope, it) }
         .sortedWith(compareBy(nullsLast()) { it.due })
+    fun shows(scope: String, row: PromiseRecord): Boolean =
+        scope == EVERYTHING || row.sourceAccount.orEmpty() == scope
     fun reviewNotice(record: PromiseRecord): Int? = R.string.promises_review_unconfirmed
         .takeIf { record.needsReview && record.status == PromiseStatus.OPEN }
     // A matching quote verifies the wording, not whether the sender really committed to act.

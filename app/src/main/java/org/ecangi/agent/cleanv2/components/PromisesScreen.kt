@@ -91,7 +91,7 @@ internal fun promisesScreen(
                 commitmentButtons(state.records) { state.reload(scope, store) }
                 Text(stringResource(R.string.promises_scan_scope),
                     if (state.loaded) Modifier.testTag("promises-loaded") else Modifier)
-                promiseAccounts(state.scopes(), visibleScope, state)
+                promiseAccounts(state.choices(), visibleScope, state)
                 if (state.hasOpen(visibleScope)) Text(stringResource(R.string.promises_mail_account_note),
                     style = MaterialTheme.typography.bodySmall)
                 promiseNotice(state.displayNotice(visibleScope))
@@ -239,6 +239,7 @@ private fun promiseAccountLabel(scope: String, all: List<String>, rows: List<Pro
         CommitmentChannel.CHAT -> stringResource(R.string.commit_source_chats)
         CommitmentChannel.FILE -> stringResource(R.string.commit_source_files)
         CommitmentChannel.WHATSAPP -> stringResource(R.string.commit_source_whatsapp)
-        else -> if (scope.isEmpty()) stringResource(R.string.promises_legacy_account)
+        else -> if (scope == PromisesPresentation.EVERYTHING) stringResource(R.string.commit_everything)
+            else if (scope.isEmpty()) stringResource(R.string.promises_legacy_account)
             else stringResource(R.string.promises_mail_account, PromisesPresentation.scopeSuffix(scope, all))
     }

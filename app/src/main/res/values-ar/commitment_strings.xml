@@ -112,4 +112,5 @@
     <string name="commit_brief_blocked">متوقّف على غيره: %1$d</string>
     <string name="commit_brief_review">يحتاج جوابك: %1$d</string>
     <string name="commit_brief_unchecked">لم يُفحص بالكامل: %1$s</string>
+    <string name="commit_everything">كل المصادر</string>
 </resources>
