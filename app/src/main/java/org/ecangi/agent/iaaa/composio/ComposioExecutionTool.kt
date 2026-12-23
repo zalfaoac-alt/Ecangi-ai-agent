@@ -31,7 +31,6 @@ internal class ComposioExecutionTool(
         attachmentFiles = GmailAttachmentFiles.forApp(context))
     private fun auditBlocked(review: ComposioClient.Reviewed, sole: String?, slug: String): Boolean =
         notReadOnlyGmail(review) || sole == null || slug !in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG)
-
     private fun notReadOnlyGmail(review: ComposioClient.Reviewed): Boolean = review.toolkit != "gmail" ||
         review.tier != ComposioGate.Tier.READ_ONLY || review.showsChargeWarning
     override val definition = ToolDefinition(NAME, "Run an external app tool for the present owner. " +
@@ -112,7 +111,8 @@ internal class ComposioExecutionTool(
             }
             val mayRemember = radarRead == null && promise == null && review.tier.canRemember
             val singleAccountNeedsNoPicker = sole != null && !turn.carriesFound(args, ctx[PhoneIntents.Owner]) &&
-                (ComposioGate.readsFreely(review) || remembered) && !AccountRules.needsApproval(sole)
+                (ComposioGate.readsFreely(review) || remembered || promise != null || radarRead != null) &&
+                !AccountRules.needsApproval(sole)
             val selected = if (pinned != null || singleAccountNeedsNoPicker) null
             else approval.confirmConnector(
                 review.toolkit, ComposioApprovalPreview.text(review, args, previewLanguage()) +

@@ -41,7 +41,7 @@ internal data class ChartSpec(
     fun baseline(): Float = if (values.isEmpty()) 0f else {
         val low = minOf(0.0, values.min())
         val span = maxOf(0.0, values.max()) - low
-        if (span == 0.0) 0f else (-low / span).toFloat()
+        if (span == 0.0) 0f else ((0.0 - low) / span).toFloat()
     }
 
     companion object {
