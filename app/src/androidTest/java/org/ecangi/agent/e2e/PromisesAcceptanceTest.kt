@@ -30,7 +30,9 @@ class PromisesAcceptanceTest : InstrumentationBase() {
 
     @Test fun drawerShowsBothSectionsAndPersistsDoneAndDismiss() {
         val store = PromiseStore(compose.activity.filesDir)
+        // Letters only: a long random digit run can pass a card check and is then rightly refused by the privacy mask.
         val seed = java.util.UUID.randomUUID().toString().replace("-", "")
+            .map { if (it.isDigit()) 'g' + it.digitToInt() else it }.joinToString("")
         val owed = fixture("${seed}a", PromiseKind.OWED_BY_OWNER).copy(needsReview = true)
         val due = fixture("${seed}b", PromiseKind.OWED_TO_OWNER)
         assertEquals(2, store.merge(listOf(owed, due)))
