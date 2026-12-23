@@ -75,8 +75,10 @@ class OvernightModule internal constructor(
 
     /** Cancels the work, then every waiting or running night task, durably. */
     internal fun halt(reason: String) = fence.halt {
-        cancelWork()
-        OvernightRunner(tasks, store).stop(inputs(), reason)
+        // A list that cannot be written now still ends these tasks: the Stop is then recorded beside it.
+        runCatching { cancelWork() }
+        runCatching { OvernightRunner(tasks, store).stop(inputs(), reason) }
+            .onFailure { tasks.endActive() }.getOrThrow()
     }
 
     override val tools: List<NativeTool> = listOf(

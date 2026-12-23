@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa
 
 import org.ecangi.agent.iaaa.BackgroundTaskStore.State
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -15,6 +16,7 @@ import org.junit.rules.TemporaryFolder
 
 class BackgroundTaskStopTest {
     @get:Rule val folder = TemporaryFolder()
+    private companion object { const val KEY_BYTES = 32 }
 
     private class Work(val duringCheck: () -> Unit = {}) : BackgroundTaskController.Scheduler {
         val enqueued = mutableListOf<String>()
@@ -67,6 +69,37 @@ class BackgroundTaskStopTest {
         assertEquals(State.CANCELLED, store.get(left.id)!!.state)
         assertEquals(1, store.list().size)
         assertTrue(work.enqueued.isEmpty())
+    }
+
+    @Test fun aStopThatCannotBeSavedNowStillEndsTheTasksForGood() {
+        val store = BackgroundTaskStore(folder.root)
+        val work = Work()
+        val waiting = BackgroundTaskController(store, work).create(listOf("one"))
+        val running = BackgroundTaskController(store, work).create(listOf("two"))
+        val step = requireNotNull(store.begin(running.id, "w1"))
+        var keyAvailable = false
+        val key = javax.crypto.spec.SecretKeySpec(ByteArray(KEY_BYTES), "AES")
+        try {
+            // The phone's key is unavailable at the moment of Stop: the sealed list can be neither read nor written.
+            DeviceKey.override = { key }
+            store.create(listOf("three")).also { store.cancel(it.id) }   // seals the list
+            DeviceKey.override = { key.takeIf { keyAvailable } }
+            work.enqueued.clear()
+            BackgroundTaskStop.cancelAll(store, work)
+            assertEquals(1, work.cancelledAll)
+
+            keyAvailable = true                                          // later, after Stop was lifted
+            val later = BackgroundTaskStore(folder.root)
+            BackgroundTaskController(later, work).recoverAbandoned()
+            assertTrue("nothing restarts: ${work.enqueued}", work.enqueued.isEmpty())
+            assertEquals(listOf(State.CANCELLED, State.CANCELLED),
+                listOf(waiting, running).map { later.get(it.id)!!.state })
+            assertFalse(later.complete(running.id, "w1", step.id, BackgroundTaskStore.Verified(listOf(
+                BackgroundTaskStore.Citation("t", "t", "s")), 0)))
+            val fresh = BackgroundTaskController(later, work).create(listOf("asked after the Stop"))
+            assertEquals("new work is not caught by the old Stop", State.QUEUED, later.get(fresh.id)!!.state)
+            assertEquals(State.CANCELLED, later.get(waiting.id)!!.state)
+        } finally { DeviceKey.override = null }
     }
 
     @Test fun aStopWhileATaskIsBeingResumedWins() {

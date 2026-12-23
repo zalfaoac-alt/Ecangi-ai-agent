@@ -24,5 +24,6 @@ class ScheduleModule(context: Context) : AgentModule {
     init { ScheduledWorker.planAll(context.applicationContext) }  // Eagle opened: nothing planned is ever left behind
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
     override fun start() = Unit
-    override fun stop() = Unit
+    /** The registry has already refused new runs; a daily task running now ends too. One-time reminders still ring. */
+    override fun stop() = DailyRuns.endAll()
 }

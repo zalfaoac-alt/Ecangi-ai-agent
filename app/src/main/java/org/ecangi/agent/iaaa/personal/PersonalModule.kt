@@ -18,7 +18,8 @@ class PersonalModule(context: Context) : AgentModule {
     override val androidPermissions = listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.READ_CONTACTS)
     override val tools: List<NativeTool> = PersonalTools(context.applicationContext).all
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
-    override fun start() = Unit
+    /** Being switched on after it was off: what arrived before Eagle knew it was off is not shown either. */
+    override fun start() { if (EagleNotificationListener.switchedOffNow()) EagleNotificationListener.clear() }
     /** Switched off: what was already collected is forgotten at once. */
     override fun stop() = EagleNotificationListener.clear()
 }
