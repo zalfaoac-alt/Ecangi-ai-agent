@@ -1,6 +1,6 @@
 package org.ecangi.agent.iaaa.promises
 
-import org.ecangi.agent.cleanv2.ChatMessage
+import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.iaaa.promises.CommitmentFixtures.DAY
 import org.ecangi.agent.iaaa.promises.CommitmentFixtures.NOW

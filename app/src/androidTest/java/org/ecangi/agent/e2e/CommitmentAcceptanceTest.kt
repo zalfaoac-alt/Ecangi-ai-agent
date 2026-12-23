@@ -16,7 +16,7 @@ import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.cleanv2.ChatHistoryManager
-import org.ecangi.agent.cleanv2.ChatMessage
+import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.iaaa.LLMProvider
