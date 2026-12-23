@@ -23,7 +23,7 @@ import java.time.LocalDateTime
 /** Diagnosis only, never merged: the same tap many times, saying what was on the screen when it did nothing. */
 @RunWith(Parameterized::class)
 class LearningTapDiagnosisTest(private val n: Int) : InstrumentationBase() {
-    companion object { @JvmStatic @Parameterized.Parameters(name = "{0}") fun runs() = (1..60).map { arrayOf<Any>(it) } }
+    companion object { @JvmStatic @Parameterized.Parameters(name = "{0}") fun runs() = (1..260).map { arrayOf<Any>(it) } }
     @get:Rule(order = 2) val compose = createComposeRule()
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
     private val memory get() = MemoryProvider.getOrInit { File(app.filesDir, "sovereign_memory.json") }
