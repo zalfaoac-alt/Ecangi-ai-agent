@@ -22,7 +22,8 @@ internal object BackupAlert {
     fun postIfDue(context: Context, ledger: BackupLedger, now: Long = System.currentTimeMillis()) {
         val faults = faults(ledger.problem, ledger.problemSince, BackupTarget.entries.map(ledger::status))
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager == null || !RecoveryReadiness.shouldAlert(faults, ledger.alertedAt, now) || !permitted(context)) return
+        val due = RecoveryReadiness.shouldAlert(faults, ledger.alertedAt, now)
+        if (manager == null || !due || !permitted(context)) return
         manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.recovery_title),
             NotificationManager.IMPORTANCE_DEFAULT))
         val notice = Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.stat_notify_error)

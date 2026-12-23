@@ -62,7 +62,8 @@ class RecoveryPlacesDeviceTest {
     @Test fun aCloudAppsTwoFilesRotateAndAnOfflineProviderChangesNothing() {
         val first = FakeDocuments.document("cloud/a")
         val second = FakeDocuments.document("cloud/b")
-        listOf(first, second).forEach { context.contentResolver.openOutputStream(it, "wt")!!.close() }   // as just created
+        // Empty, as just created by the cloud app.
+        listOf(first, second).forEach { context.contentResolver.openOutputStream(it, "wt")!!.close() }
         fun place() = CloudPlace(context, id, first, second)
         (1L..2L).forEach { assertTrue(MemoryBackupSlots.save(key, header, sealed(it), place())) }
         val before = MemoryBackupSlots.names(id).associateWith { place().read(it) }

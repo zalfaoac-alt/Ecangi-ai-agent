@@ -27,7 +27,8 @@ internal object RecoveryReadiness {
         val good = outside.filter { (t, s) -> fresh(t, s, now) }
         return buildSet {
             if (enrolled.size < CREDENTIALS) add(Missing.SECOND_CREDENTIAL)
-            if ((enrolled intersect verified).size < minOf(CREDENTIALS, maxOf(enrolled.size, 1))) add(Missing.CREDENTIAL_CHECK)
+            val toCheck = minOf(CREDENTIALS, maxOf(enrolled.size, 1))
+            if ((enrolled intersect verified).size < toCheck) add(Missing.CREDENTIAL_CHECK)
             if (outside.size < COPIES) add(Missing.SECOND_COPY)
             if (outside.values.none { it.awayFromPhone }) add(Missing.COPY_AWAY_FROM_PHONE)
             val staleAway = outside.values.any { it.awayFromPhone } && good.values.none { it.awayFromPhone }

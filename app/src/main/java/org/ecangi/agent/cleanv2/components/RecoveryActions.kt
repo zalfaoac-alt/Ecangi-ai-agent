@@ -41,7 +41,7 @@ internal object RecoveryActions {
             RecoveryReadiness.missing(enrolled, ring?.verified.orEmpty(), targets, problem, now), lost)
     }
 
-    /** Creates or replaces one code and puts it into fresh copies at once. The code is returned once and kept nowhere. */
+    /** Creates or replaces one code and puts it into fresh copies at once. It is returned once, kept nowhere. */
     suspend fun newCode(context: Context, credential: Credential): String {
         val code = RecoveryCode.create()
         check(RecoveryKeyring.of(context).set(credential, code.toCharArray())) { "the code could not be saved" }

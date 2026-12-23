@@ -88,7 +88,9 @@ class MemoryRestoreAccessTest {
         var plain = 0   // no lock of its own: only the gate protects it
         withTimeout(20_000) {
             List(50) {
-                launch(Dispatchers.Default) { repeat(40) { gate.change({ false }, Unit) { val v = plain; yield(); plain = v + 1 } } }
+                launch(Dispatchers.Default) {
+                    repeat(40) { gate.change({ false }, Unit) { val v = plain; yield(); plain = v + 1 } }
+                }
             }.forEach { it.join() }
         }
         assertEquals(2_000, plain)
@@ -116,10 +118,14 @@ class MemoryRestoreAccessTest {
         val working = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val stop = java.util.concurrent.atomic.AtomicBoolean()
-        val local = async(Dispatchers.Default) { gate.change({ false }, Unit) { working.complete(Unit); release.await() } }
+        val local = async(Dispatchers.Default) {
+            gate.change({ false }, Unit) { working.complete(Unit); release.await() }
+        }
         withTimeout(5_000) { working.await() }
         val restore = async(Dispatchers.Default) { gate.exclusive { "restored" } }
-        val busy = List(3) { launch(Dispatchers.Default) { while (!stop.get()) { gate.localOr({ false }, Unit) {}; yield() } } }
+        val busy = List(3) {
+            launch(Dispatchers.Default) { while (!stop.get()) { gate.localOr({ false }, Unit) {}; yield() } }
+        }
         kotlinx.coroutines.delay(50)
         assertFalse(restore.isCompleted)
         release.complete(Unit)
@@ -133,8 +139,14 @@ class MemoryRestoreAccessTest {
         val gate = MemoryRestoreAccess()
         val never = CompletableDeferred<Unit>()
         val inChange = launch(Dispatchers.Default) { gate.change({ false }, Unit) { never.await() } }
-        val waitingChange = launch(Dispatchers.Default) { kotlinx.coroutines.delay(20); gate.change({ false }, Unit) { never.await() } }
-        val waitingRestore = launch(Dispatchers.Default) { kotlinx.coroutines.delay(20); gate.exclusive { never.await() } }
+        val waitingChange = launch(Dispatchers.Default) {
+            kotlinx.coroutines.delay(20)
+            gate.change({ false }, Unit) { never.await() }
+        }
+        val waitingRestore = launch(Dispatchers.Default) {
+            kotlinx.coroutines.delay(20)
+            gate.exclusive { never.await() }
+        }
         kotlinx.coroutines.delay(80)
         listOf(waitingRestore, waitingChange, inChange).forEach { it.cancel(); it.join() }
         assertEquals("free", withTimeout(5_000) { gate.change({ false }, "held") { "free" } })

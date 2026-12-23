@@ -6,8 +6,9 @@ import org.junit.Test
 import java.io.File
 
 class RecoveryScreenTest {
+    private val entry = Regex("<string name=\"([^\"]+)\">(.*?)</string>")
     private fun texts(folder: String): Map<String, String> =
-        Regex("<string name=\"([^\"]+)\">(.*?)</string>").findAll(File("src/main/res/$folder/recovery_strings.xml").readText())
+        entry.findAll(File("src/main/res/$folder/recovery_strings.xml").readText())
             .associate { it.groupValues[1] to it.groupValues[2] }
 
     @Test fun theThreeLanguagesSayTheSameThings() {

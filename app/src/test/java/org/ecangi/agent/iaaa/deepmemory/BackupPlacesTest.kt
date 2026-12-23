@@ -33,7 +33,8 @@ class BackupPlacesTest {
         fun copy(name: String, code: String, at: Long) {
             val id = KeyWrap.random(BackupEnvelope.ID_BYTES)
             val key = KeyWrap.newKey()
-            val slot = KeyWrap.wrap(id, Credential.CODE_ONE, checkNotNull(RecoveryCode.normalize(code.toCharArray())), key)
+            val body = checkNotNull(RecoveryCode.normalize(code.toCharArray()))
+            val slot = KeyWrap.wrap(id, Credential.CODE_ONE, body, key)
             place.write(name, BackupEnvelope.seal(key, BackupEnvelope.Header(id, listOf(slot)), name.toByteArray()))
             assertTrue(File(tmp.root, name).setLastModified(at))
         }

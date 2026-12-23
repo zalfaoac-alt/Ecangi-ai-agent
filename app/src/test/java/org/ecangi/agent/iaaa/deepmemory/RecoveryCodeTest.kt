@@ -17,7 +17,8 @@ class RecoveryCodeTest {
         val plain = checkNotNull(body(code))
         assertEquals(32, plain.length)
         listOf(code.lowercase(), code.replace("-", ""), code.replace("-", " "), code.removePrefix("EAGLE-"),
-            code.removePrefix("EAGLE-").replace('0', 'O').replace('1', 'l')).forEach { assertEquals(it, plain, body(it)) }
+            code.removePrefix("EAGLE-").replace('0', 'O').replace('1', 'l'))
+            .forEach { assertEquals(it, plain, body(it)) }
         val arabic = code.map { if (it.isDigit()) '\u0660' + (it - '0') else it }.joinToString("")
         assertEquals(plain, body(arabic))
     }

@@ -62,7 +62,10 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     var restorePending by remember { mutableStateOf(MemoryBackup.restorePending(context)) }
     var cloud by remember { mutableStateOf(DeepMemory.cloudExtraction(context)) }
     var recovery by remember { mutableStateOf(false) }
-    if (recovery) { recoveryScreen(onDismiss = { recovery = false; hasPass = MemoryBackup.hasPassphrase(context) }); return }
+    if (recovery) {
+        recoveryScreen(onDismiss = { recovery = false; hasPass = MemoryBackup.hasPassphrase(context) })
+        return
+    }
     fun toast(t: String) = Toast.makeText(context, t, Toast.LENGTH_LONG).show()
     fun refresh() { version++ }
     fun factWriteApplied(saved: Boolean): Boolean {

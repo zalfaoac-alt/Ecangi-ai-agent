@@ -13,9 +13,12 @@ internal class FakePreferences(private val values: MutableMap<String, Any?> = mu
     override fun getBoolean(key: String?, default: Boolean) = values[key] as Boolean? ?: default
     override fun contains(key: String?) = key in values
     override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
-    override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+    override fun unregisterOnSharedPreferenceChangeListener(
+        l: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
     override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
-        private fun put(key: String?, value: Any?) = apply { if (value == null) values.remove(key) else values[key!!] = value }
+        private fun put(key: String?, value: Any?) = apply {
+            if (value == null) values.remove(key) else values[key!!] = value
+        }
         override fun putString(key: String?, value: String?) = put(key, value)
         override fun putStringSet(key: String?, value: MutableSet<String>?) = put(key, value)
         override fun putInt(key: String?, value: Int) = put(key, value)

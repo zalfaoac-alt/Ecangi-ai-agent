@@ -89,13 +89,17 @@ object ExperienceObserver {
         runCatching {
             val on = ModuleRegistry.activeOrNull()?.isEnabled(LearningModule.ID) == true
             if (his && on && !ScreenPolicy.stopped.get()) {
-                val seen = Observation(now.toLocalDate(), DayPart.of(now.hour), outcomes(answer.toolResults))
-                val counts = store(context)
-                val inbox = ExperienceInbox(File(context.filesDir, ExperienceInbox.FILE_NAME))
-                val counted = MemoryBackup.stableLocalMemory(context, false) { keeper.count(counts, inbox, seen); true }
-                if (!counted) keeper.defer(inbox, seen)
+                keep(context, Observation(now.toLocalDate(), DayPart.of(now.hour), outcomes(answer.toolResults)))
             }
         }
         return answer
+    }
+
+    /** Counted now, or kept for later while memory is being restored. */
+    internal fun keep(context: Context, seen: Observation) {
+        val counts = store(context)
+        val inbox = ExperienceInbox(File(context.filesDir, ExperienceInbox.FILE_NAME))
+        val counted = MemoryBackup.stableLocalMemory(context, false) { keeper.count(counts, inbox, seen); true }
+        if (!counted) keeper.defer(inbox, seen)
     }
 }

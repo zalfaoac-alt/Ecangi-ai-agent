@@ -55,7 +55,8 @@ class MemoryRecoveryDeviceTest {
         "explicit_notes":{"active":[{"id":"n1","key":"fixture","value":"Note","timestamp":2}],
         "trash":[{"id":"n2","key":"old","value":"Old","timestamp":3}],"deleted":["n3"]},
         "extras":{"v":1,"usage":{"2026-04-05":{"calls":1,"input":2,"cached":3,"output":4}},"events":[],"decisions":{},
-        "settings":[],"learning":{"v":1,"days":{"2025-01-02":{"parts":{"NIGHT":1},"tools":{"dial":{"worked":1,"failed":0,
+        "settings":[],
+        "learning":{"v":1,"days":{"2025-01-02":{"parts":{"NIGHT":1},"tools":{"dial":{"worked":1,"failed":0,
         "declined":2}}}},"rulings":{}}}}""")
 
     /** Every record as text under a stable order, so two memories are compared record by record. */
@@ -92,7 +93,8 @@ class MemoryRecoveryDeviceTest {
         val seed = shared("recovery-seed.eagle")
         seed.writeBytes(MemoryBackup.seal(MemoryCrypto.passphraseKey("seed passphrase".toCharArray(), salt), salt,
             fixture().toString()))
-        assertTrue(MemoryBackup.restore(context, Uri.fromFile(seed), "seed passphrase".toCharArray()).contains("verified"))
+        val restored = MemoryBackup.restore(context, Uri.fromFile(seed), "seed passphrase".toCharArray())
+        assertTrue(restored.contains("verified"))
         val before = memory()
         assertTrue(MemoryBackup.setPassphrase(context, forgotten.toCharArray()))
         val key = checkNotNull(RecoveryKeyring.of(context).state()).key.encoded
@@ -127,10 +129,13 @@ class MemoryRecoveryDeviceTest {
         assertFalse(empty == expected.readText())
         val damaged = shared("recovery-damaged.eagle")
         val good = copy.readBytes()
-        listOf(good.copyOf(good.size / 2), good.clone().apply { this[size - 5] = (this[size - 5].toInt() xor 1).toByte() })
+        val flipped = good.clone().apply { this[size - 5] = (this[size - 5].toInt() xor 1).toByte() }
+        listOf(good.copyOf(good.size / 2), flipped)
             .forEach { bad ->
                 damaged.writeBytes(bad)
-                assertTrue(runCatching { MemoryBackup.restore(context, Uri.fromFile(damaged), code(2).toCharArray()) }.isFailure)
+                assertTrue(runCatching {
+                    MemoryBackup.restore(context, Uri.fromFile(damaged), code(2).toCharArray())
+                }.isFailure)
             }
         listOf(forgotten, "a guess at it", org.ecangi.agent.iaaa.deepmemory.RecoveryCode.create()).forEach {
             assertTrue(runCatching { MemoryBackup.restore(context, Uri.fromFile(copy), it.toCharArray()) }.isFailure)
@@ -188,12 +193,15 @@ class MemoryRecoveryDeviceTest {
                 assertEquals(expected.readText(), memory())
                 assertEquals(Credential.CODE_ONE, opens(code(1), phoneCopy()))
             }
-            "lose-key" -> java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("eagle_memory_v1")
+            "lose-key" -> java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                .deleteEntry("eagle_memory_v1")
             "prepare" -> {
                 assertNull(DeviceKey.get())
                 assertTrue(DeviceKey.lost)
                 val files = context.filesDir.walk().filter { it.isFile }.associate { it.path to it.length() }
-                assertTrue(runCatching { RecoveryActions.prepareAfterLoss(context, null, "not his".toCharArray()) }.isFailure)
+                assertTrue(runCatching {
+                    RecoveryActions.prepareAfterLoss(context, null, "not his".toCharArray())
+                }.isFailure)
                 assertEquals(files, context.filesDir.walk().filter { it.isFile }.associate { it.path to it.length() })
                 RecoveryActions.prepareAfterLoss(context, null, code(1).toCharArray())
                 assertTrue(context.filesDir.listFiles().orEmpty().any { it.name.startsWith("lost-key-") })

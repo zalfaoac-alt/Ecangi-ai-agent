@@ -15,7 +15,8 @@ class MemoryBackupSlotsTest {
         listOf(KeyWrap.wrap(id, Credential.CODE_ONE, KeyWrap.Derived(key, ByteArray(16), 10_000), key)))
 
     /** Seals, then rotates: the two steps of one backup. */
-    private fun save(id: ByteArray, json: String, read: (String) -> ByteArray?, write: (String, ByteArray) -> Unit): Boolean {
+    private fun save(id: ByteArray, json: String, read: (String) -> ByteArray?,
+                     write: (String, ByteArray) -> Unit): Boolean {
         val place = object : MemoryBackupSlots.Place {
             override val keepsDays = false
             override fun names() = emptySet<String>()
@@ -89,7 +90,8 @@ class MemoryBackupSlotsTest {
         v2.put(ExplicitMemoryBackup.FIELD, JSONObject().put("active", JSONArray()).put("trash", JSONArray()))
         assertTrue(save(salt, v2.toString(), files::get) { n, bytes -> files[n] = bytes })
         assertArrayEquals(original, files.getValue(a))
-        val checked = MemoryRestoreInput.parse(String(BackupEnvelope.openWithKey(key, files.getValue(b)), Charsets.UTF_8))
+        val checked = MemoryRestoreInput.parse(
+            String(BackupEnvelope.openWithKey(key, files.getValue(b)), Charsets.UTF_8))
         assertNotNull(checked.explicit)
     }
 }

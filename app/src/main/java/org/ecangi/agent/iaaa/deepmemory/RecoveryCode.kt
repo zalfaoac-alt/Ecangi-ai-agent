@@ -26,9 +26,11 @@ internal object RecoveryCode {
         return String(CharArray(CHECK) { ALPHABET[digest[it].toUByte().toInt() % ALPHABET.length] })
     }
 
-    /** The code's own characters, whatever spaces, dashes, case or digits he typed; null when it is not a whole code. */
+    /** The code's own characters, whatever spaces, dashes, case or digits he typed; null = not a whole code. */
     fun normalize(typed: CharArray): CharArray? {
-        val plain = typed.map { c -> Character.digit(c, DECIMAL).takeIf { it >= 0 }?.digitToChar() ?: c.uppercaseChar() }
+        val plain = typed.map { c ->
+            Character.digit(c, DECIMAL).takeIf { it >= 0 }?.digitToChar() ?: c.uppercaseChar()
+        }
             .filter { it.isLetterOrDigit() }.joinToString("").removePrefix(PREFIX)
             .replace('O', '0').replace('I', '1').replace('L', '1')
         val body = plain.take(BODY)

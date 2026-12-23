@@ -48,7 +48,8 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
 
     fun status(t: BackupTarget): TargetStatus {
         val uris = uris(t)
-        return TargetStatus(t == BackupTarget.PHONE || uris.isNotEmpty(), uris.isNotEmpty() && uris.all(BackupDistance::away),
+        return TargetStatus(t == BackupTarget.PHONE || uris.isNotEmpty(),
+            uris.isNotEmpty() && uris.all(BackupDistance::away),
             prefs.getLong("ok_${t.name}", 0), prefs.getLong("bad_${t.name}", 0))
     }
 
@@ -77,7 +78,8 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
         val uris = uris(t)
         return when (t) {
             BackupTarget.PHONE -> phone
-            BackupTarget.FOLDER, BackupTarget.SECOND_FOLDER -> uris.firstOrNull()?.let { FolderPlace(checkNotNull(app), it) }
+            BackupTarget.FOLDER, BackupTarget.SECOND_FOLDER ->
+                uris.firstOrNull()?.let { FolderPlace(checkNotNull(app), it) }
             BackupTarget.CLOUD -> uris.takeIf { it.size == 2 }?.let { CloudPlace(checkNotNull(app), id, it[0], it[1]) }
             BackupTarget.OFFLINE -> null
         }

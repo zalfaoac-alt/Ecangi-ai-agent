@@ -40,7 +40,7 @@ internal object LostKeyRecovery {
 
     /**
      * Only when the key is really gone, and only after [backup] was opened with [secret]: he never lets go of the old
-     * files before a working way back is in his hand. Eagle must then start again; the restore follows as on a new phone.
+     * files before a working way back is in his hand. Eagle then starts again; the restore is as on a new phone.
      */
     fun prepare(context: Context, backup: ByteArray, secret: CharArray): Int {
         DeviceKey.init(context)

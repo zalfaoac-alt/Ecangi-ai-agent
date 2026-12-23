@@ -6,7 +6,8 @@ import android.net.Uri
 internal object BackupDistance {
     private const val STORAGE = "com.android.externalstorage.documents"
     /** Android's own storage screens. */
-    private val local = setOf(STORAGE, "com.android.providers.downloads.documents", "com.android.providers.media.documents")
+    private val local = setOf(STORAGE, "com.android.providers.downloads.documents",
+        "com.android.providers.media.documents")
 
     fun away(uri: Uri): Boolean = away(uri.authority, uri.pathSegments.getOrNull(1))
 

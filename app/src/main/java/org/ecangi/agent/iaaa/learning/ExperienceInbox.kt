@@ -45,7 +45,8 @@ class ExperienceInbox(private val file: File) {
         SecureJson.write(file, JSONArray().apply { rows.forEach { put(encode(it)) } }.toString())
     }
 
-    private fun encode(o: Observation) = JSONObject().put("id", o.id).put("day", o.day.toString()).put("part", o.part.name)
+    private fun encode(o: Observation) = JSONObject()
+        .put("id", o.id).put("day", o.day.toString()).put("part", o.part.name)
         .put("outcomes", JSONObject().apply { o.outcomes.forEach { (tool, end) -> put(tool, end.name) } })
 
     private fun decode(o: JSONObject): Observation {

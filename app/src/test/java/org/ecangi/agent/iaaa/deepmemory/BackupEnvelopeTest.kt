@@ -36,7 +36,9 @@ class BackupEnvelopeTest {
 
     @Test fun anythingElseIsRefused() {
         listOf("wrong passphrase", RecoveryCode.create(), one.dropLast(1), "").filter { it.isNotEmpty() }.forEach {
-            val e = assertThrows(it, IllegalArgumentException::class.java) { BackupEnvelope.open(it.toCharArray(), file) }
+            val e = assertThrows(it, IllegalArgumentException::class.java) {
+                BackupEnvelope.open(it.toCharArray(), file)
+            }
             assertTrue(e.cause is AEADBadTagException)
         }
     }
@@ -51,7 +53,8 @@ class BackupEnvelopeTest {
         val e = assertThrows(IllegalArgumentException::class.java) { BackupEnvelope.open(one.toCharArray(), body) }
         assertFalse(e.cause is AEADBadTagException)
         listOf(0, 4, 30, 300, file.size - 20).forEach { size ->
-            assertTrue("cut at $size", runCatching { BackupEnvelope.open(one.toCharArray(), file.copyOf(size)) }.isFailure)
+            val cut = file.copyOf(size)
+            assertTrue("cut at $size", runCatching { BackupEnvelope.open(one.toCharArray(), cut) }.isFailure)
         }
     }
 

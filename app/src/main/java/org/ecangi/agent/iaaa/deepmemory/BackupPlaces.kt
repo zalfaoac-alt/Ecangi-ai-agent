@@ -47,7 +47,9 @@ internal class FolderPlace(context: Context, private val tree: Uri) : MemoryBack
     private fun children(): MutableMap<String, Uri> {
         val found = mutableMapOf<String, Uri>()
         val rows = checkNotNull(resolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, root),
-            arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME), null, null, null)) { "folder not readable" }
+            arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME), null, null, null)) {
+            "folder not readable"
+        }
         rows.use { c ->
             while (c.moveToNext()) {
                 val uri = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
@@ -65,7 +67,9 @@ internal class FolderPlace(context: Context, private val tree: Uri) : MemoryBack
 
     override fun write(name: String, bytes: ByteArray) {
         val uri = files[name] ?: checkNotNull(DocumentsContract.createDocument(resolver,
-            DocumentsContract.buildDocumentUriUsingTree(tree, root), "application/octet-stream", name)) { "cannot create a backup" }
+            DocumentsContract.buildDocumentUriUsingTree(tree, root), "application/octet-stream", name)) {
+            "cannot create a backup"
+        }
         check(files.none { (other, at) -> other != name && at == uri }) { "backup provider reused a slot" }
         files[name] = uri
         checkNotNull(resolver.openOutputStream(uri, "wt")) { "cannot write the backup" }.use { it.write(bytes) }

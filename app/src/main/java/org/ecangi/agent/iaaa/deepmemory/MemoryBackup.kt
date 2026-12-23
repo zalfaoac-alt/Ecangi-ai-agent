@@ -36,7 +36,7 @@ object MemoryBackup {
     }
 
     fun hasPassphrase(context: Context): Boolean =
-        runCatching { RecoveryKeyring.of(context).state() }.getOrNull()?.credentials?.contains(Credential.PASSPHRASE) == true
+        runCatching { Credential.PASSPHRASE in RecoveryKeyring.of(context).state()!!.credentials }.getOrDefault(false)
 
     /** Pure: the sealed backup of [json], verified by opening it again before it is written anywhere. */
     fun seal(key: javax.crypto.SecretKey, salt: ByteArray, json: String): ByteArray =
@@ -100,9 +100,9 @@ object MemoryBackup {
         BackupRun.reported(ledger) {
             val ring = rings.state()
             when {
-                restorePending(context) -> BackupRun.refuse(ledger, BackupProblem.RESTORE_PENDING) // never a partly restored state
+                restorePending(context) -> BackupRun.refuse(ledger, BackupProblem.RESTORE_PENDING)
                 ring == null && !rings.enrolled() -> BackupRun.refuse(ledger, BackupProblem.NO_CREDENTIAL)
-                else -> BackupRun.write(ledger, checkNotNull(ring), checkNotNull(snapshot(context)).toString(), everywhere)
+                else -> BackupRun.write(ledger, ring!!, snapshot(context)!!.toString(), everywhere)
             }
         }
     }
@@ -152,7 +152,7 @@ object MemoryBackup {
 
     fun holdIfPending(context: Context) { SecureJson.restoreHeld = restorePending(context) }
 
-    /** A change to memory: waits its turn and for a running restore. [unfinished] = an interrupted restore needs him first. */
+    /** A change to memory: waits its turn and any running restore. [unfinished]: a restore needs him first. */
     internal suspend fun <T> changeMemory(context: Context, unfinished: T, block: suspend () -> T): T =
         restoreAccess.change({ restorePending(context) }, unfinished, block)
 

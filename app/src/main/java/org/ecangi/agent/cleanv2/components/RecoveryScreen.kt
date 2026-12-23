@@ -34,80 +34,22 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.AppLock
 import org.ecangi.agent.iaaa.deepmemory.BackupTarget
 import org.ecangi.agent.iaaa.deepmemory.Credential
-import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.diag.Stamp
 
 private const val MAX_HEIGHT = 520
 private const val FILE_TYPE = "application/octet-stream"
 private const val FILE_NAME = "Eagle-memory-recovery.eagle"
 
-/** What the screen holds between taps. The new code and the typed secret live only here and only while it is open. */
-private class RecoveryState(private val context: android.content.Context, private val scope: CoroutineScope) {
-    var view by mutableStateOf<RecoveryView?>(null)
-    var notice by mutableStateOf("")
-    var busy by mutableStateOf(false)
-    var code by mutableStateOf("")
-    var typed by mutableStateOf("")
-
-    fun text(id: Int, vararg args: Any) = context.getString(id, *args)
-    fun secret() = typed.toCharArray().also { typed = "" }
-
-    /** Runs one action off the main thread; [block] returns the sentence to show ("" = none). */
-    fun run(onError: Int = R.string.recovery_failed, block: suspend () -> String) {
-        if (busy) return
-        busy = true
-        scope.launch {
-            notice = try {
-                withContext(Dispatchers.IO) { block() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                text(onError)
-            }
-            view = withContext(Dispatchers.IO) { RecoveryActions.view(context) }
-            busy = false
-        }
-    }
-
-    fun newCode(c: Credential) = run { code = RecoveryActions.newCode(context, c); "" }
-    fun check() = secret().let { s ->
-        run(R.string.recovery_check_bad) {
-            val opened = MemoryBackup.checkCredential(context, s)
-            code = ""
-            text(R.string.recovery_check_ok, text(RecoveryText.of(opened)))
-        }
-    }
-
-    /** The offline file is written once; the other places go on being updated. */
-    fun choose(t: BackupTarget, uris: List<Uri>) = run {
-        done(if (t == BackupTarget.OFFLINE) MemoryBackup.saveOffline(context, uris.first())
-            else RecoveryActions.choose(context, t, uris))
-    }
-
-    fun saveNow() = run { done(MemoryBackup.autoBackup(context, everywhere = true)) }
-    fun prepare(uri: Uri?) = secret().let { s ->
-        run { RecoveryActions.prepareAfterLoss(context, uri, s); text(R.string.recovery_lost_done) }
-    }
-
-    fun restoreHere() = secret().let { s -> run { RecoveryActions.restoreFromPhone(context, s); text(R.string.recovery_done) } }
-    private fun done(ok: Boolean) = text(if (ok) R.string.recovery_done else R.string.recovery_failed)
-}
-
 /** The owner's protection against losing his memory: what opens a backup, where copies are, and whether each works. */
 @Composable
 internal fun recoveryScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    val state = remember { RecoveryState(context, scope) }
+    val state = remember { RecoveryState(context, scope) { id, args -> context.getString(id, *args) } }
     LaunchedEffect(Unit) { state.run { "" } }
     AlertDialog(
         modifier = Modifier.testTag("recovery-screen"),
@@ -175,7 +117,8 @@ private fun secretsSection(state: RecoveryState, v: RecoveryView) {
             else -> stringResource(R.string.recovery_checked, Stamp.full(checked))
         }
         Text("${stringResource(RecoveryText.of(c))}: $line")
-        if (c.written) TextButton({ asOwner { state.newCode(c) } }, Modifier.testTag("recovery-new-${c.name}"), !state.busy) {
+        if (c.written) TextButton({ asOwner { state.newCode(c) } },
+            Modifier.testTag("recovery-new-${c.name}"), !state.busy) {
             Text(stringResource(if (c in v.credentials) R.string.recovery_replace else R.string.recovery_create))
         }
     }
@@ -200,7 +143,7 @@ private fun placesSection(state: RecoveryState, v: RecoveryView) {
         val where = if (status.awayFromPhone) R.string.recovery_away else R.string.recovery_on_phone
         Text("${stringResource(RecoveryText.of(t))}: ${stringResource(sentence, Stamp.full(at))}" +
             if (t != BackupTarget.PHONE && status.chosen) " · " + stringResource(where) else "",
-            color = if (status.failingSince > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            color = MaterialTheme.colorScheme.run { if (status.failingSince > 0) error else onSurface })
         when (t) {
             BackupTarget.PHONE -> Unit
             BackupTarget.CLOUD -> cloudChoice(state)
@@ -252,7 +195,9 @@ private fun lostSection(state: RecoveryState) {
     secretField(state)
     Row {
         val ready = !state.busy && state.typed.isNotEmpty()
-        TextButton({ pick.launch(arrayOf("*/*")) }, enabled = ready) { Text(stringResource(R.string.recovery_lost_file)) }
+        TextButton({ pick.launch(arrayOf("*/*")) }, enabled = ready) {
+            Text(stringResource(R.string.recovery_lost_file))
+        }
         TextButton({ state.prepare(null) }, enabled = ready) { Text(stringResource(R.string.recovery_lost_phone)) }
     }
 }

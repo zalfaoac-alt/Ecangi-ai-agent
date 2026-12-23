@@ -51,7 +51,8 @@ internal object BackupEnvelope {
         val id = take(ID_BYTES)
         val count = from.get().toInt()
         require(count in 1..Credential.entries.size) { "damaged backup header" }
-        require(data.size > PREFIX_BYTES + count * SLOT_BYTES + KeyWrap.IV_BYTES + KeyWrap.TAG_BYTES) { "damaged backup header" }
+        val least = PREFIX_BYTES + count * SLOT_BYTES + KeyWrap.IV_BYTES + KeyWrap.TAG_BYTES
+        require(data.size > least) { "damaged backup header" }
         return Header(id, List(count) {
             val code = from.get().toInt()
             val credential = requireNotNull(Credential.entries.firstOrNull { it.code == code }) { "unknown credential" }
