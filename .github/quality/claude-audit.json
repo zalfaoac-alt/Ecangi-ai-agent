@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "d6810423c8edfe2d83e6146458b95ef79c7ac688",
+  "reviewed_head_sha": "388af9a013539d024c5a1c1ef5409ff0adfd4ee9",
   "date": "2026-12-23",
   "reviewer": "Claude (head engineer, author of the changes; Provider Independence accepted for integration by GPT at 4f629304, as relayed by the owner 2026-12-23)",
   "evidence": {
