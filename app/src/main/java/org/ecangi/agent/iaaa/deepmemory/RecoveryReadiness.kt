@@ -30,7 +30,8 @@ internal object RecoveryReadiness {
             if ((enrolled intersect verified).size < minOf(CREDENTIALS, maxOf(enrolled.size, 1))) add(Missing.CREDENTIAL_CHECK)
             if (outside.size < COPIES) add(Missing.SECOND_COPY)
             if (outside.values.none { it.awayFromPhone }) add(Missing.COPY_AWAY_FROM_PHONE)
-            if (outside.size >= COPIES && (good.size < COPIES || good.values.none { it.awayFromPhone })) add(Missing.FRESH_COPY)
+            val staleAway = outside.values.any { it.awayFromPhone } && good.values.none { it.awayFromPhone }
+            if (outside.size >= COPIES && (good.size < COPIES || staleAway)) add(Missing.FRESH_COPY)
             if (problem != null || targets.values.any { it.chosen && it.failingSince > 0 }) add(Missing.BACKUP_WORKS)
         }
     }

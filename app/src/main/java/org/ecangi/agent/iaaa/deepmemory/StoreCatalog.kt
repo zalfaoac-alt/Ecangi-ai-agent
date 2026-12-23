@@ -71,6 +71,9 @@ object StoreCatalog {
         Entry("deepmemory", Class.SECRET, "backup key and salt, backup folder grant, cloud opt-in (re-consent)"),
         Entry("Eagle-memory.json", Class.EXPORT, "backup output"),
         Entry("Eagle-memory.eagle", Class.EXPORT, "encrypted backup output"),
+        Entry("Eagle-memory-A.eagle", Class.EXPORT, "encrypted cloud copy, first of two"),
+        Entry("Eagle-memory-B.eagle", Class.EXPORT, "encrypted cloud copy, second of two"),
+        Entry("Eagle-memory-recovery.eagle", Class.EXPORT, "encrypted offline copy the owner keeps apart"),
         Entry("Eagle-memory-transfer.eagle", Class.EXPORT, "owner-selected encrypted phone transfer output"),
         Entry("Eagle-memory.md", Class.EXPORT, "readable export")
     )

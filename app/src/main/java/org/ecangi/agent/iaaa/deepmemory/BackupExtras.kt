@@ -110,7 +110,7 @@ object BackupExtras {
         return JSONObject().put("schedules", schedules).put("v", 1).put("usage", s.usage.exportDays()).put("sources", sources).put("events", events)
             .put("decisions", decisions).put("settings", settings)
             .put("promises", PromiseStore.encode(s.promises.load()))
-            .put("learning", ExperienceCodec.encode(s.learning.load()))
+            .put("learning", ExperienceCodec.encode(s.learning.load().copy(counted = emptySet())))
             .apply { if (sourceList.isFailure) put("sources_unreadable", true) }
     }
 

@@ -24,7 +24,7 @@ object MemoryCrypto {
     private const val TAG_BITS = 128
 
     fun isSealed(b: ByteArray) = b.size > 5 && b.copyOf(4).contentEquals(DEVICE)
-    private fun singleKey(b: ByteArray) = b.size > 40 && b.copyOf(4).contentEquals(BACKUP)
+    private val singleKey = { b: ByteArray -> b.size > 40 && b.copyOf(4).contentEquals(BACKUP) }
     /** Either encrypted backup format. */
     fun isBackup(b: ByteArray) = singleKey(b) || BackupEnvelope.isEnvelope(b)
 

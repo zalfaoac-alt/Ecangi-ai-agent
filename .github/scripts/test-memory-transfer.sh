@@ -60,3 +60,54 @@ phase sigkill-verify
 # A separate, explicit Doze run after successful transfer and recovery: not a retry of any failed full-suite run.
 adb shell am instrument -w -e class     'org.ecangi.agent.iaaa.schedule.ScheduleDeliveryAndroidTest#aReminderIsDeliveredByAndroidWhileThePhoneIsInDoze'     "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$fixture/doze.log"
 grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/doze.log")
+
+# The owner's recovery cases, each phase in its own app process on this isolated emulator.
+recover() {
+    adb shell am force-stop "$pkg"
+    adb shell am instrument -w -e class org.ecangi.agent.e2e.MemoryRecoveryDeviceTest \
+        -e recoveryPhase "$1" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$fixture/recovery-$1.log"
+    grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/recovery-$1.log")
+}
+adb uninstall "$pkg.test"; adb uninstall "$pkg"; install_pair
+recover enroll
+carried="recovery-copy.eagle recovery-expected.json recovery-code-1 recovery-code-2"
+for file in $carried; do adb exec-out run-as "$pkg" cat "cache/$file" > "$fixture/$file"; test -s "$fixture/$file"; done
+# Another phone, as far as the memory can tell: app, data, key and settings are gone.
+adb uninstall "$pkg.test"; adb uninstall "$pkg"; install_pair
+for file in $carried; do
+    adb shell -T run-as "$pkg" mkdir -p cache
+    adb shell -T "run-as $pkg sh -c 'cat > cache/$file'" < "$fixture/$file"
+done
+recover restore
+recover concurrent
+recover same
+
+# The phone's own lock is Eagle's only lock: set, change and remove it, and memory stays.
+adb shell locksettings set-pin 1234; recover same
+adb shell locksettings set-pin --old 1234 5678; recover same
+adb shell locksettings clear --old 5678; recover same
+
+# Killed again and again while a backup is being written.
+for round in 1 2 3; do
+    adb shell run-as "$pkg" rm -f cache/recovery-kill.ready
+    adb shell am instrument -w -e class org.ecangi.agent.e2e.MemoryRecoveryDeviceTest \
+        -e recoveryPhase backup-kill "$pkg.test/androidx.test.runner.AndroidJUnitRunner" > "$fixture/kill-$round.log" 2>&1 &
+    instrument_pid=$!
+    victim=""
+    for _ in $(seq 1 60); do
+        victim=$(adb exec-out run-as "$pkg" cat cache/recovery-kill.ready 2>/dev/null || true)
+        [[ "$victim" =~ ^[0-9]+$ ]] && break
+        sleep 1
+    done
+    [[ "$victim" =~ ^[0-9]+$ ]]
+    sleep "$round.$((round * 3))"
+    adb shell run-as "$pkg" kill -9 "$victim"
+    wait "$instrument_pid" || true
+    ! grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/kill-$round.log")
+    recover backup-after-kill
+done
+
+# Android loses the memory key: nothing sealed can be opened, and memory still comes back.
+recover lose-key
+recover prepare
+recover restore-from-phone

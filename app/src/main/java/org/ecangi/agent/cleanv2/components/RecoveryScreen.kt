@@ -85,8 +85,12 @@ private class RecoveryState(private val context: android.content.Context, privat
         }
     }
 
-    fun choose(t: BackupTarget, uris: List<Uri>) = run { done(RecoveryActions.choose(context, t, uris)) }
-    fun offline(uri: Uri) = run { done(MemoryBackup.saveOffline(context, uri)) }
+    /** The offline file is written once; the other places go on being updated. */
+    fun choose(t: BackupTarget, uris: List<Uri>) = run {
+        done(if (t == BackupTarget.OFFLINE) MemoryBackup.saveOffline(context, uris.first())
+            else RecoveryActions.choose(context, t, uris))
+    }
+
     fun saveNow() = run { done(MemoryBackup.autoBackup(context, everywhere = true)) }
     fun prepare(uri: Uri?) = secret().let { s ->
         run { RecoveryActions.prepareAfterLoss(context, uri, s); text(R.string.recovery_lost_done) }
@@ -214,7 +218,9 @@ private fun folderChoice(state: RecoveryState, t: BackupTarget) {
 
 @Composable
 private fun offlineChoice(state: RecoveryState) {
-    val save = rememberLauncherForActivityResult(CreateDocument(FILE_TYPE)) { uri -> uri?.let(state::offline) }
+    val save = rememberLauncherForActivityResult(CreateDocument(FILE_TYPE)) { uri ->
+        uri?.let { state.choose(BackupTarget.OFFLINE, listOf(it)) }
+    }
     TextButton({ save.launch(FILE_NAME) }, enabled = !state.busy) { Text(stringResource(R.string.recovery_save)) }
 }
 
