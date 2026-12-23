@@ -19,4 +19,17 @@ class RadarStateCodecTest {
             unavailable = mapOf("source" to SourceFailure.ACCESS_FAILED), sourcesWithMore = setOf("another"))
         assertEquals(state, RadarStateCodec.decode(RadarStateCodec.encode(state)))
     }
+
+    @Test fun aScanSavedBeforeScansHadAnIdentityIsNotCurrentButItsNoticesStay() {
+        val record = radarRecord().copy(decision = OwnerDecision.SAVED)
+        val state = RadarState(records = listOf(record), lastScanAt = RADAR_NOW, lastScanState = ScanState.COMPLETE,
+            scanSerial = 4)
+        val old = JSONObject(RadarStateCodec.encode(state))
+        val saved = old.getJSONArray("records").getJSONObject(0).apply { remove("scan") }
+        saved.getJSONArray("evidence").getJSONObject(0).remove("scan")
+        val read = RadarStateCodec.decode(old.toString())
+        assertEquals(null, read.lastScanAt)
+        assertEquals(null, read.lastScanState)
+        assertEquals(listOf(record), read.records)
+    }
 }

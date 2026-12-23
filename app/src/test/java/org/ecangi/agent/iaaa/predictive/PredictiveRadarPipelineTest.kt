@@ -7,6 +7,7 @@ import org.ecangi.agent.iaaa.radar.ConfirmedFact
 import org.ecangi.agent.iaaa.radar.ConfirmedProfile
 import org.ecangi.agent.iaaa.radar.OpportunityRadar
 import org.ecangi.agent.iaaa.radar.OpportunitySourceRegistry
+import org.ecangi.agent.iaaa.radar.OwnerDecision
 import org.ecangi.agent.iaaa.radar.RadarConfig
 import org.ecangi.agent.iaaa.radar.RadarModule
 import org.ecangi.agent.iaaa.radar.RadarPersistence
@@ -44,16 +45,23 @@ class PredictiveRadarPipelineTest {
         override fun write(next: RadarState) { saved = next }
     })
 
+    private var afterRead: () -> Unit = {}
+
     @Before fun connect() {
         store.configure(config)
         fixture.now = { now }
-        fixture.evidence.radarRead = { PredictiveSources.radarRead(store.snapshot(), profile, "deepseek", now, zone) }
+        fixture.evidence.radarRead = {
+            val read = PredictiveSources.radarRead(store.snapshot(), profile, "deepseek", now, zone)
+            // The barrier: the evidence is already read, the alert is not yet reserved.
+            afterRead.also { afterRead = {} }()
+            read
+        }
         fixture.consent(promises = false, radar = true, daily = true)
     }
 
     @After fun resume() = ScreenPolicy.resume(byOwner = true)
 
-    private fun row(id: Int = 1, host: String = "reliefweb.int", status: String = "published") = """{"id":"$id","fields":{"title":"Supply chain coordinator",
+    private fun row(id: Any = 1, host: String = "reliefweb.int", status: String = "published") = """{"id":"$id","fields":{"title":"Supply chain coordinator",
         "url":"https://$host/job/$id","status":"$status","type":[{"name":"Job"}],
         "country":[{"name":"Lebanon"}],"date":{"created":"2026-12-20T00:00:00+00:00",
         "closing":"2026-12-24T10:00:00+00:00"}}}"""
@@ -100,6 +108,7 @@ class PredictiveRadarPipelineTest {
             "exception" to { error("socket closed") },
             "unreadable answer" to { ReliefWebAdapter.parse("<html>", now) },
             "only links outside the official site" to { page(row(id = 2, host = "example.org")) },
+            "a published notice without an official number" to { page(row(id = "job-2")) },
             "damaged row" to { page(row(), """{"id":"2"}""") })
         failures.forEach { (reason, answer) ->
             now = now.plusSeconds(60)
@@ -224,5 +233,112 @@ class PredictiveRadarPipelineTest {
         now = Instant.parse("2026-12-23T00:00:30Z")
         fixture.runtime.notify(fixture.registry, night)
         assertEquals("midnight in UTC changes nothing", 1, fixture.device.log.count { it == "alert" })
+    }
+
+    @Test fun anotherCountryScannedAtTheSameInstantDoesNotRevivePreviousNotices() {
+        radarScan { page(row()) }
+        assertEquals(1, review().cards.size)
+        store.decide(store.snapshot().records.single().notice, OwnerDecision.SAVED)
+        store.configure(config.copy(country = "France"))
+        radarScan { page() }
+        val kept = store.snapshot()
+        assertEquals(kept.lastScanAt, kept.records.single().lastVerified)
+        assertEquals(OwnerDecision.SAVED, kept.records.single().decision)
+        val result = review()
+        assertTrue(result.cards.isEmpty())
+        assertTrue(saysNothingToReview(result))
+    }
+
+    @Test fun aNoticeMissingFromASecondScanAtTheSameInstantIsNoLongerCurrent() {
+        radarScan { page(row(1), row(2)) }
+        assertEquals(2, titles(review()))
+        radarScan { page(row(2)) }
+        assertEquals(1, titles(review()))
+        radarScan { page(row(1)) }
+        assertEquals(1, titles(review()))
+    }
+
+    @Test fun afterTheClockGoesBackOnlyTheLatestScanIsCurrent() {
+        radarScan { page(row(1), row(2)) }
+        now = now.minusSeconds(3600)
+        assertUnavailable("the saved scan is in the future")
+        repeat(3) {
+            radarScan { page(row(1)) }
+            assertEquals("a confirmed notice stays visible", 1, titles(review()))
+            assertEquals("no receipt is kept twice", 1,
+                store.snapshot().records.first { it.notice.officialId == "1" }.evidence.size)
+        }
+        radarScan { page() }
+        assertTrue(saysNothingToReview(review()))
+        now = now.plusSeconds(3600)
+        assertTrue("the first instant returns", review().cards.isEmpty())
+    }
+
+    private fun titles(result: PredictiveResult) = result.batch.alertIds.size
+
+    /** Changes something exactly between the last evidence read and the alert; nothing may be sent or reserved. */
+    private fun assertNoAlertWhen(reason: String, change: () -> Unit) {
+        val result = review()
+        assertEquals(reason, 1, result.batch.alertIds.size)
+        afterRead = change
+        assertTrue(reason, runCatching { fixture.runtime.notify(fixture.registry, result) }.isFailure)
+        assertFalse(reason, "alert" in fixture.device.log)
+        assertNull(reason, fixture.prefs.values["notified_fingerprints"])
+    }
+
+    @Test fun radarChangesBetweenTheLastReadAndTheAlertSendAndReserveNothing() {
+        radarScan { page(row()) }
+        assertNoAlertWhen("new completed scan") { radarScan { page() } }
+        radarScan { page(row()) }
+        assertNoAlertWhen("radar authorization withdrawn") { store.disable() }
+        store.configure(config)
+        assertNoAlertWhen("country changed") { store.configure(config.copy(country = "France")) }
+        // The refused alert reserved nothing, so the same notice still alerts once it is true again.
+        radarScan { page(row()) }
+        repeat(2) { fixture.runtime.notify(fixture.registry, review()) }
+        assertEquals(1, fixture.device.log.count { it == "alert" })
+    }
+
+    @Test fun stopAndModuleOffBetweenTheLastReadAndTheAlertSendAndReserveNothing() {
+        radarScan { page(row()) }
+        assertNoAlertWhen("radar module off") { fixture.registry.setEnabled(RadarModule.ID, false) }
+        fixture.registry.setEnabled(RadarModule.ID, true, confirmed = true)
+        assertNoAlertWhen("review module off") { fixture.registry.setEnabled(PredictiveModule.ID, false) }
+        fixture.registry.setEnabled(PredictiveModule.ID, true, confirmed = true)
+        fixture.consent(promises = false, radar = true, daily = true)
+        assertNoAlertWhen("stop") { ScreenPolicy.stopAll() }
+    }
+
+    /** The app changes radar only while holding ScreenPolicy, so a change cannot enter between check and alert. */
+    @Test fun aRadarChangeWaitsUntilAnAdmittedAlertIsReserved() {
+        radarScan { page(row()) }
+        val result = review()
+        val other = Thread { synchronized(ScreenPolicy) { store.configure(config.copy(country = "France")) } }
+        fixture.device.whenAsked = {
+            other.start()
+            while (other.state != Thread.State.BLOCKED) {
+                assertTrue("the change did not wait", other.isAlive)
+                Thread.onSpinWait()
+            }
+            assertEquals("Lebanon", store.snapshot().config?.country)
+        }
+        fixture.runtime.notify(fixture.registry, result)
+        other.join()
+        assertEquals(1, fixture.device.log.count { it == "alert" })
+        assertEquals("France", store.snapshot().config?.country)
+    }
+
+    @Test fun aCommitmentCompletedBetweenTheLastReadAndTheAlertSendsAndReservesNothing() {
+        fixture.consent(promises = true, daily = true)
+        val row = signal("a")
+        now = Instant.now()
+        fixture.evidence.promises = { listOf(row) }
+        val result = review()
+        assertEquals(1, result.batch.alertIds.size)
+        fixture.evidence.promises = { listOf(row).also { fixture.evidence.changes++ } }
+        assertTrue(runCatching { fixture.runtime.notify(fixture.registry, result) }
+            .exceptionOrNull() is PredictiveEvidenceChanged)
+        assertFalse("alert" in fixture.device.log)
+        assertNull(fixture.prefs.values["notified_fingerprints"])
     }
 }

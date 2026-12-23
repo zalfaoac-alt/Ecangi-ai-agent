@@ -57,7 +57,9 @@ internal class FakeDevice : PredictiveDevice {
     override fun schedule(token: String, replace: Boolean) { log += if (replace) "replace" else "keep" }
     override fun cancelWork() { log += "cancel-work" }
     override fun cancelAlert() { log += "cancel-alert" }
-    override fun alertsAllowed() = allowed
+    /** Runs inside the publication fence, before the alert is reserved. */
+    var whenAsked: () -> Unit = {}
+    override fun alertsAllowed() = allowed.also { whenAsked() }
     override fun postAlert() { log += "alert" }
     override fun restorePending() = restoring
 }
@@ -69,6 +71,8 @@ internal class FakeEvidence : PredictiveEvidence {
     var radar: () -> List<Signal>? = { emptyList() }
     var memoryReady = true
     var duringReview: () -> Unit = {}
+    /** Stands for the saved changes of the commitments file. */
+    var changes = 0L
     override fun promises(now: Instant) = promises.invoke(++promiseReads)
     var radarPartial = false
     var radarRead: () -> RadarRead? = { radar.invoke()?.let { RadarRead(it, radarPartial) } }
