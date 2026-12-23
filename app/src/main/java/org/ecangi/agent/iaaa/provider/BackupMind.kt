@@ -37,7 +37,7 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
         }.build()
         // The unattended guard prices JSON reply bodies. Keep that approved path non-streaming.
         val wireModel = if (responseGuard != null) model.copy(stream = false) else model
-        return OpenAiCompatibleProvider(wireModel, key, meter(context, model.name), client, current)
+        return OpenAiCompatibleProvider(wireModel, key, meter(context, model.name), client, requireCurrent = current)
     }
 
     companion object {
@@ -60,17 +60,18 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
                 SpendMeter.usd(now.month), SpendMeter.usd(now.budget ?: 0)) })
 
         internal fun meter(store: SpendMeter.Store, unknownText: () -> String,
-                           reachedText: (SpendMeter.Status) -> String): ModelMeter = object : ModelMeter {
+                           reachedText: (SpendMeter.Status) -> String,
+                           account: String = SpendMeter.BACKUP): ModelMeter = object : ModelMeter {
             override suspend fun <T> admit(block: suspend () -> T): T =
-                admission.run({ store.status(SpendMeter.BACKUP).budget != null }, block)
+                admission.run({ store.status(account).budget != null }, block)
 
             override fun before() {
-                val now = store.status(SpendMeter.BACKUP)
+                val now = store.status(account)
                 if (now.budget != null && (now.unknownMonth || now.unknownToday))
-                    throw SpendMeter.BudgetReached(SpendMeter.BACKUP, unknownText())
-                if (now.reached) throw SpendMeter.BudgetReached(SpendMeter.BACKUP, reachedText(now))
+                    throw SpendMeter.BudgetReached(account, unknownText())
+                if (now.reached) throw SpendMeter.BudgetReached(account, reachedText(now))
             }
-            override fun after(micros: Long?) = store.record(SpendMeter.BACKUP, Instant.now(), micros)
+            override fun after(micros: Long?) = store.record(account, Instant.now(), micros)
         }
 
         /** Android's own check that the active network really reaches the internet. */

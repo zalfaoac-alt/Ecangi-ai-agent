@@ -9,7 +9,8 @@ import androidx.security.crypto.MasterKey
 /** Simple synchronous persistence for both chat providers. Never log API key values. */
 class GroqKeyStore(context: Context, private val provider: String = "groq") {
     init { require(provider in setOf("groq", "gemini", "openrouter", "cloudflare", "deepseek", "tavily", "exa",
-        "composio", "backup_model", "gmail_direct")) }
+        "composio", "backup_model", "gmail_direct", "free_model_groq", "free_model_cloudflare",
+        "free_model_openrouter", "free_model_gemini")) }
     private val contextNoBackupDir = context.applicationContext.noBackupFilesDir
     private val legacyPrefs = context.applicationContext.getSharedPreferences("ignacio_basic_prefs", Context.MODE_PRIVATE)
     private val prefs: SharedPreferences? by lazy {
@@ -56,6 +57,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         if (prefs == null) return ""
         val current = securePrefs().getString(field, "") ?: ""
         if (current.isNotBlank()) return current
+        if (provider.startsWith("free_model_")) return current
         val old = legacyPrefs.getString(field, "") ?: ""
         if (old.isNotBlank()) {
             saveEncrypted(old)
@@ -87,9 +89,9 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
     }
 
     @Synchronized fun save(value: String) {
-        require(value.length <= 512)
+        require(value.length <= if (provider.startsWith("free_model_")) 4096 else 512)
         saveEncrypted(value)
-        check(legacyPrefs.edit().remove(field).commit()) { "Plaintext cleanup failed" }
+        if (!provider.startsWith("free_model_")) check(legacyPrefs.edit().remove(field).commit()) { "Plaintext cleanup failed" }
         if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 
@@ -100,7 +102,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
 
     @Synchronized fun clear() {
         check(securePrefs().edit().remove(field).commit()) { "API key removal failed" }
-        check(legacyPrefs.edit().remove(field).commit()) { "Legacy key removal failed" }
+        if (!provider.startsWith("free_model_")) check(legacyPrefs.edit().remove(field).commit()) { "Legacy key removal failed" }
         check(securePrefs().getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
         if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }

@@ -1,7 +1,7 @@
 name: Ignacio Minimal Core APK
 on:
   push:
-    branches: ["recovery/minimal-core", "phase**", "mcp-audit-fixes", "insight-completion", "radar-completion", "promises-tracker", "eagle-final-premerge", "provider-flexibility"]
+    branches: ["recovery/minimal-core", "phase**", "mcp-audit-fixes", "insight-completion", "radar-completion", "promises-tracker", "eagle-final-premerge", "provider-flexibility", "provider-free-first"]
   workflow_dispatch:
 permissions:
   contents: read

@@ -144,4 +144,24 @@
     <string name="wa_deny">Deny</string>
     <string name="overnight_approve_title">Approve overnight research with a specified budget?</string>
     <string name="overnight_approve_body">Review the AI provider, monthly budget and displayed steps. Research runs automatically during the designated period and may incur costs within the budget; it will not use an unauthorized fallback provider.</string>
+    <string name="free_first_title">Free providers first</string>
+    <string name="free_first_help">Groq, Cloudflare, OpenRouter. Use each confirmed free plan before the authorized paid primary. Private background tasks keep their own provider approval.</string>
+    <string name="free_first_enable">Enable free-first chat</string>
+    <string name="free_first_paid">Allow the current paid primary only after free options are exhausted</string>
+    <string name="free_first_not_configured">Not configured</string>
+    <string name="free_first_ready">Exam passed; private conversation authorized</string>
+    <string name="free_first_private_disabled">Exam passed; private context not authorized</string>
+    <string name="free_first_public_ready">Exam passed; public questions only</string>
+    <string name="free_first_plan_confirm">I verified this account is free-only and cannot incur charges</string>
+    <string name="free_first_plan_warning">No automatic plan upgrade. Verify the provider-side free-only plan and keep it free; quotas vary. The app cannot read every account billing plan.</string>
+    <string name="free_first_account">Cloudflare account ID</string>
+    <string name="free_first_router_hint">Use a specific model ID ending in :free. Zero price and zero retention filters are enforced.</string>
+    <string name="free_first_private_consent">I authorize this exact provider and model to receive my conversation, memory and tool results</string>
+    <string name="free_first_gemini_notice">Gemini free may use inputs to improve products. Never send personal information; general questions only, entered here.</string>
+    <string name="free_first_public_question">Public question, no personal data</string>
+    <string name="free_first_public_ask">Ask Gemini free (public only)</string>
+    <string name="free_first_save_error">Setting was not saved. Check the approved primary and try again.</string>
+    <string name="free_first_exam_failed">Model test failed. Previous saved settings unchanged.</string>
+    <string name="free_first_unavailable">No approved free provider is available. Paid fallback is not authorized or the provider has changed.</string>
+    <string name="free_first_save_test">Test free provider and save</string>
 </resources>

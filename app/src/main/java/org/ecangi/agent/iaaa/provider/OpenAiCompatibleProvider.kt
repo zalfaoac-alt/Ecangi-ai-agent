@@ -36,6 +36,7 @@ class OpenAiCompatibleProvider(
     private val key: String,
     private val meter: ModelMeter,
     client: OkHttpClient = OkHttpClient(),
+    private val freeOnly: Boolean = false,
     private val requireCurrent: () -> Unit = {}
 ) : LLMProvider {
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
@@ -63,7 +64,8 @@ class OpenAiCompatibleProvider(
             if (model.isOpenRouter) body.put("provider", JSONObject()
                 .put("allow_fallbacks", false).put("data_collection", "deny").put("require_parameters", true)
                 .put("max_price", JSONObject().put("prompt", model.prices.input).put("completion", model.prices.output)
-                    .put("request", 0)))
+                    .put("request", 0).apply { if (freeOnly) put("image", 0) })
+                .apply { if (freeOnly) put("zdr", true) })
             if (model.stream) body.put("stream", true).put("stream_options", JSONObject().put("include_usage", true))
             val active = coroutineContext[PromiseGmailRun]?.requireActive ?: {}
             active()
@@ -128,7 +130,10 @@ class OpenAiCompatibleProvider(
                         if (error is CompatibleRefusal) throw error
                         // Only an unsupported output field gets the existing compatibility attempt.
                         if (response.code == BAD_REQUEST && body.has("max_tokens") && "max_completion_tokens" in raw) null
-                        else throw error
+                        else if (freeOnly && error is CompatibleHttpError && error.definiteQuotaRejection) {
+                            throw CompatibleHttpError(error.code, true,
+                                FreeQuotaEvidence.directDaily(model.host, raw, response.header("x-ratelimit-remaining-requests")))
+                        } else throw error
                     }
                 }
             }

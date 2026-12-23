@@ -5,7 +5,8 @@ import org.json.JSONObject
 import java.io.IOException
 
 /** Provider-owned failure metadata only. Never show the remote error body, which can echo keys or private prompts. */
-class CompatibleHttpError(val code: Int) : IOException("Backup HTTP $code") {
+class CompatibleHttpError(val code: Int, val definiteQuotaRejection: Boolean = false,
+                          val dailyQuotaExhausted: Boolean = false) : IOException("Backup HTTP $code") {
     enum class Kind { AUTHENTICATION, BALANCE, MODEL_NOT_FOUND, RATE_LIMIT, REQUEST, SERVER, REDIRECT, OTHER }
     val kind: Kind get() = when (code) {
         401 -> Kind.AUTHENTICATION
@@ -58,7 +59,7 @@ internal fun compatibleEnvelopeFailure(json: JSONObject, httpStatus: Int? = null
     if (refused) return CompatibleRefusal(httpStatus?.takeIf { it in setOf(403, 451) }
         ?: embeddedCodes.firstOrNull { it in setOf(403, 451) })
     return if (errors.isNotEmpty() || httpStatus != null)
-        CompatibleHttpError(httpStatus ?: embeddedCodes.firstOrNull() ?: 400) else null
+        CompatibleHttpError(httpStatus ?: embeddedCodes.firstOrNull() ?: 400, httpStatus in setOf(402, 429)) else null
 }
 
 internal fun compatibleHttpFailure(code: Int, raw: String): IOException =

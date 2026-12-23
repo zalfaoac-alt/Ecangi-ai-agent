@@ -50,6 +50,26 @@ class OpenAiCompatibleProviderTest {
     }
     private fun body(n: Int) = JSONObject(Buffer().apply { sent[n].body?.writeTo(this) }.readUtf8())
 
+    @Test fun freeOpenRouterRequestEnforcesZeroPricesAndZeroRetention() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}"""))
+            val router = checkNotNull(BackupModel.of("OpenRouter", "https://openrouter.ai/api/v1", "v/m:free", "0", "0"))
+            val client = OkHttpClient.Builder().addInterceptor { chain ->
+                chain.proceed(chain.request().newBuilder().url(server.url("/v1/chat/completions")).build())
+            }.build()
+            OpenAiCompatibleProvider(router, "dummy", meter, client, freeOnly = true)
+                .complete(JSONArray(), tools, "auto")
+            val body = JSONObject(server.takeRequest().body.readUtf8()).getJSONObject("provider")
+            assertTrue(body.getBoolean("zdr"))
+            assertTrue(body.getBoolean("require_parameters"))
+            assertFalse(body.getBoolean("allow_fallbacks"))
+            assertEquals("deny", body.getString("data_collection"))
+            val price = body.getJSONObject("max_price")
+            for (field in listOf("prompt", "completion", "request", "image"))
+                assertEquals(0.0, price.getDouble(field), 0.0)
+        }
+    }
+
     @Test fun toolsAndConversationAreSentAndTheReplyIsRead() = runBlocking {
         val turn = provider(200 to """{"choices":[{"finish_reason":"tool_calls","message":{"content":null,"tool_calls":[
             {"id":"c1","type":"function","function":{"name":"t","arguments":"{\"a\":1}"}}]}}],

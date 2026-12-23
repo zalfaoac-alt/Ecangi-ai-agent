@@ -55,13 +55,17 @@ object ModelProviderFactory {
         return DeepSeekNativeProvider({ GroqKeyStore(context, "deepseek").read() }, client = selected)
     }
 
-    fun create(context: Context): LLMProvider = modelOverride?.invoke(context)
+    fun create(context: Context, freeFirstChat: Boolean = false): LLMProvider = modelOverride?.invoke(context)
         ?: GeminiFallbackProvider(
             primary(context),
             backup = BackupRoute.of(context),
             online = { BackupMind.online(context) },
             gemini = { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ GroqKeyStore(context, "gemini").read() }).generate(body) },
             geminiReady = { runCatching { GroqKeyStore(context, "gemini").read().isNotBlank() }.getOrDefault(false) })
+            .also { if (freeFirstChat) {
+                it.freeFirst = org.ecangi.agent.iaaa.provider.FreeProviderRuntime.route(context)
+                it.freePaidPrimary = org.ecangi.agent.iaaa.provider.FreeProviderRuntime.paidProvider(context)
+            } }
 
     fun createReadWebTool(ledger: SourceLedger): NativeTool = readWebToolOverride?.invoke(ledger)
         ?: ReadWebPageNativeTool(ledger)

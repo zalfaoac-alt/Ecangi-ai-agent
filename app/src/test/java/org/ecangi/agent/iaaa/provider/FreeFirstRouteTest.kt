@@ -1,0 +1,85 @@
+package org.ecangi.agent.iaaa.provider
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.ProviderFailure
+import org.json.JSONArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FreeFirstRouteTest {
+    private val calls = mutableListOf<String>()
+    private val messages = JSONArray()
+    private val noTools = JSONArray()
+    private fun candidate(name: String, ready: () -> Boolean = { true }, answer: suspend () -> ModelTurn) =
+        FreeFirstRoute.Candidate(name, ready, object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                calls += name
+                return answer()
+            }
+        })
+    private fun route(vararg candidates: FreeFirstRoute.Candidate, paid: Boolean = false) =
+        FreeFirstRoute({ true }, { paid }, { candidates.toList() }, { "No approved free provider" })
+    private suspend fun use(route: FreeFirstRoute) = route.attempt(messages, noTools, "auto")
+
+    @Test fun definitiveQuotaGoesToNextFreeAndPinsSuccessfulProvider() = runBlocking {
+        val a = candidate("A") { throw compatibleHttpFailure(429, "{}") }
+        val b = candidate("B") { ModelTurn("ok") }
+        val r = route(a, b)
+        assertEquals("ok", use(r)?.content)
+        assertEquals("ok", use(r)?.content)
+        assertEquals(listOf("A", "B", "B"), calls)
+    }
+    @Test fun paidFallbackRequiresExplicitPermission() = runBlocking {
+        val q = candidate("A") { throw CompatibleHttpError(429, definiteQuotaRejection = true, dailyQuotaExhausted = true) }
+        assertTrue(runCatching { use(route(q)) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertNull(use(route(q, paid = true)))
+    }
+    @Test fun refusesPolicyOrAmbiguousMidstreamQuotaWithoutSwitching() = runBlocking {
+        val b = candidate("B") { ModelTurn("bad") }
+        val policy = candidate("A") { throw compatibleHttpFailure(403, "{}") }
+        assertTrue(runCatching { use(route(policy, b, paid = true)) }.exceptionOrNull() is CompatibleRefusal)
+        val partial = candidate("A") { throw CompatibleHttpError(429) }
+        assertTrue(runCatching { use(route(partial, b, paid = true)) }.exceptionOrNull() is CompatibleHttpError)
+        assertEquals(listOf("A", "A"), calls)
+    }
+
+    @Test fun transientRateLimitDoesNotAuthorizePaidFallback() = runBlocking {
+        val a = candidate("A") { throw compatibleHttpFailure(429, "{}") }
+        val r = route(a, paid = true)
+        assertTrue(runCatching { use(r) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals(listOf("A"), calls)
+    }
+    @Test fun emptyOrRevokedPoolNeverSpends() = runBlocking {
+        val a = candidate("A", { false }) { ModelTurn("bad") }
+        assertTrue(runCatching { use(route(a, paid = true)) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertTrue(runCatching { use(route(paid = true)) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertTrue(calls.isEmpty())
+    }
+    @Test fun quotaAfterSuccessfulTurnNeverReplaysOnOtherProvider() = runBlocking {
+        var first = true
+        val a = candidate("A") {
+            if (first) { first = false; ModelTurn("ok") } else throw compatibleHttpFailure(429, "{}")
+        }
+        val b = candidate("B") { ModelTurn("bad") }
+        val r = route(a, b, paid = true)
+        assertEquals("ok", use(r)?.content)
+        assertTrue(runCatching { use(r) }.exceptionOrNull() is CompatibleHttpError)
+        assertEquals(listOf("A", "A"), calls)
+    }
+    @Test fun revocationAndCancellationDoNotFallback() = runBlocking {
+        var allowed = true
+        val a = candidate("A", { allowed }) { ModelTurn("ok") }
+        val b = candidate("B") { ModelTurn("bad") }
+        val r = route(a, b, paid = true)
+        use(r); allowed = false
+        assertTrue(runCatching { use(r) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        val c = candidate("C") { throw CancellationException("Stop") }
+        assertTrue(runCatching { use(route(c, b, paid = true)) }.exceptionOrNull() is CancellationException)
+        assertEquals(listOf("A", "C"), calls)
+    }
+}

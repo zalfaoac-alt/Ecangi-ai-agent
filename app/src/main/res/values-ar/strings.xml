@@ -144,4 +144,24 @@
     <string name="wa_deny">لا</string>
     <string name="overnight_approve_title">الموافقة على بحث ليلي مع ميزانية محددة؟</string>
     <string name="overnight_approve_body">راجع مزود الذكاء الاصطناعي والميزانية الشهرية والخطوات المعروضة. سيعمل البحث تلقائياً في الفترة المحددة وقد يكلّف ضمن الميزانية؛ لن يستخدم مزوداً بديلاً غير مأذون.</string>
+    <string name="free_first_title">المزوّدون المجانيون أولاً</string>
+    <string name="free_first_help">Groq وCloudflare وOpenRouter. تُستخدم الخطط المجانية المؤكدة أولاً ثم الأساسي المدفوع المأذون. تبقى المهام الخاصة في الخلفية ملتزمة بتفويضها.</string>
+    <string name="free_first_enable">تفعيل أولوية المجاني للمحادثة</string>
+    <string name="free_first_paid">السماح بالأساسي المدفوع الحالي فقط بعد نفاد الخيارات المجانية</string>
+    <string name="free_first_not_configured">غير مهيأ</string>
+    <string name="free_first_ready">نجح الامتحان؛ المحادثة الخاصة مأذونة</string>
+    <string name="free_first_private_disabled">نجح الامتحان؛ السياق الخاص غير مأذون</string>
+    <string name="free_first_public_ready">نجح الامتحان؛ أسئلة عامة فقط</string>
+    <string name="free_first_plan_confirm">تحققت أن هذا الحساب مجاني فقط ولا يمكن أن يرتب رسوماً</string>
+    <string name="free_first_plan_warning">لا ترقية تلقائية. تحقق من الخطة المجانية فقط لدى المزوّد وأبقها مجانية؛ الحصص تختلف. التطبيق لا يستطيع قراءة خطة فوترة كل حساب.</string>
+    <string name="free_first_account">معرّف حساب Cloudflare</string>
+    <string name="free_first_router_hint">استخدم اسم نموذج محدد ينتهي بـ :free. يُفرض سعر صفر وعدم الاحتفاظ بالبيانات.</string>
+    <string name="free_first_private_consent">أفوّض هذا المزود والنموذج المحددين باستلام محادثتي وذاكرتي ونتائج أدواتي</string>
+    <string name="free_first_gemini_notice">قد يستخدم Gemini المجاني المدخلات لتحسين منتجاته. لا ترسل معلومات شخصية؛ أدخل هنا أسئلة عامة فقط.</string>
+    <string name="free_first_public_question">سؤال عام دون بيانات شخصية</string>
+    <string name="free_first_public_ask">اسأل Gemini مجاناً (عام فقط)</string>
+    <string name="free_first_save_error">لم تحفظ الإعدادات. تحقق من المزوّد الأساسي المأذون وحاول مجدداً.</string>
+    <string name="free_first_exam_failed">فشل اختبار النموذج. الإعدادات المحفوظة سابقاً لم تتغير.</string>
+    <string name="free_first_unavailable">لا يوجد مزوّد مجاني مأذون متاح. الانتقال إلى المدفوع غير مأذون أو تغيّر المزوّد.</string>
+    <string name="free_first_save_test">اختبر المزوّد المجاني واحفظه</string>
 </resources>
