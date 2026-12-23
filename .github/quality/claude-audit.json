@@ -1,8 +1,8 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "388af9a013539d024c5a1c1ef5409ff0adfd4ee9",
+  "reviewed_head_sha": "ffded24c747fe0c1bdb186bfe7bd22bbca6ce843",
   "date": "2026-12-23",
-  "reviewer": "Claude (head engineer, author of the changes; Provider Independence accepted for integration by GPT at 4f629304, as relayed by the owner 2026-12-23)",
+  "reviewer": "Claude (head engineer and author of these fixes; this is not an independent audit)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
     "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Integration of 4f629304 with eagle-final-premerge 6c4671bb; floor by measured Kover denominator only (engineering-rationale-provider-independence.md). CI authorization only, not final acceptance."
+  "notes": "CI measurement authorization only: fixes for A-1 to A-4 (GPT audit of 4e48bc2d) combined with eagle-final-premerge e7326f86. Quality floor unchanged; new Kover counts need the owner's approval. GPT's independent audit pending."
 }
