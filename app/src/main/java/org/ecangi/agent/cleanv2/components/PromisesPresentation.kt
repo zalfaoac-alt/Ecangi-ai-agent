@@ -33,8 +33,6 @@ internal object PromisesPresentation {
     fun open(records: List<PromiseRecord>, kind: PromiseKind, scope: String = ""): List<PromiseRecord> = records
         .filter { it.status == PromiseStatus.OPEN && it.kind == kind && shows(scope, it) }
         .sortedWith(compareBy(nullsLast()) { it.due })
-    fun shows(scope: String, row: PromiseRecord): Boolean =
-        scope == EVERYTHING || row.sourceAccount.orEmpty() == scope
     fun reviewNotice(record: PromiseRecord): Int? = R.string.promises_review_unconfirmed
         .takeIf { record.needsReview && record.status == PromiseStatus.OPEN }
     // A matching quote verifies the wording, not whether the sender really committed to act.
@@ -60,3 +58,7 @@ internal object PromisesPresentation {
         return deviceTime.toLocalDateTime().takeIf { deviceZone.rules.getValidOffsets(it).size == 1 }
     }
 }
+
+/** Is [row] part of the chosen list: one account, or every source together. */
+internal fun shows(scope: String, row: PromiseRecord): Boolean =
+    scope == PromisesPresentation.EVERYTHING || row.sourceAccount.orEmpty() == scope

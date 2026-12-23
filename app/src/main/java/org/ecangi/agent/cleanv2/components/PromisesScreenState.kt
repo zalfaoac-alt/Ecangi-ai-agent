@@ -41,7 +41,8 @@ internal class PromisesScreenState(
 
     /** The choices offered: once something was found outside mail, everything together comes first. */
     fun choices(): List<String> {
-        val beyondMail = records.any { row -> row.track?.origin?.channel.let { it != null && it != CommitmentChannel.GMAIL } }
+        val channels = records.mapNotNull { it.track?.origin?.channel }
+        val beyondMail = channels.any { it != CommitmentChannel.GMAIL }
         return if (beyondMail) listOf(PromisesPresentation.EVERYTHING) + scopes() else scopes()
     }
 
@@ -97,7 +98,7 @@ internal fun PromisesScreenState.reload(scope: CoroutineScope, store: PromiseSto
 }
 
 internal fun PromisesScreenState.hasOpen(account: String): Boolean =
-    records.any { it.status == PromiseStatus.OPEN && PromisesPresentation.shows(account, it) }
+    records.any { it.status == PromiseStatus.OPEN && shows(account, it) }
 
 internal fun PromisesScreenState.change(
     scope: CoroutineScope, store: PromiseStore, record: PromiseRecord, status: PromiseStatus
