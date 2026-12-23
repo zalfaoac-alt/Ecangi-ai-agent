@@ -42,7 +42,9 @@ private const val MAX_HEIGHT = 520
 internal fun learningScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val text = LearningText.of(LocalConfiguration.current)
-    val scope = rememberCoroutineScope()
+    // What the screen shows changes on the main thread only: a result written from another thread while the screen is
+    // being drawn for the first time can be lost.
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     var view by remember { mutableStateOf<LearningReview.View?>(null) }
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
