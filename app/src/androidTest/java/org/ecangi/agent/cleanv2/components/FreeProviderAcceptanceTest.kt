@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -29,6 +31,9 @@ class FreeProviderAcceptanceTest {
         compose.onNodeWithText(app.getString(R.string.independence_title), substring = true).performClick()
         compose.onNodeWithText("Groq ·", substring = true).performScrollTo().performClick()
         compose.onNodeWithText(app.getString(R.string.free_first_plan_warning)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(app.getString(R.string.free_first_save_test)).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("free-plan-confirm").performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithTag("free-cost-unverified-dialog").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(app.getString(R.string.free_first_save_test)).performScrollTo().assertIsNotEnabled()
         assertEquals(before, profiles.read(FreeProviderSlot.GROQ)?.model)
     }

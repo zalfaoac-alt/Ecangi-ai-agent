@@ -145,7 +145,7 @@
     <string name="overnight_approve_title">Autoriser une recherche nocturne avec un budget défini ?</string>
     <string name="overnight_approve_body">Vérifiez le fournisseur d’IA, le budget mensuel et les étapes affichées. La recherche s’exécutera automatiquement pendant la période prévue et pourra entraîner des frais dans le cadre du budget ; aucun fournisseur de secours non autorisé ne sera utilisé.</string>
     <string name="free_first_title">Fournisseurs gratuits en priorité</string>
-    <string name="free_first_help">Groq, Cloudflare, OpenRouter. Utilise les offres gratuites confirmées avant le fournisseur principal payant autorisé. Les tâches privées en arrière-plan conservent leur autorisation.</string>
+    <string name="free_first_help">La discussion utilise d’abord les fournisseurs qualifiés dont le prix nul est garanti pour chaque requête, puis le fournisseur payant autorisé. Les autres restent visibles mais bloqués en mode gratuit tant que la protection contre la facturation n’est pas vérifiée. Les tâches en arrière-plan gardent leur autorisation.</string>
     <string name="free_first_enable">Activer la priorité gratuite pour le chat</string>
     <string name="free_first_paid">Autoriser le fournisseur principal payant actuel seulement après épuisement des options gratuites</string>
     <string name="free_first_not_configured">Non configuré</string>
@@ -154,6 +154,7 @@
     <string name="free_first_public_ready">Test réussi ; questions publiques uniquement</string>
     <string name="free_first_plan_confirm">Je confirme que ce compte est gratuit uniquement et ne peut pas engendrer de frais</string>
     <string name="free_first_plan_warning">Aucune mise à niveau automatique. Vérifiez que le compte reste en offre gratuite uniquement ; les quotas varient. L’application ne peut pas lire tous les plans de facturation.</string>
+    <string name="free_first_cost_unverified">Aucune garantie de prix nul par requête imposée par le fournisseur n’est vérifiée. Les appels et les tests sont bloqués pour éviter des frais.</string>
     <string name="free_first_account">Identifiant du compte Cloudflare</string>
     <string name="free_first_router_hint">Utilisez un modèle précis se terminant par :free. Prix nul et rétention nulle imposés.</string>
     <string name="free_first_private_consent">J’autorise ce fournisseur et modèle précis à recevoir ma conversation, ma mémoire et les résultats des outils</string>

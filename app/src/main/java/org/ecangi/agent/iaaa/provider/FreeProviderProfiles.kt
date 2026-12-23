@@ -11,6 +11,10 @@ internal enum class FreeProviderSlot(val label: String, val defaultModel: String
     OPEN_ROUTER("OpenRouter", "", "free_model_openrouter"),
     GEMINI("Gemini", "", "free_model_gemini");
 
+    // An account's advertised free quota is not a request-level guarantee: it can change to paid.
+    // Only OpenRouter's named :free variant plus zero-price request filters has a documented wire contract.
+    val zeroPriceRequestSupported: Boolean get() = this == OPEN_ROUTER
+
     fun endpoint(account: String = ""): String? = when (this) {
         GROQ -> "https://api.groq.com/openai/v1"
         CLOUDFLARE -> account.trim().takeIf { it.matches(Regex("[a-fA-F0-9]{32}")) }
@@ -37,7 +41,7 @@ internal class FreeProviderProfile private constructor(
     val slot: FreeProviderSlot, val model: BackupModel, internal val credential: String
 ) {
     val eligible: Boolean get() = slot.valid(model) && model.accepted(credential)
-    val eligibleForPrivateContext: Boolean get() = eligible && model.shareAll && slot != FreeProviderSlot.GEMINI
+    val eligibleForPrivateContext: Boolean get() = eligible && model.shareAll && slot.zeroPriceRequestSupported
 
     fun examined(result: ModelExam.Result): FreeProviderProfile =
         FreeProviderProfile(slot, model.examined(result, credential, false), credential)

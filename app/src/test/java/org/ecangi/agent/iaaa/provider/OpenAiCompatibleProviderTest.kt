@@ -70,6 +70,42 @@ class OpenAiCompatibleProviderTest {
         }
     }
 
+    @Test fun freeRequestDoesNotHideProviderReportedChargeOrReturnChargedContent() = runBlocking {
+        val router = checkNotNull(BackupModel.of("OpenRouter", "https://openrouter.ai/api/v1", "v/m:free", "0", "0"))
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("ok")
+                .body("""{"choices":[{"message":{"content":"reply"}}],"usage":{"prompt_tokens":1,"completion_tokens":1,"cost":0.000001}}""".toResponseBody()).build()
+        }.build()
+        val result = runCatching { OpenAiCompatibleProvider(router, "dummy", meter, client, freeOnly = true)
+            .complete(messages, tools, "auto") }
+        assertTrue(result.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals(listOf<Long?>(1L), meter.costs)
+    }
+
+    @Test fun freeModeRejectsUnverifiedBillingPlansBeforeAnyRequestOrMeterAdmission() = runBlocking {
+        val candidates = listOf(
+            Triple("Cloudflare", "https://api.cloudflare.com/client/v4/accounts/" + "a".repeat(32) + "/ai/v1", "@cf/example"),
+            Triple("Groq", "https://api.groq.com/openai/v1", "m"),
+            Triple("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "m"),
+            Triple("OpenRouter", "https://openrouter.ai/api/v1", "v/paid"),
+            Triple("OpenRouter", "https://untrusted.example/api/v1", "v/m:free")
+        )
+        for ((name, endpoint, id) in candidates) {
+            val configured = checkNotNull(BackupModel.of(name, endpoint, id, "0", "0"))
+            var dispatches = 0
+            val client = OkHttpClient.Builder().addInterceptor {
+                dispatches++
+                Response.Builder().request(it.request()).protocol(Protocol.HTTP_1_1)
+                    .code(200).message("ok").body("""{"choices":[{"message":{"content":"ok"}}]}""".toResponseBody()).build()
+            }.build()
+            val result = runCatching { OpenAiCompatibleProvider(configured, "dummy", meter, client, freeOnly = true)
+                .complete(messages, tools, "auto") }
+            assertTrue("$name: unknown or chargeable plan must be blocked", result.exceptionOrNull() is ProviderFailure.Unavailable)
+            assertEquals("$name: no calls", 0, dispatches)
+            assertTrue(meter.costs.isEmpty())
+        }
+    }
+
     @Test fun toolsAndConversationAreSentAndTheReplyIsRead() = runBlocking {
         val turn = provider(200 to """{"choices":[{"finish_reason":"tool_calls","message":{"content":null,"tool_calls":[
             {"id":"c1","type":"function","function":{"name":"t","arguments":"{\"a\":1}"}}]}}],

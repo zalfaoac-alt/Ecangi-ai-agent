@@ -64,6 +64,16 @@ class FreeProviderProfilesTest {
         r.values[a.slot] = r.values.getValue(a.slot).replace("api.groq.com", "untrusted.example")
         assertNull(store.read(a.slot))
     }
+    @Test fun previouslyQualifiedButUnverifiableDirectPlansCannotRoutePrivateContext() {
+        for (slot in listOf(FreeProviderSlot.GROQ, FreeProviderSlot.CLOUDFLARE)) {
+            val a = accepted(slot, account = "a".repeat(32)).withPrivateConsent(true)
+            assertTrue(a.eligible)
+            assertFalse("A local free-plan checkbox cannot prevent paid overage: $slot", a.eligibleForPrivateContext)
+        }
+        assertTrue(accepted(FreeProviderSlot.OPEN_ROUTER, model = "x/y:free")
+            .withPrivateConsent(true).eligibleForPrivateContext)
+    }
+
     @Test fun geminiFreeNeverEligibleForPrivateContext() {
         val g = accepted(FreeProviderSlot.GEMINI, model = "gemini-free-test")
         assertFalse(g.eligibleForPrivateContext)

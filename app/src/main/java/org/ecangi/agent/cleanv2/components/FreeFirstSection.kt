@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,9 @@ internal fun freeFirstSection() {
         TextButton(onClick = { chosen = slot }) {
             Text(slot.label + " · " + (profile?.model?.model ?: stringResource(R.string.free_first_not_configured)))
         }
-        if (profile != null) Text(stringResource(if (profile.eligibleForPrivateContext)
+        if (!slot.zeroPriceRequestSupported) Text(stringResource(R.string.free_first_cost_unverified),
+            style = MaterialTheme.typography.bodySmall)
+        else if (profile != null) Text(stringResource(if (profile.eligibleForPrivateContext)
             R.string.free_first_ready else if (slot == FreeProviderSlot.GEMINI) R.string.free_first_public_ready
             else R.string.free_first_private_disabled), style = MaterialTheme.typography.bodySmall)
     }
@@ -78,10 +81,10 @@ internal fun freeFirstSection() {
 }
 
 @Composable
-private fun FreeToggle(checked: Boolean, enabled: Boolean, text: String, change: (Boolean) -> Unit) {
+private fun FreeToggle(checked: Boolean, enabled: Boolean, text: String, tag: String? = null, change: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Switch(checked, change, enabled = enabled)
+        Switch(checked, change, modifier = if (tag == null) Modifier else Modifier.testTag(tag), enabled = enabled)
     }
 }
 
@@ -106,6 +109,8 @@ private fun FreeProfileDialog(slot: FreeProviderSlot, profiles: FreeProviderProf
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.free_first_plan_warning), style = MaterialTheme.typography.bodySmall)
+                if (!slot.zeroPriceRequestSupported) Text(stringResource(R.string.free_first_cost_unverified),
+                    Modifier.testTag("free-cost-unverified-dialog"), style = MaterialTheme.typography.bodySmall)
                 if (slot == FreeProviderSlot.CLOUDFLARE) OutlinedTextField(account, {
                     account = it; key = ""; confirmedFree = false; options = emptyList()
                 }, enabled = !busy, label = { Text(stringResource(R.string.free_first_account)) }, singleLine = true)
@@ -116,7 +121,7 @@ private fun FreeProfileDialog(slot: FreeProviderSlot, profiles: FreeProviderProf
                 OutlinedTextField(key, { key = it; confirmedFree = false; options = emptyList() }, enabled = !busy,
                     label = { Text(stringResource(R.string.independence_key)) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation())
-                FreeToggle(confirmedFree, !busy, stringResource(R.string.free_first_plan_confirm)) { confirmedFree = it }
+                FreeToggle(confirmedFree, !busy, stringResource(R.string.free_first_plan_confirm), "free-plan-confirm") { confirmedFree = it }
                 if (slot != FreeProviderSlot.CLOUDFLARE) {
                     TextButton(enabled = confirmedFree && !busy, onClick = {
                         val address = slot.endpoint()
@@ -156,7 +161,7 @@ private fun FreeProfileDialog(slot: FreeProviderSlot, profiles: FreeProviderProf
                 if (slot != FreeProviderSlot.GEMINI) FreeToggle(privateConsent, !busy,
                     stringResource(R.string.free_first_private_consent)) { privateConsent = it }
                 else Text(stringResource(R.string.free_first_gemini_notice), style = MaterialTheme.typography.bodySmall)
-                TextButton(enabled = !busy && confirmedFree, onClick = {
+                TextButton(enabled = !busy && confirmedFree && slot.zeroPriceRequestSupported, onClick = {
                     // A saved key may only be re-used for exactly the same origin/account.
                     val credential = key.trim().ifBlank { saved?.takeIf { it.model.baseUrl == slot.endpoint(account) }?.credential.orEmpty() }
                     val draft = FreeProviderProfile.draft(slot, account, model, credential, confirmedFree)
@@ -194,7 +199,7 @@ private fun FreeProfileDialog(slot: FreeProviderSlot, profiles: FreeProviderProf
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(question, { question = it }, enabled = !busy,
                         label = { Text(stringResource(R.string.free_first_public_question)) })
-                    TextButton(enabled = !busy && confirmedFree && question.isNotBlank(), onClick = {
+                    TextButton(enabled = !busy && confirmedFree && slot.zeroPriceRequestSupported && question.isNotBlank(), onClick = {
                         val profile = saved ?: return@TextButton
                         val text = OutboundPolicy.clean(question)
                         reply = ""; busy = true

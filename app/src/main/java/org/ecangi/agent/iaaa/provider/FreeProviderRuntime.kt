@@ -54,10 +54,19 @@ internal class FreeProviderPolicy(private val context: Context) {
 
 internal object FreeProviderRuntime {
     fun provider(context: Context, profile: FreeProviderProfile, current: () -> Unit): LLMProvider {
+        if (!profile.slot.zeroPriceRequestSupported || !profile.slot.valid(profile.model))
+            throw ProviderFailure.Unavailable(context.getString(R.string.free_first_cost_unverified))
         val store = SpendMeter.Store(context)
-        val meter = BackupMind.meter(store, { context.getString(R.string.independence_unknown_spend) },
+        val counted = BackupMind.meter(store, { context.getString(R.string.independence_unknown_spend) },
             { now -> context.getString(R.string.spend_budget_reached, profile.slot.label,
                 SpendMeter.usd(now.month), SpendMeter.usd(now.budget ?: 0)) }, account = profile.slot.storage)
+        val meter = object : ModelMeter by counted {
+            override fun before() {
+                if (store.status(profile.slot.storage).month > 0)
+                    throw ProviderFailure.Unavailable(context.getString(R.string.free_first_cost_unverified))
+                counted.before()
+            }
+        }
         val client = OkHttpClient.Builder().addNetworkInterceptor { chain ->
             current(); chain.proceed(chain.request())
         }.build()
@@ -114,6 +123,7 @@ internal object FreeProviderRuntime {
 
     /** Uses only synthetic text and the existing tool/Arabic test, plus a French receipt, before saving. */
     suspend fun examine(context: Context, draft: FreeProviderProfile): FreeProviderProfile? {
+        if (!draft.slot.zeroPriceRequestSupported) return null
         val probe = provider(context, draft) {}
         val receipt = "R" + java.util.UUID.randomUUID().toString().substringBefore('-')
         val result = ModelExam.run(probe, receipt)

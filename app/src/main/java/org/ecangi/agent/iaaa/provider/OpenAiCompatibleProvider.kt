@@ -54,6 +54,10 @@ class OpenAiCompatibleProvider(
             // A self-check may spend only through the meter it reserved, which counts DeepSeek alone.
             if (coroutineContext[SelfCheckBoundary.Key] != null)
                 throw SpendMeter.BudgetReached(SpendMeter.BACKUP, "This provider is not metered for Self-Audit.")
+            // Never treat an unchecked free-plan checkbox, local zero price, or another origin as a billing promise.
+            // Enforce this even when the adapter is invoked directly, before admission, testing or any network request.
+            if (freeOnly && !FreeProviderSlot.OPEN_ROUTER.valid(model))
+                throw org.ecangi.agent.iaaa.ProviderFailure.Unavailable("Provider has no verified zero-price request contract.")
             val body = body(model.model, messages, tools, toolChoice)
             model.contextLimit?.let { limit ->
                 // Conservative transport estimate; do not silently drop memory or history.
@@ -66,6 +70,7 @@ class OpenAiCompatibleProvider(
                 .put("max_price", JSONObject().put("prompt", model.prices.input).put("completion", model.prices.output)
                     .put("request", 0).apply { if (freeOnly) put("image", 0) })
                 .apply { if (freeOnly) put("zdr", true) })
+            if (freeOnly) body.put("usage", JSONObject().put("include", true))
             if (model.stream) body.put("stream", true).put("stream_options", JSONObject().put("include_usage", true))
             val active = coroutineContext[PromiseGmailRun]?.requireActive ?: {}
             active()
@@ -120,7 +125,7 @@ class OpenAiCompatibleProvider(
                         catch (e: CompatibleRefusal) { throw e }
                         catch (e: CompatibleHttpError) { throw e }
                         catch (_: Exception) { throw IOException("Backup stream was not readable") }
-                    accounting.usage(model.costMicros(json.optJSONObject("usage")))
+                    settle(accounting, json.optJSONObject("usage"))
                     turn(json)
                 } else {
                     val raw = response.body?.string().orEmpty()
@@ -143,10 +148,26 @@ class OpenAiCompatibleProvider(
         }
     }
 
+    /** Free cost is reported by the provider, never inferred from the locally entered zero tariff. */
+    private fun settle(accounting: DispatchAccounting, usage: JSONObject?) {
+        if (!freeOnly) {
+            accounting.usage(model.costMicros(usage))
+            return
+        }
+        val usd = (usage?.opt("cost") as? Number)?.toString()?.toBigDecimalOrNull()
+            ?.takeIf { it.signum() >= 0 }
+        val micros = usd?.let {
+            runCatching { it.movePointRight(6).setScale(0, java.math.RoundingMode.CEILING).longValueExact() }.getOrNull()
+        }
+        accounting.usage(micros)
+        if (usd != null && usd.signum() > 0)
+            throw org.ecangi.agent.iaaa.ProviderFailure.Unavailable("Free provider reported a charge; request stopped.")
+    }
+
     /** A reply of the wrong shape is reported without its text or a parser message that quotes it. */
     private fun read(raw: String, accounting: DispatchAccounting): ModelTurn {
         val json = runCatching { JSONObject(raw) }.getOrNull()
-        accounting.usage(model.costMicros(json?.optJSONObject("usage")))
+        settle(accounting, json?.optJSONObject("usage"))
         return try { json?.let(::turn) ?: throw IOException("Backup reply was not readable") }
         catch (e: CompatibleRefusal) { throw e }
         catch (e: CompatibleHttpError) { throw e }
