@@ -17,7 +17,7 @@ stop_log=$(mktemp)
 export EAGLE_TEST_API="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 adb logcat -v threadtime > "$stop_log" &
 stop_log_pid=$!
-gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true "${test_scope[@]}" --stacktrace
+gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.ComposeThreadDiagnosticTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true "${test_scope[@]}" --stacktrace
 test_status=$?
 kill "$stop_log_pid" 2>/dev/null || true
 wait "$stop_log_pid" 2>/dev/null || true
