@@ -41,6 +41,8 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
+private const val FIXTURE_ID_LENGTH = 16
+
 class PromiseActionsAcceptanceTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
     private val app get() = compose.activity.applicationContext
@@ -136,7 +138,9 @@ class PromiseActionsAcceptanceTest : InstrumentationBase() {
     }
 
     private fun insertAndOpen(): PromiseRecord {
-        val id = UUID.randomUUID().toString().replace("-", "")
+        // Letters only: a random hex run can look like a key or code to the privacy mask and made this fixture flaky.
+        val id = UUID.randomUUID().toString().filter { it.isLetterOrDigit() }.take(FIXTURE_ID_LENGTH)
+            .map { if (it.isDigit()) 'g' + it.digitToInt() else it }.joinToString("")
         val quote = "I will send report $id."
         val row = PromiseRecord(
             id, PromiseKind.OWED_BY_OWNER, "Android fixture", "fixture@example.test", quote,
