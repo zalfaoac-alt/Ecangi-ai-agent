@@ -1,28 +1,25 @@
-# Engineering rationale: Predictive Intelligence integration (Kover counts only)
+# Engineering rationale: Predictive Intelligence combined with eagle-final-premerge (Kover counts only)
 
-Owner approval: given explicitly on 2026-12-23 at 01:50 (Asia/Beirut) for these exact counts on integration-staging-predictive only,
-after GPT recommended a controlled rebaseline.
+Owner approval: explicit, 2026-12-23 11:46 (Asia/Beirut), for these exact counts on integration-staging-predictive only, after GPT
+confirmed the arithmetic. This replaces the record of the earlier candidate 4e48bc2d, which its audits rejected.
 
-Why: the checker accepts only the reviewed Kover denominators, and this phase adds production files. Both ratios are higher than the
-floor they replace. Every Detekt limit is unchanged. No rule was disabled; no suppression, exclusion or Detekt baseline was added;
-no enforcement script or workflow was changed for this record; no test was removed.
+Why: the checker accepts only the reviewed Kover denominators, and this phase adds production files to the floor of e7326f86.
+Both ratios rise. Every Detekt limit is unchanged. No rule was disabled; no suppression, exclusion or Detekt baseline was added; no
+enforcement script or workflow was changed for this record.
 
-Code: 4a81d96178901a76e87a26bced7aef6cba788eaf = merge of the accepted d8e0a74e into 6c4671bb, the R1 alert ledger fix, and the
-quality-only batch.
-Measured on CI run 51197704783 (Minimal Core), head ef13093aac5d6ff64c7d2d14223ddff1334f0d8a,
-an audit-only child of that code. That run failed only at the ratchet denominator check.
-detekt.xml c68a2a7339b6e0e1017039125c724cce26a7b45383f2a8c43735bd46b309d9ed
-reportDebug.xml 11759264ae195de50b1c423e46c3d45c0d1ada19f4ba90f0d0fe25304f721f38
-JUnit on that run: 3157 cases, 0 failed, 0 errors, 1 skipped.
+Measured on CI run 51228487300 (Minimal Core), head acbdbdd369a6903c4944e6c5b2cbef3bf71d76fa. It failed only at the denominator check.
+detekt.xml bb8c56e4ee804d83eb51588df442d06b53eecb134174277d4940a64d47af7464
+reportDebug.xml ed0ffea2600511536a931936962e80f8e681ba6944fe4a8497c51f0a09448336
+JUnit on that run: 3282 passed, 0 failed, 1 skipped. After the measurement only tests were added (PredictiveConcurrencyTest).
 
-| Measure | Previous floor | Before the batch (535ec212) | Recorded now |
-| --- | --- | --- | --- |
-| Kover :app LINE | 19201/27545 (69.7078%) | 19397/28093 (69.0457%) | 19648/28176 (69.7331%) |
-| Kover :app BRANCH | 17989/29983 (59.9973%) | 18170/30475 (59.6226%) | 18362/30494 (60.2151%) |
-| Detekt total | 6708 | 6797 | 6705 (limits stay at 6708) |
+| Measure | Previous floor (e7326f86) | Recorded now |
+| --- | --- | --- |
+| Kover :app LINE | 19805/28394 (69.7507%) | 20274/29046 (69.7996%) |
+| Kover :app BRANCH | 18611/30916 (60.1986%) | 19010/31450 (60.4452%) |
+| Detekt total | 6705 | 6702 measured (limits stay at 6705) |
 
-Integer check new_covered x old_total >= old_covered x new_total: LINE 541204160 >= 541007376; BRANCH 550547846 >= 548556566.
-The coverage added by the batch comes from tests of the Predictive Intelligence package itself.
+Integer check new_covered x old_total >= old_covered x new_total: LINE 575659956 >= 575256030; BRANCH 587713160 >= 585315950.
 
-Scope: these counts are valid for this tree only. eagle-final-premerge has since taken in Provider Independence (f02b9466), so
-combining the two needs its own measurement.
+Replaced assertion: `endedAlertsArePrunedOnlyAfterACompleteRead` (added with fff7e30c, never in an accepted candidate) asserted the faulty
+A-1 rule. `anAbsentAlertStaysRememberedUntilTheLedgerIsFull` and `anItemThatIsBrieflyAbsentDoesNotAlertAgainWhenItReturns` replace it.
+Its valid part, that items known before an incomplete read do not alert again, still holds and is now covered by those two tests.
