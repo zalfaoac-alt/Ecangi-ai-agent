@@ -37,7 +37,8 @@ class ScheduleReceiptLocalStateTest {
     @Test fun aDailyReceiptNeverMatchesAReminderToolAndOtherToolsNeverMatch() {
         val daily = receipt("schedule_daily").put("daily", true)
         assertFalse(ScheduleReceipt.matches("remind_at", daily, JSONObject()))
-        assertFalse(ScheduleReceipt.matches("schedule_daily", receipt("schedule_daily").put("daily", false), JSONObject()))
+        val notDaily = receipt("schedule_daily").put("daily", false)
+        assertFalse(ScheduleReceipt.matches("schedule_daily", notDaily, JSONObject()))
         assertFalse(ScheduleReceipt.matches("unknown_tool", receipt("unknown_tool"), JSONObject()))
     }
 }
