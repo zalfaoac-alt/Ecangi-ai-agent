@@ -114,7 +114,7 @@ object MemoryBackup {
     }
 
     /** Opens the newest copy on this phone with what he typed, as a new phone would. */
-    suspend fun checkCredential(context: Context, secret: CharArray): Credential = storageLock.withLock {
+    internal suspend fun checkCredential(context: Context, secret: CharArray): Credential = storageLock.withLock {
         RecoveryRehearsal.run(RecoveryKeyring.of(context), BackupLedger(context).phone, secret).also { secret.fill('\u0000') }
     }
 
