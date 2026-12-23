@@ -26,3 +26,8 @@ on restore, what is already on the phone wins.
 
 Known limits: a request he ends with "Deny and stop" is cancelled before it is observed, so that refusal is not counted.
 A tool that weakens only for one website is judged as a whole tool. Working time is the phone's local time.
+
+Retention and failures (owner order and audit AL-MEM-02, AL-MEM-04, 2026-12-23): every day and ruling is kept; the
+analyst still looks only at its own recent window. An observation that cannot be counted (storage failure, a running
+restore) waits sealed in `learning_inbox.json`, is counted exactly once later, and the failure is shown on the memory
+screen. See `MEMORY_RECOVERY.md`.
