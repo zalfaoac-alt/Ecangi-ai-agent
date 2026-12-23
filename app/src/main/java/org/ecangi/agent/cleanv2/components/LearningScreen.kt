@@ -50,7 +50,7 @@ internal fun learningScreen(onDismiss: () -> Unit) {
     fun act(block: suspend (LearningReview, ExperienceStore) -> Boolean) {
         if (busy) return
         busy = true
-        scope.launch {
+        scope.launch(Dispatchers.Main) {   // what the screen shows changes on its own thread, whoever opened it
             try {
                 val (done, fresh) = withContext(Dispatchers.IO) { change(context, block) }
                 view = fresh
