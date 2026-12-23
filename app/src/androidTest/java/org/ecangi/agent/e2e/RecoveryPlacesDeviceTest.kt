@@ -34,8 +34,7 @@ class RecoveryPlacesDeviceTest {
         checkNotNull(RecoveryCode.normalize(code.toCharArray())), key)))
 
     private fun tell(what: String, arg: String? = null) {
-        context.contentResolver.call(Uri.parse("content://${FakeDocuments.AUTHORITY}"), "test:$what", arg,
-            Bundle().apply { putParcelable("uri", FakeDocuments.document("x")) })
+        context.contentResolver.call(Uri.parse("content://${FakeDocuments.AUTHORITY}"), "test:$what", arg, Bundle.EMPTY)
     }
 
     private fun sealed(time: Long) = MemoryBackupSlots.sealed(key, header, JSONObject().put("format", "eagle-memory")

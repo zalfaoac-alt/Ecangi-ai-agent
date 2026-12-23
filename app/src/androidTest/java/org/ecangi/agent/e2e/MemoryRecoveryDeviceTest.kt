@@ -28,7 +28,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
-import org.junit.Assume.assumeNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -81,6 +80,13 @@ class MemoryRecoveryDeviceTest {
 
     private fun phoneCopy() = checkNotNull(BackupLedger(context).phone.newest())
 
+    private fun registeredOnce() {
+        BackupWorker.schedule(context)
+        BackupWorker.schedule(context)
+        assertEquals(1, WorkManager.getInstance(context).getWorkInfosForUniqueWork(BackupWorker.WORK).get()
+            .count { !it.state.isFinished })
+    }
+
     private suspend fun enroll() {
         val salt = MemoryCrypto.newSalt()
         val seed = shared("recovery-seed.eagle")
@@ -106,8 +112,7 @@ class MemoryRecoveryDeviceTest {
         assertEquals(Credential.CODE_ONE, opens(one, old))
         assertTrue(BackupLedger(context).status(BackupTarget.PHONE).okAt > 0)
         // The timed backup is really registered with Android.
-        assertTrue(WorkManager.getInstance(context).getWorkInfosForUniqueWork(BackupWorker.WORK).get()
-            .any { !it.state.isFinished })
+        registeredOnce()
         // The offline package, written through Android's resolver and read back.
         assertTrue(MemoryBackup.saveOffline(context, Uri.fromFile(copy)))
         shared("recovery-code-1").writeText(one)
@@ -168,9 +173,9 @@ class MemoryRecoveryDeviceTest {
 
     @Test fun recoveryPhase() = runBlocking<Unit> {
         val phase = InstrumentationRegistry.getArguments().getString("recoveryPhase")
-        assumeNotNull(phase)   // test-memory-transfer.sh supplies every phase and checks that it ran
         DeviceKey.init(context)
         when (phase) {
+            null -> registeredOnce()   // the ordinary suite; test-memory-transfer.sh supplies the other phases
             "enroll" -> enroll()
             "restore" -> restoreElsewhere()
             "concurrent" -> manyAtOnce()
