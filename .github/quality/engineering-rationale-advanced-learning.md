@@ -87,3 +87,29 @@ reportDebug.xml c3cd69d768d309c6d46339192d9a9341b9d70abcf9214b51691f8b58de2a9256
 
 Existing tests: every assertion is kept. ExperienceKeeperTest and MemoryProtectionFlowTest pass a permit, because the
 internal functions they call now require one.
+
+## AL-01-R1 to R3 on memory-recovery 5cebee54 (Advanced Learning and Memory Recovery together)
+
+Reproduced on the unchanged head, run 51429281761 (branch al01-r-repro): 7 tests failed. The floor is the measurement of
+the official gate, run 51430860690 on d8b3b18c02d8ec413586c1c91feee5641ff45c5d: 3392 tests, 0 failed, 1 skipped
+(realAgentAgainstTheSpecification). It stopped only because the denominators were those of 7176d2d1. No limit lowered, no
+Detekt rule higher.
+
+| Measure | Floor in force before | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 19289/31827 (60.6058%) | 19629/32093 (61.1629%) |
+| Kover :app LINE | 20757/29592 (70.1440%) | 21124/29855 (70.7553%) |
+| Detekt total | 6684 | 6683 |
+
+detekt.xml bfa876f577494fa7e3f9fb354133acf9b68d12cd472b0139b28d51c9215818b3
+reportDebug.xml 9eae53ceb83a2194497a3299c446347e60ab922fd2d821f9a3864a0bb5824b1c
+
+Intermittent LearningAcceptanceTest failure (runs 51208099171 and 51422926753), cause measured on the real screen: the test
+rule resumes a screen's work on a background thread, and an update made there while the dialog is first drawn can be
+lost. Opened 400 times per emulator: 18 and 3 empty before (run 51430834713), 0 and 0 with the state changed on the main
+thread (run 51430845134). On a phone that work already runs on the main thread.
+
+Tests changed, none removed without its successor: the observation being written when he stops is now not counted
+(it was allowed to finish before), so LearningAuthorizationTest expects 1, not 2; LearningPermitTest checks a hung last step
+in both kinds of storage; settle() became secure(), so its test did too; LearningRestoreRowsTest expects what was counted
+to travel in the copy.
