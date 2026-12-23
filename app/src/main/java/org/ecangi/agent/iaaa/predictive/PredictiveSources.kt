@@ -115,8 +115,15 @@ internal object PredictiveSources {
     }
 
     fun radarAvailable(state: RadarState, now: Instant): Boolean =
-        state.config?.approved == true && state.unavailable.isEmpty() &&
+        state.config?.approved == true && state.unavailable.isEmpty() && answered(state) &&
             state.lastScanAt?.let { PredictiveReceipts.fresh(it, now) } == true
+
+    /** Only a finished scan is an answer; one that is unfinished must say which source has more to read. */
+    private fun answered(state: RadarState): Boolean = when (state.lastScanState) {
+        ScanState.COMPLETE, ScanState.BUDGET_EXHAUSTED -> true
+        ScanState.DEGRADED -> state.sourcesWithMore.isNotEmpty()
+        ScanState.STOPPED, null -> false
+    }
 }
 
 /** Only a receipt of one exact scan, from an approved official source and quoting the title, supports a notice. */

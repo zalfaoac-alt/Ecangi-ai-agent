@@ -81,6 +81,22 @@ class RadarStateStoreTest {
         assertEquals(1, again.alertCount)
     }
 
+    @Test fun anotherCountryForgetsTheScanButKeepsNoticesAndDecisions() {
+        val store = store()
+        val failed = result().copy(state = ScanState.DEGRADED, sourcesWithMore = setOf("source"),
+            unavailable = mapOf("source" to SourceFailure.ACCESS_FAILED))
+        store.commit(store.configure(config).generation, failed, RADAR_NOW, false)
+        store.decide(radarNotice(), OwnerDecision.REJECTED)
+        val same = store.configure(config.copy(country = " LEBANON", recurring = false))
+        assertEquals(RADAR_NOW, same.lastScanAt)
+        assertEquals(ScanState.DEGRADED, same.lastScanState)
+        val other = store.configure(config.copy(country = "France"))
+        assertNull(other.lastScanAt)
+        assertNull(other.lastScanState)
+        assertTrue(other.unavailable.isEmpty() && other.sourcesWithMore.isEmpty())
+        assertEquals(OwnerDecision.REJECTED, other.records.single().decision)
+    }
+
     @Test fun failedStateWriteDoesNotReportSuccess() {
         val store = RadarStateStore(object : RadarPersistence {
             override fun read() = RadarState(config = config)

@@ -16,7 +16,11 @@ internal data class RadarState(
     val unavailable: Map<String, SourceFailure> = emptyMap(),
     val sourcesWithMore: Set<String> = emptySet(),
     val reservedNotices: List<OpportunityNotice> = emptyList()
-)
+) {
+    /** Saved notices and his decisions stay, but the scan of one country never counts as a scan of another. */
+    fun withoutScan(): RadarState = copy(lastScanAt = null, lastScanState = null,
+        unavailable = emptyMap(), sourcesWithMore = emptySet())
+}
 
 internal interface RadarPersistence {
     fun read(): RadarState
@@ -31,8 +35,9 @@ internal class RadarStateStore(private val persistence: RadarPersistence) {
         require(ReliefWebAdapter.request(config) != null || !config.approved)
         require(config.approved || config.semanticConsent == null)
         val old = snapshot()
-        return save(old.copy(generation = Math.incrementExact(old.generation), config = config,
-            delivery = unresolved(old.delivery)))
+        val next = old.copy(generation = Math.incrementExact(old.generation), config = config,
+            delivery = unresolved(old.delivery))
+        return save(if (old.config?.sameSearch(config) != false) next else next.withoutScan())
     }
 
     @Synchronized fun disable(): RadarState {
