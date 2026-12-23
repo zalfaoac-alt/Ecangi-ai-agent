@@ -67,3 +67,23 @@ The branch then moved to e7326f86, which holds the same fixed-clock correction; 
    The fixture wrote a random hexadecimal id into the promise text. 13 or more digits in a row look like a card number,
    and the filter refused them as it should. A simulation of 1,000,000 fixtures gives 2.1% per row. The fixture now uses
    letters only, with the same correction already written on phase11-round2-fixes. The filter is unchanged.
+
+## AL-01: authorization at the write (on the reviewed candidate 7176d2d1)
+
+Reproduced first on unchanged code, run 51415350415 (branch advanced-learning-al01-repro): 9 authorization tests and 2
+double-count tests failed. Corrected, run 51415650459 on cc804826: 3341 tests, 0 failed, 1 skipped
+(realAgentAgainstTheSpecification). Floor measured by the official gate, run 51417390371 on
+ec5214ef1d3505fefff0a716f971b152be613539, which stopped only because the denominators were those of 7176d2d1. No threshold lowered, no
+Detekt rule higher (a first measurement had one more EmptyElseBlock, in a test; the test was corrected, not the limit).
+
+| Measure | Floor of 7176d2d1 | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 19289/31827 (60.6058%) | 19315/31843 (60.6570%) |
+| Kover :app LINE | 20757/29592 (70.1440%) | 20793/29623 (70.1921%) |
+| Detekt total | 6684 | 6684 |
+
+detekt.xml 55c3046a94e7ecca197befa0b216348dd7a5fb7c68c94ec2a099891c1995cf4e
+reportDebug.xml c3cd69d768d309c6d46339192d9a9341b9d70abcf9214b51691f8b58de2a9256
+
+Existing tests: every assertion is kept. ExperienceKeeperTest and MemoryProtectionFlowTest pass a permit, because the
+internal functions they call now require one.
