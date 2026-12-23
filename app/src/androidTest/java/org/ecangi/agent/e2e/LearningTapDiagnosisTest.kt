@@ -33,6 +33,7 @@ class LearningTapDiagnosisTest(private val n: Int) : InstrumentationBase() {
             " win=${s.boundsInWindow}]" + s.children.joinToString("") { "\n" + walk(it) }
         walk(r) }
     @Before fun start() {
+        org.ecangi.agent.cleanv2.components.TapTrace.lines.clear()
         listOf("", ".prev", ".tmp").forEach { File(app.filesDir, ExperienceStore.FILE_NAME + it).delete() }
         runBlocking {
             memory.recallAll().filter { it.key.startsWith(Lessons.PREFIX) }.forEach { memory.forgetKey(it.key) }
@@ -45,12 +46,13 @@ class LearningTapDiagnosisTest(private val n: Int) : InstrumentationBase() {
         val now = LocalDateTime.now()
         for (d in 0L..2L) repeat(2) { runBlocking(PhoneIntents.Owner("x")) { ExperienceObserver.observed(app, refusal, now.minusDays(d)) } }
         compose.setContent { MaterialTheme { learningScreen {} } }
-        compose.waitUntil(20_000) { compose.onAllNodes(hasTestTag("learning-declined:dial")).fetchSemanticsNodes().isNotEmpty() }
+        try { compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("learning-declined:dial")).fetchSemanticsNodes().isNotEmpty() } }
+        catch (e: Throwable) { throw AssertionError("NOT SHOWN n=$n state=${ExperienceObserver.store(app).load()} trace=${org.ecangi.agent.cleanv2.components.TapTrace.lines}\n${tree()}", e) }
         compose.onNodeWithTag("learning-declined:dial").performScrollTo().assertIsDisplayed()
         val node = compose.onNodeWithTag("approve-declined:dial").performScrollTo()
         val before = tree()
         node.performClick()
         try { compose.waitUntil(6_000) { runBlocking { memory.recallAll().any { it.key.startsWith(Lessons.PREFIX) } } } }
-        catch (e: Throwable) { throw AssertionError("TAP LOST n=$n rulings=${ExperienceObserver.store(app).load().rulings}\nBEFORE\n$before\nAFTER\n${tree()}", e) }
+        catch (e: Throwable) { throw AssertionError("TAP LOST n=$n trace=${org.ecangi.agent.cleanv2.components.TapTrace.lines} rulings=${ExperienceObserver.store(app).load().rulings}\nBEFORE\n$before\nAFTER\n${tree()}", e) }
     }
 }

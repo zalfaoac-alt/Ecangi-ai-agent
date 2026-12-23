@@ -37,6 +37,9 @@ import java.io.File
 
 private const val MAX_HEIGHT = 520
 
+object TapTrace { val lines = java.util.concurrent.ConcurrentLinkedQueue<String>()
+    fun add(s: String) { lines += "${System.nanoTime() / 1000 % 100000000}us ${Thread.currentThread().name}: $s" } }
+
 /** What Eagle learned and what it suggests: the owner approves, refuses, confirms or drops each one. */
 @Composable
 internal fun learningScreen(onDismiss: () -> Unit) {
@@ -48,19 +51,20 @@ internal fun learningScreen(onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     fun act(block: suspend (LearningReview, ExperienceStore) -> Boolean) {
-        if (busy) return
+        TapTrace.add("act busy=$busy"); if (busy) return
         busy = true
         scope.launch {
             try {
                 val (done, fresh) = withContext(Dispatchers.IO) { change(context, block) }
-                view = fresh
+                TapTrace.add("back done=$done suggestions=${fresh.suggestions.map { it.id }} requests=${fresh.requests}"); view = fresh
                 notice = if (done) "" else text.stale
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                TapTrace.add("failed $e ${e.cause} ${e.stackTrace.take(6)}")
                 notice = text.failed
             } finally {
-                busy = false
+                busy = false; TapTrace.add("free")
             }
         }
     }
