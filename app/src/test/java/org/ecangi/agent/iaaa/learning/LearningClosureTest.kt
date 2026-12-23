@@ -1,0 +1,199 @@
+package org.ecangi.agent.iaaa.learning
+
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.cleanv2.components.RecoveryActions
+import org.ecangi.agent.iaaa.AgentAnswer
+import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.deepmemory.BackupLedger
+import org.ecangi.agent.iaaa.deepmemory.BackupProblem
+import org.ecangi.agent.iaaa.deepmemory.BackupTarget
+import org.ecangi.agent.iaaa.deepmemory.Credential
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
+import org.ecangi.agent.iaaa.deepmemory.FakePhone
+import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
+import org.ecangi.agent.iaaa.modules.ModuleAuditLog
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.time.LocalDateTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+
+/** GPT re-audit of 2026-12-23, AL-01-R1 to R3: through the app's own observer, stores, backup, restore and Stop. */
+class LearningClosureTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val phone by lazy { FakePhone(tmp.newFolder("old")) }
+    private val now = LocalDateTime.of(2026, 12, 23, 22, 0)
+    private val refusal = AgentAnswer("", listOf(ToolExecutionRecord("1", "dial", false, "DENIED_BY_OWNER")), 1)
+    private val shared = ModuleRegistry::class.java.getDeclaredField("shared").apply { isAccessible = true }
+    private val before = shared.get(null)
+    private lateinit var registry: ModuleRegistry
+    private lateinit var listener: (Boolean) -> Unit
+
+    @Before fun start() {
+        phone.start()
+        ScreenPolicy.resume(byOwner = true)
+        registry = ModuleRegistry(File(tmp.root, "modules.json"), ModuleAuditLog(File(tmp.root, "audit.jsonl")))
+        registry.register(LearningModule())
+        registry.setEnabled(LearningModule.ID, true)
+        listener = registry.followOwnerStop()
+        shared.set(null, registry)
+    }
+
+    @After fun end() {
+        ScreenPolicy.removeStopListener(listener)
+        ScreenPolicy.resume(byOwner = true)
+        shared.set(null, before)
+        FakePhone.stop()
+    }
+
+    private fun file(name: String, of: FakePhone = phone) = File(of.filesDir, name)
+    private fun observe() = runBlocking(PhoneIntents.Owner("call Sami")) {
+        ExperienceObserver.observed(phone, refusal, now)
+    }
+    private fun counted(of: FakePhone = phone) =
+        ExperienceObserver.store(of).load().days.values.sumOf { it.tools["dial"]?.declined ?: 0 }
+    private fun waiting() = ExperienceInbox(file(ExperienceInbox.FILE_NAME)).load()
+
+    // ---- R1: his Stop has returned, then storage that hung goes on ----
+
+    /** The key is used after the last look at the permission: [LAST_USE] seals the bytes that are about to be saved. */
+    private fun nothingLandsAfter(name: String, revoke: () -> Unit) {
+        observe()
+        val real = checkNotNull(DeviceKey.override)
+        val uses = AtomicInteger()
+        val hung = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        DeviceKey.override = {
+            if (uses.incrementAndGet() == LAST_USE) { hung.countDown(); goOn.await(HANG, TimeUnit.SECONDS) }
+            real()
+        }
+        val writer = thread { observe() }
+        assertTrue(hung.await(HANG, TimeUnit.SECONDS))
+        revoke()
+        val atReturn = file(name).readBytes()
+        goOn.countDown()
+        writer.join()
+        DeviceKey.override = real
+        assertArrayEquals("saved after he was told it stopped", atReturn, file(name).readBytes())
+    }
+
+    @Test fun afterStopReturnedAHungSaveNeverReachesTheCounts() =
+        nothingLandsAfter(ExperienceStore.FILE_NAME) { ScreenPolicy.stopAll(byOwner = true) }
+
+    @Test fun afterTheSwitchReturnedAHungSaveNeverReachesTheCounts() =
+        nothingLandsAfter(ExperienceStore.FILE_NAME) { registry.setEnabled(LearningModule.ID, false) }
+
+    @Test fun afterStopReturnedAHungSaveNeverReachesTheInbox() {
+        file("memory-restore-progress").writeText("unfinished")
+        nothingLandsAfter(ExperienceInbox.FILE_NAME) { ScreenPolicy.stopAll(byOwner = true) }
+    }
+
+    @Test fun afterTheSwitchReturnedAHungSaveNeverReachesTheInbox() {
+        file("memory-restore-progress").writeText("unfinished")
+        nothingLandsAfter(ExperienceInbox.FILE_NAME) { registry.setEnabled(LearningModule.ID, false) }
+    }
+
+    // ---- R2: a backup that calls itself good carries what waits ----
+
+    private fun ledger() = BackupLedger(phone)
+    private suspend fun lostPhone(secret: String): FakePhone {
+        val copy = checkNotNull(ledger().phone.newest()).readBytes()
+        val next = FakePhone(tmp.newFolder("new"))
+        next.start()
+        assertTrue(MemoryBackup.restoreBytes(next, copy, secret.toCharArray()).contains("verified"))
+        return next
+    }
+
+    @Test fun whatWaitsBecauseTheCountsCannotBeSavedIsRestoredOnANewPhone() = runBlocking {
+        observe()
+        val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        val blocked = file("${ExperienceStore.FILE_NAME}.tmp").apply { assertTrue(mkdirs()) }
+        observe()
+        assertEquals("the counts are readable and could not be saved", 1, counted())
+        assertEquals(1, waiting().size)
+        val good = checkNotNull(ledger().phone.newest()).readBytes()
+        MemoryBackup.autoBackup(phone, everywhere = true)
+        val refused = ledger().problem != null || ledger().status(BackupTarget.PHONE).failingSince != 0L
+        if (refused) assertArrayEquals(good, checkNotNull(ledger().phone.newest()).readBytes())
+        else assertEquals("a copy reported as good lost what he had authorized", 2, counted(lostPhone(code)))
+        assertTrue(blocked.exists())
+    }
+
+    /** The copy is made without writing to the counts, and what it already carries is not counted again anywhere. */
+    @Test fun whatWaitsIsCountedOnceOnBothPhonesHoweverOftenTheCopyIsRestored() = runBlocking {
+        file("memory-restore-progress").writeText("unfinished")
+        repeat(2) { observe() }
+        assertTrue(file("memory-restore-progress").delete())
+        val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        assertEquals("a copy changes nothing here", 0 to 2, counted() to waiting().size)
+        val copy = checkNotNull(ledger().phone.newest()).readBytes()
+        MemoryBackup.restoreBytes(phone, copy, code.toCharArray())
+        assertEquals(2, counted())
+        observe()
+        assertEquals("the two that waited were already in the restored counts", 3, counted())
+        assertTrue(waiting().isEmpty())
+        val next = FakePhone(tmp.newFolder("new"))
+        next.start()
+        repeat(2) { MemoryBackup.restoreBytes(next, copy, code.toCharArray()) }
+        assertEquals(2, counted(next))
+    }
+
+    @Test fun whatIsInNoStorageStopsTheCopyAndTheGoodOneStays() = runBlocking {
+        observe()
+        val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        val good = checkNotNull(ledger().phone.newest()).readBytes()
+        listOf(ExperienceStore.FILE_NAME, ExperienceInbox.FILE_NAME).forEach { assertTrue(file("$it.tmp").mkdirs()) }
+        observe()
+        assertFalse(MemoryBackup.autoBackup(phone, everywhere = true))
+        assertEquals(BackupProblem.MEMORY_UNREADABLE, ledger().problem)
+        assertArrayEquals(good, checkNotNull(ledger().phone.newest()).readBytes())
+        listOf(ExperienceStore.FILE_NAME, ExperienceInbox.FILE_NAME).forEach { assertTrue(file("$it.tmp").delete()) }
+        MemoryBackup.autoBackup(phone, everywhere = true)
+        assertNull(ledger().problem)
+        assertEquals("kept in this process, stored now and carried", 2, counted(lostPhone(code)))
+    }
+
+    // ---- R3: once means once ----
+
+    private fun seen(id: String) =
+        Observation(now.toLocalDate(), DayPart.NIGHT, mapOf("dial" to Outcome.DECLINED), id)
+
+    @Test fun theFirstObservationOfferedAgainAfterMoreThanAThousandIsNotCountedAgain() {
+        val store = ExperienceObserver.store(phone)
+        store.absorb(listOf(seen("the-first")))
+        repeat(MANY) { store.absorb(listOf(seen("later-$it"))) }
+        store.absorb(listOf(seen("the-first")))
+        assertEquals(MANY + 1, counted())
+    }
+
+    @Test fun anObservationCountedBeforeABackupIsNotCountedAgainAfterItsRestore() = runBlocking {
+        val store = ExperienceObserver.store(phone)
+        store.absorb(listOf(seen("a"), seen("b")))
+        val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        val next = lostPhone(code)
+        assertEquals(2, counted(next))
+        ExperienceObserver.store(next).absorb(listOf(seen("a"), seen("c")))
+        assertEquals(3, counted(next))
+    }
+
+    private companion object {
+        const val HANG = 30L
+        const val MANY = 1_050
+        /** Reading the file, checking the version it replaces, sealing the new one. */
+        const val LAST_USE = 3
+    }
+}

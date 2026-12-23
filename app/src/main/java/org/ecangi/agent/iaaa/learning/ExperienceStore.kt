@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.learning
 
+import org.ecangi.agent.iaaa.deepmemory.CommitGate
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONObject
 import java.io.File
@@ -13,8 +14,6 @@ import java.time.LocalDate
 class ExperienceStore(private val file: File) {
     companion object {
         const val FILE_NAME = "learning_experience.json"
-        /** How many counted observations are remembered, so one offered again is not counted again. */
-        private const val REMEMBERED = 1000
         /** Backup, the screen and a running request each hold their own store object over the same file. */
         private val LOCK = Any()
         private val TOOL = Regex("[a-zA-Z0-9_]{1,80}")
@@ -29,9 +28,9 @@ class ExperienceStore(private val file: File) {
         out
     }
 
-    private fun save(s: ExperienceState) {
+    private fun save(s: ExperienceState, gate: CommitGate = CommitGate.ALWAYS): Boolean {
         file.parentFile?.mkdirs()
-        SecureJson.write(file, ExperienceCodec.encode(s).toString())
+        return SecureJson.writeWhen(file, ExperienceCodec.encode(s).toString(), gate)
     }
 
     /** One finished request of the owner's. */
@@ -39,26 +38,20 @@ class ExperienceStore(private val file: File) {
         absorb(listOf(Observation(day, part, outcomes)))
 
     /**
-     * Counts each observation exactly once, all of them in one write or none. [permitted] is asked again right before
-     * the file changes; false = it no longer held and nothing was written.
+     * Counts each observation exactly once, all of them in one write or none. [gate] decides at the last step of the
+     * save; false = it refused and nothing was written.
      */
-    fun absorb(observations: List<Observation>, permitted: () -> Boolean = { true }): Boolean = synchronized(LOCK) {
+    fun absorb(observations: List<Observation>, gate: CommitGate = CommitGate.ALWAYS): Boolean = synchronized(LOCK) {
         val s = load()
-        val fresh = observations.distinctBy { it.id }.filterNot { it.id in s.counted }
-        val days = fresh.fold(s.days) { all, o ->
-            all + (o.day to (all[o.day] ?: LearningDay()).plus(o.part, o.outcomes.filterKeys(::validTool)))
-        }
-        // The newest ids are kept, and always the whole of this batch.
-        val ids = (s.counted - observations.map { it.id }.toSet()) + observations.map { it.id }
-        val kept = ids.toList().takeLast(maxOf(REMEMBERED, observations.size)).toSet()
-        val allowed = permitted()
-        if (allowed && fresh.isNotEmpty()) save(s.copy(days = days, counted = kept))
-        allowed
+        val next = s.with(observations)
+        next == s || save(next, gate)
     }
 
-    fun rule(id: String, ruling: OwnerRuling) = synchronized(LOCK) {
-        val s = load()
-        save(s.copy(rulings = s.rulings + (id to ruling)))
+    fun rule(id: String, ruling: OwnerRuling) {
+        synchronized(LOCK) {
+            val s = load()
+            save(s.copy(rulings = s.rulings + (id to ruling)))
+        }
     }
 
     /** He wants to see refused suggestions again. Approved rules are untouched. */
@@ -70,18 +63,20 @@ class ExperienceStore(private val file: File) {
     }
 
     /** Forgets the counts; his rulings stay, so a refused suggestion does not come back. */
-    fun clearCounts() = synchronized(LOCK) { save(load().copy(days = emptyMap())) }
+    fun clearCounts() { synchronized(LOCK) { save(load().copy(days = emptyMap())) } }
 
     /**
      * Restore: adds the days and rulings this phone lacks. A day known to both keeps the higher of each count, so
-     * nothing either side saw is lost and restoring the same copy again changes nothing. His rulings here win.
+     * nothing either side saw is lost and restoring the same copy again changes nothing. His rulings here win. What
+     * either side had counted is remembered as counted, so none of it is counted again here (AL-01-R3).
      */
     fun mergeFrom(incoming: ExperienceState): Int = synchronized(LOCK) {
         val s = load()
         val days = (s.days.keys + incoming.days.keys).associateWith {
             (s.days[it] ?: LearningDay()).join(incoming.days[it] ?: LearningDay())
         }
-        val next = s.copy(days = days, rulings = incoming.rulings + s.rulings)
+        val next = s.copy(days = days, rulings = incoming.rulings + s.rulings,
+            counted = s.counted.join(incoming.counted))
         if (next != s) save(next)
         (next.days.size - s.days.size) + (next.rulings.size - s.rulings.size)
     }

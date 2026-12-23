@@ -146,7 +146,7 @@ object MemoryBackup {
     }
 
     private suspend fun snapshot(context: Context): JSONObject? {
-        ExperienceObserver.settle(context)   // what waits to be counted belongs in the copy too
+        if (!ExperienceObserver.secured(context)) return null   // a copy without it would not be complete (AL-01-R2)
         val facts = DeepMemory.facts(context)
         val sessions = ChatHistoryManager.loadSessions(context)
         val summaries = DeepMemory.summaries(context).toJson()

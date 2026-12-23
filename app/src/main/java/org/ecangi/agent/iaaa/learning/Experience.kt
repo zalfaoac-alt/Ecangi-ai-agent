@@ -72,8 +72,17 @@ data class OwnerRuling(val ruling: Ruling, val day: LocalDate, val lesson: Strin
 
 data class ExperienceState(val days: Map<LocalDate, LearningDay> = emptyMap(),
                            val rulings: Map<String, OwnerRuling> = emptyMap(),
-                           /** The newest counted observations, oldest first: one offered again is not counted twice. */
-                           val counted: Set<String> = emptySet())
+                           val counted: CountedIds = CountedIds()) {
+    /** Pure: this state with each of [observations] counted, unless it already was. */
+    fun with(observations: List<Observation>): ExperienceState {
+        val fresh = observations.distinctBy { it.id }.filterNot { it.id in counted }
+        val all = fresh.fold(days) { sum, o ->
+            val outcomes = o.outcomes.filterKeys(ExperienceStore::validTool)
+            sum + (o.day to (sum[o.day] ?: LearningDay()).plus(o.part, outcomes))
+        }
+        return copy(days = all, counted = counted + fresh.map { it.id })
+    }
+}
 
 /** Names of suggestions: what kind, then the tool or part of the day. */
 object LearningIds {

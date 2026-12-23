@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.learning
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -14,7 +15,21 @@ object ExperienceCodec {
         val rulings = JSONObject()
         s.rulings.toSortedMap().forEach { (id, r) -> rulings.put(id, encodeRuling(r)) }
         return JSONObject().put("v", VERSION).put("days", days).put("rulings", rulings)
-            .put("counted", org.json.JSONArray(s.counted.toList()))
+            .put("counted", JSONArray(s.counted.others.sorted())).put("counted_runs", encodeRuns(s.counted))
+    }
+
+    /** Each run of the app: the first and last number of every range, one after the other. */
+    private fun encodeRuns(c: CountedIds) = JSONObject().apply {
+        c.runs.toSortedMap().forEach { (run, ranges) ->
+            put(run, JSONArray().apply { ranges.forEach { put(it.first).put(it.last) } })
+        }
+    }
+
+    private fun decodeCounted(root: JSONObject): CountedIds {
+        val others = root.optJSONArray("counted")?.let { a -> List(a.length()) { a.getString(it) } }
+        val runs = if (root.has("counted_runs")) Strict.section(root, "counted_runs") else emptyList()
+        require(runs.all { CountedIds.RUN.matches(it.first) }) { "invalid learning run" }
+        return CountedIds(runs.associate { (run, v) -> run to Strict.ranges(v) }, others.orEmpty().toSet())
     }
 
     private fun encodeDay(d: LearningDay): JSONObject {
@@ -38,8 +53,7 @@ object ExperienceCodec {
             require(ID.matches(id)) { "invalid learning ruling id" }
             id to decodeRuling(Strict.obj(v))
         }.toMap()
-        val counted = root.optJSONArray("counted")?.let { a -> (0 until a.length()).map { a.getString(it) } }
-        return ExperienceState(days, rulings, counted.orEmpty().toSet())
+        return ExperienceState(days, rulings, decodeCounted(root))
     }
 
     private fun decodeDay(o: JSONObject) = LearningDay(
@@ -81,6 +95,14 @@ private object Strict {
 
     fun obj(v: Any?): JSONObject = requireNotNull(v as? JSONObject) { "invalid learning record" }
     fun count(v: Any?): Int = requireNotNull((v as? Int)?.takeIf { it >= 0 }) { "invalid learning count" }
+    fun ranges(v: Any?): List<IntRange> {
+        val a = requireNotNull(v as? JSONArray) { "invalid learning ranges" }
+        val ends = List(a.length()) { count(a.opt(it)) }
+        require(ends.isNotEmpty() && ends.size % 2 == 0) { "invalid learning ranges" }
+        val ranges = ends.chunked(2) { (from, to) -> from..to }
+        require(ranges.none { it.isEmpty() || it.first == 0 }) { "invalid learning ranges" }
+        return CountedIds.merged(ranges)
+    }
     fun date(s: String): LocalDate =
         requireNotNull(runCatching { LocalDate.parse(s) }.getOrNull()) { "invalid learning day" }
     inline fun <reified T : Enum<T>> named(s: String): T =

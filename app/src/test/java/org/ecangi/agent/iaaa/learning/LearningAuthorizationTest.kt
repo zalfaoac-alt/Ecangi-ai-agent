@@ -179,7 +179,7 @@ class LearningAuthorizationTest {
         while (!ScreenPolicy.stopped.get()) Thread.yield()
         finish.countDown()
         listOf(first, second, owner).forEach { it.join() }
-        assertEquals("the one being written is kept, the one in line is not counted", 2, counted())
+        assertEquals("neither the one that had not taken effect nor the one in line is counted", 1, counted())
         assertEquals(0, waiting())
     }
 

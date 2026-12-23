@@ -1,15 +1,15 @@
 package org.ecangi.agent.iaaa.learning
 
+import org.ecangi.agent.iaaa.deepmemory.CommitGate
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
-import java.util.UUID
 
 /** One finished request, before it is counted. */
 data class Observation(val day: LocalDate, val part: DayPart, val outcomes: Map<String, Outcome>,
-                       val id: String = UUID.randomUUID().toString())
+                       val id: String = CountedIds.next())
 
 /**
  * Observations that could not be counted yet: the counts were unreadable, storage failed, or a restore was running
@@ -29,10 +29,10 @@ class ExperienceInbox(private val file: File) {
         return out
     }
 
-    /** [permitted] is asked again right before the file changes. */
-    fun add(o: Observation, permitted: () -> Boolean = { true }) {
+    /** [gate] decides at the last step of the save; false = it refused and the file is as it was. */
+    fun add(o: Observation, gate: CommitGate = CommitGate.ALWAYS): Boolean {
         val waiting = load()
-        if (waiting.none { it.id == o.id } && permitted()) save(waiting + o)
+        return waiting.any { it.id == o.id } || save(waiting + o, gate)
     }
 
     /** Forgets only what was counted. */
@@ -41,9 +41,9 @@ class ExperienceInbox(private val file: File) {
         if (waiting.any { it.id in ids }) save(waiting.filterNot { it.id in ids })
     }
 
-    private fun save(rows: List<Observation>) {
+    private fun save(rows: List<Observation>, gate: CommitGate = CommitGate.ALWAYS): Boolean {
         file.parentFile?.mkdirs()
-        SecureJson.write(file, JSONArray().apply { rows.forEach { put(encode(it)) } }.toString())
+        return SecureJson.writeWhen(file, JSONArray().apply { rows.forEach { put(encode(it)) } }.toString(), gate)
     }
 
     private fun encode(o: Observation) = JSONObject()

@@ -17,4 +17,5 @@
     <string name="chat_disclaimer">قد يخطئ إيجل. تحقّق من المعلومات المهمة.</string>
     <string name="drawer_stop_storage_failed">الخدمة متوقفة الآن، لكن تعذّر حفظ قرار الإيقاف. لا تعد تشغيل إيغل قبل إمكان حفظ الإيقاف.</string>
     <string name="drawer_stop_retry">إعادة محاولة حفظ الإيقاف</string>
+    <string name="drawer_stop_finishing">توقف إيغل، لكن ذاكرة الهاتف لم تُنهِ بعد حفظ سجل تعلّم واحد بدأ قبل الإيقاف مباشرة. يختفي هذا السطر عند انتهائه.</string>
 </resources>

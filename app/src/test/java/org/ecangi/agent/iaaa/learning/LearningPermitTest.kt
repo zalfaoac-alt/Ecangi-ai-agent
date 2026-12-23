@@ -1,9 +1,12 @@
 package org.ecangi.agent.iaaa.learning
 
+import org.ecangi.agent.iaaa.deepmemory.InMemoryVault
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -14,6 +17,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 class LearningPermitTest {
@@ -54,17 +58,50 @@ class LearningPermitTest {
         assertTrue(checkNotNull(LearningPermit.of(registry)).holds())
     }
 
-    /** Storage that hangs must not take his Stop with it. */
-    @Test fun aWriteThatHangsDoesNotHoldStopForEver() {
+    /**
+     * The last step itself hangs, after it was allowed: Stop and the switch return at once and say that they are not
+     * complete, until that step has ended. Checked where a record is a file and where it is a row of the vault.
+     */
+    private fun returnsUnresolvedWhileTheLastStepHangs(file: File, revoke: () -> Boolean) {
         switch(true)
+        SecureJson.write(file, "[1]")
+        val permitted = LearningPermit.gate(listOf(checkNotNull(LearningPermit.of(registry))))
         val inside = CountDownLatch(1)
         val leave = CountDownLatch(1)
-        val hung = thread { LearningPermit.write { inside.countDown(); leave.await() } }
+        val hung = thread {
+            SecureJson.writeWhen(file, "[2]") { step -> permitted.commit { inside.countDown(); leave.await(); step() } }
+        }
         inside.await()
-        ScreenPolicy.stopAll(byOwner = true)
-        assertTrue("returned while the write still hangs", hung.isAlive && ScreenPolicy.stopped.get())
+        val began = System.nanoTime()
+        assertFalse("not reported as complete", revoke())
+        assertTrue("and never held", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began) < BOUND_MS)
+        assertTrue(LearningPermit.unresolved.value && hung.isAlive)
+        assertEquals("[1]", SecureJson.text(file))
         leave.countDown()
         hung.join()
+        assertEquals("allowed before he stopped", "[2]", SecureJson.text(file))
+        assertFalse("now it is complete", LearningPermit.unresolved.value)
+        assertTrue(LearningPermit.settle())
+        assertNull("and nothing else can begin", LearningPermit.of(registry))
+    }
+
+    private fun stop(): Boolean { ScreenPolicy.stopAll(byOwner = true); return !LearningPermit.unresolved.value }
+
+    @Test fun aHungLastStepLeavesStopUnresolvedAndNeverHolds() {
+        returnsUnresolvedWhileTheLastStepHangs(File(tmp.root, ExperienceStore.FILE_NAME), ::stop)
+        ScreenPolicy.resume(byOwner = true)
+        returnsUnresolvedWhileTheLastStepHangs(File(tmp.root, ExperienceInbox.FILE_NAME)) { switch(false) }
+    }
+
+    @Test fun theSameHoldsForARecordOfTheVault() {
+        SecureJson.vault = InMemoryVault(tmp.root)
+        try {
+            val routed = File(tmp.root, "improvement_log.json")
+            assertTrue(SecureJson.isRouted(routed))
+            returnsUnresolvedWhileTheLastStepHangs(routed, ::stop)
+            ScreenPolicy.resume(byOwner = true)
+            returnsUnresolvedWhileTheLastStepHangs(routed) { switch(false) }
+        } finally { SecureJson.vault = null }
     }
 
     /** The permit belongs to the request: taken before its tools run, handed to the observer at the end. */
@@ -74,4 +111,6 @@ class LearningPermitTest {
         assertTrue(taken in 0 until source.indexOf("NativeToolOrchestrator("))
         assertTrue(source.contains("ExperienceObserver.observed(context, answer, permit = learning)"))
     }
+
+    private companion object { const val BOUND_MS = 2_000L }
 }

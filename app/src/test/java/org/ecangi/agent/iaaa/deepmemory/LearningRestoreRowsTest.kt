@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.learning.CountedIds
 import org.ecangi.agent.iaaa.learning.DayPart
 import org.ecangi.agent.iaaa.learning.ExperienceState
 import org.ecangi.agent.iaaa.learning.LearningDay
@@ -43,12 +44,13 @@ class LearningRestoreRowsTest {
         source.learning.rule("declined:dial", OwnerRuling(Ruling.APPROVED, day, "lesson: abc"))
         val exported = JSONObject(BackupExtras.export(source).toString())
         val parsed = requireNotNull(BackupExtras.parse(exported))
-        assertEquals(state, parsed.learning)
+        assertEquals(state, parsed.learning.copy(counted = CountedIds()))
+        assertEquals("what was counted travels too", source.learning.load().counted, parsed.learning.counted)
         assertTrue(!parsed.empty)
         val dest = BackupExtras.Stores.of(tmp.newFolder(), NoSettings)
         BackupExtras.restore(dest, parsed)
         BackupExtras.restore(dest, parsed)
-        assertEquals(state, dest.learning.load())
+        assertEquals(parsed.learning, dest.learning.load())
         assertEquals(parsed.decided(), dest.decided())
         val legacy = JSONObject(exported.toString()).apply { remove("learning") }
         assertEquals(ExperienceState(), requireNotNull(BackupExtras.parse(legacy)).learning)

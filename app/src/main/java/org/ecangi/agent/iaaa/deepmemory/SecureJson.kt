@@ -1,7 +1,6 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import java.io.File
-import java.io.FileOutputStream
 
 /**
  * How memory files are read and written: sealed with the phone's key, replaced in one atomic step, with the
@@ -71,9 +70,12 @@ object SecureJson {
     /** The last file that had to fall back to its previous version (shown to the owner). */
     @Volatile var recovered: String? = null
 
-    fun write(file: File, text: String) {
+    fun write(file: File, text: String) { writeWhen(file, text, CommitGate.ALWAYS) }
+
+    /** [write], but [gate] decides at the last step; false = it refused and the record is as it was. */
+    internal fun writeWhen(file: File, text: String, gate: CommitGate): Boolean {
         refuseIfUnavailable(file)
-        route(file)?.let { name -> storeRow(name, file) { encode(text) }; return }
+        route(file)?.let { name -> return storeRow(name, file, gate) { encode(text) } }
         file.parentFile?.mkdirs()
         // Never overwrite something that cannot be read right now (key unavailable or lost, damaged bytes).
         if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
@@ -89,9 +91,9 @@ object SecureJson {
         if (file.exists()) runCatching {   // keep the previous good version, never in plain text once a key exists
             val old = file.readBytes()
             val sealed = if (MemoryCrypto.isSealed(old)) old else encode(String(old, Charsets.UTF_8))
-            atomicWrite(File(file.path + ".prev"), sealed)
+            atomicReplace(File(file.path + ".prev"), sealed)
         }
-        atomicWrite(file, encode(text))
+        return atomicReplace(file, encode(text), gate)
     }
 
     // ---- Memory unification: routed files live in the vault (EagleVault); everything else stays a file. ----
@@ -240,7 +242,7 @@ object SecureJson {
     }
 
     /** Same rules as a file write: never over something unreadable right now, never plain text on the phone. */
-    private fun storeRow(name: String, file: File, sealed: () -> ByteArray) {
+    private fun storeRow(name: String, file: File, gate: CommitGate, sealed: () -> ByteArray): Boolean {
         val v = checkNotNull(vault)
         if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
         if (restoring && !restoreCaller()) throw Damaged("a restore is in progress; nothing was written alongside it")
@@ -262,8 +264,11 @@ object SecureJson {
             if (!readable(row.body)) lastGood = row.prev   // recovered: the good previous version must survive this write
         }
         val body = sealed()
-        lastGood?.let { v.replaceDamaged(name, body, it); recovered = name } ?: v.store(name, body)
-        retireLegacy(file)
+        val good = lastGood
+        val done = v.storeWhen(name, body, good, gate)
+        if (done && good != null) recovered = name
+        if (done) retireLegacy(file)
+        return done
     }
 
     /** After the vault holds the record, the old files are renamed beside themselves (".migrated-…"), never deleted. */
@@ -280,13 +285,6 @@ object SecureJson {
         val bytes = f.readBytes()
         if (bytes.isEmpty() || MemoryCrypto.isSealed(bytes)) return
         if (DeviceKey.lost || DeviceKey.get() == null) return
-        atomicWrite(f, encode(String(bytes, Charsets.UTF_8)))
-    }
-
-    private fun atomicWrite(file: File, bytes: ByteArray) {
-        val tmp = File(file.path + ".tmp")
-        FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
-        java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-            java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        atomicReplace(f, encode(String(bytes, Charsets.UTF_8)))
     }
 }

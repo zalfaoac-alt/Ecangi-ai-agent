@@ -21,6 +21,8 @@ class EagleOverlay(private val context: Context) {
         const val STOP_LABEL = "■ STOP Eagle"
         const val STOPPED_LABEL = "Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فعّل الخدمة»"
         private const val NOTICE_MILLIS = 12_000L
+        /** Later than the longest time Stop waits for the last step of a save. */
+        private const val FINISHING_CHECK_MS = 500L
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -92,6 +94,10 @@ class EagleOverlay(private val context: Context) {
             val notice = if (ScreenPolicy.ownerStopDurable.value) STOPPED_LABEL
                 else context.getString(org.ecangi.agent.R.string.drawer_stop_storage_failed)
             showNotice(notice)
+            stopButton.postDelayed({
+                if (org.ecangi.agent.iaaa.learning.LearningPermit.unresolved.value)
+                    showNotice(context.getString(org.ecangi.agent.R.string.drawer_stop_finishing))
+            }, FINISHING_CHECK_MS)
         }
     }
 

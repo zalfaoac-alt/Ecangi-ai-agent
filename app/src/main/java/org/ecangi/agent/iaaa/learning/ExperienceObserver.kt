@@ -105,10 +105,10 @@ object ExperienceObserver {
         if (!counted) keeper.defer(inbox(context), seen, permit)
     }
 
-    /** Before a backup reads the counts: whatever still waits is counted, so the copy carries it too. */
-    internal fun settle(context: Context) {
-        val counts = store(context)
-        MemoryBackup.stableLocalMemory(context, Unit) { keeper.settle(counts, inbox(context)) }
+    /** Before a backup: false = something he authorized is in no storage yet, so no copy can be complete. */
+    internal fun secured(context: Context): Boolean {
+        DeviceKey.init(context)
+        return keeper.secure(inbox(context))
     }
 
     /** His own tap: the counts and whatever waits to be counted. His rulings stay. */
