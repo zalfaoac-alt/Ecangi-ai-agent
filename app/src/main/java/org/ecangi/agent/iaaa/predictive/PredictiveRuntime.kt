@@ -28,6 +28,7 @@ import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
 
 internal class PredictiveModule(private val runtime: PredictiveRuntime) : AgentModule {
     constructor(context: Context) : this(PredictiveRuntime.get(context))
@@ -46,9 +47,12 @@ internal class PredictiveModule(private val runtime: PredictiveRuntime) : AgentM
 
 /** Local-only runtime. Reads existing stores; only owner taps can change consent/feedback. */
 internal class PredictiveRuntime(private val store: PredictiveConsentStore, private val device: PredictiveDevice,
-                                 private val evidence: PredictiveEvidence, registered: () -> ModuleRegistry?) {
+                                 private val evidence: PredictiveEvidence, clock: () -> Instant = Instant::now,
+                                 registered: () -> ModuleRegistry?) {
     private val authority = PredictiveAuthority(store, device, registered)
-    private val collector = PredictiveCollector(evidence)
+    private val collector = PredictiveCollector(evidence, clock)
+    /** Counts saved answers, so an alert prepared before the owner answered is not sent after it. */
+    private val answers = AtomicInteger()
     val consent: StateFlow<PredictiveConsent> get() = authority.consent
 
     fun start() = authority.start()
@@ -65,7 +69,10 @@ internal class PredictiveRuntime(private val store: PredictiveConsentStore, priv
             val lease = authority.capture(registry, token, background) ?: return@withContext null
             ScreenPolicy.stoppable {
                 val active = { current(registry, lease, background) }
-                val result = PredictiveScanPolicy.retryEvidenceOnce { collector.collect(lease, active) }
+                val result = PredictiveScanPolicy.retryEvidenceOnce {
+                    val answered = answers.get()
+                    collector.collect(lease, active).copy(answers = answered)
+                }
                 currentCoroutineContext().ensureActive()
                 PredictiveScanPolicy.requireActive(active)
                 result
@@ -82,21 +89,30 @@ internal class PredictiveRuntime(private val store: PredictiveConsentStore, priv
             // The write is wholly local; holding the publication fence prevents Stop or disable crossing it.
             authority.fenced(registry) {
                 fresh.lease == result.lease && authority.holds(registry, fresh.lease, false) &&
-                    evidence.record { PredictiveEngine(it).respond(card, response) }
+                    evidence.record { PredictiveEngine(it).respond(card, response) }.also { answers.incrementAndGet() }
             }
         }
 
-    fun notify(registry: ModuleRegistry, result: PredictiveResult) = authority.fenced(registry) {
-        if (authority.holds(registry, result.lease, true) && device.alertsAllowed()) alertOnce(result)
+    /**
+     * Alerts only what is still true. The saved evidence is read again here, outside the fence, so that Stop never
+     * waits for storage; consent, Stop and the owner's answers are then checked inside it, together with the dispatch.
+     */
+    fun notify(registry: ModuleRegistry, result: PredictiveResult) {
+        val eligible = result.batch.alertIds
+        val active = { current(registry, result.lease, background = true) }
+        if (!active() || PredictiveScanPolicy.newAlerts(eligible, store.notified()).isEmpty()) return
+        PredictiveScanPolicy.verifyEvidence(active) { collector.stillHolds(result, active) }
+        authority.fenced(registry) {
+            if (result.answers != answers.get()) throw PredictiveEvidenceChanged()
+            if (authority.holds(registry, result.lease, true) && device.alertsAllowed()) alertOnce(eligible)
+        }
     }
 
-    private fun alertOnce(result: PredictiveResult) {
+    private fun alertOnce(eligible: Set<String>) {
         val notified = store.notified()
-        val eligible = result.batch.alertIds
         if (PredictiveScanPolicy.newAlerts(eligible, notified).isEmpty()) return
         // Reserve before dispatch: a crash cannot repeat a possibly delivered alert. No content persisted.
-        val reservation = PredictiveScanPolicy.alertLedger(eligible, notified, complete = result.limits.isEmpty())
-        if (store.reserve(reservation)) device.postAlert()
+        if (store.reserve(PredictiveScanPolicy.alertLedger(eligible, notified))) device.postAlert()
     }
 
     companion object {
@@ -107,7 +123,8 @@ internal class PredictiveRuntime(private val store: PredictiveConsentStore, priv
         private fun create(context: Context) = PredictiveRuntime(
             PredictiveConsentStore(context.getSharedPreferences("predictive_authority", Context.MODE_PRIVATE),
                 File(context.noBackupFilesDir, "predictive-revoked.created")),
-            AndroidPredictiveDevice(context), AndroidPredictiveEvidence(context), ModuleRegistry::activeOrNull)
+            AndroidPredictiveDevice(context), AndroidPredictiveEvidence(context),
+            registered = ModuleRegistry::activeOrNull)
     }
 }
 
@@ -128,10 +145,9 @@ internal class AndroidPredictiveEvidence(private val context: Context) : Predict
             PredictiveSources.promises(PromiseStore(context.filesDir).load(), now)
         }
 
-    override fun radar(now: Instant, zone: ZoneId): List<Signal>? = RadarProfile.read(context)?.let { profile ->
-        val state = RadarRuntime.get(context).snapshot()
-        if (!PredictiveSources.radarAvailable(state, now)) null
-        else PredictiveSources.radar(state, profile, ModelProviderFactory.PRIMARY_PROVIDER_ID, now, zone)
+    override fun radar(now: Instant, zone: ZoneId): RadarRead? = RadarProfile.read(context)?.let { profile ->
+        PredictiveSources.radarRead(RadarRuntime.get(context).snapshot(), profile,
+            ModelProviderFactory.PRIMARY_PROVIDER_ID, now, zone)
     }
 
     override suspend fun review(block: suspend (FeedbackStore) -> PredictionBatch): PredictionBatch? {

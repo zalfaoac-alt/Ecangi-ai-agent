@@ -35,6 +35,7 @@ internal fun evidenceLabel(kind: EvidenceKind): Int = when (kind) {
 internal fun limitLabel(limit: PredictiveLimit): Int = when (limit) {
     PredictiveLimit.PROMISES_UNAVAILABLE -> R.string.predictive_promises_unavailable
     PredictiveLimit.RADAR_UNAVAILABLE -> R.string.predictive_radar_unavailable
+    PredictiveLimit.RADAR_PARTIAL -> R.string.predictive_radar_partial
     PredictiveLimit.INSIGHT_UNAVAILABLE -> R.string.predictive_insight_unavailable
     PredictiveLimit.MEMORY_UNAVAILABLE -> R.string.predictive_memory_unavailable
 }

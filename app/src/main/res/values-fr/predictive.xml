@@ -27,6 +27,7 @@
   <string name="predictive_memory_evidence">Fait confirmé en mémoire</string>
   <string name="predictive_promises_unavailable">Engagements enregistrés indisponibles ou désactivés.</string>
   <string name="predictive_radar_unavailable">Radar ou profil confirmé indisponible ou non autorisé.</string>
+  <string name="predictive_radar_partial">Le dernier balayage du radar n’a pas couvert toutes les annonces disponibles.</string>
   <string name="predictive_insight_unavailable">Activez Insight pour utiliser les avis existants.</string>
   <string name="predictive_memory_unavailable">Mémoire chiffrée des avis indisponible ; examen suspendu.</string>
   <string name="predictive_useful">Utile</string>

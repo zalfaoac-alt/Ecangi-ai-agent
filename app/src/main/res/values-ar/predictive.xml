@@ -27,6 +27,7 @@
   <string name="predictive_memory_evidence">حقيقة مؤكدة من الذاكرة</string>
   <string name="predictive_promises_unavailable">الالتزامات المحفوظة غير متاحة أو غير مفعّلة.</string>
   <string name="predictive_radar_unavailable">الرادار أو الملف المؤكد غير متاح أو غير مأذون به.</string>
+  <string name="predictive_radar_partial">لم يشمل آخر مسح للرادار كل الإعلانات المتاحة.</string>
   <string name="predictive_insight_unavailable">فعّل Insight للاستفادة من التقييمات الموجودة.</string>
   <string name="predictive_memory_unavailable">ذاكرة التقييم المشفرة غير متاحة؛ حُجبت المراجعة.</string>
   <string name="predictive_useful">مفيد</string>

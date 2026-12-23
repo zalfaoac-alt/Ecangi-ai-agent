@@ -55,6 +55,16 @@ class PredictiveCollectorTest {
         assertTrue(runCatching { fixture.scan() }.exceptionOrNull() is PredictiveEvidenceChanged)
     }
 
+    @Test fun aPartialRadarScanKeepsItsCardsAndSaysSo() = runBlocking {
+        fixture.consent(promises = false, radar = true)
+        val row = signal("a")
+        fixture.evidence.radar = { listOf(row) }
+        fixture.evidence.radarPartial = true
+        val result = requireNotNull(fixture.scan())
+        assertEquals(1, result.cards.size)
+        assertEquals(setOf(PredictiveLimit.RADAR_PARTIAL), result.limits)
+    }
+
     /** The same saved row on every read, so only its identity can differ between reads. */
     private fun List<Signal>.fixed() = map { row ->
         row.copy(observedAt = START, evidence = row.evidence.map { it.copy(observedAt = START) })

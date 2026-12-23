@@ -21,6 +21,7 @@ import org.ecangi.agent.iaaa.radar.RadarSources
 import org.ecangi.agent.iaaa.radar.RadarState
 import org.ecangi.agent.iaaa.radar.RankDisposition
 import org.ecangi.agent.iaaa.radar.RankedOpportunity
+import org.ecangi.agent.iaaa.radar.ScanState
 import org.ecangi.agent.iaaa.radar.SourcePermission
 import org.ecangi.agent.iaaa.radar.SourcePolicy
 import org.ecangi.agent.iaaa.radar.Verification
@@ -29,6 +30,9 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+
+/** One read of the saved radar results; [partial] when the source had more than that scan could take. */
+internal data class RadarRead(val signals: List<Signal>, val partial: Boolean)
 
 /** Projects existing locally stored records. No acquisition, model calls, or connector operations. */
 internal object PredictiveSources {
@@ -58,6 +62,12 @@ internal object PredictiveSources {
     /** One approved, fresh scan with the owner's confirmed profile. */
     private data class Review(val config: RadarConfig, val profile: ConfirmedProfile, val providerId: String,
                               val verifiedAt: Instant, val now: Instant)
+
+    /** Null when the last scan could not read its source: saved opportunities are then unknown, not absent. */
+    fun radarRead(state: RadarState, profile: ConfirmedProfile, providerId: String,
+                  now: Instant, zone: ZoneId): RadarRead? =
+        if (!radarAvailable(state, now)) null else RadarRead(radar(state, profile, providerId, now, zone),
+            partial = state.sourcesWithMore.isNotEmpty() || state.lastScanState == ScanState.BUDGET_EXHAUSTED)
 
     fun radar(state: RadarState, profile: ConfirmedProfile?, providerId: String,
               now: Instant, zone: ZoneId): List<Signal> {
@@ -105,7 +115,8 @@ internal object PredictiveSources {
     }
 
     fun radarAvailable(state: RadarState, now: Instant): Boolean =
-        state.config?.approved == true && state.lastScanAt?.let { PredictiveReceipts.fresh(it, now) } == true
+        state.config?.approved == true && state.unavailable.isEmpty() &&
+            state.lastScanAt?.let { PredictiveReceipts.fresh(it, now) } == true
 }
 
 /** Only a receipt of one exact scan, from an approved official source and quoting the title, supports a notice. */

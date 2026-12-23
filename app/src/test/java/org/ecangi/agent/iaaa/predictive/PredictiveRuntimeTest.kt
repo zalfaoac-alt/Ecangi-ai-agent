@@ -163,6 +163,28 @@ class PredictiveRuntimeTest {
         assertFalse("alert" in fixture.device.log)
     }
 
+    @Test fun aResultOfYesterdayIsNotAlertedToday() = runBlocking {
+        fixture.consent(daily = true)
+        val row = signal("a")
+        fixture.evidence.promises = { listOf(row) }
+        val result = requireNotNull(fixture.scan(background = true))
+        fixture.now = { Instant.now().plusSeconds(24 * 3600) }
+        assertTrue(runCatching { runtime.notify(fixture.registry, result) }
+            .exceptionOrNull() is PredictiveEvidenceChanged)
+        assertFalse("alert" in fixture.device.log)
+    }
+
+    @Test fun stopWhileTheEvidenceIsReadAgainSendsNothing() = runBlocking {
+        fixture.consent(daily = true)
+        val row = signal("a")
+        fixture.evidence.promises = { listOf(row) }
+        val result = requireNotNull(fixture.scan(background = true))
+        fixture.evidence.promises = { ScreenPolicy.stopAll(); listOf(row) }
+        assertTrue(runCatching { runtime.notify(fixture.registry, result) }
+            .exceptionOrNull() is CancellationException)
+        assertFalse("alert" in fixture.device.log)
+    }
+
     /** The same saved row on every read, so only its identity can differ between reads. */
     private fun List<Signal>.fixed() = map { row ->
         row.copy(observedAt = START, evidence = row.evidence.map { it.copy(observedAt = START) })

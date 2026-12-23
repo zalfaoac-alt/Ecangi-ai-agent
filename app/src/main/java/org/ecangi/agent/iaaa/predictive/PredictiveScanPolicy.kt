@@ -12,6 +12,8 @@ internal class PredictiveEvidenceChanged : Exception("Predictive evidence change
 internal data class PredictiveConsent(val token: String = "", val promises: Boolean = false,
                                       val radar: Boolean = false, val daily: Boolean = false)
 internal object PredictiveScanPolicy {
+    const val MAX_REMEMBERED = 1_000
+
     fun admitted(consent: PredictiveConsent, token: String, background: Boolean,
                  moduleActive: Boolean, blocked: Boolean) =
         moduleActive && !blocked && token.isNotBlank() && token == consent.token &&
@@ -22,11 +24,11 @@ internal object PredictiveScanPolicy {
     fun newAlerts(eligibleIds: Set<String>, previous: Set<String>): Set<String> = eligibleIds - previous
 
     /**
-     * IDs to remember after an alert. A still-eligible ID is never evicted, so it cannot alert twice; IDs that are no
-     * longer eligible are pruned. An incomplete read cannot prove an ID ended, so nothing is pruned then.
+     * IDs to remember after an alert. An eligible ID is never evicted. An earlier ID stays remembered while there is
+     * room, because absence from one read does not prove that the item ended: it must not alert again when it returns.
      */
-    fun alertLedger(eligibleIds: Set<String>, previous: Set<String>, complete: Boolean): Set<String> =
-        if (complete) eligibleIds else previous + eligibleIds
+    fun alertLedger(eligibleIds: Set<String>, previous: Set<String>): Set<String> =
+        eligibleIds + (previous - eligibleIds).take((MAX_REMEMBERED - eligibleIds.size).coerceAtLeast(0))
 
     fun requireActive(active: () -> Boolean) {
         if (!active()) throw CancellationException("Predictive consent revoked")

@@ -163,4 +163,14 @@ class PredictiveSourcesTest {
             .copy(lastScanState = ScanState.DEGRADED, unavailable = mapOf("reliefweb" to SourceFailure.ACCESS_FAILED))
         assertFalse(PredictiveSources.radarAvailable(failed, now))
     }
+
+    @Test fun aScanWithMoreToReadIsUsedButStatedAsPartial() {
+        fun read(state: RadarState) = PredictiveSources.radarRead(state, profile, "provider", now, zone)
+        assertEquals(false, read(state())?.partial)
+        val more = requireNotNull(read(state().copy(sourcesWithMore = setOf("reliefweb"))))
+        assertEquals(1, more.signals.size)
+        assertTrue(more.partial)
+        assertEquals(true, read(state().copy(lastScanState = ScanState.BUDGET_EXHAUSTED))?.partial)
+        assertEquals(null, read(state().copy(unavailable = mapOf("reliefweb" to SourceFailure.ACCESS_FAILED))))
+    }
 }

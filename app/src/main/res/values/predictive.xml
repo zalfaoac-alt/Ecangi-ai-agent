@@ -27,6 +27,7 @@
   <string name="predictive_memory_evidence">Confirmed memory fact</string>
   <string name="predictive_promises_unavailable">Saved commitments are unavailable or not enabled.</string>
   <string name="predictive_radar_unavailable">Radar or confirmed profile is unavailable or not authorized.</string>
+  <string name="predictive_radar_partial">The last radar scan did not cover every available notice.</string>
   <string name="predictive_insight_unavailable">Enable Insight to use existing review feedback.</string>
   <string name="predictive_memory_unavailable">Encrypted feedback memory is unavailable; review withheld.</string>
   <string name="predictive_useful">Useful</string>

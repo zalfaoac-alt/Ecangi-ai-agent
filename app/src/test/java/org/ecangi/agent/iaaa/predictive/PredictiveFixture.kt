@@ -70,7 +70,8 @@ internal class FakeEvidence : PredictiveEvidence {
     var memoryReady = true
     var duringReview: () -> Unit = {}
     override fun promises(now: Instant) = promises.invoke(++promiseReads)
-    override fun radar(now: Instant, zone: ZoneId) = radar.invoke()
+    var radarPartial = false
+    override fun radar(now: Instant, zone: ZoneId) = radar.invoke()?.let { RadarRead(it, radarPartial) }
     override suspend fun review(block: suspend (FeedbackStore) -> PredictionBatch): PredictionBatch? {
         duringReview()
         return if (memoryReady) block(feedback) else null
@@ -99,6 +100,7 @@ internal class PredictiveFixture(private val dir: File) {
     val device = FakeDevice()
     val evidence = FakeEvidence()
     val registry = ModuleRegistry(File(dir, "state.json"), ModuleAuditLog(File(dir, "audit.jsonl")))
+    var now: () -> Instant = Instant::now
     var runtime = open()
 
     init {
@@ -108,7 +110,8 @@ internal class PredictiveFixture(private val dir: File) {
     }
 
     /** A new process over the same saved state. */
-    fun open() = PredictiveRuntime(PredictiveConsentStore(prefs.prefs, marker), device, evidence) { registry }
+    fun open() = PredictiveRuntime(
+        PredictiveConsentStore(prefs.prefs, marker), device, evidence, { now() }) { registry }
     fun consent(promises: Boolean = true, radar: Boolean = false, daily: Boolean = false): String {
         check(runtime.configure(registry, promises, radar, daily))
         return runtime.consent.value.token

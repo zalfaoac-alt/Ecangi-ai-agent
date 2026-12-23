@@ -34,13 +34,7 @@ internal class PredictiveReviewState(private val runtime: PredictiveRuntime, pri
 
     /** A new consent or any module change discards the previous projection before reading again. */
     suspend fun reload(consent: PredictiveConsent) {
-        result = null
-        failed = false
-        evidenceChanged = false
-        if (PredictiveSelection(consent).reviewable(consent)) {
-            busy = true
-            guarded { read(consent.token) }
-        }
+        if (PredictiveSelection(consent).reviewable(consent)) read(consent.token) else finish(++turn, Answer())
     }
 
     /** One owner action at a time; a second tap while busy does nothing. */
@@ -49,36 +43,50 @@ internal class PredictiveReviewState(private val runtime: PredictiveRuntime, pri
         busy = true
         failed = false
         evidenceChanged = false
-        scope.launch { guarded { action() } }
+        scope.launch { take(keep = true) { action(); Answer(result) } }
     }
 
-    suspend fun save(selection: PredictiveSelection) {
-        result = null
-        failed = !withContext(Dispatchers.IO) {
+    suspend fun save(selection: PredictiveSelection) = take {
+        Answer(failed = !withContext(Dispatchers.IO) {
             runtime.configure(registry, selection.promises, selection.radar, selection.daily)
-        }
+        })
     }
 
-    suspend fun read(token: String) {
-        result = null
-        result = runtime.scan(registry, token, false)
-        failed = result == null
+    suspend fun read(token: String) = take {
+        val read = runtime.scan(registry, token, false)
+        Answer(read, failed = read == null)
     }
 
-    suspend fun respond(shown: PredictiveResult, id: String, response: Feedback) {
+    suspend fun respond(shown: PredictiveResult, id: String, response: Feedback) = take(keep = true) {
         if (runtime.feedback(registry, shown, id, response)) {
-            result = runtime.scan(registry, shown.lease.consent.token, false)
-        } else {
-            failed = true
-            result = null
-        }
+            Answer(runtime.scan(registry, shown.lease.consent.token, false))
+        } else Answer(failed = true)
     }
 
-    private suspend fun guarded(action: suspend () -> Unit) {
-        try { action() }
-        catch (cancel: CancellationException) { result = null; throw cancel }
-        catch (_: PredictiveEvidenceChanged) { result = null; evidenceChanged = true }
-        catch (_: Exception) { result = null; failed = true }
-        finally { busy = false }
+    private data class Answer(val result: PredictiveResult? = null, val failed: Boolean = false,
+                              val changed: Boolean = false)
+
+    /** Only the newest work may change what is shown: an older one, even when cancelled late, changes nothing. */
+    private var turn = 0
+
+    private suspend fun take(keep: Boolean = false, work: suspend () -> Answer) {
+        val mine = ++turn
+        busy = true
+        failed = false
+        evidenceChanged = false
+        if (!keep) result = null
+        val answer = try { work() }
+        catch (cancel: CancellationException) { finish(mine, Answer()); throw cancel }
+        catch (_: PredictiveEvidenceChanged) { Answer(changed = true) }
+        catch (_: Exception) { Answer(failed = true) }
+        finish(mine, answer)
+    }
+
+    private fun finish(mine: Int, answer: Answer) {
+        if (mine != turn) return
+        result = answer.result
+        failed = answer.failed
+        evidenceChanged = answer.changed
+        busy = false
     }
 }

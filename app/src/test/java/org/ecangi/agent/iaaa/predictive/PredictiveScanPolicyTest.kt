@@ -82,22 +82,23 @@ class PredictiveScanPolicyTest {
 
     @Test fun moreThanTwoHundredActiveAlertsNeverRepeat() {
         val active = (1..201).mapTo(linkedSetOf()) { "active-$it" }
-        val ledger = PredictiveScanPolicy.alertLedger(active, emptySet(), complete = true)
+        val ledger = PredictiveScanPolicy.alertLedger(active, emptySet())
         assertTrue(PredictiveScanPolicy.newAlerts(active, ledger).isEmpty())
         // One new item alerts once and evicts no active item.
         val grown = active + "new"
         assertEquals(setOf("new"), PredictiveScanPolicy.newAlerts(grown, ledger))
-        val next = PredictiveScanPolicy.alertLedger(grown, ledger, complete = true)
+        val next = PredictiveScanPolicy.alertLedger(grown, ledger)
         assertTrue(PredictiveScanPolicy.newAlerts(grown, next).isEmpty())
     }
 
-    @Test fun endedAlertsArePrunedOnlyAfterACompleteRead() {
-        val previous = setOf("active", "ended")
-        val eligible = setOf("active", "new")
-        assertEquals(eligible, PredictiveScanPolicy.alertLedger(eligible, previous, complete = true))
-        // A source that was unavailable must not make its known items alert again when it returns.
-        val partial = PredictiveScanPolicy.alertLedger(setOf("new"), previous, complete = false)
-        assertEquals(setOf("active", "ended", "new"), partial)
-        assertTrue(PredictiveScanPolicy.newAlerts(previous, partial).isEmpty())
+    @Test fun anAbsentAlertStaysRememberedUntilTheLedgerIsFull() {
+        assertEquals(setOf("active", "ended", "new"),
+            PredictiveScanPolicy.alertLedger(setOf("active", "new"), setOf("active", "ended")))
+        val active = (1..PredictiveScanPolicy.MAX_REMEMBERED - 1).mapTo(linkedSetOf()) { "active-$it" }
+        val full = PredictiveScanPolicy.alertLedger(active, setOf("ended-1", "ended-2", "ended-3"))
+        assertEquals(PredictiveScanPolicy.MAX_REMEMBERED, full.size)
+        assertTrue(full.containsAll(active))
+        val over = active + setOf("more-1", "more-2")
+        assertEquals(over, PredictiveScanPolicy.alertLedger(over, setOf("ended")))
     }
 }
