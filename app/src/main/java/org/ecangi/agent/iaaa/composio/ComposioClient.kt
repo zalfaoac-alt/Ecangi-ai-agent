@@ -121,7 +121,6 @@ internal open class ComposioClient(
 
     private fun topFailed(type: String, result: JSONObject): Boolean =
         type != "completed" || !result.isNull("error") || result.opt("success") == false
-
     private fun dataFailed(data: JSONObject?): Boolean =
         data?.opt("successful") == false || data?.opt("success") == false || data?.isNull("error") == false
 
