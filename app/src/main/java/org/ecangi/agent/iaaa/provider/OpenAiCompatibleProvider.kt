@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.provider
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -21,6 +22,7 @@ import java.util.concurrent.TimeUnit
 
 /** Counts one provider's cost: [before] throws when the owner's budget is reached, [after] records a reply. */
 interface ModelMeter {
+    suspend fun <T> admit(block: suspend () -> T): T = block()
     fun before()
     fun after(micros: Long?)
 }
@@ -80,7 +82,10 @@ class OpenAiCompatibleProvider(
         private var sent = false
         private var finished = false
         private var settled = false
-        @Synchronized fun dispatched() { sent = true; if (finished) unknownIfNeeded() }
+        @Synchronized fun dispatched() {
+            if (finished && !sent) throw IOException("Backup request was cancelled before dispatch")
+            sent = true
+        }
         @Synchronized fun usage(micros: Long?) {
             if (!settled) { settled = true; meter.after(micros) }
         }
@@ -91,7 +96,11 @@ class OpenAiCompatibleProvider(
     }
 
     /** Null only when the service asks for the other name of the output limit. */
-    private suspend fun send(body: JSONObject): ModelTurn? {
+    private suspend fun send(body: JSONObject): ModelTurn? = meter.admit { sendAdmitted(body) }
+
+    private suspend fun sendAdmitted(body: JSONObject): ModelTurn? {
+        // Admission can suspend until an earlier request settles; revalidate after waiting.
+        currentCoroutineContext()[PromiseGmailRun]?.requireActive?.invoke()
         requireCurrent()
         meter.before()
         val accounting = DispatchAccounting(meter)

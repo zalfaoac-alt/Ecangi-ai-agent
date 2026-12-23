@@ -3,6 +3,9 @@ package org.ecangi.agent.iaaa.provider
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import org.ecangi.agent.R
@@ -48,14 +51,24 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
         /** Null while DeepSeek is the main mind. */
         fun main(context: Context): BackupMind? = of(context)?.takeIf { it.model.main }
 
-        fun meter(context: Context, name: String): ModelMeter = object : ModelMeter {
-            private val store = SpendMeter.Store(context)
+        // The backup slot shares one ledger across chat, workers, and model exams.
+        private val admission = BudgetAdmission()
+
+        fun meter(context: Context, name: String): ModelMeter = meter(SpendMeter.Store(context),
+            { context.getString(R.string.independence_unknown_spend) },
+            { now -> context.getString(R.string.spend_budget_reached, name,
+                SpendMeter.usd(now.month), SpendMeter.usd(now.budget ?: 0)) })
+
+        internal fun meter(store: SpendMeter.Store, unknownText: () -> String,
+                           reachedText: (SpendMeter.Status) -> String): ModelMeter = object : ModelMeter {
+            override suspend fun <T> admit(block: suspend () -> T): T =
+                admission.run({ store.status(SpendMeter.BACKUP).budget != null }, block)
+
             override fun before() {
                 val now = store.status(SpendMeter.BACKUP)
-                if (now.budget != null && (now.unknownMonth || now.unknownToday)) throw SpendMeter.BudgetReached(SpendMeter.BACKUP,
-                    context.getString(R.string.independence_unknown_spend))
-                if (now.reached) throw SpendMeter.BudgetReached(SpendMeter.BACKUP, context.getString(
-                    R.string.spend_budget_reached, name, SpendMeter.usd(now.month), SpendMeter.usd(now.budget ?: 0)))
+                if (now.budget != null && (now.unknownMonth || now.unknownToday))
+                    throw SpendMeter.BudgetReached(SpendMeter.BACKUP, unknownText())
+                if (now.reached) throw SpendMeter.BudgetReached(SpendMeter.BACKUP, reachedText(now))
             }
             override fun after(micros: Long?) = store.record(SpendMeter.BACKUP, Instant.now(), micros)
         }
@@ -66,5 +79,39 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
             manager.getNetworkCapabilities(manager.activeNetwork)
                 ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         }.getOrDefault(false)
+    }
+}
+
+
+/** Uncapped calls may overlap; a capped admission waits for all earlier attempts to settle.
+ * No network or suspension holds the monitor; cancelled waiters never consume a slot.
+ */
+private class BudgetAdmission {
+    private val lock = Any()
+    private var inFlight = 0
+    private var drained = CompletableDeferred<Unit>()
+
+    suspend fun <T> run(capped: () -> Boolean, block: suspend () -> T): T {
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val wait = synchronized(lock) {
+                if (capped() && inFlight != 0) drained else {
+                    if (inFlight == 0) drained = CompletableDeferred()
+                    inFlight++
+                    null
+                }
+            }
+            if (wait == null) break
+            wait.await()
+        }
+        try {
+            currentCoroutineContext().ensureActive()
+            return block()
+        } finally {
+            synchronized(lock) {
+                inFlight--
+                if (inFlight == 0) drained.complete(Unit)
+            }
+        }
     }
 }
