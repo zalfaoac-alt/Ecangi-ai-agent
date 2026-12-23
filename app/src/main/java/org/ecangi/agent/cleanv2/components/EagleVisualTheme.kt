@@ -51,7 +51,7 @@ private val eagleThemeColors = lightColorScheme(
 @Composable
 internal fun EagleVisualTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    remember(context) { TextSize.load(context) }
+    remember(context) { TextSize.load(context); true }
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * TextSize.scale)) {
         MaterialTheme(colorScheme = eagleThemeColors) {
