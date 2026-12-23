@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "e1af2e9ae06196cf2add234d12681c0e46e162cf",
+  "reviewed_head_sha": "3dc5aec59e5ef8b1744ae3904f82fb5fc4e9728e",
   "date": "2026-12-23",
   "reviewer": "Claude (head engineer, author of the changes)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Device test isolation"
+  "notes": "Deterministic device fixture"
 }
