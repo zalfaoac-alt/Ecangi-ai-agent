@@ -97,6 +97,26 @@ class RadarStateStoreTest {
         assertEquals(OwnerDecision.REJECTED, other.records.single().decision)
     }
 
+    @Test fun everySavedChangeGivesAnotherRevisionEvenWhenItsWriteFailed() {
+        val store = store()
+        var last = RadarStateStore.revision.get()
+        fun changed() = (RadarStateStore.revision.get() != last).also { last = RadarStateStore.revision.get() }
+        val state = store.configure(config)
+        assertTrue(changed())
+        store.snapshot()
+        assertFalse(changed())
+        store.commit(state.generation, result(), RADAR_NOW, false)
+        assertTrue(changed())
+        store.disable()
+        assertTrue(changed())
+        val failing = RadarStateStore(object : RadarPersistence {
+            override fun read() = RadarState()
+            override fun write(next: RadarState) { error("storage unavailable") }
+        })
+        assertThrows(IllegalStateException::class.java) { failing.configure(config) }
+        assertTrue(changed())
+    }
+
     @Test fun failedStateWriteDoesNotReportSuccess() {
         val store = RadarStateStore(object : RadarPersistence {
             override fun read() = RadarState(config = config)

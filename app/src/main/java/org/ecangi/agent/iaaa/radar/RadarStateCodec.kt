@@ -7,6 +7,7 @@ import java.time.Instant
 /** Versioned strict state. Invalid or incompatible data must not masquerade as an empty radar. */
 internal object RadarStateCodec {
     private const val VERSION = 1
+    private const val SCAN = "scan"
 
     fun encode(state: RadarState): String = JSONObject()
         .put("version", VERSION).put("generation", state.generation).put("scanSerial", state.scanSerial)
@@ -27,13 +28,16 @@ internal object RadarStateCodec {
         val alertCount = root.getInt("alertCount")
         require(generation >= 0 && serial >= 0 && alertCount >= 0)
         val failures = root.getJSONObject("unavailable")
-        return RadarState(generation, if (root.isNull("config")) null else readConfig(root.getJSONObject("config")),
+        val state = RadarState(generation, if (root.isNull("config")) null else readConfig(root.getJSONObject("config")),
             root.getJSONArray("records").objects(RecordCodec::decode), root.optionalInstant("lastScanAt"),
             root.optional("lastScanState")?.let { ScanState.valueOf(it) }, serial,
             AlertDelivery.valueOf(root.getString("delivery")), alertCount,
             failures.keys().asSequence().associateWith { SourceFailure.valueOf(failures.getString(it)) },
             root.getJSONArray("sourcesWithMore").let { a -> (0 until a.length()).map(a::getString).toSet() },
             root.optJSONArray("reservedNotices")?.objects(RecordCodec::readNotice) ?: emptyList())
+        // Saved before scans had an identity: which notices its last scan confirmed is unknown, so it is not current.
+        val identified = root.getJSONArray("records").objects { it.has(SCAN) }.all { it }
+        return if (identified) state else state.withoutScan()
     }
 
     private fun configJson(c: RadarConfig) = JSONObject().put("country", c.country).put("appName", c.appName)
@@ -67,13 +71,13 @@ internal object RadarStateCodec {
             .put("verification", r.verification.name).put("evidence", JSONArray(r.evidence.map(::evidenceJson)))
             .putNullable("lastVerified", r.lastVerified?.toString()).put("decision",
                 r.decision.name).put("notified", r.notified)
-            .put("professional", r.professional?.let(::assessmentJson) ?: JSONObject.NULL)
+            .put("professional", r.professional?.let(::assessmentJson) ?: JSONObject.NULL).put(SCAN, r.scan)
 
         fun decode(j: JSONObject) = OpportunityRecord(readNotice(j.getJSONObject("notice")),
             Verification.valueOf(j.getString("verification")),
                 j.getJSONArray("evidence").objects(::readEvidence).toSet(),
             j.optionalInstant("lastVerified"), OwnerDecision.valueOf(j.getString("decision")), j.getBoolean("notified"),
-            j.optJSONObject("professional")?.let(::readAssessment))
+            j.optJSONObject("professional")?.let(::readAssessment), scan(j))
 
         fun noticeJson(n: OpportunityNotice) = JSONObject().put("publisher", n.publisher)
             .putNullable("officialId", n.officialId).put("category", n.category.name).put("title", n.title)
@@ -90,11 +94,13 @@ internal object RadarStateCodec {
 
         private fun evidenceJson(e: EvidenceReference) = JSONObject().put("sourceId", e.sourceId)
             .put("receiptId", e.receiptId).put("url", e.url).putNullable("quote", e.quote)
-            .put("observedAt", e.observedAt.toString()).put("verified", e.verified)
+            .put("observedAt", e.observedAt.toString()).put("verified", e.verified).put(SCAN, e.scan)
 
         private fun readEvidence(j: JSONObject) = EvidenceReference(j.getString("sourceId"), j.getString("receiptId"),
-            j.getString("url"), j.optional("quote"), Instant.parse(j.getString("observedAt")), j.getBoolean("verified"))
+            j.getString("url"), j.optional("quote"), Instant.parse(j.getString("observedAt")),
+            j.getBoolean("verified"), scan(j))
 
+        private fun scan(j: JSONObject): Long = if (j.has(SCAN)) j.getLong(SCAN) else 0
     }
 
     private fun JSONObject.putNullable(key: String, value: String?) = put(key, value ?: JSONObject.NULL)

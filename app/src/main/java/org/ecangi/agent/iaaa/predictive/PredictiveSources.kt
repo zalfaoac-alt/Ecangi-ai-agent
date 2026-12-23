@@ -61,7 +61,7 @@ internal object PredictiveSources {
 
     /** One approved, fresh scan with the owner's confirmed profile. */
     private data class Review(val config: RadarConfig, val profile: ConfirmedProfile, val providerId: String,
-                              val verifiedAt: Instant, val now: Instant)
+                              val verifiedAt: Instant, val scan: Long, val now: Instant)
 
     /** Null when the last scan could not read its source: saved opportunities are then unknown, not absent. */
     fun radarRead(state: RadarState, profile: ConfirmedProfile, providerId: String,
@@ -72,7 +72,8 @@ internal object PredictiveSources {
     fun radar(state: RadarState, profile: ConfirmedProfile?, providerId: String,
               now: Instant, zone: ZoneId): List<Signal> {
         if (profile == null || !radarAvailable(state, now)) return emptyList()
-        val review = Review(requireNotNull(state.config), profile, providerId, requireNotNull(state.lastScanAt), now)
+        val review = Review(requireNotNull(state.config), profile, providerId, requireNotNull(state.lastScanAt),
+            state.scanSerial, now)
         return RadarRanker.rank(state, profile, now, providerId)
             .filter { current(it, review) && official(it.record.notice) }.mapNotNull { project(it, review, zone) }
     }
@@ -81,7 +82,7 @@ internal object PredictiveSources {
         val record = ranked.record
         return ranked.disposition != RankDisposition.EXCLUDED &&
             record.decision !in setOf(OwnerDecision.APPLIED, OwnerDecision.REJECTED) &&
-            record.lastVerified == review.verifiedAt && record.verification == Verification.CONFIRMED &&
+            record.scan == review.scan && record.verification == Verification.CONFIRMED &&
             record.opening(review.now) == Opening.OPEN && MatchCriterion.FUNCTION in ranked.match.explanations
     }
 
@@ -91,7 +92,7 @@ internal object PredictiveSources {
     private fun project(ranked: RankedOpportunity, review: Review, zone: ZoneId): Signal? {
         val notice = ranked.record.notice
         val receipt = ranked.record.evidence.filter {
-            PredictiveReceipts.supports(it, notice.title, review.config, review.verifiedAt)
+            it.scan == review.scan && PredictiveReceipts.supports(it, notice.title, review.config, review.verifiedAt)
         }.minByOrNull { it.url }
         val fact = confirmedFact(ranked.record, review)
         if (receipt == null || fact == null) return null

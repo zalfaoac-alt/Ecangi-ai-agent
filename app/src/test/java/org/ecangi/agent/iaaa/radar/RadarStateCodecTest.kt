@@ -20,6 +20,12 @@ class RadarStateCodecTest {
         assertEquals(state, RadarStateCodec.decode(RadarStateCodec.encode(state)))
     }
 
+    @Test fun theIdentityOfAScanSurvivesRestart() {
+        val state = RadarState(records = listOf(radarRecord().pending().saved(4)), lastScanAt = RADAR_NOW,
+            lastScanState = ScanState.COMPLETE, scanSerial = 4)
+        assertEquals(state, RadarStateCodec.decode(RadarStateCodec.encode(state)))
+    }
+
     @Test fun aScanSavedBeforeScansHadAnIdentityIsNotCurrentButItsNoticesStay() {
         val record = radarRecord().copy(decision = OwnerDecision.SAVED)
         val state = RadarState(records = listOf(record), lastScanAt = RADAR_NOW, lastScanState = ScanState.COMPLETE,

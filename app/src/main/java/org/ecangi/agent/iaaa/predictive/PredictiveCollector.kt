@@ -24,6 +24,8 @@ internal data class PredictiveResult(val lease: PredictiveLease, val asOf: Insta
 internal interface PredictiveEvidence {
     fun promises(now: Instant): List<Signal>?
     fun radar(now: Instant, zone: ZoneId): RadarRead?
+    /** Changes whenever a source saved something new. Only counters: it is compared inside the publication fence. */
+    fun revision(): List<Long>
     /** Runs [block] with one coherent snapshot of the owner's feedback. */
     suspend fun review(block: suspend (FeedbackStore) -> PredictionBatch): PredictionBatch?
     /** Runs a wholly local feedback write; false when the memory is not available for it. */

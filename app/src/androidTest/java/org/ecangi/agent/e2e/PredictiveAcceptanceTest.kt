@@ -78,6 +78,10 @@ class PredictiveAcceptanceTest : InstrumentationBase() {
             compose.waitUntil(20_000L) {
                 compose.onAllNodes(hasTestTag("predictive-card-$id")).fetchSemanticsNodes().isEmpty()
             }
+            val evidence = AndroidPredictiveEvidence(app)
+            val beforeWithdrawal = evidence.revision()
+            org.ecangi.agent.iaaa.radar.RadarRuntime.get(app).stop()
+            assertNotEquals("a radar withdrawal must end a prepared alert", beforeWithdrawal, evidence.revision())
             val token = runtime.consent.value.token
             val again = runBlocking { requireNotNull(runtime.scan(registry, token, false)) }
             assertFalse(again.cards.any { it.id == id })

@@ -23,6 +23,7 @@ import org.ecangi.agent.iaaa.modules.ModuleRisk
 import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.ecangi.agent.iaaa.radar.RadarProfile
 import org.ecangi.agent.iaaa.radar.RadarRuntime
+import org.ecangi.agent.iaaa.radar.RadarStateStore
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import java.io.File
@@ -95,15 +96,17 @@ internal class PredictiveRuntime(private val store: PredictiveConsentStore, priv
 
     /**
      * Alerts only what is still true. The saved evidence is read again here, outside the fence, so that Stop never
-     * waits for storage; consent, Stop and the owner's answers are then checked inside it, together with the dispatch.
+     * waits for storage; consent, Stop, the owner's answers and the revision of the sources are then checked inside it,
+     * together with the dispatch. The revision is taken before the read, so no later change can go unnoticed.
      */
     fun notify(registry: ModuleRegistry, result: PredictiveResult) {
         val eligible = result.batch.alertIds
         val active = { current(registry, result.lease, background = true) }
         if (!active() || PredictiveScanPolicy.newAlerts(eligible, store.notified()).isEmpty()) return
+        val revision = evidence.revision()
         PredictiveScanPolicy.verifyEvidence(active) { collector.stillHolds(result, active) }
         authority.fenced(registry) {
-            if (result.answers != answers.get()) throw PredictiveEvidenceChanged()
+            if (result.answers != answers.get() || revision != evidence.revision()) throw PredictiveEvidenceChanged()
             if (authority.holds(registry, result.lease, true) && device.alertsAllowed()) alertOnce(eligible)
         }
     }
@@ -149,6 +152,8 @@ internal class AndroidPredictiveEvidence(private val context: Context) : Predict
         PredictiveSources.radarRead(RadarRuntime.get(context).snapshot(), profile,
             ModelProviderFactory.primaryId(context), now, zone)
     }
+
+    override fun revision() = listOf(PromiseStore.revision.get(), RadarStateStore.revision.get())
 
     override suspend fun review(block: suspend (FeedbackStore) -> PredictionBatch): PredictionBatch? {
         check(VaultInstaller.health !in setOf(VaultInstaller.Health.DAMAGED, VaultInstaller.Health.UNAVAILABLE) &&

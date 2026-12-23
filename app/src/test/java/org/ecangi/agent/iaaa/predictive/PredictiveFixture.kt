@@ -12,6 +12,7 @@ import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.modules.ModuleRisk
 import org.ecangi.agent.iaaa.radar.RadarModule
+import org.ecangi.agent.iaaa.radar.RadarStateStore
 import java.io.File
 import java.lang.reflect.Proxy
 import java.time.Instant
@@ -73,6 +74,7 @@ internal class FakeEvidence : PredictiveEvidence {
     var duringReview: () -> Unit = {}
     /** Stands for the saved changes of the commitments file. */
     var changes = 0L
+    override fun revision() = listOf(changes, RadarStateStore.revision.get())
     override fun promises(now: Instant) = promises.invoke(++promiseReads)
     var radarPartial = false
     var radarRead: () -> RadarRead? = { radar.invoke()?.let { RadarRead(it, radarPartial) } }
