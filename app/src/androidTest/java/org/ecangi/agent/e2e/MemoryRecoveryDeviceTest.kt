@@ -193,7 +193,7 @@ class MemoryRecoveryDeviceTest {
             .filter { it.isFile && !it.name.endsWith("-shm") && (MemoryCrypto.isSealed(head(it)) || extra(it)) }
             .associate { "$name/${it.relativeTo(root).path}" to digest(it) }
         return under(context.filesDir, "files") { it.name == "eagle_vault_state.json" } +
-            under(context.noBackupFilesDir, "no-backup") { it.name.startsWith("eagle_facts.db") } +
+            under(context.noBackupFilesDir, "no-backup") { it.name.startsWith("eagle_facts.db") || it.name == "facts-rows.created" } +
             under(databases, "databases") { it.name.startsWith("eagle_vault.db") }
     }
 
