@@ -64,7 +64,8 @@ fun BackgroundTaskInputs(
     onRemoveAttachment: () -> Unit = {},
     taskAccessory: @Composable () -> Unit = {},
     approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true,
-    tasksRequest: Int = 0, longTasksRequest: Int = 0   // side-menu entries open these; the chat screen shows no links
+    tasksRequest: Int = 0, longTasksRequest: Int = 0,   // side-menu entries open these; the chat screen shows no links
+    onCamera: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -119,7 +120,8 @@ fun BackgroundTaskInputs(
         ChatInputBar(input, onInputChange, conversationBusy(busy, tasks),
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
             onAttach = onAttach,
-            onBackgroundTask = { create() }, attachment = attachment, onRemoveAttachment = onRemoveAttachment)
+            onBackgroundTask = { create() }, attachment = attachment, onRemoveAttachment = onRemoveAttachment,
+            onCamera = onCamera)
     }
     if (longTasksOpen) LongTasksDialog(onClose = { longTasksOpen = false })
     if (panelOpen) BackgroundTasksPanel(tasks,

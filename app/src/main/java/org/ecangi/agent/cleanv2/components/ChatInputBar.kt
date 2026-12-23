@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
@@ -28,7 +29,8 @@ fun ChatInputBar(
     onAttach: () -> Unit,
     onBackgroundTask: () -> Unit = {},
     attachment: String? = null,
-    onRemoveAttachment: () -> Unit = {}
+    onRemoveAttachment: () -> Unit = {},
+    onCamera: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
@@ -47,6 +49,14 @@ fun ChatInputBar(
                     contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
                 )
             ) { Icon(Icons.Default.AttachFile, contentDescription = "Attach image or PDF") }
+            PressIconButton(
+                onClick = onCamera,
+                enabled = !busy,
+                modifier = Modifier.padding(bottom = 4.dp),
+                colors = IconButtonDefaults.iconButtonColors(
+                    contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
+                )
+            ) { Icon(Icons.Default.PhotoCamera, contentDescription = "Take a photo") }
 
             OutlinedTextField(
                 value = input,

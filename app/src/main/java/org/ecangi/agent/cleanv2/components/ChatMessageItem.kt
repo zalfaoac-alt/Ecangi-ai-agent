@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Edit
@@ -207,6 +208,8 @@ fun ChatMessageItem(message: ChatMessage,
                 IconButton(onClick = { shareText(context, visibleContent) }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.Share, "Share", Modifier.size(18.dp))
                 }
+                IconButton(onClick = { org.ecangi.agent.cleanv2.PrintAnswer.print(context, "Eagle", visibleContent) },
+                    modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Print, "Print", Modifier.size(18.dp)) }
                 if (onRegenerate != null) IconButton(onClick = onRegenerate, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.Refresh, "Answer again", Modifier.size(18.dp))
                 }
