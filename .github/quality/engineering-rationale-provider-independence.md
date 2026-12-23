@@ -33,3 +33,10 @@ Run 51200386501 on f02b9466 measured BRANCH 18610/30916, one below the floor, wi
 between the reports is InsightPorts.kt:119 (Guard.tryUse, the retry when two callers reserve a call at the same instant),
 which existed before this phase and was reached only by chance. The floor was not lowered. A test now makes eight callers
 compete and requires the exact budget (InsightPortsTest.theBudgetIsExactWhenManyCallersCompete).
+
+## One test that depended on the clock
+
+Run 51203068630 on 97366ac5 failed MemoryBackupTest.secretsTypedInAChatAreMaskedInTheBackup, which passed on the same
+code in run 51203068618. Not a leak: the test searches the whole backup for "4111", and its export time was the second
+1797984111 (2026-12-23T00:01:51Z, the timestamp in that JUnit file). The export time is now fixed in the test. Its
+assertions are kept and one was added. Production code is unchanged.
