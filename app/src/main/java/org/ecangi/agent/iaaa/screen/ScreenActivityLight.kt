@@ -31,7 +31,7 @@ internal class ScreenActivityLight(private val context: Context) {
     init { ScreenPolicy.addStopListener(stopListener) }
 
     fun begin(app: String, op: ScreenActivitySignal.Operation): ScreenActivitySignal.Lease? {
-        if (closed || ScreenPolicy.stopped.get() || app.isBlank() ||
+        if (closed || !ScreenPermit.take().valid() || app.isBlank() ||
             app == context.packageName || ScreenPolicy.isBlockedPackage(app)) return null
         return signal.begin(app, op, SystemClock.uptimeMillis()).also { refresh() }
     }
@@ -42,6 +42,9 @@ internal class ScreenActivityLight(private val context: Context) {
             refresh()
         }
     }
+
+    /** Screen control was switched off: no trace of the ended work stays on the screen. */
+    fun clear() { signal.clear(); refresh() }
 
     fun windowChanged(app: String) { signal.onWindow(app); refresh() }
 
@@ -59,7 +62,7 @@ internal class ScreenActivityLight(private val context: Context) {
 
     private fun render() {
         val now = SystemClock.uptimeMillis()
-        val state = if (!closed && !ScreenPolicy.stopped.get()) signal.state(now) else null
+        val state = if (!closed && ScreenPermit.take().valid()) signal.state(now) else null
         if (state == null) {
             view?.let { runCatching { windows.removeView(it) } }
             view = null

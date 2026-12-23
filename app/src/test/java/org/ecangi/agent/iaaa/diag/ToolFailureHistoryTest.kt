@@ -29,7 +29,7 @@ class ToolFailureHistoryTest {
 
     @Test fun excludesOnlyExplicitOwnerRefusalsStopsAndCancellations() {
         val subject = ToolFailureHistory(position())
-        listOf("STOPPED_BY_OWNER", "CANCELLED", "DENIED_BY_OWNER", "APPROVAL_DENIED")
+        listOf("STOPPED_BY_OWNER", "CANCELLED", "DENIED_BY_OWNER", "APPROVAL_DENIED", "SCREEN_CONTROL_OFF")
             .forEach { code ->
                 subject.record("read_web_page", "$code: text", build, 100)
                 subject.record("open_app", """{"ok":false,"error":{"code":"$code","message":"Private reason"}}""", build, 300)
