@@ -23,3 +23,22 @@ Integer check new_covered x old_total >= old_covered x new_total: LINE 575659956
 Replaced assertion: `endedAlertsArePrunedOnlyAfterACompleteRead` (added with fff7e30c, never in an accepted candidate) asserted the faulty
 A-1 rule. `anAbsentAlertStaysRememberedUntilTheLedgerIsFull` and `anItemThatIsBrieflyAbsentDoesNotAlertAgainWhenItReturns` replace it.
 Its valid part, that items known before an incomplete read do not alert again, still holds and is now covered by those two tests.
+
+## PI-01 correction (Kover counts only)
+
+Owner approval: explicit, 2026-12-23 21:37 (Asia/Beirut), for these exact counts on integration-staging-predictive only.
+Why: the PI-01 correction adds 14 lines and 16 branches of production code. Both ratios rise. Every Detekt limit is unchanged; no rule,
+suppression, exclusion, enforcement script or workflow was changed.
+
+Measured on CI run 51418038888 (Minimal Core), head 8f7339bb36bb526e3d74296914d16f84e4f99eb4. It failed only at the denominator check.
+detekt.xml 101b5308404a79ba5a14d39e35a05515eb89efca0627b6a73d20812ab53e0534
+reportDebug.xml 39c9cb310ddeb44b5619a07fa8da8f9f848c12ccd7d72d3cbaf44eb42cceaf2c
+JUnit on that run: 3299 passed, 0 failed, 1 skipped.
+
+| Measure | Recorded before | Recorded now |
+| --- | --- | --- |
+| Kover :app LINE | 20274/29046 (69.7996%) | 20293/29060 (69.8314%) |
+| Kover :app BRANCH | 19010/31450 (60.4452%) | 19034/31466 (60.4907%) |
+| Detekt total | 6705 | 6703 measured (limits stay at 6705) |
+
+Integer check new_covered x old_total >= old_covered x new_total: LINE 589430478 >= 589162440; BRANCH 598619300 >= 598168660.
