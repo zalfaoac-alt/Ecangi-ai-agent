@@ -34,6 +34,8 @@ data class Tally(val worked: Int = 0, val failed: Int = 0, val declined: Int = 0
 
     operator fun plus(o: Tally) = Tally(worked + o.worked, failed + o.failed, declined + o.declined)
 
+    fun join(o: Tally) = Tally(maxOf(worked, o.worked), maxOf(failed, o.failed), maxOf(declined, o.declined))
+
     fun with(outcome: Outcome) = when (outcome) {
         Outcome.WORKED -> copy(worked = worked + 1)
         Outcome.FAILED -> copy(failed = failed + 1)
@@ -47,6 +49,11 @@ data class LearningDay(val parts: Map<DayPart, Int> = emptyMap(), val tools: Map
         val most = parts.values.maxOrNull() ?: return null
         return parts.filterValues { it == most }.keys.singleOrNull()
     }
+
+    /** The higher of each count: the same records joined twice stay the same. */
+    fun join(o: LearningDay) = LearningDay(
+        (parts.keys + o.parts.keys).associateWith { maxOf(parts[it] ?: 0, o.parts[it] ?: 0) },
+        (tools.keys + o.tools.keys).associateWith { (tools[it] ?: Tally()).join(o.tools[it] ?: Tally()) })
 
     fun plus(part: DayPart, outcomes: Map<String, Outcome>) = LearningDay(
         parts + (part to (parts[part] ?: 0) + 1),

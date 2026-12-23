@@ -13,7 +13,10 @@ class ExperienceCodecTest {
             mapOf("retire:time:evening" to OwnerRuling(Ruling.REJECTED, day),
                 "weak:x" to OwnerRuling(Ruling.APPROVED, day, "lesson: abc")))
         assertEquals(s, ExperienceCodec.decode(JSONObject(ExperienceCodec.encode(s).toString())))
-        assertEquals(3, ExperienceCodec.rows(s).size)
+        assertEquals("one part, three counts, two rulings", 6, ExperienceCodec.rows(s).size)
+        assertEquals("5", ExperienceCodec.joined("learning-count:$day:NIGHT", "5", "3"))
+        assertEquals("5", ExperienceCodec.joined("learning-count:$day:NIGHT", "3", "5"))
+        assertEquals("his", ExperienceCodec.joined("learning-ruling:weak:x", "his", "other"))
     }
 
     @Test fun aMalformedBackupSectionIsRefused() {

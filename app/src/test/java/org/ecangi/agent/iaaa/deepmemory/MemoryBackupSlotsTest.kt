@@ -78,6 +78,37 @@ class MemoryBackupSlotsTest {
             files[n] = bytes.clone().apply { this[lastIndex] = (last().toInt() xor 1).toByte() }
         })
     }
+    /** Two cloud documents keep their names while a replaced credential changes the key and the id behind them. */
+    @Test fun afterAKeyChangeAnInterruptedWriteStillSparesTheLastGoodCopy() {
+        val documents = arrayOfNulls<ByteArray>(2)
+        var cut = false
+        fun place(id: ByteArray) = object : MemoryBackupSlots.Place {
+            private fun at(name: String) = MemoryBackupSlots.names(id).indexOf(name)
+            override val keepsDays = false
+            override fun names() = MemoryBackupSlots.names(id).toSet()
+            override fun read(name: String) = documents[at(name)]
+            override fun delete(name: String) = Unit
+            override fun write(name: String, bytes: ByteArray) {
+                documents[at(name)] = if (cut) bytes.copyOf(bytes.size - 9) else bytes
+            }
+        }
+        fun write(id: ByteArray, time: Long, earlier: Map<String, javax.crypto.SecretKey> = emptyMap()) =
+            MemoryBackupSlots.save(key, header(id), MemoryBackupSlots.sealed(key, header(id), json(time)), place(id),
+                earlier)
+        val next = ByteArray(16) { 23 }
+        (1L..3L).forEach { assertTrue(write(salt, it)) }
+        val good = documents.clone().filterNotNull().maxBy { BackupEnvelope.header(it).sequence }
+        val known = mapOf(MemoryBackupSlots.namespace(salt) to key)
+        cut = true
+        repeat(3) {
+            assertFalse(write(next, 4, known))
+            assertTrue("attempt $it", documents.any { d -> d.contentEquals(good) })
+        }
+        cut = false
+        assertTrue(write(next, 5, known))
+        assertTrue(documents.any { it.contentEquals(good) })
+    }
+
     @Test fun versionTwoDoesNotReplaceThePriorGoodSlotOnBadExplicitNotes() {
         val files = mutableMapOf<String, ByteArray>()
         val (a, b) = MemoryBackupSlots.names(salt)

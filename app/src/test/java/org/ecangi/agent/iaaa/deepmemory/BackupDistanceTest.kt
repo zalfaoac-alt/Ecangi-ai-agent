@@ -14,5 +14,15 @@ class BackupDistanceTest {
         assertFalse(BackupDistance.away(null, "x"))
         assertTrue(BackupDistance.away(storage, "1A2B-3C4D:Eagle"))
         assertTrue(BackupDistance.away("com.google.android.apps.docs.storage", "acc=1;doc=2"))
+        assertFalse("a file manager answers like a cloud", BackupDistance.away("org.example.files", "acc=1;doc=2"))
+    }
+
+    @Test fun oneFolderOrOneInsideTheOtherIsOnePlace() {
+        fun together(a: String, b: String) = BackupDistance.together(setOf("s|$a"), setOf("s|$b"))
+        assertTrue(together("primary:Eagle", "primary:Eagle"))
+        assertTrue(together("primary:Eagle", "primary:Eagle/Copies"))
+        assertTrue(together("primary:", "primary:Eagle"))
+        assertFalse(together("primary:Eagle", "primary:Eagle2"))
+        assertFalse(BackupDistance.together(emptySet(), setOf("s|primary:Eagle")))
     }
 }

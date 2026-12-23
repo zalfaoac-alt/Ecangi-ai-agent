@@ -105,6 +105,12 @@ object ExperienceObserver {
         if (!counted) keeper.defer(inbox(context), seen, permit)
     }
 
+    /** Before a backup reads the counts: whatever still waits is counted, so the copy carries it too. */
+    internal fun settle(context: Context) {
+        val counts = store(context)
+        MemoryBackup.stableLocalMemory(context, Unit) { keeper.settle(counts, inbox(context)) }
+    }
+
     /** His own tap: the counts and whatever waits to be counted. His rulings stay. */
     internal fun forget(context: Context) = keeper.forget(store(context), inbox(context))
 

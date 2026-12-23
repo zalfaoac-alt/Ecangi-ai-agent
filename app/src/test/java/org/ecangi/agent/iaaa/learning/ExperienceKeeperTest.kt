@@ -98,4 +98,19 @@ class ExperienceKeeperTest {
         keeper.count(counts, inbox, seen(), permit)
         assertEquals("only the new one", 1, total())
     }
+
+    /** Memory Recovery counts what waits before each copy: stored rows, and never one whose permit ended unwritten. */
+    @Test fun settlingBeforeABackupCountsWhatWasStoredAndNothingRevoked() {
+        var holds = true
+        val keeper = ExperienceKeeper()
+        keeper.defer(inbox, seen(), permit)
+        DeviceKey.override = { null }
+        DeviceKey.init(tmp.root)
+        try { keeper.count(counts, inbox, seen(), LearningPermit { holds }) } finally { DeviceKey.resetForTests() }
+        DeviceKey.override = { key }
+        holds = false
+        repeat(2) { keeper.settle(counts, inbox) }
+        assertEquals(1, total())
+        assertTrue(inbox.load().isEmpty())
+    }
 }

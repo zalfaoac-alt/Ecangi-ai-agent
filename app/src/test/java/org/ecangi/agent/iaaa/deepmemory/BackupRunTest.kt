@@ -27,7 +27,7 @@ class BackupRunTest {
     private val ledger by lazy { BackupLedger(FakePreferences(), tmp.root, null) }
     private fun json(time: Long, text: String = "") = JSONObject().put("format", "eagle-memory").put("version", 1)
         .put("exported", time).put("facts", JSONArray())
-        .put("summaries", JSONObject().put("k", JSONObject().put("text", text)))
+        .put("summaries", JSONObject().put("k", JSONObject().put("covered", 1).put("text", text)))
         .put("sessions", JSONArray()).toString()
     private fun run(json: String) = BackupRun.write(ledger, checkNotNull(ring.state()), json, everywhere = true)
     private fun newest() = checkNotNull(ledger.phone.newest()).readBytes()

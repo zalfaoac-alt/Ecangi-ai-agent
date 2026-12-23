@@ -17,10 +17,11 @@ internal class FakePhone(private val root: File) : ContextWrapper(null) {
     override fun getDatabasePath(name: String) = File(root, "databases/$name")
     override fun getSharedPreferences(name: String, mode: Int) = settings.getOrPut(name) { FakePreferences() }
 
-    fun start() {
+    /** [safe] null = the phone's key is simply there. */
+    fun start(safe: KeySafe? = null) {
         MemoryProvider.resetForTests()
         DeviceKey.resetForTests()
-        DeviceKey.override = { key }
+        if (safe == null) DeviceKey.override = { key } else { DeviceKey.override = null; DeviceKey.safe = safe }
         DeviceKey.init(filesDir)
     }
 

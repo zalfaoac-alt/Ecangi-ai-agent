@@ -38,6 +38,14 @@ class RecoveryReadinessTest {
         assertEquals(setOf(Missing.SECOND_COPY), missing(targets = mapOf(CLOUD to copy(true))))
     }
 
+    @Test fun onePlaceChosenTwiceIsOneCopy() {
+        val folder = copy(true).copy(places = setOf("x|Eagle"))
+        fun with(place: String) = missing(targets = mapOf(FOLDER to folder,
+            BackupTarget.SECOND_FOLDER to folder.copy(places = setOf(place))))
+        assertEquals(setOf(Missing.SECOND_COPY), with("x|Eagle"))
+        assertTrue(with("x|Other").isEmpty())
+    }
+
     @Test fun anOldOrFailingCopyIsSaid() {
         assertEquals(setOf(Missing.FRESH_COPY),
             missing(targets = mapOf(FOLDER to copy(false), CLOUD to copy(true, age = 8))))

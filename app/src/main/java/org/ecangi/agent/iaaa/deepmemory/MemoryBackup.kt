@@ -7,6 +7,7 @@ import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.ecangi.agent.iaaa.MemoryProvider
+import org.ecangi.agent.iaaa.learning.ExperienceObserver
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatMessage
@@ -94,13 +95,16 @@ object MemoryBackup {
     }
 
     /** true = every place he chose outside Eagle holds this snapshot. Why not, and since when: [BackupLedger]. */
-    suspend fun autoBackup(context: Context, everywhere: Boolean = false): Boolean = storageLock.withLock {
+    suspend fun autoBackup(context: Context, everywhere: Boolean = false): Boolean =
+        storageLock.withLock { writeCopies(context, everywhere) }
+
+    private suspend fun writeCopies(context: Context, everywhere: Boolean): Boolean {
         val rings = RecoveryKeyring.of(context)
         val ledger = BackupLedger(context)
-        BackupRun.reported(ledger) {
+        return BackupRun.reported(ledger) {
             val ring = rings.state()
             when {
-                restorePending(context) -> BackupRun.refuse(ledger, BackupProblem.RESTORE_PENDING)
+                held(context) -> BackupRun.refuse(ledger, BackupProblem.RESTORE_PENDING)
                 ring == null && !rings.enrolled() -> BackupRun.refuse(ledger, BackupProblem.NO_CREDENTIAL)
                 else -> BackupRun.write(ledger, ring!!, snapshot(context)!!.toString(), everywhere)
             }
@@ -110,19 +114,29 @@ object MemoryBackup {
     /** A file the owner keeps apart from the phone; opened by any of his credentials. */
     suspend fun saveOffline(context: Context, target: Uri): Boolean = storageLock.withLock {
         val ring = RecoveryKeyring.of(context).state()
-        if (ring == null || restorePending(context)) return@withLock false
+        if (ring == null || held(context)) return@withLock false
         snapshot(context)?.let { BackupRun.offline(context, ring, it.toString(), target) } ?: false
     }
 
     /** Opens the newest copy on this phone with what he typed, as a new phone would. */
     internal suspend fun checkCredential(context: Context, secret: CharArray): Credential = storageLock.withLock {
-        RecoveryRehearsal.run(RecoveryKeyring.of(context), BackupLedger(context).phone, secret)
+        val rings = RecoveryKeyring.of(context)
+        val phone = BackupLedger(context).phone
+        // After a credential was replaced the backup key is new; what he types is proven against a copy under that key.
+        val current = rings.state()?.header?.id
+        val inFile = phone.newest()?.let { runCatching { BackupEnvelope.header(it.readBytes()).id }.getOrNull() }
+        if (current != null && inFile != null && !current.contentEquals(inFile)) writeCopies(context, everywhere = true)
+        RecoveryRehearsal.run(rings, phone, secret)
     }
+
+    /** [LostKeyRecovery.prepare] with no backup, restore or change to memory beside it. */
+    internal suspend fun prepareAfterLoss(context: Context, backup: ByteArray, secret: CharArray): Int =
+        storageLock.withLock { restoreAccess.exclusive { LostKeyRecovery.prepare(context, backup, secret) } }
 
     suspend fun exportTransfer(context: Context, target: Uri, pass: CharArray) {
         try {
             storageLock.withLock {
-                if (restorePending(context)) throw PhoneTransferFile.Problem(PhoneTransferFile.Failure.RESTORE_PENDING)
+                if (held(context)) throw PhoneTransferFile.Problem(PhoneTransferFile.Failure.RESTORE_PENDING)
                 val data = PhoneTransferFile.protect(PhoneTransferFile.Failure.MEMORY_UNREADABLE) {
                     checkNotNull(snapshot(context)).also { check(!it.getJSONObject(BackupExtras.FIELD).optBoolean("sources_unreadable")) }
                 }
@@ -132,6 +146,7 @@ object MemoryBackup {
     }
 
     private suspend fun snapshot(context: Context): JSONObject? {
+        ExperienceObserver.settle(context)   // what waits to be counted belongs in the copy too
         val facts = DeepMemory.facts(context)
         val sessions = ChatHistoryManager.loadSessions(context)
         val summaries = DeepMemory.summaries(context).toJson()
@@ -150,6 +165,9 @@ object MemoryBackup {
 
     fun restorePending(context: Context): Boolean = restoreJournal(context).pending()
 
+    /** No copy is made of a half restored memory, nor of the empty one that stands where a lost one is awaited. */
+    internal fun held(context: Context): Boolean = restorePending(context) || LostKeyRecovery.unfinished(context)
+
     fun holdIfPending(context: Context) { SecureJson.restoreHeld = restorePending(context) }
 
     /** A change to memory: waits its turn and any running restore. [unfinished]: a restore needs him first. */
@@ -164,21 +182,9 @@ object MemoryBackup {
     suspend fun restore(context: Context, file: Uri, pass: CharArray? = null, transfer: Boolean = false): String = try {
         storageLock.withLock {
             restoreAccess.exclusive {
-                val bytes = if (transfer) PhoneTransferFile.read(context, file)
-                    else context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead) ?: error("cannot read")
-                // Refuse invalid input before touching any store, key or checkpoint.
-                val input = if (transfer) PhoneTransferFile.parse(bytes, pass) else try {
-                    MemoryRestoreInput.parse(openBytes(bytes, pass))
-                } catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { throw SecureJson.Damaged("This backup cannot be used (wrong passphrase, damaged, incomplete or " +
-                        "from an unsupported version). Nothing on this phone was changed.", e) }
-                require(input.extras?.schedules.isNullOrEmpty() || MemoryCrypto.isBackup(bytes)) { "Reminders require encrypted backup" }
-                require(input.explicit == null || MemoryCrypto.isBackup(bytes)) { "Explicit notes require an encrypted Eagle backup" }
-                applyInput(context, bytes, input, decides = true).also {
-                    // His credentials go on working here, so protection does not start from nothing on a new phone.
-                    if (pass != null && BackupEnvelope.isEnvelope(bytes)) runCatching {
-                        RecoveryKeyring.of(context).adopt(BackupEnvelope.open(pass, bytes), System.currentTimeMillis()) }
-                }
+                restoreBytes(context, if (transfer) PhoneTransferFile.read(context, file)
+                    else context.contentResolver.openInputStream(file)?.use(MemoryBackupSlots::boundedRead)
+                        ?: error("cannot read"), pass, transfer)
             }
         }
     } catch (e: CancellationException) { throw e }
@@ -187,6 +193,28 @@ object MemoryBackup {
         val kind = if (restorePending(context)) PhoneTransferFile.Failure.RESTORE_PENDING else PhoneTransferFile.Failure.STORAGE_WRITE_FAILED
         throw PhoneTransferFile.Problem(kind, cause = e)
     } finally { pass?.fill('\u0000') }   // C2 (9): the passphrase does not stay in memory
+
+    /** The restore itself, under the locks of [restore]. */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun restoreBytes(context: Context, bytes: ByteArray, pass: CharArray?,
+                                      transfer: Boolean = false): String {
+        // Refuse invalid input before touching any store, key or checkpoint.
+        val input = if (transfer) PhoneTransferFile.parse(bytes, pass) else try {
+            MemoryRestoreInput.parse(openBytes(bytes, pass))
+        } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { throw SecureJson.Damaged("This backup cannot be used (wrong passphrase, damaged, incomplete or " +
+                "from an unsupported version). Nothing on this phone was changed.", e) }
+        require(input.extras?.schedules.isNullOrEmpty() || MemoryCrypto.isBackup(bytes)) { "Reminders require encrypted backup" }
+        require(input.explicit == null || MemoryCrypto.isBackup(bytes)) { "Explicit notes require an encrypted Eagle backup" }
+        val result = applyInput(context, bytes, input, decides = true)
+        afterStage?.invoke("committed")
+        // His credentials go on working here, so protection does not start from nothing on a new phone.
+        if (pass != null && BackupEnvelope.isEnvelope(bytes)) runCatching {
+            RecoveryKeyring.of(context).adopt(BackupEnvelope.open(pass, bytes), System.currentTimeMillis()) }
+        // Last: until here a restart still says that the memory of the lost key has to be restored.
+        if (!input.empty) LostKeyRecovery.restored(context)
+        return result
+    }
 
     /** Checkpoint each stage and read all records back under the restore lock. */
     private suspend fun applyInput(context: Context, bytes: ByteArray, input: MemoryRestoreInput, decides: Boolean): String {
@@ -238,7 +266,7 @@ object MemoryBackup {
                     )
                     input.explicit?.let { notes -> stages += { step = "explicit notes"; checkNotNull(explicit).mergeBackup(notes); afterStage?.invoke(step) } }
                     input.extras?.let { parsed -> stages += { step = "ledgers and settings"; extra = BackupExtras.restore(extrasStores, parsed); afterStage?.invoke(step) } }
-                    journal.applyStages(bytes, stages)
+                    journal.applyStages(bytes, stages).also { afterStage?.invoke("applied") }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -266,6 +294,7 @@ object MemoryBackup {
             }
         }.also {
             // Verified and the owner's decision recorded (underOwnerRestore): only now the restore stops being pending.
+            afterStage?.invoke("verified")
             journal.commit()
             File(context.filesDir, "memory-restore-baseline.enc").delete()
             SecureJson.restoreHeld = false

@@ -6,7 +6,8 @@ import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals
 
 /**
  * The improvement decisions and the learning records as one flat list, so a restore checks the learning section with
- * the same rule as the decisions: added when absent, kept as it was when already here, reported when missing.
+ * the same rule as the decisions: added when absent, kept when already here (of a count, the higher), reported when
+ * missing.
  */
 internal fun decided(
     decisions: Map<String, ImprovementProposals.Status>, learning: ExperienceState

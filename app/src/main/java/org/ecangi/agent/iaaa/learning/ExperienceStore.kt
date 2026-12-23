@@ -72,10 +72,16 @@ class ExperienceStore(private val file: File) {
     /** Forgets the counts; his rulings stay, so a refused suggestion does not come back. */
     fun clearCounts() = synchronized(LOCK) { save(load().copy(days = emptyMap())) }
 
-    /** Restore: adds the days and rulings this phone lacks; what is already here always wins. */
+    /**
+     * Restore: adds the days and rulings this phone lacks. A day known to both keeps the higher of each count, so
+     * nothing either side saw is lost and restoring the same copy again changes nothing. His rulings here win.
+     */
     fun mergeFrom(incoming: ExperienceState): Int = synchronized(LOCK) {
         val s = load()
-        val next = s.copy(days = incoming.days + s.days, rulings = incoming.rulings + s.rulings)
+        val days = (s.days.keys + incoming.days.keys).associateWith {
+            (s.days[it] ?: LearningDay()).join(incoming.days[it] ?: LearningDay())
+        }
+        val next = s.copy(days = days, rulings = incoming.rulings + s.rulings)
         if (next != s) save(next)
         (next.days.size - s.days.size) + (next.rulings.size - s.rulings.size)
     }

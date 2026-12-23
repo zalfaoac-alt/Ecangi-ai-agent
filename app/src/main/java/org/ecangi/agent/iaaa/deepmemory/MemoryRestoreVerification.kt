@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.iaaa.SovereignMemory
+import org.ecangi.agent.iaaa.learning.ExperienceCodec
 import org.ecangi.agent.iaaa.projects.ProjectStore
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.json.JSONObject
@@ -215,8 +216,8 @@ internal object MemoryRestoreVerification {
                 val here = stores.decided()
                 extras.decided().forEach { (k, v) ->
                     val before = b.get("decisions", k)
-                    if (before == null) { if (here[k] == v) restored++ else miss("decisions") }
-                    else if (here[k] == before) preserved++ else miss("decisions")
+                    val wanted = if (before == null) v else ExperienceCodec.joined(k, before, v)
+                    if (here[k] != wanted) miss("decisions") else if (wanted == before) preserved++ else restored++
                 }
             }
             section("settings") {

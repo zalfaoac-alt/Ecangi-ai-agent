@@ -17,17 +17,35 @@ internal class ExperienceKeeper {
         LearningPermit.write {
             unsaved.removeAll { !it.permit.holds() }
             if (permit.holds()) try {
-                val all = inbox.load() + unsaved.map { it.seen } + seen
-                if (store.absorb(all, permit::holds)) {
-                    inbox.remove(all.map { it.id }.toSet())
-                    unsaved.clear()
-                    MemoryWriteHealth.saved(LEARNING)
-                }
+                countAll(store, inbox, listOf(seen), permit::holds)
             } catch (_: Exception) {
                 MemoryWriteHealth.failed(LEARNING)
                 defer(inbox, seen, permit)
             }
         }
+
+    /**
+     * Counts what waits; when that is not possible it goes on waiting, and he is told. What reached the inbox was
+     * authorized when it was stored; what only this process holds still needs its own permit (AL-01).
+     */
+    @Synchronized fun settle(store: ExperienceStore, inbox: ExperienceInbox) = LearningPermit.write {
+        unsaved.removeAll { !it.permit.holds() }
+        try {
+            if (unsaved.isNotEmpty() || inbox.load().isNotEmpty())
+                countAll(store, inbox, emptyList()) { unsaved.all { it.permit.holds() } }
+        } catch (_: Exception) {
+            MemoryWriteHealth.failed(LEARNING)
+        }
+    }
+
+    private fun countAll(store: ExperienceStore, inbox: ExperienceInbox, seen: List<Observation>,
+                         permitted: () -> Boolean) {
+        val all = inbox.load() + unsaved.map { it.seen } + seen
+        if (!store.absorb(all, permitted)) return
+        inbox.remove(all.map { it.id }.toSet())
+        unsaved.clear()
+        MemoryWriteHealth.saved(LEARNING)
+    }
 
     @Synchronized fun defer(inbox: ExperienceInbox, seen: Observation, permit: LearningPermit) = LearningPermit.write {
         unsaved += Unsaved(seen, permit)

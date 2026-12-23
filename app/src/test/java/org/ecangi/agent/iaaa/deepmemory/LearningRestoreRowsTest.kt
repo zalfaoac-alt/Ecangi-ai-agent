@@ -29,9 +29,10 @@ class LearningRestoreRowsTest {
 
     @Test fun decisionsAndLearningNeverShareAName() {
         val rows = decided(mapOf("TOOL_FAILURE:x" to Status.APPROVED), state)
-        assertEquals(3, rows.size)
+        assertEquals(5, rows.size)
         assertEquals("APPROVED", rows["TOOL_FAILURE:x"])
-        assertTrue(rows.keys.containsAll(listOf("learning-day:$day", "learning-ruling:declined:dial")))
+        assertTrue(rows.keys.containsAll(listOf("learning-count:$day:NIGHT",
+            "learning-count:$day:dial:declined", "learning-ruling:declined:dial")))
         assertEquals(rows, decided(mapOf("TOOL_FAILURE:x" to Status.APPROVED), state.copy()))
     }
 
@@ -53,26 +54,28 @@ class LearningRestoreRowsTest {
         assertEquals(ExperienceState(), requireNotNull(BackupExtras.parse(legacy)).learning)
     }
 
-    /** The real restore check: what is here is kept, what is missing is added, and a loss is reported. */
+    /** The real restore check: the higher count stays, what is missing is added, and a loss is reported. */
     @Test fun theRestoreCheckProvesTheLearningSectionAndNoticesALoss() {
         val source = BackupExtras.Stores.of(tmp.newFolder(), NoSettings)
         for (d in 0L..1L) source.learning.record(day.minusDays(d), DayPart.NIGHT, mapOf("dial" to Outcome.WORKED))
         val dir = tmp.newFolder()
         val dest = BackupExtras.Stores.of(dir, NoSettings)
         dest.learning.record(day, DayPart.MORNING, mapOf("dial" to Outcome.DECLINED))
+        repeat(2) { dest.learning.record(day, DayPart.EVENING, mapOf("dial" to Outcome.WORKED)) }
         val parsed = requireNotNull(BackupExtras.parse(JSONObject(BackupExtras.export(source).toString())))
         val input = MemoryRestoreInput(
             org.json.JSONArray(), JSONObject(), emptyList(), org.json.JSONArray(), null, parsed)
         val facts = FactStore(java.io.File(dir, "facts.json"))
         val actual = MemoryRestoreVerification.Actual(facts, JSONObject(), emptyList(), emptyList(), null, dest)
         val baseline = MemoryRestoreVerification.Baseline.capture(actual)
-        assertEquals(listOf("decisions (1)"), MemoryRestoreVerification.verify(input, actual, baseline).missing)
+        assertEquals("his night, and all of the day before", listOf("decisions (3)"),
+             MemoryRestoreVerification.verify(input, actual, baseline).missing)
         BackupExtras.restore(dest, parsed)
         val result = MemoryRestoreVerification.verify(input, actual, baseline)
         assertEquals(emptyList<String>(), result.missing)
-        assertEquals("one day added, one kept as it was", 1 to 1, result.restored to result.preserved)
-        assertEquals(Tally(declined = 1), dest.learning.load().days.getValue(day).tools["dial"])
+        assertEquals("three counts added, the higher one kept", 3 to 1, result.restored to result.preserved)
+        assertEquals(Tally(worked = 2, declined = 1), dest.learning.load().days.getValue(day).tools["dial"])
         dest.learning.clearCounts()
-        assertEquals(listOf("decisions (2)"), MemoryRestoreVerification.verify(input, actual, baseline).missing)
+        assertEquals(listOf("decisions (4)"), MemoryRestoreVerification.verify(input, actual, baseline).missing)
     }
 }

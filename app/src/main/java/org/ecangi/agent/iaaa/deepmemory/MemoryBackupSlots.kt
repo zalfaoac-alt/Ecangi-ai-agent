@@ -56,20 +56,44 @@ internal object MemoryBackupSlots {
     fun sealed(key: SecretKey, header: BackupEnvelope.Header, json: String): ByteArray {
         val plain = json.toByteArray(Charsets.UTF_8)
         require(fits(plain.size)) { "backup exceeds the safe write limit" }
+        // The restore's own reader: a record that could not come back is found now, not on the day it is needed.
+        MemoryRestoreInput.parse(json)
         return BackupEnvelope.seal(key, header, plain).also { verifiedExport(it, key, header.id) }
     }
 
     fun fits(bytes: Int) = bytes <= MAX_BYTES - SEALING_ROOM
 
-    /** true = the copy was read back from [place] and is exactly what was sealed. */
-    fun save(key: SecretKey, header: BackupEnvelope.Header, sealed: ByteArray, place: Place): Boolean {
+    /** What stands in one of the two files, the better the higher [trust]. */
+    private class Standing(val name: String, val trust: Int, val sequence: Long, val exported: Long)
+
+    private const val PROVEN = 2
+    private const val UNKNOWN = 1
+    private const val BROKEN = 0
+
+    /** [keys]: every backup key this phone knows. A file under a key it never had cannot be judged, only spared. */
+    private fun standing(name: String, bytes: ByteArray, keys: Map<String, SecretKey>): Standing? {
+        val header = runCatching { BackupEnvelope.header(bytes) }.getOrNull() ?: return null
+        val key = keys[namespace(header.id)]
+        val exported = key?.let { runCatching { verifiedExport(bytes, it, header.id).first }.getOrNull() }
+        val trust = if (key == null) UNKNOWN else if (exported == null) BROKEN else PROVEN
+        return Standing(name, trust, header.sequence, exported ?: 0)
+    }
+
+    /**
+     * true = the copy was read back from [place] and is exactly what was sealed. It never goes over the last good one:
+     * a proven file is spared before one that cannot be judged, and that before a broken one. Of two equals the later
+     * write is spared, told by its number and not by the clock. [earlier]: backup keys before a credential was
+     * replaced; two cloud documents still hold copies under them.
+     */
+    fun save(key: SecretKey, header: BackupEnvelope.Header, sealed: ByteArray, place: Place,
+             earlier: Map<String, SecretKey> = emptyMap()): Boolean {
+        val keys = earlier + (namespace(header.id) to key)
         val slots = names(header.id)
-        val current = slots.mapNotNull { name ->
-            // IO errors are not corruption and must stop the operation.
-            val bytes = place.read(name) ?: return@mapNotNull null
-            try { name to verifiedExport(bytes, key, header.id).first } catch (_: Exception) { null }
-        }.maxByOrNull { it.second }?.first
-        return put(place, slots.first { it != current }, sealed)
+        // IO errors are not corruption and must stop the operation.
+        val found = slots.mapNotNull { name -> place.read(name)?.let { standing(name, it, keys) } }
+        val spared = found.maxWithOrNull(compareBy({ it.trust }, { it.sequence }, { it.exported }))
+        val next = (found.maxOfOrNull { it.sequence } ?: 0) + 1
+        return put(place, slots.first { it != spared?.name }, BackupEnvelope.numbered(key, sealed, next))
     }
 
     /** Writes and reads back; true = exactly these bytes are there. */

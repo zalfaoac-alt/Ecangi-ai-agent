@@ -97,14 +97,14 @@ class ExperienceStoreTest {
         assertEquals(0, store().reopenRejected())
     }
 
-    @Test fun restoreAddsWhatIsMissingAndNeverReplacesWhatIsHere() {
+    @Test fun restoreAddsWhatIsMissingAndNeverLowersACountOrChangesARulingThatIsHere() {
         store().record(day, DayPart.NIGHT, mapOf("dial" to Outcome.DECLINED))
         store().rule("weak:a", OwnerRuling(Ruling.REJECTED, day))
         val incoming = ExperienceState(
             mapOf(day to LearningDay(tools = mapOf("dial" to Tally(9))), day.minusDays(1) to LearningDay()),
             mapOf("weak:a" to OwnerRuling(Ruling.APPROVED, day, "k"), "weak:b" to OwnerRuling(Ruling.REJECTED, day)))
         assertEquals(2, store().mergeFrom(incoming))
-        assertEquals(Tally(declined = 1), store().load().days.getValue(day).tools["dial"])
+        assertEquals(Tally(worked = 9, declined = 1), store().load().days.getValue(day).tools["dial"])
         assertEquals(Ruling.REJECTED, store().load().rulings.getValue("weak:a").ruling)
         assertEquals(0, store().mergeFrom(incoming))
     }
