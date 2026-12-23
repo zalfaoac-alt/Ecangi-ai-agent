@@ -48,17 +48,17 @@ class OvernightModule internal constructor(
     private val cancelWork: () -> Unit = {},
     providerStatus: (String) -> SpendMeter.Status? = { null },
     approveReauthorization: suspend (JSONObject) -> Boolean = { false },
-    private val wake: () -> Unit,
     private val manualFacts: (Int) -> OvernightManual.Facts =
         { OvernightManual.Facts(null, false, false, false, null, false, it) },
     private val wakeNow: () -> Unit = {},
+    private val wake: () -> Unit,
 ) : AgentModule {
     constructor(context: Context) : this(tasks(context), store(context), ZoneId.systemDefault(),
         { inputs(context.applicationContext, readSwitch = false) }, { cancelWork(context.applicationContext) },
         { SpendMeter.Store(context.applicationContext).status(it) }, OvernightReauthorization::foregroundApproval,
-        { schedule(context.applicationContext, 0L, fromWorker = false) },
         { OvernightManual.facts(context, it) },
-        { schedule(context.applicationContext, 0L, fromWorker = false, manual = true) }) {
+        { schedule(context.applicationContext, 0L, fromWorker = false, manual = true) },
+        { schedule(context.applicationContext, 0L, fromWorker = false) }) {
         // On the Stop caller's thread, inside ScreenPolicy.stopAll: the night's tasks are cancelled in the task store
         // before stopAll returns, so an immediate re-enable, a worker tick or a process death cannot revive them.
         ScreenPolicy.addStopListener { stop -> if (stop) runCatching { halt(OvernightPolicy.STOPPED) } }
