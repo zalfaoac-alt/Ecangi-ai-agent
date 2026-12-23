@@ -33,6 +33,8 @@ class ChatEndToEndTest : InstrumentationBase() {
             compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
+    private fun notVerified() = InstrumentationRegistry.getInstrumentation().targetContext
+        .getString(R.string.label_not_verified)
     private fun send(question: String) {
         compose.onNodeWithText("Message Eagle...").performTextInput(question)
         compose.onNodeWithText(question).assertTextContains(question)
@@ -96,8 +98,8 @@ class ChatEndToEndTest : InstrumentationBase() {
         compose.onNodeWithText("|---", substring = true).assertDoesNotExist()
         compose.onAllNodesWithText("Units").assertCountEquals(1)
         compose.onAllNodesWithText(ctx.getString(R.string.label_not_verified), substring = true).assertCountEquals(1)
-        compose.onAllNodesWithText("Later page", substring = true)[0]
-            .assertTextContains(ctx.getString(R.string.label_not_verified), substring = true)
+        // The flag is a mark on the sentence; its words are said once, in the single note.
+        compose.onAllNodesWithText("Later page", substring = true)[0].assertTextContains("⚠", substring = true)
         compose.onAllNodesWithText(ctx.getString(R.string.label_derived), substring = true).assertCountEquals(1)
         EmulatorEvidence.capture("03_rich_answer_table")
         // The workspace and large font can shorten the viewport; a composed chip is not necessarily visible.
@@ -122,7 +124,7 @@ class ChatEndToEndTest : InstrumentationBase() {
         send("Read the first sample page")
         awaitText(FakeReadWebTool.TEXT_A)
         EmulatorEvidence.capture("03_supported_fact_displayed")
-        compose.onNodeWithText("غير موثّق").assertDoesNotExist()
+        compose.onNodeWithText(notVerified(), substring = true).assertDoesNotExist()
         compose.onNodeWithText(FakeReadWebTool.TEXT_A).performClick()
         awaitText("اقتباس من المصدر")
         awaitText(FakeReadWebTool.URL_A)
@@ -136,7 +138,7 @@ class ChatEndToEndTest : InstrumentationBase() {
         send("Read the first sample page and test partial citation validity")
         awaitText(FakeReadWebTool.TEXT_A)
         awaitText("Ignacio fixture paraphrase")
-        awaitText("غير موثّق")
+        awaitText(notVerified())
         compose.onNodeWithText("تعذّر التحقق", substring = true).assertDoesNotExist()
         EmulatorEvidence.capture("03_mixed_answer_visible")
         compose.onNodeWithText(FakeReadWebTool.TEXT_A).performClick()
@@ -163,7 +165,7 @@ class ChatEndToEndTest : InstrumentationBase() {
         awaitText("json_parse_failed")
         EmulatorEvidence.capture("03_rejection_reason_visible")
         compose.onNodeWithText("[{broken-json]", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("غير موثّق").assertDoesNotExist()
+        compose.onNodeWithText(notVerified(), substring = true).assertDoesNotExist()
     }
 
     @Test fun twoTruncatedResponsesShowResponseTruncated() {
@@ -182,7 +184,7 @@ class ChatEndToEndTest : InstrumentationBase() {
             StopFailureEvidence.around("await_processing") { awaitText("Thinking...") }
             StopFailureEvidence.around("capture_processing") { EmulatorEvidence.capture("03_processing_in_progress") }
             StopFailureEvidence.around("stop_click") { compose.onNodeWithContentDescription("Stop response").performClick() }
-            StopFailureEvidence.around("await_stopped") { awaitText("تم إيقاف الطلب") }
+            StopFailureEvidence.around("await_stopped") { awaitText("Request stopped") }
             StopFailureEvidence.around("capture_stopped") { EmulatorEvidence.capture("04_stop_confirmed") }
             compose.onNodeWithText(FakeReadWebTool.TEXT_A).assertDoesNotExist()
             compose.onNodeWithText("Thinking...").assertDoesNotExist()
