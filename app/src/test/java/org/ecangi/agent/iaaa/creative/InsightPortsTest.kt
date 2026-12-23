@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 class InsightPortsTest {
     @Test fun sourceIdsDependOnlyOnTheAddressNotOnArrivalOrder() {
@@ -32,6 +35,23 @@ class InsightPortsTest {
         stopped = true
         assertFalse(g.tryUse(Guard.Kind.PROVIDER))
         assertEquals(1, g.usage().searches)
+    }
+
+    /** Many callers at the same instant: exactly the allowed number of calls, never one more and never one lost. */
+    @Test fun theBudgetIsExactWhenManyCallersCompete() {
+        val allowed = 400_000
+        val callers = 8
+        val g = Guard({ false }, Budget(searches = allowed))
+        val granted = AtomicInteger()
+        val go = CountDownLatch(1)
+        val threads = (1..callers).map {
+            thread { go.await(); while (g.tryUse(Guard.Kind.SEARCH)) granted.incrementAndGet() }
+        }
+        go.countDown()
+        threads.forEach { it.join() }
+        assertEquals(allowed, granted.get())
+        assertEquals(allowed, g.usage().searches)
+        assertTrue(Guard.Kind.SEARCH in g.exhausted())
     }
 
     @Test fun aQuoteMustReallyBeInTheBodyAndLongEnough() {

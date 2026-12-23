@@ -67,6 +67,8 @@ class GeminiVisionClient(
             throw org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached("gemini", "Gemini is not metered for Self-Audit.")
         val secret = key().trim()
         if (secret.isBlank()) throw GeminiKeyMissing()
+        val meter = org.ecangi.agent.iaaa.spend.GeminiMeter.active
+        meter?.before()
         val start = preferred.coerceIn(0, models.lastIndex)
         var last: IOException = GeminiModelUnavailable("no model tried")
         for (index in start..models.lastIndex) {
@@ -74,6 +76,7 @@ class GeminiVisionClient(
             try {
                 val raw = withRetry(model, secret, body)
                 preferred = index
+                meter?.after(model, raw)
                 return raw
             } catch (e: GeminiModelUnavailable) {
                 last = e

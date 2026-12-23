@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="independence_title">استقلال إيجل</string>
+    <string name="independence_backup">العقل البديل</string>
+    <string name="independence_backup_help">أي خدمة تستعمل صيغة محادثة OpenAI. يعمل عندما يتوقف DeepSeek.</string>
+    <string name="independence_name">الاسم</string>
+    <string name="independence_url">عنوان الخدمة (https://…/v1)</string>
+    <string name="independence_model">اسم النموذج</string>
+    <string name="independence_input">سعر الإدخال بالدولار لكل مليون وحدة (مجاني = 0)</string>
+    <string name="independence_output">سعر الإخراج بالدولار لكل مليون وحدة (مجاني = 0)</string>
+    <string name="independence_key">المفتاح (فارغ = إبقاء المحفوظ)</string>
+    <string name="independence_save_test">احفظ واختبر</string>
+    <string name="independence_testing">جارٍ الاختبار…</string>
+    <string name="independence_passed">نجح: الأدوات وصيغة الرد والعربية تعمل. جاهز.</string>
+    <string name="independence_not_tested">محفوظ لكنه لا يُستعمل: لم ينجح في الاختبار.</string>
+    <string name="independence_invalid">راجع العنوان (https) واسم النموذج والسعرين. الخدمة الجديدة تحتاج إلى مفتاحها.</string>
+    <string name="independence_unreachable">تعذّر الوصول إلى الخدمة. حاول مجدداً.</string>
+    <string name="independence_bad_key">رفضت الخدمة المفتاح.</string>
+    <string name="independence_budget">بلغت ميزانية العقل البديل.</string>
+    <string name="independence_no_tools">هذا النموذج لا يشغّل أدوات إيجل بشكل صحيح. اختر نموذجاً آخر.</string>
+    <string name="independence_wrong_answer">استعمل النموذج الأداة لكنه لم يجب بشكل صحيح بالعربية. اختر نموذجاً آخر.</string>
+    <string name="independence_share">اسمح له برؤية ذاكرتي ونتائج الأدوات. عند الإيقاف لا يرى إلا سؤالك الحالي، ويجيب بالكلام فقط.</string>
+    <string name="independence_first">اجعله العقل الأساسي في إيجل كله، وDeepSeek البديل. المهام الليلية المنتظرة والرادار ستطلب موافقتك من جديد.</string>
+    <string name="independence_remove">إزالة</string>
+    <string name="independence_mail">Gmail المباشر</string>
+    <string name="independence_mail_help">يعمل عندما يتوقف Composio. يحتاج إلى كلمة مرور تطبيقات من Google، وهي تفتح بريدك كله، وتبقى مشفّرة على هذا الهاتف. لا تتيحها Google إلا مع تفعيل التحقق بخطوتين.</string>
+    <string name="independence_mail_address">عنوان Gmail</string>
+    <string name="independence_mail_password">كلمة مرور التطبيقات (16 حرفاً)</string>
+    <string name="independence_mail_get">أنشئ كلمة مرور تطبيقات في Google</string>
+    <string name="independence_mail_ready">جاهز: %1$s</string>
+    <string name="independence_mail_invalid">راجع العنوان وكلمة مرور التطبيقات (16 حرفاً). كلمة مرور Google العادية لا تعمل هنا.</string>
+    <string name="independence_mail_refused">رفضت Google هذا الدخول. لم يُحفظ شيء.</string>
+    <string name="independence_mail_failed">تعذّر الوصول إلى Gmail. لم يُحفظ شيء.</string>
+    <string name="independence_sees">يقرأ الصور أيضاً: يتولى الصور المرفقة عندما يتوقف Gemini.</string>
+</resources>

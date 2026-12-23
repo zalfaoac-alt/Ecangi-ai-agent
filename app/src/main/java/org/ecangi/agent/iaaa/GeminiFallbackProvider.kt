@@ -2,20 +2,29 @@ package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.cleanv2.FilePickerHelper
+import org.ecangi.agent.iaaa.provider.BackupRoute
+import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
 /**
- * When DeepSeek cannot answer (no connection to it, its servers fail, the balance is empty, the key is rejected),
+ * When DeepSeek cannot answer, the owner's own backup model ([backup]) takes over when he has set one.
+ * Otherwise (no connection to it, its servers fail, the balance is empty, the key is rejected),
  * the same conversation goes to Gemini — the key and host Eagle already uses for images — without tools, and
  * the answer says so. If Gemini fails too, the original DeepSeek error is reported unchanged.
  */
 class GeminiFallbackProvider(
     val primary: LLMProvider,
     private val gemini: suspend (String) -> String,
-    private val geminiReady: () -> Boolean
+    private val geminiReady: () -> Boolean,
+    private val backup: BackupRoute?,
+    private val online: () -> Boolean
 ) : LLMProvider {
+    /** Without a backup model: Gemini's text-only answer, exactly as before. */
+    constructor(primary: LLMProvider, gemini: suspend (String) -> String, geminiReady: () -> Boolean) :
+        this(primary, gemini, geminiReady, null, { false })
+
     companion object {
         const val NOTE = "DeepSeek is unavailable right now, so you answer without web search or tools. Do not claim the deep-thinking route completed."
 
@@ -37,7 +46,8 @@ class GeminiFallbackProvider(
 
         /** Pure: OpenAI-style messages → a Gemini request (system text, then user/model turns; tool results as text). */
         fun request(all: JSONArray): String {
-            val messages = org.ecangi.agent.iaaa.governance.OutboundPolicy.forFallback(all)  // never wider than allowed
+            // Never wider than allowed.
+            val messages = org.ecangi.agent.iaaa.governance.OutboundPolicy.forFallback(all)
             val system = StringBuilder(NOTE)
             val contents = JSONArray()
             for (i in 0 until messages.length()) {
@@ -73,18 +83,45 @@ class GeminiFallbackProvider(
             else -> false
         }
         const val TRANSIENT_TRIES = 3
+
+        /** Pure: DeepSeek's own address cannot be reached while the phone's internet works: its outage, not ours. */
+        fun outage(e: Throwable, transientSoFar: Int, online: () -> Boolean): Boolean =
+            (e is java.net.UnknownHostException || e is java.net.ConnectException) &&
+                transientSoFar >= TRANSIENT_TRIES && online()
     }
     private var transient = 0
 
-    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = try {
+    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+        val route = backup?.takeIf { BackupRoute.allowed() }
+        val leading = route?.takeIf { it.engaged }
+        return leading?.attempt(messages, tools, toolChoice)
+            ?: primaryOr(messages, tools, toolChoice, route.takeIf { leading == null })
+    }
+
+    private suspend fun primaryOr(messages: JSONArray, tools: JSONArray, toolChoice: String,
+                                  route: BackupRoute?): ModelTurn = try {
         primary.complete(messages, tools, toolChoice).also { transient = 0 }
     } catch (e: Throwable) {
         if (e is IOException) transient++
-        if (kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Key] != null ||
-            !fallsBack(e, transient) || !geminiReady()) throw e
-        val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(messages))) }
-            catch (c: CancellationException) { throw c } catch (_: Throwable) { throw e }
-        if (text.isBlank()) throw e
+        val gone = fallsBack(e, transient) || outage(e, transient, online)
+        val next = route?.takeIf { gone || it.takesAnyFailure(e) }
+        val checking = kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key] != null
+        if (checking || !gone && next == null) throw e
+        next?.attempt(messages, tools, toolChoice) ?: geminiAnswer(messages, e.takeIf { gone }) ?: throw e
+    }
+
+    /** Null when Gemini may not or could not answer; the original error is then reported unchanged. */
+    private suspend fun geminiAnswer(messages: JSONArray, cause: Throwable?): ModelTurn? {
+        val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
+        val allowed = if (cause == null || !geminiReady()) null
+            else org.ecangi.agent.iaaa.governance.OutboundPolicy.forGemini(messages, owner)
+        if (allowed == null) return null
+        val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(allowed))) }
+            catch (c: CancellationException) { throw c } catch (_: Throwable) { "" }
+        return if (text.isBlank()) null else geminiTurn(messages, text)
+    }
+
+    private suspend fun geminiTurn(messages: JSONArray, text: String): ModelTurn {
         // The owner's own words (not a format-retry prompt) decide the notice's language.
         val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
             ?: (messages.length() - 1 downTo 0).mapNotNull { messages.optJSONObject(it) }.firstOrNull { it.optString("role") == "user" }?.optString("content")
@@ -92,6 +129,6 @@ class GeminiFallbackProvider(
             it.abandonDeep()
             it.completed(org.ecangi.agent.iaaa.cognitive.DeepThinking.FALLBACK_MODEL)
         }
-        ModelTurn(withBanner(text, ToolLimitEnding.languageOf(owner.orEmpty())), finishReason = "stop")
+        return ModelTurn(withBanner(text, ToolLimitEnding.languageOf(owner.orEmpty())), finishReason = "stop")
     }
 }

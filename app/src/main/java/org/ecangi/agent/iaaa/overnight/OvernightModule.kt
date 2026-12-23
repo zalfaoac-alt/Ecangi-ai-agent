@@ -48,11 +48,14 @@ class OvernightModule internal constructor(
     private val cancelWork: () -> Unit = {},
     providerStatus: (String) -> SpendMeter.Status? = { null },
     approveReauthorization: suspend (JSONObject) -> Boolean = { false },
+    private val mind: () -> String = { ModelProviderFactory.PRIMARY_PROVIDER_ID },
     private val wake: () -> Unit,
 ) : AgentModule {
     constructor(context: Context) : this(tasks(context), store(context), ZoneId.systemDefault(),
         { inputs(context.applicationContext, readSwitch = false) }, { cancelWork(context.applicationContext) },
-        { SpendMeter.Store(context.applicationContext).status(it) }, OvernightReauthorization::foregroundApproval,
+        { SpendMeter.Store(context.applicationContext).status(SpendMeter.account(it)) },
+        OvernightReauthorization::foregroundApproval,
+        { ModelProviderFactory.primaryId(context.applicationContext) },
         { schedule(context.applicationContext, 0L, fromWorker = false) }) {
         // On the Stop caller's thread, inside ScreenPolicy.stopAll: the night's tasks are cancelled in the task store
         // before stopAll returns, so an immediate re-enable, a worker tick or a process death cannot revive them.
@@ -88,7 +91,7 @@ class OvernightModule internal constructor(
     private val reauthorization = OvernightReauthorization(tasks, store, providerStatus, approveReauthorization, fence, wake)
 
     private suspend fun add(arguments: JSONObject): String {
-        val provider = ModelProviderFactory.PRIMARY_PROVIDER_ID
+        val provider = mind()
         return when {
             arguments.has(RESUME_TASK_ID) -> reauthorization.run(arguments, provider)
             !OvernightAuthorization.supported(provider) ->
@@ -123,13 +126,14 @@ class OvernightModule internal constructor(
 
     private fun status(): String {
         val plan = store.snapshot()
+        val provider = mind()
         val queued = JSONArray()
         plan.queue.mapNotNull { tasks.get(it) }.forEach { task ->
             queued.put(JSONObject().put(TASK_ID, task.id).put("state", task.state.name)
                 .put("done_steps", task.steps.count { it.state == BackgroundTaskStore.StepState.COMPLETED })
                 .put("steps", task.steps.size).put("verified_findings", task.steps.sumOf { it.citations.size })
                 .put("error", task.errorCode.orEmpty()).put("provider", plan.providers[task.id] ?: JSONObject.NULL)
-                .put("reauthorization_required", plan.providers[task.id] != ModelProviderFactory.PRIMARY_PROVIDER_ID ||
+                .put("reauthorization_required", plan.providers[task.id] != provider ||
                     OvernightAuthorization.needsReauthorization(task.errorCode)))
         }
         val brief = plan.last?.let { MorningBrief.build(it, tasks::get, zone) }.orEmpty()
@@ -237,12 +241,14 @@ class OvernightModule internal constructor(
          * [readSwitch] is false for a stop: its reason is explicit, so no registry lock is taken inside
          * ScreenPolicy.stopAll.
          */
-        fun inputs(context: Context, readSwitch: Boolean = true): OvernightRunner.Inputs =
-            inputsOf(SpendMeter.Store(context).status(ModelProviderFactory.PRIMARY_PROVIDER_ID),
-                ScreenPolicy.stopped.get(),
-                readSwitch, ModelProviderFactory.PRIMARY_PROVIDER_ID) {
-                ModuleRegistry.activeOrNull()?.isEnabled(ID)
-            }
+        fun inputs(context: Context, readSwitch: Boolean = true): OvernightRunner.Inputs {
+            // A stop reads the provider the night was queued with, so it never waits for the key store.
+            val provider = if (readSwitch) ModelProviderFactory.primaryId(context)
+                else store(context).snapshot().providers.values.firstOrNull()
+                    ?: ModelProviderFactory.PRIMARY_PROVIDER_ID
+            return inputsOf(SpendMeter.Store(context).status(SpendMeter.account(provider)), ScreenPolicy.stopped.get(),
+                readSwitch, provider) { ModuleRegistry.activeOrNull()?.isEnabled(ID) }
+        }
 
         /** Pure: the switch is read only when [readSwitch]; a cost is passed on only when today is fully priced. */
         fun inputsOf(meter: SpendMeter.Status, stopped: Boolean, readSwitch: Boolean,

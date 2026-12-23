@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="independence_title">Indépendance d\'Eagle</string>
+    <string name="independence_backup">Cerveau de secours</string>
+    <string name="independence_backup_help">Tout service au format de discussion OpenAI. Il prend le relais si DeepSeek s\'arrête.</string>
+    <string name="independence_name">Nom</string>
+    <string name="independence_url">Adresse du service (https://…/v1)</string>
+    <string name="independence_model">Nom du modèle</string>
+    <string name="independence_input">Prix d\'entrée, USD par million de jetons (gratuit = 0)</string>
+    <string name="independence_output">Prix de sortie, USD par million de jetons (gratuit = 0)</string>
+    <string name="independence_key">Clé API (vide = garder l\'actuelle)</string>
+    <string name="independence_save_test">Enregistrer et tester</string>
+    <string name="independence_testing">Test en cours…</string>
+    <string name="independence_passed">Réussi : outils, format de réponse et arabe fonctionnent. Prêt.</string>
+    <string name="independence_not_tested">Enregistré mais non utilisé : test non réussi.</string>
+    <string name="independence_invalid">Vérifiez l\'adresse (https), le modèle et les deux prix. Un nouveau service exige sa clé.</string>
+    <string name="independence_unreachable">Service injoignable. Réessayez.</string>
+    <string name="independence_bad_key">Le service a refusé la clé.</string>
+    <string name="independence_budget">Le budget du cerveau de secours est atteint.</string>
+    <string name="independence_no_tools">Ce modèle n\'exécute pas correctement les outils d\'Eagle. Choisissez-en un autre.</string>
+    <string name="independence_wrong_answer">Le modèle a utilisé l\'outil mais n\'a pas bien répondu en arabe. Choisissez-en un autre.</string>
+    <string name="independence_share">L\'autoriser à voir ma mémoire et les résultats des outils. Sinon, il ne voit que votre question actuelle et répond par du texte.</string>
+    <string name="independence_first">En faire le cerveau principal partout dans Eagle, avec DeepSeek en secours. Les tâches de nuit déjà en attente et le Radar redemanderont votre accord.</string>
+    <string name="independence_remove">Supprimer</string>
+    <string name="independence_mail">Gmail direct</string>
+    <string name="independence_mail_help">Utilisé si Composio s\'arrête. Il faut un mot de passe d\'application Google, qui ouvre toute votre boîte ; il reste chiffré sur ce téléphone. Google ne le propose qu\'avec la validation en deux étapes.</string>
+    <string name="independence_mail_address">Adresse Gmail</string>
+    <string name="independence_mail_password">Mot de passe d\'application (16 lettres)</string>
+    <string name="independence_mail_get">Créer un mot de passe d\'application Google</string>
+    <string name="independence_mail_ready">Prêt : %1$s</string>
+    <string name="independence_mail_invalid">Vérifiez l\'adresse et le mot de passe d\'application (16 lettres). Votre mot de passe Google habituel ne fonctionne pas ici.</string>
+    <string name="independence_mail_refused">Google a refusé cette connexion. Rien n\'a été enregistré.</string>
+    <string name="independence_mail_failed">Gmail injoignable. Rien n\'a été enregistré.</string>
+    <string name="independence_sees">Il lit aussi les images : il prend le relais pour les images jointes si Gemini s\'arrête.</string>
+</resources>
