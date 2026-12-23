@@ -36,7 +36,8 @@ class ComposioMoneyTest {
         assertEquals(Tier.STRICT, tier(tool("CRM_NEW_DEAL", """["createHint"]""", "amount", "currency"), "crm"))
         assertEquals(Tier.CONFIRM, tier(tool("NOTION_CREATE_PAGE", """["createHint"]""", "title"), "documents"))
         assertEquals(Tier.READ_ONLY, tier(tool("SHOP_LIST_ORDERS", """["readOnlyHint"]""", "page"), "documents"))
-        assertEquals(Tier.CONFIRM, tier(tool("TRELLO_CARD_CREATE", """["createHint"]""", "card_id"), "productivity"))
+        assertEquals(Tier.CONFIRM,
+            tier(tool("TRELLO_CARD_CREATE", """["createHint"]""", "card_id"), "productivity"))
         assertEquals(Tier.READ_ONLY, tier(tool("APP_PAYMENT_STATUS", """["readOnlyHint"]""", "id"), "documents"))
         assertFalse(ComposioMoney.moves("DRIVE_TRANSFER_OWNERSHIP", taggedRead = false))
         assertTrue(ComposioMoney.acts("STRIPE_CREATE_X"))
