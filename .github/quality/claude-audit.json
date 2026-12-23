@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "f555aa399a21b55bc29bfc57bdf9de9396b179b1",
+  "reviewed_head_sha": "35abf5dc527c0c41f06df2306d3e3b1198791ef8",
   "date": "2026-12-23",
   "reviewer": "Claude (head engineer, author of the changes)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Test import"
+  "notes": "Progress on busy mailboxes, corpus exam"
 }
