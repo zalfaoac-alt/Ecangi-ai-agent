@@ -18,8 +18,14 @@ credential (PBKDF2-HMAC-SHA256 with its own salt: 600,000 rounds for the passphr
 header, with all wrapped keys, is authenticated together with the content. There is no master password and no way in
 without one of the owner's credentials. The previous format, EGB1, still opens and is still the phone-transfer format.
 
-`RecoveryKeyring` keeps the backup key on the phone, sealed by the memory key, so backups need no typing. Replacing a
-credential wraps the same key again; every other credential and every older copy goes on working. The passphrase of
+The header ends with the number of the write. Of two alternating copies the later one is told by that number, never by the
+phone's clock, and a file that cannot be proven is overwritten before a proven one.
+
+`RecoveryKeyring` keeps the backup key on the phone, sealed by the memory key, so backups need no typing. Beside it, sealed
+the same way, is what each credential turns into (PBKDF2). Replacing a credential therefore makes a new backup key and wraps
+it for the credentials that stay, without asking for them: the replaced secret opens nothing written from then on. New
+copies get new names; older ones stay as they are. On a new phone only the typed credential is known at first. If another
+one is replaced there, the key changes as soon as the remaining ones have been typed once (`stale`). The passphrase of
 earlier versions is carried over without asking for it. Codes are shown once and stored nowhere.
 
 A copy written before a replacement still opens with the credential that was replaced. Copies outside Eagle that must no
@@ -40,21 +46,40 @@ longer open with an old secret have to be deleted by the owner.
 ## When protection is called active (`RecoveryReadiness`)
 
 Two enrolled credentials, both typed back and proven to open the current copy; two fresh checked copies outside Eagle; one of
-them away from the phone; nothing failing. Until then the screen says what is missing. Phone storage is not counted
-as away; a memory card, a cloud app or the offline file is.
+them away from the phone; nothing failing. Until then the screen says what is missing. One folder chosen twice, or a folder
+inside the other, is one copy. Phone storage is not counted as away. A memory card is, and so are Drive, Dropbox, OneDrive,
+Box, Nextcloud and ownCloud; an unknown app is not, because a file manager answers the same calls as a cloud.
+A result that arrives after he chose another place says nothing about the new one.
 
 ## Recovery
 
 - **New phone, reinstall, no primary place:** any copy with any one credential. The restore is checkpointed, verified
   record by record and resumable (existing engine). The same credentials then go on working on the new phone.
-- **Memory key lost:** `LostKeyRecovery.prepare` first opens a copy with a credential, then moves everything the lost
-  key sealed into `lost-key-<time>/` (nothing is deleted). Eagle is restarted and the copy is restored.
+- **Memory key lost:** `LostKeyRecovery.prepare` first opens an encrypted copy with a credential, then moves everything the
+  lost key sealed into `lost-key-<time>/` (nothing is deleted or replaced there). Eagle is restarted and the copy is restored.
+
+### If Eagle dies during recovery from a lost key
+
+`LostKeyJournal` writes each step down before it is taken.
+
+| Dies during | At the next start | Until then |
+| --- | --- | --- |
+| Moving files, stores, databases or the keyring | `VaultInstaller.install` finishes the move into the same folder before any store is opened | memory stays closed |
+| Making the new memory key | the step is repeated; an existing new key is used | memory stays closed |
+| Before the restore | nothing to finish | "a restore is unfinished", no copy is written, protection is not active |
+| The restore, before or after its last check | the same copy finishes it (`MemoryRestoreJournal`) | the same |
+| After the check, before his credentials are taken over | the restore is asked for once more; it adds nothing twice | the same |
+
+The mark of an older unfinished restore goes aside with the memory it belonged to, so the new restore skips nothing.
 
 ## Limits
 
 - One backup file holds at most 32 MB of memory text. Beyond that no new copy is made; this is shown and notified.
 - A cloud app's document reports what the app accepted; when it reaches the cloud depends on that app.
 - If every credential is lost **and** the phone or its memory key is lost too, the copies cannot be opened by anyone.
+- While a restore is awaited after a lost key, new memory is kept on the phone but not backed up; the screen and the
+  notification say so.
+- A day of learning counts known to both sides keeps the higher of each count; it is never added up.
 - Memory added after the last copy exists only on the phone until the next copy.
 
 ## Evidence
@@ -71,6 +96,8 @@ as away; a memory card, a cloud app or the offline file is.
 | Interrupted backup and restore, corrupted and unauthorized | phases `restore`, `backup-kill`; `MemoryBackupSlotsTest`, `BackupPlacesTest`, `BackupEnvelopeTest` |
 | Migration, key preservation | `RecoveryKeyringTest`; phase `enroll` starts from an EGB1 file |
 | Memory key loss | `LostKeyRecoveryTest`; phases `lose-key`, `prepare`, `restore-from-phone` |
+| Death at any step of it (MR-01) | `LostKeyInterruptionTest` (every step), `LostKeyEvidenceTest`; device rounds `die-preparing`, `after-death`, `die-restoring`, `recovered` with SIGKILL |
+| Independent audit | `GptRecoveryAdversarialTest`, `GptRecoveryIndependenceDeviceTest` |
 
 The device phases compare all records of both memories after every step.
 

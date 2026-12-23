@@ -122,7 +122,9 @@ die() {
     ! grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/$1-$2.log")
     [[ "$(adb exec-out run-as "$pkg" cat cache/recovery-died)" == "${2//_/ }" ]]
 }
-while read -r preparing restoring; do
+# The list has its own descriptor: adb reads standard input and would swallow the remaining rounds.
+rounds=0
+while read -r -u 3 preparing restoring; do
     echo "MR-01 round: killed at $preparing while preparing, then at $restoring while restoring"
     recover lose-key
     die die-preparing "$preparing"
@@ -130,7 +132,8 @@ while read -r preparing restoring; do
     die die-restoring "$restoring"
     recover recovered
     recover same
-done <<'ROUNDS'
+    rounds=$((rounds + 1))
+done 3<<'ROUNDS'
 files:1 facts
 no-backup:1 conversations
 databases:1 explicit_notes
@@ -139,4 +142,5 @@ key applied
 new-key verified
 new-key committed
 ROUNDS
-echo "MR-01: all rounds recovered"
+[[ "$rounds" == 7 ]]
+echo "MR-01: all $rounds rounds recovered"
