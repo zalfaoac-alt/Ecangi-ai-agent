@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import android.content.Context
+import org.ecangi.agent.iaaa.learning.ExperienceCodec
+import org.ecangi.agent.iaaa.learning.ExperienceState
+import org.ecangi.agent.iaaa.learning.ExperienceStore
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.ecangi.agent.iaaa.schedule.ScheduleStore
@@ -33,7 +36,8 @@ object BackupExtras {
 
     /** Files and preference names this section carries (checked against StoreCatalog by a unit test). */
     val covered: Set<String> = setOf("schedules.json", "usage.json", "source_ledger.json", "improvement_log.json", "improvement_decisions.json") +
-        SETTINGS.map { it.store } + PromiseStore.FILE_NAME
+        SETTINGS.map { it.store } +
+        PromiseStore.FILE_NAME + ExperienceStore.FILE_NAME
 
     interface SettingsAccess {
         fun read(store: String, key: String): Any?
@@ -61,6 +65,7 @@ object BackupExtras {
         val decisions = ImprovementProposals.Decisions(File(dir, "improvement_decisions.json"))
         val schedules = ScheduleStore(File(dir, "schedules.json"))
         internal val promises = PromiseStore(dir)
+        val learning = ExperienceStore(File(dir, ExperienceStore.FILE_NAME))
 
         companion object {
             fun of(dir: File, settings: SettingsAccess) = Stores(dir, settings)
@@ -73,9 +78,10 @@ object BackupExtras {
         val decisions: Map<String, ImprovementProposals.Status>, val settings: List<Pair<Setting, Any>>,
         /** The source ledger could not be read when this backup was made: its section is absent, not empty. */
         val sourcesMissing: Boolean = false, val schedules: List<ScheduleStore.Entry> = emptyList(),
-        val promises: List<PromiseRecord> = emptyList()
+        val promises: List<PromiseRecord> = emptyList(), val learning: ExperienceState = ExperienceState()
     ) {
-        val empty get() = promises.isEmpty() && schedules.isEmpty() && usage.isEmpty() && sources.isEmpty() &&
+        val empty get() = learning == ExperienceState() &&
+            promises.isEmpty() && schedules.isEmpty() && usage.isEmpty() && sources.isEmpty() &&
             events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
 
@@ -104,6 +110,7 @@ object BackupExtras {
         return JSONObject().put("schedules", schedules).put("v", 1).put("usage", s.usage.exportDays()).put("sources", sources).put("events", events)
             .put("decisions", decisions).put("settings", settings)
             .put("promises", PromiseStore.encode(s.promises.load()))
+            .put("learning", ExperienceCodec.encode(s.learning.load()))
             .apply { if (sourceList.isFailure) put("sources_unreadable", true) }
     }
 
@@ -164,8 +171,10 @@ object BackupExtras {
             entry
         }
         val promises = if (root.has("promises")) PromiseStore.decode(root.getJSONArray("promises")) else emptyList()
+        val learning = if (!root.has("learning")) ExperienceState()
+            else ExperienceCodec.decode(root.getJSONObject("learning"))
         return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"),
-            reminders, promises)
+            reminders, promises, learning)
     }
 
     private fun rows(root: JSONObject, key: String): List<JSONObject> =
@@ -175,6 +184,7 @@ object BackupExtras {
     fun restore(s: Stores, p: Parsed): Counts {
         if (p.schedules.isNotEmpty()) s.schedules.importForOwnerReview(p.schedules)
         s.promises.restore(p.promises)
+        s.learning.mergeFrom(p.learning)
         return Counts(
         days = s.usage.mergeDays(p.usage),
         sources = s.sources.mergeFrom(p.sources),
