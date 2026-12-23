@@ -263,12 +263,14 @@ object SecureJson {
             }
             if (!readable(row.body)) lastGood = row.prev   // recovered: the good previous version must survive this write
         }
-        val body = sealed()
-        val good = lastGood
-        val done = v.storeWhen(name, body, good, gate)
-        if (done && good != null) recovered = name
-        if (done) retireLegacy(file)
+        val done = v.storeWhen(name, sealed(), lastGood, gate)
+        if (done) stored(name, file, wasDamaged = lastGood != null)
         return done
+    }
+
+    private fun stored(name: String, file: File, wasDamaged: Boolean) {
+        if (wasDamaged) recovered = name
+        retireLegacy(file)
     }
 
     /** After the vault holds the record, the old files are renamed beside themselves (".migrated-…"), never deleted. */

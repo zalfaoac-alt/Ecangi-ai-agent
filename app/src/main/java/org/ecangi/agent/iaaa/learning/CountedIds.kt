@@ -14,11 +14,13 @@ data class CountedIds(val runs: Map<String, List<IntRange>> = emptyMap(), val ot
 
     operator fun plus(ids: Iterable<String>): CountedIds {
         val (own, foreign) = ids.partition { numbered(it) != null }
-        return join(CountedIds(own.mapNotNull(::numbered).groupBy({ it.first }, { it.second..it.second }), foreign.toSet()))
+        val added = own.mapNotNull(::numbered).groupBy({ it.first }, { it.second..it.second })
+        return join(CountedIds(added, foreign.toSet()))
     }
 
     fun join(o: CountedIds) = CountedIds(
-        (runs.keys + o.runs.keys).associateWith { merged(runs[it].orEmpty() + o.runs[it].orEmpty()) }, others + o.others)
+        (runs.keys + o.runs.keys).associateWith { merged(runs[it].orEmpty() + o.runs[it].orEmpty()) },
+        others + o.others)
 
     companion object {
         internal val RUN = Regex("[0-9a-f-]{36}")

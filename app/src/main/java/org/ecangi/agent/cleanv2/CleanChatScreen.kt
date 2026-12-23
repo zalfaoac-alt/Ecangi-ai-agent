@@ -214,7 +214,10 @@ fun CleanChatScreen() {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState(Dispatchers.Main.immediate).value, approvalDialogOpen = pending != null) }
+            liveJournal?.let { journal ->
+                val events by journal.events.collectAsState(Dispatchers.Main.immediate)
+                LiveWorkspacePanel(events, approvalDialogOpen = pending != null)
+            }
             ChatThreadNavigation(currentSessionId, messages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
                 accessory = { if (!showHome) ApprovedAvatarPortrait(listening = false, portraitSize = 42.dp, canSwitch = false) },
                 emptyContent = { ChatEmptyState({ input = it }, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
