@@ -61,3 +61,9 @@ Two causes of intermittent gate failures were established and closed in tests on
 Acceptance: Phase 14 was accepted independently by Dot at e2b72cb6018cbf269c86b622e3f7054823f0f131. The learning files
 are unchanged since. GPT verified branch head, CI results and the candidate comparison on 2026-12-23 and authorized the
 integration conditionally; it did not give final acceptance.
+
+The branch then moved to e7326f86, which holds the same fixed-clock correction; that version of the test is kept.
+3. PromiseActionsAcceptanceTest, Android API 35, run 51204956135 on bfebb539: "A promise contained protected data".
+   The fixture wrote a random hexadecimal id into the promise text. 13 or more digits in a row look like a card number,
+   and the filter refused them as it should. A simulation of 1,000,000 fixtures gives 2.1% per row. The fixture now uses
+   letters only, with the same correction already written on phase11-round2-fixes. The filter is unchanged.

@@ -38,8 +38,9 @@ class MemoryBackupTest {
 
     @Test fun secretsTypedInAChatAreMaskedInTheBackup() {
         val s = listOf(ChatSession("s", "t", listOf(msg(1, "user", "رقم بطاقتي 4111 1111 1111 1111")), 1))
-        // Fixed clock: an export time such as 1797984111000 contains 4111 by itself, with nothing leaked.
+        // A fixed export time: the clock itself contained "4111" on 2026-12-23 at 00:01:51 UTC (epoch 1797984111).
         val out = MemoryBackup.build(JSONArray(), JSONObject(), s, now = 7).toString()
+        assertFalse(out.contains("1111"))
         assertFalse(out.contains("4111")); assertTrue(MemoryBackup.masked(s).single().messages.single().content.contains("•••"))
     }
 
