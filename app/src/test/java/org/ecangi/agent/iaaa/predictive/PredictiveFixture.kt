@@ -71,7 +71,8 @@ internal class FakeEvidence : PredictiveEvidence {
     var duringReview: () -> Unit = {}
     override fun promises(now: Instant) = promises.invoke(++promiseReads)
     var radarPartial = false
-    override fun radar(now: Instant, zone: ZoneId) = radar.invoke()?.let { RadarRead(it, radarPartial) }
+    var radarRead: () -> RadarRead? = { radar.invoke()?.let { RadarRead(it, radarPartial) } }
+    override fun radar(now: Instant, zone: ZoneId) = radarRead.invoke()
     override suspend fun review(block: suspend (FeedbackStore) -> PredictionBatch): PredictionBatch? {
         duringReview()
         return if (memoryReady) block(feedback) else null

@@ -61,7 +61,7 @@ class PredictiveSourcesTest {
     private val profile = ConfirmedProfile("profile-rev", listOf(ConfirmedFact("1", notice.title, "memory:1")))
     private val config = RadarConfig("Lebanon", "test", false, false, true)
     private fun state(row: OpportunityRecord = opportunity, at: Instant? = now) =
-        RadarState(config = config, records = listOf(row), lastScanAt = at)
+        RadarState(config = config, records = listOf(row), lastScanAt = at, lastScanState = ScanState.COMPLETE)
 
     @Test fun radarReusesActualRelevanceAndIncludesBothSourceAndConfirmedMemory() {
         val items = PredictiveSources.radar(state(), profile, "provider", now, zone)
