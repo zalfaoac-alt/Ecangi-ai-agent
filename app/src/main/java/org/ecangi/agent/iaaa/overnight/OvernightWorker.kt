@@ -43,6 +43,7 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
     companion object {
         const val MODE = "overnight_mode"
         const val CLOSE = "close"
+        const val MANUAL = "overnight_manual"
         private const val CHANNEL = "eagle_overnight"
         private const val NOTICE_ID = 7007
 
@@ -85,6 +86,9 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
         }
     }
 
+    /** True for the owner's "work now" run; it is carried on to the next step of the same session. */
+    private var manual = false
+
     override suspend fun doWork(): Result {
         val audit = inputData.getString(SelfCheckBoundary.AUDIT_ID)
         if (SelfCheckBoundary.effectsBlocked(currentCoroutineContext(), audit)) {
@@ -94,14 +98,21 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
         org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(app)
         org.ecangi.agent.iaaa.diag.Diagnostics.install(app)
         org.ecangi.agent.iaaa.modules.ModuleRegistry.forApp(app)   // the owner's switches and Stop, restored
-        val input = OvernightModule.inputs(app)
+        manual = inputData.getBoolean(MANUAL, false)
+        val input = OvernightModule.inputs(app).copy(manual = manual)
         val now = input.now
         val tasks = OvernightModule.tasks(app)
         val store = OvernightModule.store(app)
         val closing = inputData.getString(MODE) == CLOSE
         if (closing && store.snapshot().night != null) OvernightModule.cancelSteps(app)
         val runner = OvernightRunner(tasks, store)
-        act(if (closing) runner.close(input) else runner.next(input, id.toString()), now, runner, tasks, store)
+        val low = manual && !closing && OvernightManual.batteryTooLow(app)
+        val first = when {
+            closing -> runner.close(input)
+            low -> runner.stop(input, OvernightPolicy.BATTERY_LOW)
+            else -> runner.next(input, id.toString())
+        }
+        act(first, now, runner, tasks, store)
         return Result.success()
     }
 
@@ -117,7 +128,7 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
                     val stopped = runner.stop(OvernightModule.inputs(applicationContext), OvernightPolicy.STOPPED)
                     act(stopped, now, runner, tasks, store)
                 } else {
-                    OvernightModule.schedule(applicationContext, 0L, fromWorker = true)
+                    OvernightModule.schedule(applicationContext, 0L, fromWorker = true, manual = manual)
                 }
             }
             is OvernightRunner.Action.Wait ->

@@ -49,11 +49,16 @@ class OvernightModule internal constructor(
     providerStatus: (String) -> SpendMeter.Status? = { null },
     approveReauthorization: suspend (JSONObject) -> Boolean = { false },
     private val wake: () -> Unit,
+    private val manualFacts: (Int) -> OvernightManual.Facts =
+        { OvernightManual.Facts(null, false, false, false, null, false, it) },
+    private val wakeNow: () -> Unit = {},
 ) : AgentModule {
     constructor(context: Context) : this(tasks(context), store(context), ZoneId.systemDefault(),
         { inputs(context.applicationContext, readSwitch = false) }, { cancelWork(context.applicationContext) },
         { SpendMeter.Store(context.applicationContext).status(it) }, OvernightReauthorization::foregroundApproval,
-        { schedule(context.applicationContext, 0L, fromWorker = false) }) {
+        { schedule(context.applicationContext, 0L, fromWorker = false) },
+        { OvernightManual.facts(context, it) },
+        { schedule(context.applicationContext, 0L, fromWorker = false, manual = true) }) {
         // On the Stop caller's thread, inside ScreenPolicy.stopAll: the night's tasks are cancelled in the task store
         // before stopAll returns, so an immediate re-enable, a worker tick or a process death cannot revive them.
         ScreenPolicy.addStopListener { stop -> if (stop) runCatching { halt(OvernightPolicy.STOPPED) } }
@@ -80,6 +85,8 @@ class OvernightModule internal constructor(
         tool(ADD, ADD_TEXT, ADD_SCHEMA) { add(it) },
         tool(STATUS, STATUS_TEXT, EMPTY_SCHEMA) { status() },
         tool(CANCEL, CANCEL_TEXT, CANCEL_SCHEMA) { cancel(it) },
+        tool(OvernightManual.CHECK, CHECK_TEXT, EMPTY_SCHEMA) { OvernightManual.report(manualFacts(openTasks())) },
+        tool(OvernightManual.RUN, RUN_TEXT, EMPTY_SCHEMA) { OvernightManual.start(manualFacts(openTasks()), wakeNow) },
     )
 
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
@@ -137,6 +144,12 @@ class OvernightModule internal constructor(
             .put("last_brief", brief).toString()
     }
 
+    private val openTasks = {
+        store.snapshot().queue.mapNotNull { tasks.get(it) }.count {
+            it.state == BackgroundTaskStore.State.QUEUED || it.state == BackgroundTaskStore.State.RUNNING
+        }
+    }
+
     private fun cancel(arguments: JSONObject): String {
         val id = (arguments.opt(TASK_ID) as? String)?.takeIf { arguments.length() == 1 }
         if (id == null || !store.remove(id)) {
@@ -174,6 +187,11 @@ class OvernightModule internal constructor(
             "If status says provider reauthorization is needed, " +
             "use resume_task_id only after the owner explicitly asks. " +
             "He gets a morning brief. Reading only: nothing is sent."
+        private const val CHECK_TEXT = "Before working now instead of tonight: battery, network, today's cost and " +
+            "what is queued. Call it when the owner asks to run queued night work now; tell him the facts first."
+        private const val RUN_TEXT = "Run the queued night work now, ignoring the plugged-in, Wi-Fi and night-time " +
+            "conditions. Only after overnight_run_now_check was shown to the owner and he agreed. Short and bounded; " +
+            "never overrides Stop, his budget or any approval."
         private const val STATUS_TEXT = "Overnight work: what waits for tonight and the last morning brief."
         private const val CANCEL_TEXT = "Cancel one task waiting for tonight (task_id from overnight_status)."
         private const val ADD_SCHEMA = """{"type":"object","additionalProperties":false,"properties":{"steps":""" +
@@ -204,13 +222,19 @@ class OvernightModule internal constructor(
         fun store(context: Context) = OvernightStore(File(context.applicationContext.filesDir, "overnight_plan.json"))
 
         /** The step chain: only while charging on an unmetered network. Inside a worker it queues after itself. */
-        fun schedule(context: Context, delayMillis: Long, fromWorker: Boolean) {
-            val request = OneTimeWorkRequestBuilder<OvernightWorker>()
-                .setConstraints(Constraints.Builder().setRequiresCharging(true)
-                    .setRequiredNetworkType(NetworkType.UNMETERED).build())
+        fun schedule(context: Context, delayMillis: Long, fromWorker: Boolean, manual: Boolean = false) {
+            // A manual run needs only a connection; the owner chose it after seeing battery, network and cost.
+            val constraints = if (manual) Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            else Constraints.Builder().setRequiresCharging(true).setRequiredNetworkType(NetworkType.UNMETERED).build()
+            val request = OneTimeWorkRequestBuilder<OvernightWorker>().setConstraints(constraints)
+                .setInputData(Data.Builder().putBoolean(OvernightWorker.MANUAL, manual).build())
                 .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS).addTag(TAG).build()
-            WorkManager.getInstance(context).enqueueUniqueWork(WORK,
-                if (fromWorker) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP, request)
+            val policy = when {
+                fromWorker -> ExistingWorkPolicy.APPEND_OR_REPLACE
+                manual -> ExistingWorkPolicy.REPLACE
+                else -> ExistingWorkPolicy.KEEP
+            }
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK, policy, request)
         }
 
         /** The closing run at the night's end has no constraints, so an unplugged phone never holds the brief back. */

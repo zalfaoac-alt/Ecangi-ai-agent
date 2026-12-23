@@ -21,6 +21,7 @@ class OvernightRunner(private val tasks: BackgroundTaskStore, private val store:
         val budgetReached: Boolean,
         val spendMicros: Long?,
         val providerId: String = org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK,
+        val manual: Boolean = false,
     )
 
     sealed class Action {
@@ -67,7 +68,7 @@ class OvernightRunner(private val tasks: BackgroundTaskStore, private val store:
         if (task.state == BackgroundTaskStore.State.RUNNING) tasks.reclaimDeadLease(task.id, task.lease)
         val closeAt = if (plan.night == null) {
             store.beginNight(input.now.toEpochMilli(), input.spendMicros)
-            OvernightPolicy.endOf(input.now, input.zone)
+            OvernightPolicy.closeAt(input.now, input.zone, input.manual)
         } else {
             null
         }
@@ -102,7 +103,7 @@ class OvernightRunner(private val tasks: BackgroundTaskStore, private val store:
 
     private fun conditions(input: Inputs, night: OvernightStore.Night?) = OvernightPolicy.Conditions(
         input.now, input.zone, input.stopped, input.moduleEnabled, input.budgetReached,
-        night?.let { Instant.ofEpochMilli(it.startedAt) }, night?.steps ?: 0, input.providerId,
+        night?.let { Instant.ofEpochMilli(it.startedAt) }, night?.steps ?: 0, input.providerId, input.manual,
     )
 
     companion object {

@@ -21,6 +21,9 @@ import java.time.temporal.ChronoUnit
 object OvernightPolicy {
     const val END_HOUR = 7
     const val MAX_STEPS_PER_NIGHT = 40
+    /** The owner's "work now" run: a short, bounded session outside the night's conditions (see [OvernightManual]). */
+    const val MANUAL_MINUTES = 120L
+    const val MANUAL_MAX_STEPS = 10
     private const val PEAK_SLACK_MINUTES = 60L
     private const val HOURS_AHEAD = 24L
 
@@ -31,6 +34,7 @@ object OvernightPolicy {
     const val WINDOW_CLOSED = "night_window_closed"
     const val BEFORE_WINDOW = "before_night_window"
     const val PEAK_PRICE = "waiting_for_off_peak_price"
+    const val BATTERY_LOW = "battery_too_low"
 
     /** [nightStartedAt] is set once the night's first step began; the night then ends at that day's [END_HOUR]. */
     data class Conditions(
@@ -42,6 +46,7 @@ object OvernightPolicy {
         val nightStartedAt: Instant? = null,
         val stepsTonight: Int = 0,
         val providerId: String = SpendMeter.DEEPSEEK,
+        val manual: Boolean = false,
     )
 
     data class Window(val start: Instant, val end: Instant)
@@ -53,18 +58,38 @@ object OvernightPolicy {
     }
 
     fun decide(c: Conditions): Decision {
-        val window = c.nightStartedAt?.let { Window(it, endOf(it, c.zone)) } ?: nextWindow(c.now, c.zone)
+        val window = windowOf(c)
         return when {
             c.stopped -> Decision.End(STOPPED)
             !c.moduleEnabled -> Decision.End(MODULE_OFF)
             c.now.isBefore(window.start) -> Decision.Wait(window.start, BEFORE_WINDOW)
             !c.now.isBefore(window.end) -> Decision.End(WINDOW_CLOSED)
             c.budgetReached -> Decision.End(BUDGET)
-            c.stepsTonight >= MAX_STEPS_PER_NIGHT -> Decision.End(STEP_LIMIT)
-            c.providerId == SpendMeter.DEEPSEEK -> peakWait(c.now, window.end) ?: Decision.Run
-            else -> Decision.Run // do not assume another provider's pricing; check authorization before dispatch
+            c.stepsTonight >= stepLimit(c) -> Decision.End(STEP_LIMIT)
+            else -> priced(c, window)
         }
     }
+
+    private fun windowOf(c: Conditions): Window =
+        if (c.manual) manualWindow(c)
+        else c.nightStartedAt?.let { Window(it, endOf(it, c.zone)) } ?: nextWindow(c.now, c.zone)
+
+    private fun stepLimit(c: Conditions) = if (c.manual) MANUAL_MAX_STEPS else MAX_STEPS_PER_NIGHT
+
+    /** A manual run was chosen after the owner saw the cost, and another provider's pricing is not assumed. */
+    private fun priced(c: Conditions, window: Window): Decision =
+        if (c.manual || c.providerId != SpendMeter.DEEPSEEK) Decision.Run
+        else peakWait(c.now, window.end) ?: Decision.Run
+
+    /** A manual session lasts [MANUAL_MINUTES] from its first step; Stop, switch-off and budget still end it. */
+    private fun manualWindow(c: Conditions): Window {
+        val start = c.nightStartedAt ?: c.now
+        return Window(start, start.plus(MANUAL_MINUTES, ChronoUnit.MINUTES))
+    }
+
+    /** When the closing run of a night that opens at [now] is due. */
+    fun closeAt(now: Instant, zone: ZoneId, manual: Boolean): Instant =
+        if (manual) now.plus(MANUAL_MINUTES, ChronoUnit.MINUTES) else endOf(now, zone)
 
     /** The night that contains [now], or the next one when [now] is after [END_HOUR]. */
     fun nextWindow(now: Instant, zone: ZoneId): Window {
