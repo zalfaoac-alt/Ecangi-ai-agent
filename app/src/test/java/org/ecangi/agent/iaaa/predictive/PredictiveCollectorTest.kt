@@ -12,6 +12,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.time.Instant
+import java.util.concurrent.CancellationException
 
 class PredictiveCollectorTest {
     @get:Rule val dir = TemporaryFolder()
@@ -63,6 +64,22 @@ class PredictiveCollectorTest {
         val result = requireNotNull(fixture.scan())
         assertEquals(1, result.cards.size)
         assertEquals(setOf(PredictiveLimit.RADAR_PARTIAL), result.limits)
+    }
+
+    @Test fun afterStopNoSourceIsReadAgainAndTheResultNoLongerHolds() = runBlocking {
+        val row = signal("a")
+        fixture.evidence.promises = { listOf(row) }
+        fixture.consent(radar = true)
+        val result = requireNotNull(fixture.scan())
+        var reads = 0
+        fixture.evidence.promises = { reads++; listOf(row) }
+        fixture.evidence.radar = { reads++; emptyList() }
+        val collector = PredictiveCollector(fixture.evidence)
+        assertTrue(collector.stillHolds(result) { true })
+        assertEquals(2, reads)
+        val stopped = runCatching { collector.stillHolds(result) { false } }
+        assertTrue(stopped.exceptionOrNull() is CancellationException)
+        assertEquals("nothing was read after the stop", 2, reads)
     }
 
     /** The same saved row on every read, so only its identity can differ between reads. */
