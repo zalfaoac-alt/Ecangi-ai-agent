@@ -220,7 +220,7 @@ object SecureJson {
     /** Stores already-sealed bytes for a routed file. false = not routed (caller writes its own file). */
     fun storeSealed(file: File, sealed: ByteArray): Boolean {
         val name = route(file) ?: return false
-        storeRow(name, file) { sealed }
+        storeRow(name, file, CommitGate.ALWAYS) { sealed }
         return true
     }
 
