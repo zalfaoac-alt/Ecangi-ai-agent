@@ -42,3 +42,23 @@ JUnit on that run: 3299 passed, 0 failed, 1 skipped.
 | Detekt total | 6705 | 6703 measured (limits stay at 6705) |
 
 Integer check new_covered x old_total >= old_covered x new_total: LINE 589430478 >= 589162440; BRANCH 598619300 >= 598168660.
+
+## PI-01-R1 and PI-01-R2 correction (Kover counts only)
+
+Owner approval: explicit, 2026-12-23 22:51 (Asia/Beirut), for these exact counts on integration-staging-predictive only. It is not an
+acceptance of the correction and not an authorization to merge or publish.
+Why: the correction adds 19 lines and 22 branches of production code. Both ratios rise. Every Detekt limit is unchanged; no rule,
+suppression, exclusion, enforcement script or workflow was changed.
+
+Measured on CI run 51431445035 (Minimal Core), head 5827793bf99c9462dbbdd54361d1edfa19b6b4a3. It failed only at the denominator check.
+detekt.xml 3b4b4d37d84688cd0a52ec5d1ed92f578bc287818557979b0c1c7e210488079b
+reportDebug.xml a442a5cd898409edd6817f2dce81251241a311d5b7201e12c44547aefcba7aa7
+JUnit on that run: 3313 passed, 0 failed, 1 skipped.
+
+| Measure | Recorded before | Recorded now |
+| --- | --- | --- |
+| Kover :app LINE | 20293/29060 (69.8314%) | 20310/29079 (69.8442%) |
+| Kover :app BRANCH | 19034/31466 (60.4907%) | 19060/31488 (60.5310%) |
+| Detekt total | 6705 | 6703 measured (limits stay at 6705) |
+
+Integer check new_covered x old_total >= old_covered x new_total: LINE 590208600 >= 590100147; BRANCH 599741960 >= 599342592.
