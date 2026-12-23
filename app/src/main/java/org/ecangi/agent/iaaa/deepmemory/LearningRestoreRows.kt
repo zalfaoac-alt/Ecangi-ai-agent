@@ -15,3 +15,6 @@ internal fun decided(
 
 internal fun BackupExtras.Stores.decided() = decided(decisions.strict(), learning.load())
 internal fun BackupExtras.Parsed.decided() = decided(decisions, learning)
+
+/** What one row must say after a restore when [before] was already here. */
+internal fun kept(name: String, before: String, incoming: String) = ExperienceCodec.joined(name, before, incoming)

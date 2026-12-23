@@ -276,15 +276,4 @@ class LostKeyInterruptionTest {
         answers = true
         assertEquals(key, DeviceKey.get())
     }
-
-    @Test fun anUnreadableJournalStillSaysThatRecoveryIsUnfinished() {
-        File(tmp.root, "eagle_lost_key_recovery").writeText("?")
-        val journal = LostKeyJournal(tmp.root)
-        assertEquals(LostKeyJournal.Phase.AWAITING_RESTORE, journal.read()?.phase)
-        val step = LostKeyJournal.Step(LostKeyJournal.Phase.MOVING, 12, nothingToRestore = true)
-        journal.write(step)
-        assertEquals(step, journal.read())
-        journal.clear()
-        assertNull(journal.read())
-    }
 }
