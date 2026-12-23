@@ -77,6 +77,8 @@ The mark of an older unfinished restore goes aside with the memory it belonged t
 - One backup file holds at most 32 MB of memory text. Beyond that no new copy is made; this is shown and notified.
 - A cloud app's document reports what the app accepted; when it reaches the cloud depends on that app.
 - If every credential is lost **and** the phone or its memory key is lost too, the copies cannot be opened by anyone.
+- Radar state, added MCP servers, app sessions and background tasks are sealed with the memory key but are not in the
+  backup. After a lost key they are kept aside and start empty; he sets them up again.
 - While a restore is awaited after a lost key, new memory is kept on the phone but not backed up; the screen and the
   notification say so.
 - A day of learning counts known to both sides keeps the higher of each count; it is never added up.

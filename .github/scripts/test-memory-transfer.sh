@@ -53,7 +53,7 @@ echo "SIGKILL while SQLCipher transaction open (isolated emulator)"
 adb shell run-as "$pkg" kill -9 "$ready_pid"
 wait "$instrument_pid" || true
 cat "$fixture/sigkill-write.log"
-! grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/sigkill-write.log")
+if grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/sigkill-write.log"); then exit 1; fi
 [[ ! " $(adb shell pidof "$pkg" | tr -d '\r') " == *" $ready_pid "* ]]
 phase sigkill-verify
 
@@ -103,7 +103,7 @@ for round in 1 2 3; do
     sleep "$round.$((round * 3))"
     adb shell run-as "$pkg" kill -9 "$victim"
     wait "$instrument_pid" || true
-    ! grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/kill-$round.log")
+    if grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/kill-$round.log"); then exit 1; fi
     recover backup-after-kill
 done
 
@@ -119,7 +119,7 @@ die() {
     adb shell am instrument -w -e class org.ecangi.agent.e2e.MemoryRecoveryDeviceTest \
         -e recoveryPhase "$1" -e recoveryPoint "$2" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
         | tee "$fixture/$1-$2.log" || true
-    ! grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/$1-$2.log")
+    if grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/$1-$2.log"); then exit 1; fi
     [[ "$(adb exec-out run-as "$pkg" cat cache/recovery-died)" == "${2//_/ }" ]]
 }
 # The list has its own descriptor: adb reads standard input and would swallow the remaining rounds.
