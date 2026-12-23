@@ -27,4 +27,21 @@ class BackupPlacesTest {
         place.delete("a.eagle")
         assertNull(place.newest())
     }
+
+    @Test fun aNewerCopyWithOtherCredentialsNeverHidesTheOneHisSecretOpens() {
+        val place = PhonePlace(tmp.root)
+        fun copy(name: String, code: String, at: Long) {
+            val id = KeyWrap.random(BackupEnvelope.ID_BYTES)
+            val key = KeyWrap.newKey()
+            val slot = KeyWrap.wrap(id, Credential.CODE_ONE, checkNotNull(RecoveryCode.normalize(code.toCharArray())), key)
+            place.write(name, BackupEnvelope.seal(key, BackupEnvelope.Header(id, listOf(slot)), name.toByteArray()))
+            assertTrue(File(tmp.root, name).setLastModified(at))
+        }
+        val his = RecoveryCode.create()
+        copy("old.eagle", his, 1_000)
+        copy("mine.eagle", his, 2_000_000)
+        copy("after-a-new-start.eagle", RecoveryCode.create(), 3_000_000)
+        assertEquals("mine.eagle", place.newestFor(his.toCharArray()).name)
+        assertTrue(runCatching { place.newestFor(RecoveryCode.create().toCharArray()) }.isFailure)
+    }
 }

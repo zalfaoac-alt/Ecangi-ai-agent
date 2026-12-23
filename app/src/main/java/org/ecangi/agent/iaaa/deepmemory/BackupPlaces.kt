@@ -26,7 +26,15 @@ internal class PhonePlace(private val dir: File) : MemoryBackupSlots.Place {
 
     override fun delete(name: String) { File(dir, name).delete() }
 
-    fun newest(): File? = dir.listFiles().orEmpty().filter { it.name.endsWith(".eagle") }.maxByOrNull { it.lastModified() }
+    fun newestFirst(): List<File> =
+        dir.listFiles().orEmpty().filter { it.name.endsWith(".eagle") }.sortedByDescending { it.lastModified() }
+
+    fun newest(): File? = newestFirst().firstOrNull()
+
+    /** The newest copy this secret opens: copies from before a new start on this phone have other credentials. */
+    fun newestFor(secret: CharArray): File = checkNotNull(newestFirst().firstOrNull { f ->
+        runCatching { MemoryBackup.openBytes(f.readBytes(), secret) }.isSuccess
+    }) { "no copy inside Eagle opens with this" }
 }
 
 /** A folder the owner chose (phone storage, a memory card, or an app that offers folders). */

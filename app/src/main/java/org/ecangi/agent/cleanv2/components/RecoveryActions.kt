@@ -23,14 +23,20 @@ internal class RecoveryView(val credentials: Map<Credential, Long?>, val targets
 /** The work behind the recovery screen; everything here runs off the main thread. */
 internal object RecoveryActions {
     fun view(context: Context, now: Long = System.currentTimeMillis()): RecoveryView {
-        val ring = runCatching { RecoveryKeyring.of(context).state() }.getOrNull()
-        return view(BackupLedger(context), ring, DeviceKey.lost, now)
+        val rings = RecoveryKeyring.of(context)
+        val ring = runCatching { rings.state() }.getOrNull()
+        return view(BackupLedger(context), ring, DeviceKey.lost, now, unreadable = ring == null && rings.enrolled())
     }
 
-    fun view(ledger: BackupLedger, ring: RecoveryKeyring.State?, lost: Boolean, now: Long): RecoveryView {
+    fun view(ledger: BackupLedger, ring: RecoveryKeyring.State?, lost: Boolean, now: Long,
+             unreadable: Boolean = false): RecoveryView {
         val enrolled = ring?.credentials.orEmpty()
         val targets = BackupTarget.entries.associateWith(ledger::status)
-        val problem = if (ring == null) BackupProblem.NO_CREDENTIAL else ledger.problem
+        val problem = when {
+            unreadable -> BackupProblem.MEMORY_UNREADABLE
+            ring == null -> BackupProblem.NO_CREDENTIAL
+            else -> ledger.problem
+        }
         return RecoveryView(enrolled.associateWith { ring?.verifiedAt?.get(it) }, targets, problem,
             RecoveryReadiness.missing(enrolled, ring?.verified.orEmpty(), targets, problem, now), lost)
     }
@@ -49,14 +55,12 @@ internal object RecoveryActions {
         return BackupLedger(context).status(target).run { okAt > 0 && failingSince == 0L }
     }
 
-    private fun newest(context: Context) = checkNotNull(BackupLedger(context).phone.newest()) { "no copy inside Eagle" }
-
     suspend fun restoreFromPhone(context: Context, secret: CharArray) =
-        MemoryBackup.restore(context, Uri.fromFile(newest(context)), secret)
+        MemoryBackup.restore(context, Uri.fromFile(BackupLedger(context).phone.newestFor(secret)), secret)
 
     /** [source] null = the copy inside Eagle. */
     fun prepareAfterLoss(context: Context, source: Uri?, secret: CharArray) {
-        val bytes = if (source == null) newest(context).readBytes()
+        val bytes = if (source == null) BackupLedger(context).phone.newestFor(secret).readBytes()
             else checkNotNull(context.contentResolver.openInputStream(source)).use(MemoryBackupSlots::boundedRead)
         try { LostKeyRecovery.prepare(context, bytes, secret) } finally { secret.fill('\u0000') }
     }

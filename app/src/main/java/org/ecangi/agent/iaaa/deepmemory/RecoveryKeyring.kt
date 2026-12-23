@@ -33,6 +33,9 @@ internal class RecoveryKeyring(private val saved: Saved, private val device: () 
         decode(phone, JSONObject(text))
     }
 
+    /** Something was enrolled here, even if it cannot be read right now. */
+    fun enrolled() = saved.read() != null || saved.earlier() != null
+
     private fun fromEarlier(phone: SecretKey): State? {
         val (sealed, salt) = saved.earlier() ?: return null
         val derived = SecretKeySpec(MemoryCrypto.open(phone, sealed), "AES")

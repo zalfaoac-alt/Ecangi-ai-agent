@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,6 +111,8 @@ internal fun recoveryScreen(onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { state.run { "" } }
     AlertDialog(
         modifier = Modifier.testTag("recovery-screen"),
+        // A recovery code is shown here: no screenshot, no recording, no preview in the recent apps.
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.recovery_title)) },
         text = {

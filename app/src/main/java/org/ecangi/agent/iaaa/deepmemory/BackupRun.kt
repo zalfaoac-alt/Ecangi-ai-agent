@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.deepmemory
 
 import android.content.Context
 import android.net.Uri
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 
 /** Writes one snapshot to every place the owner chose. A place that fails never stops or harms the others. */
@@ -14,6 +15,15 @@ internal object BackupRun {
     fun refuse(ledger: BackupLedger, why: BackupProblem): Boolean {
         ledger.problem = why
         return false
+    }
+
+    /** Whatever stops a backup before any place is reached is recorded, never swallowed (AL-MEM-03). */
+    suspend fun reported(ledger: BackupLedger, block: suspend () -> Boolean): Boolean = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        refuse(ledger, BackupProblem.MEMORY_UNREADABLE)
     }
 
     /** true = every place he chose outside Eagle holds this snapshot, read back and compared. */

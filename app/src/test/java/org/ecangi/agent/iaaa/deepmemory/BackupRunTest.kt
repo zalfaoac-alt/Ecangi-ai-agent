@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -61,6 +63,14 @@ class BackupRunTest {
         assertFalse(run(json(2, "x".repeat(MemoryBackupSlots.MAX_BYTES))))
         assertEquals(BackupProblem.TOO_LARGE, ledger.problem)
         assertArrayEquals(good, newest())
+    }
+
+    /** AL-MEM-03: a backup that could not even start used to leave no trace. */
+    @Test fun aBackupThatCannotStartIsRecordedAndStopPassesThrough() = runBlocking {
+        assertFalse(BackupRun.reported(ledger) { error("notes unreadable") })
+        assertEquals(BackupProblem.MEMORY_UNREADABLE, ledger.problem)
+        assertTrue(runCatching { BackupRun.reported(ledger) { throw CancellationException("stop") } }
+            .exceptionOrNull() is CancellationException)
     }
 
     private companion object { val PHONE = KeyWrap.newKey() }

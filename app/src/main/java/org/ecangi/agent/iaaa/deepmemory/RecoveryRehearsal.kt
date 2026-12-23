@@ -3,7 +3,10 @@ package org.ecangi.agent.iaaa.deepmemory
 /** Proves one credential by really opening a backup with it, the way a new phone would, before he depends on it. */
 internal object RecoveryRehearsal {
     /** Returns the credential that opened it. Throws when the secret is wrong or no current copy exists. */
-    fun run(ring: RecoveryKeyring, place: PhonePlace, secret: CharArray, now: Long = System.currentTimeMillis()): Credential {
+    fun run(ring: RecoveryKeyring, place: PhonePlace, secret: CharArray, now: Long = System.currentTimeMillis()) =
+        try { check(ring, place, secret, now) } finally { secret.fill('\u0000') }
+
+    private fun check(ring: RecoveryKeyring, place: PhonePlace, secret: CharArray, now: Long): Credential {
         val state = checkNotNull(ring.state()) { "no recovery credentials" }
         val bytes = checkNotNull(place.newest()) { "no backup yet" }.readBytes()
         val opened = BackupEnvelope.open(secret, bytes)

@@ -77,6 +77,7 @@ class RecoveryKeyringTest {
         val before = saved.text
         val locked = RecoveryKeyring(saved) { null }
         assertNull(locked.state())
+        assertTrue("known as enrolled, so it is reported as unreadable and not as never set up", locked.enrolled())
         assertFalse(locked.set(Credential.PASSPHRASE, "another one".toCharArray()))
         assertEquals(before, saved.text)
     }

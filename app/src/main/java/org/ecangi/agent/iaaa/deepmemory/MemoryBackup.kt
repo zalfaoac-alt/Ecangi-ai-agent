@@ -95,14 +95,15 @@ object MemoryBackup {
 
     /** true = every place he chose outside Eagle holds this snapshot. Why not, and since when: [BackupLedger]. */
     suspend fun autoBackup(context: Context, everywhere: Boolean = false): Boolean = storageLock.withLock {
-        val ring = RecoveryKeyring.of(context).state()
+        val rings = RecoveryKeyring.of(context)
         val ledger = BackupLedger(context)
-        when {
-            restorePending(context) -> BackupRun.refuse(ledger, BackupProblem.RESTORE_PENDING) // never a partly restored state
-            DeviceKey.lost -> BackupRun.refuse(ledger, BackupProblem.MEMORY_UNREADABLE)
-            ring == null -> BackupRun.refuse(ledger, BackupProblem.NO_CREDENTIAL)
-            else -> snapshot(context)?.let { BackupRun.write(ledger, ring, it.toString(), everywhere) }
-                ?: BackupRun.refuse(ledger, BackupProblem.MEMORY_UNREADABLE)
+        BackupRun.reported(ledger) {
+            val ring = rings.state()
+            when {
+                restorePending(context) -> BackupRun.refuse(ledger, BackupProblem.RESTORE_PENDING) // never a partly restored state
+                ring == null && !rings.enrolled() -> BackupRun.refuse(ledger, BackupProblem.NO_CREDENTIAL)
+                else -> BackupRun.write(ledger, checkNotNull(ring), checkNotNull(snapshot(context)).toString(), everywhere)
+            }
         }
     }
 
@@ -115,7 +116,7 @@ object MemoryBackup {
 
     /** Opens the newest copy on this phone with what he typed, as a new phone would. */
     internal suspend fun checkCredential(context: Context, secret: CharArray): Credential = storageLock.withLock {
-        RecoveryRehearsal.run(RecoveryKeyring.of(context), BackupLedger(context).phone, secret).also { secret.fill('\u0000') }
+        RecoveryRehearsal.run(RecoveryKeyring.of(context), BackupLedger(context).phone, secret)
     }
 
     suspend fun exportTransfer(context: Context, target: Uri, pass: CharArray) {
@@ -198,7 +199,6 @@ object MemoryBackup {
         val journal = if (legacyCheckpoint) restoreJournal(context, count, baselined = false) else probe
         val at = journal.nextStage(bytes) // reject a different file before accessing or rotating a store
         if (input.empty) return EMPTY_RESTORE_RESULT
-        val stageCount = 4 + (if (input.explicit == null) 0 else 1) + (if (input.extras == null) 0 else 1)
         DeviceKey.init(context)
         if (DeviceKey.get() == null) throw SecureJson.Damaged(
             if (DeviceKey.lost) "The device key was lost. Prepare the recovery first (memory screen); no existing stores were replaced."
@@ -221,7 +221,7 @@ object MemoryBackup {
                 val baselineFile = File(context.filesDir, "memory-restore-baseline.enc")
                 if (!journal.pending()) MemoryRestoreVerification.Baseline.write(baselineFile,
                     MemoryRestoreVerification.Baseline.capture(actual(), hasPromises, input.extras))
-                else if (at == stageCount) journal.rewind(bytes)   // applied but not verified: apply again, then verify
+                else if (at == count) journal.rewind(bytes)   // applied but not verified: apply again, then verify
                 SecureJson.restoreHeld = true
                 var step = "checkpoint"
                 var facts = 0

@@ -54,8 +54,9 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
     // memory as it is then (C4 third audit: a delayed result never reverses a deletion, restore or correction).
     val out = ModelProviderFactory.create(context).complete(messages, JSONArray(), "none").content
     MemoryBackup.changeMemory(context, Unit) {
-        FactExtractor.apply(facts(context), FactExtractor.parse(out, seen.keys), seen)
-        Unit
+        val current = facts(context)
+        FactExtractor.apply(current, FactExtractor.parse(out, seen.keys), seen)
+        if (current.refused) MemoryWriteHealth.failed(MemoryWriteHealth.Kind.FACTS)
     }
 }
 
