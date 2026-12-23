@@ -61,7 +61,8 @@ class GeminiCandidateProvider(
 class ToolWebResearch(
     private val search: NativeTool,
     private val read: NativeTool,
-    private val now: () -> Long = { System.currentTimeMillis() }
+    private val now: () -> Long = { System.currentTimeMillis() },
+    @Suppress("unused") private val limits: InsightConfig = InsightConfig()   // reproduction only: accepted, not applied
 ) : WebResearch {
     override suspend fun search(query: String): List<SearchHit>? =
         InsightParsing.searchHits(search.execute(JSONObject().put("query", query)))

@@ -118,4 +118,54 @@ class McpTransportTest {
         assertEquals("TOO_LARGE", codeOf { transport.readUntilReply(stream("data: " + "b".repeat(200) + "\n\n"), 7) })
         assertEquals("TOO_LARGE", codeOf { transport.readUntilReply(stream("data: x\n".repeat(30)), 7) })
     }
+
+    @Test fun aLastLineWithoutANewlineMayUseTheWholeCapAndNotAByteMore() {
+        val transport = McpTransport(FakeMcpServer().client(), maxBytes = 100)
+        val exact = "data: " + "a".repeat(94)
+        assertEquals(exact + "\n", transport.readUntilReply(stream(exact), 7))
+        assertEquals("TOO_LARGE", codeOf { transport.readUntilReply(stream(exact + "a"), 7) })
+        assertEquals("TOO_LARGE", codeOf { transport.readUntilReply(stream(exact + "\n"), 7) })
+    }
+
+    @Test fun carriageReturnsCountTowardsTheCap() {
+        val transport = McpTransport(FakeMcpServer().client(), maxBytes = 100)
+        val exact = "data: " + "a".repeat(92) + "\r\n"
+        assertEquals("data: " + "a".repeat(92) + "\n", transport.readUntilReply(stream(exact), 7))
+        assertEquals("TOO_LARGE", codeOf { transport.readUntilReply(stream("a$exact"), 7) })
+    }
+
+    @Test fun brokenTextIsCountedAsItArrivedNotAsItDecodes() {
+        val transport = McpTransport(FakeMcpServer().client(), maxBytes = 100)
+        val broken = ByteArray(99) { 0xFF.toByte() } + '\n'.code.toByte()   // each byte decodes to a 3-byte character
+        assertEquals("\uFFFD".repeat(99) + "\n", transport.readUntilReply(okio.Buffer().write(broken), 7))
+    }
+
+    @Test fun aRealConnectionLeftOpenAfterTheAnswerDoesNotHoldTheCall() {
+        val done = java.util.concurrent.CountDownLatch(1)
+        java.net.ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            val serving = kotlin.concurrent.thread(isDaemon = true) {
+                runCatching {
+                    server.accept().use { socket ->
+                        val request = socket.getInputStream().bufferedReader()
+                        while (request.readLine().isNotEmpty()) Unit
+                        socket.getOutputStream().apply {
+                            write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n$answer").toByteArray())
+                            flush()
+                        }
+                        done.await(20, java.util.concurrent.TimeUnit.SECONDS)   // the server never closes first
+                    }
+                }
+            }
+            val local = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+                chain.proceed(chain.request().newBuilder().url("http://127.0.0.1:${server.localPort}/mcp").build())
+            }.build()
+            val start = System.nanoTime()
+            val request = McpJsonRpc.request(7, "x")
+            val reply = McpTransport(local).post(McpTransport.Session(url), request, null, replyTo = 7)
+            assertEquals(answer, reply)
+            assertTrue((System.nanoTime() - start) / 1_000_000_000 < 10)
+            done.countDown()
+            serving.join(5_000)
+        }
+    }
 }
