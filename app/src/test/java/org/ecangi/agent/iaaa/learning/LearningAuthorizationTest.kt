@@ -75,7 +75,10 @@ class LearningAuthorizationTest {
     private fun atKeyUse(nth: Int, step: () -> Unit) {
         val real = checkNotNull(DeviceKey.override)
         val uses = AtomicInteger()
-        DeviceKey.override = { if (uses.incrementAndGet() == nth) step(); real() }
+        DeviceKey.override = {
+            if (uses.incrementAndGet() == nth) step()
+            real()
+        }
     }
 
     private fun nothingIsCountedWhen(revoke: () -> Unit) {
