@@ -43,6 +43,8 @@ import androidx.compose.ui.window.DialogProperties
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.promises.CommitmentChannel
+import org.ecangi.agent.iaaa.promises.CommitmentPeople
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromisePublication
 import org.ecangi.agent.iaaa.promises.PromiseRecord
@@ -76,7 +78,8 @@ internal fun promisesScreen(
         reminder = { record -> state.remind(scope, store, picker, registry, record) },
         viewMail = { url ->
             if (!openPromiseMail(context, url)) state.notice = PromisesNotice(R.string.promises_open_failed)
-        }
+        },
+        refresh = { state.reload(scope, store) }
     )
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().testTag("promises-screen")) {
@@ -85,9 +88,10 @@ internal fun promisesScreen(
                 promiseScanButtons(!state.busy && !stopped, scan.hasOlder) { older ->
                     scan.run(scope, context.applicationContext, approvals, store, older)
                 }
+                commitmentButtons(state.records) { state.reload(scope, store) }
                 Text(stringResource(R.string.promises_scan_scope),
                     if (state.loaded) Modifier.testTag("promises-loaded") else Modifier)
-                promiseAccounts(state.scopes(), visibleScope, state.busy, state::select)
+                promiseAccounts(state.scopes(), visibleScope, state)
                 if (state.hasOpen(visibleScope)) Text(stringResource(R.string.promises_mail_account_note),
                     style = MaterialTheme.typography.bodySmall)
                 promiseNotice(state.displayNotice(visibleScope))
@@ -130,18 +134,18 @@ private fun promiseScanButtons(enabled: Boolean, hasOlder: Boolean, onScan: (Boo
 }
 
 @Composable
-private fun promiseAccounts(accounts: List<String>, visible: String, busy: Boolean, select: (String) -> Unit) {
+private fun promiseAccounts(accounts: List<String>, visible: String, state: PromisesScreenState) {
     var menu by remember { mutableStateOf(false) }
     if (accounts.isEmpty()) return
     Box {
-        val label = promiseAccountLabel(visible, accounts)
+        val label = promiseAccountLabel(visible, accounts, state.records)
         if (accounts.size == 1) Text(label, Modifier.testTag("promises-account-scope"))
-        else TextButton(enabled = !busy, onClick = { menu = true },
+        else TextButton(enabled = !state.busy, onClick = { menu = true },
             modifier = Modifier.testTag("promises-account-scope")) { Text(label) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             accounts.forEach { account ->
-                DropdownMenuItem(text = { Text(promiseAccountLabel(account, accounts)) },
-                    onClick = { select(account); menu = false })
+                DropdownMenuItem(text = { Text(promiseAccountLabel(account, accounts, state.records)) },
+                    onClick = { state.select(account); menu = false })
             }
         }
     }
@@ -158,7 +162,8 @@ private fun promiseNotice(notice: PromisesNotice?) {
 private class PromiseActions(
     val change: (PromiseRecord, PromiseStatus) -> Unit,
     val reminder: (PromiseRecord) -> Unit,
-    val viewMail: (String) -> Unit
+    val viewMail: (String) -> Unit,
+    val refresh: () -> Unit
 )
 
 private class CardControls(val busy: Boolean, val stopped: Boolean, val actions: PromiseActions)
@@ -182,7 +187,7 @@ private fun LazyListScope.promiseSection(
 private fun promiseCard(row: PromiseRecord, controls: CardControls) {
     Card(Modifier.fillMaxWidth().testTag("promise-${row.id}")) {
         Column(Modifier.padding(12.dp)) {
-            Text("${row.counterpartyName} <${row.counterpartyAddress}>")
+            Text(CommitmentPeople.label(row))
             Text(row.what)
             PromisesPresentation.evidenceNotice(row)?.let {
                 val tag = if (row.needsReview) "promise-review" else "promise-proposal"
@@ -191,6 +196,7 @@ private fun promiseCard(row: PromiseRecord, controls: CardControls) {
             Text(stringResource(R.string.promises_evidence, row.evidenceQuote),
                 Modifier.testTag("promise-evidence-${row.id}"), style = MaterialTheme.typography.bodySmall)
             Text(row.due?.let(PromisesPresentation::date) ?: stringResource(R.string.promises_no_due))
+            if (row.track != null) commitmentDetails(row, controls.actions.refresh)
             promiseCardActions(row, controls)
         }
     }
@@ -200,7 +206,7 @@ private fun promiseCard(row: PromiseRecord, controls: CardControls) {
 @Composable
 private fun promiseCardActions(row: PromiseRecord, controls: CardControls) {
     FlowRow {
-        val url = PromisesPresentation.mailUrl(row.sourceThreadId)
+        val url = PromisesPresentation.sourceUrl(row)
         TextButton(enabled = url != null, onClick = { url?.let(controls.actions.viewMail) }) {
             Text(stringResource(R.string.promises_view_mail))
         }
@@ -219,7 +225,7 @@ private fun promiseCardActions(row: PromiseRecord, controls: CardControls) {
 }
 
 private fun openPromiseMail(context: Context, url: String): Boolean = try {
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     true
 } catch (_: ActivityNotFoundException) {
     false
@@ -228,6 +234,11 @@ private fun openPromiseMail(context: Context, url: String): Boolean = try {
 }
 
 @Composable
-private fun promiseAccountLabel(scope: String, all: List<String>): String =
-    if (scope.isEmpty()) stringResource(R.string.promises_legacy_account)
-    else stringResource(R.string.promises_mail_account, PromisesPresentation.scopeSuffix(scope, all))
+private fun promiseAccountLabel(scope: String, all: List<String>, rows: List<PromiseRecord>): String =
+    when (rows.firstOrNull { it.sourceAccount == scope }?.track?.origin?.channel) {
+        CommitmentChannel.CHAT -> stringResource(R.string.commit_source_chats)
+        CommitmentChannel.FILE -> stringResource(R.string.commit_source_files)
+        CommitmentChannel.WHATSAPP -> stringResource(R.string.commit_source_whatsapp)
+        else -> if (scope.isEmpty()) stringResource(R.string.promises_legacy_account)
+            else stringResource(R.string.promises_mail_account, PromisesPresentation.scopeSuffix(scope, all))
+    }

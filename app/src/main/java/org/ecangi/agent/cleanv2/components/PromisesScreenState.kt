@@ -83,6 +83,11 @@ internal class PromisesScreenState(
     }
 }
 
+/** Shows what the automatic follow-up or a decision just changed. */
+internal fun PromisesScreenState.reload(scope: CoroutineScope, store: PromiseStore) = perform(scope) {
+    runCatching { refresh(store) }.onFailure { notice = failureNotice(it, "load", R.string.promises_load_failed) }
+}
+
 internal fun PromisesScreenState.hasOpen(account: String): Boolean =
     records.any { it.status == PromiseStatus.OPEN && it.sourceAccount.orEmpty() == account }
 

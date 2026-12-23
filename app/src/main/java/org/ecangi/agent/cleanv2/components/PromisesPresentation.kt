@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
 import org.ecangi.agent.R
+import org.ecangi.agent.iaaa.promises.CommitmentChannel
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStatus
@@ -37,6 +38,12 @@ internal object PromisesPresentation {
         reviewNotice(record) ?: R.string.promises_proposal.takeIf { record.status == PromiseStatus.OPEN }
     fun mailUrl(threadId: String): String? = threadId.takeIf { it.matches(Regex("[A-Za-z0-9_-]{1,128}")) }
         ?.let { "https://mail.google.com/mail/#all/$it" }
+    /** Where the original can be opened: the mail, or the file itself. A chat has no address of its own. */
+    fun sourceUrl(record: PromiseRecord): String? = when (record.track?.origin?.channel) {
+        null, CommitmentChannel.GMAIL -> mailUrl(record.sourceThreadId)
+        CommitmentChannel.FILE -> record.track.origin.uri.takeIf { it.startsWith("content://") }
+        else -> null
+    }
     fun scanNotice(count: Int?, notConnected: Boolean, partial: Boolean = false): PromisesNotice = when {
         notConnected -> PromisesNotice(R.string.promises_not_connected)
         count == null || count < 0 -> PromisesNotice(R.string.promises_scan_failed)

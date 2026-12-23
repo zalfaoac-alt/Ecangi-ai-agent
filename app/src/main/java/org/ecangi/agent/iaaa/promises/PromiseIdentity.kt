@@ -15,7 +15,8 @@ internal object PromiseIdentity {
 
     private fun evidence(row: PromiseRecord): Evidence {
         val address = row.counterpartyAddress
-        val party = address.substringBeforeLast('@') + "@" + address.substringAfterLast('@').lowercase(Locale.ROOT)
+        val party = if (address.isEmpty()) row.counterpartyName
+            else address.substringBeforeLast('@') + "@" + address.substringAfterLast('@').lowercase(Locale.ROOT)
         val quote = spaces.replace(Normalizer.normalize(row.evidenceQuote, Normalizer.Form.NFC), " ").trim()
         return Evidence(row.sourceAccount, row.sourceThreadId, row.kind, party, quote)
     }

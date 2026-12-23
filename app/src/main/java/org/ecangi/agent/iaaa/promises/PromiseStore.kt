@@ -58,7 +58,8 @@ internal class PromiseStore(dir: File) {
         val updated = existing.map { row ->
             val source = sourceOf(row)
             val accountMatches = sourceAccount != null && row.sourceAccount == sourceAccount
-            val reviewedOpen = row.status == PromiseStatus.OPEN && source in reviewed
+            val confirmed = row.track?.grounding == CommitmentGrounding.CONFIRMED
+            val reviewedOpen = row.status == PromiseStatus.OPEN && source in reviewed && !confirmed
             if (accountMatches && reviewedOpen) row.copy(needsReview = sourceKey(row) !in corroborated) else row
         }
         if (new.isNotEmpty() || updated != existing) {
@@ -71,7 +72,27 @@ internal class PromiseStore(dir: File) {
         new.size
     }
 
-    private fun sourceOf(row: PromiseRecord) = ReviewedPromiseSource(row.sourceThreadId, row.sourceMessageId)
+    /**
+     * The engine's one write path: [change] sees the current rows, may edit or add but never drop one, and nothing
+     * is written once [publication] refuses (Stop, module off). Returns the rows as saved.
+     */
+    fun update(
+        publication: PromisePublication.Permit, change: (List<PromiseRecord>) -> List<PromiseRecord>
+    ): List<PromiseRecord> = synchronized(lock) {
+        val before = PromisePublication.read(file, disk::validateJson)?.let { decode(JSONArray(it)) }
+        if (before == null) disk.ensureNotDisplaced()
+        val rows = before.orEmpty()
+        val after = change(rows)
+        val kept = after.mapTo(hashSetOf()) { it.id }
+        check(rows.all { it.id in kept }) { "A commitment would be lost" }
+        if (after != rows) {
+            disk.ensureWritable()
+            PromisePublication.store(file, encode(after).toString(), disk::validateJson, publication,
+                disk::ensureWritable)
+        }
+        after
+    }
+
     fun restore(records: List<PromiseRecord>) = synchronized(lock) {
         if (records.isEmpty()) return@synchronized
         val before = disk.read()
@@ -93,7 +114,7 @@ internal class PromiseStore(dir: File) {
         val rows = disk.read()
         val original = rows.firstOrNull { it.id == id } ?: return@synchronized false
         if (original.status != status) {
-            disk.write(rows.map { if (it.id == id) it.copy(status = status, needsReview = false) else it })
+            disk.write(rows.map { if (it.id == id) decided(it, status) else it })
         }
         true
     }
@@ -131,7 +152,22 @@ internal class PromiseStore(dir: File) {
         private const val SOURCE_ACCOUNT = "sourceAccount"
         private const val NEEDS_REVIEW = "needsReview"
         private const val EVIDENCE_DATE = "evidenceDate"
-        private val optionalFields = setOf(SOURCE_ACCOUNT, NEEDS_REVIEW, EVIDENCE_DATE, PromiseReminderHistory.FIELD)
+        private fun sourceOf(row: PromiseRecord) = ReviewedPromiseSource(row.sourceThreadId, row.sourceMessageId)
+        private val optionalFields = setOf(SOURCE_ACCOUNT, NEEDS_REVIEW, EVIDENCE_DATE, PromiseReminderHistory.FIELD,
+            CommitmentTrackCodec.FIELD)
+
+        /** The screen's plain Done and Dismiss: a row the engine follows also keeps the decision in its history. */
+        private fun decided(row: PromiseRecord, status: PromiseStatus): PromiseRecord {
+            val plain = row.copy(status = status, needsReview = false)
+            val action = when (status) {
+                PromiseStatus.DONE -> CommitmentOwner.Action.DONE
+                PromiseStatus.DISMISSED -> CommitmentOwner.Action.NOT_A_COMMITMENT
+                PromiseStatus.OPEN -> CommitmentOwner.Action.REOPEN
+            }
+            return if (row.track == null) plain
+            else CommitmentOwner.decide(row, CommitmentOwner.Decision(action, System.currentTimeMillis()))
+        }
+
         internal fun restoreIdentity(record: PromiseRecord): String = PromiseIdentity.restoreIdentity(record)
 
         fun isPersistable(record: PromiseRecord): Boolean = try {
@@ -152,6 +188,7 @@ internal class PromiseStore(dir: File) {
                     .put("status", row.status.name).put(SOURCE_ACCOUNT, row.sourceAccount).apply {
                         if (row.needsReview) put(NEEDS_REVIEW, true)
                         row.evidenceDate?.let { put(EVIDENCE_DATE, it.toString()) }
+                        row.track?.let { put(CommitmentTrackCodec.FIELD, CommitmentTrackCodec.encode(it)) }
                         if (row.reminderHistory.isNotEmpty()) {
                             put(PromiseReminderHistory.FIELD, JSONObject(row.reminderHistory.toSortedMap()))
                         }
@@ -193,7 +230,8 @@ internal class PromiseStore(dir: File) {
                     (created as Number).toLong(), status,
                     if (row.isNull(SOURCE_ACCOUNT)) null else string(SOURCE_ACCOUNT),
                     needsReview, PromiseReminderHistory.read(row),
-                    if (row.has(EVIDENCE_DATE)) LocalDate.parse(string(EVIDENCE_DATE)) else null)
+                    if (row.has(EVIDENCE_DATE)) LocalDate.parse(string(EVIDENCE_DATE)) else null,
+                    row.optJSONObject(CommitmentTrackCodec.FIELD)?.let(CommitmentTrackCodec::decode))
                 validate(record)
                 require(ids.add(record.id) && keys.add(dedupeKey(record)) && sources.add(sourceKey(record))) {
                     "Duplicate promise record"

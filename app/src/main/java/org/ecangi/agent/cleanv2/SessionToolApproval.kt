@@ -126,7 +126,7 @@ open class SessionToolApproval(
             else if (before == arguments.toString()) null else "APPROVAL_REQUIRED_OR_DENIED"
     }
 
-    internal suspend fun confirmConnector(
+    internal open suspend fun confirmConnector(
         app: String, preview: String, accounts: List<Pair<String, String>>, strict: Boolean, allowRemember: Boolean
     ): ConnectorSelection? {
         if (preview.length > PREVIEW_LIMIT || accounts.isEmpty() ||

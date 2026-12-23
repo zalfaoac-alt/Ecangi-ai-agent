@@ -26,7 +26,13 @@ import kotlin.coroutines.coroutineContext
 
 internal object PromiseScan {
     class Mailbox(val present: () -> Boolean, val client: () -> ComposioClient)
-    class Inputs(val mailbox: () -> Mailbox, val model: () -> LLMProvider)
+    class Inputs(val mailbox: () -> Mailbox, val model: () -> LLMProvider, val sweep: PromiseSweep = PromiseSweep()) {
+        companion object {
+            fun forApp(context: Context, sweep: PromiseSweep = PromiseSweep()) = Inputs(
+                { ComposioKey(context).let { Mailbox(it::present, it::client) } },
+                { ModelProviderFactory.create(context) }, sweep)
+        }
+    }
 
     class ScanResult(
         val added: Int, val partial: Boolean, val continuation: Continuation?, val sourceAccount: String?
@@ -63,10 +69,7 @@ internal object PromiseScan {
     suspend fun run(
         context: Context, approvals: SessionToolApproval, lease: PromisePublication.Lease,
         continuation: Continuation? = null,
-        inputs: Inputs = Inputs(
-            { ComposioKey(context).let { Mailbox(it::present, it::client) } },
-            { ModelProviderFactory.create(context) }
-        )
+        inputs: Inputs = Inputs.forApp(context)
     ): ScanResult = withContext(Dispatchers.IO) {
         val scanContext = coroutineContext
         fun authorized() {
@@ -82,7 +85,7 @@ internal object PromiseScan {
         if (continuation != null) {
             check(continuation.client === pinnedClient) { "GMAIL_KEY_CHANGED" }
             scan.bind(continuation.account)
-        }
+        } else inputs.sweep.account?.let(scan::bind)
         requireConnection(pinnedClient, scan)
         val gmail = GmailTools(ComposioExecutionTool(
             clientSource = {
@@ -110,7 +113,8 @@ internal object PromiseScan {
                 }, System.currentTimeMillis(), CollectionAccess(
                     checkAuthority = ::authorized,
                     nextPage = { query, cursor -> gmail.promisePage(query, PromiseMailboxPages.PAGE_SIZE, cursor) },
-                    cursors = continuation?.pages, pinnedAccount = continuation?.account
+                    cursors = continuation?.pages, pinnedAccount = continuation?.account ?: inputs.sweep.account,
+                    sweep = inputs.sweep
                 ))
         }
         ensureActive()
@@ -151,7 +155,8 @@ internal object PromiseScan {
         val checkAuthority: () -> Unit = {},
         val nextPage: (suspend (String, String) -> String)? = null,
         val cursors: Cursors? = null,
-        val pinnedAccount: String? = null
+        val pinnedAccount: String? = null,
+        val sweep: PromiseSweep = PromiseSweep()
     )
 
     internal suspend fun collect(
@@ -161,7 +166,7 @@ internal object PromiseScan {
         now: Long,
         access: CollectionAccess = CollectionAccess()
     ): Collection = PromiseScanCollection.collect(
-        PromiseScanCollection.Callbacks(list, access.nextPage, thread, model, access.checkAuthority),
+        PromiseScanCollection.Callbacks(list, access.nextPage, thread, model, access.checkAuthority, access.sweep),
         now, access.cursors, access.pinnedAccount
     )
 }

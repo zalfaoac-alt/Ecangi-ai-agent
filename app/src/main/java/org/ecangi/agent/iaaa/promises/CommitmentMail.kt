@@ -1,0 +1,88 @@
+package org.ecangi.agent.iaaa.promises
+
+import kotlinx.coroutines.CancellationException
+
+/** Searches the owner's mailboxes by stretches of time, a little in each round, and remembers exactly how far. */
+internal class CommitmentMail(private val scan: suspend (PromiseSweep) -> Found) {
+    /** One finished scan. [whole] is false when that stretch holds more mail than one scan reads. */
+    data class Found(val account: String?, val added: Int, val whole: Boolean, val partial: Boolean)
+
+    private class Round(val state: CommitmentState) {
+        val threads = mutableListOf<SourceThread>()
+        var added = 0
+        var partial = false
+    }
+
+    suspend fun read(state: CommitmentState, accounts: List<String?>, now: Long): CommitmentPorts.Mail {
+        val round = Round(state)
+        var next = state
+        var failed = 0
+        for (account in accounts) {
+            val updated = mailbox(round, next, account, now)
+            if (updated == null) failed++ else next = updated
+        }
+        val outcome = when {
+            // Only work or excluded mailboxes are linked: none may be read without him.
+            accounts.isEmpty() -> SourceOutcome.UNAVAILABLE
+            failed == accounts.size -> SourceOutcome.FAILED
+            failed > 0 || round.partial -> SourceOutcome.PARTIAL
+            else -> SourceOutcome.OK
+        }
+        return CommitmentPorts.Mail(round.threads, SourceReport(outcome, now, round.added), next)
+    }
+
+    /** Null when nothing in this mailbox could be read; its stretches then stay waiting as they were. */
+    private suspend fun mailbox(round: Round, state: CommitmentState, account: String?, now: Long): CommitmentState? {
+        val key = CommitmentReader.digest(account.orEmpty())
+        val before = state.mail[key]
+        val waiting = if (before == null) CommitmentWindows.first(now, state.settings.backfillDays)
+            else CommitmentWindows.extend(before.waiting, before.searchedTo, now)
+        var left = waiting
+        var known = state.threads
+        var read = 0
+        for (window in waiting.take(WINDOWS_PER_ROUND)) {
+            val fresh = linkedMapOf<String, String>()
+            val seen = mutableListOf<Pair<String, List<PromiseExtraction.Message>>>()
+            val found = attempt(PromiseSweep(CommitmentWindows.query(window), account,
+                { thread, ids -> known["$key/$thread"] == mark(ids) },
+                { thread, messages ->
+                    fresh["$key/$thread"] = mark(messages.map { it.id }.toSet())
+                    seen += thread to messages
+                })) ?: break
+            read++
+            known = known - fresh.keys + fresh
+            round.threads += seen.map { (thread, messages) -> conversation(thread, messages, found.account) }
+            round.added += found.added
+            if (found.partial || !found.whole) round.partial = true
+            left = (if (found.whole) emptyList() else CommitmentWindows.split(window)) + (left - window)
+        }
+        return if (read == 0) null
+        else state.copy(threads = known, mail = state.mail + (key to CommitmentState.MailProgress(now, left)))
+    }
+
+    private suspend fun attempt(sweep: PromiseSweep): Found? = try {
+        scan(sweep)
+    } catch (stop: CancellationException) {
+        throw stop
+    } catch (_: IllegalStateException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    private fun mark(ids: Set<String>): String = CommitmentReader.digest(ids.sorted().joinToString(","))
+
+    private fun conversation(
+        id: String, messages: List<PromiseExtraction.Message>, scope: String?
+    ): SourceThread {
+        val texts = messages.filterNot { it.automated }.map { message ->
+            // A message whose side was not proven is still context, but never proof of who said it.
+            SourceText(message.id, message.sentAt?.toEpochMilli() ?: 0,
+                if (message.eligible) message.kind == PromiseKind.OWED_BY_OWNER else null, message.body)
+        }
+        val party = messages.filter { it.eligible }.map { it.counterpartyAddress }.distinct().singleOrNull().orEmpty()
+        return SourceThread(CommitmentChannel.GMAIL, id, scope.orEmpty(), "", "", texts, party)
+    }
+
+    private companion object { const val WINDOWS_PER_ROUND = 3 }
+}

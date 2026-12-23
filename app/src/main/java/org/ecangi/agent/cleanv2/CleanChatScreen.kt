@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.R
+import org.ecangi.agent.iaaa.promises.CommitmentOpen
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.ecangi.agent.cleanv2.components.*
@@ -40,6 +41,7 @@ class CleanChatActivity : ComponentActivity() {
         org.ecangi.agent.iaaa.diag.Diagnostics.install(this); org.ecangi.agent.iaaa.diag.DiagnosticsWorker.schedule(this); org.ecangi.agent.iaaa.cognitive.Proactive.schedule(this)   // Phase 5A; morning note
         Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
         if (savedInstanceState == null) IncomingShare.accept(intent)
+        if (savedInstanceState == null) CommitmentOpen.accept(intent)
         window.statusBarColor = android.graphics.Color.rgb(230, 244, 254)   // owner's sky-blue light theme
         window.navigationBarColor = android.graphics.Color.WHITE
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -47,7 +49,9 @@ class CleanChatActivity : ComponentActivity() {
         }
         setContent { EagleVisualTheme { CleanChatScreen() } }
     }
-    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); IncomingShare.accept(intent) }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent); IncomingShare.accept(intent); CommitmentOpen.accept(intent)
+    }
 }
 @Composable
 fun CleanChatScreen() {
@@ -80,6 +84,7 @@ fun CleanChatScreen() {
     var showHistory by remember { mutableStateOf(false) }
     var showPromises by remember { mutableStateOf(false) }
     val promisesState = rememberSaveableStateHolder()
+    LaunchedEffect(Unit) { CommitmentOpen.requests.collect { if (it) { CommitmentOpen.taken(); showPromises = true } } }
     var keyDraft by remember { mutableStateOf("") }
     var keyPresent by remember { mutableStateOf(false) }
     var settingsError by remember { mutableStateOf("") }
