@@ -58,7 +58,7 @@ internal fun freeFirstSection() {
     Text(stringResource(R.string.free_first_title), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.free_first_help), style = MaterialTheme.typography.bodySmall)
     FreeToggle(enabled, enabled || (records.values.any { it?.eligibleForPrivateContext == true } ||
-        org.ecangi.agent.iaaa.provider.DynamicProviderRegistry(context).list().any { it.eligible }),
+        org.ecangi.agent.iaaa.provider.DynamicProviderRegistry(context).hasEligibleForSettings()),
         stringResource(R.string.free_first_enable)) { on ->
         failed = runCatching { policy.enable(on) }.isFailure; enabled = policy.enabled
     }

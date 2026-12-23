@@ -54,6 +54,8 @@ internal class DynamicProviderRegistry(private val records: Records) {
     })
 
     fun list(): List<Profile> = synchronized(lock) { readAll() }
+    /** Settings may remain usable when credential storage is unavailable; runtime reads remain fail-closed. */
+    fun hasEligibleForSettings(): Boolean = runCatching { list().any { it.eligible } }.getOrDefault(false)
     fun get(id: String): Profile? = synchronized(lock) { readAll().firstOrNull { it.id == id } }
 
     fun add(model: BackupModel, credential: String, paid: Boolean): Profile = synchronized(lock) {

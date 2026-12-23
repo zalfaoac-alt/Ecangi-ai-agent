@@ -15,6 +15,15 @@ class DynamicProviderRegistryTest {
                       input: String = "1", output: String = "2") =
         checkNotNull(BackupModel.of(name, endpoint, id, input, output))
 
+    @Test fun unreadableEncryptedRegistryCannotCrashTheSettingsEnableAdmission() {
+        val registry = DynamicProviderRegistry(object : DynamicProviderRegistry.Records {
+            override fun read(): String = error("encrypted storage unavailable")
+            override fun write(value: String) = error("must not reset")
+        })
+        assertFalse(registry.hasEligibleForSettings())
+        assertTrue(runCatching { registry.list() }.isFailure)
+    }
+
     @Test fun arbitraryNamesAndIndependentCredentialsSurviveReopening() {
         val records = Records()
         val registry = DynamicProviderRegistry(records)
