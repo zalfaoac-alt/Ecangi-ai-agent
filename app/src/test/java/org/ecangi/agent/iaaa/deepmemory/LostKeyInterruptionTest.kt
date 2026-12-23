@@ -31,6 +31,21 @@ class LostKeyInterruptionTest {
         override fun create(): SecretKey = KeyWrap.newKey().also { key = it }
     }
 
+    private fun closeMemory() {
+        SecureJson.vault = null
+        SecureJson.unavailableRoot = null
+        SecureJson.vaultDamaged = false
+        SecureJson.vaultAuthority = false
+        SecureJson.vaultForeign = false
+        SecureJson.unresolved = emptySet()
+        SecureJson.acknowledgedAt = 0
+        SecureJson.setAside = null
+        SecureJson.restoreHeld = false
+        SecureJson.restoring = false
+        SecureJson.restoreWriter.remove()
+        DeepMemory.reopen()
+    }
+
     private val hash = "ab".repeat(32)
     private val fixture = """{"format":"eagle-memory","version":2,"exported":1,
         "facts":[{"id":"f1","text":"Synthetic fact one","kind":"FACT","created":1,"updated":2},
@@ -52,6 +67,9 @@ class LostKeyInterruptionTest {
         val root: File = tmp.newFolder(name)
         val phone = FakePhone(root)
         val safe = Safe()
+        /** The phone's database, which goes aside with its file. */
+        private var vault = InMemoryVault(phone.filesDir)
+        private var databasesAside = 0
         lateinit var code: String
         lateinit var copy: ByteArray
         lateinit var records: String
@@ -67,11 +85,14 @@ class LostKeyInterruptionTest {
 
         fun startAgain(): Boolean {
             phone.start(safe)
-            DeepMemory.reopen()
-            SecureJson.restoreHeld = false
-            SecureJson.restoring = false
-            SecureJson.restoreWriter.remove()
-            return LostKeyRecovery.resume(phone)
+            closeMemory()
+            val ready = LostKeyRecovery.resume(phone)   // as VaultInstaller.install does, before any store is opened
+            if (!ready) { SecureJson.unavailableRoot = phone.filesDir; return false }
+            val aside = phone.filesDir.listFiles().orEmpty().count { File(it, "databases/eagle_vault.db").isFile }
+            if (aside > databasesAside) { databasesAside = aside; vault = InMemoryVault(phone.filesDir) }
+            MemoryBackup.holdIfPending(phone)
+            VaultInstaller.installWith(phone.filesDir) { VaultInstaller.Opened(vault, false) }
+            return true
         }
 
         private fun content(dir: File, skip: (File) -> Boolean = { false }) = dir.walkTopDown().onEnter { !skip(it) }
@@ -104,11 +125,11 @@ class LostKeyInterruptionTest {
             val databases = checkNotNull(phone.getDatabasePath("eagle_vault.db").parentFile).apply { mkdirs() }
             listOf("eagle_vault.db", "eagle_vault.db-wal").forEach { File(databases, it).writeText(it) }
             copies = copiesNow()
+            safe.key = null
+            restart()
             sealed = content(phone.filesDir) { it.name == "memory-backups" }.filterKeys { "created" !in it }
                 .mapKeys { "files/${it.key}" } + content(phone.noBackupFilesDir).mapKeys { "no-backup/${it.key}" } +
                 content(databases).mapKeys { "databases/${it.key}" }
-            safe.key = null
-            restart()
             assertNull(DeviceKey.get())
             assertTrue(DeviceKey.lost)
         }
@@ -153,7 +174,7 @@ class LostKeyInterruptionTest {
     @After fun stop() {
         LostKeyRecovery.at = {}
         MemoryBackup.afterStage = null
-        DeepMemory.reopen()
+        closeMemory()
         FakePhone.stop()
     }
 
