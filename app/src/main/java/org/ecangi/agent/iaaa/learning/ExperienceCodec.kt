@@ -14,7 +14,7 @@ object ExperienceCodec {
         val rulings = JSONObject()
         s.rulings.toSortedMap().forEach { (id, r) -> rulings.put(id, encodeRuling(r)) }
         return JSONObject().put("v", VERSION).put("days", days).put("rulings", rulings)
-            .put("counted", org.json.JSONArray(s.counted.sorted()))
+            .put("counted", org.json.JSONArray(s.counted.toList()))
     }
 
     private fun encodeDay(d: LearningDay): JSONObject {

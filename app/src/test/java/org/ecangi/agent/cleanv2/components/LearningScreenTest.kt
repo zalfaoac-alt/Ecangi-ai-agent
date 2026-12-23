@@ -14,6 +14,11 @@ class LearningScreenTest {
         assertTrue(source.substringBefore("private suspend fun change").contains("change(context, block)"))
     }
 
+    @Test fun clearingGoesThroughTheOneOwnerOfWhatWaits() {
+        assertTrue(source.contains("act { _, _ -> ExperienceObserver.forget(context); true }"))
+        assertFalse(source.contains("clearCounts"))
+    }
+
     @Test fun lookingAtTheScreenNeverApprovesAnything() {
         assertTrue(source.contains("LaunchedEffect(Unit) { act { _, _ -> true } }"))
         assertFalse(source.substringBefore("private fun learningBody").contains(".approve("))

@@ -19,7 +19,8 @@ class LearningModule : AgentModule {
     override val tools = emptyList<NativeTool>()
     override val toolPermissions = emptyMap<String, ToolPermission>()
     override fun start() = Unit
-    override fun stop() = Unit
+    /** Switched off: an observation being written ends first, and no other is written. */
+    override fun stop() = LearningPermit.settle()
 
     companion object { const val ID = "learning" }
 }

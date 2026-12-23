@@ -83,7 +83,7 @@ internal fun learningScreen(onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 confirmClear = false
-                act { _, store -> store.clearCounts(); true }
+                act { _, _ -> ExperienceObserver.forget(context); true }
             }) { Text(text.clear) }
         },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(text.cancel) } }

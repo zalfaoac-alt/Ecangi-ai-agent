@@ -12,7 +12,6 @@ import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.governance.ApprovalPolicy
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.phone.PhoneIntents
-import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import java.io.File
 import java.time.LocalDateTime
@@ -80,26 +79,34 @@ object ExperienceObserver {
     }
 
     /**
-     * Records [answer] and hands it back unchanged. Observing never breaks a reply: when the switch is off, Stop is on
-     * or nobody is waiting for the answer, there is nothing to record. While memory is being restored or cannot be
-     * written, the observation is kept and counted later; what could not even be kept is shown to the owner.
+     * Records [answer] and hands it back unchanged. Observing never breaks a reply: when nobody is waiting for the
+     * answer, or [permit] (taken when the request began) no longer holds, there is nothing to record. While memory is
+     * being restored or cannot be written, the observation is kept and counted later; what could not even be kept is
+     * shown to the owner.
      */
-    suspend fun observed(context: Context, answer: AgentAnswer, now: LocalDateTime = LocalDateTime.now()): AgentAnswer {
+    internal suspend fun observed(
+        context: Context, answer: AgentAnswer, now: LocalDateTime = LocalDateTime.now(),
+        permit: LearningPermit? = LearningPermit.of(ModuleRegistry.activeOrNull())
+    ): AgentAnswer {
         val his = his(coroutineContext)
-        runCatching {
-            val on = ModuleRegistry.activeOrNull()?.isEnabled(LearningModule.ID) == true
-            if (his && on && !ScreenPolicy.stopped.get()) {
-                keep(context, Observation(now.toLocalDate(), DayPart.of(now.hour), outcomes(answer.toolResults)))
-            }
+        if (his && permit != null) runCatching {
+            keep(context, Observation(now.toLocalDate(), DayPart.of(now.hour), outcomes(answer.toolResults)), permit)
         }
         return answer
     }
 
     /** Counted now, or kept for later while memory is being restored. */
-    internal fun keep(context: Context, seen: Observation) {
+    internal fun keep(context: Context, seen: Observation, permit: LearningPermit) {
         val counts = store(context)
-        val inbox = ExperienceInbox(File(context.filesDir, ExperienceInbox.FILE_NAME))
-        val counted = MemoryBackup.stableLocalMemory(context, false) { keeper.count(counts, inbox, seen); true }
-        if (!counted) keeper.defer(inbox, seen)
+        val counted = MemoryBackup.stableLocalMemory(context, false) {
+            keeper.count(counts, inbox(context), seen, permit)
+            true
+        }
+        if (!counted) keeper.defer(inbox(context), seen, permit)
     }
+
+    /** His own tap: the counts and whatever waits to be counted. His rulings stay. */
+    internal fun forget(context: Context) = keeper.forget(store(context), inbox(context))
+
+    private fun inbox(context: Context) = ExperienceInbox(File(context.filesDir, ExperienceInbox.FILE_NAME))
 }
