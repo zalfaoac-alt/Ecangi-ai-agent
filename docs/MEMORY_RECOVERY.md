@@ -73,3 +73,6 @@ as away; a memory card, a cloud app or the offline file is.
 | Memory key loss | `LostKeyRecoveryTest`; phases `lose-key`, `prepare`, `restore-from-phone` |
 
 The device phases compare all records of both memories after every step.
+
+The recovery screen itself: `RecoveryScreenAcceptanceTest` (Android), `RecoveryStateTest`. The whole path from his words to
+an opened copy: `MemoryProtectionFlowTest`.
