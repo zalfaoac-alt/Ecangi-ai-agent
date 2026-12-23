@@ -173,4 +173,15 @@ class PredictiveSourcesTest {
         assertEquals(true, read(state().copy(lastScanState = ScanState.BUDGET_EXHAUSTED))?.partial)
         assertEquals(null, read(state().copy(unavailable = mapOf("reliefweb" to SourceFailure.ACCESS_FAILED))))
     }
+
+    @Test fun anAssessmentCountsOnlyForTheMainMindTheOwnerApprovedItWith() {
+        val mind = "backup:a.example/m#1"
+        val consent = RadarSemanticConsent(mind, profile.revision, setOf("7"))
+        val owner = profile.copy(facts = listOf(ConfirmedFact("7", "Logistics planning", "memory:7")))
+        val row = opportunity.copy(professional =
+            RadarProfessionalAssessment(consent, notice.title, ProfessionalVerdict.ALIGNED, "7"))
+        val saved = state(row).copy(config = config.copy(semanticConsent = consent))
+        assertEquals(1, PredictiveSources.radar(saved, owner, mind, now, zone).size)
+        assertTrue(PredictiveSources.radar(saved, owner, "deepseek", now, zone).isEmpty())
+    }
 }

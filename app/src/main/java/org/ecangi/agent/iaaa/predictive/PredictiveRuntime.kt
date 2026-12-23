@@ -147,7 +147,7 @@ internal class AndroidPredictiveEvidence(private val context: Context) : Predict
 
     override fun radar(now: Instant, zone: ZoneId): RadarRead? = RadarProfile.read(context)?.let { profile ->
         PredictiveSources.radarRead(RadarRuntime.get(context).snapshot(), profile,
-            ModelProviderFactory.PRIMARY_PROVIDER_ID, now, zone)
+            ModelProviderFactory.primaryId(context), now, zone)
     }
 
     override suspend fun review(block: suspend (FeedbackStore) -> PredictionBatch): PredictionBatch? {
