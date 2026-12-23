@@ -83,6 +83,19 @@ class MemoryRestoreAccessTest {
         assertEquals(List(threads) { "ran" }, results.toList())
     }
 
+    /** Threads that meet at the gate all the time: none is refused, and the count comes back to zero. */
+    @Test fun heavyTrafficLeavesTheGateBalanced() = runBlocking {
+        val gate = MemoryRestoreAccess()
+        val refused = java.util.concurrent.atomic.AtomicInteger()
+        List(8) {
+            kotlin.concurrent.thread {
+                repeat(50_000) { if (!gate.localOr({ false }, false) { true }) refused.incrementAndGet() }
+            }
+        }.forEach { it.join() }
+        assertEquals(0, refused.get())
+        assertEquals("alone", withTimeout(5_000) { gate.exclusive { "alone" } })
+    }
+
     @Test fun concurrentChangesAreSerializedAndNoneIsLost() = runBlocking {
         val gate = MemoryRestoreAccess()
         var plain = 0   // no lock of its own: only the gate protects it

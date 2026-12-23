@@ -17,14 +17,14 @@ import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 
 /** What the screen holds between taps. The new code and the typed secret live only here and only while it is open. */
 internal class RecoveryState(private val context: Context, private val scope: CoroutineScope,
-                             private val say: (Int, Array<out Any>) -> String) {
+                             private val say: (Int, String) -> String) {
     var view by mutableStateOf<RecoveryView?>(null)
     var notice by mutableStateOf("")
     var busy by mutableStateOf(false)
     var code by mutableStateOf("")
     var typed by mutableStateOf("")
 
-    fun text(id: Int, vararg args: Any) = say(id, args)
+    fun text(id: Int, value: String = "") = say(id, value)
     fun secret() = typed.toCharArray().also { typed = "" }
 
     /** Runs one action off the main thread; [block] returns the sentence to show ("" = none). */

@@ -49,7 +49,7 @@ private const val FILE_NAME = "Eagle-memory-recovery.eagle"
 internal fun recoveryScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    val state = remember { RecoveryState(context, scope) { id, args -> context.getString(id, *args) } }
+    val state = remember { RecoveryState(context, scope) { id, value -> context.getString(id, value) } }
     LaunchedEffect(Unit) { state.run { "" } }
     AlertDialog(
         modifier = Modifier.testTag("recovery-screen"),
