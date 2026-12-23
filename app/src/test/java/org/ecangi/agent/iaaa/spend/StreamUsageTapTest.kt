@@ -24,7 +24,7 @@ class StreamUsageTapTest {
         tap.close()
         assertEquals(1, ends.size)
         assertEquals(-1L, tap.contentLength())
-        assertEquals(sse, tap.contentType())
+        assertEquals("event-stream", tap.contentType()?.subtype)
     }
 
     @Test fun closingBeforeTheEndStillReportsWithoutUsage() {

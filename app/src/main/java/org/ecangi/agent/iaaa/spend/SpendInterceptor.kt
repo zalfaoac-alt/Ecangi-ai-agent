@@ -49,7 +49,8 @@ class SpendInterceptor(
     }
 
     private fun isStream(response: Response) =
-        response.header("Content-Type").orEmpty().contains("text/event-stream", ignoreCase = true)
+        response.header("Content-Type").orEmpty().contains("text/event-stream", ignoreCase = true) ||
+            response.body?.contentType()?.subtype.equals("event-stream", ignoreCase = true)
 
     /** A streamed reply is metered when its stream ends (or is cut), never by buffering it first. */
     private fun tapped(response: Response): Response {
