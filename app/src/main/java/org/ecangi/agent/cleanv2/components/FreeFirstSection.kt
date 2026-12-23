@@ -41,6 +41,10 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Shared UI admission rule: an owner checkbox cannot override the provider billing guard. */
+internal fun freeProfileCanQualify(slot: FreeProviderSlot, confirmedFree: Boolean, busy: Boolean): Boolean =
+    !busy && confirmedFree && slot.zeroPriceRequestSupported
+
 @Composable
 internal fun freeFirstSection() {
     val context = LocalContext.current.applicationContext
@@ -161,7 +165,7 @@ private fun FreeProfileDialog(slot: FreeProviderSlot, profiles: FreeProviderProf
                 if (slot != FreeProviderSlot.GEMINI) FreeToggle(privateConsent, !busy,
                     stringResource(R.string.free_first_private_consent)) { privateConsent = it }
                 else Text(stringResource(R.string.free_first_gemini_notice), style = MaterialTheme.typography.bodySmall)
-                TextButton(enabled = !busy && confirmedFree && slot.zeroPriceRequestSupported, onClick = {
+                TextButton(enabled = freeProfileCanQualify(slot, confirmedFree, busy), onClick = {
                     // A saved key may only be re-used for exactly the same origin/account.
                     val credential = key.trim().ifBlank { saved?.takeIf { it.model.baseUrl == slot.endpoint(account) }?.credential.orEmpty() }
                     val draft = FreeProviderProfile.draft(slot, account, model, credential, confirmedFree)
@@ -199,7 +203,7 @@ private fun FreeProfileDialog(slot: FreeProviderSlot, profiles: FreeProviderProf
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(question, { question = it }, enabled = !busy,
                         label = { Text(stringResource(R.string.free_first_public_question)) })
-                    TextButton(enabled = !busy && confirmedFree && slot.zeroPriceRequestSupported && question.isNotBlank(), onClick = {
+                    TextButton(enabled = freeProfileCanQualify(slot, confirmedFree, busy) && question.isNotBlank(), onClick = {
                         val profile = saved ?: return@TextButton
                         val text = OutboundPolicy.clean(question)
                         reply = ""; busy = true

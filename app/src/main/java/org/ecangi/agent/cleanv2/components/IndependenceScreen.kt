@@ -52,9 +52,7 @@ import org.ecangi.agent.iaaa.provider.DiscoveredModel
 import org.ecangi.agent.iaaa.provider.CompatibleHttpError
 import org.ecangi.agent.iaaa.provider.CompatibleRefusal
 import kotlinx.coroutines.CancellationException
-
 private const val APP_PASSWORDS = "https://myaccount.google.com/apppasswords"
-
 /** Pure: what the owner reads after the test. */
 @StringRes
 internal fun examText(result: ModelExam.Result): Int = when (result) {
