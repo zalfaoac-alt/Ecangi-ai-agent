@@ -11,9 +11,13 @@ import org.ecangi.agent.iaaa.learning.Observation
 import org.ecangi.agent.iaaa.learning.Outcome
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
-import org.junit.Before
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -72,9 +76,12 @@ class GptRecoveryAdversarialTest {
         val oldAccess = BackupEnvelope.open(old.toCharArray(), oldFile)
         assertTrue(ring.set(Credential.PASSPHRASE, newer.toCharArray()))
         val second = checkNotNull(ring.state())
-        val newFile = BackupEnvelope.seal(second.key, second.header, snapshot(2, "future confidential record").toByteArray())
-        assertEquals(snapshot(2, "future confidential record"), String(BackupEnvelope.open(newer.toCharArray(), newFile).plain))
-        assertEquals(snapshot(2, "future confidential record"), String(BackupEnvelope.open(other.toCharArray(), newFile).plain))
+        val newFile = BackupEnvelope.seal(second.key, second.header, snapshot(2,
+            "future confidential record").toByteArray())
+        assertEquals(snapshot(2, "future confidential record"), String(BackupEnvelope.open(newer.toCharArray(),
+            newFile).plain))
+        assertEquals(snapshot(2, "future confidential record"), String(BackupEnvelope.open(other.toCharArray(),
+            newFile).plain))
         assertTrue("the data key obtained with the old credential must not open future content",
             runCatching { BackupEnvelope.openWithKey(oldAccess.key, newFile) }.isFailure)
     }
@@ -111,7 +118,8 @@ class GptRecoveryAdversarialTest {
         val baseline = File(files, "memory-restore-baseline.enc")
         baseline.writeBytes(MemoryCrypto.seal(phoneKey, "synthetic baseline".toByteArray()))
         val beforeBaseline = baseline.readBytes()
-        runCatching { journal.applyStages("old backup".toByteArray(), listOf<suspend () -> Unit>({}, { error("interrupt") }, {}, {})) }
+        runCatching { journal.applyStages("old backup".toByteArray(), listOf<suspend () -> Unit>({}, {
+            error("interrupt") }, {}, {})) }
         assertTrue(journal.pending())
         val beforeJournal = progress.readBytes()
         LostKeyRecovery.setAside(files, noBackup, db, 19)
@@ -142,7 +150,8 @@ class GptRecoveryAdversarialTest {
         assertTrue(save(100, "newest record after clock correction"))
         place.fail = true
         assertTrue(runCatching { save(101, "interrupted record") }.isFailure)
-        val records = place.files.values.mapNotNull { runCatching { String(BackupEnvelope.openWithKey(state.key, it)) }.getOrNull() }
+        val records = place.files.values.mapNotNull { runCatching { String(BackupEnvelope.openWithKey(state.key,
+            it)) }.getOrNull() }
         assertTrue("the latest completed record survives a failed write even after a clock rollback",
             snapshot(100, "newest record after clock correction") in records)
     }
@@ -154,7 +163,8 @@ class GptRecoveryAdversarialTest {
         val records = mutableListOf("first")
         val restore = async { gate.exclusive { entered.complete(Unit); release.await() } }
         entered.await()
-        val cancelled = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { gate.change({ false }, Unit) { records.add("cancelled"); Unit } }
+        val cancelled = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { gate.change({ false },
+            Unit) { records.add("cancelled"); Unit } }
         cancelled.cancelAndJoin()
         release.complete(Unit)
         restore.await()
@@ -178,7 +188,8 @@ class GptRecoveryAdversarialTest {
             val json = JSONObject(MemoryBackup.openBytes(bytes, secret.toCharArray()))
             val days = json.getJSONObject(BackupExtras.FIELD).getJSONObject("learning").getJSONObject("days")
             assertTrue("a completed pending observation must be counted or carried by the backup",
-                days.optJSONObject(day.toString())?.optJSONObject("tools")?.optJSONObject("dial")?.optInt("worked") == 1 ||
+                days.optJSONObject(day.toString())?.optJSONObject("tools")?.optJSONObject("dial")
+                    ?.optInt("worked") == 1 ||
                     json.toString().contains("pending-one"))
         } finally { FakePhone.stop() }
     }

@@ -14,7 +14,7 @@ object ExperienceCodec {
         val rulings = JSONObject()
         s.rulings.toSortedMap().forEach { (id, r) -> rulings.put(id, encodeRuling(r)) }
         return JSONObject().put("v", VERSION).put("days", days).put("rulings", rulings)
-            .put("counted", org.json.JSONArray(s.counted.sorted()))
+            .put("counted", org.json.JSONArray(s.counted.toList()))
     }
 
     private fun encodeDay(d: LearningDay): JSONObject {
@@ -56,10 +56,22 @@ object ExperienceCodec {
         return OwnerRuling(Strict.named(o.optString("ruling")), Strict.date(o.optString("day")), lesson)
     }
 
-    /** Pure: flat view for the restore check, one line per day and per ruling. */
+    private const val COUNT = "learning-count:"
+
+    /** Pure: flat view for the restore check, one line per count of a day and per ruling. */
     fun rows(s: ExperienceState): Map<String, String> =
-        s.days.entries.associate { (day, d) -> "learning-day:$day" to encodeDay(d).toString() } +
+        s.days.entries.flatMap { (day, d) ->
+            val tools = d.tools.flatMap { (tool, t) ->
+                listOf("$tool:worked" to t.worked, "$tool:failed" to t.failed, "$tool:declined" to t.declined)
+            }
+            (d.parts.map { (part, n) -> part.name to n } + tools)
+                .filter { it.second > 0 }.map { (name, n) -> "$COUNT$day:$name" to n.toString() }
+        }.toMap() +
             s.rulings.entries.associate { (id, r) -> "learning-ruling:$id" to encodeRuling(r).toString() }
+
+    /** What a restore leaves in one line: the higher count of a day, and for anything else what was [here] before. */
+    fun joined(name: String, here: String, incoming: String): String =
+        if (name.startsWith(COUNT)) maxOf(here.toInt(), incoming.toInt()).toString() else here
 }
 
 /** Strict readers: a value of the wrong kind is refused, never guessed. */

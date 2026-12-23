@@ -12,15 +12,28 @@ internal class ExperienceKeeper {
 
     @Synchronized fun count(store: ExperienceStore, inbox: ExperienceInbox, seen: Observation) {
         try {
-            val all = inbox.load() + unsaved + seen
-            store.absorb(all)
-            inbox.remove(all.map { it.id }.toSet())
-            unsaved.clear()
-            MemoryWriteHealth.saved(LEARNING)
+            countAll(store, inbox, listOf(seen))
         } catch (_: Exception) {
             MemoryWriteHealth.failed(LEARNING)
             defer(inbox, seen)
         }
+    }
+
+    /** Counts what waits; when that is not possible it goes on waiting, and he is told. */
+    @Synchronized fun settle(store: ExperienceStore, inbox: ExperienceInbox) {
+        try {
+            if (unsaved.isNotEmpty() || inbox.load().isNotEmpty()) countAll(store, inbox, emptyList())
+        } catch (_: Exception) {
+            MemoryWriteHealth.failed(LEARNING)
+        }
+    }
+
+    private fun countAll(store: ExperienceStore, inbox: ExperienceInbox, seen: List<Observation>) {
+        val all = inbox.load() + unsaved + seen
+        store.absorb(all)
+        inbox.remove(all.map { it.id }.toSet())
+        unsaved.clear()
+        MemoryWriteHealth.saved(LEARNING)
     }
 
     @Synchronized fun defer(inbox: ExperienceInbox, seen: Observation) {

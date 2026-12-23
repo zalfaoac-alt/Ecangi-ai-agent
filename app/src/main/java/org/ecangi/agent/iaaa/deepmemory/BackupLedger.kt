@@ -14,7 +14,9 @@ internal enum class BackupProblem { NO_CREDENTIAL, RESTORE_PENDING, MEMORY_UNREA
 
 /** [okAt] = last copy read back and found exact; [failingSince] = first failure after it (0 = none). */
 internal data class TargetStatus(val chosen: Boolean, val awayFromPhone: Boolean, val okAt: Long = 0,
-                                 val failingSince: Long = 0)
+                                 val failingSince: Long = 0,
+                                 /** Where it is, to notice one place chosen twice. */
+                                 val places: Set<String> = emptySet())
 
 /** What the owner chose and how each target went, kept in the memory settings on this phone. */
 internal class BackupLedger(private val prefs: SharedPreferences, private val files: File, private val app: Context?) {
@@ -24,6 +26,7 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
     companion object {
         private const val PREFS = "deepmemory"
         private const val SEPARATOR = "\n"
+        private val LOCK = Any()
     }
 
     private fun place(t: BackupTarget) = if (t == BackupTarget.FOLDER) "backup_tree" else "backup_uri_${t.name}"
@@ -31,8 +34,11 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
     fun uris(t: BackupTarget): List<Uri> =
         prefs.getString(place(t), null)?.split(SEPARATOR)?.filter { it.isNotBlank() }?.map(Uri::parse).orEmpty()
 
+    /** What a copy that starts now belongs to. */
+    fun choice(t: BackupTarget): String? = prefs.getString(place(t), null)
+
     /** A new choice starts without the history of the old one. */
-    fun choose(t: BackupTarget, uris: List<Uri>) {
+    fun choose(t: BackupTarget, uris: List<Uri>) = synchronized(LOCK) {
         prefs.edit().putString(place(t), uris.joinToString(SEPARATOR)).remove("ok_${t.name}").remove("bad_${t.name}")
             .remove("day_${t.name}").apply()
     }
@@ -50,15 +56,20 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
         val uris = uris(t)
         return TargetStatus(t == BackupTarget.PHONE || uris.isNotEmpty(),
             uris.isNotEmpty() && uris.all(BackupDistance::away),
-            prefs.getLong("ok_${t.name}", 0), prefs.getLong("bad_${t.name}", 0))
+            prefs.getLong("ok_${t.name}", 0), prefs.getLong("bad_${t.name}", 0),
+            uris.map(BackupDistance::place).toSet())
     }
 
-    fun record(t: BackupTarget, ok: Boolean, now: Long) = prefs.edit().apply {
-        if (ok) putLong("ok_${t.name}", now).remove("bad_${t.name}")
-        else if (prefs.getLong("bad_${t.name}", 0) == 0L) putLong("bad_${t.name}", now)
-    }.apply()
+    /** The result of a copy made for [choice]. If he chose another place meanwhile, it says nothing about that one. */
+    fun record(t: BackupTarget, ok: Boolean, now: Long, choice: String? = choice(t)) = synchronized(LOCK) {
+        val current = t == BackupTarget.PHONE || !choice.isNullOrBlank() && choice == choice(t)
+        if (current) prefs.edit().apply {
+            if (ok) putLong("ok_${t.name}", now).remove("bad_${t.name}")
+            else if (prefs.getLong("bad_${t.name}", 0) == 0L) putLong("bad_${t.name}", now)
+        }.apply()
+    }
 
-    /** The day whose dated copy is already in place there. */
+    /** The dated copy already in place there: its day and its backup id. */
     fun day(t: BackupTarget): String? = prefs.getString("day_${t.name}", null)
     fun day(t: BackupTarget, done: String) = prefs.edit().putString("day_${t.name}", done).apply()
 

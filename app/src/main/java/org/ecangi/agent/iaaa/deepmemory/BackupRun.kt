@@ -33,8 +33,9 @@ internal object BackupRun {
         val now = System.currentTimeMillis()
         val results = automatic.filter { ledger.status(it).chosen && (everywhere || !recentCloud(it, ledger, now)) }
             .associateWith { t ->
+                val choice = ledger.choice(t)
                 val done = runCatching { copy(ledger, t, ring, sealed) }.getOrDefault(false)
-                ledger.record(t, done, now)
+                ledger.record(t, done, now, choice)
                 done
             }
         val outside = automatic.filter { it != BackupTarget.PHONE && ledger.status(it).chosen }
@@ -55,9 +56,10 @@ internal object BackupRun {
     private fun copy(ledger: BackupLedger, t: BackupTarget, ring: RecoveryKeyring.State, sealed: ByteArray): Boolean {
         val place = checkNotNull(ledger.place(t, ring.header.id)) { "backup place not available" }
         val today = LocalDate.now()
-        val saved = MemoryBackupSlots.save(ring.key, ring.header, sealed, place)
-        if (!saved || ledger.day(t) == today.toString()) return saved
-        return BackupHistory.keep(ring.header.id, sealed, place, today).also { if (it) ledger.day(t, today.toString()) }
+        val saved = MemoryBackupSlots.save(ring.key, ring.header, sealed, place, ring.earlier)
+        val dated = BackupHistory.name(ring.header.id, today)
+        if (!saved || ledger.day(t) == dated) return saved
+        return BackupHistory.keep(ring.header.id, sealed, place, today).also { if (it) ledger.day(t, dated) }
     }
 
     /** The file he keeps apart. Written once, read back, compared; opened by any of his credentials. */

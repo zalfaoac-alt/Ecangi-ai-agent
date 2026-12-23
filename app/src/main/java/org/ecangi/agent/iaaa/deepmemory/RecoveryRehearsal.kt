@@ -16,7 +16,7 @@ internal object RecoveryRehearsal {
         // The same records come out as with the phone's own key, and they are a restorable memory.
         check(opened.plain.contentEquals(BackupEnvelope.openWithKey(state.key, bytes))) { "backup content differs" }
         MemoryRestoreInput.parse(String(opened.plain, Charsets.UTF_8))
-        check(ring.markVerified(opened.credential, now)) { "the check could not be saved" }
+        check(ring.markVerified(opened.credential, now, opened)) { "the check could not be saved" }
         return opened.credential
     }
 }

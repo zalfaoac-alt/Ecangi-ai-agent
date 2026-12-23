@@ -19,6 +19,19 @@ class BackupLedgerTest {
         assertEquals(TargetStatus(false, false), ledger.status(BackupTarget.CLOUD))
     }
 
+    @Test fun aResultForThePlaceBeforeSaysNothingAboutTheNewOne() {
+        val prefs = FakePreferences()
+        val ledger = BackupLedger(prefs, File("unused"), null)
+        fun place(name: String) = prefs.edit().putString("backup_tree", name).commit()
+        place("content://a")
+        val before = ledger.choice(BackupTarget.FOLDER)
+        place("content://b")
+        ledger.record(BackupTarget.FOLDER, true, 10, before)
+        assertEquals(0L, prefs.getLong("ok_FOLDER", 0))
+        ledger.record(BackupTarget.FOLDER, true, 20)
+        assertEquals(20L, prefs.getLong("ok_FOLDER", 0))
+    }
+
     @Test fun aGeneralProblemRemembersWhenItBeganAndIsClearedBySuccess() {
         ledger.problem = BackupProblem.MEMORY_UNREADABLE
         val since = ledger.problemSince

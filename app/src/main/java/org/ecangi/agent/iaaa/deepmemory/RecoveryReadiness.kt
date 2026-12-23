@@ -20,6 +20,11 @@ internal object RecoveryReadiness {
     fun fresh(t: BackupTarget, s: TargetStatus, now: Long): Boolean = s.okAt > 0 &&
         now - s.okAt <= if (t == BackupTarget.OFFLINE) OFFLINE_FRESH_MS else AUTOMATIC_FRESH_MS
 
+    /** How many copies would have to be lost separately. */
+    private fun separate(copies: Collection<TargetStatus>): Int = copies.fold(emptyList<TargetStatus>()) { kept, c ->
+        if (kept.any { BackupDistance.together(it.places, c.places) }) kept else kept + c
+    }.size
+
     fun missing(enrolled: Set<Credential>, verified: Set<Credential>, targets: Map<BackupTarget, TargetStatus>,
                 problem: BackupProblem?, now: Long): Set<Missing> {
         // Eagle's own storage goes with the app, so it never counts as one of the two copies.
@@ -29,10 +34,11 @@ internal object RecoveryReadiness {
             if (enrolled.size < CREDENTIALS) add(Missing.SECOND_CREDENTIAL)
             val toCheck = minOf(CREDENTIALS, maxOf(enrolled.size, 1))
             if ((enrolled intersect verified).size < toCheck) add(Missing.CREDENTIAL_CHECK)
-            if (outside.size < COPIES) add(Missing.SECOND_COPY)
+            val copies = separate(outside.values)
+            if (copies < COPIES) add(Missing.SECOND_COPY)
             if (outside.values.none { it.awayFromPhone }) add(Missing.COPY_AWAY_FROM_PHONE)
             val staleAway = outside.values.any { it.awayFromPhone } && good.values.none { it.awayFromPhone }
-            if (outside.size >= COPIES && (good.size < COPIES || staleAway)) add(Missing.FRESH_COPY)
+            if (copies >= COPIES && (separate(good.values) < COPIES || staleAway)) add(Missing.FRESH_COPY)
             if (problem != null || targets.values.any { it.chosen && it.failingSince > 0 }) add(Missing.BACKUP_WORKS)
         }
     }

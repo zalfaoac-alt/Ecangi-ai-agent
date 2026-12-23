@@ -31,8 +31,11 @@ class RecoveryKeyringTest {
         val oldFile = before.seal()
         assertTrue(ring.set(Credential.PASSPHRASE, "a new one".toCharArray()))   // the old one is not asked for
         val after = checkNotNull(ring.state())
-        assertArrayEquals("the backup key is preserved", before.key.encoded, after.key.encoded)
-        assertArrayEquals(before.header.id, after.header.id)
+        // The old key opened files for whoever knew the old passphrase, so new files get a new key and new names.
+        assertFalse(before.key.encoded.contentEquals(after.key.encoded))
+        assertFalse(before.header.id.contentEquals(after.header.id))
+        assertArrayEquals(before.key.encoded,
+            after.earlier.getValue(MemoryBackupSlots.namespace(before.header.id)).encoded)
         val newFile = after.seal()
         assertEquals(Credential.PASSPHRASE, opens("a new one", newFile))
         assertNull("the replaced passphrase no longer opens new copies", opens("forgotten one", newFile))
@@ -93,6 +96,29 @@ class RecoveryKeyringTest {
         assertEquals(Credential.PASSPHRASE, opens("a passphrase", checkNotNull(fresh.state()).seal()))
         assertFalse(fresh.adopt(opened, 10))
         assertNotNull(fresh.state())
+    }
+
+    /** On a new phone Eagle knows only the credential he typed; the key changes once it knows the others. */
+    @Test fun aReplacementOnANewPhoneChangesTheKeyAsSoonAsTheOtherCredentialsAreKnown() {
+        val lost = RecoveryCode.create()
+        val kept = RecoveryCode.create()
+        ring.set(Credential.CODE_ONE, lost.toCharArray())
+        ring.set(Credential.CODE_TWO, kept.toCharArray())
+        val copy = checkNotNull(ring.state()).seal()
+        val fresh = RecoveryKeyring(Memory()) { KEY_TWO }
+        assertTrue(fresh.adopt(BackupEnvelope.open(lost.toCharArray(), copy), 1))
+        val old = checkNotNull(fresh.state()).key
+        assertTrue(fresh.set(Credential.CODE_ONE, RecoveryCode.create().toCharArray()))
+        val waiting = checkNotNull(fresh.state())
+        assertTrue("the second code still opens new copies", waiting.stale)
+        assertEquals(Credential.CODE_TWO, opens(kept, waiting.seal()))
+        val proof = BackupEnvelope.open(kept.toCharArray(), waiting.seal())
+        assertTrue(fresh.markVerified(Credential.CODE_TWO, 2, proof))
+        val done = checkNotNull(fresh.state())
+        assertFalse(done.stale)
+        assertTrue(runCatching { BackupEnvelope.openWithKey(old, done.seal()) }.isFailure)
+        assertEquals(Credential.CODE_TWO, opens(kept, done.seal()))
+        assertNull(opens(lost, done.seal()))
     }
 
     private companion object { val KEY_TWO = KeyWrap.newKey() }

@@ -21,16 +21,23 @@ object SecretFilter {
             "密码|密碼|口令|验证码|驗證碼|비밀번호|暗証番号|パスワード|पासवर्ड)\\s*[:=：،,]?\\s*\\S+")
     )
 
+    /** His recovery code however he writes it, also without "EAGLE". Its check characters tell it from other text. */
+    private val CODE = Regex("(?i)(?<![0-9A-Z])(?=([0-9A-Z](?:[^\\p{L}\\p{N}]{0,3}[0-9A-Z]){35})(?![0-9A-Z]))")
+    private fun recoveryCodes(ascii: String): Sequence<IntRange> = CODE.findAll(ascii)
+        .mapNotNull { it.groups[1] }.filter { RecoveryCode.normalize(it.value.toCharArray()) != null }.map { it.range }
+
     fun isSecret(text: String): Boolean {
         val ascii = asciiDigits(text)
-        return PATTERNS.any { it.containsMatchIn(ascii) }
+        return PATTERNS.any { it.containsMatchIn(ascii) } || recoveryCodes(ascii).any()
     }
 
     /** Copies kept outside the app (the backup) carry "•••" where a secret was typed. Only the secret span changes:
      *  digits and other text outside it keep their original form. */
     fun mask(raw: String): String {
         val text = org.ecangi.agent.iaaa.ReceiptMarks.strip(raw)   // Eagle receipts never leave for a model
-        val spans = PATTERNS.flatMap { p -> p.findAll(asciiDigits(text)).map { it.range } }.sortedBy { it.first }
+        val ascii = asciiDigits(text)
+        val spans = (PATTERNS.flatMap { p -> p.findAll(ascii).map { it.range } } + recoveryCodes(ascii))
+            .sortedBy { it.first }
         val out = StringBuilder()
         var pos = 0
         for (r in spans) {

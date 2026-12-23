@@ -95,10 +95,18 @@ object ExperienceObserver {
         return answer
     }
 
+    private fun inbox(context: Context) = ExperienceInbox(File(context.filesDir, ExperienceInbox.FILE_NAME))
+
+    /** Before a backup reads the counts: whatever still waits is counted, so the copy carries it too. */
+    internal fun settle(context: Context) {
+        val counts = store(context)
+        MemoryBackup.stableLocalMemory(context, Unit) { keeper.settle(counts, inbox(context)) }
+    }
+
     /** Counted now, or kept for later while memory is being restored. */
     internal fun keep(context: Context, seen: Observation) {
         val counts = store(context)
-        val inbox = ExperienceInbox(File(context.filesDir, ExperienceInbox.FILE_NAME))
+        val inbox = inbox(context)
         val counted = MemoryBackup.stableLocalMemory(context, false) { keeper.count(counts, inbox, seen); true }
         if (!counted) keeper.defer(inbox, seen)
     }

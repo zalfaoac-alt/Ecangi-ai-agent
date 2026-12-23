@@ -20,11 +20,16 @@ internal class PhonePlace(private val dir: File) : MemoryBackupSlots.Place {
         check(dir.isDirectory || dir.mkdirs()) { "cannot create the backup directory" }
         val part = File(dir, "$name.part")
         FileOutputStream(part).use { it.write(bytes); it.fd.sync() }
+        // "Newest" goes by these times, so a clock that was set back must not make this copy look older.
+        val latest = newest()?.lastModified() ?: 0
+        if (part.lastModified() <= latest) part.setLastModified(latest + CLOCK_STEP_MS)
         Files.move(part.toPath(), File(dir, name).toPath(), StandardCopyOption.REPLACE_EXISTING,
             StandardCopyOption.ATOMIC_MOVE)
     }
 
     override fun delete(name: String) { File(dir, name).delete() }
+
+    private companion object { const val CLOCK_STEP_MS = 2_000L }
 
     fun newestFirst(): List<File> =
         dir.listFiles().orEmpty().filter { it.name.endsWith(".eagle") }.sortedByDescending { it.lastModified() }

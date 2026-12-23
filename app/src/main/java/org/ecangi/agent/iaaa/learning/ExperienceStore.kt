@@ -15,6 +15,8 @@ class ExperienceStore(private val file: File) {
         const val FILE_NAME = "learning_experience.json"
         /** Backup, the screen and a running request each hold their own store object over the same file. */
         private val LOCK = Any()
+        /** How many counted observations are remembered; one that still waits is offered, and so renewed, each time. */
+        private const val REMEMBERED = 512
         private val TOOL = Regex("[a-zA-Z0-9_]{1,80}")
 
         fun validTool(name: String) = TOOL.matches(name)
@@ -39,11 +41,13 @@ class ExperienceStore(private val file: File) {
     /** Counts each observation exactly once, all of them in one write or none. */
     fun absorb(observations: List<Observation>) = synchronized(LOCK) {
         val s = load()
-        val fresh = observations.filterNot { it.id in s.counted }
+        val fresh = observations.distinctBy { it.id }.filterNot { it.id in s.counted }
         val days = fresh.fold(s.days) { all, o ->
             all + (o.day to (all[o.day] ?: LearningDay()).plus(o.part, o.outcomes.filterKeys(::validTool)))
         }
-        if (fresh.isNotEmpty()) save(s.copy(days = days, counted = observations.map { it.id }.toSet()))
+        val offered = observations.map { it.id }.toSet()
+        val counted = ((s.counted - offered) + offered).toList().takeLast(REMEMBERED).toSet()
+        if (fresh.isNotEmpty()) save(s.copy(days = days, counted = counted))
     }
 
     fun rule(id: String, ruling: OwnerRuling) = synchronized(LOCK) {
@@ -62,10 +66,16 @@ class ExperienceStore(private val file: File) {
     /** Forgets the counts; his rulings stay, so a refused suggestion does not come back. */
     fun clearCounts() = synchronized(LOCK) { save(load().copy(days = emptyMap())) }
 
-    /** Restore: adds the days and rulings this phone lacks; what is already here always wins. */
+    /**
+     * Restore: adds the days and rulings this phone lacks. A day known to both keeps the higher of each count, so
+     * nothing either side saw is lost and restoring the same copy again changes nothing. His rulings here win.
+     */
     fun mergeFrom(incoming: ExperienceState): Int = synchronized(LOCK) {
         val s = load()
-        val next = s.copy(days = incoming.days + s.days, rulings = incoming.rulings + s.rulings)
+        val days = (s.days.keys + incoming.days.keys).associateWith {
+            (s.days[it] ?: LearningDay()).join(incoming.days[it] ?: LearningDay())
+        }
+        val next = s.copy(days = days, rulings = incoming.rulings + s.rulings)
         if (next != s) save(next)
         (next.days.size - s.days.size) + (next.rulings.size - s.rulings.size)
     }

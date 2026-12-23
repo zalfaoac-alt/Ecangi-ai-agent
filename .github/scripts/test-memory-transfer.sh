@@ -111,3 +111,32 @@ done
 recover lose-key
 recover prepare
 recover restore-from-phone
+
+# MR-01: the app is killed at each step of the preparation and of the restore after it. Each round loses the key again.
+# The process kills itself with SIGKILL at an exact point, so the round is the same every time.
+die() {
+    adb shell am force-stop "$pkg"
+    adb shell am instrument -w -e class org.ecangi.agent.e2e.MemoryRecoveryDeviceTest \
+        -e recoveryPhase "$1" -e recoveryPoint "$2" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" \
+        | tee "$fixture/$1-$2.log" || true
+    ! grep -Fxq 'OK (1 test)' <(tr -d '\r' < "$fixture/$1-$2.log")
+    [[ "$(adb exec-out run-as "$pkg" cat cache/recovery-died)" == "${2//_/ }" ]]
+}
+while read -r preparing restoring; do
+    echo "MR-01 round: killed at $preparing while preparing, then at $restoring while restoring"
+    recover lose-key
+    die die-preparing "$preparing"
+    recover after-death
+    die die-restoring "$restoring"
+    recover recovered
+    recover same
+done <<'ROUNDS'
+files:1 facts
+no-backup:1 conversations
+databases:1 explicit_notes
+ring ledgers_and_settings
+key applied
+new-key verified
+new-key committed
+ROUNDS
+echo "MR-01: all rounds recovered"

@@ -50,11 +50,17 @@ internal object KeyWrap {
         "EGB2".toByteArray(Charsets.US_ASCII) + id + credential.code.toByte() +
             ByteBuffer.allocate(Int.SIZE_BYTES).putInt(rounds).array() + salt
 
-    fun wrap(id: ByteArray, credential: Credential, secret: CharArray, key: SecretKey): Slot {
+    fun derive(credential: Credential, secret: CharArray): Derived {
         val rounds = if (credential.written) MemoryCrypto.ITERATIONS else PASSPHRASE_ROUNDS
         val salt = random(SALT_BYTES)
-        return wrap(id, credential, Derived(MemoryCrypto.passphraseKey(secret, salt, rounds), salt, rounds), key)
+        return Derived(MemoryCrypto.passphraseKey(secret, salt, rounds), salt, rounds)
     }
+
+    fun derive(slot: Slot, secret: CharArray): SecretKey =
+        MemoryCrypto.passphraseKey(secret, slot.salt, slot.iterations)
+
+    fun wrap(id: ByteArray, credential: Credential, secret: CharArray, key: SecretKey): Slot =
+        wrap(id, credential, derive(credential, secret), key)
 
     /** An older passphrase, already derived, keeps working without being asked for again. */
     fun wrap(id: ByteArray, credential: Credential, by: Derived, key: SecretKey): Slot {
@@ -64,8 +70,9 @@ internal object KeyWrap {
     }
 
     /** null = this secret does not open this slot. */
-    fun unwrap(id: ByteArray, slot: Slot, secret: CharArray): SecretKey? {
-        val derived = MemoryCrypto.passphraseKey(secret, slot.salt, slot.iterations)
+    fun unwrap(id: ByteArray, slot: Slot, secret: CharArray): SecretKey? = unwrap(id, slot, derive(slot, secret))
+
+    fun unwrap(id: ByteArray, slot: Slot, derived: SecretKey): SecretKey? {
         val iv = slot.wrapped.copyOf(IV_BYTES)
         val sealed = slot.wrapped.copyOfRange(IV_BYTES, slot.wrapped.size)
         return try {

@@ -12,14 +12,17 @@ import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.cleanv2.components.RecoveryActions
 import org.ecangi.agent.iaaa.deepmemory.BackupEnvelope
 import org.ecangi.agent.iaaa.deepmemory.BackupLedger
+import org.ecangi.agent.iaaa.deepmemory.BackupProblem
 import org.ecangi.agent.iaaa.deepmemory.BackupTarget
 import org.ecangi.agent.iaaa.deepmemory.BackupWorker
 import org.ecangi.agent.iaaa.deepmemory.Credential
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.FactStore
+import org.ecangi.agent.iaaa.deepmemory.LostKeyRecovery
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.deepmemory.MemoryCrypto
+import org.ecangi.agent.iaaa.deepmemory.Missing
 import org.ecangi.agent.iaaa.deepmemory.RecoveryKeyring
 import org.json.JSONArray
 import org.json.JSONObject
@@ -108,7 +111,8 @@ class MemoryRecoveryDeviceTest {
         assertTrue(MemoryBackup.setPassphrase(context, "a new passphrase".toCharArray()))
         MemoryBackup.autoBackup(context, everywhere = true)
         assertEquals(before, memory())
-        assertTrue(key.contentEquals(checkNotNull(RecoveryKeyring.of(context).state()).key.encoded))
+        // Whoever knew the forgotten passphrase opens nothing written from now on.
+        assertFalse(key.contentEquals(checkNotNull(RecoveryKeyring.of(context).state()).key.encoded))
         assertNull(opens(forgotten, phoneCopy()))
         assertEquals(Credential.PASSPHRASE, opens("a new passphrase", phoneCopy()))
         assertEquals(Credential.CODE_ONE, opens(one, old))
@@ -176,8 +180,101 @@ class MemoryRecoveryDeviceTest {
         Unit
     }
 
+    private val manifest get() = shared("recovery-manifest.json")
+    private fun digest(f: File) = java.security.MessageDigest.getInstance("SHA-256").digest(f.readBytes())
+        .joinToString("") { "%02x".format(it) }
+
+    /** Name and content of every file this phone's key sealed, and of the databases it opens. */
+    private fun sealedNow(): Map<String, String> {
+        val databases = checkNotNull(context.getDatabasePath("eagle_vault.db").parentFile)
+        fun head(f: File) = f.inputStream().use { s -> ByteArray(6).also { s.read(it) } }
+        fun under(root: File, name: String, extra: (File) -> Boolean) = root.walkTopDown()
+            .onEnter { !it.name.startsWith("lost-key-") && it.name != "memory-backups" }
+            .filter { it.isFile && !it.name.endsWith("-shm") && (MemoryCrypto.isSealed(head(it)) || extra(it)) }
+            .associate { "$name/${it.relativeTo(root).path}" to digest(it) }
+        return under(context.filesDir, "files") { it.name == "eagle_vault_state.json" } +
+            under(context.noBackupFilesDir, "no-backup") { it.name.startsWith("eagle_facts.db") } +
+            under(databases, "databases") { it.name.startsWith("eagle_vault.db") }
+    }
+
+    private fun copies() = File(context.filesDir, "memory-backups").listFiles().orEmpty()
+        .filter { it.name.endsWith(".eagle") }.associate { "copies/${it.name}" to digest(it) }
+
+    /** The app really dies here: no exception, no cleanup, no finally. */
+    private fun die(at: String) {
+        shared("recovery-died").writeText(at)
+        android.os.Process.killProcess(android.os.Process.myPid())
+        while (true) Thread.sleep(1_000)
+    }
+
+    private suspend fun dieWhilePreparing(point: String) {
+        assertNull(DeviceKey.get())
+        assertTrue(DeviceKey.lost)
+        shared("recovery-died").delete()
+        val before = sealedNow() + copies()
+        assertTrue("$before", before.keys.any { it.startsWith("databases/") })
+        assertTrue("$before", before.keys.any { it.startsWith("no-backup/") })
+        assertTrue("$before", before.keys.any { it.startsWith("copies/") })
+        manifest.writeText(JSONObject(before).toString())
+        LostKeyRecovery.at = { if (it == point) die(it) }
+        RecoveryActions.prepareAfterLoss(context, null, code(1).toCharArray())
+        fail("$point was never reached")
+    }
+
+    /** The next start of the app, before anything else is done. */
+    private suspend fun afterDeath() {
+        assertTrue(shared("recovery-died").isFile)
+        assertFalse("the app started with a new key", DeviceKey.lost)
+        val expected = JSONObject(manifest.readText()).let { o -> o.keys().asSequence().associateWith(o::getString) }
+        val folder = context.filesDir.listFiles().orEmpty().filter { it.name.startsWith("lost-key-") }
+            .maxBy { it.name.removePrefix("lost-key-").toLong() }
+        val kept = folder.walkTopDown().filter { it.isFile && !it.name.endsWith("-shm") }
+            .associate { it.relativeTo(folder).path to digest(it) }
+        assertEquals("every sealed file is kept, whole and in one folder",
+            expected.filterKeys { !it.startsWith("copies/") }, kept)
+        assertEquals("no copy was touched", expected.filterKeys { it.startsWith("copies/") }, copies())
+        awaiting()
+    }
+
+    /** Nothing may look recovered or protected yet, and nothing may be written over the copies. */
+    private suspend fun awaiting() {
+        val before = copies()
+        assertTrue(LostKeyRecovery.unfinished(context))
+        assertFalse(MemoryBackup.autoBackup(context, everywhere = true))
+        val view = RecoveryActions.view(context)
+        assertEquals(BackupProblem.RESTORE_PENDING, view.problem)
+        assertTrue(Missing.BACKUP_WORKS in view.missing)
+        assertEquals(before, copies())
+    }
+
+    private suspend fun dieWhileRestoring(stage: String) {
+        awaiting()
+        shared("recovery-died").delete()
+        MemoryBackup.afterStage = { if (it == stage) die(it) }
+        RecoveryActions.restoreFromPhone(context, code(1).toCharArray())
+        fail("$stage was never reached")
+    }
+
+    /** The same copy finishes it; every record is as before, and automatic copies go on by themselves. */
+    private suspend fun recovered() {
+        assertTrue(shared("recovery-died").isFile)
+        awaiting()
+        assertTrue(RecoveryActions.restoreFromPhone(context, code(1).toCharArray()).contains("verified"))
+        assertEquals(expected.readText(), memory())
+        assertFalse(LostKeyRecovery.unfinished(context) || MemoryBackup.restorePending(context))
+        assertEquals(Credential.entries.toSet(), RecoveryKeyring.of(context).state()?.credentials)
+        val before = copies()
+        MemoryBackup.autoBackup(context, everywhere = true)
+        assertFalse("a new copy was written", before == copies())
+        assertNull(BackupLedger(context).problem)
+        assertEquals(Credential.CODE_TWO, opens(code(2), phoneCopy()))
+        assertTrue("a copy inside Eagle alone is not protection",
+            Missing.SECOND_COPY in RecoveryActions.view(context).missing)
+    }
+
     @Test fun recoveryPhase() = runBlocking<Unit> {
         val phase = InstrumentationRegistry.getArguments().getString("recoveryPhase")
+        val point = InstrumentationRegistry.getArguments().getString("recoveryPoint").orEmpty()
         DeviceKey.init(context)
         when (phase) {
             null -> registeredOnce()   // the ordinary suite; test-memory-transfer.sh supplies the other phases
@@ -206,6 +303,10 @@ class MemoryRecoveryDeviceTest {
                 RecoveryActions.prepareAfterLoss(context, null, code(1).toCharArray())
                 assertTrue(context.filesDir.listFiles().orEmpty().any { it.name.startsWith("lost-key-") })
             }
+            "die-preparing" -> dieWhilePreparing(point)
+            "after-death" -> afterDeath()
+            "die-restoring" -> dieWhileRestoring(point.replace('_', ' '))
+            "recovered" -> recovered()
             "restore-from-phone" -> {
                 assertFalse(DeviceKey.lost)
                 assertTrue(RecoveryActions.restoreFromPhone(context, code(1).toCharArray()).contains("verified"))
