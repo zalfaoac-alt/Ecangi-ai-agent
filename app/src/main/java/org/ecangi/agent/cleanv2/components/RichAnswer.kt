@@ -159,7 +159,7 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
                         RichExtras.listRows(block, text, body, dir)
                     is MarkdownLite.Quote -> RichExtras.quote(text(block.inlines), body, scheme.primary, dir)
                     is MarkdownLite.Table -> TableView(block, text, rtl)
-                    is MarkdownLite.CodeBlock -> codeBlockView(block.text, block.lang)
+                    is MarkdownLite.CodeBlock -> fencedBlockView(block.text, block.lang)
                     MarkdownLite.Rule -> HorizontalDivider()
                 }
             }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TextFields
 import org.ecangi.agent.cleanv2.TextSize
 import org.ecangi.agent.iaaa.QuietHours
+import org.ecangi.agent.iaaa.governance.StrictLocal
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
@@ -147,6 +148,13 @@ private fun ServiceControls() {
         icon = { Icon(Icons.Default.NotificationsOff, contentDescription = null) },
         selected = false, modifier = Modifier.testTag("drawer-quiet-hours"),
         onClick = { quiet = QuietHours.next(quiet); QuietHours.set(context, quiet) })
+    var local by remember { mutableStateOf(StrictLocal.on()) }
+    NavigationDrawerItem(
+        label = { Text(StrictLocal.title(language, local)) },
+        icon = { Icon(Icons.Default.Language, contentDescription = null) },
+        badge = { Switch(checked = local, onCheckedChange = null) },
+        selected = false, modifier = Modifier.testTag("drawer-strict-local"),
+        onClick = { local = !local; StrictLocal.set(context, local) })
     var accountsOpen by remember { mutableStateOf(false) }
     NavigationDrawerItem(
         label = { Text(AccountsText.title(language)) },

@@ -90,6 +90,11 @@ object ActionGate {
         }
     }
 
+    /** Strict-local mode: a tool that reaches an outside service is refused before it runs. */
+    internal fun strictLocalRefusal(id: String, tool: String): org.ecangi.agent.iaaa.ToolExecutionRecord? =
+        if (!StrictLocal.blocks(tool)) null
+        else org.ecangi.agent.iaaa.ToolExecutionRecord(id, tool, false, StrictLocal.CODE)
+
     /** The executor keeps its issued ID independently of coroutine context. */
     internal fun auditAllows(context: kotlin.coroutines.CoroutineContext, boundAuditId: String?, tool: String,
                              permission: ToolPermission, stopped: Boolean): Boolean {

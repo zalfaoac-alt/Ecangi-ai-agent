@@ -48,6 +48,16 @@ internal object ComposioGate {
     }
 
 
+    /** Gmail and every other mail app: reading a mailbox is private, so the first read asks once. */
+    fun isMail(toolkit: String) = toolkit.equals("gmail", true) || toolkit.lowercase() in MAIL_TOOLKITS
+
+    /** True when a read needs no approval of its own (a mailbox read always has one, then is remembered). */
+    fun readsFreely(review: ComposioClient.Reviewed) = review.tier == Tier.READ_ONLY && !isMail(review.toolkit)
+
+    /** One approval covers every read of the same mailbox, whichever read operation is used. */
+    fun grantSlug(review: ComposioClient.Reviewed) =
+        if (review.tier == Tier.READ_ONLY && isMail(review.toolkit)) "MAIL_READ" else review.slug
+
     fun chooseAccount(accounts: List<String>, selected: String?): String? =
         if (selected == null) accounts.singleOrNull() else accounts.singleOrNull { it == selected }
 }

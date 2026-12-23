@@ -1,0 +1,51 @@
+package org.ecangi.agent.cleanv2.components
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChartSpecTest {
+    @Test fun aWellFormedBlockParsesIntoABarOrLineChart() {
+        val bar = ChartSpec.parse("""{"type":"bar","title":"Sales","labels":["a","b"],"values":[1,2.5]}""")!!
+        assertFalse(bar.line)
+        assertEquals(listOf("a", "b"), bar.labels)
+        assertEquals(listOf(1.0, 2.5), bar.values)
+        assertTrue(ChartSpec.parse("""{"type":"line","labels":["x"],"values":[3]}""")!!.line)
+    }
+
+    @Test fun anythingBrokenIsNotAChartSoItStaysCode() {
+        listOf("not json", "{}", """{"labels":[],"values":[]}""", """{"labels":["a"],"values":[1,2]}""",
+            """{"labels":["a"],"values":["x"]}""", """{"labels":["a"],"values":[1e999]}""").forEach {
+            assertNull(it, ChartSpec.parse(it))
+        }
+        val many = (1..25).joinToString(",")
+        val names = many.split(",").joinToString(",") { "\"$it\"" }
+        assertNull(ChartSpec.parse("""{"labels":[$names],"values":[$many]}"""))
+    }
+
+    @Test fun longLabelsAndTitlesAreCut() {
+        val spec = ChartSpec.parse("""{"title":"${"t".repeat(200)}","labels":["${"l".repeat(40)}"],"values":[1]}""")!!
+        assertEquals(80, spec.title.length)
+        assertEquals(14, spec.labels.single().length)
+        assertNotNull(spec)
+    }
+
+    @Test fun fractionsPlaceZeroInsideTheRange() {
+        val spec = ChartSpec(false, "", listOf("a", "b", "c"), listOf(-5.0, 0.0, 5.0))
+        assertEquals(listOf(0f, 0.5f, 1f), spec.fractions())
+        assertEquals(0.5f, spec.baseline())
+        val positive = ChartSpec(false, "", listOf("a", "b"), listOf(2.0, 4.0))
+        assertEquals(listOf(0.5f, 1f), positive.fractions())
+        assertEquals(0f, positive.baseline())
+        assertEquals(listOf(0f), ChartSpec(false, "", listOf("a"), listOf(0.0)).fractions())
+    }
+
+    @Test fun valuesAreShownWithoutNeedlessDecimals() {
+        assertEquals("3", ChartSpec.shown(3.0))
+        assertEquals("2.50", ChartSpec.shown(2.5))
+        assertEquals("-4", ChartSpec.shown(-4.0))
+    }
+}

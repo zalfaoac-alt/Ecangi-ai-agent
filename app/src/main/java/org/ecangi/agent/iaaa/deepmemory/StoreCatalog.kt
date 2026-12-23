@@ -53,6 +53,7 @@ object StoreCatalog {
         Entry("eagle_quiet_hours", Class.EXCLUDED, "per-device notification choice"),
         Entry("eagle_text_size", Class.EXCLUDED, "per-device display choice"),
         Entry("eagle_accounts", Class.EXCLUDED, "per-device names and choices for linked accounts"),
+        Entry("eagle_strict_local", Class.EXCLUDED, "per-device local-only choice"),
         Entry("eagle_floating_buttons", Class.EXCLUDED, "per-device display choice"),
         Entry("eagle_proactive", Class.EXCLUDED, "date of the last morning note"),
         Entry("eagle_spend", Class.EXCLUDED, "spend meter and the owner's budgets (counting restarts on a new phone)"),
