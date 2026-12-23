@@ -35,4 +35,17 @@ class CommitmentChatsTest {
         assertEquals("Note 61", second.threads.single().texts.first().body)
         assertEquals(SourceOutcome.OK, second.report.outcome)
     }
+
+    @Test fun manySmallConversationsAreFinishedInTurns() {
+        val sessions = (1..20).map { session("s$it", ChatMessage("user", "Note $it", NOW - 100 + it)) }
+        var state = CommitmentState()
+        val read = mutableListOf<String>()
+        repeat(4) {
+            val round = CommitmentChats.read(sessions, state, NOW)
+            assertTrue(round.threads.size <= 6)
+            read += round.threads.map { it.id }
+            state = round.state
+        }
+        assertEquals(sessions.map { it.id }, read)
+    }
 }

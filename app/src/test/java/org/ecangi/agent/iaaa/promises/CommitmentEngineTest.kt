@@ -112,6 +112,21 @@ class CommitmentEngineTest {
         assertEquals(1, phone.register.load().size)
     }
 
+    @Test fun aBusyMailboxMovesForwardThoughOneRoundCannotReadItAll() {
+        val rows = (1..60).map { row("n$it") }
+        phone.register.merge(rows)
+        phone.mailbox = rows.map { mail(it, "Got ${it.id}.", false, NOW - 1) }
+        phone.states.change { it.copy(settings = CommitmentSettings(sources = setOf(CommitmentSource.GMAIL))) }
+        round()
+        val first = phone.states.load()
+        assertEquals(SourceOutcome.PARTIAL, first.reports[CommitmentSource.GMAIL]?.outcome)
+        assertTrue(first.threads.size in 1..59)
+        later(1)
+        round()
+        assertEquals(60, phone.states.load().threads.size)
+        assertEquals(SourceOutcome.OK, phone.states.load().reports[CommitmentSource.GMAIL]?.outcome)
+    }
+
     @Test fun stopDuringAnAnswerWritesNothing() {
         phone.notes = listOf(chat("I promised Karim the plan."))
         phone.discovery = { promise("Karim", "I promised Karim the plan.") }

@@ -18,7 +18,7 @@ internal class CommitmentSearch(private val work: CommitmentWork) {
     private suspend fun searchMail(state: CommitmentState) {
         val mail = work.ports.mail(state)
         // The scan saved bare rows; their messages carry the time they were really written.
-        val written = mail.threads.flatMap { it.texts }.associate { it.id to it.at }
+        val written = mail.threads.flatMap { it.texts }.filter { it.at > 0 }.associate { it.id to it.at }
         work.write { rows ->
             rows.map { row ->
                 val at = written[row.sourceMessageId]
@@ -27,13 +27,13 @@ internal class CommitmentSearch(private val work: CommitmentWork) {
                 }
             }
         }
-        val understood = mail.threads.all { thread -> work.optional { compare(thread) } }
-        val outcome = if (understood) mail.report else mail.report.copy(outcome = SourceOutcome.PARTIAL)
+        val missed = mail.threads.filterNot { thread -> work.optional { compare(thread) } }.mapTo(hashSetOf()) { it.id }
+        val outcome = if (missed.isEmpty()) mail.report else mail.report.copy(outcome = SourceOutcome.PARTIAL)
         work.save { current ->
-            // A conversation that could not be compared is read again next time.
-            val threads = if (understood) mail.state.threads else current.threads
-            current.copy(mail = mail.state.mail, threads = threads, reports = current.reports +
-                (CommitmentSource.GMAIL to outcome))
+            // What was compared is remembered; what was missed is searched again, so a busy day always moves forward.
+            val threads = mail.state.threads.filterKeys { it.substringAfterLast('/') !in missed }
+            current.copy(mail = if (missed.isEmpty()) mail.state.mail else current.mail, threads = threads,
+                reports = current.reports + (CommitmentSource.GMAIL to outcome))
         }
     }
 

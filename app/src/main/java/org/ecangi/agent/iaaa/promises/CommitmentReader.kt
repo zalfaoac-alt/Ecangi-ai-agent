@@ -38,7 +38,7 @@ internal object CommitmentReader {
         return "$INSTRUCTIONS$hints\nSOURCE: $kind\nDATA (JSON):\n$data"
     }
 
-    private fun author(text: SourceText): String = when (text.mine) {
+    fun author(text: SourceText): String = when (text.mine) {
         true -> "owner"
         false -> "other"
         null -> "unknown"

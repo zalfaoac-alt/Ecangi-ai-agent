@@ -59,6 +59,6 @@ internal class CommitmentWork(
     }
 
     companion object {
-        const val MAX_QUESTIONS = 20
+        const val MAX_QUESTIONS = 40
     }
 }

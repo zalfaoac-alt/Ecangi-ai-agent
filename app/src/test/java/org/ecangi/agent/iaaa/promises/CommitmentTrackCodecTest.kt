@@ -9,10 +9,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.time.LocalTime
 
 class CommitmentTrackCodecTest {
+    @get:Rule val folder = TemporaryFolder()
+
     private val full = CommitmentTrack(version = 4, stage = CommitmentStage.CONDITIONAL,
         grounding = CommitmentGrounding.PROBABLE, importance = CommitmentImportance.HIGH,
         origin = CommitmentOrigin(CommitmentChannel.FILE, "offer.pdf", "content://docs/1", NOW),
@@ -30,6 +34,17 @@ class CommitmentTrackCodecTest {
         val plain = row("c3").copy(track = null)
         assertFalse(PromiseStore.encode(listOf(plain)).getJSONObject(0).has(CommitmentTrackCodec.FIELD))
         assertEquals(plain, PromiseStore.decode(PromiseStore.encode(listOf(plain))).single())
+    }
+
+    @Test fun theEncryptedBackupSectionBringsBackEveryDetailAndKeepsLocalDecisions() {
+        val from = PromiseStore(folder.newFolder())
+        from.merge(listOf(row("c3", track = full), row("d4")))
+        val section = JSONArray(PromiseStore.encode(from.load()).toString())
+        val target = PromiseStore(folder.newFolder())
+        val local = row("d4").copy(status = PromiseStatus.DISMISSED)
+        target.merge(listOf(local))
+        repeat(2) { target.restore(PromiseStore.decode(section)) }
+        assertEquals(setOf(local, row("c3", track = full)), target.load().toSet())
     }
 
     @Test fun aDamagedTrackIsRefusedNotGuessed() {

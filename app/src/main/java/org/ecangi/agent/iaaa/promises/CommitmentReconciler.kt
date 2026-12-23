@@ -43,7 +43,7 @@ internal object CommitmentReconciler {
         }
         val later = JSONArray()
         thread.texts.forEach { text ->
-            later.put(JSONObject().put("sourceId", text.id).put("author", if (text.mine == true) "owner" else "other")
+            later.put(JSONObject().put("sourceId", text.id).put("author", CommitmentReader.author(text))
                 .put("body", CommitmentReader.safe(text.body)))
         }
         return "$INSTRUCTIONS\nOPEN COMMITMENTS (JSON):\n$asked\nLATER MESSAGES (JSON):\n$later"
