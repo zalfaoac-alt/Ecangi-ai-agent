@@ -138,7 +138,9 @@ class PromiseActionsAcceptanceTest : InstrumentationBase() {
     }
 
     private fun insertAndOpen(): PromiseRecord {
+        // Letters only: this ID is also promise text, where a random run of 13 digits is rightly refused as a card number.
         val id = UUID.randomUUID().toString().replace("-", "")
+            .map { if (it.isDigit()) 'g' + (it - '0') else it }.joinToString("")
         val quote = "I will send report $id."
         val row = PromiseRecord(
             id, PromiseKind.OWED_BY_OWNER, "Android fixture", "fixture@example.test", quote,
