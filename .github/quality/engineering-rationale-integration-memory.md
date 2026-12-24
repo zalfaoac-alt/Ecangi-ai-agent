@@ -67,3 +67,8 @@ Fourth part, 2026-12-24: hostile review of aca3409e by its author, following the
 - The exclusion of the direct mailbox is read once more at the last step before a mail leaves.
 - Setting a file aside refuses a name already in use instead of replacing it.
 Seven added tests; no existing assertion changed.
+
+Measured again by the official gate, run 51592864362 on 51bd21920c9339320f6f15261b1a2f17886aa7f0, which stopped only at the denominators.
+detekt.xml eaa2c291acbb492a49aaba1ee1b6e71c3a987b62f2f69149adcbf0ae9b9c48d1
+reportDebug.xml b873ccbf56a82ccb1c5259381ce8f6584618bdd32764ad7310d6e235b07411e7
+LINE 22277/31469 -> 22282/31474 (70.7949%), BRANCH 20930/33437 -> 20936/33439 (62.6095%), Detekt 6671 unchanged. No threshold lowered.
