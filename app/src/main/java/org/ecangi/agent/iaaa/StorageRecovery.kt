@@ -23,6 +23,9 @@ object StorageRecovery {
         return if (moved) target else null
     }
 
+    /** A loss or recovery another store handled itself; the owner is told once, like the others. */
+    fun report(note: String) { notes += note }
+
     /** Notices not yet shown; each is returned once. */
     fun takeNotes(): List<String> {
         val out = notes.toList()

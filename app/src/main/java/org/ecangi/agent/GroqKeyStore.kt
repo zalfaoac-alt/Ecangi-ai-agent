@@ -12,40 +12,31 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         "composio", "backup_model", "gmail_direct")) }
     private val contextNoBackupDir = context.applicationContext.noBackupFilesDir
     private val legacyPrefs = context.applicationContext.getSharedPreferences("ignacio_basic_prefs", Context.MODE_PRIVATE)
-    private val prefs: SharedPreferences? by lazy {
-        val app = context.applicationContext
-        fun createSecure(): SharedPreferences {
-            val master = MasterKey.Builder(app)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-            return EncryptedSharedPreferences.create(
-                app, "ignacio_secure_keys_v1", master,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        }
-        try {
-            createSecure()
-        } catch (e: java.security.GeneralSecurityException) {
-            // An unreadable encrypted preferences file can result from a restored
-            // backup with no matching Android Keystore key. The old API key is lost.
-            Log.e("IgnacioKeyStore", "Encrypted preferences unreadable; attempting reset", e)
-            if (!app.deleteSharedPreferences("ignacio_secure_keys_v1")) {
-                Log.e("IgnacioKeyStore", "Could not reset encrypted preferences")
-                null
-            } else {
-                try {
-                    createSecure()
-                } catch (retry: Exception) {
-                    Log.e("IgnacioKeyStore", "Secure preferences recovery failed", retry)
-                    null
-                }
-            }
-        } catch (e: Exception) {
-            // Never store API keys in plaintext as a fallback.
-            Log.e("IgnacioKeyStore", "Secure key storage unavailable", e)
-            null
-        }
+    private val app = context.applicationContext
+    private val opened: SharedPreferences? by lazy { open(entering = false) }
+    private var reopened: SharedPreferences? = null
+    private val prefs: SharedPreferences? get() = reopened ?: opened
+
+    private fun createSecure(): SharedPreferences {
+        val master = MasterKey.Builder(app)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        return EncryptedSharedPreferences.create(
+            app, "ignacio_secure_keys_v1", master,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
     }
+
+    /** Keys are never stored in plaintext as a fallback: with no secure storage there is no storage. */
+    private fun open(entering: Boolean): SharedPreferences? = SecureKeysFault.open(::createSecure, reset = {
+        app.deleteSharedPreferences("ignacio_secure_keys_v1").also {
+            if (it) org.ecangi.agent.iaaa.StorageRecovery.report("The saved service keys can no longer be opened " +
+                "on this phone and were removed. Please enter them again in settings.")
+        }
+    }, pause = { Thread.sleep(RETRY_MS) }, fault = {
+        Log.e("IgnacioKeyStore", "Encrypted key storage did not open", it)
+    }, entering = entering)
+
     private fun securePrefs(): SharedPreferences =
         prefs ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
     private val field = "${provider}_key"
@@ -94,6 +85,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
     }
 
     private fun saveEncrypted(value: String) {
+        if (prefs == null) reopened = open(entering = true)
         check(securePrefs().edit().putString(field, value).commit()) { "Secure key write failed" }
         check(securePrefs().getString(field, "") == value) { "Secure key verification failed" }
     }
@@ -104,4 +96,6 @@ class GroqKeyStore(context: Context, private val provider: String = "groq") {
         check(securePrefs().getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
         if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
+
+    private companion object { const val RETRY_MS = 300L }
 }

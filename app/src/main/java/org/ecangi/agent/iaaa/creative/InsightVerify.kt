@@ -20,7 +20,8 @@ internal suspend fun InsightEngine.Run.verify(m: Merged): Verified {
         val verdicts = ArrayList<Pair<Retrieved, EvidenceVerdict>>()
         for (q in queries) {
             val hits = attempt(Guard.Kind.SEARCH, "search",
-                timeoutMs = env.config.callTimeoutMs + if (c.privateResearch) env.config.approvalWaitMs else 0L) {
+                // A private search has two bounds of its own, one for the owner's answer and one for the network.
+                timeoutMs = if (c.privateResearch) null else env.config.callTimeoutMs) {
                 if (c.privateResearch) env.research.searchPrivate(q) else env.research.search(q)
             }
             if (hits == null) {
