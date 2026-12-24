@@ -22,7 +22,9 @@ internal data class Prediction(val id: String, val kind: PredictionKind, val tit
 
 internal data class PredictionBatch(
     val cards: List<Prediction> = emptyList(), val alertIds: Set<String> = emptySet(),
-    val hiddenOverdue: Int = 0, val hiddenUpcoming: Int = 0
+    val hiddenOverdue: Int = 0, val hiddenUpcoming: Int = 0,
+    /** Those of [alertIds] that are about a commitment alone. */
+    val commitmentIds: Set<String> = emptySet()
 )
 
 /** Deterministic local synthesis. No provider or actions are available at this boundary. */
@@ -61,7 +63,8 @@ internal class PredictiveEngine(private val feedback: FeedbackStore) {
         val shownOverdue = overdue.take(minOf(MAX_OVERDUE, MAX_VISIBLE - shownUpcoming.size))
         val eligibleAlerts = PredictiveScanPolicy.newAlerts(upcoming + overdue, emptySet())
         return PredictionBatch(shownUpcoming + shownOverdue, eligibleAlerts,
-            overdue.size - shownOverdue.size, upcoming.size - shownUpcoming.size)
+            overdue.size - shownOverdue.size, upcoming.size - shownUpcoming.size,
+            ranked.filter { it.kind in COMMITMENTS }.mapTo(hashSetOf()) { it.id }.apply { retainAll(eligibleAlerts) })
     }
 
     /** Called by an owner-operated surface; no tool or model can record feedback. */
@@ -92,6 +95,8 @@ internal class PredictiveEngine(private val feedback: FeedbackStore) {
 
     companion object {
         private const val HORIZON = 30L
+        private val COMMITMENTS =
+            setOf(PredictionKind.OVERDUE_REVIEW, PredictionKind.UPCOMING_REVIEW, PredictionKind.FOLLOW_UP)
         private const val MAX_VISIBLE = 20
         private const val MAX_OVERDUE = 5
         private const val MAX_ADJUSTMENT = 10.0

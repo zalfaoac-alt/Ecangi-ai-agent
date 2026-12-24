@@ -26,6 +26,8 @@ internal interface PredictiveEvidence {
     fun radar(now: Instant, zone: ZoneId): RadarRead?
     /** Changes whenever a source saved something new. Only counters: it is compared inside the publication fence. */
     fun revision(): List<Long>
+    /** True while the commitment engine reminds him of commitments itself: they are then not announced twice. */
+    fun commitmentsFollowed(): Boolean = false
     /** Runs [block] with one coherent snapshot of the owner's feedback. */
     suspend fun review(block: suspend (FeedbackStore) -> PredictionBatch): PredictionBatch?
     /** Runs a wholly local feedback write; false when the memory is not available for it. */

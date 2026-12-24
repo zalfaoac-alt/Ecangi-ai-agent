@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.promises.CommitmentChannel
 import org.ecangi.agent.iaaa.promises.PromisePublication
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseScan
@@ -38,15 +39,23 @@ internal class PromisesScreenState(
 
     fun scopes(): List<String> = PromisesPresentation.scopes(records, scannedAccount.value)
 
+    /** The choices offered: once something was found outside mail, everything together comes first. */
+    fun choices(): List<String> {
+        val channels = records.mapNotNull { it.track?.origin?.channel }
+        val beyondMail = channels.any { it != CommitmentChannel.GMAIL }
+        return if (beyondMail) listOf(PromisesPresentation.EVERYTHING) + scopes() else scopes()
+    }
+
     fun visibleScope(): String {
-        val scopes = scopes()
-        return selection.value?.takeIf { it in scopes } ?: scopes.firstOrNull().orEmpty()
+        val choices = choices()
+        return selection.value?.takeIf { it in choices } ?: choices.firstOrNull().orEmpty()
     }
 
     fun select(account: String) { selection.value = account }
 
     fun displayNotice(account: String): PromisesNotice? {
-        val matchingAccount = scannedAccount.value == null || scannedAccount.value == account
+        val matchingAccount = scannedAccount.value == null || scannedAccount.value == account ||
+            account == PromisesPresentation.EVERYTHING
         return notice ?: summary.value[0].takeIf { !busy && it != 0 && matchingAccount }?.let {
             PromisesNotice(it, summary.value[1].takeIf { count -> count >= 0 })
         }
@@ -83,8 +92,13 @@ internal class PromisesScreenState(
     }
 }
 
+/** Shows what the automatic follow-up or a decision just changed. */
+internal fun PromisesScreenState.reload(scope: CoroutineScope, store: PromiseStore) = perform(scope) {
+    runCatching { refresh(store) }.onFailure { notice = failureNotice(it, "load", R.string.promises_load_failed) }
+}
+
 internal fun PromisesScreenState.hasOpen(account: String): Boolean =
-    records.any { it.status == PromiseStatus.OPEN && it.sourceAccount.orEmpty() == account }
+    records.any { it.status == PromiseStatus.OPEN && shows(account, it) }
 
 internal fun PromisesScreenState.change(
     scope: CoroutineScope, store: PromiseStore, record: PromiseRecord, status: PromiseStatus

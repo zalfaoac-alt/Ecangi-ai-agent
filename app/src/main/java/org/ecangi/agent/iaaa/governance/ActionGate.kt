@@ -67,7 +67,9 @@ object ActionGate {
         // Overnight work: queueing research for the night changes nothing on the phone; it runs read-only later.
         "overnight_add" to Category.DEVICE_REVERSIBLE, "overnight_cancel" to Category.DEVICE_REVERSIBLE,
         "overnight_status" to Category.PRIVATE_READ, "overnight_run_now_check" to Category.PRIVATE_READ,
-        "overnight_run_now" to Category.DEVICE_REVERSIBLE
+        "overnight_run_now" to Category.DEVICE_REVERSIBLE,
+        // Commitments: reading the register is private; a decision about one is his, from his own words.
+        "commitments_query" to Category.PRIVATE_READ, "commitment_decide" to Category.DEVICE_REVERSIBLE
     )
 
     /** An unknown (future) tool has no category and is refused until it is classified here. */

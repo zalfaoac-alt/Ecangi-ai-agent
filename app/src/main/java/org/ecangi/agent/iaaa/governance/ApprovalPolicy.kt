@@ -26,7 +26,9 @@ object ApprovalPolicy {
         // Typing or tapping in another app after a web page or document was read: a page can never order it.
         "screen_tap", "screen_type",
         // Night research spends money while he sleeps: a page or document can never queue it unasked.
-        "overnight_add"
+        "overnight_add",
+        // A message or file that was read can never close or change a commitment by itself.
+        "commitment_decide"
     )
 
     /** FREE actions that never ask: they open or move around and change nothing lasting by themselves. */
@@ -50,7 +52,7 @@ object ApprovalPolicy {
     val OUTSIDE_CONTENT_TOOLS = setOf(
         "web_search", "read_web_page", "read_document", "read_saved_file", "youtube_video", "read_notifications", "composio_search", "composio_connect", "composio_execute",
         "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover", "gmail_list", "gmail_open", "gmail_thread",
-        "creative_insight", "overnight_status", "tool_find"
+        "creative_insight", "overnight_status", "tool_find", "commitments_query"
     )
 
     /** null = not classified here: the tool keeps its declared permission (reads, native approvals). */

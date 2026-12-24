@@ -169,7 +169,7 @@ object ChatHistoryManager {
     /** Writes the screen's sessions; any session saved meanwhile by someone else (voice commands) is kept, never dropped. */
     fun saveSessions(context: Context, sessions: List<ChatSession>) = synchronized(fileLock) {
         saveLocked(context, merge(sessions, loadLocked(context)))
-    }
+    }.also { saved -> if (saved) runCatching { org.ecangi.agent.iaaa.promises.CommitmentWorker.news(context) } }
 
     /** Ordinary screen saves may update messages, never change an existing stored trash decision. */
     fun merge(mine: List<ChatSession>, onDisk: List<ChatSession>): List<ChatSession> {

@@ -15,6 +15,7 @@ import java.util.ArrayDeque
 class EagleNotificationListener : NotificationListenerService() {
     companion object {
         private const val KEEP = 100
+        private const val GMAIL = "com.google.android.gm"
         private val recentItems = ArrayDeque<JSONObject>()
         @Volatile var connected = false
             private set
@@ -41,6 +42,9 @@ class EagleNotificationListener : NotificationListenerService() {
         if (n.packageName == packageName) return
         val flags = n.notification?.flags ?: return
         if (flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return  // music, downloads, summaries
+        if (n.packageName == GMAIL) {
+            runCatching { org.ecangi.agent.iaaa.promises.CommitmentWorker.news(applicationContext) }
+        }
         val extras = n.notification?.extras ?: return
         val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(n.packageName, 0)).toString() }
             .getOrDefault(n.packageName)

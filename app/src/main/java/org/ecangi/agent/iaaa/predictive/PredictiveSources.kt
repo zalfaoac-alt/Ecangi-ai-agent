@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.predictive
 
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
+import org.ecangi.agent.iaaa.promises.CommitmentChannel
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStatus
@@ -30,6 +31,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
 /** One read of the saved radar results; [partial] when the source had more than that scan could take. */
 internal data class RadarRead(val signals: List<Signal>, val partial: Boolean)
@@ -47,7 +49,8 @@ internal object PredictiveSources {
             val kind = if (row.kind == PromiseKind.OWED_BY_OWNER) SignalKind.OWNER_COMMITMENT
                 else SignalKind.COUNTERPARTY_COMMITMENT
             // This is evidence from the stored Promises record, not live proof that it remains outstanding.
-            val source = SignalEvidence("gmail:${row.sourceThreadId}/${row.sourceMessageId}", row.evidenceQuote,
+            val channel = (row.track?.origin?.channel ?: CommitmentChannel.GMAIL).name.lowercase(Locale.ROOT)
+            val source = SignalEvidence("$channel:${row.sourceThreadId}/${row.sourceMessageId}", row.evidenceQuote,
                 savedAt, EvidenceKind.RECORDED)
             Signal(PredictiveEngine.digest(listOf("promise", account, row.id)), kind, row.what, due, savedAt,
                 MAX_RELEVANCE, listOf(source))

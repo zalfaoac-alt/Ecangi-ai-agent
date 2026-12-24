@@ -32,7 +32,8 @@ internal object PromiseRecordValidation {
         require(anchor == null || anchoredDateValid(record, anchor)) { "Invalid promise date identity" }
         require(PromiseReminderHistory.valid(record.reminderHistory)) { "Invalid promise reminder history" }
         require(validIdentity(record) && validContent(record) && validTime(record)) { "Invalid promise record" }
-        val text = listOf(record.counterpartyName, record.counterpartyAddress, record.what, record.evidenceQuote)
+        val text = listOf(record.counterpartyName, record.counterpartyAddress, record.what, record.evidenceQuote) +
+            record.track?.let(CommitmentTrackCodec::texts).orEmpty()
         // Opaque identifiers are already limited to letters, digits, "_" and "-". A long run of digits in one is just
         // part of the identifier, not a card or code, so runs are collapsed; key-like shapes are still refused.
         val opaque = listOf(record.id, record.sourceThreadId, record.sourceMessageId).map { digitRun.replace(it, "d") }
@@ -49,8 +50,13 @@ internal object PromiseRecordValidation {
 
     private fun validContent(record: PromiseRecord): Boolean {
         val name = record.counterpartyName
-        val party = validAddress(record.counterpartyAddress) && name.isNotBlank() && name.length <= LABEL_LIMIT
+        val channel = record.track?.origin?.channel ?: CommitmentChannel.GMAIL
+        // Only mail always names an address; a chat, a file or WhatsApp may know the other side by name alone.
+        val noAddress = channel != CommitmentChannel.GMAIL && record.counterpartyAddress.isEmpty()
+        val address = noAddress || validAddress(record.counterpartyAddress)
+        val party = address && name.isNotBlank() && name.length <= LABEL_LIMIT
         val text = listOf(record.what, record.evidenceQuote)
+        if (record.track?.let(CommitmentTrackCodec::valid) == false) return false
         return party && name.none(Char::isISOControl) && text.all { it.isNotBlank() && it.length <= TEXT_LIMIT }
     }
 

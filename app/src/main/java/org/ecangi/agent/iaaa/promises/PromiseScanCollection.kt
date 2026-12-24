@@ -20,16 +20,18 @@ internal object PromiseScanCollection {
         val nextPage: (suspend (String, String) -> String)?,
         val thread: suspend (String) -> String,
         val model: suspend (String) -> String,
-        val checkAuthority: () -> Unit
+        val checkAuthority: () -> Unit,
+        val sweep: PromiseSweep = PromiseSweep()
     )
 
     suspend fun collect(
         callbacks: Callbacks, now: Long, cursors: PromiseScan.Cursors?, pinnedAccount: String?
     ): PromiseScan.Collection {
         val scan = Run(SealedMailbox(pinnedAccount), callbacks, now, cursors != null)
-        val sent = scan.page("in:sent", cursors?.sent, cursors?.seenSent.orEmpty())
+        val terms = callbacks.sweep.terms
+        val sent = scan.page("in:sent$terms", cursors?.sent, cursors?.seenSent.orEmpty())
         val received = scan.page(
-            "-in:sent -in:drafts -in:spam -in:trash", cursors?.received, cursors?.seenReceived.orEmpty()
+            "-in:sent -in:drafts -in:spam -in:trash$terms", cursors?.received, cursors?.seenReceived.orEmpty()
         )
         check(sent.rows != null || received.rows != null) { "GMAIL_NO_VERIFIED_LIST" }
         val listed = ListedMessages(sent.rows.orEmpty(), received.rows.orEmpty())
@@ -71,6 +73,8 @@ internal object PromiseScanCollection {
             }
             if (projection.partial) partial = true
             active()
+            val ids = projection.messages.mapTo(hashSetOf()) { it.id }
+            if (callbacks.sweep.known(threadId, ids)) return
             try {
                 records += PromiseExtraction.extract(
                     threadId, projection.messages, now,
@@ -82,6 +86,7 @@ internal object PromiseScanCollection {
                     active()
                     completeOnce(input, callbacks.model)
                 }
+                callbacks.sweep.seen(threadId, projection.messages)
             } catch (_: IllegalArgumentException) {
                 // A completed extraction with invalid output never invalidates other verified threads.
                 partial = true
@@ -100,7 +105,7 @@ internal object PromiseScanCollection {
     }
 
     private class SealedMailbox(private var account: String?) {
-        fun scope(): String? = account?.let { digest("gmail:$it") }
+        fun scope(): String? = account?.let(::scopeOf)
 
         fun data(raw: String, expectedSlug: String): JSONObject? {
             val receipt = JSONObject(raw)
@@ -212,7 +217,10 @@ internal object PromiseScanCollection {
         throw PromiseScan.ExtractionUnavailable()
     }
 
-    private fun digest(value: String): String =
+    /** What the rows of one linked account are saved under. */
+    internal fun scopeOf(account: String): String = digest("gmail:$account")
+
+    internal fun digest(value: String): String =
         MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and UNSIGNED_BYTE_MASK) }
 

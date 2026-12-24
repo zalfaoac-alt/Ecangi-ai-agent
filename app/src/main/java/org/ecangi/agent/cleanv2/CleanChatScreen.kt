@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.R
+import org.ecangi.agent.iaaa.promises.CommitmentOpen
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.ecangi.agent.cleanv2.components.*
@@ -51,7 +52,7 @@ class CleanChatActivity : ComponentActivity() {
         runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this)  // storage fails closed from here on
         org.ecangi.agent.iaaa.diag.Diagnostics.install(this); org.ecangi.agent.iaaa.diag.DiagnosticsWorker.schedule(this); org.ecangi.agent.iaaa.cognitive.Proactive.schedule(this)   // Phase 5A; morning note
         Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
-        if (savedInstanceState == null) IncomingShare.accept(intent)
+        if (savedInstanceState == null) { IncomingShare.accept(intent); CommitmentOpen.accept(intent) }
         predictiveReview.launched(savedInstanceState?.getBoolean(PredictiveReviewRequest.STATE_KEY), intent.action)
         window.statusBarColor = android.graphics.Color.rgb(230, 244, 254)   // owner's sky-blue light theme
         window.navigationBarColor = android.graphics.Color.WHITE
@@ -66,7 +67,8 @@ class CleanChatActivity : ComponentActivity() {
     }
     override fun onNewIntent(intent: android.content.Intent) {
         // The review request is saved separately; keep the original launch intent identity.
-        super.onNewIntent(intent); IncomingShare.accept(intent); predictiveReview.arrived(intent.action)
+        super.onNewIntent(intent); IncomingShare.accept(intent); CommitmentOpen.accept(intent)
+        predictiveReview.arrived(intent.action)
     }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState); outState.putBoolean(PredictiveReviewRequest.STATE_KEY, predictiveReview.requested)
@@ -97,8 +99,9 @@ fun CleanChatScreen() {
     var error by remember { mutableStateOf((StorageRecovery.takeNotes() + listOfNotNull(failedSend?.let { SendPlan.interruptedNotice(it.message.content) })).joinToString(" ")) }
     var showSettings by remember { mutableStateOf(false) }; var showWhatsApp by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }; var showHistory by remember { mutableStateOf(false) }
-    var showPromises by remember { mutableStateOf(false) }
-    val promisesState = rememberSaveableStateHolder()
+    var showPromises by remember { mutableStateOf(false) }; val promisesState = rememberSaveableStateHolder()
+    LaunchedEffect(Unit) {
+        CommitmentOpen.requests.collect { if (it) { CommitmentOpen.taken(); showPromises = true } } }
     var keyDraft by remember { mutableStateOf("") }; var keyPresent by remember { mutableStateOf(false) }
     var settingsError by remember { mutableStateOf("") }
     val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
@@ -147,12 +150,9 @@ fun CleanChatScreen() {
         val plan = if (retry != null) SendPlan.retry(messages, retry)
             else SendPlan.fresh(messages, input, selectedAttachment) ?: return
         val prompt = plan.prompt
-        val previous = plan.previous
-        val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
+        val previous = plan.previous; val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
         if (retry == null) { selectedAttachment = null; input = "" }
-        failedSend = null
-        error = ""
-        followUps = emptyList()
+        failedSend = null; error = ""; followUps = emptyList()
         busy = true
         val sessionId = currentSessionId; val temporary = !TemporaryChat.saved(sessionId, temporaryId)
         val journal = LiveExecutionJournal(UUID.randomUUID().toString()); liveJournal = journal

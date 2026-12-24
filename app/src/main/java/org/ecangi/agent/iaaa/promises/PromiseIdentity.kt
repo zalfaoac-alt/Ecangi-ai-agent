@@ -15,13 +15,28 @@ internal object PromiseIdentity {
 
     private fun evidence(row: PromiseRecord): Evidence {
         val address = row.counterpartyAddress
-        val party = address.substringBeforeLast('@') + "@" + address.substringAfterLast('@').lowercase(Locale.ROOT)
+        val party = if (address.isEmpty()) row.counterpartyName
+            else address.substringBeforeLast('@') + "@" + address.substringAfterLast('@').lowercase(Locale.ROOT)
         val quote = spaces.replace(Normalizer.normalize(row.evidenceQuote, Normalizer.Form.NFC), " ").trim()
-        return Evidence(row.sourceAccount, row.sourceThreadId, row.kind, party, quote)
+        return Evidence(row.sourceAccount, row.sourceThreadId, row.track?.found?.kind ?: row.kind, party, quote)
     }
 
-    fun dedupeKey(row: PromiseRecord) = DeadlineKey(evidence(row), row.evidenceDate ?: row.due)
+    /** The date the source gave. A date moved later never makes one commitment look like another. */
+    fun dedupeKey(row: PromiseRecord): DeadlineKey {
+        val found = row.track?.found
+        return DeadlineKey(evidence(row), if (found == null) row.evidenceDate ?: row.due else found.due)
+    }
+
     fun sourceKey(row: PromiseRecord) = SourceKey(evidence(row), row.sourceMessageId)
+
+    /** A row whose side the owner corrected is known under both sides, so reading it again right adds nothing. */
+    fun knownSources(row: PromiseRecord): List<SourceKey> = sourceKey(row).let { key ->
+        listOf(key, key.copy(evidence = key.evidence.copy(kind = row.kind))).distinct()
+    }
+
+    /** [row] as a commitment of [scope], for a conversation that was first saved under that scope. */
+    fun under(scope: String, row: PromiseRecord): PromiseRecord =
+        row.copy(id = PromiseScanCollection.digest("$scope:${row.id}"), sourceAccount = scope)
 
     private fun encodedEvidence(key: Evidence) = JSONArray(
         listOf(key.account, key.thread, key.kind.name, key.party, key.quote)

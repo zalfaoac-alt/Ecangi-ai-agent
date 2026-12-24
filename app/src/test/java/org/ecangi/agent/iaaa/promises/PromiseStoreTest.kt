@@ -353,4 +353,24 @@ class PromiseStoreTest {
         "p1", PromiseKind.OWED_BY_OWNER, "A Reader", "reader@example.invalid", "I will send the file.",
         LocalDate.parse("2026-12-21"), "thread-a", "message-a", "I will send the file.", 1L
     )
+
+    @Test fun aConversationStaysWithTheRouteThatSavedItFirst() {
+        val composio = "a".repeat(64)
+        val direct = "b".repeat(64)
+        val first = sample().copy(id = "c".repeat(64), sourceAccount = composio)
+        PromiseStore(folder.root).merge(listOf(first))
+        val again = first.copy(id = "d".repeat(64), sourceAccount = direct, needsReview = true)
+        val later = again.copy(id = "e".repeat(64), sourceMessageId = "message-b", evidenceQuote = "I will call you.",
+            what = "I will call you.")
+        val other = again.copy(id = "f".repeat(64), sourceThreadId = "thread-b")
+        val reviewed = setOf(ReviewedPromiseSource(first.sourceThreadId, first.sourceMessageId))
+        val store = PromiseStore(folder.root, setOf(composio))
+        assertEquals(2, store.mergeScan(listOf(again, later, other), direct, reviewed))
+        val rows = store.load()
+        assertEquals(listOf(composio, composio, direct), rows.map { it.sourceAccount })
+        assertTrue("the exact source was read again and is less sure now", rows.first().needsReview)
+        assertEquals(0, store.mergeScan(listOf(again, later, other), direct, reviewed))
+        assertEquals("without the other route, accounts stay apart", 2,
+            PromiseStore(folder.root).mergeScan(listOf(again, later), direct, emptySet()))
+    }
 }

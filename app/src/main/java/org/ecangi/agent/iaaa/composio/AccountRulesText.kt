@@ -27,13 +27,13 @@ internal object AccountRulesText {
     }.getOrNull()
 
     private const val GMAIL = "gmail"
-    private fun direct(id: String) = id.startsWith(DirectGmailAccount.PREFIX)
+    fun direct(id: String) = id.startsWith(DirectGmailAccount.PREFIX)
 
     /**
      * Gmail accounts linked the other way (through Composio, or directly) than [id]. Composio gives no address, so
      * Eagle cannot know whether two entries are one mailbox; it takes them for one.
      */
-    private fun otherRoute(rules: Map<String, Rule>, id: String, toolkit: String) =
+    fun otherRoute(rules: Map<String, Rule>, id: String, toolkit: String) =
         rules.filter { (other, r) -> toolkit == GMAIL && r.toolkit == GMAIL && direct(other) != direct(id) }
 
     fun twoRoutes(rules: Map<String, Rule>) = rules.any { (id, r) -> otherRoute(rules, id, r.toolkit).isNotEmpty() }

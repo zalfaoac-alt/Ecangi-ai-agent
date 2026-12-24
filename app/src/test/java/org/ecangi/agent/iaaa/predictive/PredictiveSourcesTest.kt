@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.predictive
 
+import org.ecangi.agent.iaaa.promises.CommitmentChannel
+import org.ecangi.agent.iaaa.promises.CommitmentOrigin
+import org.ecangi.agent.iaaa.promises.CommitmentTrack
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStatus
@@ -183,5 +186,12 @@ class PredictiveSourcesTest {
         val saved = state(row).copy(config = config.copy(semanticConsent = consent))
         assertEquals(1, PredictiveSources.radar(saved, owner, mind, now, zone).size)
         assertTrue(PredictiveSources.radar(saved, owner, "deepseek", now, zone).isEmpty())
+    }
+
+    @Test fun aCommitmentFoundInAChatNamesTheChatAsItsSource() {
+        val chat = record.copy(track = CommitmentTrack(origin = CommitmentOrigin(CommitmentChannel.CHAT)))
+        val refs = PredictiveSources.promises(listOf(record, chat.copy(id = "chat")), now)
+            .map { it.evidence.single().ref }
+        assertEquals(listOf("gmail:thread_1/message_1", "chat:thread_1/message_1"), refs)
     }
 }

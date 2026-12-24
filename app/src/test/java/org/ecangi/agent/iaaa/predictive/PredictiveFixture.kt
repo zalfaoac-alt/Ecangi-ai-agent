@@ -74,6 +74,8 @@ internal class FakeEvidence : PredictiveEvidence {
     var duringReview: () -> Unit = {}
     /** Stands for the saved changes of the commitments file. */
     var changes = 0L
+    var followed = false
+    override fun commitmentsFollowed() = followed
     /** Runs after each comparison of the sources; the second one is inside the publication fence. */
     var whenCompared: () -> Unit = {}
     override fun revision() = listOf(changes, RadarStateStore.revision.get()).also { whenCompared() }

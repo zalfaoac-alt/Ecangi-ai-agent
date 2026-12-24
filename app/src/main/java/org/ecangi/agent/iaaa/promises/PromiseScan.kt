@@ -10,6 +10,8 @@ import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.iaaa.GeminiFallbackProvider
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.composio.AccountRules
+import org.ecangi.agent.iaaa.composio.AccountRulesText
 import org.ecangi.agent.iaaa.composio.ComposioClient
 import org.ecangi.agent.iaaa.composio.ComposioExecutionTool
 import org.ecangi.agent.iaaa.composio.ComposioKey
@@ -26,7 +28,13 @@ import kotlin.coroutines.coroutineContext
 
 internal object PromiseScan {
     class Mailbox(val present: () -> Boolean, val client: () -> ComposioClient)
-    class Inputs(val mailbox: () -> Mailbox, val model: () -> LLMProvider)
+    class Inputs(val mailbox: () -> Mailbox, val model: () -> LLMProvider, val sweep: PromiseSweep = PromiseSweep()) {
+        companion object {
+            fun forApp(context: Context, sweep: PromiseSweep = PromiseSweep()) = Inputs(
+                { ComposioKey(context).let { Mailbox(it::present, it::client) } },
+                { ModelProviderFactory.create(context) }, sweep)
+        }
+    }
 
     class ScanResult(
         val added: Int, val partial: Boolean, val continuation: Continuation?, val sourceAccount: String?
@@ -63,10 +71,7 @@ internal object PromiseScan {
     suspend fun run(
         context: Context, approvals: SessionToolApproval, lease: PromisePublication.Lease,
         continuation: Continuation? = null,
-        inputs: Inputs = Inputs(
-            { ComposioKey(context).let { Mailbox(it::present, it::client) } },
-            { ModelProviderFactory.create(context) }
-        )
+        inputs: Inputs = Inputs.forApp(context)
     ): ScanResult = withContext(Dispatchers.IO) {
         val scanContext = coroutineContext
         fun authorized() {
@@ -82,7 +87,7 @@ internal object PromiseScan {
         if (continuation != null) {
             check(continuation.client === pinnedClient) { "GMAIL_KEY_CHANGED" }
             scan.bind(continuation.account)
-        }
+        } else inputs.sweep.account?.let(scan::bind)
         requireConnection(pinnedClient, scan)
         val gmail = GmailTools(ComposioExecutionTool(
             clientSource = {
@@ -95,7 +100,6 @@ internal object PromiseScan {
             stopped = { !lease.active() }
         ))
         val provider = extractionProvider(inputs.model())
-        val store = PromiseStore(context.filesDir)
         val scanned = withContext(PhoneIntents.Owner("Scan Gmail for commitments") +
             ComposioRun(approvals) + PromiseMailRead + scan) {
             collect({ query -> gmail.promisePage(query, PromiseMailboxPages.PAGE_SIZE, null) },
@@ -110,7 +114,8 @@ internal object PromiseScan {
                 }, System.currentTimeMillis(), CollectionAccess(
                     checkAuthority = ::authorized,
                     nextPage = { query, cursor -> gmail.promisePage(query, PromiseMailboxPages.PAGE_SIZE, cursor) },
-                    cursors = continuation?.pages, pinnedAccount = continuation?.account
+                    cursors = continuation?.pages, pinnedAccount = continuation?.account ?: inputs.sweep.account,
+                    sweep = inputs.sweep
                 ))
         }
         ensureActive()
@@ -121,6 +126,7 @@ internal object PromiseScan {
         val dropped = (scanned.records - persistable.toSet()).mapTo(hashSetOf()) {
             ReviewedPromiseSource(it.sourceThreadId, it.sourceMessageId)
         }
+        val store = PromiseStore(context.filesDir, otherRoutes(scan))
         val added = store.mergeScan(persistable, scanned.sourceAccount, scanned.reviewed - dropped, lease) {
             scanContext.ensureActive()
         }
@@ -128,6 +134,11 @@ internal object PromiseScan {
         val next = pages?.let { Continuation(key, pinnedClient, checkNotNull(scan.account), it) }
         ScanResult(added, scanned.partial || dropped.isNotEmpty(), next, scanned.sourceAccount)
     }
+
+    /** The same Gmail can be linked through Composio and directly; its rows keep the scope that saved them first. */
+    private fun otherRoutes(scan: PromiseGmailRun): Set<String> = scan.account?.let { account ->
+        AccountRulesText.otherRoute(AccountRules.all(), account, "gmail").keys.map(PromiseScanCollection::scopeOf)
+    }.orEmpty().toSet()
 
     private suspend fun requireConnection(client: ComposioClient, scan: PromiseGmailRun) {
         val toolkit = runInterruptible {
@@ -151,7 +162,8 @@ internal object PromiseScan {
         val checkAuthority: () -> Unit = {},
         val nextPage: (suspend (String, String) -> String)? = null,
         val cursors: Cursors? = null,
-        val pinnedAccount: String? = null
+        val pinnedAccount: String? = null,
+        val sweep: PromiseSweep = PromiseSweep()
     )
 
     internal suspend fun collect(
@@ -161,7 +173,7 @@ internal object PromiseScan {
         now: Long,
         access: CollectionAccess = CollectionAccess()
     ): Collection = PromiseScanCollection.collect(
-        PromiseScanCollection.Callbacks(list, access.nextPage, thread, model, access.checkAuthority),
+        PromiseScanCollection.Callbacks(list, access.nextPage, thread, model, access.checkAuthority, access.sweep),
         now, access.cursors, access.pinnedAccount
     )
 }

@@ -20,6 +20,8 @@ import org.ecangi.agent.iaaa.deepmemory.VaultInstaller
 import org.ecangi.agent.iaaa.modules.AgentModule
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.modules.ModuleRisk
+import org.ecangi.agent.iaaa.promises.CommitmentModule
+import org.ecangi.agent.iaaa.promises.CommitmentStateStore
 import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.ecangi.agent.iaaa.radar.RadarProfile
 import org.ecangi.agent.iaaa.radar.RadarRuntime
@@ -100,7 +102,8 @@ internal class PredictiveRuntime(private val store: PredictiveConsentStore, priv
      * together with the dispatch. The revision is taken before the read, so no later change can go unnoticed.
      */
     fun notify(registry: ModuleRegistry, result: PredictiveResult) {
-        val eligible = result.batch.alertIds
+        val eligible = result.batch.alertIds -
+            (if (evidence.commitmentsFollowed()) result.batch.commitmentIds else emptySet())
         val active = { current(registry, result.lease, background = true) }
         if (!active() || PredictiveScanPolicy.newAlerts(eligible, store.notified()).isEmpty()) return
         val revision = evidence.revision()
@@ -152,6 +155,9 @@ internal class AndroidPredictiveEvidence(private val context: Context) : Predict
         PredictiveSources.radarRead(RadarRuntime.get(context).snapshot(), profile,
             ModelProviderFactory.primaryId(context), now, zone)
     }
+
+    override fun commitmentsFollowed() = ModuleRegistry.activeOrNull()?.isEnabled(CommitmentModule.ID) == true &&
+        CommitmentStateStore(context.filesDir).load().settings.on
 
     override fun revision() = listOf(PromiseStore.revision.get(), RadarStateStore.revision.get())
 
