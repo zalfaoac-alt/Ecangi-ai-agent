@@ -1,8 +1,8 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "f69171bb0e835b406969d0f5b4589f2cb0aa148d",
-  "date": "2026-12-22",
-  "reviewer": "Claude (head engineer, author of the changes)",
+  "reviewed_head_sha": "5915317843da4fda5593216fd057ebefd20f072d",
+  "date": "2026-12-24",
+  "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
     "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Integration baseline re-measure"
+  "notes": "Interim record so the official gate can measure the merged candidate. Author's review only; CI authorization, not acceptance."
 }
