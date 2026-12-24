@@ -296,7 +296,8 @@ class LearningClosureTest {
         val okAt = ledger().status(BackupTarget.PHONE).okAt
         val broken = listOf(name, "$name.prev").map(::file).filter { it.exists() }
         broken.forEach { it.writeBytes(byteArrayOf(1, 2, 3)) }
-        observe()   // Eagle goes on learning meanwhile
+        observe()   // Eagle goes on learning and looking at its reminders meanwhile
+        ScheduleStore(file("schedules.json")).all()
         repeat(3) { assertFalse(MemoryBackup.autoBackup(phone, everywhere = true)) }
         assertEquals(BackupProblem.MEMORY_UNREADABLE, ledger().problem)
         assertEquals("no new success", okAt, ledger().status(BackupTarget.PHONE).okAt)
