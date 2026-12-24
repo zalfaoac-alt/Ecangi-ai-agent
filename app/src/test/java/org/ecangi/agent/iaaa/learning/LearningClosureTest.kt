@@ -368,6 +368,29 @@ class LearningClosureTest {
         assertEquals(3, counted(next))
     }
 
+    /** A previous decision cannot authorize damage occurring later in real time after a wall-clock rollback. */
+    @Test fun earlierDecisionCannotHideNewLossAfterClockRollback() = runBlocking {
+        val reminders = ScheduleStore(file("schedules.json"))
+        reminders.add(true, "08:00", "water")
+        repeat(2) { observe() }
+        RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        val good = checkNotNull(ledger().phone.newest()).readBytes()
+        val successAt = ledger().status(BackupTarget.PHONE).okAt
+
+        // Model the earlier owner decision while the wall clock was two days ahead of its present value.
+        VaultInstaller.acceptFreshStart(System.currentTimeMillis() + TimeUnit.DAYS.toMillis(2))
+        val name = ExperienceStore.FILE_NAME
+        listOf(file(name), file("$name.prev")).filter { it.exists() }
+            .forEach { it.writeBytes(byteArrayOf(1, 2, 3)) }
+        observe() // detects and sets aside the newly damaged bytes at the present, lower wall clock
+        assertTrue("new loss marker exists", name in VaultRouting.lostFiles(phone.filesDir, 0))
+
+        val accepted = MemoryBackup.autoBackup(phone, everywhere = true)
+        val unchanged = good.contentEquals(checkNotNull(ledger().phone.newest()).readBytes())
+        assertTrue("new damaged section reported good=$accepted, prior good bytes unchanged=$unchanged",
+            !accepted && unchanged && ledger().status(BackupTarget.PHONE).okAt == successAt)
+    }
+
     private companion object {
         const val HANG = 30L
         const val MANY = 1_050
