@@ -54,3 +54,8 @@ Measured again by the official gate, run 51579917895 on 7c8a4e50ccbef5e9837300c3
 detekt.xml eaa2c291acbb492a49aaba1ee1b6e71c3a987b62f2f69149adcbf0ae9b9c48d1
 reportDebug.xml d752c8ce0afef2a8ec8c83b3a5f23d4142a41978acb930209bdfef46dcf2b7ca
 LINE 22274/31466 -> 22277/31469 (70.7903%), BRANCH 20930/33437 unchanged, Detekt 6671 unchanged. No threshold lowered.
+
+Run 51580926498 on 8a6bbb63 failed on API 35 only, PromiseActionsAcceptanceTest line 102. The test waited for the saved link
+and then required the confirmation at once, but PromisesReminder.register saves the link before the screen receives the
+notice. The test now waits for the confirmation, as it already did for the second attempt; the assertion is unchanged.
+No production code changed.

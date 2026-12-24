@@ -99,7 +99,10 @@ class PromiseActionsAcceptanceTest : InstrumentationBase() {
             assertTrue(alarm.alarmRegisteredAt.isNotBlank())
             assertTrue(alarm.notificationStateAtRegistration.isNotBlank())
             val english = selected.format(DateTimeFormatter.ofPattern("EEE dd MMM uuuu, h:mm a", Locale.ENGLISH))
-            compose.onNodeWithText("$english (Asia/Beirut)", substring = true).assertIsDisplayed()
+            // The link is saved before the confirmation is drawn: await what he sees, then check it.
+            val confirmation = compose.onNodeWithText("$english (Asia/Beirut)", substring = true)
+            compose.waitUntil(10_000) { confirmation.isDisplayed() }
+            confirmation.assertIsDisplayed()
             selectDefaultBeirutMinute(row)
             // The native picker returns before the coroutine's IO reservation and refresh finish.
             // Await the actual visible duplicate-refusal banner, just as the first attempt awaits its link.
