@@ -144,3 +144,9 @@ the same shared rules, failed on his branch too (JVM 51646474057, and 5164672218
 Choices saved before the two Gmail routes were taken for one are joined when they are read: each route takes over the other's
 limits. An account he allowed again himself is marked (Rule.lifted) and stays so after a restart, until he adds a new limit on
 either route. The old text is kept and he is told once.
+
+Measured again by the official gate, run 51648772108 on 055d278fd51d79047ac149b4bdfb024c54c2c161, which stopped only at the denominators.
+detekt.xml 89daf847030aad327bc03370fc845ecb884e5f22e44e8f4954454a533fc91889
+reportDebug.xml 3da7f72cd8d181c791fc95e5f157ec0004a830f220ce6905a82ff04d853f6c45
+LINE 22410/31605 -> 22420/31615 (70.9157%), BRANCH 21102/33623 -> 21127/33649 (62.7864%), Detekt 6669 unchanged in every rule.
+No threshold lowered.
