@@ -19,9 +19,13 @@ internal class DirectGmail(
 
     fun toolkit() = ComposioClient.Toolkit("gmail", enabled = true, noAuth = false, connected = true)
 
+    /** His naming, work/personal and exclusion choices apply to this mailbox like to any other account. */
+    private fun ownedAccounts() = AccountRules.visible("gmail", listOf(ComposioClient.Account(account.id, account.address)))
+        .ifEmpty { throw ComposioFailure(ComposioError.NOT_FOUND) }
+
     fun reviewed(slug: String): ComposioClient.Reviewed = ComposioClient.Reviewed(SESSION, slug, "gmail",
         actions.getValue(slug), if (slug in READS) ComposioGate.Tier.READ_ONLY else ComposioGate.Tier.STRICT,
-        listOf(ComposioClient.Account(account.id, account.address)), "direct-1", false, when (slug) {
+        ownedAccounts(), "direct-1", false, when (slug) {
             GmailWriteIntent.REPLY_SLUG -> setOf("attachment", "thread_id", "recipient_email", "message_body")
             GmailAttachmentRequest.SLUG -> setOf("message_id", "attachment_id", "file_name")
             else -> emptySet()
