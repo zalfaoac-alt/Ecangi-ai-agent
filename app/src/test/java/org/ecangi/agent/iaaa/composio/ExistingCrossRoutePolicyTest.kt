@@ -1,4 +1,5 @@
 package org.ecangi.agent.iaaa.composio
+import org.ecangi.agent.iaaa.deepmemory.FakePreferences
 import org.junit.After
 import org.junit.Test
 import org.junit.Assert.assertTrue

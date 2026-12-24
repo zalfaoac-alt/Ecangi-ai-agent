@@ -140,6 +140,7 @@ No threshold lowered.
 
 Eighth part, 2026-12-24: Dot's E10-C on 28089291, branch audit/dot-28089291-20261224 (0beb2b03), merged; its file only got an
 explicit import, line breaks and a clean-up after each test: without it five PromiseGmailGatewayTest cases, which run later on
-the same shared rules, failed on his branch too (JVM 51646474057, and 51646722181 here). Choices saved before the two Gmail routes were taken for one are joined when they are
-read: each route takes over the other's limits. An account he allowed again himself is marked (Rule.lifted) and stays so
-after a restart, until he adds a new limit on either route. The old text is kept and he is told once.
+the same shared rules, failed on his branch too (JVM 51646474057, and 51646722181 here).
+Choices saved before the two Gmail routes were taken for one are joined when they are read: each route takes over the other's
+limits. An account he allowed again himself is marked (Rule.lifted) and stays so after a restart, until he adds a new limit on
+either route. The old text is kept and he is told once.
