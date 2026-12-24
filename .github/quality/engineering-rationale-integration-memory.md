@@ -87,3 +87,8 @@ Fifth part, 2026-12-24: GPT finding on 11c43c7a (AccountRules), reproduced by re
 - Retiring an old memory file refuses a name already in use, like moveAside.
 The test brokenStoredTextIsIgnored required the defect (unreadable text gives no rules, an unknown kind is personal). It is
 replaced by two tests that require the opposite. Four further tests in AccountRulesDamageTest.
+
+Measured again by the official gate, run 51611467310 on a929ca0b7afd004bc9c37c3cdf00a0c17d77bfc3, which stopped only at the denominators.
+detekt.xml a3cdf91a2e7dc3da5238f7d55ff19338ee826cae733be41904b15a52a9303e9f
+reportDebug.xml dc7d21b9f7fb5bbd5021dc39b8bcb37ecfd0ad7cc0c35a7bd16c0f3a0c3906ed
+LINE 22282/31474 -> 22308/31498 (70.8235%), BRANCH 20936/33439 -> 20969/33473 (62.6445%), Detekt 6671 unchanged. No threshold lowered.
