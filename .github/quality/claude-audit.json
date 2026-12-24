@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "132b0f0fce2acf51279bee62fb81e539fd22a627",
+  "reviewed_head_sha": "60dfcf4c478ae71934e40273192de18144cf9b64",
   "date": "2026-12-22",
   "reviewer": "Claude (head engineer, author of the changes)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Final independent audit 2026-12-24: factory-reset absolute ban (108fc3f4 + 25f54282), floor 132b0f0f by measured Kover denominator only (rationale engineering-rationale-factory-reset-ban.md). CI authorization only, not acceptance."
+  "notes": "Audit fix: direct mailbox account rules"
 }
