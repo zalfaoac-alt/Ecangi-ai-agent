@@ -23,7 +23,23 @@ class MemoryBackupSlotsMoreTest {
     private fun store(files: MutableMap<String, ByteArray>, written: MutableList<String>) =
         { n: String, bytes: ByteArray -> written += n; files[n] = bytes; Unit }
 
-    private fun opened(bytes: ByteArray) = String(MemoryCrypto.openBackupWithKey(key, bytes), Charsets.UTF_8)
+    private fun opened(bytes: ByteArray) = String(BackupEnvelope.openWithKey(key, bytes), Charsets.UTF_8)
+
+    private fun header(id: ByteArray) = BackupEnvelope.Header(id,
+        listOf(KeyWrap.wrap(id, Credential.CODE_ONE, KeyWrap.Derived(key, ByteArray(16), 10_000), key)))
+    private fun sealed(time: Long, id: ByteArray = salt) = MemoryBackupSlots.sealed(key, header(id), json(time))
+
+    /** The two steps of one backup: sealed and checked first, then written to one of the two files. */
+    private fun save(json: String, read: (String) -> ByteArray?, write: (String, ByteArray) -> Unit): Boolean {
+        val place = object : MemoryBackupSlots.Place {
+            override val keepsDays = false
+            override fun names() = emptySet<String>()
+            override fun read(name: String) = read(name)
+            override fun write(name: String, bytes: ByteArray) = write(name, bytes)
+            override fun delete(name: String) = Unit
+        }
+        return MemoryBackupSlots.save(key, header(salt), MemoryBackupSlots.sealed(key, header(salt), json), place)
+    }
 
     @Test fun slotNamesAreDerivedFromTheSaltAndTheSaltMustHaveSixteenBytes() {
         val (a, b) = MemoryBackupSlots.names(salt)
@@ -56,17 +72,17 @@ class MemoryBackupSlotsMoreTest {
         val explicitInV1 = JSONObject(json(1)).put(ExplicitMemoryBackup.FIELD, JSONObject()).toString()
         val noSessions = JSONObject(json(1)).apply { remove("sessions") }.toString()
         listOf(badVersion, badFormat, explicitInV1, noSessions).forEach { bad ->
-            assertThrows(IllegalArgumentException::class.java) { MemoryBackupSlots.save(key, salt, bad, read, write) }
+            assertThrows(IllegalArgumentException::class.java) { save(bad, read, write) }
         }
         assertFalse(touched)
     }
 
     @Test fun theNewestReadableSlotIsKeptAndTheOtherOneIsOverwritten() {
         val (a, b) = MemoryBackupSlots.names(salt)
-        val files = mutableMapOf(a to MemoryBackup.seal(key, salt, json(5)), b to MemoryBackup.seal(key, salt, json(3)))
+        val files = mutableMapOf(a to sealed(5), b to sealed(3))
         val keptA = files.getValue(a).clone()
         val written = mutableListOf<String>()
-        assertTrue(MemoryBackupSlots.save(key, salt, json(6), files::get, store(files, written)))
+        assertTrue(save(json(6), files::get, store(files, written)))
         assertEquals(listOf(b), written)
         assertArrayEquals(keptA, files.getValue(a))
         assertEquals(json(6), opened(files.getValue(b)))
@@ -74,27 +90,31 @@ class MemoryBackupSlotsMoreTest {
 
     @Test fun aCorruptSlotIsNeverTreatedAsTheLatestGoodCopy() {
         val (a, b) = MemoryBackupSlots.names(salt)
-        val files = mutableMapOf(a to ByteArray(64) { 7 }, b to MemoryBackup.seal(key, salt, json(2)))
+        val files = mutableMapOf(a to ByteArray(64) { 7 }, b to sealed(2))
         val keptB = files.getValue(b).clone()
         val written = mutableListOf<String>()
-        assertTrue(MemoryBackupSlots.save(key, salt, json(3), files::get, store(files, written)))
+        assertTrue(save(json(3), files::get, store(files, written)))
         assertEquals(listOf(a), written)
         assertArrayEquals(keptB, files.getValue(b))
         assertEquals(json(3), opened(files.getValue(a)))
     }
 
+    /** It is spared once, because it cannot be judged, and gives way as soon as a proven copy stands beside it. */
     @Test fun aSlotSealedForAnotherSaltDoesNotCountAsACurrentBackup() {
-        val (a, _) = MemoryBackupSlots.names(salt)
-        val files = mutableMapOf(a to MemoryBackup.seal(key, ByteArray(16) { 3 }, json(9)))
+        val (a, b) = MemoryBackupSlots.names(salt)
+        val files = mutableMapOf(a to sealed(9, ByteArray(16) { 3 }))
         val written = mutableListOf<String>()
-        assertTrue(MemoryBackupSlots.save(key, salt, json(1), files::get, store(files, written)))
-        assertEquals(listOf(a), written)
-        assertEquals(json(1), opened(files.getValue(a)))
+        assertTrue(save(json(1), files::get, store(files, written)))
+        assertEquals(listOf(b), written)
+        assertEquals(json(1), opened(files.getValue(b)))
+        assertTrue(save(json(2), files::get, store(files, written)))
+        assertEquals(listOf(b, a), written)
+        assertEquals(json(2), opened(files.getValue(a)))
     }
 
     @Test fun aProviderThatDoesNotKeepTheWriteReportsFailure() {
         val written = mutableListOf<String>()
-        assertFalse(MemoryBackupSlots.save(key, salt, json(1), { null }) { n, _ -> written += n })
+        assertFalse(save(json(1), { null }) { n, _ -> written += n })
         assertEquals(listOf(MemoryBackupSlots.names(salt)[0]), written)
     }
 }
