@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class HealthSemanticsDiagnosisTest(private val mode: String, private val n: Int) {
     companion object {
         @JvmStatic @Parameterized.Parameters(name = "{0}-{1}") fun runs() =
-            (1..140).flatMap { n -> listOf("plain", "settled").map { arrayOf<Any>(it, n) } }
+            (1..220).flatMap { n -> listOf("plain", "drawn").map { arrayOf<Any>(it, n) } }
         const val TAG = "SEMRACE"
     }
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -33,29 +33,22 @@ class HealthSemanticsDiagnosisTest(private val mode: String, private val n: Int)
 
     @Test fun read() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
-        InstrumentationRegistry.getInstrumentation().uiAutomation
         val main = Looper.getMainLooper().thread
         val go = AtomicBoolean(true)
-        val sampler = Thread {
-            val seen = HashSet<String>()
-            while (go.get()) {
-                val s = main.stackTrace
-                if (s.any { it.methodName.startsWith("observeReads") || it.methodName.contains("CollapsedSemantics") })
-                    if (seen.add(short(s))) Log.i(TAG, "MAIN $mode-$n ${short(s)}")
-            }
-        }
-        compose.setContent { MaterialTheme { HealthDialog {} } }
+        // A slow phone: the frames of the dialog take long, as in the two failed runs.
+        val busy = List(8) { Thread { var x = 1L; while (go.get()) x = x * 31 + 7; if (x == 0L) Log.i(TAG, "x") }.apply { start() } }
         val last = hasText(app.getString(R.string.health_audit_copy)) and isEnabled()
         try {
-            compose.waitUntil(10_000) { compose.onAllNodes(last).fetchSemanticsNodes().isNotEmpty() }
-            sampler.start()
-            if (mode == "settled") Thread.sleep(400)
-            repeat(12) { i ->
-                compose.onNode(hasScrollAction()).performScrollToNode(hasText(app.getString(R.string.health_copy_safe)))
-                Log.i(TAG, "OK $mode-$n-$i")
-            }
+            compose.setContent { MaterialTheme { HealthDialog {} } }
+            compose.waitUntil(20_000) { compose.onAllNodes(last).fetchSemanticsNodes().isNotEmpty() }
+            if (mode == "drawn") compose.waitUntil(20_000) { compose.runOnUiThread {
+                android.view.inspector.WindowInspector.getGlobalWindowViews().none { it.isDirty || it.isLayoutRequested } } }
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(app.getString(R.string.health_copy_safe)))
+            Log.i(TAG, "OK $mode-$n")
         } catch (e: IllegalArgumentException) {
-            Log.i(TAG, "RACE $mode-$n main=${short(main.stackTrace)} at=${short(e.stackTrace)}")
-        } finally { go.set(false) }
+            Log.i(TAG, "RACE $mode-$n main=${short(main.stackTrace)}")
+        } catch (e: Throwable) {
+            Log.i(TAG, "OTHER $mode-$n ${e.javaClass.simpleName} ${e.message?.take(200)}")
+        } finally { go.set(false); busy.forEach { it.join() } }
     }
 }
