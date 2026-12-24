@@ -20,13 +20,3 @@ Both coverage ratios rose. No Detekt rule exceeds its recorded count and no new 
 - Per-rule Detekt counts are unchanged (none was raised).
 - Only the Kover denominators, the evidence hashes and `measured_sha` in the baseline moved, together with its pin.
 
-## Second re-measure (same authorization, after the independent audit fix)
-The audit of the Independence and Learning stages found that the direct Gmail mailbox bypassed the owner's account choices (name, work, exclusion). The fix added a few production lines, which moved the Kover denominators again. The owner delegated the decision to the head engineer on the condition that nothing weakens reliability.
-
-| | After first re-measure (d0e82867) | After audit fix (ac148952) |
-|---|---|---|
-| LINE | 21249 / 30376 = 69.9533% | 21252 / 30379 = 69.9562% |
-| BRANCH | 20089 / 32438 = 61.9305% | 20091 / 32440 = 61.9328% |
-| Detekt findings | 6699 | 6700 (no rule above its recorded count) |
-
-Both ratios stay above the floors, no limit was lowered, no rule or test was changed, `source_sha` is unchanged and the ratchet script is untouched.
