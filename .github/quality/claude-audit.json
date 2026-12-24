@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "5915317843da4fda5593216fd057ebefd20f072d",
+  "reviewed_head_sha": "39aee77c8c53dd0afe3a76475ea9f2d23babb337",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
