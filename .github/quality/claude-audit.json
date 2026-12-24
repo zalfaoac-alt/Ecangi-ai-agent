@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "afe874f40d80dd02b9eaa9ba8dbf5670862e14ea",
+  "reviewed_head_sha": "4378a259b8a4ca79763d001b01f17d7526a03e40",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Reviewed: floor from run 51648772108, both ratios rise, no rule rises"
+  "notes": "Reviewed: load/confirmLifts/settled, Dot's assertions untouched, notice only where a limit applies"
 }
