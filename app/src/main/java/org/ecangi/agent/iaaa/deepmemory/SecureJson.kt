@@ -53,9 +53,10 @@ object SecureJson {
         // Key missing right now: keep everything untouched and try again later.
         if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("memory file ${file.name} cannot be read", first.exceptionOrNull())
         // Key fine, bytes broken in both copies: keep them aside (never deleted) and start this store afresh,
-        // so memory keeps working and backups go on. The owner is told (setAside).
+        // so memory keeps working. The owner is told (setAside); a store that a copy must carry stops copies until he
+        // restores or starts afresh ([VaultRouting.lostFiles]).
         val now = System.currentTimeMillis()
-        listOf(file, prev).filter { it.exists() }.forEach { moveAside(it, ".damaged-$now") }
+        listOf(file, prev).filter { it.exists() }.forEach { moveAside(it, ".damaged-$now" + VaultRouting.LOST) }
         setAside = file.name
     }
 
@@ -173,7 +174,8 @@ object SecureJson {
     /** Records lost and not yet accepted by the owner (shown on the memory screen). */
     fun recordsAwaitingOwner(): List<String> {
         val v = vault ?: return emptyList()
-        return VaultRouting.ROUTED.filter { (v.load(it) == null && (v.lastAsideAt(it) ?: 0) > acknowledgedAt) || it in unresolved }
+        return VaultRouting.ROUTED.filter { (v.load(it) == null && (v.lastAsideAt(it) ?: 0) > acknowledgedAt) || it in unresolved } +
+            VaultRouting.lostFiles(v.root, acknowledgedAt)
     }
 
     private fun route(file: File): String? = vault?.let { VaultRouting.nameOf(it.root, file) }
