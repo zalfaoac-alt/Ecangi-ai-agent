@@ -119,4 +119,4 @@ internal class DirectGmail(
 /** The owner's rules applied to the one direct mailbox; an excluded one is not offered and not used. */
 private fun owned(account: DirectGmailAccount): List<ComposioClient.Account> = AccountRules
     .visible("gmail", listOf(ComposioClient.Account(account.id, account.address)))
-    .ifEmpty { throw AccountRules.noAccount(his = true) }
+    .ifEmpty { throw ComposioFailure.excluded() }

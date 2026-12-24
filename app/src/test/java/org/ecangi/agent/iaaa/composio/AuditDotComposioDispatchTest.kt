@@ -23,7 +23,8 @@ class AuditDotComposioDispatchTest {
             requests++
             val code = if (requests == 1) firstCode else 200
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("Synthetic")
-                .body((if (code == 200) """{"result_type":"completed","data":{"messages":[]}}""" else "{}").toResponseBody()).build()
+                .body((if (code == 200)
+                    """{"result_type":"completed","data":{"messages":[]}}""" else "{}").toResponseBody()).build()
         }.build()
         val client = ComposioClient({ "synthetic-key" }, object : ComposioSessionStore {
             override fun read() = "trs_fixture"

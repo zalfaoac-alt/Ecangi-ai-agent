@@ -3,8 +3,6 @@ package org.ecangi.agent.iaaa.composio
 import android.content.Context
 import android.content.SharedPreferences
 import org.ecangi.agent.iaaa.StorageRecovery
-import org.ecangi.agent.iaaa.deepmemory.VaultMigration
-import org.json.JSONObject
 
 /**
  * The owner's own choices about each linked account (mail or any other app), kept on this phone only:
@@ -30,6 +28,8 @@ internal object AccountRules {
     ) {
         /** What the owner sees: his own name for the account, else the provider's label. */
         val shownName: String get() = alias.ifBlank { label }
+
+        fun sameLimits(other: Rule) = kind == other.kind && excluded == other.excluded
     }
 
     interface Persistence {
@@ -47,9 +47,8 @@ internal object AccountRules {
     }
 
     const val MAX_ALIAS = 40
-    /** Marks a refusal that comes from his choice about the account, not from a service. */
-    const val HIS_CHOICE = "ACCOUNT_EXCLUDED_BY_OWNER"
-    private val CLOSED = Rule(kind = Kind.WORK, excluded = true)
+    /** For an account whose choice is not known although there was one. */
+    val CLOSED = Rule(kind = Kind.WORK, excluded = true)
     private const val PREFS = "eagle_accounts"
     private const val COPY = "eagle_accounts_copy"
 
@@ -81,14 +80,14 @@ internal object AccountRules {
 
     private fun load(): Map<String, Rule> {
         val kept = listOf(persistence.read(), persistence.spare())
-        val readable = kept.mapNotNull { it?.let(::parse) }
-        val good = readable.reduceOrNull(::stricter)
+        val readable = kept.mapNotNull { it?.let(AccountRulesText::parse) }
+        val good = readable.reduceOrNull(AccountRulesText::stricter)
         if (good != null) {
             if (kept.distinct().size > 1) {
                 persistence.keepDiffering()
-                persistence.write(encode(good))
+                persistence.write(AccountRulesText.encode(good))
             }
-            if (good.any { (id, rule) -> readable.any { it[id]?.closes(rule) == false } }) StorageRecovery.report(
+            if (good.any { (id, rule) -> readable.any { it[id]?.sameLimits(rule) == false } }) StorageRecovery.report(
                 "Two saved versions of your choices about linked accounts differed. The stricter one is in force.")
         } else if (kept.any { it != null }) {
             persistence.keepLost(kept.filterNotNull().first())
@@ -98,13 +97,6 @@ internal object AccountRules {
         val lost = persistence.lost() || good == null && kept.any { it != null }
         unknown = if (lost) CLOSED else Rule()
         return good.orEmpty()
-    }
-
-    private fun Rule.closes(other: Rule) = kind == other.kind && excluded == other.excluded
-
-    private fun stricter(a: Map<String, Rule>, b: Map<String, Rule>): Map<String, Rule> = b + a.mapValues { (id, one) ->
-        val two = b[id] ?: one
-        one.copy(kind = maxOf(one.kind, two.kind), excluded = one.excluded || two.excluded)
     }
 
     /**
@@ -135,12 +127,8 @@ internal object AccountRules {
      */
     fun recheck(accountId: String, approved: Boolean = true) {
         if (excluded(accountId) || !approved && needsApproval(accountId))
-            throw ComposioFailure(ComposioError.PROVIDER, outcome = "blocked", diagnostic = HIS_CHOICE)
+            throw ComposioFailure.excluded(ComposioError.PROVIDER)
     }
-
-    /** No account is left to use; [his]: because he excluded what there was. Nothing was sent. */
-    fun noAccount(his: Boolean) = ComposioFailure(ComposioError.NOT_FOUND, outcome = "blocked".takeIf { his },
-        diagnostic = HIS_CHOICE.takeIf { his })
 
     /** false = his last choice holds now but could not be written to disk; he has to be told. */
     @Synchronized fun update(accountId: String, change: (Rule) -> Rule): Boolean {
@@ -149,32 +137,14 @@ internal object AccountRules {
         val next = edited.copy(alias = edited.alias.filterNot(Char::isISOControl).trim().take(MAX_ALIAS))
         if (next != current) save(all() + (accountId to next))
         // A choice about what Eagle may touch counts at once, also if the app ends now.
-        if (!next.closes(current)) unsaved = !persistence.flush()
+        if (!next.sameLimits(current)) unsaved = !persistence.flush()
         return !unsaved
     }
 
     private fun save(rules: Map<String, Rule>) {
         cache = rules
-        persistence.write(encode(rules))
+        persistence.write(AccountRulesText.encode(rules))
     }
-
-    private fun encode(rules: Map<String, Rule>): String = JSONObject().also { json ->
-        rules.forEach { (id, r) ->
-            json.put(id, JSONObject().put("t", r.toolkit).put("l", r.label).put("a", r.alias)
-                .put("k", r.kind.name).put("x", r.excluded))
-        }
-    }.toString()
-
-    /** null = not readable. A missing or strange value of one account is read as the stricter choice. */
-    internal fun parse(text: String): Map<String, Rule>? = if (!VaultMigration.wellFormed(text)) null else runCatching {
-        val json = JSONObject(text)
-        json.keys().asSequence().associateWith { id ->
-            json.optJSONObject(id)?.let { o ->
-                Rule(o.optString("t"), o.optString("l"), o.optString("a"),
-                    Kind.values().firstOrNull { it.name == o.opt("k") } ?: Kind.WORK, o.opt("x") != false)
-            } ?: CLOSED
-        }
-    }.getOrNull()
 }
 
 /** The rules in this app's private preferences, twice: the second copy is a file of its own. */

@@ -156,7 +156,7 @@ internal open class ComposioClient(
         }
         val choices = AccountRules.visible(toolkit, listed)
         if (choices.isEmpty() || choices.map { it.id }.distinct().size != choices.size)
-            throw AccountRules.noAccount(his = listed.size > choices.size)
+            throw ComposioFailure.noAccount(excluded = listed.size > choices.size)
         var session = heldSession ?: createSession()
         val config = try { call(session, null, null) } catch (e: ComposioFailure) {
             if (e.code != ComposioError.NOT_FOUND || !allowSessionChanges) throw e

@@ -46,12 +46,17 @@ internal object BackupRun {
             results.forEach { (t, ok) -> ledger.record(t, ok, now, chosen[t]) }
         }
         val outside = automatic.filter { it != BackupTarget.PHONE && ledger.status(it).chosen }
-        // A place he chose after this run began holds nothing yet; one that was left out holds its last good copy.
         return if (!reported) refuse(ledger, BackupProblem.NOT_COMPLETE) else outside.isNotEmpty() && outside.all {
-            it in chosen && ledger.choice(it) == chosen[it] &&
-                results[it] ?: ledger.status(it).run { okAt > 0 && failingSince == 0L }
+            holds(chosen[it], ledger.choice(it), results[it], ledger.status(it))
         }
     }
+
+    /**
+     * Pure: a place he chose after the run began ([before] is not [now]) holds nothing yet. One that this run left out
+     * ([written] = null) holds its last good copy.
+     */
+    fun holds(before: String?, now: String?, written: Boolean?, s: TargetStatus): Boolean =
+        before != null && before == now && (written ?: (s.okAt > 0 && s.failingSince == 0L))
 
     private fun sealed(ledger: BackupLedger, ring: RecoveryKeyring.State, json: String): ByteArray? {
         if (!MemoryBackupSlots.fits(json.toByteArray(Charsets.UTF_8).size)) {
@@ -76,8 +81,9 @@ internal object BackupRun {
         val dated = BackupHistory.name(ring.header.id, today)
         if (!saved || ledger.day(t) == dated) return saved
         val keys = ring.earlier + (MemoryBackupSlots.namespace(ring.header.id) to ring.key)
-        return BackupHistory.keep(ring.header.id, sealed, place, today) { MemoryBackupSlots.opens(it, keys) }
-            .also { if (it) ledger.day(t, dated, choice) }
+        return BackupHistory.keep(ring.header.id, sealed, place, today) {
+            MemoryBackupSlots.standing(dated, it, keys)?.trust == MemoryBackupSlots.PROVEN
+        }.also { if (it) ledger.day(t, dated, choice) }
     }
 
     /** The file he keeps apart. Written once, read back, compared; opened by any of his credentials. */

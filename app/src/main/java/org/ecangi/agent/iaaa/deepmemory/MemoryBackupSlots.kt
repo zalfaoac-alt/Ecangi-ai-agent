@@ -64,23 +64,20 @@ internal object MemoryBackupSlots {
     fun fits(bytes: Int) = bytes <= MAX_BYTES - SEALING_ROOM
 
     /** What stands in one of the two files, the better the higher [trust]. */
-    private class Standing(val name: String, val trust: Int, val sequence: Long, val exported: Long)
+    class Standing(val name: String, val trust: Int, val sequence: Long, val exported: Long)
 
-    private const val PROVEN = 2
+    const val PROVEN = 2
     private const val UNKNOWN = 1
     private const val BROKEN = 0
 
     /** [keys]: every backup key this phone knows. A file under a key it never had cannot be judged, only spared. */
-    private fun standing(name: String, bytes: ByteArray, keys: Map<String, SecretKey>): Standing? {
+    fun standing(name: String, bytes: ByteArray, keys: Map<String, SecretKey>): Standing? {
         val header = runCatching { BackupEnvelope.header(bytes) }.getOrNull() ?: return null
         val key = keys[namespace(header.id)]
         val exported = key?.let { runCatching { verifiedExport(bytes, it, header.id).first }.getOrNull() }
         val trust = if (key == null) UNKNOWN else if (exported == null) BROKEN else PROVEN
         return Standing(name, trust, header.sequence, exported ?: 0)
     }
-
-    /** Whether [bytes] is a whole backup that one of [keys] opens. */
-    fun opens(bytes: ByteArray, keys: Map<String, SecretKey>): Boolean = standing("", bytes, keys)?.trust == PROVEN
 
     /**
      * true = the copy was read back from [place] and is exactly what was sealed. It never goes over the last good one:

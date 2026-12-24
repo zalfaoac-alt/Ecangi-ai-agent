@@ -18,7 +18,18 @@ internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: L
     var timedOut: Boolean = false
         private set
 
+    /** He excluded the account: no failure of a service, and no reason to reach it another way. */
+    val byHisChoice: Boolean get() = diagnostic == HIS_CHOICE
+
     companion object {
+        private const val HIS_CHOICE = "ACCOUNT_EXCLUDED_BY_OWNER"
+
+        /** Certain: nothing was sent. */
+        fun excluded(code: ComposioError = ComposioError.NOT_FOUND) =
+            ComposioFailure(code, outcome = "blocked", diagnostic = HIS_CHOICE)
+
+        fun noAccount(excluded: Boolean) = if (excluded) excluded() else ComposioFailure(ComposioError.NOT_FOUND)
+
         fun network(timedOut: Boolean): ComposioFailure =
             ComposioFailure(ComposioError.NETWORK).also { it.timedOut = timedOut }
     }

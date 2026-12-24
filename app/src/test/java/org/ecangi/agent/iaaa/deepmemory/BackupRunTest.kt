@@ -58,6 +58,17 @@ class BackupRunTest {
         assertEquals(0L, ledger.status(BackupTarget.PHONE).failingSince)
     }
 
+    @Test fun aPlaceHoldsTheCopyOnlyIfItWasTheSamePlaceAllTheTime() {
+        val good = TargetStatus(true, true, 5, 0)
+        assertTrue(BackupRun.holds("a", "a", true, good))
+        assertFalse("written and failed", BackupRun.holds("a", "a", false, good))
+        assertFalse("chosen after the run began", BackupRun.holds(null, "b", null, TargetStatus(true, true)))
+        assertFalse("changed during the run", BackupRun.holds("a", "b", true, good))
+        assertTrue("left out: its last copy was good", BackupRun.holds("a", "a", null, good))
+        assertFalse(BackupRun.holds("a", "a", null, TargetStatus(true, true)))
+        assertFalse(BackupRun.holds("a", "a", null, good.copy(failingSince = 6)))
+    }
+
     @Test fun onlyACopyOfTheLastHourLetsTheCloudWait() {
         val hour = 3_600_000L
         val now = 1_000 * hour

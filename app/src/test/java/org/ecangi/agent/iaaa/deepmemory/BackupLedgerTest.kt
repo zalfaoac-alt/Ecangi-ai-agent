@@ -30,6 +30,10 @@ class BackupLedgerTest {
         assertEquals(0L, prefs.getLong("ok_FOLDER", 0))
         ledger.record(BackupTarget.FOLDER, true, 20)
         assertEquals(20L, prefs.getLong("ok_FOLDER", 0))
+        ledger.day(BackupTarget.FOLDER, "today", before)
+        assertNull("the new place has no dated copy yet", ledger.day(BackupTarget.FOLDER))
+        ledger.day(BackupTarget.FOLDER, "today", ledger.choice(BackupTarget.FOLDER))
+        assertEquals("today", ledger.day(BackupTarget.FOLDER))
     }
 
     @Test fun aGeneralProblemRemembersWhenItBeganAndIsClearedBySuccess() {

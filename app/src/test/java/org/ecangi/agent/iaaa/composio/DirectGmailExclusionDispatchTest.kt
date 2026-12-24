@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.composio
 
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -88,6 +89,25 @@ class DirectGmailExclusionDispatchTest {
         assertEquals("nothing left the phone", 0, calls)
         runCatching { client.review(GmailReadSummary.SLUG) }
         assertTrue("Composio is asked first again", calls > 0)
+    }
+
+    @Test fun aReviewThatFindsOnlyExcludedAccountsDoesNotGoToTheOtherRoute() {
+        val catalog = mapOf(
+            "tools" to """{"slug":"${GmailReadSummary.SLUG}","toolkit":{"slug":"gmail"},"version":"1","name":"Read"}""",
+            "toolkits" to """{"slug":"gmail","type":"native","toolkit_type":"api","enabled":true}""",
+            "connected_accounts" to """{"items":[{"id":"ca_1","user_id":"owner","status":"ACTIVE",""" +
+                """"is_disabled":false,"toolkit":{"slug":"gmail"}}]}""")
+        val live = OkHttpClient.Builder().addInterceptor { chain ->
+            val body = catalog.entries.first { it.key in chain.request().url.pathSegments }.value
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200)
+                .message("ok").body(body.toResponseBody()).build()
+        }.build()
+        AccountRules.visible("gmail", listOf(ComposioClient.Account("ca_1", "x")))
+        AccountRules.update("ca_1") { it.copy(excluded = true) }
+        val client = FailoverGmailClient({ "synthetic-key" }, sessions, direct, live) { 0L }
+        val refused = assertThrows(ComposioFailure::class.java) { client.review(GmailReadSummary.SLUG) }
+        assertTrue(refused.byHisChoice)
+        assertTrue(box.log.isEmpty())
     }
 
     @Test fun composioBeingDownNeverMakesAnExcludedMailboxReachable() {
