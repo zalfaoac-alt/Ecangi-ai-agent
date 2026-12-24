@@ -129,3 +129,11 @@ explicit imports and line breaks.
   Diagnosis runs on diagnosis/health-dialog-semantics: 51633564152 (3360 reads without load, no failure) and the run under
   load, which ended on both API levels with a corrupted composition (SlotTable index -391). It now changes state on the main
   thread only. The screen test also waits until nothing is left to draw; its assertions are unchanged.
+  Load run before the change, 51636416323: both API levels crashed (after 31 and 64 rounds). After
+  it, run 51638646874: 220 rounds twice on API 34 and 208 logged twice on API 35, no failure and no crash.
+
+Measured again by the official gate, run 51642053405 on fb98d24294488fcc15dc6947982f20561dda8c38, which stopped only at the denominators.
+detekt.xml a5085a511f4ee4aec6a975cc5f98008f9266e3b093c75f38c2ea6cba2e9642f0
+reportDebug.xml c7f43e9e44bb0123a79ed14d5ec63acb7074a667643d21ea15f5b064dbf34694
+LINE 22386/31577 -> 22410/31605 (70.9065%), BRANCH 21059/33575 -> 21102/33623 (62.7606%), Detekt 6670 -> 6669 (MaxLineLength 4150 -> 4149).
+No threshold lowered.
