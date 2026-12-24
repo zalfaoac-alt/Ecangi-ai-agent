@@ -116,11 +116,13 @@ object MemoryBackup {
         // Never write a backup from memory that could not be read: it would replace the one good copy.
         if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return null
         val explicit = explicitMemory(context).snapshotForBackup()
-        return build(facts.backupJson() ?: return null, summaries, sessions)
+        val copy = build(facts.backupJson() ?: return null, summaries, sessions)
             .put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit))
             .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
                 .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } })
             .put(BackupExtras.FIELD, BackupExtras.export(BackupExtras.Stores.forApp(context)))
+        // Looked at last: one found broken while it was read here is a loss he decides about, never an empty section.
+        return copy.takeIf { VaultRouting.lostFiles(context.filesDir, SecureJson.acknowledgedAt).isEmpty() }
     }
 
     private fun restoreJournal(context: Context, stages: Int = 4, baselined: Boolean = false) =

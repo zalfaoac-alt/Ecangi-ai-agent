@@ -67,6 +67,21 @@ object VaultRouting {
         "improvement_decisions.json"
     )
 
+    /** Sealed files outside the vault that a copy must carry; a loss of one is his to decide about, like a vault record. */
+    private val FILES = listOf("learning.json", "learning_inbox.json", "schedules.json")
+
+    /** Ends the name of a file that was set aside because neither of its versions opened. */
+    const val LOST = "-lost"
+
+    /** Those of [FILES] lost after [decided], the time of his last decision about lost records. */
+    fun lostFiles(root: File, decided: Long): List<String> {
+        val names = root.list().orEmpty()
+        return FILES.filter { file ->
+            val lost = Regex(Regex.escape(file) + """(?:\.prev)?\.damaged-(\d+)""" + LOST)
+            names.any { name -> lost.matchEntire(name)?.let { it.groupValues[1].toLong() > decided } == true }
+        }
+    }
+
     /** The vault name of [file], or null when the file is not a routed memory file under [root]. */
     fun nameOf(root: File, file: File): String? {
         val base = root.canonicalFile
