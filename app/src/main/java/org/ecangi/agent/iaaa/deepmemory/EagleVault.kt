@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.learning.ExperienceInbox
+import org.ecangi.agent.iaaa.learning.ExperienceStore
 import java.io.File
 
 /**
@@ -68,7 +70,7 @@ object VaultRouting {
     )
 
     /** Sealed files outside the vault that a copy must carry. He decides about a lost one, as about a vault record. */
-    private val FILES = listOf("learning.json", "learning_inbox.json", "schedules.json")
+    private val FILES = listOf(ExperienceStore.FILE_NAME, ExperienceInbox.FILE_NAME, "schedules.json")
 
     /** Ends the name of a file that was set aside because neither of its versions opened. */
     const val LOST = "-lost"

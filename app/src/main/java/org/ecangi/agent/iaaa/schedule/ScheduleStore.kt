@@ -158,9 +158,9 @@ class ScheduleStore(private val file: File) {
     /** Sealed with the phone's key (reminder texts are private); a missing key keeps the file untouched. */
     private fun read(): List<Entry> {
         // A missing key throws Damaged; unlike an absent store, it must never be overwritten.
-        val text = SecureJson.text(file) ?: return emptyList()
-        return runCatching { val a = JSONArray(text); (0 until a.length()).map { decode(a.getJSONObject(it)) } }
-            .getOrElse { runCatching { file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis())) }; emptyList() }
+        var out = emptyList<Entry>()
+        SecureJson.read(file) { text -> val a = JSONArray(text); out = (0 until a.length()).map { decode(a.getJSONObject(it)) } }
+        return out
     }
 
     /** Use strict reads during transfer. A broken record must not become an empty export or merge target. */
