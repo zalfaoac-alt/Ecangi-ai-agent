@@ -20,6 +20,11 @@ object ChatErrorText {
                 "استغرقت الخدمة وقتاً أطول من المسموح، فأوقفتُ الطلب. حاول مجدداً.",
                 "The service took too long, so the request was stopped. Please try again.",
                 "Le service a mis trop de temps, la demande a été arrêtée. Veuillez réessayer.")
+            else -> typedErrorText(e, ::pick) ?: legacyErrorText(e, message, lang, ::pick)
+        }
+    }
+
+    private fun typedErrorText(e: Throwable, pick: (String, String, String) -> String): String? = when {
             e is DeepSeekKeyMissing -> pick("أدخل مفتاح DeepSeek في الإعدادات.",
                 "Set your DeepSeek API key in Settings.", "Saisissez votre clé API DeepSeek dans les Réglages.")
             e is GeminiKeyMissing -> pick("تحليل الصور يحتاج إلى مفتاح Gemini: الإعدادات > مفتاح Gemini.",
@@ -45,6 +50,11 @@ object ChatErrorText {
                     "The file is empty: it has no readable text or pages.",
                     "Le fichier est vide : il ne contient ni texte ni pages lisibles.")
             }
+        else -> null
+    }
+
+    private fun legacyErrorText(e: Throwable, message: String, lang: String,
+                                pick: (String, String, String) -> String): String = when {
             message.contains("Gemini Vision HTTP 401") || message.contains("Gemini Vision HTTP 403") ->
                 pick("رفضت Gemini المفتاح. تحقق من مفتاح Gemini في الإعدادات.",
                     "Gemini rejected the API key. Check the Gemini key in Settings.",
@@ -62,8 +72,8 @@ object ChatErrorText {
             ModelTransportRetry.isNetwork(e) -> ProviderFailure.message(lang, ProviderFailure.Kind.CONNECTION)
             else -> pick("فشل الطلب: ", "Request failed: ", "La demande a échoué : ") +
                 (e.message ?: e.javaClass.simpleName).take(140)
-        }
     }
+
     private fun compatibleErrorText(e: Throwable, pick: (String, String, String) -> String): String? = when {
             e is org.ecangi.agent.iaaa.provider.CompatibleRefusal -> pick(
                 "رفض مزوّد النموذج الطلب أو الرد. هذا رفض من المزوّد وليس قيداً من إيغل.",

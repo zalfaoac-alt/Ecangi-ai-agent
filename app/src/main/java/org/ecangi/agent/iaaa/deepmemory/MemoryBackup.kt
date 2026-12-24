@@ -156,11 +156,8 @@ object MemoryBackup {
 
     private fun restoreJournal(context: Context, stages: Int = 4, baselined: Boolean = false) =
         MemoryRestoreJournal(File(context.filesDir, "memory-restore-progress"), stages, baselined)
-
     fun restorePending(context: Context): Boolean = restoreJournal(context).pending()
-
     fun holdIfPending(context: Context) { SecureJson.restoreHeld = restorePending(context) }
-
     internal inline fun <T> stableLocalMemory(context: Context, fallback: T, block: () -> T): T =
         restoreAccess.localOr({ restorePending(context) }, fallback, block)
 

@@ -12,8 +12,10 @@ class ProviderStreamTest {
     @Test fun completeSseAssemblesArabicFrenchAndSplitToolArguments() {
         val s = ProviderStream.read(events(
             """{"choices":[{"index":0,"delta":{"content":"مرحبا "},"finish_reason":null}]}""",
-            """{"choices":[{"index":0,"delta":{"content":"bonjour","tool_calls":[{"index":0,"id":"call1","function":{"name":"read","arguments":"{\"x\":"}}]},"finish_reason":null}]}""",
-            """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"1}"}}]},"finish_reason":"tool_calls"}]}""",
+            """{"choices":[{"index":0,"delta":{"content":"bonjour","tool_calls":[{"index":0,"id":"call1",""" +
+                """"function":{"name":"read","arguments":"{\"x\":"}}]},"finish_reason":null}]}""",
+            """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"1}"}}]},""" +
+                """"finish_reason":"tool_calls"}]}""",
             """{"choices":[],"usage":{"prompt_tokens":4,"completion_tokens":8}}""",
             "[DONE]"))
         val turn = OpenAiCompatibleProvider.turn(s)
@@ -25,7 +27,8 @@ class ProviderStreamTest {
 
     @Test fun explicitStructuredMidStreamRefusalsAreTerminalForTopAndChoiceEnvelopes() {
         listOf(
-            """{"error":{"code":403,"metadata":{"error_type":"content_policy_violation"}},"choices":[{"index":0,"finish_reason":"error","delta":{}}]}""",
+            """{"error":{"code":403,"metadata":{"error_type":"content_policy_violation"}},"choices":""" +
+                """[{"index":0,"finish_reason":"error","delta":{}}]}""",
             """{"choices":[{"index":0,"error":{"code":451},"finish_reason":"error","delta":{}}]}""",
             """{"error":{"code":"provider_error","metadata":{"error_type":"content_policy_violation"}}}""",
             """{"error":{"code":500},"choices":[{"index":0,"finish_reason":"content_filter"}]}""",

@@ -28,7 +28,6 @@ import org.json.JSONObject
 object ChatTurn {
     /** Stored for old-format checked answers; VerificationCodec cannot read it, so labels never vanish. */
     const val LEGACY_VERIFICATION = "legacy-lines"
-
     data class Reply(
         val message: ChatMessage,
         val lines: List<AnswerSourceFlow.Line>?,
@@ -258,8 +257,9 @@ object ChatTurn {
                          question: String, ensureRunning: () -> Unit): Reply {
         val raw = response.text
         val parsed = AnswerEnvelopeParser.parse(raw)
-        if (raw.isNotBlank() && raw != AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER &&
-            !AnswerEnvelopeParser.isLegacyClaimsArray(raw) && AnswerEnvelopeParser.looksLikeEnvelope(raw) &&
+        val nonEmptyResponse = raw.isNotBlank() && raw != AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER
+        val malformed = nonEmptyResponse && !AnswerEnvelopeParser.isLegacyClaimsArray(raw)
+        if (malformed && AnswerEnvelopeParser.looksLikeEnvelope(raw) &&
             parsed is AnswerEnvelopeParser.Parsed.Invalid) {
             val recovered = recoverAnswer(raw)
             val plain = recovered ?: raw.lineSequence().filterNot { it.trim().startsWith("```") }.joinToString("\n").trim()
