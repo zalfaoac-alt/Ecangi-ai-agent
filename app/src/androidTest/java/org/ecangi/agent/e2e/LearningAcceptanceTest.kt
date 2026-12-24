@@ -16,6 +16,7 @@ import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.cognitive.Lessons
+import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.deepmemory.MemoryCrypto
 import org.ecangi.agent.iaaa.learning.ExperienceObserver
 import org.ecangi.agent.iaaa.learning.ExperienceStore
@@ -87,6 +88,13 @@ class LearningAcceptanceTest : InstrumentationBase() {
         repeat(2) { count() }
         repeat(2) { count(now.minusDays(1)) }
         repeat(2) { count(now.minusDays(2)) }
+        // The screen can only show what was counted: say exactly which precondition failed instead of timing out.
+        assertTrue("learning switch is off", ModuleRegistry.forApp(app).isEnabled(LearningModule.ID))
+        assertTrue("a restore left pending by an earlier test", !MemoryBackup.restorePending(app))
+        assertTrue("Stop is still on", !ScreenPolicy.stopped.get())
+        val counted = ExperienceObserver.store(app).load().days
+        assertEquals("three separate days were counted: $counted", 3, counted.size)
+        assertEquals("six declines were counted", 6, declines())
         fun note() = runBlocking { Lessons.note(memory.recallAll()) }
         assertEquals("", note())
         compose.setContent { MaterialTheme { learningScreen {} } }
