@@ -89,6 +89,7 @@ internal class FolderPlace(context: Context, private val tree: Uri) : MemoryBack
 internal class CloudPlace(context: Context, id: ByteArray, first: Uri, second: Uri) : MemoryBackupSlots.Place {
     private val resolver = context.contentResolver
     private val files = MemoryBackupSlots.names(id).zip(listOf(first, second)).toMap()
+    init { require(first != second) { "both copies would be one file" } }
     override val keepsDays = false
     override fun names(): Set<String> = files.keys
     override fun read(name: String): ByteArray? =

@@ -39,6 +39,7 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
 
     /** A new choice starts without the history of the old one. */
     fun choose(t: BackupTarget, uris: List<Uri>) = synchronized(LOCK) {
+        require(uris.distinct().size == uris.size) { "one file chosen twice" }   // the choice before it stays
         prefs.edit().putString(place(t), uris.joinToString(SEPARATOR)).remove("ok_${t.name}").remove("bad_${t.name}")
             .remove("day_${t.name}").apply()
     }

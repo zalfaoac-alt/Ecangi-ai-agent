@@ -238,4 +238,42 @@ class C1AuthorityConsumersTest {
         assertEquals(VaultInstaller.Health.OK, restart(vault))
         assertEquals("Beirut", MemoryStore(f("sovereign_memory.json")).load().single().value)
     }
+
+    /** The order of a loss and of his decision never depends on the phone's clock. */
+    @Test fun aRecordLostAfterHisDecisionIsReportedAlsoWhenTheClockWasSetBack() {
+        VaultInstaller.acceptFreshStart(System.currentTimeMillis() + 172_800_000)
+        assertEquals(emptyList<String>(), SecureJson.recordsAwaitingOwner())
+        vault.docs["projects.json"] = EagleVault.Row(byteArrayOf(1, 2, 3), null)
+        assertTrue(damaged { SecureJson.text(f("projects.json")) })
+        assertEquals(listOf("projects.json"), SecureJson.recordsAwaitingOwner())
+        assertTrue("not replaced either", damaged { SecureJson.write(f("projects.json"), "[]") })
+        restart(vault)
+        assertEquals("also after a restart", listOf("projects.json"), SecureJson.recordsAwaitingOwner())
+        VaultInstaller.acceptFreshStart()
+        assertEquals("his decision counts at once", emptyList<String>(), SecureJson.recordsAwaitingOwner())
+        SecureJson.write(f("projects.json"), "[]")
+        assertEquals("[]", SecureJson.text(f("projects.json")))
+    }
+
+    /** Lost while the clock was ahead: his decision after it was corrected still counts, for files and records. */
+    @Test fun hisDecisionCoversALossThatCarriesALaterTime() {
+        val ahead = System.currentTimeMillis() + 172_800_000
+        f("schedules.json.damaged-$ahead-lost").writeText("kept")
+        vault.docs.remove("projects.json"); vault.aside += "projects.json" to ahead + 5
+        assertEquals(setOf("projects.json", "schedules.json"), SecureJson.recordsAwaitingOwner().toSet())
+        VaultInstaller.acceptFreshStart()
+        assertEquals(emptyList<String>(), SecureJson.recordsAwaitingOwner())
+        assertTrue("kept", f("schedules.json.damaged-$ahead-lost").exists())
+    }
+
+    /** Two losses of one file while the clock stands before his decision: both are kept. */
+    @Test fun aSecondLossNeverReplacesWhatTheFirstSetAside() {
+        VaultInstaller.acceptFreshStart(System.currentTimeMillis() + 172_800_000)
+        listOf("first", "second").forEach { broken ->
+            f("schedules.json").writeText(broken)
+            SecureJson.read(f("schedules.json")) { error("not readable") }
+        }
+        val kept = root.listFiles()!!.filter { it.name.startsWith("schedules.json.damaged-") }
+        assertEquals(setOf("first", "second"), kept.map { it.readText() }.toSet())
+    }
 }

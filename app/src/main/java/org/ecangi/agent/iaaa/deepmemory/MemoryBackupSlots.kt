@@ -90,11 +90,20 @@ internal object MemoryBackupSlots {
         val keys = earlier + (namespace(header.id) to key)
         val slots = names(header.id)
         // IO errors are not corruption and must stop the operation.
-        val found = slots.mapNotNull { name -> place.read(name)?.let { standing(name, it, keys) } }
+        val stored = slots.map { place.read(it) }
+        val found = slots.zip(stored).mapNotNull { (name, bytes) -> bytes?.let { standing(name, it, keys) } }
+        check(!sameFile(stored, found.size)) { "both names lead to one file" }
         val spared = found.maxWithOrNull(compareBy({ it.trust }, { it.sequence }, { it.exported }))
         val next = (found.maxOfOrNull { it.sequence } ?: 0) + 1
-        return put(place, slots.first { it != spared?.name }, BackupEnvelope.numbered(key, sealed, next))
+        val target = slots.first { it != spared?.name }
+        val done = put(place, target, BackupEnvelope.numbered(key, sealed, next))
+        // Only the first copy can still hide that a provider gave one file under two names; later ones are seen above.
+        return done && (found.isNotEmpty() || !sameFile(slots.map { place.read(it) }, slots.size))
     }
+
+    /** No two copies are alike (each has its own number and seal): equal ones are one file, which has nothing to spare. */
+    private fun sameFile(stored: List<ByteArray?>, copies: Int): Boolean =
+        copies == stored.size && stored.drop(1).all { it != null && it.contentEquals(stored.first()) }
 
     /** Writes and reads back; true = exactly these bytes are there. */
     fun put(place: Place, name: String, sealed: ByteArray): Boolean {

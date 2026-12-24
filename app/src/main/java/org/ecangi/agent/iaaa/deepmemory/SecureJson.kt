@@ -55,10 +55,13 @@ object SecureJson {
         // Key fine, bytes broken in both copies: keep them aside (never deleted) and start this store afresh,
         // so memory keeps working. The owner is told (setAside); a store that a copy must carry stops copies until he
         // restores or starts afresh ([VaultRouting.lostFiles]).
-        val now = System.currentTimeMillis()
-        listOf(file, prev).filter { it.exists() }.forEach { moveAside(it, ".damaged-$now" + VaultRouting.LOST) }
+        val at = VaultRouting.lostAt(file, lossTime())
+        listOf(file, prev).filter { it.exists() }.forEach { moveAside(it, ".damaged-$at" + VaultRouting.LOST) }
         setAside = file.name
     }
+
+    /** A new loss is always later than his last decision, also when the phone's clock was set back since. */
+    fun lossTime(): Long = maxOf(System.currentTimeMillis(), acknowledgedAt + 1)
 
     /** A store whose broken copies were set aside and started afresh (shown to the owner). */
     @Volatile var setAside: String? = null

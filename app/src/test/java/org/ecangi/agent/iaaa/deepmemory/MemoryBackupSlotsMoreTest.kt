@@ -111,4 +111,16 @@ class MemoryBackupSlotsMoreTest {
         assertFalse(save(json(1), { null }) { n, _ -> written += n })
         assertEquals(listOf(MemoryBackupSlots.names(salt)[0]), written)
     }
+
+    /** A provider that gives one file under two names: said at the first copy, and the good one is never written over. */
+    @Test fun twoNamesOfOneFileAreNoticedAndTheOnlyGoodCopyStays() {
+        var file: ByteArray? = null
+        var writes = 0
+        val write = { _: String, bytes: ByteArray -> writes++; file = bytes }
+        assertFalse("not two copies", save(json(1), { file }, write))
+        val good = checkNotNull(file).clone()
+        assertThrows(IllegalStateException::class.java) { save(json(2), { file }, write) }
+        assertEquals(1, writes)
+        assertArrayEquals(good, file)
+    }
 }

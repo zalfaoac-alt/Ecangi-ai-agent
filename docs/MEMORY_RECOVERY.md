@@ -21,6 +21,9 @@ without one of the owner's credentials. The previous format, EGB1, still opens a
 The header ends with the number of the write. Of two alternating copies the later one is told by that number, never by the
 phone's clock, and a file that cannot be proven is overwritten before a proven one.
 
+The two copies must be two files. One file chosen twice is refused and the earlier choice stays. A provider that gives one
+file under two names is noticed because both read back alike: the copy is reported as failed and the good one is not touched.
+
 `RecoveryKeyring` keeps the backup key on the phone, sealed by the memory key, so backups need no typing. Beside it, sealed
 the same way, is what each credential turns into (PBKDF2). Replacing a credential therefore makes a new backup key and wraps
 it for the credentials that stay, without asking for them: the replaced secret opens nothing written from then on. New
@@ -109,3 +112,9 @@ The device phases compare all records of both memories after every step.
 
 The recovery screen itself: `RecoveryScreenAcceptanceTest` (Android), `RecoveryStateTest`. The whole path from his words to
 an opened copy: `MemoryProtectionFlowTest`.
+
+## Losses and his decision
+
+A loss is always recorded as later than his last decision (`SecureJson.lossTime`), and his decision covers every loss known
+at that moment (`VaultRouting.lastLoss`). A phone clock that was ahead or set back therefore neither hides a new loss nor
+keeps copies stopped after he decided. A time already used for something set aside is never used again.

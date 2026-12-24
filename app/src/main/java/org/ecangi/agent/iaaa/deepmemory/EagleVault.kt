@@ -76,13 +76,20 @@ object VaultRouting {
     const val LOST = "-lost"
 
     /** Those of [FILES] lost after [decided], the time of his last decision about lost records. */
-    fun lostFiles(root: File, decided: Long): List<String> {
-        val names = root.list().orEmpty()
-        return FILES.filter { file ->
-            val lost = Regex(Regex.escape(file) + """(?:\.prev)?\.damaged-(\d+)""" + LOST)
-            names.any { name -> lost.matchEntire(name)?.let { it.groupValues[1].toLong() > decided } == true }
-        }
+    fun lostFiles(root: File, decided: Long): List<String> = FILES.filter { lastLost(File(root, it)) > decided }
+
+    /** When [file] was last lost, by the names of what was set aside (0 = never). */
+    private fun lastLost(file: File): Long {
+        val lost = Regex(Regex.escape(file.name) + """(?:\.prev)?\.damaged-(\d+)""" + LOST)
+        return file.parentFile?.list().orEmpty().maxOfOrNull { lost.matchEntire(it)?.groupValues?.get(1)?.toLongOrNull() ?: 0 } ?: 0
     }
+
+    /** The time a loss of [file] is kept under: never one already used, so nothing set aside is replaced. */
+    fun lostAt(file: File, now: Long): Long = maxOf(now, lastLost(file) + 1)
+
+    /** The latest loss of anything he decides about. His decision covers it even if the clock was set back since. */
+    fun lastLoss(root: File, vault: EagleVault?): Long =
+        maxOf(FILES.maxOf { lastLost(File(root, it)) }, ROUTED.maxOf { vault?.lastAsideAt(it) ?: 0 })
 
     /** The vault name of [file], or null when the file is not a routed memory file under [root]. */
     fun nameOf(root: File, file: File): String? {
@@ -190,7 +197,7 @@ class SqliteVault private constructor(override val root: File, private val db: a
         val row = load(name) ?: return@inTransaction
         val values = android.content.ContentValues().apply {
             put("name", name); put("body", row.body); row.prev?.let { put("prev", it) } ?: putNull("prev")
-            put("at", System.currentTimeMillis()); put("reason", reason)
+            put("at", SecureJson.lossTime()); put("reason", reason)
         }
         check(db.insert("aside", null, values) != -1L) { "vault could not set $name aside" }
         db.delete("docs", "name = ?", arrayOf(name))

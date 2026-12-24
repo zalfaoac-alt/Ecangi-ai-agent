@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.iaaa.deepmemory.BackupEnvelope
 import org.ecangi.agent.iaaa.deepmemory.BackupHistory
+import org.ecangi.agent.iaaa.deepmemory.BackupLedger
+import org.ecangi.agent.iaaa.deepmemory.BackupTarget
 import org.ecangi.agent.iaaa.deepmemory.CloudPlace
 import org.ecangi.agent.iaaa.deepmemory.Credential
 import org.ecangi.agent.iaaa.deepmemory.FolderPlace
@@ -87,4 +89,19 @@ class RecoveryPlacesDeviceTest {
             !accepted && good.contentEquals(after))
     }
 
+    /** Choosing one file for both copies is refused, and the choice he made before goes on being used. */
+    @Test fun oneCloudFileChosenTwiceLeavesTheEarlierChoiceInPlace() {
+        val prefs = context.getSharedPreferences("recovery-places-test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        try {
+            val ledger = BackupLedger(prefs, context.cacheDir, context)
+            val pair = listOf(FakeDocuments.document("cloud/a"), FakeDocuments.document("cloud/b"))
+            ledger.choose(BackupTarget.CLOUD, pair)
+            ledger.record(BackupTarget.CLOUD, true, 7)
+            val same = FakeDocuments.document("cloud/only")
+            assertTrue(runCatching { ledger.choose(BackupTarget.CLOUD, listOf(same, same)) }.isFailure)
+            assertEquals(pair, ledger.uris(BackupTarget.CLOUD))
+            assertEquals(7L, ledger.status(BackupTarget.CLOUD).okAt)
+        } finally { prefs.edit().clear().commit() }
+    }
 }

@@ -158,7 +158,7 @@ object VaultInstaller {
     @Synchronized fun acceptFreshStart(requested: Long = System.currentTimeMillis()) {
         val r = root ?: return
         setAsideForeignRecords()   // "start afresh" starts empty; it never adopts a foreign database's records
-        val now = maxOf(requested, System.currentTimeMillis())
+        val now = maxOf(requested, System.currentTimeMillis(), VaultRouting.lastLoss(r, SecureJson.vault))
         var state = VaultState.read(r).copy(damaged = false, acknowledgedAt = now)
         // C1-AUD-05: an old record the migration could not read is given up by the owner: kept, sealed, never deleted
         // (".unreadable-…"); the migration then completes at the next start.

@@ -19,3 +19,13 @@ Both coverage ratios rose. No Detekt rule exceeds its recorded count and no new 
 - `quality_ratchet.py` was not edited. `source_sha` is unchanged.
 - Per-rule Detekt counts are unchanged (none was raised).
 - Only the Kover denominators, the evidence hashes and `measured_sha` in the baseline moved, together with its pin.
+
+## Re-measure after the independent audit fix (head engineer, owner-delegated)
+The audit of the Independence and Learning stages found that the direct Gmail mailbox bypassed the owner's account choices (name, work, exclusion). The fix added a few production lines, which moved the Kover denominators. The owner delegated the decision on condition that reliability is not weakened; checked on the measured run before editing: all unit tests passed, no Detekt rule is above its recorded count (6698 findings), both ratios rose.
+
+| | Before (651f0d03) | After (c2706606) |
+|---|---|---|
+| LINE | 21254 / 30381 | 21255 / 30382 |
+| BRANCH | 20093 / 32443 | 20095 / 32445 |
+
+No limit lowered, no rule or test changed, `source_sha` unchanged, ratchet script untouched.

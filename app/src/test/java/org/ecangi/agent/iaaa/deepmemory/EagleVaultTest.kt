@@ -43,7 +43,7 @@ class InMemoryVault(override val root: File) : EagleVault {
     private val asideBodies = HashMap<Long, ByteArray>()
     override fun setAside(name: String, reason: String) {
         val row = docs.remove(name) ?: return
-        val now = System.currentTimeMillis()
+        val now = SecureJson.lossTime()
         aside += name to now
         val id = (asideKept.maxOfOrNull { it.id } ?: 0) + 1
         asideKept += EagleVault.Aside(id, name, now, reason); asideBodies[id] = row.body

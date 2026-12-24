@@ -25,3 +25,9 @@ Conflicts resolved:
 
 A first candidate, c92b7e75, was withdrawn by its author before delivery: it did not contain c40b11ac, although its commit
 message said so. It is replaced by this one, where the ancestry was checked.
+
+Second round, 2026-12-24, after GPT's two proof tests (audit/gpt-11011d8d-20261224-proof, 645e0ada), merged unchanged:
+- A loss after his decision could be hidden when the clock had been set back. Corrected where the time is given, for lost
+  files and for vault records, and in the other direction (a decision after a loss that carries a later time).
+- Two cloud slots could be one file. Refused when chosen, when opened, and when both read back alike.
+Also merged: eagle-final-premerge 819d867d (direct mailbox account rules).
