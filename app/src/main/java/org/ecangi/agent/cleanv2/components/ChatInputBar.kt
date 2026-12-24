@@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -26,13 +29,17 @@ fun ChatInputBar(
     onAttach: () -> Unit,
     onBackgroundTask: () -> Unit = {},
     attachment: String? = null,
-    onRemoveAttachment: () -> Unit = {}
+    onRemoveAttachment: () -> Unit = {},
+    onCamera: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         attachment?.let { Box(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 6.dp)) { AttachmentThumb(it, 64, onRemoveAttachment) } }
+        val voiceNote by org.ecangi.agent.cleanv2.voice.VoiceControls.message.collectAsState()
+        if (voiceNote.isNotBlank()) Text(voiceNote, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             PressIconButton(
                 onClick = onAttach,
@@ -42,6 +49,14 @@ fun ChatInputBar(
                     contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
                 )
             ) { Icon(Icons.Default.AttachFile, contentDescription = "Attach image or PDF") }
+            PressIconButton(
+                onClick = onCamera,
+                enabled = !busy,
+                modifier = Modifier.padding(bottom = 4.dp),
+                colors = IconButtonDefaults.iconButtonColors(
+                    contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
+                )
+            ) { Icon(Icons.Default.PhotoCamera, contentDescription = "Take a photo") }
 
             OutlinedTextField(
                 value = input,
@@ -59,6 +74,9 @@ fun ChatInputBar(
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface
                 )
             )
+            if (!busy && attachment == null) {
+                org.ecangi.agent.cleanv2.voice.voiceMicButton(input, onInputChange, true)
+            }
             Spacer(Modifier.width(8.dp))
             if (busy) {
                 IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {

@@ -89,7 +89,7 @@ class DeviceChatContractsTest : InstrumentationBase() {
         compose.onNodeWithTag("eagle-chat-top").performClick()
         compose.onNodeWithText(thinking).assertIsDisplayed()
         compose.onNodeWithContentDescription("Stop response").performClick()
-        awaitText("تم إيقاف الطلب")
+        awaitText("Request stopped")
         compose.onNodeWithText(thinking).assertDoesNotExist()
         compose.onNodeWithTag("eagle-chat-bottom").performClick()
         compose.onNodeWithText("Retry").performScrollTo().assertIsDisplayed()

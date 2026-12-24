@@ -13,6 +13,8 @@ internal class ComposioKey(context: Context) {
     private val credentials = GroqKeyStore(context.applicationContext, "composio")
     private val direct = DirectGmailAccount.Store(context)
 
+    init { AccountRules.install(context) }
+
     /** A direct Gmail login alone is enough for mail to work, with no Composio account at all. */
     fun present(): Boolean = direct.read() != null ||
         runCatching { credentials.read().isNotBlank() }.getOrDefault(false)

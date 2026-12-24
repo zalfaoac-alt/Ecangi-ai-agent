@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Edit
@@ -188,24 +189,27 @@ fun ChatMessageItem(message: ChatMessage,
                         else -> Column(Modifier.padding(vertical = 6.dp)) {
                             SelectionContainer {
                                 Text(line.text.ifBlank { "[source]" },
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyLarge)
                             }
-                            Text("غير موثّق", color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
+                if (SourceNote.unverified(sourceLines) > 0) Text("⚠ " + stringResource(R.string.label_not_verified),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
             }
             message.outputs.forEach { OutputFileCard(it) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
                 }
+                org.ecangi.agent.cleanv2.voice.readAloudButton(message.timestamp.toString(), message.content)
                 TextButton(onClick = copyEvidence) { Text("نسخ مع المصادر") }
                 IconButton(onClick = { shareText(context, visibleContent) }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.Share, "Share", Modifier.size(18.dp))
                 }
+                IconButton(onClick = { org.ecangi.agent.cleanv2.PrintAnswer.print(context, "Eagle", visibleContent) },
+                    modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Print, "Print", Modifier.size(18.dp)) }
                 if (onRegenerate != null) IconButton(onClick = onRegenerate, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.Refresh, "Answer again", Modifier.size(18.dp))
                 }

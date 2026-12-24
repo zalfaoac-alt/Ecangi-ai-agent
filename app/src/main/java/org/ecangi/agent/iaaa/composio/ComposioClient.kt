@@ -121,7 +121,6 @@ internal open class ComposioClient(
 
     private fun topFailed(type: String, result: JSONObject): Boolean =
         type != "completed" || !result.isNull("error") || result.opt("success") == false
-
     private fun dataFailed(data: JSONObject?): Boolean =
         data?.opt("successful") == false || data?.opt("success") == false || data?.isNull("error") == false
 
@@ -144,7 +143,7 @@ internal open class ComposioClient(
             throw ComposioFailure(ComposioError.PROVIDER)
         val items = accounts.optJSONArray("items") ?: throw ComposioFailure(ComposioError.PROVIDER)
         if (items.length() > 25) throw ComposioFailure(ComposioError.PROVIDER)
-        val choices = (0 until items.length()).mapNotNull { i ->
+        val listed = (0 until items.length()).mapNotNull { i ->
             val row = items.optJSONObject(i) ?: return@mapNotNull null
             if (row.opt("user_id") != "owner" || row.opt("status") != "ACTIVE" ||
                 row.opt("is_disabled") != false || row.optJSONObject("toolkit")?.opt("slug") != toolkit) return@mapNotNull null
@@ -155,6 +154,7 @@ internal open class ComposioClient(
             val label = row.optString("alias").filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }.take(80)
             Account(account, label.ifBlank { account })
         }
+        val choices = AccountRules.visible(toolkit, listed)
         if (choices.isEmpty() || choices.map { it.id }.distinct().size != choices.size)
             throw ComposioFailure(ComposioError.NOT_FOUND)
         var session = heldSession ?: createSession()

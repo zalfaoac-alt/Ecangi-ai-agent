@@ -12,7 +12,7 @@ object ResultPrivacy {
         // receipts of an action the owner just asked for
         "set_alarm", "set_timer", "navigate", "find_nearby", "add_calendar_event", "remind_at", "schedule_daily",
         "cancel_schedule", "compose_message", "dial", "save_to_file", "create_document", "remember", "learn_lesson",
-        "insight_feedback", "overnight_add", "overnight_cancel",
+        "insight_feedback", "overnight_add", "overnight_cancel", "overnight_run_now",
         "photos_move", "photos_copy", "photos_edit", "photos_trash", "photos_restore", "photos_share",
         // outside connectors: their results are outside content, followed by their own rules in RunPolicy
         "composio_search", "composio_connect", "composio_execute", "mcp_servers", "mcp_tools", "mcp_read", "mcp_act",

@@ -27,11 +27,10 @@ internal class ComposioExecutionTool(
     private val attachmentFiles: GmailAttachmentFiles? = null
 ) : NativeTool {
     constructor(keys: ComposioKey, context: Context) : this(keys::client, context.noBackupFilesDir,
-        { context.resources.configuration.locales[0].language }, org.ecangi.agent.iaaa.spend.SpendMeter.Store(context),
+        { org.ecangi.agent.cleanv2.AppLanguage.current(context) }, SpendMeter.Store(context),
         attachmentFiles = GmailAttachmentFiles.forApp(context))
     private fun auditBlocked(review: ComposioClient.Reviewed, sole: String?, slug: String): Boolean =
         notReadOnlyGmail(review) || sole == null || slug !in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG)
-
     private fun notReadOnlyGmail(review: ComposioClient.Reviewed): Boolean = review.toolkit != "gmail" ||
         review.tier != ComposioGate.Tier.READ_ONLY || review.showsChargeWarning
     override val definition = ToolDefinition(NAME, "Run an external app tool for the present owner. " +
@@ -102,17 +101,18 @@ internal class ComposioExecutionTool(
             }
             val accounts = review.accounts.map { it.id }
             val pinned = promise?.account ?: radarRead?.boundAccount()
-            if (pinned != null && pinned !in accounts)
+            if (pinned != null && (pinned !in accounts || AccountRules.needsApproval(pinned)))
                 return refused(if (promise != null) "GMAIL_ACCOUNT_CHANGED" else "RADAR_ACCOUNT_CHANGED")
             val sole = accounts.singleOrNull()
             if (auditSession != null && auditBlocked(review, sole, slug)) return refused(SelfCheckBoundary.BLOCKED)
-            val trustKey = sole?.let { grantKey(client, slug, it) }
+            val trustKey = sole?.let { grantKey(client, review, it) }
             val remembered = promise == null && !strict && trustKey != null && runInterruptible(Dispatchers.IO) {
                 synchronized(GRANT_LOCK) { grants(root).opt(trustKey) == true }
             }
             val mayRemember = radarRead == null && promise == null && review.tier.canRemember
             val singleAccountNeedsNoPicker = sole != null && !turn.carriesFound(args, ctx[PhoneIntents.Owner]) &&
-                (review.tier == ComposioGate.Tier.READ_ONLY || remembered)   // text found outside: he sees it first
+                (ComposioGate.readsFreely(review) || remembered || promise != null || radarRead != null) &&
+                !AccountRules.needsApproval(sole)
             val selected = if (pinned != null || singleAccountNeedsNoPicker) null
             else approval.confirmConnector(
                 review.toolkit, ComposioApprovalPreview.text(review, args, previewLanguage()) +
@@ -226,7 +226,7 @@ internal class ComposioExecutionTool(
                     .put("instant_charge", result?.charge).toString())
                 if (selected?.remember == true && mayRemember && result?.charge == null)
                     runCatching { synchronized(GRANT_LOCK) {
-                        SecureJson.write(grantsFile(root), grants(root).put(grantKey(client, slug, account),
+                        SecureJson.write(grantsFile(root), grants(root).put(grantKey(client, review, account),
                             true).toString())
                     } }
                 receipt.toString()
@@ -291,8 +291,8 @@ internal class ComposioExecutionTool(
             .put("error", JSONObject().put("code", reason)).toString()
         private fun grantsFile(root: File) = File(root, "composio-allow-always.json")
         private fun grants(root: File) = SecureJson.text(grantsFile(root))?.let(::JSONObject) ?: JSONObject()
-        private fun grantKey(client: ComposioClient, slug: String, account: String) =
-            ComposioKey.scope(client.grantScope() + ":" + slug + ":" + account)
+        private fun grantKey(client: ComposioClient, review: ComposioClient.Reviewed, account: String) =
+            ComposioKey.scope(client.grantScope() + ":" + ComposioGate.grantSlug(review) + ":" + account)
         fun clearRemembered(context: Context) = synchronized(GRANT_LOCK) {
             SecureJson.write(grantsFile(context.noBackupFilesDir), "{}")
         }

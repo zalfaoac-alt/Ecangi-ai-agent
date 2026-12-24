@@ -1,9 +1,20 @@
 package org.ecangi.agent.cleanv2.components
 
 private const val SAVE_FILE_TITLE = "Approve saving a file?"
+private const val SAVE_FILE_BODY = "This text will be saved as a file:"
+private const val GENERIC_TITLE = "الموافقة على هذا الإجراء؟ / Approve this action?"
+private const val GENERIC_BODY =
+    "راجع ما سيحدث بالتحديد قبل الموافقة: / Review exactly what will happen before you approve:"
 
 private val TITLES: Map<String, String> = mapOf(
-    "composio_execute" to "Approve external action?",
+    "dial" to "هل أجهّز لك الاتصال؟ / Prepare this call?",
+    "compose_message" to "هل أجهّز لك هذه الرسالة؟ / Prepare this message?",
+    "set_alarm" to "هل أضبط المنبّه؟ / Set this alarm?",
+    "set_timer" to "هل أبدأ المؤقّت؟ / Start this timer?",
+    "add_calendar_event" to "هل أضيف هذا الحدث إلى التقويم؟ / Add this event to your calendar?",
+    "screen_tap" to "هل أضغط على الشاشة؟ / Tap the screen?",
+    "screen_type" to "هل أكتب هذا النص في التطبيق؟ / Type this text in the app?",
+    "composio_execute" to "الموافقة على إجراء في تطبيق خارجي؟ / Approve external action?",
     "forget" to "Approve deleting memory?",
     "remember" to "Approve saving to memory?",
     "web_search" to "الموافقة على إرسال عبارة البحث؟ / Approve sending this search query?",
@@ -22,10 +33,21 @@ private val TITLES: Map<String, String> = mapOf(
 )
 
 /** What the amber approval dialog says for each tool, in Arabic and English (and French where written). */
-internal fun approvalTitle(tool: String): String = TITLES[tool] ?: SAVE_FILE_TITLE
+internal fun approvalTitle(tool: String): String =
+    TITLES[tool] ?: if (tool == "save_to_file") SAVE_FILE_TITLE else GENERIC_TITLE
 
 private val EXPLANATIONS: Map<String, String> = mapOf(
-    "composio_execute" to "Review this action and the account that will be used.",
+    "dial" to "أفتح لوحة الاتصال فقط؛ لن أتصل أنا، فالضغط على زر الاتصال بيدك. / " +
+        "I only open the dialer; I never place the call, you press Call yourself.",
+    "compose_message" to "أجهّز الرسالة للمراجعة؛ لن أرسلها أنا، فالإرسال بيدك. / " +
+        "I only prepare the message for you to check; I never send it, you do.",
+    "set_alarm" to "سأضبط منبّهًا في تطبيق الساعة. / I will set an alarm in the clock app.",
+    "set_timer" to "سأبدأ مؤقّتًا في تطبيق الساعة. / I will start a timer in the clock app.",
+    "add_calendar_event" to "سأفتح التقويم بحدث جديد جاهز لتحفظه أنت. / " +
+        "I will open the calendar with a new event ready for you to save.",
+    "screen_tap" to "سيضغط Eagle على عنصر في التطبيق المفتوح. / Eagle will tap an item in the open app.",
+    "screen_type" to "سيكتب Eagle هذا النص في التطبيق المفتوح. / Eagle will type this text in the open app.",
+    "composio_execute" to "راجع الإجراء والحساب الذي سيُستعمل. / Review this action and the account that will be used.",
     "forget" to "These memory entries will be deleted:",
     "remember" to "The agent wants to keep this in its long-term memory. It may come from a page or " +
         "document it read, so check that it is really yours:",
@@ -63,7 +85,8 @@ private val EXPLANATIONS: Map<String, String> = mapOf(
         "The listed photos and question will be sent to Google for analysis."
 )
 
-internal fun approvalExplanation(tool: String): String = EXPLANATIONS[tool] ?: "This text will be saved as a file:"
+internal fun approvalExplanation(tool: String): String =
+    EXPLANATIONS[tool] ?: if (tool == "save_to_file") SAVE_FILE_BODY else GENERIC_BODY
 
 /** Pure: one language only (owner's test, Dec 11 2026): "عربي / English" shows the Arabic half on an Arabic screen. */
 internal fun oneLanguage(text: String, arabic: Boolean): String {
@@ -73,3 +96,21 @@ internal fun oneLanguage(text: String, arabic: Boolean): String {
     val firstIsArabic = first.any { it in '\u0600'..'\u06FF' }
     return if (arabic == firstIsArabic) first else second
 }
+
+/** Tools whose English wording is the canonical one: an Arabic screen still shows them in Arabic. */
+private val ARABIC_TITLES = mapOf(
+    "save_to_file" to "الموافقة على حفظ ملف؟", "remember" to "الموافقة على الحفظ في الذاكرة؟",
+    "forget" to "الموافقة على حذف من الذاكرة؟", "read_web_page" to "الموافقة على فتح هذه الصفحة؟"
+)
+private val ARABIC_BODIES = mapOf(
+    "save_to_file" to "سيُحفظ هذا النص كملف على هاتفك:", "remember" to "يريد الوكيل حفظ هذا في ذاكرته الدائمة. راجعه:",
+    "forget" to "ستُحذف هذه الإدخالات من الذاكرة:",
+    "read_web_page" to "هذا العنوان لم تكتبه أنت ولم يأتِ من نتيجة بحث. فتحه قد يُرسل معلومات إلى ذلك الموقع. العنوان:"
+)
+
+/** What the dialog shows: one language, the owner's. */
+internal fun approvalTitleIn(tool: String, arabic: Boolean): String =
+    ARABIC_TITLES[tool].takeIf { arabic } ?: oneLanguage(approvalTitle(tool), arabic)
+
+internal fun approvalBodyIn(tool: String, arabic: Boolean): String =
+    ARABIC_BODIES[tool].takeIf { arabic } ?: oneLanguage(approvalExplanation(tool), arabic)

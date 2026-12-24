@@ -21,6 +21,11 @@ class EagleOverlay(private val context: Context) {
         const val STOP_LABEL = "■ STOP Eagle"
         const val STOPPED_LABEL = "Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فعّل الخدمة»"
         private const val NOTICE_MILLIS = 12_000L
+        private const val CHAT_COLOR = "#1565C0"
+        private const val CHAT_DP = 44
+        private const val CHAT_GAP_DP = 6
+        private const val CHAT_TEXT = 18f
+        private const val CHAT_ALPHA = 0.85f
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -50,7 +55,9 @@ class EagleOverlay(private val context: Context) {
                 }
             }
         }
-        val layout = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(stopButton) }
+        val layout = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; addView(chatButton()); addView(stopButton)
+        }
         val params = overlayParams(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
             gravity = Gravity.TOP or Gravity.END; x = dp(4); y = context.resources.displayMetrics.heightPixels * 55 / 100
         }
@@ -77,6 +84,14 @@ class EagleOverlay(private val context: Context) {
         panel?.let { runCatching { windows.removeView(it) } }
         card?.let { runCatching { windows.removeView(it) } }
         panel = null; card = null
+    }
+
+    /** Opens or closes the bottom panel (the owner's own design) over whatever app is open. */
+    private fun chatButton() = TextView(context).apply {
+        text = "💬"; textSize = CHAT_TEXT; gravity = Gravity.CENTER; alpha = CHAT_ALPHA
+        layoutParams = LinearLayout.LayoutParams(dp(CHAT_DP), dp(CHAT_DP)).also { it.bottomMargin = dp(CHAT_GAP_DP) }
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(CHAT_COLOR)) }
+        setOnClickListener { EagleAccessibilityService.instance?.toggleDock() }
     }
 
     private fun overlayParams(flags: Int) = WindowManager.LayoutParams(

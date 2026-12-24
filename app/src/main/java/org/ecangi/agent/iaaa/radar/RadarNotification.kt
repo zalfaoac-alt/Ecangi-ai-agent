@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.iaaa.QuietHours
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -24,7 +25,7 @@ internal object RadarNotification {
 
     fun post(context: Context): AlertDelivery = try {
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
-        val ar = context.resources.configuration.locales[0].language == "ar"
+        val ar = org.ecangi.agent.cleanv2.AppLanguage.current(context) == "ar"
         manager.createNotificationChannel(NotificationChannel(CHANNEL,
             if (ar) "رادار الفرص" else "Radar des opportunités", NotificationManager.IMPORTANCE_DEFAULT))
         if (!allowed(Build.VERSION.SDK_INT,
@@ -34,7 +35,7 @@ internal object RadarNotification {
                 manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)) {
             AlertDelivery.BLOCKED
         } else {
-            val notification = Notification.Builder(context, CHANNEL)
+            val notification = Notification.Builder(context, QuietHours.channelFor(context, CHANNEL))
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
                 .setContentTitle(if (ar) "رادار إيغل" else "Radar Eagle")
                 .setContentText(if (ar) "فرص جديدة للمراجعة" else "Nouvelles opportunités à examiner")

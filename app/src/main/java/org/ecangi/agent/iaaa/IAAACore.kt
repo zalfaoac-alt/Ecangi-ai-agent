@@ -287,6 +287,7 @@ class NativeToolOrchestrator(
                 return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
             if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission,
                 org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
+            ActionGate.strictLocalRefusal(call.id, call.name)?.let { return it }
             journal?.started(call.id, call.name, args); started(); val output = tool.execute(args)
             ReturnedToolResult.record(call, output)
         } catch (e: CancellationException) {

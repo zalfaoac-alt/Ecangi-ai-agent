@@ -25,6 +25,13 @@ object AppLanguage {
         return tag.takeIf { it in ORDER } ?: "en"
     }
 
+    /** A context whose strings follow the owner's chosen language, even outside an Activity. */
+    fun localized(context: Context): Context {
+        val config = android.content.res.Configuration(context.resources.configuration)
+        config.setLocale(java.util.Locale.forLanguageTag(current(context)))
+        return context.createConfigurationContext(config)
+    }
+
     /** Returns false where the phone cannot keep a per-app language (Android 12 and older). */
     fun set(context: Context, tag: String): Boolean {
         if (Build.VERSION.SDK_INT < 33) return false

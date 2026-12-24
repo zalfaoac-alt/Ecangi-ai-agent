@@ -66,7 +66,8 @@ object ActionGate {
         "photos_share" to Category.EXTERNAL_COMM,
         // Overnight work: queueing research for the night changes nothing on the phone; it runs read-only later.
         "overnight_add" to Category.DEVICE_REVERSIBLE, "overnight_cancel" to Category.DEVICE_REVERSIBLE,
-        "overnight_status" to Category.PRIVATE_READ
+        "overnight_status" to Category.PRIVATE_READ, "overnight_run_now_check" to Category.PRIVATE_READ,
+        "overnight_run_now" to Category.DEVICE_REVERSIBLE
     )
 
     /** An unknown (future) tool has no category and is refused until it is classified here. */
@@ -88,6 +89,11 @@ object ActionGate {
             else -> Decision(true)
         }
     }
+
+    /** Strict-local mode: a tool that reaches an outside service is refused before it runs. */
+    internal fun strictLocalRefusal(id: String, tool: String): org.ecangi.agent.iaaa.ToolExecutionRecord? =
+        if (!StrictLocal.blocks(tool)) null
+        else org.ecangi.agent.iaaa.ToolExecutionRecord(id, tool, false, StrictLocal.CODE)
 
     /** The executor keeps its issued ID independently of coroutine context. */
     internal fun auditAllows(context: kotlin.coroutines.CoroutineContext, boundAuditId: String?, tool: String,

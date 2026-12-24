@@ -33,7 +33,7 @@ object ApprovalPolicy {
         "navigate", "find_nearby", "open_app", "screen_scroll", "screen_back", "screen_home"
     )
 
-    private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share")
+    private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share", "overnight_run_now")
 
     private val STRICT = setOf("send_email", "factory_reset", "delete_account", "uninstall_app")
 

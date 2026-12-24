@@ -1,0 +1,81 @@
+package org.ecangi.agent.iaaa.stream
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.IOException
+
+class StreamAccumulatorTest {
+    private fun choice(delta: String, finish: String) =
+        """{"choices":[{"delta":$delta,"finish_reason":$finish}]}"""
+
+    private fun failure(acc: StreamAccumulator): String = try {
+        acc.turn()
+        fail("this stream must not become a reply")
+        ""
+    } catch (e: IOException) {
+        e.message.orEmpty()
+    }
+
+    private fun feed(raw: String): StreamAccumulator = StreamAccumulator().also { acc ->
+        raw.lines().filter { it.startsWith("data:") }.map { it.removePrefix("data:").trim() }.forEach { acc.accept(it) }
+    }
+
+    @Test fun textPiecesJoinIntoOneTurn() {
+        val turn = feed(StreamFixtures.answerStream("Hel", "lo")).turn()
+        assertEquals("Hello", turn.content)
+        assertEquals("stop", turn.finishReason)
+        assertTrue(turn.toolCalls.isEmpty())
+        assertNull(turn.reasoningContent)
+    }
+
+    @Test fun acceptReportsWhetherTheVisibleTextGrew() {
+        val acc = StreamAccumulator()
+        assertTrue(acc.accept(StreamFixtures.text("a").removePrefix("data:").trim()))
+        assertTrue(!acc.accept("[DONE]"))
+        assertTrue(acc.finished)
+        assertTrue(!acc.accept("{\"choices\":[]}"))
+    }
+
+    @Test fun reasoningIsKeptApartFromTheAnswer() {
+        val acc = StreamAccumulator()
+        acc.accept(choice("""{"reasoning_content":"think"}""", "null"))
+        acc.accept(choice("""{"content":"ok"}""", "\"stop\""))
+        val turn = acc.turn()
+        assertEquals("ok", turn.content)
+        assertEquals("think", turn.reasoningContent)
+    }
+
+    @Test fun toolCallArgumentsAreAssembledAcrossPieces() {
+        val turn = feed(StreamFixtures.toolCallStream()).turn()
+        assertNull(turn.content)
+        assertEquals(1, turn.toolCalls.size)
+        assertEquals("call_1", turn.toolCalls[0].id)
+        assertEquals("open_app", turn.toolCalls[0].name)
+        assertEquals("{\"a\":1}", turn.toolCalls[0].arguments)
+    }
+
+    @Test fun aCutOffToolCallIsNeverReturnedForExecution() {
+        val acc = StreamAccumulator()
+        val function = """{"name":"n","arguments":"{"}"""
+        val call = """{"tool_calls":[{"index":0,"id":"c","function":$function}]}"""
+        acc.accept(choice(call, "\"length\""))
+        assertTrue(acc.turn().toolCalls.isEmpty())
+    }
+
+    @Test fun aStreamThatStoppedEarlyIsAnIoFailure() {
+        val acc = StreamAccumulator()
+        acc.accept(StreamFixtures.text("a").removePrefix("data:").trim())
+        assertTrue(failure(acc).contains("end marker"))
+    }
+
+    @Test fun aToolCallWithoutIdOrNameIsRejected() {
+        val acc = StreamAccumulator()
+        val function = """{"arguments":"{}"}"""
+        val call = """{"tool_calls":[{"index":0,"function":$function}]}"""
+        acc.accept(choice(call, "\"tool_calls\""))
+        assertTrue(failure(acc).contains("Malformed"))
+    }
+}

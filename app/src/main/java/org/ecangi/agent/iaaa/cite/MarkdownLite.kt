@@ -16,19 +16,26 @@ object MarkdownLite {
     data class Code(val text: String) : Inline
     data class Cite(val n: Int) : Inline
     data class Flag(val derived: Boolean) : Inline
+    data class Strike(val children: List<Inline>) : Inline
+    data class Underline(val children: List<Inline>) : Inline
+    data class Link(val label: String, val url: String) : Inline
+    data class Math(val text: String) : Inline
+    data class Check(val done: Boolean) : Inline
 
     sealed interface Block
     data class Heading(val level: Int, val inlines: List<Inline>) : Block
     data class Paragraph(val inlines: List<Inline>) : Block
-    data class BulletList(val items: List<List<Inline>>) : Block
-    data class OrderedList(val start: Int, val items: List<List<Inline>>) : Block
+    data class BulletList(val items: List<List<Inline>>, val indents: List<Int> = emptyList()) : Block
+    data class OrderedList(val start: Int, val items: List<List<Inline>>, val indents: List<Int> = emptyList()) : Block
+    data class Quote(val inlines: List<Inline>) : Block
     data class Table(val header: List<List<Inline>>, val rows: List<List<List<Inline>>>) : Block
-    data class CodeBlock(val text: String) : Block
+    data class CodeBlock(val text: String, val lang: String = "") : Block
     object Rule : Block
 
     private val HEADING = Regex("^\\s{0,3}(#{1,6})\\s+(.*)$")
     private val BULLET = Regex("^\\s*[-*•]\\s+(.*)$")
     private val ORDERED = Regex("^\\s*(\\d{1,3})[.)]\\s+(.*)$")
+    private val QUOTE = Regex("^\\s{0,3}>\\s?(.*)$")
     private val RULE = Regex("^\\s*(?:-{3,}|\\*{3,}|_{3,})\\s*$")
     private val TABLE_SEPARATOR = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(?:\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
 
@@ -36,10 +43,8 @@ object MarkdownLite {
         val lines = markdown.replace("\r\n", "\n").split('\n')
         val blocks = mutableListOf<Block>()
         val paragraph = mutableListOf<String>()
-        fun flush() {
-            if (paragraph.isNotEmpty()) blocks += Paragraph(inline(paragraph.joinToString("\n")))
-            paragraph.clear()
-        }
+        fun flush() = paragraph.takeIf { it.isNotEmpty() }?.let { blocks += Paragraph(inline(it.joinToString("\n"))) }
+            .also { paragraph.clear() }
         var i = 0
         while (i < lines.size) {
             val line = lines[i]
@@ -47,9 +52,9 @@ object MarkdownLite {
                 line.trimStart().startsWith("```") -> {
                     flush()
                     val code = mutableListOf<String>()
-                    i++
+                    val lang = line.trimStart().removePrefix("```").trim().also { i++ }
                     while (i < lines.size && !lines[i].trimStart().startsWith("```")) code += lines[i++]
-                    blocks += CodeBlock(code.joinToString("\n"))
+                    blocks += CodeBlock(code.joinToString("\n"), lang)
                 }
                 line.isBlank() -> flush()
                 isTableStart(lines, i) -> {
@@ -61,6 +66,13 @@ object MarkdownLite {
                     blocks += Table(header, rows.map { row -> row + List(maxOf(0, header.size - row.size)) { emptyList() } })
                     continue
                 }
+                QUOTE.matches(line) -> {
+                    flush()
+                    val (quote, next) = InlineExtras.quoteAt(lines, i, QUOTE) { t -> inline(t) }
+                    blocks += quote
+                    i = next
+                    continue
+                }
                 RULE.matches(line) -> { flush(); blocks += Rule }
                 HEADING.matches(line) -> {
                     flush()
@@ -69,25 +81,30 @@ object MarkdownLite {
                 }
                 BULLET.matches(line) -> {
                     flush()
-                    val items = mutableListOf<List<Inline>>()
-                    while (i < lines.size && BULLET.matches(lines[i])) items += inline(BULLET.find(lines[i++])!!.groupValues[1])
-                    blocks += BulletList(items)
+                    val (items, indents, next) = InlineExtras.listItems(lines, i, BULLET, 1) { t -> bulletItem(t) }
+                    blocks += BulletList(items, indents)
+                    i = next
                     continue
                 }
                 ORDERED.matches(line) -> {
                     flush()
                     val start = ORDERED.find(line)!!.groupValues[1].toInt()
-                    val items = mutableListOf<List<Inline>>()
-                    while (i < lines.size && ORDERED.matches(lines[i])) items += inline(ORDERED.find(lines[i++])!!.groupValues[2])
-                    blocks += OrderedList(start, items)
+                    val (items, indents, next) = InlineExtras.listItems(lines, i, ORDERED, 2) { t -> inline(t) }
+                    blocks += OrderedList(start, items, indents)
+                    i = next
                     continue
                 }
                 else -> paragraph += line.trim()
             }
             i++
         }
-        flush()
-        return blocks
+        return blocks.also { flush() }
+    }
+
+    /** "[ ] task" and "[x] task" become checklist items. */
+    private fun bulletItem(text: String): List<Inline> {
+        val m = CHECK.find(text) ?: return inline(text)
+        return listOf<Inline>(Check(m.groupValues[1].isNotBlank())) + inline(text.substring(m.value.length))
     }
 
     private fun isTableStart(lines: List<String>, i: Int): Boolean =
@@ -114,6 +131,10 @@ object MarkdownLite {
                     val end = text.indexOf('`', i + 1)
                     if (end > i + 1) { flushText(); out += Code(text.substring(i + 1, end)); i = end + 1 } else { buf.append(c); i++ }
                 }
+                (c == '[' || c == '~' || c == '<' || c == '$') && InlineExtras.richAt(text, i) { t -> inline(t) } != null -> {
+                    val (node, next) = InlineExtras.richAt(text, i) { t -> inline(t) }!!
+                    flushText(); out += node; i = next
+                }
                 c == '[' -> {
                     val m = CITE.matchAt(text, i)
                     if (m != null) { flushText(); out += Cite(m.groupValues[1].toInt()); i += m.value.length } else { buf.append(c); i++ }
@@ -123,8 +144,8 @@ object MarkdownLite {
                     if (end > i + 2) { flushText(); out += Bold(inline(text.substring(i + 2, end))); i = end + 2 }
                     else { buf.append(c).append(c); i += 2 }
                 }
-                (c == '*' || c == '_') && opensEmphasis(text, i) -> {
-                    val end = closingEmphasis(text, i)
+                (c == '*' || c == '_') && InlineExtras.opensEmphasis(text, i) -> {
+                    val end = InlineExtras.closingEmphasis(text, i)
                     if (end > 0) { flushText(); out += Italic(inline(text.substring(i + 1, end))); i = end + 1 }
                     else { buf.append(c); i++ }
                 }
@@ -136,32 +157,14 @@ object MarkdownLite {
     }
 
     private val CITE = Regex("\\[(\\d{1,2})]")
-
-    private fun opensEmphasis(text: String, i: Int): Boolean {
-        val next = text.getOrNull(i + 1) ?: return false
-        val prev = text.getOrNull(i - 1)
-        // "_" inside words (snake_case) and "*" followed by a space are literal.
-        return !next.isWhitespace() && (text[i] == '*' || prev == null || !prev.isLetterOrDigit())
-    }
-
-    private fun closingEmphasis(text: String, i: Int): Int {
-        val mark = text[i]
-        var j = i + 1
-        while (j < text.length) {
-            if (text[j] == mark && !text[j - 1].isWhitespace() &&
-                (mark == '*' || j + 1 >= text.length || !text[j + 1].isLetterOrDigit())) return j
-            if (text[j] == '\n') return -1
-            j++
-        }
-        return -1
-    }
-
+    private val CHECK = Regex("^\\[([ xX])]\\s+")
     /** Readable plain text for copy and read-aloud: no Markdown syntax, markers or flags. */
     fun plain(markdown: String): String = parse(markdown).joinToString("\n\n") { block ->
         when (block) {
             is Heading -> plain(block.inlines)
             is Paragraph -> plain(block.inlines)
             is BulletList -> block.items.joinToString("\n") { "• " + plain(it) }
+            is Quote -> plain(block.inlines)
             is OrderedList -> block.items.mapIndexed { k, it -> "${block.start + k}. " + plain(it) }.joinToString("\n")
             is Table -> (listOf(block.header) + block.rows).joinToString("\n") { row -> row.joinToString(" | ") { plain(it) } }
             is CodeBlock -> block.text
@@ -175,6 +178,11 @@ object MarkdownLite {
                 is Text -> append(node.text)
                 is Bold -> append(plain(node.children))
                 is Italic -> append(plain(node.children))
+                is Strike -> append(plain(node.children))
+                is Underline -> append(plain(node.children))
+                is Link -> append(node.label)
+                is Math -> append(MathText.simplify(node.text))
+                is Check -> append(if (node.done) "☑ " else "☐ ")
                 is Code -> append(node.text)
                 is Cite, is Flag -> Unit
             }

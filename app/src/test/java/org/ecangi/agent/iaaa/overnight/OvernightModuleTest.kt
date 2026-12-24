@@ -35,9 +35,10 @@ class OvernightModuleTest {
 
     private fun add(vararg steps: Any) = call(OvernightModule.ADD, JSONObject().put("steps", JSONArray(steps.toList())))
 
-    @Test fun threeToolsAllClassifiedAndNoneAskingForSecretPermissions() {
+    @Test fun fiveToolsAllClassifiedAndNoneAskingForSecretPermissions() {
         val names = module.tools.map { it.definition.name }
-        assertEquals(listOf("overnight_add", "overnight_status", "overnight_cancel"), names)
+        assertEquals(listOf("overnight_add", "overnight_status", "overnight_cancel",
+            "overnight_run_now_check", "overnight_run_now"), names)
         assertTrue(module.toolPermissions.values.all { it == ToolPermission.READ_ONLY })
         assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("overnight_add"))
         assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("overnight_cancel"))

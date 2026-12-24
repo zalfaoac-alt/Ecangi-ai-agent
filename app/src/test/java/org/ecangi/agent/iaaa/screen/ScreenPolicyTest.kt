@@ -20,6 +20,13 @@ class ScreenPolicyTest {
         }
     }
 
+    @Test fun tradingCardAndTransferAppsWithPlainPackageNamesAreBlockedToo() {
+        listOf("com.etoro.openbook", "com.robinhood.android", "com.venmo", "com.blom.mobile", "com.fransabank.app",
+            "com.visa.checkout").forEach { assertTrue(it, ScreenPolicy.isBlockedPackage(it)) }
+        listOf("com.google.android.apps.maps", "com.android.chrome", "org.telegram.messenger")
+            .forEach { assertFalse(it, ScreenPolicy.isBlockedPackage(it)) }
+    }
+
     @Test fun irreversibleButtonsAreLeftToTheOwner() {
         listOf("Send", "Pay now", "Delete", "Confirm order", "إرسال", "حذف", "Envoyer", "Supprimer").forEach {
             assertTrue(it, ScreenPolicy.isSensitive(it))

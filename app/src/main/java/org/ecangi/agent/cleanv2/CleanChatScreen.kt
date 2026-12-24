@@ -36,10 +36,9 @@ class CleanChatActivity : ComponentActivity() {
         super.onStart()
         val on = AppLock.enabled(this)
         if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        val now = System.currentTimeMillis()
-        val lockRequired = AppLock.shouldLock(on, AppLock.phoneSecure(this), AppLock.awaySince, now)
-        predictiveReview.lockChanged(lockRequired)
-        if (AppLock.awaySince != AppLock.PROMPTING && lockRequired)
+        val locked = AppLock.shouldLock(on, AppLock.phoneSecure(this), AppLock.awaySince, System.currentTimeMillis())
+        predictiveReview.lockChanged(locked)
+        if (AppLock.awaySince != AppLock.PROMPTING && locked)
             AppLock.intent(this)?.let { AppLock.awaySince = AppLock.PROMPTING; window.decorView.alpha = 0f; unlock.launch(it) }
     }
     override fun onStop() {
@@ -66,9 +65,8 @@ class CleanChatActivity : ComponentActivity() {
         } }
     }
     override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent); IncomingShare.accept(intent)
         // The review request is saved separately; keep the original launch intent identity.
-        predictiveReview.arrived(intent.action)
+        super.onNewIntent(intent); IncomingShare.accept(intent); predictiveReview.arrived(intent.action)
     }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState); outState.putBoolean(PredictiveReviewRequest.STATE_KEY, predictiveReview.requested)
@@ -76,8 +74,7 @@ class CleanChatActivity : ComponentActivity() {
 }
 @Composable
 fun CleanChatScreen() {
-    val uiContext = LocalContext.current
-    val context = uiContext.applicationContext
+    val uiContext = LocalContext.current; val context = uiContext.applicationContext
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
@@ -89,7 +86,7 @@ fun CleanChatScreen() {
     var input by rememberSaveable { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<String?>(null) }; var newlyAttached by remember { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
-    var busy by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }; var draftText by remember { mutableStateOf("") }
     var runningJob by remember { mutableStateOf<Job?>(null) }
     var liveJournal by remember(currentSessionId) { mutableStateOf<LiveExecutionJournal?>(null) }
     val stopController = remember { StopController() }
@@ -135,6 +132,8 @@ fun CleanChatScreen() {
         share ?: return@collect; IncomingShare.taken()
         share.text?.let { input = if (input.isBlank()) it else input.trimEnd() + " " + it }
         share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) { selectedAttachment = it; newlyAttached = true } else error = "تعذّر استلام الملف" } } } } }
+    val startCamera = rememberCameraStarter(allowed = { TemporaryChat.saved(currentSessionId, temporaryId) },
+        onPhoto = { selectedAttachment = it; newlyAttached = true }, onError = { error = it })
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -170,7 +169,7 @@ fun CleanChatScreen() {
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt))?.let { ChatMessage("assistant", it) } ?: run {
                 val reply = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned run..reply
-                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.stream.ReplyStream(sink = { draftText = it }) + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment, attachedThisSend) }
                 }
                 withContext(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }
@@ -187,11 +186,11 @@ fun CleanChatScreen() {
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
                 if (currentSessionId == sessionId) { if (!answered) failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true)
-                    error = if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) "الخدمة متوقفة. اضغط «تفعيل الخدمة» ثم أعد المحاولة." else "تم إيقاف الطلب" }
+                    error = StopNotice.forStop(org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), prompt) }
             } catch (e: Exception) {
                 if (currentSessionId == sessionId) { if (!answered) failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); error = ChatErrorText.forError(e, prompt) }
             } finally {
-                try { journal.endObservation() } finally { stopController.remove("chat"); runningJob = null; busy = false }
+                try { journal.endObservation() } finally { stopController.remove("chat"); runningJob = null; busy = false; draftText = "" }
             }
         }
         stopController.register("chat") { runningJob?.cancel() }; runningJob?.start()
@@ -233,7 +232,7 @@ fun CleanChatScreen() {
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); sendMessage() }, onNormalStop = { stopController.stopAll() },
-                    onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null },
+                    onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null }, onCamera = startCamera,
                     onError = { error = it }, approvalDialogOpen = pending != null, showLongTaskEntry = false)
             }
         }
@@ -249,6 +248,7 @@ fun CleanChatScreen() {
                         org.ecangi.agent.cleanv2.components.ComposioConnectCard(liveJournal, inChat = true)
                         FollowUpChips(followUps) { input = it; followUps = emptyList() }
                     }
+                    if (busy && draftText.isNotBlank()) liveDraft(draftText)
                 }
             ) { msg ->
                 ChatMessageItem(msg,

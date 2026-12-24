@@ -42,8 +42,8 @@ fun ToolApprovalDialog(
     val specialLabels = if (request.tool == "overnight_add")
         R.string.overnight_approve_title to R.string.overnight_approve_body
         else whatsAppApprovalResources(request.tool, secure)
-    val titleText = specialLabels?.first?.let(context::getString) ?: oneLanguage(approvalTitle(request.tool), arabic)
-    val bodyText = specialLabels?.second?.let(context::getString) ?: oneLanguage(approvalExplanation(request.tool), arabic)
+    val titleText = specialLabels?.first?.let(context::getString) ?: approvalTitleIn(request.tool, arabic)
+    val bodyText = specialLabels?.second?.let(context::getString) ?: approvalBodyIn(request.tool, arabic)
     fun label(id: Int, ar: String, en: String) = if (specialLabels != null) context.getString(id) else if (arabic) ar else en
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
@@ -56,20 +56,19 @@ fun ToolApprovalDialog(
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text(bodyText)
-                if (request.target.isNotBlank()) Text(request.target, style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(vertical = 6.dp))
-                if (request.preview.isNotBlank()) Text(request.preview, style = MaterialTheme.typography.bodySmall)
+                approvalPreviewText(request, arabic)
                 connector?.accounts?.forEach { (id, label) ->
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         RadioButton(selected = account == id, onClick = { account = id })
-                        Text(if (label == id) id else "$label ($id)")
+                        Text(accountName(label, id, arabic))
                     }
                 }
                 if (connector?.strict == true)
-                    OutlinedTextField(typed, { typed = it }, label = { Text("Type CONFIRM") }, singleLine = true)
+                    OutlinedTextField(typed, { typed = it }, singleLine = true,
+                        label = { Text(if (arabic) "اكتب CONFIRM للتأكيد" else "Type CONFIRM") })
                 if (connector?.allowRemember == true) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(checked = allowAlways, onCheckedChange = { allowAlways = it })
-                    Text("Always allow this tool for this account")
+                    Text(if (arabic) "اسمح دائمًا بهذه الأداة لهذا الحساب" else "Always allow this tool here")
                 }
             }
         },
@@ -249,4 +248,24 @@ private fun OptionalKeyField(provider: String, title: String, onSaved: () -> Uni
         }
     }) { Text(KeyStatusText.save(provider, arabic)) }
     if (status.isNotBlank()) Text(status)
+}
+
+/** What the action touches and exactly what it will do: a plain sentence where Eagle knows the tool. */
+@Composable
+private fun approvalPreviewText(request: PendingToolApproval, arabic: Boolean) {
+    val plain = ApprovalPhrases.sentence(request.tool, request.preview, arabic)
+    val pad = Modifier.padding(vertical = 6.dp)
+    if (plain != null) Text(plain, style = MaterialTheme.typography.titleSmall, modifier = pad)
+    else {
+        if (request.target.isNotBlank())
+            Text(request.target, style = MaterialTheme.typography.titleSmall, modifier = pad)
+        if (request.preview.isNotBlank()) Text(request.preview, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Pure: a name the owner understands for an account row; a missing or "null" label never shows. */
+internal fun accountName(label: String?, id: String, arabic: Boolean): String {
+    val usable = label?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) && it != id }
+    return usable?.let { "$it ($id)" }
+        ?: (if (arabic) "حسابك المرتبط" else "Your linked account") + " ($id)"
 }

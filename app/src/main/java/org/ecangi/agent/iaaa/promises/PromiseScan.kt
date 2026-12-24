@@ -90,7 +90,7 @@ internal object PromiseScan {
                 key.client().also { check(it === pinnedClient) { "GMAIL_KEY_CHANGED" } }
             },
             root = context.noBackupFilesDir,
-            previewLanguage = { context.resources.configuration.locales[0].language },
+            previewLanguage = { org.ecangi.agent.cleanv2.AppLanguage.current(context) },
             spend = SpendMeter.Store(context),
             stopped = { !lease.active() }
         ))

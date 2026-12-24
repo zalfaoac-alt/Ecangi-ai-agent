@@ -16,14 +16,40 @@ internal object ComposioApprovalPreview {
                 "This requires your approval because it changes your account.")
         }
         val fields = args.keys().asSequence().sorted().joinToString("\n") { key ->
-            safe(key) + ": " + safe(args.opt(key).toString(), multiline = true)
+            fieldName(key, arabic) + ": " + safe(args.opt(key).toString(), multiline = true)
         }
         return listOf(
-            localized("الإجراء:", "Action:") + " " + safe(review.action),
+            localized("الإجراء:", "Action:") + " " + actionName(review, arabic),
+            if (review.slug in MAIL_WRITES) localized(
+                "سيُرسَل هذا البريد باسمك فور موافقتك، ولا يمكن سحبه بعد ذلك.",
+                "This email is sent in your name the moment you approve, and cannot be recalled.") else null,
+            MailDeleteNotice.text(review.slug, args, language),
             localized("الأداة:", "Tool:") + " " + safe(review.slug),
             notice,
             fields.takeIf { it.isNotEmpty() }?.let { localized("التفاصيل:", "Details:") + "\n" + it }
         ).filterNotNull().joinToString("\n\n")
+    }
+
+    private val MAIL_WRITES = setOf("GMAIL_SEND_EMAIL", "GMAIL_REPLY_TO_THREAD")
+
+    /** A name the owner reads in his language; connector wording is kept only for tools Eagle does not know. */
+    private fun actionName(review: ComposioClient.Reviewed, arabic: Boolean): String = when (review.slug) {
+        "GMAIL_SEND_EMAIL" -> if (arabic) "إرسال بريد إلكتروني" else "Send an email"
+        "GMAIL_REPLY_TO_THREAD" -> if (arabic) "الرد على رسالة" else "Reply to a message"
+        else -> safe(review.action)
+    }
+
+    private fun fieldName(key: String, arabic: Boolean): String {
+        if (!arabic) return safe(key)
+        return when (key) {
+            "recipient_email" -> "إلى"
+            "subject" -> "الموضوع"
+            "body", "message_body" -> "النص"
+            "cc" -> "نسخة (CC)"
+            "bcc" -> "نسخة مخفية (BCC)"
+            "thread_id" -> "المحادثة"
+            else -> safe(key)
+        }
     }
 
     private fun safe(value: String, multiline: Boolean = false) = buildString {
