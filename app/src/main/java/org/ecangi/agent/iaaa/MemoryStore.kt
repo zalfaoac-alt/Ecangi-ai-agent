@@ -25,7 +25,7 @@ class MemoryStore(private val file: File) {
         } catch (e: Exception) {
             if (org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file))
                 throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("explicit memory was unreadable and set aside", e)
-            StorageRecovery.moveAside(file, "The memory file")
+            StorageRecovery.keepOrRefuse(file, "The memory file")
             emptyList()
         }
     }

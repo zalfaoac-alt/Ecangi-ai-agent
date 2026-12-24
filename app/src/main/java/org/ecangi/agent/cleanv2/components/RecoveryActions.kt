@@ -18,7 +18,9 @@ import org.ecangi.agent.iaaa.deepmemory.TargetStatus
 
 /** What the recovery screen shows, read again after every action. */
 internal class RecoveryView(val credentials: Map<Credential, Long?>, val targets: Map<BackupTarget, TargetStatus>,
-                            val problem: BackupProblem?, val missing: Set<Missing>, val keyLost: Boolean)
+                            val problem: BackupProblem?, val missing: Set<Missing>, val keyLost: Boolean,
+                            /** They open only copies from before a replacement, until he types them once. */
+                            val waiting: Set<Credential> = emptySet())
 
 /** The work behind the recovery screen; everything here runs off the main thread. */
 internal object RecoveryActions {
@@ -36,16 +38,18 @@ internal object RecoveryActions {
     fun view(ledger: BackupLedger, ring: RecoveryKeyring.State?, lost: Boolean, now: Long,
              known: BackupProblem? = null): RecoveryView {
         val enrolled = ring?.credentials.orEmpty()
+        val waiting = ring?.waiting.orEmpty().map { it.slot.credential }.toSet()
         val targets = BackupTarget.entries.associateWith(ledger::status)
         val problem = known ?: if (ring == null) BackupProblem.NO_CREDENTIAL else ledger.problem
         return RecoveryView(enrolled.associateWith { ring?.verifiedAt?.get(it) }, targets, problem,
-            RecoveryReadiness.missing(enrolled, ring?.verified.orEmpty(), targets, problem, now), lost)
+            RecoveryReadiness.missing(enrolled, ring?.verified.orEmpty(), targets, problem, now, waiting), lost,
+            waiting)
     }
 
     /** Creates or replaces one code and puts it into fresh copies at once. It is returned once, kept nowhere. */
     suspend fun newCode(context: Context, credential: Credential): String {
         val code = RecoveryCode.create()
-        check(RecoveryKeyring.of(context).set(credential, code.toCharArray())) { "the code could not be saved" }
+        check(MemoryBackup.setCredential(context, credential, code.toCharArray())) { "the code could not be saved" }
         MemoryBackup.autoBackup(context, everywhere = true)
         return code
     }

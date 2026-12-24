@@ -64,7 +64,7 @@ internal object MemoryBackupSlots {
     fun fits(bytes: Int) = bytes <= MAX_BYTES - SEALING_ROOM
 
     /** What stands in one of the two files, the better the higher [trust]. */
-    class Standing(val name: String, val trust: Int, val sequence: Long, val exported: Long)
+    class Standing(val name: String, val of: String, val trust: Int, val sequence: Long, val exported: Long)
 
     const val PROVEN = 2
     private const val UNKNOWN = 1
@@ -76,24 +76,26 @@ internal object MemoryBackupSlots {
         val key = keys[namespace(header.id)]
         val exported = key?.let { runCatching { verifiedExport(bytes, it, header.id).first }.getOrNull() }
         val trust = if (key == null) UNKNOWN else if (exported == null) BROKEN else PROVEN
-        return Standing(name, trust, header.sequence, exported ?: 0)
+        return Standing(name, namespace(header.id), trust, header.sequence, exported ?: 0)
     }
 
     /**
      * true = the copy was read back from [place] and is exactly what was sealed. It never goes over the last good one:
      * a proven file is spared before one that cannot be judged, and that before a broken one. Of two equals the later
      * write is spared, told by its number and not by the clock. [earlier]: backup keys before a credential was
-     * replaced; two cloud documents still hold copies under them.
+     * replaced; two cloud documents still hold copies under them. [held]: backup ids that a credential of his opens
+     * although it does not open the new ones; the last copy of them is spared until he typed that credential.
      */
     fun save(key: SecretKey, header: BackupEnvelope.Header, sealed: ByteArray, place: Place,
-             earlier: Map<String, SecretKey> = emptyMap()): Boolean {
+             earlier: Map<String, SecretKey> = emptyMap(), held: Set<String> = emptySet()): Boolean {
         val keys = earlier + (namespace(header.id) to key)
         val slots = names(header.id)
         // IO errors are not corruption and must stop the operation.
         val stored = slots.map { place.read(it) }
         val found = slots.zip(stored).mapNotNull { (name, bytes) -> bytes?.let { standing(name, it, keys) } }
         check(!sameFile(stored, found.size)) { "both names lead to one file" }
-        val spared = found.maxWithOrNull(compareBy({ it.trust }, { it.sequence }, { it.exported }))
+        val older = found.filter { it.trust == PROVEN && it.of in held }.singleOrNull()
+        val spared = older ?: found.maxWithOrNull(compareBy({ it.trust }, { it.sequence }, { it.exported }))
         val next = (found.maxOfOrNull { it.sequence } ?: 0) + 1
         val target = slots.first { it != spared?.name }
         val done = put(place, target, BackupEnvelope.numbered(key, sealed, next))

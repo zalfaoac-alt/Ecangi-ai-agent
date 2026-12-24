@@ -84,18 +84,23 @@ object ImprovementProposals {
 
     /** The owner's decisions, kept on the phone. */
     class Decisions(private val file: File) {
+        /** For the screens: what cannot be read is shown as none. */
         @Synchronized
-        fun all(): Map<String, Status> {
+        fun all(): Map<String, Status> =
+            try { readable() } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { emptyMap() }
+
+        /** Throws when they are there but can neither be read nor set aside, so nothing is written over them. */
+        private fun readable(): Map<String, Status> {
             val vault = org.ecangi.agent.iaaa.deepmemory.SecureJson
             if (!vault.exists(file)) return emptyMap()
             return try {
                 val text = if (vault.isRouted(file)) vault.text(file) ?: return emptyMap() else file.readText()
                 val o = JSONObject(text).getJSONObject("decisions")
                 o.keys().asSequence().associateWith { Status.valueOf(o.getString(it)) }
-            } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
-                emptyMap()   // key unavailable right now: shown as none, and a write is refused rather than overwriting
+            } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
+                throw e   // key unavailable right now
             } catch (_: Exception) {
-                if (!vault.setAsideStored(file)) StorageRecovery.moveAside(file, "improvement decisions")
+                if (!vault.setAsideStored(file)) StorageRecovery.keepOrRefuse(file, "improvement decisions")
                 emptyMap()
             }
         }
@@ -103,7 +108,7 @@ object ImprovementProposals {
         @Synchronized
         fun set(id: String, status: Status) {
             val o = JSONObject()
-            (all() + (id to status)).forEach { (k, v) -> o.put(k, v.name) }
+            (readable() + (id to status)).forEach { (k, v) -> o.put(k, v.name) }
             save(JSONObject().put("v", 1).put("decisions", o).toString())
         }
 
@@ -111,7 +116,7 @@ object ImprovementProposals {
         @Synchronized
         fun strict(): Map<String, Status> {
             val vault = org.ecangi.agent.iaaa.deepmemory.SecureJson
-            if (vault.storedBytes(file) == null) return all()
+            if (vault.storedBytes(file) == null) return readable()
             val o = JSONObject(vault.text(file) ?: return emptyMap()).getJSONObject("decisions")
             return o.keys().asSequence().associateWith { Status.valueOf(o.getString(it)) }
         }
@@ -124,7 +129,7 @@ object ImprovementProposals {
         /** EAG-014 restore: adds decisions this phone has not made; a decision already here always wins. */
         @Synchronized
         fun mergeFrom(incoming: Map<String, Status>): Int {
-            val mine = all()
+            val mine = readable()
             val add = incoming.filterKeys { it !in mine }
             if (add.isEmpty()) return 0
             val o = JSONObject()

@@ -109,6 +109,30 @@ class MemoryBackupSlotsTest {
         assertTrue(documents.any { it.contentEquals(good) })
     }
 
+    /** While a credential of his opens only the copies from before, the cloud keeps one of them. */
+    @Test fun aHeldCopyStaysInTheCloudUntilItIsReleased() {
+        val documents = arrayOfNulls<ByteArray>(2)
+        fun place(id: ByteArray) = object : MemoryBackupSlots.Place {
+            private fun at(name: String) = MemoryBackupSlots.names(id).indexOf(name)
+            override val keepsDays = false
+            override fun names() = MemoryBackupSlots.names(id).toSet()
+            override fun read(name: String) = documents[at(name)]
+            override fun delete(name: String) = Unit
+            override fun write(name: String, bytes: ByteArray) { documents[at(name)] = bytes }
+        }
+        val known = mapOf(MemoryBackupSlots.namespace(salt) to key)
+        val next = ByteArray(16) { 23 }
+        fun write(id: ByteArray, time: Long, held: Set<String> = emptySet()) = assertTrue(MemoryBackupSlots.save(key,
+            header(id), MemoryBackupSlots.sealed(key, header(id), json(time)), place(id), known, held))
+        fun older() = documents.count { it != null && BackupEnvelope.header(it).id.contentEquals(salt) }
+        (1L..3L).forEach { write(salt, it) }
+        (4L..7L).forEach { write(next, it, known.keys); assertEquals(1, older()) }
+        val newest = documents.filterNotNull().first { !BackupEnvelope.header(it).id.contentEquals(salt) }
+        assertTrue(String(BackupEnvelope.openWithKey(key, newest), Charsets.UTF_8).contains("7"))
+        write(next, 8)
+        assertEquals(0, older())
+    }
+
     @Test fun versionTwoDoesNotReplaceThePriorGoodSlotOnBadExplicitNotes() {
         val files = mutableMapOf<String, ByteArray>()
         val (a, b) = MemoryBackupSlots.names(salt)

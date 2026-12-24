@@ -34,7 +34,9 @@ class OvernightStore(private val file: File) {
         val providers: Map<String, String> = emptyMap(),
     )
 
-    fun snapshot(): Snapshot = read()
+    /** For the screens: a plan that can neither be read nor set aside is shown as none. */
+    fun snapshot(): Snapshot =
+        try { read() } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { Snapshot() }
 
     fun enqueue(id: String, provider: String? = null) = change {
         val providers = if (provider == null) it.providers - id else it.providers + (id to provider)
@@ -65,7 +67,7 @@ class OvernightStore(private val file: File) {
     private fun read(): Snapshot {
         if (!file.exists()) return Snapshot()
         return runCatching { parse(JSONObject(file.readText())) }.getOrElse {
-            StorageRecovery.moveAside(file, "The overnight plan file")
+            StorageRecovery.keepOrRefuse(file, "The overnight plan file")
             Snapshot()
         }
     }

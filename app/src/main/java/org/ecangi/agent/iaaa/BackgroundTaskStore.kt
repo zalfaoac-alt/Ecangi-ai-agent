@@ -148,7 +148,7 @@ class BackgroundTaskStore(
         return try { parse(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes())) } catch (d: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { throw d }   // key unavailable: kept, never "empty"
         catch (e: Exception) {
             // A damaged tasks file must not crash the tasks panel on every launch.
-            StorageRecovery.moveAside(file, "The background tasks file")
+            StorageRecovery.keepOrRefuse(file, "The background tasks file")
             emptyList()
         }
     }

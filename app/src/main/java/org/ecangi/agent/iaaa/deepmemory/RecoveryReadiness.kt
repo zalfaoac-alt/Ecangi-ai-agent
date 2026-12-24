@@ -34,14 +34,14 @@ internal object RecoveryReadiness {
     }.size
 
     fun missing(enrolled: Set<Credential>, verified: Set<Credential>, targets: Map<BackupTarget, TargetStatus>,
-                problem: BackupProblem?, now: Long): Set<Missing> {
+                problem: BackupProblem?, now: Long, waiting: Set<Credential> = emptySet()): Set<Missing> {
         // Eagle's own storage goes with the app, so it never counts as one of the two copies.
         val outside = targets.filter { (t, s) -> t != BackupTarget.PHONE && s.chosen && s.okAt > 0 }
         val good = outside.filter { (t, s) -> fresh(t, s, now) }
         return buildSet {
             if (enrolled.size < CREDENTIALS) add(Missing.SECOND_CREDENTIAL)
             val toCheck = minOf(CREDENTIALS, maxOf(enrolled.size, 1))
-            if ((enrolled intersect verified).size < toCheck) add(Missing.CREDENTIAL_CHECK)
+            if ((enrolled intersect verified).size < toCheck || waiting.isNotEmpty()) add(Missing.CREDENTIAL_CHECK)
             val copies = separate(outside.values)
             if (copies < COPIES) add(Missing.SECOND_COPY)
             if (outside.values.none { it.awayFromPhone }) add(Missing.COPY_AWAY_FROM_PHONE)

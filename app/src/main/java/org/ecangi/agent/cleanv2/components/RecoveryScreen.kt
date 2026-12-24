@@ -114,6 +114,7 @@ private fun secretsSection(state: RecoveryState, v: RecoveryView) {
     Credential.entries.forEach { c ->
         val checked = v.credentials[c]
         val line = when {
+            c in v.waiting -> stringResource(R.string.recovery_waiting)
             c !in v.credentials -> stringResource(R.string.recovery_none)
             checked == null -> stringResource(R.string.recovery_unchecked)
             else -> stringResource(R.string.recovery_checked, Stamp.full(checked))
@@ -121,7 +122,8 @@ private fun secretsSection(state: RecoveryState, v: RecoveryView) {
         Text("${stringResource(RecoveryText.of(c))}: $line")
         if (c.written) TextButton({ asOwner { state.newCode(c) } },
             Modifier.testTag("recovery-new-${c.name}"), !state.busy) {
-            Text(stringResource(if (c in v.credentials) R.string.recovery_replace else R.string.recovery_create))
+            val set = c in v.credentials || c in v.waiting
+            Text(stringResource(if (set) R.string.recovery_replace else R.string.recovery_create))
         }
     }
     if (state.code.isNotEmpty()) {

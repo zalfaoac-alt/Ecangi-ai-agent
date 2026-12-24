@@ -77,7 +77,8 @@ internal object BackupRun {
                      sealed: ByteArray): Boolean {
         val place = checkNotNull(ledger.place(t, ring.header.id)) { "backup place not available" }
         val today = LocalDate.now()
-        val saved = MemoryBackupSlots.save(ring.key, ring.header, sealed, place, ring.earlier)
+        val saved = MemoryBackupSlots.save(ring.key, ring.header, sealed, place, ring.earlier,
+            ring.waiting.map { MemoryBackupSlots.namespace(it.id) }.toSet())
         val dated = BackupHistory.name(ring.header.id, today)
         if (!saved || ledger.day(t) == dated) return saved
         val keys = ring.earlier + (MemoryBackupSlots.namespace(ring.header.id) to ring.key)

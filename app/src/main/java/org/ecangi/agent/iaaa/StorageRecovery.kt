@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -13,11 +14,20 @@ import java.util.concurrent.CopyOnWriteArrayList
 object StorageRecovery {
     private val notes = CopyOnWriteArrayList<String>()
 
+    /** How a file is renamed; tests make it fail. */
+    @Volatile internal var rename: (File, File) -> Boolean = File::renameTo
+
+    /** [moveAside], for a caller that writes next: when the file could not be kept, nothing may replace it. */
+    fun keepOrRefuse(file: File, what: String) {
+        if (file.exists() && moveAside(file, what) == null)
+            throw SecureJson.Damaged("$what could not be read or set aside; nothing was written over it")
+    }
+
     /** Renames the unreadable file to "<name>.damaged-<time>" and records a notice for the owner. */
     fun moveAside(file: File, what: String, now: Long = System.currentTimeMillis()): File? {
         if (!file.exists()) return null
         val target = File(file.parentFile, file.name + ".damaged-" + freeTime(file, ".damaged-", now))
-        val moved = file.renameTo(target)
+        val moved = rename(file, target)
         notes += if (moved) "$what could not be read. It was kept as ${target.name} and a fresh one was started."
             else "$what could not be read and could not be set aside; nothing was overwritten."
         return if (moved) target else null

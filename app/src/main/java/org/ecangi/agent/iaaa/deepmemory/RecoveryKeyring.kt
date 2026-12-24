@@ -33,21 +33,33 @@ internal class RecoveryKeyring(private val saved: Saved, private val device: () 
     /**
      * [derived]: what each credential turns into (PBKDF2), kept sealed beside the backup key it opens. With it a new
      * backup key can be wrapped for the credentials that stay, without asking him to type them.
-     * [stale]: a credential was replaced while another one's [derived] was unknown; the backup key still has to change.
+     * [waiting]: credentials that were unknown here when the backup key changed. They still open every copy from
+     * before; typed once ([rejoin]) they open the new ones too.
      * [earlier]: the last backup keys before this one, by backup id, to tell a good older copy from a broken one.
      */
     class State(val key: SecretKey, val header: BackupEnvelope.Header, val verifiedAt: Map<Credential, Long>,
-                val derived: Map<Credential, SecretKey> = emptyMap(), val stale: Boolean = false,
-                val earlier: Map<String, SecretKey> = emptyMap()) {
+                val derived: Map<Credential, SecretKey> = emptyMap(),
+                val earlier: Map<String, SecretKey> = emptyMap(), val waiting: List<Waiting> = emptyList()) {
         val credentials get() = header.slots.map { it.credential }.toSet()
         val verified get() = verifiedAt.keys
+    }
+
+    /** A credential as it stood in the backups with this [id]. */
+    class Waiting(val id: ByteArray, val slot: KeyWrap.Slot) {
+        /** What [secret] turns into, or null when it is not this credential. */
+        fun proof(secret: CharArray): SecretKey? {
+            val typed = if (slot.credential.written) RecoveryCode.normalize(secret) else secret
+            return typed?.let { KeyWrap.derive(slot, it) }?.takeIf { KeyWrap.unwrap(id, slot, it) != null }
+        }
     }
 
     /** null = nothing enrolled yet, or the phone's own key is unavailable (then nothing is replaced either). */
     fun state(): State? = synchronized(LOCK) {
         val phone = device() ?: return null
-        val text = saved.read() ?: return fromEarlier(phone)
-        decode(phone, JSONObject(text))
+        val saved = JSONObject(saved.read() ?: return fromEarlier(phone))
+        val state = decode(phone, saved)
+        // An earlier version went on with the old backup key until every credential was known.
+        if (!saved.optBoolean("stale")) state else renewed(state).takeIf { store(phone, it) }
     }
 
     /** Something was enrolled here, even if it cannot be read right now. */
@@ -79,22 +91,38 @@ internal class RecoveryKeyring(private val saved: Saved, private val device: () 
         val slots = before?.header?.slots.orEmpty().filter { it.credential != credential } +
             KeyWrap.wrap(id, credential, by, key)
         val replaced = before != null && credential in before.credentials
-        store(phone, renewed(State(key, BackupEnvelope.Header(id, slots), before?.verifiedAt.orEmpty() - credential,
-            before?.derived.orEmpty() + (credential to by.key), before?.stale == true || replaced,
-            before?.earlier.orEmpty())))
+        val next = State(key, BackupEnvelope.Header(id, slots), before?.verifiedAt.orEmpty() - credential,
+            before?.derived.orEmpty() + (credential to by.key), before?.earlier.orEmpty(),
+            before?.waiting.orEmpty().filter { it.slot.credential != credential })
+        store(phone, if (replaced) renewed(next) else next)
     }
 
-    /** A new backup key under a new id, so files of the old key are neither reused nor overwritten. */
+    /**
+     * A new backup key under a new id, at once: whoever kept the old secret and an old copy knows the old key. A
+     * credential that is not known here cannot be given the new key, so it waits; nothing written before changes.
+     */
     private fun renewed(s: State): State {
-        if (!s.stale || !s.derived.keys.containsAll(s.credentials)) return s
+        val (known, unknown) = s.header.slots.partition { it.credential in s.derived }
+        if (known.isEmpty()) return s
         val key = KeyWrap.newKey()
         val id = KeyWrap.random(BackupEnvelope.ID_BYTES)
-        return State(key, BackupEnvelope.Header(id, s.header.slots.map {
+        return State(key, BackupEnvelope.Header(id, known.map {
             KeyWrap.wrap(id, it.credential, KeyWrap.Derived(s.derived.getValue(it.credential), it.salt, it.iterations),
                 key)
-        }), s.verifiedAt, s.derived,
-            earlier = (s.earlier.toList() + (MemoryBackupSlots.namespace(s.header.id) to s.key))
-                .takeLast(EARLIER).toMap())
+        }), s.verifiedAt.filterKeys { it in s.derived }, s.derived,
+            (s.earlier.toList() + (MemoryBackupSlots.namespace(s.header.id) to s.key)).takeLast(EARLIER).toMap(),
+            s.waiting + unknown.map { Waiting(s.header.id, it) })
+    }
+
+    /** He typed a credential that was waiting: from the next copy on it opens the new ones too. */
+    fun rejoin(secret: CharArray): Boolean = synchronized(LOCK) {
+        val phone = device()
+        val s = state()
+        val (found, by) = s?.waiting?.firstNotNullOfOrNull { w -> w.proof(secret)?.let { w to it } } ?: return false
+        val slot = found.slot
+        phone != null && store(phone, State(s.key, BackupEnvelope.Header(s.header.id, s.header.slots +
+            KeyWrap.wrap(s.header.id, slot.credential, KeyWrap.Derived(by, slot.salt, slot.iterations), s.key)),
+            s.verifiedAt, s.derived + (slot.credential to by), s.earlier, s.waiting - found))
     }
 
     /** [proof]: the backup he just opened. Without the same salt here, that credential was replaced meanwhile. */
@@ -103,8 +131,9 @@ internal class RecoveryKeyring(private val saved: Saved, private val device: () 
             val phone = device()
             val s = state()
             val known = s != null && credential in s.credentials && (proof == null || sameSecret(proof, s.header))
-            phone != null && s != null && known && store(phone, renewed(State(s.key, s.header,
-                s.verifiedAt + (credential to now), s.derived + listOfNotNull(proof?.let { credential to it.derived }), s.stale, s.earlier)))
+            phone != null && s != null && known && store(phone, State(s.key, s.header,
+                s.verifiedAt + (credential to now), s.derived + listOfNotNull(proof?.let { credential to it.derived }),
+                s.earlier, s.waiting))
         }
 
     /** After a restore on a new phone: the same credentials go on working there. Never replaces existing ones. */
@@ -117,35 +146,40 @@ internal class RecoveryKeyring(private val saved: Saved, private val device: () 
     private fun store(phone: SecretKey, s: State): Boolean {
         val slots = JSONArray()
         s.header.slots.forEach { slot ->
-            slots.put(JSONObject().put("credential", slot.credential.name).put("iterations", slot.iterations)
-                .put("salt", text(slot.salt)).put("wrapped", text(slot.wrapped))
+            slots.put(encode(slot)
                 .put("verified", s.verifiedAt[slot.credential] ?: 0L)
                 .put("derived", s.derived[slot.credential]?.let { text(MemoryCrypto.seal(phone, it.encoded)) }))
         }
         return saved.write(JSONObject().put("v", 1).put("id", text(s.header.id))
             .put("key", text(MemoryCrypto.seal(phone, s.key.encoded))).put("slots", slots)
-            .put("stale", s.stale).put("earlier", JSONArray().apply {
+            .put("waiting", JSONArray().apply { s.waiting.forEach { put(encode(it.slot).put("id", text(it.id))) } })
+            .put("earlier", JSONArray().apply {
                 s.earlier.forEach { (id, key) ->
                     put(JSONObject().put("id", id).put("key", text(MemoryCrypto.seal(phone, key.encoded))))
                 }
             }).toString())
     }
 
+    private fun encode(slot: KeyWrap.Slot) = JSONObject().put("credential", slot.credential.name)
+        .put("iterations", slot.iterations).put("salt", text(slot.salt)).put("wrapped", text(slot.wrapped))
+
+    private fun slot(row: JSONObject) = KeyWrap.Slot(Credential.valueOf(row.getString("credential")),
+        row.getInt("iterations"), bytes(row.getString("salt")), bytes(row.getString("wrapped")))
+
+    private fun rows(o: JSONObject, name: String) =
+        (o.optJSONArray(name) ?: JSONArray()).let { a -> List(a.length()) { a.getJSONObject(it) } }
+
     private fun decode(phone: SecretKey, o: JSONObject): State {
-        val rows = o.getJSONArray("slots").let { a -> List(a.length()) { a.getJSONObject(it) } }
+        val rows = rows(o, "slots")
         fun credential(row: JSONObject) = Credential.valueOf(row.getString("credential"))
         return State(SecretKeySpec(MemoryCrypto.open(phone, bytes(o.getString("key"))), "AES"),
-            BackupEnvelope.Header(bytes(o.getString("id")), rows.map {
-                KeyWrap.Slot(credential(it), it.getInt("iterations"), bytes(it.getString("salt")),
-                    bytes(it.getString("wrapped")))
-            }),
+            BackupEnvelope.Header(bytes(o.getString("id")), rows.map(::slot)),
             rows.filter { it.getLong("verified") > 0 }.associate { credential(it) to it.getLong("verified") },
             rows.filter { it.has("derived") }.associate {
                 credential(it) to SecretKeySpec(MemoryCrypto.open(phone, bytes(it.getString("derived"))), "AES")
-            }, o.optBoolean("stale"),
-            (o.optJSONArray("earlier") ?: JSONArray()).let { a -> List(a.length()) { a.getJSONObject(it) } }.associate {
+            }, rows(o, "earlier").associate {
                 it.getString("id") to SecretKeySpec(MemoryCrypto.open(phone, bytes(it.getString("key"))), "AES")
-            })
+            }, rows(o, "waiting").map { Waiting(bytes(it.getString("id")), slot(it)) })
     }
 
     companion object {

@@ -20,8 +20,13 @@ class FailureLog(private val file: File) {
         const val MAX_EXAMPLE = 160
     }
 
+    /** For the screens: what cannot be read is shown as none. */
     @Synchronized
-    fun all(): List<Event> {
+    fun all(): List<Event> =
+        try { readable() } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { emptyList() }
+
+    /** Throws when the log is there but can neither be read nor set aside, so nothing is written over it. */
+    private fun readable(): List<Event> {
         if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.exists(file)) return emptyList()
         return try {
             val rows = JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: return emptyList()).getJSONArray("events")
@@ -29,10 +34,11 @@ class FailureLog(private val file: File) {
                 val o = rows.getJSONObject(i)
                 Event(o.getLong("time"), Kind.valueOf(o.getString("kind")), o.getString("key"), o.optString("example"))
             }
-        } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
-            emptyList()   // key unavailable right now: kept as it is
+        } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
+            throw e   // key unavailable right now: kept as it is
         } catch (_: Exception) {
-            if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)) StorageRecovery.moveAside(file, "improvement log")
+            if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file))
+                StorageRecovery.keepOrRefuse(file, "improvement log")
             emptyList()
         }
     }
@@ -62,7 +68,10 @@ class FailureLog(private val file: File) {
 
     @Synchronized
     fun record(kind: Kind, key: String, example: String, now: Long = System.currentTimeMillis()) {
-        val events = (all() + Event(now, kind, key.take(80), example.replace(Regex("\\s+"), " ").trim().take(MAX_EXAMPLE)))
+        // A log that can neither be read nor set aside stays as it is; the event is then not logged.
+        val before = runCatching { readable() }.getOrNull() ?: return
+        val short = example.replace(Regex("\\s+"), " ").trim().take(MAX_EXAMPLE)
+        val events = (before + Event(now, kind, key.take(80), short))
             .takeLast(MAX_EVENTS)
         val rows = JSONArray()
         events.forEach { rows.put(JSONObject().put("time", it.time).put("kind", it.kind.name).put("key", it.key).put("example", it.example)) }

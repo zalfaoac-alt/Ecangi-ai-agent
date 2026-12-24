@@ -8,7 +8,7 @@ internal object RecoveryRehearsal {
 
     private fun check(ring: RecoveryKeyring, place: PhonePlace, secret: CharArray, now: Long): Credential {
         val state = checkNotNull(ring.state()) { "no recovery credentials" }
-        val bytes = checkNotNull(place.newest()) { "no backup yet" }.readBytes()
+        val bytes = checkNotNull(place.newest(state.header.id) ?: place.newest()) { "no backup yet" }.readBytes()
         val opened = BackupEnvelope.open(secret, bytes)
         val current = state.header.slots.single { it.credential == opened.credential }
         val inFile = opened.header.slots.single { it.credential == opened.credential }

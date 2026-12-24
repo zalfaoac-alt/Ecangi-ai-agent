@@ -27,9 +27,12 @@ file under two names is noticed because both read back alike: the copy is report
 `RecoveryKeyring` keeps the backup key on the phone, sealed by the memory key, so backups need no typing. Beside it, sealed
 the same way, is what each credential turns into (PBKDF2). Replacing a credential therefore makes a new backup key and wraps
 it for the credentials that stay, without asking for them: the replaced secret opens nothing written from then on. New
-copies get new names; older ones stay as they are. On a new phone only the typed credential is known at first. If another
-one is replaced there, the key changes as soon as the remaining ones have been typed once (`stale`). The passphrase of
-earlier versions is carried over without asking for it. Codes are shown once and stored nowhere.
+copies get new names; older ones stay as they are. On a new phone only the typed credential is known at first. If one is
+replaced there, the key changes at once all the same, because whoever has the replaced secret and an old copy knows the old
+key. A remaining credential that was not typed there yet cannot be given the new key (`waiting`): it opens every copy from
+before, the screen says so, protection is not called active, and one of the two cloud documents keeps a copy it opens. Typed
+once (`rejoin`) it opens the new copies too. The passphrase of earlier versions is carried over without asking for it.
+Codes are shown once and stored nowhere. A credential never changes while copies are being written.
 
 A copy written before a replacement still opens with the credential that was replaced. Copies outside Eagle that must no
 longer open with an old secret have to be deleted by the owner.

@@ -34,7 +34,9 @@ internal class PhonePlace(private val dir: File) : MemoryBackupSlots.Place {
     fun newestFirst(): List<File> =
         dir.listFiles().orEmpty().filter { it.name.endsWith(".eagle") }.sortedByDescending { it.lastModified() }
 
-    fun newest(): File? = newestFirst().firstOrNull()
+    /** The newest copy, or the newest one with this backup [id]. */
+    fun newest(id: ByteArray? = null): File? =
+        newestFirst().firstOrNull { id == null || it.name.startsWith(MemoryBackupSlots.namespace(id)) }
 
     /** The newest copy this secret opens: copies from before a new start on this phone have other credentials. */
     fun newestFor(secret: CharArray): File = checkNotNull(newestFirst().firstOrNull { f ->

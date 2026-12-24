@@ -56,6 +56,37 @@ class MemoryProtectionFlowTest {
         assertTrue("a copy only inside Eagle is not protection", view.missing.contains(Missing.SECOND_COPY))
     }
 
+    /** K1 (Dot's audit), through the app's own entry points: after a restore only one of his two codes is known. */
+    @Test fun afterAReplacementOnANewPhoneTheOldCodeOpensNothingNewAndTheOtherIsAskedForOnce() = runBlocking {
+        val lost = RecoveryCode.create()
+        val kept = RecoveryCode.create()
+        val before = RecoveryKeyring(object : RecoveryKeyring.Saved {
+            private var text: String? = null
+            override fun read() = text
+            override fun write(text: String) = true.also { this.text = text }
+            override fun earlier() = null
+        }) { OLD_PHONE }
+        before.set(Credential.CODE_ONE, lost.toCharArray())
+        before.set(Credential.CODE_TWO, kept.toCharArray())
+        val copy = checkNotNull(before.state()).run { BackupEnvelope.seal(key, header, "{}".toByteArray()) }
+        val opened = BackupEnvelope.open(lost.toCharArray(), copy)
+        assertTrue(RecoveryKeyring.of(phone).adopt(opened, 1))
+        DeepMemory.rememberWords(phone, said)
+        MemoryBackup.autoBackup(phone, everywhere = true)
+        val replacement = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        val written = checkNotNull(ledger.phone.newest()).readBytes()
+        assertTrue(runCatching { BackupEnvelope.openWithKey(opened.key, written) }.isFailure)
+        assertTrue(content(replacement).has("facts"))
+        assertTrue(runCatching { content(lost) }.isFailure)
+        assertTrue(runCatching { content(kept) }.isFailure)
+        val view = RecoveryActions.view(phone)
+        assertEquals(setOf(Credential.CODE_TWO), view.waiting)
+        assertTrue(Missing.CREDENTIAL_CHECK in view.missing)
+        assertEquals(Credential.CODE_TWO, MemoryBackup.checkCredential(phone, kept.toCharArray()))
+        assertTrue(content(kept).getJSONArray("facts").toString().contains("Fixture"))
+        assertTrue(RecoveryActions.view(phone).waiting.isEmpty())
+    }
+
     @Test fun memoryThatCannotBeReadNeverReplacesTheGoodCopyAndIsReported() = runBlocking {
         DeepMemory.rememberWords(phone, said)
         val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
@@ -98,4 +129,6 @@ class MemoryProtectionFlowTest {
         assertTrue("a present key is never treated as lost",
             runCatching { LostKeyRecovery.prepare(phone, ByteArray(0), "x".toCharArray()) }.isFailure)
     }
+
+    private companion object { val OLD_PHONE = KeyWrap.newKey() }
 }

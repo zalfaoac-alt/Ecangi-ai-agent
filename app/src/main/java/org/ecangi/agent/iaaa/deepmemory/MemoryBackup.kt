@@ -32,12 +32,15 @@ object MemoryBackup {
     /** Sets or replaces the backup passphrase. The old one is not needed: the backup key stays on this phone. */
     fun setPassphrase(context: Context, pass: CharArray): Boolean {
         require(pass.size >= 8) { "at least 8 characters" }
-        return RecoveryKeyring.of(context).set(Credential.PASSPHRASE, pass)
+        return setCredential(context, Credential.PASSPHRASE, pass)
     }
+
+    /** Never while copies are being written: a copy begun under the old key would end after the replacement. */
+    internal fun setCredential(context: Context, credential: Credential, secret: CharArray): Boolean =
+        kotlinx.coroutines.runBlocking { storageLock.withLock { RecoveryKeyring.of(context).set(credential, secret) } }
 
     fun hasPassphrase(context: Context): Boolean =
         runCatching { Credential.PASSPHRASE in RecoveryKeyring.of(context).state()!!.credentials }.getOrDefault(false)
-
     /** Pure: the sealed backup of [json], verified by opening it again before it is written anywhere. */
     fun seal(key: javax.crypto.SecretKey, salt: ByteArray, json: String): ByteArray =
         MemoryCrypto.sealBackup(key, salt, json.toByteArray(Charsets.UTF_8))
@@ -47,9 +50,7 @@ object MemoryBackup {
         else String(bytes, Charsets.UTF_8)
 
     fun folder(context: Context): Uri? = BackupLedger(context).uris(BackupTarget.FOLDER).firstOrNull()
-
     fun setFolder(context: Context, tree: Uri) = BackupLedger(context).grant(BackupTarget.FOLDER, listOf(tree))
-
     fun build(facts: JSONArray, summaries: JSONObject, sessions: List<ChatSession>,
               now: Long = System.currentTimeMillis()): JSONObject = BackupContent.build(facts, summaries, sessions, now)
     fun masked(sessions: List<ChatSession>): List<ChatSession> = BackupContent.masked(sessions)
@@ -88,9 +89,10 @@ object MemoryBackup {
         val rings = RecoveryKeyring.of(context)
         val phone = BackupLedger(context).phone
         // After a credential was replaced the backup key is new; what he types is proven against a copy under that key.
+        val joined = rings.rejoin(secret)
         val current = rings.state()?.header?.id
-        val inFile = phone.newest()?.let { runCatching { BackupEnvelope.header(it.readBytes()).id }.getOrNull() }
-        if (current != null && inFile != null && !current.contentEquals(inFile)) writeCopies(context, everywhere = true)
+        val missing = current != null && phone.newest() != null && phone.newest(current) == null
+        if (joined || missing) writeCopies(context, everywhere = true)
         RecoveryRehearsal.run(rings, phone, secret)
     }
 
@@ -133,7 +135,6 @@ object MemoryBackup {
         MemoryRestoreJournal(File(context.filesDir, "memory-restore-progress"), stages, baselined)
 
     fun restorePending(context: Context): Boolean = restoreJournal(context).pending()
-
     /** No copy is made of a half restored memory, nor of the empty one that stands where a lost one is awaited. */
     internal fun held(context: Context): Boolean = restorePending(context) || LostKeyRecovery.unfinished(context)
 

@@ -98,27 +98,76 @@ class RecoveryKeyringTest {
         assertNotNull(fresh.state())
     }
 
-    /** On a new phone Eagle knows only the credential he typed; the key changes once it knows the others. */
-    @Test fun aReplacementOnANewPhoneChangesTheKeyAsSoonAsTheOtherCredentialsAreKnown() {
+    /** A new phone that knows only [typed] of two codes: the state after a restore. */
+    private fun adopted(typed: String, copy: ByteArray, memory: Memory = Memory()) =
+        RecoveryKeyring(memory) { KEY_TWO }.also {
+            assertTrue(it.adopt(BackupEnvelope.open(typed.toCharArray(), copy), 1))
+        }
+
+    /**
+     * K1 (Dot's audit): on a new phone Eagle knows only the credential he typed. A replacement changes the key at
+     * once all the same; the other code opens the copies from before and, typed once, the new ones too.
+     */
+    @Test fun aReplacementOnANewPhoneChangesTheKeyAtOnceAndTheOtherCodeJoinsWhenTyped() {
         val lost = RecoveryCode.create()
         val kept = RecoveryCode.create()
         ring.set(Credential.CODE_ONE, lost.toCharArray())
         ring.set(Credential.CODE_TWO, kept.toCharArray())
         val copy = checkNotNull(ring.state()).seal()
-        val fresh = RecoveryKeyring(Memory()) { KEY_TWO }
-        assertTrue(fresh.adopt(BackupEnvelope.open(lost.toCharArray(), copy), 1))
+        val fresh = adopted(lost, copy)
         val old = checkNotNull(fresh.state()).key
-        assertTrue(fresh.set(Credential.CODE_ONE, RecoveryCode.create().toCharArray()))
-        val waiting = checkNotNull(fresh.state())
-        assertTrue("the second code still opens new copies", waiting.stale)
-        assertEquals(Credential.CODE_TWO, opens(kept, waiting.seal()))
-        val proof = BackupEnvelope.open(kept.toCharArray(), waiting.seal())
-        assertTrue(fresh.markVerified(Credential.CODE_TWO, 2, proof))
+        val replacement = RecoveryCode.create()
+        assertTrue(fresh.set(Credential.CODE_ONE, replacement.toCharArray()))
+        val pending = checkNotNull(fresh.state())
+        val first = pending.seal()
+        assertTrue("the old key opens nothing new", runCatching { BackupEnvelope.openWithKey(old, first) }.isFailure)
+        assertNull(opens(lost, first))
+        assertEquals(Credential.CODE_ONE, opens(replacement, first))
+        assertEquals(listOf(Credential.CODE_TWO), pending.waiting.map { it.slot.credential })
+        assertNull(opens(kept, first))
+        assertEquals("nothing from before is lost", Credential.CODE_TWO, opens(kept, copy))
+        assertFalse(fresh.rejoin(lost.toCharArray()))
+        assertFalse(fresh.rejoin("something else".toCharArray()))
+        assertTrue(fresh.rejoin(kept.toCharArray()))
         val done = checkNotNull(fresh.state())
-        assertFalse(done.stale)
-        assertTrue(runCatching { BackupEnvelope.openWithKey(old, done.seal()) }.isFailure)
+        assertTrue(done.waiting.isEmpty())
         assertEquals(Credential.CODE_TWO, opens(kept, done.seal()))
+        assertEquals(Credential.CODE_ONE, opens(replacement, done.seal()))
         assertNull(opens(lost, done.seal()))
+        assertFalse("typed, but not proven on a copy yet", Credential.CODE_TWO in done.verified)
+        assertFalse(fresh.rejoin(kept.toCharArray()))
+    }
+
+    @Test fun aNewCodeInPlaceOfTheWaitingOneEndsTheWaiting() {
+        val lost = RecoveryCode.create()
+        ring.set(Credential.CODE_ONE, lost.toCharArray())
+        ring.set(Credential.CODE_TWO, RecoveryCode.create().toCharArray())
+        val fresh = adopted(lost, checkNotNull(ring.state()).seal())
+        fresh.set(Credential.CODE_ONE, RecoveryCode.create().toCharArray())
+        val key = checkNotNull(fresh.state()).key.encoded
+        val second = RecoveryCode.create()
+        assertTrue(fresh.set(Credential.CODE_TWO, second.toCharArray()))
+        val state = checkNotNull(fresh.state())
+        assertTrue(state.waiting.isEmpty())
+        assertArrayEquals("nobody else knew this key", key, state.key.encoded)
+        assertEquals(Credential.CODE_TWO, opens(second, state.seal()))
+    }
+
+    /** What an earlier build saved while it still went on with the old key. */
+    @Test fun aRotationLeftOpenByAnEarlierBuildIsFinishedWhenItIsRead() {
+        val lost = RecoveryCode.create()
+        val kept = RecoveryCode.create()
+        ring.set(Credential.CODE_ONE, lost.toCharArray())
+        ring.set(Credential.CODE_TWO, kept.toCharArray())
+        val memory = Memory()
+        val fresh = adopted(lost, checkNotNull(ring.state()).seal(), memory)
+        val old = checkNotNull(fresh.state())
+        memory.text = org.json.JSONObject(checkNotNull(memory.text)).put("stale", true).toString()
+        val now = checkNotNull(fresh.state())
+        assertFalse(old.key.encoded.contentEquals(now.key.encoded))
+        assertEquals(listOf(Credential.CODE_TWO), now.waiting.map { it.slot.credential })
+        assertArrayEquals("once", now.key.encoded, checkNotNull(fresh.state()).key.encoded)
+        assertTrue(fresh.rejoin(kept.toCharArray()))
     }
 
     private companion object { val KEY_TWO = KeyWrap.newKey() }

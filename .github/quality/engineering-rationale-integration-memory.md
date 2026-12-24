@@ -102,3 +102,11 @@ Sixth part, 2026-12-24: Dot's independent audit of e1b1adaa, branch audit/dot-e1
 - A run that began before he chose another place never reports success for it, and its dated mark is not given to it.
 - Every place that sets a file aside uses a name that is still free (StorageRecovery.freeTime): chat, notes, tasks, usage,
   facts, archive, archive key and the memory database. A chat file that cannot be set aside is not written over.
+
+Dot's two later findings (18:38 and 18:39), same batch:
+- K1: a replacement on a new phone kept the old backup key until the other credentials had been typed. The key now changes at
+  once; a credential not known there waits, still opens everything from before, and joins when typed once. The test
+  aReplacementOnANewPhoneChangesTheKeyAsSoonAsTheOtherCredentialsAreKnown required the old behaviour ("the second code still
+  opens new copies") and is replaced by three stricter ones.
+- A2, second part: notes, tasks, overnight plan, improvement log and decisions refuse to write when a damaged file could not
+  be moved aside; screens still show none. SetAsideCallersTest makes the move fail at each of them.
