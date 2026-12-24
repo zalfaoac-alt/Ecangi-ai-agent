@@ -20,12 +20,14 @@ class LastStepReproductionTest {
     }
 
     @Test fun aWriterThatEndedDoesNotDeclareTheNextOneSettled() {
-        val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null) as sun.misc.Unsafe
+        val type = Class.forName("sun.misc.Unsafe")
+        val unsafe = type.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
+        fun call(name: String, vararg args: Any?) = type.methods.first { it.name == name }.invoke(unsafe, *args)
         LearningPermit.settle()
         val field = LearningPermit::class.java.getDeclaredField("lastStep")
-        val base = unsafe.staticFieldBase(field); val offset = unsafe.staticFieldOffset(field)
-        val lock = PausingLock(); val before = unsafe.getObject(base, offset)
-        unsafe.putObject(base, offset, lock)
+        val base = call("staticFieldBase", field); val offset = call("staticFieldOffset", field)
+        val lock = PausingLock(); val before = call("getObject", base, offset)
+        call("putObject", base, offset, lock)
         val inB = CountDownLatch(1); val leaveB = CountDownLatch(1)
         try {
             val a = thread(start = false) { LearningPermit.gate(listOf(LearningPermit { true })).commit { } }
@@ -37,6 +39,6 @@ class LastStepReproductionTest {
             lock.goOn.countDown(); a.join()
             assertTrue("the second save is still in its last step", LearningPermit.unresolved.value)
             leaveB.countDown(); b.join()
-        } finally { leaveB.countDown(); lock.goOn.countDown(); unsafe.putObject(base, offset, before) }
+        } finally { leaveB.countDown(); lock.goOn.countDown(); call("putObject", base, offset, before) }
     }
 }

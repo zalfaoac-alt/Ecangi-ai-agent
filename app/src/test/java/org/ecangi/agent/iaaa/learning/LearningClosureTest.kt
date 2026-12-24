@@ -15,6 +15,7 @@ import org.ecangi.agent.iaaa.deepmemory.InMemoryVault
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.deepmemory.VaultInstaller
+import org.ecangi.agent.iaaa.deepmemory.rememberWords
 import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.phone.PhoneIntents
@@ -48,10 +49,11 @@ class LearningClosureTest {
     private lateinit var listener: (Boolean) -> Unit
 
     /** The memory of [of] as at a start of the app: its key, and its own vault for the records that belong there. */
+    private val vaults = HashMap<FakePhone, InMemoryVault>()
     private fun open(of: FakePhone) {
         of.start()
         close()
-        VaultInstaller.installWith(of.filesDir) { VaultInstaller.Opened(InMemoryVault(of.filesDir), false) }
+        VaultInstaller.installWith(of.filesDir) { VaultInstaller.Opened(vaults.getOrPut(of) { InMemoryVault(of.filesDir) }, false) }
     }
 
     private fun close() {
