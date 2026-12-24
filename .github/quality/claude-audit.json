@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "5f37cfb08f9c8e46289034d62d9f75045ee1059e",
+  "reviewed_head_sha": "5d71a957303cea5fa950a8995615699d219af1ac",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Hostile review of aca3409e: clock class in readiness, alert, cloud pause and dated copies; exclusion at the last step; set aside never replaces. Six tests added, none changed."
+  "notes": "Same corrections; the cloud pause became a pure tested rule (seven tests added in all), one long line shortened."
 }
