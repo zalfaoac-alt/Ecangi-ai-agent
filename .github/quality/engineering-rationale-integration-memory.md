@@ -137,3 +137,8 @@ detekt.xml a5085a511f4ee4aec6a975cc5f98008f9266e3b093c75f38c2ea6cba2e9642f0
 reportDebug.xml c7f43e9e44bb0123a79ed14d5ec63acb7074a667643d21ea15f5b064dbf34694
 LINE 22386/31577 -> 22410/31605 (70.9065%), BRANCH 21059/33575 -> 21102/33623 (62.7606%), Detekt 6670 -> 6669 (MaxLineLength 4150 -> 4149).
 No threshold lowered.
+
+Eighth part, 2026-12-24: Dot's E10-C on 28089291, branch audit/dot-28089291-20261224 (0beb2b03), merged; its file only got an
+explicit import and one line break. Choices saved before the two Gmail routes were taken for one are joined when they are
+read: each route takes over the other's limits. An account he allowed again himself is marked (Rule.lifted) and stays so
+after a restart, until he adds a new limit on either route. The old text is kept and he is told once.

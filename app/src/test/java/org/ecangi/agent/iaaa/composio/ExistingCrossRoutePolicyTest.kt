@@ -1,6 +1,6 @@
 package org.ecangi.agent.iaaa.composio
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertTrue
 class ExistingCrossRoutePolicyTest {
   private class Saved(val text:String):AccountRules.Persistence {
     override fun read()=text
@@ -8,10 +8,12 @@ class ExistingCrossRoutePolicyTest {
     override fun write(text:String)=Unit
   }
   @Test fun existingExcludedComposioMailboxMustNotBeSilentlyReopenedByKnownDirectRouteAfterUpgrade(){
-    val rules=mapOf("ca_legacy" to AccountRules.Rule("gmail", "same synthetic mailbox", kind=AccountRules.Kind.WORK, excluded=true),
+    val rules=mapOf("ca_legacy" to AccountRules.Rule("gmail", "same synthetic mailbox",
+       kind=AccountRules.Kind.WORK, excluded=true),
        "ca_direct_legacy" to AccountRules.Rule("gmail", "same synthetic mailbox"))
     AccountRules.use(Saved(AccountRulesText.encode(rules)))
-    val offered=AccountRules.visible("gmail",listOf(ComposioClient.Account("ca_direct_legacy","same synthetic mailbox")))
+    val offered=AccountRules.visible("gmail",
+      listOf(ComposioClient.Account("ca_direct_legacy","same synthetic mailbox")))
     assertTrue("already linked direct route remained visible despite prior exclusion on other route",offered.isEmpty())
   }
   @Test fun existingWorkComposioMailboxMustNotBeSilentlyReadByKnownDirectRouteAfterUpgrade(){
@@ -19,6 +21,7 @@ class ExistingCrossRoutePolicyTest {
        "ca_direct_legacy" to AccountRules.Rule("gmail", "same synthetic mailbox"))
     AccountRules.use(Saved(AccountRulesText.encode(rules)))
     AccountRules.visible("gmail",listOf(ComposioClient.Account("ca_direct_legacy","same synthetic mailbox")))
-    assertTrue("already linked direct route bypasses prior work requirement",AccountRules.needsApproval("ca_direct_legacy"))
+    assertTrue("already linked direct route bypasses prior work requirement",
+      AccountRules.needsApproval("ca_direct_legacy"))
   }
 }

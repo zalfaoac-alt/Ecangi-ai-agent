@@ -10,7 +10,7 @@ internal object AccountRulesText {
     fun encode(rules: Map<String, Rule>): String = JSONObject().also { json ->
         rules.forEach { (id, r) ->
             json.put(id, JSONObject().put("t", r.toolkit).put("l", r.label).put("a", r.alias)
-                .put("k", r.kind.name).put("x", r.excluded))
+                .put("k", r.kind.name).put("x", r.excluded).apply { if (r.lifted) put("o", true) })
         }
     }.toString()
 
@@ -20,7 +20,8 @@ internal object AccountRulesText {
         json.keys().asSequence().associateWith { id ->
             json.optJSONObject(id)?.let { o ->
                 Rule(o.optString("t"), o.optString("l"), o.optString("a"),
-                    Kind.values().firstOrNull { it.name == o.opt("k") } ?: Kind.WORK, o.opt("x") != false)
+                    Kind.values().firstOrNull { it.name == o.opt("k") } ?: Kind.WORK, o.opt("x") != false,
+                    o.opt("o") == true)
             } ?: AccountRules.CLOSED
         }
     }.getOrNull()
@@ -49,15 +50,24 @@ internal object AccountRulesText {
         val before = rules.getValue(id)
         val excludes = next.excluded && !before.excluded
         val works = next.kind > before.kind
+        val adds = excludes || works
         val others = otherRoute(rules, id, next.toolkit).mapValues { (_, r) ->
-            r.copy(kind = if (works) Kind.WORK else r.kind, excluded = r.excluded || excludes)
+            r.copy(kind = if (works) Kind.WORK else r.kind, excluded = r.excluded || excludes,
+                lifted = r.lifted && !adds)
         }
-        return rules + others + (id to next)
+        val lifts = before.excluded && !next.excluded || next.kind < before.kind
+        return rules + others + (id to next.copy(lifted = !adds && (before.lifted || lifts)))
+    }
+
+    /** Saved before the two routes were taken for one: each takes over the other's limits, unless he lifted them. */
+    fun settled(rules: Map<String, Rule>): Map<String, Rule> = rules.mapValues { (id, r) ->
+        if (r.lifted) r else firstMet(id, r.toolkit, rules, r)
     }
 
     /** Every account of both; where they differ, excluded and work win. Names come from [a]. */
     fun stricter(a: Map<String, Rule>, b: Map<String, Rule>): Map<String, Rule> = b + a.mapValues { (id, one) ->
         val two = b[id] ?: one
-        one.copy(kind = maxOf(one.kind, two.kind), excluded = one.excluded || two.excluded)
+        one.copy(kind = maxOf(one.kind, two.kind), excluded = one.excluded || two.excluded,
+            lifted = one.lifted && two.lifted)
     }
 }

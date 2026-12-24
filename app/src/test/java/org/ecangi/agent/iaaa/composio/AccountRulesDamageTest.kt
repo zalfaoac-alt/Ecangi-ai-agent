@@ -71,6 +71,29 @@ class AccountRulesDamageTest {
         assertEquals(1, StorageRecovery.takeNotes().size)
     }
 
+    /** E10-C (Dot's audit): choices of an earlier build; what he lifted himself stays lifted after a restart. */
+    @Test fun olderChoicesOnTwoRoutesAreJoinedOnceAndHisOwnLiftStays() {
+        val old = """{"ca_1":{"t":"gmail","k":"WORK","x":true},"ca_direct_9":{"t":"gmail","k":"PERSONAL","x":false}}"""
+        listOf(first, second).forEach { it.edit().clear().putString("rules", old).apply() }
+        restart()
+        assertTrue(AccountRules.excluded("ca_direct_9"))
+        assertTrue(AccountRules.needsApproval("ca_direct_9"))
+        assertEquals("the old text is kept", old, first.getString("before", null))
+        assertEquals(1, StorageRecovery.takeNotes().size)
+        restart()
+        assertTrue(AccountRules.excluded("ca_direct_9"))
+        assertTrue("said once", StorageRecovery.takeNotes().isEmpty())
+        AccountRules.update("ca_direct_9") { it.copy(excluded = false, kind = AccountRules.Kind.PERSONAL) }
+        restart()
+        assertFalse(AccountRules.excluded("ca_direct_9"))
+        assertFalse(AccountRules.needsApproval("ca_direct_9"))
+        assertTrue(AccountRules.excluded("ca_1"))
+        AccountRules.update("ca_1") { it.copy(excluded = false) }
+        AccountRules.update("ca_1") { it.copy(excluded = true) }
+        restart()
+        assertTrue("a new exclusion holds on both again", AccountRules.excluded("ca_direct_9"))
+    }
+
     @Test fun aChoiceThatDidNotReachTheDiskIsSaid() {
         var full = true
         AccountRules.use(object : AccountRules.Persistence by AccountRulesStore(first, second) {

@@ -25,7 +25,9 @@ internal object AccountRules {
         val label: String = "",
         val alias: String = "",
         val kind: Kind = Kind.PERSONAL,
-        val excluded: Boolean = false
+        val excluded: Boolean = false,
+        /** He lifted a limit on this very account; the other route's limits do not come back to it by themselves. */
+        val lifted: Boolean = false
     ) {
         /** What the owner sees: his own name for the account, else the provider's label. */
         val shownName: String get() = alias.ifBlank { label }
@@ -82,13 +84,16 @@ internal object AccountRules {
     private fun load(): Map<String, Rule> {
         val kept = listOf(persistence.read(), persistence.spare())
         val readable = kept.mapNotNull { it?.let(AccountRulesText::parse) }
-        val good = readable.reduceOrNull(AccountRulesText::stricter)
+        val joined = readable.reduceOrNull(AccountRulesText::stricter)
+        val good = joined?.let(AccountRulesText::settled)
         if (good != null) {
-            if (kept.distinct().size > 1) {
+            if (kept.distinct().size > 1 || good != joined) {
                 persistence.keepDiffering()
                 persistence.write(AccountRulesText.encode(good))
             }
-            if (good.any { (id, rule) -> readable.any { it[id]?.sameLimits(rule) == false } }) StorageRecovery.report(
+            if (good != joined) StorageRecovery.report("Gmail is linked in two ways, maybe the same mailbox. " +
+                "The limits you set on one now hold for both, until you allow it in the linked accounts screen.")
+            if (joined.any { (id, rule) -> readable.any { it[id]?.sameLimits(rule) == false } }) StorageRecovery.report(
                 "Two saved versions of your choices about linked accounts differed. The stricter one is in force.")
         } else if (kept.any { it != null }) {
             persistence.keepLost(kept.filterNotNull().first())
