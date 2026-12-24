@@ -59,8 +59,9 @@ internal object AccountRules {
 
     /** Keeps the rules in this app's private preferences. */
     @Synchronized fun install(context: Context) {
-        fun prefs(name: String) = context.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE)
-        use(AccountRulesStore(prefs(PREFS), prefs(COPY)))
+        val app = context.applicationContext
+        use(AccountRulesStore(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE),
+            app.getSharedPreferences(COPY, Context.MODE_PRIVATE)))
     }
 
     /** Where the rules are kept. */
