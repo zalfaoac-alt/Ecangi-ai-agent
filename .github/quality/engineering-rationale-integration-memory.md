@@ -49,3 +49,8 @@ Third part, 2026-12-24: claude/direct-dispatch-recheck adee7850 merged (an accou
 three tests). The intermittent LearningAcceptanceTest at line 93 on 819d867d is the defect diagnosed in run 51430335587
 (7 of 260 repetitions: the result was written from a worker thread and never shown). 819d867d still has the old screen;
 the correction 3477ce8d is in this candidate.
+
+Measured again by the official gate, run 51579917895 on 7c8a4e50ccbef5e9837300c3daf00a491242896a, artifact 17764653947:
+detekt.xml eaa2c291acbb492a49aaba1ee1b6e71c3a987b62f2f69149adcbf0ae9b9c48d1
+reportDebug.xml d752c8ce0afef2a8ec8c83b3a5f23d4142a41978acb930209bdfef46dcf2b7ca
+LINE 22274/31466 -> 22277/31469 (70.7903%), BRANCH 20930/33437 unchanged, Detekt 6671 unchanged. No threshold lowered.
