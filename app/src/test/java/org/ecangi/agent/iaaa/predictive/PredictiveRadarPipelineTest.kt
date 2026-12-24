@@ -309,6 +309,17 @@ class PredictiveRadarPipelineTest {
         assertNoAlertWhen("stop") { ScreenPolicy.stopAll() }
     }
 
+    @Test fun aStopAfterTheSourcesWereComparedStillSendsAndReservesNothing() {
+        radarScan { page(row()) }
+        val result = review()
+        var comparisons = 0
+        fixture.evidence.whenCompared = { if (++comparisons == 2) ScreenPolicy.stopAll() }
+        fixture.runtime.notify(fixture.registry, result)
+        assertEquals(2, comparisons)
+        assertFalse("alert" in fixture.device.log)
+        assertNull(fixture.prefs.values["notified_fingerprints"])
+    }
+
     /** The app changes radar only while holding ScreenPolicy, so a change cannot enter between check and alert. */
     @Test fun aRadarChangeWaitsUntilAnAdmittedAlertIsReserved() {
         radarScan { page(row()) }
