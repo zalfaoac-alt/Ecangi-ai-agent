@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.C1ClosureTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.029">
+  <properties/>
+  <testcase name="theOwnerCanGiveUpAnUnreadableOldRecordWhichIsKept" classname="org.ecangi.agent.iaaa.deepmemory.C1ClosureTest" time="0.006"/>
+  <testcase name="aRestoreIntoAForeignDatabaseNeverMergesItsRecords" classname="org.ecangi.agent.iaaa.deepmemory.C1ClosureTest" time="0.005"/>
+  <testcase name="aFailedOrDeferredMigrationIsNeverMarkedCompleteAndARestartCompletesIt" classname="org.ecangi.agent.iaaa.deepmemory.C1ClosureTest" time="0.004"/>
+  <testcase name="anUnreadableOldRecordKeepsTheMigrationOpenAcrossRestarts" classname="org.ecangi.agent.iaaa.deepmemory.C1ClosureTest" time="0.004"/>
+  <testcase name="aForeignDatabaseWithValidRecordsIsNeverReadOrWritten" classname="org.ecangi.agent.iaaa.deepmemory.C1ClosureTest" time="0.004"/>
+  <testcase name="startingAfreshOnAForeignDatabaseNeverAdoptsItsRecords" classname="org.ecangi.agent.iaaa.deepmemory.C1ClosureTest" time="0.004"/>
+  <testcase name="aWriteOverARecoveredRecordKeepsTheLastGoodVersion" classname="org.ecangi.agent.iaaa.deepmemory.C1ClosureTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

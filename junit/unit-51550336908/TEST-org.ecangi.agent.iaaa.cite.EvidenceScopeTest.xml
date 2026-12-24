@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.026">
+  <properties/>
+  <testcase name="aModelCannotCallOmittedWebToolsOnASuppliedEvidenceTurn" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.002"/>
+  <testcase name="aNamedSourceDoesNotOverrideAGivenRateOrAnExplicitLocalBoundary" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.001"/>
+  <testcase name="cognitionSelectionKeepsTheLegacyInventoryIndependent" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.0"/>
+  <testcase name="aCalculatorRequestForTodaysRateKeepsPublicEvidenceAvailable" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.0"/>
+  <testcase name="explicitWebRequestStillOffersAndExecutesTheExistingSearchTool" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.002"/>
+  <testcase name="suppliedTableRetainsAnalysisWithoutStartingExternalResearch" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.0"/>
+  <testcase name="aNegatedWebRequestDoesNotTriggerResearch" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.0"/>
+  <testcase name="suppliedEvidenceFixturesStayLocalEvenAfterAResearchTurn" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.015"/>
+  <testcase name="namedSourcesCanSupplyMissingOperandsInAllFiveRegisters" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.001"/>
+  <testcase name="suppliedEvidenceUsesOneModelCallAndKeepsTheCalculatorAvailable" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.003"/>
+  <testcase name="explicitOutsideResearchCanUseSuppliedInputsAsAStartingPoint" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.001"/>
+  <testcase name="routingUsesTheOwnerQuestionAndPreservesNormalResearchByDefault" classname="org.ecangi.agent.iaaa.cite.EvidenceScopeTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

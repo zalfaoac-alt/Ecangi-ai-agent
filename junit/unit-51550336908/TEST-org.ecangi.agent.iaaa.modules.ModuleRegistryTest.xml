@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" tests="25" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.057">
+  <properties/>
+  <testcase name="aCorruptStateFileKeepsEverythingOffInsteadOfFallingBackToDefaults" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.005"/>
+  <testcase name="aToolIsANewObjectAfterDisableAndEnableSoOldCardsDie" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.002"/>
+  <testcase name="stopAllIsNeverUndoneByDefaults" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.002"/>
+  <testcase name="disabledStateIsEstablishedBeforeStopListenerRuns" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.002"/>
+  <testcase name="firstInstallTurnsLowRiskDefaultsOn" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.002"/>
+  <testcase name="aLostDecisionStaysLostAfterTheNextRestartToo" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.001"/>
+  <testcase name="disablingCancelsTaggedWorkAndStopsModuleImmediately" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.002"/>
+  <testcase name="enabledStateIsPersistedAndRestoredAfterRestart" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.001"/>
+  <testcase name="disableReenableAndGlobalStopInvalidateExistingOperationGeneration" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.005"/>
+  <testcase name="corruptConfigurationNeverTurnsAModuleBackOn" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.003"/>
+  <testcase name="revokedPermissionTurnsItOffAndFailedStartStaysOff" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.002"/>
+  <testcase name="theGenerationChangesOnEveryStopAndIsNullWhileOff" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.002"/>
+  <testcase name="ownerStopDoesNotWaitForRegistryDuringScreenDisable" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.003"/>
+  <testcase name="aDisableThatCouldNotBeSavedNeverComesBackAfterARestart" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.002"/>
+  <testcase name="theOwnersChoiceSurvivesRestartsAndDefaults" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.004"/>
+  <testcase name="mediumAndHighRequireExplicitConfirmation" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.002"/>
+  <testcase name="aFailedDiskWriteStillStopsTheModuleAndIsDisclosed" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.001"/>
+  <testcase name="oneOwnerStopInvalidatesBothIndependentReadsAndMcpButModuleDisableIsLocal" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.004"/>
+  <testcase name="stopAllDisablesEveryModuleAndWritesAudit" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.003"/>
+  <testcase name="duplicateModuleIdsAndToolNamesAreRejected" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.0"/>
+  <testcase name="aFreshInstallStillGetsItsDefaults" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.001"/>
+  <testcase name="anOwnerOffChoiceSurvivesALostStateFileThroughTheAuditLog" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.003"/>
+  <testcase name="theOwnersStopEndsOldMcpWorkEvenIfItIsResumedAtOnce" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.001"/>
+  <testcase name="modulesAreDisabledByDefaultAndExposeNoTools" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.0"/>
+  <testcase name="missingAndroidPermissionBlocksStartEvenWithConfirmation" classname="org.ecangi.agent.iaaa.modules.ModuleRegistryTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

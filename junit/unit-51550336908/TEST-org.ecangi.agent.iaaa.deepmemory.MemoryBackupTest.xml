@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.MemoryBackupTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:44" hostname="runnervmdxvd2" time="0.071">
+  <properties/>
+  <testcase name="mergingTwoPhonesLosesNoMessage" classname="org.ecangi.agent.iaaa.deepmemory.MemoryBackupTest" time="0.0"/>
+  <testcase name="secretsTypedInAChatAreMaskedInTheBackup" classname="org.ecangi.agent.iaaa.deepmemory.MemoryBackupTest" time="0.0"/>
+  <testcase name="readableCopyShowsProfileFactsAndHistory" classname="org.ecangi.agent.iaaa.deepmemory.MemoryBackupTest" time="0.001"/>
+  <testcase name="theBackupFileIsEncryptedAndOpensWithThePassphrase" classname="org.ecangi.agent.iaaa.deepmemory.MemoryBackupTest" time="0.069"/>
+  <testcase name="backupCarriesFactsSummariesAndConversations" classname="org.ecangi.agent.iaaa.deepmemory.MemoryBackupTest" time="0.0"/>
+  <testcase name="knownSecretsDoNotLeakThroughBackupMetadataOrOtherMemoryStores" classname="org.ecangi.agent.iaaa.deepmemory.MemoryBackupTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

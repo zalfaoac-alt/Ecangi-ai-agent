@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.ProviderFailureTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:08" hostname="runnervmdxvd2" time="10.007">
+  <properties/>
+  <testcase name="failureAnswersBecomeUnavailableErrorsForTheScreen" classname="org.ecangi.agent.iaaa.ProviderFailureTest" time="0.0"/>
+  <testcase name="failureKindsHaveDistinctMessagesAndAreAllRecognised" classname="org.ecangi.agent.iaaa.ProviderFailureTest" time="0.0"/>
+  <testcase name="documentDnsFailureShowsArabicMessageOnly" classname="org.ecangi.agent.iaaa.ProviderFailureTest" time="10.003"/>
+  <testcase name="attachmentLimitSaysIncompleteNotConnection" classname="org.ecangi.agent.iaaa.ProviderFailureTest" time="0.002"/>
+  <testcase name="limitOnAttachmentNeverShowsExtracts" classname="org.ecangi.agent.iaaa.ProviderFailureTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

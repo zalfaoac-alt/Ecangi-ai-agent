@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:05" hostname="runnervmdxvd2" time="0.081">
+  <properties/>
+  <testcase name="completedAtIsCheckpointedAndDoesNotChangeOnReload" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.009"/>
+  <testcase name="loadingOldCheckpointWithoutCompletedAtStillSucceeds" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.001"/>
+  <testcase name="deadLeaseReclaimKeepsCompletedCheckpoints" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.005"/>
+  <testcase name="maximumTwelveStepsEnforced" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.001"/>
+  <testcase name="completedStepCannotBeRepeatedAfterResume" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.006"/>
+  <testcase name="stopMidSecondStepDoesNotStartThirdStep" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.004"/>
+  <testcase name="thirteenInputLinesAreRejectedWithReadableMessage" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.001"/>
+  <testcase name="cancelledTaskKeepsCompletedStepResultsAndCompletionTime" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.004"/>
+  <testcase name="threeStepsCompleteInOrderWithDurableCheckpoints" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.01"/>
+  <testcase name="deletionRemovesTaskWithoutModifyingOtherTasks" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.002"/>
+  <testcase name="persistedFileContainsOnlyVerifiedSentenceFieldsAndNeverPageBody" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.015"/>
+  <testcase name="threeNonEmptyInputLinesProduceThreeOrderedSteps" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.002"/>
+  <testcase name="interruptedStepRestartsOnlyItselfWithSameWorkId" classname="org.ecangi.agent.iaaa.BackgroundTaskStoreTest" time="0.018"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

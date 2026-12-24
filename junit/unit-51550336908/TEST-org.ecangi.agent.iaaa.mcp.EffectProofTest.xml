@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.mcp.EffectProofTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.118">
+  <properties/>
+  <testcase name="aToolErrorAfterAnActionStaysUnknown" classname="org.ecangi.agent.iaaa.mcp.EffectProofTest" time="0.03"/>
+  <testcase name="anErrorAfterAnActionReachedTheServerNeverAllowsAReplacement" classname="org.ecangi.agent.iaaa.mcp.EffectProofTest" time="0.057"/>
+  <testcase name="aProvenReadThatFailsMayBeReplacedAndSaysWhy" classname="org.ecangi.agent.iaaa.mcp.EffectProofTest" time="0.015"/>
+  <testcase name="onlyTheTwoKnownWordsAreProof" classname="org.ecangi.agent.iaaa.mcp.EffectProofTest" time="0.008"/>
+  <testcase name="aFailureBeforeTheCallLeftStillAllowsAReplacement" classname="org.ecangi.agent.iaaa.mcp.EffectProofTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

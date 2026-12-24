@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.composio.DirectGmailTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:24" hostname="runnervmdxvd2" time="0.012">
+  <properties/>
+  <testcase name="attachmentBytesAreHandedOverOnce" classname="org.ecangi.agent.iaaa.composio.DirectGmailTest" time="0.003"/>
+  <testcase name="aReplyCarriesOnlyTheStagedFileOnce" classname="org.ecangi.agent.iaaa.composio.DirectGmailTest" time="0.002"/>
+  <testcase name="aCutConversationIsReported" classname="org.ecangi.agent.iaaa.composio.DirectGmailTest" time="0.001"/>
+  <testcase name="resumeNeverRevivesASendFromBeforeStop" classname="org.ecangi.agent.iaaa.composio.DirectGmailTest" time="0.003"/>
+  <testcase name="theOwnersStopIsCheckedInTheSameStepThatStartsTheSend" classname="org.ecangi.agent.iaaa.composio.DirectGmailTest" time="0.001"/>
+  <testcase name="stopPreventsTheWork" classname="org.ecangi.agent.iaaa.composio.DirectGmailTest" time="0.0"/>
+  <testcase name="exactlyTheApprovedMailIsSent" classname="org.ecangi.agent.iaaa.composio.DirectGmailTest" time="0.001"/>
+  <testcase name="aThreadThatWasAlreadyStoppedStartsNothing" classname="org.ecangi.agent.iaaa.composio.DirectGmailTest" time="0.0"/>
+  <testcase name="aListGoesThroughTheExistingReader" classname="org.ecangi.agent.iaaa.composio.DirectGmailTest" time="0.001"/>
+  <testcase name="readsKeepTheirTierAndWritesAreAlwaysStrict" classname="org.ecangi.agent.iaaa.composio.DirectGmailTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

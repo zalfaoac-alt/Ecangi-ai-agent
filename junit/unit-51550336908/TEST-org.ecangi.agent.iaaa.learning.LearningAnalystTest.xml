@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.LearningAnalystTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:58" hostname="runnervmdxvd2" time="0.007">
+  <properties/>
+  <testcase name="oneVeryBusyEveningIsNotAHabit" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.004"/>
+  <testcase name="theWindowIsThirtyDaysAndNineRunsAreTooFew" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.001"/>
+  <testcase name="oneMessageInTheEveningDoesNotMakeItAnEveningDay" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <testcase name="evidenceOlderThanTheWindowOrDatedInTheFutureIsIgnored" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <testcase name="onlyOneWorkTimeRuleIsInForceAndItIsDoubtedWhenHisHabitMoves" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.001"/>
+  <testcase name="anApprovedRuleIsDoubtedOnlyByEvidenceAfterTheApproval" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <testcase name="nothingIsSuggestedFromNothingOrFromASuccessfulTool" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <testcase name="oneBadEveningTeachesNothingButTheSamePatternOverThreeDaysDoes" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <testcase name="afterAWithdrawalOnlyNewFailuresCanBringTheRuleBack" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <testcase name="aDecidedSuggestionNeverComesBack" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <testcase name="refusalsCountOnlyWhenRepeatedOnSeparateDaysAndDominant" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <testcase name="workTimeNeedsManyDaysAndAClearMajorityOfDays" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.001"/>
+  <testcase name="aToolThatFailsHalfTheTimeIsNotCondemnedOnFewRuns" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <testcase name="aWithdrawnWorkTimeWithLittleNewEvidenceIsHandledSafely" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <testcase name="aDoNotProposeRuleIsNeverDoubtedByRunsHeAskedFor" classname="org.ecangi.agent.iaaa.learning.LearningAnalystTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

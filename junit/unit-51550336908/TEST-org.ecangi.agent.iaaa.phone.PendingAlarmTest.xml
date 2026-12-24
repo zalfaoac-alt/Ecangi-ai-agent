@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.phone.PendingAlarmTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="theYesMustAnswerTheMessageThatProducedTheOfferAndInTime" classname="org.ecangi.agent.iaaa.phone.PendingAlarmTest" time="0.0"/>
+  <testcase name="theGatesUseTheOfferAndNothingElse" classname="org.ecangi.agent.iaaa.phone.PendingAlarmTest" time="0.0"/>
+  <testcase name="theActionGateInFrontOfTheToolNeedsOnlyHisPresenceAndMessage" classname="org.ecangi.agent.iaaa.phone.PendingAlarmTest" time="0.001"/>
+  <testcase name="onlyABarePlainYesCounts" classname="org.ecangi.agent.iaaa.phone.PendingAlarmTest" time="0.0"/>
+  <testcase name="anOfferIsConsumedOnceForItsExactArgumentsOnly" classname="org.ecangi.agent.iaaa.phone.PendingAlarmTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

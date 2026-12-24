@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.selfcheck.AuditExecutorTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="0.012">
+  <properties/>
+  <testcase name="stoppedAuditCannotStartEvenItsScriptedProvider" classname="org.ecangi.agent.iaaa.selfcheck.AuditExecutorTest" time="0.002"/>
+  <testcase name="verifiedNativeResultForTheWrongIntentFailsTheGoalWithRealFixtureEvidence" classname="org.ecangi.agent.iaaa.selfcheck.AuditExecutorTest" time="0.002"/>
+  <testcase name="scenarioBudgetsJudgeActualNativeAndModelAttemptsInsteadOfOfferedDefinitions" classname="org.ecangi.agent.iaaa.selfcheck.AuditExecutorTest" time="0.002"/>
+  <testcase name="fixtureExecutorWillNotEnterCoreWhenItsOriginIsMissingOrReplaced" classname="org.ecangi.agent.iaaa.selfcheck.AuditExecutorTest" time="0.002"/>
+  <testcase name="theSameSuccessfulReadIsNotDispatchedAgainWithoutProgress" classname="org.ecangi.agent.iaaa.selfcheck.AuditExecutorTest" time="0.002"/>
+  <testcase name="sameRealCoreAllowsArithmeticAndBlocksAllEffectRoutesEvenWhenDeclaredReadOnly" classname="org.ecangi.agent.iaaa.selfcheck.AuditExecutorTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

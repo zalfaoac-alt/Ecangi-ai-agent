@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.PromiseRestoreEvidenceTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:52" hostname="runnervmdxvd2" time="0.003">
+  <properties/>
+  <testcase name="legacyCheckpointResolvesAliasesOnlyFromProvenUnchangedLocalRows" classname="org.ecangi.agent.iaaa.deepmemory.PromiseRestoreEvidenceTest" time="0.001"/>
+  <testcase name="sameSourcePreservesLocalDispositionButAnotherDeadlineMustExistAfterRestore" classname="org.ecangi.agent.iaaa.deepmemory.PromiseRestoreEvidenceTest" time="0.0"/>
+  <testcase name="oldBaselineCannotCertifyPromisesButNoPromisesRetainsLegacyBehavior" classname="org.ecangi.agent.iaaa.deepmemory.PromiseRestoreEvidenceTest" time="0.0"/>
+  <testcase name="reopenedBaselineDetectsMissingAndChangedPromiseWithoutAcceptingPresence" classname="org.ecangi.agent.iaaa.deepmemory.PromiseRestoreEvidenceTest" time="0.001"/>
+  <testcase name="localAliasRetainsOwnerDispositionAndUnrelatedLocalRowsMustSurvive" classname="org.ecangi.agent.iaaa.deepmemory.PromiseRestoreEvidenceTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

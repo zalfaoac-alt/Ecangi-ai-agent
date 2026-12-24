@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.promises.PromiseAuthoredCoverageTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.021">
+  <properties/>
+  <testcase name="quotedNamesRemainVisibleAndAnAuthoredSuffixPreservesTheOriginalPositive" classname="org.ecangi.agent.iaaa.promises.PromiseAuthoredCoverageTest" time="0.006"/>
+  <testcase name="recoveredParagraphIsAnUncertainProposalAndCannotRevalidateStoredRows" classname="org.ecangi.agent.iaaa.promises.PromiseAuthoredCoverageTest" time="0.004"/>
+  <testcase name="locallyDiscardedEntireSourceIsPartialEvenWithNoModelCall" classname="org.ecangi.agent.iaaa.promises.PromiseAuthoredCoverageTest" time="0.001"/>
+  <testcase name="terminalQuotedFragmentWithoutInternalPunctuationCannotBeAnUnreviewedCommitment" classname="org.ecangi.agent.iaaa.promises.PromiseAuthoredCoverageTest" time="0.004"/>
+  <testcase name="balancedMultilineReportedSpeechNeverBecomesDirectEvidenceAtParagraphBoundary" classname="org.ecangi.agent.iaaa.promises.PromiseAuthoredCoverageTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

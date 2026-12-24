@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.radar.RadarCorrectiveRegressionTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="0.011">
+  <properties/>
+  <testcase name="repeatedIdenticalEvidenceDoesNotAccumulate" classname="org.ecangi.agent.iaaa.radar.RadarCorrectiveRegressionTest" time="0.001"/>
+  <testcase name="blockedDeliveryCanBeReservedAgainButUnknownCannot" classname="org.ecangi.agent.iaaa.radar.RadarCorrectiveRegressionTest" time="0.003"/>
+  <testcase name="secondPageUsesExplicitOffsetAndCompletesCoverage" classname="org.ecangi.agent.iaaa.radar.RadarCorrectiveRegressionTest" time="0.0"/>
+  <testcase name="semanticProfessionalAlignmentAcrossLanguages" classname="org.ecangi.agent.iaaa.radar.RadarCorrectiveRegressionTest" time="0.006"/>
+  <testcase name="confirmedProfessionalProfileChangesRankWithoutInventingEligibility" classname="org.ecangi.agent.iaaa.radar.RadarCorrectiveRegressionTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

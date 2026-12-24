@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.orchestra.ToolExperienceTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.491">
+  <properties/>
+  <testcase name="countsSurviveARestartAndHoldNoContent" classname="org.ecangi.agent.iaaa.orchestra.ToolExperienceTest" time="0.003"/>
+  <testcase name="oldExperienceFadesAndExpires" classname="org.ecangi.agent.iaaa.orchestra.ToolExperienceTest" time="0.062"/>
+  <testcase name="waitingForTheOwnerIsNotTheToolsSpeed" classname="org.ecangi.agent.iaaa.orchestra.ToolExperienceTest" time="0.002"/>
+  <testcase name="theListIsBoundedAndADamagedFileStartsAfresh" classname="org.ecangi.agent.iaaa.orchestra.ToolExperienceTest" time="0.419"/>
+  <testcase name="neverUsedSitsInTheMiddle" classname="org.ecangi.agent.iaaa.orchestra.ToolExperienceTest" time="0.001"/>
+  <testcase name="threeFailuresInARowRestTheToolForAnHourOnly" classname="org.ecangi.agent.iaaa.orchestra.ToolExperienceTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

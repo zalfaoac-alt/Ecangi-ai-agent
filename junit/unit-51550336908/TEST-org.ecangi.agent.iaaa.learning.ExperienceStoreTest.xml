@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:57" hostname="runnervmdxvd2" time="0.04">
+  <properties/>
+  <testcase name="countsWithoutNamesKeepTheHigherAndNamedOnesAddUp" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.005"/>
+  <testcase name="anObservationOfferedAgainIsCountedOnce" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.002"/>
+  <testcase name="whatHeForgotComesBackOnlyWithACopyHeRestores" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.003"/>
+  <testcase name="noDayIsEverDropped" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.004"/>
+  <testcase name="theSameObservationTwiceInOneBatchIsCountedOnce" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.001"/>
+  <testcase name="aNameThatIsNotAToolNameIsNeverStored" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.001"/>
+  <testcase name="restoreAddsWhatIsMissingAndNeverLowersACountOrChangesARulingThatIsHere" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.004"/>
+  <testcase name="clearingCountsKeepsHisDecisionsAndReopeningTouchesOnlyRefusals" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.007"/>
+  <testcase name="withoutTheKeyNothingIsOverwritten" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.002"/>
+  <testcase name="anOlderObservationOfferedAgainLaterIsStillCountedOnce" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.006"/>
+  <testcase name="countsAndRulingsSurviveARestartAndAreSealedOnDisk" classname="org.ecangi.agent.iaaa.learning.ExperienceStoreTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

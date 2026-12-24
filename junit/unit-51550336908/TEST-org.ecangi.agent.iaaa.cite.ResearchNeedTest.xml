@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.ResearchNeedTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.017">
+  <properties/>
+  <testcase name="factualCorrectionsWithoutQuestionsRequireResearch" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.002"/>
+  <testcase name="arabicExamPrompts" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.005"/>
+  <testcase name="onlyNearMeQuestionsSkipResearch" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.001"/>
+  <testcase name="multilingualResearchAndDirectCases" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.002"/>
+  <testcase name="attachmentAfterNewsResearchStaysAnAttachmentTask" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.0"/>
+  <testcase name="frenchExamPrompts" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.002"/>
+  <testcase name="deepRequestWithoutNumbersOrQuestionMarkIsResearched" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.0"/>
+  <testcase name="correctionWordsInExplicitWritingOrTranslationStayDirect" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.0"/>
+  <testcase name="englishExamPrompts" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.004"/>
+  <testcase name="taskRoutes" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.0"/>
+  <testcase name="phoneRequestsAreNotResearch" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.001"/>
+  <testcase name="arithmeticAndMemoryAreDirect" classname="org.ecangi.agent.iaaa.cite.ResearchNeedTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

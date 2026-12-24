@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.selfcheck.AuditRetryContractTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:12" hostname="runnervmdxvd2" time="0.003">
+  <properties/>
+  <testcase name="theRealOfflineModelTransportPropagates429WithHintAndDoesNotRetry" classname="org.ecangi.agent.iaaa.selfcheck.AuditRetryContractTest" time="0.001"/>
+  <testcase name="a429ReadCannotRetryEarlyWithoutPermissionOrWithChangedArguments" classname="org.ecangi.agent.iaaa.selfcheck.AuditRetryContractTest" time="0.001"/>
+  <testcase name="terminalOrUnknownEffectsAreNotReplayedAndMissingProofDoesNotPass" classname="org.ecangi.agent.iaaa.selfcheck.AuditRetryContractTest" time="0.0"/>
+  <testcase name="rfcDatesAndDelaySecondsUseTheSameFixedDeadline" classname="org.ecangi.agent.iaaa.selfcheck.AuditRetryContractTest" time="0.001"/>
+  <testcase name="oneRateLimitedRetryIsOnlyAllowedWithinTheShortWaitWindow" classname="org.ecangi.agent.iaaa.selfcheck.AuditRetryContractTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

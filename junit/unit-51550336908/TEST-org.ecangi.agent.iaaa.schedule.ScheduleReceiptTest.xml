@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="0.029">
+  <properties/>
+  <testcase name="pinnedPromiseKeepsTheSameInstantThroughDispatchReopenAndZoneReplan" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.004"/>
+  <testcase name="relativeReminderRejectsWrongMinuteOrDurationAndAmbiguousArguments" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.002"/>
+  <testcase name="repeatingScheduleAndInstructionAreReadBackBeforeRegistration" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.004"/>
+  <testcase name="relativeDeadlineUsesRequestMinuteEvenWhenModelTakesTime" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.001"/>
+  <testcase name="previousGoodDataCannotValidateACorruptedPrimaryFile" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.004"/>
+  <testcase name="ownersTwoMinuteExampleIsRegisteredAtExactly2309" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.002"/>
+  <testcase name="invalidOrUnrepresentableReminderArgumentsAreRejectedBeforePersistence" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.001"/>
+  <testcase name="realRelativeReminderUsesDeviceMinuteAndRegistersExactlyThePersistedEntry" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.001"/>
+  <testcase name="onlyTheRequestedDisabledIdVerifiesAndALegacyIdAloneCannotVerify" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.003"/>
+  <testcase name="reminderRegistrationFailureReturnsSpecificFailureWithoutInventingDelivery" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.003"/>
+  <testcase name="failedOrReplacedReadbackDoesNotRegisterAStaleSchedule" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.002"/>
+  <testcase name="unknownDaysAreNotDroppedFromPartlyUnderstoodSchedules" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.0"/>
+  <testcase name="ordinaryReminderKeepsLegacyClockAndMismatchCannotUsePinnedRequest" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.0"/>
+  <testcase name="relativeReminderReceiptBindsDeviceTimeAndPersistedMinute" classname="org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

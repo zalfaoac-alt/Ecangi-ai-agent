@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.SourceLedgerTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:18" hostname="runnervmdxvd2" time="0.082">
+  <properties/>
+  <testcase name="sameFullTextKeepsHashButDifferentUnshownTailChangesIt" classname="org.ecangi.agent.iaaa.SourceLedgerTest" time="0.029"/>
+  <testcase name="successfulReadPersistsOnlyMetadataAndReturnsSourceId" classname="org.ecangi.agent.iaaa.SourceLedgerTest" time="0.008"/>
+  <testcase name="sameUrlAndContentReuseSourceIdAfterReload" classname="org.ecangi.agent.iaaa.SourceLedgerTest" time="0.011"/>
+  <testcase name="deletionRemovesOnlyTheRequestedRecordPersistently" classname="org.ecangi.agent.iaaa.SourceLedgerTest" time="0.016"/>
+  <testcase name="sameHashOnDifferentUrlCreatesDifferentSourceId" classname="org.ecangi.agent.iaaa.SourceLedgerTest" time="0.008"/>
+  <testcase name="failedReadDoesNotCreateOrModifyLedger" classname="org.ecangi.agent.iaaa.SourceLedgerTest" time="0.01"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

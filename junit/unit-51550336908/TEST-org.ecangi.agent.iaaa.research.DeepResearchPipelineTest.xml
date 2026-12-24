@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.research.DeepResearchPipelineTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="0.013">
+  <properties/>
+  <testcase name="theRealPipelineKeepsEvidenceHonest" classname="org.ecangi.agent.iaaa.research.DeepResearchPipelineTest" time="0.013"/>
+  <system-out><![CDATA[C5-PERF deep research scripted run: provider calls=7, searches=4, reads=6
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

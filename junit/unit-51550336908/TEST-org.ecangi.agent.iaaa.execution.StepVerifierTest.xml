@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.execution.StepVerifierTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:56" hostname="runnervmdxvd2" time="0.006">
+  <properties/>
+  <testcase name="anEmptyLoadedTaskIsNeitherVerifiedNorCompleted" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <testcase name="batchPhotoReceiptsMustMatchEveryRequestedId" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.003"/>
+  <testcase name="aMemorySaveIsProvenOnlyByTheStoredEntryId" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.001"/>
+  <testcase name="photoEditDoesNotClaimTransformationProofFromNewIdAlone" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <testcase name="fractionalAndStringPhotoReceiptsAreNotProof" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <testcase name="eachToolIsJudgedByItsOwnOutput" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <testcase name="theReportMarksWhatWasCheckedAndWhatWasNot" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <testcase name="samePhotoCountCannotVerifyDifferentPhotosOrDestination" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.001"/>
+  <testcase name="aPdfWithPagesIsNotProofOfTheRequestedText" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <testcase name="aNumberSomewhereIsNotAResult" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <testcase name="oneOfAHundredIsPartialNotVerified" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <testcase name="aSaveCountsOnlyWhenReadBack" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <testcase name="failuresRefusalsAndEmptyOutputAreNeverDone" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <testcase name="legacyPhotoMoveCountsAloneAreNotVerification" classname="org.ecangi.agent.iaaa.execution.StepVerifierTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

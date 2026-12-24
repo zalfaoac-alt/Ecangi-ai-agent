@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.MemorySearchTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:46" hostname="runnervmdxvd2" time="0.032">
+  <properties/>
+  <testcase name="limitAndEmptyInputsAreRespected" classname="org.ecangi.agent.iaaa.deepmemory.MemorySearchTest" time="0.003"/>
+  <testcase name="unrelatedMemoryIsNeverReturned" classname="org.ecangi.agent.iaaa.deepmemory.MemorySearchTest" time="0.0"/>
+  <testcase name="notesEnteringTheAutomaticContextPassTheSameGatesAsFacts" classname="org.ecangi.agent.iaaa.deepmemory.MemorySearchTest" time="0.001"/>
+  <testcase name="aConversationInTheTrashLeavesNoSummaryOrRowInSearch" classname="org.ecangi.agent.iaaa.deepmemory.MemorySearchTest" time="0.001"/>
+  <testcase name="everyKindThatMatchesIsRepresentedBeforeAnySecondBest" classname="org.ecangi.agent.iaaa.deepmemory.MemorySearchTest" time="0.001"/>
+  <testcase name="aSingleNoteIsNotHiddenByYearsOfChatsAboutTheSameThing" classname="org.ecangi.agent.iaaa.deepmemory.MemorySearchTest" time="0.025"/>
+  <testcase name="wordFormsAcrossArabicAreFound" classname="org.ecangi.agent.iaaa.deepmemory.MemorySearchTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

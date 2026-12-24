@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.research.ResearchMeasurementsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="0.034">
+  <properties/>
+  <testcase name="counterEvidenceChangesUnsupportedConclusion" classname="org.ecangi.agent.iaaa.research.ResearchMeasurementsTest" time="0.017"/>
+  <testcase name="researchLimitReturnsHonestPartialResult" classname="org.ecangi.agent.iaaa.research.ResearchMeasurementsTest" time="0.004"/>
+  <testcase name="sameScopeConflictingPrimarySourcesRemainUnresolved" classname="org.ecangi.agent.iaaa.research.ResearchMeasurementsTest" time="0.006"/>
+  <testcase name="fourSourceResearchProducesVerifiedConclusion" classname="org.ecangi.agent.iaaa.research.ResearchMeasurementsTest" time="0.007"/>
+  <testcase name="differentUnitsOrPeriodsAreNotFalseContradictions" classname="org.ecangi.agent.iaaa.research.ResearchMeasurementsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.mcp.McpApprovalFlowTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.026">
+  <properties/>
+  <testcase name="theCouncilQuestionIsShownWholeBeforeAnyModelIsAsked" classname="org.ecangi.agent.iaaa.mcp.McpApprovalFlowTest" time="0.005"/>
+  <testcase name="addingAServerShowsTheOwnerTheExactAddressAndThenRuns" classname="org.ecangi.agent.iaaa.mcp.McpApprovalFlowTest" time="0.004"/>
+  <testcase name="refusingTheCouncilSendsNothing" classname="org.ecangi.agent.iaaa.mcp.McpApprovalFlowTest" time="0.002"/>
+  <testcase name="anActionShowsServerToolContractAndInputBeforeItRuns" classname="org.ecangi.agent.iaaa.mcp.McpApprovalFlowTest" time="0.014"/>
+  <testcase name="refusingStopsTheCallAndNothingIsSentToTheServer" classname="org.ecangi.agent.iaaa.mcp.McpApprovalFlowTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

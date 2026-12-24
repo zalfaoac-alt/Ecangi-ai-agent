@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.SentenceSplitterTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.0">
+  <properties/>
+  <testcase name="boldClosingAfterFullStopSplits" classname="org.ecangi.agent.iaaa.cite.SentenceSplitterTest" time="0.0"/>
+  <testcase name="arabicQuestionMarkAndNewlinesSplit" classname="org.ecangi.agent.iaaa.cite.SentenceSplitterTest" time="0.0"/>
+  <testcase name="tableRowIsOneStatementAndSeparatorIsDropped" classname="org.ecangi.agent.iaaa.cite.SentenceSplitterTest" time="0.0"/>
+  <testcase name="markersAfterFullStopStayWithTheirSentence" classname="org.ecangi.agent.iaaa.cite.SentenceSplitterTest" time="0.0"/>
+  <testcase name="decimalPointIsNotABoundary" classname="org.ecangi.agent.iaaa.cite.SentenceSplitterTest" time="0.0"/>
+  <testcase name="punctuationOnlyFragmentsAreDropped" classname="org.ecangi.agent.iaaa.cite.SentenceSplitterTest" time="0.0"/>
+  <testcase name="numberedListItemIsOneSentence" classname="org.ecangi.agent.iaaa.cite.SentenceSplitterTest" time="0.0"/>
+  <testcase name="fencedCodeIsNotChecked" classname="org.ecangi.agent.iaaa.cite.SentenceSplitterTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

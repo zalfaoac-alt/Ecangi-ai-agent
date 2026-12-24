@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.documents.C6DocumentContentIntegrityTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:55" hostname="runnervmdxvd2" time="0.013">
+  <properties/>
+  <testcase name="genuineCsvAndJsonIncludingArabicAndEscapingRemainAccepted" classname="org.ecangi.agent.iaaa.documents.C6DocumentContentIntegrityTest" time="0.011"/>
+  <testcase name="csvWithWrongQuantityButSameRowCountIsRejected" classname="org.ecangi.agent.iaaa.documents.C6DocumentContentIntegrityTest" time="0.001"/>
+  <testcase name="jsonWithMissingBlocksButCorrectTitleIsRejected" classname="org.ecangi.agent.iaaa.documents.C6DocumentContentIntegrityTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

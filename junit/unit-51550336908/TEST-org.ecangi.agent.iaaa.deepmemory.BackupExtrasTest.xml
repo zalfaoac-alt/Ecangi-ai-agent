@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:34" hostname="runnervmdxvd2" time="0.118">
+  <properties/>
+  <testcase name="aSourceAddressCarryingASecretIsLeftOutOfTheBackup" classname="org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest" time="0.006"/>
+  <testcase name="restoreInputValidatesTheExtrasSection" classname="org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest" time="0.005"/>
+  <testcase name="everyStoreTravelsAndRestoreOnlyAddsWhatThisPhoneLacks" classname="org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest" time="0.01"/>
+  <testcase name="malformedPromisesSectionIsRejectedBeforeRestore" classname="org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest" time="0.001"/>
+  <testcase name="aMissingKeyDuringRestoreThrowsAndLeavesTheSealedLogUntouched" classname="org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest" time="0.007"/>
+  <testcase name="aSettingFromANewerVersionIsSkippedNotFatal" classname="org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest" time="0.011"/>
+  <testcase name="aDamagedSourceLedgerDoesNotStopTheRestOfTheBackup" classname="org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest" time="0.011"/>
+  <testcase name="promisesRoundTripToAnotherDeviceKeyKeepLocalDispositionAndReadOldBackup" classname="org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest" time="0.059"/>
+  <testcase name="eachMalformedSectionIsRejectedBeforeAnyWrite" classname="org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

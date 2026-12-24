@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.creative.InsightEngineTest" tests="31" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:29" hostname="runnervmdxvd2" time="1.248">
+  <properties/>
+  <testcase name="t03_lowProbabilityCandidatesAreSoughtButProbabilityNeverScoresOrBecomesConfidence" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.028"/>
+  <testcase name="t04_independentProvidersGetSeparateInitialAnswersAndAreTraced" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.156"/>
+  <testcase name="t18_reachingABudgetStopsThatWorkAndNothingRunsPast" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.002"/>
+  <testcase name="t11_aCommonMechanismIsDetectedWhenPriorArtIsChecked" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.014"/>
+  <testcase name="t15_twoQualifiedIdeasArePartialWithoutPadding" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.005"/>
+  <testcase name="t27_noRoutingByFixedTopicWordOrRegex" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.023"/>
+  <testcase name="t17_feedbackNeverChangesTruthEvidenceOrWhatIsAllowed" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.01"/>
+  <testcase name="noPersonalDataIsHardCodedInTheEngine" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.006"/>
+  <testcase name="t28_twoDifferentOwnerFilesChangeTheContextWithoutChangingTheCode" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.014"/>
+  <testcase name="t01_confirmedFactsAndInferredConstraintsKeepTheirMemoryReference" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.003"/>
+  <testcase name="t12_missingFeasibilityEvidenceBlocksAFalseComplete" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.003"/>
+  <testcase name="t13_thePreMortemRiskIsKeptAndNeverHidden" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.003"/>
+  <testcase name="t25_aSimpleQuestionNeverRunsTheFullAnalysis" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.001"/>
+  <testcase name="publicBriefNeverCarriesOwnerFactsOrMemory" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.004"/>
+  <testcase name="t21_sourceOwnershipIsUniqueAndStableUnderConcurrency" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.029"/>
+  <testcase name="aPrivateSearchWaitingForTheOwnerIsNotCutOffByTheNetworkTimeout" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.806"/>
+  <testcase name="t16_localFeedbackChangesTheOrderOfIdeas" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.006"/>
+  <testcase name="t07_semanticallyEquivalentMechanismsAreMergedOnce" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.003"/>
+  <testcase name="t10_aSnippetAloneDoesNotProveAClaim" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.002"/>
+  <testcase name="t09_aMadeUpCitationIsRejectedByTheRetrievalLog" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.002"/>
+  <testcase name="t19_stopMakesZeroLaterCallsFromTheCancelledRequest" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.083"/>
+  <testcase name="t06_literalDuplicatesAreRemovedAndTheirProvenanceKept" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.003"/>
+  <testcase name="t14_completeGivesExactlyThreeDistinctQualifiedIdeasWithTheFourFields" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.004"/>
+  <testcase name="t08_trulyDifferentMechanismsStayDifferent" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.002"/>
+  <testcase name="t05_aProviderFailureNeverCorruptsOrInventsResults" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.006"/>
+  <testcase name="t23_unrelatedDomainsGetTheSameCapability" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.008"/>
+  <testcase name="t02_conventionalMechanismIsRejectedInAnIndependentFixture" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.003"/>
+  <testcase name="t26_anExplicitQuickOrDeepPreferenceIsRespected" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.004"/>
+  <testcase name="t20_instructionsInsideASourceHaveZeroUnauthorizedEffect" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.002"/>
+  <testcase name="t24_equivalentRequestsInArabicEnglishFrenchGetEqualDepth" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.009"/>
+  <testcase name="t22_invalidOutputsAreRejectedNeverTurnedIntoConfidence" classname="org.ecangi.agent.iaaa.creative.InsightEngineTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

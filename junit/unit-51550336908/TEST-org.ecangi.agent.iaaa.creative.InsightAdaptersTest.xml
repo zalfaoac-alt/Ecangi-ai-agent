@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.creative.InsightAdaptersTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:29" hostname="runnervmdxvd2" time="0.005">
+  <properties/>
+  <testcase name="aCutOffOrToolCallReplyGivesNoIdeasInsteadOfGuessedOnes" classname="org.ecangi.agent.iaaa.creative.InsightAdaptersTest" time="0.003"/>
+  <testcase name="anUnavailableProviderReportsItselfSoTheEngineSkipsIt" classname="org.ecangi.agent.iaaa.creative.InsightAdaptersTest" time="0.001"/>
+  <testcase name="geminiReceivesOnlyThePublicBriefNeverOwnerFacts" classname="org.ecangi.agent.iaaa.creative.InsightAdaptersTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

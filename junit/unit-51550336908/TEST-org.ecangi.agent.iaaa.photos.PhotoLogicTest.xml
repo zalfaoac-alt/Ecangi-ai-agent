@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.photos.PhotoLogicTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.003">
+  <properties/>
+  <testcase name="filtersFollowWhatHeAskedFor" classname="org.ecangi.agent.iaaa.photos.PhotoLogicTest" time="0.001"/>
+  <testcase name="sizedVariantJoinsExactCopiesWithoutRepeatingIds" classname="org.ecangi.agent.iaaa.photos.PhotoLogicTest" time="0.001"/>
+  <testcase name="albumNamesCannotEscapePictures" classname="org.ecangi.agent.iaaa.photos.PhotoLogicTest" time="0.0"/>
+  <testcase name="similarHashChainCannotGroupDistantEndpoints" classname="org.ecangi.agent.iaaa.photos.PhotoLogicTest" time="0.0"/>
+  <testcase name="duplicateGroupingPropagatesStop" classname="org.ecangi.agent.iaaa.photos.PhotoLogicTest" time="0.0"/>
+  <testcase name="hashesAreStable" classname="org.ecangi.agent.iaaa.photos.PhotoLogicTest" time="0.0"/>
+  <testcase name="identicalAndLookAlikePhotosAreGroupedAndTheBestCopyIsSuggested" classname="org.ecangi.agent.iaaa.photos.PhotoLogicTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

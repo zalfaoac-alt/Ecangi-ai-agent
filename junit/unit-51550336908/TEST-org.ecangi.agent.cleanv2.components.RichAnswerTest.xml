@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.components.RichAnswerTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:03" hostname="runnervmdxvd2" time="0.038">
+  <properties/>
+  <testcase name="englishAndFrenchAnswersAndNumbersAloneReadLeftToRight" classname="org.ecangi.agent.cleanv2.components.RichAnswerTest" time="0.01"/>
+  <testcase name="arabicAnswersReadRightToLeftEvenWhenALineStartsWithLatinOrDigits" classname="org.ecangi.agent.cleanv2.components.RichAnswerTest" time="0.001"/>
+  <testcase name="aFlaggedCellIsWideEnoughForItsLabel" classname="org.ecangi.agent.cleanv2.components.RichAnswerTest" time="0.021"/>
+  <testcase name="nestedItalicInsideBoldAndDerivedFlagGetsASpace" classname="org.ecangi.agent.cleanv2.components.RichAnswerTest" time="0.002"/>
+  <testcase name="boldCitationAndFlagBecomeRunsOverVisibleText" classname="org.ecangi.agent.cleanv2.components.RichAnswerTest" time="0.0"/>
+  <testcase name="tableColumnsShareOneWidthPerColumn" classname="org.ecangi.agent.cleanv2.components.RichAnswerTest" time="0.001"/>
+  <testcase name="sourceLineListsAllNumbersThenShortUrl" classname="org.ecangi.agent.cleanv2.components.RichAnswerTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.SemanticSupportTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="onlyTheSameWordsAreStated" classname="org.ecangi.agent.iaaa.cite.SemanticSupportTest" time="0.0"/>
+  <testcase name="voiceConnectiveQuantifierConditionAndTenseAreNeverStated" classname="org.ecangi.agent.iaaa.cite.SemanticSupportTest" time="0.001"/>
+  <testcase name="anotherEntityAnywhereInTheSentenceIsNotStated" classname="org.ecangi.agent.iaaa.cite.SemanticSupportTest" time="0.0"/>
+  <testcase name="aChangedPredicateOrAnAddedFactIsNotStated" classname="org.ecangi.agent.iaaa.cite.SemanticSupportTest" time="0.0"/>
+  <testcase name="translationsAndUnspacedScriptsAreNeverDecidedLexically" classname="org.ecangi.agent.iaaa.cite.SemanticSupportTest" time="0.0"/>
+  <testcase name="verdictsAreKeptPerSentenceQuotesAndScope" classname="org.ecangi.agent.iaaa.cite.SemanticSupportTest" time="0.0"/>
+  <testcase name="reversedRolesPermissionAndNearMissNamesAreNeverStated" classname="org.ecangi.agent.iaaa.cite.SemanticSupportTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

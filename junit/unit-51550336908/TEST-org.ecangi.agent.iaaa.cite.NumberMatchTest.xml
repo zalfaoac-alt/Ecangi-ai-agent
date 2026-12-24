@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.NumberMatchTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.002">
+  <properties/>
+  <testcase name="dateDaysAreRecognised" classname="org.ecangi.agent.iaaa.cite.NumberMatchTest" time="0.0"/>
+  <testcase name="roundedWithScaleWord" classname="org.ecangi.agent.iaaa.cite.NumberMatchTest" time="0.001"/>
+  <testcase name="wrongFigureStaysUnmatched" classname="org.ecangi.agent.iaaa.cite.NumberMatchTest" time="0.0"/>
+  <testcase name="contextFigures" classname="org.ecangi.agent.iaaa.cite.NumberMatchTest" time="0.0"/>
+  <testcase name="roundedDecimal" classname="org.ecangi.agent.iaaa.cite.NumberMatchTest" time="0.0"/>
+  <testcase name="scaleNeedsItsWord" classname="org.ecangi.agent.iaaa.cite.NumberMatchTest" time="0.0"/>
+  <testcase name="shortNumbersAreNeverCalculations" classname="org.ecangi.agent.iaaa.cite.NumberMatchTest" time="0.0"/>
+  <testcase name="yearsAreNeitherOperandsNorResults" classname="org.ecangi.agent.iaaa.cite.NumberMatchTest" time="0.0"/>
+  <testcase name="exactNumber" classname="org.ecangi.agent.iaaa.cite.NumberMatchTest" time="0.0"/>
+  <testcase name="calculatedRatioDifferenceAndPercentage" classname="org.ecangi.agent.iaaa.cite.NumberMatchTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

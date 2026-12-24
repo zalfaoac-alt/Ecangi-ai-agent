@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" tests="31" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.027">
+  <properties/>
+  <testcase name="plainTextKeepsParagraphsAndListLines" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.002"/>
+  <testcase name="repeatedNumberSupportsDifferentFigures" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.002"/>
+  <testcase name="dateDayFromTheCitedPageIsSupported" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.003"/>
+  <testcase name="missingQuoteOrSourceIsReported" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="repeatedNumberIgnoresInventedQuote" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="swappedCitationNumbersAreDerivedNotSupported" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.002"/>
+  <testcase name="translatedSentenceWithMatchingNumbersIsSupported" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="markerWithoutCitationIsUnverified" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="plainTextRemovesMarkers" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="fabricatedQuoteMakesItsSentenceUnverifiedOnly" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="numberAbsentFromQuoteIsUnverified" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="duplicateCitationNumberRetainsValidQuotes" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="arithmeticResultNeedsBothOperandsInTheEvidence" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="tableRowsAreCheckedLikeSentences" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="repeatedNumberWithNoValidQuoteKeepsFirstFailure" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="listNumberingIsNotTreatedAsAFact" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="aComputedResultIsBoundToItsOperandsAndNeverMakesAWorldFact" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="verbatimQuoteWithOppositePolarityDoesNotSupportTheClaim" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="sourceFromAnotherRequestIsRejected" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="yearOrLongFigureFromTheCitedPageIsSupportedButSmallCountIsNot" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.003"/>
+  <testcase name="wrongSourceIdIsResolvedButAnInventedQuoteIsStillRejected" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="summaryOfCitedFiguresIsDerivedNotUnverified" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="chatDeclaredButToolsUsedIsTreatedAsResearch" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="chatWithoutToolsIsPlainEvenWithNumbers" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="uncitedNumberInResearchIsUnverifiedButConnectiveProseIsPlain" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="summaryWithANewNumberStaysUnverified" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="ordinaryWordsAtTheEndOfASentenceAreKept" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="matchingNumbersDoNotOverrideAnExplicitlyOppositeQuote" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="strippingAMarkerDoesNotLeaveADanglingPreposition" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.0"/>
+  <testcase name="roundedFigureWithScaleWordIsSupported" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <testcase name="missingSourceIdIsResolvedFromTheVerbatimQuote" classname="org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

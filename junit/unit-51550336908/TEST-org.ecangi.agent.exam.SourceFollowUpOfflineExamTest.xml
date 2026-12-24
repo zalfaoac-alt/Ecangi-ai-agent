@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.exam.SourceFollowUpOfflineExamTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:05" hostname="runnervmdxvd2" time="0.062">
+  <properties/>
+  <testcase name="aFailedPageReadDoesNotAskTheModelToSupplyQuotesItDoesNotHave" classname="org.ecangi.agent.exam.SourceFollowUpOfflineExamTest" time="0.001"/>
+  <testcase name="reliabilityReportsSavedMixedEvidenceWithoutInventingANewCitation" classname="org.ecangi.agent.exam.SourceFollowUpOfflineExamTest" time="0.009"/>
+  <testcase name="approvedExamplesPassTheOfflineExamWithoutWebOrClaimsOfExecution" classname="org.ecangi.agent.exam.SourceFollowUpOfflineExamTest" time="0.029"/>
+  <testcase name="directRequestsDoNotTriggerAResearchRoundEvenAfterPriorResearch" classname="org.ecangi.agent.exam.SourceFollowUpOfflineExamTest" time="0.005"/>
+  <testcase name="reliabilityNeverFallsBackToAnOlderCitedReply" classname="org.ecangi.agent.exam.SourceFollowUpOfflineExamTest" time="0.006"/>
+  <testcase name="telemetryKeepsWeakResearchAndDoesNotInferResearchFromModelFormatting" classname="org.ecangi.agent.exam.SourceFollowUpOfflineExamTest" time="0.007"/>
+  <testcase name="explicitFreshEvidenceRequestIsNotConfusedWithTheLocalFollowUp" classname="org.ecangi.agent.exam.SourceFollowUpOfflineExamTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

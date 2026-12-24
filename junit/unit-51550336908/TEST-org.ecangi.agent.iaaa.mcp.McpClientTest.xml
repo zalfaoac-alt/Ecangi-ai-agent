@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.mcp.McpClientTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.005">
+  <properties/>
+  <testcase name="aResultWithoutContentIsAnUnknownOutcomeNeverASuccess" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.0"/>
+  <testcase name="anEventStreamAnswerWorks" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.001"/>
+  <testcase name="aRefusalThatProvesNothingRanIsReportedAsItIs" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.001"/>
+  <testcase name="aCallReturnsTextAndTheErrorFlag" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.0"/>
+  <testcase name="anUnknownRevisionIsRefusedNotGuessed" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.001"/>
+  <testcase name="nothingWorksBeforeInitialize" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.0"/>
+  <testcase name="theRevisionIsNegotiatedAndTheInitializedNoticeIsSent" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.0"/>
+  <testcase name="theTokenGoesOnlyToTheConfiguredServer" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.0"/>
+  <testcase name="aServerWithoutToolsIsRefused" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.001"/>
+  <testcase name="aBrokenConnectionAfterTheSendIsUnknownNotAFailureToRetry" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.0"/>
+  <testcase name="olderKnownRevisionsAreAccepted" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.0"/>
+  <testcase name="allPagesAreCollected" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.001"/>
+  <testcase name="aDuplicateToolNameIsRefused" classname="org.ecangi.agent.iaaa.mcp.McpClientTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

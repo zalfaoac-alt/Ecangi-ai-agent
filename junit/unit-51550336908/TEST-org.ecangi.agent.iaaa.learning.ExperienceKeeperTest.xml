@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:57" hostname="runnervmdxvd2" time="0.258">
+  <properties/>
+  <testcase name="forgettingTheCountsAlsoForgetsWhatWaitsAndKeepsHisDecisions" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.007"/>
+  <testcase name="nothingIsReportedWhileOneIsInNoStorage" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.002"/>
+  <testcase name="whenTheWriteIsRefusedForOneTheOthersAreStillStored" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.004"/>
+  <testcase name="whatWasNeverStoredEndsWithItsPermitAndTheRestIsCounted" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.003"/>
+  <testcase name="aRefusedWriteIsKeptShownAndCountedOnceLater" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.006"/>
+  <testcase name="securingBeforeABackupStoresWhatIsAuthorizedAndNothingRevoked" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.035"/>
+  <testcase name="answersThatEndTogetherAreAllCounted" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.19"/>
+  <testcase name="settlingBeforeABackupCountsWhatWasStoredAndNothingRevoked" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.002"/>
+  <testcase name="evenWithoutAnyStorageItStaysInThisProcessAndIsShown" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.003"/>
+  <testcase name="duringARestoreItWaitsInTheInbox" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.003"/>
+  <testcase name="oneThatArrivesDuringTheReportIsTheNextCopysAndIsNotLost" classname="org.ecangi.agent.iaaa.learning.ExperienceKeeperTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

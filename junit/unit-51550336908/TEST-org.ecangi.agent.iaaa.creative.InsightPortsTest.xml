@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.creative.InsightPortsTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:30" hostname="runnervmdxvd2" time="0.686">
+  <properties/>
+  <testcase name="stopAndBudgetBlockEveryKindOfCall" classname="org.ecangi.agent.iaaa.creative.InsightPortsTest" time="0.001"/>
+  <testcase name="feedbackOnlyOrdersAndUnknownIsNeutral" classname="org.ecangi.agent.iaaa.creative.InsightPortsTest" time="0.0"/>
+  <testcase name="aPageReadUpgradesASnippetButASnippetNeverReplacesAPage" classname="org.ecangi.agent.iaaa.creative.InsightPortsTest" time="0.0"/>
+  <testcase name="theBudgetIsExactWhenManyCallersCompete" classname="org.ecangi.agent.iaaa.creative.InsightPortsTest" time="0.055"/>
+  <testcase name="sourceIdsDependOnlyOnTheAddressNotOnArrivalOrder" classname="org.ecangi.agent.iaaa.creative.InsightPortsTest" time="0.001"/>
+  <testcase name="aQuoteMustReallyBeInTheBodyAndLongEnough" classname="org.ecangi.agent.iaaa.creative.InsightPortsTest" time="0.0"/>
+  <testcase name="parallelCallersNeverSpendMoreOrLessThanTheBudget" classname="org.ecangi.agent.iaaa.creative.InsightPortsTest" time="0.629"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

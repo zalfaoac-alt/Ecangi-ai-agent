@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" tests="23" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.037">
+  <properties/>
+  <testcase name="negatedQuotedHypotheticalDescriptiveAndQuestionsAreNotOrders" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.001"/>
+  <testcase name="aQuestionOrAnOrderIsNotLearnedAutomatically" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.001"/>
+  <testcase name="theMigrationMarkerIsWrittenOnlyWhenTheLinkIsDurable" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.003"/>
+  <testcase name="aFactDerivedFromATrashedNoteIsNeverUsedAndComesBackWithTheNote" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.001"/>
+  <testcase name="originsArePreservedThroughStorageBackupAndLinking" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.006"/>
+  <testcase name="aTrashedNoteIsNotBroughtBackByRestoringAnOlderBackup" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.004"/>
+  <testcase name="onlyTheOwnersOwnUnquotedWordsBecomeConfirmedFacts" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.0"/>
+  <testcase name="theSearchNeverReferencesARestrictedReplacement" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.001"/>
+  <testcase name="aPermanentlyDeletedNoteIsNotRevivedByAnOlderBackup" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.005"/>
+  <testcase name="aSecretNeverEntersExplicitMemoryByAnyPath" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.002"/>
+  <testcase name="aRestoredSummaryAndFactHistoryCarryNoSecret" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.002"/>
+  <testcase name="modelExtractionNeverGainsOwnerConfirmedAuthority" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.003"/>
+  <testcase name="aSupersededRecordWithARestrictedReplacementNamesNothing" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.0"/>
+  <testcase name="anythingBeyondHisExactWordsGoesToTheDialog" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.001"/>
+  <testcase name="aSummarySentToAProviderHasNoSecret" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.0"/>
+  <testcase name="untrustedRetrievedAndModelContentNeverAuthorizeAWrite" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.001"/>
+  <testcase name="sensitiveFactsStayOutOfUnrelatedContexts" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.001"/>
+  <testcase name="secretsAreMaskedEverywhereMemoryReachesTheModel" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.003"/>
+  <testcase name="aMixedMaskedAndClearSecretIsStillASecret" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.0"/>
+  <testcase name="aRestrictedAlternativeNeverMakesTheVisibleOneAuthoritative" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.001"/>
+  <testcase name="aNumberOrNegationThatMovedIsRefusedAgainstTheProductionPath" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.0"/>
+  <testcase name="theOwnersExactWordsAreSavedWithoutFriction" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.001"/>
+  <testcase name="theProviderSeesOnlyWhatThisQuestionMayDisclose" classname="org.ecangi.agent.iaaa.deepmemory.C4GovernanceTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

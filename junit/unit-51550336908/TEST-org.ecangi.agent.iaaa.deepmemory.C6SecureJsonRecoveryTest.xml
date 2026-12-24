@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.011">
+  <properties/>
+  <testcase name="sealedMalformedPrimaryCannotReplaceGoodPrevious" classname="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" time="0.002"/>
+  <testcase name="healthyPrimaryWinsOverDifferentPreviousWithoutWriting" classname="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" time="0.001"/>
+  <testcase name="migrationCannotSilentlyImportOlderPrevious" classname="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" time="0.001"/>
+  <testcase name="healthyPrimaryReadDoesNotCreateOrRewriteFiles" classname="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" time="0.0"/>
+  <testcase name="directWriteOverDamagedPrimaryMustRefuseOrReportRecovery" classname="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" time="0.002"/>
+  <testcase name="unavailableAuthoritativeVaultNeverUsesLegacyPrevious" classname="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" time="0.001"/>
+  <testcase name="unrecoverableVaultRowRejectsUpdateAndPreservesHealthyRows" classname="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" time="0.001"/>
+  <testcase name="damagedPrimaryReadReportsPreviousAndKeepsBothBytes" classname="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" time="0.0"/>
+  <testcase name="recoverableVaultRowReportsPreviousAndPreservesLastGood" classname="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" time="0.001"/>
+  <testcase name="replacedAuthoritativeVaultReportsLossAndNeverImportsPrevious" classname="org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

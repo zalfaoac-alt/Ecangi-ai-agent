@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.ToolLimitEndingTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.0">
+  <properties/>
+  <testcase name="frenchLanguage" classname="org.ecangi.agent.iaaa.ToolLimitEndingTest" time="0.0"/>
+  <testcase name="frenchHeader" classname="org.ecangi.agent.iaaa.ToolLimitEndingTest" time="0.0"/>
+  <testcase name="englishHeader" classname="org.ecangi.agent.iaaa.ToolLimitEndingTest" time="0.0"/>
+  <testcase name="arabicLanguage" classname="org.ecangi.agent.iaaa.ToolLimitEndingTest" time="0.0"/>
+  <testcase name="emptyEvidenceUnchanged" classname="org.ecangi.agent.iaaa.ToolLimitEndingTest" time="0.0"/>
+  <testcase name="arabicHeader" classname="org.ecangi.agent.iaaa.ToolLimitEndingTest" time="0.0"/>
+  <testcase name="preservesExtracts" classname="org.ecangi.agent.iaaa.ToolLimitEndingTest" time="0.0"/>
+  <testcase name="englishLanguage" classname="org.ecangi.agent.iaaa.ToolLimitEndingTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:05" hostname="runnervmdxvd2" time="0.053">
+  <properties/>
+  <testcase name="validSourceQuotationIsAcceptedByExistingPhaseThreeChecker" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.001"/>
+  <testcase name="calcClaimAloneThrowsVerificationFailure" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.0"/>
+  <testcase name="typedFactAndAnalysisKeepOnlyFactAndCountDiscard" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.001"/>
+  <testcase name="auditCannotClaimBackgroundWorkWithATagOrRetainedOrigin" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.005"/>
+  <testcase name="workerAdvancesOneCheckpointAtATime" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.008"/>
+  <testcase name="syntheticSelfVerificationClaimIsNotAcceptedAsFact" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.001"/>
+  <testcase name="restartedOldWorkRequestCannotExecuteNextCheckpoint" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.018"/>
+  <testcase name="cancellationDuringExecutionDoesNotCommitOrAdvance" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.012"/>
+  <testcase name="verificationFailureRetainsPreciseReason" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.001"/>
+  <testcase name="typedFactWithFifthExtraKeyThrowsVerificationFailure" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.0"/>
+  <testcase name="shortQuotationStoresActualFailureCode" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.001"/>
+  <testcase name="nextStepReceivesOnlyVerifiedCheckpointAnswersAsContext" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.003"/>
+  <testcase name="legacyAndTypedFactsBothProduceCitationsWithoutDiscard" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.0"/>
+  <testcase name="unsupportedCitationFromPreviousStepIsRejectedAsUnknownSource" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.0"/>
+  <testcase name="mixedSupportedAndUnverifiedIsPartiallySaved" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.001"/>
+  <testcase name="typedFactWithFourExactKeysIsSupportedWithoutDiscard" classname="org.ecangi.agent.iaaa.BackgroundTaskWorkerTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

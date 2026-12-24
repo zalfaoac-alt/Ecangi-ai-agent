@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.SessionToolApprovalTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:02" hostname="runnervmdxvd2" time="0.122">
+  <properties/>
+  <testcase name="aSimultaneousApprovalRequestCannotReplaceTheFirstCard" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.034"/>
+  <testcase name="exactLimitIsFullyDisplayedAndRemainsApprovable" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.005"/>
+  <testcase name="anOversizedPreviewReturnsAnExplicitReasonWithoutOfferingApproval" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.005"/>
+  <testcase name="forgetShowsTheEntriesItWouldDelete" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.009"/>
+  <testcase name="searchApprovalShowsOnlyTheExactRedactedQueryAndRejectsExtraArguments" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.005"/>
+  <testcase name="oversizedForgetPreviewCannotAuthorizeHidingTheAffectedEntries" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.005"/>
+  <testcase name="rejectsUnknownTool" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.002"/>
+  <testcase name="approveAndDenyReachTheWaitingCall" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.006"/>
+  <testcase name="aPreviousDecisionCannotAuthorizeAnotherCardWithTheSameProviderCallId" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.02"/>
+  <testcase name="cancellingTheWaitingCallClearsCardAndInvalidatesItsDecision" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.009"/>
+  <testcase name="longContentIsShownInFullUpToTheLimitWithACount" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.001"/>
+  <testcase name="customPreviewReachesPendingApproval" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.006"/>
+  <testcase name="oversizedWriteCannotBeApprovedFromATruncatedPreview" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.004"/>
+  <testcase name="oversizedModulePreviewDoesNotOpenAPartialApprovalCard" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.005"/>
+  <testcase name="changingArgumentsAfterThePreviewInvalidatesAnAffirmativeDecision" classname="org.ecangi.agent.cleanv2.SessionToolApprovalTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.components.ApprovalTextsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:02" hostname="runnervmdxvd2" time="0.002">
+  <properties/>
+  <testcase name="mcpReadAndDiscoverNeverBorrowTheSaveFileWording" classname="org.ecangi.agent.cleanv2.components.ApprovalTextsTest" time="0.001"/>
+  <testcase name="mcpReadSaysItReadsFromAnOutsideServerAndShowsTheInput" classname="org.ecangi.agent.cleanv2.components.ApprovalTextsTest" time="0.001"/>
+  <testcase name="mcpDiscoverSaysItSearchesTheRegistryAndAddsNothing" classname="org.ecangi.agent.cleanv2.components.ApprovalTextsTest" time="0.0"/>
+  <testcase name="aToolSearchSaysWhereItsTextGoesAndThatNothingRuns" classname="org.ecangi.agent.cleanv2.components.ApprovalTextsTest" time="0.0"/>
+  <testcase name="everyApprovableToolExceptSaveToFileHasItsOwnTitle" classname="org.ecangi.agent.cleanv2.components.ApprovalTextsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.provider.OpenAiCompatibleProviderTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="0.022">
+  <properties/>
+  <testcase name="aReachedBudgetStopsBeforeAnythingIsSent" classname="org.ecangi.agent.iaaa.provider.OpenAiCompatibleProviderTest" time="0.002"/>
+  <testcase name="theOtherNameOfTheOutputLimitIsTriedOnce" classname="org.ecangi.agent.iaaa.provider.OpenAiCompatibleProviderTest" time="0.001"/>
+  <testcase name="errorsCarryTheCodeAndNeverTheKey" classname="org.ecangi.agent.iaaa.provider.OpenAiCompatibleProviderTest" time="0.004"/>
+  <testcase name="missingCallIdAndObjectArgumentsAreAccepted" classname="org.ecangi.agent.iaaa.provider.OpenAiCompatibleProviderTest" time="0.001"/>
+  <testcase name="aRevokedMailScanSendsNothingAndPublishesNothing" classname="org.ecangi.agent.iaaa.provider.OpenAiCompatibleProviderTest" time="0.003"/>
+  <testcase name="aSelfCheckNeverSpendsHere" classname="org.ecangi.agent.iaaa.provider.OpenAiCompatibleProviderTest" time="0.001"/>
+  <testcase name="toolsAndConversationAreSentAndTheReplyIsRead" classname="org.ecangi.agent.iaaa.provider.OpenAiCompatibleProviderTest" time="0.001"/>
+  <testcase name="aCutReplyNeverCarriesToolCalls" classname="org.ecangi.agent.iaaa.provider.OpenAiCompatibleProviderTest" time="0.001"/>
+  <testcase name="aRedirectIsNotFollowedSoTheKeyStaysWithItsHost" classname="org.ecangi.agent.iaaa.provider.OpenAiCompatibleProviderTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

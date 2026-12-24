@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.104">
+  <properties/>
+  <testcase name="b_distinctReceiptsWithTheSameResultAreAllKept" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.002"/>
+  <testcase name="a_canonicallyEquivalentUnicodeIsTheSameText" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.001"/>
+  <testcase name="a_eightSemanticCounterexamplesAreNotSupported" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.003"/>
+  <testcase name="c_concurrentTurnsWithIdenticalRecordsAreIndependent" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.008"/>
+  <testcase name="b_aShownCalculationMatchingItsReceiptIsDerived" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.0"/>
+  <testcase name="c_cancellationBetweenRunAndReplyLeavesNoOrphan" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.007"/>
+  <testcase name="b_malformedOrIncompleteReceiptsAreIgnoredSafely" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.001"/>
+  <testcase name="b_missingOperandsBindNothing" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.0"/>
+  <testcase name="b_aCalculationNeverEstablishesAWorldClaim" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.002"/>
+  <testcase name="a_aQuestionNeverEstablishesAnAssertion" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.001"/>
+  <testcase name="c_aProviderReturningAfterCancellationPublishesNothing" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.055"/>
+  <testcase name="a_exactQuotationsStaySupportedAndAttributionIsNotRemoved" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.002"/>
+  <testcase name="c_verdictsLiveThroughReplyAndEndWithTheTurn" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.006"/>
+  <testcase name="c_aFailedTurnIsEnded" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.004"/>
+  <testcase name="b_wrongOperationWrongResultAndReversedOperandsAreNotDerived" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.001"/>
+  <testcase name="a_meaningChangingArabicVocalizationIsNotLiteral" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.002"/>
+  <testcase name="b_decimalsNegativesZeroAndScale" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.001"/>
+  <testcase name="a_paraphraseAndTranslationGoThroughTheExistingAssessment" classname="org.ecangi.agent.iaaa.cite.C5FinalClosureTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

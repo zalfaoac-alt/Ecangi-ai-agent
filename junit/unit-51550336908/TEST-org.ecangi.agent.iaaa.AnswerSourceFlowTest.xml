@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.AnswerSourceFlowTest" tests="35" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:05" hostname="runnervmdxvd2" time="0.013">
+  <properties/>
+  <testcase name="malformedJsonNeverExposesRawModelText" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.001"/>
+  <testcase name="structuredUnknownSourceIdFailsClosedEvenIfOtherPageHasQuote" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.001"/>
+  <testcase name="surroundingProseIsTrimmedToJsonArray" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="claimWithUrlIsNotSplitEvenWhenUnverified" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="decoratedVerbatimSentenceIsSupportedWithOriginalSourceQuote" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.003"/>
+  <testcase name="allDisplayedInvalidQuotesRejectWithFirstReason" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="fencedJsonAndUnlabeledFencesAreAccepted" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="emptySourceTextLeavesCitationUnsupported" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.001"/>
+  <testcase name="emptyStringQuoteIsUnverified" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="emptyAnswerReturnsNoSentences" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="completeSupportedAnswerReturnsQuoteAndSourceId" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="sourceThatWasNotCitedCannotSupportTheSentence" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="failedNonWebAndMalformedRecordsCannotBecomeSources" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="interruptedProcessingStopsWithoutReturningPartialLines" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.001"/>
+  <testcase name="mixedTypedFactsKeepSupportedAndMarkMismatchedQuoteUnverified" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="analysisDependingOnUnverifiedFactDoesNotBecomeSupported" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.001"/>
+  <testcase name="multipleEvidenceFailuresShowExactlyOneReason" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="supportedCalcDoesNotPreventRejectionOfOnlyDisplayedInvalidFact" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.001"/>
+  <testcase name="bibliographyWithPeriodsAndUrlsRemainsSingleClaim" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="successfulReadWebPageResultsSupplySessionSourceText" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="consecutiveTagsAfterPunctuationAttachToThePreviousSentence" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.001"/>
+  <testcase name="nullQuoteAndSourceRemainVisibleAsUnverified" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="reservedTruncationMarkerBecomesSafeExplicitDisplayReason" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="plainDisplayCleaningPreservesSentenceAndRemovesFormatting" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="structuredTextMismatchReturnsOnlyReason" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="structuredExactQuoteIsSupported" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="untaggedSentenceIsVisibleAndUnverified" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="markdownMarkersAreRemovedBeforeSplittingAndNeverDisplayed" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="structuredArabicQuoteNormalizesBeforeTextAndSourceMatching" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.001"/>
+  <testcase name="unparseableJsonNeverReturnsRawModelText" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.001"/>
+  <testcase name="mixedSupportedAndUnsupportedSentencesAreNotDropped" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="malformedClaimSchemaFailsWithoutRawText" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.001"/>
+  <testcase name="unknownCitationDoesNotBecomeLinkedFromUnrelatedSources" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="structuredQuoteTooShortReturnsOnlyReason" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <testcase name="structuredMissingQuotationFailsClosed" classname="org.ecangi.agent.iaaa.AnswerSourceFlowTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Dec 24, 2026 8:59:05 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=94
+Dec 24, 2026 8:59:05 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=32
+Dec 24, 2026 8:59:05 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=41
+]]></system-err>
+</testsuite>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" tests="25" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:06" hostname="runnervmdxvd2" time="0.051">
+  <properties/>
+  <testcase name="openAppRequiresWindowEvidenceInsteadOfGenericExecution" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.002"/>
+  <testcase name="unrecognizedClaimNeverBecomesASpecificActionOrAnInventedCause" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.002"/>
+  <testcase name="documentWithoutUsableProofShowsOneUnconfirmedStatusAboveOriginalAnswerAndMatchesWorkspace" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.012"/>
+  <testcase name="aRefusedCallRedoneByTheSameToolIsNotReportedAsUnfinished" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.001"/>
+  <testcase name="phoneLaunchRequestWithoutForegroundProofHasAnExplicitUnconfirmedStatus" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.0"/>
+  <testcase name="structuredDocumentClaimWithoutDispatchIsReportedWithoutKeywordInference" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.003"/>
+  <testcase name="structuredEmptyClaimsDoNotInventAMissingActionFromOwnerWords" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.0"/>
+  <testcase name="reminderAnswerUsesThePersistedTimeInsteadOfModelTime" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.003"/>
+  <testcase name="malformedClaimFieldCannotHideUnconfirmedExecution" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.0"/>
+  <testcase name="executedWithoutIndependentProofKeepsModelProseOnlyBelowExplicitStatus" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.0"/>
+  <testcase name="aComposioRunWithoutDataStillShowsOnlyTheNativeLine" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.002"/>
+  <testcase name="oneNativeStatusSurvivesActualChatRenderingWithoutDuplicateWarning" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.005"/>
+  <testcase name="noToolCallCannotBecomeCompletedFileCreation" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.002"/>
+  <testcase name="aGmailMessageReadKeepsTheModelSummaryUnderTheSourceLine" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.001"/>
+  <testcase name="missingComposioDispatchNamesTheOperationAndTheMissingEvidenceInOneArabicLine" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.001"/>
+  <testcase name="actualFailureStatusIsExactInEnglishAndFrenchRegardlessOfProse" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.001"/>
+  <testcase name="missingDocumentKeepsTheOriginalAnswerOnlyBelowTheNoExecutionStatus" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.002"/>
+  <testcase name="aReminderForTodayShowsOnlyTheMinute" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.001"/>
+  <testcase name="oneFailedWriteCannotBecomeAllFilesCompleted" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.003"/>
+  <testcase name="structuredFailureCannotBecomeSuccessfulCreation" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.002"/>
+  <testcase name="nativeActionStatusUsesOwnerLanguageDisplayNamesRatherThanToolIds" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.0"/>
+  <testcase name="savedFileWithoutReadBackCannotBeCalledVerified" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.002"/>
+  <testcase name="exceptionMustNotBecomeSuccessfulCreationOrVerification" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.003"/>
+  <testcase name="observingThePhoneAppDoesNotProveTheExternalAction" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.0"/>
+  <testcase name="genuineSavedAndReadBackReceiptAllowsTruthfulConfirmation" classname="org.ecangi.agent.iaaa.ExecutionOutcomeGuardTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

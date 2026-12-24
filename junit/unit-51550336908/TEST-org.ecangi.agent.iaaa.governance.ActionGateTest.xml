@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.governance.ActionGateTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:56" hostname="runnervmdxvd2" time="0.003">
+  <properties/>
+  <testcase name="aPageCanNeverOrderTypingOrTappingInAnotherApp" classname="org.ecangi.agent.iaaa.governance.ActionGateTest" time="0.0"/>
+  <testcase name="unknownToolsAreTreatedAsStrictly" classname="org.ecangi.agent.iaaa.governance.ActionGateTest" time="0.001"/>
+  <testcase name="anyOfHisMessagesPassesTheGateAndOutsideContentMakesTheScreenAsk" classname="org.ecangi.agent.iaaa.governance.ActionGateTest" time="0.0"/>
+  <testcase name="stopBlocksEverything" classname="org.ecangi.agent.iaaa.governance.ActionGateTest" time="0.0"/>
+  <testcase name="aFollowUpTurnIsHisOwnMessageAndSensitiveStepsStillAskByTier" classname="org.ecangi.agent.iaaa.governance.ActionGateTest" time="0.0"/>
+  <testcase name="directModuleDispatchCannotWriteDuringAuditEvenWithAnAttendedOwner" classname="org.ecangi.agent.iaaa.governance.ActionGateTest" time="0.002"/>
+  <testcase name="unattendedRunsMayOnlyRead" classname="org.ecangi.agent.iaaa.governance.ActionGateTest" time="0.0"/>
+  <testcase name="anyWordingOfHisRequestPassesTheGateAndRiskIsDecidedByTier" classname="org.ecangi.agent.iaaa.governance.ActionGateTest" time="0.0"/>
+  <testcase name="refusalsAreRecognizedForTheAudit" classname="org.ecangi.agent.iaaa.governance.ActionGateTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:31" hostname="runnervmdxvd2" time="0.008">
+  <properties/>
+  <testcase name="thePassphraseIsCreatedSealedAndReadBackTheSame" classname="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" time="0.003"/>
+  <testcase name="missingAuthoritativePassphraseIsNeverRegenerated" classname="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" time="0.0"/>
+  <testcase name="twoFreshPassphrasesDiffer" classname="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" time="0.001"/>
+  <testcase name="theSchemaCreatesTheFourArchiveTables" classname="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" time="0.0"/>
+  <testcase name="authoritativePassphraseIsPreservedWhenDeviceKeyIsWrong" classname="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" time="0.002"/>
+  <testcase name="setAsideDoesNothingWhenThereIsNoFile" classname="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" time="0.0"/>
+  <testcase name="invalidAuthoritativePassphraseIsNeverRotatedEvenWithoutDatabase" classname="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" time="0.0"/>
+  <testcase name="theVocabularyQueryHasOneMarkPerWord" classname="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" time="0.001"/>
+  <testcase name="anUnreadableKeyFileIsSetAsideAndReplaced" classname="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" time="0.001"/>
+  <testcase name="setAsideMovesTheDatabaseAndItsSideFiles" classname="org.ecangi.agent.iaaa.deepmemory.ArchiveFilesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

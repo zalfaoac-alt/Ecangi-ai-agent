@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.BackupPlacesTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:35" hostname="runnervmdxvd2" time="0.191">
+  <properties/>
+  <testcase name="aNewerCopyWithOtherCredentialsNeverHidesTheOneHisSecretOpens" classname="org.ecangi.agent.iaaa.deepmemory.BackupPlacesTest" time="0.189"/>
+  <testcase name="anInterruptedWriteInsideEagleNeverReplacesTheCopyBeforeIt" classname="org.ecangi.agent.iaaa.deepmemory.BackupPlacesTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

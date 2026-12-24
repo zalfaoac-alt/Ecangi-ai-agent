@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.HybridRetrieverTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:37" hostname="runnervmdxvd2" time="0.01">
+  <properties/>
+  <testcase name="benchmark" classname="org.ecangi.agent.iaaa.deepmemory.HybridRetrieverTest" time="0.01"/>
+  <testcase name="unrelatedQuestionsBringNoMemory" classname="org.ecangi.agent.iaaa.deepmemory.HybridRetrieverTest" time="0.0"/>
+  <system-out><![CDATA[Retrieval hit@1: BM25=3/11, hybrid=10/11
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

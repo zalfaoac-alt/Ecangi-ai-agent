@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:12" hostname="runnervmdxvd2" time="0.13">
+  <properties/>
+  <testcase name="bothExportsKeepContentOutAndDoNotPrintASecretDisguisedAsMetadata" classname="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" time="0.006"/>
+  <testcase name="unrelatedRetryDoesNotTurnAnEarlierProviderFailureIntoRecovery" classname="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" time="0.006"/>
+  <testcase name="weeklyReportClassifiesOnlyRetainedOwnerEvidence" classname="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" time="0.012"/>
+  <testcase name="fullEvidenceIsNotTruncatedAndCriticalFailureCannotBeCoveredByAnotherPass" classname="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" time="0.018"/>
+  <testcase name="missingOrAbbreviatedBuildIdentityIsExplicitAndCountedPerHeader" classname="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" time="0.003"/>
+  <testcase name="reportAndHistoricalIncidentsKeepTheirOwnFullBuildIdentity" classname="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" time="0.002"/>
+  <testcase name="wrongArithmeticFixtureIdentifiesTheFirstDeviationAndItsEvidence" classname="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" time="0.007"/>
+  <testcase name="aCommitIdWithALongDigitRunIsNotMaskedButCardNumbersStillAre" classname="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" time="0.001"/>
+  <testcase name="sameRequestRecoveryRequiresSuccessfulRetryAndDeduplicatesOnlyLinkedModelErrors" classname="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" time="0.071"/>
+  <testcase name="weeklyReportDoesNotClaimFixtureReliabilityScope" classname="org.ecangi.agent.iaaa.selfcheck.AuditReportTest" time="0.004"/>
+  <system-out><![CDATA[Incident 1 · Dec 24, 9:01 AM · minimal-recovery-1@fd65edfc5278749b542a37d0ebde3ad99754c579
+  Trace: RECORDED · NO_TURN_ERROR_CODE
+  Rules: R22 FAIL; R21 PASS
+  Expected: product 357; observed: sum 38
+  Witness: event 2 arithmetic RECEIPT_ACCEPTED
+  First observed deviation: event 2 used ADD, expected MULTIPLY
+  Propagation: tool arithmetic succeeded for a different operation
+  Comparison: independent fixture oracle
+  Intervention: NOT_TESTED
+  Limits: mapping boundary localized; root cause unverified
+  Contributing causes: NOT_ESTABLISHED
+  cause_status: LOCALIZED (intent-to-operation mismatch)
+  replay_type: FIXTURE (observed)
+  1. model request · NO_ERROR_CODE · 0 ms
+  2. arithmetic · NO_ERROR_CODE · 0 ms · dispatched=true · AUTHORIZED_NATIVE_ROUTE · RECEIPT_ACCEPTED
+  3. model request · NO_ERROR_CODE · 0 ms
+
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

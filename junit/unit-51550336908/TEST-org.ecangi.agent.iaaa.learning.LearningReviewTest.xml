@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.LearningReviewTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:03" hostname="runnervmdxvd2" time="0.119">
+  <properties/>
+  <testcase name="aSuggestionChangesNothingUntilHeApprovesItThenItIsUsed" classname="org.ecangi.agent.iaaa.learning.LearningReviewTest" time="0.018"/>
+  <testcase name="governanceNeverReadsLearningAndOnlyHisScreenDecides" classname="org.ecangi.agent.iaaa.learning.LearningReviewTest" time="0.014"/>
+  <testcase name="aRuleIsWithdrawnWhenLaterExperienceContradictsItAndOnlyWithHisApproval" classname="org.ecangi.agent.iaaa.learning.LearningReviewTest" time="0.036"/>
+  <testcase name="aRefusedSuggestionStaysAwayUntilHeAsksToSeeItAgain" classname="org.ecangi.agent.iaaa.learning.LearningReviewTest" time="0.02"/>
+  <testcase name="aRuleHeDropsStaysDroppedEvenIfThePatternContinues" classname="org.ecangi.agent.iaaa.learning.LearningReviewTest" time="0.022"/>
+  <testcase name="aGuessBecomesHisRuleOnlyWhenHeConfirmsIt" classname="org.ecangi.agent.iaaa.learning.LearningReviewTest" time="0.007"/>
+  <testcase name="anInventedSuggestionIdApprovesNothing" classname="org.ecangi.agent.iaaa.learning.LearningReviewTest" time="0.002"/>
+  <testcase name="everyRuleItCanWriteIsAdviceAndTouchesNoApproval" classname="org.ecangi.agent.iaaa.learning.LearningReviewTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

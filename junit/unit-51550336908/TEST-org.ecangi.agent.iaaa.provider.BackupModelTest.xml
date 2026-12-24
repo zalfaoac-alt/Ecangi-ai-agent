@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.provider.BackupModelTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.012">
+  <properties/>
+  <testcase name="itIsTheMainMindOnlyWithHisConsentToSeeEverything" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.0"/>
+  <testcase name="anyChangeOfAddressModelOrKeyVoidsThePassedExam" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.008"/>
+  <testcase name="readingPicturesIsForgottenWithTheExam" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.001"/>
+  <testcase name="costUsesTheOwnersPricesAndUnknownIsNeverZero" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.0"/>
+  <testcase name="aKeyThatCannotBeSentIsNotSaved" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.0"/>
+  <testcase name="damagedSettingsAreIgnored" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.0"/>
+  <testcase name="aClearFailureEndsAnEarlierPassAndAnUnheldExamDoesNot" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.0"/>
+  <testcase name="everyFieldIsRequiredAndPricesCannotBeNegative" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.0"/>
+  <testcase name="onlyAPlainHttpsAddressIsAccepted" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.0"/>
+  <testcase name="aSavedKeyIsNeverReusedForAnotherCompany" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.0"/>
+  <testcase name="settingsSurviveSavingAndTheKeyIsNotAmongThem" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.001"/>
+  <testcase name="hisApprovalNamesTheModelAndEndsWithAnyChange" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.0"/>
+  <testcase name="unattendedWorkAcceptsOnlyTheApprovedModelAtKnownPrices" classname="org.ecangi.agent.iaaa.provider.BackupModelTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

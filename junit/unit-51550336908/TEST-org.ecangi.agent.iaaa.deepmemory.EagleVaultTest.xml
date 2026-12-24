@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.012">
+  <properties/>
+  <testcase name="theBackupNeverExportsAnUnreadableRecordAsEmpty" classname="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" time="0.003"/>
+  <testcase name="theUsageLedgerNeverThrowsToTheScreenWithoutTheKeyAndNeverCountsOverTheRecord" classname="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" time="0.001"/>
+  <testcase name="everyRoutedStoreWritesSealedRecordsToTheVaultAndNoFile" classname="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" time="0.002"/>
+  <testcase name="anExplicitNoteRecordSetAsideIsNeverAnEmptyAuthority" classname="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" time="0.0"/>
+  <testcase name="withoutTheKeyARecordIsNeitherReadAsEmptyNorOverwritten" classname="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" time="0.001"/>
+  <testcase name="aDamagedRecordFallsBackToThePreviousVersionThenIsSetAsideNeverDeleted" classname="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" time="0.001"/>
+  <testcase name="largeRecordsAreReadInSlicesThatCoverEveryByteOnce" classname="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" time="0.001"/>
+  <testcase name="aWriteRetiresTheOldFilesInsteadOfDeletingThem" classname="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" time="0.001"/>
+  <testcase name="anUnroutedFileStaysAFile" classname="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" time="0.002"/>
+  <testcase name="routingCoversOnlyTheListedMemoryFilesUnderTheAppDirectory" classname="org.ecangi.agent.iaaa.deepmemory.EagleVaultTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.orchestra.ToolOptionTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:09" hostname="runnervmdxvd2" time="0.0">
+  <properties/>
+  <testcase name="onlyConnectedAppResultsStayAwayFromTheModel" classname="org.ecangi.agent.iaaa.orchestra.ToolOptionTest" time="0.0"/>
+  <testcase name="outsideTextIsWhatOutsidersWroteIncludingInsideTheSchema" classname="org.ecangi.agent.iaaa.orchestra.ToolOptionTest" time="0.0"/>
+  <testcase name="usableComesBeforeConnectionAndConnectionBeforeUnknownServers" classname="org.ecangi.agent.iaaa.orchestra.ToolOptionTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

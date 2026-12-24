@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:09" hostname="runnervmdxvd2" time="0.422">
+  <properties/>
+  <testcase name="nothingFoundBecauseASourceFailedIsNotReportedAsNothingExists" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.004"/>
+  <testcase name="aBrokenConnectionListDoesNotStopTheSearch" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.001"/>
+  <testcase name="aSlowSourceKeepsWhatItAlreadyFound" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.403"/>
+  <testcase name="stopEndsTheSearchEvenWhenTheConnectionReportsANetworkError" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.002"/>
+  <testcase name="whatASourceSaidBeforeItWasTakenAwayIsNotProposed" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.003"/>
+  <testcase name="unknownServersAreSearchedOnlyForUncoveredStepsAndOnlyByTopic" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.002"/>
+  <testcase name="anUnrelatedConnectedResultDoesNotEndTheSearch" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.001"/>
+  <testcase name="eachStepSaysHowWellItWasSearched" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.002"/>
+  <testcase name="switchedOffModulesAreNotAskedEvenBetweenTwoSteps" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.001"/>
+  <testcase name="oneFailingSourceNeverHidesTheOthers" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.001"/>
+  <testcase name="onPhoneOnlySendsNothing" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.001"/>
+  <testcase name="everyStepGetsItsOwnToolFromWhicheverSourceHasIt" classname="org.ecangi.agent.iaaa.orchestra.ToolScoutTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

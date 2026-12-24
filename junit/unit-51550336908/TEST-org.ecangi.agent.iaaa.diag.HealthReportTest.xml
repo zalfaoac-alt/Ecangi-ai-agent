@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.diag.HealthReportTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:54" hostname="runnervmdxvd2" time="0.008">
+  <properties/>
+  <testcase name="markdownSeparatesOpenIncidentsByRecordedBuildWithoutResolvingHistory" classname="org.ecangi.agent.iaaa.diag.HealthReportTest" time="0.004"/>
+  <testcase name="overallState" classname="org.ecangi.agent.iaaa.diag.HealthReportTest" time="0.0"/>
+  <testcase name="historicalAndroidExitDoesNotProveTheBuildInWhichItOccurred" classname="org.ecangi.agent.iaaa.diag.HealthReportTest" time="0.0"/>
+  <testcase name="jsonPreservesAllIncidentsAndExplicitlyLabelsTheirBuildScope" classname="org.ecangi.agent.iaaa.diag.HealthReportTest" time="0.001"/>
+  <testcase name="unknownBuildIdentifiersAreNeverInventedAsCurrentOrPrior" classname="org.ecangi.agent.iaaa.diag.HealthReportTest" time="0.0"/>
+  <testcase name="exportsAreSanitizedAndPointAtFiles" classname="org.ecangi.agent.iaaa.diag.HealthReportTest" time="0.001"/>
+  <testcase name="dormantIncidentsLeaveTheVerdictButStayInTheHistoryAndComeBackOnRecurrence" classname="org.ecangi.agent.iaaa.diag.HealthReportTest" time="0.002"/>
+  <testcase name="anIncidentQuietForSevenDaysIsDormantEvenOnTheCurrentBuild" classname="org.ecangi.agent.iaaa.diag.HealthReportTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

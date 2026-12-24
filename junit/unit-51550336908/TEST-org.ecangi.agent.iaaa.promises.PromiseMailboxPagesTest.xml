@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.promises.PromiseMailboxPagesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.007">
+  <properties/>
+  <testcase name="conflictingOverlapIsNotTreatedAsAnAuthorizedThread" classname="org.ecangi.agent.iaaa.promises.PromiseMailboxPagesTest" time="0.002"/>
+  <testcase name="unavailableSecondPageRetainsOnlyTheFirstVerifiedRows" classname="org.ecangi.agent.iaaa.promises.PromiseMailboxPagesTest" time="0.001"/>
+  <testcase name="aCursorSeenInAnEarlierPassNeverDispatchesAgain" classname="org.ecangi.agent.iaaa.promises.PromiseMailboxPagesTest" time="0.001"/>
+  <testcase name="boundedPassCanContinuePastTwentyWithoutRestartingTheQuery" classname="org.ecangi.agent.iaaa.promises.PromiseMailboxPagesTest" time="0.002"/>
+  <testcase name="replayedCursorStopsWithinTheSamePass" classname="org.ecangi.agent.iaaa.promises.PromiseMailboxPagesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

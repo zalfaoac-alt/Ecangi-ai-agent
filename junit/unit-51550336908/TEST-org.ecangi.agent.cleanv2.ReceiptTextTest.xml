@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.ReceiptTextTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:02" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="aCitationMarkerCannotBeSpoofed" classname="org.ecangi.agent.cleanv2.ReceiptTextTest" time="0.001"/>
+  <testcase name="directionControlsAndMarkupAreNeutralisedAndEveryLineIsSetApart" classname="org.ecangi.agent.cleanv2.ReceiptTextTest" time="0.0"/>
+  <testcase name="theCutNeverSplitsAnEmoji" classname="org.ecangi.agent.cleanv2.ReceiptTextTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:15" hostname="runnervmdxvd2" time="0.011">
+  <properties/>
+  <testcase name="absolutePathIsBlocked" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.001"/>
+  <testcase name="missingDocumentReturnsNativeErrorCodeAndExplanation" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.001"/>
+  <testcase name="authoredArabicPdfLeafResolvesInsideCreatedFolder" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.001"/>
+  <testcase name="readDocumentRejectsUnsupportedExtension" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.001"/>
+  <testcase name="pathTraversalIsBlocked" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.001"/>
+  <testcase name="unsupportedFormatReturnsError" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.0"/>
+  <testcase name="missingFileReturnsError" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.001"/>
+  <testcase name="definitionIsCorrect" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.0"/>
+  <testcase name="missingFilenameReturnsError" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.001"/>
+  <testcase name="pdfAdapterSupportsPdfExtension" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.0"/>
+  <testcase name="readsJsonFile" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.001"/>
+  <testcase name="pdfAdapterRejectsNonPdf" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.0"/>
+  <testcase name="authoredPdfInSavedOutputFolderCanBeReadAndAmbiguousLeafIsNotGuessed" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.002"/>
+  <testcase name="readsTxtFile" classname="org.ecangi.agent.iaaa.tools.ReadDocumentNativeToolTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

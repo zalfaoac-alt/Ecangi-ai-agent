@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.promises.PromiseStoreTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.064">
+  <properties/>
+  <testcase name="legacyMissingReviewFlagAndRestorePreserveOwnerDecision" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.002"/>
+  <testcase name="unavailableDeviceKeyDoesNotReplaceOrSetAsideEncryptedPromises" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.003"/>
+  <testcase name="goodPreviousSurvivesWriteAfterReadingWrongSchemaPrimary" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.001"/>
+  <testcase name="legacyBackupWithoutAccountRemainsUnverifiedAndIndependentOfNewScan" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.004"/>
+  <testcase name="conflictingLocalIdAndInvalidAccountCannotModifyExistingRows" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.001"/>
+  <testcase name="damagedCopiesRemainUnavailableOnSecondReadAndDoNotAcceptNormalWrites" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.001"/>
+  <testcase name="conflictingIdentityUnderTheSameIdRejectsRestoreBeforeWritingAnyRows" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.001"/>
+  <testcase name="groundedIdentityDatesSurviveBackupEvenWhenModelDatesWereOmitted" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.002"/>
+  <testcase name="opaqueIdentifiersWithLongDigitRunsAreStoredBackedUpAndRestored" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.003"/>
+  <testcase name="sameReminderCannotBeDispatchedAgainAfterReopenAndIsPortable" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.006"/>
+  <testcase name="pendingRestoreDoesNotAllowNormalWrites" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.002"/>
+  <testcase name="completedOldDeadlineCannotSuppressNewDeadlineButSameSourceStillDedupes" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.005"/>
+  <testcase name="contextualUncertaintyPersistsWithoutReplacingOwnerDisposition" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.006"/>
+  <testcase name="distinctDirectionPartyAndEvidenceDoNotCollapseWithSameSummary" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.002"/>
+  <testcase name="secretsAreRejectedBeforeAnyRecordIsWritten" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.001"/>
+  <testcase name="recordsSurviveReopenEncryptedAndDedupeKeepsOwnerDisposition" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.004"/>
+  <testcase name="scanFlagsOnlyOpenRowsFromExactlyReviewedVerifiedSourcesAndCanClearFlag" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.01"/>
+  <testcase name="wrongShapeAndUnicodeSecretsAreRejectedBeforeWrite" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.001"/>
+  <testcase name="freeTextAndKeyShapedIdentifiersAreStillRefusedWhateverTheIdentifiersLookLike" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.001"/>
+  <testcase name="distinctGmailAccountsWithSameProviderIdsKeepIndependentDispositions" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.003"/>
+  <testcase name="authorizedRestoreCanPopulateAStoreThatWasSetAside" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.002"/>
+  <testcase name="revokedScanCannotChangeEncryptedBytesAtTheWriteBoundary" classname="org.ecangi.agent.iaaa.promises.PromiseStoreTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

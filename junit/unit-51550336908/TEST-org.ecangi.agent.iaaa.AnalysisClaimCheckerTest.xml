@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" tests="41" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:05" hostname="runnervmdxvd2" time="0.03">
+  <properties/>
+  <testcase name="legitimateNumberOutsideCitationStillQualifies" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.002"/>
+  <testcase name="invalidCalcInvalidatesDependentAnalysis" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.003"/>
+  <testcase name="percentInTwoWritingSystemsMatches" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="arabicIndicDigitsMatchLatinNumbers" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="divisionByZeroCalcIsRejected" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="multipleGroupedThousandsAreOneToken" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="comparisonSupportedByTwoDistinctSourcesIsAccepted" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="addedArabicComparisonConjugationsAllRequireIndependentSources" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.002"/>
+  <testcase name="legacyThreeKeyFactRemainsSupported" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="feminineAgreementFromSingleSourceRejectsComparison" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="comparisonFromSingleSourceIsRejected" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="missingOrOutOfRangeBasisIsRejected" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="supportedFactOperandsCanAppearAfterCalc" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="decimalAndFractionNumbersAreNormalized" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="incorrectCalcIsRejected" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="commaDecimalAndArabicDecimalRemainDecimal" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="analysisCannotUseAnotherAnalysisAsBasis" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="comparisonWithTwoFactsSharingOneSourceIsRejected" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="missingBasisIsRejected" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="selfVerificationInAnalysisIsRejected" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="failedRetryDoesNotTriggerThirdAttempt" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.004"/>
+  <testcase name="thousandConstantAndGroupedOperandAreAccepted" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="squareBracketCitationNumbersDoNotBecomeNumericEvidence" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="supportedPriorCalcCanSupplyTheNextOperand" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="selfVerificationInFactIsRejected" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="groupedThousandsAreOneNumberAndNeverTwenty" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="unsupportedFactCannotSupplyCalcOperand" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="comparisonKeywordsAllRequireTwoDistinctSources" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.003"/>
+  <testcase name="analysisNumberNotInBasisIsRejected" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="correctCalcIsAcceptedAndNotDisplayedSeparately" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="percentagesAllowSpaceAndKeepTheSameNumericValue" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="typedFactMustMatchQuoteByteForByte" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="analysisCannotReferToItsOwnIndex" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="signedOperandsAreMatchedAsSignedLiterals" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="unknownSourceInBasisRejectsAnalysis" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.001"/>
+  <testcase name="arabicIndicThousandsMatchLatin" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="calculatedLargeResultIsPlainDecimalInAnalysis" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="inventedOperandsRejectCorrectCalculationAndItsAnalysis" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="newFailureReasonTriggersOneRetryOnly" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.003"/>
+  <testcase name="unsupportedPriorCalcCannotSupplyNextOperand" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <testcase name="unsupportedFactInvalidatesDependentAnalysis" classname="org.ecangi.agent.iaaa.AnalysisClaimCheckerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

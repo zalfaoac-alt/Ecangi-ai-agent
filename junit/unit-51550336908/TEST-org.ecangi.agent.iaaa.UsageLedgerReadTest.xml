@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.UsageLedgerReadTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.007">
+  <properties/>
+  <testcase name="theHealthReportShowsTheCachedShareOfInput" classname="org.ecangi.agent.iaaa.UsageLedgerReadTest" time="0.004"/>
+  <testcase name="aReadableLedgerIsMeasured_includingARealZero" classname="org.ecangi.agent.iaaa.UsageLedgerReadTest" time="0.001"/>
+  <testcase name="aMalformedLedgerIsNotAMeasuredZero" classname="org.ecangi.agent.iaaa.UsageLedgerReadTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.overnight.OvernightWorkerTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.029">
+  <properties/>
+  <testcase name="theClosingRunIsMarkedApartFromTheStepChain" classname="org.ecangi.agent.iaaa.overnight.OvernightWorkerTest" time="0.001"/>
+  <testcase name="aStopBeforeTheStepStartsSendsNothing" classname="org.ecangi.agent.iaaa.overnight.OvernightWorkerTest" time="0.007"/>
+  <testcase name="stopDuringTheRequestCancelsTheCallInFlightAndAQuickReEnableRevivesNothing" classname="org.ecangi.agent.iaaa.overnight.OvernightWorkerTest" time="0.009"/>
+  <testcase name="aCompletedStepIsCheckpointed" classname="org.ecangi.agent.iaaa.overnight.OvernightWorkerTest" time="0.004"/>
+  <testcase name="aFailedStepIsPausedAndABudgetStopGoesBackToWaiting" classname="org.ecangi.agent.iaaa.overnight.OvernightWorkerTest" time="0.007"/>
+  <testcase name="onlyTheOwnersBudgetMakesAStepWaitInsteadOfFailing" classname="org.ecangi.agent.iaaa.overnight.OvernightWorkerTest" time="0.001"/>
+  <testcase name="aWaitIsNeverNegative" classname="org.ecangi.agent.iaaa.overnight.OvernightWorkerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.LostKeyJournalTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:44" hostname="runnervmdxvd2" time="0.006">
+  <properties/>
+  <testcase name="everyStepSurvivesARestartAndNothingIsUnderWayBeforeOrAfter" classname="org.ecangi.agent.iaaa.deepmemory.LostKeyJournalTest" time="0.003"/>
+  <testcase name="aJournalThatCannotBeUnderstoodStillSaysThatRecoveryIsUnfinished" classname="org.ecangi.agent.iaaa.deepmemory.LostKeyJournalTest" time="0.002"/>
+  <testcase name="aWriteThatWasCutShortLeavesTheStepBeforeIt" classname="org.ecangi.agent.iaaa.deepmemory.LostKeyJournalTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.CountedIdsCodecTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:56" hostname="runnervmdxvd2" time="0.506">
+  <properties/>
+  <testcase name="aYearOfHeavyUseStaysSmall" classname="org.ecangi.agent.iaaa.learning.CountedIdsCodecTest" time="0.503"/>
+  <testcase name="theDigestDependsOnNamesAndContentAndNotOnTheOrder" classname="org.ecangi.agent.iaaa.learning.CountedIdsCodecTest" time="0.001"/>
+  <testcase name="whatEachOneSaidReadsBackTheSame" classname="org.ecangi.agent.iaaa.learning.CountedIdsCodecTest" time="0.001"/>
+  <testcase name="aRowThatDoesNotFitIsRefused" classname="org.ecangi.agent.iaaa.learning.CountedIdsCodecTest" time="0.0"/>
+  <testcase name="countsThatDisagreeWithTheirObservationsAreRefused" classname="org.ecangi.agent.iaaa.learning.CountedIdsCodecTest" time="0.001"/>
+  <system-out><![CDATA[AL-01-R3 one year, 18250 observations: 600493 bytes
+AL-01-R3 one year decoded in 103 ms
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

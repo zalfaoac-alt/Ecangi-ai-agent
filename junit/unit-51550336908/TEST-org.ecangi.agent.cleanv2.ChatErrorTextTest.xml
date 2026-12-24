@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.ChatErrorTextTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:01" hostname="runnervmdxvd2" time="0.013">
+  <properties/>
+  <testcase name="emptyBalanceAndRateLimitAreNamed" classname="org.ecangi.agent.cleanv2.ChatErrorTextTest" time="0.003"/>
+  <testcase name="geminiQuotaIsNotCalledBusy" classname="org.ecangi.agent.cleanv2.ChatErrorTextTest" time="0.002"/>
+  <testcase name="callTimeoutIsExplainedNotShownRaw" classname="org.ecangi.agent.cleanv2.ChatErrorTextTest" time="0.0"/>
+  <testcase name="missingGeminiKeyIsNotReportedAsDeepSeek" classname="org.ecangi.agent.cleanv2.ChatErrorTextTest" time="0.001"/>
+  <testcase name="providerFailureShowsItsOwnMessage" classname="org.ecangi.agent.cleanv2.ChatErrorTextTest" time="0.0"/>
+  <testcase name="geminiModelAndBusyStatesAreExplained" classname="org.ecangi.agent.cleanv2.ChatErrorTextTest" time="0.0"/>
+  <testcase name="missingDeepSeekKeyNamesDeepSeek" classname="org.ecangi.agent.cleanv2.ChatErrorTextTest" time="0.001"/>
+  <testcase name="networkFailureUsesConnectionMessage" classname="org.ecangi.agent.cleanv2.ChatErrorTextTest" time="0.005"/>
+  <testcase name="unreadableDocumentsGetClearMessages" classname="org.ecangi.agent.cleanv2.ChatErrorTextTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

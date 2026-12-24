@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.PageMetaTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:08" hostname="runnervmdxvd2" time="0.009">
+  <properties/>
+  <testcase name="theDeclaredIdentityIsKept" classname="org.ecangi.agent.iaaa.PageMetaTest" time="0.003"/>
+  <testcase name="theLedgerKeepsTheIdentityBesideTheSource" classname="org.ecangi.agent.iaaa.PageMetaTest" time="0.004"/>
+  <testcase name="nothingIsInventedWhenThePageDeclaresNothing" classname="org.ecangi.agent.iaaa.PageMetaTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

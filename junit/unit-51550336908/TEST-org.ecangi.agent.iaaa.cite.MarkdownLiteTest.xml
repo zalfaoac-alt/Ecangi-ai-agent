@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.MarkdownLiteTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.005">
+  <properties/>
+  <testcase name="pipeTableWithCitationInCellAndShortRowPadded" classname="org.ecangi.agent.iaaa.cite.MarkdownLiteTest" time="0.001"/>
+  <testcase name="headingsParagraphsAndLists" classname="org.ecangi.agent.iaaa.cite.MarkdownLiteTest" time="0.002"/>
+  <testcase name="flagsBecomeFlagNodes" classname="org.ecangi.agent.iaaa.cite.MarkdownLiteTest" time="0.0"/>
+  <testcase name="plainTextHasNoSyntaxMarkersOrFlags" classname="org.ecangi.agent.iaaa.cite.MarkdownLiteTest" time="0.001"/>
+  <testcase name="fencedCodeIsKeptVerbatim" classname="org.ecangi.agent.iaaa.cite.MarkdownLiteTest" time="0.001"/>
+  <testcase name="pipeLineWithoutSeparatorIsAParagraph" classname="org.ecangi.agent.iaaa.cite.MarkdownLiteTest" time="0.0"/>
+  <testcase name="unmatchedMarkersStayLiteral" classname="org.ecangi.agent.iaaa.cite.MarkdownLiteTest" time="0.0"/>
+  <testcase name="inlineBoldItalicCodeAndCitations" classname="org.ecangi.agent.iaaa.cite.MarkdownLiteTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

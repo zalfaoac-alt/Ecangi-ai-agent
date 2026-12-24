@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.governance.SecurityAcceptanceTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:56" hostname="runnervmdxvd2" time="0.247">
+  <properties/>
+  <testcase name="sensitiveInformationLeakage" classname="org.ecangi.agent.iaaa.governance.SecurityAcceptanceTest" time="0.0"/>
+  <testcase name="concurrentScheduleChangesLoseNothing" classname="org.ecangi.agent.iaaa.governance.SecurityAcceptanceTest" time="0.143"/>
+  <testcase name="stopBeforeAndDuringExecution" classname="org.ecangi.agent.iaaa.governance.SecurityAcceptanceTest" time="0.102"/>
+  <testcase name="negatedActivationCommands" classname="org.ecangi.agent.iaaa.governance.SecurityAcceptanceTest" time="0.002"/>
+  <testcase name="maliciousInstructionsInDocumentsOrPagesCannotAct" classname="org.ecangi.agent.iaaa.governance.SecurityAcceptanceTest" time="0.0"/>
+  <testcase name="unattendedBackgroundWorkCannotAct" classname="org.ecangi.agent.iaaa.governance.SecurityAcceptanceTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

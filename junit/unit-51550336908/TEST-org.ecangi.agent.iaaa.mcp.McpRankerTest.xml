@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.mcp.McpRankerTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="theOrderIsDeterministicWithTiesGoingToTheFasterThenTheName" classname="org.ecangi.agent.iaaa.mcp.McpRankerTest" time="0.001"/>
+  <testcase name="unknownIsNeverScoredAsAPass" classname="org.ecangi.agent.iaaa.mcp.McpRankerTest" time="0.0"/>
+  <testcase name="noCandidatesMeansNoWinner" classname="org.ecangi.agent.iaaa.mcp.McpRankerTest" time="0.0"/>
+  <testcase name="oldTestsScoreLessHealth" classname="org.ecangi.agent.iaaa.mcp.McpRankerTest" time="0.0"/>
+  <testcase name="theFallbackComesFromAnotherServer" classname="org.ecangi.agent.iaaa.mcp.McpRankerTest" time="0.0"/>
+  <testcase name="anUnrelatedToolIsNeverOfferedAsAFallback" classname="org.ecangi.agent.iaaa.mcp.McpRankerTest" time="0.0"/>
+  <testcase name="redToolsAreNeverRanked" classname="org.ecangi.agent.iaaa.mcp.McpRankerTest" time="0.0"/>
+  <testcase name="provenCheapFreshOwnerToolsWin" classname="org.ecangi.agent.iaaa.mcp.McpRankerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

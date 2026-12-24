@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.mcp.McpRegistrySourceTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.004">
+  <properties/>
+  <testcase name="aMalformedAnswerIsAFailureNotAnEmptyResult" classname="org.ecangi.agent.iaaa.mcp.McpRegistrySourceTest" time="0.0"/>
+  <testcase name="activeLatestRemoteServersAreCandidates" classname="org.ecangi.agent.iaaa.mcp.McpRegistrySourceTest" time="0.002"/>
+  <testcase name="furtherPagesAreReportedNotSilentlyDropped" classname="org.ecangi.agent.iaaa.mcp.McpRegistrySourceTest" time="0.0"/>
+  <testcase name="aSearchFromAnEarlierGenerationSendsNothingAlsoWhenStoppedAtTheLastMoment" classname="org.ecangi.agent.iaaa.mcp.McpRegistrySourceTest" time="0.001"/>
+  <testcase name="inactiveOldOrNonRemoteEntriesAreSkipped" classname="org.ecangi.agent.iaaa.mcp.McpRegistrySourceTest" time="0.0"/>
+  <testcase name="theQueryIsEncodedAndShortOnesAreIgnored" classname="org.ecangi.agent.iaaa.mcp.McpRegistrySourceTest" time="0.0"/>
+  <testcase name="theSameEndpointIsListedOnce" classname="org.ecangi.agent.iaaa.mcp.McpRegistrySourceTest" time="0.001"/>
+  <testcase name="garbageGivesNothing" classname="org.ecangi.agent.iaaa.mcp.McpRegistrySourceTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

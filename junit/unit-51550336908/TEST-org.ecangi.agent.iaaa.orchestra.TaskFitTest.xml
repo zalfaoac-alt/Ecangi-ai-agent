@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.orchestra.TaskFitTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.002">
+  <properties/>
+  <testcase name="wordEndingsAndCamelCaseDoNotHideATool" classname="org.ecangi.agent.iaaa.orchestra.TaskFitTest" time="0.001"/>
+  <testcase name="oneUnknownWordDoesNotHideTheOnlyRightTool" classname="org.ecangi.agent.iaaa.orchestra.TaskFitTest" time="0.0"/>
+  <testcase name="shortWordsCountOnlyInAName" classname="org.ecangi.agent.iaaa.orchestra.TaskFitTest" time="0.0"/>
+  <testcase name="theToolThatCoversTheNeedScoresHighest" classname="org.ecangi.agent.iaaa.orchestra.TaskFitTest" time="0.0"/>
+  <testcase name="aProvidersOrderAloneIsNoFit" classname="org.ecangi.agent.iaaa.orchestra.TaskFitTest" time="0.0"/>
+  <testcase name="theActionIsToldApartFromTheObject" classname="org.ecangi.agent.iaaa.orchestra.TaskFitTest" time="0.0"/>
+  <testcase name="nothingToCompareIsZeroNotAnError" classname="org.ecangi.agent.iaaa.orchestra.TaskFitTest" time="0.001"/>
+  <testcase name="anUnrelatedToolNeverPassesOnCommonWordsAlone" classname="org.ecangi.agent.iaaa.orchestra.TaskFitTest" time="0.0"/>
+  <testcase name="theActionSharedByAllRightToolsStillCounts" classname="org.ecangi.agent.iaaa.orchestra.TaskFitTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

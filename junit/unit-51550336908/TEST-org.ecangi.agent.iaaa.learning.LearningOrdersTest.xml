@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.LearningOrdersTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:01" hostname="runnervmdxvd2" time="0.197">
+  <properties/>
+  <testcase name="anOpenOrderTravelsInTheBackupAndIsFinishedOnTheNewPhone" classname="org.ecangi.agent.iaaa.learning.LearningOrdersTest" time="0.018"/>
+  <testcase name="twoInterruptionsInARowStillEndInOneRule" classname="org.ecangi.agent.iaaa.learning.LearningOrdersTest" time="0.022"/>
+  <testcase name="anInterruptedWithdrawalIsFinished" classname="org.ecangi.agent.iaaa.learning.LearningOrdersTest" time="0.114"/>
+  <testcase name="anInterruptedApprovalIsFinishedNotLostOrDoubled" classname="org.ecangi.agent.iaaa.learning.LearningOrdersTest" time="0.026"/>
+  <testcase name="finishingAnOldOrderNeverRevivesARuleHeDroppedSince" classname="org.ecangi.agent.iaaa.learning.LearningOrdersTest" time="0.016"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

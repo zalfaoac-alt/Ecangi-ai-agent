@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.C5SourceIdentityTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:05" hostname="runnervmdxvd2" time="0.279">
+  <properties/>
+  <testcase name="aRepeatedReadKeepsTheFirstRecordAndReportsTheNewRetrieval" classname="org.ecangi.agent.iaaa.C5SourceIdentityTest" time="0.259"/>
+  <testcase name="exaResultsCarryTheProvidersDatesAsDeclared" classname="org.ecangi.agent.iaaa.C5SourceIdentityTest" time="0.009"/>
+  <testcase name="declaredMetadataIsLabelledAndATimeElementIsNotThePublicationDate" classname="org.ecangi.agent.iaaa.C5SourceIdentityTest" time="0.011"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

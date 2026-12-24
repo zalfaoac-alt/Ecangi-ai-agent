@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.mcp.McpRefusalTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.006">
+  <properties/>
+  <testcase name="unknownServerToolAndChangedContractAreRefused" classname="org.ecangi.agent.iaaa.mcp.McpRefusalTest" time="0.001"/>
+  <testcase name="readingNeedsGreenAndMoneyLookingInputIsStopped" classname="org.ecangi.agent.iaaa.mcp.McpRefusalTest" time="0.001"/>
+  <testcase name="anAllowedCallPasses" classname="org.ecangi.agent.iaaa.mcp.McpRefusalTest" time="0.001"/>
+  <testcase name="aForbiddenToolIsRefusedAsForbiddenEvenWhenItsContractAlsoChanged" classname="org.ecangi.agent.iaaa.mcp.McpRefusalTest" time="0.0"/>
+  <testcase name="inputThatBreaksTheSchemaOrIsTooLargeIsRefused" classname="org.ecangi.agent.iaaa.mcp.McpRefusalTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

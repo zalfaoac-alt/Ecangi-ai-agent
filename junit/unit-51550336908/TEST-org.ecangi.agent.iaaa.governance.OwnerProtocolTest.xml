@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:56" hostname="runnervmdxvd2" time="0.017">
+  <properties/>
+  <testcase name="everyActingModuleToolHasATier" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.0"/>
+  <testcase name="savingAFileRunsOnHisWordWithoutAnyApproval" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.002"/>
+  <testcase name="afterReadingAWebPageALastingActionAsksFirst" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.002"/>
+  <testcase name="moneyIsSwitchedOffEntirely" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.001"/>
+  <testcase name="preparingAWhatsAppMessageIsAllowedWhateverTheVerb" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.0"/>
+  <testcase name="aScheduledRunOrAStoppedAgentStillCannotAct" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.0"/>
+  <testcase name="decliningReadsAsHisRefusalNotAFailure" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.002"/>
+  <testcase name="anAlarmRunsOnHisWordWithNoQuestion" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.001"/>
+  <testcase name="callingSomeoneAsksOnceEvenThoughTheModuleMarksItReadOnly" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.001"/>
+  <testcase name="aScheduledRunCannotSaveOrRememberSilently" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.003"/>
+  <testcase name="theUnifiedStatusSaysHeDeclinedNotThatItFailed" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.0"/>
+  <testcase name="hisRefusalStopsTheCallEndToEndAndIsAskedOnlyOnce" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.003"/>
+  <testcase name="memoryIsSavedWithoutApprovalWhateverWordsHeUses" classname="org.ecangi.agent.iaaa.governance.OwnerProtocolTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

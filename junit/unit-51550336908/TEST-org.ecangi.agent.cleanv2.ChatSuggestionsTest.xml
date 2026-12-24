@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.ChatSuggestionsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:01" hostname="runnervmdxvd2" time="0.021">
+  <properties/>
+  <testcase name="parsesCleanQuestions" classname="org.ecangi.agent.cleanv2.ChatSuggestionsTest" time="0.016"/>
+  <testcase name="chipsNeverAskForActions" classname="org.ecangi.agent.cleanv2.ChatSuggestionsTest" time="0.002"/>
+  <testcase name="notForCommandsTranslationsOrShortAnswers" classname="org.ecangi.agent.cleanv2.ChatSuggestionsTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

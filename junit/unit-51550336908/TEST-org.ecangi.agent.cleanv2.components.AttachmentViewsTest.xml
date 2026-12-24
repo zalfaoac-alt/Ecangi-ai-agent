@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.components.AttachmentViewsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:02" hostname="runnervmdxvd2" time="0.006">
+  <properties/>
+  <testcase name="attachmentNamesCannotLeaveTheDocumentsFolder" classname="org.ecangi.agent.cleanv2.components.AttachmentViewsTest" time="0.006"/>
+  <testcase name="thumbnailsAreDecodedSmall" classname="org.ecangi.agent.cleanv2.components.AttachmentViewsTest" time="0.0"/>
+  <testcase name="sidewaysPhotosAreTurnedUpright" classname="org.ecangi.agent.cleanv2.components.AttachmentViewsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

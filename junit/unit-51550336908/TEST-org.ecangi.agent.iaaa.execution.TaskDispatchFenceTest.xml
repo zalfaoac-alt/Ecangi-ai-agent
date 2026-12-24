@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.execution.TaskDispatchFenceTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:56" hostname="runnervmdxvd2" time="0.008">
+  <properties/>
+  <testcase name="aMissingPrimaryWithAnOlderRecordCannotBeUsed" classname="org.ecangi.agent.iaaa.execution.TaskDispatchFenceTest" time="0.004"/>
+  <testcase name="holdsRecordedAttemptsButAllowsANewerAttemptAndDifferentTask" classname="org.ecangi.agent.iaaa.execution.TaskDispatchFenceTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

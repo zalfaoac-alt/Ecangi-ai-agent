@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:54" hostname="runnervmdxvd2" time="0.005">
+  <properties/>
+  <testcase name="everyIndexAsksForItsOwnColumnInInsertionOrder" classname="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" time="0.001"/>
+  <testcase name="oneWriteIsOneTransactionWithUpsertsDeletesAndTheMark" classname="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" time="0.001"/>
+  <testcase name="aPlainWriteDoesNotTouchTheMark" classname="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" time="0.0"/>
+  <testcase name="aWriteKeepsTheStoredCountInStep" classname="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" time="0.0"/>
+  <testcase name="theMigratedMarkIsReadFromTheMetaTable" classname="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" time="0.001"/>
+  <testcase name="removingAMissingFactDoesNothingAndAnExistingOneLeavesBothTables" classname="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" time="0.0"/>
+  <testcase name="theSchemaHasTheFactsFullTextAndMetaTables" classname="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" time="0.0"/>
+  <testcase name="theFlagIsSetBeforeTheImportIsCommitted" classname="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" time="0.0"/>
+  <testcase name="searchAndCountAndStreaming" classname="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" time="0.002"/>
+  <testcase name="theCountIsCountedOnceWhenTheMetaTableDoesNotHoldIt" classname="org.ecangi.agent.iaaa.deepmemory.SqlFactTableTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.003">
+  <properties/>
+  <testcase name="ambiguousAndMalformedMailboxesAreNeverAttributedToOneRecipient" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.0"/>
+  <testcase name="duplicateStructuredAuthorDisablesAttributionWithoutFallingBackToProviderSender" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.001"/>
+  <testcase name="malformedStructuredAuthorDoesNotFallBackToLowerFidelitySender" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.0"/>
+  <testcase name="copyToSameMailboxCannotBecomeAPromiseToSomeoneElse" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.001"/>
+  <testcase name="ownerInitiatedProjectionKeepsTrueSenderNotReplyToAndRejectsAmbiguousRecipient" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.0"/>
+  <testcase name="onlyTheLocalOptInProjectionAddsVerifiedMailboxMetadata" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.0"/>
+  <testcase name="duplicateStructuredRecipientCannotPickFirstOrFallbackButKeepsUnambiguousAuthor" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.0"/>
+  <testcase name="mixedScriptCodesAreMaskedBeforeProjectionWithoutAlteringOtherDigits" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.0"/>
+  <testcase name="oversizedSourceProjectsNoBodyThatCouldClipAMaskingMatch" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.0"/>
+  <testcase name="singleQuotedDisplayNameWithCommaIsNotMistakenForSeveralRecipients" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.0"/>
+  <testcase name="optedSourcePreservesAuthoredCharactersAndUsesServerTimestampNotHeader" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.0"/>
+  <testcase name="bulkAndAutomaticHeadersAreNotHumanCommitments" classname="org.ecangi.agent.iaaa.promises.PromiseMailReadTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

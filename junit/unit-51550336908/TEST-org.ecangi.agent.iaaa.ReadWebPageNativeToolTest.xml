@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:18" hostname="runnervmdxvd2" time="0.066">
+  <properties/>
+  <testcase name="unsafeUrlIsStructuredFailureNotAWebRequest" classname="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" time="0.003"/>
+  <testcase name="returnsStructuredEvidenceWithUntrustedLabel" classname="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" time="0.004"/>
+  <testcase name="unsupportedContentTypeIsFailure" classname="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" time="0.003"/>
+  <testcase name="trimsUrlBeforeFetching" classname="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" time="0.004"/>
+  <testcase name="failsClosedForMissingAndUnexpectedArguments" classname="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" time="0.002"/>
+  <testcase name="auditDoesNotReachAnUnmeteredPageTransport" classname="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" time="0.003"/>
+  <testcase name="twentyFourThousandCharacterArticleWithQuotesAndNewlinesIsCompleteAndMetadataIsValid" classname="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" time="0.038"/>
+  <testcase name="declaresReadOnlyPageReaderSchema" classname="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" time="0.001"/>
+  <testcase name="preservesUntrustedPageTextAsData" classname="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" time="0.004"/>
+  <testcase name="preservesHttpErrorWithoutClaimingSuccess" classname="org.ecangi.agent.iaaa.ReadWebPageNativeToolTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.SafePublicPageFetcherBodyTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:18" hostname="runnervmdxvd2" time="0.254">
+  <properties/>
+  <testcase name="rejectsKnownLengthResponseLargerThanTwoMiB" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherBodyTest" time="0.073"/>
+  <testcase name="structuredTooLargeFailureHasRequestedReason" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherBodyTest" time="0.054"/>
+  <testcase name="structuredToolOutputIncludesExtractorAndTruncation" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherBodyTest" time="0.01"/>
+  <testcase name="rejectsNineMiBHtmlWithResponseTooLarge" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherBodyTest" time="0.038"/>
+  <testcase name="readsThreeMiBHtmlWithArticleFollowingLargeHead" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherBodyTest" time="0.043"/>
+  <testcase name="rejectsUnknownLengthResponseLargerThanTwoMiB" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherBodyTest" time="0.029"/>
+  <testcase name="readsArticleFollowingLargeHeadThroughHttpFetcher" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherBodyTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

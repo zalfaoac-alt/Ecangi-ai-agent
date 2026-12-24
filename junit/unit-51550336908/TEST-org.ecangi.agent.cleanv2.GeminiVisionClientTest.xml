@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.GeminiVisionClientTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:01" hostname="runnervmdxvd2" time="0.19">
+  <properties/>
+  <testcase name="missingKeyIsTypedAndSendsNothing" classname="org.ecangi.agent.cleanv2.GeminiVisionClientTest" time="0.166"/>
+  <testcase name="bothModelsMissingIsReportedAsUnavailable" classname="org.ecangi.agent.cleanv2.GeminiVisionClientTest" time="0.005"/>
+  <testcase name="bothModelsBusyIsReportedAsBusy" classname="org.ecangi.agent.cleanv2.GeminiVisionClientTest" time="0.004"/>
+  <testcase name="rejectedKeyIsNotRetried" classname="org.ecangi.agent.cleanv2.GeminiVisionClientTest" time="0.003"/>
+  <testcase name="modelNotFoundUsesFallbackAndRemembersIt" classname="org.ecangi.agent.cleanv2.GeminiVisionClientTest" time="0.004"/>
+  <testcase name="busyServiceRetriesThenSucceeds" classname="org.ecangi.agent.cleanv2.GeminiVisionClientTest" time="0.003"/>
+  <testcase name="stillBusyMovesToFallbackModel" classname="org.ecangi.agent.cleanv2.GeminiVisionClientTest" time="0.002"/>
+  <testcase name="dnsFailuresRetryThenSucceed" classname="org.ecangi.agent.cleanv2.GeminiVisionClientTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

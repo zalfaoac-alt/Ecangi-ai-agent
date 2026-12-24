@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.composio.GmailIntentBranchesTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:29" hostname="runnervmdxvd2" time="0.004">
+  <properties/>
+  <testcase name="openedHistoryKeepsContextualIdentifiersOnly" classname="org.ecangi.agent.iaaa.composio.GmailIntentBranchesTest" time="0.001"/>
+  <testcase name="replyAttachmentsMustBeRelativeFilesInTheTwoAppFolders" classname="org.ecangi.agent.iaaa.composio.GmailIntentBranchesTest" time="0.0"/>
+  <testcase name="writeEndingsNeverClaimMoreThanGmailConfirmed" classname="org.ecangi.agent.iaaa.composio.GmailIntentBranchesTest" time="0.001"/>
+  <testcase name="listAndSearchMapOnlyWithBoundedArguments" classname="org.ecangi.agent.iaaa.composio.GmailIntentBranchesTest" time="0.0"/>
+  <testcase name="answerTextHelpersHideIdentifiersAndReportLimits" classname="org.ecangi.agent.iaaa.composio.GmailIntentBranchesTest" time="0.0"/>
+  <testcase name="knownIdentifiersComeFromTheListingOrAnEarlierReadReceipt" classname="org.ecangi.agent.iaaa.composio.GmailIntentBranchesTest" time="0.001"/>
+  <testcase name="openAndThreadResolveOnlyListedTargets" classname="org.ecangi.agent.iaaa.composio.GmailIntentBranchesTest" time="0.0"/>
+  <testcase name="sendAndReplyRefuseEverythingExceptExactSafeFields" classname="org.ecangi.agent.iaaa.composio.GmailIntentBranchesTest" time="0.0"/>
+  <testcase name="listedMessagesShowWhyTheListIsIncomplete" classname="org.ecangi.agent.iaaa.composio.GmailIntentBranchesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

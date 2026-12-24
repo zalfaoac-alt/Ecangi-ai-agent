@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.components.OutputFileCardTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:02" hostname="runnervmdxvd2" time="0.006">
+  <properties/>
+  <testcase name="eachOfficeTypeHasItsOwnBadge" classname="org.ecangi.agent.cleanv2.components.OutputFileCardTest" time="0.003"/>
+  <testcase name="sizesReadNaturally" classname="org.ecangi.agent.cleanv2.components.OutputFileCardTest" time="0.002"/>
+  <testcase name="anAuthoredFileIsFoundByItsArabicNameAndNothingOutsideIsReachable" classname="org.ecangi.agent.cleanv2.components.OutputFileCardTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

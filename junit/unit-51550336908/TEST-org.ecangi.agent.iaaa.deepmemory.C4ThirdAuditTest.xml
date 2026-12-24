@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.051">
+  <properties/>
+  <testcase name="aDeletionTravelsWithANewerBackupToANewPhone" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.006"/>
+  <testcase name="anOlderBackupRestoresValidNotesExcludesTheDeletedOneAndVerifies" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.008"/>
+  <testcase name="aRepeatedInferenceIsNeverPromoted" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.0"/>
+  <testcase name="theOwnersSlotWordsConfirmAProvisionalCopyOfTheSameWords" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.003"/>
+  <testcase name="derivedKnowledgeStatedIndependentlyByTheOwnerOutlivesItsNote" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.002"/>
+  <testcase name="aResurrectedDeletedNoteFailsVerification" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.006"/>
+  <testcase name="anInferenceConfirmedByTheOwnerBecomesHisConfirmedFact" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.002"/>
+  <testcase name="aDelayedExtractionDoesNotUndoADeletionOrACorrection" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.005"/>
+  <testcase name="aWrongGovernanceFieldIsNotAcceptedBecauseTextAndTimeMatch" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.006"/>
+  <testcase name="aKeptLocalRecordMustKeepItsGovernanceAndHistory" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.006"/>
+  <testcase name="deletingTheSoleSupportingNoteRemovesOnlyWhatDependedOnIt" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.002"/>
+  <testcase name="anUnchangedRecordStillTakesTheDelayedResult" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.002"/>
+  <testcase name="aNoteStillOnThisPhoneIsNeverRemovedByABackupsDeletion" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.002"/>
+  <testcase name="theOwnersCorrectionOfADerivedRecordIsHisOwn" classname="org.ecangi.agent.iaaa.deepmemory.C4ThirdAuditTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

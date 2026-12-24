@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.documents.DocumentsBenchmarkTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:55" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="measuresOwnerIntentAndReceipts" classname="org.ecangi.agent.iaaa.documents.DocumentsBenchmarkTest" time="0.001"/>
+  <system-out><![CDATA[D01 فصحى expected=true actual=true
+D02 Lebanese expected=true actual=true
+D03 Arabizi expected=true actual=true
+D04 English expected=true actual=true
+D05 French expected=true actual=true
+D06 English expected=true actual=true
+D07 French expected=true actual=true
+D08 فصحى expected=false actual=true
+D09 Lebanese expected=false actual=true
+D10 Arabizi expected=false actual=true
+D11 English expected=false actual=true
+D12 French expected=false actual=true
+D13 Lebanese expected=false actual=true
+D14 English expected=false actual=false
+D15 French expected=false actual=false
+D16 expected=UNCONFIRMED actual=UNCONFIRMED
+D17 expected=FAILED actual=FAILED
+D18 expected=FAILED actual=FAILED
+D19 expected=FAILED actual=FAILED
+DOCUMENTS_BENCHMARK 13/19
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

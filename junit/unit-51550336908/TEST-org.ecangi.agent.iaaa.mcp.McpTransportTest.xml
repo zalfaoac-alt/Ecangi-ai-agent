@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.mcp.McpTransportTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.01">
+  <properties/>
+  <testcase name="statusCodesBecomeNamedFailures" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.001"/>
+  <testcase name="literalAddressesLocalNamesAndOddPortsAreRefusedBeforeAnyLookup" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.0"/>
+  <testcase name="aHugeAnswerIsRefused" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.0"/>
+  <testcase name="aStreamLargerThanTheCapIsRefused" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.001"/>
+  <testcase name="anEventForAnotherIdDoesNotEndTheReadAndOnlyTheRightAnswerDoes" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.0"/>
+  <testcase name="anAcceptedNotificationHasNoBody" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.0"/>
+  <testcase name="onlyPlainHttpsUrlsAreAccepted" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.0"/>
+  <testcase name="aStoppedRequestEndsAsCancelledNotAsAHang" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.003"/>
+  <testcase name="theCapCountsRealBytesNotCharacters" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.001"/>
+  <testcase name="oneServerHasOneSpelling" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.0"/>
+  <testcase name="sessionAndProtocolAreRememberedAndSent" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.0"/>
+  <testcase name="onlyPublicAddressesResolve" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.001"/>
+  <testcase name="aFloodOfEmptyLinesIsLinearAndStillFindsTheLaterAnswer" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.002"/>
+  <testcase name="anEndlessLineWithoutANewlineIsRefusedWithoutBufferingIt" classname="org.ecangi.agent.iaaa.mcp.McpTransportTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

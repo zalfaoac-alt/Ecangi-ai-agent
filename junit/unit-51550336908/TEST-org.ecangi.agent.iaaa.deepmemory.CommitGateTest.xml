@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.CommitGateTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.006">
+  <properties/>
+  <testcase name="aRefusedSaveLeavesTheRecordAndNothingBesideIt" classname="org.ecangi.agent.iaaa.deepmemory.CommitGateTest" time="0.005"/>
+  <testcase name="aRefusedVaultRecordStaysAsItWasAlsoWhenItWasDamaged" classname="org.ecangi.agent.iaaa.deepmemory.CommitGateTest" time="0.001"/>
+  <testcase name="theLearningRecordsAreFilesOfTheirOwn" classname="org.ecangi.agent.iaaa.deepmemory.CommitGateTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

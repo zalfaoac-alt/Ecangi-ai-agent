@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.LearningClosureTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:58" hostname="runnervmdxvd2" time="62.973">
+  <properties/>
+  <testcase name="oneThatArrivesWhileACopyIsPreparedAndReachesNoStorageIsNeverReportedAsSaved" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="30.107"/>
+  <testcase name="afterTheSwitchReturnedAHungSaveNeverReachesTheCounts" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="0.006"/>
+  <testcase name="whatIsInNoStorageStopsTheCopyAndTheGoodOneStays" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="0.088"/>
+  <testcase name="afterStopReturnedAHungSaveNeverReachesTheCounts" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="0.006"/>
+  <testcase name="aRestoreOverAPhoneThatAlreadyLearnedKeepsBothAndRepeatingItChangesNothing" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="0.205"/>
+  <testcase name="whatWaitsBecauseTheCountsCannotBeSavedIsRestoredOnANewPhone" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="0.093"/>
+  <testcase name="whatTwoPhonesLearnedOnTheSameDayIsAllKeptInAnyOrderAndHoweverOften" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="0.008"/>
+  <testcase name="afterTheSwitchReturnedAHungSaveNeverReachesTheInbox" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="0.008"/>
+  <testcase name="oneThatArrivesWhileACopyIsPreparedAndIsStoredIsInTheNextCopy" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="30.093"/>
+  <testcase name="afterStopReturnedAHungSaveNeverReachesTheInbox" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="0.005"/>
+  <testcase name="anObservationCountedBeforeABackupIsNotCountedAgainAfterItsRestore" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="0.089"/>
+  <testcase name="theFirstObservationOfferedAgainAfterMoreThanAThousandIsNotCountedAgain" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="2.062"/>
+  <testcase name="whatWaitsIsCountedOnceOnBothPhonesHoweverOftenTheCopyIsRestored" classname="org.ecangi.agent.iaaa.learning.LearningClosureTest" time="0.203"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

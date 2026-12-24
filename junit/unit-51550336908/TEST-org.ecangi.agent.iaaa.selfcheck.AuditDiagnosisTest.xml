@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.selfcheck.AuditDiagnosisTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="0.026">
+  <properties/>
+  <testcase name="multiFactorOrMismatchedComparisonLocalizesWithoutVerifying" classname="org.ecangi.agent.iaaa.selfcheck.AuditDiagnosisTest" time="0.004"/>
+  <testcase name="repeatedIsolatedReversalsVerifyOnlyTheTestedFactor" classname="org.ecangi.agent.iaaa.selfcheck.AuditDiagnosisTest" time="0.003"/>
+  <testcase name="providerAndToolDispatchInterventionsCannotVerifyEachOthersBoundary" classname="org.ecangi.agent.iaaa.selfcheck.AuditDiagnosisTest" time="0.005"/>
+  <testcase name="passingInterventionMustMatchTheObservedBoundary" classname="org.ecangi.agent.iaaa.selfcheck.AuditDiagnosisTest" time="0.005"/>
+  <testcase name="conditionsAreDerivedFromRecordedTrialsAndMissingConditionsPreventVerification" classname="org.ecangi.agent.iaaa.selfcheck.AuditDiagnosisTest" time="0.009"/>
+  <testcase name="hypothesisAndMissingEvidenceAreDistinct" classname="org.ecangi.agent.iaaa.selfcheck.AuditDiagnosisTest" time="0.0"/>
+  <system-out><![CDATA[synthetic trace=6c9f5f65-a547-41a7-9678-b9225f88a5a8 sealed=true oracle_digest=3780cd878c3d34f53bb553a9297aa76cf7f004d442116981c32849fbc369e231 verdict=FAIL
+synthetic trace=45456b3a-eb79-40a3-af59-fc4be562470d sealed=true oracle_digest=3780cd878c3d34f53bb553a9297aa76cf7f004d442116981c32849fbc369e231 verdict=PASS
+synthetic trace=1e085829-27db-4a7f-920f-c48b917bdc7f sealed=true oracle_digest=3780cd878c3d34f53bb553a9297aa76cf7f004d442116981c32849fbc369e231 verdict=FAIL
+synthetic trace=cb742ec3-cba6-4bca-8d42-ca5ccc2d06d0 sealed=true oracle_digest=3780cd878c3d34f53bb553a9297aa76cf7f004d442116981c32849fbc369e231 verdict=PASS
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

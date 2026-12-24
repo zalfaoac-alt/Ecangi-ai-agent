@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.SovereignMemoryTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:18" hostname="runnervmdxvd2" time="4.523">
+  <properties/>
+  <testcase name="aKeyProblemAtLoadIsNeverTreatedAsNoMemories" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.005"/>
+  <testcase name="forgetMovesToTrashAndRestoreBringsItBack" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.01"/>
+  <testcase name="restoringARecordCannotExposeItWhileTrashRemovalFails" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.014"/>
+  <testcase name="rememberStoresEntry" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.003"/>
+  <testcase name="damagedFileIsSetAsideNotOverwritten" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.006"/>
+  <testcase name="aNewValueForTheSameKeyReplacesTheOldOneWhichGoesToTheTrash" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.007"/>
+  <testcase name="unreadableTrashCannotRevealAnInterruptedActiveCopy" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.005"/>
+  <testcase name="clearRemovesAll" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.008"/>
+  <testcase name="failedTrashWriteDoesNotChangeWhatTheCurrentSessionRecalls" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.003"/>
+  <testcase name="persistenceSurvivesReload" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.002"/>
+  <testcase name="failedRememberIsNotReadOrPersistedOnTheNextWrite" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.008"/>
+  <testcase name="forgetByIdRemovesEntry" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.004"/>
+  <testcase name="nothingIsEvictedSilently" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="4.422"/>
+  <testcase name="forgetKeyRemovesAllMatching" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.008"/>
+  <testcase name="aWrittenTrashDecisionHidesAnOldActiveCopyEvenAfterRestart" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.007"/>
+  <testcase name="recallEmptyReturnsEmptyList" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.002"/>
+  <testcase name="onlyEmptyTrashDeletesForGood" classname="org.ecangi.agent.iaaa.SovereignMemoryTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:55" hostname="runnervmdxvd2" time="0.325">
+  <properties/>
+  <testcase name="replanningIsOneTransaction" classname="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" time="0.014"/>
+  <testcase name="secretsAndLongOutputsAreNotKept" classname="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" time="0.006"/>
+  <testcase name="aNeededFinishedTaskIsKept" classname="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" time="0.159"/>
+  <testcase name="aTaskSurvivesAReopenWithItsAuditTrail" classname="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" time="0.003"/>
+  <testcase name="onlyFinishedTasksCanBeDeleted" classname="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" time="0.003"/>
+  <testcase name="goalEvidenceIsKeptButBounded" classname="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" time="0.128"/>
+  <testcase name="aGoalPlanIsSavedWhole" classname="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" time="0.001"/>
+  <testcase name="theStoreRefusesToStartATaskThatIsNotReady" classname="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" time="0.002"/>
+  <testcase name="goalLinksSurviveAReopen" classname="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" time="0.002"/>
+  <testcase name="aMoveTheMachineRefusesIsNotSaved" classname="org.ecangi.agent.iaaa.execution.ExecutionStoreTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

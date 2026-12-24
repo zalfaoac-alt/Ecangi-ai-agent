@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.ExperienceTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:57" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="everyIdNamesItsKind" classname="org.ecangi.agent.iaaa.learning.ExperienceTest" time="0.001"/>
+  <testcase name="aDayAddsOneRequestAndOneOutcomePerTool" classname="org.ecangi.agent.iaaa.learning.ExperienceTest" time="0.0"/>
+  <testcase name="everyHourBelongsToTheSamePartTheModelIsTold" classname="org.ecangi.agent.iaaa.learning.ExperienceTest" time="0.0"/>
+  <testcase name="aDayIsOneVoteAndATieIsNoVote" classname="org.ecangi.agent.iaaa.learning.ExperienceTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

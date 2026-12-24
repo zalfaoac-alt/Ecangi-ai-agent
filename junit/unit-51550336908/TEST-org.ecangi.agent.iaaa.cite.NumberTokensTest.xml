@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.NumberTokensTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="malformedTokenIsIgnored" classname="org.ecangi.agent.iaaa.cite.NumberTokensTest" time="0.0"/>
+  <testcase name="spaceGroupedThousandsAreOneNumber" classname="org.ecangi.agent.iaaa.cite.NumberTokensTest" time="0.0"/>
+  <testcase name="groupingAndDecimalCommasCanonicalize" classname="org.ecangi.agent.iaaa.cite.NumberTokensTest" time="0.0"/>
+  <testcase name="arabicIndicDigitsAndSeparatorsNormalize" classname="org.ecangi.agent.iaaa.cite.NumberTokensTest" time="0.0"/>
+  <testcase name="tableRankCellIsNotAFigure" classname="org.ecangi.agent.iaaa.cite.NumberTokensTest" time="0.0"/>
+  <testcase name="listPrefixIsRemovedOnlyAtStart" classname="org.ecangi.agent.iaaa.cite.NumberTokensTest" time="0.0"/>
+  <testcase name="japaneseUnitsBecomePlainNumbers" classname="org.ecangi.agent.iaaa.cite.NumberTokensTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

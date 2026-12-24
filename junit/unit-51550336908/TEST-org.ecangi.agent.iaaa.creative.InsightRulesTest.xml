@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.creative.InsightRulesTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:31" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="threeSameDomainHostsMeanCommonAndOneMeansEstablished" classname="org.ecangi.agent.iaaa.creative.InsightRulesTest" time="0.001"/>
+  <testcase name="absenceCountsOnlyWithEnoughSearchesAndPages" classname="org.ecangi.agent.iaaa.creative.InsightRulesTest" time="0.0"/>
+  <testcase name="contradictionAndMissingPiecesDisqualify" classname="org.ecangi.agent.iaaa.creative.InsightRulesTest" time="0.0"/>
+  <testcase name="aPositiveClaimWithAQuoteNotOnThePageIsNotAssessedEvidence" classname="org.ecangi.agent.iaaa.creative.InsightRulesTest" time="0.0"/>
+  <testcase name="aQuoteNotInThePageIsNeitherEvidenceNorACleanMiss" classname="org.ecangi.agent.iaaa.creative.InsightRulesTest" time="0.0"/>
+  <testcase name="anIrrelevantPageWithNoQuoteStillCountsButAContradictionWithoutAQuoteDoesNot" classname="org.ecangi.agent.iaaa.creative.InsightRulesTest" time="0.0"/>
+  <testcase name="crossDomainMatchIsATransferNotAnAbsence" classname="org.ecangi.agent.iaaa.creative.InsightRulesTest" time="0.0"/>
+  <testcase name="anIdeaNeedsAtLeastOneReadPageThatSupportsItNotOnlyAnOwnerFact" classname="org.ecangi.agent.iaaa.creative.InsightRulesTest" time="0.0"/>
+  <testcase name="pagesWhoseAssessmentFailedDoNotCountAsEnoughSearching" classname="org.ecangi.agent.iaaa.creative.InsightRulesTest" time="0.0"/>
+  <testcase name="interleavingNeverLetsOneProviderFillTheList" classname="org.ecangi.agent.iaaa.creative.InsightRulesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.overnight.OvernightAuthorizationTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:09" hostname="runnervmdxvd2" time="0.061">
+  <properties/>
+  <testcase name="aWireFailureIsRecordedAsUnknownUsageAndNeverInventedAsCost" classname="org.ecangi.agent.iaaa.overnight.OvernightAuthorizationTest" time="0.042"/>
+  <testcase name="providerIdentityBudgetAndActivityAreCheckedOnEveryModelCall" classname="org.ecangi.agent.iaaa.overnight.OvernightAuthorizationTest" time="0.002"/>
+  <testcase name="oldPlanCannotAuthorizeProviderAndExplicitBindingSurvivesRestart" classname="org.ecangi.agent.iaaa.overnight.OvernightAuthorizationTest" time="0.003"/>
+  <testcase name="unknownModelIsBlockedAtWireAndUnknownReplyCostBlocksTheNextRequest" classname="org.ecangi.agent.iaaa.overnight.OvernightAuthorizationTest" time="0.009"/>
+  <testcase name="noSecondaryDispatchOnCredentialBalanceOrRateFailures" classname="org.ecangi.agent.iaaa.overnight.OvernightAuthorizationTest" time="0.003"/>
+  <testcase name="noConfiguredBudgetMeansNoCapSoNothingIsBlockedForLackOfOne" classname="org.ecangi.agent.iaaa.overnight.OvernightAuthorizationTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Dec 24, 2026 9:01:09 AM okhttp3.mockwebserver.MockWebServer$SocketHandler handle
+WARNING: MockWebServer[43993] connection from /127.0.0.1 didn't make a request
+]]></system-err>
+</testsuite>

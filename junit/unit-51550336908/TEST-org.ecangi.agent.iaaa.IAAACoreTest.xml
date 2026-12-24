@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.IAAACoreTest" tests="56" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:06" hostname="runnervmdxvd2" time="1.245">
+  <properties/>
+  <testcase name="factualCorrectionAfterResearchHistoryRequiresTools" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.008"/>
+  <testcase name="anEnabledModuleToolActuallyRuns" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.007"/>
+  <testcase name="reviewerRequestsAtMostOneRevision" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="emptyFinalResponseRecoversWithoutCrashing" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="toolLimitPlainTextIsRepaired" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="frenchE4FollowupIsTheModelsDecision" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.001"/>
+  <testcase name="repeatedReadCallIsNotExecutedTwice" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="frenchE4PlainTextIsRepairedWithoutForcedResearch" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="roundLimitPreservesSourceEvidenceWithoutInventingConclusion" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="invalidFinalEnvelopeFallsBack" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="toolBudgetRejectsExcessCallsAndFinalToolAttempt" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="nullReviewKeepsEnvelope" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="rememberRunsSilentlyWhateverHisWording" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="truncationDuringNormalJsonCorrectionAlsoDisplaysSpecificReason" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.004"/>
+  <testcase name="networkFailureAfterEvidenceReturnsNoExtracts" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="1.054"/>
+  <testcase name="directTruncationAndVerificationRepairsDoNotInheritRequestAttempt" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.014"/>
+  <testcase name="savedPdfToolOutputKeepsValidJsonAndCoverageWithinModelBudget" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.019"/>
+  <testcase name="screenTapRunsOnHisRequestAndAsksAfterAPageAndOnlyACompletedGestureCounts" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.006"/>
+  <testcase name="modelRoundLimitStopsRunawayLoop" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="twelveTimesEightMinusThirtyFiveEqualsSixtyOneViaTools" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="moduleOwnedHighImpactToolsRemainApprovalGated" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.004"/>
+  <testcase name="disabledModuleToolsAreAbsentAndBaseToolRemains" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.006"/>
+  <testcase name="disabledModuleCannotExecutePreviouslySuggestedToolCall" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.005"/>
+  <testcase name="deviceMinuteIsSuppliedAfterHistoryWithoutChangingFirstSystemMessage" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.008"/>
+  <testcase name="missingRequiredToolCannotBeClaimedAsSuccess" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="factualChatEnvelopeIsTheModelsDecision" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="truncatedResponseRequestsOneConciseCorrectionWithEvidenceRulesIntact" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.001"/>
+  <testcase name="afterReadingAPageAMemoryWriteAsksFirstAndIsNeverPlantedSilently" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="researchCorrectionPlainTextIsRepaired" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.001"/>
+  <testcase name="factualResearchEnvelopeWithoutToolsGetsOneCorrection" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="truncatedCorrectionMustNotRunTools" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.001"/>
+  <testcase name="systemPromptRequiresJsonArrayOfThreeFields" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="malformedArgumentsFailClosedAndAreReportedToModel" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.001"/>
+  <testcase name="duplicateCallIdIsRejected" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="stopFinishReasonDoesNotTriggerTruncationRetry" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.001"/>
+  <testcase name="readWebPageGetsTwentyThousandCharactersWhileOtherToolsRemainCappedAtEightThousand" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.006"/>
+  <testcase name="aStructuredFailureCannotSatisfyTheRequiredToolOrReportSuccessToTheModel" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="reviewerIsNotCalledWithoutRemainingRound" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="toolRoundLimitRequestsExactlyOneFinalEnvelope" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="rememberCorrectionOccursAtMostOnce" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.001"/>
+  <testcase name="aSearchAfterPrivateReadIsRefusedBeforeNativeDispatch" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="longResearchContinuesBeyondFiveRoundsAndReturnsFinalAnswer" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.004"/>
+  <testcase name="unverifiedTapReportsFailureAndCannotBeRepeatedInTheSameTurn" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="sensitiveToolNeverRunsWithoutApproval" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="languageCorrectionPlainTextIsRepaired" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="rememberRequestCorrectsMissingToolAndExecutesRemember" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.001"/>
+  <testcase name="afterRecallAnAddressTheModelBuiltIsNotOpenedWithoutApproval" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="promptRequiresThreeTypedRowsAndEvidenceBasedAnalysis" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.001"/>
+  <testcase name="anIsolatedRunDoesNotOfferOrRunAnEnabledPersistentModule" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.008"/>
+  <testcase name="systemPromptDemandsExactCitationAndNoRawMarkdown" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="anOversizedDocumentApprovalIsRefusedBeforeNativeDispatchWithAnExplicitReason" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.006"/>
+  <testcase name="researchCorrectionRequiresToolsForExactlyOneRound" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <testcase name="multipleCallsAreReturnedWithTheirOwnIdsInOneFollowup" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="ordinaryChatDoesNotRequireTools" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="repeatedTruncationDisplaysResponseTruncatedInsteadOfJsonParseFailed" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.002"/>
+  <testcase name="greetingEnvelopeDoesNotGetResearchCorrection" classname="org.ecangi.agent.iaaa.IAAACoreTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Dec 24, 2026 8:59:06 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=12
+Dec 24, 2026 8:59:07 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=12
+]]></system-err>
+</testsuite>

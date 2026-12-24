@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.SendPlanTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:02" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="answerAgainResendsTheLastQuestionAndKeepsTheOldAnswer" classname="org.ecangi.agent.cleanv2.SendPlanTest" time="0.0"/>
+  <testcase name="retryReusesTheFailedBubbleWithItsAttachment" classname="org.ecangi.agent.cleanv2.SendPlanTest" time="0.0"/>
+  <testcase name="labelsFollowTheOwnersLanguage" classname="org.ecangi.agent.cleanv2.SendPlanTest" time="0.001"/>
+  <testcase name="theDefaultRequestFollowsThePhoneLanguage" classname="org.ecangi.agent.cleanv2.SendPlanTest" time="0.0"/>
+  <testcase name="freshSendAddsOneBubble" classname="org.ecangi.agent.cleanv2.SendPlanTest" time="0.0"/>
+  <testcase name="interruptedStatusNeverClaimsTheRequestWasNotSent" classname="org.ecangi.agent.cleanv2.SendPlanTest" time="0.0"/>
+  <testcase name="retryRestoresTheBubbleIfItWasMissing" classname="org.ecangi.agent.cleanv2.SendPlanTest" time="0.0"/>
+  <testcase name="anAttachmentAloneCanBeSentAndKeepsItsPicture" classname="org.ecangi.agent.cleanv2.SendPlanTest" time="0.0"/>
+  <testcase name="interruptedUserBubblePreservesIdentityAndAttachmentWithoutReplay" classname="org.ecangi.agent.cleanv2.SendPlanTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

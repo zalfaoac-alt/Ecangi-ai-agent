@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.SecureJsonTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:54" hostname="runnervmdxvd2" time="0.02">
+  <properties/>
+  <testcase name="whenNothingOpensWithTheKeyFineTheBytesAreKeptAsideAndTheOwnerIsTold" classname="org.ecangi.agent.iaaa.deepmemory.SecureJsonTest" time="0.002"/>
+  <testcase name="anExistingSealedFileSurvivesATemporaryKeyFailure" classname="org.ecangi.agent.iaaa.deepmemory.SecureJsonTest" time="0.002"/>
+  <testcase name="aDamagedFileFallsBackToThePreviousVersion" classname="org.ecangi.agent.iaaa.deepmemory.SecureJsonTest" time="0.002"/>
+  <testcase name="anOldPlainFileIsMigratedOnlyWithTheKey" classname="org.ecangi.agent.iaaa.deepmemory.SecureJsonTest" time="0.002"/>
+  <testcase name="aBrokenMainFileRecoveredFromPreviousCanBeSavedAgain" classname="org.ecangi.agent.iaaa.deepmemory.SecureJsonTest" time="0.003"/>
+  <testcase name="onThePhoneNothingIsEverWrittenInPlainText" classname="org.ecangi.agent.iaaa.deepmemory.SecureJsonTest" time="0.003"/>
+  <testcase name="whenTheKeyIsMissingNothingIsTouchedAndTheCallerIsTold" classname="org.ecangi.agent.iaaa.deepmemory.SecureJsonTest" time="0.001"/>
+  <testcase name="aPlainOldFileIsMigratedSealedAndThePreviousVersionIsSealedToo" classname="org.ecangi.agent.iaaa.deepmemory.SecureJsonTest" time="0.002"/>
+  <testcase name="withoutTheKeyASealedFileIsNeverOverwritten" classname="org.ecangi.agent.iaaa.deepmemory.SecureJsonTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

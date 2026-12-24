@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.LearningPermitTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:01" hostname="runnervmdxvd2" time="2.275">
+  <properties/>
+  <testcase name="theSameHoldsForARecordOfTheVault" classname="org.ecangi.agent.iaaa.learning.LearningPermitTest" time="0.506"/>
+  <testcase name="aChatTurnTakesItsPermitBeforeAnyToolRuns" classname="org.ecangi.agent.iaaa.learning.LearningPermitTest" time="0.001"/>
+  <testcase name="aWriteThatHangsDoesNotHoldStopForEver" classname="org.ecangi.agent.iaaa.learning.LearningPermitTest" time="0.252"/>
+  <testcase name="thereIsNoPermitWithoutARegistryWhileOffOrWhileStopped" classname="org.ecangi.agent.iaaa.learning.LearningPermitTest" time="0.002"/>
+  <testcase name="aHungLastStepLeavesStopUnresolvedAndNeverHolds" classname="org.ecangi.agent.iaaa.learning.LearningPermitTest" time="0.507"/>
+  <testcase name="resumingDoesNotHideAnUnfinishedSaveAndTheNextStopTellsOfItsOwn" classname="org.ecangi.agent.iaaa.learning.LearningPermitTest" time="1.004"/>
+  <testcase name="aPermitThatEndedNeverComesBack" classname="org.ecangi.agent.iaaa.learning.LearningPermitTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

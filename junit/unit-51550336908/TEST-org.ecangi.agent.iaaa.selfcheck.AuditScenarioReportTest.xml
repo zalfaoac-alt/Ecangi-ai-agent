@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.selfcheck.AuditScenarioReportTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:12" hostname="runnervmdxvd2" time="0.088">
+  <properties/>
+  <testcase name="reportSeparatesMeasuredSeededMetaAuditAndUntestedHoldout" classname="org.ecangi.agent.iaaa.selfcheck.AuditScenarioReportTest" time="0.016"/>
+  <testcase name="fixtureReportShowsConsistencyWithoutPromotingItToOutcomeOrBaselineEvidence" classname="org.ecangi.agent.iaaa.selfcheck.AuditScenarioReportTest" time="0.009"/>
+  <testcase name="technicalReportSeparatesCapabilityAlgorithmAndKnownRegressionEvidence" classname="org.ecangi.agent.iaaa.selfcheck.AuditScenarioReportTest" time="0.007"/>
+  <testcase name="deterministicScopeStatementPrecedesRuleResultsWithoutChangingVerdicts" classname="org.ecangi.agent.iaaa.selfcheck.AuditScenarioReportTest" time="0.017"/>
+  <testcase name="renderingFixtureValueComparisonLeavesAllCheckAndScenarioVerdictsUnchanged" classname="org.ecangi.agent.iaaa.selfcheck.AuditScenarioReportTest" time="0.008"/>
+  <testcase name="repeatedTraceCannotInflateScoresOrMakeAnIncompleteAuditLookClean" classname="org.ecangi.agent.iaaa.selfcheck.AuditScenarioReportTest" time="0.005"/>
+  <testcase name="actualFixtureTrialsUseDistinctDenominatorsForMetamorphicVariants" classname="org.ecangi.agent.iaaa.selfcheck.AuditScenarioReportTest" time="0.007"/>
+  <testcase name="offlineClaimRequiresCompleteTracesWithoutModelOrProviderDispatch" classname="org.ecangi.agent.iaaa.selfcheck.AuditScenarioReportTest" time="0.019"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:05" hostname="runnervmdxvd2" time="0.088">
+  <properties/>
+  <testcase name="auditDoesNotReachAnUnmeteredModelTransport" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.011"/>
+  <testcase name="deepThinkingUsesTheStrongModelWithThinkingAndKeepsEarlierToolTurnsValid" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.017"/>
+  <testcase name="revokedPromiseAdmissionNeverReachesModelTransportAndFreshAdmissionDoes" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.009"/>
+  <testcase name="unknownModelDetectionNeedsTheWordModel" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.0"/>
+  <testcase name="lengthFinishReasonIsPropagatedWithoutTreatingPartialContentAsComplete" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.003"/>
+  <testcase name="stopFinishReasonRetainsNormalBehavior" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.004"/>
+  <testcase name="otherErrorsAreNotRetriedAndKeepTheirCode" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.007"/>
+  <testcase name="aFailedDeepCallFallsBackToTheFastPath" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.009"/>
+  <testcase name="aFallbackIsTemporary" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.0"/>
+  <testcase name="requestUsesCurrentModelWithThinkingDisabledAnd8192Tokens" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.002"/>
+  <testcase name="promiseExtractionDoesNotReplayAnUnknownModelRequest" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.008"/>
+  <testcase name="cancellingModelResponseCancelsUnderlyingNetworkCall" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.007"/>
+  <testcase name="unknownModelFallsBackOnceAndIsRemembered" classname="org.ecangi.agent.iaaa.DeepSeekNativeProviderTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

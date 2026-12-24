@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.C1AuthorityConsumersTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:35" hostname="runnervmdxvd2" time="0.054">
+  <properties/>
+  <testcase name="anInterruptedFirstMigrationIsCompletedNotTreatedAsLoss" classname="org.ecangi.agent.iaaa.deepmemory.C1AuthorityConsumersTest" time="0.012"/>
+  <testcase name="aDatabaseReplacedAfterDamageIsNeverAnEmptyMemory" classname="org.ecangi.agent.iaaa.deepmemory.C1AuthorityConsumersTest" time="0.01"/>
+  <testcase name="aDifferentOrHalfReplacedDatabaseIsALoss" classname="org.ecangi.agent.iaaa.deepmemory.C1AuthorityConsumersTest" time="0.005"/>
+  <testcase name="writesOverADamagedRecordAreRefusedAndTheRecordKept" classname="org.ecangi.agent.iaaa.deepmemory.C1AuthorityConsumersTest" time="0.004"/>
+  <testcase name="aMissingDatabaseAtRestartIsALossNeverANewEmptyMemory" classname="org.ecangi.agent.iaaa.deepmemory.C1AuthorityConsumersTest" time="0.005"/>
+  <testcase name="aFailedRestoreLeavesTheLossReportedAndOnlyACompleteOneClearsIt" classname="org.ecangi.agent.iaaa.deepmemory.C1AuthorityConsumersTest" time="0.005"/>
+  <testcase name="aDatabaseThatCannotOpenIsNeverReplacedByOldFiles" classname="org.ecangi.agent.iaaa.deepmemory.C1AuthorityConsumersTest" time="0.004"/>
+  <testcase name="anOldFileThatReappearsAfterMigrationIsNeverReadAsMemory" classname="org.ecangi.agent.iaaa.deepmemory.C1AuthorityConsumersTest" time="0.005"/>
+  <testcase name="everyRecordSetAsideIsReportedUntilTheOwnerDecidesThenIsAnEmptyAuthority" classname="org.ecangi.agent.iaaa.deepmemory.C1AuthorityConsumersTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

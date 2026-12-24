@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:18" hostname="runnervmdxvd2" time="0.002">
+  <properties/>
+  <testcase name="unknownIdAmongMultipleIdsMakesSentenceUnverified" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.001"/>
+  <testcase name="orphanTagIsRetainedWithoutAVisibleSentence" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="unknownUuidIsUnverifiedWithUnknownSourceReason" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="malformedSourceTagCannotLinkToKnownSource" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="emptyAndWhitespaceOnlyAnswersYieldNoSentences" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="recognizedSourceMakesSentenceLinked" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="arabicQuestionMarkAndUrduFullStopSplitSentences" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="sourceTagAfterPeriodLinksPreviousSentence" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="sentenceWithoutSourceIsUnverifiedWithNoSourceReason" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="newlineAndAllLatinSeparatorsAreSupported" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="unknownSourceTagAfterPeriodMarksPreviousSentenceUnverified" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="punctuationInsideUnknownTagDoesNotDropIdentifier" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="multipleKnownIdentifiersInOneSentenceAreLinked" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <testcase name="repeatedSourceTagsAreRemovedButIdentifierIsDeduplicated" classname="org.ecangi.agent.iaaa.SentenceSourceLinkerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

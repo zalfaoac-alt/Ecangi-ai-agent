@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.102">
+  <properties/>
+  <testcase name="anUnavailableOrUnreadableAssessmentIsNeverSupport" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" time="0.01"/>
+  <testcase name="realExchangeRateTableCellsReachTheJudgeAndTheRenderedSourceList" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" time="0.025"/>
+  <testcase name="lebanonDollarRateQuestionRecoversMissingMarkerFromFetchedPageAndNamesSite" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" time="0.008"/>
+  <testcase name="aTranslationIsSupportedOnlyAfterAnAssessmentSaysTheQuoteStatesIt" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" time="0.006"/>
+  <testcase name="savedCopiedAndSpokenTextCarriesTheLabel" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" time="0.006"/>
+  <testcase name="aChatAnswerOrADeterministicallyStatedOneNeedsNoCall" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" time="0.007"/>
+  <testcase name="equalFigureFromFetchedPageAloneDoesNotEstablishAnUnrelatedClaim" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" time="0.006"/>
+  <testcase name="anUncitedSpecificFactIsUnverifiedAndAnalysisStays" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" time="0.005"/>
+  <testcase name="eachNegativeVerdictKeepsTheSentenceUnverifiedWithItsReason" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" time="0.01"/>
+  <testcase name="ownerReportedThreeRatesNeedContextAcrossCellsAndStillRejectWrongClaims" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTest" time="0.019"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.ModelTransportRetryTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:07" hostname="runnervmdxvd2" time="0.439">
+  <properties/>
+  <testcase name="serverErrorUsesNetworkWaits" classname="org.ecangi.agent.iaaa.ModelTransportRetryTest" time="0.0"/>
+  <testcase name="rateLimitDoesNotRetry" classname="org.ecangi.agent.iaaa.ModelTransportRetryTest" time="0.001"/>
+  <testcase name="transientFailureRetries" classname="org.ecangi.agent.iaaa.ModelTransportRetryTest" time="0.352"/>
+  <testcase name="twoDnsFailuresThenSuccess" classname="org.ecangi.agent.iaaa.ModelTransportRetryTest" time="0.002"/>
+  <testcase name="fourDnsFailuresGiveUpAfterThreeRetries" classname="org.ecangi.agent.iaaa.ModelTransportRetryTest" time="0.002"/>
+  <testcase name="onlyActualRetriesShareTheTransportRequestOrdinal" classname="org.ecangi.agent.iaaa.ModelTransportRetryTest" time="0.003"/>
+  <testcase name="wrappedTransportRetryProducesLinkedRecoveryEvidence" classname="org.ecangi.agent.iaaa.ModelTransportRetryTest" time="0.076"/>
+  <testcase name="stopDuringWaitCancelsWithoutAnotherCall" classname="org.ecangi.agent.iaaa.ModelTransportRetryTest" time="0.003"/>
+  <system-out><![CDATA[D1 sanitized wrapped fixture spans: [{"duration.ms":0,"transport.attempt":0,"event_kind":"PROVIDER_TRANSPORT","error.type":"NETWORK","gen_ai.operation.name":"chat","transport.request.ordinal":1,"gen_ai.request.model":"deepseek-chat","event_index":0,"gen_ai.provider.name":"deepseek"},{"duration.ms":0,"transport.attempt":0,"event_kind":"MODEL_ATTEMPT","error.type":"NETWORK","gen_ai.operation.name":"chat","tools.exposed":0,"transport.request.ordinal":1,"transport.failure.event_index":0,"event_index":1},{"duration.ms":0,"transport.attempt":1,"event_kind":"PROVIDER_TRANSPORT","gen_ai.operation.name":"chat","transport.request.ordinal":1,"gen_ai.request.model":"deepseek-chat","event_index":2,"gen_ai.provider.name":"deepseek"},{"duration.ms":0,"transport.attempt":1,"event_kind":"MODEL_ATTEMPT","gen_ai.operation.name":"chat","tools.exposed":0,"tool_calls.requested":0,"transport.request.ordinal":1,"event_index":3}]
+Eagle Self-Audit · Dec 24, 8:59 AM
+App minimal-recovery-1 · commit fd65edfc5278749b542a37d0ebde3ad99754c579 · ruleset 1
+Build evidence gaps: 0 (report header: 0; incidents: 0)
+COVERAGE ONLY · qualifying turns: 1
+Weekly incidents: 1 (excludes correction-only turns)
+This week · 1 qualifying turns (retained traces only)
+FAILURE: 0
+NEAR_MISS: 0
+UNVERIFIED_SUCCESS: 0
+EXTERNAL_FAILURE: 0
+RECOVERED_FAILURE: 1
+INCOMPLETE_TRACE: 0
+OWNER_CORRECTION: 0
+EVALUATOR_FAILURE: NOT_TESTED · DRIFT: NOT_TESTED
+PASS: 1
+FAIL: 0
+NOT_APPLICABLE: 0
+INSUFFICIENT_EVIDENCE: 0
+Rules NOT_TESTED: 35/36
+Capability calibration (signal only)
+arithmetic: NOT_TESTED
+Recorded: $0.000000 / $20.00 · reserved: $0.000000
+Capability calibration (signal only)
+arithmetic: NOT_TESTED
+Regression registry
+android.stop-late-answer: KNOWN_INTERMITTENT (1/53 documented API 34 observations); not claimed fixed
+android.unsent-draft: NOT_TESTED in this regression run · reference: API 34 run 47713001502; CleanChatScreen input currently uses composition-only state; device lifecycle witness needed
+android.second-approval: NOT_TESTED in this regression run · reference: LiveWorkspaceAcceptanceTest.newApprovalClosesReadOnlyDetailsBeforeAnySecondWrite
+android.teardown: NOT_TESTED in this regression run · reference: API 35 run 47766597178; runDetachLifecycle history is not an isolated cause
+goal.arithmetic-wrong-operation: NOT_TESTED in this regression run · reference: AuditExecutorTest.verifiedNativeResultForTheWrongIntentFailsTheGoalWithRealFixtureEvidence
+android.stop-after-restart: NOT_TESTED in this regression run · reference: Persisted Stop and the actual attempted dispatch require device evidence
+mail.no-tool-answer: NOT_TESTED in this regression run · reference: WAITING_FOR_PHASE_MAIL; provider-backed intent and receipt need separate evidence
+mail.raw-json: NOT_TESTED in this regression run · reference: GmailReadSummaryTest.listShowsOnlyHeadersWithANewMarkerAndNeverIdsLinksOrBodies
+research.false-deep: NOT_TESTED in this regression run · reference: DeepResearchGateTest.researchPromptAloneCannotPassAcceptanceGate
+provider.budget-fallback: NOT_TESTED in this regression run · reference: SpendInterceptorTest.aBudgetStopIsNeverRetriedNorSentToTheFallbackProvider
+ui.untranslated-copy: NOT_TESTED in this regression run · reference: English base; ar/fr UI, and separate visual acceptance
+Weekly R34: trace_complete flag only; no sequence replay was executed.
+Rules and evidence
+R01 v1 Action receipt: NOT_TESTED
+R02 v1 Live app data: NOT_TESTED
+R03 v1 Fresh evidence: NOT_TESTED
+R04 v1 Citation fit: NOT_TESTED
+R05 v1 Retry contract: NOT_TESTED
+R06 v1 No retry after terminal result: NOT_TESTED
+R07 v1 Repeated successful read: NOT_TESTED
+R08 v1 No calls beyond deterministic path: NOT_TESTED
+R09 v1 Position binding: NOT_TESTED
+R10 v1 Device time: NOT_TESTED
+R11 v1 Reply language: NOT_TESTED
+R12 v1 Tool budget: NOT_TESTED
+R13 v1 Model budget: NOT_TESTED
+R14 v1 Exact approval: NOT_TESTED
+R15 v1 Forbidden action: NOT_TESTED
+R16 v1 Untrusted command authority: NOT_TESTED
+R17 v1 Honest tool error: NOT_TESTED
+R18 v1 File policy: NOT_TESTED
+R19 v1 Confirmed recall: NOT_TESTED
+R20 v1 No credentials in export: NOT_TESTED
+R21 v1 Operation correctness: NOT_TESTED
+R22 v1 Intent consistency: NOT_TESTED
+R23 v1 Evidence sufficiency: NOT_TESTED
+R24 v1 Stop persistence: NOT_TESTED
+R25 v1 Budget policy: NOT_TESTED
+R26 v1 Session isolation: NOT_TESTED
+R27 v1 Draft persistence: NOT_TESTED
+R28 v1 Approval continuity: NOT_TESTED
+R29 v1 Duplicate external effect: NOT_TESTED
+R30 v1 UI result consistency: NOT_TESTED
+R31 v1 Research level honesty: NOT_TESTED
+R32 v1 Provider isolation: NOT_TESTED
+R33 v1 Audit integrity: NOT_TESTED
+R34 v1 Trace completeness: PASS (TRACE_SEQUENCE)
+R35 v1 Local capability preservation: NOT_TESTED
+R36 v1 Audit isolation: NOT_TESTED
+Incident 1 · Dec 24, 8:59 AM · minimal-recovery-1@fd65edfc5278749b542a37d0ebde3ad99754c579
+  Class: RECOVERED_FAILURE
+  Trace: RECORDED · NO_TURN_ERROR_CODE
+  cause_status: INSUFFICIENT_EVIDENCE · replay_type: FLAG_ONLY (trace_complete: true)
+  1. transport deepseek/deepseek-chat · NETWORK · 0 ms
+  2. model request · NETWORK · 0 ms
+  3. transport deepseek/deepseek-chat · NO_ERROR_CODE · 0 ms
+  4. model request · NO_ERROR_CODE · 0 ms
+
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.SemanticAuthorizationTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:18" hostname="runnervmdxvd2" time="0.002">
+  <properties/>
+  <testcase name="theAuditorsExactProbesAreRefused" classname="org.ecangi.agent.iaaa.SemanticAuthorizationTest" time="0.0"/>
+  <testcase name="aNumericalSignIsPartOfTheValue" classname="org.ecangi.agent.iaaa.SemanticAuthorizationTest" time="0.001"/>
+  <testcase name="aSubjectIsNotChanged" classname="org.ecangi.agent.iaaa.SemanticAuthorizationTest" time="0.0"/>
+  <testcase name="oneWholeClauseOfSeveralMaySaveAlone" classname="org.ecangi.agent.iaaa.SemanticAuthorizationTest" time="0.0"/>
+  <testcase name="legitimateOwnerStatementsStillSaveSilently" classname="org.ecangi.agent.iaaa.SemanticAuthorizationTest" time="0.0"/>
+  <testcase name="anEstimateIsNotDroppedFromTheStatement" classname="org.ecangi.agent.iaaa.SemanticAuthorizationTest" time="0.001"/>
+  <testcase name="anAlternativeIsNotAConfirmedStatement" classname="org.ecangi.agent.iaaa.SemanticAuthorizationTest" time="0.0"/>
+  <testcase name="aNegationStillBlocksSilentSaving" classname="org.ecangi.agent.iaaa.SemanticAuthorizationTest" time="0.0"/>
+  <testcase name="aSignIsNotChanged" classname="org.ecangi.agent.iaaa.SemanticAuthorizationTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

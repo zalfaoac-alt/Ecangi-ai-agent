@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.composio.GmailAttachmentGatewayTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:24" hostname="runnervmdxvd2" time="0.043">
+  <properties/>
+  <testcase name="attachmentReadAndSaveRequireFreshApprovalAndNeverReturnTransportSecrets" classname="org.ecangi.agent.iaaa.composio.GmailAttachmentGatewayTest" time="0.027"/>
+  <testcase name="replyUploadsOnlyApprovedSnapshotAndSuppressesRawProviderReceipt" classname="org.ecangi.agent.iaaa.composio.GmailAttachmentGatewayTest" time="0.016"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

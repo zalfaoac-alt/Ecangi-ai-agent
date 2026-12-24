@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.live.LiveToolReceiptsTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.003">
+  <properties/>
+  <testcase name="metadataCannotPackAPathOrUntrustedErrorIntoProjection" classname="org.ecangi.agent.iaaa.live.LiveToolReceiptsTest" time="0.001"/>
+  <testcase name="transportSuccessWithoutAToolStartOrAWellFormedReceiptCannotShowSuccess" classname="org.ecangi.agent.iaaa.live.LiveToolReceiptsTest" time="0.0"/>
+  <testcase name="genuineWebReceiptIsObservedButNeverVerifiesFactsAndDoesNotKeepAUrl" classname="org.ecangi.agent.iaaa.live.LiveToolReceiptsTest" time="0.0"/>
+  <testcase name="textSaveNeedsAnActualBooleanReadBackAndPositiveBytes" classname="org.ecangi.agent.iaaa.live.LiveToolReceiptsTest" time="0.0"/>
+  <testcase name="indexedSourceNeverClaimsDirectFetchAndOnlyProjectsTheHost" classname="org.ecangi.agent.iaaa.live.LiveToolReceiptsTest" time="0.001"/>
+  <testcase name="savedArabicPdfReadReportsExtractedTextButNotContentVerification" classname="org.ecangi.agent.iaaa.live.LiveToolReceiptsTest" time="0.0"/>
+  <testcase name="writtenResultWithoutAuthorizedTargetNeverBecomesVerified" classname="org.ecangi.agent.iaaa.live.LiveToolReceiptsTest" time="0.0"/>
+  <testcase name="structuralPdfOrOfficeReceiptNeverClaimsFullVerification" classname="org.ecangi.agent.iaaa.live.LiveToolReceiptsTest" time="0.0"/>
+  <testcase name="photosNeedDestinationReadBackOfTheIntendedBatchBeforeVerified" classname="org.ecangi.agent.iaaa.live.LiveToolReceiptsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:58" hostname="runnervmdxvd2" time="0.35">
+  <properties/>
+  <testcase name="afterTheSwitchReturnedNoWriteLands" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.02"/>
+  <testcase name="switchingOffAndOnAgainDoesNotReviveIt" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.007"/>
+  <testcase name="anObservationWaitingInLineIsNotCountedAfterStop" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.012"/>
+  <testcase name="aDeferredObservationNeedsTheSameAuthorization" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.013"/>
+  <testcase name="stopAndAQuickResumeDoNotReviveIt" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.004"/>
+  <testcase name="switchingOffBetweenTheCheckAndTheWriteCountsNothing" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.005"/>
+  <testcase name="theOneInItsLastStepIsKeptAndTheOneInLineIsNotCountedAfterStop" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.256"/>
+  <testcase name="clearingTheCountsAlsoClearsWhatWaits" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.005"/>
+  <testcase name="afterStopReturnedNoWriteLands" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.009"/>
+  <testcase name="aRequestInterruptedWhileItsToolsRanCountsNothing" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.004"/>
+  <testcase name="stoppingEveryModuleCountsNothing" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.004"/>
+  <testcase name="stopBetweenTheCheckAndTheWriteCountsNothing" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.004"/>
+  <testcase name="whatWasStoredWithAuthorizationSurvivesStopAndIsCountedOnce" classname="org.ecangi.agent.iaaa.learning.LearningAuthorizationTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

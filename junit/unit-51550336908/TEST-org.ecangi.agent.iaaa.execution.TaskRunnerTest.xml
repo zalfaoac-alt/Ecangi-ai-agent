@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.execution.TaskRunnerTest" tests="33" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:56" hostname="runnervmdxvd2" time="0.506">
+  <properties/>
+  <testcase name="aLegacyPauseWithAnUnsettledOperationCannotResumeDirectly" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.03"/>
+  <testcase name="aCorruptDispatchRecordCannotPermitAConsequentialStep" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.01"/>
+  <testcase name="aReadingStepInterruptedIsSimplyTakenAgain" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.01"/>
+  <testcase name="aStopObservedAfterSavingTheDispatchRecordStillBlocksTheExecutor" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.009"/>
+  <testcase name="anOpenedDialerDoesNotLabelTheCompletedTaskVerifiedOrUnlockItsDependency" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.01"/>
+  <testcase name="anOperationWithoutProofIsReportedUnverifiedNeverVerified" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.01"/>
+  <testcase name="theAppKilledRightAfterAnOperationStartedNeverRepeatsIt" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.01"/>
+  <testcase name="nothingRunsAfterAPartialStep" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.011"/>
+  <testcase name="aStepHeldBySomeoneElseCannotBeFinishedByThisWorker" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.007"/>
+  <testcase name="aReversibleStepWaitsForOneApprovalPerTask" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.015"/>
+  <testcase name="aLegacyRunningTaskWithoutALeaseIsHeldInsteadOfIgnored" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.006"/>
+  <testcase name="auditCannotClaimOrAdvanceAQueuedLongTaskEvenWithLostContext" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.004"/>
+  <testcase name="aClaimWithoutProofIsNotDoneAndAStepCutShortIsTakenAgain" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.02"/>
+  <testcase name="aTaskPausedDuringItsFinalCheckFinishesAfterResume" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.016"/>
+  <testcase name="restoringAnOlderApprovedTaskSnapshotDoesNotReplayTheEffect" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.026"/>
+  <testcase name="noNetworkWaitsAndAGateRefusalAsksHim" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.013"/>
+  <testcase name="aTimeoutOnAnOperationIsNotRetriedOnItsOwnAndARetryNeedsApprovalAgain" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.011"/>
+  <testcase name="privateReadStepsCannotReachTheExecutorWhenUnattended" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.065"/>
+  <testcase name="readingStepsRunAloneAndTheTaskIsVerifiedAtTheEnd" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.009"/>
+  <testcase name="approvingOneOperationNeverApprovesTheRestOfTheTask" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.009"/>
+  <testcase name="aLateReplyCannotSettleANewerAttemptUsingTheSameWorkerName" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.021"/>
+  <testcase name="anOutwardStepNeedsItsOwnApprovalAndHisPresence" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.012"/>
+  <testcase name="anOperationCutOffMidWayIsMarkedUnknownAndHeDecides" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.014"/>
+  <testcase name="anOldPhotoMoveReceiptCannotAdvanceOrReplayAWrite" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.017"/>
+  <testcase name="passingFailuresRetryLaterAndThenGiveUpHonestly" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.026"/>
+  <testcase name="staleApprovalAndRejectionDoNotAuthorizeTheChangedStoredOperation" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.012"/>
+  <testcase name="aReadBackForAnotherFileOrContentCannotCompleteTheTask" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.022"/>
+  <testcase name="aStaleUncertainCardCanNeitherAdvanceNorRetryAnUpdatedEffect" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.015"/>
+  <testcase name="corruptOrMissingCurrentStoreNeverRestoresAnOlderApprovedOperation" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.013"/>
+  <testcase name="stopPausesAndOnlyHisResumeContinues" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.011"/>
+  <testcase name="anOldCompletionReportCannotAuthorizeDependentWork" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.014"/>
+  <testcase name="pausingAnInFlightEffectSurvivesReloadWithoutReplay" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.014"/>
+  <testcase name="aPartialStepIsKeptAsPartial" classname="org.ecangi.agent.iaaa.execution.TaskRunnerTest" time="0.013"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.governance.ApprovalPolicyTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:56" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="readingTheScreenOfTheAppHeAskedForIsPartOfTheWork" classname="org.ecangi.agent.iaaa.governance.ApprovalPolicyTest" time="0.001"/>
+  <testcase name="ownerLocalSaveIsAutomaticButOutsideContentAndUnattendedWritesStillAsk" classname="org.ecangi.agent.iaaa.governance.ApprovalPolicyTest" time="0.0"/>
+  <testcase name="afterOutsideContentLastingActionsAskButOpeningAndScrollingDoNot" classname="org.ecangi.agent.iaaa.governance.ApprovalPolicyTest" time="0.0"/>
+  <testcase name="financialToolsAlwaysAskAndUnknownToolsAreNotSecondGuessedHere" classname="org.ecangi.agent.iaaa.governance.ApprovalPolicyTest" time="0.0"/>
+  <testcase name="riskyActionsAskOnceAndMoneyIsOff" classname="org.ecangi.agent.iaaa.governance.ApprovalPolicyTest" time="0.0"/>
+  <testcase name="readingAPageOrDocumentMarksTheRequestAsHavingOutsideContent" classname="org.ecangi.agent.iaaa.governance.ApprovalPolicyTest" time="0.0"/>
+  <testcase name="everydayActionsAreFreeAndNeverAskOnHisOwnRequest" classname="org.ecangi.agent.iaaa.governance.ApprovalPolicyTest" time="0.0"/>
+  <testcase name="unclassifiedToolsKeepTheirDeclaredPermission" classname="org.ecangi.agent.iaaa.governance.ApprovalPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

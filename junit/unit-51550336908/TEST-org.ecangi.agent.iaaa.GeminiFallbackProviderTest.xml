@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.GeminiFallbackProviderTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:06" hostname="runnervmdxvd2" time="0.01">
+  <properties/>
+  <testcase name="withoutAGeminiKeyTheDeepSeekErrorIsKept" classname="org.ecangi.agent.iaaa.GeminiFallbackProviderTest" time="0.004"/>
+  <testcase name="fallbackLevelIsRecordedOnlyAfterAnActualGeminiAnswer" classname="org.ecangi.agent.iaaa.GeminiFallbackProviderTest" time="0.002"/>
+  <testcase name="requestKeepsSystemAndTurns" classname="org.ecangi.agent.iaaa.GeminiFallbackProviderTest" time="0.0"/>
+  <testcase name="bannerWorksInsideFencedJsonAndNeverTwice" classname="org.ecangi.agent.iaaa.GeminiFallbackProviderTest" time="0.001"/>
+  <testcase name="privateToolResultsNeverGoToGemini" classname="org.ecangi.agent.iaaa.GeminiFallbackProviderTest" time="0.0"/>
+  <testcase name="anEmptyBalanceFallsBackToGemini" classname="org.ecangi.agent.iaaa.GeminiFallbackProviderTest" time="0.001"/>
+  <testcase name="theOwnersMemoryNeverGoesToGemini" classname="org.ecangi.agent.iaaa.GeminiFallbackProviderTest" time="0.0"/>
+  <testcase name="eaglesOwnBadRequestsDoNotFallBack" classname="org.ecangi.agent.iaaa.GeminiFallbackProviderTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

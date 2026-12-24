@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.HtmlTextExtractorTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:06" hostname="runnervmdxvd2" time="0.036">
+  <properties/>
+  <testcase name="normalizesWhitespaceButPreservesParagraphBreaks" classname="org.ecangi.agent.iaaa.HtmlTextExtractorTest" time="0.005"/>
+  <testcase name="roleMainIsSelectedWhenArticleAndMainAreAbsent" classname="org.ecangi.agent.iaaa.HtmlTextExtractorTest" time="0.004"/>
+  <testcase name="mainHasPriorityOverRoleMainAndBody" classname="org.ecangi.agent.iaaa.HtmlTextExtractorTest" time="0.003"/>
+  <testcase name="largeHeadDoesNotPreventReadingArticle" classname="org.ecangi.agent.iaaa.HtmlTextExtractorTest" time="0.006"/>
+  <testcase name="clipsOnlyExtractedTextAndReportsOriginalLength" classname="org.ecangi.agent.iaaa.HtmlTextExtractorTest" time="0.006"/>
+  <testcase name="plainTextRemainsReadableWithoutHtmlParsing" classname="org.ecangi.agent.iaaa.HtmlTextExtractorTest" time="0.0"/>
+  <testcase name="scriptsStylesTemplatesAndHiddenNavigationAreExcluded" classname="org.ecangi.agent.iaaa.HtmlTextExtractorTest" time="0.007"/>
+  <testcase name="bodyIsUsedAsLastFallback" classname="org.ecangi.agent.iaaa.HtmlTextExtractorTest" time="0.003"/>
+  <testcase name="articleHasPriorityOverMainAndBody" classname="org.ecangi.agent.iaaa.HtmlTextExtractorTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

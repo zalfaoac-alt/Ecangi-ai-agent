@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="confidenceIsOptionalAndRejectsCoercionAndOutOfRangePerClaim" classname="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" time="0.0"/>
+  <testcase name="chatEnvelopeParses" classname="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" time="0.0"/>
+  <testcase name="envelopeShapeIsIndependentOfNumbers" classname="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" time="0.001"/>
+  <testcase name="invalidShapesAreRejectedWithReasons" classname="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" time="0.0"/>
+  <testcase name="confidencePreservesTypedProbabilitiesAndDoesNotOfferAnApproval" classname="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" time="0.0"/>
+  <testcase name="nullQuoteStaysNull" classname="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" time="0.0"/>
+  <testcase name="legacyArrayDetection" classname="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" time="0.0"/>
+  <testcase name="renamedSourceIdKeysAreRead" classname="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" time="0.0"/>
+  <testcase name="researchEnvelopeInJsonFenceParses" classname="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" time="0.0"/>
+  <testcase name="missingOrNullCitationsMeanNone" classname="org.ecangi.agent.iaaa.cite.AnswerEnvelopeParserTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.mcp.McpSchemaTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="aSchemaItCannotUnderstandIsNeverGuessed" classname="org.ecangi.agent.iaaa.mcp.McpSchemaTest" time="0.0"/>
+  <testcase name="aValidInputPasses" classname="org.ecangi.agent.iaaa.mcp.McpSchemaTest" time="0.001"/>
+  <testcase name="anOversizeOrTooDeepSchemaIsNotCheckable" classname="org.ecangi.agent.iaaa.mcp.McpSchemaTest" time="0.0"/>
+  <testcase name="missingWrongTypeExtraAndOutOfRangeInputsAreRefused" classname="org.ecangi.agent.iaaa.mcp.McpSchemaTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

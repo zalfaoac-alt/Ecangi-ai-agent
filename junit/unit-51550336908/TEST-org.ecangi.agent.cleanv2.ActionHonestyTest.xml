@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.ActionHonestyTest" tests="23" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:00" hostname="runnervmdxvd2" time="0.7">
+  <properties/>
+  <testcase name="connectorFailureIsAnArabicActionableNoticeNotAGeneralAnswer" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.45"/>
+  <testcase name="activeGmailWithSearchHitsCannotBecomeAdviceToRelink" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.001"/>
+  <testcase name="anOpenedMessageIsNotProofOfSending" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.074"/>
+  <testcase name="aClaimWithoutAnyActionIsCaught" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.003"/>
+  <testcase name="aBlockedOversizedApprovalShowsAnActionableReasonInTheOwnersLanguage" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.001"/>
+  <testcase name="claimsAreRecognisedInFiveRegisters" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.0"/>
+  <testcase name="aFailedActionIsAlwaysShownEvenIfTheAnswerClaimsSuccess" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.008"/>
+  <testcase name="readingToolsAreNotActions" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.001"/>
+  <testcase name="realChatReplyKeepsSubjectPunctuationWithoutShowingRawReceipt" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.119"/>
+  <testcase name="eachClaimedKindNeedsItsOwnAction" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.004"/>
+  <testcase name="aLegacyReminderIdDoesNotProveTheScheduleOrItsDelivery" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.005"/>
+  <testcase name="theStatusIsAddedToPlainAndCitedAnswers" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.008"/>
+  <testcase name="nativeReadNeverRetainsTheGeneralAnswerPresentationAfterCoreRendering" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.0"/>
+  <testcase name="anUnprovenActionIsFlaggedOnlyWhenTheAnswerClaimsIt" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.001"/>
+  <testcase name="negatedClaimsAreNotClaims" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.0"/>
+  <testcase name="successfulReadShowsOnlyNativeGmailDataAndItsSource" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.002"/>
+  <testcase name="aPartialActionIsShown" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.007"/>
+  <testcase name="legacyPhotoMoveCounterDoesNotClaimVerifiedOrPartlyDone" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.001"/>
+  <testcase name="oneLinePerToolAndOutcome" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.001"/>
+  <testcase name="findingAToolIsNotAnAchievementThatKeepsTheModelsClaim" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.0"/>
+  <testcase name="provenActionsAddNothing" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.0"/>
+  <testcase name="activeGmailWithoutSearchHitsReplacesTheModelsRelinkAdvice" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.001"/>
+  <testcase name="verifiedDocumentsBackSaveClaimsButDoNotBackSharingClaims" classname="org.ecangi.agent.cleanv2.ActionHonestyTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

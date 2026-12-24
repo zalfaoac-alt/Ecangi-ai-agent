@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.ModelResponseFixturesTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:07" hostname="runnervmdxvd2" time="0.399">
+  <properties/>
+  <testcase name="additionalJsonKeysRejected" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.003"/>
+  <testcase name="emptyAnswerRejected" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.001"/>
+  <testcase name="validJsonAccepted" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.001"/>
+  <testcase name="auditArchiveContainsExactlyTrackedSourceFiles" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.376"/>
+  <testcase name="systemPromptRequiresIdenticalCompleteQuoteAndMinimumTwenty" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.003"/>
+  <testcase name="integratedAgentRetriesOnlyOnceAndReturnsFixedJson" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.003"/>
+  <testcase name="validFirstAttemptDoesNotRetry" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.001"/>
+  <testcase name="typedFactAndAnalysisArrayPreservesBasisIndexes" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.001"/>
+  <testcase name="textOutsideJsonArrayAccepted" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.0"/>
+  <testcase name="integratedAgentStopsAfterSecondRejection" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.002"/>
+  <testcase name="arabicHamzasTaMarbutaAndMarksNormalized" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.001"/>
+  <testcase name="quoteNotFoundInSourceRejected" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.0"/>
+  <testcase name="malformedAnswerRejectedWithoutExposure" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.001"/>
+  <testcase name="aSecondFailureDoesNotCauseThirdAttempt" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.002"/>
+  <testcase name="quoteShorterThanTwentyRejected" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.0"/>
+  <testcase name="selfReportedSourceVerificationRemainsUnverifiedAndIsNotPresentedAsFact" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.001"/>
+  <testcase name="fencedJsonAccepted" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.0"/>
+  <testcase name="successfulSecondAttemptIsDisplayed" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.002"/>
+  <testcase name="textNotContainingQuoteRejected" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.001"/>
+  <testcase name="incompleteColonQuoteReturnsSpecificReason" classname="org.ecangi.agent.iaaa.ModelResponseFixturesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Dec 24, 2026 8:59:07 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=211
+Dec 24, 2026 8:59:07 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=0
+Dec 24, 2026 8:59:07 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=36
+Dec 24, 2026 8:59:07 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=36
+]]></system-err>
+</testsuite>

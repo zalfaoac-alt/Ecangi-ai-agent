@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:18" hostname="runnervmdxvd2" time="0.054">
+  <properties/>
+  <testcase name="limitsRedirectsToThree" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.008"/>
+  <testcase name="whitespaceOnlyBodyIsReportedEmpty" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.004"/>
+  <testcase name="limitsResponseBodyToMaximumCharacters" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.006"/>
+  <testcase name="cancellingReadWebPageCancelsItsUnderlyingOkHttpCall" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.007"/>
+  <testcase name="followsPublicRedirectOnlyAfterRevalidatingHost" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.005"/>
+  <testcase name="blocksRedirectToLocalHostBeforeAnotherDnsLookup" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.003"/>
+  <testcase name="rejectsUnsafeUrlsBeforeDns" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.003"/>
+  <testcase name="rejectsEmptyDnsAndReportsResolverFailure" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.003"/>
+  <testcase name="rejectsPrivateAndReservedAddressClasses" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.0"/>
+  <testcase name="rejectsRedirectWithoutLocation" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.003"/>
+  <testcase name="readsPublicTextPageAndPreservesOriginalUrl" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.004"/>
+  <testcase name="rejectsAnyPrivateDnsAnswerWithoutRequest" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.002"/>
+  <testcase name="rejectsNonTextAndHttpErrors" classname="org.ecangi.agent.iaaa.SafePublicPageFetcherTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

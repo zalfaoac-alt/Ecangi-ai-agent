@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.TranslationRequestTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="theTargetLanguageIsRead" classname="org.ecangi.agent.iaaa.cite.TranslationRequestTest" time="0.0"/>
+  <testcase name="otherQuestionsAreNot" classname="org.ecangi.agent.iaaa.cite.TranslationRequestTest" time="0.0"/>
+  <testcase name="aQuestionAboutATranslationIntoALanguageIsNotAnOrder" classname="org.ecangi.agent.iaaa.cite.TranslationRequestTest" time="0.0"/>
+  <testcase name="questionsAboutTranslationsAreNotOrders" classname="org.ecangi.agent.iaaa.cite.TranslationRequestTest" time="0.0"/>
+  <testcase name="anEnvelopeIsReadForItsAnswer" classname="org.ecangi.agent.iaaa.cite.TranslationRequestTest" time="0.0"/>
+  <testcase name="translationAsksAreRecognised" classname="org.ecangi.agent.iaaa.cite.TranslationRequestTest" time="0.0"/>
+  <testcase name="anEchoedOriginalIsSentBackForTranslation" classname="org.ecangi.agent.iaaa.cite.TranslationRequestTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

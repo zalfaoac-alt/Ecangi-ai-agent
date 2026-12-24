@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="0.006">
+  <properties/>
+  <testcase name="stopCancelsTheRunningRequest" classname="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" time="0.001"/>
+  <testcase name="screenJsonIsNumberedAndMarkedUntrusted" classname="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" time="0.001"/>
+  <testcase name="switchingScreenControlOffRefusesScreenActionsButCancelsAndBroadcastsNothing" classname="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" time="0.001"/>
+  <testcase name="stoppedRequestCannotEnterItsBodyAndResumeAllowsNewWork" classname="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" time="0.002"/>
+  <testcase name="ownerStopCannotBeLiftedByAnOrdinaryResumeEvenWithoutAttachedStorage" classname="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" time="0.0"/>
+  <testcase name="bankingPaymentAndPasswordAppsAreBlocked" classname="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" time="0.0"/>
+  <testcase name="stopAllAndResumeNotifyTheFloatingButton" classname="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" time="0.0"/>
+  <testcase name="stoppableReturnsTheResultWhenNotStopped" classname="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" time="0.001"/>
+  <testcase name="lebaneseMoneyAppsAreBlockedByPackageAndName" classname="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" time="0.0"/>
+  <testcase name="irreversibleButtonsAreLeftToTheOwner" classname="org.ecangi.agent.iaaa.screen.ScreenPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

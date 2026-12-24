@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.provider.BackupRouteTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.076">
+  <properties/>
+  <testcase name="withConsentTheBackupGetsMemoryToolResultsAndTools" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.003"/>
+  <testcase name="anOpenedMailNeverReachesGeminiInAnyRole" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.012"/>
+  <testcase name="withoutConsentAToolRequestFromItIsNeverPassedOn" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.003"/>
+  <testcase name="theNoticeAppearsOnceAndStructuredRepliesStayIntact" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.0"/>
+  <testcase name="behindDeepSeekABadRequestOfOursIsNotHidden" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.001"/>
+  <testcase name="withoutConsentItGetsNeitherMemoryNorToolResultsNorTools" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.002"/>
+  <testcase name="withoutConsentASideTaskWithPrivateContentNeverReachesIt" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.001"/>
+  <testcase name="behindHisOwnMainModelDeepSeekTakesOverOnAnyRefusal" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.001"/>
+  <testcase name="withoutConsentItSeesOnlyHisCurrentQuestionWhateverElseTheChatCarries" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.003"/>
+  <testcase name="stopIsNeverTurnedIntoAnotherCall" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.001"/>
+  <testcase name="depthIsNotClaimedForABackupAnswer" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.007"/>
+  <testcase name="aSelfCheckNeverReachesAnotherProvider" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.001"/>
+  <testcase name="aReachedBudgetIsReportedAndNothingElseIsPaidInstead" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.001"/>
+  <testcase name="onceItTakesOverItFinishesTheRequest" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.0"/>
+  <testcase name="aCorrectionThatRepeatsHisWordsNeverReachesGemini" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.025"/>
+  <testcase name="whenBothFailGeminiStillAnswersAndEagleSaysSo" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.013"/>
+  <testcase name="deepSeeksOwnOutageIsToldApartFromNoInternet" classname="org.ecangi.agent.iaaa.provider.BackupRouteTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

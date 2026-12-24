@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.SemanticJudgeTransportTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.032">
+  <properties/>
+  <testcase name="consecutiveTurnsWithIdenticalRecordsAreIsolated" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTransportTest" time="0.009"/>
+  <testcase name="cancellationIsNotSwallowed" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTransportTest" time="0.002"/>
+  <testcase name="itemsBeyondTheCapStayNotEstablished" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTransportTest" time="0.013"/>
+  <testcase name="onlyThePrimaryProviderIsUsedAndTheSecondaryNeverSeesTheAnswer" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTransportTest" time="0.002"/>
+  <testcase name="callsAreCappedAtBatchesOfTheDeclaredSize" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTransportTest" time="0.001"/>
+  <testcase name="aPrimaryFailureFailsClosedWithoutThrowingOrReachingTheSecondary" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTransportTest" time="0.002"/>
+  <testcase name="strictParseDropsDuplicatesWrongTypesAndKindMismatches" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTransportTest" time="0.0"/>
+  <testcase name="theTurnIsFramedAsSystemAndUserOnlyAndQuotedTextIsData" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTransportTest" time="0.0"/>
+  <testcase name="aFallbackEligibleFailureIsAttemptedOnPrimaryOnlyAndStaysUnverified" classname="org.ecangi.agent.iaaa.cite.SemanticJudgeTransportTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

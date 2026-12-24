@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:46" hostname="runnervmdxvd2" time="0.024">
+  <properties/>
+  <testcase name="wrongBackupOrCorruptCheckpointNeverEntersAStore" classname="org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest" time="0.006"/>
+  <testcase name="inabilityToPersistTheCheckpointPreventsAnyStoreUpdate" classname="org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest" time="0.0"/>
+  <testcase name="aFreshInstanceResumesWithoutReapplyingCompletedStores" classname="org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest" time="0.006"/>
+  <testcase name="anUnsettledStoreCanReapplyWithoutDuplicateRecords" classname="org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest" time="0.006"/>
+  <testcase name="restoreCarriesFactsSummariesAndProjectsThroughARealFileRetry" classname="org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

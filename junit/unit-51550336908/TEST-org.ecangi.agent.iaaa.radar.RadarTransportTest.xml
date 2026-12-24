@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.radar.RadarTransportTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="0.051">
+  <properties/>
+  <testcase name="stopBetweenPagesCannotCommitFirstPageAndCapIsExplicit" classname="org.ecangi.agent.iaaa.radar.RadarTransportTest" time="0.033"/>
+  <testcase name="failedSecondPageKeepsVerifiedFirstPageAndReportsMissingCoverage" classname="org.ecangi.agent.iaaa.radar.RadarTransportTest" time="0.007"/>
+  <testcase name="productionPaginationLoopCollectsAndVerifiesAll130Rows" classname="org.ecangi.agent.iaaa.radar.RadarTransportTest" time="0.008"/>
+  <testcase name="preparedRequestCannotRedirectPrivateProfileToAnArbitraryHost" classname="org.ecangi.agent.iaaa.radar.RadarTransportTest" time="0.0"/>
+  <testcase name="malformedAndFilteredRowsDoNotPretendThatAnotherPageExists" classname="org.ecangi.agent.iaaa.radar.RadarTransportTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

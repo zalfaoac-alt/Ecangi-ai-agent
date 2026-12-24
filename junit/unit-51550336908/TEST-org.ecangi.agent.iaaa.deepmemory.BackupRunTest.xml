@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.BackupRunTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:35" hostname="runnervmdxvd2" time="0.77">
+  <properties/>
+  <testcase name="everyRunLeavesAnOpenableCopyAndADatedOneAndOnlyOutsideCopiesCountAsSaved" classname="org.ecangi.agent.iaaa.deepmemory.BackupRunTest" time="0.1"/>
+  <testcase name="aCopyThatIsNotCompleteAtTheEndIsNeverRecordedAsSaved" classname="org.ecangi.agent.iaaa.deepmemory.BackupRunTest" time="0.04"/>
+  <testcase name="aMemoryTooLargeForOneFileIsSaidAndNothingIsReplaced" classname="org.ecangi.agent.iaaa.deepmemory.BackupRunTest" time="0.572"/>
+  <testcase name="aPlaceThatFailsIsReportedAndItsLastGoodCopyStays" classname="org.ecangi.agent.iaaa.deepmemory.BackupRunTest" time="0.03"/>
+  <testcase name="aBackupThatCannotStartIsRecordedAndStopPassesThrough" classname="org.ecangi.agent.iaaa.deepmemory.BackupRunTest" time="0.028"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

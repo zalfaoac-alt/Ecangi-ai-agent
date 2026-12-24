@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.047">
+  <properties/>
+  <testcase name="beforeTheNightItWaits" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.002"/>
+  <testcase name="aTaskRunningUnderAnotherLeaseIsNeverTaken" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.002"/>
+  <testcase name="theClosingRunClosesOnlyAnOpenNight" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.005"/>
+  <testcase name="stopEndsTheNightAndNothingIsRescheduled" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.003"/>
+  <testcase name="stopDuringARunningStepCancelsItForGoodAndAQuickReEnableRevivesNothing" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.004"/>
+  <testcase name="whenTheNightClosesUnfinishedWorkWaitsForTheNextNight" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.005"/>
+  <testcase name="theFirstStepOpensTheNightAndTheLastOneClosesIt" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.007"/>
+  <testcase name="aStepCutShortIsReclaimedByTheNextRunNotLost" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.004"/>
+  <testcase name="nothingQueuedMeansNothingToDo" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.0"/>
+  <testcase name="providerPausedTaskRemainsVisibleButIsNotAutomaticallyRescheduled" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.005"/>
+  <testcase name="switchingOvernightOffCancelsLikeStopAndStopTwiceChangesNothing" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.002"/>
+  <testcase name="tonightsCostIsUnknownRatherThanGuessed" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.001"/>
+  <testcase name="stopBeforeTheNightCancelsWaitingWorkSoItNeverStartsLater" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.002"/>
+  <testcase name="aFailedStepIsNotRetried" classname="org.ecangi.agent.iaaa.overnight.OvernightRunnerTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

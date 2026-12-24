@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.mcp.McpHubTest" tests="27" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.141">
+  <properties/>
+  <testcase name="aWrongAnswerFailsTheToolAndMakesItRed" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.009"/>
+  <testcase name="anExpectedTextThatTheQuestionEchoesIsNotATest" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.005"/>
+  <testcase name="refreshRecordsEveryToolAndAnUnreachableServerIsReportedHonestly" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.005"/>
+  <testcase name="aTestOlderThanAWeekNoLongerMakesAToolGreen" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.008"/>
+  <testcase name="aToolChangedSinceItWasRecordedIsNotProbed" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.006"/>
+  <testcase name="aToolThatMightWriteIsNeverProbed" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.004"/>
+  <testcase name="aToolDeclaredDestructiveIsNeverCalled" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.002"/>
+  <testcase name="aPassedKnownAnswerTestMakesAFreeAllowedReadOnlyToolGreen" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.008"/>
+  <testcase name="addingChecksTheAddressAndRefusesDuplicates" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.0"/>
+  <testcase name="aChangedContractForgetsTheEarlierTest" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.007"/>
+  <testcase name="aTestChangedWhileTheListsWereReadIsNotSent" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.006"/>
+  <testcase name="aToolErrorIsReportedAsAnErrorNotSuccess" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.004"/>
+  <testcase name="onlyAReadOnlyToolCanHaveATest" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.002"/>
+  <testcase name="aContractChangedAfterTheCheckIsRefusedAtTheMomentOfTheCall" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.003"/>
+  <testcase name="aMalformedAnswerIsNeverSuccess" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.005"/>
+  <testcase name="readingNeedsGreenAndActingAcceptsYellow" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.005"/>
+  <testcase name="anUnchangedContractKeepsItsTest" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.009"/>
+  <testcase name="aFinancialWriteToolIsRedWhateverItsDescriptionSays" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.003"/>
+  <testcase name="aServerThatWantsASignInIsReported" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.002"/>
+  <testcase name="aGreenToolReadsWithoutAsking" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.01"/>
+  <testcase name="moneyLookingInputStopsAWriteBeforeItIsSent" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.002"/>
+  <testcase name="aFailedCallIsNeverRepeated" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.007"/>
+  <testcase name="theOwnerSetsTheCostAndNobodyElseHasAWayToIt" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.002"/>
+  <testcase name="aTestNeverCallsAToolThatIsRedFinancialDestructiveOrFedMoneyLookingInput" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.016"/>
+  <testcase name="anActionWhoseServerAnswersWithAnErrorIsNotRepeatedByItself" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.005"/>
+  <testcase name="theSameServerWrittenDifferentlyIsStillADuplicate" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.001"/>
+  <testcase name="anApprovalForAnotherContractIsRefused" classname="org.ecangi.agent.iaaa.mcp.McpHubTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

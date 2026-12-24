@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.composio.PromiseGmailGatewayTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:29" hostname="runnervmdxvd2" time="0.088">
+  <properties/>
+  <testcase name="olderCardDispatchWithNewRunStillPinsTheOriginalAccountBeforeAnyGmailRead" classname="org.ecangi.agent.iaaa.composio.PromiseGmailGatewayTest" time="0.008"/>
+  <testcase name="approvedReadProjectsMaskedEvidenceAndPersistsBothPromiseDirections" classname="org.ecangi.agent.iaaa.composio.PromiseGmailGatewayTest" time="0.038"/>
+  <testcase name="authorizedContinuationUsesPinnedAccountAndNeverFallsThroughToReplacement" classname="org.ecangi.agent.iaaa.composio.PromiseGmailGatewayTest" time="0.009"/>
+  <testcase name="oldLeaseCannotDispatchAfterRegistryDisableAndReenableButNewLeaseCan" classname="org.ecangi.agent.iaaa.composio.PromiseGmailGatewayTest" time="0.013"/>
+  <testcase name="radarAndPromisesKeepIndependentAccountsAndStopFencesThroughSharedExecution" classname="org.ecangi.agent.iaaa.composio.PromiseGmailGatewayTest" time="0.016"/>
+  <testcase name="revokedDuringCatalogAndBeforeAdmissionMakesZeroUnauthorizedRequests" classname="org.ecangi.agent.iaaa.composio.PromiseGmailGatewayTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

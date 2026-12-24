@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.execution.GoalPlannerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:56" hostname="runnervmdxvd2" time="0.005">
+  <properties/>
+  <testcase name="replanningKeepsTheGoalId" classname="org.ecangi.agent.iaaa.execution.GoalPlannerTest" time="0.003"/>
+  <testcase name="aGoalBecomesLinkedTasks" classname="org.ecangi.agent.iaaa.execution.GoalPlannerTest" time="0.001"/>
+  <testcase name="badPlansAreRefusedWithReasons" classname="org.ecangi.agent.iaaa.execution.GoalPlannerTest" time="0.001"/>
+  <testcase name="aGoalCannotBeAStepInsideATask" classname="org.ecangi.agent.iaaa.execution.GoalPlannerTest" time="0.0"/>
+  <testcase name="creationFollowsTheLinksNotTheListOrder" classname="org.ecangi.agent.iaaa.execution.GoalPlannerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

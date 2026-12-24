@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.039">
+  <properties/>
+  <testcase name="conversationExcerptsCarryStableReferencesNotPositions" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.002"/>
+  <testcase name="bothRetrievalPathsResolveAnObsoleteValueToTheCurrentRecord" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.012"/>
+  <testcase name="recallUsesOnlyTheFencedSnapshotNeverASecondDirectRead" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.004"/>
+  <testcase name="theTurnBriefSeesAConflictBetweenASlottedAndAnInferredRecordAsPossible" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.001"/>
+  <testcase name="twoConfirmedValuesForOneSubjectAreAConflictNotASilentChoice" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.001"/>
+  <testcase name="aMatchingSupersededRecordBringsTheCurrentStateAndIsHistoryOnlyWhenNothingReplacedIt" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.001"/>
+  <testcase name="multilingualRetrievalStillFindsTheRecord" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.0"/>
+  <testcase name="theTurnBriefUsesTheSameAuthorityAndNamesEveryDisagreeingValue" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.001"/>
+  <testcase name="theOwnersConfirmedWordsOutrankANewerModelGuessForTheSameSubject" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.0"/>
+  <testcase name="anUnavailableMemoryNeverExposesCachedConfirmedRecordsThroughTheTurnBrief" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.0"/>
+  <testcase name="everyRecallModeIsFencedDuringAnUnfinishedRestore" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.004"/>
+  <testcase name="anInferredRecordJoinsAnExplicitSlotConflictAsAPossibleAlternativeInEveryPath" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.001"/>
+  <testcase name="aModelCopyIsNotOfferedBesideHisOwnNote" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.001"/>
+  <testcase name="anUnreadableMemoryIsNeverTakenAsNoConfirmedFacts" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.0"/>
+  <testcase name="theRecallToolReportsItsOutcomeAndUnreadableStores" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.002"/>
+  <testcase name="everyOutcomeIsTypedAndNoneIsSilentlyEmpty" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.002"/>
+  <testcase name="aModelGuessIsNotOfferedBesideTheOwnersOwnAnswer" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.0"/>
+  <testcase name="onlyTheOwnerSettlesAConflictAndTheOtherRecordIsKeptAsTraceableHistory" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.004"/>
+  <testcase name="recalledInstructionsStayQuotedData" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.001"/>
+  <testcase name="confirmedRecordsWithoutASharedSlotAreAPossibleConflictAndNeverDropped" classname="org.ecangi.agent.iaaa.deepmemory.C3AuthorityTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

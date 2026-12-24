@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.composio.GmailConversationTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:24" hostname="runnervmdxvd2" time="0.017">
+  <properties/>
+  <testcase name="conversationProjectionPreservesReplyDirectionAndChronologyWithoutInventingMissingEvidence" classname="org.ecangi.agent.iaaa.composio.GmailConversationTest" time="0.001"/>
+  <testcase name="listAndSingleMessageKeepOnlyPositiveDirectionEvidence" classname="org.ecangi.agent.iaaa.composio.GmailConversationTest" time="0.001"/>
+  <testcase name="promiseIdentityAndSourceTimeRemainRestrictedToOwnerStartedScan" classname="org.ecangi.agent.iaaa.composio.GmailConversationTest" time="0.004"/>
+  <testcase name="openedThreadHistoryRetainsOnlyObservedIdentityAndReplyMetadata" classname="org.ecangi.agent.iaaa.composio.GmailConversationTest" time="0.001"/>
+  <testcase name="absentAndOversizeConversationEvidenceDoesNotBecomeACompleteRead" classname="org.ecangi.agent.iaaa.composio.GmailConversationTest" time="0.009"/>
+  <testcase name="directionWithoutPositiveEvidenceRemainsUnknownAndUtcRemainsLocal" classname="org.ecangi.agent.iaaa.composio.GmailConversationTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

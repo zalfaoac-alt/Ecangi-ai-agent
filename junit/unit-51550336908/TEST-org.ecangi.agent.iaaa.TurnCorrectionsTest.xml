@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.TurnCorrectionsTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.003">
+  <properties/>
+  <testcase name="aClaimedActionThatWasNeverCalledIsSentBackOnce" classname="org.ecangi.agent.iaaa.TurnCorrectionsTest" time="0.0"/>
+  <testcase name="anAppAnswerWithoutAnyComposioCallIsSentBack" classname="org.ecangi.agent.iaaa.TurnCorrectionsTest" time="0.0"/>
+  <testcase name="researchWithoutReadingIsStillCorrected" classname="org.ecangi.agent.iaaa.TurnCorrectionsTest" time="0.0"/>
+  <testcase name="nothingIsCorrectedWhenTheToolsReallyRan" classname="org.ecangi.agent.iaaa.TurnCorrectionsTest" time="0.003"/>
+  <testcase name="appsAreIgnoredWhenComposioIsNotOffered" classname="org.ecangi.agent.iaaa.TurnCorrectionsTest" time="0.0"/>
+  <testcase name="appsFieldIsReadSafely" classname="org.ecangi.agent.iaaa.TurnCorrectionsTest" time="0.0"/>
+  <testcase name="aSearchAloneOrAFailedRunDoesNotCountAsUsingTheApp" classname="org.ecangi.agent.iaaa.TurnCorrectionsTest" time="0.0"/>
+  <testcase name="aClaimForAToolNotOfferedIsLeftToTheNativeReport" classname="org.ecangi.agent.iaaa.TurnCorrectionsTest" time="0.0"/>
+  <testcase name="anAnswerTheModelMarksCurrentNeedsAPageReadFirst" classname="org.ecangi.agent.iaaa.TurnCorrectionsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

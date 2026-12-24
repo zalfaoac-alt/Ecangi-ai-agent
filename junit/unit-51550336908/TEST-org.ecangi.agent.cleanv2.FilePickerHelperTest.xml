@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.FilePickerHelperTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:01" hostname="runnervmdxvd2" time="0.026">
+  <properties/>
+  <testcase name="attachmentRuleForbidsUnrequestedWebSearch" classname="org.ecangi.agent.cleanv2.FilePickerHelperTest" time="0.001"/>
+  <testcase name="aSecondFileWithTheSameNameGetsANewName" classname="org.ecangi.agent.cleanv2.FilePickerHelperTest" time="0.021"/>
+  <testcase name="imageFormatDetection" classname="org.ecangi.agent.cleanv2.FilePickerHelperTest" time="0.0"/>
+  <testcase name="geminiResponseTextCanBeParsedWithoutAndroidRuntime" classname="org.ecangi.agent.cleanv2.FilePickerHelperTest" time="0.001"/>
+  <testcase name="safeFilenameRejectsTraversalAndKeepsValidNames" classname="org.ecangi.agent.cleanv2.FilePickerHelperTest" time="0.0"/>
+  <testcase name="imageResizeNeverExceeds1600" classname="org.ecangi.agent.cleanv2.FilePickerHelperTest" time="0.0"/>
+  <testcase name="displayNameIsUrlDecoded" classname="org.ecangi.agent.cleanv2.FilePickerHelperTest" time="0.0"/>
+  <testcase name="onlyOtherAppsContentCanBeImported" classname="org.ecangi.agent.cleanv2.FilePickerHelperTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

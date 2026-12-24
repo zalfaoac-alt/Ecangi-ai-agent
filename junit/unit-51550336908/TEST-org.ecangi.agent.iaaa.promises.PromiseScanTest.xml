@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.promises.PromiseScanTest" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.032">
+  <properties/>
+  <testcase name="revocationAtThreadReceiptPreventsModelDispatch" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.002"/>
+  <testcase name="fullThreadWithUnavailableBodyDoesNotProducePromises" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.001"/>
+  <testcase name="sealedThreadReceiptWithMissingDataDoesNotDiscardOtherCompletedThreads" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.002"/>
+  <testcase name="costOrUnknownOutcomeStopsBeforeSecondPage" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.002"/>
+  <testcase name="changedAccountAbortsTheScanBeforeAnyModelCall" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.001"/>
+  <testcase name="wrongToolReceiptStopsBeforeFurtherReadsOrExtraction" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.001"/>
+  <testcase name="secondPageIsBoundedBeforeExtractionAndCursorNeverReachesTheModel" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.002"/>
+  <testcase name="providerSecondPageIsReportedAsPartialWithoutInventingMoreResults" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.001"/>
+  <testcase name="observesOneThreadAndCallsOneToollessExtractionForBothDirections" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.002"/>
+  <testcase name="privateMailUsesOnlyTheExistingPrimaryProviderWhenItFails" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.001"/>
+  <testcase name="malformedCompletedThreadProjectionDoesNotLoseOtherThreads" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.002"/>
+  <testcase name="olderBatchUsesOnlyItsPinnedDirectionAndAccountForThreadEvidence" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.002"/>
+  <testcase name="onlyCompleteEligibleSourcesCanInformReconciliation" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.001"/>
+  <testcase name="scopedRecordIdsAreStableWithoutExposingTheConnectedAccountId" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.005"/>
+  <testcase name="truncatedThreadNeverReachesModelAndDoesNotHideOtherThreads" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.002"/>
+  <testcase name="invalidCompletedExtractionPreservesEarlierRecordsAndLaterThreads" classname="org.ecangi.agent.iaaa.promises.PromiseScanTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

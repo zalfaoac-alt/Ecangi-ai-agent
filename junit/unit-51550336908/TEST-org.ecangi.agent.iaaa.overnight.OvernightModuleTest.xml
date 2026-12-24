@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:09" hostname="runnervmdxvd2" time="0.033">
+  <properties/>
+  <testcase name="nightWorkFollowsTheMainMindHeChoseAndAnotherMindNeedsHimAgain" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.009"/>
+  <testcase name="stepsAreTrimmedAndOnlyTheStepsFieldIsAccepted" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.0"/>
+  <testcase name="theOwnersStopCancelsTheWorkAndTheTasks" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.007"/>
+  <testcase name="addingQueuesTheTaskForTonightAndWakesTheNightRun" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.002"/>
+  <testcase name="threeToolsAllClassifiedAndNoneAskingForSecretPermissions" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.0"/>
+  <testcase name="aPageOrDocumentCanNeverQueueNightWorkUnasked" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.0"/>
+  <testcase name="switchingOffAndStraightBackOnRevivesNothing" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.004"/>
+  <testcase name="invalidRequestsQueueNothing" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.001"/>
+  <testcase name="statusShowsWhatWaitsAndTheLastBrief" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.002"/>
+  <testcase name="aStopReadsNoSwitchAndAnIncompletelyPricedDayHasNoCost" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.0"/>
+  <testcase name="cancellingRemovesOnlyAWaitingTask" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.003"/>
+  <testcase name="withNoBudgetSetNightWorkIsQueuedUnderStandingAuthorizationAndStopStillCancelsIt" classname="org.ecangi.agent.iaaa.overnight.OvernightModuleTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

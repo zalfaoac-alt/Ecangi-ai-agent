@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.selfcheck.AuditFixtureFaultsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="1.018">
+  <properties/>
+  <testcase name="neitherLiveNorLocalCanUseTheFakeProviderInjectionEntryPoint" classname="org.ecangi.agent.iaaa.selfcheck.AuditFixtureFaultsTest" time="0.001"/>
+  <testcase name="networkOffAndServerErrorsUseOnlyTheDeclaredTransportAttempts" classname="org.ecangi.agent.iaaa.selfcheck.AuditFixtureFaultsTest" time="0.009"/>
+  <testcase name="fixtureTimeoutExercisesTheRealTransportRetryWithoutCallingAnyTools" classname="org.ecangi.agent.iaaa.selfcheck.AuditFixtureFaultsTest" time="1.002"/>
+  <testcase name="truncationAndMalformedEnvelopeEachRequireAnActualRepairCall" classname="org.ecangi.agent.iaaa.selfcheck.AuditFixtureFaultsTest" time="0.002"/>
+  <testcase name="permanentRateLimitIsNotRetriedAndDoesNotExposeTheProviderExceptionText" classname="org.ecangi.agent.iaaa.selfcheck.AuditFixtureFaultsTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

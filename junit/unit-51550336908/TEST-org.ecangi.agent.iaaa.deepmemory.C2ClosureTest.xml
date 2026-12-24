@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.C2ClosureTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.097">
+  <properties/>
+  <testcase name="promiseChangedAfterExtrasRestoreIsRejectedByFinalVerification" classname="org.ecangi.agent.iaaa.deepmemory.C2ClosureTest" time="0.034"/>
+  <testcase name="linkedPromiseReminderIsRecheckedAgainstPersistentScheduleAfterResume" classname="org.ecangi.agent.iaaa.deepmemory.C2ClosureTest" time="0.013"/>
+  <testcase name="theBaselineIsSealedAndRoundTrips" classname="org.ecangi.agent.iaaa.deepmemory.C2ClosureTest" time="0.004"/>
+  <testcase name="aBaselinedCheckpointSaysSoAndALegacyOneDoesNot" classname="org.ecangi.agent.iaaa.deepmemory.C2ClosureTest" time="0.011"/>
+  <testcase name="aMatchingIdentifierWithOtherContentIsReportedMissing" classname="org.ecangi.agent.iaaa.deepmemory.C2ClosureTest" time="0.009"/>
+  <testcase name="nothingElseIsWrittenOverAPendingRestore" classname="org.ecangi.agent.iaaa.deepmemory.C2ClosureTest" time="0.002"/>
+  <testcase name="presentButMalformedSectionsAreRejectedAndLegacyAbsenceIsNot" classname="org.ecangi.agent.iaaa.deepmemory.C2ClosureTest" time="0.005"/>
+  <testcase name="verificationChecksContentAndKeepsLegitimateLocalRecords" classname="org.ecangi.agent.iaaa.deepmemory.C2ClosureTest" time="0.004"/>
+  <testcase name="theCheckpointStaysUntilCommitAndAnUnverifiedRestoreIsReappliedWholly" classname="org.ecangi.agent.iaaa.deepmemory.C2ClosureTest" time="0.014"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

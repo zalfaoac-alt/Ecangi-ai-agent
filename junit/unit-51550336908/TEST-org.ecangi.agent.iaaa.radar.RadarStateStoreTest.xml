@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.radar.RadarStateStoreTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:11" hostname="runnervmdxvd2" time="0.003">
+  <properties/>
+  <testcase name="staleScanCannotCommitAfterStopAndReenable" classname="org.ecangi.agent.iaaa.radar.RadarStateStoreTest" time="0.0"/>
+  <testcase name="failedStateWriteDoesNotReportSuccess" classname="org.ecangi.agent.iaaa.radar.RadarStateStoreTest" time="0.0"/>
+  <testcase name="blockedReservationSurvivesReopenAndUnknownReceiptIsNeverRetried" classname="org.ecangi.agent.iaaa.radar.RadarStateStoreTest" time="0.001"/>
+  <testcase name="stopKeepsExistingRecordsAndDisablesRecurringAndNotificationConsent" classname="org.ecangi.agent.iaaa.radar.RadarStateStoreTest" time="0.0"/>
+  <testcase name="concurrentOwnerImportSurvivesScanCommitAndRescanCannotReserveDuplicate" classname="org.ecangi.agent.iaaa.radar.RadarStateStoreTest" time="0.0"/>
+  <testcase name="commitPersistsAlertReservationBeforeNotificationAndDoesNotReviveItOnNextScan" classname="org.ecangi.agent.iaaa.radar.RadarStateStoreTest" time="0.0"/>
+  <testcase name="codecRoundTripPreservesDecisionEvidenceAndDeviceBoundConsent" classname="org.ecangi.agent.iaaa.radar.RadarStateStoreTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

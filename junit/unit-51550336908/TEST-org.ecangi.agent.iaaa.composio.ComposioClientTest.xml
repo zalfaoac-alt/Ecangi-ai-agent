@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.composio.ComposioClientTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:24" hostname="runnervmdxvd2" time="0.134">
+  <properties/>
+  <testcase name="approvalPreviewUsesArabicLabelsWithoutChangingProviderContent" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.05"/>
+  <testcase name="executeParsesCompletionAndNeverReplaysFailures" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.004"/>
+  <testcase name="safeReadRecreatesOnceWhenSessionNotFound" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.001"/>
+  <testcase name="sessionToolkitStatusRequiresActiveAndDoesNotConfusePendingWithConnected" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.001"/>
+  <testcase name="parsesOnlySchemasAndConnectionStatusAndNeverOpensLink" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.001"/>
+  <testcase name="authenticatedDispatchUsesOwnerSelectedAccountAndReportsCharge" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.002"/>
+  <testcase name="liveDefaultFlagsAreRejectedBeforeLinkAndNeverSaved" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.001"/>
+  <testcase name="onlyFinanceAndExplicitPricingShowTheChargeWarning" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.023"/>
+  <testcase name="completedReceiptWithAnInstantChargeIsNotMistakenForProviderFailure" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.001"/>
+  <testcase name="nativeExecutionNeedsAnAttendedOwnerAndDispatchesOnlyAfterOneExactDecision" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.023"/>
+  <testcase name="createsDisabledWorkbenchThenReusesSessionAcrossClients" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.002"/>
+  <testcase name="liveShapeWithUppercaseSearchToolkitMatchesLowercaseConnectedCatalog" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.012"/>
+  <testcase name="providerActiveAccountIdIsBoundToReadDispatch" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.002"/>
+  <testcase name="statusRequestFiltersByTheExactToolkitAndKeepsTheLinkUrlOutOfTheResponse" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.003"/>
+  <testcase name="approvalPreviewKeepsEmailLinesAndTabsButEscapesOtherControls" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.003"/>
+  <testcase name="crossOriginRedirectIsNeverFollowed" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.001"/>
+  <testcase name="auditConnectorCannotCreateOrReplaceTheOwnersSession" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.002"/>
+  <testcase name="rejectsSessionWithoutProofWorkbenchWasDisabled" classname="org.ecangi.agent.iaaa.composio.ComposioClientTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

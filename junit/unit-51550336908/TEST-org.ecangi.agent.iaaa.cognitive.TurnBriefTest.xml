@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cognitive.TurnBriefTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:24" hostname="runnervmdxvd2" time="0.005">
+  <properties/>
+  <testcase name="theBriefIsAddedAsOneSystemMessage" classname="org.ecangi.agent.iaaa.cognitive.TurnBriefTest" time="0.0"/>
+  <testcase name="theSameValueSaidDifferentlyIsNotADisagreement" classname="org.ecangi.agent.iaaa.cognitive.TurnBriefTest" time="0.002"/>
+  <testcase name="theShapeHeAskedForIsRead" classname="org.ecangi.agent.iaaa.cognitive.TurnBriefTest" time="0.0"/>
+  <testcase name="whatHeSaysNowAgainstWhatHeConfirmedIsFlaggedNotChosen" classname="org.ecangi.agent.iaaa.cognitive.TurnBriefTest" time="0.001"/>
+  <testcase name="dialectAndLanguageAreMirrored" classname="org.ecangi.agent.iaaa.cognitive.TurnBriefTest" time="0.0"/>
+  <testcase name="contentIsNotMistakenForALimitOrAFormat" classname="org.ecangi.agent.iaaa.cognitive.TurnBriefTest" time="0.0"/>
+  <testcase name="standardArabicAndEnglishAreNotMistakenForDialectOrFrench" classname="org.ecangi.agent.iaaa.cognitive.TurnBriefTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

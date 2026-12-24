@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.ResearchRoutingTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:18" hostname="runnervmdxvd2" time="0.012">
+  <properties/>
+  <testcase name="attachmentDoesNotTriggerResearch" classname="org.ecangi.agent.iaaa.ResearchRoutingTest" time="0.002"/>
+  <testcase name="anInstructionIsNeverResearched" classname="org.ecangi.agent.iaaa.ResearchRoutingTest" time="0.001"/>
+  <testcase name="aResearchLabelWithoutReadingIsCorrectedOnceAboutTheLastMessage" classname="org.ecangi.agent.iaaa.ResearchRoutingTest" time="0.001"/>
+  <testcase name="worseRevisionIsDiscarded" classname="org.ecangi.agent.iaaa.ResearchRoutingTest" time="0.003"/>
+  <testcase name="clarificationNeedsNoResearchCorrection" classname="org.ecangi.agent.iaaa.ResearchRoutingTest" time="0.002"/>
+  <testcase name="theModelDecidesResearchNoWordListForcesIt" classname="org.ecangi.agent.iaaa.ResearchRoutingTest" time="0.002"/>
+  <testcase name="aShortFollowUpQuestionAfterResearchIsResearched" classname="org.ecangi.agent.iaaa.ResearchRoutingTest" time="0.0"/>
+  <testcase name="betterRevisionIsKept" classname="org.ecangi.agent.iaaa.ResearchRoutingTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.mcp.McpTrustTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="noKnownAnswerTestMeansYellow" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="costThatIsNotConfirmedFreeIsYellowAndACardIsRed" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="missingHintsAreTheWorstCaseNotAPass" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="contradictoryClaimsAreRed" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="readingFinancialDataIsAtMostYellow" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="aToolClaimingToBeWritableIsYellowEvenWhenTested" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="ordinaryWordsAreNotFinancial" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="aDeclaredDestructiveToolIsRedAndNeverCalled" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="theOwnersSwitchIsRequiredForGreen" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="moneyMovingToolsAreRedWhateverTheirMetadataSays" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="greenNeedsEveryProof" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="aFailedKnownAnswerTestIsRed" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="anUnknownPublisherNeverStartsGreen" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="anInnocentlyWordedToolWithAMoneyInputIsStillRed" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="moneyLookingArgumentsAreCaught" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <testcase name="aChangedContractAfterTheTestDropsToYellow" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.001"/>
+  <testcase name="aFinancialNameOnTheServerOrItsAddressCountsToo" classname="org.ecangi.agent.iaaa.mcp.McpTrustTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

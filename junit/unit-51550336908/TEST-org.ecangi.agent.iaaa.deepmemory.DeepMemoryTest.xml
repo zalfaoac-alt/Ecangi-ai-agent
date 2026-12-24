@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.DeepMemoryTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.013">
+  <properties/>
+  <testcase name="theWholeSavedConversationIsFoundFromTheTenMessageWindowWithOneStableKey" classname="org.ecangi.agent.iaaa.deepmemory.DeepMemoryTest" time="0.0"/>
+  <testcase name="blockCarriesEachLayerAndTheRule" classname="org.ecangi.agent.iaaa.deepmemory.DeepMemoryTest" time="0.0"/>
+  <testcase name="emptyMemoryAddsNothing" classname="org.ecangi.agent.iaaa.deepmemory.DeepMemoryTest" time="0.0"/>
+  <testcase name="onlyTheCoreAndWhatIsRelevantIsSent" classname="org.ecangi.agent.iaaa.deepmemory.DeepMemoryTest" time="0.001"/>
+  <testcase name="anUnsavedTrashedOrMismatchedWindowIsUsedAsItIs" classname="org.ecangi.agent.iaaa.deepmemory.DeepMemoryTest" time="0.0"/>
+  <testcase name="aGrowingConversationIsSummarisedUnderOneKeyAndTheSummaryAccumulates" classname="org.ecangi.agent.iaaa.deepmemory.DeepMemoryTest" time="0.012"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

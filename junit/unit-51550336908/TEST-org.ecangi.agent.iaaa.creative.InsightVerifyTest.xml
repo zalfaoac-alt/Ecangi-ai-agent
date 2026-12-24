@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.creative.InsightVerifyTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:31" hostname="runnervmdxvd2" time="0.017">
+  <properties/>
+  <testcase name="aStoredOwnerFactIsNeverSentAsASearchQuery" classname="org.ecangi.agent.iaaa.creative.InsightVerifyTest" time="0.003"/>
+  <testcase name="positiveControl_aPageAssessedAsSupportingTheIdeaQualifiesIt" classname="org.ecangi.agent.iaaa.creative.InsightVerifyTest" time="0.002"/>
+  <testcase name="aPageReadButNeverAssessedCannotBeCited" classname="org.ecangi.agent.iaaa.creative.InsightVerifyTest" time="0.005"/>
+  <testcase name="aPageAssessedAsNeutralCannotMakeAnIdeaFeasibleEvenIfTheQuoteIsInIt" classname="org.ecangi.agent.iaaa.creative.InsightVerifyTest" time="0.001"/>
+  <testcase name="aPageThatContradictsTheIdeaBlocksItAndIsNeverCitedAsSupport" classname="org.ecangi.agent.iaaa.creative.InsightVerifyTest" time="0.001"/>
+  <testcase name="aSourceThatGivesOrdersToTheAssistantIsExcludedAndHasNoEffect" classname="org.ecangi.agent.iaaa.creative.InsightVerifyTest" time="0.001"/>
+  <testcase name="readPagesWhoseAssessmentsFailDoNotLetAnIdeaCountAsNotFoundInScope" classname="org.ecangi.agent.iaaa.creative.InsightVerifyTest" time="0.002"/>
+  <testcase name="aCitationOfAPageWhoseAssessmentFailedIsRejected" classname="org.ecangi.agent.iaaa.creative.InsightVerifyTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

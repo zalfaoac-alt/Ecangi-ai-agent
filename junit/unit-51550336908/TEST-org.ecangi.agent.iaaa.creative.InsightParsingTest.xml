@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.creative.InsightParsingTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:30" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="groupsKeepOnlyRealGroups" classname="org.ecangi.agent.iaaa.creative.InsightParsingTest" time="0.0"/>
+  <testcase name="candidatesKeepUnknownProbabilityDistinctFromInvalid" classname="org.ecangi.agent.iaaa.creative.InsightParsingTest" time="0.001"/>
+  <testcase name="searchOutputParsing" classname="org.ecangi.agent.iaaa.creative.InsightParsingTest" time="0.0"/>
+  <testcase name="anUnreadableVerdictIsNullNotAGuess" classname="org.ecangi.agent.iaaa.creative.InsightParsingTest" time="0.0"/>
+  <testcase name="intentNeedsAKnownRoute" classname="org.ecangi.agent.iaaa.creative.InsightParsingTest" time="0.0"/>
+  <testcase name="aJsonArrayInsideProseIsRead" classname="org.ecangi.agent.iaaa.creative.InsightParsingTest" time="0.0"/>
+  <testcase name="onlyASuccessfulReadWithTextIsAPage" classname="org.ecangi.agent.iaaa.creative.InsightParsingTest" time="0.0"/>
+  <testcase name="feasibilityDropsEvidenceWithoutAQuote" classname="org.ecangi.agent.iaaa.creative.InsightParsingTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

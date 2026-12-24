@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.execution.ExecutionTasksTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:56" hostname="runnervmdxvd2" time="0.006">
+  <properties/>
+  <testcase name="aStepCutShortIsLookedAtAgainOnceItsLeaseIsStale" classname="org.ecangi.agent.iaaa.execution.ExecutionTasksTest" time="0.005"/>
+  <testcase name="heIsToldWhatNeedsHimAndWhatFinished" classname="org.ecangi.agent.iaaa.execution.ExecutionTasksTest" time="0.0"/>
+  <testcase name="aMissingResourceNeverMakesItSpin" classname="org.ecangi.agent.iaaa.execution.ExecutionTasksTest" time="0.001"/>
+  <testcase name="dependentsDoNotSpinAndDeadlinesWake" classname="org.ecangi.agent.iaaa.execution.ExecutionTasksTest" time="0.0"/>
+  <testcase name="theWorkerWakesOnlyWhenThereIsSomethingToDo" classname="org.ecangi.agent.iaaa.execution.ExecutionTasksTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

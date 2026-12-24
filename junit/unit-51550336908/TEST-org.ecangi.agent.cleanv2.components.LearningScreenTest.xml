@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.components.LearningScreenTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:02" hostname="runnervmdxvd2" time="0.003">
+  <properties/>
+  <testcase name="clearingGoesThroughTheOneOwnerOfWhatWaits" classname="org.ecangi.agent.cleanv2.components.LearningScreenTest" time="0.002"/>
+  <testcase name="lookingAtTheScreenNeverApprovesAnything" classname="org.ecangi.agent.cleanv2.components.LearningScreenTest" time="0.0"/>
+  <testcase name="everyChangeWaitsForARestoreInProgress" classname="org.ecangi.agent.cleanv2.components.LearningScreenTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

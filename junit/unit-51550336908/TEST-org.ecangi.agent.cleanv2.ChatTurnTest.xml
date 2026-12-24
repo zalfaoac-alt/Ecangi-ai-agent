@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.cleanv2.ChatTurnTest" tests="28" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:01" hostname="runnervmdxvd2" time="0.285">
+  <properties/>
+  <testcase name="reviewerAcceptsChatAndComputedNumbers" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.026"/>
+  <testcase name="legacyArrayKeepsExistingPath" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.019"/>
+  <testcase name="plainProseAfterResearchUsesSentenceVerification" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.038"/>
+  <testcase name="verificationIsStoredWithTheAssistantMessage" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.041"/>
+  <testcase name="revisionNamesThePagesRead" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.001"/>
+  <testcase name="fencedEnvelopeUsesNormalPath" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.001"/>
+  <testcase name="reviewerAcceptsCurrentVerbatimEvidenceButNotMissingPage" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.011"/>
+  <testcase name="researchEnvelopeIsVerifiedAgainstTheReadPage" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.014"/>
+  <testcase name="plainProseWithMarkersIsResearchWithUnknownCitation" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.002"/>
+  <testcase name="ordinaryCodeAndJsonFragmentRemainProse" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.002"/>
+  <testcase name="truncatedResearchEnvelopeRecoversAnswer" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.003"/>
+  <testcase name="historyIncludesDateAndOnlyVerifiedEvidenceWithKnownUrl" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.011"/>
+  <testcase name="truncatedEnvelopeRecoversUnescapedAnswer" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.001"/>
+  <testcase name="plainProseIsShownAsGeneralAnswer" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.001"/>
+  <testcase name="truncationMarkerKeepsExistingRejection" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.0"/>
+  <testcase name="chatEnvelopeAfterResearchWithoutCitationsRequestsRevision" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.001"/>
+  <testcase name="systemMessagesCarryCapabilitiesAndDate" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.017"/>
+  <testcase name="answersWithoutCheckableFactsNeverReplaceTheRevision" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.001"/>
+  <testcase name="absentShortQuoteRemainsRejected" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.009"/>
+  <testcase name="shortVerbatimQuoteExpandsToOriginalPageLine" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.007"/>
+  <testcase name="plainNumericProseWithoutResearchIsGeneralAnswer" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.002"/>
+  <testcase name="oldFormatCheckedAnswerCanNeverReappearWithoutItsLabels" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.011"/>
+  <testcase name="reviewerUsesSameVerificationAsReply" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.018"/>
+  <testcase name="unfinishedAnswerStringRecoversReadablePrefix" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.002"/>
+  <testcase name="citationWithoutSourceIdIsMatchedToThePageReadInThisRequest" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.008"/>
+  <testcase name="replyReadsItsOwnTurnsVerdictsAndTheOwnerEndsThem" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.027"/>
+  <testcase name="brokenEnvelopePreservesRawAndShowsUnverified" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.0"/>
+  <testcase name="chatEnvelopeBecomesGeneralAnswer" classname="org.ecangi.agent.cleanv2.ChatTurnTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Dec 24, 2026 8:59:01 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=14
+Dec 24, 2026 8:59:01 AM org.ecangi.agent.iaaa.AnswerSourceFlow invalidJson
+WARNING: invalid_claim_json_length=14
+]]></system-err>
+</testsuite>

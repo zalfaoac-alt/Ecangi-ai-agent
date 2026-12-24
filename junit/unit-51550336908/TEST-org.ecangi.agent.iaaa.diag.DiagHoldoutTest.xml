@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" tests="32" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:54" hostname="runnervmdxvd2" time="0.028">
+  <properties/>
+  <testcase name="H01" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.005"/>
+  <testcase name="H02" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.001"/>
+  <testcase name="H03" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H04" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.001"/>
+  <testcase name="H05" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H06" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.002"/>
+  <testcase name="H07" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H08" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.001"/>
+  <testcase name="H09" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H10" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H11" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.001"/>
+  <testcase name="H12" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.001"/>
+  <testcase name="H13" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.001"/>
+  <testcase name="H14" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H15" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H16" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.001"/>
+  <testcase name="H17" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H18" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.001"/>
+  <testcase name="H19" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.002"/>
+  <testcase name="H20" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H21" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.001"/>
+  <testcase name="H22" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H23" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H24" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="H25" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="S01" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="S02" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <testcase name="S03" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.004"/>
+  <testcase name="S04" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.003"/>
+  <testcase name="S05" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.002"/>
+  <testcase name="S06" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.001"/>
+  <testcase name="S07" classname="org.ecangi.agent.iaaa.diag.DiagHoldoutTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

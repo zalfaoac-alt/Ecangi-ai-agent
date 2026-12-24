@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.LocalExtractorTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:38" hostname="runnervmdxvd2" time="0.005">
+  <properties/>
+  <testcase name="slotsMakeANewValueACorrection" classname="org.ecangi.agent.iaaa.deepmemory.LocalExtractorTest" time="0.001"/>
+  <testcase name="everydayLinesGiveNoFalseFacts" classname="org.ecangi.agent.iaaa.deepmemory.LocalExtractorTest" time="0.001"/>
+  <testcase name="benchmark" classname="org.ecangi.agent.iaaa.deepmemory.LocalExtractorTest" time="0.003"/>
+  <system-out><![CDATA[LocalExtractor benchmark: recall=1.00 (25/25), clean=1.00
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

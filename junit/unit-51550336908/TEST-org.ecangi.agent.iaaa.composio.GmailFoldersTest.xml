@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.composio.GmailFoldersTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:24" hostname="runnervmdxvd2" time="4.24">
+  <properties/>
+  <testcase name="aReplyToAMissingConversationIsCertainlyNotSent" classname="org.ecangi.agent.iaaa.composio.GmailFoldersTest" time="0.291"/>
+  <testcase name="aWrongPasswordAndAnUnknownMessageAreNamed" classname="org.ecangi.agent.iaaa.composio.GmailFoldersTest" time="0.264"/>
+  <testcase name="theNewestMailsComeFirstPageByPageAndNothingIsMarkedRead" classname="org.ecangi.agent.iaaa.composio.GmailFoldersTest" time="0.48"/>
+  <testcase name="anOpenedMailGivesItsTextAndNamesItsFileWithoutDownloadingIt" classname="org.ecangi.agent.iaaa.composio.GmailFoldersTest" time="0.766"/>
+  <testcase name="anAttachmentArrivesExactlyOrNotAtAll" classname="org.ecangi.agent.iaaa.composio.GmailFoldersTest" time="0.954"/>
+  <testcase name="aConversationComesOldestFirst" classname="org.ecangi.agent.iaaa.composio.GmailFoldersTest" time="1.235"/>
+  <testcase name="gmailSearchWordsReachGoogleUnchangedAndIdentifiersMatchTheApi" classname="org.ecangi.agent.iaaa.composio.GmailFoldersTest" time="0.25"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

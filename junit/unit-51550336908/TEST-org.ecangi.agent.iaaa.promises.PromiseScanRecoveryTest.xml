@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.promises.PromiseScanRecoveryTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:10" hostname="runnervmdxvd2" time="0.012">
+  <properties/>
+  <testcase name="oneUnavailableListSidePreservesTheVerifiedSide" classname="org.ecangi.agent.iaaa.promises.PromiseScanRecoveryTest" time="0.003"/>
+  <testcase name="cancellationAndUnclassifiedProviderFailuresStopInsteadOfSpendingOnAnotherThread" classname="org.ecangi.agent.iaaa.promises.PromiseScanRecoveryTest" time="0.003"/>
+  <testcase name="unavailableProjectionInSealedMiddleThreadPreservesTheTwoOtherThreads" classname="org.ecangi.agent.iaaa.promises.PromiseScanRecoveryTest" time="0.002"/>
+  <testcase name="incompleteProjectionCannotHideInvalidReceiptsOrUnboundMessages" classname="org.ecangi.agent.iaaa.promises.PromiseScanRecoveryTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

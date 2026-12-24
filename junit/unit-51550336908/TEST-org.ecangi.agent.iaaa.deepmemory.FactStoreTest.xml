@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.033">
+  <properties/>
+  <testcase name="olderFilesStillOpen" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.001"/>
+  <testcase name="repeatingTheSameDifferentValueKeepsOneDoubt" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.002"/>
+  <testcase name="anUpdateKeepsTheOldWording" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.002"/>
+  <testcase name="aNewSlotValueWaitsForHisConfirmation" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.003"/>
+  <testcase name="aModelGuessNeverOverwritesWhatTheOwnerConfirmed" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.003"/>
+  <testcase name="aWriteFailurePreservesTheCommittedViewAndCannotLeakIntoTheNextSave" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.004"/>
+  <testcase name="mergeSkipsSecretsAndSameTextUnderAnotherId" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.001"/>
+  <testcase name="unknownExplicitStatusesNeverBecomeConfirmedWhenLoading" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.0"/>
+  <testcase name="restoringFactsDoesNotInferConfirmationFromAnUnknownStatus" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.001"/>
+  <testcase name="factsSurviveAReload" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.001"/>
+  <testcase name="confirmingCorrectionCannotSucceedWhenDeviceKeyIsUnavailable" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.003"/>
+  <testcase name="versionedFactWithoutStatusIsNotConfirmed" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.001"/>
+  <testcase name="deleteGoesToTheTrashAndCanBeRestored" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.003"/>
+  <testcase name="theSameFactIsNotStoredTwice" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.0"/>
+  <testcase name="aFactTheOwnerTrashedDoesNotComeBackFromAnOlderBackup" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.002"/>
+  <testcase name="secretsAreNeverStored" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.001"/>
+  <testcase name="restoringABackupLosesNothingOnEitherSide" classname="org.ecangi.agent.iaaa.deepmemory.FactStoreTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

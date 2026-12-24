@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.spend.SpendInterceptorTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:14" hostname="runnervmdxvd2" time="0.008">
+  <properties/>
+  <testcase name="taggedRequestsMustFitTheWholeRunAndUnknownUsageStopsTheNextDispatch" classname="org.ecangi.agent.iaaa.spend.SpendInterceptorTest" time="0.006"/>
+  <testcase name="aBudgetStopIsNeverRetriedNorSentToTheFallbackProvider" classname="org.ecangi.agent.iaaa.spend.SpendInterceptorTest" time="0.0"/>
+  <testcase name="aReachedBudgetStopsTheCallBeforeItIsSentAndSaysWhy" classname="org.ecangi.agent.iaaa.spend.SpendInterceptorTest" time="0.001"/>
+  <testcase name="aReplyWithoutUsageIsRecordedAsUnavailableNotZero" classname="org.ecangi.agent.iaaa.spend.SpendInterceptorTest" time="0.0"/>
+  <testcase name="anUnknownModelIsRecordedAsUnavailable" classname="org.ecangi.agent.iaaa.spend.SpendInterceptorTest" time="0.0"/>
+  <testcase name="everyReplyIsMeteredInDollarsAndNothingIsBlockedWithoutABudget" classname="org.ecangi.agent.iaaa.spend.SpendInterceptorTest" time="0.0"/>
+  <testcase name="mismatchedReviewedEstimateCannotReserveOrSend" classname="org.ecangi.agent.iaaa.spend.SpendInterceptorTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

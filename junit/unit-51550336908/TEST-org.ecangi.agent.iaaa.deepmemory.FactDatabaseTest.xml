@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.FactDatabaseTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:36" hostname="runnervmdxvd2" time="0.002">
+  <properties/>
+  <testcase name="migratedAndCountComeFromTheMetaTable" classname="org.ecangi.agent.iaaa.deepmemory.FactDatabaseTest" time="0.001"/>
+  <testcase name="searchBindsTheQueryAndLimitAndFiltersTrashedRows" classname="org.ecangi.agent.iaaa.deepmemory.FactDatabaseTest" time="0.0"/>
+  <testcase name="theSchemaCreatesTheFactsTheSearchTableAndTheMetaTable" classname="org.ecangi.agent.iaaa.deepmemory.FactDatabaseTest" time="0.0"/>
+  <testcase name="cachedCountDoesNotScanTheMillionRowsAndStreamingDoesNotMaterializeAList" classname="org.ecangi.agent.iaaa.deepmemory.FactDatabaseTest" time="0.001"/>
+  <testcase name="theMigrationFlagIsWrittenBeforeTheImportIsCommittedAndNeverForOrdinaryWrites" classname="org.ecangi.agent.iaaa.deepmemory.FactDatabaseTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

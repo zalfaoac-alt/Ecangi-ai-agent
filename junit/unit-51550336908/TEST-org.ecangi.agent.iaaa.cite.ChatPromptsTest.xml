@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.ChatPromptsTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.001">
+  <properties/>
+  <testcase name="clarificationIsARealQuestionAndTranslationsAreIntroduced" classname="org.ecangi.agent.iaaa.cite.ChatPromptsTest" time="0.0"/>
+  <testcase name="systemPromptCarriesRulesCapabilitiesAndFormat" classname="org.ecangi.agent.iaaa.cite.ChatPromptsTest" time="0.0"/>
+  <testcase name="confidenceIsRequestedAsMetadataNotAsConfirmationOrEvidence" classname="org.ecangi.agent.iaaa.cite.ChatPromptsTest" time="0.0"/>
+  <testcase name="ownerGetsShortPlainRepliesWithoutIdsOrCopiedStatusLines" classname="org.ecangi.agent.iaaa.cite.ChatPromptsTest" time="0.0"/>
+  <testcase name="officialSourcesComeFirst" classname="org.ecangi.agent.iaaa.cite.ChatPromptsTest" time="0.0"/>
+  <testcase name="ownerAppsUseComposioBeforeDeclaringThemUnavailable" classname="org.ecangi.agent.iaaa.cite.ChatPromptsTest" time="0.0"/>
+  <testcase name="quotesRequireFullContextAndFortyCharacters" classname="org.ecangi.agent.iaaa.cite.ChatPromptsTest" time="0.0"/>
+  <testcase name="promptRequiresCurrentTurnWorkAndFreshEvidence" classname="org.ecangi.agent.iaaa.cite.ChatPromptsTest" time="0.0"/>
+  <testcase name="eachQuoteHasItsOwnCitationNumber" classname="org.ecangi.agent.iaaa.cite.ChatPromptsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

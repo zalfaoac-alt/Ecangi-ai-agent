@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.ActionPolicyTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:05" hostname="runnervmdxvd2" time="0.007">
+  <properties/>
+  <testcase name="publicResearchMayOpenAnyPage" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <testcase name="rememberIsSilentOnlyWhenTheOwnerAskedAndNothingUntrustedWasRead" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.004"/>
+  <testcase name="attachedDocumentIsPrivateAndUntrustedFromTheStart" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <testcase name="linksWrittenInAReadPageCountAsGiven" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <testcase name="readingIsProvedOnlyByASuccessfulNonEmptyPage" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <testcase name="afterReadingPrivateDataOnlyGivenAddressesOpenWithoutAsking" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.001"/>
+  <testcase name="aGeneralQueryGoesOutButOneCarryingPrivateWordsAsks" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <testcase name="normalizeIgnoresOnlyCosmeticDifferences" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <testcase name="failedToolResultsChangeNothing" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <testcase name="oneApprovalCoversTheRequestUntilNewPrivateMaterialIsRead" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.001"/>
+  <testcase name="readingHisMailMakesTheRunPrivateAndUntrusted" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <testcase name="anOutsideToolSearchOrReadCarryingPrivateWordsAsksFirst" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <testcase name="searchApprovalIsNeededAfterPrivateReadOrWhenAnAttachmentIsPresent" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <testcase name="localPhotoListingsArePrivateAndUntrusted" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.001"/>
+  <testcase name="anAutomaticMcpReadAfterPrivateOrOutsideContentAlwaysAsksFirst" classname="org.ecangi.agent.iaaa.ActionPolicyTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

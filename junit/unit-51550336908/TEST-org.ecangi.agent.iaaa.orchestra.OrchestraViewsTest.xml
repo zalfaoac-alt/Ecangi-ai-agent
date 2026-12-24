@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.orchestra.OrchestraViewsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:08" hostname="runnervmdxvd2" time="0.006">
+  <properties/>
+  <testcase name="detailsGiveTheExactSchemaOrSayItDoesNotFit" classname="org.ecangi.agent.iaaa.orchestra.OrchestraViewsTest" time="0.001"/>
+  <testcase name="aPossibleToolIsNotPresentedAsFound" classname="org.ecangi.agent.iaaa.orchestra.OrchestraViewsTest" time="0.0"/>
+  <testcase name="warnsBeforeRunningWhenAChainCannotPassItsResult" classname="org.ecangi.agent.iaaa.orchestra.OrchestraViewsTest" time="0.001"/>
+  <testcase name="showsStatusTrackRecordAndSchemaOfTheBest" classname="org.ecangi.agent.iaaa.orchestra.OrchestraViewsTest" time="0.001"/>
+  <testcase name="theLargestAnswerStaysWholeInsideTheModelsLimit" classname="org.ecangi.agent.iaaa.orchestra.OrchestraViewsTest" time="0.002"/>
+  <testcase name="aStepThatWasNotFullySearchedIsNeverCalledWithoutMatch" classname="org.ecangi.agent.iaaa.orchestra.OrchestraViewsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

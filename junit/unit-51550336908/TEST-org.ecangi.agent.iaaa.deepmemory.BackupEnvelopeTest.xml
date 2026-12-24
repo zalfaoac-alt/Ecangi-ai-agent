@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.BackupEnvelopeTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:31" hostname="runnervmdxvd2" time="3.171">
+  <properties/>
+  <testcase name="aChangedByteAnywhereIsRefusedAndADamagedFileIsNotCalledAWrongSecret" classname="org.ecangi.agent.iaaa.deepmemory.BackupEnvelopeTest" time="1.448"/>
+  <testcase name="anythingElseIsRefused" classname="org.ecangi.agent.iaaa.deepmemory.BackupEnvelopeTest" time="0.558"/>
+  <testcase name="eachCredentialAloneOpensTheWholeBackup" classname="org.ecangi.agent.iaaa.deepmemory.BackupEnvelopeTest" time="1.005"/>
+  <testcase name="absurdWorkFactorsAreRefusedBeforeAnyWork" classname="org.ecangi.agent.iaaa.deepmemory.BackupEnvelopeTest" time="0.16"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

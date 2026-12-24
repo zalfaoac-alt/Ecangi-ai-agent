@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.composio.GmailIntentTextTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:29" hostname="runnervmdxvd2" time="0.0">
+  <properties/>
+  <testcase name="errorCodeIsNullWithoutAReceipt" classname="org.ecangi.agent.iaaa.composio.GmailIntentTextTest" time="0.0"/>
+  <testcase name="identifiersAreRemovedFromTheTopAndFromEveryRowWithoutChangingTheInput" classname="org.ecangi.agent.iaaa.composio.GmailIntentTextTest" time="0.0"/>
+  <testcase name="limitedIsTrueOnlyWhenSomethingWasCutOrOmitted" classname="org.ecangi.agent.iaaa.composio.GmailIntentTextTest" time="0.0"/>
+  <testcase name="localAnswersFollowTheLanguageOfTheQuestion" classname="org.ecangi.agent.iaaa.composio.GmailIntentTextTest" time="0.0"/>
+  <testcase name="terminalSummaryKeepsOnlyTheProjectedLocalTimeAndDoesNotMutateEvidence" classname="org.ecangi.agent.iaaa.composio.GmailIntentTextTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

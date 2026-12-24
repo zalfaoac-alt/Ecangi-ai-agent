@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.learning.LastStepTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:57" hostname="runnervmdxvd2" time="0.319">
+  <properties/>
+  <testcase name="aSecondStopWaitsForItsOwnSaveAndNotForTheEarlierOne" classname="org.ecangi.agent.iaaa.learning.LastStepTest" time="0.105"/>
+  <testcase name="aWriterThatEndedNeverDeclaresTheNextOneSettled" classname="org.ecangi.agent.iaaa.learning.LastStepTest" time="0.101"/>
+  <testcase name="oneThatFailsAfterItHungIsOverToo" classname="org.ecangi.agent.iaaa.learning.LastStepTest" time="0.051"/>
+  <testcase name="oneThatIsRefusedOrFailsLeavesNothingUnresolved" classname="org.ecangi.agent.iaaa.learning.LastStepTest" time="0.001"/>
+  <testcase name="whateverTheOrderCompleteMeansThatNothingMoreTakesEffect" classname="org.ecangi.agent.iaaa.learning.LastStepTest" time="0.06"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

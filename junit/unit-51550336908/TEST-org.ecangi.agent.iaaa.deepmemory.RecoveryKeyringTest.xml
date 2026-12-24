@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.deepmemory.RecoveryKeyringTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:52" hostname="runnervmdxvd2" time="1.584">
+  <properties/>
+  <testcase name="withoutThePhonesKeyNothingIsReadOrReplaced" classname="org.ecangi.agent.iaaa.deepmemory.RecoveryKeyringTest" time="0.115"/>
+  <testcase name="aNewPhoneTakesOverTheCredentialsButNeverReplacesItsOwn" classname="org.ecangi.agent.iaaa.deepmemory.RecoveryKeyringTest" time="0.39"/>
+  <testcase name="aForgottenPassphraseIsReplacedWithoutItAndNothingOldIsLost" classname="org.ecangi.agent.iaaa.deepmemory.RecoveryKeyringTest" time="0.637"/>
+  <testcase name="checkedMeansCheckedAndAReplacementStartsUnchecked" classname="org.ecangi.agent.iaaa.deepmemory.RecoveryKeyringTest" time="0.049"/>
+  <testcase name="theSettingsHoldNoSecretAndNoUsableKey" classname="org.ecangi.agent.iaaa.deepmemory.RecoveryKeyringTest" time="0.138"/>
+  <testcase name="theSinglePassphraseOfEarlierVersionsGoesOnWorkingWithoutBeingTypedAgain" classname="org.ecangi.agent.iaaa.deepmemory.RecoveryKeyringTest" time="0.046"/>
+  <testcase name="aReplacementOnANewPhoneChangesTheKeyAsSoonAsTheOtherCredentialsAreKnown" classname="org.ecangi.agent.iaaa.deepmemory.RecoveryKeyringTest" time="0.208"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.overnight.OvernightReauthorizationTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T09:01:09" hostname="runnervmdxvd2" time="0.08">
+  <properties/>
+  <testcase name="resumeWithoutASetBudgetShowsNoCapAndStillNeedsTheOwnersExplicitApproval" classname="org.ecangi.agent.iaaa.overnight.OvernightReauthorizationTest" time="0.011"/>
+  <testcase name="oldPausedTaskRetainsProgressUntilOwnerApprovesExactPreview" classname="org.ecangi.agent.iaaa.overnight.OvernightReauthorizationTest" time="0.007"/>
+  <testcase name="resumeUnderASetBudgetWithUnknownSpendIsRefusedWithoutAskingAndStaysPaused" classname="org.ecangi.agent.iaaa.overnight.OvernightReauthorizationTest" time="0.004"/>
+  <testcase name="disableAndReenableDuringApprovalCannotRebindAStaleTask" classname="org.ecangi.agent.iaaa.overnight.OvernightReauthorizationTest" time="0.009"/>
+  <testcase name="newQueueRunsUnderStandingAuthorizationWithoutForegroundApprovalAndHonoursASetBudget" classname="org.ecangi.agent.iaaa.overnight.OvernightReauthorizationTest" time="0.006"/>
+  <testcase name="stopAndQuickResumeDuringForegroundApprovalCancelsStaleCommit" classname="org.ecangi.agent.iaaa.overnight.OvernightReauthorizationTest" time="0.006"/>
+  <testcase name="actualForegroundApprovalFailsClosedWithoutAttendedContextAndChecksExactPayload" classname="org.ecangi.agent.iaaa.overnight.OvernightReauthorizationTest" time="0.002"/>
+  <testcase name="longResumedPlanShowsEveryInstructionWithoutClippingAndDeniedPartRebindsNothing" classname="org.ecangi.agent.iaaa.overnight.OvernightReauthorizationTest" time="0.035"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

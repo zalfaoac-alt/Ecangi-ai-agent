@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cite.ClaimEvidenceTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:23" hostname="runnervmdxvd2" time="0.006">
+  <properties/>
+  <testcase name="aNegationAcrossScriptsContradicts" classname="org.ecangi.agent.iaaa.cite.ClaimEvidenceTest" time="0.0"/>
+  <testcase name="oppositeDirectionsInAnyLanguageContradict" classname="org.ecangi.agent.iaaa.cite.ClaimEvidenceTest" time="0.0"/>
+  <testcase name="anotherNamedEntityIsNotSupport" classname="org.ecangi.agent.iaaa.cite.ClaimEvidenceTest" time="0.001"/>
+  <testcase name="uncertaintyAllegationAndConditionAreKept" classname="org.ecangi.agent.iaaa.cite.ClaimEvidenceTest" time="0.001"/>
+  <testcase name="legitimateSupportIsLeftAlone" classname="org.ecangi.agent.iaaa.cite.ClaimEvidenceTest" time="0.002"/>
+  <testcase name="anOldSourceDoesNotProveTheCurrentState" classname="org.ecangi.agent.iaaa.cite.ClaimEvidenceTest" time="0.0"/>
+  <testcase name="estimatesAndRangesAreKept" classname="org.ecangi.agent.iaaa.cite.ClaimEvidenceTest" time="0.0"/>
+  <testcase name="unitsCurrenciesAndPercentKindsMustAgree" classname="org.ecangi.agent.iaaa.cite.ClaimEvidenceTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

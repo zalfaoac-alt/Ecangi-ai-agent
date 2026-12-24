@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.composio.ComposioModuleTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:24" hostname="runnervmdxvd2" time="0.036">
+  <properties/>
+  <testcase name="knownConnectedGmailWithNoSearchHitsIsNotARelinkRequest" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.003"/>
+  <testcase name="aSavedKeyEnablesTheExistingRegistryImmediatelyButNeverOverridesOwnerOff" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.005"/>
+  <testcase name="aFailedLinkIsNotRetriedInTheSameOwnerRun" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.004"/>
+  <testcase name="discoveryAfterWebResultInSameRunIsRefused" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.0"/>
+  <testcase name="targetedDiscoveryPreparesOneLocalCardForConfirmedDisconnectedToolkit" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.004"/>
+  <testcase name="connectionUrlHandledLocallyNotInModelReceipt" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.002"/>
+  <testcase name="credentialWriteRevokesAnAlreadyVisibleOAuthCard" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.002"/>
+  <testcase name="disabledWithoutKeyAndNeverOffersUnclassifiedExecution" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.001"/>
+  <testcase name="englishDiscoveryForAnArabicOwnerTurn" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.001"/>
+  <testcase name="automatedCardNeverPreparesForActiveUnknownPendingMissingOrIrrelevantToolkits" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.003"/>
+  <testcase name="linkResponseFromBeforeCredentialWriteCannotPublishAStaleCard" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.004"/>
+  <testcase name="missingOwnerAndCatalogRejectUnknownToolkits" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.002"/>
+  <testcase name="outsideResultsRequireApprovalOnNextGuardedActionAndNeverRunUnattended" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.0"/>
+  <testcase name="mixedCaseDiscoveryKeepsTheExistingSerializationBudget" classname="org.ecangi.agent.iaaa.composio.ComposioModuleTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.RevisionRoundTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:18" hostname="runnervmdxvd2" time="0.0">
+  <properties/>
+  <testcase name="fiveFailuresAreListedWithReasons" classname="org.ecangi.agent.iaaa.RevisionRoundTest" time="0.0"/>
+  <testcase name="plainAndDerivedAreNotFailures" classname="org.ecangi.agent.iaaa.RevisionRoundTest" time="0.0"/>
+  <testcase name="moreThanTenPercentFailingIsRevised" classname="org.ecangi.agent.iaaa.RevisionRoundTest" time="0.0"/>
+  <testcase name="belowThresholdNeedsNoRevision" classname="org.ecangi.agent.iaaa.RevisionRoundTest" time="0.0"/>
+  <testcase name="twentyFailuresAreCappedAtTwelve" classname="org.ecangi.agent.iaaa.RevisionRoundTest" time="0.0"/>
+  <testcase name="shortQuoteGetsSpecificRepairInstruction" classname="org.ecangi.agent.iaaa.RevisionRoundTest" time="0.0"/>
+  <testcase name="chatNeedsNoRevision" classname="org.ecangi.agent.iaaa.RevisionRoundTest" time="0.0"/>
+  <testcase name="emptyFactsNeedNoRevision" classname="org.ecangi.agent.iaaa.RevisionRoundTest" time="0.0"/>
+  <testcase name="exactThresholdNeedsNoRevision" classname="org.ecangi.agent.iaaa.RevisionRoundTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-24T08:59:24" hostname="runnervmdxvd2" time="0.059">
+  <properties/>
+  <testcase name="anInferenceIsKeptApartFromHisRules" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.005"/>
+  <testcase name="newerLessonsAreListedFirst" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.009"/>
+  <testcase name="omittedScopeOrBasisNeverBecomesAStandingRuleInAnyLanguage" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.009"/>
+  <testcase name="experienceFromATaskIsShownAsWhatWorkedOrFailed" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.003"/>
+  <testcase name="repeatedFailuresAreShownOnceTheyRepeat" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.002"/>
+  <testcase name="theNewestDecisionWinsAndAWrongLessonCanBeCancelled" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.016"/>
+  <testcase name="aRequestForThisTimeOnlyNeverBecomesARule" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.001"/>
+  <testcase name="deepResearchFindsTheLessonsNoteAmongTheSystemMessages" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.002"/>
+  <testcase name="olderUntaggedLessonsReadAsStatedCorrections" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.0"/>
+  <testcase name="lessonsAndTheirTagsSurviveARestartAndTheBackupSnapshot" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.002"/>
+  <testcase name="noLessonCanWidenEaglesAuthority" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.006"/>
+  <testcase name="aCorrectionFromOneTaskIsInTheNoteOfALaterTask" classname="org.ecangi.agent.iaaa.cognitive.LearningPhase12Test" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
