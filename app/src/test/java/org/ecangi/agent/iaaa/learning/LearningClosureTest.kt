@@ -304,6 +304,26 @@ class LearningClosureTest {
         assertEquals(3, counted(next))
     }
 
+    /** Both copies of a learning record are broken. Until he decides, no copy without it may be called good. */
+    private fun aBrokenRecordIsNeverBackedUpAsEmpty(name: String) = runBlocking {
+        if (name == ExperienceInbox.FILE_NAME) file("memory-restore-progress").writeText("unfinished")
+        repeat(2) { observe() }
+        file("memory-restore-progress").delete()
+        val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        assertNull(ledger().problem)
+        val good = checkNotNull(ledger().phone.newest()).readBytes()
+        val okAt = ledger().status(BackupTarget.PHONE).okAt
+        listOf(name, "$name.prev").map(::file).filter { it.exists() }.forEach { it.writeBytes(byteArrayOf(1, 2, 3)) }
+        repeat(3) { MemoryBackup.autoBackup(phone, everywhere = true) }
+        assertTrue("a copy without his learning was reported as good", ledger().problem != null)
+        assertEquals(okAt, ledger().status(BackupTarget.PHONE).okAt)
+        assertArrayEquals(good, checkNotNull(ledger().phone.newest()).readBytes())
+        assertEquals("the good copy still brings it back", 2, counted(lostPhone(code)))
+    }
+
+    @Test fun brokenCountsAreNeverBackedUpAsEmpty() = aBrokenRecordIsNeverBackedUpAsEmpty(ExperienceStore.FILE_NAME)
+    @Test fun aBrokenInboxIsNeverBackedUpAsEmpty() = aBrokenRecordIsNeverBackedUpAsEmpty(ExperienceInbox.FILE_NAME)
+
     private companion object {
         const val HANG = 30L
         const val MANY = 1_050
