@@ -284,7 +284,7 @@ class LearningClosureTest {
         MemoryBackup.restoreBytes(next, later, code.toCharArray())
         assertEquals(6, counted(next))
     }
-    /** Neither version of [name] opens. Until he decides, no copy without it is called good or replaces the good one. */
+    /** Neither version of [name] opens. Until he decides, no copy without it is good or replaces the good one. */
     private suspend fun lossStopsTheCopy(name: String): String {
         ScheduleStore(file("schedules.json")).add(true, "08:00", "water")
         if (name == ExperienceInbox.FILE_NAME) file("memory-restore-progress").writeText("unfinished")

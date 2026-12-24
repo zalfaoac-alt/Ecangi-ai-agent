@@ -159,7 +159,10 @@ class ScheduleStore(private val file: File) {
     private fun read(): List<Entry> {
         // A missing key throws Damaged; unlike an absent store, it must never be overwritten.
         var out = emptyList<Entry>()
-        SecureJson.read(file) { text -> val a = JSONArray(text); out = (0 until a.length()).map { decode(a.getJSONObject(it)) } }
+        SecureJson.read(file) { text ->
+            val a = JSONArray(text)
+            out = (0 until a.length()).map { decode(a.getJSONObject(it)) }
+        }
         return out
     }
 
