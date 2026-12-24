@@ -67,7 +67,7 @@ object VaultRouting {
         "improvement_decisions.json"
     )
 
-    /** Sealed files outside the vault that a copy must carry; a loss of one is his to decide about, like a vault record. */
+    /** Sealed files outside the vault that a copy must carry. He decides about a lost one, as about a vault record. */
     private val FILES = listOf("learning.json", "learning_inbox.json", "schedules.json")
 
     /** Ends the name of a file that was set aside because neither of its versions opened. */

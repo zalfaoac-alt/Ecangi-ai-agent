@@ -174,8 +174,10 @@ object SecureJson {
     /** Records lost and not yet accepted by the owner (shown on the memory screen). */
     fun recordsAwaitingOwner(): List<String> {
         val v = vault ?: return emptyList()
-        return VaultRouting.ROUTED.filter { (v.load(it) == null && (v.lastAsideAt(it) ?: 0) > acknowledgedAt) || it in unresolved } +
-            VaultRouting.lostFiles(v.root, acknowledgedAt)
+        val records = VaultRouting.ROUTED.filter {
+            (v.load(it) == null && (v.lastAsideAt(it) ?: 0) > acknowledgedAt) || it in unresolved
+        }
+        return records + VaultRouting.lostFiles(v.root, acknowledgedAt)
     }
 
     private fun route(file: File): String? = vault?.let { VaultRouting.nameOf(it.root, file) }

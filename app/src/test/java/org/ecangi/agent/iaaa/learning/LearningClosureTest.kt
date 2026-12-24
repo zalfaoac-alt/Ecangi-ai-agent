@@ -192,7 +192,7 @@ class LearningClosureTest {
         assertEquals("kept in this process, stored now and carried", 2, counted(lostPhone(code)))
     }
 
-    /** Neither version of [name] opens. Until he decides, no copy without it is called good or replaces the good one. */
+    /** Neither version of [name] opens. Until he decides, no copy without it is called good or replaces one. */
     private suspend fun lossStopsTheCopy(name: String): String {
         ScheduleStore(file("schedules.json")).add(true, "08:00", "water")
         if (name == ExperienceInbox.FILE_NAME) file("memory-restore-progress").writeText("unfinished")
