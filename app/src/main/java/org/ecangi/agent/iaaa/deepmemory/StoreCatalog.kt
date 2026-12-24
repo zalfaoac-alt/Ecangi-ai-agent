@@ -50,6 +50,8 @@ object StoreCatalog {
             "device-local durable consent revocation guard; never restored"),
         Entry("background_tasks.json", Class.EXCLUDED, "background task state (also overnight/ for night tasks)"),
         Entry("overnight_plan.json", Class.EXCLUDED, "night plan and last outcome; restore could replay night work"),
+        Entry("commitment_engine.json", Class.EXCLUDED,
+            "commitment follow-up choices and search progress; sources and folders are allowed again on a new phone"),
         Entry("schedules.json", Class.BACKED_UP, "reminder records, held until owner activation on destination"),
         Entry("eagle_stop", Class.EXCLUDED, "stop state must never be restored"),
         Entry("eagle_voice", Class.EXCLUDED, "read-aloud speed choice; a device setting, nothing private"),

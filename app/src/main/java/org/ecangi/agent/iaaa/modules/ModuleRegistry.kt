@@ -282,6 +282,8 @@ class ModuleRegistry(
                 it.register(org.ecangi.agent.iaaa.predictive.PredictiveModule(context))
                 it.register(org.ecangi.agent.iaaa.overnight.OvernightModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.overnight.OvernightModule.ID)
+                it.register(org.ecangi.agent.iaaa.promises.CommitmentModule(context))
+                it.enableByDefault(org.ecangi.agent.iaaa.promises.CommitmentModule.ID)
                 it.register(org.ecangi.agent.iaaa.orchestra.OrchestraModule(context, it))
                 it.enableByDefault(org.ecangi.agent.iaaa.orchestra.OrchestraModule.ID)
                 it.register(org.ecangi.agent.iaaa.learning.LearningModule())

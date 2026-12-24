@@ -24,6 +24,9 @@ internal object PromisePublication {
         fun publish(checkpoint: () -> Unit, replace: () -> Unit)
     }
 
+    /** The owner's own tap or order about one commitment: his decision is saved even while the service is stopped. */
+    val ownerDecision = Permit { checkpoint, replace -> checkpoint(); replace() }
+
     val foregroundOnly = Permit { checkpoint, replace ->
         synchronized(ScreenPolicy) {
             requireNotStopped()
@@ -35,10 +38,11 @@ internal object PromisePublication {
     class Lease internal constructor(
         private val registry: ModuleRegistry,
         val generation: ModuleRegistry.OperationGeneration,
+        private val moduleId: String,
         private val isCurrentRegistry: () -> Boolean
     ) : Permit {
         fun active(): Boolean = !ScreenPolicy.stopped.get() && isCurrentRegistry() &&
-            registry.operationGeneration(ComposioModule.ID) == generation
+            registry.operationGeneration(moduleId) == generation
 
         override fun publish(checkpoint: () -> Unit, replace: () -> Unit) {
             // Registry transitions (including the screen module) already take locks in this order.
@@ -58,8 +62,9 @@ internal object PromisePublication {
         }
     }
 
-    fun admit(registry: ModuleRegistry, isCurrentRegistry: () -> Boolean): Lease? =
-        registry.operationGeneration(ComposioModule.ID)?.let { Lease(registry, it, isCurrentRegistry) }
+    fun admit(
+        registry: ModuleRegistry, moduleId: String = ComposioModule.ID, isCurrentRegistry: () -> Boolean
+    ): Lease? = registry.operationGeneration(moduleId)?.let { Lease(registry, it, moduleId, isCurrentRegistry) }
             ?.takeIf(Lease::active)
 
     /** A scan must not quarantine corrupt canonical data before its publication boundary. */

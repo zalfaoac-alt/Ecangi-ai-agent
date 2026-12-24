@@ -1,0 +1,22 @@
+package org.ecangi.agent.iaaa.promises
+
+/** What the engine needs from the phone. Each source answers with what it read or an honest reason why not. */
+internal interface CommitmentPorts {
+    class Mail(val threads: List<SourceThread>, val report: SourceReport, val state: CommitmentState)
+    class Texts(val threads: List<SourceThread>, val report: SourceReport, val state: CommitmentState)
+
+    /** Reads new mail into the register itself and returns the conversations it saw. */
+    suspend fun mail(state: CommitmentState): Mail
+    suspend fun chats(state: CommitmentState): Texts
+    suspend fun files(state: CommitmentState): Texts
+    /** Null when the calendar cannot be read now. */
+    suspend fun calendar(): List<CalendarSlot>?
+    /** One question to the owner's approved model. Throws when it cannot answer. */
+    suspend fun model(prompt: String): String
+    /** The owner's own standing preferences, from the one learning store. */
+    suspend fun lessons(): String
+    /** True only when Android accepted the notification. */
+    fun alert(notices: List<CommitmentNotices.Notice>, conflicts: List<CommitmentConflicts.Conflict>): Boolean
+    fun briefing(value: CommitmentBriefing): Boolean
+    fun now(): Long
+}
