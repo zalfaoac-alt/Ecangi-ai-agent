@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "5d71a957303cea5fa950a8995615699d219af1ac",
+  "reviewed_head_sha": "a73d5c9ce856ff1dd41e7b6953f9d17fab20133a",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Same corrections; the cloud pause became a pure tested rule (seven tests added in all), one long line shortened."
+  "notes": "Final candidate of phase 1 after the author's hostile review: floor raised by official measurement only; no code change since 51bd2192."
 }
