@@ -7,7 +7,9 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONArray
 import java.lang.reflect.Proxy
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProviderConfigTest {
@@ -16,7 +18,8 @@ class ProviderConfigTest {
         val prefs = Proxy.newProxyInstance(javaClass.classLoader,arrayOf(SharedPreferences::class.java)) { _, m, a ->
             when(m.name) {
                 "getString" -> values[a[0]] ?: a[1]
-                "edit" -> Proxy.newProxyInstance(javaClass.classLoader,arrayOf(SharedPreferences.Editor::class.java)) { p,e,v ->
+                "edit" -> Proxy.newProxyInstance(javaClass.classLoader,arrayOf(SharedPreferences.Editor::class.java)) {
+                    p,e,v ->
                     when(e.name) {
                         "putString" -> { values[v[0] as String]=v[1] as String; p }
                         "remove" -> { values.remove(v[0]); p }

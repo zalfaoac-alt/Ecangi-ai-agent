@@ -14,7 +14,8 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import java.util.concurrent.TimeUnit
 
 /** Uses the existing Doze-compatible scheduler; only approved free quota metadata is read. */
-internal class DynamicProviderQuotaWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+internal class DynamicProviderQuotaWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context,
+    params) {
     override suspend fun doWork(): Result {
         val context = applicationContext
         ScreenPolicy.attach(context)
@@ -26,8 +27,10 @@ internal class DynamicProviderQuotaWorker(context: Context, params: WorkerParame
             ScreenPolicy.stoppable {
                 DynamicProviderQuotaMonitor.refresh(DynamicProviderRegistry(context),
                     { policy.enabled && policy.generation == generation },
-                    { ScreenPolicy.stopped.get() || ScreenPolicy.stops != stop }, System.currentTimeMillis()) { profile, guard ->
-                    val client = OkHttpClient.Builder().addNetworkInterceptor { chain -> guard(); chain.proceed(chain.request()) }.build()
+                    { ScreenPolicy.stopped.get() || ScreenPolicy.stops != stop }, System.currentTimeMillis()) { profile,
+                        guard ->
+                    val client = OkHttpClient.Builder().addNetworkInterceptor { chain -> guard(); chain.proceed(chain
+                        .request()) }.build()
                     FreeProviderRuntime.readRouterQuota(profile.credential, client, guard)
                 }
             }
@@ -43,7 +46,8 @@ internal class DynamicProviderQuotaWorker(context: Context, params: WorkerParame
         fun schedule(context: Context) = runCatching {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP,
                 PeriodicWorkRequestBuilder<DynamicProviderQuotaWorker>(HOURS, TimeUnit.HOURS)
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(
+                        ))
         }
     }
 }

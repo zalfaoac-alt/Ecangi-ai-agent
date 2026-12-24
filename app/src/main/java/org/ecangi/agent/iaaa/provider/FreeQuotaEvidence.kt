@@ -2,13 +2,16 @@ package org.ecangi.agent.iaaa.provider
 
 import org.json.JSONObject
 
+private const val DAILY_QUOTA_ERROR_CODE = 3036.0
+
 /** Only the provider documented daily quota signals, never an error message or mere HTTP 429. */
 internal object FreeQuotaEvidence {
     fun directDaily(host: String, raw: String, remainingRequests: String?): Boolean = when (host) {
         "api.groq.com" -> remainingRequests?.trim()?.toLongOrNull() == 0L
         "api.cloudflare.com" -> runCatching {
             val errors = JSONObject(raw).optJSONArray("errors") ?: return@runCatching false
-            (0 until errors.length()).any { (errors.optJSONObject(it)?.opt("code") as? Number)?.toDouble() == 3036.0 }
+            (0 until errors.length()).any { (errors.optJSONObject(it)?.opt("code") as? Number)?.toDouble(
+                ) == DAILY_QUOTA_ERROR_CODE }
         }.getOrDefault(false)
         else -> false
     }

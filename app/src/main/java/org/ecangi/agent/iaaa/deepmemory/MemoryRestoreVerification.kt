@@ -61,7 +61,12 @@ internal object MemoryRestoreVerification {
                     put("sources", x.sources.list().asSequence().map { h(it.url, it.contentHash) to h(it.fetchedAt, it.httpCode, it.contentLength) })
                     put("events", x.events.strict().asSequence().map { eventKey(it) to "1" })
                     put("decisions", x.decisions.strict().entries.asSequence().map { (k, v) -> k to v.name })
-                    if ((incoming?.providerSettings?.length() ?: 0) > 0) o.put(DynamicProviderBackup.FIELD, DynamicProviderBackup.baseline(x.providers)); put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { s -> x.settings.read(s.store, s.key)?.let { "${s.store}/${s.key}" to it } })
+                    if ((incoming?.providerSettings?.length() ?: 0) > 0) {
+                        o.put(DynamicProviderBackup.FIELD, DynamicProviderBackup.baseline(x.providers))
+                    }
+                    put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { setting ->
+                        x.settings.read(setting.store, setting.key)?.let { "${setting.store}/${setting.key}" to it }
+                    })
                 }
                 if (capturePromises) {
                     val stores = checkNotNull(a.extras)
@@ -219,7 +224,10 @@ internal object MemoryRestoreVerification {
                     else if (here[k]?.name == before) preserved++ else miss("decisions")
                 }
             }
-            section("provider settings") { val r = DynamicProviderBackup.verify(stores.providers, extras.providerSettings, b.o.optJSONObject(DynamicProviderBackup.FIELD)); restored += r.restored; preserved += r.kept; if (r.missing > 0) missing["provider settings"] = r.missing }; section("settings") {
+            section("provider settings") { val r = DynamicProviderBackup.verify(stores.providers, extras
+                .providerSettings, b.o.optJSONObject(DynamicProviderBackup.FIELD)); restored += r.restored;
+                preserved += r.kept; if (r.missing > 0) missing["provider settings"] = r.missing }; section(
+                "settings") {
                 extras.settings.forEach { (s, v) ->
                     val now = stores.settings.read(s.store, s.key)?.toString()
                     val before = b.get("settings", "${s.store}/${s.key}")
@@ -287,7 +295,9 @@ internal object MemoryRestoreVerification {
                 extras.events.count { e -> here.none { it.time == e.time && it.kind == e.kind } && !(full && e.time < oldest) }
             }
             check("decisions") { val here = stores.decisions.strict(); extras.decisions.keys.count { it !in here } }
-            check("provider settings") { DynamicProviderBackup.verify(stores.providers, extras.providerSettings, null).missing }; check("settings") { extras.settings.count { (set, _) -> stores.settings.read(set.store, set.key) == null } }
+            check("provider settings") { DynamicProviderBackup.verify(stores.providers, extras.providerSettings, null)
+                .missing }; check("settings") { extras.settings.count { (set, _) -> stores.settings.read(set.store, set
+                .key) == null } }
         }
         return out
     }
@@ -295,6 +305,9 @@ internal object MemoryRestoreVerification {
     fun notInBackup(input: MemoryRestoreInput): List<String> = buildList {
         if (input.explicit == null) add("explicit notes")
         if (input.extras == null) add("usage, sources, improvement records and settings")
-        else { if (input.extras.sourcesMissing) add("sources (unreadable when this backup was made)"); if (input.extras.providersMissing) add("provider settings (unreadable when this backup was made)") }
+        input.extras?.let {
+            if (it.sourcesMissing) add("sources (unreadable when this backup was made)")
+            if (it.providersMissing) add("provider settings (unreadable when this backup was made)")
+        }
     }
 }

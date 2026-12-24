@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.provider.list
+
 import android.content.Context
 import org.ecangi.agent.iaaa.provider.BackupModel
 import org.ecangi.agent.iaaa.provider.DynamicProviderRegistry
@@ -28,7 +30,8 @@ internal object DynamicProviderBackup {
         FreeProviderSlot.entries.forEach { slot ->
             val record = GroqKeyStore(context, slot.storage, preserveOnFailure = true).read()
             if (record.isNotBlank()) {
-                val profile = requireNotNull(FreeProviderProfile.decode(slot, record)) { "Unreadable legacy provider configuration" }
+                val profile = requireNotNull(FreeProviderProfile.decode(slot, record)) {
+                    "Unreadable legacy provider configuration" }
                 legacyRow(slot.storage, profile.model, profile.credential)?.let(::put)
             }
         }
@@ -62,7 +65,8 @@ internal object DynamicProviderBackup {
     }
 
     private fun digest(profile: DynamicProviderRegistry.Profile): String =
-        MessageDigest.getInstance("SHA-256").digest(profile.encode().apply { remove("health") }.toString().toByteArray(Charsets.UTF_8))
+        MessageDigest.getInstance("SHA-256").digest(profile.encode().apply { remove("health") }.toString().toByteArray(
+            Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
     fun baseline(registry: DynamicProviderRegistry?): JSONObject = JSONObject().apply {
@@ -70,7 +74,8 @@ internal object DynamicProviderBackup {
     }
 
     private fun inertMatch(current: DynamicProviderRegistry.Profile, incoming: DynamicProviderRegistry.Profile) =
-        current.model == incoming.model && current.credential.isEmpty() && !current.enabled && !current.paid && !current.eligible
+        current.model == incoming.model && current.credential.isEmpty() && !current.enabled && !current.paid && !current
+            .eligible
 
     data class Result(val restored: Int = 0, val kept: Int = 0, val missing: Int = 0)
 

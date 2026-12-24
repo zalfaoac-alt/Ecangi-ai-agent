@@ -92,7 +92,8 @@ class TaskRunnerTest {
     }
 
     @Test fun providerHandoffDoesNotResetApprovedPendingNativeTaskOrReplayCompletedStep() = runBlocking {
-        val second = step("save_to_file").copy(id = "second", args = """{"filename":"b.txt","content":"Test content"}""")
+        val second = step("save_to_file").copy(id = "second", args =
+            """{"filename":"b.txt","content":"Test content"}""")
         val task = store.create("save two files", "owner words", listOf(step("save_to_file"), second))
         store.apply(task.id, TaskMachine.Event.QUEUE)
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, task.id, "w", present, exec()))
@@ -101,7 +102,8 @@ class TaskRunnerTest {
         val before = store.get(task.id)!!
         var first = true
         val firstProvider = object : org.ecangi.agent.iaaa.LLMProvider {
-            override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray, toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
+            override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray,
+                toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
                 if (first) { first = false; return org.ecangi.agent.iaaa.ModelTurn("first") }
                 throw org.ecangi.agent.iaaa.provider.ProviderNotDispatched()
             }

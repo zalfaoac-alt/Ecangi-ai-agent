@@ -12,7 +12,8 @@ import kotlinx.coroutines.async
 class FreeProviderRuntimeTest {
     @Test fun disableReenableAndPaidRevocationInvalidateAnEarlierGeneration() {
         val values = mutableMapOf<String, Any?>()
-        val prefs = Proxy.newProxyInstance(SharedPreferences::class.java.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, args ->
+        val prefs = Proxy.newProxyInstance(SharedPreferences::class.java.classLoader, arrayOf(SharedPreferences::class
+            .java)) { _, method, args ->
             when (method.name) {
                 "getLong", "getBoolean", "getString" -> values[args[0] as String] ?: args[1]
                 "edit" -> Proxy.newProxyInstance(SharedPreferences.Editor::class.java.classLoader,
@@ -41,7 +42,7 @@ class FreeProviderRuntimeTest {
         val gate = kotlinx.coroutines.sync.Mutex()
         var recordedCost = 0L
         val counted = object : ModelMeter {
-            override fun before() {}
+            override fun before() = Unit
             override fun after(micros: Long?) { recordedCost += micros ?: 0 }
         }
         val first = FreeProviderRuntime.freeMeter(counted, { recordedCost > 0 }, { "blocked" }, gate)

@@ -4,6 +4,8 @@ import android.content.Context
 import org.ecangi.agent.GroqKeyStore
 import org.json.JSONObject
 
+private const val MAX_KEY_LENGTH = 512
+
 /** Known free-plan endpoints; model names are owner-selectable, keys never cross slots or origins. */
 internal enum class FreeProviderSlot(val label: String, val defaultModel: String, val storage: String) {
     GROQ("Groq", "openai/gpt-oss-20b", "free_model_groq"),
@@ -24,7 +26,8 @@ internal enum class FreeProviderSlot(val label: String, val defaultModel: String
     }
 
     fun valid(model: BackupModel): Boolean {
-        val address = if (this == CLOUDFLARE) endpoint(model.baseUrl.substringAfter("/accounts/", "").substringBefore('/'))
+        val address = if (this == CLOUDFLARE) endpoint(model.baseUrl.substringAfter("/accounts/", "").substringBefore(
+            '/'))
             else endpoint()
         return address != null && model.baseUrl == address && model.name == label &&
             model.prices == BackupModel.Prices(0.0, 0.0) && !model.first && when (this) {
@@ -47,7 +50,8 @@ internal class FreeProviderProfile private constructor(
         FreeProviderProfile(slot, model.examined(result, credential, false), credential)
 
     fun withPrivateConsent(approved: Boolean): FreeProviderProfile =
-        FreeProviderProfile(slot, model.copy(shareAll = eligible && approved && slot != FreeProviderSlot.GEMINI), credential)
+        FreeProviderProfile(slot, model.copy(shareAll = eligible && approved && slot != FreeProviderSlot.GEMINI),
+            credential)
 
     internal fun record(): String = JSONObject().put("model", model.toJson()).put("key", credential).toString()
 
@@ -55,13 +59,14 @@ internal class FreeProviderProfile private constructor(
         internal fun draft(slot: FreeProviderSlot, account: String, name: String, key: String,
                            confirmedFreePlan: Boolean): FreeProviderProfile? {
             if (!confirmedFreePlan || !validKey(key)) return null
-            val address = slot.endpoint(account) ?: return null
-            val model = BackupModel.of(slot.label, address, name, "0", "0") ?: return null
-            if (!slot.valid(model)) return null
-            return FreeProviderProfile(slot, model, key)
+            return slot.endpoint(account)?.let { address ->
+                BackupModel.of(slot.label, address, name, "0", "0")?.takeIf(slot::valid)?.let {
+                    FreeProviderProfile(slot, it, key)
+                }
+            }
         }
 
-        private fun validKey(key: String): Boolean = key.length in 1..512 && key.all { it in '!'..'~' }
+        private fun validKey(key: String): Boolean = key.length in 1..MAX_KEY_LENGTH && key.all { it in '!'..'~' }
 
         internal fun decode(slot: FreeProviderSlot, text: String): FreeProviderProfile? = runCatching {
             val value = JSONObject(text)

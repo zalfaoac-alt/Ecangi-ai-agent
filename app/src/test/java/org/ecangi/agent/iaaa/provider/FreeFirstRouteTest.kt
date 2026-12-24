@@ -35,7 +35,8 @@ class FreeFirstRouteTest {
         assertEquals(listOf("A", "B", "B"), calls)
     }
     @Test fun paidFallbackRequiresExplicitPermission() = runBlocking {
-        val q = candidate("A") { throw CompatibleHttpError(429, definiteQuotaRejection = true, dailyQuotaExhausted = true) }
+        val q = candidate("A") { throw CompatibleHttpError(429, definiteQuotaRejection = true, dailyQuotaExhausted =
+            true) }
         assertTrue(runCatching { use(route(q)) }.exceptionOrNull() is ProviderFailure.Unavailable)
         assertNull(use(route(q, paid = true)))
     }

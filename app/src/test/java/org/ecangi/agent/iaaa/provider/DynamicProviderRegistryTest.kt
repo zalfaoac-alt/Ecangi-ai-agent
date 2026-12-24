@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.provider
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DynamicProviderRegistryTest {
@@ -69,7 +72,8 @@ class DynamicProviderRegistryTest {
         assertEquals(DynamicProviderRegistry.Billing.UNKNOWN, unknown.billing)
         assertFalse(unknown.canExamine)
         assertNull(registry.qualify(unknown, ModelExam.Result.PASSED, true))
-        val free = registry.add(model("Any display name", "https://openrouter.ai/api/v1", "vendor/model:free", "0", "0"), "key", paid = false)
+        val free = registry.add(model("Any display name", "https://openrouter.ai/api/v1", "vendor/model:free", "0",
+            "0"), "key", paid = false)
         assertEquals(DynamicProviderRegistry.Billing.FREE, free.billing)
         assertTrue(free.canExamine)
         val paid = registry.add(model("Paid but not authorized"), "key", paid = false)

@@ -189,7 +189,8 @@ class BackupRouteTest {
     }
 
     @Test fun explicitHttpJsonAndSseRefusalNeverReachesTheSecondaryRouter() = runBlocking {
-        val raw = """{"error":{"code":403,"metadata":{"error_type":"content_policy_violation"},"message":"private text"}}"""
+        val raw =
+            """{"error":{"code":403,"metadata":{"error_type":"content_policy_violation"},"message":"private text"}}"""
         val chat = JSONArray().put(system(rules)).put(said("user","hello"))
         val m = checkNotNull(BackupModel.of("One","https://api.one.example/v1","m","0","0"))
         val meter = object : ModelMeter { override fun before()=Unit; override fun after(micros:Long?)=Unit }
@@ -199,7 +200,8 @@ class BackupRouteTest {
                 requests++
                 val content = if (streaming) "data: $raw\n\ndata: [DONE]\n\n" else raw
                 okhttp3.Response.Builder().request(c.request()).code(code).protocol(okhttp3.Protocol.HTTP_1_1)
-                    .message("fixture").header("Content-Type", if (streaming) "text/event-stream" else "application/json")
+                    .message("fixture").header("Content-Type", if (streaming) "text/event-stream"
+                        else "application/json")
                     .body(content.toResponseBody()).build()
             }.build()
             val backup = OpenAiCompatibleProvider(m.copy(stream=streaming),"dummy",meter,client)

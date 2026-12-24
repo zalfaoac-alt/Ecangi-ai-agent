@@ -57,7 +57,10 @@ internal class HandoffReadScope(
 
     fun accepts(messages: JSONArray, offered: JSONArray, calls: List<NativeToolCall>): Boolean {
         if (calls.isEmpty()) return true
-        val prior = prior(messages) ?: return false
+        return prior(messages)?.let { settled -> acceptsSettled(settled, offered, calls) } ?: false
+    }
+
+    private fun acceptsSettled(prior: Prior, offered: JSONArray, calls: List<NativeToolCall>): Boolean {
         val allowed = (0 until offered.length()).mapNotNull {
             offered.optJSONObject(it)?.optJSONObject("function")?.optString("name")
         }.toSet()

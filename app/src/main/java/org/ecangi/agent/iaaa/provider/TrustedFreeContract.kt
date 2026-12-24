@@ -6,6 +6,8 @@ import org.ecangi.agent.iaaa.awaitCancellable
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.json.JSONObject
 
+private const val BILLING_TIMEOUT_SECONDS = 10L
+
 /**
  * The OpenAI-compatible chat shape by itself says nothing about billing. The documented
  * OpenRouter price filter and key spend ceiling are one supported billing protocol.
@@ -40,16 +42,18 @@ internal object TrustedFreeContract {
             zero(key.opt("limit")) && zero(key.opt("limit_remaining"))
     }.getOrDefault(false)
 
-    /** Proof is created only by an authenticated exact-origin read, never by a UI checkbox or catalog from another host. */
+    /**
+     * Proof is created only by an authenticated exact-origin read,
+     * never by a UI checkbox or catalog from another host.
+     */
     class Evidence private constructor(internal val fingerprint: String) {
         companion object {
             internal suspend fun verify(model: BackupModel, credential: String, client: OkHttpClient,
                                         current: () -> Unit): Evidence? {
                 if (!supports(model)) return null
                 val catalog = read("models", credential, client, current, MAX_CATALOG_BYTES)
-                if (!catalogZero(model, catalog)) return null
-                if (!accountSafe(credential, client, current)) return null
-                return Evidence(model.fingerprint(credential))
+                return if (catalogZero(model, catalog) && accountSafe(credential, client, current))
+                    Evidence(model.fingerprint(credential)) else null
             }
         }
     }
@@ -62,7 +66,7 @@ internal object TrustedFreeContract {
         current()
         val request = Request.Builder().url("$ORIGIN/$path").header("Authorization", "Bearer $credential").get().build()
         val result = client.newBuilder().followRedirects(false).followSslRedirects(false)
-            .retryOnConnectionFailure(false).callTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false).callTimeout(BILLING_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
             .build().awaitCancellable(request) { response ->
                 val source = response.body?.source()
                 if (!response.isSuccessful || source == null || source.request(maximum + 1))

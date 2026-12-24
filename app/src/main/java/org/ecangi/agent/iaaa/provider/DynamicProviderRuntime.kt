@@ -15,6 +15,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 
+private const val HTTP_NOT_FOUND = 404
+private const val HTTP_UNAUTHORIZED = 401
+private const val NANOS_PER_MILLI = 1_000_000L
+
 /** Registry runtime uses the existing compatible transport, examiner, meter, and owner Stop guard. */
 internal object DynamicProviderRuntime {
     fun account(profile: DynamicProviderRegistry.Profile) = "dynamic_provider_${profile.id}"
@@ -27,17 +31,20 @@ internal object DynamicProviderRuntime {
         return registry.list().filter { it.eligible }.sortedBy { it.health.score }.map { profile ->
             val authorized = { policy.enabled && policy.generation == policyGeneration && registry.current(profile) &&
                 !ScreenPolicy.stopped.get() && ScreenPolicy.stops == stopGeneration }
-            val ready = { authorized() && (registry.get(profile.id)?.health?.available(System.currentTimeMillis()) == true) }
+            val ready = { authorized() && (registry.get(profile.id)?.health?.available(System.currentTimeMillis(
+                )) == true) }
             val guard = {
                 if (ScreenPolicy.stopped.get() || ScreenPolicy.stops != stopGeneration)
                     throw CancellationException("Stopped by the owner")
-                if (!policy.enabled || policy.generation != policyGeneration || !registry.current(profile)) throw ProviderFailure.Unavailable("Provider changed or disabled.")
+                if (!policy.enabled || policy.generation != policyGeneration || !registry.current(
+                    profile)) throw ProviderFailure.Unavailable("Provider changed or disabled.")
             }
             val adapter = adapter(context, registry, profile, store, guard)
             FreeFirstRoute.Candidate(profile.model.name + " / " + profile.model.model, ready,
-                adapter, id = profile.model.fingerprint(profile.credential),
-                paid = profile.billing != DynamicProviderRegistry.Billing.FREE, dynamic = true, rank = profile.health.score,
-                quotaGroup = FreeQuotaEvidence.group(profile.model, profile.credential), authorized = authorized,
+                adapter, FreeFirstRoute.Routing(profile.model.fingerprint(profile.credential),
+                    paid = profile.billing != DynamicProviderRegistry.Billing.FREE, dynamic = true, rank = profile
+                        .health.score,
+                    quotaGroup = FreeQuotaEvidence.group(profile.model, profile.credential)), authorized = authorized,
                 fits = { messages, tools, choice -> profile.model.contextLimit?.let { limit ->
                     OpenAiCompatibleProvider.body(profile.model.model, messages, tools, choice)
                         .toString().toByteArray(Charsets.UTF_8).size < limit
@@ -53,10 +60,12 @@ internal object DynamicProviderRuntime {
             if (!registry.current(draft)) throw ProviderFailure.Unavailable("Provider changed.")
         }
         if (!draft.canVerifyFree) return null
-        val client = OkHttpClient.Builder().addNetworkInterceptor { chain -> current(); chain.proceed(chain.request()) }.build()
-        val evidence = TrustedFreeContract.Evidence.verify(draft.model, draft.credential, client, current) ?: return null
-        currentCoroutineContext().ensureActive()
-        return synchronized(ScreenPolicy) { current(); registry.verifyCatalog(draft, evidence) }
+        val client = OkHttpClient.Builder().addNetworkInterceptor { chain -> current(); chain.proceed(chain.request()) }
+            .build()
+        return TrustedFreeContract.Evidence.verify(draft.model, draft.credential, client, current)?.let { evidence ->
+            currentCoroutineContext().ensureActive()
+            synchronized(ScreenPolicy) { current(); registry.verifyCatalog(draft, evidence) }
+        }
     }
 
     /** Qualification is synthetic, and may only use a verified zero-price or explicitly authorized paid profile. */
@@ -66,7 +75,8 @@ internal object DynamicProviderRuntime {
         val current = {
             if (ScreenPolicy.stopped.get() || ScreenPolicy.stops != stopGeneration)
                 throw CancellationException("Stopped by the owner")
-            if (!registry.current(draft) || !draft.canExamine) throw ProviderFailure.Unavailable("Provider changed or not authorized.")
+            if (!registry.current(draft) || !draft.canExamine) throw ProviderFailure.Unavailable(
+                "Provider changed or not authorized.")
         }
         current()
         val provider = adapter(context, registry, draft, SpendMeter.Store(context), current)
@@ -86,7 +96,8 @@ internal object DynamicProviderRuntime {
         if (!profile.canExamine) throw ProviderFailure.Unavailable("Provider cost or authorization is unverified.")
         val free = profile.billing == DynamicProviderRegistry.Billing.FREE
         val adapter = OpenAiCompatibleProvider(profile.model, profile.credential, meter, client,
-            freeOnly = free, requireCurrent = current, strictDynamic = true, catalogFree = profile.catalogFree)
+            OpenAiCompatibleProvider.BillingGuard(freeOnly = free, strictDynamic = true, catalogFree = profile
+                .catalogFree), requireCurrent = current)
         return if (free) FreeProviderRuntime.withRouterQuota(adapter, profile.credential, client, current) else adapter
     }
 
@@ -113,28 +124,33 @@ internal object DynamicProviderRuntime {
             }
         }
         val meter = if (free) FreeProviderRuntime.freeMeter(counted,
-            { store.status(account).month > 0 || store.status(group).month > 0 }, { context.getString(R.string.free_first_cost_unverified) },
+            { store.status(account).month > 0 || store.status(group).month > 0 }, { context.getString(R.string
+                .free_first_cost_unverified) },
             FreeProviderRuntime.admissionFor(group)) else counted
-        val client = OkHttpClient.Builder().addNetworkInterceptor { chain -> current(); chain.proceed(chain.request()) }.build()
+        val client = OkHttpClient.Builder().addNetworkInterceptor { chain -> current(); chain.proceed(chain.request()) }
+            .build()
         val model = transport(profile, meter, client, current)
         return object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 val start = System.nanoTime()
                 current()
-                try {
-                    val turn = model.complete(messages, tools, toolChoice)
-                    current()
-                    registry.observe(profile) { it.succeeded((System.nanoTime() - start) / 1_000_000L) }
-                    return turn
-                } catch (cancel: CancellationException) {
-                    throw cancel
-                } catch (e: Exception) {
-                    val failure = e as? CompatibleHttpError
-                    if (e is ProviderNotDispatched || failure != null) registry.observe(profile) {
-                        it.failed(System.currentTimeMillis(), failure?.dailyQuotaExhausted == true,
-                            permanent = failure?.code in setOf(401, 404) && failure?.definiteRejected == true)
+                return runCatching {
+                    model.complete(messages, tools, toolChoice).also {
+                        current()
+                        registry.observe(profile) { it.succeeded((System.nanoTime() - start) / NANOS_PER_MILLI) }
                     }
-                    throw e
+                }.getOrElse { failure ->
+                    when (failure) {
+                        is ProviderNotDispatched -> registry.observe(profile) { it.failed(System.currentTimeMillis(),
+                            false) }
+                        is CompatibleHttpError -> registry.observe(profile) {
+                            it.failed(System.currentTimeMillis(), failure.dailyQuotaExhausted,
+                                permanent = failure.code in setOf(HTTP_UNAUTHORIZED, HTTP_NOT_FOUND) && failure
+                                    .definiteRejected)
+                        }
+                        else -> Unit
+                    }
+                    throw failure
                 }
             }
         }

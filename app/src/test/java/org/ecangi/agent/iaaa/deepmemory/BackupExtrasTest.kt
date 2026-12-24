@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.provider.list
+import org.ecangi.agent.iaaa.provider.get
+
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.UsageLedger
 import org.ecangi.agent.iaaa.promises.PromiseKind
@@ -56,7 +59,8 @@ class BackupExtrasTest {
     @Test fun dynamicProviderRecoveryPreservesConfigurationButNeverCredentialsOrGrants() {
         val src = DynamicProviderRegistry(ProviderRecords())
         val config = BackupModel.of("Example provider", "https://example.invalid/v1", "model-1", "1", "2")!!
-        val active = src.qualify(src.add(config, "test-only-secret", paid = true), ModelExam.Result.PASSED, share = true)!!
+        val active = src.qualify(src.add(config, "test-only-secret", paid = true), ModelExam.Result.PASSED, share =
+            true)!!
         val second = src.add(config.copy(name = "Second"), "second-secret", paid = true)
         val source = BackupExtras.Stores.of(a, MapSettings(), src)
         val json = BackupExtras.export(source)

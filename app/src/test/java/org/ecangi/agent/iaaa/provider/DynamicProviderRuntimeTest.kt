@@ -7,7 +7,8 @@ import okhttp3.mockwebserver.MockWebServer
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DynamicProviderRuntimeTest {
@@ -18,14 +19,16 @@ class DynamicProviderRuntimeTest {
     }
     private class Meter : ModelMeter {
         val costs = mutableListOf<Long?>()
-        override fun before() {}
+        override fun before() = Unit
         override fun after(micros: Long?) { costs += micros }
     }
 
     @Test fun discoverAndUseAnUnknownEndpointWithoutAProviderNameInCode() = runBlocking {
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody("""{"data":[{"id":"future-llm","context_length":4096,"supported_parameters":["tools"]}]}"""))
-            server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"Bonjour مرحبا"}}],"usage":{"cost":0.000123}}"""))
+            server.enqueue(MockResponse().setBody(
+                """{"data":[{"id":"future-llm","context_length":4096,"supported_parameters":["tools"]}]}"""))
+            server.enqueue(MockResponse().setBody(
+                """{"choices":[{"message":{"content":"Bonjour مرحبا"}}],"usage":{"cost":0.000123}}"""))
             val client = OkHttpClient.Builder().addInterceptor { chain ->
                 chain.proceed(chain.request().newBuilder().url(server.url(chain.request().url.encodedPath)).build())
             }.build()
@@ -49,21 +52,25 @@ class DynamicProviderRuntimeTest {
             assertEquals("future-llm", JSONObject(wire.body.readUtf8()).getString("model"))
             assertEquals(listOf<Long?>(123), meter.costs)
             registry.remove(ready.id)
-            assertTrue(runCatching { transport.complete(JSONArray(), JSONArray(), "none") }.exceptionOrNull() is ProviderFailure.Unavailable)
+            assertTrue(runCatching { transport.complete(JSONArray(), JSONArray(), "none") }.exceptionOrNull(
+                ) is ProviderFailure.Unavailable)
             assertEquals(2, server.requestCount)
         }
     }
 
     @Test fun unknownPriceWithoutAuthorizationCannotTouchWireAndUnknownActualUsageStaysUnknown() = runBlocking {
         val registry = DynamicProviderRegistry(Records())
-        val unknown = registry.add(checkNotNull(BackupModel.of("Unknown", "https://future.example/v1", "m", "0", "0")), "secret", false)
+        val unknown = registry.add(checkNotNull(BackupModel.of("Unknown", "https://future.example/v1", "m", "0", "0")),
+            "secret", false)
         var requests = 0
         val client = OkHttpClient.Builder().addInterceptor { requests++; error("must not dispatch") }.build()
         assertTrue(runCatching { DynamicProviderRuntime.transport(unknown, Meter(), client) {} }.isFailure)
         assertEquals(0, requests)
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}"""))
-            val paid = registry.add(checkNotNull(BackupModel.of("Paid", "https://future.example/v1", "m", "1", "2")), "secret", true)
+            server.enqueue(MockResponse().setBody(
+                """{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}"""))
+            val paid = registry.add(checkNotNull(BackupModel.of("Paid", "https://future.example/v1", "m", "1", "2")),
+                "secret", true)
             val ready = registry.qualify(paid, ModelExam.Result.PASSED, true)!!
             val meter = Meter()
             val wire = OkHttpClient.Builder().addInterceptor { chain ->
@@ -76,16 +83,19 @@ class DynamicProviderRuntimeTest {
 
     @Test fun arbitraryLabelForVerifiedFreeProtocolKeepsWirePriceGuard() = runBlocking {
         val r = DynamicProviderRegistry(Records())
-        val p = r.add(checkNotNull(BackupModel.of("My free provider", "https://openrouter.ai/api/v1", "anon/model:free", "0", "0")), "secret", false)
+        val p = r.add(checkNotNull(BackupModel.of("My free provider", "https://openrouter.ai/api/v1", "anon/model:free",
+            "0", "0")), "secret", false)
         MockWebServer().use { server ->
-            server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"free"}}],"usage":{"cost":0}}"""))
+            server.enqueue(MockResponse().setBody(
+                """{"choices":[{"message":{"content":"free"}}],"usage":{"cost":0}}"""))
             val meter = Meter()
             val client = OkHttpClient.Builder().addInterceptor { chain ->
                 chain.proceed(chain.request().newBuilder().url(server.url("/api/v1/chat/completions")).build())
             }.build()
             val transport = DynamicProviderRuntime.transport(p, meter, client) {}
             assertEquals("free", transport.complete(JSONArray(), JSONArray(), "none").content)
-            assertEquals(0, JSONObject(server.takeRequest().body.readUtf8()).getJSONObject("provider").getJSONObject("max_price").getInt("prompt"))
+            assertEquals(0, JSONObject(server.takeRequest().body.readUtf8()).getJSONObject("provider").getJSONObject(
+                "max_price").getInt("prompt"))
             assertEquals(listOf<Long?>(0L), meter.costs)
         }
     }

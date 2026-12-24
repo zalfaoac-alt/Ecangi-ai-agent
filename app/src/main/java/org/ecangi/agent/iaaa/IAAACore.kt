@@ -86,7 +86,8 @@ class NativeToolOrchestrator(
                 requireTool == null && observations.isEmpty(), requireTool == null)
             val choice = if (requireTool != null && !requiredSucceeded) "required" else "auto"
             val reply = try {
-                HandoffExecution.complete(provider, messages, definitions, choice, observations, ::permissionFor)
+                HandoffExecution.complete(provider, HandoffExecution.Request(messages, definitions, choice),
+                    observations, ::permissionFor)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

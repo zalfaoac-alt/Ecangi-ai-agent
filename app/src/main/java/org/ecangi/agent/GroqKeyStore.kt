@@ -6,6 +6,10 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
+private const val KIBIBYTE = 1024
+private const val MAX_CREDENTIAL_LENGTH = 512
+private const val MAX_RECORD_LENGTH = 4096
+
 /** Simple synchronous persistence for both chat providers. Never log API key values. */
 class GroqKeyStore(context: Context, private val provider: String = "groq",
                    private val preserveOnFailure: Boolean = false) {
@@ -20,7 +24,8 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
             val master = MasterKey.Builder(app)
                 .setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
             return EncryptedSharedPreferences.create(
-                app, if (provider == "dynamic_provider_registry") "ignacio_dynamic_provider_registry_v1" else "ignacio_secure_keys_v1", master,
+                app, if (provider == "dynamic_provider_registry") "ignacio_dynamic_provider_registry_v1"
+                    else "ignacio_secure_keys_v1", master,
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
@@ -49,7 +54,8 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
             }
         } catch (e: Exception) {
             // Never store API keys in plaintext as a fallback.
-            if (provider == "dynamic_provider_registry" || preserveOnFailure) Log.e("IgnacioKeyStore", "Encrypted registry unavailable")
+            if (provider == "dynamic_provider_registry" || preserveOnFailure) Log.e("IgnacioKeyStore",
+                "Encrypted registry unavailable")
             else Log.e("IgnacioKeyStore", "Secure key storage unavailable", e)
             null
         }
@@ -63,44 +69,53 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
 
     @Synchronized fun read(): String {
         if (prefs == null) {
-            if (provider == "dynamic_provider_registry" || preserveOnFailure) error("Encrypted provider registry unavailable")
+            if (provider == "dynamic_provider_registry" || preserveOnFailure) error(
+                "Encrypted provider registry unavailable")
             return ""
         }
         val current = securePrefs().getString(field, "") ?: ""
-        if (current.isNotBlank()) return current
-        if (recordStore || preserveOnFailure) return current
+        return if (current.isNotBlank() || recordStore || preserveOnFailure) current else readLegacy(current)
+    }
+
+    private fun readLegacy(current: String): String {
         val old = legacyPrefs.getString(field, "") ?: ""
         if (old.isNotBlank()) {
             saveEncrypted(old)
             check(legacyPrefs.edit().remove(field).commit()) { "Plaintext cleanup failed" }
             return old
         }
-        if (provider != "groq") return current
+        return if (provider == "groq") recoverLegacyGroq(current) else current
+    }
+
+    private fun recoverLegacyGroq(current: String): String {
 
         // One-time, read-only legacy recovery. Never overwrite a current key.
         val legacyFile = java.io.File(contextNoBackupDir, "groq-key.enc")
         if (!legacyFile.exists()) return current
         return try {
-            val encoded = android.util.Base64.decode(legacyFile.readText(), android.util.Base64.NO_WRAP)
-            require(encoded.size > 12)
-            val store = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            val secret = store.getKey("ignacio-groq-key-v1", null) as? javax.crypto.SecretKey
-                ?: return current
-            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, secret,
-                javax.crypto.spec.GCMParameterSpec(128, encoded.copyOfRange(0, 12)))
-            val recovered = String(cipher.doFinal(encoded.copyOfRange(12, encoded.size)), Charsets.UTF_8)
-            if (recovered.isBlank() || recovered.length > 512) return current
-            saveEncrypted(recovered)
-            recovered
+            decodeLegacyGroq(legacyFile)?.takeIf { it.isNotBlank() && it.length <= 512 }
+                ?.also(::saveEncrypted) ?: current
         } catch (_: Exception) {
             // Unavailable legacy key must not break settings or keyboard voice input.
             current
         }
     }
 
+    private fun decodeLegacyGroq(legacyFile: java.io.File): String? {
+            val encoded = android.util.Base64.decode(legacyFile.readText(), android.util.Base64.NO_WRAP)
+            require(encoded.size > 12)
+            val store = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val secret = store.getKey("ignacio-groq-key-v1", null) as? javax.crypto.SecretKey
+                ?: return null
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, secret,
+                javax.crypto.spec.GCMParameterSpec(128, encoded.copyOfRange(0, 12)))
+            return String(cipher.doFinal(encoded.copyOfRange(12, encoded.size)), Charsets.UTF_8)
+    }
+
     @Synchronized fun save(value: String) {
-        require(value.length <= if (provider == "dynamic_provider_registry") 2 * 1024 * 1024 else if (recordStore) 4096 else 512)
+        require(value.length <= if (provider == "dynamic_provider_registry") 2 * KIBIBYTE * KIBIBYTE else if (
+            recordStore) MAX_RECORD_LENGTH else MAX_CREDENTIAL_LENGTH)
         saveEncrypted(value)
         if (!recordStore) check(legacyPrefs.edit().remove(field).commit()) { "Plaintext cleanup failed" }
         if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()

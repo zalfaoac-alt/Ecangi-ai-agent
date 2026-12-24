@@ -3,12 +3,15 @@ package org.ecangi.agent.iaaa.provider
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HandoffReadScopeTest {
     private val proposal = JSONObject().put("role", "assistant").put("tool_calls", JSONArray().put(
-        JSONObject().put("id", "past").put("function", JSONObject().put("name", "recall").put("arguments", """{"x":1}"""))))
+        JSONObject().put("id", "past").put("function", JSONObject().put("name", "recall").put("arguments",
+            """{"x":1}"""))))
     private val result = JSONObject().put("role", "tool").put("tool_call_id", "past").put("content", "receipt")
     private val definitions = JSONArray().put(JSONObject().put("function", JSONObject().put("name", "recall")))
         .put(JSONObject().put("function", JSONObject().put("name", "send")))

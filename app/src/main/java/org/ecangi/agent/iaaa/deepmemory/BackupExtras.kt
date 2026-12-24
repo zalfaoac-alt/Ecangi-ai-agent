@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+
 import android.content.Context
 import org.ecangi.agent.iaaa.provider.DynamicProviderRegistry
 import org.ecangi.agent.iaaa.promises.PromiseRecord
@@ -55,7 +56,9 @@ object BackupExtras {
         }
     }
 
-    class Stores private constructor(dir: File, val settings: SettingsAccess, internal val providers: DynamicProviderRegistry?, internal val legacyProviders: () -> JSONArray = { JSONArray() }) {
+    class Stores private constructor(dir: File, val settings: SettingsAccess,
+        internal val providers: DynamicProviderRegistry?, internal val legacyProviders: () -> JSONArray = { JSONArray()
+        }) {
         val usage = UsageLedger(File(dir, "usage.json"))
         val sources = SourceLedger(dir)
         val events = FailureLog(File(dir, "improvement_log.json"))
@@ -65,8 +68,10 @@ object BackupExtras {
 
         companion object {
             fun of(dir: File, settings: SettingsAccess) = Stores(dir, settings, null)
-            internal fun of(dir: File, settings: SettingsAccess, providers: DynamicProviderRegistry) = Stores(dir, settings, providers)
-            fun forApp(context: Context) = Stores(context.filesDir, AndroidSettings(context), DynamicProviderRegistry(context)) { DynamicProviderBackup.legacy(context) }
+            internal fun of(dir: File, settings: SettingsAccess, providers: DynamicProviderRegistry) = Stores(dir,
+                settings, providers)
+            fun forApp(context: Context) = Stores(context.filesDir, AndroidSettings(context), DynamicProviderRegistry(
+                context)) { DynamicProviderBackup.legacy(context) }
         }
     }
 
@@ -75,9 +80,11 @@ object BackupExtras {
         val decisions: Map<String, ImprovementProposals.Status>, val settings: List<Pair<Setting, Any>>,
         /** The source ledger could not be read when this backup was made: its section is absent, not empty. */
         val sourcesMissing: Boolean = false, val schedules: List<ScheduleStore.Entry> = emptyList(),
-        val promises: List<PromiseRecord> = emptyList(), val providerSettings: JSONArray = JSONArray(), val providersMissing: Boolean = false
+        val promises: List<PromiseRecord> = emptyList(), val providerSettings: JSONArray = JSONArray(),
+            val providersMissing: Boolean = false
     ) {
-        val empty get() = providerSettings.length() == 0 && promises.isEmpty() && schedules.isEmpty() && usage.isEmpty() && sources.isEmpty() &&
+        val empty get() = providerSettings.length() == 0 && promises.isEmpty() && schedules.isEmpty() && usage.isEmpty(
+            ) && sources.isEmpty() &&
             events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
 

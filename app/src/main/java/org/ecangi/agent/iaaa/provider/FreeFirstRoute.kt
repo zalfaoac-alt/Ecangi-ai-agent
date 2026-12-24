@@ -18,10 +18,19 @@ internal class FreeFirstRoute(
     private val unavailable: () -> String,
     private val dynamicCandidates: () -> List<Candidate> = { emptyList() }
 ) {
+    data class Routing(val id: String, val paid: Boolean = false, val dynamic: Boolean = false,
+                       val rank: Long = 1000L, val quotaGroup: String = id)
+
     class Candidate(val name: String, val ready: () -> Boolean, val provider: LLMProvider,
-                    val id: String = name, val paid: Boolean = false, val dynamic: Boolean = false, val rank: Long = 1000L, val quotaGroup: String = id,
+                    val routing: Routing = Routing(name),
                     val fits: (JSONArray, JSONArray, String) -> Boolean = { _, _, _ -> true },
-                    val authorized: () -> Boolean = ready)
+                    val authorized: () -> Boolean = ready) {
+        val id get() = routing.id
+        val paid get() = routing.paid
+        val dynamic get() = routing.dynamic
+        val rank get() = routing.rank
+        val quotaGroup get() = routing.quotaGroup
+    }
     private var dynamicRoute: DynamicProviderRoute? = null
     private val attempts = kotlinx.coroutines.sync.Mutex()
     private var optedIn: Boolean? = null
@@ -52,21 +61,21 @@ internal class FreeFirstRoute(
         if (!usingFree) return null
         requireEnabled()
         if (paidChosen && !paidAllowed()) throw ProviderFailure.Unavailable(unavailable())
-        if (paidChosen && dynamicRoute == null) return null
-        if (dynamicRoute != null || (pinned == null && dynamicCandidates().isNotEmpty())) {
+        return if (paidChosen && dynamicRoute == null) null
+        else if (dynamicRoute != null || (pinned == null && dynamicCandidates().isNotEmpty())) {
             val route = dynamicRoute ?: DynamicProviderRoute(
                 enabled, paidAllowed, { (dynamicCandidates() + candidates()).distinctBy { it.id } }, unavailable
             ).also { dynamicRoute = it }
             val result = route.attempt(messages, tools, choice, legacyPaid = paidChosen)
             paidChosen = result == null
-            return result
-        }
-        pinned?.let {
-            if (!it.ready()) throw ProviderFailure.Unavailable(unavailable())
-            return it.provider.complete(messages, tools, choice).also { _ ->
-                requireEnabled(); if (!it.ready()) throw ProviderFailure.Unavailable(unavailable())
-            }
-        }
+            result
+        } else attemptLegacy(messages, tools, choice)
+    }
+
+    private suspend fun attemptLegacy(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? =
+        pinned?.let { completePinned(it, messages, tools, choice) } ?: chooseLegacy(messages, tools, choice)
+
+    private suspend fun chooseLegacy(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? {
         val available = candidates()
         var allDailyExhausted = available.isNotEmpty()
         for (candidate in available) {
@@ -78,8 +87,7 @@ internal class FreeFirstRoute(
             }
             try {
                 val turn = candidate.provider.complete(messages, tools, choice)
-                requireEnabled()
-                if (!candidate.ready()) throw ProviderFailure.Unavailable(unavailable())
+                assertReady(candidate)
                 pinned = candidate
                 return turn
             } catch (error: CompatibleHttpError) {
@@ -92,6 +100,17 @@ internal class FreeFirstRoute(
         if (!allDailyExhausted || !paidAllowed()) throw ProviderFailure.Unavailable(unavailable())
         paidChosen = true
         return null
+    }
+
+    private suspend fun completePinned(candidate: Candidate, messages: JSONArray, tools: JSONArray,
+                                       choice: String): ModelTurn {
+        if (!candidate.ready()) throw ProviderFailure.Unavailable(unavailable())
+        return candidate.provider.complete(messages, tools, choice).also { assertReady(candidate) }
+    }
+
+    private fun assertReady(candidate: Candidate) {
+        requireEnabled()
+        if (!candidate.ready()) throw ProviderFailure.Unavailable(unavailable())
     }
 
     private fun requireEnabled() {

@@ -12,7 +12,8 @@ import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HandoffExecutionTest {
@@ -48,7 +49,8 @@ class HandoffExecutionTest {
         }
         private val replacement = provider { messages, tools, choice ->
             replacementCalls++
-            offered += (0 until tools.length()).map { tools.getJSONObject(it).getJSONObject("function").getString("name") }
+            offered += (0 until tools.length()).map { tools.getJSONObject(it).getJSONObject("function").getString(
+                "name") }
             assertTrue(messages.toString().contains("memory-write"))
             if (tools.length() == 0) {
                 assertEquals("none", choice)

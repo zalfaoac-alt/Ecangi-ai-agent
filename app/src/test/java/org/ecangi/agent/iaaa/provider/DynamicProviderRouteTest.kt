@@ -8,20 +8,24 @@ import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DynamicProviderRouteTest {
     private val calls = mutableListOf<String>()
-    private fun candidate(name: String, paid: Boolean = false, ready: () -> Boolean = { true },
-                          fits: (JSONArray, JSONArray, String) -> Boolean = { _, _, _ -> true }, quotaGroup: String = name,
+    private fun candidate(name: String, routing: FreeFirstRoute.Routing = FreeFirstRoute.Routing(name, dynamic = true),
+                          ready: () -> Boolean = { true }, fits: (JSONArray, JSONArray, String) -> Boolean = { _, _,
+                              _ -> true },
                           answer: suspend (JSONArray, JSONArray, String) -> ModelTurn) =
         FreeFirstRoute.Candidate(name, ready, object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 calls += name
                 return answer(messages, tools, toolChoice)
             }
-        }, id = name, paid = paid, dynamic = true, fits = fits, quotaGroup = quotaGroup)
+        }, routing, fits = fits)
 
     private fun route(vararg providers: FreeFirstRoute.Candidate) =
         FreeFirstRoute({ true }, { false }, { emptyList() }, { "No approved provider" },
@@ -31,7 +35,8 @@ class DynamicProviderRouteTest {
 
     @Test fun freeBeforePaidAndReturnToFreeOnNextRun() = runBlocking {
         var available = false
-        val paid = candidate("paid", paid = true) { _, _, _ -> ModelTurn("paid") }
+        val paid = candidate("paid", FreeFirstRoute.Routing("paid", paid = true, dynamic = true)) { _, _, _ ->
+            ModelTurn("paid") }
         val free = candidate("free", ready = { available }) { _, _, _ -> ModelTurn("free") }
         val running = route(paid, free)
         assertEquals("paid", use(running)?.content)
@@ -44,18 +49,21 @@ class DynamicProviderRouteTest {
     @Test fun rejectedQuotaGroupReturnsAfterObservedRecoveryWithinSameRoute() = runBlocking {
         var recovered = true
         var secondAvailable = true
-        val a = candidate("free-a", ready = { recovered }, quotaGroup = "a") { _, _, _ ->
+        val a = candidate("free-a", FreeFirstRoute.Routing("free-a", dynamic = true, quotaGroup = "a"), ready = {
+            recovered }) { _, _, _ ->
             if (calls.count { it == "free-a" } == 1) {
                 recovered = false
                 throw CompatibleHttpError(429, true, true)
             }
             ModelTurn("recovered")
         }
-        val b = candidate("free-b", ready = { secondAvailable }, quotaGroup = "b") { _, _, _ ->
+        val b = candidate("free-b", FreeFirstRoute.Routing("free-b", dynamic = true, quotaGroup = "b"), ready = {
+            secondAvailable }) { _, _, _ ->
             if (calls.count { it == "free-b" } == 1) ModelTurn("free-b")
             else { secondAvailable = false; throw CompatibleHttpError(429, true, true) }
         }
-        val paid = candidate("paid", paid = true) { _, _, _ -> ModelTurn("paid") }
+        val paid = candidate("paid", FreeFirstRoute.Routing("paid", paid = true, dynamic = true)) { _, _, _ ->
+            ModelTurn("paid") }
         val running = route(a, b, paid)
         assertEquals("free-b", use(running)?.content)
         assertEquals("paid", use(running)?.content)
@@ -66,11 +74,13 @@ class DynamicProviderRouteTest {
 
     @Test fun exhaustedGroupRemainsHeldUntilBoundedCooldownAndThenReturns() = runBlocking {
         var now = 0L
-        val a = candidate("A", quotaGroup = "shared") { _, _, _ ->
+        val a = candidate("A", FreeFirstRoute.Routing("A", dynamic = true, quotaGroup = "shared")) { _, _, _ ->
             if (now < 900_000L) throw CompatibleHttpError(429, true, true) else ModelTurn("free")
         }
-        val sameGroup = candidate("A2", quotaGroup = "shared") { _, _, _ -> ModelTurn("wrong") }
-        val paid = candidate("paid", paid = true) { _, _, _ -> ModelTurn("paid") }
+        val sameGroup = candidate("A2", FreeFirstRoute.Routing("A2", dynamic = true, quotaGroup = "shared")) { _, _,
+            _ -> ModelTurn("wrong") }
+        val paid = candidate("paid", FreeFirstRoute.Routing("paid", paid = true, dynamic = true)) { _, _, _ ->
+            ModelTurn("paid") }
         val r = DynamicProviderRoute({ true }, { false }, { listOf(a, sameGroup, paid) }, {"unavailable"}, { now })
         assertEquals("paid", r.attempt(JSONArray(), JSONArray(), "auto")?.content)
         now = 899_999
@@ -97,22 +107,27 @@ class DynamicProviderRouteTest {
     @Test fun definiteRejectionSwitchesToAnotherQualifiedFreeBeforePaid() = runBlocking {
         val first = candidate("first") { _, _, _ -> throw CompatibleHttpError(429, true, true) }
         val second = candidate("second") { _, _, _ -> ModelTurn("ok") }
-        val paid = candidate("paid", paid = true) { _, _, _ -> ModelTurn("paid") }
+        val paid = candidate("paid", FreeFirstRoute.Routing("paid", paid = true, dynamic = true)) { _, _, _ ->
+            ModelTurn("paid") }
         assertEquals("ok", use(route(paid, first, second))?.content)
         assertEquals(listOf("first", "second"), calls)
     }
 
     @Test fun exhaustedCredentialQuotaIsNotRetriedThroughAnotherModelOnSameKey() = runBlocking {
-        val a = candidate("model-a", quotaGroup = "account-a") { _, _, _ -> throw CompatibleHttpError(429, true, true) }
-        val b = candidate("model-b", quotaGroup = "account-a") { _, _, _ -> ModelTurn("wrong") }
-        val c = candidate("model-c", quotaGroup = "account-b") { _, _, _ -> ModelTurn("ok") }
+        val a = candidate("model-a", FreeFirstRoute.Routing("model-a", dynamic = true, quotaGroup = "account-a")) { _,
+            _, _ -> throw CompatibleHttpError(429, true, true) }
+        val b = candidate("model-b", FreeFirstRoute.Routing("model-b", dynamic = true, quotaGroup = "account-a")) { _,
+            _, _ -> ModelTurn("wrong") }
+        val c = candidate("model-c", FreeFirstRoute.Routing("model-c", dynamic = true, quotaGroup = "account-b")) { _,
+            _, _ -> ModelTurn("ok") }
         assertEquals("ok", use(route(a, b, c))?.content)
         assertEquals(listOf("model-a", "model-c"), calls)
     }
 
     @Test fun safePredispatchFailureCanUseAuthorizedPaidButAmbiguousFailureCannot() = runBlocking {
         val first = candidate("first") { _, _, _ -> throw ProviderNotDispatched() }
-        val paid = candidate("paid", paid = true) { _, _, _ -> ModelTurn("ok") }
+        val paid = candidate("paid", FreeFirstRoute.Routing("paid", paid = true, dynamic = true)) { _, _, _ ->
+            ModelTurn("ok") }
         assertEquals("ok", use(route(first, paid))?.content)
         val uncertain = candidate("uncertain") { _, _, _ -> throw java.io.IOException("after dispatch") }
         assertTrue(runCatching { use(route(uncertain, paid)) }.exceptionOrNull() is java.io.IOException)
@@ -196,7 +211,8 @@ class DynamicProviderRouteTest {
     }
 
     @Test fun revokeOrStopCannotBeTreatedAsOutage() = runBlocking {
-        val p = candidate("paid", paid = true) { _, _, _ -> ModelTurn("not allowed") }
+        val p = candidate("paid", FreeFirstRoute.Routing("paid", paid = true, dynamic = true)) { _, _, _ -> ModelTurn(
+            "not allowed") }
         val stopped = candidate("cancelled") { _, _, _ -> throw CancellationException("Stop") }
         assertTrue(runCatching { use(route(stopped, p)) }.exceptionOrNull() is CancellationException)
         val refusal = candidate("refusal") { _, _, _ -> throw CompatibleRefusal() }

@@ -1,5 +1,9 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.provider.get
+
+import org.ecangi.agent.iaaa.provider.current
+
 import org.ecangi.agent.iaaa.provider.BackupModel
 import org.ecangi.agent.iaaa.provider.DynamicProviderRegistry
 import org.ecangi.agent.iaaa.provider.ModelExam
@@ -63,10 +67,12 @@ class DynamicProviderBackupTest {
         val p = src.add(model(), "independent-test-key", false)
         val rows = DynamicProviderBackup.export(src)
         val duplicate = JSONArray(rows.toString()).put(rows.getJSONObject(0))
-        assertTrue(runCatching { DynamicProviderBackup.parse(JSONObject().put(DynamicProviderBackup.FIELD, duplicate)) }.isFailure)
+        assertTrue(runCatching { DynamicProviderBackup.parse(JSONObject().put(DynamicProviderBackup.FIELD, duplicate)) }
+            .isFailure)
         val unsafe = JSONArray(rows.toString())
         unsafe.getJSONObject(0).put("model", p.model.copy(name = "api key: another-credential").toJson())
-        assertTrue(runCatching { DynamicProviderBackup.parse(JSONObject().put(DynamicProviderBackup.FIELD, unsafe)) }.isFailure)
+        assertTrue(runCatching { DynamicProviderBackup.parse(JSONObject().put(DynamicProviderBackup.FIELD, unsafe)) }
+            .isFailure)
     }
 
     @Test fun verificationFindsLossOrChangedLocalConfiguration() {
@@ -94,7 +100,8 @@ class DynamicProviderBackupTest {
         assertEquals(1, exported.length())
         assertEquals("Local preferred", DynamicProviderRegistry.parseSettings(exported).single().model.name)
         assertTrue(dst.current(changed))
-        assertNull(DynamicProviderBackup.legacyRow("backup_model", old.copy(name = "legacy-dummy-key"), "legacy-dummy-key"))
+        assertNull(DynamicProviderBackup.legacyRow("backup_model", old.copy(name = "legacy-dummy-key"),
+            "legacy-dummy-key"))
     }
 
     @Test fun verificationAlsoProtectsUnrelatedLocalRegistryEntries() {

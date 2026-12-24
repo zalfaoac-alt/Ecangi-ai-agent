@@ -19,6 +19,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+private const val BYTE_MASK = 255
+private const val HTTP_RATE_LIMIT = 429
+private const val QUOTA_RESPONSE_LIMIT_PLUS_ONE = 65537L
+private const val QUOTA_TIMEOUT_SECONDS = 10L
+
 /** Preferences are device-bound as with the existing backup model; credentials live in encrypted records. */
 internal class FreeProviderPolicy(internal val prefs: android.content.SharedPreferences,
                                   private val identity: () -> String) {
@@ -50,17 +55,18 @@ internal class FreeProviderPolicy(internal val prefs: android.content.SharedPref
       /** Consent cannot silently move to a different configured primary or changed key. */
       private fun paidIdentity(context: Context): String {
         val identity = ModelProviderFactory.primaryId(context)
-        if (identity != ModelProviderFactory.PRIMARY_PROVIDER_ID) {
-            val store = BackupModel.Store(context)
-            val model = store.read() ?: return ""
-            val secret = store.key()
-            if (!model.main || !model.accepted(secret)) return ""
-            return model.fingerprint(secret) + ":" + model.prices.input + ":" + model.prices.output
-        }
+        if (identity != ModelProviderFactory.PRIMARY_PROVIDER_ID) return configuredIdentity(context)
         val key = runCatching { GroqKeyStore(context, "deepseek").read() }.getOrDefault("")
-        if (key.isBlank()) return ""
-        return identity + ":" + MessageDigest.getInstance("SHA-256").digest(key.toByteArray())
-            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        return if (key.isBlank()) "" else identity + ":" + MessageDigest.getInstance("SHA-256")
+            .digest(key.toByteArray()).joinToString("") { "%02x".format(it.toInt() and BYTE_MASK) }
+      }
+
+      private fun configuredIdentity(context: Context): String {
+          val store = BackupModel.Store(context)
+          val model = store.read() ?: return ""
+          val secret = store.key()
+          return if (model.main && model.accepted(secret))
+              model.fingerprint(secret) + ":" + model.prices.input + ":" + model.prices.output else ""
       }
     }
 }
@@ -73,7 +79,8 @@ internal object FreeProviderRuntime {
     private val freeAdmissions = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
     internal fun admissionFor(identity: String): Mutex = freeAdmissions.computeIfAbsent(identity) { Mutex() }
     internal fun freeMeter(counted: ModelMeter, hasReportedCharge: () -> Boolean,
-                           unavailable: () -> String, gate: Mutex = Mutex()): ModelMeter = object : ModelMeter by counted {
+                           unavailable: () -> String, gate: Mutex = Mutex()): ModelMeter =
+                               object : ModelMeter by counted {
         override suspend fun <T> admit(block: suspend () -> T): T = gate.withLock { counted.admit(block) }
         override fun before() {
             if (hasReportedCharge()) throw ProviderFailure.Unavailable(unavailable())
@@ -90,14 +97,16 @@ internal object FreeProviderRuntime {
                 SpendMeter.usd(now.month), SpendMeter.usd(now.budget ?: 0)) }, account = profile.slot.storage)
         val group = FreeQuotaEvidence.group(profile.model, profile.credential)
         val shared = object : ModelMeter by counted {
-            override fun after(micros: Long?) { counted.after(micros); store.record(group, java.time.Instant.now(), micros) }
+            override fun after(micros: Long?) { counted.after(micros); store.record(group, java.time.Instant.now(),
+                micros) }
         }
         val meter = freeMeter(shared, { store.status(profile.slot.storage).month > 0 || store.status(group).month > 0 },
             { context.getString(R.string.free_first_cost_unverified) }, admissionFor(group))
         val client = OkHttpClient.Builder().addNetworkInterceptor { chain ->
             current(); chain.proceed(chain.request())
         }.build()
-        val model = OpenAiCompatibleProvider(profile.model, profile.credential, meter, client, freeOnly = true, strictDynamic = true, requireCurrent = current)
+        val model = OpenAiCompatibleProvider(profile.model, profile.credential, meter, client, OpenAiCompatibleProvider
+            .BillingGuard(freeOnly = true, strictDynamic = true), requireCurrent = current)
         return if (profile.slot != FreeProviderSlot.OPEN_ROUTER) model else
             withRouterQuota(model, profile.credential, client, current)
     }
@@ -107,12 +116,12 @@ internal object FreeProviderRuntime {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 try { return model.complete(messages, tools, toolChoice) }
                 catch (e: CompatibleHttpError) {
-                    if (!e.definiteQuotaRejection || e.code != 429) throw e
+                    if (!e.definiteQuotaRejection || e.code != HTTP_RATE_LIMIT) throw e
                     // Read-only account counter with this same key; no inference and no user content.
                     current()
                     val daily = readRouterQuota(credential, client, current)?.remaining == 0
                     current()
-                    throw CompatibleHttpError(e.code, true, daily)
+                    throw CompatibleHttpError(e.code, true, daily).apply { initCause(e) }
                 }
             }
         }
@@ -125,10 +134,11 @@ internal object FreeProviderRuntime {
             .header("Authorization", "Bearer $credential").get().build()
         val counter = try {
             client.newBuilder().followRedirects(false).followSslRedirects(false)
-                .retryOnConnectionFailure(false).callTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                .retryOnConnectionFailure(false).callTimeout(QUOTA_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit
+                    .SECONDS)
                 .build().awaitCancellable(request) { response ->
                     val source = response.body?.source()
-                    if (!response.isSuccessful || source == null || source.request(65537)) null
+                    if (!response.isSuccessful || source == null || source.request(QUOTA_RESPONSE_LIMIT_PLUS_ONE)) null
                     else FreeQuotaEvidence.openRouterCounter(source.readUtf8())
                 }
         } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
@@ -152,7 +162,8 @@ internal object FreeProviderRuntime {
                 val ready = { enabled() && profiles.current(profile) }
                 FreeFirstRoute.Candidate(slot.label + " / " + profile.model.model, ready,
                     provider(context, profile) { if (!ready()) throw ProviderFailure.Unavailable(unavailable()) },
-                    id = profile.model.fingerprint(profile.credential), quotaGroup = FreeQuotaEvidence.group(profile.model, profile.credential))
+                    FreeFirstRoute.Routing(profile.model.fingerprint(profile.credential),
+                        quotaGroup = FreeQuotaEvidence.group(profile.model, profile.credential)))
             }
         }, unavailable, dynamicCandidates = { DynamicProviderRuntime.candidates(context, policy) })
     }
@@ -162,7 +173,8 @@ internal object FreeProviderRuntime {
         val identity = policy.paidIdentity()
         val generation = policy.generation
         return ModelProviderFactory.primary(context, wireGuard = okhttp3.Interceptor { chain ->
-            if (!policy.enabled || !policy.paidAllowed || identity != policy.paidIdentity() || generation != policy.generation)
+            val consentCurrent = policy.enabled && policy.paidAllowed
+            if (!consentCurrent || identity != policy.paidIdentity() || generation != policy.generation)
                 throw ProviderFailure.Unavailable(context.getString(R.string.free_first_unavailable))
             chain.proceed(chain.request())
         })
@@ -174,11 +186,16 @@ internal object FreeProviderRuntime {
         val probe = provider(context, draft) {}
         val receipt = "R" + java.util.UUID.randomUUID().toString().substringBefore('-')
         val result = ModelExam.run(probe, receipt)
-        if (result != ModelExam.Result.PASSED) return null
+        return if (result == ModelExam.Result.PASSED) finishExamination(probe, receipt, draft, result) else null
+    }
+
+    private suspend fun finishExamination(probe: LLMProvider, receipt: String, draft: FreeProviderProfile,
+                                          result: ModelExam.Result): FreeProviderProfile? {
         val french = probe.complete(JSONArray().put(JSONObject().put("role", "user")
             .put("content", "Répondez uniquement : Bonjour, reçu $receipt")), JSONArray(), "none")
-        if (french.content?.trim() != "Bonjour, reçu $receipt" || french.toolCalls.isNotEmpty()) return null
-        currentCoroutineContext().ensureActive()
-        return draft.examined(result)
+        return if (french.content?.trim() == "Bonjour, reçu $receipt" && french.toolCalls.isEmpty()) {
+            currentCoroutineContext().ensureActive()
+            draft.examined(result)
+        } else null
     }
 }

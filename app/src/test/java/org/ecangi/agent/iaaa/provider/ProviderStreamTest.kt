@@ -2,7 +2,8 @@ package org.ecangi.agent.iaaa.provider
 
 import okio.Buffer
 import org.ecangi.agent.iaaa.ProviderFailure
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProviderStreamTest {

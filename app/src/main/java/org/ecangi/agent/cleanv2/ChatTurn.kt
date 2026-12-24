@@ -120,7 +120,8 @@ object ChatTurn {
                 org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)))
         val apps = if (registry?.enabledTools().orEmpty().none { it.tool.definition.name == "composio_search" }) null else
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ecangi.agent.iaaa.composio.ComposioSituation.connected(System.currentTimeMillis()) { org.ecangi.agent.iaaa.composio.ComposioKey(context).client().toolkits() } }
-        val provider = ModelProviderFactory.create(context, freeFirstChat = true).let { kotlin.coroutines.coroutineContext[TraceRuntime]?.wrap(it) ?: it }
+        val provider = ModelProviderFactory.create(context, freeFirstChat = true).let { kotlin.coroutines
+            .coroutineContext[TraceRuntime]?.wrap(it) ?: it }
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
         val answer = try { NativeToolOrchestrator(
             provider,
@@ -238,7 +239,6 @@ object ChatTurn {
         }
         return out.toString().takeIf { it.isNotBlank() }
     }
-
     /** Legacy JSON arrays keep the existing AnswerSourceFlow path; raw JSON is never shown. */
     fun reply(response: AgentAnswer, sourceFlow: AnswerSourceFlow, failedText: (String) -> String,
               question: String = "", ensureRunning: () -> Unit = {}): Reply {

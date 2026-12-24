@@ -8,6 +8,8 @@ import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONObject
 import java.security.MessageDigest
 
+private const val MIN_CONTEXT_TOKENS = 1024
+
 /**
  * Provider independence (owner's order, Dec 22 2026): one more thinking model, from any service that speaks the
  * OpenAI chat format, added in settings by address, key and model name. No app update is needed to change it.
@@ -126,8 +128,8 @@ data class BackupModel(
 
         internal fun sameOrigin(first: String, second: String): Boolean {
             val a = address(first)?.toHttpUrlOrNull() ?: return false
-            val b = address(second)?.toHttpUrlOrNull() ?: return false
-            return a.host == b.host && a.port == b.port && a.scheme == b.scheme
+            val b = address(second)?.toHttpUrlOrNull()
+            return b != null && a.host == b.host && a.port == b.port && a.scheme == b.scheme
         }
 
         /** Pure: a safe base address, or null. Only https, with no login, query or fragment in it. */
@@ -155,7 +157,7 @@ data class BackupModel(
             of(o.getString("name"), o.getString("url"), o.getString("model"), o.get("input").toString(),
                 o.get("output").toString())?.copy(shareAll = o.optBoolean("share"), first = o.optBoolean("first"),
                 passed = o.optString("passed"), sees = o.optBoolean("sees"), stream = o.optBoolean("stream"),
-                contextLimit = o.optInt("context", 0).takeIf { it >= 1024 })
+                contextLimit = o.optInt("context", 0).takeIf { it >= MIN_CONTEXT_TOKENS })
         }.getOrNull()
     }
 }
