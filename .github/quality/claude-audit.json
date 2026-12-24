@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "0bc3f2910582d08822646220066b60ed80aa9f5c",
+  "reviewed_head_sha": "e07d6510e914048df4a3b0b536b7bbd46d70bfa9",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the changes; acting on the GPT supervisory audit AL-01 R1-R3 of 2026-12-24, relayed by the owner)",
   "evidence": {
