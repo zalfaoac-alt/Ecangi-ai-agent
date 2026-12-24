@@ -34,6 +34,14 @@ class ScreenPolicyTest {
         listOf("Albums", "Wi-Fi", "Search", "الصور", "Paramètres").forEach { assertFalse(it, ScreenPolicy.isSensitive(it)) }
     }
 
+    @Test fun resetEraseAndWipeButtonsAreNeverPressedByEagle() {
+        listOf("Erase all data (factory reset)", "Reset phone", "Factory data reset", "Wipe data", "Format SD card",
+            "Réinitialiser le téléphone", "Effacer toutes les données", "إعادة ضبط المصنع", "مسح جميع البيانات",
+            "اعادة تعيين الهاتف").forEach { assertTrue(it, ScreenPolicy.isSensitive(it)) }
+        listOf("Wi-Fi", "Display", "Battery", "الشاشة", "Affichage")
+            .forEach { assertFalse(it, ScreenPolicy.isSensitive(it)) }
+    }
+
     @Test fun screenJsonIsNumberedAndMarkedUntrusted() {
         val json = JSONObject(ScreenPolicy.toJson("com.android.settings",
             listOf(ScreenElement(1, "Wi-Fi", "TextView", 0, 100, 200, 160, true, false, false))))

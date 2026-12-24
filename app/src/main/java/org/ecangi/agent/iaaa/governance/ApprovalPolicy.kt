@@ -7,8 +7,9 @@ package org.ecangi.agent.iaaa.governance
  * - [Tier.FREE]: runs at once (alarm, timer, reminder, files, memory, opening apps, screen work).
  * - [Tier.CONFIRM]: one light confirmation, by button or voice (calling, deleting, sharing).
  * - [Tier.STRICT]: irreversible or sent from his accounts; the card says it cannot be undone (reserved for email,
- *   factory reset, account deletion, uninstalling with data).
+ *   account deletion, uninstalling with data).
  * - [Tier.FINANCIAL]: disabled until the owner decides otherwise; never automatic, never scheduled.
+ * - Absolute bans (Dec 13 2026): a factory reset is never done by Eagle, and no approval lifts that.
  *
  * One protection stays for FREE actions that leave a lasting trace: when this request already read outside
  * content (a web page, a document, the screen of another app, notifications), the action asks first, so a page or
@@ -35,7 +36,10 @@ object ApprovalPolicy {
 
     private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share", "overnight_run_now")
 
-    private val STRICT = setOf("send_email", "factory_reset", "delete_account", "uninstall_app")
+    private val STRICT = setOf("send_email", "delete_account", "uninstall_app")
+
+    /** Owner's absolute bans (Dec 13 2026): refused like money, with their own code; no approval lifts them. */
+    private val NEVER = setOf("factory_reset")
 
     private val FINANCIAL = setOf("payment", "transfer_money", "purchase")
 
@@ -54,7 +58,7 @@ object ApprovalPolicy {
         in FREE_GUARDED, in FREE_OPEN -> Tier.FREE
         in CONFIRM -> Tier.CONFIRM
         in STRICT -> Tier.STRICT
-        in FINANCIAL -> Tier.FINANCIAL
+        in FINANCIAL, in NEVER -> Tier.FINANCIAL
         else -> null
     }
 
@@ -73,5 +77,9 @@ object ApprovalPolicy {
     fun confirmable(tool: String): Boolean = tierOf(tool).let { it == Tier.FREE || it == Tier.CONFIRM || it == Tier.STRICT }
 
     const val FINANCIAL_DISABLED = "FINANCIAL_ACTIONS_DISABLED"
+    const val ABSOLUTE_BAN = "OWNER_ABSOLUTE_BAN"
+
+    /** The refusal code for a [refused] tool. */
+    fun refusalCode(tool: String): String = if (tool in NEVER) ABSOLUTE_BAN else FINANCIAL_DISABLED
     const val DENIED_BY_OWNER = "DENIED_BY_OWNER"
 }

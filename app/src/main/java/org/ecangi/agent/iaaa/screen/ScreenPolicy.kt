@@ -96,8 +96,11 @@ object ScreenPolicy {
         "etoro|robinhood|webull|forex|trading212|ibkr|interactivebrokers|schwab|fidelity|visa|mastercard|stripe|" +
         "zelle|venmo|payoneer|skrill|neteller|blom|byblos|fransa|cedrus|libanpost|sgbl")
     private val SENSITIVE = Regex("(?i)\\b(send|pay|buy|purchase|order|checkout|transfer|delete|remove|confirm|" +
-        "subscribe|sign out|log ?out|envoyer|payer|acheter|commander|virement|supprimer|confirmer)\\b|" +
-        "(إرسال|ارسال|أرسل|ارسل|دفع|ادفع|شراء|اشتر|طلب الشراء|تحويل|حذف|احذف|تأكيد|أكّد|اشتراك|تسجيل الخروج)")
+        "subscribe|sign out|log ?out|envoyer|payer|acheter|commander|virement|supprimer|confirmer|" +
+        // Owner's absolute ban (Dec 13 2026): Eagle never presses a reset, erase or wipe button.
+        "reset|erase|wipe|factory|format|réinitialis\\w*|effacer)\\b|" +
+        "(إرسال|ارسال|أرسل|ارسل|دفع|ادفع|شراء|اشتر|طلب الشراء|تحويل|حذف|احذف|تأكيد|أكّد|اشتراك|تسجيل الخروج|" +
+        "إعادة ضبط|اعادة ضبط|إعادة تعيين|اعادة تعيين|ضبط المصنع|مسح جميع|مسح كل|فرمتة|فورمات)")
 
     /** Banking, payment, password and authenticator apps are never controlled. */
     fun isBlockedPackage(packageName: String): Boolean = BLOCKED_PACKAGE.containsMatchIn(packageName)
