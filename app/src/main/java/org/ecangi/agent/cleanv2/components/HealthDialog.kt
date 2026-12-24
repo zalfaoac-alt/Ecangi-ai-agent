@@ -54,7 +54,8 @@ fun HealthDialog(onClose: () -> Unit) = HealthDialog(onSuiteStarted = { _, _ -> 
 internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext
-    val scope = rememberCoroutineScope()
+    // As in learningScreen: what is shown changes on the main thread only.
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     var incidents by remember { mutableStateOf(emptyList<Incident>()) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -91,7 +92,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
             catch (_: SecurityException) { null }
         }
     }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(Unit) { withContext(Dispatchers.Main.immediate) { load() } }
     val last = Diagnostics.lastCheck(app)
     val overall = HealthReport.overall(incidents, last, System.currentTimeMillis(), Diagnostics.exitCoverage(), Diagnostics.build)
 
@@ -183,7 +184,7 @@ internal fun openFirst(incidents: List<Incident>) = HealthReport.sortedOpen(inci
 private fun SelfCheckControls(
     directory: File, onSuiteStarted: (Job, java.util.UUID) -> Unit, onReport: (AuditReport.Export?) -> Unit
 ) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     var job by remember { mutableStateOf<Job?>(null) }
     var mode by remember { mutableStateOf(AuditRunPolicy.Mode.FIXTURE) }
     var result by remember { mutableStateOf<AuditSuiteRunner.Result?>(null) }
