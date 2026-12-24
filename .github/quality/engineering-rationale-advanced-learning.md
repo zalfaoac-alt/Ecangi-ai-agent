@@ -114,3 +114,21 @@ Tests changed, none removed without its successor: the observation being written
 (it was allowed to finish before), so LearningAuthorizationTest expects 1, not 2; LearningPermitTest checks a hung last step
 in both kinds of storage; settle() became secure(), so its test did too; LearningRestoreRowsTest expects what was counted
 to travel in the copy.
+
+## R2 of the final closure order: a lost file is never backed up as empty
+
+Verification of b2f79760 found one case where a copy called itself good without what had been learned: neither version of
+the counts, or of the inbox, opened. Both were set aside, the store began empty, and the next automatic copy replaced the
+last good one. Reproduced on unchanged production code, run 51555258307 (branch al01-r2-damage-repro-b2f79760): 2 of 3398
+tests failed. The reminders file took the same path and has the same correction. The floor is the measurement of the
+official gate, run 51557767335 on 64d1a43432d6020c5a3928f2002f6adcb7328043. It stopped only because
+the denominators were those of b2f79760. No limit lowered, no Detekt rule higher.
+
+| Measure | Floor of b2f79760 | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 19630/32093 (61.1660%) | 19643/32097 (61.1989%) |
+| Kover :app LINE | 21129/29864 (70.7507%) | 21140/29872 (70.7686%) |
+| Detekt total | 6679 | 6678 |
+
+detekt.xml 05509f8a97613028649032c51d2307b9eba2b1a5c06c3548ec9af55f96a7c33b
+reportDebug.xml 0a4247fb7097c97afccdd25e6fe58689795f31b1af0d009e4a3551af0ec56c47
