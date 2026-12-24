@@ -64,6 +64,17 @@ internal object AccountRulesText {
         if (r.lifted) r else firstMet(id, r.toolkit, rules, r)
     }
 
+    /**
+     * A lift survives only if all [expected] copies were read and each carries it for this account. One copy that is
+     * missing, damaged, or lacks the entry cannot confirm it. Without it the account takes the other route's limits.
+     */
+    fun confirmLifts(rules: Map<String, Rule>, readable: List<Map<String, Rule>>, expected: Int): Map<String, Rule> {
+        val both = readable.size == expected && expected >= 2
+        return rules.mapValues { (id, r) ->
+            if (r.lifted && !(both && readable.all { it[id]?.lifted == true })) r.copy(lifted = false) else r
+        }
+    }
+
     /** Every account of both; where they differ, excluded and work win. Names come from [a]. */
     fun stricter(a: Map<String, Rule>, b: Map<String, Rule>): Map<String, Rule> = b + a.mapValues { (id, one) ->
         val two = b[id] ?: one
