@@ -20,7 +20,8 @@ internal class DirectGmail(
     fun toolkit() = ComposioClient.Toolkit("gmail", enabled = true, noAuth = false, connected = true)
 
     /** His naming, work/personal and exclusion choices apply to this mailbox like to any other account. */
-    private fun ownedAccounts() = AccountRules.visible("gmail", listOf(ComposioClient.Account(account.id, account.address)))
+    private fun ownedAccounts() = AccountRules
+        .visible("gmail", listOf(ComposioClient.Account(account.id, account.address)))
         .ifEmpty { throw ComposioFailure(ComposioError.NOT_FOUND) }
 
     fun reviewed(slug: String): ComposioClient.Reviewed = ComposioClient.Reviewed(SESSION, slug, "gmail",
