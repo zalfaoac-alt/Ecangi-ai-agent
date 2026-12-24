@@ -58,6 +58,16 @@ class BackupRunTest {
         assertEquals(0L, ledger.status(BackupTarget.PHONE).failingSince)
     }
 
+    @Test fun onlyACopyOfTheLastHourLetsTheCloudWait() {
+        val hour = 3_600_000L
+        val now = 1_000 * hour
+        fun recent(okAt: Long, failing: Long = 0) = BackupRun.recent(TargetStatus(true, true, okAt, failing), now)
+        assertTrue(recent(now - hour / 2))
+        assertFalse(recent(now - 2 * hour))
+        assertFalse("written while the clock was ahead", recent(now + 400 * hour))
+        assertFalse("the last attempt failed", recent(now - hour / 2, failing = now))
+    }
+
     @Test fun aMemoryTooLargeForOneFileIsSaidAndNothingIsReplaced() {
         run(json(1))
         val good = newest()

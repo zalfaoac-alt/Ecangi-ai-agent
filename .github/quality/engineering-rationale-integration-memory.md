@@ -66,4 +66,4 @@ Fourth part, 2026-12-24: hostile review of aca3409e by its author, following the
 - Seven dated copies from a clock that was ahead pushed out every new daily copy.
 - The exclusion of the direct mailbox is read once more at the last step before a mail leaves.
 - Setting a file aside refuses a name already in use instead of replacing it.
-Six added tests; no existing assertion changed.
+Seven added tests; no existing assertion changed.

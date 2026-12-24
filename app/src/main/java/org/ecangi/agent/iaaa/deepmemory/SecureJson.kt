@@ -66,9 +66,9 @@ object SecureJson {
     /** A store whose broken copies were set aside and started afresh (shown to the owner). */
     @Volatile var setAside: String? = null
 
-    /** Renames [f] beside itself; throws (never overwrites) when the rename fails. */
-    fun moveAside(f: File, suffix: String) {
-        if (File(f.path + suffix).exists() || !f.renameTo(File(f.path + suffix))) throw Damaged("cannot set aside ${f.name}")
+    /** Renames [f] beside itself; throws (never overwrites) when the name is taken or the rename fails. */
+    fun moveAside(f: File, suffix: String): Unit = File(f.path + suffix).let { to ->
+        if (to.exists() || !f.renameTo(to)) throw Damaged("cannot set aside ${f.name}")
     }
 
     /** The last file that had to fall back to its previous version (shown to the owner). */
