@@ -135,3 +135,26 @@ No test that existed on 81ad611a or b2f79760 is gone; the two names replaced ear
 settlingBeforeABackupCountsWhatWasStoredAndNothingRevoked) are back. Assertions changed: two phones' counts of one day add
 up instead of keeping the higher one, so LearningRestoreRowsTest expects 3 worked, not 2; ExperienceCodecTest checks
 the same three rules on the joined records, because the function that decided them row by row is gone.
+
+## AL-01 on the integration line (rehearsal; Kover counts PROPOSED, no owner approval claimed)
+
+Branch integration-al01-rehearsal: eagle-final-premerge 651f0d03, Predictive Intelligence 1fee8db5 and AL-01 candidate fd65edfc
+together. The Learning code of the candidate replaces the obsolete one entirely: no file under iaaa/learning differs from
+fd65edfc. The counts below are new because the code is the sum of the three. They enter eagle-final-premerge only with the
+owner's approval. Detekt limits, source_sha, rules, scripts and workflows are unchanged.
+
+Measured by the official gate, run 51557566644 on 6eb3ad6755b7d17687728a7950ee762f517f4ff8: 3947 tests, 0 failed, 1 skipped. It stopped
+only at the denominator check.
+
+| Measure | Recorded for the integration line | Proposed |
+| --- | --- | --- |
+| Kover :app LINE | 21754/31059 (70.0409%) | 22756/32125 (70.8358%) |
+| Kover :app BRANCH | 20538/33002 (62.2326%) | 21321/33935 (62.8289%) |
+| Detekt total | 6703 | 6672 measured (limits stay at 6703) |
+
+detekt.xml 2642de6120afbe6db8b8ee2389439fc8e190d60b2bbcc7902246ee2fd9786597
+reportDebug.xml aa4f8390e305840b3a8523553c9b4594bc7056f201a90f0b0bb794ae0927a294
+
+MemoryBackupSlotsMoreTest came from the integration line and was written for the backup format before MR-01. It now uses the
+new envelope with every guarantee kept. One order changed: a copy sealed under another id is spared once, and gives way as soon
+as a proven copy stands beside it (before, it was overwritten first).
