@@ -42,7 +42,8 @@ internal class FailoverGmailClient(
             throw e
         }
         if (review.accounts.none { it.id == account }) throw ComposioFailure(ComposioError.PROVIDER)
-        AccountRules.recheck(account, !review.silent)
+        // Exclusion is asked again by the mailbox itself, up to the last step before a send.
+        if (review.silent && AccountRules.needsApproval(account)) throw ComposioFailure.excluded()
         return direct.execute(review.slug, arguments, dispatchFence::check)
     }
 
