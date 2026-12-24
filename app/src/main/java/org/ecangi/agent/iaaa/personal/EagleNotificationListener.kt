@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.personal
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,7 +20,9 @@ class EagleNotificationListener : NotificationListenerService() {
         @Volatile var connected = false
             private set
 
-        @Synchronized fun remember(pkg: String, app: String, title: String, text: String, at: Long, key: String = "") {
+        @Synchronized fun remember(pkg: String, app: String, title: String, text: String, at: Long, key: String = "",
+                                   off: () -> Boolean = { false }) {
+            if (off()) return   // asked under the lock clear() takes: nothing arrives behind a switch-off
             if (ScreenPolicy.isBlockedPackage(pkg) || ScreenPolicy.isBlockedPackage(app)) return
             if (PersonalData.isSecretNotification("$title $text")) return
             if (title.isBlank() && text.isBlank()) return
@@ -28,6 +31,12 @@ class EagleNotificationListener : NotificationListenerService() {
                 .put("time", PersonalData.localTime(at)))
             while (recentItems.size > KEEP) recentItems.removeLast()
         }
+
+        /** The owner switched this module off: Android still delivers notifications, Eagle keeps none of them. */
+        fun switchedOff(rows: List<ModuleRegistry.Row>?): Boolean =
+            rows.orEmpty().any { it.id == PersonalModule.ID && !it.enabled }
+
+        fun switchedOffNow(): Boolean = switchedOff(ModuleRegistry.activeOrNull()?.rows?.value)
 
         @Synchronized fun clear() = recentItems.clear()
         @Synchronized fun recent(limit: Int): JSONArray = JSONArray().apply { recentItems.take(limit).forEach { put(JSONObject(it.toString()).apply { remove("key") }) } }
@@ -45,6 +54,7 @@ class EagleNotificationListener : NotificationListenerService() {
         val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(n.packageName, 0)).toString() }
             .getOrDefault(n.packageName)
         remember(n.packageName, app, extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
-            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(), n.postTime, n.key)
+            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(), n.postTime, n.key) {
+            switchedOffNow() }
     }
 }

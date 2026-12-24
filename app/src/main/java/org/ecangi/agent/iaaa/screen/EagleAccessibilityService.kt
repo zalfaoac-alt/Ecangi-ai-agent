@@ -44,8 +44,9 @@ class EagleAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this); org.ecangi.agent.iaaa.diag.Diagnostics.install(this)   // storage fails closed; crashes recorded
         // Turning Eagle on in Android Accessibility (behind Android's own warning) is the owner's consent
-        // for screen control, so the Screen module is switched on with it; the owner can still turn it off.
-        runCatching { ModuleRegistry.forApp(applicationContext).setEnabled(ScreenModule.ID, true, confirmed = true) }
+        // for screen control, so the Screen module is on with it by default. Android also reconnects the service after
+        // every restart: that is no new decision, so a module the owner switched off in Eagle stays off.
+        runCatching { ModuleRegistry.forApp(applicationContext).enableByDefault(ScreenModule.ID) }
         if (FloatingButtons.shown(this)) floatingButtons(true)   // owner's choice: off unless he turns them on
         activityLight = runCatching { ScreenActivityLight(this) }.getOrNull()
     }
@@ -160,9 +161,18 @@ class EagleAccessibilityService : AccessibilityService() {
         else AccessibilityNodeInfo::class.java.getMethod("obtain", AccessibilityNodeInfo::class.java)
             .invoke(null, node) as AccessibilityNodeInfo
 
+    /**
+     * Screen control was switched off. Taps and typing hold this monitor from their last check to their dispatch, so
+     * once this returns no earlier one can still reach the screen.
+     */
+    internal fun endScreenWork() {
+        synchronized(this) { clearSnapshot() }
+        activityLight?.clear()
+    }
+
     @Synchronized fun element(index: Int): ScreenElement? = snapshot.getOrNull(index - 1)?.first
 
-    internal suspend fun tap(target: ScreenElement): TapDispatch = withContext(Dispatchers.Main.immediate) {
+    internal suspend fun tap(target: ScreenElement, permit: ScreenPermit) = withContext(Dispatchers.Main.immediate) {
         val light = activityLight
         var lease: ScreenActivitySignal.Lease? = null
         try {
@@ -177,7 +187,7 @@ class EagleAccessibilityService : AccessibilityService() {
                         }
                     }
                     if (continuation.isActive) {
-                        val failure = submitTap(target, callback) { app ->
+                        val failure = submitTap(target, permit, callback) { app ->
                             lease = light?.begin(app, ScreenActivitySignal.Operation.TAP)
                         }
                         if (failure != null && continuation.isActive) continuation.resume(failure)
@@ -188,8 +198,9 @@ class EagleAccessibilityService : AccessibilityService() {
     }
 
     @Synchronized
-    private fun submitTap(target: ScreenElement, callback: GestureResultCallback, onValidated: (String) -> Unit): TapDispatch? {
-        if (validatedCurrentNode(target, typing = false) == null) return TapDispatch.STALE_SCREEN
+    private fun submitTap(target: ScreenElement, permit: ScreenPermit, callback: GestureResultCallback,
+                          onValidated: (String) -> Unit): TapDispatch? {
+        if (validatedCurrentNode(target, permit, typing = false) == null) return TapDispatch.STALE_SCREEN
         onValidated(snapshotPackage)
         // Consume these indices even when dispatch fails; no stale indexed retry.
         clearSnapshot()
@@ -212,8 +223,9 @@ class EagleAccessibilityService : AccessibilityService() {
     }.getOrDefault(false)
 
     /** Caller holds the snapshot monitor and Android's main thread up to dispatch. */
-    private fun validatedCurrentNode(target: ScreenElement, typing: Boolean): AccessibilityNodeInfo? {
-        if (instance !== this || ScreenPolicy.stopped.get()) return null
+    private fun validatedCurrentNode(target: ScreenElement, permit: ScreenPermit,
+                                     typing: Boolean): AccessibilityNodeInfo? {
+        if (instance !== this || !permit.valid()) return null
         val (element, node) = snapshot.getOrNull(target.index - 1) ?: return null
         if (element !== target) return null
         return try {
@@ -234,7 +246,7 @@ class EagleAccessibilityService : AccessibilityService() {
                     display.widthPixels, display.heightPixels, typing
                 ) && workRoot()?.let { again ->
                     again.windowId == active.id && again.packageName?.toString() == active.packageName
-                } == true && !ScreenPolicy.stopped.get()
+                } == true && permit.valid()
             }
         } catch (_: RuntimeException) {
             null
@@ -247,12 +259,11 @@ class EagleAccessibilityService : AccessibilityService() {
         snapshotPackage = ""
     }
 
-    internal suspend fun type(target: ScreenElement, value: String): TapDispatch = withContext(Dispatchers.Main.immediate) {
-        submitText(target, value)
-    }
+    internal suspend fun type(target: ScreenElement, value: String, permit: ScreenPermit): TapDispatch =
+        withContext(Dispatchers.Main.immediate) { submitText(target, value, permit) }
 
-    @Synchronized private fun submitText(target: ScreenElement, value: String): TapDispatch {
-        val node = validatedCurrentNode(target, typing = true) ?: return TapDispatch.STALE_SCREEN
+    @Synchronized private fun submitText(target: ScreenElement, value: String, permit: ScreenPermit): TapDispatch {
+        val node = validatedCurrentNode(target, permit, typing = true) ?: return TapDispatch.STALE_SCREEN
         val light = activityLight
         val lease = light?.begin(snapshotPackage, ScreenActivitySignal.Operation.TYPE)
         clearSnapshot()

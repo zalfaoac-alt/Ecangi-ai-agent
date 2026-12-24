@@ -184,7 +184,33 @@ class ComposioClientTest {
         } finally { root.deleteRecursively() }
     }
 
-    private fun approvalPreview(language: String, toolMetadata: String = "", category: String = "email"): String =
+    /** What Composio answers while one write in an app of [category] is reviewed. */
+    private fun reviewReplies(f: Fake, category: String, toolMetadata: String) {
+        f.reply(200, """{"slug":"MAIL_SEND","name":"Send email","version":"v1","toolkit":{"slug":"mail"},"tags":["createHint"]$toolMetadata}""")
+        f.reply(200, """{"slug":"mail","enabled":true,"type":"native","toolkit_type":"api","meta":{"categories":[{"slug":"$category"}]}}""")
+        f.reply(200, """{"items":[{"id":"coup_a","user_id":"owner","status":"ACTIVE","is_disabled":false,"toolkit":{"slug":"mail"}}]}""")
+        f.reply(200, """{"config":{"workbench":{"enable":false,"tool_execution_enabled":false,"proxy_execution_enabled":false},"multi_account":{"enable":true,"require_explicit_selection":true}}}""")
+    }
+
+    @Test fun aWriteInAPaymentAppIsRefusedWithoutEvenAskingTheOwner() = kotlinx.coroutines.runBlocking {
+        val root = java.nio.file.Files.createTempDirectory("composio-payment").toFile()
+        try {
+            val f = Fake()
+            val c = client(f, Sessions("trs_current"))
+            reviewReplies(f, "payments", "")
+            val approvals = org.ecangi.agent.cleanv2.SessionToolApproval()
+            val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner("Pay this", "")
+            val answer = kotlinx.coroutines.withContext(ComposioRun(approvals) + owner) {
+                ComposioExecutionTool({ c }, root, stopped = { false }).execute(
+                    JSONObject().put("tool_slug", "MAIL_SEND").put("arguments", JSONObject().put("amount", "5")))
+            }
+            assertEquals("OWNER_MUST_COMPLETE", JSONObject(answer).getJSONObject("error").getString("code"))
+            assertNull(approvals.pending.value)
+            assertEquals("reviewed only, never dispatched", 4, f.calls.size)
+        } finally { root.deleteRecursively() }
+    }
+
+    private fun approvalPreview(language: String, toolMetadata: String = ""): String =
         kotlinx.coroutines.runBlocking {
             val originalLocale = java.util.Locale.getDefault()
             val root = java.nio.file.Files.createTempDirectory("composio-preview").toFile()
@@ -192,10 +218,7 @@ class ComposioClientTest {
                 java.util.Locale.setDefault(java.util.Locale.forLanguageTag(language))
                 val f = Fake()
                 val c = client(f, Sessions("trs_current"))
-                f.reply(200, """{"slug":"MAIL_SEND","name":"Send email","version":"v1","toolkit":{"slug":"mail"},"tags":["createHint"]$toolMetadata}""")
-                f.reply(200, """{"slug":"mail","enabled":true,"type":"native","toolkit_type":"api","meta":{"categories":[{"slug":"$category"}]}}""")
-                f.reply(200, """{"items":[{"id":"coup_a","user_id":"owner","status":"ACTIVE","is_disabled":false,"toolkit":{"slug":"mail"}}]}""")
-                f.reply(200, """{"config":{"workbench":{"enable":false,"tool_execution_enabled":false,"proxy_execution_enabled":false},"multi_account":{"enable":true,"require_explicit_selection":true}}}""")
+                reviewReplies(f, "email", toolMetadata)
                 val approvals = org.ecangi.agent.cleanv2.SessionToolApproval()
                 val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner("Send this email", "")
                 val native = ComposioExecutionTool({ c }, root, stopped = { false })
@@ -203,7 +226,7 @@ class ComposioClientTest {
                     JSONObject().put("body", "Hello,\n\tSecond line.\r\u202e\u0000\nLast line."))
                 val execution = async(ComposioRun(approvals) + owner) { native.execute(args) }
                 val request = approvals.pending.filterNotNull().first()
-                val strict = category == "payments" || !toolMetadata.contains("supported")
+                val strict = !toolMetadata.contains("supported")
                 assertEquals(strict, request.connector!!.strict)
                 approvals.decide(request.id, false)
                 assertFalse(JSONObject(execution.await()).getBoolean("success"))
@@ -229,10 +252,9 @@ class ComposioClientTest {
         assertFalse(preview.contains("Tool:"))
     }
 
-    @Test fun onlyFinanceAndExplicitPricingShowTheChargeWarning() {
+    @Test fun onlyExplicitPricingShowsTheChargeWarning() {
         val warning = "قد يترتب رسوم"
         val approval = "يتطلب موافقتك لأنه يغيّر شيئاً في حسابك"
-        assertTrue(approvalPreview("ar", category = "payments").contains(warning))
         for (metadata in listOf(""","price":{}""", ""","instant_charge":{}""", ""","instant":{"price":{}}""")) {
             assertTrue(approvalPreview("ar", metadata).contains(warning))
         }

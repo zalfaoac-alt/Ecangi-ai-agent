@@ -34,7 +34,8 @@ interface InsightReasoner {
 /** Public web, through the app's existing search and page-reading tools. A null result means that call failed. */
 interface WebResearch {
     suspend fun search(query: String): List<SearchHit>?
-    /** Private-derived queries must pass an exact-payload owner approval; a new adapter fails closed by default. */
+    /** Private-derived queries must pass an exact-payload owner approval; a new adapter fails closed by default.
+     *  It bounds the wait for the owner and the network time itself, each on its own. */
     suspend fun searchPrivate(query: String): List<SearchHit>? = null
     suspend fun read(url: String): PageText?
 }

@@ -26,7 +26,10 @@ internal object ComposioGate {
         val values = (0 until (tags?.length() ?: 0)).mapNotNull { tags?.opt(it) as? String }.toSet()
         val read = "readOnlyHint" in values && values.none { it in setOf("createHint", "updateHint",
             "destructiveHint") }
-        return when {
+        // Owner's red line: Eagle never pays, sells, transfers or orders. In a money app it may only read, and he
+        // approves each read; anything that changes something there is left to him.
+        val app = if (categories.isEmpty()) null else categories.any { it in finance }
+        return ComposioMoney.tier(tool, read, app) ?: when {
             categories.isEmpty() || showsChargeWarning(tool, categories) -> Tier.STRICT
             read -> Tier.READ_ONLY
             instant?.opt("supported") == false -> Tier.CONFIRM
@@ -39,6 +42,7 @@ internal object ComposioGate {
      */
     fun effectiveTier(toolkit: String, slug: String, catalog: Tier): Tier = when {
         catalog == Tier.HUMAN_ONLY -> catalog
+        ComposioMoney.moves(slug, taggedRead = catalog == Tier.READ_ONLY) -> Tier.HUMAN_ONLY
         toolkit.equals("github", true) && catalog != Tier.READ_ONLY -> Tier.HUMAN_ONLY
         // Any mail app: a send, reply, delete or move is irreversible, so it asks every time and is never remembered.
         toolkit.lowercase() in MAIL_TOOLKITS && catalog != Tier.READ_ONLY -> Tier.STRICT

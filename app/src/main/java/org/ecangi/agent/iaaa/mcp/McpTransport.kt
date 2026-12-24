@@ -91,9 +91,9 @@ internal class McpTransport(
         var bytes = 0L
         var eventStart = 0
         while (true) {
-            val raw = readBoundedLine(source, maxBytes - bytes) ?: return text.toString()   // the stream ended
-            bytes += raw.toByteArray(Charsets.UTF_8).size + 1   // bytes, not characters: "€" is 3 bytes
-            val line = raw.removeSuffix("\r")
+            val read = readBoundedLine(source, maxBytes - bytes) ?: return text.toString()   // the stream ended
+            bytes += read.bytes
+            val line = read.text.removeSuffix("\r")
             if (bytes > maxBytes) throw McpFailure("TOO_LARGE")
             text.append(line).append('\n')
             if (line.isEmpty()) {
@@ -105,15 +105,18 @@ internal class McpTransport(
         }
     }
 
+    /** [bytes] is what left the wire, the newline included only if there was one, whatever the text decodes to. */
+    private class Line(val text: String, val bytes: Long)
+
     /** One line, never buffering more than [room] bytes of it; null at the end of the stream. */
-    private fun readBoundedLine(source: okio.BufferedSource, room: Long): String? {
+    private fun readBoundedLine(source: okio.BufferedSource, room: Long): Line? {
         if (room < 0) throw McpFailure("TOO_LARGE")
         val end = source.indexOf('\n'.code.toByte(), 0, room + 1)
         if (end < 0 && source.request(room + 1)) throw McpFailure("TOO_LARGE")   // more than the room, no newline
         return when {
-            end >= 0 -> source.readUtf8(end).also { source.skip(1) }
+            end >= 0 -> Line(source.readUtf8(end), end + 1).also { source.skip(1) }
             source.exhausted() -> null
-            else -> source.readUtf8()   // the stream ended inside the room without a newline
+            else -> source.readByteString().let { Line(it.utf8(), it.size.toLong()) }   // no newline at the end
         }
     }
 

@@ -253,8 +253,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         } catch (failure: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
             trace(id, "worker_storage_retry", failure.javaClass.simpleName)
             return Result.retry()
-        }
-            ?.takeIf { it.runnable } ?: return Result.success()
+        }?.takeIf { it.runnable } ?: return Result.success()
         val stamp = LocalDateTime.now().toString().take(MINUTE_STAMP_LENGTH)
         if (!e.daily) {
             return try {
@@ -265,10 +264,12 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 Result.retry()
             }
         }
-        if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
-            s.update(e.id) { it.copy(lastRun = stamp, lastStatus = "skipped_stopped", retryAt = "") }
-            notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.\n" +
-                "Not run today: Eagle is stopped. To resume, write «فعّل الخدمة» to Eagle or long-press ▶.")
+        val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()  // his Stop holds until he resumes
+        val on = { org.ecangi.agent.iaaa.modules.ModuleRegistry.forApp(ctx).isEnabled(ScheduleModule.ID) }
+        if (stopped || !on()) {
+            val status = if (stopped) "skipped_stopped" else "skipped_off"
+            s.update(e.id) { it.copy(lastRun = stamp, lastStatus = status, retryAt = "") }
+            if (stopped) notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), ScheduleModule.SKIPPED_STOPPED)
             s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }
             return Result.success()
         }
@@ -277,16 +278,15 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val answer = try {
                 val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
                 org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned from run through reply
-                    val reply = kotlinx.coroutines.withContext(PhoneIntents.Unattended) {
+                    val reply = DailyRuns.whileOn(on, PhoneIntents.Unattended) {
                         org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList(), turn)
                     }
                     org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
                 }
             } catch (cancelled: CancellationException) {
                 trace(e.id, "worker_cancelled", cancelled.javaClass.simpleName)
-                return Result.success()  // the owner pressed Stop: no false error notice
-            }
-            catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
+                return Result.success()  // the owner pressed Stop or switched it off: no false error notice
+            } catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
             val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
             val shown = if (retry) true else notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), answer)
             s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(DAILY_RESULT_LIMIT), missed = it.missed || !shown,

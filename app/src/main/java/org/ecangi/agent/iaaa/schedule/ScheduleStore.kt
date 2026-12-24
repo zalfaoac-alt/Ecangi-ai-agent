@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.schedule
 
+import org.ecangi.agent.iaaa.StorageRecovery
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,7 +22,7 @@ class ScheduleStore(private val file: File) {
                      val missed: Boolean = false,
                      /** ISO week days (1 = Monday … 7 = Sunday); empty = every day. */
                      val days: String = "",
-                     /** ok · not_shown · skipped_stopped · retrying · failed — what really happened at the last run. */
+                     /** ok · not_shown · skipped_stopped · skipped_off · retrying · failed: what the last run did. */
                      val lastStatus: String = "",
                      /** One retry 15 minutes after a failed daily run (no network, model error). */
                      val retryAt: String = "",
@@ -157,10 +158,17 @@ class ScheduleStore(private val file: File) {
 
     /** Sealed with the phone's key (reminder texts are private); a missing key keeps the file untouched. */
     private fun read(): List<Entry> {
-        // A missing key throws Damaged; unlike an absent store, it must never be overwritten.
-        val text = SecureJson.text(file) ?: return emptyList()
-        return runCatching { val a = JSONArray(text); (0 until a.length()).map { decode(a.getJSONObject(it)) } }
-            .getOrElse { runCatching { file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis())) }; emptyList() }
+        // A missing key throws Damaged; unlike an absent store, it must never be overwritten. A list that cannot be
+        // read falls back to the version saved just before it; only when both are broken are they set aside.
+        val existed = file.exists()
+        var found: List<Entry>? = null
+        SecureJson.read(file) { text ->
+            val rows = JSONArray(text)
+            found = (0 until rows.length()).map { decode(rows.getJSONObject(it)) }
+        }
+        if (existed && found == null) StorageRecovery.report("Your reminders and daily tasks could not be read. " +
+            "The damaged file was kept and a new list was started: please set them again.")
+        return found.orEmpty()
     }
 
     /** Use strict reads during transfer. A broken record must not become an empty export or merge target. */

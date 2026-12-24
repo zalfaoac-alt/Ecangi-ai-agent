@@ -17,6 +17,8 @@ class BackgroundTaskController(
         fun enqueue(taskId: String, append: Boolean)
         fun cancel(taskId: String)
         fun isActive(taskId: String): Boolean
+        /** Ends every task's work at once, also when the task list itself cannot be read. */
+        fun cancelAll() = Unit
     }
     constructor(context: Context) : this(
         BackgroundTaskStore(context.applicationContext.filesDir),
@@ -25,9 +27,10 @@ class BackgroundTaskController(
 
     fun create(text: String): BackgroundTaskStore.Task = create(BackgroundTaskStore.plan(text))
     fun create(instructions: List<String>): BackgroundTaskStore.Task {
-        val task = store.create(instructions)
-        scheduler.enqueue(task.id, append = false)
-        return task
+        val admitted = BackgroundTaskStop.admission()
+        return checkNotNull(BackgroundTaskStop.ifStill(admitted) {
+            store.create(instructions).also { scheduler.enqueue(it.id, append = false) }
+        }) { BackgroundTaskStop.REFUSED }
     }
 
     /** Persist cancellation before stopping WorkManager to reject late checkpoints. */
@@ -38,6 +41,7 @@ class BackgroundTaskController(
     }
 
     fun resume(id: String): Boolean {
+        val admitted = BackgroundTaskStop.admission() ?: return false
         val task = store.get(id) ?: return false
         when (task.state) {
             BackgroundTaskStore.State.RUNNING -> {
@@ -48,13 +52,18 @@ class BackgroundTaskController(
             BackgroundTaskStore.State.QUEUED -> if (scheduler.isActive(id)) return false
             else -> return false
         }
-        if (store.get(id)?.state != BackgroundTaskStore.State.QUEUED) return false
-        scheduler.enqueue(id, append = false)
-        return true
+        val enqueued = BackgroundTaskStop.ifStill(admitted) {
+            (store.get(id)?.state == BackgroundTaskStore.State.QUEUED).also {
+                if (it) scheduler.enqueue(id, append = false)
+            }
+        }
+        if (enqueued == null) store.cancel(id)   // Stop came in between: it must not start by itself later
+        return enqueued == true
     }
 
     /** Opening the app reconciles dead leases without replaying saved checkpoints. */
     fun recoverAbandoned(): List<BackgroundTaskStore.Task> {
+        if (BackgroundTaskStop.admission() == null) BackgroundTaskStop.cancelAll(store, scheduler)
         store.resumable().forEach { task ->
             if ((task.state == BackgroundTaskStore.State.RUNNING ||
                     task.state == BackgroundTaskStore.State.QUEUED) &&
@@ -79,7 +88,7 @@ class BackgroundTaskController(
         return store.delete(id)
     }
 
-    private class AndroidScheduler(context: Context) : Scheduler {
+    internal class AndroidScheduler(context: Context) : Scheduler {
         private val work = WorkManager.getInstance(context)
         private val store = BackgroundTaskStore(context.filesDir)
         private fun key(taskId: String) = "ignacio-bg:$taskId"
@@ -89,13 +98,16 @@ class BackgroundTaskController(
             val request = OneTimeWorkRequestBuilder<BackgroundTaskWorker>()
                 .setInputData(Data.Builder().putString(BackgroundTaskWorker.TASK_ID, taskId)
                     .putString(BackgroundTaskWorker.EXPECTED_STEP_ID, stepId).build())
-                .addTag(key(taskId)).build()
+                .addTag(key(taskId)).addTag(ALL).build()
             work.enqueueUniqueWork(key(taskId),
                 if (append) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
                 request)
         }
         override fun cancel(taskId: String) {
             work.cancelUniqueWork(key(taskId))
+        }
+        override fun cancelAll() {
+            work.cancelAllWorkByTag(ALL)
         }
         override fun isActive(taskId: String): Boolean = try {
             work.getWorkInfosForUniqueWork(key(taskId)).get(10, TimeUnit.SECONDS)
@@ -104,5 +116,6 @@ class BackgroundTaskController(
             // Fail closed: uncertainty must never steal an active Worker's lease.
             true
         }
+        private companion object { const val ALL = "ignacio-bg" }
     }
 }

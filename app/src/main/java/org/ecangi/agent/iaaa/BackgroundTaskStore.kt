@@ -50,8 +50,11 @@ class BackgroundTaskStore(
 
     private val folder = privateFilesDir.canonicalFile
     private val file = File(folder, "background_tasks.json")
+    private val stopMark = File(folder, "background_tasks.stopped")
     companion object {
         private val lock = Any()
+        /** Stops not yet in a saved list, by folder; it holds even when the mark itself could not be written. */
+        private val pendingStops = mutableSetOf<String>()
         const val MAX_STEPS = 12
         fun plan(text: String): List<String> {
             val steps = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
@@ -127,6 +130,33 @@ class BackgroundTaskStore(
         task.copy(state = State.CANCELLED, lease = null) to true
     } ?: false
 
+    /** The owner's Stop: every waiting or running task ends for good; a paused one still waits for his own tap. */
+    fun cancelActive(): List<String> = synchronized(lock) {
+        endActive()   // first, so that it holds even if the list cannot be read or written now
+        val ended = readTasks().filter(::isActive).map { it.id }
+        if (ended.isEmpty()) stopSettled() else save(load())
+        ended
+    }
+
+    /**
+     * Records the Stop beside the list, for when the list itself cannot be written now (no key, full storage). From
+     * then on every reader sees the waiting and running tasks as cancelled, until a save has made it so.
+     */
+    fun endActive(): Unit = synchronized(lock) {
+        pendingStops += stopMark.path
+        runCatching { FileOutputStream(stopMark).use { it.write(1); it.fd.sync() } }
+        Unit
+    }
+
+    private fun stopSettled() { if (!stopMark.exists() || stopMark.delete()) pendingStops -= stopMark.path }
+
+    private fun isActive(task: Task) = task.state == State.QUEUED || task.state == State.RUNNING
+
+    private fun load(): List<Task> = readTasks().let { tasks ->
+        if (stopMark.path !in pendingStops && !stopMark.exists()) tasks
+        else tasks.map { if (isActive(it)) it.copy(state = State.CANCELLED, lease = null) else it }
+    }
+
     fun delete(id: String): Boolean = synchronized(lock) {
         val before = load()
         val after = before.filterNot { it.id == id }
@@ -142,7 +172,7 @@ class BackgroundTaskStore(
         value
     }
 
-    private fun load(): List<Task> {
+    private fun readTasks(): List<Task> {
         if (!file.exists()) return emptyList()
         // Sealed like memory (his instructions and answers); an older plain file is read and sealed on the next save.
         return try { parse(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(file.readBytes())) } catch (d: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { throw d }   // key unavailable: kept, never "empty"
@@ -208,6 +238,8 @@ class BackgroundTaskStore(
             }
             Files.move(temp.toPath(), file.toPath(),
                 StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            // Every list saved here came from load(), so the Stop is now part of it.
+            stopSettled()
         } finally { temp.delete() }
     }
 }
