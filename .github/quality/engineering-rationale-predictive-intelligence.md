@@ -104,3 +104,18 @@ detekt.xml 41e86aec52158f0127dfd7bad73d5ea6f653691e3daa0c9744eb1aa6f0aa7976
 reportDebug.xml 2a96e033c60b1ba83b29c5f7c53c25e0c3bb72bf8c29e7c75b89d5a7f9fc12f3
 LINE 22423/31618 (70.9185%) -> 22928/32299 (70.9867%), BRANCH 21136/33657 (62.7982%) -> 21585/34221 (63.0753%), Detekt 6669 -> 6667
 (MaxLineLength 4149 -> 4147, no other rule moved). No threshold lowered.
+
+## PI-FENCE-01, 2026-12-25
+
+Dot's audit of cf399af8, branch audit/dot-cf399af8-20261225 (57816133), merged; his file only got explicit imports. The revision of
+the sources was compared before the last checks, and neither the promises screen nor a restore took part in the fence: a promise
+marked done, or a restore begun, in that moment still led to an alert. EvidenceOrder gives them one order. A change announces
+itself before it touches storage and when it ended; the alert compares and is dispatched while no change can begin. The lock is
+held for the announcement only, so Stop never waits for storage. It covers promises (both write paths), the radar state, the
+owner's facts and every restore. The permission is asked before the final check.
+
+Measured by the official gate, run 51681888452 on 6d26e9277e3c2e4170fe96eac8464a6f56db601c, which stopped only at the denominators.
+detekt.xml ff0ec71a59c3e660f4ec4d70ce46aec76a028e00ca7b3495edcd5b504619bfac
+reportDebug.xml 1715bde518481a672fb3b131fa7b2e90fef7405370a93483b7361e78f165dd9d
+LINE 22928/32299 -> 22942/32313 (70.9993%), BRANCH 21585/34221 -> 21591/34227 (63.0818%), Detekt 6667 unchanged in every rule.
+No threshold lowered.

@@ -76,9 +76,10 @@ internal class FakeEvidence : PredictiveEvidence {
     var changes = 0L
     var followed = false
     override fun commitmentsFollowed() = followed
+    var source = java.util.concurrent.atomic.AtomicLong()
     /** Runs after each comparison of the sources; the second one is inside the publication fence. */
     var whenCompared: () -> Unit = {}
-    override fun revision() = listOf(changes, RadarStateStore.revision.get()).also { whenCompared() }
+    override fun revision() = listOf(changes, source.get(), RadarStateStore.revision.get()).also { whenCompared() }
     override fun promises(now: Instant) = promises.invoke(++promiseReads)
     var radarPartial = false
     var radarRead: () -> RadarRead? = { radar.invoke()?.let { RadarRead(it, radarPartial) } }

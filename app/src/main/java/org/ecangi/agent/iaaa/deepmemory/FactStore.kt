@@ -238,7 +238,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
     /** Writes the changed facts in one atomic step; false when the store cannot be written now. */
     private fun put(changed: List<Fact>): Boolean = try {
         refused = true
-        backend.write(changed, emptyList())
+        EvidenceOrder.changing(EvidenceOrder.facts) { backend.write(changed, emptyList()) }
         refused = false
         true
     } catch (_: SecureJson.Damaged) {

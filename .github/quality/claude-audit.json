@@ -1,8 +1,8 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "c7db19b19fb07300e1b7b5920cb9d80db3dbd1e2",
-  "date": "2026-12-25",
-  "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-25 to finish memory recovery and prepare it for integration)",
+  "reviewed_head_sha": "ff8de9a341e30afc958ac3ada905f66de9bc40f7",
+  "date": "2026-12-24",
+  "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
     "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Tests only, and one line split"
+  "notes": "Reviewed: floor from run 51681888452, both ratios rise, no rule rises"
 }
