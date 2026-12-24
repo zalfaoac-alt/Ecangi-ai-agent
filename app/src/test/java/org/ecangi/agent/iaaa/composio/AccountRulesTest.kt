@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.composio
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -66,9 +67,16 @@ class AccountRulesTest {
         assertEquals("Mine", AccountRules.all().getValue("ca_1").shownName)
     }
 
-    @Test fun brokenStoredTextIsIgnored() {
-        assertTrue(AccountRules.parse("not json").isEmpty())
-        assertTrue(AccountRules.parse(null).isEmpty())
-        assertEquals(AccountRules.Kind.PERSONAL, AccountRules.parse("""{"ca_1":{"k":"?"}}""").getValue("ca_1").kind)
+    @Test fun brokenStoredTextIsNeverReadAsNoChoices() {
+        listOf("not json", "", "{}x", "[]", """{"ca_1":{"k":"WORK","x":tr""").forEach { assertNull(it, AccountRules.parse(it)) }
+        assertEquals(emptyMap<String, AccountRules.Rule>(), AccountRules.parse("{}"))
+    }
+
+    @Test fun aStrangeValueOfOneAccountIsReadAsTheStricterChoice() {
+        val rules = checkNotNull(AccountRules.parse("""{"ca_1":{"k":"?","x":false},"ca_2":{"k":"PERSONAL","x":"no"},""" +
+            """"ca_3":{"k":"PERSONAL"},"ca_4":7,"ca_5":{"k":"PERSONAL","x":false}}"""))
+        assertEquals(AccountRules.Kind.WORK, rules.getValue("ca_1").kind)
+        listOf("ca_2", "ca_3", "ca_4").forEach { assertTrue(it, rules.getValue(it).excluded) }
+        assertEquals(AccountRules.Rule(), rules.getValue("ca_5"))
     }
 }

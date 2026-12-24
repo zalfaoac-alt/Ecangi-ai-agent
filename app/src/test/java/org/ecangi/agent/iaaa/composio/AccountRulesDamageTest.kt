@@ -1,0 +1,106 @@
+package org.ecangi.agent.iaaa.composio
+
+import okhttp3.OkHttpClient
+import org.ecangi.agent.iaaa.StorageRecovery
+import org.ecangi.agent.iaaa.deepmemory.FakePreferences
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.IOException
+
+/** GPT finding on 11c43c7a: choices that cannot be read were taken for "no choices" and written over. */
+class AccountRulesDamageTest {
+    private val first = FakePreferences()
+    private val second = FakePreferences()
+    private val home = ComposioClient.Account("ca_1", "me@home.test")
+    private val work = ComposioClient.Account("ca_2", "me@work.test")
+
+    private fun restart() = AccountRules.use(AccountRulesStore(first, second))
+    private fun damage(vararg copies: FakePreferences) = copies.forEach {
+        val text = checkNotNull(it.getString("rules", null))
+        it.edit().putString("rules", text.dropLast(9)).apply()
+    }
+
+    @Before fun chosen() {
+        StorageRecovery.takeNotes()
+        restart()
+        AccountRules.visible("gmail", listOf(home, work))
+        AccountRules.update("ca_1") { it.copy(excluded = true) }
+        AccountRules.update("ca_2") { it.copy(kind = AccountRules.Kind.WORK) }
+    }
+
+    @After fun clean() {
+        StorageRecovery.takeNotes()
+        AccountRules.use(AccountRulesStore(FakePreferences(), FakePreferences()))
+    }
+
+    private fun offered() = AccountRules.visible("gmail", listOf(home, work)).map { it.id }
+
+    @Test fun oneDamagedOrMissingCopyChangesNothingAndIsRepaired() {
+        listOf(first, second).forEach { broken ->
+            damage(broken)
+            restart()
+            assertEquals(listOf("ca_2"), offered())
+            assertTrue(AccountRules.needsApproval("ca_2"))
+            assertEquals(first.getString("rules", null), second.getString("rules", null))
+            broken.edit().clear().apply()
+            restart()
+            assertEquals(listOf("ca_2"), offered())
+        }
+        assertTrue(StorageRecovery.takeNotes().isEmpty())
+    }
+
+    @Test fun withoutAReadableCopyEveryAccountStaysClosedUntilHeAllowsIt() {
+        damage(first, second)
+        val kept = first.getString("rules", null)
+        restart()
+        assertTrue(AccountRules.needsApproval("ca_2"))
+        assertTrue(offered().isEmpty())
+        assertEquals("the damaged text is kept", kept, first.getString("lost", null))
+        assertEquals(1, StorageRecovery.takeNotes().size)
+        restart()
+        assertTrue("also after a restart", offered().isEmpty())
+        AccountRules.update("ca_2") { it.copy(excluded = false) }
+        restart()
+        assertEquals(listOf("ca_2"), offered())
+        assertTrue("still asks him every time", AccountRules.needsApproval("ca_2"))
+        val other = ComposioClient.Account("ca_3", "x@y.test")
+        assertTrue("nobody knows what he had chosen for this one", AccountRules.visible("gmail", listOf(other)).isEmpty())
+    }
+
+    @Test fun aPhoneWithoutChoicesIsNotADamagedOne() {
+        AccountRules.use(AccountRulesStore(FakePreferences(), FakePreferences()))
+        assertEquals(listOf("ca_1", "ca_2"), offered())
+        assertFalse(AccountRules.needsApproval("ca_2"))
+        assertTrue(StorageRecovery.takeNotes().isEmpty())
+    }
+
+    @Test fun afterDamageNothingReachesTheMailboxOnEitherRoute() {
+        val account = checkNotNull(DirectGmailAccount.of("owner@gmail.com", "abcdefghijklmnop"))
+        val box = FakeMailbox()
+        val direct = DirectGmail(account, box)
+        val before = direct.reviewed(GmailWriteIntent.SEND_SLUG)
+        AccountRules.update(account.id) { it.copy(excluded = true) }
+        damage(first, second)
+        restart()
+        val send = JSONObject().put("recipient_email", "a@b.test").put("subject", "s").put("body", "b")
+        val sessions = object : ComposioSessionStore {
+            override fun read(): String? = null
+            override fun write(id: String?) = Unit
+        }
+        val dead = OkHttpClient.Builder().addInterceptor { throw IOException("down") }.build()
+        val client = FailoverGmailClient({ "synthetic-key" }, sessions, direct, dead) { 0L }
+        assertThrows(ComposioFailure::class.java) { direct.execute(GmailReadSummary.SLUG, JSONObject()) {} }
+        assertThrows(ComposioFailure::class.java) { direct.execute(before.slug, send) {} }
+        assertThrows(ComposioFailure::class.java) { client.execute(before, account.id, send) }
+        assertThrows(ComposioFailure::class.java) { client.review(GmailWriteIntent.SEND_SLUG) }
+        assertTrue(box.log.isEmpty())
+        assertNull(box.sent)
+    }
+}

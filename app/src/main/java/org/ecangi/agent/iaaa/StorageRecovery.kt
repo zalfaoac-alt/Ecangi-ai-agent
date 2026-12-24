@@ -23,6 +23,9 @@ object StorageRecovery {
         return if (moved) target else null
     }
 
+    /** A notice from a store that keeps its own damaged text. */
+    fun report(notice: String) { notes.addIfAbsent(notice) }
+
     /** Notices not yet shown; each is returned once. */
     fun takeNotes(): List<String> {
         val out = notes.toList()

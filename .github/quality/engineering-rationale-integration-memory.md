@@ -78,3 +78,12 @@ SnapshotStateObserver". HealthDialog.load fills three states one after the other
 first, so the test thread read the screen while the main thread was still composing the later two. It now waits for the last
 one (awaitLoaded) in the two tests that waited only for the first. No assertion and no production code changed. The cause is
 read from the stack trace and the code; it was not reproduced separately.
+
+Fifth part, 2026-12-24: GPT finding on 11c43c7a (AccountRules), reproduced by reading and corrected.
+- Account choices that could not be read were taken for "no choices" and written over, so an excluded account became usable
+  and a work account no longer asked. Now a second copy in a file of its own is used; without a readable copy every account is
+  excluded and needs approval until he allows it again, the damaged text is kept and he is told.
+- A choice to exclude an account or to call it work is on disk before the switch returns.
+- Retiring an old memory file refuses a name already in use, like moveAside.
+The test brokenStoredTextIsIgnored required the defect (unreadable text gives no rules, an unknown kind is personal). It is
+replaced by two tests that require the opposite. Four further tests in AccountRulesDamageTest.

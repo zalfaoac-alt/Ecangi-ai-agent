@@ -31,6 +31,9 @@ class StorageRecoveryTest {
         }
         assertEquals("first", kept.readText())
         assertEquals("second", file.readText())
+        org.ecangi.agent.iaaa.deepmemory.SecureJson.retireLegacy(file, ".damaged-42")
+        assertEquals("first", kept.readText())
+        assertEquals("second", file.readText())
         dir.deleteRecursively()
     }
 

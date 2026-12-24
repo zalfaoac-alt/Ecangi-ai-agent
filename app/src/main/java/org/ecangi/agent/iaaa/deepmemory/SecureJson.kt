@@ -284,7 +284,7 @@ object SecureJson {
     internal fun retireLegacy(file: File, suffix: String = ".migrated-" + System.currentTimeMillis()) {
         VaultRouting.companions(file).filter { it.exists() }.forEach { f ->
             val kept = File(f.path + suffix)
-            if (f.renameTo(kept)) runCatching { sealInPlace(kept) }
+            if (!kept.exists() && f.renameTo(kept)) runCatching { sealInPlace(kept) }
         }
     }
 
