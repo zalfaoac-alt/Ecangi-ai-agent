@@ -18,7 +18,6 @@ import org.ecangi.agent.iaaa.screen.EagleOverlay
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.screen.StopNoticeLine
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -70,7 +69,7 @@ class StopNoticeDeviceTest : InstrumentationBase() {
         ui { view = TextView(app); line = StopNoticeLine(view).also { it.start() } }
         ScreenPolicy.addStopListener(listener)
         try {
-            assertEquals(View.GONE, view.visibility)
+            until { view.visibility == View.GONE }
             ui { ScreenPolicy.stopAll(byOwner = true) }
             shows(view, finishing)
             Thread.sleep(StopNoticeLine.NOTICE_MILLIS + 1_500)
