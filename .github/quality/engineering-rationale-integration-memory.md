@@ -110,3 +110,9 @@ Dot's two later findings (18:38 and 18:39), same batch:
   opens new copies") and is replaced by three stricter ones.
 - A2, second part: notes, tasks, overnight plan, improvement log and decisions refuse to write when a damaged file could not
   be moved aside; screens still show none. SetAsideCallersTest makes the move fail at each of them.
+
+Measured again by the official gate, run 51628373007 on 2d8b934d8c2ce6328840b3e6d1066fee99cb1c11, which stopped only at the denominators.
+detekt.xml 4643d69e94df738094c3fa0a7a8770ffea64479f6a4d5a28765663d024e9e255
+reportDebug.xml 78093c9077858a0383d61990d71399a7da68fa095c578077d6cece0812560edc
+LINE 22308/31498 -> 22386/31577 (70.8934%), BRANCH 20969/33473 -> 21059/33575 (62.7223%), Detekt 6671 -> 6670 (MaxLineLength 4151 -> 4150).
+No threshold lowered.
