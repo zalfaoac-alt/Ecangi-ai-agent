@@ -26,7 +26,7 @@ class EagleExamTest {
     @Test fun realAgentAgainstTheSpecification() {
         val key = System.getenv("DEEPSEEK_API_KEY").orEmpty().trim()
         assumeTrue("Eagle exam runs only in the Eagle Exam workflow", System.getenv("EAGLE_EXAM") == "1" && key.isNotEmpty())
-        assumeTrue("the commitment corpus has its own test", System.getenv("EAGLE_EXAM_ONLY") != "commitments")
+        if (System.getenv("EAGLE_EXAM_ONLY") == "commitments") return commitmentReadingAgainstTheCorpus(key)
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Beirut"))
         val out = File(System.getenv("EAGLE_EXAM_OUT") ?: "build/eagle-exam").apply { mkdirs() }
         val selected = ExamScenarios.select(System.getenv("EAGLE_EXAM_ONLY"))
@@ -80,10 +80,7 @@ class EagleExamTest {
     }
 
     /** Phase 11: only=commitments. Synthetic sentences, the engine's own prompts and checks, the real model. */
-    @Test fun commitmentReadingAgainstTheCorpus() {
-        val key = System.getenv("DEEPSEEK_API_KEY").orEmpty().trim()
-        assumeTrue("runs only when asked for", System.getenv("EAGLE_EXAM") == "1" && key.isNotEmpty() &&
-            System.getenv("EAGLE_EXAM_ONLY") == "commitments")
+    private fun commitmentReadingAgainstTheCorpus(key: String) {
         val out = File(System.getenv("EAGLE_EXAM_OUT") ?: "build/eagle-exam").apply { mkdirs() }
         val before = balance(key)
         val report = runBlocking(Dispatchers.IO) { CommitmentCorpusExam(DeepSeekNativeProvider({ key })).run() }
