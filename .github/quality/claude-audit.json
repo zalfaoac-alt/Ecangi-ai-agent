@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "1f9a3cef5afc791cebd2e8c3c1d41a31c6c3f47e",
+  "reviewed_head_sha": "267051797358e78206c48e64b9866fda73fef257",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Same behaviour as f5572f59; structure only, no quality rule raised."
+  "notes": "Candidate of phase 1 with all findings of Dot's audit of e1b1adaa (E1, E2, A2, A4, B1, K1) corrected; floor raised by official measurement only."
 }
