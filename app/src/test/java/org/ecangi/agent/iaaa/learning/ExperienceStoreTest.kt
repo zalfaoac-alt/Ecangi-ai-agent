@@ -113,7 +113,7 @@ class ExperienceStoreTest {
         assertEquals(7, worked())
     }
 
-    /** After his order to forget, nothing comes back by itself; a copy he restores himself brings what it holds once. */
+    /** After his order to forget, nothing comes back by itself; a copy he restores brings what it holds once. */
     @Test fun whatHeForgotComesBackOnlyWithACopyHeRestores() {
         store().absorb(listOf(seen("a"), seen("b")))
         val copy = store().load()

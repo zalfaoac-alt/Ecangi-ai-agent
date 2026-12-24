@@ -101,7 +101,8 @@ class StopNoticeDeviceTest : InstrumentationBase() {
         } finally { ScreenPolicy.removeStopListener(listener); ui { line.end() } }
     }
 
-    private fun shows(view: TextView, text: String) = until { view.visibility == View.VISIBLE && view.text.toString() == text }
+    private fun shows(view: TextView, text: String) =
+        until { view.visibility == View.VISIBLE && view.text.toString() == text }
 
     private fun until(condition: () -> Boolean) {
         val end = System.currentTimeMillis() + WAIT_MS
