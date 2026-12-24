@@ -3,7 +3,11 @@ package org.ecangi.agent.iaaa.promises
 import java.time.Duration
 
 /** One stretch of mail time still to be searched, in milliseconds. */
-internal data class MailWindow(val from: Long, val to: Long)
+internal data class MailWindow(
+    val from: Long, val to: Long,
+    /** How often it was searched while something in it could not be read. */
+    val tries: Int = 0
+)
 
 /**
  * The mail still to search, as stretches of time. Every stretch stays on the list until it was searched whole, so an
@@ -16,6 +20,8 @@ internal object CommitmentWindows {
     private val OVERLAP = Duration.ofMinutes(MARGIN_MINUTES).toMillis()
     private val SMALLEST = OVERLAP
     private const val SECOND = 1000L
+    private const val RETRIES = 2
+    private const val PER_ROUND = 3
     private val DAY = Duration.ofDays(1).toMillis()
 
     /** The first search: the owner's chosen past, newest week first. */
@@ -28,9 +34,26 @@ internal object CommitmentWindows {
     /** Adds the time since [searchedTo], joined with a stretch that is still waiting next to it. */
     fun extend(waiting: List<MailWindow>, searchedTo: Long, now: Long): List<MailWindow> {
         val start = minOf(searchedTo, now) - OVERLAP
-        val touching = waiting.firstOrNull { it.to >= start && it.to <= now && now - it.from <= CHUNK }
+        val touching = waiting.firstOrNull { it.tries == 0 && it.to >= start && it.to <= now && now - it.from <= CHUNK }
         return if (touching == null) listOf(MailWindow(start, now)) + waiting
         else listOf(MailWindow(minOf(start, touching.from), now)) + (waiting - touching)
+    }
+
+    /** The older weeks to add when the owner later chooses a deeper past than the one already searched. */
+    fun deeper(from: Long, now: Long, days: Int): List<MailWindow> {
+        val oldest = now - days * DAY
+        return generateSequence(from) { it - CHUNK }.takeWhile { it > oldest }
+            .map { MailWindow(maxOf(oldest, it - CHUNK), it) }.toList()
+    }
+
+    /** Searched, but something in it could not be read: twice more, after everything that is still new. */
+    fun again(window: MailWindow): List<MailWindow> =
+        if (window.tries >= RETRIES) emptyList() else listOf(window.copy(tries = window.tries + 1))
+
+    /** What one round searches: new stretches first, and a few of those that need another look. */
+    fun turn(waiting: List<MailWindow>): List<MailWindow> {
+        val (fresh, again) = waiting.partition { it.tries == 0 }
+        return fresh.take(PER_ROUND) + again.take(PER_ROUND)
     }
 
     /** A stretch with more mail than one search can read is halved and both halves are searched again later. */

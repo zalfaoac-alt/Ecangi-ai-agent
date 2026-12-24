@@ -18,5 +18,7 @@ internal interface CommitmentPorts {
     /** True only when Android accepted the notification. */
     fun alert(notices: List<CommitmentNotices.Notice>, conflicts: List<CommitmentConflicts.Conflict>): Boolean
     fun briefing(value: CommitmentBriefing): Boolean
+    /** Something the engine cannot repair alone, said once a day. */
+    fun trouble(problems: Set<CommitmentHealth.Problem>): Boolean
     fun now(): Long
 }

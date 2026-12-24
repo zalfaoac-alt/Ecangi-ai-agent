@@ -35,6 +35,7 @@ import org.ecangi.agent.iaaa.promises.CommitmentRuntime
 import org.ecangi.agent.iaaa.promises.CommitmentSettings
 import org.ecangi.agent.iaaa.promises.CommitmentSource
 import org.ecangi.agent.iaaa.promises.CommitmentWording
+import org.ecangi.agent.iaaa.promises.health
 
 private typealias Edit = ((CommitmentSettings) -> CommitmentSettings) -> Unit
 
@@ -62,6 +63,10 @@ internal fun commitmentSettings(onClose: () -> Unit) {
                 timing(now, wording, edit)
                 HorizontalDivider()
                 behaviour(now, edit)
+                HorizontalDivider()
+                Text(stringResource(R.string.commit_health), style = MaterialTheme.typography.titleSmall)
+                Text(wording.health(runtime.states.load().health).joinToString("\n"), Modifier.testTag("commit-health"),
+                    style = MaterialTheme.typography.bodySmall)
             }
         })
 }

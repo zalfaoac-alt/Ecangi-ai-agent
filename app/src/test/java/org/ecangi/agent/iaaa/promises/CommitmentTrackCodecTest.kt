@@ -66,4 +66,10 @@ class CommitmentTrackCodecTest {
         assertTrue(PromiseStore.isPersistable(file))
         assertFalse(PromiseStore.isPersistable(row("c3").copy(counterpartyAddress = "")))
     }
+
+    @Test fun whatWasFoundAndRefusedSurvives() {
+        val kept = full.copy(found = CommitmentFound(PromiseKind.OWED_TO_OWNER, null), refused = setOf("m1/FULFILLED"),
+            timing = full.timing.copy(day = 31))
+        assertEquals(kept, CommitmentTrackCodec.decode(CommitmentTrackCodec.encode(kept)))
+    }
 }

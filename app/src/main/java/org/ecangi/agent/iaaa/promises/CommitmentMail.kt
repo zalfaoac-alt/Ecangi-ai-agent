@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.promises
 
 import kotlinx.coroutines.CancellationException
+import java.time.Duration
 
 /** Searches the owner's mailboxes by stretches of time, a little in each round, and remembers exactly how far. */
 internal class CommitmentMail(private val scan: suspend (PromiseSweep) -> Found) {
@@ -36,11 +37,14 @@ internal class CommitmentMail(private val scan: suspend (PromiseSweep) -> Found)
         val key = CommitmentReader.digest(account.orEmpty())
         val before = state.mail[key]
         val waiting = if (before == null) CommitmentWindows.first(now, state.settings.backfillDays)
-            else CommitmentWindows.extend(before.waiting, before.searchedTo, now)
+            else CommitmentWindows.extend(before.waiting, before.searchedTo, now) +
+                CommitmentWindows.deeper(before.from, now, state.settings.backfillDays)
+        val oldest = now - Duration.ofDays(state.settings.backfillDays.toLong()).toMillis()
+        val from = minOf(before?.from ?: oldest, oldest)
         var left = waiting
         var known = state.threads
         var read = 0
-        for (window in waiting.take(WINDOWS_PER_ROUND)) {
+        for (window in CommitmentWindows.turn(waiting)) {
             val fresh = linkedMapOf<String, String>()
             val seen = mutableListOf<Pair<String, List<PromiseExtraction.Message>>>()
             val found = attempt(PromiseSweep(CommitmentWindows.query(window), account,
@@ -54,10 +58,11 @@ internal class CommitmentMail(private val scan: suspend (PromiseSweep) -> Found)
             round.threads += seen.map { (thread, messages) -> conversation(thread, messages, found.account) }
             round.added += found.added
             if (found.partial || !found.whole) round.partial = true
-            left = (if (found.whole) emptyList() else CommitmentWindows.split(window)) + (left - window)
+            left = (if (found.whole) emptyList() else CommitmentWindows.split(window)) + (left - window) +
+                (if (found.whole && found.partial) CommitmentWindows.again(window) else emptyList())
         }
         return if (read == 0) null
-        else state.copy(threads = known, mail = state.mail + (key to CommitmentState.MailProgress(now, left)))
+        else state.copy(threads = known, mail = state.mail + (key to CommitmentState.MailProgress(now, left, from)))
     }
 
     private suspend fun attempt(sweep: PromiseSweep): Found? = try {
@@ -78,11 +83,10 @@ internal class CommitmentMail(private val scan: suspend (PromiseSweep) -> Found)
         val texts = messages.filterNot { it.automated }.map { message ->
             // A message whose side was not proven is still context, but never proof of who said it.
             SourceText(message.id, message.sentAt?.toEpochMilli() ?: 0,
-                if (message.eligible) message.kind == PromiseKind.OWED_BY_OWNER else null, message.body)
+                if (message.eligible) message.kind == PromiseKind.OWED_BY_OWNER else null, message.body,
+                message.counterpartyAddress)
         }
         val party = messages.filter { it.eligible }.map { it.counterpartyAddress }.distinct().singleOrNull().orEmpty()
         return SourceThread(CommitmentChannel.GMAIL, id, scope.orEmpty(), "", "", texts, party)
     }
-
-    private companion object { const val WINDOWS_PER_ROUND = 3 }
 }

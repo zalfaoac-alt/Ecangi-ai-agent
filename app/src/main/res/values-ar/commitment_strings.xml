@@ -113,4 +113,17 @@
     <string name="commit_brief_review">يحتاج جوابك: %1$d</string>
     <string name="commit_brief_unchecked">لم يُفحص بالكامل: %1$s</string>
     <string name="commit_everything">كل المصادر</string>
+    <string name="commit_health">الفحص الذاتي</string>
+    <string name="commit_health_title">متابعة الالتزامات تحتاج إليك</string>
+    <string name="commit_health_never">لم يُجرَ الفحص بعد.</string>
+    <string name="commit_health_good">يعمل بشكل سليم. آخر فحص: %1$s</string>
+    <string name="commit_health_found">هناك أمر يحتاج انتباهك. آخر فحص: %1$s</string>
+    <string name="commit_health_repaired">أخطاء صحّحها بنفسه: %1$d</string>
+    <string name="commit_health_register">تعذّرت قراءة الالتزامات المحفوظة. لم يُحذف شيء. استرجعها من نسختك الاحتياطية.</string>
+    <string name="commit_health_choices">تعذّرت قراءة إعدادات المتابعة، لذلك توقفت. افتح إعداداتها وشغّلها من جديد.</string>
+    <string name="commit_health_search">فشل البحث الأخير. ستُعاد المحاولة تلقائياً.</string>
+    <string name="commit_health_reminders">فشلت التنبيهات الأخيرة. ستُعاد المحاولة تلقائياً.</string>
+    <string name="commit_health_blocked">أندرويد لا يعرض التنبيهات. اسمح بالإشعارات لإيجل.</string>
+    <string name="commit_health_careful">أعدتَ فتح التزامات كنتُ قد أغلقتها، لذلك صرتُ أسألك قبل أي إغلاق.</string>
+    <string name="commit_health_skipped">تعذّر فهم بعض الرسائل فجرى تجاوزها.</string>
 </resources>

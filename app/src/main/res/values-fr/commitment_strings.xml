@@ -113,4 +113,17 @@
     <string name="commit_brief_review">Attend votre réponse : %1$d</string>
     <string name="commit_brief_unchecked">Pas entièrement vérifié : %1$s</string>
     <string name="commit_everything">Toutes les sources</string>
+    <string name="commit_health">Autocontrôle</string>
+    <string name="commit_health_title">Le suivi des engagements a besoin de vous</string>
+    <string name="commit_health_never">Pas encore vérifié.</string>
+    <string name="commit_health_good">Tout fonctionne. Dernier contrôle : %1$s</string>
+    <string name="commit_health_found">Un point demande votre attention. Dernier contrôle : %1$s</string>
+    <string name="commit_health_repaired">Corrigé automatiquement : %1$d</string>
+    <string name="commit_health_register">Les engagements enregistrés sont illisibles. Rien n’a été supprimé. Restaurez votre sauvegarde.</string>
+    <string name="commit_health_choices">Vos réglages de suivi sont illisibles, il est donc arrêté. Ouvrez-les et réactivez-le.</string>
+    <string name="commit_health_search">La dernière recherche a échoué. Elle sera relancée automatiquement.</string>
+    <string name="commit_health_reminders">Les derniers rappels ont échoué. Ils seront relancés automatiquement.</string>
+    <string name="commit_health_blocked">Android n’affiche pas les alertes. Autorisez les notifications d’Eagle.</string>
+    <string name="commit_health_careful">Vous avez rouvert des éléments que j’avais clos : je vous demande désormais avant de clore.</string>
+    <string name="commit_health_skipped">Certains messages n’ont pas pu être compris et ont été ignorés.</string>
 </resources>

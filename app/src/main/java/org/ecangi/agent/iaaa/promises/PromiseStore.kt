@@ -27,7 +27,7 @@ internal class PromiseStore(dir: File) {
     private fun additions(existing: List<PromiseRecord>, records: List<PromiseRecord>): List<PromiseRecord> {
         val byId = existing.associateBy { it.id }.toMutableMap()
         val keys = existing.mapTo(hashSetOf(), ::dedupeKey)
-        val sources = existing.mapTo(hashSetOf(), ::sourceKey)
+        val sources = existing.flatMapTo(hashSetOf(), PromiseIdentity::knownSources)
         return records.filter { row ->
             val old = byId.putIfAbsent(row.id, row)
             require(old == null || dedupeKey(old) == dedupeKey(row) || sourceKey(old) == sourceKey(row)) {

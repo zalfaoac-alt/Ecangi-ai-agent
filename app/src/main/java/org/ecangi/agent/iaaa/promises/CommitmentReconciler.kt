@@ -15,6 +15,8 @@ internal object CommitmentReconciler {
         NEW_DATE(CommitmentStage.RENEGOTIATED), DISPUTED(CommitmentStage.DISPUTED), AGREED(CommitmentStage.CONFIRMED)
     }
 
+    fun mark(messageId: String, stage: CommitmentStage): String = "$messageId/${stage.name}"
+
     /** What is asked about: open commitments older than the newest message, in the same source or, for his own
      *  words to Eagle, in any source. */
     fun candidates(rows: List<PromiseRecord>, thread: SourceThread): List<PromiseRecord> {
@@ -88,11 +90,16 @@ internal object CommitmentReconciler {
         val (thread, source) = heard
         val found = finding(row, heard, reply) ?: return row
         val track = CommitmentLifecycle.trackOf(row)
-        val seen = track.history.any { it.proof?.messageId == source.id && it.stage == found.verdict.stage }
+        val seen = track.history.any { it.proof?.messageId == source.id && it.stage == found.verdict.stage } ||
+            mark(source.id, found.verdict.stage) in track.refused
+        // Old mail is also read late: what it says never undoes something that came after it.
+        val overtaken = track.history.any { it.proof != null && it.proof.at > source.at }
+        val decided = track.history.any { it.by != CommitmentActor.EVIDENCE && it.at > source.at &&
+            it.stage != CommitmentStage.OVERDUE }
         val certain = reply.text("certainty").equals("clear", true) && strong(row, heard, found.verdict)
         return when {
-            seen -> row
-            certain && automatic -> settle(row, found, now)
+            seen || overtaken -> row
+            certain && automatic && !decided -> settle(row, found, now)
             else -> row.copy(track = track.copy(
                 suggestion = CommitmentSuggestion(found.verdict.stage, found.proof, found.due)))
         }
@@ -116,7 +123,10 @@ internal object CommitmentReconciler {
         val (thread, source) = heard
         val waiting = source.mine == (row.kind == PromiseKind.OWED_TO_OWNER)
         val told = thread.channel == CommitmentChannel.CHAT && source.mine == true
-        return verdict != Verdict.DISPUTED && (told || waiting && source.mine != null)
+        // In a conversation of several people, a third one cannot speak for the side that was waiting.
+        val same = thread.channel != CommitmentChannel.GMAIL ||
+            source.party.ifEmpty { thread.party }.equals(row.counterpartyAddress, ignoreCase = true)
+        return verdict != Verdict.DISPUTED && (told || waiting && same && source.mine != null)
     }
 
     private const val INSTRUCTIONS = """Compare open commitments with later messages, by meaning and not by keywords.

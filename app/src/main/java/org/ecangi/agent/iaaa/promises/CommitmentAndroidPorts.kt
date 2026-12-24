@@ -25,12 +25,12 @@ internal class CommitmentAndroidPorts(
 
     override fun now(): Long = System.currentTimeMillis()
 
-    private fun blocked(): SourceOutcome? =
+    private val blocked: SourceOutcome? get() =
         refusal(StrictLocal.on(), SpendMeter.Store(context).status(SpendMeter.DEEPSEEK).reached)
 
     override suspend fun mail(state: CommitmentState): CommitmentPorts.Mail {
         val lease = PromisePublication.admit(registry) { ModuleRegistry.activeOrNull() === registry }
-        val reason = blocked() ?: SourceOutcome.UNAVAILABLE.takeIf { lease == null }
+        val reason = blocked ?: SourceOutcome.UNAVAILABLE.takeIf { lease == null }
         if (reason != null || lease == null) {
             val report = SourceReport(reason ?: SourceOutcome.UNAVAILABLE, now())
             return CommitmentPorts.Mail(emptyList(), report, state)
@@ -40,7 +40,7 @@ internal class CommitmentAndroidPorts(
     }
 
     override suspend fun chats(state: CommitmentState): CommitmentPorts.Texts {
-        val reason = blocked()
+        val reason = blocked
         val sessions = ChatHistoryManager.loadSessions(context)
         return if (reason != null || ChatHistoryManager.unreadable)
             CommitmentPorts.Texts(emptyList(), SourceReport(reason ?: SourceOutcome.UNAVAILABLE, now()), state)
@@ -48,7 +48,7 @@ internal class CommitmentAndroidPorts(
     }
 
     override suspend fun files(state: CommitmentState): CommitmentPorts.Texts {
-        val reason = blocked()
+        val reason = blocked
         return if (reason != null) CommitmentPorts.Texts(emptyList(), SourceReport(reason, now()), state)
         else CommitmentFiles(PickedFolders(context), { file ->
             readers.firstOrNull { it.supports(file) }?.extractText(file)
@@ -59,12 +59,16 @@ internal class CommitmentAndroidPorts(
         if (registry.isEnabled(PersonalModule.ID)) CommitmentCalendar(context).read(now()) else null
 
     override suspend fun model(prompt: String): String {
-        if (blocked() != null) throw IOException("model not available now")
+        if (blocked != null) throw IOException("model not available now")
         val provider = PromiseScan.extractionProvider(ModelProviderFactory.create(context))
         val question = JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
-        val turn = provider.complete(question, JSONArray(), "none")
+        val turn = try {
+            provider.complete(question, JSONArray(), "none")
+        } catch (error: IOException) {
+            throw if (refused(error.message.orEmpty())) IllegalArgumentException("text refused", error) else error
+        }
         val answer = turn.content.takeIf { turn.toolCalls.isEmpty() && turn.finishReason != "length" }
-        return answer ?: throw IOException("incomplete model answer")
+        return requireNotNull(answer) { "incomplete model answer" }
     }
 
     override suspend fun lessons(): String = CommitmentLessons.note(
@@ -75,8 +79,14 @@ internal class CommitmentAndroidPorts(
     ): Boolean = alerts.alert(notices, conflicts)
 
     override fun briefing(value: CommitmentBriefing): Boolean = alerts.briefing(value)
+    override fun trouble(problems: Set<CommitmentHealth.Problem>): Boolean = alerts.trouble(problems)
 
     internal companion object {
+        private val refusal = Regex("HTTP (400|413|422)")
+
+        /** The provider works but will not take this one text; asking again and again would block the others. */
+        fun refused(message: String): Boolean = refusal.containsMatchIn(message)
+
         /** Why nothing may be read by the model now: his phone-only mode, or his own monthly budget. */
         fun refusal(phoneOnly: Boolean, budgetReached: Boolean): SourceOutcome? = when {
             phoneOnly -> SourceOutcome.UNAVAILABLE

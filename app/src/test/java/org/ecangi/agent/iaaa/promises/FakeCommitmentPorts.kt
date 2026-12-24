@@ -7,6 +7,7 @@ import java.io.IOException
 
 /** A phone in memory: its sources, clock, model and notifications. The register and state files are the real ones. */
 internal class FakeCommitmentPorts(private val dir: File) : CommitmentPorts {
+    val home: File get() = dir
     var clock = CommitmentFixtures.NOW
     var online = true
     var mailbox: List<SourceThread> = emptyList()
@@ -78,6 +79,12 @@ internal class FakeCommitmentPorts(private val dir: File) : CommitmentPorts {
         notices: List<CommitmentNotices.Notice>, conflicts: List<CommitmentConflicts.Conflict>
     ): Boolean {
         if (accepted) { alerts += notices; clashes += conflicts }
+        return accepted
+    }
+
+    val troubles = mutableListOf<Set<CommitmentHealth.Problem>>()
+    override fun trouble(problems: Set<CommitmentHealth.Problem>): Boolean {
+        if (accepted) troubles += problems
         return accepted
     }
 

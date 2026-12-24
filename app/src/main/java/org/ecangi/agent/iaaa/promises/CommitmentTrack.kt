@@ -37,8 +37,13 @@ data class CommitmentSuggestion(val stage: CommitmentStage, val proof: Commitmen
 /** When it is due, beyond the date itself. [words] are the exact words of the source that name the time. */
 data class CommitmentTiming(
     val words: String = "", val time: LocalTime? = null, val from: LocalDate? = null,
-    val repeat: CommitmentRepeat = CommitmentRepeat.NONE, val verified: Boolean = false
+    val repeat: CommitmentRepeat = CommitmentRepeat.NONE, val verified: Boolean = false,
+    /** The day of the month a monthly commitment really means, so 31 January is not turned into the 28th forever. */
+    val day: Int = 0
 )
+
+/** What the source said before the date moved or the side was corrected. The identity of the record rests on it. */
+data class CommitmentFound(val kind: PromiseKind, val due: LocalDate?)
 
 /** The source as the owner knows it: a chat title or a file name, and for a file where to open it. */
 data class CommitmentOrigin(
@@ -64,5 +69,9 @@ data class CommitmentTrack(
     val alerts: Map<String, Long> = emptyMap(),
     val draft: String = "",
     /** The details were already read from the source; the model is not asked again. */
-    val detailed: Boolean = false
+    val detailed: Boolean = false,
+    /** Set at the first change of date or side; until then the record itself still says what was found. */
+    val found: CommitmentFound? = null,
+    /** Changes the owner refused, by message and stage: the same message never proposes the same one again. */
+    val refused: Set<String> = emptySet()
 )

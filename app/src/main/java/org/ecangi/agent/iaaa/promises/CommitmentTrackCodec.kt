@@ -30,13 +30,15 @@ internal object CommitmentTrackCodec {
         .put("snoozedUntil", track.snoozedUntil).put("postponed", track.postponed)
         .put("alerts", JSONObject().apply { track.alerts.toSortedMap().forEach { (key, at) -> put(key, at) } })
         .put("draft", track.draft).put("detailed", track.detailed)
+        .put("found", track.found?.let { JSONObject().put("kind", it.kind.name).put(DUE, it.due?.toString()) })
+        .put("refused", JSONArray().apply { track.refused.sorted().forEach { put(it) } })
 
     private fun origin(value: CommitmentOrigin) = JSONObject().put(CHANNEL, value.channel.name)
         .put("label", value.label).put("uri", value.uri).put("sentAt", value.sentAt)
 
     private fun timing(value: CommitmentTiming) = JSONObject().put("words", value.words)
         .put("time", value.time?.toString()).put("from", value.from?.toString()).put("repeat", value.repeat.name)
-        .put("verified", value.verified)
+        .put("verified", value.verified).put("day", value.day)
 
     private fun proof(value: CommitmentProof) = JSONObject().put(CHANNEL, value.channel.name)
         .put("thread", value.threadId).put("message", value.messageId).put("quote", value.quote).put("at", value.at)
@@ -56,7 +58,8 @@ internal object CommitmentTrackCodec {
             origin = CommitmentOrigin(value(from, CHANNEL), from.getString("label"), from.getString("uri"),
                 from.getLong("sentAt")),
             timing = CommitmentTiming(times.getString("words"), text(times, "time")?.let(LocalTime::parse),
-                date(times, "from"), value(times, "repeat"), times.getBoolean("verified")),
+                date(times, "from"), value(times, "repeat"), times.getBoolean("verified"),
+                times.optInt("day")),
             condition = row.getString("condition"),
             needs = rows(row.getJSONArray("needs")) { list, at -> list.getString(at) }.toSet(),
             history = rows(row.getJSONArray("history")) { list, at -> readChange(list.getJSONObject(at)) },
@@ -65,7 +68,9 @@ internal object CommitmentTrackCodec {
             },
             snoozedUntil = row.getLong("snoozedUntil"), postponed = row.getInt("postponed"),
             alerts = alerts.keys().asSequence().associateWith { alerts.getLong(it) },
-            draft = row.getString("draft"), detailed = row.getBoolean("detailed"))
+            draft = row.getString("draft"), detailed = row.getBoolean("detailed"),
+            found = row.optJSONObject("found")?.let { CommitmentFound(value(it, "kind"), date(it, DUE)) },
+            refused = rows(row.optJSONArray("refused") ?: JSONArray()) { list, at -> list.getString(at) }.toSet())
         require(valid(track)) { "Invalid commitment track" }
         return track
     }
@@ -75,7 +80,7 @@ internal object CommitmentTrackCodec {
         track.draft) + track.history.mapNotNull { it.proof?.quote } + listOfNotNull(track.suggestion?.proof?.quote)
 
     fun valid(track: CommitmentTrack): Boolean = track.version >= 1 && track.postponed >= 0 &&
-        track.needs.size <= MAX_LINKS && track.alerts.size <= MAX_ALERTS &&
+        track.needs.size <= MAX_LINKS && track.alerts.size <= MAX_ALERTS && track.refused.size <= MAX_ALERTS &&
         track.history.size <= CommitmentLifecycle.MAX_HISTORY && texts(track).all { it.length <= MAX_TEXT }
 
     private fun readChange(row: JSONObject) = CommitmentChange(row.getInt(VERSION), row.getLong("at"),

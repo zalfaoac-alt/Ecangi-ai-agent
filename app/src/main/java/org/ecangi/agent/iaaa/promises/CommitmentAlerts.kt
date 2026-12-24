@@ -23,6 +23,9 @@ internal class CommitmentAlerts(private val context: Context) {
     fun briefing(value: CommitmentBriefing): Boolean =
         post(BRIEFING_ID, wording.say(R.string.commit_brief_title), wording.briefing(value))
 
+    fun trouble(problems: Set<CommitmentHealth.Problem>): Boolean = post(TROUBLE_ID,
+        wording.say(R.string.commit_health_title), problems.joinToString("\n", transform = { wording.problem(it) }))
+
     private fun post(id: Int, title: String, body: String): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, wording.say(R.string.promises_title),
@@ -47,6 +50,7 @@ internal class CommitmentAlerts(private val context: Context) {
         private const val CHANNEL = "eagle_commitments"
         private const val ALERT_ID = 7011
         private const val BRIEFING_ID = 7012
+        private const val TROUBLE_ID = 7013
 
         fun wording(context: Context): CommitmentWording =
             CommitmentWording { AppLanguage.localized(context).getString(it) }
@@ -56,6 +60,7 @@ internal class CommitmentAlerts(private val context: Context) {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.cancel(ALERT_ID)
             manager.cancel(BRIEFING_ID)
+            manager.cancel(TROUBLE_ID)
         }
     }
 }

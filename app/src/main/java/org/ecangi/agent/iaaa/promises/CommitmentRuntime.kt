@@ -44,6 +44,9 @@ internal class CommitmentRuntime private constructor(private val context: Contex
     /** Only after the owner himself lifted Stop or switched the module on. */
     private fun resume() {
         val settings = states.load().settings
+        if (moduleOn && !ScreenPolicy.stopped.get() && !states.readable()) {
+            CommitmentAlerts(context).trouble(setOf(CommitmentHealth.Problem.CHOICES_UNREADABLE))
+        }
         if (moduleOn && settings.on && !ScreenPolicy.stopped.get()) CommitmentWorker.schedule(context, settings)
         else CommitmentWorker.cancel(context)
     }

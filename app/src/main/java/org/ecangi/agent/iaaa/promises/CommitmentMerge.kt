@@ -15,7 +15,7 @@ internal object CommitmentMerge {
     /** Adds new rows once: the same source sentence is never a second commitment, whatever its state is now. */
     fun add(rows: List<PromiseRecord>, found: List<PromiseRecord>): List<PromiseRecord> {
         val ids = rows.mapTo(hashSetOf()) { it.id }
-        val sources = rows.mapTo(hashSetOf(), PromiseIdentity::sourceKey)
+        val sources = rows.flatMapTo(hashSetOf(), PromiseIdentity::knownSources)
         val keys = rows.mapTo(hashSetOf(), PromiseIdentity::dedupeKey)
         return rows + found.filter {
             ids.add(it.id) && sources.add(PromiseIdentity.sourceKey(it)) && keys.add(PromiseIdentity.dedupeKey(it))

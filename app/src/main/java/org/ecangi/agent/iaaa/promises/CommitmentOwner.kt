@@ -13,6 +13,7 @@ internal object CommitmentOwner {
     /** One decision; [due] is used by a new date and [snoozeDays] by a snooze. */
     data class Decision(val action: Action, val at: Long, val due: LocalDate? = null, val snoozeDays: Long = 1)
 
+    private const val MOST_REFUSED = 50
     private val direct = mapOf(
         Action.DONE to CommitmentStage.FULFILLED, Action.PARTIAL to CommitmentStage.PARTIAL,
         Action.CANCELLED to CommitmentStage.CANCELLED, Action.DISPUTED to CommitmentStage.DISPUTED,
@@ -37,7 +38,10 @@ internal object CommitmentOwner {
         val edited = when (decision.action) {
             Action.SNOOZE -> track.copy(postponed = track.postponed + 1, alerts = emptyMap(),
                 snoozedUntil = decision.at + Duration.ofDays(decision.snoozeDays).toMillis())
-            Action.REJECT_SUGGESTION -> track.copy(suggestion = null)
+            Action.REJECT_SUGGESTION -> track.copy(suggestion = null, refused = track.suggestion?.let {
+                val mark = CommitmentReconciler.mark(it.proof.messageId, it.stage)
+                (track.refused + mark).toList().takeLast(MOST_REFUSED)
+            }?.toSet() ?: track.refused)
             Action.IMPORTANT -> track.copy(importance = CommitmentImportance.HIGH)
             Action.NOT_IMPORTANT -> track.copy(importance = CommitmentImportance.LOW)
             else -> track
@@ -70,7 +74,8 @@ internal object CommitmentOwner {
 
     private fun otherSide(row: PromiseRecord, decision: Decision): PromiseRecord {
         val kind = if (row.kind == PromiseKind.OWED_BY_OWNER) PromiseKind.OWED_TO_OWNER else PromiseKind.OWED_BY_OWNER
-        val turned = move(row.copy(kind = kind), CommitmentLifecycle.running(kind), decision)
+        val track = CommitmentLifecycle.trackOf(row).copy(found = CommitmentRounds.found(row))
+        val turned = move(row.copy(kind = kind, track = track), CommitmentLifecycle.running(kind), decision)
         return CommitmentLifecycle.tick(turned, decision.at)
     }
 }

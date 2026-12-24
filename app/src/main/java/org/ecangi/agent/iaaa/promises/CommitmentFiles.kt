@@ -22,6 +22,9 @@ internal class CommitmentFiles(
         fun copy(entry: Entry, target: File): Boolean
     }
 
+    /** What was read of one file now, and the passage to go on from when it is longer. */
+    private class Part(val thread: SourceThread, val next: Int?)
+
     private class Walk(val files: MutableList<Entry> = mutableListOf(), var whole: Boolean = true)
 
     suspend fun read(state: CommitmentState, now: Long): CommitmentPorts.Texts {
@@ -33,13 +36,16 @@ internal class CommitmentFiles(
         val walk = Walk(whole = roots.values.all { it != null })
         if (sure) roots.forEach { (picked, root) -> if (root != null) list(picked, root, blocked, walk) }
         val changed = walk.files.distinctBy { it.id }.filter { state.files[key(it)] != stamp(it) }
-        val taken = changed.sortedByDescending { it.modified }.take(FILES_PER_ROUND)
-        val threads = taken.mapNotNull { text(it) }
-        val done = state.files + taken.associate { key(it) to stamp(it) }
+        val read = taken(changed).map { entry -> entry to text(entry, reached(state, entry)) }
+        val threads = read.mapNotNull { it.second?.thread }
+        val done = state.files + read.associate { (entry, part) ->
+            key(entry) to stamp(entry) + (part?.next?.let { "$GOES_ON$it" }.orEmpty())
+        }
+        val whole = read.size == changed.size && read.all { it.second != null && it.second?.next == null }
         val outcome = when {
             settings.allowedFolders.isEmpty() -> SourceOutcome.OFF
             !sure || roots.values.all { it == null } -> SourceOutcome.UNAVAILABLE
-            !walk.whole || changed.size > taken.size || threads.size < taken.size -> SourceOutcome.PARTIAL
+            !walk.whole || !whole -> SourceOutcome.PARTIAL
             else -> SourceOutcome.OK
         }
         return CommitmentPorts.Texts(threads, SourceReport(outcome, now, threads.size), state.copy(files = done))
@@ -63,7 +69,14 @@ internal class CommitmentFiles(
     private fun readable(entry: Entry): Boolean =
         entry.name.substringAfterLast('.', "").lowercase() in kinds && entry.size in 1..LARGEST
 
-    private suspend fun text(entry: Entry): SourceThread? {
+    private fun taken(changed: List<Entry>) = changed.sortedByDescending { it.modified }.take(FILES_PER_ROUND)
+
+    /** The first passage still to read of a long file; a newer version starts again. */
+    private fun reached(state: CommitmentState, entry: Entry): Int =
+        state.files[key(entry)]?.takeIf { it.startsWith(stamp(entry) + GOES_ON) }
+            ?.substringAfterLast(GOES_ON)?.toIntOrNull() ?: 0
+
+    private suspend fun text(entry: Entry, from: Int): Part? {
         cache.mkdirs()
         val copy = File(cache, "commitment-" + key(entry).take(NAME_LENGTH) + "." + entry.name.substringAfterLast('.'))
         val body = try {
@@ -74,10 +87,12 @@ internal class CommitmentFiles(
             copy.delete()
         }
         return body?.takeIf(String::isNotBlank)?.let { whole ->
-            SourceThread(CommitmentChannel.FILE, key(entry), ACCOUNT, entry.name, entry.uri,
-                CommitmentReply.plain(whole).chunked(PASSAGE).take(PASSAGES).mapIndexed { index, part ->
-                    SourceText("passage-${index + 1}", entry.modified, null, part)
-                })
+            val passages = passages(CommitmentReply.plain(whole))
+            val now = passages.drop(from).take(PASSAGES).mapIndexed { index, part ->
+                SourceText("passage-${from + index + 1}", entry.modified, null, part)
+            }
+            Part(SourceThread(CommitmentChannel.FILE, key(entry), ACCOUNT, entry.name, entry.uri, now),
+                (from + PASSAGES).takeIf { it < passages.size })
         }
     }
 
@@ -89,8 +104,16 @@ internal class CommitmentFiles(
         private const val DEEPEST = 6
         private const val LARGEST = 15_000_000L
         private const val PASSAGE = 4000
+        // As long as the longest quote, so a sentence cut by one passage is whole in the next.
+        private const val SHARED = CommitmentReply.QUOTE_LIMIT
+        private const val GOES_ON = "@"
         private const val PASSAGES = 6
         private const val NAME_LENGTH = 16
+
+        /** The whole text in pieces that share their edges. */
+        fun passages(text: String): List<String> = generateSequence(0) { it + PASSAGE - SHARED }
+            .takeWhile { it == 0 || it + SHARED < text.length }
+            .map { text.substring(it, minOf(it + PASSAGE, text.length)) }.toList()
 
         private fun key(entry: Entry): String = CommitmentReader.digest(entry.id)
         private fun stamp(entry: Entry): String = "${entry.modified}:${entry.size}"

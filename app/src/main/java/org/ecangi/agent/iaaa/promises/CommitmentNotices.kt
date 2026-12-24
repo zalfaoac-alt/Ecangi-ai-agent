@@ -8,12 +8,17 @@ internal object CommitmentNotices {
 
     data class Notice(val row: PromiseRecord, val kind: Kind) {
         /** A new date makes a new key, so a moved deadline is announced again and an old one never is. */
-        val mark: String get() = kind.name + ":" + (row.due?.toString() ?: "-")
+        val mark: String get() = kind.name + change() + ":" + (row.due?.toString() ?: "-")
+
+        /** Each different change that was found is its own question. */
+        private fun change(): String = CommitmentLifecycle.trackOf(row).suggestion?.takeIf { kind == Kind.CHANGE_FOUND }
+            ?.let { "/" + CommitmentReconciler.mark(it.proof.messageId, it.stage) }.orEmpty()
     }
 
     private const val STILL_DAYS = 3L
     private const val LONG_DAYS = 7L
     private const val SILENT_DAYS = 7L
+    private const val MOST_MARKS = 50
     const val MAX_PER_ALERT = 6
 
     fun plan(rows: List<PromiseRecord>, settings: CommitmentSettings, now: Long): List<Notice> =
@@ -58,7 +63,8 @@ internal object CommitmentNotices {
             if (mark == null) row else {
                 val track = CommitmentLifecycle.trackOf(row)
                 val current = track.alerts.filterKeys { it.substringAfter(':') == mark.substringAfter(':') }
-                row.copy(track = track.copy(alerts = current + (mark to now)))
+                val kept = current.entries.sortedBy { it.value }.takeLast(MOST_MARKS).associate { it.key to it.value }
+                row.copy(track = track.copy(alerts = kept + (mark to now)))
             }
         }
     }

@@ -18,6 +18,10 @@ internal data class CommitmentBriefing(
         private const val TOP = 3
         private val whole = setOf(SourceOutcome.OK, SourceOutcome.OFF, SourceOutcome.NEVER)
 
+        /** WhatsApp is only read when he opens it, so "in part" is its normal state and not a gap to report. */
+        private fun complete(source: CommitmentSource, last: SourceReport): Boolean = last.outcome in whole ||
+            source == CommitmentSource.WHATSAPP && last.outcome == SourceOutcome.PARTIAL
+
         /** Once a day, from the owner's chosen hour on. A phone that was off gets it when it wakes the same day. */
         fun due(state: CommitmentState, now: Long): Boolean {
             val local = Instant.ofEpochMilli(now).atZone(PromiseDueDate.beirut)
@@ -40,7 +44,7 @@ internal data class CommitmentBriefing(
                 blocked = open.filter { CommitmentLinks.block(it, byId).blocked },
                 review = open.filter { it.needsReview || CommitmentLifecycle.trackOf(it).suggestion != null },
                 conflicts = conflicts, first = ranked.take(TOP),
-                unchecked = state.reports.filterValues { it.outcome !in whole }.keys.filterTo(linkedSetOf()) {
+                unchecked = state.reports.filter { !complete(it.key, it.value) }.keys.filterTo(linkedSetOf()) {
                     state.settings.allows(it)
                 })
         }

@@ -19,9 +19,17 @@ internal data class CommitmentState(
     val lastAlert: Long = 0,
     val briefedOn: String = "",
     val conflicts: Set<String> = emptySet(),
-    val reports: Map<CommitmentSource, SourceReport> = emptyMap()
+    val reports: Map<CommitmentSource, SourceReport> = emptyMap(),
+    val chatsFrom: Long = 0,
+    /** Readings the model answered wrongly, by conversation: how often, so one can never block the others. */
+    val tries: Map<String, String> = emptyMap(),
+    val health: CommitmentHealth = CommitmentHealth()
 ) {
-    data class MailProgress(val searchedTo: Long, val waiting: List<MailWindow>)
+    data class MailProgress(
+        val searchedTo: Long, val waiting: List<MailWindow>,
+        /** The oldest moment that is searched or waiting. */
+        val from: Long = 0
+    )
 
     fun report(source: CommitmentSource, outcome: SourceOutcome, at: Long, found: Int = 0): CommitmentState =
         copy(reports = reports + (source to SourceReport(outcome, at, found)))
@@ -30,7 +38,9 @@ internal data class CommitmentState(
         private const val MAX_THREADS = 800
         private const val MAX_FILES = 3000
         private const val MAX_CONFLICTS = 200
+        private const val MAX_TRIES = 200
         private const val TO = "to"
+        private const val FROM = "from"
 
         fun encode(state: CommitmentState): JSONObject = JSONObject()
             .put("settings", CommitmentSettings.encode(state.settings))
@@ -47,11 +57,13 @@ internal data class CommitmentState(
                         .put("found", last.found))
                 }
             })
+            .put("chatsFrom", state.chatsFrom).put("tries", texts(state.tries, MAX_TRIES))
+            .put("health", CommitmentHealth.encode(state.health))
 
         private fun progress(done: MailProgress) = JSONObject().put(TO, done.searchedTo)
             .put("waiting", JSONArray().apply {
-                done.waiting.forEach { put(JSONObject().put("from", it.from).put(TO, it.to)) }
-            })
+                done.waiting.forEach { put(JSONObject().put(FROM, it.from).put(TO, it.to).put("tries", it.tries)) }
+            }).put(FROM, done.from)
 
         private fun texts(values: Map<String, String>, most: Int) = JSONArray().apply {
             values.entries.toList().takeLast(most).forEach { put(JSONArray().put(it.key).put(it.value)) }
@@ -70,14 +82,15 @@ internal data class CommitmentState(
                     val last = reports.getJSONObject(name)
                     CommitmentSource.valueOf(name) to SourceReport(SourceOutcome.valueOf(last.getString("outcome")),
                         last.getLong("at"), last.getInt("found"))
-                })
+                }, root.getLong("chatsFrom"), pairs(root.getJSONArray("tries")),
+                CommitmentHealth.decode(root.getJSONObject("health")))
         }
 
         private fun readProgress(row: JSONObject): MailProgress {
             val waiting = row.getJSONArray("waiting")
             return MailProgress(row.getLong(TO), List(waiting.length()) { index ->
-                waiting.getJSONObject(index).let { MailWindow(it.getLong("from"), it.getLong(TO)) }
-            })
+                waiting.getJSONObject(index).let { MailWindow(it.getLong(FROM), it.getLong(TO), it.getInt("tries")) }
+            }, row.getLong(FROM))
         }
 
         private fun pairs(list: JSONArray): Map<String, String> =

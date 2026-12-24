@@ -82,6 +82,7 @@ internal object PromisePublication {
         permit: Permit, checkpoint: () -> Unit
     ) {
         check(!SecureJson.isRouted(primary)) { "Promises publication needs a local file" }
+        validate(body)   // What could not be read back is never written.
         val oldBody = if (primary.exists()) readableCopy(primary, validate) else null
         val damagedPrimary = primary.exists() && oldBody == null
         val previousFile = File(primary.path + ".prev")

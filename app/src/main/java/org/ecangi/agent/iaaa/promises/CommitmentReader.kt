@@ -5,7 +5,11 @@ import org.json.JSONObject
 import java.security.MessageDigest
 
 /** One message or passage from a source other than mail. [mine] = the owner wrote it; null when unknown. */
-internal data class SourceText(val id: String, val at: Long, val mine: Boolean?, val body: String)
+internal data class SourceText(
+    val id: String, val at: Long, val mine: Boolean?, val body: String,
+    /** The mail address of the other side of this one message; a conversation can hold more than one. */
+    val party: String = ""
+)
 
 /** One conversation or file. [account] keeps every source apart from the others in the register. */
 internal data class SourceThread(

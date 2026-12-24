@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.promises
 
 import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import java.io.IOException
 
 /** The one way a round reads the model or writes anything: each step first checks that it may still go on. */
@@ -48,15 +49,38 @@ internal class CommitmentWork(
 
     private fun unavailable(error: Exception): Nothing = throw ModelUnavailable(error)
 
-    /** A step that needs the model may be missed without losing the round; what it left undone is tried again. */
-    suspend fun optional(step: suspend () -> Unit): Boolean = try {
+    /** What became of one reading: done, no answer at all, or an answer (or refusal) that makes no sense for it. */
+    enum class Outcome { DONE, UNAVAILABLE, SENSELESS }
+
+    suspend fun attempt(step: suspend () -> Unit): Outcome = try {
+        step()
+        Outcome.DONE
+    } catch (_: ModelUnavailable) {
+        Outcome.UNAVAILABLE
+    } catch (_: IllegalArgumentException) {
+        Outcome.SENSELESS
+    }
+
+    /** One part of a round. Its failure is reported and never stops the parts after it; Stop always does. */
+    suspend fun part(step: suspend () -> Unit): Boolean = try {
         step()
         true
-    } catch (_: ModelUnavailable) {
+    } catch (stop: CancellationException) {
+        throw stop
+    } catch (_: IllegalStateException) {
         false
     } catch (_: IllegalArgumentException) {
         false
+    } catch (_: IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    } catch (_: SecureJson.Damaged) {
+        false
     }
+
+    /** A step that needs the model may be missed without losing the round; what it left undone is tried again. */
+    suspend fun optional(step: suspend () -> Unit): Boolean = attempt(step) == Outcome.DONE
 
     companion object {
         const val MAX_QUESTIONS = 40

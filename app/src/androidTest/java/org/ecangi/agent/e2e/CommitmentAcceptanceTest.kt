@@ -129,6 +129,7 @@ class CommitmentAcceptanceTest : InstrumentationBase() {
         }
         compose.onNodeWithTag("commit-settings").performClick()
         compose.onNodeWithTag("commit-settings-dialog").assertIsDisplayed()
+        compose.onNodeWithTag("commit-health").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("commit-source-FILES").performScrollTo().assertIsOff().performClick()
         compose.onNodeWithTag("commit-source-FILES").assertIsOn()
         compose.onNodeWithTag("commit-alerts").performScrollTo().performClick()

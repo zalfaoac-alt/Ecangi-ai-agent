@@ -35,7 +35,8 @@ internal object CommitmentAnswers {
                 if (view == View.PERSON) CommitmentPeople.matching(register.rows, who).flatMap { it.maybeSame }
                     .distinct().forEach { put(it) }
             })
-            .put("sources", sources(register.state)).put("note", NOTE)
+            .put("sources", sources(register.state)).put("self_check", CommitmentHealth.encode(register.state.health))
+            .put("note", NOTE)
     }
 
     private fun select(view: View, who: String, register: Register): List<PromiseRecord> {

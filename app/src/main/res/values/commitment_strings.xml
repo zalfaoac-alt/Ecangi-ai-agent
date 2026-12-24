@@ -113,4 +113,17 @@
     <string name="commit_brief_review">Needs your answer: %1$d</string>
     <string name="commit_brief_unchecked">Not fully checked: %1$s</string>
     <string name="commit_everything">All sources</string>
+    <string name="commit_health">Self-check</string>
+    <string name="commit_health_title">Commitment follow-up needs you</string>
+    <string name="commit_health_never">Not checked yet.</string>
+    <string name="commit_health_good">Working correctly. Last check: %1$s</string>
+    <string name="commit_health_found">Something needs attention. Last check: %1$s</string>
+    <string name="commit_health_repaired">Corrected alone: %1$d</string>
+    <string name="commit_health_register">The saved commitments cannot be read. Nothing was deleted. Restore them from your backup.</string>
+    <string name="commit_health_choices">Your follow-up settings cannot be read, so it is off. Open its settings and switch it on again.</string>
+    <string name="commit_health_search">The last search failed. It will be tried again by itself.</string>
+    <string name="commit_health_reminders">The last reminders failed. They will be tried again by themselves.</string>
+    <string name="commit_health_blocked">Android is not showing the alerts. Allow notifications for Eagle.</string>
+    <string name="commit_health_careful">You reopened items I had closed, so I now ask you before closing any.</string>
+    <string name="commit_health_skipped">Some messages could not be understood and were passed over.</string>
 </resources>

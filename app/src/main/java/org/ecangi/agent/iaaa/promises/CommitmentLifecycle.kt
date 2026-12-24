@@ -52,7 +52,8 @@ internal object CommitmentLifecycle {
         val grounding = if (move.by == CommitmentActor.OWNER) CommitmentGrounding.CONFIRMED else track.grounding
         // A move settles the open question it answers; a clock move (overdue) leaves it for the owner.
         val question = track.suggestion.takeIf { move.by == CommitmentActor.ENGINE }
-        val updated = track.copy(version = next, stage = move.stage, grounding = grounding, suggestion = question,
+        val updated = CommitmentRounds.dated(track, row, move).copy(version = next, stage = move.stage,
+            grounding = grounding, suggestion = question,
             history = trimmed(track.history + change), draft = "")
         return row.copy(status = statusOf(move.stage), due = move.due ?: row.due,
             evidenceDate = row.evidenceDate.takeIf { move.due == null || move.due == it },
@@ -78,15 +79,5 @@ internal object CommitmentLifecycle {
     }
 
     /** Next date of a repeating commitment that was just fulfilled, always after [today]. */
-    fun nextRound(row: PromiseRecord, today: LocalDate): LocalDate? {
-        val start = row.due
-        val step: ((LocalDate) -> LocalDate)? = when (trackOf(row).timing.repeat) {
-            CommitmentRepeat.NONE -> null
-            CommitmentRepeat.DAILY -> { day -> day.plusDays(1) }
-            CommitmentRepeat.WEEKLY -> { day -> day.plusWeeks(1) }
-            CommitmentRepeat.MONTHLY -> { day -> day.plusMonths(1) }
-        }
-        return if (start == null || step == null) null
-        else generateSequence(step(start), step).first { it.isAfter(today) }
-    }
+    fun nextRound(row: PromiseRecord, today: LocalDate): LocalDate? = CommitmentRounds.next(row, today)
 }

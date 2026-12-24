@@ -13,6 +13,9 @@ internal class CommitmentStateStore(dir: File) {
 
     fun load(): CommitmentState = synchronized(LOCK) { read() }
 
+    /** False when the owner's choices are saved but cannot be read: the engine is off and must say so. */
+    fun readable(): Boolean = synchronized(LOCK) { read() !== OFF }
+
     private fun read(): CommitmentState {
         var state: CommitmentState? = null
         val readable = try {
