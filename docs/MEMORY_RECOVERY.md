@@ -126,3 +126,8 @@ The same holds for copies. A failure, a warning or a copy recorded while the clo
 right again (`RecoveryReadiness.passed`): it neither silences the warning about failing copies nor counts as a recent copy.
 Dated copies from days still to come never push out the real ones, and a clock that fell back removes no later copy
 (`BackupHistory.expired`). What was set aside once is never replaced by a later one (`SecureJson.moveAside`).
+
+Two cloud documents cannot hold a copy that a waiting credential opens, the last good new copy, and one being written. So after
+the first new copy the cloud is reported as failing and nothing there is touched, until he types or replaces that
+credential. His folders and Eagle's own storage go on. Choosing a place, also the same one again, is a new choice with its
+own number (`BackupLedger.choice`); a run writes to and reports about the choice it began with.

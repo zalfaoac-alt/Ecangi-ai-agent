@@ -116,3 +116,16 @@ detekt.xml 4643d69e94df738094c3fa0a7a8770ffea64479f6a4d5a28765663d024e9e255
 reportDebug.xml 78093c9077858a0383d61990d71399a7da68fa095c578077d6cece0812560edc
 LINE 22308/31498 -> 22386/31577 (70.8934%), BRANCH 20969/33473 -> 21059/33575 (62.7223%), Detekt 6671 -> 6670 (MaxLineLength 4151 -> 4150).
 No threshold lowered.
+
+Seventh part, 2026-12-24: Dot's audit of 320f44cc, branch audit/dot-320f44cc-20261224 (f3fd9d42), merged; its file only got
+explicit imports and line breaks.
+- K1-B: with one cloud document held for a waiting credential, the last good new copy was overwritten in place. Now the cloud
+  refuses and is reported as failing instead.
+- A4-B: a place left and chosen again during a run counted as the same choice. A choice has a number now, and the run writes
+  to the place it began with.
+- Cross-route: Composio gives no address, so a limit on one Gmail route holds on the other too; he lifts it for each.
+- An account that became a work account after a silent review is refused at dispatch (Reviewed.silent).
+- HealthDialog wrote its results from a worker thread in the test environment, like the learning screen before (3477ce8d).
+  Diagnosis runs on diagnosis/health-dialog-semantics: 51633564152 (3360 reads without load, no failure) and the run under
+  load, which ended on both API levels with a corrupted composition (SlotTable index -391). It now changes state on the main
+  thread only. The screen test also waits until nothing is left to draw; its assertions are unchanged.

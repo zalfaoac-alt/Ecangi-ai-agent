@@ -241,10 +241,20 @@ class HealthReportAcceptanceTest {
         } finally { stopped.set(before) }
     }
 
-    /** The dialog reads three stores one after the other; the audit is the last. Later nothing changes by itself. */
-    private fun awaitLoaded(context: android.content.Context) = compose.waitUntil {
+    /**
+     * The dialog reads three stores one after the other; the audit is the last. Later nothing changes by itself, but
+     * the frame that shows it may still have to be drawn. The test framework does not count drawing as work, and it
+     * reads the screen on its own thread: both at once is an error (runs 51594057187 and 51623672162).
+     */
+    private fun awaitLoaded(context: android.content.Context) {
         val last = hasText(context.getString(R.string.health_audit_copy)) and isEnabled()
-        compose.onAllNodes(last).fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil { compose.onAllNodes(last).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil {
+            compose.runOnUiThread {
+                android.view.inspector.WindowInspector.getGlobalWindowViews()
+                    .none { it.isDirty || it.isLayoutRequested }
+            }
+        }
     }
 
     private fun suiteTrialDenominator(report: String, mode: String): Int =

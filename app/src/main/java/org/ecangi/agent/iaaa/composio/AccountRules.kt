@@ -12,6 +12,7 @@ import org.ecangi.agent.iaaa.StorageRecovery
  * - A work account never runs silently: every use shows the approval card with its name, even a read and even when a
  *   single account would otherwise be used without asking, and it is never remembered.
  * - An account appears here the first time Eagle meets it, so a new account is neutral until the owner decides.
+ * - One mailbox can be linked twice, through Composio and directly. A limit he sets on one route holds on the other.
  * - Choices that cannot be read are never "no choices": the second copy is used, and without one every account stays
  *   excluded and needs approval until he allows it again in the accounts screen. Of two copies that differ (a save that
  *   reached only one of them) the stricter choice holds for each account.
@@ -108,7 +109,10 @@ internal object AccountRules {
         accounts: List<ComposioClient.Account>
     ): List<ComposioClient.Account> {
         val known = all()
-        val seen = accounts.associate { it.id to (known[it.id] ?: unknown).copy(toolkit = toolkit, label = it.label) }
+        val seen = accounts.associate {
+            val rule = known[it.id] ?: AccountRulesText.firstMet(it.id, toolkit, known, unknown)
+            it.id to rule.copy(toolkit = toolkit, label = it.label)
+        }
         if (seen.any { (id, rule) -> known[id] != rule }) save(known + seen)
         return accounts.filterNot { seen.getValue(it.id).excluded }
             .map { ComposioClient.Account(it.id, seen.getValue(it.id).shownName) }
@@ -135,7 +139,7 @@ internal object AccountRules {
         val current = all()[accountId] ?: return !unsaved
         val edited = change(current)
         val next = edited.copy(alias = edited.alias.filterNot(Char::isISOControl).trim().take(MAX_ALIAS))
-        if (next != current) save(all() + (accountId to next))
+        if (next != current) save(AccountRulesText.changed(all(), accountId, next))
         // A choice about what Eagle may touch counts at once, also if the app ends now.
         if (!next.sameLimits(current)) unsaved = !persistence.flush()
         return !unsaved

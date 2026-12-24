@@ -26,6 +26,21 @@ class AccountRulesTextTest {
         assertEquals(rules, AccountRulesText.parse(AccountRulesText.encode(rules)))
     }
 
+    @Test fun onlyGmailOnTheOtherRouteTakesOverALimit() {
+        val work = AccountRules.Rule("gmail", kind = AccountRules.Kind.WORK)
+        val rules = mapOf("ca_1" to AccountRules.Rule("gmail"), "ca_2" to AccountRules.Rule("gmail"),
+            "ca_direct_1" to AccountRules.Rule("gmail"), "ca_3" to AccountRules.Rule("slack"))
+        assertTrue(AccountRulesText.twoRoutes(rules))
+        assertTrue(!AccountRulesText.twoRoutes(rules - "ca_direct_1"))
+        val next = AccountRulesText.changed(rules, "ca_1", work)
+        assertEquals(setOf("ca_1", "ca_direct_1"), next.filterValues { it.kind == AccountRules.Kind.WORK }.keys)
+        assertEquals("a name changes nothing else", rules + ("ca_1" to AccountRules.Rule("gmail", alias = "Me")),
+            AccountRulesText.changed(rules, "ca_1", AccountRules.Rule("gmail", alias = "Me")))
+        assertEquals(AccountRules.Rule(), AccountRulesText.firstMet("ca_9", "slack", next, AccountRules.Rule()))
+        assertEquals(AccountRules.Kind.WORK,
+            AccountRulesText.firstMet("ca_direct_2", "gmail", next, AccountRules.Rule()).kind)
+    }
+
     @Test fun ofTwoVersionsTheStricterHoldsForEachAccount() {
         val open = AccountRules.Rule("gmail", "me", "Home")
         val shut = open.copy(alias = "", excluded = true)

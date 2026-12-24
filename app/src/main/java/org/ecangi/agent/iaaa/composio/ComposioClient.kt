@@ -28,8 +28,8 @@ internal open class ComposioClient(
     data class Account(val id: String, val label: String)
     data class Reviewed(val session: String, val slug: String, val toolkit: String, val action: String,
                         val tier: ComposioGate.Tier, val accounts: List<Account>, val version: String,
-                        val showsChargeWarning: Boolean, val attachmentFields: Set<String> = emptySet())
-
+                        val showsChargeWarning: Boolean, val attachmentFields: Set<String> = emptySet(),
+                        val silent: Boolean = false)   // he was not asked: a work account is then refused
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).authenticator(Authenticator.NONE)
         .proxyAuthenticator(Authenticator.NONE).cache(null)
@@ -190,7 +190,7 @@ internal open class ComposioClient(
             review.tier == ComposioGate.Tier.HUMAN_ONLY) throw ComposioFailure(ComposioError.PROVIDER)
         val body = payload(review.slug, JSONObject(arguments.toString())).put("account", account)
         fun attempt(): Execution = try { parsedExecution(call(review.session, "execute",
-            body.also { AccountRules.recheck(account) })) } catch (e: ComposioFailure) {
+            body.also { AccountRules.recheck(account, !review.silent) })) } catch (e: ComposioFailure) {
             if (e.code == ComposioError.NOT_FOUND && allowSessionChanges) sessions.write(null)
             throw e
         }

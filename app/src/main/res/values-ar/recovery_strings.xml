@@ -21,7 +21,7 @@
     <string name="recovery_code_two">رمز الاستعادة 2 (احفظه في مكان آخر)</string>
     <string name="recovery_none">غير موجود</string>
     <string name="recovery_unchecked">موجود، ولم يُتحقق منه بعد</string>
-    <string name="recovery_waiting">يفتح النسخ القديمة فقط. اكتبه مرة واحدة في الأسفل ليفتح الجديدة أيضاً</string>
+    <string name="recovery_waiting">يفتح النسخ القديمة فقط. اكتبه مرة واحدة في الأسفل، أو استبدله، ليفتح الجديدة أيضاً. حتى ذلك الحين لا تتجدد نسخة السحابة</string>
     <string name="recovery_checked">تم التحقق منه %1$s</string>
     <string name="recovery_create">إنشاء</string>
     <string name="recovery_replace">استبدال</string>

@@ -20,8 +20,8 @@ internal object MemoryBackupSlots {
         /** Whether dated copies may be added beside the two alternating ones. */
         val keepsDays: Boolean
         /**
-         * Backup ids that a credential of his opens although it does not open the new ones. The last copy of them here is
-         * spared until he typed that credential.
+         * Backup ids that a credential of his opens although it does not open the new ones. The last copy of them
+         * here is spared until he typed or replaced that credential.
          */
         val held: Set<String> get() = emptySet()
     }
@@ -99,6 +99,9 @@ internal object MemoryBackupSlots {
         val found = slots.zip(stored).mapNotNull { (name, bytes) -> bytes?.let { standing(name, it, keys) } }
         check(!sameFile(stored, found.size)) { "both names lead to one file" }
         val older = found.filter { it.trust == PROVEN && it.of in place.held }.singleOrNull()
+        // Two files cannot hold that copy, the last good new one and one being written. Nothing is risked: this place
+        // is reported as failing until he settles that credential.
+        check(older == null || found.none { it !== older && it.trust == PROVEN }) { "no file is free for a new copy" }
         val spared = older ?: found.maxWithOrNull(compareBy({ it.trust }, { it.sequence }, { it.exported }))
         val next = (found.maxOfOrNull { it.sequence } ?: 0) + 1
         val target = slots.first { it != spared?.name }

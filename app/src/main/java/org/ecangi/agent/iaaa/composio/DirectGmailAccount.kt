@@ -8,7 +8,7 @@ import org.json.JSONObject
 internal class DirectGmailAccount private constructor(val address: String, val password: String) {
     /** Changes with the address or password, and reveals neither. */
     val identity: String get() = ComposioKey.scope("$address\n$password")
-    val id: String get() = "ca_direct_" + ComposioKey.scope(address).take(ID_CHARS)
+    val id: String get() = PREFIX + ComposioKey.scope(address).take(ID_CHARS)
 
     fun toJson(): String = JSONObject().put("address", address).put("password", password).toString()
 
@@ -20,6 +20,7 @@ internal class DirectGmailAccount private constructor(val address: String, val p
     }
 
     companion object {
+        const val PREFIX = "ca_direct_"
         private const val ID_CHARS = 12
         private const val MAX_ADDRESS = 200
         private val addressPattern = Regex("""[^\s@<>,;:"()]+@[^\s@<>,;:"()]+\.[^\s@<>,;:"()]+""")

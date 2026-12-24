@@ -127,9 +127,12 @@ class MemoryBackupSlotsTest {
             header(id), MemoryBackupSlots.sealed(key, header(id), json(time)), place(id, held), known))
         fun older() = documents.count { it != null && BackupEnvelope.header(it).id.contentEquals(salt) }
         (1L..3L).forEach { write(salt, it) }
-        (4L..7L).forEach { write(next, it, known.keys); assertEquals(1, older()) }
-        val newest = documents.filterNotNull().first { !BackupEnvelope.header(it).id.contentEquals(salt) }
-        assertTrue(String(BackupEnvelope.openWithKey(key, newest), Charsets.UTF_8).contains("7"))
+        write(next, 4, known.keys)
+        val both = documents.map { checkNotNull(it).clone() }
+        assertEquals(1, older())
+        repeat(2) { assertTrue("no file is free", runCatching { write(next, 5, known.keys) }.isFailure) }
+        assertArrayEquals(both[0], documents[0])
+        assertArrayEquals(both[1], documents[1])
         write(next, 8)
         assertEquals(0, older())
     }

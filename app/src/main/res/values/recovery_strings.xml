@@ -21,7 +21,7 @@
     <string name="recovery_code_two">Recovery code 2 (keep it in another place)</string>
     <string name="recovery_none">not set</string>
     <string name="recovery_unchecked">set, not checked yet</string>
-    <string name="recovery_waiting">it opens only older copies. Type it once below and it opens the new ones too</string>
+    <string name="recovery_waiting">it opens only older copies. Type it once below, or replace it: then the new ones open with it too. Until then the cloud copy is not renewed</string>
     <string name="recovery_checked">checked %1$s</string>
     <string name="recovery_create">Create</string>
     <string name="recovery_replace">Replace</string>

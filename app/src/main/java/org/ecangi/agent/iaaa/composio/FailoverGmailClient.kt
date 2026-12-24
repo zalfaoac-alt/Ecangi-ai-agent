@@ -42,6 +42,7 @@ internal class FailoverGmailClient(
             throw e
         }
         if (review.accounts.none { it.id == account }) throw ComposioFailure(ComposioError.PROVIDER)
+        AccountRules.recheck(account, !review.silent)
         return direct.execute(review.slug, arguments, dispatchFence::check)
     }
 

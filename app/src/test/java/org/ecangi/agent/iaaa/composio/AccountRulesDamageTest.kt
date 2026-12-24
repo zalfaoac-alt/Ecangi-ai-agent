@@ -120,6 +120,7 @@ class AccountRulesDamageTest {
         val account = checkNotNull(DirectGmailAccount.of("owner@gmail.com", "abcdefghijklmnop"))
         val box = FakeMailbox()
         val direct = DirectGmail(account, box)
+        AccountRules.update("ca_1") { it.copy(excluded = false) }
         val before = direct.reviewed(GmailWriteIntent.SEND_SLUG)
         AccountRules.update(account.id) { it.copy(excluded = true) }
         damage(first, second)

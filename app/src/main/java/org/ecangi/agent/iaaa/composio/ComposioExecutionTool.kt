@@ -184,8 +184,8 @@ internal class ComposioExecutionTool(
                     phase.sending()
                     if (strict) GmailDuplicateGuard.record(duplicateKey, System.currentTimeMillis())
                     client.withDispatchFence(readFence) {
-                        client.execute(review, account, actualArgs, allowSessionChanges = auditSession == null,
-                            mayRetry = {
+                        client.execute(review.copy(silent = selected == null), account, actualArgs,
+                            allowSessionChanges = auditSession == null, mayRetry = {
                                 ctx.ensureActive().also { AccountRules.recheck(account, selected != null) }
                                 promise == null && !stopped() && radarRead?.active() != false && clientSource() === client
                             })

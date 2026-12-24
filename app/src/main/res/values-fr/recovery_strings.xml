@@ -21,7 +21,7 @@
     <string name="recovery_code_two">Code de récupération 2 (à garder ailleurs)</string>
     <string name="recovery_none">absent</string>
     <string name="recovery_unchecked">présent, pas encore vérifié</string>
-    <string name="recovery_waiting">il n’ouvre que les anciennes copies. Saisissez-le une fois ci-dessous pour qu’il ouvre aussi les nouvelles</string>
+    <string name="recovery_waiting">il n’ouvre que les anciennes copies. Saisissez-le une fois ci-dessous, ou remplacez-le, pour ouvrir aussi les nouvelles. D’ici là, la copie du cloud n’est pas renouvelée</string>
     <string name="recovery_checked">vérifié %1$s</string>
     <string name="recovery_create">Créer</string>
     <string name="recovery_replace">Remplacer</string>

@@ -25,6 +25,36 @@ internal object AccountRulesText {
         }
     }.getOrNull()
 
+    private const val GMAIL = "gmail"
+    private fun direct(id: String) = id.startsWith(DirectGmailAccount.PREFIX)
+
+    /**
+     * Gmail accounts linked the other way (through Composio, or directly) than [id]. Composio gives no address, so
+     * Eagle cannot know whether two entries are one mailbox; it takes them for one.
+     */
+    private fun otherRoute(rules: Map<String, Rule>, id: String, toolkit: String) =
+        rules.filter { (other, r) -> toolkit == GMAIL && r.toolkit == GMAIL && direct(other) != direct(id) }
+
+    fun twoRoutes(rules: Map<String, Rule>) = rules.any { (id, r) -> otherRoute(rules, id, r.toolkit).isNotEmpty() }
+
+    /** An account met for the first time takes over the limits he set on the other route. */
+    fun firstMet(id: String, toolkit: String, rules: Map<String, Rule>, start: Rule): Rule {
+        val others = otherRoute(rules, id, toolkit).values
+        return start.copy(kind = maxOf(start.kind, others.maxOfOrNull { it.kind } ?: start.kind),
+            excluded = start.excluded || others.any { it.excluded })
+    }
+
+    /** [next] for [id]. A limit he adds holds on the other route too; one he lifts is lifted only here. */
+    fun changed(rules: Map<String, Rule>, id: String, next: Rule): Map<String, Rule> {
+        val before = rules.getValue(id)
+        val excludes = next.excluded && !before.excluded
+        val works = next.kind > before.kind
+        val others = otherRoute(rules, id, next.toolkit).mapValues { (_, r) ->
+            r.copy(kind = if (works) Kind.WORK else r.kind, excluded = r.excluded || excludes)
+        }
+        return rules + others + (id to next)
+    }
+
     /** Every account of both; where they differ, excluded and work win. Names come from [a]. */
     fun stricter(a: Map<String, Rule>, b: Map<String, Rule>): Map<String, Rule> = b + a.mapValues { (id, one) ->
         val two = b[id] ?: one

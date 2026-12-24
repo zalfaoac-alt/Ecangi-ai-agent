@@ -14,6 +14,14 @@ internal object AccountsText {
         "No accounts yet. They appear here the first time Eagle uses one.",
         "Aucun compte pour l'instant. Ils apparaissent dès qu'Eagle en utilise un.")
 
+    fun twoRoutes(lang: String) = pick(lang,
+        "بريد Gmail مرتبط هنا بطريقتين، وقد يكون العلبة نفسها. لذلك إذا استثنيت أحدهما أو جعلته حساب عمل، " +
+            "يسري ذلك على الآخر أيضًا حتى تسمح به أنت.",
+        "Gmail is linked here in two ways, and it may be the same mailbox. If you exclude one or make it a work " +
+            "account, that holds for the other too, until you allow it.",
+        "Gmail est lié ici de deux façons, peut-être la même boîte. Si vous excluez l'un ou en faites un compte de " +
+            "travail, cela vaut aussi pour l'autre, jusqu'à ce que vous l'autorisiez.")
+
     fun notSaved(lang: String) = pick(lang,
         "لم يُحفظ هذا الاختيار على الهاتف. يسري الآن فقط، وقد لا يبقى بعد إغلاق إيجل. " +
             "تحقّق من المساحة المتاحة وأعد المحاولة.",

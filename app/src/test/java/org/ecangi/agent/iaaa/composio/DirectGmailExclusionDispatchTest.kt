@@ -110,6 +110,38 @@ class DirectGmailExclusionDispatchTest {
         assertTrue(box.log.isEmpty())
     }
 
+    /** Dot's audit: Composio gives no address, so both routes are taken for the same mailbox. */
+    @Test fun aLimitOnOneRouteHoldsOnTheOtherUntilHeLiftsItThere() {
+        val linked = listOf(ComposioClient.Account("ca_1", "x"))
+        AccountRules.visible("gmail", linked)
+        AccountRules.update("ca_1") { it.copy(excluded = true, kind = AccountRules.Kind.WORK) }
+        val client = FailoverGmailClient({ "synthetic-key" }, sessions, direct, dead) { 0L }
+        assertThrows("met first while the other is excluded", ComposioFailure::class.java) {
+            client.review(GmailReadSummary.SLUG)
+        }
+        assertTrue(AccountRules.needsApproval(account.id))
+        AccountRules.update(account.id) { it.copy(excluded = false) }
+        assertEquals(DirectGmail.SESSION, client.review(GmailReadSummary.SLUG).session)
+        assertTrue("lifted only there", AccountRules.excluded("ca_1"))
+        AccountRules.update("ca_1") { it.copy(excluded = false) }
+        AccountRules.update(account.id) { it.copy(excluded = true) }
+        assertTrue("and the other way round", AccountRules.visible("gmail", linked).isEmpty())
+        assertTrue(box.log.isEmpty())
+    }
+
+    @Test fun anAccountThatBecameWorkAfterASilentReviewIsNotUsedWithoutAsking() {
+        val client = FailoverGmailClient({ "synthetic-key" }, sessions, direct, dead) { 0L }
+        val review = client.review(GmailReadSummary.SLUG)
+        AccountRules.update(account.id) { it.copy(kind = AccountRules.Kind.WORK) }
+        val refused = assertThrows(ComposioFailure::class.java) {
+            client.execute(review.copy(silent = true), account.id, JSONObject())
+        }
+        assertTrue(refused.byHisChoice)
+        assertTrue(box.log.isEmpty())
+        client.execute(review, account.id, JSONObject())
+        assertEquals("he approved this one", 1, box.log.size)
+    }
+
     @Test fun composioBeingDownNeverMakesAnExcludedMailboxReachable() {
         direct.reviewed(GmailReadSummary.SLUG)
         exclude()

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.iaaa.composio.AccountRules
+import org.ecangi.agent.iaaa.composio.AccountRulesText
 
 /**
  * The owner's say over every linked account: his own name for it, work or personal, and whether Eagle may use it at
@@ -38,6 +39,8 @@ internal fun accountsDialog(language: String, onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("accounts-dialog")) {
                 if (unsaved) Text(AccountsText.notSaved(language), color = MaterialTheme.colorScheme.error)
                 if (rules.isEmpty()) Text(AccountsText.empty(language))
+                if (AccountRulesText.twoRoutes(rules)) Text(AccountsText.twoRoutes(language),
+                    style = MaterialTheme.typography.bodySmall)
                 rules.forEach { (id, rule) ->
                     accountRow(language, id, rule) { change ->
                         unsaved = !AccountRules.update(id, change)

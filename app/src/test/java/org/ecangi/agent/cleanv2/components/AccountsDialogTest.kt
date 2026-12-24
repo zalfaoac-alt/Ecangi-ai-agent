@@ -16,6 +16,7 @@ class AccountsDialogTest {
 
     @Test fun aChoiceThatWasNotSavedIsSaidInEveryLanguage() {
         assertEquals(3, listOf("ar", "en", "fr").map(AccountsText::notSaved).toSet().size)
+        assertEquals(3, listOf("ar", "en", "fr").map(AccountsText::twoRoutes).toSet().size)
     }
 
     @Test fun theKindButtonAndTheSwitchChangeTheStoredRule() {
