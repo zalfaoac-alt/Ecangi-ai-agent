@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "f69171bb0e835b406969d0f5b4589f2cb0aa148d",
+  "reviewed_head_sha": "12155afef3197e492a70c7d11d781f8801103f38",
   "date": "2026-12-22",
   "reviewer": "Claude (head engineer, author of the changes)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Integration baseline re-measure"
+  "notes": "Direct mailbox obeys account rules"
 }
