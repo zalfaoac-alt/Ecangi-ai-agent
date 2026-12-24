@@ -31,3 +31,16 @@ Second round, 2026-12-24, after GPT's two proof tests (audit/gpt-11011d8d-202612
   files and for vault records, and in the other direction (a decision after a loss that carries a later time).
 - Two cloud slots could be one file. Refused when chosen, when opened, and when both read back alike.
 Also merged: eagle-final-premerge 819d867d (direct mailbox account rules).
+
+Measured by the official gate, run 51574763875 on 987be2008fded5366df2b16ae9bf487ccdc00287, which stopped only at the denominators.
+Artifact quality-ratchet-evidence id 17763970951.
+detekt.xml eaa2c291acbb492a49aaba1ee1b6e71c3a987b62f2f69149adcbf0ae9b9c48d1
+reportDebug.xml 847f2a300fea35df1e0ad71427bf8830f2180530a90eaa4cd62cc3d306ac6d8f
+
+| Measure | Floor before | New floor |
+| --- | --- | --- |
+| Kover :app LINE | 22264/31455 (70.7805%) | 22274/31466 (70.7875%) |
+| Kover :app BRANCH | 20883/33375 (62.5708%) | 20930/33437 (62.5953%) |
+| Detekt total | 6671 | 6671 (no rule higher) |
+
+Integer check: LINE 700628670 >= 700559024; BRANCH 698538750 >= 698264871. No threshold lowered.
