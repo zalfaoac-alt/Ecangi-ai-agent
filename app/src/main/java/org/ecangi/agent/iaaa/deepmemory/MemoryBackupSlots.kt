@@ -7,13 +7,26 @@ import org.json.JSONObject
 
 /** Write to the other slot, never the latest authenticated and parseable copy. */
 internal object MemoryBackupSlots {
-    private const val MAX_BYTES = 32 * 1024 * 1024
+    const val MAX_BYTES = 32 * 1024 * 1024
+    private const val SEALING_ROOM = 1024
 
-    fun names(salt: ByteArray): List<String> {
-        require(salt.size == 16) { "invalid backup salt" }
-        val namespace = salt.joinToString("") { "%02x".format(it) }
-        return listOf("Eagle-memory-$namespace-A.eagle", "Eagle-memory-$namespace-B.eagle")
+    /** One place where backups are kept: a folder, a pair of cloud documents or Eagle's own storage. */
+    interface Place {
+        fun names(): Set<String>
+        /** null = not there. An I/O error is thrown, never reported as "not there". */
+        fun read(name: String): ByteArray?
+        fun write(name: String, bytes: ByteArray)
+        fun delete(name: String)
+        /** Whether dated copies may be added beside the two alternating ones. */
+        val keepsDays: Boolean
     }
+
+    fun namespace(id: ByteArray): String {
+        require(id.size == BackupEnvelope.ID_BYTES) { "invalid backup id" }
+        return "Eagle-memory-" + id.joinToString("") { "%02x".format(it) }
+    }
+
+    fun names(id: ByteArray): List<String> = listOf("${namespace(id)}-A.eagle", "${namespace(id)}-B.eagle")
 
     fun boundedRead(input: InputStream): ByteArray {
         val bytes = ByteArrayOutputStream()
@@ -26,10 +39,9 @@ internal object MemoryBackupSlots {
         }
     }
 
-    private fun verifiedExport(bytes: ByteArray, key: SecretKey, salt: ByteArray): Pair<Long, ByteArray> {
-        val header = MemoryCrypto.backupHeader(bytes)
-        require(header.iterations == MemoryCrypto.ITERATIONS && header.salt.contentEquals(salt))
-        val plain = MemoryCrypto.openBackupWithKey(key, bytes)
+    private fun verifiedExport(bytes: ByteArray, key: SecretKey, id: ByteArray): Pair<Long, ByteArray> {
+        require(BackupEnvelope.header(bytes).id.contentEquals(id))
+        val plain = BackupEnvelope.openWithKey(key, bytes)
         val root = JSONObject(String(plain, Charsets.UTF_8))
         val version = root.opt("version")
         require(root.opt("format") == "eagle-memory" && (version == 1 || version == 2))
@@ -40,53 +52,53 @@ internal object MemoryBackupSlots {
         return root.getLong("exported") to plain
     }
 
-    fun save(key: SecretKey, salt: ByteArray, json: String, read: (String) -> ByteArray?, write: (String, ByteArray) -> Unit): Boolean {
+    /** Seals and checks [json] before any place is touched. */
+    fun sealed(key: SecretKey, header: BackupEnvelope.Header, json: String): ByteArray {
         val plain = json.toByteArray(Charsets.UTF_8)
-        require(plain.size <= MAX_BYTES - 64) { "backup exceeds the safe write limit" }
-        val sealed = MemoryCrypto.sealBackup(key, salt, plain)
-        verifiedExport(sealed, key, salt) // validate before touching the provider
-        val slots = names(salt)
-        val current = slots.mapNotNull { name ->
-            // IO errors are not corruption and must stop the operation.
-            val bytes = read(name) ?: return@mapNotNull null
-            try { name to verifiedExport(bytes, key, salt).first } catch (_: Exception) { null }
-        }.maxByOrNull { it.second }?.first
-        val target = slots.first { it != current }
-        write(target, sealed)
-        val actual = read(target) ?: return false
-        return actual.contentEquals(sealed) && try { verifiedExport(actual, key, salt).second.contentEquals(plain) } catch (_: Exception) { false }
+        require(fits(plain.size)) { "backup exceeds the safe write limit" }
+        // The restore's own reader: a record that could not come back is found now, not on the day it is needed.
+        MemoryRestoreInput.parse(json)
+        return BackupEnvelope.seal(key, header, plain).also { verifiedExport(it, key, header.id) }
     }
 
-    /** Writes [json] into the other backup slot of the owner's folder and verifies it (split from MemoryBackup). */
-    fun writeVerified(context: android.content.Context, tree: android.net.Uri, key: javax.crypto.SecretKey, salt: ByteArray, json: String): Boolean {
-        val resolver = context.contentResolver
-        val parentId = android.provider.DocumentsContract.getTreeDocumentId(tree)
-        val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
-        val names = names(salt)
-        val slots = mutableMapOf<String, android.net.Uri>()
-        val cursor = resolver.query(children, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null) ?: return false
-        cursor.use { c ->
-            while (c.moveToNext()) {
-                val name = c.getString(1)
-                if (name in names) {
-                    val uri = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))
-                    if (slots.put(name, uri) != null) return false
-                }
-            }
-        }
-        if (slots.values.toSet().size != slots.size) return false
-        fun read(name: String): ByteArray? = slots[name]?.let { uri ->
-            val input = resolver.openInputStream(uri) ?: error("backup slot cannot be opened")
-            input.use(::boundedRead)
-        }
-        return save(key, salt, json, ::read) { name, body ->
-            val uri = slots[name] ?: android.provider.DocumentsContract.createDocument(resolver,
-                android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, parentId), "application/octet-stream", name)
-                ?: error("cannot create a backup slot")
-            check(slots.none { (otherName, otherUri) -> otherName != name && otherUri == uri }) { "backup provider reused a slot" }
-            slots[name] = uri
-            resolver.openOutputStream(uri, "wt")?.use { it.write(body) } ?: error("cannot write backup slot")
-        }
+    fun fits(bytes: Int) = bytes <= MAX_BYTES - SEALING_ROOM
+
+    /** What stands in one of the two files, the better the higher [trust]. */
+    private class Standing(val name: String, val trust: Int, val sequence: Long, val exported: Long)
+
+    private const val PROVEN = 2
+    private const val UNKNOWN = 1
+    private const val BROKEN = 0
+
+    /** [keys]: every backup key this phone knows. A file under a key it never had cannot be judged, only spared. */
+    private fun standing(name: String, bytes: ByteArray, keys: Map<String, SecretKey>): Standing? {
+        val header = runCatching { BackupEnvelope.header(bytes) }.getOrNull() ?: return null
+        val key = keys[namespace(header.id)]
+        val exported = key?.let { runCatching { verifiedExport(bytes, it, header.id).first }.getOrNull() }
+        val trust = if (key == null) UNKNOWN else if (exported == null) BROKEN else PROVEN
+        return Standing(name, trust, header.sequence, exported ?: 0)
+    }
+
+    /**
+     * true = the copy was read back from [place] and is exactly what was sealed. It never goes over the last good one:
+     * a proven file is spared before one that cannot be judged, and that before a broken one. Of two equals the later
+     * write is spared, told by its number and not by the clock. [earlier]: backup keys before a credential was
+     * replaced; two cloud documents still hold copies under them.
+     */
+    fun save(key: SecretKey, header: BackupEnvelope.Header, sealed: ByteArray, place: Place,
+             earlier: Map<String, SecretKey> = emptyMap()): Boolean {
+        val keys = earlier + (namespace(header.id) to key)
+        val slots = names(header.id)
+        // IO errors are not corruption and must stop the operation.
+        val found = slots.mapNotNull { name -> place.read(name)?.let { standing(name, it, keys) } }
+        val spared = found.maxWithOrNull(compareBy({ it.trust }, { it.sequence }, { it.exported }))
+        val next = (found.maxOfOrNull { it.sequence } ?: 0) + 1
+        return put(place, slots.first { it != spared?.name }, BackupEnvelope.numbered(key, sealed, next))
+    }
+
+    /** Writes and reads back; true = exactly these bytes are there. */
+    fun put(place: Place, name: String, sealed: ByteArray): Boolean {
+        place.write(name, sealed)
+        return place.read(name)?.contentEquals(sealed) == true
     }
 }

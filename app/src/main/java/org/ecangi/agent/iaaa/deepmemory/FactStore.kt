@@ -231,9 +231,15 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
 
     private fun same(a: String, b: String) = norm(a) == norm(b)
 
+    /** The last write was refused by storage: what he said is not in memory yet (AL-MEM-02). */
+    @Volatile internal var refused = false
+        private set
+
     /** Writes the changed facts in one atomic step; false when the store cannot be written now. */
     private fun put(changed: List<Fact>): Boolean = try {
+        refused = true
         backend.write(changed, emptyList())
+        refused = false
         true
     } catch (_: SecureJson.Damaged) {
         false

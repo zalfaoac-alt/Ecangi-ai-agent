@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.deepmemory
 import android.content.Context
 import org.ecangi.agent.iaaa.learning.ExperienceCodec
 import org.ecangi.agent.iaaa.learning.ExperienceState
+import org.ecangi.agent.iaaa.learning.ExperienceInbox
 import org.ecangi.agent.iaaa.learning.ExperienceStore
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStore
@@ -66,6 +67,14 @@ object BackupExtras {
         val schedules = ScheduleStore(File(dir, "schedules.json"))
         internal val promises = PromiseStore(dir)
         val learning = ExperienceStore(File(dir, ExperienceStore.FILE_NAME))
+        private val inbox = ExperienceInbox(File(dir, ExperienceInbox.FILE_NAME))
+
+        /**
+         * What a copy must carry (AL-01-R2): the counts with everything that waits already counted, whether or not this
+         * phone can save them now. The inbox is read first, so one counted in between is seen as counted. An inbox or
+         * counts that cannot be read stop the copy.
+         */
+        internal fun learned(): ExperienceState = inbox.load().let { learning.load().with(it) }
 
         companion object {
             fun of(dir: File, settings: SettingsAccess) = Stores(dir, settings)
@@ -110,7 +119,7 @@ object BackupExtras {
         return JSONObject().put("schedules", schedules).put("v", 1).put("usage", s.usage.exportDays()).put("sources", sources).put("events", events)
             .put("decisions", decisions).put("settings", settings)
             .put("promises", PromiseStore.encode(s.promises.load()))
-            .put("learning", ExperienceCodec.encode(s.learning.load()))
+            .put("learning", ExperienceCodec.encode(s.learned()))
             .apply { if (sourceList.isFailure) put("sources_unreadable", true) }
     }
 

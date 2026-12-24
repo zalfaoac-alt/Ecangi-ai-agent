@@ -1,0 +1,34 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.ecangi.agent.cleanv2.ChatSession
+import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackupContentTest {
+    private fun message(at: Long, text: String) = ChatMessage(role = "user", content = text, timestamp = at)
+    private fun session(vararg messages: ChatMessage) =
+        ChatSession(id = "s", title = "Chat", messages = messages.toList(), updatedAt = messages.maxOf { it.timestamp })
+
+    @Test fun joiningTwoHistoriesDropsNoMessageAndJoiningAgainChangesNothing() {
+        val here = session(message(1, "one"), message(3, "three"))
+        val copy = session(message(1, "one"), message(2, "two"))
+        val joined = BackupContent.mergeSessions(listOf(here), listOf(copy))
+        assertEquals(listOf("one", "two", "three"), joined.single().messages.map { it.content })
+        assertEquals(3L, joined.single().updatedAt)
+        assertEquals(joined, BackupContent.mergeSessions(joined, listOf(copy)))
+    }
+
+    @Test fun whatIsWrittenCanBeRestoredAndCarriesNoRecoveryCode() {
+        val code = RecoveryCode.create().removePrefix("EAGLE-")
+        val root = BackupContent.build(JSONArray(), JSONObject(), listOf(session(message(1, "my code is $code"))), 5)
+        assertFalse(root.toString().contains(code))
+        assertEquals(5L, root.getLong("exported"))
+        val read = MemoryRestoreInput.parse(root.toString())
+        assertTrue(read.sessions.single().messages.single().content.startsWith("my code is "))
+    }
+}

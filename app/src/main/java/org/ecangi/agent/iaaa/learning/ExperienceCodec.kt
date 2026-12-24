@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.learning
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -14,6 +15,7 @@ object ExperienceCodec {
         val rulings = JSONObject()
         s.rulings.toSortedMap().forEach { (id, r) -> rulings.put(id, encodeRuling(r)) }
         return JSONObject().put("v", VERSION).put("days", days).put("rulings", rulings)
+            .also { CountedIdsCodec.encode(s.counted, it) }
     }
 
     private fun encodeDay(d: LearningDay): JSONObject {
@@ -37,7 +39,9 @@ object ExperienceCodec {
             require(ID.matches(id)) { "invalid learning ruling id" }
             id to decodeRuling(Strict.obj(v))
         }.toMap()
-        return ExperienceState(days, rulings)
+        val counted = CountedIdsCodec.decode(root)
+        require(counted.days().all { (day, known) -> days[day]?.without(known) != null }) { "learning counts differ" }
+        return ExperienceState(days, rulings, counted)
     }
 
     private fun decodeDay(o: JSONObject) = LearningDay(
@@ -54,19 +58,40 @@ object ExperienceCodec {
         return OwnerRuling(Strict.named(o.optString("ruling")), Strict.date(o.optString("day")), lesson)
     }
 
-    /** Pure: flat view for the restore check, one line per day and per ruling. */
+    private const val COUNT = "learning-count:"
+
+    /** Pure: flat view for the restore check, one line per count of a day and per ruling. */
     fun rows(s: ExperienceState): Map<String, String> =
-        s.days.entries.associate { (day, d) -> "learning-day:$day" to encodeDay(d).toString() } +
-            s.rulings.entries.associate { (id, r) -> "learning-ruling:$id" to encodeRuling(r).toString() }
+        s.days.entries.flatMap { (day, d) ->
+            val tools = d.tools.flatMap { (tool, t) ->
+                listOf("$tool:worked" to t.worked, "$tool:failed" to t.failed, "$tool:declined" to t.declined)
+            }
+            (d.parts.map { (part, n) -> part.name to n } + tools)
+                .filter { it.second > 0 }.map { (name, n) -> "$COUNT$day:$name" to n.toString() }
+        }.toMap() +
+            s.rulings.entries.associate { (id, r) -> "learning-ruling:$id" to encodeRuling(r).toString() } +
+            mapOf("learning-names" to CountedIdsCodec.digest(s.counted)).filterValues { it.isNotEmpty() }
 }
 
 /** Strict readers: a value of the wrong kind is refused, never guessed. */
-private object Strict {
-    fun section(o: JSONObject, name: String): List<Pair<String, Any?>> =
-        obj(o.opt(name)).let { s -> s.keys().asSequence().map { it to s.opt(it) }.toList() }
+internal object Strict {
+    fun section(o: JSONObject, name: String): List<Pair<String, Any?>> = pairs(o.opt(name))
 
+    fun pairs(v: Any?): List<Pair<String, Any?>> =
+        obj(v).let { o -> o.keys().asSequence().map { it to o.opt(it) }.toList() }
+    fun list(v: Any?): List<Any?> =
+        requireNotNull(v as? JSONArray) { "invalid learning list" }.let { a -> List(a.length()) { a.opt(it) } }
+    fun text(v: Any?): String = requireNotNull(v as? String) { "invalid learning text" }
     fun obj(v: Any?): JSONObject = requireNotNull(v as? JSONObject) { "invalid learning record" }
     fun count(v: Any?): Int = requireNotNull((v as? Int)?.takeIf { it >= 0 }) { "invalid learning count" }
+    fun ranges(v: Any?): List<IntRange> {
+        val a = requireNotNull(v as? JSONArray) { "invalid learning ranges" }
+        val ends = List(a.length()) { count(a.opt(it)) }
+        require(ends.isNotEmpty() && ends.size % 2 == 0) { "invalid learning ranges" }
+        val ranges = ends.chunked(2) { (from, to) -> from..to }
+        require(ranges.none { it.isEmpty() || it.first == 0 }) { "invalid learning ranges" }
+        return CountedIds.merged(ranges)
+    }
     fun date(s: String): LocalDate =
         requireNotNull(runCatching { LocalDate.parse(s) }.getOrNull()) { "invalid learning day" }
     inline fun <reified T : Enum<T>> named(s: String): T =

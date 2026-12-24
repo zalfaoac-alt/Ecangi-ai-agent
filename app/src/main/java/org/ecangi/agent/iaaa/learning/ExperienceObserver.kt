@@ -12,7 +12,6 @@ import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.governance.ApprovalPolicy
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.phone.PhoneIntents
-import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import java.io.File
 import java.time.LocalDateTime
@@ -72,24 +71,52 @@ object ExperienceObserver {
         ctx[TemporaryChat.Key] == null && ctx[SelfCheckBoundary.Key] == null &&
         !ctx[PhoneIntents.Owner]?.text.isNullOrBlank()
 
+    private val keeper = ExperienceKeeper()
+
     fun store(context: Context): ExperienceStore {
         DeviceKey.init(context)
         return ExperienceStore(File(context.filesDir, ExperienceStore.FILE_NAME))
     }
 
     /**
-     * Records [answer] and hands it back unchanged. Observing never breaks or delays a reply with an error: when the
-     * switch is off, Stop is on, nobody is waiting for the answer, or memory is being restored or unreadable, nothing
-     * is recorded.
+     * Records [answer] and hands it back unchanged. Observing never breaks a reply: when nobody is waiting for the
+     * answer, or [permit] (taken when the request began) no longer holds, there is nothing to record. While memory is
+     * being restored or cannot be written, the observation is kept and counted later; what could not even be kept is
+     * shown to the owner.
      */
-    suspend fun observed(context: Context, answer: AgentAnswer, now: LocalDateTime = LocalDateTime.now()): AgentAnswer {
+    internal suspend fun observed(
+        context: Context, answer: AgentAnswer, now: LocalDateTime = LocalDateTime.now(),
+        permit: LearningPermit? = LearningPermit.of(ModuleRegistry.activeOrNull())
+    ): AgentAnswer {
         val his = his(coroutineContext)
-        runCatching {
-            val on = ModuleRegistry.activeOrNull()?.isEnabled(LearningModule.ID) == true
-            if (his && on && !ScreenPolicy.stopped.get()) MemoryBackup.stableLocalMemory(context, Unit) {
-                store(context).record(now.toLocalDate(), DayPart.of(now.hour), outcomes(answer.toolResults))
-            }
+        if (his && permit != null) runCatching {
+            keep(context, Observation(now.toLocalDate(), DayPart.of(now.hour), outcomes(answer.toolResults)), permit)
         }
         return answer
     }
+
+    /** Counted now, or kept for later while memory is being restored. */
+    internal fun keep(context: Context, seen: Observation, permit: LearningPermit) {
+        keeper.arrived(seen, permit)
+        val counts = store(context)
+        val counted = MemoryBackup.stableLocalMemory(context, false) {
+            keeper.count(counts, inbox(context), seen, permit)
+            true
+        }
+        if (!counted) keeper.defer(inbox(context), seen, permit)
+    }
+
+    /** Before a backup: false = something he authorized is in no storage yet, so no copy can be complete. */
+    internal fun secured(context: Context): Boolean {
+        DeviceKey.init(context)
+        return keeper.secure(inbox(context))
+    }
+
+    /** At the end of a backup: [report] says it succeeded, and runs only if that is still true of all he authorized. */
+    internal fun whenSecured(context: Context, report: () -> Unit): Boolean = keeper.whenSecured(inbox(context), report)
+
+    /** His own tap: the counts and whatever waits to be counted. His rulings stay. */
+    internal fun forget(context: Context) = keeper.forget(store(context), inbox(context))
+
+    private fun inbox(context: Context) = ExperienceInbox(File(context.filesDir, ExperienceInbox.FILE_NAME))
 }

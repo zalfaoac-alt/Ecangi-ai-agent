@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.radar
 
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 
 internal enum class AlertDelivery { NONE, RESERVED, POSTED, UNKNOWN, BLOCKED }
 
@@ -16,7 +17,11 @@ internal data class RadarState(
     val unavailable: Map<String, SourceFailure> = emptyMap(),
     val sourcesWithMore: Set<String> = emptySet(),
     val reservedNotices: List<OpportunityNotice> = emptyList()
-)
+) {
+    /** Saved notices and his decisions stay, but the scan of one country never counts as a scan of another. */
+    fun withoutScan(): RadarState = copy(lastScanAt = null, lastScanState = null,
+        unavailable = emptyMap(), sourcesWithMore = emptySet())
+}
 
 internal interface RadarPersistence {
     fun read(): RadarState
@@ -31,8 +36,9 @@ internal class RadarStateStore(private val persistence: RadarPersistence) {
         require(ReliefWebAdapter.request(config) != null || !config.approved)
         require(config.approved || config.semanticConsent == null)
         val old = snapshot()
-        return save(old.copy(generation = Math.incrementExact(old.generation), config = config,
-            delivery = unresolved(old.delivery)))
+        val next = old.copy(generation = Math.incrementExact(old.generation), config = config,
+            delivery = unresolved(old.delivery))
+        return save(if (old.config?.sameSearch(config) != false) next else next.withoutScan())
     }
 
     @Synchronized fun disable(): RadarState {
@@ -49,14 +55,15 @@ internal class RadarStateStore(private val persistence: RadarPersistence) {
             OpportunityDeduper.sameIdentity(it.notice, alert.notice) && (it.notified || it.decision != OwnerDecision.NONE)
         } }
         val reserve = notify && old.config.notifications && alerts.isNotEmpty()
+        val serial = Math.incrementExact(old.scanSerial)
         val records = OpportunityDeduper.merge(old.records, scan.records).map { record ->
             val previous = old.records.firstOrNull { OpportunityDeduper.sameIdentity(it.notice, record.notice) }
-            record.copy(decision = previous?.decision ?: record.decision,
+            record.saved(serial).copy(decision = previous?.decision ?: record.decision,
                 notified = record.notified || previous?.notified == true ||
                     (reserve && alerts.any { OpportunityDeduper.sameIdentity(it.notice, record.notice) }))
         }
         return save(old.copy(records = records, lastScanAt = now, lastScanState = scan.state,
-            scanSerial = Math.incrementExact(old.scanSerial),
+            scanSerial = serial,
             delivery = if (reserve) AlertDelivery.RESERVED else unresolved(old.delivery),
             alertCount = if (reserve) alerts.size else old.alertCount,
             unavailable = scan.unavailable, sourcesWithMore = scan.sourcesWithMore,
@@ -96,7 +103,15 @@ internal class RadarStateStore(private val persistence: RadarPersistence) {
         if (delivery == AlertDelivery.RESERVED) AlertDelivery.UNKNOWN else delivery
 
     private fun save(next: RadarState): RadarState {
-        persistence.write(next)
+        try { persistence.write(next) } finally { revision.incrementAndGet() }
         return next
+    }
+
+    companion object {
+        /**
+         * Changes with every saved radar state of this process. The app saves only while holding ScreenPolicy, so
+         * a publication under that lock can compare this number instead of reading the encrypted state again.
+         */
+        val revision = AtomicLong()
     }
 }

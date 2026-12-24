@@ -15,6 +15,9 @@ internal data class RadarConfig(
     val weights: MatchWeights = MatchWeights(),
     val semanticConsent: RadarSemanticConsent? = null
 ) {
+    /** The same search asks the source for the same country; the other settings do not change what was read. */
+    fun sameSearch(other: RadarConfig): Boolean = country.trim().equals(other.country.trim(), ignoreCase = true)
+
     override fun toString(): String =
         "RadarConfig(recurring=$recurring, notifications=$notifications, approved=$approved)"
 }
@@ -31,6 +34,9 @@ internal object ReliefWebAdapter {
     // API field paths, not local filenames.
     private const val CREATED_FIELD = "date." + "created"
     private val hosts = setOf("reliefweb.int", "www.reliefweb.int")
+
+    /** A published notice whose link or number cannot be trusted was not reviewed; a withdrawn one simply ended. */
+    private class RefusedNotice : IllegalArgumentException()
 
     data class Request(val endpoint: String, val body: String)
 
@@ -60,11 +66,17 @@ internal object ReliefWebAdapter {
         require(count == 0 || total >= offset + count)
         require(count != 0 || total <= offset)
         var malformed = false
+        var unread = false
         var filtered = 0
         val notices = (0 until count).mapNotNull { index ->
             try {
                 parseRow(data.getJSONObject(index), now).also { if (it == null) filtered++ }
+            } catch (_: RefusedNotice) {
+                unread = true
+                filtered++
+                null
             } catch (_: Exception) {
+                unread = true
                 malformed = true
                 null
             }
@@ -72,8 +84,8 @@ internal object ReliefWebAdapter {
         if (malformed && notices.isEmpty()) AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
         else {
             val next = (offset + count).takeIf { it < total }
-            AcquisitionResult.Found(notices, next != null || malformed, next,
-                SourceFailure.ACCESS_FAILED.takeIf { malformed }, filtered)
+            AcquisitionResult.Found(notices, next != null || unread, next,
+                SourceFailure.ACCESS_FAILED.takeIf { unread }, filtered)
         }
     } catch (_: Exception) {
         AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED)
@@ -85,9 +97,8 @@ internal object ReliefWebAdapter {
         val uri = URI(url)
         val id = row.get("id").toString()
         val validId = id.isNotEmpty() && id.all(Char::isDigit)
-        if (!validUrl(uri) || fields.getString("status") != "published" || !validId) {
-            return null
-        }
+        if (fields.getString("status") != "published") return null
+        if (!validUrl(uri) || !validId) throw RefusedNotice()
         val title = fields.getString("title").trim()
         val date = fields.optJSONObject("date")
         val types = names(fields, "type")

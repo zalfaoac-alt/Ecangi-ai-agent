@@ -70,6 +70,13 @@ class RadarSemanticMatcherTest {
         assertEquals(Eligibility.UNKNOWN, ranked.match.eligibility)
     }
 
+    @Test fun aNoticeOfAnEarlierScanAtTheSameInstantIsNotSentForJudgment() = runBlocking {
+        val primary = Provider { answer(aligned()) }
+        assertNull(assess(primary, records = listOf(record.pending().saved(3))).single().professional)
+        assertEquals(0, primary.requests.size)
+        assertEquals(fact.id, assess(primary, records = listOf(record.pending())).single().professional?.factId)
+    }
+
     @Test fun noConsentChangedProfileOrNewProviderCannotDispatchOrUseAnOldJudgment() = runBlocking {
         val primary = Provider { answer(aligned()) }
         assertNull(assess(primary, settings = config.copy(semanticConsent = null)).single().professional)

@@ -40,6 +40,12 @@ interface EagleVault {
 
     fun replaceDamaged(name: String, body: ByteArray, lastGood: ByteArray)
 
+    /**
+     * [store], or [replaceDamaged] when [lastGood] is given, whose transaction ends only if [gate] allows it at that
+     * moment (AL-01-R1). false = it was refused and the record is as it was.
+     */
+    fun storeWhen(name: String, body: ByteArray, lastGood: ByteArray?, gate: CommitGate): Boolean
+
     fun setAside(name: String, reason: String)
     /** When the record was last set aside (epoch ms), or null. */
     fun lastAsideAt(name: String): Long?
@@ -207,6 +213,18 @@ class SqliteVault private constructor(override val root: File, private val db: a
         db.rawQuery("SELECT name FROM docs", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
 
     override fun remove(name: String) = inTransaction { db.delete("docs", "name = ?", arrayOf(name)) }
+
+    /** The changes of [store] nest in this transaction, so they take effect only when it ends. */
+    override fun storeWhen(name: String, body: ByteArray, lastGood: ByteArray?, gate: CommitGate): Boolean {
+        db.beginTransaction()
+        var ended = false
+        try {
+            if (lastGood == null) store(name, body) else replaceDamaged(name, body, lastGood)
+            return gate.commit { db.setTransactionSuccessful(); ended = true; db.endTransaction() }
+        } finally {
+            if (!ended) db.endTransaction()
+        }
+    }
 
     private fun inTransaction(block: () -> Unit) {
         db.beginTransaction()

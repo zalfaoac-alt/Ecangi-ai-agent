@@ -1,0 +1,7 @@
+# Predictive Intelligence Implementation Plan
+Goal: local evidence synthesis and explicit learning, isolated branch.
+1. PredictiveEngine.kt: typed signal, provenance, ranking and cross-context deadline collision. Write engine tests first; reject missing evidence, ambiguous, expired, future observed, dedup, controls, rank, explicit feedback and cancellation.
+2. PredictiveSources.kt: project current existing Promises, fresh Radar rank/confirmed Memory source, preserve literal evidence, use already authorized local data only. Test fixtures against real source types before implementation.
+3. PredictiveRuntime.kt / PredictiveWorker.kt: default off/explicit opt-in, existing encrypted Insight feedback, transient recommendation data, local WorkManager scan with cancellation and revocation fence; no paid provider. Test generation/notification dedup/Stop before implementation.
+4. PredictiveScreen.kt and module registration/ModulesScreen: attended scan, evidence vs prediction, explicit useful/dismiss and background consent, local privacy-safe alert; Arabic/French/English strings. Test UI policies and Android entry point. Official JVM, Quality Gate, Android 14/15 on frozen branch if available; Claude gate retained, no merge.
+Review focus: no source data leakage, no stale completion, no impossible or invented dates, no unsupported inferred facts, no hidden cost, no automatic write to outside systems.

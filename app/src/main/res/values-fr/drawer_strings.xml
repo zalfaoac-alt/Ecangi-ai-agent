@@ -17,4 +17,5 @@
     <string name="chat_disclaimer">Eagle peut se tromper. Vérifiez les informations importantes.</string>
     <string name="drawer_stop_storage_failed">Service arrêté, mais la sauvegarde de l’arrêt a échoué. Ne redémarrez pas Eagle avant de pouvoir enregistrer l’arrêt.</string>
     <string name="drawer_stop_retry">Réessayer d’enregistrer l’arrêt</string>
+    <string name="drawer_stop_finishing">Eagle est arrêté, mais le stockage n’a pas fini d’enregistrer un élément d’apprentissage commencé juste avant. Cette ligne disparaît quand c’est terminé.</string>
 </resources>

@@ -42,7 +42,9 @@ private const val MAX_HEIGHT = 520
 internal fun learningScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val text = LearningText.of(LocalConfiguration.current)
-    val scope = rememberCoroutineScope()
+    // What the screen shows changes on the main thread only: a result written from another thread while the screen is
+    // being drawn for the first time can be lost.
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     var view by remember { mutableStateOf<LearningReview.View?>(null) }
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -50,7 +52,7 @@ internal fun learningScreen(onDismiss: () -> Unit) {
     fun act(block: suspend (LearningReview, ExperienceStore) -> Boolean) {
         if (busy) return
         busy = true
-        scope.launch {
+        scope.launch(Dispatchers.Main) {   // what the screen shows changes on its own thread, whoever opened it
             try {
                 val (done, fresh) = withContext(Dispatchers.IO) { change(context, block) }
                 view = fresh
@@ -83,17 +85,17 @@ internal fun learningScreen(onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 confirmClear = false
-                act { _, store -> store.clearCounts(); true }
+                act { _, _ -> ExperienceObserver.forget(context); true }
             }) { Text(text.clear) }
         },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(text.cancel) } }
     )
 }
 
-/** One change on his order, then the list as it really is now. Nothing is touched while memory is being restored. */
+/** One change on his order, then the list as it really is now. It waits for a running restore to end. */
 private suspend fun change(context: Context, block: suspend (LearningReview, ExperienceStore) -> Boolean):
     Pair<Boolean, LearningReview.View> {
-    val changed = MemoryBackup.stableLocalMemory(context, null) {
+    val changed = MemoryBackup.changeMemory(context, null) {
         val store = ExperienceObserver.store(context)
         val review = LearningReview(store, MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") })
         val done = block(review, store)

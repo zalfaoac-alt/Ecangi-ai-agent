@@ -10,8 +10,13 @@ class LearningScreenTest {
     private val source = File("src/main/java/org/ecangi/agent/cleanv2/components/LearningScreen.kt").readText()
 
     @Test fun everyChangeWaitsForARestoreInProgress() {
-        assertTrue(source.contains("MemoryBackup.stableLocalMemory(context, null) {"))
+        assertTrue(source.contains("MemoryBackup.changeMemory(context, null) {"))
         assertTrue(source.substringBefore("private suspend fun change").contains("change(context, block)"))
+    }
+
+    @Test fun clearingGoesThroughTheOneOwnerOfWhatWaits() {
+        assertTrue(source.contains("act { _, _ -> ExperienceObserver.forget(context); true }"))
+        assertFalse(source.contains("clearCounts"))
     }
 
     @Test fun lookingAtTheScreenNeverApprovesAnything() {
