@@ -81,7 +81,8 @@ object VaultRouting {
     /** When [file] was last lost, by the names of what was set aside (0 = never). */
     private fun lastLost(file: File): Long {
         val lost = Regex(Regex.escape(file.name) + """(?:\.prev)?\.damaged-(\d+)""" + LOST)
-        return file.parentFile?.list().orEmpty().maxOfOrNull { lost.matchEntire(it)?.groupValues?.get(1)?.toLongOrNull() ?: 0 } ?: 0
+        val beside = file.parentFile?.list().orEmpty()
+        return beside.maxOfOrNull { lost.matchEntire(it)?.groupValues?.get(1)?.toLongOrNull() ?: 0 } ?: 0
     }
 
     /** The time a loss of [file] is kept under: never one already used, so nothing set aside is replaced. */

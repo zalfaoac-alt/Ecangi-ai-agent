@@ -101,7 +101,7 @@ internal object MemoryBackupSlots {
         return done && (found.isNotEmpty() || !sameFile(slots.map { place.read(it) }, slots.size))
     }
 
-    /** No two copies are alike (each has its own number and seal): equal ones are one file, which has nothing to spare. */
+    /** No two copies are alike (own number, own seal): equal ones are one file, which has nothing to spare. */
     private fun sameFile(stored: List<ByteArray?>, copies: Int): Boolean =
         copies == stored.size && stored.drop(1).all { it != null && it.contentEquals(stored.first()) }
 

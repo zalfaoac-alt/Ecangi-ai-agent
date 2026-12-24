@@ -112,7 +112,7 @@ class MemoryBackupSlotsMoreTest {
         assertEquals(listOf(MemoryBackupSlots.names(salt)[0]), written)
     }
 
-    /** A provider that gives one file under two names: said at the first copy, and the good one is never written over. */
+    /** One file under two names: said at the first copy, and the good one is never written over. */
     @Test fun twoNamesOfOneFileAreNoticedAndTheOnlyGoodCopyStays() {
         var file: ByteArray? = null
         var writes = 0
