@@ -114,3 +114,24 @@ Tests changed, none removed without its successor: the observation being written
 (it was allowed to finish before), so LearningAuthorizationTest expects 1, not 2; LearningPermitTest checks a hung last step
 in both kinds of storage; settle() became secure(), so its test did too; LearningRestoreRowsTest expects what was counted
 to travel in the copy.
+
+## AL-01 R1 to R3, supervisory audit of 2026-12-24 on b2f79760
+
+Reproduced on the unchanged production code of b2f79760, run 51542678854 (branch al01-supervisory-repro, tests only): 4
+tests failed, one for R1, one for R2, two for R3. The floor is the measurement of the official gate, run 51547339642 on
+db8c0c56abc5051b34cdc7ca95d3558c89b6f486: 3426 tests, 0 failed. It stopped only because the denominators were those of
+b2f79760. No limit lowered, no Detekt rule higher.
+
+| Measure | Floor of b2f79760 | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 19630/32093 (61.1660%) | 19727/32225 (61.2164%) |
+| Kover :app LINE | 21129/29864 (70.7507%) | 21232/29982 (70.8158%) |
+| Detekt total | 6679 | 6679 |
+
+detekt.xml 449f93ae46cfef654109c351b1606538e91f929a5baad081d277df578ffdbc8b
+reportDebug.xml 62ed34e0973517f4a498b997e7d20ef8d0382a93d306696a1d66b25af4bf8a28
+
+No test that existed on 81ad611a or b2f79760 is gone; the two names replaced earlier (aWriteThatHangsDoesNotHoldStopForEver,
+settlingBeforeABackupCountsWhatWasStoredAndNothingRevoked) are back. Assertions changed: two phones' counts of one day add
+up instead of keeping the higher one, so LearningRestoreRowsTest expects 3 worked, not 2; ExperienceCodecTest checks
+the same three rules on the joined records, because the function that decided them row by row is gone.
