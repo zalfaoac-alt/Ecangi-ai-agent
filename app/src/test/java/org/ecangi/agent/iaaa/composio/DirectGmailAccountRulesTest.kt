@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
@@ -19,6 +20,8 @@ class DirectGmailAccountRulesTest {
     private val gmail = DirectGmail(account, FakeMailbox())
 
     @Before fun fresh() = AccountRules.use(Memory())
+    /** The rules are process-wide: leave them empty so no other test meets this one's exclusion. */
+    @After fun clean() = AccountRules.use(Memory())
 
     @Test fun theDirectMailboxIsRecordedSoHeCanNameItAndMarkItAsWork() {
         gmail.reviewed(GmailReadSummary.SLUG)
