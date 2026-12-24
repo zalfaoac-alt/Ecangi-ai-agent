@@ -31,23 +31,19 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
 
     private fun place(t: BackupTarget) = if (t == BackupTarget.FOLDER) "backup_tree" else "backup_uri_${t.name}"
 
-    fun uris(t: BackupTarget): List<Uri> = uris(choice(t))
-
-    private fun uris(choice: String?): List<Uri> =
+    fun uris(t: BackupTarget, choice: String? = choice(t)): List<Uri> =
         choice?.split(SEPARATOR)?.drop(1)?.filter { it.isNotBlank() }?.map(Uri::parse).orEmpty()
 
     /** What a copy that starts now belongs to: the number of his choice and the place. The same place again is new. */
     fun choice(t: BackupTarget): String? = synchronized(LOCK) {
-        prefs.getString(place(t), null)?.takeIf { it.isNotBlank() }?.let { "${turn(t)}$SEPARATOR$it" }
+        prefs.getString(place(t), null)?.takeIf { it.isNotBlank() }?.let { "${prefs.getLong("turn_${t.name}", 0)}$SEPARATOR$it" }
     }
-
-    private fun turn(t: BackupTarget) = prefs.getLong("turn_${t.name}", 0)
 
     /** A new choice starts without the history of the old one. */
     fun choose(t: BackupTarget, uris: List<Uri>) = synchronized(LOCK) {
         require(uris.distinct().size == uris.size) { "one file chosen twice" }   // the choice before it stays
         prefs.edit().putString(place(t), uris.joinToString(SEPARATOR)).remove("ok_${t.name}").remove("bad_${t.name}")
-            .remove("day_${t.name}").putLong("turn_${t.name}", turn(t) + 1).apply()
+            .remove("day_${t.name}").putLong("turn_${t.name}", prefs.getLong("turn_${t.name}", 0) + 1).apply()
     }
 
     /** Keeps the permission Android gave for his choice, also after a restart of the phone. */
@@ -98,7 +94,7 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
     /** The place of [choice], not of one he made meanwhile. */
     fun place(t: BackupTarget, choice: String?, id: ByteArray,
               held: Set<String> = emptySet()): MemoryBackupSlots.Place? {
-        val uris = uris(choice)
+        val uris = uris(t, choice)
         return when (t) {
             BackupTarget.PHONE -> phone
             BackupTarget.FOLDER, BackupTarget.SECOND_FOLDER ->
