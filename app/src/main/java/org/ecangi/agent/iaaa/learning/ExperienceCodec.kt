@@ -15,21 +15,7 @@ object ExperienceCodec {
         val rulings = JSONObject()
         s.rulings.toSortedMap().forEach { (id, r) -> rulings.put(id, encodeRuling(r)) }
         return JSONObject().put("v", VERSION).put("days", days).put("rulings", rulings)
-            .put("counted", JSONArray(s.counted.others.sorted())).put("counted_runs", encodeRuns(s.counted))
-    }
-
-    /** Each run of the app: the first and last number of every range, one after the other. */
-    private fun encodeRuns(c: CountedIds) = JSONObject().apply {
-        c.runs.toSortedMap().forEach { (run, ranges) ->
-            put(run, JSONArray().apply { ranges.forEach { put(it.first).put(it.last) } })
-        }
-    }
-
-    private fun decodeCounted(root: JSONObject): CountedIds {
-        val others = root.optJSONArray("counted")?.let { a -> List(a.length()) { a.getString(it) } }
-        val runs = if (root.has("counted_runs")) Strict.section(root, "counted_runs") else emptyList()
-        require(runs.all { CountedIds.RUN.matches(it.first) }) { "invalid learning run" }
-        return CountedIds(runs.associate { (run, v) -> run to Strict.ranges(v) }, others.orEmpty().toSet())
+            .also { CountedIdsCodec.encode(s.counted, it) }
     }
 
     private fun encodeDay(d: LearningDay): JSONObject {
@@ -53,7 +39,9 @@ object ExperienceCodec {
             require(ID.matches(id)) { "invalid learning ruling id" }
             id to decodeRuling(Strict.obj(v))
         }.toMap()
-        return ExperienceState(days, rulings, decodeCounted(root))
+        val counted = CountedIdsCodec.decode(root)
+        require(counted.days().all { (day, known) -> days[day]?.without(known) != null }) { "learning counts differ" }
+        return ExperienceState(days, rulings, counted)
     }
 
     private fun decodeDay(o: JSONObject) = LearningDay(
@@ -81,18 +69,19 @@ object ExperienceCodec {
             (d.parts.map { (part, n) -> part.name to n } + tools)
                 .filter { it.second > 0 }.map { (name, n) -> "$COUNT$day:$name" to n.toString() }
         }.toMap() +
-            s.rulings.entries.associate { (id, r) -> "learning-ruling:$id" to encodeRuling(r).toString() }
-
-    /** What a restore leaves in one line: the higher count of a day, and for anything else what was [here] before. */
-    fun joined(name: String, here: String, incoming: String): String =
-        if (name.startsWith(COUNT)) maxOf(here.toInt(), incoming.toInt()).toString() else here
+            s.rulings.entries.associate { (id, r) -> "learning-ruling:$id" to encodeRuling(r).toString() } +
+            mapOf("learning-names" to CountedIdsCodec.digest(s.counted)).filterValues { it.isNotEmpty() }
 }
 
 /** Strict readers: a value of the wrong kind is refused, never guessed. */
-private object Strict {
-    fun section(o: JSONObject, name: String): List<Pair<String, Any?>> =
-        obj(o.opt(name)).let { s -> s.keys().asSequence().map { it to s.opt(it) }.toList() }
+internal object Strict {
+    fun section(o: JSONObject, name: String): List<Pair<String, Any?>> = pairs(o.opt(name))
 
+    fun pairs(v: Any?): List<Pair<String, Any?>> =
+        obj(v).let { o -> o.keys().asSequence().map { it to o.opt(it) }.toList() }
+    fun list(v: Any?): List<Any?> =
+        requireNotNull(v as? JSONArray) { "invalid learning list" }.let { a -> List(a.length()) { a.opt(it) } }
+    fun text(v: Any?): String = requireNotNull(v as? String) { "invalid learning text" }
     fun obj(v: Any?): JSONObject = requireNotNull(v as? JSONObject) { "invalid learning record" }
     fun count(v: Any?): Int = requireNotNull((v as? Int)?.takeIf { it >= 0 }) { "invalid learning count" }
     fun ranges(v: Any?): List<IntRange> {

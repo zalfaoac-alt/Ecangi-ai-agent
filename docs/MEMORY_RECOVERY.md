@@ -81,7 +81,8 @@ The mark of an older unfinished restore goes aside with the memory it belonged t
   backup. After a lost key they are kept aside and start empty; he sets them up again.
 - While a restore is awaited after a lost key, new memory is kept on the phone but not backed up; the screen and the
   notification say so.
-- A day of learning counts known to both sides keeps the higher of each count; it is never added up.
+- Learning is joined observation by observation, so two phones add up and a repeat adds nothing. Only counts saved before
+  observations were remembered one by one keep the higher of each count.
 - Memory added after the last copy exists only on the phone until the next copy.
 
 ## Evidence

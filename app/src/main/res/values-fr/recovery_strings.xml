@@ -13,6 +13,7 @@
     <string name="recovery_p_restore_pending">Copies en attente : une restauration est inachevée. Choisissez le même fichier pour la terminer.</string>
     <string name="recovery_p_memory_unreadable">La mémoire ne peut pas être lue entièrement ; la dernière bonne copie n’est pas remplacée.</string>
     <string name="recovery_p_too_large">La mémoire dépasse la taille d’un fichier. La dernière bonne copie est conservée.</string>
+    <string name="recovery_p_not_complete">La dernière copie n’est pas dite complète : Eagle n’a pas encore pu enregistrer sur le téléphone ce qu’il venait d’apprendre. Il réessaie tout seul.</string>
     <string name="recovery_w_facts">Une partie de vos propos n’a pas pu être mémorisée. Elle reste dans la conversation.</string>
     <string name="recovery_secrets">Ce qui ouvre votre copie</string>
     <string name="recovery_passphrase">Phrase secrète</string>

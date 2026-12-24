@@ -37,15 +37,21 @@ belongs to that request. A Stop or a switch-off ends it for good; resuming or sw
 Sealing and storing the new bytes happen first; then `CommitGate` asks the permit and runs the one step that makes them
 current (a rename, or the end of a vault transaction) as one. A save that has not reached that step when he stops can
 never take effect, however long storage hangs, and Stop does not wait for it. A save already in that step was allowed
-before he stopped: Stop waits at most 250 ms, then returns and shows that it is not complete until the step has ended;
+before he stopped: Stop waits at most 250 ms, then returns and shows that it is not complete until that very step has
+ended (`LastStep`: another writer can never speak for it), in the chat and in the notice over other apps;
 the switch reports that it did not end cleanly. What was stored with a valid permit is kept; what was never stored ends
 with its permit. Clearing the counts also clears what waits.
 
 Copies (AL-01-R2): a backup carries the counts with everything in the inbox already counted, without writing to either
 file. If something authorized is in no storage yet, or the inbox or counts cannot be read, no copy is made, the last good
-one stays and the memory screen says so.
+one stays and the memory screen says so. An observation is known to Eagle from the moment it ends, before it waits for
+anything. A copy is called saved only in one closing step, during which no observation can arrive, and only if every
+authorized one is in storage then; otherwise it is recorded as not complete and the earlier date of the last good copy
+stays. A copy is good as of its own moment: one that was stored while it was being made belongs to the next copy.
 
 Counted once (AL-01-R3): observations are numbered from 1 in each run of the app, and `CountedIds` remembers every one ever
 counted as number ranges per run, for good. The backup carries this too, so a restore on any phone, repeated or not, and
-an observation offered again later, never count one twice. Two phones that learned separately on the same day are joined
-by the higher count, so that day may show less than both together, never more.
+an observation offered again later, never count one twice. It also remembers
+what each of them said (day, part of the day, how each tool ended; no text), so two phones are joined observation by
+observation and the counts are made again from that: both phones' work adds up, in any order and however
+often the same copy is restored. Limit: counts saved before this rule have no names; of those the higher count is kept.

@@ -20,15 +20,13 @@ class EagleOverlay(private val context: Context) {
     companion object {
         const val STOP_LABEL = "■ STOP Eagle"
         const val STOPPED_LABEL = "Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فعّل الخدمة»"
-        private const val NOTICE_MILLIS = 12_000L
-        /** Later than the longest time Stop waits for the last step of a save. */
-        private const val FINISHING_CHECK_MS = 500L
     }
 
     private val main = Handler(Looper.getMainLooper())
     private val windows = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var panel: LinearLayout? = null
     private var card: TextView? = null
+    private var line: StopNoticeLine? = null
     private lateinit var stopButton: TextView
     private val stopListener: (Boolean) -> Unit = { stopped -> main.post { onStopChanged(stopped) } }
     private val density = context.resources.displayMetrics.density
@@ -62,7 +60,7 @@ class EagleOverlay(private val context: Context) {
             onLongPress = { if (ScreenPolicy.stopped.get()) ScreenPolicy.resume(byOwner = true) }))
         val notice = TextView(context).apply {
             background = GradientDrawable().apply { setColor(Color.argb(225, 33, 33, 33)); cornerRadius = dp(12).toFloat() }
-            setTextColor(Color.WHITE); textSize = 13f; maxLines = 4
+            setTextColor(Color.WHITE); textSize = 13f; maxLines = 8
             setPadding(dp(12), dp(8), dp(12), dp(8)); maxWidth = context.resources.displayMetrics.widthPixels * 7 / 10
             visibility = View.GONE
         }
@@ -70,15 +68,17 @@ class EagleOverlay(private val context: Context) {
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(40) }
         runCatching { windows.addView(layout, params); panel = layout }
         runCatching { windows.addView(notice, cardParams); card = notice }
+            .onSuccess { line = StopNoticeLine(notice).also { it.start() } }
         ScreenPolicy.addStopListener(stopListener)
         onStopChanged(ScreenPolicy.stopped.get())
     }
 
     fun remove() {
         ScreenPolicy.removeStopListener(stopListener)
+        line?.end()
         panel?.let { runCatching { windows.removeView(it) } }
         card?.let { runCatching { windows.removeView(it) } }
-        panel = null; card = null
+        panel = null; card = null; line = null
     }
 
     private fun overlayParams(flags: Int) = WindowManager.LayoutParams(
@@ -90,22 +90,6 @@ class EagleOverlay(private val context: Context) {
         stopButton.text = if (stopped) "▶" else "■"
         stopButton.contentDescription = if (stopped) STOPPED_LABEL else STOP_LABEL
         (stopButton.background as? GradientDrawable)?.setColor(if (stopped) Color.rgb(117, 117, 117) else Color.rgb(198, 40, 40))
-        if (stopped) {
-            val notice = if (ScreenPolicy.ownerStopDurable.value) STOPPED_LABEL
-                else context.getString(org.ecangi.agent.R.string.drawer_stop_storage_failed)
-            showNotice(notice)
-            stopButton.postDelayed({
-                if (org.ecangi.agent.iaaa.learning.LearningPermit.unresolved.value)
-                    showNotice(context.getString(org.ecangi.agent.R.string.drawer_stop_finishing))
-            }, FINISHING_CHECK_MS)
-        }
-    }
-
-    private fun showNotice(text: String) {
-        val view = card ?: return
-        view.text = text
-        view.visibility = View.VISIBLE
-        main.removeCallbacksAndMessages(view)
-        main.postAtTime({ view.visibility = View.GONE }, view, android.os.SystemClock.uptimeMillis() + NOTICE_MILLIS)
+        line?.say()
     }
 }

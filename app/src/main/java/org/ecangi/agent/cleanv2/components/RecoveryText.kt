@@ -24,6 +24,7 @@ internal object RecoveryText {
         BackupProblem.RESTORE_PENDING -> R.string.recovery_p_restore_pending
         BackupProblem.MEMORY_UNREADABLE -> R.string.recovery_p_memory_unreadable
         BackupProblem.TOO_LARGE -> R.string.recovery_p_too_large
+        BackupProblem.NOT_COMPLETE -> R.string.recovery_p_not_complete
     }
 
     @StringRes fun of(c: Credential): Int = when (c) {

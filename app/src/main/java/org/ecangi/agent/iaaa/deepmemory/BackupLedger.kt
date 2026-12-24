@@ -10,7 +10,7 @@ import java.io.File
 internal enum class BackupTarget { PHONE, FOLDER, SECOND_FOLDER, CLOUD, OFFLINE }
 
 /** Why no copy could be made at all. One target that fails alone is reported on that target. */
-internal enum class BackupProblem { NO_CREDENTIAL, RESTORE_PENDING, MEMORY_UNREADABLE, TOO_LARGE }
+internal enum class BackupProblem { NO_CREDENTIAL, RESTORE_PENDING, MEMORY_UNREADABLE, TOO_LARGE, NOT_COMPLETE }
 
 /** [okAt] = last copy read back and found exact; [failingSince] = first failure after it (0 = none). */
 internal data class TargetStatus(val chosen: Boolean, val awayFromPhone: Boolean, val okAt: Long = 0,

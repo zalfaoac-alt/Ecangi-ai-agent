@@ -97,6 +97,7 @@ object ExperienceObserver {
 
     /** Counted now, or kept for later while memory is being restored. */
     internal fun keep(context: Context, seen: Observation, permit: LearningPermit) {
+        keeper.arrived(seen, permit)
         val counts = store(context)
         val counted = MemoryBackup.stableLocalMemory(context, false) {
             keeper.count(counts, inbox(context), seen, permit)
@@ -110,6 +111,9 @@ object ExperienceObserver {
         DeviceKey.init(context)
         return keeper.secure(inbox(context))
     }
+
+    /** At the end of a backup: [report] says it succeeded, and runs only if that is still true of all he authorized. */
+    internal fun whenSecured(context: Context, report: () -> Unit): Boolean = keeper.whenSecured(inbox(context), report)
 
     /** His own tap: the counts and whatever waits to be counted. His rulings stay. */
     internal fun forget(context: Context) = keeper.forget(store(context), inbox(context))

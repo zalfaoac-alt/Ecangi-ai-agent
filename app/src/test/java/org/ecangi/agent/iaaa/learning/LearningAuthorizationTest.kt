@@ -183,6 +183,38 @@ class LearningAuthorizationTest {
         assertEquals(0, waiting())
     }
 
+    /**
+     * The same moment, when the first one was already allowed to take effect: it is kept and shown as not finished
+     * until it has, and the one in line is still not counted.
+     */
+    @Test fun theOneInItsLastStepIsKeptAndTheOneInLineIsNotCountedAfterStop() {
+        observe()
+        val real = checkNotNull(LearningPermit.of(registry))
+        val allowed = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        val permit = LearningPermit {
+            real.holds().also { yes ->
+                if (yes && Throwable().stackTrace.any { it.className == LastStep::class.java.name }) {
+                    allowed.countDown()
+                    finish.await(HANG, TimeUnit.SECONDS)
+                }
+            }
+        }
+        val first = thread {
+            runBlocking(PhoneIntents.Owner("call Sami")) { ExperienceObserver.observed(phone, refusal, now, permit) }
+        }
+        assertTrue(allowed.await(HANG, TimeUnit.SECONDS))
+        val second = thread { observe() }
+        while (second.state != Thread.State.BLOCKED) Thread.yield()
+        stop()
+        assertTrue("returned, and says that one is not finished", LearningPermit.unresolved.value && first.isAlive)
+        finish.countDown()
+        listOf(first, second).forEach { it.join() }
+        assertEquals("the one being written is kept, the one in line is not counted", 2, counted())
+        assertEquals(0, waiting())
+        assertTrue(!LearningPermit.unresolved.value)
+    }
+
     /** What was authorized and safely stored before a Stop is neither lost nor counted twice. */
     @Test fun whatWasStoredWithAuthorizationSurvivesStopAndIsCountedOnce() {
         unfinishedRestore.writeText("unfinished")

@@ -13,6 +13,7 @@
     <string name="recovery_p_restore_pending">النسخ متوقف: هناك استعادة غير مكتملة. اختر ملف النسخة نفسه لإكمالها.</string>
     <string name="recovery_p_memory_unreadable">تعذّرت قراءة الذاكرة كاملة، لذلك لا تحلّ أي نسخة محل آخر نسخة سليمة.</string>
     <string name="recovery_p_too_large">الذاكرة أكبر مما يتسع له ملف واحد. آخر نسخة سليمة محفوظة.</string>
+    <string name="recovery_p_not_complete">النسخة الأخيرة لا تُعدّ كاملة: شيء تعلّمه إيجل للتو لم يُحفظ على الهاتف بعد. سيعيد المحاولة وحده.</string>
     <string name="recovery_w_facts">تعذّر حفظ بعض ما قلته في الذاكرة. ما زال موجوداً في المحادثة.</string>
     <string name="recovery_secrets">ما يفتح نسختك</string>
     <string name="recovery_passphrase">كلمة سر النسخة</string>

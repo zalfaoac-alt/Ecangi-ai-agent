@@ -66,6 +66,25 @@ class BackupRunTest {
         assertArrayEquals(good, newest())
     }
 
+    /** AL-01-R2: the places are written, and still nothing is called saved until the end says it is complete. */
+    @Test fun aCopyThatIsNotCompleteAtTheEndIsNeverRecordedAsSaved() {
+        run(json(1))
+        val okAt = ledger.status(BackupTarget.PHONE).okAt
+        Thread.sleep(5)
+        assertFalse(BackupRun.write(ledger, checkNotNull(ring.state()), json(2), everywhere = true) { false })
+        assertEquals(BackupProblem.NOT_COMPLETE, ledger.problem)
+        assertEquals(okAt, ledger.status(BackupTarget.PHONE).okAt)
+        var recordedInside = false
+        BackupRun.write(ledger, checkNotNull(ring.state()), json(3), everywhere = true) { record ->
+            assertEquals("not before", okAt, ledger.status(BackupTarget.PHONE).okAt)
+            record()
+            recordedInside = ledger.status(BackupTarget.PHONE).okAt > okAt
+            true
+        }
+        assertTrue(recordedInside)
+        assertNull(ledger.problem)
+    }
+
     /** AL-MEM-03: a backup that could not even start used to leave no trace. */
     @Test fun aBackupThatCannotStartIsRecordedAndStopPassesThrough() = runBlocking {
         assertFalse(BackupRun.reported(ledger) { error("notes unreadable") })

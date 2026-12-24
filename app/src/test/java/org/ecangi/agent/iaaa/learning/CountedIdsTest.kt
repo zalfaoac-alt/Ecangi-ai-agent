@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class CountedIdsTest {
     private val run = "0f8fad5b-d9cb-469f-a165-70867728950e"
@@ -32,6 +33,29 @@ class CountedIdsTest {
         assertEquals(mapOf(run to listOf(1..3), other to listOf(1..1)), both.runs)
         assertEquals(both, both.join(there))
         assertEquals(both, there.join(here))
+    }
+
+    private val day = LocalDate.of(2026, 12, 24)
+    private fun worked(id: String) = Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED), id)
+
+    /** AL-01-R3: the names and what they said are joined together, so the count is the number of names. */
+    @Test fun whatTheyJoinIsWhatIsCounted() {
+        val here = CountedIds().counting(listOf(worked("$run#1"), worked("$run#2")))
+        val there = CountedIds().counting(listOf(worked("$run#2"), worked("$other#1"), worked("x")))
+        val both = here.join(there)
+        assertEquals(mapOf(day to LearningDay(mapOf(DayPart.NIGHT to 4), mapOf("dial" to Tally(4)))), both.days())
+        assertEquals(both, both.join(there))
+        assertEquals(both, there.join(here))
+        assertEquals(both, both.join(here).join(both))
+        assertEquals(4, both.size)
+    }
+
+    @Test fun twoRecordsThatContradictEachOtherAreRefusedNotGuessed() {
+        val said = CountedIds().counting(listOf(worked("$run#1")))
+        val otherwise = CountedIds().counting(listOf(worked("$run#1").copy(part = DayPart.MORNING)))
+        assertTrue(runCatching { said.join(otherwise) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(said.consistent())
+        assertFalse("says something about one never counted", CountedIds(what = said.what).consistent())
     }
 
     @Test fun newNamesNeverRepeatAndAreRememberedAsNumbers() {

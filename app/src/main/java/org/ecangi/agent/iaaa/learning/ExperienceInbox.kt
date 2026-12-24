@@ -9,7 +9,9 @@ import java.time.LocalDate
 
 /** One finished request, before it is counted. */
 data class Observation(val day: LocalDate, val part: DayPart, val outcomes: Map<String, Outcome>,
-                       val id: String = CountedIds.next())
+                       val id: String = CountedIds.next()) {
+    fun said() = CountedIds.Said(day, part, outcomes.filterKeys(ExperienceStore::validTool))
+}
 
 /**
  * Observations that could not be counted yet: the counts were unreadable, storage failed, or a restore was running

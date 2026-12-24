@@ -26,20 +26,28 @@ internal object BackupRun {
         refuse(ledger, BackupProblem.MEMORY_UNREADABLE)
     }
 
-    /** true = every place he chose outside Eagle holds this snapshot, read back and compared. */
-    fun write(ledger: BackupLedger, ring: RecoveryKeyring.State, json: String, everywhere: Boolean): Boolean {
+    /** For a snapshot with nothing left behind it. */
+    private val COMPLETE: (() -> Unit) -> Boolean = { report -> report(); true }
+
+    /**
+     * true = every place he chose outside Eagle holds this snapshot, read back and compared. Success is recorded only
+     * inside [complete]; when that refuses, something he authorized is in no storage and nothing is called saved.
+     */
+    fun write(ledger: BackupLedger, ring: RecoveryKeyring.State, json: String, everywhere: Boolean,
+              complete: (() -> Unit) -> Boolean = COMPLETE): Boolean {
         val sealed = sealed(ledger, ring, json) ?: return false
-        ledger.problem = null
         val now = System.currentTimeMillis()
         val results = automatic.filter { ledger.status(it).chosen && (everywhere || !recentCloud(it, ledger, now)) }
             .associateWith { t ->
-                val choice = ledger.choice(t)
-                val done = runCatching { copy(ledger, t, ring, sealed) }.getOrDefault(false)
-                ledger.record(t, done, now, choice)
-                done
+                ledger.choice(t) to runCatching { copy(ledger, t, ring, sealed) }.getOrDefault(false)
             }
+        val reported = complete {
+            ledger.problem = null
+            results.forEach { (t, result) -> ledger.record(t, result.second, now, result.first) }
+        }
         val outside = automatic.filter { it != BackupTarget.PHONE && ledger.status(it).chosen }
-        return outside.isNotEmpty() && outside.all { results[it] ?: (ledger.status(it).failingSince == 0L) }
+        return if (!reported) refuse(ledger, BackupProblem.NOT_COMPLETE) else outside.isNotEmpty() &&
+            outside.all { results[it]?.second ?: (ledger.status(it).failingSince == 0L) }
     }
 
     private fun sealed(ledger: BackupLedger, ring: RecoveryKeyring.State, json: String): ByteArray? {
@@ -63,7 +71,8 @@ internal object BackupRun {
     }
 
     /** The file he keeps apart. Written once, read back, compared; opened by any of his credentials. */
-    fun offline(context: Context, ring: RecoveryKeyring.State, json: String, target: Uri): Boolean {
+    fun offline(context: Context, ring: RecoveryKeyring.State, json: String, target: Uri,
+                complete: (() -> Unit) -> Boolean = COMPLETE): Boolean {
         val ledger = BackupLedger(context)
         val sealed = sealed(ledger, ring, json) ?: return false
         val resolver = context.contentResolver
@@ -71,8 +80,10 @@ internal object BackupRun {
         val back = checkNotNull(resolver.openInputStream(target)) { "cannot read the file" }
             .use(MemoryBackupSlots::boundedRead)
         val exact = back.contentEquals(sealed)
-        ledger.choose(BackupTarget.OFFLINE, listOf(target))
-        ledger.record(BackupTarget.OFFLINE, exact, System.currentTimeMillis())
-        return exact
+        val reported = complete {
+            ledger.choose(BackupTarget.OFFLINE, listOf(target))
+            ledger.record(BackupTarget.OFFLINE, exact, System.currentTimeMillis())
+        }
+        return if (reported) exact else refuse(ledger, BackupProblem.NOT_COMPLETE)
     }
 }

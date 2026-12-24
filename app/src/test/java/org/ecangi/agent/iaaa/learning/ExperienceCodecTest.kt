@@ -14,9 +14,12 @@ class ExperienceCodecTest {
                 "weak:x" to OwnerRuling(Ruling.APPROVED, day, "lesson: abc")))
         assertEquals(s, ExperienceCodec.decode(JSONObject(ExperienceCodec.encode(s).toString())))
         assertEquals("one part, three counts, two rulings", 6, ExperienceCodec.rows(s).size)
-        assertEquals("5", ExperienceCodec.joined("learning-count:$day:NIGHT", "5", "3"))
-        assertEquals("5", ExperienceCodec.joined("learning-count:$day:NIGHT", "3", "5"))
-        assertEquals("his", ExperienceCodec.joined("learning-ruling:weak:x", "his", "other"))
+        fun night(n: Int, lesson: String) = ExperienceState(mapOf(day to LearningDay(mapOf(DayPart.NIGHT to n))),
+            mapOf("weak:x" to OwnerRuling(Ruling.APPROVED, day, lesson)))
+        fun rows(here: ExperienceState, copy: ExperienceState) = ExperienceCodec.rows(here.join(copy))
+        assertEquals("5", rows(night(5, "his"), night(3, "other"))["learning-count:$day:NIGHT"])
+        assertEquals("5", rows(night(3, "his"), night(5, "other"))["learning-count:$day:NIGHT"])
+        assertEquals(ExperienceCodec.rows(night(5, "his")), rows(night(5, "his"), night(3, "other")))
     }
 
     @Test fun aMalformedBackupSectionIsRefused() {

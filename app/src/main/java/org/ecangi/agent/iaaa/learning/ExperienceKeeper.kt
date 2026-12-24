@@ -11,45 +11,70 @@ import org.ecangi.agent.iaaa.deepmemory.MemoryWriteHealth.Kind.LEARNING
 internal class ExperienceKeeper {
     private class Unsaved(val seen: Observation, val permit: LearningPermit)
 
+    /** What no storage holds yet. It has a lock of its own, so an arrival is known at once, even while one is saved. */
     private val unsaved = mutableListOf<Unsaved>()
 
-    @Synchronized fun count(store: ExperienceStore, inbox: ExperienceInbox, seen: Observation, permit: LearningPermit) {
+    /** The moment an observation exists for Eagle: from here on no copy is called complete without it. */
+    fun arrived(seen: Observation, permit: LearningPermit) = synchronized(unsaved) {
+        if (unsaved.none { it.seen.id == seen.id }) unsaved += Unsaved(seen, permit)
+    }
+
+    private fun authorized(): List<Unsaved> = synchronized(unsaved) {
         unsaved.removeAll { !it.permit.holds() }
-        if (permit.holds()) try {
-            val all = inbox.load() + unsaved.map { it.seen } + seen
-            if (store.absorb(all, LearningPermit.gate(unsaved.map { it.permit } + permit))) {
+        unsaved.toList()
+    }
+
+    private fun stored(which: Collection<Unsaved>) = synchronized(unsaved) { unsaved.removeAll(which.toSet()) }
+
+    @Synchronized fun count(store: ExperienceStore, inbox: ExperienceInbox, seen: Observation, permit: LearningPermit) {
+        arrived(seen, permit)
+        val mine = authorized()
+        if (!permit.holds()) return
+        try {
+            val all = (inbox.load() + mine.map { it.seen } + seen).distinctBy { it.id }
+            if (store.absorb(all, LearningPermit.gate(mine.map { it.permit } + permit))) {
+                stored(mine)
                 inbox.remove(all.map { it.id }.toSet())
-                unsaved.clear()
                 MemoryWriteHealth.saved(LEARNING)
-            }
+            } else secure(inbox)   // one of them was revoked meanwhile; the others are still authorized
         } catch (_: Exception) {
             MemoryWriteHealth.failed(LEARNING)
-            defer(inbox, seen, permit)
+            secure(inbox)
         }
     }
 
     @Synchronized fun defer(inbox: ExperienceInbox, seen: Observation, permit: LearningPermit) {
-        unsaved += Unsaved(seen, permit)
+        arrived(seen, permit)
         secure(inbox)
     }
 
     /** Puts what only this process holds in the inbox. true = every authorized observation is in storage. */
     @Synchronized fun secure(inbox: ExperienceInbox): Boolean {
-        unsaved.removeAll { !it.permit.holds() }
         try {
-            unsaved.toList().forEach {
+            authorized().forEach {
                 inbox.add(it.seen, LearningPermit.gate(listOf(it.permit)))
-                unsaved.remove(it)
+                stored(listOf(it))
             }
         } catch (_: Exception) {
             MemoryWriteHealth.failed(LEARNING)
         }
-        return unsaved.isEmpty()
+        return authorized().isEmpty()
+    }
+
+    /**
+     * Runs [report] only if no authorized observation is without storage, and lets none arrive while it runs. false =
+     * there is one that storage refused, and nothing was reported (AL-01-R2).
+     */
+    @Synchronized fun whenSecured(inbox: ExperienceInbox, report: () -> Unit): Boolean {
+        while (secure(inbox)) synchronized(unsaved) {
+            if (authorized().isEmpty()) { report(); return true }
+        }
+        return false
     }
 
     /** His order to forget the counts covers what still waits to be counted. */
     @Synchronized fun forget(store: ExperienceStore, inbox: ExperienceInbox) {
-        unsaved.clear()
+        synchronized(unsaved) { unsaved.clear() }
         inbox.remove(inbox.load().map { it.id }.toSet())
         store.clearCounts()
     }

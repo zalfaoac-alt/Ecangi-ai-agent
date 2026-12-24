@@ -36,10 +36,13 @@ data class Tally(val worked: Int = 0, val failed: Int = 0, val declined: Int = 0
 
     fun join(o: Tally) = Tally(maxOf(worked, o.worked), maxOf(failed, o.failed), maxOf(declined, o.declined))
 
-    fun with(outcome: Outcome) = when (outcome) {
-        Outcome.WORKED -> copy(worked = worked + 1)
-        Outcome.FAILED -> copy(failed = failed + 1)
-        Outcome.DECLINED -> copy(declined = declined + 1)
+    operator fun minus(o: Tally) = Tally(worked - o.worked, failed - o.failed, declined - o.declined)
+    fun within(o: Tally?) = o != null && worked <= o.worked && failed <= o.failed && declined <= o.declined
+
+    fun with(outcome: Outcome, times: Int = 1) = when (outcome) {
+        Outcome.WORKED -> copy(worked = worked + times)
+        Outcome.FAILED -> copy(failed = failed + times)
+        Outcome.DECLINED -> copy(declined = declined + times)
     }
 }
 
@@ -55,9 +58,26 @@ data class LearningDay(val parts: Map<DayPart, Int> = emptyMap(), val tools: Map
         (parts.keys + o.parts.keys).associateWith { maxOf(parts[it] ?: 0, o.parts[it] ?: 0) },
         (tools.keys + o.tools.keys).associateWith { (tools[it] ?: Tally()).join(o.tools[it] ?: Tally()) })
 
-    fun plus(part: DayPart, outcomes: Map<String, Outcome>) = LearningDay(
-        parts + (part to (parts[part] ?: 0) + 1),
-        tools + outcomes.map { (tool, o) -> tool to (tools[tool] ?: Tally()).with(o) })
+    operator fun plus(o: LearningDay) = LearningDay(
+        (parts.keys + o.parts.keys).associateWith { (parts[it] ?: 0) + (o.parts[it] ?: 0) },
+        (tools.keys + o.tools.keys).associateWith { (tools[it] ?: Tally()) + (o.tools[it] ?: Tally()) })
+
+    fun plus(part: DayPart, outcomes: Map<String, Outcome>) = this + of(part, outcomes)
+
+    /** What is left without [o]; null when [o] is not part of this day. */
+    fun without(o: LearningDay): LearningDay? {
+        val fits = o.parts.all { (p, n) -> n <= (parts[p] ?: 0) } && o.tools.all { (t, n) -> n.within(tools[t]) }
+        return if (!fits) null else LearningDay(
+            parts.mapValues { (p, n) -> n - (o.parts[p] ?: 0) }.filter { (p, n) -> n > 0 || p !in o.parts },
+            tools.mapValues { (t, n) -> n - (o.tools[t] ?: Tally()) }
+                .filter { (t, n) -> n != Tally() || t !in o.tools })
+    }
+
+    companion object {
+        /** [times] requests in [part], each with the same [outcomes]. */
+        fun of(part: DayPart, outcomes: Map<String, Outcome>, times: Int = 1) =
+            LearningDay(mapOf(part to times), outcomes.mapValues { (_, o) -> Tally().with(o, times) })
+    }
 }
 
 /**
@@ -76,11 +96,31 @@ data class ExperienceState(val days: Map<LocalDate, LearningDay> = emptyMap(),
     /** Pure: this state with each of [observations] counted, unless it already was. */
     fun with(observations: List<Observation>): ExperienceState {
         val fresh = observations.distinctBy { it.id }.filterNot { it.id in counted }
-        val all = fresh.fold(days) { sum, o ->
-            val outcomes = o.outcomes.filterKeys(ExperienceStore::validTool)
-            sum + (o.day to (sum[o.day] ?: LearningDay()).plus(o.part, outcomes))
+        val all = fresh.map { it.said() }.fold(days) { sum, o ->
+            sum + (o.day to (sum[o.day] ?: LearningDay()).plus(o.part, o.outcomes))
         }
-        return copy(days = all, counted = counted + fresh.map { it.id })
+        return copy(days = all, counted = counted.counting(fresh))
+    }
+
+    /** The part of [days] whose observations are not known one by one (from before AL-01-R3). */
+    fun unnamed(): Map<LocalDate, LearningDay> = counted.days().let { known ->
+        days.mapValues { (day, d) -> known[day]?.let { d.without(it) ?: LearningDay() } ?: d }
+    }
+
+    /**
+     * Pure: everything either side counted, once. Known observations are joined name by name and counted from that, so
+     * two phones that learned on the same day add up and the same copy joined again changes nothing. Only counts
+     * without names keep the higher of the two. Rulings here win.
+     */
+    fun join(o: ExperienceState): ExperienceState {
+        val both = counted.join(o.counted)
+        val known = both.days()
+        val here = unnamed()
+        val there = o.unnamed()
+        val all = (days.keys + o.days.keys + known.keys).associateWith {
+            (here[it] ?: LearningDay()).join(there[it] ?: LearningDay()) + (known[it] ?: LearningDay())
+        }
+        return ExperienceState(all, o.rulings + rulings, both)
     }
 }
 

@@ -69,7 +69,8 @@ object MemoryBackup {
             when {
                 held(context) -> BackupRun.refuse(ledger, BackupProblem.RESTORE_PENDING)
                 ring == null && !rings.enrolled() -> BackupRun.refuse(ledger, BackupProblem.NO_CREDENTIAL)
-                else -> BackupRun.write(ledger, ring!!, snapshot(context)!!.toString(), everywhere)
+                else -> BackupRun.write(ledger, ring!!, snapshot(context)!!.toString(), everywhere) {
+                    ExperienceObserver.whenSecured(context, it) }
             }
         }
     }
@@ -78,7 +79,8 @@ object MemoryBackup {
     suspend fun saveOffline(context: Context, target: Uri): Boolean = storageLock.withLock {
         val ring = RecoveryKeyring.of(context).state()
         if (ring == null || held(context)) return@withLock false
-        snapshot(context)?.let { BackupRun.offline(context, ring, it.toString(), target) } ?: false
+        snapshot(context)?.let { BackupRun.offline(context, ring, it.toString(), target) { report ->
+            ExperienceObserver.whenSecured(context, report) } } ?: false
     }
 
     /** Opens the newest copy on this phone with what he typed, as a new phone would. */
@@ -104,6 +106,8 @@ object MemoryBackup {
                     checkNotNull(snapshot(context)).also { check(!it.getJSONObject(BackupExtras.FIELD).optBoolean("sources_unreadable")) }
                 }
                 PhoneTransferFile.write(context, target, pass, data.toString())
+                if (!ExperienceObserver.whenSecured(context) {})
+                    throw PhoneTransferFile.Problem(PhoneTransferFile.Failure.MEMORY_UNREADABLE)
             }
         } finally { pass.fill('\u0000') }
     }

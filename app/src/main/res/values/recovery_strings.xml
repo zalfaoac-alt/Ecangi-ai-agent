@@ -13,6 +13,7 @@
     <string name="recovery_p_restore_pending">Backups wait: a restore is unfinished. Choose the same backup file to finish it.</string>
     <string name="recovery_p_memory_unreadable">Memory cannot be read completely, so no copy replaces the last good one.</string>
     <string name="recovery_p_too_large">Memory is larger than one backup file can hold. The last good copy is kept.</string>
+    <string name="recovery_p_not_complete">The last copy is not called complete: something Eagle had just learned could not be saved on the phone yet. It tries again by itself.</string>
     <string name="recovery_w_facts">Some of what you said could not be saved in memory. It is still in the conversation.</string>
     <string name="recovery_secrets">Ways to open your backup</string>
     <string name="recovery_passphrase">Backup passphrase</string>

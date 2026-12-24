@@ -85,6 +85,40 @@ class LearningPermitTest {
         assertNull("and nothing else can begin", LearningPermit.of(registry))
     }
 
+    /** Storage that hangs must not take his Stop with it. */
+    @Test fun aWriteThatHangsDoesNotHoldStopForEver() {
+        switch(true)
+        val inside = CountDownLatch(1)
+        val leave = CountDownLatch(1)
+        val gate = LearningPermit.gate(listOf(checkNotNull(LearningPermit.of(registry))))
+        val hung = thread { gate.commit { inside.countDown(); leave.await() } }
+        inside.await()
+        ScreenPolicy.stopAll(byOwner = true)
+        assertTrue("returned while the write still hangs", hung.isAlive && ScreenPolicy.stopped.get())
+        leave.countDown()
+        hung.join()
+    }
+
+    /** His real Stop, resume and second Stop, each with a save of its own that hangs. */
+    @Test fun resumingDoesNotHideAnUnfinishedSaveAndTheNextStopTellsOfItsOwn() {
+        switch(true)
+        repeat(2) {
+            val inside = CountDownLatch(1)
+            val leave = CountDownLatch(1)
+            val gate = LearningPermit.gate(listOf(checkNotNull(LearningPermit.of(registry))))
+            val hung = thread { gate.commit { inside.countDown(); leave.await() } }
+            inside.await()
+            assertFalse(stop())
+            ScreenPolicy.resume(byOwner = true)
+            assertTrue("still true after he resumed", LearningPermit.unresolved.value)
+            assertFalse(stop())
+            leave.countDown()
+            hung.join()
+            assertFalse(LearningPermit.unresolved.value)
+            ScreenPolicy.resume(byOwner = true)
+        }
+    }
+
     private fun stop(): Boolean { ScreenPolicy.stopAll(byOwner = true); return !LearningPermit.unresolved.value }
 
     @Test fun aHungLastStepLeavesStopUnresolvedAndNeverHolds() {

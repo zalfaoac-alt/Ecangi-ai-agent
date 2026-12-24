@@ -56,7 +56,7 @@ class LearningRestoreRowsTest {
         assertEquals(ExperienceState(), requireNotNull(BackupExtras.parse(legacy)).learning)
     }
 
-    /** The real restore check: the higher count stays, what is missing is added, and a loss is reported. */
+    /** The real restore check: what both phones learned adds up, a repeat changes nothing, and a loss is reported. */
     @Test fun theRestoreCheckProvesTheLearningSectionAndNoticesALoss() {
         val source = BackupExtras.Stores.of(tmp.newFolder(), NoSettings)
         for (d in 0L..1L) source.learning.record(day.minusDays(d), DayPart.NIGHT, mapOf("dial" to Outcome.WORKED))
@@ -70,14 +70,24 @@ class LearningRestoreRowsTest {
         val facts = FactStore(java.io.File(dir, "facts.json"))
         val actual = MemoryRestoreVerification.Actual(facts, JSONObject(), emptyList(), emptyList(), null, dest)
         val baseline = MemoryRestoreVerification.Baseline.capture(actual)
-        assertEquals("his night, and all of the day before", listOf("decisions (3)"),
+        assertEquals("his night, his dial, all of the day before, and which they were", listOf("decisions (5)"),
              MemoryRestoreVerification.verify(input, actual, baseline).missing)
         BackupExtras.restore(dest, parsed)
         val result = MemoryRestoreVerification.verify(input, actual, baseline)
         assertEquals(emptyList<String>(), result.missing)
-        assertEquals("three counts added, the higher one kept", 3 to 1, result.restored to result.preserved)
-        assertEquals(Tally(worked = 2, declined = 1), dest.learning.load().days.getValue(day).tools["dial"])
+        assertEquals("every one of them is new here", 5 to 0, result.restored to result.preserved)
+        assertEquals(Tally(worked = 3, declined = 1), dest.learning.load().days.getValue(day).tools["dial"])
+        val once = dest.learning.load()
+        val again = MemoryRestoreVerification.Baseline.capture(actual)
+        BackupExtras.restore(dest, parsed)
+        assertEquals("the same copy again", once, dest.learning.load())
+        val repeated = MemoryRestoreVerification.verify(input, actual, again)
+        assertEquals(emptyList<String>(), repeated.missing)
+        assertEquals("nothing left to restore", 0 to 5, repeated.restored to repeated.preserved)
+        val older = MemoryRestoreVerification.Baseline(JSONObject(baseline.encode()).apply { remove(LEARNED) })
+        assertEquals("a checkpoint from before", emptyList<String>(),
+            MemoryRestoreVerification.verify(input, actual, older).missing)
         dest.learning.clearCounts()
-        assertEquals(listOf("decisions (4)"), MemoryRestoreVerification.verify(input, actual, baseline).missing)
+        assertEquals("all of them are missed", listOf("decisions (5)"), MemoryRestoreVerification.verify(input, actual, baseline).missing)
     }
 }

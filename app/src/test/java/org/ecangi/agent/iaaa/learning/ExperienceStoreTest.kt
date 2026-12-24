@@ -97,6 +97,33 @@ class ExperienceStoreTest {
         assertEquals(0, store().reopenRejected())
     }
 
+    private fun seen(id: String) = Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED), id)
+    private fun worked() = store().load().days[day]?.tools?.get("dial")?.worked ?: 0
+
+    /** AL-01-R3. Counts from before names were kept cannot be told apart, so of those the higher one stays. */
+    @Test fun countsWithoutNamesKeepTheHigherAndNamedOnesAddUp() {
+        val four = LearningDay(mapOf(DayPart.NIGHT to 4), mapOf("dial" to Tally(4)))
+        val old = ExperienceState(mapOf(day to four))
+        store().mergeFrom(old)
+        store().absorb(listOf(seen("here")))
+        val incoming = old.with(listOf(seen("there-1"), seen("there-2")))
+        repeat(3) { store().mergeFrom(incoming) }
+        assertEquals("the four old ones once, and three new", 7, worked())
+        repeat(3) { store().mergeFrom(old) }
+        assertEquals(7, worked())
+    }
+
+    /** After his order to forget, nothing comes back by itself; a copy he restores himself brings what it holds once. */
+    @Test fun whatHeForgotComesBackOnlyWithACopyHeRestores() {
+        store().absorb(listOf(seen("a"), seen("b")))
+        val copy = store().load()
+        store().clearCounts()
+        store().absorb(listOf(seen("a")))
+        assertEquals("offered again", 0, worked())
+        repeat(2) { store().mergeFrom(copy) }
+        assertEquals(2, worked())
+    }
+
     @Test fun restoreAddsWhatIsMissingAndNeverLowersACountOrChangesARulingThatIsHere() {
         store().record(day, DayPart.NIGHT, mapOf("dial" to Outcome.DECLINED))
         store().rule("weak:a", OwnerRuling(Ruling.REJECTED, day))

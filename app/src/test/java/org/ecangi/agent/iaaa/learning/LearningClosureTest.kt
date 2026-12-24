@@ -15,6 +15,7 @@ import org.ecangi.agent.iaaa.deepmemory.InMemoryVault
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.deepmemory.VaultInstaller
+import org.ecangi.agent.iaaa.deepmemory.rememberWords
 import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.phone.PhoneIntents
@@ -48,10 +49,12 @@ class LearningClosureTest {
     private lateinit var listener: (Boolean) -> Unit
 
     /** The memory of [of] as at a start of the app: its key, and its own vault for the records that belong there. */
+    private val vaults = HashMap<FakePhone, InMemoryVault>()
     private fun open(of: FakePhone) {
         of.start()
         close()
-        VaultInstaller.installWith(of.filesDir) { VaultInstaller.Opened(InMemoryVault(of.filesDir), false) }
+        val vault = vaults.getOrPut(of) { InMemoryVault(of.filesDir) }
+        VaultInstaller.installWith(of.filesDir) { VaultInstaller.Opened(vault, false) }
     }
 
     private fun close() {
@@ -190,7 +193,95 @@ class LearningClosureTest {
         assertEquals("kept in this process, stored now and carried", 2, counted(lostPhone(code)))
     }
 
-    // ---- R3: once means once ----
+    /** The first look at memory a copy takes, after it made sure that nothing was waiting. */
+    private fun whileACopyIsPrepared(arrival: () -> Unit) {
+        val real = checkNotNull(DeviceKey.override)
+        val once = AtomicInteger()
+        DeviceKey.override = {
+            val preparing = Throwable().stackTrace.any { "MemoryBackup" in it.className && "snapshot" in it.methodName }
+            if (preparing && once.getAndIncrement() == 0) thread { arrival() }.join(TimeUnit.SECONDS.toMillis(HANG))
+            real()
+        }
+        try {
+            DeepMemory.reopen()   // so the copy really reads
+            runBlocking { MemoryBackup.autoBackup(phone, everywhere = true) }
+        } finally { DeviceKey.override = real }
+        assertTrue("it arrived during the preparation", once.get() > 0)
+    }
+    private fun blockStorage(on: Boolean) = listOf(ExperienceStore.FILE_NAME, ExperienceInbox.FILE_NAME)
+        .forEach { file("$it.tmp").run { assertTrue(if (on) mkdirs() else delete()) } }
+
+    /** Supervisory audit of 2026-12-24, R2: the start of a copy is not its end. */
+    @Test fun oneThatArrivesWhileACopyIsPreparedAndReachesNoStorageIsNeverReportedAsSaved() = runBlocking {
+        DeepMemory.rememberWords(phone, "My name is Fixture")
+        observe()
+        val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        assertNull(ledger().problem)
+        val okAt = ledger().status(BackupTarget.PHONE).okAt
+        Thread.sleep(5)
+        whileACopyIsPrepared { blockStorage(true); observe() }
+        assertEquals("only this process holds it", 1 to 0, counted() to waiting().size)
+        assertEquals("not called complete", BackupProblem.NOT_COMPLETE, ledger().problem)
+        assertEquals("no new success is recorded", okAt, ledger().status(BackupTarget.PHONE).okAt)
+        blockStorage(false)
+        MemoryBackup.autoBackup(phone, everywhere = true)
+        assertNull(ledger().problem)
+        assertEquals("stored now and carried", 2, counted(lostPhone(code)))
+    }
+
+    /** One that arrives and is stored belongs to the next copy; this one is good as of its own moment. */
+    @Test fun oneThatArrivesWhileACopyIsPreparedAndIsStoredIsInTheNextCopy() = runBlocking {
+        DeepMemory.rememberWords(phone, "My name is Fixture")
+        val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        whileACopyIsPrepared { observe() }
+        assertNull(ledger().problem)
+        assertEquals(1, counted())
+        MemoryBackup.autoBackup(phone, everywhere = true)
+        assertEquals(1, counted(lostPhone(code)))
+    }
+
+    // ---- R3: once means once, and every one of them ----
+
+    private fun learnedOn(of: FakePhone, vararg ids: String) =
+        ExperienceObserver.store(of).apply { absorb(ids.map(::seen)) }
+
+    /** Supervisory audit of 2026-12-24, R3: counted on two phones, so both counts and both names must survive. */
+    @Test fun whatTwoPhonesLearnedOnTheSameDayIsAllKeptInAnyOrderAndHoweverOften() {
+        val one = learnedOn(phone, "a1", "a2", "a3")
+        val two = learnedOn(FakePhone(tmp.newFolder("second")), "b1", "b2")
+        val before = one.load()
+        repeat(3) { two.mergeFrom(before) }
+        repeat(3) { one.mergeFrom(two.load()); two.mergeFrom(one.load()) }
+        fun total(s: ExperienceStore) = s.load().days.getValue(now.toLocalDate())
+        for (s in listOf(one, two)) {
+            assertEquals(5, total(s).tools.getValue("dial").declined)
+            assertEquals(5, total(s).parts.getValue(DayPart.NIGHT))
+            s.absorb(listOf("a1", "a2", "a3", "b1", "b2").map(::seen))
+            assertEquals("none of them counts again", 5, total(s).tools.getValue("dial").declined)
+        }
+        assertEquals(one.load(), two.load())
+    }
+
+    @Test fun aRestoreOverAPhoneThatAlreadyLearnedKeepsBothAndRepeatingItChangesNothing() = runBlocking {
+        observe(); observe()
+        val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        val copy = checkNotNull(ledger().phone.newest()).readBytes()
+        val next = FakePhone(tmp.newFolder("used"))
+        open(next)
+        learnedOn(next, "b1", "b2", "b3")
+        repeat(2) {
+            assertTrue(MemoryBackup.restoreBytes(next, copy, code.toCharArray()).contains("verified"))
+            assertEquals(5, counted(next))
+        }
+        // The phone the copy came from goes on counting; its next copy brings only what is new.
+        open(phone)
+        observe()
+        MemoryBackup.autoBackup(phone, everywhere = true)
+        val later = checkNotNull(ledger().phone.newest()).readBytes()
+        open(next)
+        MemoryBackup.restoreBytes(next, later, code.toCharArray())
+        assertEquals(6, counted(next))
+    }
 
     private fun seen(id: String) =
         Observation(now.toLocalDate(), DayPart.NIGHT, mapOf("dial" to Outcome.DECLINED), id)
