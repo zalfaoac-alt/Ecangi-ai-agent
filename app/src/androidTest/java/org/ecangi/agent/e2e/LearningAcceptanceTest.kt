@@ -16,6 +16,7 @@ import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.cognitive.Lessons
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.MemoryCrypto
 import org.ecangi.agent.iaaa.learning.ExperienceObserver
 import org.ecangi.agent.iaaa.learning.ExperienceStore
@@ -25,6 +26,7 @@ import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -81,6 +83,29 @@ class LearningAcceptanceTest : InstrumentationBase() {
         count()
         ScreenPolicy.resume(byOwner = true)
         assertEquals(1, declines())
+    }
+
+    /** AL-01 on Android: Stop or the switch at the first use of the key, between the check and the write. */
+    @Test fun nothingIsWrittenWhenHeStopsOrSwitchesOffBetweenTheCheckAndTheWrite() {
+        val registry = ModuleRegistry.forApp(app)
+        count()
+        assertEquals(1, declines())
+        val real = checkNotNull(DeviceKey.get())
+        val here = Thread.currentThread()
+        val stopped = { ScreenPolicy.stopAll(byOwner = true); ScreenPolicy.resume(byOwner = true) }
+        val switched = { listOf(false, true).forEach { registry.setEnabled(LearningModule.ID, it) } }
+        for (revoke in listOf(stopped, switched)) {
+            var pending = true
+            DeviceKey.override = {
+                if (pending && Thread.currentThread() === here) { pending = false; revoke() }
+                real
+            }
+            try { count() } finally { DeviceKey.override = null }
+            assertFalse("the step ran", pending)
+            assertEquals(1, declines())
+        }
+        count()
+        assertEquals(2, declines())
     }
 
     @Test fun hisTapTurnsARepeatedRefusalIntoARuleAndHisTapDropsIt() {
