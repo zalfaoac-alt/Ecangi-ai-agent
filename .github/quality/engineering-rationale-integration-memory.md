@@ -150,3 +150,8 @@ detekt.xml 89daf847030aad327bc03370fc845ecb884e5f22e44e8f4954454a533fc91889
 reportDebug.xml 3da7f72cd8d181c791fc95e5f157ec0004a830f220ce6905a82ff04d853f6c45
 LINE 22410/31605 -> 22420/31615 (70.9157%), BRANCH 21102/33623 -> 21127/33649 (62.7864%), Detekt 6669 unchanged in every rule.
 No threshold lowered.
+
+Ninth part, 2026-12-24: Dot's E10-D on 6277f40b (audit/dot-6277f40b-20261224, d48e7959), corrected on fix/e10d-lift-mirror
+(560c53ba) and merged from there; his test file only got explicit imports and line breaks. A limit he lifted counts as lifted
+only when both saved copies say so. Changed at the merge: a separate notice was dropped, because it also said that a limit was
+back for an account that has none; the notice about the two Gmail routes already covers every account that is closed.

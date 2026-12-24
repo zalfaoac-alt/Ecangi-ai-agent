@@ -94,6 +94,29 @@ class AccountRulesDamageTest {
         assertTrue("a new exclusion holds on both again", AccountRules.excluded("ca_direct_9"))
     }
 
+    /** E10-D (Dot's audit): the closed route is written to both copies; an account without a limit stays. */
+    @Test fun aLiftOneCopyCannotConfirmEndsForGoodAndOnlyWhereALimitHolds() {
+        val lifted = """{"ca_1":{"t":"gmail","k":"WORK","x":true},
+            "ca_direct_9":{"t":"gmail","k":"PERSONAL","x":false,"o":true},
+            "ca_5":{"t":"slack","k":"PERSONAL","x":false,"o":true}}"""
+        first.edit().clear().putString("rules", lifted).apply()
+        second.edit().clear().putString("rules", "{broken").apply()
+        restart()
+        assertTrue(AccountRules.excluded("ca_direct_9"))
+        assertFalse(AccountRules.excluded("ca_5"))
+        assertFalse(AccountRules.needsApproval("ca_5"))
+        StorageRecovery.takeNotes()
+        assertEquals(first.getString("rules", null), second.getString("rules", null))
+        restart()
+        assertTrue("both copies carry the limit now", AccountRules.excluded("ca_direct_9"))
+        assertTrue("said once", StorageRecovery.takeNotes().isEmpty())
+        first.edit().clear().putString("rules", """{"ca_5":{"t":"slack","k":"PERSONAL","x":false,"o":true}}""").apply()
+        second.edit().clear().apply()
+        restart()
+        assertFalse(AccountRules.excluded("ca_5"))
+        assertTrue("nothing changed for him, nothing is said", StorageRecovery.takeNotes().isEmpty())
+    }
+
     @Test fun aChoiceThatDidNotReachTheDiskIsSaid() {
         var full = true
         AccountRules.use(object : AccountRules.Persistence by AccountRulesStore(first, second) {

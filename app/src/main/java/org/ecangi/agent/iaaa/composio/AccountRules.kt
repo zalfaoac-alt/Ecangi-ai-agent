@@ -14,9 +14,9 @@ import org.ecangi.agent.iaaa.StorageRecovery
  * - An account appears here the first time Eagle meets it, so a new account is neutral until the owner decides.
  * - One mailbox can be linked twice, through Composio and directly. A limit he sets on one route holds on the other.
  * - Choices that cannot be read are never "no choices": the second copy is used, and without one every account stays
- *   excluded and needs approval until he allows it again in the accounts screen. A limit he lifted counts only when
- *   both copies are readable and both carry the lift; otherwise the lift is dropped and the limit holds. Of two copies that differ (a save that
- *   reached only one of them) the stricter choice holds for each account.
+ *   excluded and needs approval until he allows it again in the accounts screen. Of two copies that differ (a save that
+ *   reached only one of them) the stricter choice holds for each account, and a limit he lifted counts as lifted only
+ *   when both copies say so.
  */
 internal object AccountRules {
     enum class Kind { PERSONAL, WORK }
@@ -85,20 +85,16 @@ internal object AccountRules {
     private fun load(): Map<String, Rule> {
         val kept = listOf(persistence.read(), persistence.spare())
         val readable = kept.mapNotNull { it?.let(AccountRulesText::parse) }
-        val stricter = readable.reduceOrNull(AccountRulesText::stricter)
-        // A lift he made counts only when both copies were read and both carry it; any doubt closes it again.
-        val joined = stricter?.let { AccountRulesText.confirmLifts(it, readable, kept.size) }
+        val joined = readable.reduceOrNull(AccountRulesText::stricter)
+            ?.let { AccountRulesText.confirmLifts(it, readable, kept.size) }
         val good = joined?.let(AccountRulesText::settled)
         if (good != null) {
-            if (kept.distinct().size > 1 || good != joined || stricter != joined) {
+            if (kept.distinct().size > 1 || good != joined) {
                 persistence.keepDiffering()
                 persistence.write(AccountRulesText.encode(good))
             }
             if (good != joined) StorageRecovery.report("Gmail is linked in two ways, maybe the same mailbox. " +
                 "The limits you set on one now hold for both, until you allow it in the linked accounts screen.")
-            if (stricter.orEmpty().any { (id, r) -> r.lifted && joined?.get(id)?.lifted != true }) StorageRecovery.report(
-                "Your choice to lift a limit on a linked account could not be confirmed in both saved copies, so the " +
-                    "limit is back in force until you allow it again in the linked accounts screen.")
             if (joined.any { (id, rule) -> readable.any { it[id]?.sameLimits(rule) == false } }) StorageRecovery.report(
                 "Two saved versions of your choices about linked accounts differed. The stricter one is in force.")
         } else if (kept.any { it != null }) {
