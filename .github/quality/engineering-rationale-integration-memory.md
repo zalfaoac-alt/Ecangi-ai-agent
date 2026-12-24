@@ -5,20 +5,23 @@ Merged: fd65edfc (memory recovery MR-01 with AL-01 R1 to R3) and, on top of it, 
 learning or reminder file (e9a091d5, 6a38e1cb, aaa8431e).
 
 No threshold lowered, no rule disabled, no exclusion, suppression or ignored test added. Measured by the official gate,
-run 51558769857 on 8c21e7e511223edf31d188fe2297a323d8d50626, which stopped only because the denominators were
-still those of the base. Artifact quality-ratchet-evidence id 17757945198.
-detekt.xml 03a6b814976663d649256d9bc2ba35c2a8816f46f4ff9820c74560a1b0d90a0d
-reportDebug.xml 732a176fb4bc4a01c955774897ec3c013604eeec01f793f9cc57acc85abb6b04
+run 51563145885 on 4699d04d82053f2b7ba30b7277170a18dca4f43f, which stopped only because the denominators were
+still those of the base. Artifact quality-ratchet-evidence id 17757798712.
+detekt.xml a9033ef1f9f58215b50246b928dfa91396ccf2b94e080c63726f9117acb3f9d6
+reportDebug.xml 66ea296dae805027909f108dae846c0cb828c42e272898acaea3e9ca6df6fab5
 
 | Measure | Base c40b11ac | New floor |
 | --- | --- | --- |
-| Kover :app LINE | 21254/30381 (69.9582%) | 22259/31450 (70.7758%) |
-| Kover :app BRANCH | 20093/32443 (61.9332%) | 20879/33370 (62.5682%) |
-| Detekt total | 6703 | 6672 (no rule higher) |
+| Kover :app LINE | 21254/30381 (69.9582%) | 22264/31455 (70.7805%) |
+| Kover :app BRANCH | 20093/32443 (61.9332%) | 20883/33375 (62.5708%) |
+| Detekt total | 6703 | 6671 (no rule higher) |
 
-Integer check new_covered x old_total >= old_covered x new_total: LINE 676250679 >= 668438300; BRANCH 677377397 >= 670503410.
+Integer check new_covered x old_total >= old_covered x new_total: LINE 676402584 >= 668544570; BRANCH 677507169 >= 670603875.
 
 Conflicts resolved:
 - EagleOverlay.kt: the chat button of the integration line and the state-driven Stop notice of AL-01-R1 are both kept.
 - MemoryBackupSlotsMoreTest (integration line) calls the same rotation through its current signature; every assertion is kept.
 - Quality baseline and audit record: the base's version, then measured again.
+
+A first candidate, c92b7e75, was withdrawn by its author before delivery: it did not contain c40b11ac, although its commit
+message said so. It is replaced by this one, where the ancestry was checked.
