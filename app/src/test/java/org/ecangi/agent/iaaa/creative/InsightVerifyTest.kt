@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.creative
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -120,5 +123,48 @@ class InsightVerifyTest {
         runBlocking { InsightEngine(Reasoner(::supports), listOf(leaky), spy).run(InsightRequest("grow", "en", OwnerContext(listOf(fact)))) }
         assertTrue(searched.isNotEmpty())
         assertTrue(searched.none { it.contains("Tripoli") })
+    }
+
+    // ---- private-context research: the owner's reading time must not be charged to the ordinary call timeout ----
+
+    private val twoIdeas = object : CandidateProvider {
+        override val id = "p1"
+        override suspend fun propose(prompt: GenerationPrompt) = listOf(
+            RawCandidate("Idea one", "First mechanism. More.", "why", "step", "risk", "other", "first idea query", 0.05),
+            RawCandidate("Idea two", "Second mechanism. More.", "why", "step", "risk", "other", "second idea query", 0.05))
+    }
+    /** The owner's own words differ from the model's goal, so every idea from this provider counts as private-context. */
+    private val privateRequest = InsightRequest("find something new", "en", publicGoal = "the owner's own words")
+    private val config = InsightConfig(callTimeoutMs = 100, approvalTimeoutMs = 300)
+
+    private fun slowOwner(approvalMs: Long, answers: Boolean = true) = object : WebResearch {
+        private val oneDialogAtATime = Mutex()
+        override suspend fun search(query: String): List<SearchHit>? = error("a private idea must never use the public path")
+        override suspend fun searchPrivate(query: String): List<SearchHit>? = oneDialogAtATime.withLock {
+            delay(approvalMs)
+            if (answers) web.search(query) else null
+        }
+        override suspend fun read(url: String) = web.read(url)
+    }
+
+    @Test fun anOwnerWhoTakesLongerThanTheCallTimeoutToApproveStillGetsHisPrivateIdeasChecked() {
+        val o = runBlocking { InsightEngine(Reasoner(::supports), listOf(twoIdeas), slowOwner(160), config = config).run(privateRequest) }
+        assertEquals(2, o.items.size)
+        assertTrue(o.limits.none { it.contains("private-context search") })
+    }
+
+    @Test fun aDeniedOrUnansweredPrivateSearchStillFailsClosedAndSaysSo() {
+        val o = runBlocking { InsightEngine(Reasoner(::supports), listOf(twoIdeas), slowOwner(10, answers = false), config = config).run(privateRequest) }
+        assertTrue(o.items.isEmpty())
+        assertTrue(o.limits.any { it.contains("private-context search") })
+    }
+
+    @Test fun theOrdinaryTimeoutStillCutsOffASlowPublicSearch() {
+        val slowPublic = object : WebResearch {
+            override suspend fun search(query: String): List<SearchHit>? { delay(300); return web.search(query) }
+            override suspend fun read(url: String) = web.read(url)
+        }
+        val o = runBlocking { InsightEngine(Reasoner(::supports), listOf(provider), slowPublic, config = config).run(InsightRequest("find something new", "en")) }
+        assertTrue(o.items.isEmpty())
     }
 }

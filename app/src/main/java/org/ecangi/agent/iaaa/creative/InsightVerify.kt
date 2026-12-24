@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.creative
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.withLock
 
 // Stages E (external novelty check), F (feasibility and pre-mortem) and G+H (selection and ranking) of the Insight Engine.
 
@@ -19,9 +20,9 @@ internal suspend fun InsightEngine.Run.verify(m: Merged): Verified {
         val pages = LinkedHashMap<String, Retrieved>()
         val verdicts = ArrayList<Pair<Retrieved, EvidenceVerdict>>()
         for (q in queries) {
-            val hits = attempt(Guard.Kind.SEARCH, "search") {
-                if (c.privateResearch) env.research.searchPrivate(q) else env.research.search(q)
-            }
+            val hits = if (c.privateResearch) privateGate.withLock {
+                attempt(Guard.Kind.SEARCH, "search", timeoutMs = env.config.approvalTimeoutMs) { env.research.searchPrivate(q) }
+            } else attempt(Guard.Kind.SEARCH, "search") { env.research.search(q) }
             if (hits == null) {
                 if (c.privateResearch)
                     limits.add("A private-context search was withheld or unavailable; " +

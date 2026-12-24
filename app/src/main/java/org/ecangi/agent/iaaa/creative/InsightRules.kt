@@ -7,6 +7,8 @@ data class InsightConfig(
     val samples: Int = 5,
     val tailBelow: Double = 0.10,
     val callTimeoutMs: Long = 25_000L,
+    /** Time for the owner to read and answer one approval prompt; his reading time is not an outside-call timeout. */
+    val approvalTimeoutMs: Long = 60_000L,
     val hitsPerQuery: Int = 4,
     val pagesPerQuery: Int = 2,
     val pageChars: Int = 12_000,

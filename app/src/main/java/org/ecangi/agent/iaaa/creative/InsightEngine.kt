@@ -36,12 +36,12 @@ class InsightEngine(
         val clusters = CopyOnWriteArrayList<ClusterRecord>()
         val providerRecords = CopyOnWriteArrayList<ProviderRecord>()
         val quarantined = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        /** One owner approval dialog at a time; waiting for a turn is not charged to a call's timeout. */
+        val privateGate = kotlinx.coroutines.sync.Mutex()
         var goal: GoalModel? = null
         val env: InsightEngine get() = this@InsightEngine
-
         fun stage(name: String) { trace.add(TraceEvent(name, "start")) }
         fun note(stage: String, what: String) { trace.add(TraceEvent(stage, what)) }
-
         fun outcome(status: Status, quick: Boolean, items: List<InsightItem> = emptyList()): InsightOutcome {
             guard.exhausted().forEach { limits.add("Budget reached for $it: that work stopped.") }
             return InsightOutcome(status, quick, goal, items, rejected.toList(), clusters.toList(), providerRecords.toList(),
@@ -52,7 +52,7 @@ class InsightEngine(
          * One outside call: reserved against Stop and budget first, bounded in time, never throws except on cancellation.
          * [why] receives the reason when nothing usable came back: "stopped", "budget", "timeout" or "failed".
          */
-        suspend fun <T : Any> attempt(kind: Guard.Kind, label: String, why: (String) -> Unit = {}, block: suspend () -> T?): T? {
+        suspend fun <T : Any> attempt(kind: Guard.Kind, label: String, why: (String) -> Unit = {}, timeoutMs: Long = config.callTimeoutMs, block: suspend () -> T?): T? {
             if (!guard.tryUse(kind)) {
                 val stopped = guard.stopped()
                 note(label, if (stopped) "not called: owner stopped" else "not called: budget reached ($kind)")
@@ -60,7 +60,7 @@ class InsightEngine(
                 return null
             }
             return try {
-                val result = withTimeoutOrNull(config.callTimeoutMs) { block() }
+                val result = withTimeoutOrNull(timeoutMs) { block() }
                 when {
                     result == null -> { note(label, "no result (failed, timed out or empty)"); why("timeout"); null }
                     guard.stopped() -> { note(label, "result discarded: owner stopped"); why("stopped"); null }
