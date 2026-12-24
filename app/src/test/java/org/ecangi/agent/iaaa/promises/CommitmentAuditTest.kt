@@ -182,4 +182,53 @@ class CommitmentAuditTest {
         assertEquals(0, store.merge(listOf(right)))
         assertEquals(1, CommitmentMerge.add(store.load(), listOf(right)).size)
     }
+
+    @Test fun auditO_oneBrokenSourceNeverHidesTheOthers() = runBlocking {
+        val phone = FakeCommitmentPorts(folder.root)
+        phone.notes = listOf(chat("poison"))
+        phone.documents = listOf(chat("I promised Karim the plan.").copy(id = "file", channel = CommitmentChannel.FILE))
+        phone.beforeAnswer = { if ("poison" in phone.questions.last()) throw SecurityException("broken source") }
+        phone.engine().round()
+        val state = phone.states.load()
+        assertEquals(SourceOutcome.FAILED, state.reports[CommitmentSource.CHATS]?.outcome)
+        assertEquals(SourceOutcome.OK, state.reports[CommitmentSource.FILES]?.outcome)
+    }
+
+    @Test fun auditP_acceptingThatAMonthlyOneIsDoneOpensTheNextMonth() {
+        val offered = row("a1", due = TODAY).with {
+            it.copy(timing = it.timing.copy(repeat = CommitmentRepeat.MONTHLY),
+                suggestion = CommitmentSuggestion(CommitmentStage.FULFILLED, CommitmentFixtures.proof(), null))
+        }
+        val next = CommitmentOwner.decide(offered,
+            CommitmentOwner.Decision(CommitmentOwner.Action.ACCEPT_SUGGESTION, NOW))
+        assertEquals(PromiseStatus.OPEN, next.status)
+        assertEquals(TODAY.plusMonths(1), next.due)
+    }
+
+    @Test fun auditQ_aDateReadLaterDoesNotChangeWhoTheRecordIs() {
+        val found = row("a1").copy(what = "I will send it by the 30th.", evidenceQuote = "I will send it by the 30th.")
+        val read = CommitmentDetails.apply(listOf(found), listOf(found),
+            """{"details":[{"id":"a1","due":"2026-12-30","dueWords":"by the 30th"}]}""").single()
+        assertEquals(LocalDate.of(2026, 12, 30), read.due)
+        assertEquals(PromiseIdentity.dedupeKey(found), PromiseIdentity.dedupeKey(read))
+    }
+
+    @Test fun auditR_aDamagedFileIsPassedOver() = runBlocking {
+        val home = CommitmentFiles.Entry("content://home", "home", "home", true, 0, 0)
+        val inside = listOf("broken.pdf", "good.txt").map {
+            CommitmentFiles.Entry("content://$it", it, it, false, 1, 9)
+        }
+        val tree = object : CommitmentFiles.Tree {
+            override fun root(picked: String) = home
+            override fun children(picked: String, folder: CommitmentFiles.Entry) = inside
+            override fun copy(entry: CommitmentFiles.Entry, target: java.io.File) = true.also { target.writeText("x") }
+        }
+        val files = CommitmentFiles(tree, { file ->
+            check(file.extension != "pdf") { "damaged" }
+            "good"
+        }, folder.root)
+        val read = files.read(CommitmentState(CommitmentSettings(allowedFolders = setOf("home"))), NOW)
+        assertEquals(listOf("good.txt"), read.threads.map { it.label })
+        assertEquals(SourceOutcome.PARTIAL, read.report.outcome)
+    }
 }

@@ -59,7 +59,7 @@ reading.
 ## Independent audit of 24 December 2026
 
 Nine faults (A to I) were proven by tests that failed on the unchanged code, kept red on branch `phase11-audit-repro`.
-Five more (J to N) came from a second reading and got their tests together with the fix. All are in
+Nine more (J to R) came from a second and a third reading and got their tests together with the fix. All are in
 `CommitmentAuditTest`:
 
 | Test | Fault before | Now |
@@ -75,6 +75,12 @@ Five more (J to N) came from a second reading and got their tests together with 
 | I | A deeper first search chosen later was never made | The older weeks are added |
 | J | An old message read late could undo a newer change or the owner's decision | Evidence order is respected |
 | K | A refused suggestion came back | Remembered on the record |
+| O, R | One broken source or one damaged or oversized file stopped the whole search | Each source and file stands alone |
+| P | Accepting "done" on a monthly commitment ended it | The next month opens |
+| Q | A date read later changed the identity of the record | It keeps what was first found |
+
+`CommitmentPatience` ends a question the model never answers in a usable way after three tries (details, drafts), so it
+does not cost money every hour.
 
 `CommitmentLongRunTest` lives months of random use (finds, replies, decisions, restores, offline, senseless answers) and
 checks after every round that nothing is lost, reopened, closed without the right proof, or given another identity.

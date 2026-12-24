@@ -6,6 +6,7 @@ package org.ecangi.agent.iaaa.promises
  */
 internal class CommitmentEngine(private val work: CommitmentWork) {
     private val search = CommitmentSearch(work)
+    private val patience = CommitmentPatience(work)
 
     /** Android refused to show something in this round. */
     private var hidden = false
@@ -21,26 +22,30 @@ internal class CommitmentEngine(private val work: CommitmentWork) {
         val problems = linkedSetOf<CommitmentHealth.Problem>()
         val sound = work.part { repair() }
         if (!sound) problems += CommitmentHealth.Problem.REGISTER_UNREADABLE
-        if (sound && !work.part { search(urgent) }) problems += CommitmentHealth.Problem.SEARCH_FAILED
+        var whole = true
+        val searched = !sound || work.part { whole = search(urgent) } && whole
+        if (!searched) problems += CommitmentHealth.Problem.SEARCH_FAILED
         // A search that failed never silences the reminders of what is already known.
         if (sound && !work.part { remember() }) problems += CommitmentHealth.Problem.REMINDERS_FAILED
         check(problems, sound)
     }
 
-    private suspend fun search(urgent: Boolean) {
+    private suspend fun search(urgent: Boolean): Boolean {
+        var whole = true
         val before = work.states.load()
         val now = work.ports.now()
         val arrived = urgent && now - before.lastSearch >= MIN_GAP
         if (arrived || before.settings.search.due(before.lastSearch, now)) {
-            search.search(before)
+            whole = search.search(before)
             work.save { it.copy(lastSearch = now) }
-            work.optional { search.details() }
+            search.details()
         }
+        return whole
     }
 
     private suspend fun remember() {
         work.write { rows -> rows.map { CommitmentLifecycle.tick(it, work.ports.now()) } }
-        work.optional { drafts() }
+        drafts()
         tell()
     }
 
@@ -76,17 +81,28 @@ internal class CommitmentEngine(private val work: CommitmentWork) {
     /** Messages the owner just opened himself (WhatsApp Business), read once and not kept here. */
     suspend fun read(thread: SourceThread) {
         if (!work.states.load().settings.on) return
-        work.optional { search.understand(thread) }
-        work.optional { search.details() }
+        work.part {
+            work.optional { search.understand(thread) }
+            search.details()
+        }
     }
 
     private suspend fun drafts() {
-        CommitmentDrafts.wanted(work.register.load(), work.states.load().settings, work.ports.now()).forEach { row ->
-            val text = CommitmentDrafts.clean(work.ask(CommitmentDrafts.prompt(row)))
-            work.write { rows ->
-                CommitmentMerge.replace(rows, listOf(row)) { same ->
-                    same.map { it.copy(track = CommitmentLifecycle.trackOf(it).copy(draft = text)) }
-                }
+        CommitmentDrafts.wanted(work.register.load(), work.states.load().settings, work.ports.now())
+            .map { it to it.id + "/" + CommitmentLifecycle.trackOf(it).version }
+            .filter { (_, turn) -> patience.used("draft", turn) < CommitmentPatience.MOST }
+            .take(CommitmentDrafts.PER_RUN).forEach { (row, turn) ->
+                val outcome = work.attempt { draft(row) }
+                if (outcome == CommitmentWork.Outcome.UNAVAILABLE) return
+                patience.use("draft", turn)
+            }
+    }
+
+    private suspend fun draft(row: PromiseRecord) {
+        val text = CommitmentDrafts.clean(work.ask(CommitmentDrafts.prompt(row)))
+        work.write { rows ->
+            CommitmentMerge.replace(rows, listOf(row)) { same ->
+                same.map { it.copy(track = CommitmentLifecycle.trackOf(it).copy(draft = text)) }
             }
         }
     }

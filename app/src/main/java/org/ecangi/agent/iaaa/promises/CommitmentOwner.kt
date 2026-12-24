@@ -68,8 +68,9 @@ internal object CommitmentOwner {
 
     private fun accept(row: PromiseRecord, decision: Decision): PromiseRecord {
         val offered = CommitmentLifecycle.trackOf(row).suggestion ?: return row
-        return CommitmentLifecycle.apply(row, CommitmentLifecycle.Move(offered.stage, CommitmentActor.OWNER,
+        val moved = CommitmentLifecycle.apply(row, CommitmentLifecycle.Move(offered.stage, CommitmentActor.OWNER,
             decision.at, offered.proof, offered.due))
+        return if (offered.stage == CommitmentStage.FULFILLED) nextRound(moved, decision) else moved
     }
 
     private fun otherSide(row: PromiseRecord, decision: Decision): PromiseRecord {

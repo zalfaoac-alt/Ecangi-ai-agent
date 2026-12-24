@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.promises
 
+import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.IOException
 
@@ -81,7 +82,15 @@ internal class CommitmentFiles(
         val copy = File(cache, "commitment-" + key(entry).take(NAME_LENGTH) + "." + entry.name.substringAfterLast('.'))
         val body = try {
             if (tree.copy(entry, copy)) extract(copy) else null
+        } catch (stop: CancellationException) {
+            throw stop
         } catch (_: IOException) {
+            null
+        } catch (_: IllegalStateException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: IndexOutOfBoundsException) {
             null
         } finally {
             copy.delete()

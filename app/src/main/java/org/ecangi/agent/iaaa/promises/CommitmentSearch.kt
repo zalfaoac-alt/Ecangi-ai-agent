@@ -3,16 +3,23 @@ package org.ecangi.agent.iaaa.promises
 /** Reads the owner's allowed sources, finds commitments in them and compares open ones with what came later. */
 internal class CommitmentSearch(private val work: CommitmentWork) {
     private companion object { const val DETAIL_ROUNDS = 3 }
+    private val patience = CommitmentPatience(work)
 
-    suspend fun search(state: CommitmentState) {
-        val settings = state.settings
-        if (settings.allows(CommitmentSource.GMAIL)) searchMail(state)
-        if (settings.allows(CommitmentSource.CHATS)) {
-            work.ports.chats(work.states.load()).let { take(CommitmentSource.CHATS, it) }
+    /** Each source on its own: one that breaks is reported and never keeps the others from being read. */
+    suspend fun search(state: CommitmentState): Boolean = listOf(
+        source(state, CommitmentSource.GMAIL) { searchMail(state) },
+        source(state, CommitmentSource.CHATS) {
+            take(CommitmentSource.CHATS, work.ports.chats(work.states.load()))
+        },
+        source(state, CommitmentSource.FILES) {
+            take(CommitmentSource.FILES, work.ports.files(work.states.load()))
         }
-        if (settings.allows(CommitmentSource.FILES)) {
-            work.ports.files(work.states.load()).let { take(CommitmentSource.FILES, it) }
-        }
+    ).all { it }
+
+    private suspend fun source(state: CommitmentState, source: CommitmentSource, step: suspend () -> Unit): Boolean {
+        val read = !state.settings.allows(source) || work.part(step)
+        if (!read) work.save { it.report(source, SourceOutcome.FAILED, work.ports.now()) }
+        return read
     }
 
     private suspend fun searchMail(state: CommitmentState) {
@@ -69,17 +76,23 @@ internal class CommitmentSearch(private val work: CommitmentWork) {
         }
     }
 
+    /** Asked in groups; a sentence the answer left out is asked alone, and not without end. */
     suspend fun details() {
         repeat(DETAIL_ROUNDS) {
-            val rows = work.register.load()
-            val open = rows.filter { it.status == PromiseStatus.OPEN }
-            val asked = open.filter { it.track?.detailed != true }.take(CommitmentDetails.BATCH)
+            val open = work.register.load().filter { it.status == PromiseStatus.OPEN }
+            val missing = open.filter { it.track?.detailed != true }.map { it to patience.used("details", it.id) }
+            val asked = missing.filter { it.second == 0 }.take(CommitmentDetails.BATCH)
+                .ifEmpty { missing.filter { it.second < CommitmentPatience.MOST }.take(1) }.map { it.first }
             if (asked.isEmpty()) return
             val others = open.filter { it !in asked }.take(CommitmentReconciler.MAX_OPEN)
-            val answer = work.ask(CommitmentDetails.prompt(asked, others))
-            work.write { current ->
-                CommitmentMerge.replace(current, asked) { same -> CommitmentDetails.apply(same, current, answer) }
+            val outcome = work.attempt {
+                val answer = work.ask(CommitmentDetails.prompt(asked, others))
+                work.write { current ->
+                    CommitmentMerge.replace(current, asked) { same -> CommitmentDetails.apply(same, current, answer) }
+                }
             }
+            if (outcome == CommitmentWork.Outcome.UNAVAILABLE) return
+            asked.forEach { patience.use("details", it.id) }
         }
     }
 }

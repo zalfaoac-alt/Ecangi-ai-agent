@@ -48,6 +48,7 @@ internal object CommitmentDetails {
         else reply.choice("importance", CommitmentImportance.entries) ?: CommitmentImportance.NORMAL
         val waits = condition.isNotEmpty() && !track.stage.closed && track.grounding != CommitmentGrounding.CONFIRMED
         val detailed = row.copy(due = row.due ?: found.first, track = track.copy(
+            found = track.found ?: CommitmentRounds.found(row).takeIf { row.due == null && found.first != null },
             timing = found.second, condition = condition, importance = importance, detailed = true,
             stage = if (waits) CommitmentStage.CONDITIONAL else track.stage))
         return CommitmentLinks.link(detailed, reply.texts("needs"), all).first
