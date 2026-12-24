@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "540f95bd12c88c69617c48ad0168e692e1222d4d",
+  "reviewed_head_sha": "eff6004a8a23e61ad3e344008727a989e1b4d3bf",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the merge)",
   "evidence": {
