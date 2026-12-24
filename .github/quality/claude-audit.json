@@ -1,8 +1,8 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "806cc71e85a257037e2dbe71f2fecf78b78ceb84",
+  "reviewed_head_sha": "093227e4223c506eb0497b7de47529c7e9ad2609",
   "date": "2026-12-24",
-  "reviewer": "Claude (head engineer, author of the merge)",
+  "reviewer": "Claude (head engineer, author of the changes)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
     "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Rehearsal of the merge of AL-01 candidate fd65edfc onto the integration line. CI authorization only, not acceptance: GPT decides. Not merged into eagle-final-premerge."
+  "notes": "Controlled integration of Predictive Intelligence 494c059b with eagle-final-premerge e2b7a6e3 on the staging branch only. Kover counts recorded with the owner's explicit approval (engineering-rationale-predictive-intelligence.md). CI authorization only, not final acceptance; GPT's independent integration audit pending."
 }
