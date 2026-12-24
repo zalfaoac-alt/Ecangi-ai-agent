@@ -53,8 +53,8 @@ internal class DirectGmail(
             }
             GmailAttachmentRequest.SLUG -> fetch(args)
             GmailWriteIntent.SEND_SLUG, GmailWriteIntent.REPLY_SLUG -> send(slug, args) {
-                // Certain: nothing was sent.
-                if (!startSending())
+                // Certain: nothing was sent. An account he excluded while the mail was being prepared does not send it.
+                if (runCatching { owned(account) }.isFailure || !startSending())
                     throw ComposioFailure(ComposioError.PROVIDER, outcome = "failed")
             }
             else -> throw ComposioFailure(ComposioError.NOT_FOUND)

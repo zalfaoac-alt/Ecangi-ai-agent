@@ -14,11 +14,19 @@ internal object RecoveryReadiness {
     const val OFFLINE_FRESH_MS = 90 * DAY_MS
     private const val ALERT_AFTER_MS = 2 * DAY_MS
     private const val ALERT_EVERY_MS = 3 * DAY_MS
+    /** A copy may end just after the moment it is compared with. */
+    private const val CLOCK_ROOM_MS = 60_000L
     private const val CREDENTIALS = 2
     private const val COPIES = 2
 
     fun fresh(t: BackupTarget, s: TargetStatus, now: Long): Boolean = s.okAt > 0 &&
-        now - s.okAt <= if (t == BackupTarget.OFFLINE) OFFLINE_FRESH_MS else AUTOMATIC_FRESH_MS
+        !passed(s.okAt, now, if (t == BackupTarget.OFFLINE) OFFLINE_FRESH_MS else AUTOMATIC_FRESH_MS)
+
+    /**
+     * Whether more than [span] went by since [at]. A time still to come was written while the phone's clock was ahead:
+     * it proves nothing, so it never silences a warning and never makes a copy look recent.
+     */
+    fun passed(at: Long, now: Long, span: Long): Boolean = now - at > span || at - now > CLOCK_ROOM_MS
 
     /** How many copies would have to be lost separately. */
     private fun separate(copies: Collection<TargetStatus>): Int = copies.fold(emptyList<TargetStatus>()) { kept, c ->
@@ -45,5 +53,5 @@ internal object RecoveryReadiness {
 
     /** Tell him outside the app when copies have been failing for two days; then at most every three days. */
     fun shouldAlert(failingSince: List<Long>, alertedAt: Long, now: Long): Boolean =
-        failingSince.any { it > 0 && now - it >= ALERT_AFTER_MS } && now - alertedAt >= ALERT_EVERY_MS
+        failingSince.any { it > 0 && passed(it, now, ALERT_AFTER_MS - 1) } && passed(alertedAt, now, ALERT_EVERY_MS - 1)
 }

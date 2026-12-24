@@ -68,7 +68,7 @@ object SecureJson {
 
     /** Renames [f] beside itself; throws (never overwrites) when the rename fails. */
     fun moveAside(f: File, suffix: String) {
-        if (!f.renameTo(File(f.path + suffix))) throw Damaged("cannot set aside ${f.name}")
+        if (File(f.path + suffix).exists() || !f.renameTo(File(f.path + suffix))) throw Damaged("cannot set aside ${f.name}")
     }
 
     /** The last file that had to fall back to its previous version (shown to the owner). */

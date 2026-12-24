@@ -22,6 +22,18 @@ class StorageRecoveryTest {
         dir.deleteRecursively()
     }
 
+    @Test fun nothingSetAsideBeforeIsEverReplaced() {
+        val dir = Files.createTempDirectory("aside").toFile()
+        val kept = java.io.File(dir, "memory.json.damaged-42").apply { writeText("first") }
+        val file = java.io.File(dir, "memory.json").apply { writeText("second") }
+        org.junit.Assert.assertThrows(org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged::class.java) {
+            org.ecangi.agent.iaaa.deepmemory.SecureJson.moveAside(file, ".damaged-42")
+        }
+        assertEquals("first", kept.readText())
+        assertEquals("second", file.readText())
+        dir.deleteRecursively()
+    }
+
     @Test fun atomicWriteReplacesWholeContentAndLeavesNoTemporaryFiles() {
         val dir = Files.createTempDirectory("atomic").toFile()
         val file = java.io.File(dir, "memory.json")

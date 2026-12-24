@@ -27,6 +27,22 @@ class BackupHistoryTest {
         assertTrue(BackupHistory.expired(strangers + dated, id).none { it in strangers })
     }
 
+    @Test fun daysFromAClockThatWasAheadNeverPushOutTheRealOnes() {
+        val ahead = (1L..20L).map { BackupHistory.name(id, today.plusYears(9).plusDays(it)) }
+        val real = (0L..6L).map { BackupHistory.name(id, today.minusDays(it)) }
+        val removed = BackupHistory.expired((ahead + real).toSet(), id, today)
+        assertTrue(removed.none { it in real })
+        assertTrue("future copies do not pile up either", removed.isNotEmpty())
+    }
+
+    @Test fun aClockThatFellBackRemovesNoLaterCopyOfTheLastWeek() {
+        val real = (0L..6L).map { BackupHistory.name(id, today.minusDays(it)) }
+        val wrong = (0L..9L).map { BackupHistory.name(id, LocalDate.of(1970, 1, 1).plusDays(it)) }
+        val removed = BackupHistory.expired((real + wrong).toSet(), id, LocalDate.of(1970, 1, 10))
+        assertTrue(removed.none { it in real })
+        assertFalse(wrong.last() in removed)
+    }
+
     @Test fun oldCopiesLeaveOnlyAfterTheNewOneIsInPlace() {
         val files = (1L..20L).associate { BackupHistory.name(id, today.minusDays(it)) to byteArrayOf(1) }.toMutableMap()
         val before = files.keys.toSet()

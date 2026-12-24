@@ -59,7 +59,9 @@ internal object BackupRun {
     }
 
     private fun recentCloud(t: BackupTarget, ledger: BackupLedger, now: Long): Boolean =
-        t == BackupTarget.CLOUD && ledger.status(t).run { failingSince == 0L && now - okAt < CLOUD_EVERY_MS }
+        t == BackupTarget.CLOUD && ledger.status(t).run {
+            failingSince == 0L && !RecoveryReadiness.passed(okAt, now, CLOUD_EVERY_MS)
+        }
 
     private fun copy(ledger: BackupLedger, t: BackupTarget, ring: RecoveryKeyring.State, sealed: ByteArray): Boolean {
         val place = checkNotNull(ledger.place(t, ring.header.id)) { "backup place not available" }

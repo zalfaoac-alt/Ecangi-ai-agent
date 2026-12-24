@@ -55,6 +55,25 @@ class RecoveryReadinessTest {
         assertEquals(setOf(Missing.BACKUP_WORKS), missing(targets = good + (FOLDER to copy(false, failing = now))))
     }
 
+    @Test fun aClockThatWasAheadNeverSilencesTheWarning() {
+        val ahead = now + 400 * day
+        assertTrue(RecoveryReadiness.shouldAlert(listOf(ahead), 0, now))
+        assertTrue(RecoveryReadiness.shouldAlert(listOf(now - 9 * day), ahead, now))
+        assertFalse(RecoveryReadiness.shouldAlert(listOf(0), ahead, now))
+        assertEquals("told once, then the usual rhythm", false, RecoveryReadiness.shouldAlert(listOf(ahead), now, now))
+    }
+
+    @Test fun aCopyDatedInTheFutureIsNotCalledFresh() {
+        assertEquals(setOf(Missing.FRESH_COPY),
+            missing(targets = mapOf(FOLDER to copy(false), CLOUD to copy(true, age = -400))))
+        assertTrue(RecoveryReadiness.passed(now + day, now, day))
+        assertFalse(RecoveryReadiness.passed(now - day, now, day))
+        assertTrue(RecoveryReadiness.passed(now - day - 1, now, day))
+        // A copy that ended a moment after the comparison began is an ordinary fresh one.
+        val justNow = TargetStatus(true, true, now + 1_000, 0)
+        assertTrue(missing(targets = mapOf(FOLDER to copy(false), CLOUD to justNow)).isEmpty())
+    }
+
     @Test fun heIsToldAfterTwoDaysAndNotEveryDay() {
         assertFalse(RecoveryReadiness.shouldAlert(listOf(0, now - day), 0, now))
         assertTrue(RecoveryReadiness.shouldAlert(listOf(0, now - 2 * day), 0, now))

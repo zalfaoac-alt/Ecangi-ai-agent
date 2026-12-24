@@ -56,6 +56,21 @@ class DirectGmailExclusionDispatchTest {
         assertNull(box.sent)
     }
 
+    /** He excludes it while the mail is being prepared: the last step before it leaves asks again. */
+    @Test fun anExclusionWhileTheMailIsBeingPreparedStillStopsIt() {
+        val slow = object : DirectMailbox by box {
+            override fun send(mail: DirectMailbox.Outgoing, beforeSend: () -> Unit) {
+                exclude()
+                box.send(mail, beforeSend)
+            }
+        }
+        val failure = assertThrows(ComposioFailure::class.java) {
+            DirectGmail(account, slow).execute(GmailWriteIntent.SEND_SLUG, send) {}
+        }
+        assertEquals("certain: nothing was sent", "failed", failure.outcome)
+        assertNull(box.sent)
+    }
+
     @Test fun composioBeingDownNeverMakesAnExcludedMailboxReachable() {
         direct.reviewed(GmailReadSummary.SLUG)
         exclude()

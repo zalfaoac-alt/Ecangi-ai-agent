@@ -118,3 +118,8 @@ an opened copy: `MemoryProtectionFlowTest`.
 A loss is always recorded as later than his last decision (`SecureJson.lossTime`), and his decision covers every loss known
 at that moment (`VaultRouting.lastLoss`). A phone clock that was ahead or set back therefore neither hides a new loss nor
 keeps copies stopped after he decided. A time already used for something set aside is never used again.
+
+The same holds for copies. A failure, a warning or a copy recorded while the clock was ahead proves nothing once the clock is
+right again (`RecoveryReadiness.passed`): it neither silences the warning about failing copies nor counts as a recent copy.
+Dated copies from days still to come never push out the real ones, and a clock that fell back removes no later copy
+(`BackupHistory.expired`). What was set aside once is never replaced by a later one (`SecureJson.moveAside`).

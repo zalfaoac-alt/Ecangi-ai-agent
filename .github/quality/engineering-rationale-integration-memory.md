@@ -59,3 +59,11 @@ Run 51580926498 on 8a6bbb63 failed on API 35 only, PromiseActionsAcceptanceTest 
 and then required the confirmation at once, but PromisesReminder.register saves the link before the screen receives the
 notice. The test now waits for the confirmation, as it already did for the second attempt; the assertion is unchanged.
 No production code changed.
+
+Fourth part, 2026-12-24: hostile review of aca3409e by its author, following the clock class GPT found.
+- A failure or a warning recorded while the clock was ahead silenced the warning about failing copies until that time came.
+- A copy dated in the future counted as fresh, in readiness and in the hourly pause of the cloud copy.
+- Seven dated copies from a clock that was ahead pushed out every new daily copy.
+- The exclusion of the direct mailbox is read once more at the last step before a mail leaves.
+- Setting a file aside refuses a name already in use instead of replacing it.
+Six added tests; no existing assertion changed.
