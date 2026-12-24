@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "60dfcf4c478ae71934e40273192de18144cf9b64",
+  "reviewed_head_sha": "828bd8e198476cf704f75bf4b5c2bf9bce06b919",
   "date": "2026-12-22",
   "reviewer": "Claude (head engineer, author of the changes)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Audit fix: direct mailbox account rules"
+  "notes": "Baseline after audit fix"
 }
