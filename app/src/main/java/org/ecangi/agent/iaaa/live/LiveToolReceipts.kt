@@ -36,7 +36,7 @@ internal object LiveToolReceipts {
                 Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_NOT_GRANTED)
             "APPROVAL_PREVIEW_TOO_LARGE" -> Decision(LivePhase.BLOCKED, reason = LiveReason.APPROVAL_PREVIEW_TOO_LARGE)
             "OUTSIDE_EVIDENCE_SCOPE" -> Decision(LivePhase.BLOCKED, reason = LiveReason.OUTSIDE_SCOPE)
-            "FORBIDDEN", "MODULE_DISABLED", "UNKNOWN_TOOL", "FINANCIAL_ACTIONS_DISABLED" -> Decision(LivePhase.BLOCKED, reason = LiveReason.TOOL_UNAVAILABLE)
+            "FORBIDDEN", "MODULE_DISABLED", "UNKNOWN_TOOL", "FINANCIAL_ACTIONS_DISABLED", "OWNER_ABSOLUTE_BAN" -> Decision(LivePhase.BLOCKED, reason = LiveReason.TOOL_UNAVAILABLE)
             "INVALID_ARGUMENT_JSON" -> Decision(LivePhase.FAILED, reason = LiveReason.INVALID_INPUT)
             else -> if (started && tool.writes) Decision(LivePhase.UNVERIFIED, reason = LiveReason.OUTCOME_UNKNOWN)
                 else Decision(LivePhase.FAILED, reason = LiveReason.TOOL_ERROR)

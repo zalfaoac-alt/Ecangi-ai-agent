@@ -26,10 +26,19 @@ class ApprovalPolicyTest {
 
     @Test fun riskyActionsAskOnceAndMoneyIsOff() {
         for (tool in listOf("dial", "forget", "photos_trash", "photos_share")) assertTrue(tool, ApprovalPolicy.asksFirst(tool, false))
-        for (tool in listOf("send_email", "factory_reset", "delete_account", "uninstall_app"))
+        for (tool in listOf("send_email", "delete_account", "uninstall_app"))
             assertEquals(tool, ApprovalPolicy.Tier.STRICT, ApprovalPolicy.tierOf(tool))
         assertTrue(ApprovalPolicy.refused("payment"))
         assertFalse(ApprovalPolicy.refused("set_alarm"))
+    }
+
+    @Test fun aFactoryResetIsNeverDoneEvenWithApprovalOrOnTheOwnersOwnRequest() {
+        assertTrue(ApprovalPolicy.refused("factory_reset"))
+        assertEquals(ApprovalPolicy.ABSOLUTE_BAN, ApprovalPolicy.refusalCode("factory_reset"))
+        assertEquals(ApprovalPolicy.FINANCIAL_DISABLED, ApprovalPolicy.refusalCode("payment"))
+        val p = RunPolicy("Reset my phone to factory settings now, I approve")
+        assertEquals(ApprovalPolicy.ABSOLUTE_BAN, p.gate("factory_reset", declaredApproval = true))
+        assertEquals(ApprovalPolicy.ABSOLUTE_BAN, p.gate("factory_reset", declaredApproval = false))
     }
 
     @Test fun afterOutsideContentLastingActionsAskButOpeningAndScrollingDoNot() {

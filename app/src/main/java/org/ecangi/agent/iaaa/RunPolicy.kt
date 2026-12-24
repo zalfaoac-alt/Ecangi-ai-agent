@@ -64,7 +64,8 @@ class RunPolicy(prompt: String) {
     fun gate(name: String, declaredApproval: Boolean, arguments: JSONObject = JSONObject(),
         unattended: Boolean = false): String? = when {
         lookup(name, arguments, unattended) != null -> lookup(name, arguments, unattended)
-        org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) -> org.ecangi.agent.iaaa.governance.ApprovalPolicy.FINANCIAL_DISABLED
+        org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) ->
+            org.ecangi.agent.iaaa.governance.ApprovalPolicy.refusalCode(name)
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
             if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside || unattended)) ASK else null
         // an unclassified tool keeps its declared permission
