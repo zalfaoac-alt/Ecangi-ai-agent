@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.promises
 
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7,9 +9,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import javax.crypto.spec.SecretKeySpec
 
 class CommitmentStateStoreTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @After fun clean() { DeviceKey.override = null }
 
     @Test fun aFreshPhoneStartsAutomaticAndChangesAreKept() {
         val store = CommitmentStateStore(folder.root)
@@ -26,6 +31,7 @@ class CommitmentStateStoreTest {
     }
 
     @Test fun damagedChoicesStayOffAlsoAfterTheyWereSetAsideUntilHeChoosesAgain() {
+        DeviceKey.override = { SecretKeySpec(ByteArray(32) { 7 }, "AES") }   // as on the phone: damage is set aside
         File(folder.root, CommitmentStateStore.FILE_NAME).writeText("{broken")
         repeat(3) {
             val store = CommitmentStateStore(folder.root)

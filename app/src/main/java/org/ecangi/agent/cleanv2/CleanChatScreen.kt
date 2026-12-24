@@ -149,8 +149,8 @@ fun CleanChatScreen() {
         if (busy) return
         val plan = if (retry != null) SendPlan.retry(messages, retry)
             else SendPlan.fresh(messages, input, selectedAttachment) ?: return
-        val prompt = plan.prompt
-        val previous = plan.previous; val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
+        val prompt = plan.prompt; val previous = plan.previous
+        val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
         if (retry == null) { selectedAttachment = null; input = "" }
         failedSend = null; error = ""; followUps = emptyList()
         busy = true

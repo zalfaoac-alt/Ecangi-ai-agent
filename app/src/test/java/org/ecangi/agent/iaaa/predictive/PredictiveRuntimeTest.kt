@@ -193,9 +193,10 @@ class PredictiveRuntimeTest {
     private companion object { val START: Instant = Instant.parse("2026-12-01T00:00:00Z") }
 
     @Test fun commitmentsTheEngineFollowsAreShownButNotAnnouncedTwice() = runBlocking {
+        val duty = signal("a", 0)
         val offer = signal("job").copy(kind = SignalKind.OPPORTUNITY, evidence = listOf(EvidenceKind.VERIFIED_SOURCE,
-            EvidenceKind.CONFIRMED_CONTEXT).map { SignalEvidence("ref", "Quote", signal("job").observedAt, it) })
-        fixture.evidence.promises = { listOf(signal("a", 0)) }
+            EvidenceKind.CONFIRMED_CONTEXT).map { SignalEvidence("ref", "Quote", duty.observedAt, it) })
+        fixture.evidence.promises = { listOf(duty) }
         fixture.evidence.followed = true
         fixture.consent(radar = true, daily = true)
         suspend fun daily() = requireNotNull(fixture.scan(background = true)).also {
