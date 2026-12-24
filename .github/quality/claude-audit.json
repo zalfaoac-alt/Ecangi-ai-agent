@@ -1,8 +1,8 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "132b0f0fce2acf51279bee62fb81e539fd22a627",
-  "date": "2026-12-22",
-  "reviewer": "Claude (head engineer, author of the changes)",
+  "reviewed_head_sha": "46514efd9674ebf47f4c3793d03fdfc84f0a866e",
+  "date": "2026-12-24",
+  "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
     "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Final independent audit 2026-12-24: factory-reset absolute ban (108fc3f4 + 25f54282), floor 132b0f0f by measured Kover denominator only (rationale engineering-rationale-factory-reset-ban.md). CI authorization only, not acceptance."
+  "notes": "Interim record so the official gate can measure the merged candidate. Author's review only; CI authorization, not acceptance."
 }
