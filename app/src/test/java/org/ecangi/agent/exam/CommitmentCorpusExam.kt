@@ -57,7 +57,8 @@ internal class CommitmentCorpusExam(private val model: LLMProvider) {
         val results = each(CommitmentCorpus.notes) { note ->
             val thread = SourceThread(CommitmentChannel.CHAT, "exam-1", account, "Exam", "",
                 listOf(SourceText("chat-000001", written, true, note.text)))
-            CommitmentReader.records(thread, ask("discovery/${note.language}", note.text, CommitmentReader.prompt(thread, "")), written)
+            CommitmentReader.records(thread, ask("discovery/${note.language}", note.text,
+                CommitmentReader.prompt(thread, "")), written)
         }
         val pairs = CommitmentCorpus.notes.zip(results)
         val real = pairs.filter { it.first.side != null }
