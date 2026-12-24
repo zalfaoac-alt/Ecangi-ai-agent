@@ -1,8 +1,8 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "aaa8431ef95b680102c8503ecc2b0cec36f333aa",
-  "date": "2026-12-23",
-  "reviewer": "Claude (head engineer, author of the changes; acting on the GPT re-audit AL-01-R1..R3 of 2026-12-23, relayed by the owner)",
+  "reviewed_head_sha": "2010b98b66ad21934acb8539e9dbc646f435e64c",
+  "date": "2026-12-24",
+  "reviewer": "Claude (head engineer, author of the changes; under GPT's final closure order of 2026-12-24, relayed by the owner)",
   "evidence": {
     "RAT-01": ".github/scripts/quality_ratchet.py:13",
     "RAT-02": ".github/scripts/quality-ratchet.init.gradle:2",
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Advanced Learning and Memory Recovery on 81ad611a with AL-01-R1..R3; floor by official measurement (engineering-rationale-advanced-learning.md). CI authorization only, not final acceptance: GPT decides."
+  "notes": "b2f79760 plus one correction for R2: a lost learning or reminder file is never backed up as empty (engineering-rationale-advanced-learning.md). CI authorization only, not final acceptance: GPT decides."
 }
