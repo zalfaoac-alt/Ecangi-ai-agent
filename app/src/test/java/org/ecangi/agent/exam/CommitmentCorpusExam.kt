@@ -25,11 +25,18 @@ internal class CommitmentCorpusExam(private val model: LLMProvider) {
     private val written = Instant.parse("2026-12-24T08:00:00Z").toEpochMilli()
     private val account = CommitmentReader.digest("exam")
     private val wrong = JSONArray()
+    /** Every sentence with the model's own words, so another reader can judge both without running anything. */
+    private val outputs = JSONArray()
     private var answered = 0
 
-    private suspend fun ask(prompt: String): String {
+    private suspend fun ask(part: String, sentence: String, prompt: String): String {
         val question = JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
-        return model.complete(question, JSONArray(), "none").content.orEmpty().also { answered++ }
+        return model.complete(question, JSONArray(), "none").content.orEmpty().also { answer ->
+            synchronized(outputs) {
+                answered++
+                outputs.put(JSONObject().put("part", part).put("sentence", sentence).put("modelOutput", answer))
+            }
+        }
     }
 
     private fun miss(part: String, input: String, expected: String?, got: String?) {
@@ -44,12 +51,13 @@ internal class CommitmentCorpusExam(private val model: LLMProvider) {
 
     suspend fun run(): JSONObject = JSONObject().put("discovery", discovery()).put("changes", changes())
         .put("dates", dates()).put("wrong", wrong).put("answered", answered)
+        .put("outputs", outputs)
 
     private suspend fun discovery(): JSONObject {
         val results = each(CommitmentCorpus.notes) { note ->
             val thread = SourceThread(CommitmentChannel.CHAT, "exam-1", account, "Exam", "",
                 listOf(SourceText("chat-000001", written, true, note.text)))
-            CommitmentReader.records(thread, ask(CommitmentReader.prompt(thread, "")), written)
+            CommitmentReader.records(thread, ask("discovery/${note.language}", note.text, CommitmentReader.prompt(thread, "")), written)
         }
         val pairs = CommitmentCorpus.notes.zip(results)
         val real = pairs.filter { it.first.side != null }
@@ -81,7 +89,8 @@ internal class CommitmentCorpusExam(private val model: LLMProvider) {
             val thread = SourceThread(CommitmentChannel.GMAIL, "thread_exam", account, "", "",
                 listOf(SourceText("message_later", written + HOUR, case.author, case.message)), "dana@example.test")
             val after = CommitmentReconciler.apply(listOf(row), thread,
-                ask(CommitmentReconciler.prompt(listOf(row), thread)), false, written + HOUR).single()
+                ask("change", case.sentence + " -> " + case.message,
+                    CommitmentReconciler.prompt(listOf(row), thread)), false, written + HOUR).single()
             after.track?.suggestion?.stage?.name
         }
         val names = mapOf("NEW_DATE" to "RENEGOTIATED", "AGREED" to "CONFIRMED")
@@ -99,7 +108,7 @@ internal class CommitmentCorpusExam(private val model: LLMProvider) {
         val results = each(CommitmentCorpus.dated) { case ->
             val row = record("exam_date", true, case.sentence)
             CommitmentDetails.apply(listOf(row), listOf(row),
-                ask(CommitmentDetails.prompt(listOf(row), emptyList()))).single()
+                ask("date", case.sentence, CommitmentDetails.prompt(listOf(row), emptyList()))).single()
         }
         val pairs = CommitmentCorpus.dated.zip(results)
         val right = pairs.count { (case, got) ->
