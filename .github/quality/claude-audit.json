@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "6de817616532c6eecb178fad41ed21bb066faed3",
+  "reviewed_head_sha": "54dded61fc0588a8797fb6199ecad92b2a2d9f2f",
   "date": "2026-12-22",
   "reviewer": "Claude (head engineer, author of the changes)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Wrap line"
+  "notes": "Test isolation"
 }
