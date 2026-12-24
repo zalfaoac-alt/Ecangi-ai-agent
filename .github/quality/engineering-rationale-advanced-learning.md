@@ -132,3 +132,18 @@ the denominators were those of b2f79760. No limit lowered, no Detekt rule higher
 
 detekt.xml 05509f8a97613028649032c51d2307b9eba2b1a5c06c3548ec9af55f96a7c33b
 reportDebug.xml 0a4247fb7097c97afccdd25e6fe58689795f31b1af0d009e4a3551af0ec56c47
+
+## Integration candidate on eagle-final-premerge c40b11ac
+
+Proposed on its own branch; it takes effect only if GPT accepts the integration and the owner authorizes it. Measured by
+the official gate, run 51559185788 on edaf1989ff41a2ea68041cf1e2fd8d292d91d600. It stopped only because
+the code of both lines together is larger. No limit lowered, no Detekt rule higher.
+
+| Measure | Floor of c40b11ac | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 20093/32443 (61.9332%) | 20788/33243 (62.5335%) |
+| Kover :app LINE | 21254/30381 (69.9582%) | 22159/31335 (70.7165%) |
+| Detekt total | 6703 | 6672 |
+
+detekt.xml cf4a58be9a0de099ea23e7014004634a69c493405f1d7c23d213189e7a026e4c
+reportDebug.xml 8e7a87852c697370bf51c0c8af3f67d99faef76bdef7f29b5c8a799385ec2135
