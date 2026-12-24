@@ -41,14 +41,37 @@ class ExperienceStoreTest {
         assertEquals(setOf("ok_tool"), store().load().days.getValue(day).tools.keys)
     }
 
-    @Test fun oldDaysAreDroppedOnTheNextRequestAndRulingsStay() {
-        val old = day.minusDays(ExperienceStore.KEEP_DAYS)
-        store().record(old, DayPart.NIGHT, emptyMap())
-        store().record(old.plusDays(1), DayPart.NIGHT, emptyMap())
+    /** Owner's rule (audit AL-MEM-04): nothing he authorized Eagle to remember is dropped, however old. */
+    @Test fun noDayIsEverDropped() {
+        val old = day.minusYears(3)
+        store().record(old, DayPart.NIGHT, mapOf("dial" to Outcome.DECLINED))
         store().rule("declined:dial", OwnerRuling(Ruling.REJECTED, old))
         store().record(day, DayPart.NIGHT, emptyMap())
-        assertEquals(setOf(old.plusDays(1), day), store().load().days.keys)
+        assertEquals(setOf(old, day), store().load().days.keys)
+        assertEquals(Tally(declined = 1), store().load().days.getValue(old).tools["dial"])
         assertEquals(1, store().load().rulings.size)
+    }
+
+    @Test fun anObservationOfferedAgainIsCountedOnce() {
+        val o = Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED))
+        store().absorb(listOf(o))
+        store().absorb(listOf(o, Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED))))
+        assertEquals(Tally(worked = 2), store().load().days.getValue(day).tools["dial"])
+    }
+
+    /** An inbox write that landed but reported a failure leaves the same observation in two places. */
+    @Test fun theSameObservationTwiceInOneBatchIsCountedOnce() {
+        val o = Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED))
+        store().absorb(listOf(o, o))
+        assertEquals(Tally(worked = 1), store().load().days.getValue(day).tools["dial"])
+        assertEquals(1, store().load().days.getValue(day).parts[DayPart.NIGHT])
+    }
+
+    @Test fun anOlderObservationOfferedAgainLaterIsStillCountedOnce() {
+        val all = List(5) { Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED)) }
+        all.forEach { store().absorb(listOf(it)) }
+        store().absorb(listOf(all.first()))
+        assertEquals(Tally(worked = 5), store().load().days.getValue(day).tools["dial"])
     }
 
     @Test fun withoutTheKeyNothingIsOverwritten() {
@@ -74,14 +97,41 @@ class ExperienceStoreTest {
         assertEquals(0, store().reopenRejected())
     }
 
-    @Test fun restoreAddsWhatIsMissingAndNeverReplacesWhatIsHere() {
+    private fun seen(id: String) = Observation(day, DayPart.NIGHT, mapOf("dial" to Outcome.WORKED), id)
+    private fun worked() = store().load().days[day]?.tools?.get("dial")?.worked ?: 0
+
+    /** AL-01-R3. Counts from before names were kept cannot be told apart, so of those the higher one stays. */
+    @Test fun countsWithoutNamesKeepTheHigherAndNamedOnesAddUp() {
+        val four = LearningDay(mapOf(DayPart.NIGHT to 4), mapOf("dial" to Tally(4)))
+        val old = ExperienceState(mapOf(day to four))
+        store().mergeFrom(old)
+        store().absorb(listOf(seen("here")))
+        val incoming = old.with(listOf(seen("there-1"), seen("there-2")))
+        repeat(3) { store().mergeFrom(incoming) }
+        assertEquals("the four old ones once, and three new", 7, worked())
+        repeat(3) { store().mergeFrom(old) }
+        assertEquals(7, worked())
+    }
+
+    /** After his order to forget, nothing comes back by itself; a copy he restores brings what it holds once. */
+    @Test fun whatHeForgotComesBackOnlyWithACopyHeRestores() {
+        store().absorb(listOf(seen("a"), seen("b")))
+        val copy = store().load()
+        store().clearCounts()
+        store().absorb(listOf(seen("a")))
+        assertEquals("offered again", 0, worked())
+        repeat(2) { store().mergeFrom(copy) }
+        assertEquals(2, worked())
+    }
+
+    @Test fun restoreAddsWhatIsMissingAndNeverLowersACountOrChangesARulingThatIsHere() {
         store().record(day, DayPart.NIGHT, mapOf("dial" to Outcome.DECLINED))
         store().rule("weak:a", OwnerRuling(Ruling.REJECTED, day))
         val incoming = ExperienceState(
             mapOf(day to LearningDay(tools = mapOf("dial" to Tally(9))), day.minusDays(1) to LearningDay()),
             mapOf("weak:a" to OwnerRuling(Ruling.APPROVED, day, "k"), "weak:b" to OwnerRuling(Ruling.REJECTED, day)))
         assertEquals(2, store().mergeFrom(incoming))
-        assertEquals(Tally(declined = 1), store().load().days.getValue(day).tools["dial"])
+        assertEquals(Tally(worked = 9, declined = 1), store().load().days.getValue(day).tools["dial"])
         assertEquals(Ruling.REJECTED, store().load().rulings.getValue("weak:a").ruling)
         assertEquals(0, store().mergeFrom(incoming))
     }

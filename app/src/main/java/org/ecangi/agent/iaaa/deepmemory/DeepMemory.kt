@@ -276,10 +276,12 @@ object DeepMemory {
         scope.launch {
             lock.withLock {
                 if (ScreenPolicy.stopped.get()) return@withLock
-                runCatching { learnLocally(app, question) }  // on the phone, always
+                rememberWords(app, question)   // on the phone, always
                 if (cloudExtraction(app)) runCatching { if (TextIndex.tokens(question).size >= 3) extract(app, question, reply) }
                 if (ScreenPolicy.stopped.get()) return@withLock
-                runCatching { summarize(app, conversationOf(ChatHistoryManager.loadSessions(app), previous), question, reply) }
+                MemoryWriteHealth.track(MemoryWriteHealth.Kind.SUMMARY) {
+                    summarize(app, conversationOf(ChatHistoryManager.loadSessions(app), previous), question, reply)
+                }
                 kotlinx.coroutines.delay(3000) // let the chat screen save this exchange first
                 runCatching { MemoryBackup.autoBackup(app) }
             }

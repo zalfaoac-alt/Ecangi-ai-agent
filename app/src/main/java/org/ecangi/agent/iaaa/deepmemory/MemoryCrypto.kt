@@ -12,8 +12,9 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Authenticated encryption (AES-256-GCM) for everything Eagle remembers. Two sealed formats:
  * - "EGM1": on the phone, with a key that never leaves Android Keystore ([DeviceKey]).
- * - "EGB1": the backup file, with a key derived from the owner's backup passphrase (PBKDF2-HMAC-SHA256),
+ * - "EGB1": the phone-transfer file and older backups, with a key derived from one passphrase (PBKDF2-HMAC-SHA256),
  *   so the file opens on a new phone with the passphrase and nowhere without it.
+ * - "EGB2": the automatic backup ([BackupEnvelope]), opened by any one of the owner's recovery credentials.
  * A wrong key, a wrong passphrase or a changed byte makes opening fail; nothing is ever read half-way.
  */
 object MemoryCrypto {
@@ -23,7 +24,9 @@ object MemoryCrypto {
     private const val TAG_BITS = 128
 
     fun isSealed(b: ByteArray) = b.size > 5 && b.copyOf(4).contentEquals(DEVICE)
-    fun isBackup(b: ByteArray) = b.size > 40 && b.copyOf(4).contentEquals(BACKUP)
+    private val singleKey = { b: ByteArray -> b.size > 40 && b.copyOf(4).contentEquals(BACKUP) }
+    /** Either encrypted backup format. */
+    fun isBackup(b: ByteArray) = singleKey(b) || BackupEnvelope.isEnvelope(b)
 
     fun seal(key: SecretKey, plain: ByteArray): ByteArray {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
@@ -58,18 +61,19 @@ object MemoryCrypto {
     data class BackupHeader(val iterations: Int, val salt: ByteArray)
 
     fun backupHeader(data: ByteArray): BackupHeader {
-        require(isBackup(data)) { "not an Eagle backup" }
+        require(singleKey(data)) { "not an Eagle backup" }
         return BackupHeader(ByteBuffer.wrap(data, 4, 4).int, data.copyOfRange(8, 24))
     }
 
     fun openBackup(pass: CharArray, data: ByteArray): ByteArray {
+        if (BackupEnvelope.isEnvelope(data)) return BackupEnvelope.open(pass, data).plain
         val h = backupHeader(data)
         require(h.iterations in 10_000..5_000_000) { "damaged backup header" }
         return openBackupWithKey(passphraseKey(pass, h.salt, h.iterations), data)
     }
 
     internal fun openBackupWithKey(key: SecretKey, data: ByteArray): ByteArray {
-        require(isBackup(data)) { "not an Eagle backup" }
+        require(singleKey(data)) { "not an Eagle backup" }
         val n = data[24].toInt()
         require(n in 12..16 && data.size >= 25 + n + TAG_BITS / 8) { "damaged backup nonce or ciphertext" }
         val c = Cipher.getInstance("AES/GCM/NoPadding")

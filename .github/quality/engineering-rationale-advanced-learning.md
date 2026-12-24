@@ -67,3 +67,71 @@ The branch then moved to e7326f86, which holds the same fixed-clock correction; 
    The fixture wrote a random hexadecimal id into the promise text. 13 or more digits in a row look like a card number,
    and the filter refused them as it should. A simulation of 1,000,000 fixtures gives 2.1% per row. The fixture now uses
    letters only, with the same correction already written on phase11-round2-fixes. The filter is unchanged.
+
+## AL-01: authorization at the write (on the reviewed candidate 7176d2d1)
+
+Reproduced first on unchanged code, run 51415350415 (branch advanced-learning-al01-repro): 9 authorization tests and 2
+double-count tests failed. Corrected, run 51415650459 on cc804826: 3341 tests, 0 failed, 1 skipped
+(realAgentAgainstTheSpecification). Floor measured by the official gate, run 51417390371 on
+ec5214ef1d3505fefff0a716f971b152be613539, which stopped only because the denominators were those of 7176d2d1. No threshold lowered, no
+Detekt rule higher (a first measurement had one more EmptyElseBlock, in a test; the test was corrected, not the limit).
+
+| Measure | Floor of 7176d2d1 | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 19289/31827 (60.6058%) | 19315/31843 (60.6570%) |
+| Kover :app LINE | 20757/29592 (70.1440%) | 20793/29623 (70.1921%) |
+| Detekt total | 6684 | 6684 |
+
+detekt.xml 55c3046a94e7ecca197befa0b216348dd7a5fb7c68c94ec2a099891c1995cf4e
+reportDebug.xml c3cd69d768d309c6d46339192d9a9341b9d70abcf9214b51691f8b58de2a9256
+
+Existing tests: every assertion is kept. ExperienceKeeperTest and MemoryProtectionFlowTest pass a permit, because the
+internal functions they call now require one.
+
+## AL-01-R1 to R3 on memory-recovery 81ad611a (Advanced Learning and Memory Recovery together)
+
+Reproduced on the unchanged head 5cebee54, run 51429281761 (branch al01-r-repro): 7 tests failed. The floor is the measurement of
+the official gate, run 51443923115 on ca41167d8a34e27cbe02d6927af2306df71ec5d6. It stopped only because the
+denominators were those of 81ad611a. No limit lowered, no Detekt rule higher.
+
+| Measure | Floor of 81ad611a | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 19580/32035 (61.1206%) | 19630/32093 (61.1660%) |
+| Kover :app LINE | 21081/29801 (70.7392%) | 21129/29864 (70.7507%) |
+| Detekt total | 6680 | 6679 |
+
+detekt.xml 13f4011a6bd13dcb6d3151bdffb1123a8143a4b1d01559f24ad2bfc7a813769a
+reportDebug.xml e64c03aa11de7910fa204afc58c8af3e36d96a5a055f38f4e314be8420e25ff9
+
+Intermittent LearningAcceptanceTest failure (runs 51208099171 and 51422926753), cause measured on the real screen: the test
+rule resumes a screen's work on a background thread, and an update made there while the dialog is first drawn can be
+lost. Opened 400 times per emulator: 18 and 3 empty before (run 51430834713), 0 and 0 with the state changed on the main
+thread (run 51430845134). On a phone that work already runs on the main thread.
+The same cause stopped LiveWorkspaceAcceptanceTest in run 51433098353 ("must be called on the main thread", from the
+approval state set by a worker); the chat screen now collects the approval and live panel states on the main thread.
+
+Tests changed, none removed without its successor: the observation being written when he stops is now not counted
+(it was allowed to finish before), so LearningAuthorizationTest expects 1, not 2; LearningPermitTest checks a hung last step
+in both kinds of storage; settle() became secure(), so its test did too; LearningRestoreRowsTest expects what was counted
+to travel in the copy.
+
+## AL-01 R1 to R3, supervisory audit of 2026-12-24 on b2f79760
+
+Reproduced on the unchanged production code of b2f79760, run 51542678854 (branch al01-supervisory-repro, tests only): 4
+tests failed, one for R1, one for R2, two for R3. The floor is the measurement of the official gate, run 51547339642 on
+db8c0c56abc5051b34cdc7ca95d3558c89b6f486: 3426 tests, 0 failed. It stopped only because the denominators were those of
+b2f79760. No limit lowered, no Detekt rule higher.
+
+| Measure | Floor of b2f79760 | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 19630/32093 (61.1660%) | 19727/32225 (61.2164%) |
+| Kover :app LINE | 21129/29864 (70.7507%) | 21232/29982 (70.8158%) |
+| Detekt total | 6679 | 6679 |
+
+detekt.xml 449f93ae46cfef654109c351b1606538e91f929a5baad081d277df578ffdbc8b
+reportDebug.xml 62ed34e0973517f4a498b997e7d20ef8d0382a93d306696a1d66b25af4bf8a28
+
+No test that existed on 81ad611a or b2f79760 is gone; the two names replaced earlier (aWriteThatHangsDoesNotHoldStopForEver,
+settlingBeforeABackupCountsWhatWasStoredAndNothingRevoked) are back. Assertions changed: two phones' counts of one day add
+up instead of keeping the higher one, so LearningRestoreRowsTest expects 3 worked, not 2; ExperienceCodecTest checks
+the same three rules on the joined records, because the function that decided them row by row is gone.
