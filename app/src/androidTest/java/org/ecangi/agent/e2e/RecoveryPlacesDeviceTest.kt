@@ -73,4 +73,18 @@ class RecoveryPlacesDeviceTest {
         tell("offline", "0")
         before.forEach { (name, bytes) -> assertArrayEquals(bytes, place().read(name)) }
     }
+    /** The two rotating slots must never point to the same writable document. */
+    @Test fun aliasedCloudSlotsNeverReplaceTheOnlyGoodCopy() {
+        val same = FakeDocuments.document("cloud/only")
+        val good = sealed(1)
+        context.contentResolver.openOutputStream(same, "wt")!!.use { it.write(good) }
+
+        val accepted = runCatching {
+            MemoryBackupSlots.save(key, header, sealed(2), CloudPlace(context, id, same, same))
+        }.getOrDefault(false)
+        val after = context.contentResolver.openInputStream(same)!!.use { it.readBytes() }
+        assertTrue("alias accepted=$accepted, previous good copy unchanged=${good.contentEquals(after)}",
+            !accepted && good.contentEquals(after))
+    }
+
 }
