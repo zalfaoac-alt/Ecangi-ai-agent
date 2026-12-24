@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "63d5370ee90a4630c889d5b19522661c4d5942ca",
+  "reviewed_head_sha": "820e53979d5f7189368ceb4ecc5444aa2fc66552",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Reviewed: floor from run 51661779988, both ratios rise, no rule rises"
+  "notes": "Preparation merge: only metadata conflicted; new stores excluded from backup; chat screen lines joined"
 }
