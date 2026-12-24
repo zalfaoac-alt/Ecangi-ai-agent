@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.cleanv2.StopController
+import org.ecangi.agent.iaaa.promises.CommitmentWhatsApp
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.projects.ProjectTools
@@ -163,6 +164,8 @@ internal fun WhatsAppBusinessDialog(
                         history = loaded
                         recipientLoaded = recipient
                         sourceOrigin = url
+                        CommitmentWhatsApp.offer(context,
+                            listOf(WhatsAppGateway.origin(url), businessNumber, recipient), loaded)
                         status = when {
                             partial && history.length() == 0 -> label(R.string.wa_partial_empty)
                             history.length() == 0 -> label(R.string.wa_no_matches)

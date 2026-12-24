@@ -25,5 +25,7 @@ data class PromiseRecord(
     /** Manually attempted Beirut minute -> verified schedule id (empty if unconfirmed). */
     val reminderHistory: Map<String, String> = emptyMap(),
     /** Source-grounded relative date used for identity, independently of a model-supplied display date. */
-    val evidenceDate: LocalDate? = null
+    val evidenceDate: LocalDate? = null,
+    /** Lifecycle, evidence history and follow-up state; null until the engine first looks at an older row. */
+    val track: CommitmentTrack? = null
 )

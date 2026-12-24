@@ -1,0 +1,99 @@
+# Phase 11: commitment and follow-up engine
+
+Extends the Promises Tracker in place. One register (`promises.json`), one new state file
+(`commitment_engine.json`: the owner's choices and search progress, never backed up). No new dependency, permission,
+connector or learning store. All paths are under `app/src/main/java/org/ecangi/agent/iaaa/promises/` unless named.
+
+## How a round works
+
+`CommitmentWorker` (WorkManager, survives restart) → `CommitmentRuntime` (one round at a time, module lease, Stop) →
+`CommitmentEngine.round`: search what is due → understand → compare with later messages → lifecycle → drafts →
+alerts and briefing. A mail notification, a new chat message, or restored network brings the next round forward.
+The model proposes; code accepts only exact quotes, known sources, proven speakers and dates with words behind them.
+
+## Requirements
+
+| Id | Before this branch | Now | Main test |
+|---|---|---|---|
+| P11-01 | Manual button, newest page only | `CommitmentMail`, `CommitmentWindows`, `CommitmentWorker` | `CommitmentMailTest`, `CommitmentWindowsTest` |
+| P11-02 | Present for mail | Also chats, files, WhatsApp; wrong side can be turned | `CommitmentReaderTest`, `CommitmentOwnerTest` |
+| P11-03 | Mail prompt only | `CommitmentReader`; measured on `CommitmentCorpus` | `CommitmentReaderTest`, exam `commitments` |
+| P11-04 | OPEN, DONE, DISMISSED | 12 stages, versions, history: `CommitmentLifecycle` | `CommitmentLifecycleTest` |
+| P11-05 | Missing | `CommitmentReconciler`, strong proof only | `CommitmentReconcilerTest` |
+| P11-06 | Tomorrow, Friday, full dates | `CommitmentDetails`: any stated date, hour, zone, window, repeat | `CommitmentDetailsTest` |
+| P11-07 | Rejected or flagged | CONDITIONAL with its exact condition | `CommitmentDetailsTest` |
+| P11-08 | Missing | `CommitmentPriority`, each level with reasons | `CommitmentPriorityTest` |
+| P11-09 | Manual reminder | `CommitmentNotices`, `CommitmentAlerts`, quiet hours | `CommitmentNoticesTest` |
+| P11-10 | Missing | Day 1, 3 and 7, once each; snooze; six per alert | `CommitmentNoticesTest` |
+| P11-11 | Source and quote on the row | Proof on every evidence change; file and mail open | `CommitmentTrackCodecTest`, `CommitmentDetailsViewTest` |
+| P11-12 | Review flag | CONFIRMED is the owner's word only | `CommitmentReaderTest`, `CommitmentOwnerTest` |
+| P11-13 | Missing | `CommitmentPeople`; same names shown, never joined | `CommitmentPeopleTest` |
+| P11-14 | Missing | `CommitmentConflicts`, six kinds with advice | `CommitmentConflictsTest` |
+| P11-15 | Missing | `CommitmentLinks`; circles refused | `CommitmentLinksTest` |
+| P11-16 | Gmail | Gmail, chats, WhatsApp Business, files, calendar | `CommitmentChatsTest`, `CommitmentFilesTest`, `CommitmentWhatsAppTest` |
+| P11-17 | Missing | `CommitmentBriefing`, daily, names unchecked sources | `CommitmentBriefingTest` |
+| P11-18 | Missing | `CommitmentAnswers` through `commitments_query` | `CommitmentAnswersTest`, `CommitmentModuleTest` |
+| P11-19 | Missing | `CommitmentDrafts`; the owner sends through Android's share sheet | `CommitmentDraftsTest` |
+| P11-20 | Missing | `CommitmentLessons` writes to the existing `Lessons` store | `CommitmentLessonsTest` |
+| P11-21 | Register backed up and sealed | The track travels inside the same rows | `CommitmentTrackCodecTest`, `CommitmentStateStoreTest` |
+| P11-22 | Missing | The whole round without a request | `CommitmentEngineTest`, `CommitmentAcceptanceTest` (Android) |
+
+## The owner's controls
+
+Sources on or off; allowed folders and blocked folders (Android's folder picker, read only); search pace and alert pace
+(30 minutes, 1 hour, 3 hours, twice a day, daily); briefing hour; days of notice; first search depth; escalation;
+automatic update on strong proof; drafts; learning. A blocked folder that can no longer be recognised stops all file
+reading.
+
+## Limits to keep in view
+
+- WhatsApp Business is read only when the owner opens a conversation: its access key is not stored by design.
+- Android may delay background work. Nothing is lost; the round continues from its saved progress.
+- A work mailbox needs the owner's approval on each use, so it is not read in the background.
+- Scanned PDFs without text are not read here (OCR asks the owner first).
+- The corpus was written by the author of this engine; an independent one is still needed.
+- Predictive Intelligence is not on this branch: see "Predictive Intelligence" below.
+- A record found in a file always waits for the owner's confirmation.
+- `minimal-core-apk` needs reviewed Kover denominators for the new code; the floors themselves are met.
+
+## Predictive Intelligence: duplicate alerts are real until integration handles them
+
+Read on `integration-staging-predictive` @ 494c059b. `PredictiveSources.promises` reads the same `promises.json`,
+`PredictiveScanPolicy` alerts on overdue and imminent cards, and `PredictiveNotification` (id 9062) keeps its own ledger.
+This engine keeps its marks in `CommitmentTrack.alerts` and posts ids 7011 and 7012. Neither knows about the other, so a
+late mail commitment with a proven date is announced twice once the owner has given Predictive its promise consent and
+daily alert (both are off by default).
+
+Condition for integration: `PredictiveSources` keeps commitments as cards and for overlaps with opportunities, but their
+signals never enter `alertIds` while the `commitments` module is on. This engine alone announces commitments; Predictive
+announces opportunities and overlaps. It needs a test with one late commitment and both workers run: one alert.
+
+## Requirement to code to test
+
+Code is under `app/src/main/java/org/ecangi/agent/iaaa/promises/`, tests under `app/src/test/java/org/ecangi/agent/iaaa/promises/`.
+P11-11 opening, P11-22 on Android: `CommitmentDetailsViewTest`, `CommitmentAcceptanceTest`.
+
+| Id | Requirement | Code | Tests |
+|---|---|---|---|
+| P11-01 | Automatic discovery | `CommitmentMail.kt:16`, `CommitmentWindows.kt:29`, `CommitmentWorker.kt:53`, `CommitmentWorker.kt:60` | `CommitmentMailTest`: thePastIsReadALittleEachRoundUntilItIsDone, aBusyStretchIsSplitAndAFailedOneStays, aReadConversationIsRecognisedUntilItGrows, oneMailboxFailingDoesNotHideTheOtherAndStopIsStop<br>`CommitmentWindowsTest`: theFirstSearchCoversThePastWithoutAGap, newTimeJoinsAWaitingStretchInsteadOfPilingUp, aBusyStretchIsHalvedDownToAFewMinutes<br>`PromiseSweepTest`: theStretchOfTimeIsPartOfBothSearches, aKnownConversationIsNotAskedAboutAgainAndANewOneIsHandedOver<br>`CommitmentWorkerTest`: androidWakesItAsOftenAsTheFasterPaceNeedsAndAtLeastHourly |
+| P11-02 | Bidirectional tracking | `CommitmentReader.kt:55`, `CommitmentOwner.kt:71` | `CommitmentReaderTest`: aChatNoteInAnyOfHisLanguagesBecomesARecordWithItsExactWords, inventedWordsPeopleOrSourcesAreDropped, doubtQuestionsAndQuotedSpeechStayProposals, aFileAloneNeverProvesWhoAgreed, inATwoSidedConversationTheOneWhoMustActMustBeTheOneWhoSpoke, privateNumbersNeverReachTheModelAndPreferencesDo<br>`CommitmentOwnerTest`: everyPlainDecisionLandsOnItsOwnStage, aNewDateMovesTheDeadlineAndCountsAsPostponed, snoozeAndImportanceTouchNothingElse, aSuggestionChangesTheRecordOnlyWhenHeAcceptsIt, theWrongSideIsTurnedAndARepeatingOneOpensItsNextRound |
+| P11-03 | Semantic understanding | `CommitmentReader.kt:87`, `CommitmentReader.kt:80` | `CommitmentReaderTest`: aChatNoteInAnyOfHisLanguagesBecomesARecordWithItsExactWords, inventedWordsPeopleOrSourcesAreDropped, doubtQuestionsAndQuotedSpeechStayProposals, aFileAloneNeverProvesWhoAgreed, inATwoSidedConversationTheOneWhoMustActMustBeTheOneWhoSpoke, privateNumbersNeverReachTheModelAndPreferencesDo |
+| P11-04 | Lifecycle | `CommitmentTrack.kt:7`, `CommitmentLifecycle.kt:44` | `CommitmentLifecycleTest`: anOlderRowKeepsItsMeaningAndIsNotRewrittenAsConfirmed, evidenceNeedsAProofAndNeverReopensWhatIsFinished, aDatedCommitmentTurnsOverdueOnlyTheDayAfter, theNextRoundIsAlwaysInTheFuture, aLongHistoryKeepsItsBeginningAndItsNewestChanges<br>`CommitmentTrackTest`: allTwelveStagesExistAndOnlyThreeAreFinished, aNewTrackClaimsNothing |
+| P11-05 | Reconciliation | `CommitmentReconciler.kt:85`, `CommitmentReconciler.kt:115` | `CommitmentReconcilerTest`: onlyTheSideThatWasWaitingCanCloseIt, withHisPolicyOffEverythingIsAQuestion, hisOwnWordToEagleSettlesBothSides, aReplyInventedWordsOldMessagesAndContradictionsChangeNothing, aNewDateNeedsItsWordsAndTheWaitingSide, aDisputeIsAlwaysPutToHimAndTheSameNewsIsNotReadTwice, aFinishedRoundOfARepeatingOneOpensTheNext, mailIsComparedOnlyWithTheSameMailboxAndPerson |
+| P11-06 | Deadlines | `CommitmentDetails.kt:56`, `CommitmentDetails.kt:72` | `CommitmentDetailsTest`: aDateCountsOnlyWithTheWordsThatNameIt, anHourInAnotherZoneBecomesBeirutTime, aConditionMakesItConditionalUntilTheOwnerConfirms, windowsRepeatsAndLinksAreKeptAndHisOwnImportanceWins, aMissingAnswerLeavesTheRowForLaterAndTheQuestionCarriesNoAddress |
+| P11-07 | Conditions | `CommitmentDetails.kt:42` | `CommitmentDetailsTest`: aDateCountsOnlyWithTheWordsThatNameIt, anHourInAnotherZoneBecomesBeirutTime, aConditionMakesItConditionalUntilTheOwnerConfirms, windowsRepeatsAndLinksAreKeptAndHisOwnImportanceWins, aMissingAnswerLeavesTheRowForLaterAndTheQuestionCarriesNoAddress |
+| P11-08 | Priority | `CommitmentPriority.kt:22`, `CommitmentPriority.kt:32` | `CommitmentPriorityTest`: theOrderIsExplainedByFacts, eachReasonHasItsOwnFact, aLinkRaisesWhatOthersNeedAndMarksWhatWaits |
+| P11-09 | Proactive follow-up | `CommitmentNotices.kt:19`, `CommitmentAlerts.kt:26` | `CommitmentNoticesTest`: oneMissedDateSpeaksThreeTimesAtMost, finishedSnoozedAndConditionalOnesAreSilent, newFindingsChangesAndLongSilenceAskForHim, aNewDateSpeaksAgainAndOldMarksAreDropped<br>`CommitmentAlertsTest`: everyLanguageSaysTheSameThingsWithTheSameSlots, theLockScreenTextHoldsNoNameOrSentence |
+| P11-10 | Escalation | `CommitmentNotices.kt:47`, `CommitmentNotices.kt:54` | `CommitmentNoticesTest`: oneMissedDateSpeaksThreeTimesAtMost, finishedSnoozedAndConditionalOnesAreSilent, newFindingsChangesAndLongSilenceAskForHim, aNewDateSpeaksAgainAndOldMarksAreDropped |
+| P11-11 | Evidence | `CommitmentTrack.kt:25`, `CommitmentTrackCodec.kt:48` | `CommitmentTrackCodecTest`: everyFieldSurvivesSavingAndReading, theEncryptedBackupSectionBringsBackEveryDetailAndKeepsLocalDecisions, aDamagedTrackIsRefusedNotGuessed, privateNumbersInTheTrackAreRefusedLikeThoseInThePromise, onlyMailMustNameAnAddress |
+| P11-12 | Confidence | `CommitmentTrack.kt:18`, `CommitmentReader.kt:64` | `CommitmentReaderTest`: aChatNoteInAnyOfHisLanguagesBecomesARecordWithItsExactWords, inventedWordsPeopleOrSourcesAreDropped, doubtQuestionsAndQuotedSpeechStayProposals, aFileAloneNeverProvesWhoAgreed, inATwoSidedConversationTheOneWhoMustActMustBeTheOneWhoSpoke, privateNumbersNeverReachTheModelAndPreferencesDo<br>`CommitmentTrackTest`: allTwelveStagesExistAndOnlyThreeAreFinished, aNewTrackClaimsNothing |
+| P11-13 | Relationships | `CommitmentPeople.kt:19`, `CommitmentPeople.kt:23` | `CommitmentPeopleTest`: oneAddressIsOnePersonAndASharedNameIsNot, aBareNameBelongsToItsOwnSource, searchFindsNameOrAddressAndForgetsWhatWasNotACommitment |
+| P11-14 | Conflicts | `CommitmentConflicts.kt:31` | `CommitmentConflictsTest`: twoThingsInOneHourAndACrowdedDay, theCalendarClashesOnlyInsideTheEvent, aNeedThatComesTooLateOrFellThrough, theSamePromiseToTwoPeopleAndNothingFromUnconfirmedOnes, everyKindHasAdviceAndAStableKey |
+| P11-15 | Dependencies | `CommitmentLinks.kt:31`, `CommitmentLinks.kt:19` | `CommitmentLinksTest`: whatWaitsIsFoundThroughTheWholeChain, aCircleAnUnknownIdAndItselfAreRefused, finishingOneFreesTheNextAndACancelledOneBreaksIt |
+| P11-16 | Cross-channel | `CommitmentChats.kt:13`, `CommitmentFiles.kt:27`, `CommitmentWhatsApp.kt:22`, `CommitmentPhone.kt:64` | `CommitmentChatsTest`: onlyHisOwnNewWordsAreRead, aLongBacklogIsReadInOrderOverSeveralRounds, manySmallConversationsAreFinishedInTurns<br>`CommitmentFilesTest`: onlyAllowedFoldersAndNeverABlockedOneInside, withNoFolderNothingIsReadAndALostPermissionIsNotAnEmptyFolder, aBlockedFolderThatCannotBeRecognisedStopsTheReading, aFileIsReadOncePerVersion<br>`CommitmentWhatsAppTest`: aFailedSendIsNoCommitmentAndTheOrderIsTime, twoBusinessNumbersNeverShareAnAccount<br>`CommitmentPhoneTest`: anEventIsReadInBeirutTimeAndAnAllDayOneTakesNoHour |
+| P11-17 | Briefing | `CommitmentBriefing.kt:22`, `CommitmentBriefing.kt:28` | `CommitmentBriefingTest`: oncePerDayFromHisHourOn, everythingHasItsPlaceAndAGapIsNamed<br>`CommitmentWordingTest`: aQuotedSentenceIsNeverExpandedAsAFormat, everyKindHasItsOwnWords, theBriefingNamesWhatWasNotChecked |
+| P11-18 | Queries | `CommitmentAnswers.kt:25`, `CommitmentModule.kt:47` | `CommitmentAnswersTest`: eachQuestionGetsExactlyItsCommitments, evidenceHistoryAndUncheckedSourcesAreAlwaysThere<br>`CommitmentModuleTest`: theChatAnswersFromTheRegister, aDecisionNeedsAKnownActionADateWhenItMovesAndARealId, itStartsAndStopsWithItsSwitchAndHasNoToolThatSends, aPageOrMessageCanNeitherReadNorDecide |
+| P11-19 | Suggested actions | `CommitmentDrafts.kt:11`, `CommitmentDrafts.kt:28` | `CommitmentDraftsTest`: onlyLateThingsOwedToHimGetADraftOnce, aDraftIsShortAndHoldsNoPrivateNumberAndTheAddressIsNotSent |
+| P11-20 | Learning | `CommitmentLessons.kt:23`, `CommitmentRuntime.kt:103` | `CommitmentLessonsTest`: onlyCorrectionsAboutReadingTeachSomething, hisRulesAndTheseCorrectionsAreUsedButNotOtherGuesses, theNoteStaysSmall |
+| P11-21 | Persistence and governance | `PromiseStore.kt:79`, `CommitmentStateStore.kt:16`, `PromisePublication.kt:38` | `CommitmentTrackCodecTest`: everyFieldSurvivesSavingAndReading, theEncryptedBackupSectionBringsBackEveryDetailAndKeepsLocalDecisions, aDamagedTrackIsRefusedNotGuessed, privateNumbersInTheTrackAreRefusedLikeThoseInThePromise, onlyMailMustNameAnAddress<br>`CommitmentStateStoreTest`: aFreshPhoneStartsAutomaticAndChangesAreKept, unreadableChoicesKeepItOffInsteadOfGuessing<br>`CommitmentRuntimeTest`: switchingItOffAndOnAgainEndsTheOldRoundForGood, itDoesNotDependOnTheMailConnectorAndStopEndsIt<br>`CommitmentMergeTest`: aDecisionTakenMeanwhileIsNeverOverwritten, anUnsafeResultIsNotKept, theSameSentenceIsAddedOnceWhateverItsState |
+| P11-22 | Autonomous operation | `CommitmentEngine.kt:16`, `CommitmentRuntime.kt:51` | `CommitmentEngineTest`: fromDiscoveryToClosureWithoutOneRequest, newMailIsComparedAloneAndItsRealTimeIsKept, offlineNothingIsLostAndRemindersGoOn, aModelFailureInTheMiddleIsRepeatedWithoutDuplicates, aBusyMailboxMovesForwardThoughOneRoundCannotReadItAll, stopDuringAnAnswerWritesNothing, hisDecisionTakenWhileTheModelThinksWins, switchedOffReadsNothingAndEachSourceObeysItsOwnSwitch, hisPacesAreKeptAndARefusedAlertIsTriedAgain, draftsAndConflictsArePreparedOnceAndNothingIsSent, anOpenedBusinessConversationIsReadAtOnce, manyArrivalsDoNotMeanManySearches<br>`CommitmentSearchTest`: everyUnreadRowGetsItsDetailsInBoundedBatches, aFileIsReadForNewCommitmentsButNeverClosesOne, hisPreferencesAreUsedOnlyWhileLearningIsOn<br>`CommitmentWorkTest`: aRoundAsksOnlySoManyQuestions, afterStopEveryStepIsRefused, aCommitmentCanNeverDisappear, aWrongAnswerIsMissedNotFatal |
