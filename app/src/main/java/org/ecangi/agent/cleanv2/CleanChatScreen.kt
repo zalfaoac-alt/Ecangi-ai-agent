@@ -90,7 +90,7 @@ fun CleanChatScreen() {
         org.ecangi.agent.iaaa.whatsapp.WhatsAppActions.preview(it, uiContext.getString(R.string.wa_project_preview))
             ?: org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it)
     }) { args -> forgetPreview(memory, args) } }
-    val pending by approvals.pending.collectAsState()
+    val pending by approvals.pending.collectAsState(Dispatchers.Main.immediate)   // set by workers, drawn here
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
@@ -220,7 +220,10 @@ fun CleanChatScreen() {
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            liveJournal?.let { journal -> LiveWorkspacePanel(journal.events.collectAsState().value, approvalDialogOpen = pending != null) }
+            liveJournal?.let { journal ->
+                val events by journal.events.collectAsState(Dispatchers.Main.immediate)
+                LiveWorkspacePanel(events, approvalDialogOpen = pending != null)
+            }
             ChatThreadNavigation(currentSessionId, messages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
                 accessory = { if (!showHome) ApprovedAvatarPortrait(listening = false, portraitSize = 42.dp, canSwitch = false) },
                 emptyContent = { ChatEmptyState({ input = it }, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->

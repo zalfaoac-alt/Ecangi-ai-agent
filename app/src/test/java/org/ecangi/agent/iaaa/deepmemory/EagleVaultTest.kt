@@ -36,6 +36,9 @@ class InMemoryVault(override val root: File) : EagleVault {
         docs[name]?.let { keptDamaged += name to it.body }
         docs[name] = EagleVault.Row(body, lastGood)
     }
+    override fun storeWhen(name: String, body: ByteArray, lastGood: ByteArray?, gate: CommitGate) = gate.commit {
+        if (lastGood == null) store(name, body) else replaceDamaged(name, body, lastGood)
+    }
     val asideKept = mutableListOf<EagleVault.Aside>()
     private val asideBodies = HashMap<Long, ByteArray>()
     override fun setAside(name: String, reason: String) {

@@ -11,6 +11,7 @@ class IgnacioApplication : Application() {
         VaultInstaller.install(this)
         org.ecangi.agent.iaaa.governance.StrictLocal.install(this)
         org.ecangi.agent.iaaa.spend.GeminiMeter.install(this)
+        org.ecangi.agent.iaaa.deepmemory.BackupWorker.schedule(this)
         org.ecangi.agent.iaaa.diag.Diagnostics.attachRecorder(this)
     }
 }

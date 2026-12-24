@@ -111,6 +111,7 @@ object ChatTurn {
             else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context), RememberNativeTool(memory), org.ecangi.agent.iaaa.cognitive.PersonalGraph.Tool(context, memory), org.ecangi.agent.iaaa.cognitive.Lessons.Tool(memory),
                 RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(context, memory, q) }), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock)
         val registry = if (temporary) null else ModuleRegistry.forApp(context)
+        val learning = org.ecangi.agent.iaaa.learning.LearningPermit.of(registry) // before any tool runs
         val base = systemMessages(
             (tools + registry?.enabledTools().orEmpty().map { it.tool }).map { it.definition.name to it.definition.description },
             registry?.rows?.value.orEmpty().filter { it.enabled }.map { it.name },
@@ -150,11 +151,10 @@ object ChatTurn {
         org.ecangi.agent.iaaa.cite.SemanticJudge.assessSafely(provider, answer.text, answer.toolResults)   // C5.4: verdicts reach reply()
         SelfObservation.observe(improvementLog, question, answer, observedResearchShare(answer, question, prompt.startsWith("User question: ")), prompt)
         ProviderFailure.unavailableOrNull(answer, prompt)?.let { throw it }
-        return org.ecangi.agent.iaaa.learning.ExperienceObserver.observed(context, answer)
+        return org.ecangi.agent.iaaa.learning.ExperienceObserver.observed(context, answer, permit = learning)
     }
     internal fun savedProvenance(question: String, previous: List<ChatMessage>): AgentAnswer? =
         ReplyFollowUp.provenanceAnswer(question, previous.lastOrNull { it.role == "assistant" }?.verification)
-
     /** Detect missing evidence even if a direct factual request did not reach the search tools. */
     internal fun observedResearchShare(answer: AgentAnswer, question: String, hasAttachment: Boolean = false): Double? {
         // Owner's health report, Dec 11 2026: instructions and agenda questions were logged as failed research because a

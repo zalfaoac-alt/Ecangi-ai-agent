@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.learning.ExperienceInbox
+import org.ecangi.agent.iaaa.learning.ExperienceStore
 import java.io.File
 
 /**
@@ -40,6 +42,12 @@ interface EagleVault {
 
     fun replaceDamaged(name: String, body: ByteArray, lastGood: ByteArray)
 
+    /**
+     * [store], or [replaceDamaged] when [lastGood] is given, whose transaction ends only if [gate] allows it at that
+     * moment (AL-01-R1). false = it was refused and the record is as it was.
+     */
+    fun storeWhen(name: String, body: ByteArray, lastGood: ByteArray?, gate: CommitGate): Boolean
+
     fun setAside(name: String, reason: String)
     /** When the record was last set aside (epoch ms), or null. */
     fun lastAsideAt(name: String): Long?
@@ -60,6 +68,21 @@ object VaultRouting {
         "sovereign_memory_trash.json", "projects.json", "usage.json", "source_ledger.json", "improvement_log.json",
         "improvement_decisions.json"
     )
+
+    /** Sealed files outside the vault that a copy must carry. He decides about a lost one, as about a vault record. */
+    private val FILES = listOf(ExperienceStore.FILE_NAME, ExperienceInbox.FILE_NAME, "schedules.json")
+
+    /** Ends the name of a file that was set aside because neither of its versions opened. */
+    const val LOST = "-lost"
+
+    /** Those of [FILES] lost after [decided], the time of his last decision about lost records. */
+    fun lostFiles(root: File, decided: Long): List<String> {
+        val names = root.list().orEmpty()
+        return FILES.filter { file ->
+            val lost = Regex(Regex.escape(file) + """(?:\.prev)?\.damaged-(\d+)""" + LOST)
+            names.any { name -> lost.matchEntire(name)?.let { it.groupValues[1].toLong() > decided } == true }
+        }
+    }
 
     /** The vault name of [file], or null when the file is not a routed memory file under [root]. */
     fun nameOf(root: File, file: File): String? {
@@ -207,6 +230,18 @@ class SqliteVault private constructor(override val root: File, private val db: a
         db.rawQuery("SELECT name FROM docs", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
 
     override fun remove(name: String) = inTransaction { db.delete("docs", "name = ?", arrayOf(name)) }
+
+    /** The changes of [store] nest in this transaction, so they take effect only when it ends. */
+    override fun storeWhen(name: String, body: ByteArray, lastGood: ByteArray?, gate: CommitGate): Boolean {
+        db.beginTransaction()
+        var ended = false
+        try {
+            if (lastGood == null) store(name, body) else replaceDamaged(name, body, lastGood)
+            return gate.commit { db.setTransactionSuccessful(); ended = true; db.endTransaction() }
+        } finally {
+            if (!ended) db.endTransaction()
+        }
+    }
 
     private fun inTransaction(block: () -> Unit) {
         db.beginTransaction()

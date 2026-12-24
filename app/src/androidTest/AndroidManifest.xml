@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Test only: stands for a folder app and a cloud app, reached through Android's real content resolver. -->
+        <provider android:name="org.ecangi.agent.e2e.FakeDocuments" android:authorities="org.ecangi.agent.test.documents"
+            android:exported="true" android:grantUriPermissions="true" />
+    </application>
+</manifest>

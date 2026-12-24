@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.learning
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -14,6 +15,21 @@ object ExperienceCodec {
         val rulings = JSONObject()
         s.rulings.toSortedMap().forEach { (id, r) -> rulings.put(id, encodeRuling(r)) }
         return JSONObject().put("v", VERSION).put("days", days).put("rulings", rulings)
+            .put("counted", JSONArray(s.counted.others.sorted())).put("counted_runs", encodeRuns(s.counted))
+    }
+
+    /** Each run of the app: the first and last number of every range, one after the other. */
+    private fun encodeRuns(c: CountedIds) = JSONObject().apply {
+        c.runs.toSortedMap().forEach { (run, ranges) ->
+            put(run, JSONArray().apply { ranges.forEach { put(it.first).put(it.last) } })
+        }
+    }
+
+    private fun decodeCounted(root: JSONObject): CountedIds {
+        val others = root.optJSONArray("counted")?.let { a -> List(a.length()) { a.getString(it) } }
+        val runs = if (root.has("counted_runs")) Strict.section(root, "counted_runs") else emptyList()
+        require(runs.all { CountedIds.RUN.matches(it.first) }) { "invalid learning run" }
+        return CountedIds(runs.associate { (run, v) -> run to Strict.ranges(v) }, others.orEmpty().toSet())
     }
 
     private fun encodeDay(d: LearningDay): JSONObject {
@@ -37,7 +53,7 @@ object ExperienceCodec {
             require(ID.matches(id)) { "invalid learning ruling id" }
             id to decodeRuling(Strict.obj(v))
         }.toMap()
-        return ExperienceState(days, rulings)
+        return ExperienceState(days, rulings, decodeCounted(root))
     }
 
     private fun decodeDay(o: JSONObject) = LearningDay(
@@ -54,10 +70,22 @@ object ExperienceCodec {
         return OwnerRuling(Strict.named(o.optString("ruling")), Strict.date(o.optString("day")), lesson)
     }
 
-    /** Pure: flat view for the restore check, one line per day and per ruling. */
+    private const val COUNT = "learning-count:"
+
+    /** Pure: flat view for the restore check, one line per count of a day and per ruling. */
     fun rows(s: ExperienceState): Map<String, String> =
-        s.days.entries.associate { (day, d) -> "learning-day:$day" to encodeDay(d).toString() } +
+        s.days.entries.flatMap { (day, d) ->
+            val tools = d.tools.flatMap { (tool, t) ->
+                listOf("$tool:worked" to t.worked, "$tool:failed" to t.failed, "$tool:declined" to t.declined)
+            }
+            (d.parts.map { (part, n) -> part.name to n } + tools)
+                .filter { it.second > 0 }.map { (name, n) -> "$COUNT$day:$name" to n.toString() }
+        }.toMap() +
             s.rulings.entries.associate { (id, r) -> "learning-ruling:$id" to encodeRuling(r).toString() }
+
+    /** What a restore leaves in one line: the higher count of a day, and for anything else what was [here] before. */
+    fun joined(name: String, here: String, incoming: String): String =
+        if (name.startsWith(COUNT)) maxOf(here.toInt(), incoming.toInt()).toString() else here
 }
 
 /** Strict readers: a value of the wrong kind is refused, never guessed. */
@@ -67,6 +95,14 @@ private object Strict {
 
     fun obj(v: Any?): JSONObject = requireNotNull(v as? JSONObject) { "invalid learning record" }
     fun count(v: Any?): Int = requireNotNull((v as? Int)?.takeIf { it >= 0 }) { "invalid learning count" }
+    fun ranges(v: Any?): List<IntRange> {
+        val a = requireNotNull(v as? JSONArray) { "invalid learning ranges" }
+        val ends = List(a.length()) { count(a.opt(it)) }
+        require(ends.isNotEmpty() && ends.size % 2 == 0) { "invalid learning ranges" }
+        val ranges = ends.chunked(2) { (from, to) -> from..to }
+        require(ranges.none { it.isEmpty() || it.first == 0 }) { "invalid learning ranges" }
+        return CountedIds.merged(ranges)
+    }
     fun date(s: String): LocalDate =
         requireNotNull(runCatching { LocalDate.parse(s) }.getOrNull()) { "invalid learning day" }
     inline fun <reified T : Enum<T>> named(s: String): T =

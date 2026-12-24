@@ -67,3 +67,68 @@ The branch then moved to e7326f86, which holds the same fixed-clock correction; 
    The fixture wrote a random hexadecimal id into the promise text. 13 or more digits in a row look like a card number,
    and the filter refused them as it should. A simulation of 1,000,000 fixtures gives 2.1% per row. The fixture now uses
    letters only, with the same correction already written on phase11-round2-fixes. The filter is unchanged.
+
+## AL-01: authorization at the write (on the reviewed candidate 7176d2d1)
+
+Reproduced first on unchanged code, run 51415350415 (branch advanced-learning-al01-repro): 9 authorization tests and 2
+double-count tests failed. Corrected, run 51415650459 on cc804826: 3341 tests, 0 failed, 1 skipped
+(realAgentAgainstTheSpecification). Floor measured by the official gate, run 51417390371 on
+ec5214ef1d3505fefff0a716f971b152be613539, which stopped only because the denominators were those of 7176d2d1. No threshold lowered, no
+Detekt rule higher (a first measurement had one more EmptyElseBlock, in a test; the test was corrected, not the limit).
+
+| Measure | Floor of 7176d2d1 | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 19289/31827 (60.6058%) | 19315/31843 (60.6570%) |
+| Kover :app LINE | 20757/29592 (70.1440%) | 20793/29623 (70.1921%) |
+| Detekt total | 6684 | 6684 |
+
+detekt.xml 55c3046a94e7ecca197befa0b216348dd7a5fb7c68c94ec2a099891c1995cf4e
+reportDebug.xml c3cd69d768d309c6d46339192d9a9341b9d70abcf9214b51691f8b58de2a9256
+
+Existing tests: every assertion is kept. ExperienceKeeperTest and MemoryProtectionFlowTest pass a permit, because the
+internal functions they call now require one.
+
+## AL-01-R1 to R3 on memory-recovery 81ad611a (Advanced Learning and Memory Recovery together)
+
+Reproduced on the unchanged head 5cebee54, run 51429281761 (branch al01-r-repro): 7 tests failed. The floor is the measurement of
+the official gate, run 51443923115 on ca41167d8a34e27cbe02d6927af2306df71ec5d6. It stopped only because the
+denominators were those of 81ad611a. No limit lowered, no Detekt rule higher.
+
+| Measure | Floor of 81ad611a | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 19580/32035 (61.1206%) | 19630/32093 (61.1660%) |
+| Kover :app LINE | 21081/29801 (70.7392%) | 21129/29864 (70.7507%) |
+| Detekt total | 6680 | 6679 |
+
+detekt.xml 13f4011a6bd13dcb6d3151bdffb1123a8143a4b1d01559f24ad2bfc7a813769a
+reportDebug.xml e64c03aa11de7910fa204afc58c8af3e36d96a5a055f38f4e314be8420e25ff9
+
+Intermittent LearningAcceptanceTest failure (runs 51208099171 and 51422926753), cause measured on the real screen: the test
+rule resumes a screen's work on a background thread, and an update made there while the dialog is first drawn can be
+lost. Opened 400 times per emulator: 18 and 3 empty before (run 51430834713), 0 and 0 with the state changed on the main
+thread (run 51430845134). On a phone that work already runs on the main thread.
+The same cause stopped LiveWorkspaceAcceptanceTest in run 51433098353 ("must be called on the main thread", from the
+approval state set by a worker); the chat screen now collects the approval and live panel states on the main thread.
+
+Tests changed, none removed without its successor: the observation being written when he stops is now not counted
+(it was allowed to finish before), so LearningAuthorizationTest expects 1, not 2; LearningPermitTest checks a hung last step
+in both kinds of storage; settle() became secure(), so its test did too; LearningRestoreRowsTest expects what was counted
+to travel in the copy.
+
+## R2 of the final closure order: a lost file is never backed up as empty
+
+Verification of b2f79760 found one case where a copy called itself good without what had been learned: neither version of
+the counts, or of the inbox, opened. Both were set aside, the store began empty, and the next automatic copy replaced the
+last good one. Reproduced on unchanged production code, run 51555258307 (branch al01-r2-damage-repro-b2f79760): 2 of 3398
+tests failed. The reminders file took the same path and has the same correction. The floor is the measurement of the
+official gate, run 51557767335 on 64d1a43432d6020c5a3928f2002f6adcb7328043. It stopped only because
+the denominators were those of b2f79760. No limit lowered, no Detekt rule higher.
+
+| Measure | Floor of b2f79760 | Measured |
+| --- | --- | --- |
+| Kover :app BRANCH | 19630/32093 (61.1660%) | 19643/32097 (61.1989%) |
+| Kover :app LINE | 21129/29864 (70.7507%) | 21140/29872 (70.7686%) |
+| Detekt total | 6679 | 6678 |
+
+detekt.xml 05509f8a97613028649032c51d2307b9eba2b1a5c06c3548ec9af55f96a7c33b
+reportDebug.xml 0a4247fb7097c97afccdd25e6fe58689795f31b1af0d009e4a3551af0ec56c47

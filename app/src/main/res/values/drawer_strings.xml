@@ -17,4 +17,5 @@
     <string name="chat_disclaimer">Eagle can make mistakes. Check important info.</string>
     <string name="drawer_stop_storage_failed">Stopped for now, but saving Stop failed. Do not restart Eagle until Stop can be saved.</string>
     <string name="drawer_stop_retry">Retry saving Stop</string>
+    <string name="drawer_stop_finishing">Eagle has stopped, but the phone storage has not finished one learning record saved just before. This line disappears when it has.</string>
 </resources>

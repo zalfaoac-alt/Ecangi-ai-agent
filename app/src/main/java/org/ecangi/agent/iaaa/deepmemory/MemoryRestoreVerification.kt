@@ -215,8 +215,8 @@ internal object MemoryRestoreVerification {
                 val here = stores.decided()
                 extras.decided().forEach { (k, v) ->
                     val before = b.get("decisions", k)
-                    if (before == null) { if (here[k] == v) restored++ else miss("decisions") }
-                    else if (here[k] == before) preserved++ else miss("decisions")
+                    val wanted = if (before == null) v else kept(k, before, v)
+                    if (here[k] != wanted) miss("decisions") else if (wanted == before) preserved++ else restored++
                 }
             }
             section("settings") {

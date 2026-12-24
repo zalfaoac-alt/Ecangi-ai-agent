@@ -60,6 +60,12 @@ object VaultInstaller {
     @Synchronized fun install(context: android.content.Context) {
         if (SecureJson.vault != null || SecureJson.unavailableRoot != null) return
         DeviceKey.init(context)
+        // A recovery from a lost key that the app did not live to finish goes on first, before any store is opened.
+        if (!LostKeyRecovery.resume(context)) {
+            SecureJson.unavailableRoot = context.applicationContext.filesDir
+            health = Health.UNAVAILABLE
+            return
+        }
         MemoryBackup.holdIfPending(context)
         installWith(context.applicationContext.filesDir) {
             val vault = SqliteVault.open(context)

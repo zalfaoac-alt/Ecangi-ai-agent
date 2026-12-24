@@ -26,3 +26,26 @@ on restore, what is already on the phone wins.
 
 Known limits: a request he ends with "Deny and stop" is cancelled before it is observed, so that refusal is not counted.
 A tool that weakens only for one website is judged as a whole tool. Working time is the phone's local time.
+
+Retention and failures (owner order and audit AL-MEM-02, AL-MEM-04, 2026-12-23): every day and ruling is kept; the
+analyst still looks only at its own recent window. An observation that cannot be counted (storage failure, a running
+restore) waits sealed in `learning_inbox.json`, is counted exactly once later, and the failure is shown on the memory
+screen. See `MEMORY_RECOVERY.md`.
+
+Authorization (audits AL-01 and AL-01-R1, 2026-12-23): `LearningPermit` is taken in `ChatTurn` before any tool runs and
+belongs to that request. A Stop or a switch-off ends it for good; resuming or switching on again does not revive it.
+Sealing and storing the new bytes happen first; then `CommitGate` asks the permit and runs the one step that makes them
+current (a rename, or the end of a vault transaction) as one. A save that has not reached that step when he stops can
+never take effect, however long storage hangs, and Stop does not wait for it. A save already in that step was allowed
+before he stopped: Stop waits at most 250 ms, then returns and shows that it is not complete until the step has ended;
+the switch reports that it did not end cleanly. What was stored with a valid permit is kept; what was never stored ends
+with its permit. Clearing the counts also clears what waits.
+
+Copies (AL-01-R2): a backup carries the counts with everything in the inbox already counted, without writing to either
+file. If something authorized is in no storage yet, or the inbox or counts cannot be read, no copy is made, the last good
+one stays and the memory screen says so.
+
+Counted once (AL-01-R3): observations are numbered from 1 in each run of the app, and `CountedIds` remembers every one ever
+counted as number ranges per run, for good. The backup carries this too, so a restore on any phone, repeated or not, and
+an observation offered again later, never count one twice. Two phones that learned separately on the same day are joined
+by the higher count, so that day may show less than both together, never more.

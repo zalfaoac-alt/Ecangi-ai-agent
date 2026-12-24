@@ -1,0 +1,78 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.time.LocalDate
+
+class BackupRunTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private val code = RecoveryCode.create()
+    private val ring = RecoveryKeyring(object : RecoveryKeyring.Saved {
+        private var text: String? = null
+        override fun read() = text
+        override fun write(text: String) = true.also { this.text = text }
+        override fun earlier() = null
+    }) { PHONE }.also { it.set(Credential.CODE_ONE, code.toCharArray()) }
+    private val ledger by lazy { BackupLedger(FakePreferences(), tmp.root, null) }
+    private fun json(time: Long, text: String = "") = JSONObject().put("format", "eagle-memory").put("version", 1)
+        .put("exported", time).put("facts", JSONArray())
+        .put("summaries", JSONObject().put("k", JSONObject().put("covered", 1).put("text", text)))
+        .put("sessions", JSONArray()).toString()
+    private fun run(json: String) = BackupRun.write(ledger, checkNotNull(ring.state()), json, everywhere = true)
+    private fun newest() = checkNotNull(ledger.phone.newest()).readBytes()
+
+    @Test fun everyRunLeavesAnOpenableCopyAndADatedOneAndOnlyOutsideCopiesCountAsSaved() {
+        assertFalse("a copy inside Eagle alone is not called saved", run(json(1)))
+        run(json(2)); run(json(3))
+        assertTrue(ledger.status(BackupTarget.PHONE).okAt > 0)
+        assertNull(ledger.problem)
+        val files = checkNotNull(File(tmp.root, "memory-backups").list()).toSet()
+        val id = checkNotNull(ring.state()).header.id
+        assertEquals(MemoryBackupSlots.names(id).toSet() + BackupHistory.name(id, LocalDate.now()), files)
+        files.forEach { BackupEnvelope.open(code.toCharArray(), File(tmp.root, "memory-backups/$it").readBytes()) }
+    }
+
+    @Test fun aPlaceThatFailsIsReportedAndItsLastGoodCopyStays() {
+        run(json(1))
+        val good = newest()
+        val dir = File(tmp.root, "memory-backups")
+        val aside = File(tmp.root, "aside")
+        assertTrue(dir.renameTo(aside))
+        dir.writeText("not a folder any more")
+        assertFalse(run(json(2)))
+        assertTrue(ledger.status(BackupTarget.PHONE).failingSince > 0)
+        assertTrue(dir.delete() && aside.renameTo(dir))
+        assertArrayEquals(good, newest())
+        run(json(3))
+        assertEquals(0L, ledger.status(BackupTarget.PHONE).failingSince)
+    }
+
+    @Test fun aMemoryTooLargeForOneFileIsSaidAndNothingIsReplaced() {
+        run(json(1))
+        val good = newest()
+        assertFalse(run(json(2, "x".repeat(MemoryBackupSlots.MAX_BYTES))))
+        assertEquals(BackupProblem.TOO_LARGE, ledger.problem)
+        assertArrayEquals(good, newest())
+    }
+
+    /** AL-MEM-03: a backup that could not even start used to leave no trace. */
+    @Test fun aBackupThatCannotStartIsRecordedAndStopPassesThrough() = runBlocking {
+        assertFalse(BackupRun.reported(ledger) { error("notes unreadable") })
+        assertEquals(BackupProblem.MEMORY_UNREADABLE, ledger.problem)
+        assertTrue(runCatching { BackupRun.reported(ledger) { throw CancellationException("stop") } }
+            .exceptionOrNull() is CancellationException)
+    }
+
+    private companion object { val PHONE = KeyWrap.newKey() }
+}
