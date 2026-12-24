@@ -75,4 +75,14 @@ class StoreCatalogTest {
         }
         assertEquals(StoreCatalog.Class.BACKED_UP, entries["promises.json"]?.cls)
     }
+
+    @Test fun predictiveConsentAndRevocationNeverReplayAcrossBackup() {
+        val entries = StoreCatalog.entries.associateBy { it.name }
+        listOf("predictive_authority", "predictive-revoked.created").forEach { name ->
+            assertEquals(StoreCatalog.Class.EXCLUDED, entries[name]?.cls)
+            assertTrue(name !in StoreCatalog.CORE + BackupExtras.covered)
+            assertTrue(name !in VaultRouting.ROUTED)
+        }
+        assertEquals(StoreCatalog.Class.BACKED_UP, entries["sovereign_memory.json"]?.cls)
+    }
 }

@@ -40,12 +40,12 @@ internal object OpportunityDeduper {
         value.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 
     private fun reconcile(old: OpportunityRecord, new: OpportunityRecord): OpportunityRecord {
-        val existingTime = old.lastVerified
-        val incomingTime = new.lastVerified
+        // The later scan decides, whatever the clock said; time only orders two readings of one scan.
+        val order = compareValuesBy(new, old, { it.scan }, { it.lastVerified })
         val selected = when {
-            incomingTime == null -> old
-            existingTime == null || incomingTime.isAfter(existingTime) -> new
-            incomingTime.isBefore(existingTime) -> old
+            new.lastVerified == null -> old
+            old.lastVerified == null || order > 0 -> new
+            order < 0 -> old
             conflicting(old.notice, new.notice) -> old.copy(verification = Verification.PARTIAL)
             old.verification == Verification.PARTIAL -> old
             else -> old
@@ -69,10 +69,10 @@ internal object OpportunityDeduper {
             // Keep historical revisions: only the latest observation of each source/URL
             // can be refreshed when the notice and the evidence content are unchanged.
             old.evidence.none { other ->
-                sameSource(prior, other) && other.observedAt.isAfter(prior.observedAt)
+                sameSource(prior, other) && other.newerThan(prior)
             } && new.evidence.any { next ->
                 sameSource(prior, next) && next.quote == prior.quote && next.verified == prior.verified &&
-                    !next.observedAt.isBefore(prior.observedAt)
+                    !prior.newerThan(next)
             }
         }
         return (retained + new.evidence).toSet()

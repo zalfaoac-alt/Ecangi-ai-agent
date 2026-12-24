@@ -8,9 +8,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.modules.ModuleRisk
+import org.ecangi.agent.iaaa.predictive.PredictiveModule
+import org.ecangi.agent.iaaa.predictive.predictiveScreen
 
 internal fun needsModuleConfirmation(risk: ModuleRisk): Boolean = risk != ModuleRisk.LOW
 internal fun missingPermissions(all: List<String>, granted: (String) -> Boolean): List<String> = all.filterNot(granted)
@@ -60,6 +64,18 @@ private fun auditAction(action: String) = when (action) {
 }
 
 @Composable
+private fun rowTitle(row: ModuleRegistry.Row, arabic: Boolean): String = when {
+    row.id == PredictiveModule.ID -> stringResource(R.string.predictive_title)
+    arabic -> oneLanguage(row.name, true)
+    else -> row.name
+}
+
+@Composable
+private fun rowDescription(row: ModuleRegistry.Row, arabic: Boolean): String =
+    if (row.id == PredictiveModule.ID) stringResource(R.string.predictive_description)
+    else moduleDescription(row.id, row.description, arabic)
+
+@Composable
 fun ModulesScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val registry = remember(context) { ModuleRegistry.forApp(context) }
@@ -73,6 +89,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     var confirmId by remember { mutableStateOf<String?>(null) }
     var showAudit by remember { mutableStateOf(false) }
     var showRadar by remember { mutableStateOf(false) }
+    var showPredictive by remember { mutableStateOf(false) }
     var showLearning by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     val pending = rows.firstOrNull { it.id == confirmId }
@@ -97,12 +114,15 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                 context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
             }) "" else if (arabic) "لم تُمنح أذونات الصور" else "Accès aux photos non accordé"
     }
-    if (showRadar && rows.any { it.id == "radar" && it.enabled }) {
-        org.ecangi.agent.iaaa.radar.radarScreen { showRadar = false }
-        return
+    fun opened(asked: Boolean, id: String) = asked && rows.any { it.id == id && it.enabled }
+    val own: (@Composable () -> Unit)? = when {
+        opened(showRadar, "radar") -> { { org.ecangi.agent.iaaa.radar.radarScreen { showRadar = false } } }
+        opened(showPredictive, PredictiveModule.ID) -> { { predictiveScreen(registry) { showPredictive = false } } }
+        opened(showLearning, "learning") -> { { learningScreen { showLearning = false } } }
+        else -> null
     }
-    if (showLearning && rows.any { it.id == "learning" && it.enabled }) {
-        learningScreen { showLearning = false }
+    if (own != null) {
+        own()
         return
     }
     AlertDialog(
@@ -132,8 +152,8 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
-                                Text(if (arabic) oneLanguage(row.name, true) else row.name, style = MaterialTheme.typography.titleMedium)
-                                Text(moduleDescription(row.id, row.description, arabic))
+                                Text(rowTitle(row, arabic), style = MaterialTheme.typography.titleMedium)
+                                Text(rowDescription(row, arabic))
                                 Text((if (arabic) "مستوى الخطر: " else "Risk: ") + riskLabel(row.risk, arabic))
                                 if (row.permissions.isNotEmpty())
                                     Text((if (arabic) "أذونات أندرويد: " else "Android permissions: ") +
@@ -141,6 +161,11 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                                         style = MaterialTheme.typography.bodySmall)
                                 if (row.id == "radar" && row.enabled) TextButton(onClick = { showRadar = true }) {
                                     Text(if (arabic) "فتح الرادار" else "Ouvrir le radar")
+                                }
+                                if (row.id == PredictiveModule.ID && row.enabled) {
+                                    TextButton(onClick = { showPredictive = true }) {
+                                        Text(stringResource(R.string.predictive_open))
+                                    }
                                 }
                                 if (row.id == "learning" && row.enabled) TextButton(onClick = { showLearning = true }) {
                                     Text(LearningText.of(LocalConfiguration.current).open)

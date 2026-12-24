@@ -12,7 +12,8 @@ internal object RadarRanker {
         val config = state.config
         val revision = profile?.revision?.takeIf(String::isNotBlank) ?: "explicit-settings"
         val inputs = state.records.map { record ->
-            val current = record.lastVerified != null && record.lastVerified == state.lastScanAt
+            val current = record.scan == state.scanSerial && record.lastVerified != null &&
+                record.lastVerified == state.lastScanAt
             val safe = if (current || record.verification != Verification.CONFIRMED) record
                 else record.copy(verification = Verification.PARTIAL)
             val location = safe.notice.location

@@ -104,7 +104,7 @@ internal class OpportunityRadar(private val registry: OpportunitySourceRegistry)
         for ((notice, receipt) in notices) {
             ensureActive(active)
             if (receipt.sourceId != id) progress.unavailable[id] = SourceFailure.RECEIPT_MISMATCH
-            else progress.received += OpportunityRecord.assess(notice, receipt, registry, now)
+            else progress.received += OpportunityRecord.assess(notice, receipt, registry, now).pending()
         }
     }
 

@@ -91,6 +91,20 @@ class ReliefWebAdapterTest {
             ReliefWebAdapter.parse(malformed, RADAR_NOW))
     }
 
+    @Test fun refusedPublishedNoticeIsIncompleteCoverageButAWithdrawnOneIsNot() {
+        val refused = ReliefWebAdapter.parse(json(url = "https://evil.example/job/7"), RADAR_NOW)
+            as AcquisitionResult.Found
+        assertEquals(SourceFailure.ACCESS_FAILED, refused.failure)
+        assertTrue(refused.moreAvailable)
+        assertNull(refused.nextOffset)
+        assertEquals(1, refused.filteredRows)
+        val withdrawn = ReliefWebAdapter.parse(json(status = "expired", url = "https://evil.example/job/7"),
+            RADAR_NOW) as AcquisitionResult.Found
+        assertNull(withdrawn.failure)
+        assertEquals(false, withdrawn.moreAvailable)
+        assertEquals(1, withdrawn.filteredRows)
+    }
+
     @Test fun partialCoverageAndMalformedReceiptAreExplicit() {
         assertTrue((ReliefWebAdapter.parse(json(total = 3), RADAR_NOW) as AcquisitionResult.Found).moreAvailable)
         assertEquals(AcquisitionResult.Unavailable(SourceFailure.ACCESS_FAILED),
