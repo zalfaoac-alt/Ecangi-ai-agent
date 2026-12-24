@@ -98,3 +98,9 @@ line for the 300-line rule. Reviewed again against the defects proven in phase 1
 - Consent has no second copy that could disagree: preferences plus a durable revocation marker, and any doubt means no consent.
 - The new local stores hold consent and fingerprints only, are declared in StoreCatalog and never restored to another phone.
 - A radar state saved by an earlier build has no scan identity and is not treated as current until the next scan.
+
+Measured by the official gate, run 51673291945 on ff6ce69b3f9592a7d02b90bffef79f7c146a960e, which stopped only at the denominators.
+detekt.xml 41e86aec52158f0127dfd7bad73d5ea6f653691e3daa0c9744eb1aa6f0aa7976
+reportDebug.xml 2a96e033c60b1ba83b29c5f7c53c25e0c3bb72bf8c29e7c75b89d5a7f9fc12f3
+LINE 22423/31618 (70.9185%) -> 22928/32299 (70.9867%), BRANCH 21136/33657 (62.7982%) -> 21585/34221 (63.0753%), Detekt 6669 -> 6667
+(MaxLineLength 4149 -> 4147, no other rule moved). No threshold lowered.
