@@ -71,7 +71,7 @@ class AccountRulesDamageTest {
         assertEquals(listOf("ca_2"), offered())
         assertTrue("still asks him every time", AccountRules.needsApproval("ca_2"))
         val other = ComposioClient.Account("ca_3", "x@y.test")
-        assertTrue("nobody knows what he had chosen for this one", AccountRules.visible("gmail", listOf(other)).isEmpty())
+        assertTrue("his choice for this one is unknown", AccountRules.visible("gmail", listOf(other)).isEmpty())
     }
 
     @Test fun aPhoneWithoutChoicesIsNotADamagedOne() {
