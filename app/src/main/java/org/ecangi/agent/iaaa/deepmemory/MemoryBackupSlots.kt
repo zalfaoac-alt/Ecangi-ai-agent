@@ -79,6 +79,9 @@ internal object MemoryBackupSlots {
         return Standing(name, trust, header.sequence, exported ?: 0)
     }
 
+    /** Whether [bytes] is a whole backup that one of [keys] opens. */
+    fun opens(bytes: ByteArray, keys: Map<String, SecretKey>): Boolean = standing("", bytes, keys)?.trust == PROVEN
+
     /**
      * true = the copy was read back from [place] and is exactly what was sealed. It never goes over the last good one:
      * a proven file is spared before one that cannot be judged, and that before a broken one. Of two equals the later

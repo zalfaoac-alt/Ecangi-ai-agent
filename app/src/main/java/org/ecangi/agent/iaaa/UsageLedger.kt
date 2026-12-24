@@ -123,7 +123,7 @@ class UsageLedger(private val file: File) : Interceptor {
     }
 
     private fun legacyRead(): JSONObject = if (!org.ecangi.agent.iaaa.deepmemory.SecureJson.legacyReadable(file) || !file.exists()) JSONObject() else runCatching { JSONObject(file.readText()) }.getOrElse {
-        runCatching { file.renameTo(File(file.path + ".damaged-" + System.currentTimeMillis())) }
+        runCatching { file.renameTo(File(file.path + ".damaged-" + StorageRecovery.freeTime(file, ".damaged-"))) }
         JSONObject()
     }
 

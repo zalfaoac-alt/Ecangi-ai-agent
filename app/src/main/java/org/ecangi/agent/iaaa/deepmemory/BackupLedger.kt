@@ -72,7 +72,10 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
 
     /** The dated copy already in place there: its day and its backup id. */
     fun day(t: BackupTarget): String? = prefs.getString("day_${t.name}", null)
-    fun day(t: BackupTarget, done: String) = prefs.edit().putString("day_${t.name}", done).apply()
+    /** Only for the place it was written to: if he chose another meanwhile, that one has no dated copy yet. */
+    fun day(t: BackupTarget, done: String, choice: String?) = synchronized(LOCK) {
+        if (choice == choice(t)) prefs.edit().putString("day_${t.name}", done).apply()
+    }
 
     var problem: BackupProblem?
         get() = prefs.getString("backup_problem", null)?.let { p -> BackupProblem.entries.firstOrNull { it.name == p } }

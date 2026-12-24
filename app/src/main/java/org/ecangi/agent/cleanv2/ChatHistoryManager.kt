@@ -155,7 +155,7 @@ object ChatHistoryManager {
                 emptyList()
             } catch (e: Exception) {
                 // Never crash on every launch and never overwrite: keep the damaged file, start fresh.
-                StorageRecovery.moveAside(file, "The chat history file")
+                if (StorageRecovery.moveAside(file, "The chat history file") == null) unreadable = true
                 emptyList()
             }
         }

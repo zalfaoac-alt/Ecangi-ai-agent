@@ -29,16 +29,18 @@ import org.ecangi.agent.iaaa.composio.AccountRules
 @Composable
 internal fun accountsDialog(language: String, onClose: () -> Unit) {
     var rules by remember { mutableStateOf(AccountRules.all()) }
+    var unsaved by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(AccountsText.title(language)) },
         confirmButton = { TextButton(onClick = onClose) { Text(AccountsText.close(language)) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("accounts-dialog")) {
+                if (unsaved) Text(AccountsText.notSaved(language), color = MaterialTheme.colorScheme.error)
                 if (rules.isEmpty()) Text(AccountsText.empty(language))
                 rules.forEach { (id, rule) ->
                     accountRow(language, id, rule) { change ->
-                        AccountRules.update(id, change)
+                        unsaved = !AccountRules.update(id, change)
                         rules = AccountRules.all()
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))

@@ -43,6 +43,22 @@ class BackupHistoryTest {
         assertFalse(wrong.last() in removed)
     }
 
+    @Test fun aBrokenCopyOfTheDayIsReplacedAndAGoodOneIsNot() {
+        val files = mutableMapOf(BackupHistory.name(id, today) to byteArrayOf(1))
+        val place = object : MemoryBackupSlots.Place {
+            override val keepsDays = true
+            override fun names() = files.keys.toSet()
+            override fun read(name: String) = files[name]
+            override fun write(name: String, bytes: ByteArray) { files[name] = bytes }
+            override fun delete(name: String) { files.remove(name) }
+        }
+        fun keep(value: Byte) = BackupHistory.keep(id, byteArrayOf(value, value), place, today) { it.size == 2 }
+        assertTrue(keep(5))
+        assertEquals(5.toByte(), files.values.single()[0])
+        assertTrue(keep(6))
+        assertEquals(5.toByte(), files.values.single()[0])
+    }
+
     @Test fun oldCopiesLeaveOnlyAfterTheNewOneIsInPlace() {
         val files = (1L..20L).associate { BackupHistory.name(id, today.minusDays(it)) to byteArrayOf(1) }.toMutableMap()
         val before = files.keys.toSet()

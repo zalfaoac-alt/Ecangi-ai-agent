@@ -15,7 +15,8 @@ import org.json.JSONObject
  *   single account would otherwise be used without asking, and it is never remembered.
  * - An account appears here the first time Eagle meets it, so a new account is neutral until the owner decides.
  * - Choices that cannot be read are never "no choices": the second copy is used, and without one every account stays
- *   excluded and needs approval until he allows it again in the accounts screen.
+ *   excluded and needs approval until he allows it again in the accounts screen. Of two copies that differ (a save that
+ *   reached only one of them) the stricter choice holds for each account.
  */
 internal object AccountRules {
     enum class Kind { PERSONAL, WORK }
@@ -36,14 +37,18 @@ internal object AccountRules {
         fun write(text: String)
         /** The same text kept a second time, apart from the first. */
         fun spare(): String? = null
-        /** Returns when what was written would survive the end of the app. */
-        fun flush() = Unit
+        /** true = what was written is on disk everywhere and survives the end of the app. */
+        fun flush(): Boolean = true
+        /** Keeps both texts as they are, before two that differ are replaced by one. */
+        fun keepDiffering() = Unit
         /** Keeps text that could not be read; from then on [lost] is true. */
         fun keepLost(text: String) = Unit
         fun lost(): Boolean = false
     }
 
     const val MAX_ALIAS = 40
+    /** Marks a refusal that comes from his choice about the account, not from a service. */
+    const val HIS_CHOICE = "ACCOUNT_EXCLUDED_BY_OWNER"
     private val CLOSED = Rule(kind = Kind.WORK, excluded = true)
     private const val PREFS = "eagle_accounts"
     private const val COPY = "eagle_accounts_copy"
@@ -56,6 +61,7 @@ internal object AccountRules {
     private var cache: Map<String, Rule>? = null
     /** What holds for an account without a choice of his. */
     private var unknown = Rule()
+    private var unsaved = false
 
     /** Keeps the rules in this app's private preferences. */
     @Synchronized fun install(context: Context) {
@@ -68,15 +74,22 @@ internal object AccountRules {
     @Synchronized internal fun use(store: Persistence) {
         persistence = store
         cache = null
+        unsaved = false
     }
 
     @Synchronized fun all(): Map<String, Rule> = cache ?: load().also { cache = it }
 
     private fun load(): Map<String, Rule> {
         val kept = listOf(persistence.read(), persistence.spare())
-        val good = kept.firstOrNull { it != null && parse(it) != null }
+        val readable = kept.mapNotNull { it?.let(::parse) }
+        val good = readable.reduceOrNull(::stricter)
         if (good != null) {
-            if (kept.any { it != good }) persistence.write(good)
+            if (kept.distinct().size > 1) {
+                persistence.keepDiffering()
+                persistence.write(encode(good))
+            }
+            if (good.any { (id, rule) -> readable.any { it[id]?.closes(rule) == false } }) StorageRecovery.report(
+                "Two saved versions of your choices about linked accounts differed. The stricter one is in force.")
         } else if (kept.any { it != null }) {
             persistence.keepLost(kept.filterNotNull().first())
             StorageRecovery.report("The choices about linked accounts could not be read. They were kept, and every " +
@@ -84,7 +97,14 @@ internal object AccountRules {
         }
         val lost = persistence.lost() || good == null && kept.any { it != null }
         unknown = if (lost) CLOSED else Rule()
-        return good?.let(::parse).orEmpty()
+        return good.orEmpty()
+    }
+
+    private fun Rule.closes(other: Rule) = kind == other.kind && excluded == other.excluded
+
+    private fun stricter(a: Map<String, Rule>, b: Map<String, Rule>): Map<String, Rule> = b + a.mapValues { (id, one) ->
+        val two = b[id] ?: one
+        one.copy(kind = maxOf(one.kind, two.kind), excluded = one.excluded || two.excluded)
     }
 
     /**
@@ -106,24 +126,44 @@ internal object AccountRules {
     @Synchronized fun needsApproval(accountId: String?): Boolean =
         accountId != null && (all()[accountId] ?: unknown).kind == Kind.WORK
 
-    @Synchronized fun update(accountId: String, change: (Rule) -> Rule) {
-        val current = all()[accountId] ?: return
+    /** Whether Eagle must not touch [accountId] at this moment. */
+    @Synchronized fun excluded(accountId: String): Boolean = (all()[accountId] ?: unknown).excluded
+
+    /**
+     * Asked again at the last step before every request: his choice may have changed since the review or his approval.
+     * [approved]: he confirmed this action on its card, so a work account may go on. Throws; nothing was sent.
+     */
+    fun recheck(accountId: String, approved: Boolean = true) {
+        if (excluded(accountId) || !approved && needsApproval(accountId))
+            throw ComposioFailure(ComposioError.PROVIDER, outcome = "blocked", diagnostic = HIS_CHOICE)
+    }
+
+    /** No account is left to use; [his]: because he excluded what there was. Nothing was sent. */
+    fun noAccount(his: Boolean) = ComposioFailure(ComposioError.NOT_FOUND, outcome = "blocked".takeIf { his },
+        diagnostic = HIS_CHOICE.takeIf { his })
+
+    /** false = his last choice holds now but could not be written to disk; he has to be told. */
+    @Synchronized fun update(accountId: String, change: (Rule) -> Rule): Boolean {
+        val current = all()[accountId] ?: return !unsaved
         val edited = change(current)
         val next = edited.copy(alias = edited.alias.filterNot(Char::isISOControl).trim().take(MAX_ALIAS))
         if (next != current) save(all() + (accountId to next))
         // A choice about what Eagle may touch counts at once, also if the app ends now.
-        if (next.excluded != current.excluded || next.kind != current.kind) persistence.flush()
+        if (!next.closes(current)) unsaved = !persistence.flush()
+        return !unsaved
     }
 
     private fun save(rules: Map<String, Rule>) {
         cache = rules
-        persistence.write(JSONObject().also { json ->
-            rules.forEach { (id, r) ->
-                json.put(id, JSONObject().put("t", r.toolkit).put("l", r.label).put("a", r.alias)
-                    .put("k", r.kind.name).put("x", r.excluded))
-            }
-        }.toString())
+        persistence.write(encode(rules))
     }
+
+    private fun encode(rules: Map<String, Rule>): String = JSONObject().also { json ->
+        rules.forEach { (id, r) ->
+            json.put(id, JSONObject().put("t", r.toolkit).put("l", r.label).put("a", r.alias)
+                .put("k", r.kind.name).put("x", r.excluded))
+        }
+    }.toString()
 
     /** null = not readable. A missing or strange value of one account is read as the stricter choice. */
     internal fun parse(text: String): Map<String, Rule>? = if (!VaultMigration.wellFormed(text)) null else runCatching {
@@ -143,12 +183,17 @@ internal class AccountRulesStore(private val first: SharedPreferences, private v
     private companion object {
         const val KEY = "rules"
         const val LOST = "lost"
+        const val BEFORE = "before"
     }
 
     override fun read(): String? = first.getString(KEY, null)
     override fun spare(): String? = second.getString(KEY, null)
     override fun write(text: String) = listOf(first, second).forEach { it.edit().putString(KEY, text).apply() }
-    override fun flush() = listOf(first, second).forEach { it.edit().commit() }
+    /** Both are always tried: one that reached the disk is enough to stay closed after a restart. */
+    override fun flush(): Boolean = listOf(first, second).map { it.edit().commit() }.all { it }
+    override fun keepDiffering() = listOf(first, second).forEach { copy ->
+        copy.getString(KEY, null)?.let { copy.edit().putString(BEFORE, it).apply() }
+    }
     override fun keepLost(text: String) = listOf(first, second).forEach { it.edit().putString(LOST, text).apply() }
     override fun lost(): Boolean = first.contains(LOST) || second.contains(LOST)
 }

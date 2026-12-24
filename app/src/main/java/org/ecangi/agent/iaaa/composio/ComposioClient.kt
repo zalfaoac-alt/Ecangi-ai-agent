@@ -156,7 +156,7 @@ internal open class ComposioClient(
         }
         val choices = AccountRules.visible(toolkit, listed)
         if (choices.isEmpty() || choices.map { it.id }.distinct().size != choices.size)
-            throw ComposioFailure(ComposioError.NOT_FOUND)
+            throw AccountRules.noAccount(his = listed.size > choices.size)
         var session = heldSession ?: createSession()
         val config = try { call(session, null, null) } catch (e: ComposioFailure) {
             if (e.code != ComposioError.NOT_FOUND || !allowSessionChanges) throw e
@@ -190,7 +190,7 @@ internal open class ComposioClient(
             review.tier == ComposioGate.Tier.HUMAN_ONLY) throw ComposioFailure(ComposioError.PROVIDER)
         val body = payload(review.slug, JSONObject(arguments.toString())).put("account", account)
         fun attempt(): Execution = try { parsedExecution(call(review.session, "execute",
-            body)) } catch (e: ComposioFailure) {
+            body.also { AccountRules.recheck(account) })) } catch (e: ComposioFailure) {
             if (e.code == ComposioError.NOT_FOUND && allowSessionChanges) sessions.write(null)
             throw e
         }

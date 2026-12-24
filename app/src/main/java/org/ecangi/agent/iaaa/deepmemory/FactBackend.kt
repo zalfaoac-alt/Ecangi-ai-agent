@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.StorageRecovery
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -51,8 +52,8 @@ class FileFactBackend(private val file: File) : FactBackend {
         } catch (e: SecureJson.Damaged) {
             // Nothing is overwritten (SecureJson refuses), nothing is cached: the next read tries again.
             if (damaged == null) {
-                val copy = File(file.path + ".damaged-" + System.currentTimeMillis())
-                runCatching { file.copyTo(copy, overwrite = true) }
+                val copy = File(file.path + ".damaged-" + StorageRecovery.freeTime(file, ".damaged-"))
+                runCatching { file.copyTo(copy) }
             }
             damaged = file.name
             throw e

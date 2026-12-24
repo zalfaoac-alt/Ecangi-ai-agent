@@ -28,10 +28,14 @@ internal object BackupHistory {
     private fun kept(newestFirst: List<LocalDate>): Set<LocalDate> = newestFirst.take(DAYS).toSet() +
         newestFirst.groupBy { it.withDayOfMonth(1) }.toSortedMap(reverseOrder()).values.take(MONTHS).map { it.min() }
 
-    /** One dated copy a day, read back like the others; older ones leave only after it is in place. */
-    fun keep(id: ByteArray, sealed: ByteArray, place: MemoryBackupSlots.Place, day: LocalDate): Boolean {
+    /**
+     * One dated copy a day, read back like the others; older ones leave only after it is in place. A [good] copy of
+     * that day is never written again: a second write that dies half way would destroy it.
+     */
+    fun keep(id: ByteArray, sealed: ByteArray, place: MemoryBackupSlots.Place, day: LocalDate,
+             good: (ByteArray) -> Boolean = { runCatching { BackupEnvelope.header(it) }.isSuccess }): Boolean {
         if (!place.keepsDays) return true
-        val saved = MemoryBackupSlots.put(place, name(id, day), sealed)
+        val saved = place.read(name(id, day))?.let(good) == true || MemoryBackupSlots.put(place, name(id, day), sealed)
         if (saved) expired(place.names(), id, day).forEach(place::delete)
         return saved
     }

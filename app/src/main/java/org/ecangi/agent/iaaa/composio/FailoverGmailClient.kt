@@ -24,8 +24,8 @@ internal class FailoverGmailClient(
         else try {
             super.review(slug, allowSessionChanges)
         } catch (e: ComposioFailure) {
-            // The self-check must see Composio's failure; Stop is not a failure of Composio.
-            if (!allowSessionChanges || Thread.currentThread().isInterrupted) throw e
+            // The self-check must see Composio's failure; Stop or his exclusion of the account is not a failure of it.
+            if (!allowSessionChanges || Thread.currentThread().isInterrupted || closed(e)) throw e
             directSince = clock()
             direct.reviewed(slug)
         }
@@ -37,7 +37,8 @@ internal class FailoverGmailClient(
         } catch (e: ComposioFailure) {
             // This call is not repeated here: he approved one account. His next Gmail request goes direct.
             val gmailRead = review.toolkit == "gmail" && review.tier == ComposioGate.Tier.READ_ONLY
-            if (gmailRead && allowSessionChanges && !Thread.currentThread().isInterrupted) directSince = clock()
+            val switch = gmailRead && allowSessionChanges && !closed(e)
+            if (switch && !Thread.currentThread().isInterrupted) directSince = clock()
             throw e
         }
         if (review.accounts.none { it.id == account }) throw ComposioFailure(ComposioError.PROVIDER)
@@ -66,6 +67,9 @@ internal class FailoverGmailClient(
     override fun downloadAttachment(data: JSONObject?, part: GmailAttachmentRequest.Part,
                                     approved: Reviewed): ByteArray =
         if (approvedDirect(approved)) direct.take(data) else super.downloadAttachment(data, part, approved)
+
+    /** He excluded the account: that is no reason to reach his mail another way. */
+    private fun closed(e: ComposioFailure) = e.diagnostic == AccountRules.HIS_CHOICE
 
     private companion object {
         const val STAY_MS = 10 * 60_000L

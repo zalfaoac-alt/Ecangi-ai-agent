@@ -92,3 +92,13 @@ Measured again by the official gate, run 51611467310 on a929ca0b7afd004bc9c37c3c
 detekt.xml a3cdf91a2e7dc3da5238f7d55ff19338ee826cae733be41904b15a52a9303e9f
 reportDebug.xml dc7d21b9f7fb5bbd5021dc39b8bcb37ecfd0ad7cc0c35a7bd16c0f3a0c3906ed
 LINE 22282/31474 -> 22308/31498 (70.8235%), BRANCH 20936/33439 -> 20969/33473 (62.6445%), Detekt 6671 unchanged. No threshold lowered.
+
+Sixth part, 2026-12-24: Dot's independent audit of e1b1adaa, branch audit/dot-e1b1adaa-20261224 (521da239), merged unchanged.
+- Two readable copies of the account choices that differ: the stricter choice holds for each account, both texts are kept and
+  he is told. A choice that did not reach the disk is said in the accounts screen.
+- His choice is asked again right before every Composio request and before its retry (exclusion, and work accounts without
+  his approval). An exclusion is no failure of Composio, so it never moves the request to the direct route.
+- A good dated copy is never written again on the same day; a broken one is replaced.
+- A run that began before he chose another place never reports success for it, and its dated mark is not given to it.
+- Every place that sets a file aside uses a name that is still free (StorageRecovery.freeTime): chat, notes, tasks, usage,
+  facts, archive, archive key and the memory database. A chat file that cannot be set aside is not written over.

@@ -56,6 +56,41 @@ class AccountRulesDamageTest {
         assertTrue(StorageRecovery.takeNotes().isEmpty())
     }
 
+    @Test fun whenTheCopiesDifferTheStricterChoiceHoldsAndBothTextsAreKept() {
+        val open = """{"ca_1":{"t":"gmail","l":"x","a":"Home","k":"PERSONAL","x":false},""" +
+            """"ca_9":{"k":"PERSONAL","x":false}}"""
+        val closed = second.getString("rules", null)
+        first.edit().putString("rules", open).apply()
+        restart()
+        assertEquals(listOf("ca_2"), offered())
+        assertTrue(AccountRules.needsApproval("ca_2"))
+        assertEquals("Home", AccountRules.all().getValue("ca_1").alias)
+        assertTrue("ca_9" in AccountRules.all())
+        assertEquals(open, first.getString("before", null))
+        assertEquals(closed, second.getString("before", null))
+        assertEquals(1, StorageRecovery.takeNotes().size)
+    }
+
+    @Test fun aChoiceThatDidNotReachTheDiskIsSaid() {
+        var full = true
+        AccountRules.use(object : AccountRules.Persistence by AccountRulesStore(first, second) {
+            override fun flush() = !full
+        })
+        assertFalse(AccountRules.update("ca_2") { it.copy(excluded = true) })
+        assertFalse("a new name does not hide it", AccountRules.update("ca_2") { it.copy(alias = "Office") })
+        assertTrue("it holds now all the same", AccountRules.excluded("ca_2"))
+        full = false
+        assertTrue(AccountRules.update("ca_2") { it.copy(kind = AccountRules.Kind.PERSONAL) })
+    }
+
+    @Test fun theLastStepAsksForTheChoiceOfThisMoment() {
+        assertThrows(ComposioFailure::class.java) { AccountRules.recheck("ca_1") }
+        AccountRules.recheck("ca_2")
+        val silent = assertThrows(ComposioFailure::class.java) { AccountRules.recheck("ca_2", approved = false) }
+        assertEquals("certain: nothing was sent", "blocked", silent.outcome)
+        AccountRules.recheck("ca_7", approved = false)
+    }
+
     @Test fun withoutAReadableCopyEveryAccountStaysClosedUntilHeAllowsIt() {
         damage(first, second)
         val kept = first.getString("rules", null)

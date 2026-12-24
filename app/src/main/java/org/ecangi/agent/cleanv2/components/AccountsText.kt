@@ -14,6 +14,14 @@ internal object AccountsText {
         "No accounts yet. They appear here the first time Eagle uses one.",
         "Aucun compte pour l'instant. Ils apparaissent dès qu'Eagle en utilise un.")
 
+    fun notSaved(lang: String) = pick(lang,
+        "لم يُحفظ هذا الاختيار على الهاتف. يسري الآن فقط، وقد لا يبقى بعد إغلاق إيجل. " +
+            "تحقّق من المساحة المتاحة وأعد المحاولة.",
+        "This choice was not saved on the phone. It holds now, but maybe not after Eagle is closed. Check the free " +
+            "space and try again.",
+        "Ce choix n'a pas été enregistré. Il vaut maintenant, mais peut-être plus après la fermeture d'Eagle. " +
+            "Vérifiez l'espace libre et réessayez.")
+
     fun close(lang: String) = pick(lang, "إغلاق", "Close", "Fermer")
 
     fun nameHint(lang: String) = pick(lang, "اسم للحساب", "Name for this account", "Nom du compte")

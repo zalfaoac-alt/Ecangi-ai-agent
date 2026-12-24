@@ -37,17 +37,20 @@ internal object BackupRun {
               complete: (() -> Unit) -> Boolean = COMPLETE): Boolean {
         val sealed = sealed(ledger, ring, json) ?: return false
         val now = System.currentTimeMillis()
-        val results = automatic.filter { ledger.status(it).chosen && (everywhere || !recentCloud(it, ledger, now)) }
-            .associateWith { t ->
-                ledger.choice(t) to runCatching { copy(ledger, t, ring, sealed) }.getOrDefault(false)
-            }
+        val chosen = automatic.filter { ledger.status(it).chosen }.associateWith(ledger::choice)
+        val results = chosen.filterKeys { everywhere || !recentCloud(it, ledger, now) }.mapValues { (t, choice) ->
+            runCatching { copy(ledger, t, choice, ring, sealed) }.getOrDefault(false)
+        }
         val reported = complete {
             ledger.problem = null
-            results.forEach { (t, result) -> ledger.record(t, result.second, now, result.first) }
+            results.forEach { (t, ok) -> ledger.record(t, ok, now, chosen[t]) }
         }
         val outside = automatic.filter { it != BackupTarget.PHONE && ledger.status(it).chosen }
-        return if (!reported) refuse(ledger, BackupProblem.NOT_COMPLETE) else outside.isNotEmpty() &&
-            outside.all { results[it]?.second ?: (ledger.status(it).failingSince == 0L) }
+        // A place he chose after this run began holds nothing yet; one that was left out holds its last good copy.
+        return if (!reported) refuse(ledger, BackupProblem.NOT_COMPLETE) else outside.isNotEmpty() && outside.all {
+            it in chosen && ledger.choice(it) == chosen[it] &&
+                results[it] ?: ledger.status(it).run { okAt > 0 && failingSince == 0L }
+        }
     }
 
     private fun sealed(ledger: BackupLedger, ring: RecoveryKeyring.State, json: String): ByteArray? {
@@ -65,13 +68,16 @@ internal object BackupRun {
     fun recent(s: TargetStatus, now: Long): Boolean =
         s.failingSince == 0L && !RecoveryReadiness.passed(s.okAt, now, CLOUD_EVERY_MS)
 
-    private fun copy(ledger: BackupLedger, t: BackupTarget, ring: RecoveryKeyring.State, sealed: ByteArray): Boolean {
+    private fun copy(ledger: BackupLedger, t: BackupTarget, choice: String?, ring: RecoveryKeyring.State,
+                     sealed: ByteArray): Boolean {
         val place = checkNotNull(ledger.place(t, ring.header.id)) { "backup place not available" }
         val today = LocalDate.now()
         val saved = MemoryBackupSlots.save(ring.key, ring.header, sealed, place, ring.earlier)
         val dated = BackupHistory.name(ring.header.id, today)
         if (!saved || ledger.day(t) == dated) return saved
-        return BackupHistory.keep(ring.header.id, sealed, place, today).also { if (it) ledger.day(t, dated) }
+        val keys = ring.earlier + (MemoryBackupSlots.namespace(ring.header.id) to ring.key)
+        return BackupHistory.keep(ring.header.id, sealed, place, today) { MemoryBackupSlots.opens(it, keys) }
+            .also { if (it) ledger.day(t, dated, choice) }
     }
 
     /** The file he keeps apart. Written once, read back, compared; opened by any of his credentials. */

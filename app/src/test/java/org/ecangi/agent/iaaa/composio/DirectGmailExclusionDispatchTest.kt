@@ -71,6 +71,25 @@ class DirectGmailExclusionDispatchTest {
         assertNull(box.sent)
     }
 
+    /** An exclusion is not an outage: the next request is not moved to the other route because of it. */
+    @Test fun hisExclusionOfAComposioAccountIsNoReasonToSwitchRoutes() {
+        var calls = 0
+        val counted = OkHttpClient.Builder().addInterceptor { calls++; throw IOException("down") }.build()
+        val open = object : ComposioSessionStore {
+            override fun read() = "trs_fixture"
+            override fun write(id: String?) = Unit
+        }
+        val client = FailoverGmailClient({ "synthetic-key" }, open, direct, counted) { 0L }
+        val mail = ComposioClient.Account("ca_1", "x")
+        val review = ComposioClient.Reviewed("trs_fixture", GmailReadSummary.SLUG, "gmail", "Read",
+            ComposioGate.Tier.READ_ONLY, AccountRules.visible("gmail", listOf(mail)), "v1", false)
+        AccountRules.update("ca_1") { it.copy(excluded = true) }
+        assertThrows(ComposioFailure::class.java) { client.execute(review, "ca_1", JSONObject()) }
+        assertEquals("nothing left the phone", 0, calls)
+        runCatching { client.review(GmailReadSummary.SLUG) }
+        assertTrue("Composio is asked first again", calls > 0)
+    }
+
     @Test fun composioBeingDownNeverMakesAnExcludedMailboxReachable() {
         direct.reviewed(GmailReadSummary.SLUG)
         exclude()

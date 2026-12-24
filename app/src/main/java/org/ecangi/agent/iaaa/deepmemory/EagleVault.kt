@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.StorageRecovery
 import org.ecangi.agent.iaaa.learning.ExperienceInbox
 import org.ecangi.agent.iaaa.learning.ExperienceStore
 import java.io.File
@@ -137,8 +138,9 @@ class SqliteVault private constructor(override val root: File, private val db: a
 
         /** Never deleted: the database and its journal files are renamed beside themselves and the owner is told. */
         private fun setAside(path: File) {
-            val now = System.currentTimeMillis()
-            listOf("", "-journal", "-wal", "-shm").map { File(path.path + it) }.filter { it.exists() }
+            val parts = listOf("", "-journal", "-wal", "-shm")
+            val now = StorageRecovery.freeTime(path, ".corrupt-", parts = parts)
+            parts.map { File(path.path + it) }.filter { it.exists() }
                 .forEach { check(it.renameTo(File(it.path + ".corrupt-$now"))) { "cannot set aside ${it.name}" } }
             replacedDamaged = true
             SecureJson.setAside = VaultRouting.DATABASE

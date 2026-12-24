@@ -14,6 +14,10 @@ class AccountsDialogTest {
         override fun write(text: String) { this.text = text }
     }
 
+    @Test fun aChoiceThatWasNotSavedIsSaidInEveryLanguage() {
+        assertEquals(3, listOf("ar", "en", "fr").map(AccountsText::notSaved).toSet().size)
+    }
+
     @Test fun theKindButtonAndTheSwitchChangeTheStoredRule() {
         AccountRules.use(Memory())
         AccountRules.visible("outlook", listOf(ComposioClient.Account("ca_7", "boss@work.test")))

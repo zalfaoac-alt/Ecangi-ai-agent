@@ -131,8 +131,8 @@ internal class ComposioExecutionTool(
                 // Recheck the catalog, live owner key, chosen account and session after any wait for consent.
                 if (clientSource() !== client) return@runInterruptible refused("REVIEW_CHANGED")
                 if (selected != null || radarRead != null) {
-                    val currentReview = client.withDispatchFence(readFence) { client.review(slug) }
-                    if (currentReview != review) return@runInterruptible refused("REVIEW_CHANGED")
+                    val current = client.withDispatchFence(readFence) { client.review(slug) }
+                    if (current != review) return@runInterruptible refused("REVIEW_CHANGED")
                 }
                 promise?.bind(account)
                 ctx.ensureActive()
@@ -154,8 +154,8 @@ internal class ComposioExecutionTool(
                 if (stopped() || radarRead?.active() == false) return@runInterruptible refused("STOPPED")
                 val active = {
                     ctx.ensureActive()
-                    if (stopped() ||
-                        clientSource() !== client) throw CancellationException("Attachment scope stopped or changed")
+                    AccountRules.recheck(account, approved = selected != null)
+                    if (stopped() || clientSource() !== client) throw CancellationException("Scope stopped or changed")
                 }
                 val scope = ComposioAttachmentTransport.Scope(active) { charge ->
                     charge?.let { c -> spend?.record(SpendMeter.COMPOSIO, java.time.Instant.now(), chargeMicros(c)) }
@@ -177,7 +177,7 @@ internal class ComposioExecutionTool(
                     }
                     else -> zoned(slug, JSONObject(argsText))
                 }
-                if (part != null || snapshot != null) active()
+                if (part != null || snapshot != null) active() else AccountRules.recheck(account, selected != null)
                 val permit = paid?.beforeDispatch(SpendMeter.COMPOSIO)
                 var measured: Long? = null
                 val result = if (part?.inline != null) null else try {
@@ -186,7 +186,7 @@ internal class ComposioExecutionTool(
                     client.withDispatchFence(readFence) {
                         client.execute(review, account, actualArgs, allowSessionChanges = auditSession == null,
                             mayRetry = {
-                                ctx.ensureActive()
+                                ctx.ensureActive().also { AccountRules.recheck(account, selected != null) }
                                 promise == null && !stopped() && radarRead?.active() != false && clientSource() === client
                             })
                     }.also { measured = chargeMicros(it.charge) }

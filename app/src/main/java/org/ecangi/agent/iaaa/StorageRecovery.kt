@@ -16,12 +16,16 @@ object StorageRecovery {
     /** Renames the unreadable file to "<name>.damaged-<time>" and records a notice for the owner. */
     fun moveAside(file: File, what: String, now: Long = System.currentTimeMillis()): File? {
         if (!file.exists()) return null
-        val target = File(file.parentFile, file.name + ".damaged-" + now)
+        val target = File(file.parentFile, file.name + ".damaged-" + freeTime(file, ".damaged-", now))
         val moved = file.renameTo(target)
         notes += if (moved) "$what could not be read. It was kept as ${target.name} and a fresh one was started."
             else "$what could not be read and could not be set aside; nothing was overwritten."
         return if (moved) target else null
     }
+
+    /** [now], or the next time no kept file of [file] (or of its [parts]) has yet: a rename would replace that one. */
+    fun freeTime(file: File, suffix: String, now: Long = System.currentTimeMillis(), parts: List<String> = listOf("")) =
+        generateSequence(now) { it + 1 }.first { at -> parts.none { File(file.path + it + suffix + at).exists() } }
 
     /** A notice from a store that keeps its own damaged text. */
     fun report(notice: String) { notes.addIfAbsent(notice) }

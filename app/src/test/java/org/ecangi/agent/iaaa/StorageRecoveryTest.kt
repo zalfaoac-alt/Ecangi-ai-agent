@@ -37,6 +37,16 @@ class StorageRecoveryTest {
         dir.deleteRecursively()
     }
 
+    @Test fun aTimeAlreadyUsedForAnyPartIsNotUsedAgain() {
+        val dir = Files.createTempDirectory("times").toFile()
+        val file = java.io.File(dir, "a.db")
+        java.io.File(dir, "a.db.kept-7").writeText("x")
+        java.io.File(dir, "a.db-wal.kept-8").writeText("x")
+        assertEquals(8L, StorageRecovery.freeTime(file, ".kept-", 7))
+        assertEquals(9L, StorageRecovery.freeTime(file, ".kept-", 7, listOf("", "-wal")))
+        dir.deleteRecursively()
+    }
+
     @Test fun atomicWriteReplacesWholeContentAndLeavesNoTemporaryFiles() {
         val dir = Files.createTempDirectory("atomic").toFile()
         val file = java.io.File(dir, "memory.json")

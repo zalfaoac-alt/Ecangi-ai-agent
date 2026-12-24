@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.StorageRecovery
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -22,8 +23,9 @@ object ArchiveFiles {
 
     /** Moves a database (and its side files) out of the way, keeping them for inspection. */
     fun setAside(file: File) {
-        val now = System.currentTimeMillis()
-        listOf("", "-journal", "-wal", "-shm").map { File(file.path + it) }.filter { it.exists() }
+        val parts = listOf("", "-journal", "-wal", "-shm")
+        val now = StorageRecovery.freeTime(file, ".unreadable-", parts = parts)
+        parts.map { File(file.path + it) }.filter { it.exists() }
             .forEach { it.renameTo(File(it.path + ".unreadable-$now")) }
     }
 
@@ -62,7 +64,7 @@ object ArchiveFiles {
             val opened = runCatching { String(MemoryCrypto.open(key, keyFile.readBytes()), Charsets.UTF_8) }
                 .getOrNull()
             if (opened != null) return opened
-            keyFile.renameTo(File(keyFile.path + ".unreadable-" + System.currentTimeMillis()))
+            keyFile.renameTo(File(keyFile.path + ".unreadable-" + StorageRecovery.freeTime(keyFile, ".unreadable-")))
         }
         val bytes = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
         val fresh = bytes.joinToString("") { "%02x".format(it) }
