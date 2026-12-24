@@ -62,3 +62,28 @@ JUnit on that run: 3313 passed, 0 failed, 1 skipped.
 | Detekt total | 6705 | 6703 measured (limits stay at 6705) |
 
 Integer check new_covered x old_total >= old_covered x new_total: LINE 590208600 >= 590100147; BRANCH 599741960 >= 599342592.
+
+## Controlled integration with eagle-final-premerge (Kover counts only)
+
+Owner approval: explicit, 2026-12-24 11:18 (Asia/Beirut), for these exact counts on integration-staging-predictive only. It is not an
+acceptance of the integration and not an authorization to transfer, merge or publish.
+Why: the counts of Predictive Intelligence 494c059b and eagle-final-premerge e2b7a6e3 were each recorded for their own code; the merged
+code has more lines than either. Both ratios rise against eagle-final-premerge. Its Detekt limits are kept unchanged; source_sha is
+unchanged; no rule, suppression, exclusion, enforcement script or workflow was changed.
+
+Measured on CI run 51547262242 (Minimal Core), head 3c6c0def9897aaa35780fe4d0abb5bce78d0db5b, repeated in run 51547284079 with the same
+counts. Both failed only at the denominator check.
+detekt.xml 5b6aff8b948a80678d76c24027697c7fa8e920fbb5f900314a70392913352564
+reportDebug.xml 9df3d9fdf43ccdde3dfa8a8aad5cba05f1ac1c778fad20d1b656821ed7e0aefe
+JUnit on that run: 3780 passed, 0 failed, 1 skipped.
+
+| Measure | eagle-final-premerge e2b7a6e3 | Recorded now |
+| --- | --- | --- |
+| Kover :app LINE | 21249/30376 (69.9533%) | 21754/31059 (70.0409%) |
+| Kover :app BRANCH | 20089/32438 (61.9305%) | 20538/33002 (62.2326%) |
+| Detekt total | 6703 | 6697 measured (limits stay at 6703) |
+
+Integer check new_covered x old_total >= old_covered x new_total: LINE 660799504 >= 659972691; BRANCH 666211644 >= 662977178.
+Evidence recorded before by eagle-final-premerge, kept here: measured_sha d0e82867ba5ed937e6fec26c4ed0d7334e9fc120,
+detekt.xml 189a4591dbcd7bada59ff29cc5ff4ffdc3e0a6a843199a53bc770fa641e5adb8,
+reportDebug.xml 0edfe8eb2ee2f24a78d656b0a535cc23db985edc28da8bdb9d10ebc080574500.
