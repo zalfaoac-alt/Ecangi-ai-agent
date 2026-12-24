@@ -22,14 +22,14 @@ internal class DirectGmail(
     fun reviewed(slug: String): ComposioClient.Reviewed = ComposioClient.Reviewed(SESSION, slug, "gmail",
         actions.getValue(slug), if (slug in READS) ComposioGate.Tier.READ_ONLY else ComposioGate.Tier.STRICT,
         // His naming, work/personal and exclusion choices apply to this mailbox like to any other account.
-        AccountRules.visible("gmail", listOf(ComposioClient.Account(account.id, account.address)))
-            .ifEmpty { throw ComposioFailure(ComposioError.NOT_FOUND) }, "direct-1", false, when (slug) {
+        owned(account), "direct-1", false, when (slug) {
             GmailWriteIntent.REPLY_SLUG -> setOf("attachment", "thread_id", "recipient_email", "message_body")
             GmailAttachmentRequest.SLUG -> setOf("message_id", "attachment_id", "file_name")
             else -> emptySet()
         })
 
     fun execute(slug: String, args: JSONObject, active: () -> Unit): ComposioClient.Execution {
+        owned(account)   // his choice may have changed since the review: an excluded mailbox is never touched
         // Taken before the checks: a Stop before it has already interrupted this thread, a later one ends the permit.
         val unlessStopped = permit()
         if (Thread.interrupted()) throw InterruptedException()   // stopped before it began
@@ -115,3 +115,8 @@ internal class DirectGmail(
             GmailWriteIntent.REPLY_SLUG to "Reply to an email directly through Gmail, without Composio")
     }
 }
+
+/** The owner's rules applied to the one direct mailbox; an excluded one is not offered and not used. */
+private fun owned(account: DirectGmailAccount): List<ComposioClient.Account> = AccountRules
+    .visible("gmail", listOf(ComposioClient.Account(account.id, account.address)))
+    .ifEmpty { throw ComposioFailure(ComposioError.NOT_FOUND) }

@@ -44,3 +44,8 @@ reportDebug.xml 847f2a300fea35df1e0ad71427bf8830f2180530a90eaa4cd62cc3d306ac6d8f
 | Detekt total | 6671 | 6671 (no rule higher) |
 
 Integer check: LINE 700628670 >= 700559024; BRANCH 698538750 >= 698264871. No threshold lowered.
+
+Third part, 2026-12-24: claude/direct-dispatch-recheck adee7850 merged (an account excluded after the review is not called;
+three tests). The intermittent LearningAcceptanceTest at line 93 on 819d867d is the defect diagnosed in run 51430335587
+(7 of 260 repetitions: the result was written from a worker thread and never shown). 819d867d still has the old screen;
+the correction 3477ce8d is in this candidate.
