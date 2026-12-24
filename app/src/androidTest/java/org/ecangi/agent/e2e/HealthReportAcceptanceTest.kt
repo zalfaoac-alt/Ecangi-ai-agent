@@ -85,6 +85,7 @@ class HealthReportAcceptanceTest {
             }
             compose.setContent { MaterialTheme { HealthDialog {} } }
             compose.waitUntil { compose.onAllNodes(hasText(copy) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            awaitLoaded(app)
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("Read a web page · TIMEOUT", substring = true))
             compose.onNodeWithText("Read a web page · TIMEOUT", substring = true).assertIsDisplayed()
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(copy))
@@ -137,6 +138,7 @@ class HealthReportAcceptanceTest {
         compose.setContent { MaterialTheme { HealthDialog {} } }
         val copy = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.health_copy_safe)
         compose.waitUntil { compose.onAllNodes(hasText(copy) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        awaitLoaded(InstrumentationRegistry.getInstrumentation().targetContext)
         val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.health_blocked_by_eagle)
         val blocked = hasText("Run a tool · $label · PERMISSION_DENIED", substring = true)
         compose.onNode(hasScrollAction()).performScrollToNode(blocked)
@@ -237,6 +239,12 @@ class HealthReportAcceptanceTest {
                 assertFalse(report.contains("FIXTURE_OBSERVED"))
             }
         } finally { stopped.set(before) }
+    }
+
+    /** The dialog reads three stores one after the other; the audit is the last. Later nothing changes by itself. */
+    private fun awaitLoaded(context: android.content.Context) = compose.waitUntil {
+        val last = hasText(context.getString(R.string.health_audit_copy)) and isEnabled()
+        compose.onAllNodes(last).fetchSemanticsNodes().isNotEmpty()
     }
 
     private fun suiteTrialDenominator(report: String, mode: String): Int =

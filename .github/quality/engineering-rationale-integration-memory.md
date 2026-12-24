@@ -72,3 +72,9 @@ Measured again by the official gate, run 51592864362 on 51bd21920c9339320f6f1526
 detekt.xml eaa2c291acbb492a49aaba1ee1b6e71c3a987b62f2f69149adcbf0ae9b9c48d1
 reportDebug.xml b873ccbf56a82ccb1c5259381ce8f6584618bdd32764ad7310d6e235b07411e7
 LINE 22277/31469 -> 22282/31474 (70.7949%), BRANCH 20930/33437 -> 20936/33439 (62.6095%), Detekt 6671 unchanged. No threshold lowered.
+
+Run 51594057187 on c04d9f19 failed on API 34 only, HealthReportAcceptanceTest line 88: "multithreaded access to
+SnapshotStateObserver". HealthDialog.load fills three states one after the other from storage. The test went on after the
+first, so the test thread read the screen while the main thread was still composing the later two. It now waits for the last
+one (awaitLoaded) in the two tests that waited only for the first. No assertion and no production code changed. The cause is
+read from the stack trace and the code; it was not reproduced separately.
