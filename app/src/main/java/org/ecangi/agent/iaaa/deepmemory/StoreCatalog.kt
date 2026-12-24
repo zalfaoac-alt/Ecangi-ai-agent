@@ -55,7 +55,7 @@ object StoreCatalog {
         Entry("eagle_quiet_hours", Class.EXCLUDED, "per-device notification choice"),
         Entry("eagle_text_size", Class.EXCLUDED, "per-device display choice"),
         Entry("eagle_accounts", Class.EXCLUDED, "per-device names and choices for linked accounts"),
-        Entry("eagle_accounts_copy", Class.EXCLUDED, "second copy of eagle_accounts, in case the first is damaged"),
+        Entry("eagle_accounts_copy", Class.EXCLUDED, "second copy of eagle_accounts"),
         Entry("eagle_strict_local", Class.EXCLUDED, "per-device local-only choice"),
         Entry("eagle_floating_buttons", Class.EXCLUDED, "per-device display choice"),
         Entry("eagle_proactive", Class.EXCLUDED, "date of the last morning note"),
