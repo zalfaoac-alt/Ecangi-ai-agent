@@ -16,9 +16,11 @@ import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.deepmemory.VaultInstaller
 import org.ecangi.agent.iaaa.deepmemory.rememberWords
+import org.ecangi.agent.iaaa.deepmemory.VaultRouting
 import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.schedule.ScheduleStore
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -282,6 +284,67 @@ class LearningClosureTest {
         MemoryBackup.restoreBytes(next, later, code.toCharArray())
         assertEquals(6, counted(next))
     }
+    /** Neither version of [name] opens. Until he decides, no copy without it is called good or replaces the good one. */
+    private suspend fun lossStopsTheCopy(name: String): String {
+        ScheduleStore(file("schedules.json")).add(true, "08:00", "water")
+        if (name == ExperienceInbox.FILE_NAME) file("memory-restore-progress").writeText("unfinished")
+        repeat(2) { observe() }
+        file("memory-restore-progress").delete()
+        val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        assertNull(ledger().problem)
+        val good = checkNotNull(ledger().phone.newest()).readBytes()
+        val okAt = ledger().status(BackupTarget.PHONE).okAt
+        val broken = listOf(name, "$name.prev").map(::file).filter { it.exists() }
+        broken.forEach { it.writeBytes(byteArrayOf(1, 2, 3)) }
+        observe()   // Eagle goes on learning meanwhile
+        repeat(3) { assertFalse(MemoryBackup.autoBackup(phone, everywhere = true)) }
+        assertEquals(BackupProblem.MEMORY_UNREADABLE, ledger().problem)
+        assertEquals("no new success", okAt, ledger().status(BackupTarget.PHONE).okAt)
+        assertArrayEquals(good, checkNotNull(ledger().phone.newest()).readBytes())
+        assertEquals("shown to him on the memory screen", listOf(name), SecureJson.recordsAwaitingOwner())
+        assertEquals("what was broken is kept", broken.size,
+            phone.filesDir.list().orEmpty().count { it.startsWith("$name.") && it.endsWith(VaultRouting.LOST) })
+        return code
+    }
+
+    /** His restore brings back what was lost, and copies go on. */
+    private fun lossEndsWithHisRestore(name: String) = runBlocking {
+        val code = lossStopsTheCopy(name)
+        val copy = checkNotNull(ledger().phone.newest()).readBytes()
+        assertTrue(MemoryBackup.restoreBytes(phone, copy, code.toCharArray()).contains("verified"))
+        assertTrue("both of those in the copy are back", counted() >= 2)
+        assertEquals(1, ScheduleStore(file("schedules.json")).transferSnapshot().size)
+        MemoryBackup.autoBackup(phone, everywhere = true)
+        assertNull(ledger().problem)
+        assertEquals(emptyList<String>(), SecureJson.recordsAwaitingOwner())
+        assertEquals(counted(), counted(lostPhone(code)))
+    }
+
+    @Test fun lostCountsStopTheCopyUntilHeRestores() = lossEndsWithHisRestore(ExperienceStore.FILE_NAME)
+    @Test fun aLostInboxStopsTheCopyUntilHeRestores() = lossEndsWithHisRestore(ExperienceInbox.FILE_NAME)
+    @Test fun lostRemindersStopTheCopyUntilHeRestores() = lossEndsWithHisRestore("schedules.json")
+
+    @Test fun copiesGoOnWhenHeStartsTheLostPartAfresh() = runBlocking {
+        lossStopsTheCopy(ExperienceStore.FILE_NAME)
+        VaultInstaller.acceptFreshStart()
+        MemoryBackup.autoBackup(phone, everywhere = true)
+        assertNull(ledger().problem)
+        assertEquals(emptyList<String>(), SecureJson.recordsAwaitingOwner())
+    }
+
+    /** The previous version still opens: nothing is lost, so nothing is asked of him and copies go on. */
+    @Test fun aBrokenVersionWithAGoodOneBesideItStopsNothing() = runBlocking {
+        repeat(3) { observe() }
+        val code = RecoveryActions.newCode(phone, Credential.CODE_ONE)
+        file(ExperienceStore.FILE_NAME).writeBytes(byteArrayOf(1, 2, 3))
+        MemoryBackup.autoBackup(phone, everywhere = true)
+        observe()
+        MemoryBackup.autoBackup(phone, everywhere = true)
+        assertNull(ledger().problem)
+        assertEquals(counted(), counted(lostPhone(code)))
+    }
+
+    // ---- R3: once means once ----
 
     private fun seen(id: String) =
         Observation(now.toLocalDate(), DayPart.NIGHT, mapOf("dial" to Outcome.DECLINED), id)
