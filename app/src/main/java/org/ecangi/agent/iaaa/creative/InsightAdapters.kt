@@ -112,7 +112,11 @@ class MemoryFeedbackStore(private val memory: SovereignMemory) : FeedbackStore {
         memory.remember("$PREFIX${feedback.mechanismKey.take(120)} | ${feedback.contextKey.take(60)}", value.toString())
     }
 
-    override suspend fun weight(mechanismKey: String, contextKey: String): Double {
+    override suspend fun weight(mechanismKey: String, contextKey: String): Double =
+        snapshot().weight(mechanismKey, contextKey)
+
+    /** A bounded review can reuse one coherent feedback snapshot without repeatedly reading owner memory. */
+    internal suspend fun snapshot(): FeedbackStore {
         val local = InMemoryFeedbackStore()
         for (e in memory.recallAll().filter { it.key.startsWith(PREFIX) }) {
             val o = try { JSONObject(e.value) } catch (_: Exception) { continue }
@@ -122,7 +126,7 @@ class MemoryFeedbackStore(private val memory: SovereignMemory) : FeedbackStore {
                 if (o.has("feasibility")) o.optInt("feasibility") else null,
                 if (o.has("risk")) o.optInt("risk") else null))
         }
-        return local.weight(mechanismKey, contextKey)
+        return local
     }
 
     companion object { const val PREFIX = "insight_feedback: " }

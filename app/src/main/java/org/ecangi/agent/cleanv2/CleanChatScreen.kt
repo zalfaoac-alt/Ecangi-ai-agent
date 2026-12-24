@@ -20,39 +20,61 @@ import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import org.ecangi.agent.cleanv2.components.*
 import org.ecangi.agent.iaaa.*
 import org.ecangi.agent.iaaa.tools.*
+import org.ecangi.agent.iaaa.predictive.PredictiveReviewRequest
+import org.ecangi.agent.iaaa.predictive.predictiveNotificationDestination
 import java.io.File
 import java.util.UUID
 class CleanChatActivity : ComponentActivity() {
+    private val predictiveReview = PredictiveReviewRequest()
     private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == RESULT_OK) { AppLock.awaySince = System.currentTimeMillis() + AppLock.GRACE_MS; window.decorView.alpha = 1f } else { AppLock.awaySince = null; finish() }
+        if (r.resultCode == RESULT_OK) {
+            AppLock.awaySince = System.currentTimeMillis() + AppLock.GRACE_MS
+            window.decorView.alpha = 1f; predictiveReview.lockChanged(locked = false)
+        } else { AppLock.awaySince = null; finish() }
     }
     override fun onStart() {  // Optional lock (Settings): the phone's fingerprint / PIN on opening or after a minute away.
         super.onStart()
         val on = AppLock.enabled(this)
         if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        if (AppLock.awaySince != AppLock.PROMPTING && AppLock.shouldLock(on, AppLock.phoneSecure(this), AppLock.awaySince, System.currentTimeMillis()))
+        val locked = AppLock.shouldLock(on, AppLock.phoneSecure(this), AppLock.awaySince, System.currentTimeMillis())
+        predictiveReview.lockChanged(locked)
+        if (AppLock.awaySince != AppLock.PROMPTING && locked)
             AppLock.intent(this)?.let { AppLock.awaySince = AppLock.PROMPTING; window.decorView.alpha = 0f; unlock.launch(it) }
     }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations && AppLock.awaySince != AppLock.PROMPTING) AppLock.awaySince = System.currentTimeMillis() }
+    override fun onStop() {
+        predictiveReview.lockChanged(locked = true); super.onStop()
+        if (!isChangingConfigurations && AppLock.awaySince != AppLock.PROMPTING)
+            AppLock.awaySince = System.currentTimeMillis()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this)  // storage fails closed from here on
         org.ecangi.agent.iaaa.diag.Diagnostics.install(this); org.ecangi.agent.iaaa.diag.DiagnosticsWorker.schedule(this); org.ecangi.agent.iaaa.cognitive.Proactive.schedule(this)   // Phase 5A; morning note
         Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
         if (savedInstanceState == null) IncomingShare.accept(intent)
+        predictiveReview.launched(savedInstanceState?.getBoolean(PredictiveReviewRequest.STATE_KEY), intent.action)
         window.statusBarColor = android.graphics.Color.rgb(230, 244, 254)   // owner's sky-blue light theme
         window.navigationBarColor = android.graphics.Color.WHITE
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true
         }
-        setContent { EagleVisualTheme { CleanChatScreen() } }
+        setContent { EagleVisualTheme {
+            CleanChatScreen()
+            // Keep the notification review in the existing locked host; no separate unlocked activity.
+            if (predictiveReview.open) predictiveNotificationDestination { predictiveReview.close() }
+        } }
     }
-    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); IncomingShare.accept(intent) }
+    override fun onNewIntent(intent: android.content.Intent) {
+        // The review request is saved separately; keep the original launch intent identity.
+        super.onNewIntent(intent); IncomingShare.accept(intent); predictiveReview.arrived(intent.action)
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState); outState.putBoolean(PredictiveReviewRequest.STATE_KEY, predictiveReview.requested)
+    }
 }
 @Composable
 fun CleanChatScreen() {
-    val uiContext = LocalContext.current
-    val context = uiContext.applicationContext
+    val uiContext = LocalContext.current; val context = uiContext.applicationContext
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
@@ -64,8 +86,7 @@ fun CleanChatScreen() {
     var input by rememberSaveable { mutableStateOf("") }
     var selectedAttachment by remember { mutableStateOf<String?>(null) }; var newlyAttached by remember { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
-    var busy by remember { mutableStateOf(false) }
-    var draftText by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }; var draftText by remember { mutableStateOf("") }
     var runningJob by remember { mutableStateOf<Job?>(null) }
     var liveJournal by remember(currentSessionId) { mutableStateOf<LiveExecutionJournal?>(null) }
     val stopController = remember { StopController() }
@@ -111,11 +132,8 @@ fun CleanChatScreen() {
         share ?: return@collect; IncomingShare.taken()
         share.text?.let { input = if (input.isBlank()) it else input.trimEnd() + " " + it }
         share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) { selectedAttachment = it; newlyAttached = true } else error = "تعذّر استلام الملف" } } } } }
-    val startCamera = rememberCameraStarter(
-        allowed = { TemporaryChat.saved(currentSessionId, temporaryId) },
-        onPhoto = { selectedAttachment = it; newlyAttached = true },
-        onError = { error = it }
-    )
+    val startCamera = rememberCameraStarter(allowed = { TemporaryChat.saved(currentSessionId, temporaryId) },
+        onPhoto = { selectedAttachment = it; newlyAttached = true }, onError = { error = it })
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->

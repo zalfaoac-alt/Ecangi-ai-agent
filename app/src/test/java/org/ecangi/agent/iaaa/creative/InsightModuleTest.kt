@@ -47,4 +47,15 @@ class InsightModuleTest {
         assertTrue(store.weight("subscription box", "") > 0.0)
         assertTrue(memory.recallAll().any { it.key.startsWith(MemoryFeedbackStore.PREFIX) })
     }
+    @Test fun feedbackSnapshotIsStableAndUsesTheSameWeights() = kotlinx.coroutines.runBlocking {
+        val memory = SovereignMemory(MemoryStore(File(dir.root, "snapshot.json")),
+            MemoryStore(File(dir.root, "snapshot-trash.json")))
+        val store = MemoryFeedbackStore(memory)
+        store.record(OwnerFeedback("prediction-one", "category", approved = true))
+        val snapshot = store.snapshot()
+        assertEquals(store.weight("prediction-one", "category"), snapshot.weight("prediction-one", "category"), 0.0)
+        store.record(OwnerFeedback("prediction-one", "category", approved = false))
+        assertTrue(snapshot.weight("prediction-one", "category") > 0.0)
+        assertTrue(store.weight("prediction-one", "category") < 0.0)
+    }
 }
