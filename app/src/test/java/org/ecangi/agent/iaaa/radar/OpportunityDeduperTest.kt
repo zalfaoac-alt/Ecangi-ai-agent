@@ -53,6 +53,22 @@ class OpportunityDeduperTest {
         assertEquals(Verification.PARTIAL, merged.verification)
         assertEquals(Opening.UNKNOWN, merged.opening(RADAR_NOW))
     }
+
+    @Test fun theLaterScanDecidesEvenWhenTheClockRepeatsOrGoesBack() {
+        val earlier = verifiedAt(5, "one", 100).pending().saved(1).copy(decision = OwnerDecision.SAVED)
+        listOf(5L, 30L).forEach { seconds ->
+            val later = verifiedAt(seconds, "two", 200).pending()
+            val merged = OpportunityDeduper.merge(listOf(earlier), listOf(later)).single().saved(2)
+            assertEquals(Verification.CONFIRMED, merged.verification)
+            assertEquals(RADAR_NOW.plusSeconds(200), merged.notice.deadline)
+            assertEquals(2L, merged.scan)
+            assertEquals(mapOf("one" to 1L, "two" to 2L), merged.evidence.associate { it.receiptId to it.scan })
+            assertEquals(OwnerDecision.SAVED, merged.decision)
+            val delayed = OpportunityDeduper.merge(listOf(merged), listOf(earlier)).single()
+            assertEquals(RADAR_NOW.plusSeconds(200), delayed.notice.deadline)
+        }
+    }
+
     @Test fun ambiguousAliasIsNotDuplicatedAcrossScans() {
         val first = radarRecord()
         val second = radarRecord(notice = radarNotice().copy(officialId = "8"))

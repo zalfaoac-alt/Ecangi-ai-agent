@@ -19,7 +19,8 @@ class LearningModule : AgentModule {
     override val tools = emptyList<NativeTool>()
     override val toolPermissions = emptyMap<String, ToolPermission>()
     override fun start() = Unit
-    override fun stop() = Unit
+    /** Switched off: no save can begin to take effect. Reported as not complete while one is still taking effect. */
+    override fun stop() = check(LearningPermit.settle()) { "one learning save is still ending" }
 
     companion object { const val ID = "learning" }
 }

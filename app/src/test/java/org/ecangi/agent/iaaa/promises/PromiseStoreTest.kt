@@ -332,6 +332,23 @@ class PromiseStoreTest {
         assertEquals(listOf(row), store.load())
     }
 
+    @Test fun everyWriteGivesAnotherRevisionAndAReadDoesNot() {
+        val row = sample().copy(sourceAccount = "a".repeat(64))
+        val store = PromiseStore(folder.root)
+        val start = PromiseStore.revision.get()
+        store.merge(listOf(row))
+        val merged = PromiseStore.revision.get()
+        assertTrue(merged > start)
+        store.load()
+        assertEquals(merged, PromiseStore.revision.get())
+        store.mergeScan(emptyList(), row.sourceAccount,
+            setOf(ReviewedPromiseSource(row.sourceThreadId, row.sourceMessageId)))
+        val scanned = PromiseStore.revision.get()
+        assertTrue(scanned > merged)
+        store.setStatus(row.id, PromiseStatus.DONE)
+        assertTrue(PromiseStore.revision.get() > scanned)
+    }
+
     private fun sample() = PromiseRecord(
         "p1", PromiseKind.OWED_BY_OWNER, "A Reader", "reader@example.invalid", "I will send the file.",
         LocalDate.parse("2026-12-21"), "thread-a", "message-a", "I will send the file.", 1L

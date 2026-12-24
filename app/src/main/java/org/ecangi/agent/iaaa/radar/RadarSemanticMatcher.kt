@@ -66,6 +66,9 @@ internal object RadarSemanticMatcher {
         }
     }
 
+    /** Confirmed only by a scan that was already saved, even when that scan has the same time as this one. */
+    private fun earlier(record: OpportunityRecord): Boolean = record.scan in 1 until OpportunityRecord.PENDING
+
     /** One bounded primary-model call per authorized scan. Unassessed records stay unknown. */
     suspend fun assess(records: List<OpportunityRecord>, config: RadarConfig, profile: ConfirmedProfile?,
                        providerId: String, recurring: Boolean, budgetAllows: Boolean, now: Instant,
@@ -74,7 +77,7 @@ internal object RadarSemanticMatcher {
         val facts = authorizedFacts(profile, consent, providerId) ?: return records
         if (!config.approved || (recurring && (!consent.recurring || !budgetAllows))) return records
         val pending = records.withIndex().filter { (_, record) ->
-            record.verification == Verification.CONFIRMED && record.lastVerified == now &&
+            record.verification == Verification.CONFIRMED && record.lastVerified == now && !earlier(record) &&
                 record.opening(now) != Opening.EXPIRED && record.decision == OwnerDecision.NONE &&
                 current(record, config, profile, providerId) == null &&
                 record.notice.title.length <= MAX_TITLE_CHARS

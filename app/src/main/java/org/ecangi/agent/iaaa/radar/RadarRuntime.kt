@@ -125,7 +125,8 @@ internal class RadarRuntime private constructor(private val context: Context) {
             // Re-read the profile after the provider returns. A changed revision cannot publish an old judgment.
             val freshProfile = RadarProfile.read(context)
             val records = if (freshProfile?.revision == profile?.revision) assessed else scan.records
-            val ranked = RadarRanker.rank(state.copy(records = records, lastScanAt = now), freshProfile, now, providerId)
+            val finishing = state.copy(records = records, lastScanAt = now, scanSerial = OpportunityRecord.PENDING)
+            val ranked = RadarRanker.rank(finishing, freshProfile, now, providerId)
             val relevant = scan.newAlerts.filter { alert -> ranked.any { item ->
                 OpportunityDeduper.sameIdentity(item.record.notice, alert.notice) &&
                     item.disposition != RankDisposition.EXCLUDED &&

@@ -56,8 +56,13 @@ internal data class EvidenceReference(
     val url: String,
     val quote: String?,
     val observedAt: Instant,
-    val verified: Boolean
-)
+    val verified: Boolean,
+    /** The scan that produced this receipt; see [OpportunityRecord.scan]. */
+    val scan: Long = 0
+) {
+    /** Scans are ordered by their number. The clock, which can repeat or go back, only orders receipts of one scan. */
+    fun newerThan(other: EvidenceReference): Boolean = compareValuesBy(this, other, { it.scan }, { it.observedAt }) > 0
+}
 
 internal data class OpportunityRecord(
     val notice: OpportunityNotice,
@@ -66,8 +71,17 @@ internal data class OpportunityRecord(
     val lastVerified: Instant?,
     val decision: OwnerDecision = OwnerDecision.NONE,
     val notified: Boolean = false,
-    val professional: RadarProfessionalAssessment? = null
+    val professional: RadarProfessionalAssessment? = null,
+    /** The scan that last confirmed this notice: its saved serial, [PENDING] until it is saved, 0 when none did. */
+    val scan: Long = 0
 ) {
+    fun pending(): OpportunityRecord =
+        copy(scan = PENDING, evidence = evidence.mapTo(linkedSetOf()) { it.copy(scan = PENDING) })
+
+    /** Gives everything the finishing scan found the serial under which that scan is saved. */
+    fun saved(serial: Long): OpportunityRecord = copy(scan = if (scan == PENDING) serial else scan,
+        evidence = evidence.mapTo(linkedSetOf()) { if (it.scan == PENDING) it.copy(scan = serial) else it })
+
     fun opening(now: Instant): Opening = when {
         verification != Verification.CONFIRMED -> Opening.UNKNOWN
         notice.category == NoticeCategory.EMERGING_SIGNAL || notice.category == NoticeCategory.STRATEGIC_TARGET ->
@@ -78,6 +92,9 @@ internal data class OpportunityRecord(
     }
 
     companion object {
+        /** Above every saved serial, so the scan now running is always newer than any earlier one. */
+        const val PENDING = Long.MAX_VALUE
+
         fun assess(
             notice: OpportunityNotice,
             evidence: SourceEvidence,

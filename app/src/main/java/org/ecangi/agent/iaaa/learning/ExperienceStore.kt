@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.learning
 
+import org.ecangi.agent.iaaa.deepmemory.CommitGate
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONObject
 import java.io.File
@@ -7,12 +8,12 @@ import java.time.LocalDate
 
 /**
  * The counts and the owner's rulings, sealed with the phone's key like memory. A file that cannot be opened right now
- * is never replaced. Days older than [KEEP_DAYS] are dropped when a new request is recorded; rulings are kept.
+ * is never replaced. Every day and every ruling is kept (owner's rule: nothing he authorized Eagle to remember is
+ * dropped; audit AL-MEM-04). [LearningAnalyst] looks only at its own recent window. He alone can clear the counts.
  */
 class ExperienceStore(private val file: File) {
     companion object {
         const val FILE_NAME = "learning_experience.json"
-        const val KEEP_DAYS = 120L
         /** Backup, the screen and a running request each hold their own store object over the same file. */
         private val LOCK = Any()
         private val TOOL = Regex("[a-zA-Z0-9_]{1,80}")
@@ -27,22 +28,30 @@ class ExperienceStore(private val file: File) {
         out
     }
 
-    private fun save(s: ExperienceState) {
+    private fun save(s: ExperienceState, gate: CommitGate = CommitGate.ALWAYS): Boolean {
         file.parentFile?.mkdirs()
-        SecureJson.write(file, ExperienceCodec.encode(s).toString())
+        return SecureJson.writeWhen(file, ExperienceCodec.encode(s).toString(), gate)
     }
 
     /** One finished request of the owner's. */
-    fun record(day: LocalDate, part: DayPart, outcomes: Map<String, Outcome>) = synchronized(LOCK) {
+    fun record(day: LocalDate, part: DayPart, outcomes: Map<String, Outcome>) =
+        absorb(listOf(Observation(day, part, outcomes)))
+
+    /**
+     * Counts each observation exactly once, all of them in one write or none. [gate] decides at the last step of the
+     * save; false = it refused and nothing was written.
+     */
+    fun absorb(observations: List<Observation>, gate: CommitGate = CommitGate.ALWAYS): Boolean = synchronized(LOCK) {
         val s = load()
-        val kept = s.days.filterKeys { it > day.minusDays(KEEP_DAYS) }
-        val safe = outcomes.filterKeys(::validTool)
-        save(s.copy(days = kept + (day to (s.days[day] ?: LearningDay()).plus(part, safe))))
+        val next = s.with(observations)
+        next == s || save(next, gate)
     }
 
-    fun rule(id: String, ruling: OwnerRuling) = synchronized(LOCK) {
-        val s = load()
-        save(s.copy(rulings = s.rulings + (id to ruling)))
+    fun rule(id: String, ruling: OwnerRuling) {
+        synchronized(LOCK) {
+            val s = load()
+            save(s.copy(rulings = s.rulings + (id to ruling)))
+        }
     }
 
     /** He wants to see refused suggestions again. Approved rules are untouched. */
@@ -53,13 +62,18 @@ class ExperienceStore(private val file: File) {
         s.rulings.size - kept.size
     }
 
-    /** Forgets the counts; his rulings stay, so a refused suggestion does not come back. */
-    fun clearCounts() = synchronized(LOCK) { save(load().copy(days = emptyMap())) }
+    /** Forgets the counts and what they were made of. Names and rulings stay, so nothing comes back by itself. */
+    fun clearCounts() {
+        synchronized(LOCK) {
+            val s = load()
+            save(s.copy(days = emptyMap(), counted = s.counted.copy(what = emptyMap())))
+        }
+    }
 
-    /** Restore: adds the days and rulings this phone lacks; what is already here always wins. */
+    /** Restore: adds what this phone lacks, see [ExperienceState.join]. The same copy again changes nothing. */
     fun mergeFrom(incoming: ExperienceState): Int = synchronized(LOCK) {
         val s = load()
-        val next = ExperienceState(incoming.days + s.days, incoming.rulings + s.rulings)
+        val next = s.join(incoming)
         if (next != s) save(next)
         (next.days.size - s.days.size) + (next.rulings.size - s.rulings.size)
     }

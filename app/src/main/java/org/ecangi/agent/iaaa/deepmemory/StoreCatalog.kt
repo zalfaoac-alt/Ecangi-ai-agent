@@ -31,6 +31,7 @@ object StoreCatalog {
         Entry("improvement_log.json", Class.BACKED_UP, "failure log (BackupExtras, masked)"),
         Entry("improvement_decisions.json", Class.BACKED_UP, "improvement decisions (BackupExtras)"),
         Entry("learning_experience.json", Class.BACKED_UP, "tool outcome counts and learning rulings (BackupExtras)"),
+        Entry("learning_inbox.json", Class.EXCLUDED, "observations waiting for learning_experience.json"),
         Entry("eagle_approved_avatar_ui", Class.BACKED_UP, "chosen portrait (BackupExtras setting)"),
         Entry("incidents.json", Class.EXCLUDED, "diagnostics tied to this phone's builds; misleading elsewhere"),
         Entry("tool-failures.json", Class.EXCLUDED, "sanitized tool-failure history tied to this phone and its builds"),
@@ -43,6 +44,10 @@ object StoreCatalog {
         Entry("execution/goals.json", Class.EXCLUDED, "goal state; same replay risk"),
         Entry("radar_state.json", Class.EXCLUDED,
             "device-bound source consent and notification ledger; never replay on another phone"),
+        Entry("predictive_authority", Class.EXCLUDED,
+            "device-bound source consent, periodic token and notification fingerprints; never replay"),
+        Entry("predictive-revoked.created", Class.EXCLUDED,
+            "device-local durable consent revocation guard; never restored"),
         Entry("background_tasks.json", Class.EXCLUDED, "background task state (also overnight/ for night tasks)"),
         Entry("overnight_plan.json", Class.EXCLUDED, "night plan and last outcome; restore could replay night work"),
         Entry("schedules.json", Class.BACKED_UP, "reminder records, held until owner activation on destination"),
@@ -75,6 +80,9 @@ object StoreCatalog {
         Entry("deepmemory", Class.SECRET, "backup key and salt, backup folder grant, cloud opt-in (re-consent)"),
         Entry("Eagle-memory.json", Class.EXPORT, "backup output"),
         Entry("Eagle-memory.eagle", Class.EXPORT, "encrypted backup output"),
+        Entry("Eagle-memory-A.eagle", Class.EXPORT, "encrypted cloud copy, first of two"),
+        Entry("Eagle-memory-B.eagle", Class.EXPORT, "encrypted cloud copy, second of two"),
+        Entry("Eagle-memory-recovery.eagle", Class.EXPORT, "encrypted offline copy the owner keeps apart"),
         Entry("Eagle-memory-transfer.eagle", Class.EXPORT, "owner-selected encrypted phone transfer output"),
         Entry("Eagle-memory.md", Class.EXPORT, "readable export")
     )

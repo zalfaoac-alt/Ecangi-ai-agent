@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="predictive_title">Intelligence prédictive</string>
+  <string name="predictive_description">Examiner les données locales autorisées et les besoins possibles, sans action externe.</string>
+  <string name="predictive_privacy">Choisissez les données enregistrées à examiner sur ce téléphone. Rien ne part vers un modèle ni Internet. Les alertes quotidiennes sont génériques et facultatives. Vos avis restent dans la mémoire chiffrée.</string>
+  <string name="predictive_promises">Engagements enregistrés (tous les comptes locaux ; aucun accès au courrier en direct)</string>
+  <string name="predictive_radar">Opportunités pertinentes du radar et faits confirmés du profil</string>
+  <string name="predictive_daily">Examen local quotidien et alerte générique pour les nouveaux points urgents</string>
+  <string name="predictive_save">Enregistrer les sources autorisées</string>
+  <string name="predictive_refresh">Examiner maintenant</string>
+  <string name="predictive_busy">Examen des données locales…</string>
+  <string name="predictive_failed">Examen ou changement non confirmé. Aucun ancien résultat ne sera utilisé.</string>
+  <string name="predictive_as_of">Examen local à %1$s</string>
+  <string name="predictive_empty">Aucun point à court terme étayé dans les données locales sélectionnées.</string>
+  <string name="predictive_date">Date enregistrée (Beyrouth) : %1$s</string>
+  <string name="predictive_rank">Pertinence de base : %1$d/100 (pas une probabilité)</string>
+  <string name="predictive_overdue">Une échéance enregistrée est passée ; vérifier son exécution.</string>
+  <string name="predictive_due">Préparer un engagement enregistré.</string>
+  <string name="predictive_follow">Envisager de vérifier un engagement enregistré par un tiers.</string>
+  <string name="predictive_opportunity">Examiner une opportunité potentiellement pertinente avant son échéance.</string>
+  <string name="predictive_overlap">Des échéances proches pourraient se concurrencer ; anticiper.</string>
+  <string name="predictive_hypothesis">Prévision, pas un conflit établi.</string>
+  <string name="predictive_recorded">Données enregistrées uniquement ; exécution actuelle inconnue.</string>
+  <string name="predictive_source_backed">Opportunité étayée ; admissibilité et résultat non établis.</string>
+  <string name="predictive_recorded_evidence">Citation enregistrée</string>
+  <string name="predictive_verified_evidence">Citation de source vérifiée</string>
+  <string name="predictive_memory_evidence">Fait confirmé en mémoire</string>
+  <string name="predictive_promises_unavailable">Engagements enregistrés indisponibles ou désactivés.</string>
+  <string name="predictive_radar_unavailable">Radar ou profil confirmé indisponible ou non autorisé.</string>
+  <string name="predictive_radar_partial">Le dernier balayage du radar n’a pas couvert toutes les annonces disponibles.</string>
+  <string name="predictive_insight_unavailable">Activez Insight pour utiliser les avis existants.</string>
+  <string name="predictive_memory_unavailable">Mémoire chiffrée des avis indisponible ; examen suspendu.</string>
+  <string name="predictive_useful">Utile</string>
+  <string name="predictive_dismiss">Ignorer</string>
+  <string name="predictive_close">Fermer</string>
+  <string name="predictive_open">Ouvrir l’examen prédictif</string>
+  <string name="predictive_more_overdue">Autres éléments en retard non affichés individuellement : %1$d</string>
+  <string name="predictive_more_upcoming">Autres éléments à venir non affichés individuellement : %1$d</string>
+  <string name="predictive_evidence_changed">Les données locales ont de nouveau changé pendant la revue. Les anciens résultats sont effacés ; relancez la revue.</string>
+</resources>

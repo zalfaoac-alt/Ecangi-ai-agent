@@ -94,7 +94,7 @@ internal object PromisePublication {
             permit.publish(checkpoint) {
                 if (damagedPrimary) SecureJson.moveAside(primary, ".damaged-" + System.currentTimeMillis())
                 if (oldBody != null) replace(previous, previousFile)
-                replace(next, primary)
+                try { replace(next, primary) } finally { PromiseStore.revision.incrementAndGet() }
             }
         } finally {
             stage.deleteRecursively()

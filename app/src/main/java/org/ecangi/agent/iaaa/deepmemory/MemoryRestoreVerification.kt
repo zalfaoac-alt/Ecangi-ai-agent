@@ -61,6 +61,7 @@ internal object MemoryRestoreVerification {
                     put("sources", x.sources.list().asSequence().map { h(it.url, it.contentHash) to h(it.fetchedAt, it.httpCode, it.contentLength) })
                     put("events", x.events.strict().asSequence().map { eventKey(it) to "1" })
                     put("decisions", x.decided().entries.asSequence().map { it.toPair() })
+                    o.put(LEARNED, x.learnedNow())
                     put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { s -> x.settings.read(s.store, s.key)?.let { "${s.store}/${s.key}" to it } })
                 }
                 if (capturePromises) {
@@ -213,10 +214,9 @@ internal object MemoryRestoreVerification {
             }
             section("decisions") {
                 val here = stores.decided()
-                extras.decided().forEach { (k, v) ->
+                extras.decidedAfter(b.o, stores.learning.load()).forEach { (k, wanted) ->
                     val before = b.get("decisions", k)
-                    if (before == null) { if (here[k] == v) restored++ else miss("decisions") }
-                    else if (here[k] == before) preserved++ else miss("decisions")
+                    if (here[k] != wanted) miss("decisions") else if (wanted == before) preserved++ else restored++
                 }
             }
             section("settings") {

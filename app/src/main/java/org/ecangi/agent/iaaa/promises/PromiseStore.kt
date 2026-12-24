@@ -9,6 +9,7 @@ import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.concurrent.atomic.AtomicLong
 
 /** Phone-local encrypted storage. Rescans may advise review; owner decisions are not overwritten. */
 internal class PromiseStore(dir: File) {
@@ -123,6 +124,8 @@ internal class PromiseStore(dir: File) {
     companion object {
         const val FILE_NAME = "promises.json"
         private val lock = Any()
+        /** Changes with every write of the promises file, so a reader can tell that its rows are no longer the last. */
+        internal val revision = AtomicLong()
         private val fields = setOf(
             "id", "kind", "counterpartyName", "counterpartyAddress", "what", "due",
             "sourceThreadId", "sourceMessageId", "evidenceQuote", "createdAt", "status"
