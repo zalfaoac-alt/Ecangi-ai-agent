@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.iaaa.deepmemory.EvidenceOrder
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
 
@@ -103,7 +104,7 @@ internal class RadarStateStore(private val persistence: RadarPersistence) {
         if (delivery == AlertDelivery.RESERVED) AlertDelivery.UNKNOWN else delivery
 
     private fun save(next: RadarState): RadarState {
-        try { persistence.write(next) } finally { revision.incrementAndGet() }
+        EvidenceOrder.changing(revision) { persistence.write(next) }
         return next
     }
 

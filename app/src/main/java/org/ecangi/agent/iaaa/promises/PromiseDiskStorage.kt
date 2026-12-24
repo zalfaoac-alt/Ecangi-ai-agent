@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.promises
 
+import org.ecangi.agent.iaaa.deepmemory.EvidenceOrder
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.json.JSONArray
 import java.io.File
@@ -46,8 +47,10 @@ internal class PromiseDiskStorage(private val file: File) {
         }
         // Admission follows validation, encoding and previous-copy checks.
         beforeWrite()
-        if (primaryNeedsMoving) SecureJson.moveAside(file, ".damaged-" + System.currentTimeMillis())
-        try { SecureJson.write(file, payload) } finally { PromiseStore.revision.incrementAndGet() }
+        EvidenceOrder.changing(PromiseStore.revision) {
+            if (primaryNeedsMoving) SecureJson.moveAside(file, ".damaged-" + System.currentTimeMillis())
+            SecureJson.write(file, payload)
+        }
     }
 
     fun validateJson(body: String) { PromiseStore.decode(JSONArray(body)) }

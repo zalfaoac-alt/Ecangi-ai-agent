@@ -26,7 +26,7 @@ internal class MemoryRestoreAccess {
         set { it.copy(restoring = true) }
         try {
             gate.first { it.inside == 0 }
-            block()
+            EvidenceOrder.changing { block() }
         } finally {
             set { it.copy(restoring = false) }
         }

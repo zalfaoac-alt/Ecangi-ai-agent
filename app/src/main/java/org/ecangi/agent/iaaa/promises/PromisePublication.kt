@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.iaaa.composio.ComposioModule
+import org.ecangi.agent.iaaa.deepmemory.EvidenceOrder
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -94,7 +95,7 @@ internal object PromisePublication {
             permit.publish(checkpoint) {
                 if (damagedPrimary) SecureJson.moveAside(primary, ".damaged-" + System.currentTimeMillis())
                 if (oldBody != null) replace(previous, previousFile)
-                try { replace(next, primary) } finally { PromiseStore.revision.incrementAndGet() }
+                EvidenceOrder.changing(PromiseStore.revision) { replace(next, primary) }
             }
         } finally {
             stage.deleteRecursively()

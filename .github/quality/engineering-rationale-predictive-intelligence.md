@@ -104,3 +104,12 @@ detekt.xml 41e86aec52158f0127dfd7bad73d5ea6f653691e3daa0c9744eb1aa6f0aa7976
 reportDebug.xml 2a96e033c60b1ba83b29c5f7c53c25e0c3bb72bf8c29e7c75b89d5a7f9fc12f3
 LINE 22423/31618 (70.9185%) -> 22928/32299 (70.9867%), BRANCH 21136/33657 (62.7982%) -> 21585/34221 (63.0753%), Detekt 6669 -> 6667
 (MaxLineLength 4149 -> 4147, no other rule moved). No threshold lowered.
+
+## PI-FENCE-01, 2026-12-25
+
+Dot's audit of cf399af8, branch audit/dot-cf399af8-20261225 (57816133), merged; his file only got explicit imports. The revision of
+the sources was compared before the last checks, and neither the promises screen nor a restore took part in the fence: a promise
+marked done, or a restore begun, in that moment still led to an alert. EvidenceOrder gives them one order. A change announces
+itself before it touches storage and when it ended; the alert compares and is dispatched while no change can begin. The lock is
+held for the announcement only, so Stop never waits for storage. It covers promises (both write paths), the radar state, the
+owner's facts and every restore. The permission is asked before the final check.

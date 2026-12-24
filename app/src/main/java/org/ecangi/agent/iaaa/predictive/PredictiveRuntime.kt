@@ -14,6 +14,7 @@ import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.creative.FeedbackStore
 import org.ecangi.agent.iaaa.creative.MemoryFeedbackStore
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
+import org.ecangi.agent.iaaa.deepmemory.EvidenceOrder
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.deepmemory.VaultInstaller
@@ -96,8 +97,10 @@ internal class PredictiveRuntime(private val store: PredictiveConsentStore, priv
 
     /**
      * Alerts only what is still true. The saved evidence is read again here, outside the fence, so that Stop never
-     * waits for storage; consent, Stop, the owner's answers and the revision of the sources are then checked inside it,
-     * together with the dispatch. The revision is taken before the read, so no later change can go unnoticed.
+     * waits for storage. The revision is taken before that read. Inside the fence, and with every change of a source
+     * and every restore held back by [EvidenceOrder], consent, Stop, restore, his answers and the revision are
+     * checked together with the dispatch: whatever began before is noticed, and whatever comes later finds the alert
+     * already out.
      */
     fun notify(registry: ModuleRegistry, result: PredictiveResult) {
         val eligible = result.batch.alertIds
@@ -106,8 +109,11 @@ internal class PredictiveRuntime(private val store: PredictiveConsentStore, priv
         val revision = evidence.revision()
         PredictiveScanPolicy.verifyEvidence(active) { collector.stillHolds(result, active) }
         authority.fenced(registry) {
-            if (result.answers != answers.get() || revision != evidence.revision()) throw PredictiveEvidenceChanged()
-            if (authority.holds(registry, result.lease, true) && device.alertsAllowed()) alertOnce(eligible)
+            val allowed = device.alertsAllowed()
+            val unchanged = EvidenceOrder.publish({
+                result.answers == answers.get() && revision == evidence.revision()
+            }) { if (allowed && authority.holds(registry, result.lease, true)) alertOnce(eligible) }
+            if (!unchanged) throw PredictiveEvidenceChanged()
         }
     }
 
@@ -153,7 +159,8 @@ internal class AndroidPredictiveEvidence(private val context: Context) : Predict
             ModelProviderFactory.primaryId(context), now, zone)
     }
 
-    override fun revision() = listOf(PromiseStore.revision.get(), RadarStateStore.revision.get())
+    override fun revision() =
+        listOf(PromiseStore.revision.get(), RadarStateStore.revision.get(), EvidenceOrder.facts.get())
 
     override suspend fun review(block: suspend (FeedbackStore) -> PredictionBatch): PredictionBatch? {
         check(VaultInstaller.health !in setOf(VaultInstaller.Health.DAMAGED, VaultInstaller.Health.UNAVAILABLE) &&

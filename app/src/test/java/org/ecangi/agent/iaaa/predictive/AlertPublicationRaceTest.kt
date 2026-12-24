@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.predictive
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
