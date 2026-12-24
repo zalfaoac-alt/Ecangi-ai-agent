@@ -31,8 +31,8 @@ internal class ExperienceKeeper {
         val mine = authorized()
         if (!permit.holds()) return
         try {
-            val all = (inbox.load() + mine.map { it.seen } + seen).distinctBy { it.id }
-            if (store.absorb(all, LearningPermit.gate(mine.map { it.permit } + permit))) {
+            val all = (inbox.load() + mine.map { it.seen }).distinctBy { it.id }   // [seen] is one of mine
+            if (store.absorb(all, LearningPermit.gate(mine.map { it.permit }))) {
                 stored(mine)
                 inbox.remove(all.map { it.id }.toSet())
                 MemoryWriteHealth.saved(LEARNING)
