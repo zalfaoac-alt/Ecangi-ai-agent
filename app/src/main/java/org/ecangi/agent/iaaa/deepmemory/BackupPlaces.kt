@@ -88,7 +88,8 @@ internal class FolderPlace(context: Context, private val tree: Uri) : MemoryBack
 }
 
 /** Two documents he created in a cloud app (Drive, Dropbox…): such apps offer files, not folders. */
-internal class CloudPlace(context: Context, id: ByteArray, first: Uri, second: Uri) : MemoryBackupSlots.Place {
+internal class CloudPlace(context: Context, id: ByteArray, first: Uri, second: Uri,
+                          override val held: Set<String> = emptySet()) : MemoryBackupSlots.Place {
     private val resolver = context.contentResolver
     private val files = MemoryBackupSlots.names(id).zip(listOf(first, second)).toMap()
     init { require(first != second) { "both copies would be one file" } }

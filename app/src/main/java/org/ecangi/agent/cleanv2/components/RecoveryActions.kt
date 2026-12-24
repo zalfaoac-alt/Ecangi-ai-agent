@@ -42,8 +42,8 @@ internal object RecoveryActions {
         val targets = BackupTarget.entries.associateWith(ledger::status)
         val problem = known ?: if (ring == null) BackupProblem.NO_CREDENTIAL else ledger.problem
         return RecoveryView(enrolled.associateWith { ring?.verifiedAt?.get(it) }, targets, problem,
-            RecoveryReadiness.missing(enrolled, ring?.verified.orEmpty(), targets, problem, now, waiting), lost,
-            waiting)
+            RecoveryReadiness.missing(enrolled, ring?.verified.orEmpty(), targets, problem, now) +
+                waiting.map { Missing.CREDENTIAL_CHECK }, lost, waiting)
     }
 
     /** Creates or replaces one code and puts it into fresh copies at once. It is returned once, kept nowhere. */

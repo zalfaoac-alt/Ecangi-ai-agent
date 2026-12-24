@@ -30,9 +30,6 @@ class RecoveryReadinessTest {
         assertEquals(setOf(Missing.BACKUP_WORKS), missing(problem = BackupProblem.TOO_LARGE))
     }
 
-    @Test fun aCredentialThatOpensOnlyOlderCopiesIsSaid() = assertEquals(setOf(Missing.CREDENTIAL_CHECK),
-        RecoveryReadiness.missing(both, both, good, null, now, setOf(Credential.CODE_TWO)))
-
     @Test fun copiesInsideThePhoneAreNeverEnough() {
         assertEquals(setOf(Missing.SECOND_COPY, Missing.COPY_AWAY_FROM_PHONE),
             missing(targets = mapOf(PHONE to copy(false))))

@@ -10,6 +10,15 @@ import javax.crypto.spec.SecretKeySpec
 private fun text(b: ByteArray) = Base64.getEncoder().encodeToString(b)
 private fun bytes(s: String) = Base64.getDecoder().decode(s)
 
+private fun encode(slot: KeyWrap.Slot) = JSONObject().put("credential", slot.credential.name)
+    .put("iterations", slot.iterations).put("salt", text(slot.salt)).put("wrapped", text(slot.wrapped))
+
+private fun slot(row: JSONObject) = KeyWrap.Slot(Credential.valueOf(row.getString("credential")),
+    row.getInt("iterations"), bytes(row.getString("salt")), bytes(row.getString("wrapped")))
+
+private fun rows(o: JSONObject, name: String) =
+    (o.optJSONArray(name) ?: JSONArray()).let { a -> List(a.length()) { a.getJSONObject(it) } }
+
 /** Whether the credential that opened [proof] is still the one in [now]: a replacement always has a new salt. */
 private fun sameSecret(proof: BackupEnvelope.Opened, now: BackupEnvelope.Header): Boolean {
     fun salt(h: BackupEnvelope.Header) = h.slots.single { it.credential == proof.credential }.salt
@@ -42,6 +51,8 @@ internal class RecoveryKeyring(private val saved: Saved, private val device: () 
                 val earlier: Map<String, SecretKey> = emptyMap(), val waiting: List<Waiting> = emptyList()) {
         val credentials get() = header.slots.map { it.credential }.toSet()
         val verified get() = verifiedAt.keys
+        /** The backup ids that [waiting] credentials still open. */
+        val held get() = waiting.map { MemoryBackupSlots.namespace(it.id) }.toSet()
     }
 
     /** A credential as it stood in the backups with this [id]. */
@@ -159,15 +170,6 @@ internal class RecoveryKeyring(private val saved: Saved, private val device: () 
                 }
             }).toString())
     }
-
-    private fun encode(slot: KeyWrap.Slot) = JSONObject().put("credential", slot.credential.name)
-        .put("iterations", slot.iterations).put("salt", text(slot.salt)).put("wrapped", text(slot.wrapped))
-
-    private fun slot(row: JSONObject) = KeyWrap.Slot(Credential.valueOf(row.getString("credential")),
-        row.getInt("iterations"), bytes(row.getString("salt")), bytes(row.getString("wrapped")))
-
-    private fun rows(o: JSONObject, name: String) =
-        (o.optJSONArray(name) ?: JSONArray()).let { a -> List(a.length()) { a.getJSONObject(it) } }
 
     private fun decode(phone: SecretKey, o: JSONObject): State {
         val rows = rows(o, "slots")

@@ -89,13 +89,13 @@ internal class BackupLedger(private val prefs: SharedPreferences, private val fi
         get() = prefs.getLong("backup_alerted", 0)
         set(value) = prefs.edit().putLong("backup_alerted", value).apply()
 
-    fun place(t: BackupTarget, id: ByteArray): MemoryBackupSlots.Place? {
+    fun place(t: BackupTarget, id: ByteArray, held: Set<String> = emptySet()): MemoryBackupSlots.Place? {
         val uris = uris(t)
         return when (t) {
             BackupTarget.PHONE -> phone
             BackupTarget.FOLDER, BackupTarget.SECOND_FOLDER ->
                 uris.firstOrNull()?.let { FolderPlace(checkNotNull(app), it) }
-            BackupTarget.CLOUD -> uris.takeIf { it.size == 2 }?.let { CloudPlace(checkNotNull(app), id, it[0], it[1]) }
+            BackupTarget.CLOUD -> uris.takeIf { it.size == 2 }?.let { CloudPlace(checkNotNull(app), id, it[0], it[1], held) }
             BackupTarget.OFFLINE -> null
         }
     }

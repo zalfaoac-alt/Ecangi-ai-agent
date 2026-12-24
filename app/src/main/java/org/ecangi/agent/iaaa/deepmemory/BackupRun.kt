@@ -75,10 +75,9 @@ internal object BackupRun {
 
     private fun copy(ledger: BackupLedger, t: BackupTarget, choice: String?, ring: RecoveryKeyring.State,
                      sealed: ByteArray): Boolean {
-        val place = checkNotNull(ledger.place(t, ring.header.id)) { "backup place not available" }
+        val place = checkNotNull(ledger.place(t, ring.header.id, ring.held)) { "backup place not available" }
         val today = LocalDate.now()
-        val saved = MemoryBackupSlots.save(ring.key, ring.header, sealed, place, ring.earlier,
-            ring.waiting.map { MemoryBackupSlots.namespace(it.id) }.toSet())
+        val saved = MemoryBackupSlots.save(ring.key, ring.header, sealed, place, ring.earlier)
         val dated = BackupHistory.name(ring.header.id, today)
         if (!saved || ledger.day(t) == dated) return saved
         val keys = ring.earlier + (MemoryBackupSlots.namespace(ring.header.id) to ring.key)

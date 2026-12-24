@@ -112,9 +112,10 @@ class MemoryBackupSlotsTest {
     /** While a credential of his opens only the copies from before, the cloud keeps one of them. */
     @Test fun aHeldCopyStaysInTheCloudUntilItIsReleased() {
         val documents = arrayOfNulls<ByteArray>(2)
-        fun place(id: ByteArray) = object : MemoryBackupSlots.Place {
+        fun place(id: ByteArray, spare: Set<String>) = object : MemoryBackupSlots.Place {
             private fun at(name: String) = MemoryBackupSlots.names(id).indexOf(name)
             override val keepsDays = false
+            override val held = spare
             override fun names() = MemoryBackupSlots.names(id).toSet()
             override fun read(name: String) = documents[at(name)]
             override fun delete(name: String) = Unit
@@ -123,7 +124,7 @@ class MemoryBackupSlotsTest {
         val known = mapOf(MemoryBackupSlots.namespace(salt) to key)
         val next = ByteArray(16) { 23 }
         fun write(id: ByteArray, time: Long, held: Set<String> = emptySet()) = assertTrue(MemoryBackupSlots.save(key,
-            header(id), MemoryBackupSlots.sealed(key, header(id), json(time)), place(id), known, held))
+            header(id), MemoryBackupSlots.sealed(key, header(id), json(time)), place(id, held), known))
         fun older() = documents.count { it != null && BackupEnvelope.header(it).id.contentEquals(salt) }
         (1L..3L).forEach { write(salt, it) }
         (4L..7L).forEach { write(next, it, known.keys); assertEquals(1, older()) }
