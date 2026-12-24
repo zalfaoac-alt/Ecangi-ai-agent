@@ -12,7 +12,9 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.AppLanguage
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.QuietHours
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.predictive.PredictiveModule
 import org.ecangi.agent.iaaa.predictive.PredictiveNotification
@@ -22,6 +24,9 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.TimeZone
 
 @RunWith(AndroidJUnit4::class)
 class PredictiveNotificationAcceptanceTest : InstrumentationBase() {
@@ -77,4 +82,40 @@ class PredictiveNotificationAcceptanceTest : InstrumentationBase() {
             registry.setEnabled(PredictiveModule.ID, false)
         }
     }
+
+    /** The owner's quiet hours and chosen language cover this alert like Eagle's other own notices. */
+    @Test fun quietHoursDeliverTheAlertSilentlyInTheChosenLanguage() {
+        val app = compose.activity.applicationContext
+        val manager = requireNotNull(app.getSystemService(NotificationManager::class.java))
+        val zone = TimeZone.getDefault()
+        val preset = QuietHours.preset(app)
+        fun postedAt(hour: Int, preset: Int): Notification {
+            val now = Instant.now().atOffset(ZoneOffset.UTC).hour
+            TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.ofHours((hour - now + 36) % 24 - 12)))
+            QuietHours.set(app, preset)
+            PredictiveNotification.cancel(app)
+            compose.waitUntil(10_000) { predictive(manager).isEmpty() }
+            assertTrue(PredictiveNotification.allowed(app))
+            PredictiveNotification.post(app)
+            compose.waitUntil(10_000) { predictive(manager).isNotEmpty() }
+            return predictive(manager).single()
+        }
+        try {
+            val quiet = postedAt(hour = 2, preset = 1)
+            assertEquals("eagle-predictive_quiet", quiet.channelId)
+            assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel(quiet.channelId).importance)
+            assertEquals(PredictiveNotification.copy(AppLanguage.current(app)).second,
+                quiet.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+            assertEquals(Notification.VISIBILITY_SECRET, quiet.visibility)
+            assertEquals("eagle-predictive", postedAt(hour = 12, preset = 1).channelId)
+            assertEquals("eagle-predictive", postedAt(hour = 2, preset = 0).channelId)
+        } finally {
+            TimeZone.setDefault(zone)
+            QuietHours.set(app, preset)
+            PredictiveNotification.cancel(app)
+        }
+    }
+
+    private fun predictive(manager: NotificationManager) =
+        manager.activeNotifications.map { it.notification }.filter { it.channelId.startsWith("eagle-predictive") }
 }

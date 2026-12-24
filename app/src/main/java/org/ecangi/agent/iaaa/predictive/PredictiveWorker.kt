@@ -19,8 +19,10 @@ import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.cleanv2.AppLanguage
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.QuietHours
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import java.util.concurrent.TimeUnit
 
@@ -85,7 +87,7 @@ internal object PredictiveNotification {
 
     fun allowed(context: Context): Boolean = try {
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
-        val title = copy(context.resources.configuration.locales[0].language).first
+        val title = copy(AppLanguage.current(context)).first
         manager.createNotificationChannel(NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_DEFAULT))
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -102,9 +104,10 @@ internal object PredictiveNotification {
 
     fun post(context: Context) {
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
-        val (title, text) = copy(context.resources.configuration.locales[0].language)
+        val (title, text) = copy(AppLanguage.current(context))
         val review = PendingIntent.getActivity(context, ID, reviewIntent(context), PendingIntent.FLAG_IMMUTABLE)
-        manager.notify(ID, Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder)
+        val channel = QuietHours.channelFor(context, CHANNEL)
+        manager.notify(ID, Notification.Builder(context, channel).setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(title).setContentText(text).setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_SECRET).setContentIntent(review).build())
     }

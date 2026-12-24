@@ -114,16 +114,15 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                 context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
             }) "" else if (arabic) "لم تُمنح أذونات الصور" else "Accès aux photos non accordé"
     }
-    if (showRadar && rows.any { it.id == "radar" && it.enabled }) {
-        org.ecangi.agent.iaaa.radar.radarScreen { showRadar = false }
-        return
+    fun opened(asked: Boolean, id: String) = asked && rows.any { it.id == id && it.enabled }
+    val own: (@Composable () -> Unit)? = when {
+        opened(showRadar, "radar") -> { { org.ecangi.agent.iaaa.radar.radarScreen { showRadar = false } } }
+        opened(showPredictive, PredictiveModule.ID) -> { { predictiveScreen(registry) { showPredictive = false } } }
+        opened(showLearning, "learning") -> { { learningScreen { showLearning = false } } }
+        else -> null
     }
-    if (showPredictive && rows.any { it.id == PredictiveModule.ID && it.enabled }) {
-        predictiveScreen(registry) { showPredictive = false }
-        return
-    }
-    if (showLearning && rows.any { it.id == "learning" && it.enabled }) {
-        learningScreen { showLearning = false }
+    if (own != null) {
+        own()
         return
     }
     AlertDialog(
