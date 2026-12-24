@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.components.rememberServiceStopped
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
@@ -57,9 +59,10 @@ internal fun predictiveScreen(registry: ModuleRegistry, onClose: () -> Unit) {
     val state = remember(runtime, registry) { PredictiveReviewState(runtime, registry) }
     val consent by runtime.consent.collectAsState()
     val rows by registry.rows.collectAsState()
-    val scope = rememberCoroutineScope()
+    // As in HealthDialog: what is shown changes on the main thread only.
+    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
     // rows is intentionally a refresh key: disabling/re-enabling any selected source invalidates the previous result.
-    LaunchedEffect(consent, rows) { state.reload(consent) }
+    LaunchedEffect(consent, rows) { withContext(Dispatchers.Main.immediate) { state.reload(consent) } }
     val shown = state.visible()
     AlertDialog(onDismissRequest = onClose, title = { Text(resources.getString(R.string.predictive_title)) },
         text = { review(resources, state, consent, shown) { action -> state.launch(scope, action) } },

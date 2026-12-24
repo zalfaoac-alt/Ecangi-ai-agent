@@ -87,3 +87,14 @@ Integer check new_covered x old_total >= old_covered x new_total: LINE 660799504
 Evidence recorded before by eagle-final-premerge, kept here: measured_sha d0e82867ba5ed937e6fec26c4ed0d7334e9fc120,
 detekt.xml 189a4591dbcd7bada59ff29cc5ff4ffdc3e0a6a843199a53bc770fa641e5adb8,
 reportDebug.xml 0edfe8eb2ee2f24a78d656b0a535cc23db985edc28da8bdb9d10ebc080574500.
+
+## Refreshed on the closed phase 1, 2026-12-24
+
+1fee8db5 merged onto eagle-final-premerge 6c82c3f3 (Memory Recovery and Advanced Learning, accepted and merged). Only the three
+quality metadata files conflicted; phase 1's floor is the starting point. In CleanChatScreen.kt declarations were joined on one
+line for the 300-line rule. Reviewed again against the defects proven in phase 1:
+- The review screen wrote its state wherever the work ended; in the test environment that is a worker thread, the cause that
+  corrupted HealthDialog's composition under load. It changes on the main thread only now.
+- Consent has no second copy that could disagree: preferences plus a durable revocation marker, and any doubt means no consent.
+- The new local stores hold consent and fingerprints only, are declared in StoreCatalog and never restored to another phone.
+- A radar state saved by an earlier build has no scan identity and is not treated as current until the next scan.
