@@ -113,3 +113,9 @@ marked done, or a restore begun, in that moment still led to an alert. EvidenceO
 itself before it touches storage and when it ended; the alert compares and is dispatched while no change can begin. The lock is
 held for the announcement only, so Stop never waits for storage. It covers promises (both write paths), the radar state, the
 owner's facts and every restore. The permission is asked before the final check.
+
+Measured by the official gate, run 51681888452 on 6d26e9277e3c2e4170fe96eac8464a6f56db601c, which stopped only at the denominators.
+detekt.xml ff0ec71a59c3e660f4ec4d70ce46aec76a028e00ca7b3495edcd5b504619bfac
+reportDebug.xml 1715bde518481a672fb3b131fa7b2e90fef7405370a93483b7361e78f165dd9d
+LINE 22928/32299 -> 22942/32313 (70.9993%), BRANCH 21585/34221 -> 21591/34227 (63.0818%), Detekt 6667 unchanged in every rule.
+No threshold lowered.
