@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "a73d5c9ce856ff1dd41e7b6953f9d17fab20133a",
+  "reviewed_head_sha": "e2f6d6510cd65f89a6842a7b50edaec4e208d0d2",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Final candidate of phase 1 after the author's hostile review: floor raised by official measurement only; no code change since 51bd2192."
+  "notes": "Test timing only: the test read the screen while the dialog was still loading. No assertion and no production code changed since c04d9f19."
 }
