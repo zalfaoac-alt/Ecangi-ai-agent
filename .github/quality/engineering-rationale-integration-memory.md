@@ -155,3 +155,9 @@ Ninth part, 2026-12-24: Dot's E10-D on 6277f40b (audit/dot-6277f40b-20261224, d4
 (560c53ba) and merged from there; his test file only got explicit imports and line breaks. A limit he lifted counts as lifted
 only when both saved copies say so. Changed at the merge: a separate notice was dropped, because it also said that a limit was
 back for an account that has none; the notice about the two Gmail routes already covers every account that is closed.
+
+Measured again by the official gate, run 51661779988 on 6c866016580d24018f82d537f450947abefd01e7, which stopped only at the denominators.
+detekt.xml cca3f2ef76b83c7a6f5e62249607e2b87c6055fb253d8d795d51fd0065ead2e7
+reportDebug.xml b282016b5ca8a865b72982ac897bfdd5121702a96ffd9e32133227c234cbe7a2
+LINE 22420/31615 -> 22423/31618 (70.9185%), BRANCH 21127/33649 -> 21136/33657 (62.7982%), Detekt 6669 unchanged in every rule.
+No threshold lowered.
