@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "820e53979d5f7189368ceb4ecc5444aa2fc66552",
+  "reviewed_head_sha": "315d9ec0716b3d0f5867f5f63a19ec89cadd025d",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Preparation merge: only metadata conflicted; new stores excluded from backup; chat screen lines joined"
+  "notes": "Reviewed: whole predictive package, radar scan identity, refresh merge; main-thread state in the review screen"
 }
