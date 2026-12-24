@@ -42,6 +42,9 @@ longer open with an old secret have to be deleted by the owner.
   read back and compared byte for byte. Dated copies stay beside them: the last 7 days and the first of each of 12 months.
 - `BackupLedger` keeps, for each place, the last checked copy and since when it fails. After two days of failure a
   notification says so. A backup that cannot start (memory unreadable, too large, unfinished restore) is recorded.
+- When neither version of `learning.json`, `learning_inbox.json` or `schedules.json` opens, both are kept aside
+  (`.damaged-<time>-lost`) and no copy is made, so an empty section never replaces the good one. The memory screen
+  shows the loss; copies go on after the owner restores or starts afresh.
 
 ## When protection is called active (`RecoveryReadiness`)
 
