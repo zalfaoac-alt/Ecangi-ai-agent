@@ -1,4 +1,5 @@
 package org.ecangi.agent.iaaa.composio
+import org.junit.After
 import org.junit.Test
 import org.junit.Assert.assertTrue
 class ExistingCrossRoutePolicyTest {
@@ -7,6 +8,8 @@ class ExistingCrossRoutePolicyTest {
     override fun spare()=text
     override fun write(text:String)=Unit
   }
+  /** Added when merged: the rules are shared, and later tests of this package would run on these. */
+  @After fun clean()=AccountRules.use(AccountRulesStore(FakePreferences(), FakePreferences()))
   @Test fun existingExcludedComposioMailboxMustNotBeSilentlyReopenedByKnownDirectRouteAfterUpgrade(){
     val rules=mapOf("ca_legacy" to AccountRules.Rule("gmail", "same synthetic mailbox",
        kind=AccountRules.Kind.WORK, excluded=true),
