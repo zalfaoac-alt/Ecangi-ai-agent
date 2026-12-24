@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "46514efd9674ebf47f4c3793d03fdfc84f0a866e",
+  "reviewed_head_sha": "4827b325311a9c96d25954a7d56daff8816118f8",
   "date": "2026-12-24",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Interim record so the official gate can measure the merged candidate. Author's review only; CI authorization, not acceptance."
+  "notes": "Memory recovery MR-01, Advanced Learning AL-01 R1-R3 and the lost-file correction, merged onto eagle-final-premerge c40b11ac; floor by official measurement (engineering-rationale-integration-memory.md). Author's review and CI authorization only, not acceptance: GPT decides."
 }
