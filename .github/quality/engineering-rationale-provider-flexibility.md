@@ -80,3 +80,4 @@ Corrections before the test build (Dot's audit of 0525e0d9 and his consultation,
 - KEY-01: a passing failure of the phone's key store deleted every service key. Nothing is deleted any more. The next use tries again.
   Only a key the owner enters himself, with the file proven unreadable for good, sets the sealed file aside as a verified copy.
 The state file moved from ModuleRegistry to ModuleStateFile unchanged in format. No existing test was changed or removed.
+Measured by the official gate at 4439ffc4134d73c047b1c8ee5a94e519d6e4bab2 (run 51803342423), which stopped only at the denominators: {':app': {'LINE': [26260, 36448], 'BRANCH': [24855, 38597]}} 6659 6661.
