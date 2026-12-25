@@ -1,6 +1,6 @@
 package org.ecangi.agent.iaaa.promises
 
-/** What the engine says to him by itself: reminders and the daily briefing, and only what still holds as it is shown. */
+/** What the engine tells him by itself: reminders and the daily briefing, only while they still hold. */
 internal class CommitmentTelling(private val work: CommitmentWork) {
     /** Android refused to show something in this round. */
     var hidden = false
