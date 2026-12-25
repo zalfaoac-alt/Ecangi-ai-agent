@@ -31,9 +31,15 @@ internal object CommitmentWindows {
             .map { MailWindow(maxOf(oldest, it - CHUNK), it) }.toList()
     }
 
+    /**
+     * How far a search really came. A time still ahead was written while the phone's clock was wrong: when it was is
+     * unknown, so a week is searched again; what is known already is not added twice.
+     */
+    fun reached(saved: Long, now: Long): Long = if (saved > now) now - CHUNK else saved
+
     /** Adds the time since [searchedTo], joined with a stretch that is still waiting next to it. */
     fun extend(waiting: List<MailWindow>, searchedTo: Long, now: Long): List<MailWindow> {
-        val start = minOf(searchedTo, now) - OVERLAP
+        val start = reached(searchedTo, now) - OVERLAP
         val touching = waiting.firstOrNull { it.tries == 0 && it.to >= start && it.to <= now && now - it.from <= CHUNK }
         return if (touching == null) listOf(MailWindow(start, now)) + waiting
         else listOf(MailWindow(minOf(start, touching.from), now)) + (waiting - touching)

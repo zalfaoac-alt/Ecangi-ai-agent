@@ -37,4 +37,16 @@ class CommitmentWindowsTest {
         assertTrue(CommitmentWindows.split(MailWindow(NOW - 60_000, NOW)).isEmpty())
         assertEquals(" after:100 before:201", CommitmentWindows.query(MailWindow(100_900, 200_100)))
     }
+
+    /** The clock was a day ahead for a while: what came between the last search and its correction is not skipped. */
+    @Test fun aSearchMadeWithTheClockAheadIsGoneOverAgain() {
+        val now = 1_800_000_000_000
+        val hour = 3_600_000L
+        val window = CommitmentWindows.extend(emptyList(), now + 24 * hour, now).single()
+        assertTrue(window.from <= now - 8 * hour)
+        assertEquals(now, window.to)
+        assertEquals("a right clock goes on from where it was", now - hour, CommitmentWindows.reached(now - hour, now))
+        val state = CommitmentState(chatsTo = now + 24 * hour)
+        assertTrue(CommitmentHealth.repair(state, now).chatsTo in 1..now - 8 * hour)
+    }
 }

@@ -42,3 +42,5 @@ kept. Reviewed against the defect classes of phase 1; corrected, each with a tes
 - The race of PI-FENCE-01 existed here too: a commitment he finished, or his Stop, between the reading and the notification still
   led to a reminder. Every notice of the engine goes out inside the publication lock and EvidenceOrder now, and only when the
   register is unchanged since it was read; otherwise it is read again, at most three times in a round.
+- A search written with the phone's clock ahead was cut to "now" once the clock was right, so what had arrived since that search
+  was never read. The last week is searched again then; known commitments are not added twice.
