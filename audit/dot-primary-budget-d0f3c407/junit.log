@@ -1,0 +1,20 @@
+JUnit version 4.13.2
+.E..E
+Time: 0.108
+There were 2 failures:
+1) cappedPrimaryMustNotDispatchWhenRecordedMonthCostIsUnknown(org.ecangi.agent.iaaa.spend.PrimaryBudgetAudit)
+java.lang.AssertionError: unknown month cost with an owner cap must stop before paid dispatch expected:<0> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.ecangi.agent.iaaa.spend.PrimaryBudgetAudit.cappedPrimaryMustNotDispatchWhenRecordedMonthCostIsUnknown(PrimaryBudgetAudit.kt:34)
+2) lostPaidReplyMustRecordUnknownCostForBudgetAdmission(org.ecangi.agent.iaaa.spend.PrimaryBudgetAudit)
+java.lang.AssertionError: a lost response after dispatch must be recorded as unknown rather than no usage expected:<[null]> but was:<[]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.ecangi.agent.iaaa.spend.PrimaryBudgetAudit.lostPaidReplyMustRecordUnknownCostForBudgetAdmission(PrimaryBudgetAudit.kt:42)
+
+FAILURES!!!
+Tests run: 3,  Failures: 2
+
