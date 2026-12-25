@@ -114,7 +114,7 @@ class NativeToolOrchestrator(
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return ProviderFailure.empty(prompt, round, observations)
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
-                    // Owner protocol: no word list routes; contradictions with the records are corrected once (TurnCorrections).
+                    // Owner protocol: no word list routes; each contradiction with the records is corrected once.
                     val correction = if (round < maxRounds) TurnCorrections.next(text, question, observations,
                         activeTools().keys, correctionsSent) else null
                     if (correction != null) { TraceRuntime.correction()
