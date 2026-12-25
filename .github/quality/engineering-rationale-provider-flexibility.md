@@ -81,3 +81,17 @@ Corrections before the test build (Dot's audit of 0525e0d9 and his consultation,
   Only a key the owner enters himself, with the file proven unreadable for good, sets the sealed file aside as a verified copy.
 The state file moved from ModuleRegistry to ModuleStateFile unchanged in format. No existing test was changed or removed.
 Measured by the official gate at 4439ffc4134d73c047b1c8ee5a94e519d6e4bab2 (run 51803342423), which stopped only at the denominators: {':app': {'LINE': [26260, 36448], 'BRANCH': [24855, 38597]}} 6659 6661.
+
+Owner's decision, 25 December 2026, 17:07, in his conversation with Claude: "By standard I mean that DeepSeek is the base, after it the
+free providers; after the trial we go on with it or change it." With it the button he had asked for (Auto, Paid only, Free only).
+- Auto (what applies until he chooses): the paid primary leads. When it is out of order, out of balance, without a key or at its
+  budget, a free service goes on: verified zero price, his consent for his conversation, the existing fence after a change. A reached
+  budget opens nothing but free services, not the backup model and not Gemini. If none can, the budget itself is told.
+- No hopping: whoever took over finishes the task. A reached budget is known on the phone before anything is sent, so the next message
+  goes to a free service at once, also after a restart, until the month or the budget changes. After an outage the primary rests for five
+  minutes. While it rests and no free service answers, it is asked again.
+- Paid only: the primary alone, no backup, no Gemini, no free service. Free only: nothing leaves for DeepSeek or his own paid model,
+  from whichever part of Eagle; paid providers of the registry are not asked either.
+- "Free first", the setting before, was never installed on his phone. It keeps working for whoever has it set until a choice is made,
+  but has no switch of its own any more.
+- Only typed failures switch: BudgetReached before dispatch, and what already counted as "really out". A refusal is never carried on.

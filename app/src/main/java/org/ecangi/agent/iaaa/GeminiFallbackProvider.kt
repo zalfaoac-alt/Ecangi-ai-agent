@@ -24,7 +24,9 @@ class GeminiFallbackProvider(
     private val configuredPrimary = primary
     internal var freeFirst: org.ecangi.agent.iaaa.provider.FreeFirstRoute? = null
     internal var freePaidPrimary: LLMProvider? = null
-    val primary: LLMProvider get() = freeFirst?.pinnedProvider()
+    /** Set when his paid primary leads and free services follow it. */
+    internal var paidFirst: org.ecangi.agent.iaaa.provider.PaidFirstRoute? = null
+    val primary: LLMProvider get() = paidFirst?.pinnedProvider() ?: freeFirst?.pinnedProvider()
         ?: if (freeFirst?.usingPaid == true) checkNotNull(freePaidPrimary) else configuredPrimary
 
     /** Without a backup model: Gemini's text-only answer, exactly as before. */
@@ -98,7 +100,8 @@ class GeminiFallbackProvider(
     private var transient = 0
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-        val freeResult = tryFree(messages, tools, toolChoice)
+        val freeResult = tryFree(messages, tools, toolChoice) ?: paidFirst?.takeIf { BackupRoute.allowed() }?.let {
+            follow -> follow.attempt(messages, tools, toolChoice)?.let { named(it, follow.selectedName) } }
         if (freeResult != null) return freeResult
         val route = backup?.takeIf { BackupRoute.allowed() }
         val leading = route?.takeIf { it.engaged }
@@ -112,20 +115,20 @@ class GeminiFallbackProvider(
         if (free == null || !BackupRoute.allowed()) return null
         val selected = free.attempt(messages, tools, toolChoice)
         return when {
-            selected != null -> named(selected, free)
+            selected != null -> named(selected, free.selectedName)
             // Paid permission is bound to the chosen primary, not arbitrary legacy fallback.
             free.usingPaid -> paidOrFree(free, messages, tools, toolChoice)
             else -> null
         }
     }
 
-    private suspend fun named(turn: ModelTurn, free: org.ecangi.agent.iaaa.provider.FreeFirstRoute): ModelTurn {
+    private suspend fun named(turn: ModelTurn, name: String?): ModelTurn {
         val text = turn.content
         val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
         val language = ToolLimitEnding.languageOf(owner.orEmpty())
         return if (text.isNullOrBlank() || turn.toolCalls.isNotEmpty()) turn
             else turn.copy(content = BackupRoute.marked(text,
-                BackupRoute.notice(checkNotNull(free.selectedName), true, language)))
+                BackupRoute.notice(checkNotNull(name), true, language)))
     }
 
     /** His paid primary; once it is really out (no balance, or down after the retries), a free one that is ready. */
@@ -136,19 +139,29 @@ class GeminiFallbackProvider(
         transient++
         val turn = if (!fallsBack(e, transient)) null
             else free.also { it.paidCouldNotAnswer() }.attempt(messages, tools, toolChoice)
-        turn?.let { named(it, free) } ?: throw e
+        turn?.let { named(it, free.selectedName) } ?: throw e
     }
 
     private suspend fun primaryOr(messages: JSONArray, tools: JSONArray, toolChoice: String,
                                   route: BackupRoute?): ModelTurn = try {
-        configuredPrimary.complete(messages, tools, toolChoice).also { transient = 0 }
+        configuredPrimary.complete(messages, tools, toolChoice).also { transient = 0; paidFirst?.paidAnswered() }
     } catch (e: Throwable) {
         if (e is IOException) transient++
         val gone = fallsBack(e, transient) || outage(e, transient, online)
         val next = route?.takeIf { gone || it.takesAnyFailure(e) }
         val checking = kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key] != null
-        if (checking || !gone && next == null) throw e
-        next?.attempt(messages, tools, toolChoice) ?: geminiAnswer(messages, e.takeIf { gone }) ?: throw e
+        if (checking) throw e
+        val free = freeAfter(e, gone || next != null, messages, tools, toolChoice)
+        if (free == null && !gone && next == null) throw e
+        free ?: next?.attempt(messages, tools, toolChoice) ?: geminiAnswer(messages, e.takeIf { gone }) ?: throw e
+    }
+
+    /** After his paid primary a free service, also when its budget is reached: that opens no other paid one. */
+    private suspend fun freeAfter(cause: Throwable, failed: Boolean, messages: JSONArray, tools: JSONArray,
+                                  toolChoice: String): ModelTurn? {
+        val budget = cause is org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached
+        val free = paidFirst?.takeIf { (budget || failed) && BackupRoute.allowed() }
+        return free?.takeOver(messages, tools, toolChoice, outage = !budget)?.let { named(it, free.selectedName) }
     }
 
     /** Null when Gemini may not or could not answer; the original error is then reported unchanged. */

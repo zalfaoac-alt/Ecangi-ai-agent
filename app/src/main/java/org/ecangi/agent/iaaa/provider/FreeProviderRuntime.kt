@@ -5,7 +5,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.ecangi.agent.iaaa.awaitCancellable
 import org.ecangi.agent.iaaa.ModelTurn
-import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
@@ -13,63 +12,14 @@ import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.MessageDigest
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-private const val BYTE_MASK = 255
 private const val HTTP_RATE_LIMIT = 429
 private const val QUOTA_RESPONSE_LIMIT_PLUS_ONE = 65537L
 private const val QUOTA_TIMEOUT_SECONDS = 10L
-
-/** Preferences are device-bound as with the existing backup model; credentials live in encrypted records. */
-internal class FreeProviderPolicy(internal val prefs: android.content.SharedPreferences,
-                                  private val identity: () -> String) {
-    constructor(context: Context) : this(
-        context.applicationContext.getSharedPreferences("eagle_backup_model", Context.MODE_PRIVATE),
-        { paidIdentity(context) })
-    val generation get() = prefs.getLong("free_first_generation", 0L)
-    val enabled: Boolean get() = prefs.getBoolean("free_first", false)
-    val paidAllowed: Boolean get() = prefs.getString("free_paid_identity", "")?.let {
-        it.isNotBlank() && it == paidIdentity()
-    } == true
-
-    fun enable(on: Boolean) = synchronized(lock) {
-        if (enabled != on) check(prefs.edit().putBoolean("free_first", on)
-            .putLong("free_first_generation", generation + 1).commit())
-    }
-
-    fun allowPaid(on: Boolean) = synchronized(lock) {
-        val value = if (on) paidIdentity() else ""
-        check(!on || value.isNotBlank())
-        if (prefs.getString("free_paid_identity", "") != value)
-            check(prefs.edit().putString("free_paid_identity", value)
-                .putLong("free_first_generation", generation + 1).commit())
-    }
-    internal fun paidIdentity(): String = identity()
-
-    companion object {
-      private val lock = Any()
-      /** Consent cannot silently move to a different configured primary or changed key. */
-      private fun paidIdentity(context: Context): String {
-        val identity = ModelProviderFactory.primaryId(context)
-        if (identity != ModelProviderFactory.PRIMARY_PROVIDER_ID) return configuredIdentity(context)
-        val key = runCatching { GroqKeyStore(context, "deepseek").read() }.getOrDefault("")
-        return if (key.isBlank()) "" else identity + ":" + MessageDigest.getInstance("SHA-256")
-            .digest(key.toByteArray()).joinToString("") { "%02x".format(it.toInt() and BYTE_MASK) }
-      }
-
-      private fun configuredIdentity(context: Context): String {
-          val store = BackupModel.Store(context)
-          val model = store.read() ?: return ""
-          val secret = store.key()
-          return if (model.main && model.accepted(secret))
-              model.fingerprint(secret) + ":" + model.prices.input + ":" + model.prices.output else ""
-      }
-    }
-}
 
 internal object FreeProviderRuntime {
     internal fun supportsFreeRequest(profile: FreeProviderProfile): Boolean =
@@ -150,26 +100,7 @@ internal object FreeProviderRuntime {
         return counter
     }
 
-    fun route(context: Context): FreeFirstRoute {
-        val policy = FreeProviderPolicy(context)
-        val profiles = FreeProviderProfiles(context)
-        val unavailable = { context.getString(R.string.free_first_unavailable) }
-        val generation = policy.generation
-        val enabled = {
-            if (generation != policy.generation) throw ProviderFailure.Unavailable(unavailable())
-            policy.enabled
-        }
-        return FreeFirstRoute(enabled, { policy.paidAllowed }, {
-            FreeProviderSlot.entries.mapNotNull { slot ->
-                val profile = profiles.read(slot)?.takeIf { it.eligibleForPrivateContext } ?: return@mapNotNull null
-                val ready = { enabled() && profiles.current(profile) }
-                FreeFirstRoute.Candidate(slot.label + " / " + profile.model.model, ready,
-                    provider(context, profile) { if (!ready()) throw ProviderFailure.Unavailable(unavailable()) },
-                    FreeFirstRoute.Routing(profile.model.fingerprint(profile.credential),
-                        quotaGroup = FreeQuotaEvidence.group(profile.model, profile.credential)))
-            }
-        }, unavailable, dynamicCandidates = { DynamicProviderRuntime.candidates(context, policy) })
-    }
+    fun route(context: Context): FreeFirstRoute = FreeChatRoutes.route(context)
 
     fun paidProvider(context: Context): LLMProvider {
         val policy = FreeProviderPolicy(context)

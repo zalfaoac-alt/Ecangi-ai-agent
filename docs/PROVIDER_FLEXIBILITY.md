@@ -49,3 +49,9 @@ No live inference attempted because an owner-authorized key/test endpoint and co
 Limits: the optional context limit is compared with a careful estimate of tokens, not with the exact count of the service. With a
 budget set, one request of unknown cost blocks further paid calls until the
 next month. Both are kept on purpose until the owner decides otherwise.
+
+## Who answers (owner's decision, 25 December 2026)
+
+The button in the chat, also in the settings, has three choices: **Auto** (his paid primary first, then free services when it cannot
+answer or its budget is reached), **Paid only** and **Free only**. A choice applies from the next message and is kept after a restart.
+Image analysis with Gemini is not part of this choice.

@@ -25,6 +25,7 @@ fun ChatTopBar(onOpenMenu: () -> Unit, onNewChat: () -> Unit, busy: Boolean = fa
         title = { Text(CHAT_TOP_BAR_TITLE, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary) },
         actions = {
+            providerModeButton(enabled = !busy)
             IconButton(onClick = onNewChat, enabled = !busy) {
                 Icon(Icons.Default.Add, contentDescription = "New Chat")
             }

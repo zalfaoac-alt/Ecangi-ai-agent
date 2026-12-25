@@ -30,15 +30,15 @@ internal object DynamicProviderRuntime {
         val stopGeneration = ScreenPolicy.stops
         val policyGeneration = policy.generation
         return registry.list().filter { it.eligible }.sortedBy { it.health.score }.map { profile ->
-            val authorized = { policy.enabled && policy.generation == policyGeneration && registry.current(profile) &&
-                !ScreenPolicy.stopped.get() && ScreenPolicy.stops == stopGeneration }
+            val authorized = { policy.freeUsable && policy.generation == policyGeneration &&
+                registry.current(profile) && !ScreenPolicy.stopped.get() && ScreenPolicy.stops == stopGeneration }
             // A free account that reported a charge stands aside this month; it does not end the conversation.
             val ready = { authorized() && !charged(store, profile) &&
                 registry.get(profile.id)?.health?.available(System.currentTimeMillis()) == true }
             val guard = {
                 if (ScreenPolicy.stopped.get() || ScreenPolicy.stops != stopGeneration)
                     throw CancellationException("Stopped by the owner")
-                if (!policy.enabled || policy.generation != policyGeneration || !registry.current(
+                if (!policy.freeUsable || policy.generation != policyGeneration || !registry.current(
                     profile)) throw ProviderFailure.Unavailable("Provider changed or disabled.")
             }
             val adapter = adapter(context, registry, profile, store, guard)

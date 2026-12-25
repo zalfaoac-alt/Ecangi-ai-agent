@@ -21,11 +21,11 @@ internal class DynamicProviderQuotaWorker(context: Context, params: WorkerParame
         val policy = FreeProviderPolicy(context)
         val generation = policy.generation
         val stop = ScreenPolicy.stops
-        if (!policy.enabled || ScreenPolicy.stopped.get()) return Result.success()
+        if (!policy.freeUsable || ScreenPolicy.stopped.get()) return Result.success()
         return try {
             ScreenPolicy.stoppable {
                 DynamicProviderQuotaMonitor.refresh(DynamicProviderRegistry(context),
-                    { policy.enabled && policy.generation == generation },
+                    { policy.freeUsable && policy.generation == generation },
                     { ScreenPolicy.stopped.get() || ScreenPolicy.stops != stop }, System.currentTimeMillis()) { profile,
                         guard ->
                     FreeProviderRuntime.readRouterQuota(profile.credential, ProviderWire.client(guard), guard)

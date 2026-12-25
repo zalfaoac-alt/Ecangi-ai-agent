@@ -5,6 +5,8 @@ import androidx.annotation.VisibleForTesting
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.provider.BackupMind
 import org.ecangi.agent.iaaa.provider.BackupRoute
+import org.ecangi.agent.iaaa.provider.FreeProviderPolicy
+import org.ecangi.agent.iaaa.provider.ProviderMode
 
 /** Production always uses the approved DeepSeek adapter and public-page reader. */
 object ModelProviderFactory {
@@ -20,6 +22,7 @@ object ModelProviderFactory {
 
     /** The production client with the usage ledger added (same timeouts as DeepSeekNativeProvider's default). */
     @Synchronized private fun client(context: Context): okhttp3.OkHttpClient = metered ?: okhttp3.OkHttpClient.Builder()
+        .addInterceptor(ProviderMode.paidGuard(context.applicationContext))
         .addInterceptor(UsageLedger(java.io.File(context.applicationContext.filesDir, "usage.json")))
         .addInterceptor(spendInterceptor(context.applicationContext))
         .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS).readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
@@ -56,15 +59,21 @@ object ModelProviderFactory {
         return DeepSeekNativeProvider({ GroqKeyStore(context, "deepseek").read() }, client = selected)
     }
 
+    /** He chose one kind of service, so nothing else answers in its place. */
+    private fun alone(context: Context): Boolean = FreeProviderPolicy(context).mode.let {
+        it == ProviderMode.PAID_ONLY || it == ProviderMode.FREE_ONLY }
+
     fun create(context: Context, freeFirstChat: Boolean = false): LLMProvider = modelOverride?.invoke(context)
         ?: GeminiFallbackProvider(
             primary(context),
-            backup = BackupRoute.of(context),
+            backup = if (alone(context)) null else BackupRoute.of(context),
             online = { BackupMind.online(context) },
             gemini = { body -> org.ecangi.agent.cleanv2.GeminiVisionClient({ GroqKeyStore(context, "gemini").read() }).generate(body) },
-            geminiReady = { runCatching { GroqKeyStore(context, "gemini").read().isNotBlank() }.getOrDefault(false) })
+            geminiReady = { !alone(context) &&
+                runCatching { GroqKeyStore(context, "gemini").read().isNotBlank() }.getOrDefault(false) })
             .also { if (freeFirstChat) {
                 it.freeFirst = org.ecangi.agent.iaaa.provider.FreeProviderRuntime.route(context)
+                it.paidFirst = org.ecangi.agent.iaaa.provider.FreeChatRoutes.paidFirst(context)
                 it.freePaidPrimary = org.ecangi.agent.iaaa.provider.FreeProviderRuntime.paidProvider(context)
             } }
 

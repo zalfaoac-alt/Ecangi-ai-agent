@@ -1,13 +1,12 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.iaaa.provider.hasEligibleForSettings
-
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,21 +31,13 @@ internal fun freeFirstSection() {
     val profiles = remember(context) { FreeProviderProfiles(context) }
     val policy = remember(context) { FreeProviderPolicy(context) }
     var records by remember { mutableStateOf(FreeProviderSlot.entries.associateWith(profiles::read)) }
-    var enabled by remember { mutableStateOf(policy.enabled) }
-    var paid by remember { mutableStateOf(policy.paidAllowed) }
+    val changes by FreeProviderPolicy.changes.collectAsState()
+    val mode = remember(changes) { policy.mode }
     var chosen by remember { mutableStateOf<FreeProviderSlot?>(null) }
-    var failed by remember { mutableStateOf(false) }
     Text(stringResource(R.string.free_first_title), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.free_first_help), style = MaterialTheme.typography.bodySmall)
-    freeToggle(enabled, enabled || (records.values.any { it?.eligibleForPrivateContext == true } ||
-        org.ecangi.agent.iaaa.provider.DynamicProviderRegistry(context).hasEligibleForSettings()),
-        stringResource(R.string.free_first_enable)) { on ->
-        failed = runCatching { policy.enable(on) }.isFailure; enabled = policy.enabled
-    }
-    freeToggle(paid, true, stringResource(R.string.free_first_paid)) { on ->
-        failed = runCatching { policy.allowPaid(on) }.isFailure; paid = policy.paidAllowed
-    }
-    if (failed) Text(stringResource(R.string.free_first_save_error))
+    Text(stringResource(R.string.provider_mode_title), style = MaterialTheme.typography.titleSmall)
+    providerModeChoices(policy, mode, services = records)
     FreeProviderSlot.entries.forEach { slot ->
         val profile = records[slot]
         TextButton(onClick = { chosen = slot }) {
@@ -61,7 +52,7 @@ internal fun freeFirstSection() {
     chosen?.let { slot ->
         freeProfileDialog(slot, profiles) {
             records = FreeProviderSlot.entries.associateWith(profiles::read)
-            chosen = null; paid = policy.paidAllowed
+            chosen = null
         }
     }
 }

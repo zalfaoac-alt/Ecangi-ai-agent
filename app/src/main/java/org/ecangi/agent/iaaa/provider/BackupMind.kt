@@ -26,6 +26,7 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
     /** [wireGuard] sees every request as it leaves the phone; [responseGuard] sees every reply. */
     fun provider(context: Context, wireGuard: Interceptor? = null, responseGuard: Interceptor? = null): LLMProvider {
         val current = {
+            ProviderMode.requirePaidAllowed(context)
             val saved = BackupModel.Store(context)
             if (saved.read() != model || saved.key() != key) throw BoundMind.Changed()
         }
