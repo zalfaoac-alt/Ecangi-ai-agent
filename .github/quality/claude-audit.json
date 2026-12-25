@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "2a3e6a6c7e0cf41abbc383164c96fd781ad1f320",
+  "reviewed_head_sha": "5a38e8d0a4b370bcd211cd6f7d356677a7657ec8",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Reviewed: fixed row names and two added assertions; the floor is unchanged, no production code changed"
+  "notes": "Reviewed: test code only; the fake phone counts from the look at the calendar, the calendar test has a control case"
 }
