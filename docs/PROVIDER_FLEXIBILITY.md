@@ -43,6 +43,9 @@ No live inference attempted because an owner-authorized key/test endpoint and co
 - A free service that answers with a server error rests for a minute and the next free one is asked. It never leads to a paid one.
 - Provider storage that cannot be opened no longer stops a restore; the result says that these settings were not restored.
 
-Limits: the optional context limit is compared with the request in bytes, which is stricter than tokens, so a model may be skipped
-although its server would accept the request. With a budget set, one request of unknown cost blocks further paid calls until the
+- The change of provider: a phone without a network holds nobody; a running task stays where it runs; a free service that is silent,
+  or a model that is too small, hands over to the next; a task that only read so far keeps all its tools.
+
+Limits: the optional context limit is compared with a careful estimate of tokens, not with the exact count of the service. With a
+budget set, one request of unknown cost blocks further paid calls until the
 next month. Both are kept on purpose until the owner decides otherwise.

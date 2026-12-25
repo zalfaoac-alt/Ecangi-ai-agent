@@ -27,12 +27,16 @@ internal object ProviderWire {
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     var network: Boolean? = null
 
-    /** What a failed request means for the choice of the next provider. */
-    fun meaning(context: Context, failure: Throwable): Throwable {
+    /** True when the connection was lost because the phone has no network, so the service did not fail. */
+    fun offline(context: Context, failure: Throwable): Boolean {
         val lost = failure is ProviderNotDispatched || failure is IOException &&
             failure !is ProviderFailure.Unavailable && failure !is CompatibleHttpError
-        return if (lost && !(network ?: BackupMind.online(context))) PhoneOffline() else failure
+        return lost && !(network ?: BackupMind.online(context))
     }
+
+    /** [free]: sending it again costs nothing. A paid request that may have arrived is not sent twice. */
+    fun meaning(offline: Boolean, free: Boolean, failure: Throwable): Throwable =
+        if (offline && (free || failure is ProviderNotDispatched)) PhoneOffline() else failure
 
     fun client(current: () -> Unit): OkHttpClient = builder(current).build()
 

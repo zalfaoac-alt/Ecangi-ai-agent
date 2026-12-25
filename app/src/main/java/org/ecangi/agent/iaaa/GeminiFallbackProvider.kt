@@ -111,19 +111,32 @@ class GeminiFallbackProvider(
         val free = freeFirst
         if (free == null || !BackupRoute.allowed()) return null
         val selected = free.attempt(messages, tools, toolChoice)
-        return if (selected != null) {
-                val text = selected.content
-                val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
-                val language = ToolLimitEnding.languageOf(owner.orEmpty())
-                if (text.isNullOrBlank() || selected.toolCalls.isNotEmpty()) selected
-                else selected.copy(content = BackupRoute.marked(text,
-                    BackupRoute.notice(checkNotNull(free.selectedName), true, language)))
-        } else {
+        return when {
+            selected != null -> named(selected, free)
             // Paid permission is bound to the chosen primary, not arbitrary legacy fallback.
-            if (free.usingPaid) try { checkNotNull(freePaidPrimary).complete(messages, tools, toolChoice) }
-                catch (e: IOException) { free.paidCouldNotAnswer(); throw e }
-            else null
+            free.usingPaid -> paidOrFree(free, messages, tools, toolChoice)
+            else -> null
         }
+    }
+
+    private suspend fun named(turn: ModelTurn, free: org.ecangi.agent.iaaa.provider.FreeFirstRoute): ModelTurn {
+        val text = turn.content
+        val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
+        val language = ToolLimitEnding.languageOf(owner.orEmpty())
+        return if (text.isNullOrBlank() || turn.toolCalls.isNotEmpty()) turn
+            else turn.copy(content = BackupRoute.marked(text,
+                BackupRoute.notice(checkNotNull(free.selectedName), true, language)))
+    }
+
+    /** His paid primary; once it is really out (no balance, or down after the retries) a free one that is ready again. */
+    private suspend fun paidOrFree(free: org.ecangi.agent.iaaa.provider.FreeFirstRoute, messages: JSONArray,
+                                   tools: JSONArray, toolChoice: String): ModelTurn = try {
+        checkNotNull(freePaidPrimary).complete(messages, tools, toolChoice).also { transient = 0 }
+    } catch (e: IOException) {
+        transient++
+        val turn = if (!fallsBack(e, transient)) null
+            else free.also { it.paidCouldNotAnswer() }.attempt(messages, tools, toolChoice)
+        turn?.let { named(it, free) } ?: throw e
     }
 
     private suspend fun primaryOr(messages: JSONArray, tools: JSONArray, toolChoice: String,

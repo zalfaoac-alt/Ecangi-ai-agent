@@ -110,7 +110,7 @@ internal object FreeProviderRuntime {
         return object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
                 runCatching { quota.complete(messages, tools, toolChoice) }
-                    .getOrElse { throw ProviderWire.meaning(context, it) }
+                    .getOrElse { throw ProviderWire.meaning(ProviderWire.offline(context, it), free = true, it) }
         }
     }
 

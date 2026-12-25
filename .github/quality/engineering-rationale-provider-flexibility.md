@@ -26,3 +26,21 @@ Both are internal, restricted to tests by annotation, null in the app, and chang
 
 Measured by the official gate at 827c32c4591ffeb9b7f20591fec029d5039c2803 (run 51738268184), which stopped only at the denominators: LINE 26059/36266,
 BRANCH 24634/38343, both ratios above phase 3; Detekt 6662 against 6667, no rule raised.
+
+## The change from one provider to another, 25 December 2026
+
+Owner order of 09:33: concentrate on it, because it had failed before. The path was read again on candidate 1ec51476 and tested on
+branch audit/claude-switching-20261225. Corrected:
+- SW-01: without a network on the phone every free service was counted as failed and rested, for up to two hours in a row. Now none
+  is held, the request is repeated as DeepSeek's is, and the message speaks of the connection.
+- SW-02: a task running on the paid primary was pulled back to a free service in the middle and lost its tools for changes. A
+  service that works now finishes the task. If the paid one really fails, a free one that is ready takes over.
+- SW-03: a free service that timed out or broke off ended the turn and was asked first again. It now rests and the next free one is
+  asked. This replaces the narrower rule of PV-03; a paid service is still left only when it refused the request itself.
+- SW-04: a request too long for one model ended the turn. Nothing was sent, so another model is asked. The size is estimated in
+  tokens (three Latin letters or one other letter each) and no longer in bytes, which had kept roomy models out.
+- SW-05: calls without an id, or with an id used before, stopped the task. They get an id of their own.
+- SW-06: DeepSeek's deep thinking gets the reasoning field on every earlier answer when tools are sent, as it documents.
+- SW-07: a task that only read so far has nothing that could be repeated, so the next service gets all its tools. Once something
+  was changed the fence stays as it was.
+- SW-08: one free account that reported a charge ended every following turn. It stands aside for the month.

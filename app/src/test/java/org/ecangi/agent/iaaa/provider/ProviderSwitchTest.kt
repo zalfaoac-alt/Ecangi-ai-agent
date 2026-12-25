@@ -212,6 +212,36 @@ class ProviderSwitchTest {
         assertEquals("he waits for it once, not at every message", 1, hangs)
     }
 
+    @Test fun whenHisPaidBalanceEndsInATaskAFreeServiceFinishesIt() = runBlocking {
+        for ((failure, tries) in listOf("DeepSeek HTTP 402" to 1, "DeepSeek HTTP 503" to 3)) {
+            var free = false
+            var paid = 0
+            val one = FreeFirstRoute.Candidate("one", { free }, fake { ModelTurn("done by one") },
+                FreeFirstRoute.Routing("one", dynamic = true))
+            val chat = GeminiFallbackProvider(fake { error("not the way of this chat") }, { "" }, { false })
+            chat.freeFirst = FreeFirstRoute({ true }, { true }, { emptyList() }, { "none" }, { listOf(one) })
+            chat.freePaidPrimary = fake { if (paid++ == 0) ModelTurn("begun") else throw IOException(failure) }
+            assertEquals("begun", chat.complete(talk(), tools, "auto").content)
+            free = true
+            repeat(tries - 1) {
+                assertEquals("a short failure is waited for", failure,
+                    runCatching { chat.complete(searched, tools, "auto") }.exceptionOrNull()?.message)
+            }
+            assertTrue(chat.complete(searched, tools, "auto").content.orEmpty().endsWith("done by one"))
+        }
+    }
+
+    @Test fun aPaidRequestIsNotSentTwiceWhenTheNetworkGoes() {
+        val lost = IOException("reset")
+        ProviderWire.network = false
+        assertTrue(ProviderWire.offline(world.phone, lost))
+        assertEquals(lost, ProviderWire.meaning(offline = true, free = false, failure = lost))
+        assertTrue(ProviderWire.meaning(offline = true, free = true, failure = lost) is PhoneOffline)
+        assertTrue(ProviderWire.meaning(offline = true, free = false, failure = ProviderNotDispatched()) is PhoneOffline)
+        assertTrue("an answer of the service is no lost network",
+            !ProviderWire.offline(world.phone, CompatibleHttpError(503)))
+    }
+
     @Test fun aFreeAccountThatReportedAChargeStandsAsideForTheOthers() = runBlocking {
         val one = ready("one"); val two = ready("two")
         registry.observe(one) { it.copy(estimateMillis = 1) }

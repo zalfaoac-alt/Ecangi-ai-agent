@@ -110,7 +110,7 @@ internal object DynamicProviderRuntime {
     private fun remember(registry: DynamicProviderRegistry, profile: DynamicProviderRegistry.Profile, e: Throwable) {
         val http = e as? CompatibleHttpError
         val service = http != null || e is ProviderNotDispatched ||
-            e is IOException && e !is PhoneOffline && e !is ProviderFailure.Unavailable
+            e is IOException && e !is ProviderFailure.Unavailable
         if (service) registry.observe(profile) {
             it.failed(System.currentTimeMillis(), http?.dailyQuotaExhausted == true, permanent =
                 http?.code in setOf(HTTP_UNAUTHORIZED, HTTP_NOT_FOUND) && http?.definiteRejected == true)
@@ -155,9 +155,9 @@ internal object DynamicProviderRuntime {
                         registry.observe(profile) { it.succeeded((System.nanoTime() - start) / NANOS_PER_MILLI) }
                     }
                 }.getOrElse { failure ->
-                    val meaning = ProviderWire.meaning(context, failure)
-                    remember(registry, profile, meaning)
-                    throw meaning
+                    val offline = ProviderWire.offline(context, failure)
+                    if (!offline) remember(registry, profile, failure)
+                    throw ProviderWire.meaning(offline, free, failure)
                 }
             }
         }
