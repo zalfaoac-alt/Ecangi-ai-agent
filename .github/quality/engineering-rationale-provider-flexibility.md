@@ -53,3 +53,4 @@ Owner's decision, 25 December 2026, 10:29, to the question whether the paid Deep
 free providers are down: yes. The paid primary now answers when the free ones are down or silent, not only when they are used up. His
 switch, the budget and the fence after a change stay; a limit that passes within the minute still opens nothing, and paid providers of
 the registry keep their own rule. The label of the switch says it in the three languages.
+Measured by the official gate at 683bce0eac025c82712dfe5c5a5e2a92a264c4cd (run 51755726865), which stopped only at the denominators: {':app': {'LINE': [26123, 36327], 'BRANCH': [24744, 38449]}} 6661 6661. Both ratios rose; no Detekt rule rose.
