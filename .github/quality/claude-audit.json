@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "a0e9c98cb7671d6f6d4f066d2e1eb3c85e2093c0",
+  "reviewed_head_sha": "e4134b35e419c5d87f0846a494ef4a60bbafa62f",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Reviewed: a default argument, nothing else"
+  "notes": "Reviewed: one shared connection builder and two test hooks like the existing model override; behaviour unchanged"
 }
