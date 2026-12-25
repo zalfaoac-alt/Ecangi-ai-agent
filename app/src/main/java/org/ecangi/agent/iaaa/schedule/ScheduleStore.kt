@@ -21,7 +21,7 @@ class ScheduleStore(private val file: File) {
                      val missed: Boolean = false,
                      /** ISO week days (1 = Monday … 7 = Sunday); empty = every day. */
                      val days: String = "",
-                     /** ok · not_shown · skipped_stopped · retrying · failed — what really happened at the last run. */
+                     /** ok · not_shown · skipped_stopped · skipped_module_off · retrying · failed — what really happened at the last run. */
                      val lastStatus: String = "",
                      /** One retry 15 minutes after a failed daily run (no network, model error). */
                      val retryAt: String = "",

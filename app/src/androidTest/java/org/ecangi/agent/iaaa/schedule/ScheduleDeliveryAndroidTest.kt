@@ -189,4 +189,32 @@ class ScheduleDeliveryAndroidTest {
             it.id == (due.id.hashCode() and Int.MAX_VALUE)
         })
     }
+
+    @Test fun aDailyRunNeverAsksTheModelWhileItsModuleIsOff() = runBlocking<Unit> {
+        var asked = 0
+        val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry.forApp(ctx)
+        val was = registry.isEnabled(ScheduleModule.ID)
+        org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = true)
+        org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = { object : org.ecangi.agent.iaaa.LLMProvider {
+            override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray, toolChoice: String):
+                org.ecangi.agent.iaaa.ModelTurn { asked++; return org.ecangi.agent.iaaa.ModelTurn("synthetic brief") }
+        } }
+        try {
+            val daily = entry(LocalDateTime.now().plusHours(2), daily = true)
+            fun worker() = TestListenableWorkerBuilder<ScheduledWorker>(ctx)
+                .setInputData(workDataOf("schedule_id" to daily.id)).build()
+            assertTrue(registry.setEnabled(ScheduleModule.ID, true))
+            assertTrue(registry.setEnabled(ScheduleModule.ID, false))
+            assertEquals(ListenableWorker.Result.success(), worker().doWork())
+            assertEquals("no model call, so no cost", 0, asked)
+            assertEquals(DailyWork.SKIPPED_OFF, ScheduledWorker.store(ctx).get(daily.id)!!.lastStatus)
+            assertTrue("the next day stays planned", ourAlarms().isNotEmpty())
+            assertTrue(registry.setEnabled(ScheduleModule.ID, true))
+            assertEquals(ListenableWorker.Result.success(), worker().doWork())
+            assertTrue("on again: it runs", asked > 0)
+        } finally {
+            org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = null
+            registry.setEnabled(ScheduleModule.ID, was)
+        }
+    }
 }

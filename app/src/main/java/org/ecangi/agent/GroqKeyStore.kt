@@ -1,11 +1,8 @@
 package org.ecangi.agent
 
 import android.content.Context
-import android.util.Log
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 
 private const val KIBIBYTE = 1024
 private const val MAX_CREDENTIAL_LENGTH = 512
@@ -19,49 +16,23 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
         "free_model_openrouter", "free_model_gemini", "dynamic_provider_registry")) }
     private val contextNoBackupDir = context.applicationContext.noBackupFilesDir
     private val legacyPrefs = context.applicationContext.getSharedPreferences("ignacio_basic_prefs", Context.MODE_PRIVATE)
-    private val prefs: SharedPreferences? by lazy {
-        testStorage?.let { return@lazy it(provider) }
-        val app = context.applicationContext
-        fun createSecure(): SharedPreferences {
-            val master = MasterKey.Builder(app)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-            return EncryptedSharedPreferences.create(
-                app, if (provider == "dynamic_provider_registry") "ignacio_dynamic_provider_registry_v1"
-                    else "ignacio_secure_keys_v1", master,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        }
-        try {
-            createSecure()
-        } catch (e: java.security.GeneralSecurityException) {
-            if (provider == "dynamic_provider_registry" || preserveOnFailure) {
-                // Never delete the dynamic registry or any other credential when its key is unavailable.
-                Log.e("IgnacioKeyStore", "Dynamic provider registry unavailable; no reset performed")
-                return@lazy null
-            }
-            // An unreadable encrypted preferences file can result from a restored
-            // backup with no matching Android Keystore key. The old API key is lost.
-            Log.e("IgnacioKeyStore", "Encrypted preferences unreadable; attempting reset", e)
-            if (!app.deleteSharedPreferences("ignacio_secure_keys_v1")) {
-                Log.e("IgnacioKeyStore", "Could not reset encrypted preferences")
-                null
-            } else {
-                try {
-                    createSecure()
-                } catch (retry: Exception) {
-                    Log.e("IgnacioKeyStore", "Secure preferences recovery failed", retry)
-                    null
-                }
-            }
-        } catch (e: Exception) {
-            // Never store API keys in plaintext as a fallback.
-            if (provider == "dynamic_provider_registry" || preserveOnFailure) Log.e("IgnacioKeyStore",
-                "Encrypted registry unavailable")
-            else Log.e("IgnacioKeyStore", "Secure key storage unavailable", e)
-            null
-        }
+    private val vault by lazy {
+        SealedKeyVault(AndroidKeyVault(context.applicationContext),
+            if (provider == "dynamic_provider_registry") "ignacio_dynamic_provider_registry_v1"
+            else "ignacio_secure_keys_v1")
     }
+    private val recordStore = provider.startsWith("free_model_") || provider == "dynamic_provider_registry"
+
+    /** Null: it does not open now. Keys are never stored in plaintext instead. */
+    private fun opened(): SharedPreferences? = testStorage.let { if (it != null) it(provider) else vault.reading() }
+
+    /** Only a key the owner enters himself may take the place of a file that is proven unreadable for good. */
+    private fun openedForWriting(): SharedPreferences? = testStorage.let {
+        if (it != null) it(provider) else vault.writing(mayReplace = !recordStore && !preserveOnFailure) }
+
+    /** The sealed storage does not open now. Then a missing key is not proven missing. */
+    val unavailable: Boolean get() = opened() == null
+
     companion object {
         /** Tests only: a phone's sealed storage does not exist outside Android. Null = it cannot be opened. */
         @Volatile
@@ -70,19 +41,19 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
     }
 
     private fun securePrefs(): SharedPreferences =
-        prefs ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
-    private val recordStore = provider.startsWith("free_model_") || provider == "dynamic_provider_registry"
+        openedForWriting() ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
     private val field = "${provider}_key"
     /** Both keys open the same Gmail tools, so a change of either refreshes them. */
     private val mailKey = provider in setOf("composio", "gmail_direct")
 
     @Synchronized fun read(): String {
-        if (prefs == null) {
+        val sealed = opened()
+        if (sealed == null) {
             if (provider == "dynamic_provider_registry" || preserveOnFailure) error(
                 "Encrypted provider registry unavailable")
             return ""
         }
-        val current = securePrefs().getString(field, "") ?: ""
+        val current = sealed.getString(field, "") ?: ""
         return if (current.isNotBlank() || recordStore || preserveOnFailure) current else readLegacy(current)
     }
 
@@ -131,14 +102,16 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
     }
 
     private fun saveEncrypted(value: String) {
-        check(securePrefs().edit().putString(field, value).commit()) { "Secure key write failed" }
-        check(securePrefs().getString(field, "") == value) { "Secure key verification failed" }
+        val sealed = securePrefs()
+        check(sealed.edit().putString(field, value).commit()) { "Secure key write failed" }
+        check(sealed.getString(field, "") == value) { "Secure key verification failed" }
     }
 
     @Synchronized fun clear() {
-        check(securePrefs().edit().remove(field).commit()) { "API key removal failed" }
+        val sealed = checkNotNull(opened()) { "Encrypted credential storage unavailable; key not removed" }
+        check(sealed.edit().remove(field).commit()) { "API key removal failed" }
         if (!recordStore) check(legacyPrefs.edit().remove(field).commit()) { "Legacy key removal failed" }
-        check(securePrefs().getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
+        check(sealed.getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
         if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 }

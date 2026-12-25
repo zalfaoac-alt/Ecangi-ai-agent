@@ -8,7 +8,13 @@ import org.ecangi.agent.iaaa.modules.ModuleRisk
 
 /** Reminders and daily tasks (a morning brief, a daily job search) with phone notifications. */
 class ScheduleModule(context: Context) : AgentModule {
-    companion object { const val ID = "schedule" }
+    companion object {
+        const val ID = "schedule"
+        /** The registry cancels work with this tag when the owner switches the module off. */
+        const val TAG = "ignacio-module:$ID"
+    }
+    private val app = context.applicationContext
+    override val workTag = TAG
     override val id = ID
     override val name = "التذكيرات والمهام اليومية / Reminders & daily tasks"
     override val description = "Reminders at a time you choose, and daily tasks (morning brief, job alerts) sent as notifications."
@@ -18,5 +24,7 @@ class ScheduleModule(context: Context) : AgentModule {
     init { ScheduledWorker.planAll(context.applicationContext) }  // Eagle opened: nothing planned is ever left behind
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
     override fun start() = Unit
+    /** A daily run that was cancelled with the module had not planned its next day. */
+    override fun resumed() { ScheduledWorker.planAll(app) }
     override fun stop() = Unit
 }

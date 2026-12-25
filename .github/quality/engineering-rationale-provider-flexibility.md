@@ -65,3 +65,18 @@ Dot's audit of 64e36266 (Drive, 10:34), both findings correct and both corrected
 SwitchTrustAuditTest is Dot's; only an import and three long lines were laid out anew, no assertion was touched. The test that had
 expected the opposite of SWT-01 was Claude's own and is corrected.
 Measured by the official gate at 801fb30ec8daa024cf96d51dfd3ee21705a4c920 (run 51757359090), which stopped only at the denominators: {':app': {'LINE': [26130, 36334], 'BRANCH': [24770, 38479]}} 6661 6661.
+
+Corrections before the test build (Dot's audit of 0525e0d9 and his consultation, 25 December 2026; all six findings correct):
+- FA-01: a reconnecting accessibility service switched screen control on again. It now follows the default only while the owner has not
+  decided; what he switched off, or stopped, stays off until he switches it on in Eagle.
+- FA-02: notifications were kept while the personal module was off. They are kept only while it is on; switching off clears them at once.
+- FA-03: a daily task asked the model while its module was off. A run now needs the module on, ends with it, and shows nothing if it was
+  switched off meanwhile; queued runs carry the module's tag. One-time reminders still ring: they are his own notes and cost nothing.
+  The same path in the long tasks was open and is closed the same way.
+- FA-04: a full disk at the start threw out of the registry. Writing the state and the trail can no longer do that; the failure is told
+  and is not taken for a lost decision of his. Half a registry is never used as the whole one.
+- FA-05: "stop all" was forgotten when the state file was lost. The trail and a mark of its own now keep everything off.
+  Found while reading on: an "off" that could not be saved was undone after a restart when the module was on by default; corrected.
+- KEY-01: a passing failure of the phone's key store deleted every service key. Nothing is deleted any more. The next use tries again.
+  Only a key the owner enters himself, with the file proven unreadable for good, sets the sealed file aside as a verified copy.
+The state file moved from ModuleRegistry to ModuleStateFile unchanged in format. No existing test was changed or removed.

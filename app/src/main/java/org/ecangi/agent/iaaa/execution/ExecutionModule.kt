@@ -18,6 +18,8 @@ import org.json.JSONObject
 class ExecutionModule(context: Context) : AgentModule {
     companion object {
         const val ID = "long_tasks"
+        /** The registry cancels work with this tag when the owner switches the module off. */
+        const val TAG = "ignacio-module:$ID"
 
         /** Pure: what the chat says after a plan is saved (levels from ExecutionPolicy, never from the model). */
         fun summary(task: ExecutionStore.Task): String = JSONObject().put("taskId", task.id).put("state", task.state.name)
@@ -109,5 +111,8 @@ class ExecutionModule(context: Context) : AgentModule {
 
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
     override fun start() = Unit
+    override val workTag = TAG
+    /** Tasks that waited while the module was off go on; their approvals are checked again as always. */
+    override fun resumed() { ExecutionTasks.schedule(app) }
     override fun stop() = Unit
 }

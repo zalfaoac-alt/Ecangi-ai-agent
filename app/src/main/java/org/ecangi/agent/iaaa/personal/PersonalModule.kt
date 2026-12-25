@@ -18,6 +18,6 @@ class PersonalModule(context: Context) : AgentModule {
     override val androidPermissions = listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.READ_CONTACTS)
     override val tools: List<NativeTool> = PersonalTools(context.applicationContext).all
     override val toolPermissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
-    override fun start() = Unit
-    override fun stop() = Unit
+    override fun start() = EagleNotificationListener.keep(true)
+    override fun stop() = EagleNotificationListener.keep(false)
 }

@@ -43,9 +43,7 @@ class EagleAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this); org.ecangi.agent.iaaa.diag.Diagnostics.install(this)   // storage fails closed; crashes recorded
-        // Turning Eagle on in Android Accessibility (behind Android's own warning) is the owner's consent
-        // for screen control, so the Screen module is switched on with it; the owner can still turn it off.
-        runCatching { ModuleRegistry.forApp(applicationContext).setEnabled(ScreenModule.ID, true, confirmed = true) }
+        runCatching { ScreenModule.serviceConnected(ModuleRegistry.forApp(applicationContext)) }
         if (FloatingButtons.shown(this)) floatingButtons(true)   // owner's choice: off unless he turns them on
         activityLight = runCatching { ScreenActivityLight(this) }.getOrNull()
     }

@@ -132,7 +132,8 @@ fun ChatSettingsDialog(
                     Text(KeyStatusText.settingsError(settingsError, arabic), color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(12.dp))
                 Text(copy("Gemini Vision لتحليل الصور فقط", "Gemini Vision — required only for image analysis"))
-                Text(KeyStatusText.line("Gemini", geminiPresent, arabic))
+                Text(KeyStatusText.line("Gemini", geminiPresent, arabic,
+                    !geminiPresent && runCatching { geminiStore.unavailable }.getOrDefault(true)))
                 OutlinedTextField(
                     value = geminiDraft,
                     onValueChange = { geminiDraft = it; geminiStatus = "" },
@@ -230,7 +231,8 @@ private fun OptionalKeyField(provider: String, title: String, onSaved: () -> Uni
     var status by remember { mutableStateOf("") }
     var present by remember { mutableStateOf(runCatching { store.read().isNotBlank() }.getOrDefault(false)) }
     Text(title)
-    Text(KeyStatusText.line(provider, present, arabic))
+    Text(KeyStatusText.line(provider, present, arabic,
+        !present && runCatching { store.unavailable }.getOrDefault(true)))
     OutlinedTextField(value = draft, onValueChange = { draft = it; status = "" },
         label = { Text(KeyStatusText.field(provider, arabic)) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
     TextButton(onClick = {

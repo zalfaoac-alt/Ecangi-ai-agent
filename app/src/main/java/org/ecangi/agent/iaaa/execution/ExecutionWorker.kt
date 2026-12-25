@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
+import org.ecangi.agent.iaaa.modules.ModulePermit
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 
 /**
@@ -28,6 +30,9 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
             return Result.failure(androidx.work.workDataOf("code" to SelfCheckBoundary.BLOCKED))
         val ctx = applicationContext
         ScreenPolicy.attach(ctx); org.ecangi.agent.iaaa.diag.Diagnostics.install(ctx)   // the owner's saved Stop is loaded before anything runs (fresh process after a restart)
+        // Off: nothing runs and nothing is planned; switching the module on again plans the waiting tasks.
+        val permit = runCatching { ModulePermit.take(ModuleRegistry.forApp(ctx), ExecutionModule.ID) }.getOrNull()
+            ?: return Result.success()
         val store = ExecutionTasks.store(ctx)
         try {
             TaskRunner.recover(store, System.currentTimeMillis(), alive = id.toString())
@@ -45,17 +50,18 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 .forEach { store.apply(it.id, TaskMachine.Event.RESOURCE_BACK, "resource back") }
             val tried = mutableSetOf<String>(); var moved = false
             var budget = MAX_STEPS_PER_RUN
-            while (budget-- > 0) {
+            while (budget-- > 0 && permit.switchedOn()) {
                 // A task that cannot move now is skipped, never retried in a loop and never blocking the others.
                 val task = due(store.all(), System.currentTimeMillis()).firstOrNull { it.id !in tried } ?: break
                 val env = TaskRunner.Env(attended = false, stopped = ScreenPolicy.stopped.get(), now = System.currentTimeMillis(),
-                    jitter = Math.random(), stopNow = ScreenPolicy.stopped::get)
+                    jitter = Math.random(), stopNow = { ScreenPolicy.stopped.get() || !permit.switchedOn() })
                 val out = TaskRunner.advance(store, task.id, id.toString(), env, ExecutionTools.executor(ctx, task, attended = false))
                 if (out != TaskRunner.Outcome.STEP_DONE) tried += task.id
                 if (out != TaskRunner.Outcome.NOTHING && out != TaskRunner.Outcome.RETRY_LATER) moved = true
                 if (out != TaskRunner.Outcome.STEP_DONE && out != TaskRunner.Outcome.RETRY_LATER && out != TaskRunner.Outcome.NOTHING)
                     store.get(task.id)?.let { ExecutionTasks.notify(ctx, it) }
             }
+            if (!permit.switchedOn()) return Result.success()
             goalUpkeep(ctx, store)
             ExecutionTasks.schedule(ctx, minDelay = if (moved) 0 else 60_000)
         } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {

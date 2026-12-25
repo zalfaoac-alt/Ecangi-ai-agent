@@ -360,4 +360,71 @@ class ModuleRegistryTest {
         org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = true)
         assertNotEquals(before, registry.generationIfEnabled("mcp"))
     }
+
+    @Test fun aLostStateFileNeverUndoesStopAll() {
+        for (trail in listOf(true, false)) {
+            val (registry, dir) = fixture()
+            registry.register(FakeModule(id = "low")); registry.enableByDefault("low")
+            assertTrue(registry.stopAll())
+            assertTrue(java.io.File(dir, "states.json").delete())
+            if (!trail) assertTrue(java.io.File(dir, "audit.jsonl").delete())
+            repeat(2) {
+                val again = reopen(dir)
+                again.register(FakeModule(id = "low")); again.enableByDefault("low")
+                again.register(FakeModule(id = "new")); again.enableByDefault("new")
+                assertFalse("trail=$trail", again.isEnabled("low") || again.isEnabled("new"))
+            }
+            val his = reopen(dir); his.register(FakeModule(id = "low"))
+            assertTrue("he can switch it on himself", his.setEnabled("low", true))
+            val later = reopen(dir); later.register(FakeModule(id = "low"))
+            assertTrue(later.isEnabled("low"))
+        }
+    }
+
+    @Test fun aStopAllInTheTrailAloneIsEnough() {
+        val (registry, dir) = fixture()
+        registry.register(FakeModule(id = "low")); registry.enableByDefault("low"); registry.stopAll()
+        listOf("states.json", "states.json.off").forEach { assertTrue(java.io.File(dir, it).delete()) }
+        val again = reopen(dir); again.register(FakeModule(id = "low")); again.enableByDefault("low")
+        assertFalse(again.isEnabled("low"))
+    }
+
+    @Test fun aFullDiskAtTheStartNeitherThrowsNorLosesHisChoices() {
+        val (registry, dir) = fixture()
+        registry.register(FakeModule(id = "on")); registry.register(FakeModule(id = "off"))
+        registry.setEnabled("on", true); registry.setEnabled("off", false)
+        val blocked = java.io.File(dir, "states.json.tmp"); assertTrue(blocked.mkdirs())
+        val trail = java.io.File(dir, "audit.jsonl"); trail.delete(); assertTrue(trail.mkdirs())
+        val start = reopen(dir)
+        start.register(FakeModule(id = "on")); start.register(FakeModule(id = "off")); start.enableByDefault("off")
+        assertTrue(start.isEnabled("on")); assertFalse(start.isEnabled("off"))
+        assertFalse("the failure is told", start.durable)
+        blocked.delete(); trail.delete()
+        val healthy = reopen(dir)
+        healthy.register(FakeModule(id = "on")); healthy.register(FakeModule(id = "off"))
+        assertTrue("a start that could not write is not a lost decision", healthy.isEnabled("on"))
+        assertFalse(healthy.isEnabled("off")); assertTrue(healthy.durable)
+    }
+
+    @Test fun switchingOffADefaultThatCouldNotBeSavedSurvivesTheRestart() {
+        val (registry, dir) = fixture()
+        registry.register(FakeModule(id = "low")); registry.enableByDefault("low")
+        val blocked = java.io.File(dir, "states.json.tmp"); assertTrue(blocked.mkdirs())
+        assertFalse(registry.setEnabled("low", false))
+        blocked.delete()
+        val again = reopen(dir); again.register(FakeModule(id = "low")); again.enableByDefault("low")
+        assertFalse("the file still said on, and that he had never decided", again.isEnabled("low"))
+    }
+
+    @Test fun onlyTheOwnersSwitchResumesWaitingWork() {
+        val (registry, dir) = fixture()
+        var resumed = 0
+        class Waiting : AgentModule by FakeModule(id = "work") { override fun resumed() { resumed++ } }
+        registry.register(Waiting()); registry.enableByDefault("work")
+        assertEquals(0, resumed)
+        registry.setEnabled("work", false); registry.setEnabled("work", true)
+        assertEquals(1, resumed)
+        reopen(dir).register(Waiting())
+        assertEquals("not at every start", 1, resumed)
+    }
 }

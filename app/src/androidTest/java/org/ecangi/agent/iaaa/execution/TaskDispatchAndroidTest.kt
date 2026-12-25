@@ -108,4 +108,30 @@ class TaskDispatchAndroidTest {
             root.deleteRecursively() // only the uniquely created synthetic cache fixture
         }
     }
+
+    @Test fun aBackgroundTaskWaitsWhileItsModuleIsOff() = runBlocking<Unit> {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = true)
+        val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry.forApp(context)
+        val was = registry.isEnabled(ExecutionModule.ID)
+        val store = ExecutionTasks.store(context)
+        val id = store.create("synthetic switch check", "", listOf(ExecutionStore.Step("s", "unknown tool",
+            "no_such_tool", "{}", "none"))).id
+        fun worker() = androidx.work.testing.TestListenableWorkerBuilder<ExecutionWorker>(context).build()
+        try {
+            assertTrue(registry.setEnabled(ExecutionModule.ID, true))
+            assertTrue(registry.setEnabled(ExecutionModule.ID, false))
+            assertNotNull(store.apply(id, Event.QUEUE))
+            val waiting = store.get(id)
+            assertEquals(androidx.work.ListenableWorker.Result.success(), worker().doWork())
+            assertEquals("untouched", waiting, store.get(id))
+            assertTrue(registry.setEnabled(ExecutionModule.ID, true))
+            worker().doWork()
+            assertNotEquals("on again: it is looked at", State.QUEUED, store.get(id)!!.state)
+        } finally {
+            androidx.work.WorkManager.getInstance(context).cancelAllWorkByTag(ExecutionModule.TAG).result.get()
+            store.apply(id, Event.CANCEL, "test over")
+            registry.setEnabled(ExecutionModule.ID, was)
+        }
+    }
 }

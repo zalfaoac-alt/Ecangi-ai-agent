@@ -28,8 +28,7 @@ import java.time.ZoneId
 /**
  * The phone's alarm clock wakes Eagle at the planned minute (exact when Android allows it, otherwise as close as
  * the phone permits); one-time reminders post directly from the receiver. Only daily work and recovery use
- * WorkManager. Plans are rebuilt when the phone restarts and
- * whenever Eagle opens, so a missed run never ends a daily task.
+ * WorkManager. Plans are rebuilt when the phone restarts and whenever Eagle opens, so a missed run ends no daily task.
  */
 class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     enum class AlarmRegistration { EXACT, INEXACT, CANCELLED }
@@ -58,6 +57,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 return
             }
             val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id))
+                .addTag(ScheduleModule.TAG)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) work.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP, work.build())
         }
@@ -253,8 +253,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         } catch (failure: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
             trace(id, "worker_storage_retry", failure.javaClass.simpleName)
             return Result.retry()
-        }
-            ?.takeIf { it.runnable } ?: return Result.success()
+        }?.takeIf { it.runnable } ?: return Result.success()
         val stamp = LocalDateTime.now().toString().take(MINUTE_STAMP_LENGTH)
         if (!e.daily) {
             return try {
@@ -265,10 +264,11 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 Result.retry()
             }
         }
-        if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) {  // the owner's Stop holds until he resumes
-            s.update(e.id) { it.copy(lastRun = stamp, lastStatus = "skipped_stopped", retryAt = "") }
-            notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.\n" +
-                "Not run today: Eagle is stopped. To resume, write «فعّل الخدمة» to Eagle or long-press ▶.")
+        val permit = DailyWork.permit(ctx)
+        DailyWork.refusal(permit, org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())?.let { why ->
+            DailyWork.skipped(s, e.id, stamp, why)   // his Stop holds until he resumes, his switch until he turns it on
+            if (why == DailyWork.SKIPPED_STOPPED)
+                notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), DailyWork.STOP_NOTICE)
             s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }
             return Result.success()
         }
@@ -285,8 +285,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             } catch (cancelled: CancellationException) {
                 trace(e.id, "worker_cancelled", cancelled.javaClass.simpleName)
                 return Result.success()  // the owner pressed Stop: no false error notice
-            }
-            catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
+            } catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
+            if (permit?.holds() != true) return Result.success()  // switched off or stopped meanwhile: nothing is shown
             val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
             val shown = if (retry) true else notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), answer)
             s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(DAILY_RESULT_LIMIT), missed = it.missed || !shown,

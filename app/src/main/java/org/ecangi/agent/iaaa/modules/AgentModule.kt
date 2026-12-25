@@ -17,6 +17,8 @@ interface AgentModule {
     val toolPermissions: Map<String, ToolPermission>
     val workTag: String get() = "ignacio-module:$id"
     fun start()
+    /** The owner has just switched the module on: work that waited while it was off may be planned again. */
+    fun resumed() = Unit
     /** Must unregister listeners and cancel owned in-process work. */
     fun stop()
 }

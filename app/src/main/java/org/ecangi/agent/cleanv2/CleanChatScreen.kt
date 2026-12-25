@@ -194,7 +194,7 @@ fun CleanChatScreen() {
     }
     val showHome = messages.isEmpty() && !busy
     val drawer = rememberDrawerState(DrawerValue.Closed); var tasksRequest by remember { mutableIntStateOf(0) }; var longTasksRequest by remember { mutableIntStateOf(0) }
-    val openSettings = { settingsError = ""; keyDraft = ""
+    val openSettings = { settingsError = if (keyStore.unavailable) KeyStatusText.CLOSED else ""; keyDraft = ""
         keyPresent = try { keyStore.read().isNotBlank() } catch (_: Exception) { settingsError = "Secure storage unavailable"; false }
         showSettings = true }
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {

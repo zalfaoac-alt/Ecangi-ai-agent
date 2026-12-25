@@ -67,7 +67,8 @@ object ExecutionTasks {
     }
 
     private fun enqueue(context: Context, wake: Wake) {
-        val request = OneTimeWorkRequestBuilder<ExecutionWorker>().setInitialDelay(wake.delayMillis, TimeUnit.MILLISECONDS)
+        val request = OneTimeWorkRequestBuilder<ExecutionWorker>().addTag(ExecutionModule.TAG)
+            .setInitialDelay(wake.delayMillis, TimeUnit.MILLISECONDS)
             .apply { if (wake.network) setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()) }
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)

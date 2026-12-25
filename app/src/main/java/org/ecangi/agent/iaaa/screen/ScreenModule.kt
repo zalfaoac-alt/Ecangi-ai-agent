@@ -13,7 +13,16 @@ import org.ecangi.agent.iaaa.modules.ModuleRisk
  */
 class ScreenModule(context: Context) : AgentModule {
     private val screenTools = ScreenTools(context.applicationContext)
-    companion object { const val ID = "screen" }
+    companion object {
+        const val ID = "screen"
+
+        /**
+         * Turning Eagle on in Android Accessibility (behind Android's own warning) is the owner's consent for screen
+         * control, so the module follows it while he has not decided himself. Android also connects the service again
+         * on its own (restart, update): that is no new decision, and what he switched off stays off.
+         */
+        fun serviceConnected(registry: org.ecangi.agent.iaaa.modules.ModuleRegistry) = registry.enableByDefault(ID)
+    }
     override val id = ID
     override val name = "التحكم بالشاشة / Screen control"
     override val description = "Eagle reads the screen and taps, types and scrolls in other apps. " +
