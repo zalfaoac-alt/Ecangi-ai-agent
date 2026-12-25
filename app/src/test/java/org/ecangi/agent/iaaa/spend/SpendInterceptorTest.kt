@@ -199,7 +199,8 @@ class SpendInterceptorTest {
             .addInterceptor(SpendInterceptor({ SpendMeter.Status(0, 0, false, 1_000_000) }, { _, _ -> }, { "budget" }))
             .addInterceptor { sent[0]++; answered(200, body)(it.request()) }.build()
         val unbounded = Request.Builder().url("https://api.deepseek.com/v1").build()
-        assertTrue(runCatching { client.newCall(unbounded).execute().close() }.exceptionOrNull() is SpendMeter.BudgetReached)
+        val refusal = runCatching { client.newCall(unbounded).execute().close() }.exceptionOrNull()
+        assertTrue(refusal is SpendMeter.BudgetReached)
         assertEquals(0, sent[0])
     }
 
@@ -213,7 +214,8 @@ class SpendInterceptorTest {
     @Test fun withoutABudgetAnUnboundedRequestStillGoes() {
         val sent = intArrayOf(0)
         val client = okhttp3.OkHttpClient.Builder()
-            .addInterceptor(SpendInterceptor({ SpendMeter.Status(0, 999, true, null, unknownMonth = true) }, { _, _ -> }, { "x" }))
+            .addInterceptor(SpendInterceptor(
+                { SpendMeter.Status(0, 999, true, null, unknownMonth = true) }, { _, _ -> }, { "x" }))
             .addInterceptor { sent[0]++; answered(200, body)(it.request()) }.build()
         client.newCall(Request.Builder().url("https://api.deepseek.com/v1").build()).execute().close()
         assertEquals(1, sent[0])
