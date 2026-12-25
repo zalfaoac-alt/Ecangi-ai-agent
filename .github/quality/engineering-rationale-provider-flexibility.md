@@ -44,3 +44,7 @@ branch audit/claude-switching-20261225. Corrected:
 - SW-07: a task that only read so far has nothing that could be repeated, so the next service gets all its tools. Once something
   was changed the fence stays as it was.
 - SW-08: one free account that reported a charge ended every following turn. It stands aside for the month.
+
+Measured by the official gate at 9a7f6683d16ae16c3bcb6ce2c240ebe6a67e94d8 (run 51751687476), which stopped only at the denominators: LINE 26106/36310,
+BRANCH 24711/38415, both ratios above the candidate before; Detekt 6661 against 6662, no rule raised. The run before it counted one
+branch more with the same production code; the lower count is recorded.
