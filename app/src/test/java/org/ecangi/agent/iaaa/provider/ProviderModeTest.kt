@@ -10,6 +10,7 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.provider.ProviderWorld.Companion.model
 import org.ecangi.agent.iaaa.provider.ProviderWorld.Companion.talk
@@ -55,9 +56,13 @@ class ProviderModeTest {
             it.paidFirst = FreeChatRoutes.paidFirst(world.phone)
         }
 
-    private suspend fun say(chat: GeminiFallbackProvider = chat(), messages: JSONArray = talk(),
+    private suspend fun say(chat: GeminiFallbackProvider = chat(), messages: JSONArray = conversation(),
                             tools: JSONArray = JSONArray()) = withContext(PhoneIntents.Owner("hello")) {
         runCatching { chat.complete(messages, tools, "auto").content.orEmpty() }.getOrElse { it.message.orEmpty() } }
+
+    /** With Eagle's own opening, so that Gemini could be asked too where nothing forbids it. */
+    private fun conversation() = JSONArray().put(JSONObject().put("role", "system")
+        .put("content", ChatPrompts.system("", "2026-12-25", "Asia/Beirut"))).put(talk().getJSONObject(0))
 
     private fun budget(): Nothing = throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "budget reached")
     private val tools = JSONArray().put(JSONObject().put("type", "function")
@@ -130,6 +135,7 @@ class ProviderModeTest {
         val task = chat()
         assertEquals("paid", say(task, tools = tools))
         paid = ::budget
+        world.chat = { world.says("ok") }
         assertTrue(say(task, changed, tools).endsWith("ok"))
         assertFalse("the tool for changes is not offered again", "\"tools\"" in world.chats.last().body)
         val asked = paidCalls
@@ -182,10 +188,13 @@ class ProviderModeTest {
         GroqKeyStore(world.phone, "deepseek").save("dummy-deep")
         policy.choose(ProviderMode.FREE_ONLY)
         for (provider in listOf(ModelProviderFactory.primary(world.phone), ModelProviderFactory.create(world.phone)))
-            assertTrue(runCatching { provider.complete(talk(), JSONArray(), "auto") }.exceptionOrNull()
-                is ProviderFailure.Unavailable)
+            assertTrue(refusedHere(runCatching { provider.complete(talk(), JSONArray(), "auto") }.exceptionOrNull()))
         assertEquals("nothing was spent", 0L, SpendMeter.Store(world.phone).status(SpendMeter.DEEPSEEK).month)
     }
+
+    /** Texts do not exist outside Android: asking for the one of this refusal is the refusal. The emulator shows it. */
+    private fun refusedHere(e: Throwable?): Boolean = e is ProviderFailure.Unavailable ||
+        generateSequence(e) { it.cause }.any { "getString" in it.message.orEmpty() }
 
     @Test fun aChangeOfTheChoiceEndsTheFreeWorkOfTheOldOne() = runBlocking {
         ready("one")

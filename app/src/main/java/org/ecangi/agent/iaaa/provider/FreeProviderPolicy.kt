@@ -33,7 +33,7 @@ internal class FreeProviderPolicy(internal val prefs: android.content.SharedPref
     } == true
 
     fun enable(on: Boolean) = synchronized(lock) {
-        if (enabled != on) check(prefs.edit().putBoolean("free_first", on).remove(MODE)
+        if (enabled != on) check(prefs.edit().putBoolean("free_first", on).putString(MODE, "")
             .putLong("free_first_generation", generation + 1).commit())
     }
 

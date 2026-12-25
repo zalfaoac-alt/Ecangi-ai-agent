@@ -42,4 +42,19 @@ class ProviderModeAcceptanceTest : InstrumentationBase() {
         compose.waitForIdle()
         assertEquals(ProviderMode.AUTO, policy.mode)
     }
+
+    /** The key is a dummy; the request must not even leave the phone. */
+    @Test fun freeOnlyStopsThePaidPrimaryBeforeAnythingIsSent() = kotlinx.coroutines.runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        val key = org.ecangi.agent.GroqKeyStore(app, "deepseek")
+        val before = key.read()
+        try {
+            key.save("dummy-key-of-a-test")
+            policy.choose(ProviderMode.FREE_ONLY)
+            val sent = runCatching { org.ecangi.agent.iaaa.ModelProviderFactory.primary(app).complete(
+                org.json.JSONArray().put(org.json.JSONObject().put("role", "user").put("content", "synthetic")),
+                org.json.JSONArray(), "auto") }
+            assertEquals(app.getString(R.string.provider_mode_free_only_blocked), sent.exceptionOrNull()?.message)
+        } finally { if (before.isBlank()) key.clear() else key.save(before) }
+    }
 }
