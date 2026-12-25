@@ -1,0 +1,167 @@
+package org.ecangi.agent.iaaa.provider
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import okhttp3.mockwebserver.MockResponse
+import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.iaaa.GeminiFallbackProvider
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.NativeToolOrchestrator
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.cognitive.DeepThinking
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.ecangi.agent.iaaa.provider.ProviderWorld.Companion.model
+import org.ecangi.agent.iaaa.provider.ProviderWorld.Companion.talk
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.net.UnknownHostException
+
+/**
+ * The owner's order of 25 December 2026: the change from one provider to another. Each test is a moment in which his
+ * conversation or task must go on although the service behind it changes.
+ */
+class ProviderSwitchTest {
+    @get:Rule val folder = TemporaryFolder()
+    private lateinit var world: ProviderWorld
+    private val registry get() = DynamicProviderRegistry(world.phone)
+
+    @Before fun start() { world = ProviderWorld(folder.root) }
+    @After fun stop() = world.close()
+
+    private suspend fun ready(name: String) = checkNotNull(registry.qualify(
+        registry.add(model(name), "key-$name", paid = false), ModelExam.Result.PASSED, share = true))
+
+    private suspend fun ask(text: String = "hello") =
+        FreeProviderRuntime.route(world.phone).attempt(talk(text), JSONArray(), "auto")?.content
+
+    /** In the village: no network for a while, then it is back. */
+    @Test fun aPhoneWithoutNetworkIsNotAFailureOfItsProviders() = runBlocking {
+        ready("one"); ready("two")
+        FreeProviderPolicy(world.phone).enable(true)
+        world.onTheWay = { throw UnknownHostException("no network") }
+        repeat(5) { assertTrue(runCatching { ask() }.exceptionOrNull() is IOException) }
+        world.onTheWay = {}
+        assertEquals("the first message after it", "ok", runCatching { ask() }.getOrElse { it.message })
+    }
+
+    private fun tool(name: String) = JSONObject().put("type", "function").put("function", JSONObject().put("name", name))
+    private val tools = JSONArray().put(tool("web_search")).put(tool("calendar_create"))
+    /** One search was made and answered; nothing was changed yet. */
+    private val searched = talk().put(JSONObject().put("role", "assistant").put("tool_calls", JSONArray().put(JSONObject()
+        .put("id", "s1").put("function", JSONObject().put("name", "calendar_create").put("arguments", "{}")))))
+        .put(JSONObject().put("role", "tool").put("tool_call_id", "s1").put("content", "done"))
+
+    private fun fake(answer: (JSONArray) -> ModelTurn) = object : LLMProvider {
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = answer(tools)
+    }
+
+    @Test fun aTaskRunningOnThePaidPrimaryIsNotPulledBackInTheMiddle() = runBlocking {
+        var free = false
+        val seen = mutableListOf<Int>()
+        val one = FreeFirstRoute.Candidate("free", { free }, fake { seen += it.length(); ModelTurn("free") },
+            FreeFirstRoute.Routing("free", dynamic = true))
+        val route = FreeFirstRoute({ true }, { true }, { emptyList() }, { "none" }, dynamicCandidates = { listOf(one) })
+        assertEquals("the paid primary begins", null, route.attempt(talk(), tools, "auto"))
+        free = true
+        assertEquals("and goes on, with all its tools", null, route.attempt(searched, tools, "auto"))
+        assertEquals(emptyList<Int>(), seen)
+        assertEquals("the next message is free again", "free",
+            FreeFirstRoute({ true }, { true }, { emptyList() }, { "none" }, dynamicCandidates = { listOf(one) })
+                .attempt(talk(), tools, "auto")?.content)
+    }
+
+    @Test fun aFreeServiceThatHangsIsLeftForTheNextFreeOne() = runBlocking {
+        fun free(name: String, answer: () -> ModelTurn) = FreeFirstRoute.Candidate(name, { true }, fake { answer() },
+            FreeFirstRoute.Routing(name, dynamic = true))
+        for (failure in listOf(java.net.SocketTimeoutException("timeout"), IOException("connection reset"),
+            CompatibleHttpError(400), CompatibleHttpError(413), CompatibleHttpError(500, embedded = true))) {
+            val pool = listOf(free("hangs") { throw failure }, free("ready") { ModelTurn("ok") })
+            val route = FreeFirstRoute({ true }, { false }, { emptyList() }, { "none" }, dynamicCandidates = { pool })
+            assertEquals("$failure", "ok",
+                runCatching { route.attempt(talk(), tools, "auto")?.content }.getOrElse { it.message })
+        }
+    }
+
+    private val limited = object : LLMProvider {
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+            OpenAiCompatibleProvider(model("small", "https://small.example/v1", "m").copy(contextLimit = 1024), "k",
+                object : ModelMeter { override fun before() = Unit; override fun after(micros: Long?) = Unit })
+                .complete(messages, tools, toolChoice)
+    }
+    private val long = "word ".repeat(4000)
+    private suspend fun answer(primary: LLMProvider, route: BackupRoute) =
+        withContext(PhoneIntents.Owner(long)) {
+            runCatching {
+                GeminiFallbackProvider(primary, { """{"candidates":[{"content":{"parts":[{"text":"gemini"}]}}]}""" },
+                    { true }, route) { true }.complete(talk(long), JSONArray(), "auto").content.orEmpty()
+            }.getOrElse { it.message.orEmpty() }
+        }
+
+    @Test fun aRequestTooLongForOneModelGoesToTheOther() = runBlocking {
+        val dead = fake { throw IOException("DeepSeek HTTP 402") }
+        assertTrue("the backup cannot take it, Gemini answers",
+            "gemini" in answer(dead, BackupRoute("small", true, limited)))
+        val deepSeek = BackupRoute("DeepSeek", true, fake { ModelTurn("deep answer") }, BackupRoute.Main.OWNERS_MODEL)
+        assertTrue("his own main model cannot take it, DeepSeek answers", "deep answer" in answer(limited, deepSeek))
+    }
+
+    @Test fun aLongConversationIsNotKeptFromAModelThatHasRoomForIt() = runBlocking {
+        val roomy = checkNotNull(registry.qualify(registry.add(model("roomy").copy(contextLimit = 32_768), "key-r",
+            paid = false), ModelExam.Result.PASSED, share = true))
+        FreeProviderPolicy(world.phone).enable(true)
+        assertTrue(roomy.eligible)
+        assertEquals("ok", runCatching { ask("A usual sentence of his talk. ".repeat(1500)) }.getOrElse { it.message })
+    }
+
+    /** Servers of one's own often send no id, or the same one in every round. */
+    @Test fun aServiceThatNumbersItsToolCallsAnewEachRoundFinishesTheTask() = runBlocking {
+        var round = 0
+        world.chat = {
+            round++
+            if (round <= 2) MockResponse().setBody("""{"choices":[{"finish_reason":"tool_calls","message":{"tool_calls":[
+                {"id":"${if (round == 1) "" else "backup_0"}","type":"function","function":{"name":"look",
+                "arguments":"{\"n\":$round}"}}]}}],"usage":{"cost":0}}""") else world.says("finished")
+        }
+        val provider = OpenAiCompatibleProvider(model("own", "https://own.example/v1", "m"), "k",
+            object : ModelMeter { override fun before() = Unit; override fun after(micros: Long?) = Unit })
+        val look = object : NativeTool {
+            override val definition = ToolDefinition("look", "Looks", JSONObject("""{"type":"object"}"""))
+            override suspend fun execute(arguments: JSONObject) = "seen " + arguments.getInt("n")
+        }
+        val result = runCatching { NativeToolOrchestrator(provider, listOf(look), mapOf("look" to ToolPermission.READ_ONLY))
+            .run("Look twice", systemMessages = JSONArray()).text }
+        assertEquals("finished", result.getOrElse { it.message })
+    }
+
+    /** DeepSeek asks for the reasoning field on every earlier assistant turn once a request offers tools. */
+    @Test fun deepThinkingAcceptsAConversationThatOthersAnswered() {
+        val body = JSONObject().put("messages", JSONArray()
+            .put(JSONObject().put("role", "user").put("content", "first"))
+            .put(JSONObject().put("role", "assistant").put("content", "answered by another service"))
+            .put(JSONObject().put("role", "user").put("content", "second")))
+        val messages = DeepThinking.decorate(body).getJSONArray("messages")
+        assertTrue(messages.getJSONObject(1).has("reasoning_content"))
+        assertTrue(!messages.getJSONObject(0).has("reasoning_content"))
+    }
+
+    @Test fun theDeepSeekKeyIsNeverSentToAnotherService() = runBlocking {
+        GroqKeyStore(world.phone, "deepseek").save("key-deep")
+        ready("one")
+        FreeProviderPolicy(world.phone).enable(true)
+        val chat = ModelProviderFactory.create(world.phone, freeFirstChat = true)
+        assertTrue(chat.complete(talk(), JSONArray(), "auto").content.orEmpty().endsWith("ok"))
+        assertTrue(world.chats.isNotEmpty() && world.seen.none { it.key == "key-deep" })
+    }
+}

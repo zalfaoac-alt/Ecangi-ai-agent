@@ -24,6 +24,8 @@ internal class ProviderWorld(root: File) : AutoCloseable {
     var keyInfo = """{"data":{"is_management_key":false,"include_byok_in_limit":true,"limit":0,"limit_remaining":0,
         "free_model_daily_requests":{"limit":50,"remaining":50}}}"""
     var catalog = """{"data":[]}"""
+    /** What happens to a request on its way: nothing, or a failure of the connection. */
+    var onTheWay: () -> Unit = {}
     /** False: the phone's sealed storage cannot be opened. */
     var storageOpens = true
     private val server = MockWebServer()
@@ -49,6 +51,7 @@ internal class ProviderWorld(root: File) : AutoCloseable {
         }
         ProviderWire.detour = okhttp3.Interceptor { chain ->
             val asked = chain.request()
+            onTheWay()
             chain.proceed(asked.newBuilder().url(server.url(asked.url.encodedPath))
                 .header("X-Test-Host", asked.url.host).build())
         }
