@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "afe87ce5f480a1d17cb7f2917d0a73c3a905e493",
+  "reviewed_head_sha": "9b089b57d4c1f34cc5bed2f15d41f4fea0ef8cd0",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Reviewed: floor, pin and rationale only"
+  "notes": "Reviewed: the rest of PRIMARY-BUDGET-01"
 }
