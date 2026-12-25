@@ -106,3 +106,4 @@ Dot's reading of part 2 (Drive, 18:22), all three findings correct and corrected
   the paid primary is told. This narrows an earlier behaviour on purpose: his words are "DeepSeek, after it the free providers".
 - AUTO-02: a permission withdrawn during a free answer was taken for an outage. It now ends the message.
 - MODE-01: "Free only" could not be chosen without a ready free service. It always can; the menu says what it means.
+Measured by the official gate at 65a4ede3d37c80bdfbba1d722fedc85f68e4adc4 (run 51815580500), which stopped only at the denominators: {':app': {'LINE': [26357, 36569], 'BRANCH': [24950, 38697]}} 6659 6659.

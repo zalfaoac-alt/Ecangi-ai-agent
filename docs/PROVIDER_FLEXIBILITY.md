@@ -54,4 +54,5 @@ next month. Both are kept on purpose until the owner decides otherwise.
 
 The button in the chat, also in the settings, has three choices: **Auto** (his paid primary first, then free services when it cannot
 answer or its budget is reached), **Paid only** and **Free only**. A choice applies from the next message and is kept after a restart.
+In Auto nobody but a free service follows the paid primary: not the earlier backup model, not Gemini, not a paid provider of the registry.
 Image analysis with Gemini is not part of this choice.
