@@ -36,3 +36,13 @@ No service or model is described as unrestricted. Model license, provider terms,
 Public GET verification: OpenRouter HTTP 200 (488 listed IDs), Hugging Face HTTP 200 (108), Together 401 and Fireworks 403 without credentials. No credentials or prompts were sent. These are observed catalog counts, not proof of model access. Base eac4f2d9 official workflow-dispatch runs: JVM 51187479651 SUCCESS, Quality 51187484858 SUCCESS, Android 51187489698 SUCCESS.
 
 No live inference attempted because an owner-authorized key/test endpoint and cost authorization were not supplied. Anonymous read-only catalog results (if reachable) are separately recorded, not proof of chat inference or provider acceptance. Live model exam is available in settings only after explicit owner action.
+
+## Corrections before integration, 25 December 2026
+- Streaming accepts the closing accounting chunk that OpenRouter documents, and tool calls that end with "stop" or come whole without
+  a number. A cut turn or an unfinished call never runs a tool.
+- A free service that answers with a server error rests for a minute and the next free one is asked. It never leads to a paid one.
+- Provider storage that cannot be opened no longer stops a restore; the result says that these settings were not restored.
+
+Limits: the optional context limit is compared with the request in bytes, which is stricter than tokens, so a model may be skipped
+although its server would accept the request. With a budget set, one request of unknown cost blocks further paid calls until the
+next month. Both are kept on purpose until the owner decides otherwise.

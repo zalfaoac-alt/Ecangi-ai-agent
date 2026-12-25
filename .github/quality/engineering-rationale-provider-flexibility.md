@@ -23,3 +23,6 @@ lower floor. The floor was not lowered. The provider runtime, the key storage an
 test; they have now, over real requests to a local server. For that the five places that built the same connection share
 ProviderWire, and two hooks for tests exist beside the existing model override: ProviderWire.detour and GroqKeyStore.testStorage.
 Both are internal, restricted to tests by annotation, null in the app, and change nothing when null.
+
+Measured by the official gate at 827c32c4591ffeb9b7f20591fec029d5039c2803 (run 51738268184), which stopped only at the denominators: LINE 26059/36266,
+BRANCH 24634/38343, both ratios above phase 3; Detekt 6662 against 6667, no rule raised.
