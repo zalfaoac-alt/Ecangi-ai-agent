@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "a6d193efa7c7133f8e7806911ed64d1a2bec8185",
+  "reviewed_head_sha": "ec0e448cbb7a7cb2b739a2c584ba9fc222293511",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Reviewed: grants checked at every read, question, row, progress and notice; lock order ScreenPolicy, choices; Dot's assertions untouched"
+  "notes": "Reviewed: one test call adapted to the new port signature, no assertion changed"
 }
