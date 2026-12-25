@@ -44,7 +44,9 @@ internal interface KeyVaultPhone {
  * One sealed file of credentials, shared by several stores. A file that does not open is never deleted: the next use
  * tries again. Only when the owner enters a key anew, and the file is proven unreadable for good, is it set aside.
  */
-internal class SealedKeyVault(private val phone: KeyVaultPhone, private val name: String) {
+internal class SealedKeyVault(private val phone: KeyVaultPhone, private val name: String,
+                              /** For the phone's log: never a key or a part of one. */
+                              private val note: (String) -> Unit = { Log.e("IgnacioKeyStore", it) }) {
     private var opened: SharedPreferences? = null
     private var epoch = -1
     private var lastFailure: Exception? = null
@@ -63,7 +65,7 @@ internal class SealedKeyVault(private val phone: KeyVaultPhone, private val name
         }
         found ?: if (mayReplace && unreadableForGood() && phone.setAside(name)) {
             replaced++
-            Log.w(TAG, "Sealed credentials were unreadable and set aside; none was deleted")
+            note("Sealed credentials were unreadable and set aside; none was deleted")
             tryOpen()
         } else null
     }
@@ -76,7 +78,7 @@ internal class SealedKeyVault(private val phone: KeyVaultPhone, private val name
             phone.open(name).also { opened = it; epoch = replaced; lastFailure = null }
         } catch (e: Exception) {
             lastFailure = e
-            Log.e(TAG, "Sealed credentials do not open now (${e.javaClass.simpleName}); nothing was deleted")
+            note("Sealed credentials do not open now (${e.javaClass.simpleName}); nothing was deleted")
             null
         }
     }
@@ -89,7 +91,6 @@ internal class SealedKeyVault(private val phone: KeyVaultPhone, private val name
     }
 
     private companion object {
-        const val TAG = "IgnacioKeyStore"
         const val RETRIES = 2
         val LOCK = Any()
         /** Counts files set aside: no store goes on with, or writes back, what it had read before. */

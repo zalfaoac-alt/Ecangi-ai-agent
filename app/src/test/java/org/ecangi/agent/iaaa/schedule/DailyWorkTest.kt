@@ -1,9 +1,13 @@
 package org.ecangi.agent.iaaa.schedule
 
+import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.deepmemory.FakePhone
+import org.ecangi.agent.iaaa.modules.AgentModule
 import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModulePermit
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.modules.ModuleRisk
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,11 +20,24 @@ class DailyWorkTest {
     private val dir = Files.createTempDirectory("daily-work").toFile()
     private val phone = FakePhone(dir).also { it.start() }
 
+    /** The switch of the real module; the module itself plans alarms and is tested on the emulator. */
+    private class Schedule : AgentModule {
+        override val id = ScheduleModule.ID
+        override val name = id
+        override val description = id
+        override val risk = ModuleRisk.LOW
+        override val androidPermissions = emptyList<String>()
+        override val tools = emptyList<NativeTool>()
+        override val toolPermissions = emptyMap<String, ToolPermission>()
+        override fun start() = Unit
+        override fun stop() = Unit
+    }
+
     @After fun end() = FakePhone.stop()
 
     @Test fun theOwnersSwitchAndHisStopRefuseADailyRun() {
         val registry = ModuleRegistry(File(dir, "states.json"), ModuleAuditLog(File(dir, "audit.jsonl")))
-        registry.register(ScheduleModule(phone))
+        registry.register(Schedule())
         fun permit() = ModulePermit.take(registry, ScheduleModule.ID)
         assertEquals(DailyWork.SKIPPED_OFF, DailyWork.refusal(permit(), stopped = false))
         registry.setEnabled(ScheduleModule.ID, true)
@@ -35,7 +52,7 @@ class DailyWorkTest {
         val cancelled = mutableListOf<String>()
         val registry = ModuleRegistry(File(dir, "states.json"), ModuleAuditLog(File(dir, "audit.jsonl")),
             cancelTag = { cancelled += it })
-        registry.register(ScheduleModule(phone))
+        registry.register(Schedule())
         registry.setEnabled(ScheduleModule.ID, true); registry.setEnabled(ScheduleModule.ID, false)
         assertEquals(listOf(ScheduleModule.TAG), cancelled)
     }

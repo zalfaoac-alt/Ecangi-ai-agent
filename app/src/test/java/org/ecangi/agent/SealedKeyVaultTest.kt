@@ -39,7 +39,7 @@ class SealedKeyVaultTest {
     }
 
     private val phone = Phone()
-    private val vault = SealedKeyVault(phone, "keys")
+    private val vault = SealedKeyVault(phone, "keys") { assertFalse("dummy" in it) }
 
     @Test fun aFailureThatPassesLosesNoKeyAndTheSameStoreGoesOn() {
         phone.failures = 1
@@ -99,7 +99,7 @@ class SealedKeyVaultTest {
     }
 
     @Test fun anOlderStoreDoesNotGoOnWithAFileThatWasSetAside() {
-        val other = SealedKeyVault(phone, "keys")
+        val other = SealedKeyVault(phone, "keys") { assertFalse("dummy" in it) }
         val before = checkNotNull(other.reading())
         phone.key = PhoneKey.GONE
         assertNotNull(vault.writing(mayReplace = true))

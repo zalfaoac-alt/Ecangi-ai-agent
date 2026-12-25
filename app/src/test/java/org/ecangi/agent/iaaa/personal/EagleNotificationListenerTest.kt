@@ -21,6 +21,7 @@ class EagleNotificationListenerTest {
         val phone = org.ecangi.agent.iaaa.deepmemory.FakePhone(
             java.nio.file.Files.createTempDirectory("listen").toFile())
         val module = PersonalModule(phone)
+        EagleNotificationListener.clear()
         module.start()
         arrives("before")
         assertEquals(1, EagleNotificationListener.recent(10).length())
