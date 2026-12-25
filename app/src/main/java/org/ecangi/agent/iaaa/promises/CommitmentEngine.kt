@@ -7,9 +7,7 @@ package org.ecangi.agent.iaaa.promises
 internal class CommitmentEngine(private val work: CommitmentWork) {
     private val search = CommitmentSearch(work)
     private val patience = CommitmentPatience(work)
-
-    /** Android refused to show something in this round. */
-    private var hidden = false
+    private val telling = CommitmentTelling(work)
 
     private companion object {
         /** However much arrives, one search in fifteen minutes is enough. */
@@ -46,7 +44,7 @@ internal class CommitmentEngine(private val work: CommitmentWork) {
     private suspend fun remember() {
         work.write { rows -> rows.map { CommitmentLifecycle.tick(it, work.ports.now()) } }
         drafts()
-        tell()
+        telling.tell()
     }
 
     private fun repair() {
@@ -64,7 +62,7 @@ internal class CommitmentEngine(private val work: CommitmentWork) {
     /** The end of every round: what is wrong is written down, and what only the owner can solve is told to him. */
     private fun check(problems: MutableSet<CommitmentHealth.Problem>, sound: Boolean) {
         val before = work.states.load().health
-        if (hidden) problems += CommitmentHealth.Problem.NOT_SHOWN
+        if (telling.hidden) problems += CommitmentHealth.Problem.NOT_SHOWN
         if (before.skipped > 0) problems += CommitmentHealth.Problem.TEXT_SKIPPED
         if (sound && CommitmentTrust.careful(work.register.load())) {
             problems += CommitmentHealth.Problem.CLOSED_WRONGLY
@@ -73,8 +71,7 @@ internal class CommitmentEngine(private val work: CommitmentWork) {
         val today = CommitmentLifecycle.today(now).toString()
         val health = before.copy(at = now, problems = problems)
         val tell = health.serious.isNotEmpty() && before.toldOn != today
-        work.requireActive()
-        val told = tell && work.ports.trouble(health.serious)
+        val told = tell && work.announce(work.seen()) { work.ports.trouble(health.serious) } == true
         work.save { it.copy(health = health.copy(toldOn = if (told) today else before.toldOn)) }
     }
 
@@ -105,38 +102,5 @@ internal class CommitmentEngine(private val work: CommitmentWork) {
                 same.map { it.copy(track = CommitmentLifecycle.trackOf(it).copy(draft = text)) }
             }
         }
-    }
-
-    /** Reminds and briefs from the register as it is saved now; nothing here needs the network. */
-    private suspend fun tell() {
-        val state = work.states.load()
-        val calendar = if (state.settings.allows(CommitmentSource.CALENDAR)) work.ports.calendar() else null
-        val now = work.ports.now()
-        if (CommitmentSource.CALENDAR in state.settings.sources) work.save {
-            it.report(CommitmentSource.CALENDAR, if (calendar == null) SourceOutcome.UNAVAILABLE else SourceOutcome.OK,
-                now, calendar.orEmpty().size)
-        }
-        val rows = work.register.load()
-        val conflicts = CommitmentConflicts.find(rows, calendar.orEmpty(), now)
-        if (state.settings.alerts.due(state.lastAlert, now)) remind(rows, conflicts, state, now)
-        val today = CommitmentLifecycle.today(now).toString()
-        if (CommitmentBriefing.due(state, now)) {
-            work.requireActive()
-            val value = CommitmentBriefing.of(rows, conflicts, state, now)
-            if (value.empty || work.ports.briefing(value)) work.save { it.copy(briefedOn = today) } else hidden = true
-        }
-    }
-
-    private fun remind(
-        rows: List<PromiseRecord>, conflicts: List<CommitmentConflicts.Conflict>, state: CommitmentState, now: Long
-    ) {
-        val notices = CommitmentNotices.plan(rows, state.settings, now).take(CommitmentNotices.MAX_PER_ALERT)
-        val fresh = conflicts.filter { it.key !in state.conflicts }
-        work.requireActive()
-        if (notices.isEmpty() && fresh.isEmpty()) work.save { it.copy(lastAlert = now) }
-        else if (work.ports.alert(notices, fresh)) {
-            work.write { current -> CommitmentNotices.delivered(current, notices, now) }
-            work.save { it.copy(lastAlert = now, conflicts = it.conflicts + fresh.map { one -> one.key }) }
-        } else hidden = true
     }
 }

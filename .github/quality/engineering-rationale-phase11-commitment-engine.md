@@ -39,3 +39,6 @@ kept. Reviewed against the defect classes of phase 1; corrected, each with a tes
   and still announces opportunities and overlaps (PredictiveEvidence.commitmentsFollowed).
 - Predictive named every source "gmail"; it names the channel the commitment came from.
 - The promises screen changes its state on the main thread only, like HealthDialog.
+- The race of PI-FENCE-01 existed here too: a commitment he finished, or his Stop, between the reading and the notification still
+  led to a reminder. Every notice of the engine goes out inside the publication lock and EvidenceOrder now, and only when the
+  register is unchanged since it was read; otherwise it is read again, at most three times in a round.

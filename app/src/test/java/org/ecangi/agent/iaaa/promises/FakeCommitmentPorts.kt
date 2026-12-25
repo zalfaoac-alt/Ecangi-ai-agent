@@ -26,11 +26,15 @@ internal class FakeCommitmentPorts(private val dir: File) : CommitmentPorts {
     val register = PromiseStore(dir)
     val states = CommitmentStateStore(dir)
     var alive = true
+    /** Each time the engine asks whether it may go on, counted from its last look at the calendar. */
+    var whenChecked: (Int) -> Unit = {}
+    private var checks = 0
+    private fun mayGoOn(): Boolean { whenChecked(++checks); return alive }
     private val always = PromisePublication.Permit { checkpoint, replace -> checkpoint(); replace() }
 
     /** A new engine each time, as after a restart: nothing survives but the files. */
     fun engine() = CommitmentEngine(work())
-    fun work() = CommitmentWork(PromiseStore(dir), CommitmentStateStore(dir), this, always) { alive }
+    fun work() = CommitmentWork(PromiseStore(dir), CommitmentStateStore(dir), this, always, ::mayGoOn)
 
     private fun report(found: Int) =
         SourceReport(if (online) SourceOutcome.OK else SourceOutcome.UNAVAILABLE, clock, found)
@@ -55,7 +59,7 @@ internal class FakeCommitmentPorts(private val dir: File) : CommitmentPorts {
             state.copy(files = state.files + fresh.associate { it.id to "1" }))
     }
 
-    override suspend fun calendar(): List<CalendarSlot>? = slots
+    override suspend fun calendar(): List<CalendarSlot>? = slots.also { checks = 0 }
     override suspend fun lessons(): String = "- he calls Dana the supplier"
     override fun now(): Long = clock
 

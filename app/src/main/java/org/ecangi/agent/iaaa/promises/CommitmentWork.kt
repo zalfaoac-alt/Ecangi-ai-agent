@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.promises
 
 import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.deepmemory.EvidenceOrder
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import java.io.IOException
 
@@ -29,6 +30,21 @@ internal class CommitmentWork(
     fun write(change: (List<PromiseRecord>) -> List<PromiseRecord>): List<PromiseRecord> {
         requireActive()
         return register.update(permit, change)
+    }
+
+    /** The register as it is now; what is said from it later is checked against this. */
+    fun seen(): Long = PromiseStore.revision.get()
+
+    /**
+     * Shows him something that still holds: Stop, the module switch, a restore and every change of the register are
+     * held back while it is shown. Null, and nothing is shown, when the register changed since [seen].
+     */
+    fun announce(seen: Long, show: () -> Boolean): Boolean? {
+        var shown: Boolean? = null
+        permit.publish(::requireActive) {
+            EvidenceOrder.publish({ seen() == seen }) { shown = show() }
+        }
+        return shown
     }
 
     suspend fun ask(prompt: String): String {
