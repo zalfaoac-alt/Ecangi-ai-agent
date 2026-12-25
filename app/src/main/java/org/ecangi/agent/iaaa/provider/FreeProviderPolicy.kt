@@ -22,11 +22,11 @@ internal class FreeProviderPolicy(internal val prefs: android.content.SharedPref
     val freeUsable: Boolean get() = mode != ProviderMode.PAID_ONLY
 
     /** From the next message on. A message in work does not go on with free services under the old choice. */
-    fun choose(mode: ProviderMode) = synchronized(lock) {
+    fun choose(mode: ProviderMode): Unit = synchronized(lock) {
         if (this.mode != mode) check(prefs.edit().putString(MODE, mode.name).putBoolean("free_first", false)
             .putLong("free_first_generation", generation + 1).commit())
         PrimaryRest.shared.over()
-        changes.value++
+        changes.value += 1
     }
     val paidAllowed: Boolean get() = prefs.getString("free_paid_identity", "")?.let {
         it.isNotBlank() && it == paidIdentity()

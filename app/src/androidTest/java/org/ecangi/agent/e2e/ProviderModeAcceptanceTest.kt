@@ -44,7 +44,7 @@ class ProviderModeAcceptanceTest : InstrumentationBase() {
     }
 
     /** The key is a dummy; the request must not even leave the phone. */
-    @Test fun freeOnlyStopsThePaidPrimaryBeforeAnythingIsSent() = kotlinx.coroutines.runBlocking {
+    @Test fun freeOnlyStopsThePaidPrimaryBeforeAnythingIsSent() = kotlinx.coroutines.runBlocking<Unit> {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         val key = org.ecangi.agent.GroqKeyStore(app, "deepseek")
         val before = key.read()

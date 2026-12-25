@@ -115,10 +115,11 @@ class SealedKeyVaultTest {
     /** Dot's case of 25 December 2026: the fourth attempt would open the file with every key in it. */
     @Test fun aLongerPassingFailureKeepsTheLiveFile() {
         for (passing in listOf(java.io.IOException("synthetic"), GeneralSecurityException("synthetic"))) {
+            val fresh = SealedKeyVault(phone, "keys") { assertFalse("dummy" in it) }
             phone.broken = passing
-            assertNull(vault.writing(mayReplace = true))
+            assertNull(fresh.writing(mayReplace = true))
             phone.broken = null
-            assertEquals("dummy-gem", vault.reading()?.getString("gemini_key", ""))
+            assertEquals("dummy-gem", fresh.reading()?.getString("gemini_key", ""))
             assertTrue(phone.aside.isEmpty())
         }
     }
