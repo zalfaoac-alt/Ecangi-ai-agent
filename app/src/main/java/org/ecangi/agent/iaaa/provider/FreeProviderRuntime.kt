@@ -102,9 +102,7 @@ internal object FreeProviderRuntime {
         }
         val meter = freeMeter(shared, { store.status(profile.slot.storage).month > 0 || store.status(group).month > 0 },
             { context.getString(R.string.free_first_cost_unverified) }, admissionFor(group))
-        val client = OkHttpClient.Builder().addNetworkInterceptor { chain ->
-            current(); chain.proceed(chain.request())
-        }.build()
+        val client = ProviderWire.client(current)
         val model = OpenAiCompatibleProvider(profile.model, profile.credential, meter, client, OpenAiCompatibleProvider
             .BillingGuard(freeOnly = true, strictDynamic = true), requireCurrent = current)
         return if (profile.slot != FreeProviderSlot.OPEN_ROUTER) model else

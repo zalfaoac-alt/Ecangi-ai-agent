@@ -28,7 +28,7 @@ enum class ProviderPreset(val label: String, val url: String) {
 }
 
 /** A read-only, owner-requested catalog query. No history, tool, memory or inference is sent. */
-class ProviderCatalog(client: OkHttpClient = OkHttpClient()) {
+class ProviderCatalog(client: OkHttpClient = ProviderWire.client {}) {
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).connectTimeout(CATALOG_CONNECT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(CATALOG_REQUEST_SECONDS, TimeUnit.SECONDS).callTimeout(CATALOG_REQUEST_SECONDS, TimeUnit.SECONDS)

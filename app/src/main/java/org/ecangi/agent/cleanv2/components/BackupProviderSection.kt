@@ -106,7 +106,7 @@ internal class BackupProviderDraft(initial: BackupModel?, initialStatus: Int?) {
     var status by mutableStateOf(initialStatus)
 }
 
-private class BackupActions(val store: BackupModel.Store, private val draft: BackupProviderDraft,
+internal class BackupActions(val store: BackupModel.Store, private val draft: BackupProviderDraft,
                             private val context: Context, private val scope: kotlinx.coroutines.CoroutineScope) {
     fun change(edit: (BackupModel) -> BackupModel) = with(draft) {
         store.update(edit)

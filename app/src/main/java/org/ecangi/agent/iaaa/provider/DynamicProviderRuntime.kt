@@ -60,8 +60,7 @@ internal object DynamicProviderRuntime {
             if (!registry.current(draft)) throw ProviderFailure.Unavailable("Provider changed.")
         }
         if (!draft.canVerifyFree) return null
-        val client = OkHttpClient.Builder().addNetworkInterceptor { chain -> current(); chain.proceed(chain.request()) }
-            .build()
+        val client = ProviderWire.client(current)
         return TrustedFreeContract.Evidence.verify(draft.model, draft.credential, client, current)?.let { evidence ->
             currentCoroutineContext().ensureActive()
             synchronized(ScreenPolicy) { current(); registry.verifyCatalog(draft, evidence) }
@@ -127,8 +126,7 @@ internal object DynamicProviderRuntime {
             { store.status(account).month > 0 || store.status(group).month > 0 }, { context.getString(R.string
                 .free_first_cost_unverified) },
             FreeProviderRuntime.admissionFor(group)) else counted
-        val client = OkHttpClient.Builder().addNetworkInterceptor { chain -> current(); chain.proceed(chain.request()) }
-            .build()
+        val client = ProviderWire.client(current)
         val model = transport(profile, meter, client, current)
         return object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {

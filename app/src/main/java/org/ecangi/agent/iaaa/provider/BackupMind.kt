@@ -7,7 +7,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import okhttp3.Interceptor
-import okhttp3.OkHttpClient
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.overnight.OvernightAuthorization
@@ -30,8 +29,7 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
             val saved = BackupModel.Store(context)
             if (saved.read() != model || saved.key() != key) throw BoundMind.Changed()
         }
-        val client = OkHttpClient.Builder().apply {
-            addNetworkInterceptor { chain -> current(); chain.proceed(chain.request()) }
+        val client = ProviderWire.builder(current).apply {
             wireGuard?.let(::addNetworkInterceptor)
             responseGuard?.let(::addInterceptor)
         }.build()

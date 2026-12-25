@@ -81,7 +81,7 @@ internal class DynamicEditorDraft(saved: DynamicProviderRegistry.Profile?) {
     }
 }
 
-private class DynamicEditorActions(
+internal class DynamicEditorActions(
     val registry: DynamicProviderRegistry,
     private val savedState: androidx.compose.runtime.MutableState<DynamicProviderRegistry.Profile?>,
     private val draft: DynamicEditorDraft,

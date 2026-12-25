@@ -9,7 +9,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
-import okhttp3.OkHttpClient
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import java.util.concurrent.TimeUnit
 
@@ -29,9 +28,7 @@ internal class DynamicProviderQuotaWorker(context: Context, params: WorkerParame
                     { policy.enabled && policy.generation == generation },
                     { ScreenPolicy.stopped.get() || ScreenPolicy.stops != stop }, System.currentTimeMillis()) { profile,
                         guard ->
-                    val client = OkHttpClient.Builder().addNetworkInterceptor { chain -> guard(); chain.proceed(chain
-                        .request()) }.build()
-                    FreeProviderRuntime.readRouterQuota(profile.credential, client, guard)
+                    FreeProviderRuntime.readRouterQuota(profile.credential, ProviderWire.client(guard), guard)
                 }
             }
             Result.success()

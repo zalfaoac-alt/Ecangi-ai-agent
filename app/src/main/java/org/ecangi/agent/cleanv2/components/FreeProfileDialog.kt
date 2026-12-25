@@ -58,7 +58,7 @@ internal class FreeProfileDialog(slot: FreeProviderSlot, initial: FreeProviderPr
     var reply by mutableStateOf("")
 }
 
-private class FreeDialogActions(private val slot: FreeProviderSlot, val profiles: FreeProviderProfiles,
+internal class FreeDialogActions(private val slot: FreeProviderSlot, val profiles: FreeProviderProfiles,
                                private val context: android.content.Context,
                                private val scope: kotlinx.coroutines.CoroutineScope,
                                private val draftState: FreeProfileDialog) {

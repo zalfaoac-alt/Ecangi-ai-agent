@@ -40,7 +40,7 @@ class OpenAiCompatibleProvider(
     private val model: BackupModel,
     private val key: String,
     private val meter: ModelMeter,
-    client: OkHttpClient = OkHttpClient(),
+    client: OkHttpClient = ProviderWire.client {},
     private val billing: BillingGuard = BillingGuard(),
     private val requireCurrent: () -> Unit = {}
 ) : LLMProvider {

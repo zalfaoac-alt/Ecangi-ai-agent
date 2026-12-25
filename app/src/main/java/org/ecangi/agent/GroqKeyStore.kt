@@ -3,6 +3,7 @@ package org.ecangi.agent
 import android.content.Context
 import android.util.Log
 import android.content.SharedPreferences
+import androidx.annotation.VisibleForTesting
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
@@ -19,6 +20,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
     private val contextNoBackupDir = context.applicationContext.noBackupFilesDir
     private val legacyPrefs = context.applicationContext.getSharedPreferences("ignacio_basic_prefs", Context.MODE_PRIVATE)
     private val prefs: SharedPreferences? by lazy {
+        testStorage?.let { return@lazy it(provider) }
         val app = context.applicationContext
         fun createSecure(): SharedPreferences {
             val master = MasterKey.Builder(app)
@@ -60,6 +62,13 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
             null
         }
     }
+    companion object {
+        /** Tests only: a phone's sealed storage does not exist outside Android. Null = it cannot be opened. */
+        @Volatile
+        @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+        internal var testStorage: ((String) -> SharedPreferences?)? = null
+    }
+
     private fun securePrefs(): SharedPreferences =
         prefs ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
     private val recordStore = provider.startsWith("free_model_") || provider == "dynamic_provider_registry"
