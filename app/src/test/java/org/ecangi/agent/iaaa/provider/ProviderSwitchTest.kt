@@ -10,6 +10,7 @@ import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
@@ -58,7 +59,7 @@ class ProviderSwitchTest {
 
     private fun tool(name: String) = JSONObject().put("type", "function").put("function", JSONObject().put("name", name))
     private val tools = JSONArray().put(tool("web_search")).put(tool("calendar_create"))
-    /** One search was made and answered; nothing was changed yet. */
+    /** One change was made and confirmed; the task goes on. */
     private val searched = talk().put(JSONObject().put("role", "assistant").put("tool_calls", JSONArray().put(JSONObject()
         .put("id", "s1").put("function", JSONObject().put("name", "calendar_create").put("arguments", "{}")))))
         .put(JSONObject().put("role", "tool").put("tool_call_id", "s1").put("content", "done"))
@@ -80,6 +81,41 @@ class ProviderSwitchTest {
         assertEquals("the next message is free again", "free",
             FreeFirstRoute({ true }, { true }, { emptyList() }, { "none" }, dynamicCandidates = { listOf(one) })
                 .attempt(talk(), tools, "auto")?.content)
+    }
+
+    /** Nothing was changed yet, so nothing can be repeated: the next service gets every tool of the task. */
+    @Test fun aTaskThatOnlyReadSoFarKeepsAllItsToolsAfterTheSwitch() = runBlocking {
+        fun own(name: String, answer: String) = object : NativeTool {
+            override val definition = ToolDefinition(name, name, JSONObject("""{"type":"object"}"""))
+            override suspend fun execute(arguments: JSONObject) = answer
+        }
+        var firstCalls = 0
+        val offered = mutableListOf<List<String>>()
+        fun provider(answer: (JSONArray) -> ModelTurn) = fake(answer)
+        val first = provider {
+            if (++firstCalls == 1) ModelTurn(null, listOf(NativeToolCall("a1", "arithmetic", "{\"n\":1}")))
+            else throw CompatibleHttpError(429, true, true)
+        }
+        val second = provider { given ->
+            offered += (0 until given.length()).map { given.getJSONObject(it).getJSONObject("function").getString("name") }
+            when {
+                offered.size == 1 && "remember" in offered.first() ->
+                    ModelTurn(null, listOf(NativeToolCall("b1", "remember", "{\"value\":\"42\"}")))
+                offered.size > 1 -> ModelTurn("saved")
+                else -> ModelTurn("I have no tool to save it")
+            }
+        }
+        val route = DynamicProviderRoute({ true }, { false }, {
+            listOf(FreeFirstRoute.Candidate("first", { true }, first),
+                FreeFirstRoute.Candidate("second", { true }, second)) }, { "none" })
+        val answer = NativeToolOrchestrator(object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =
+                checkNotNull(route.attempt(messages, tools, toolChoice))
+        }, listOf(own("arithmetic", "{\"result\":42}"), own("remember", "{\"status\":\"saved\",\"id\":\"x\"}")),
+            mapOf("arithmetic" to ToolPermission.READ_ONLY, "remember" to ToolPermission.APPROVAL_REQUIRED),
+            allowModules = false).run("Calculate it, then remember it.")
+        assertEquals(listOf("arithmetic", "remember"), answer.toolResults.map { it.name })
+        assertEquals("the service that began the change goes on with all tools", 2, offered[1].size)
     }
 
     @Test fun aFreeServiceThatHangsIsLeftForTheNextFreeOne() = runBlocking {
@@ -147,7 +183,7 @@ class ProviderSwitchTest {
 
     /** DeepSeek asks for the reasoning field on every earlier assistant turn once a request offers tools. */
     @Test fun deepThinkingAcceptsAConversationThatOthersAnswered() {
-        val body = JSONObject().put("messages", JSONArray()
+        val body = JSONObject().put("tools", tools).put("messages", JSONArray()
             .put(JSONObject().put("role", "user").put("content", "first"))
             .put(JSONObject().put("role", "assistant").put("content", "answered by another service"))
             .put(JSONObject().put("role", "user").put("content", "second")))
