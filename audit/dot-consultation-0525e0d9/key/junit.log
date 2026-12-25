@@ -1,0 +1,20 @@
+JUnit version 4.13.2
+.E...E
+Time: 0.073
+There were 2 failures:
+1) transientEncryptedPreferencesOpenMustPreserveAllCredentials(org.ecangi.agent.KeyStoreConsultTest)
+java.lang.AssertionError: must never delete shared credential store on transient exception expected:<0> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.ecangi.agent.KeyStoreConsultTest.transientEncryptedPreferencesOpenMustPreserveAllCredentials(KeyStoreConsultTest.kt:17)
+2) transientOpenMustNotEraseOtherProvidersCredentials(org.ecangi.agent.KeyStoreConsultTest)
+java.lang.AssertionError: other providers are recoverable after the transient exception passes expected:<[deepseek_key, gemini_key, gmail_direct_key]> but was:<[]>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.ecangi.agent.KeyStoreConsultTest.transientOpenMustNotEraseOtherProvidersCredentials(KeyStoreConsultTest.kt:25)
+
+FAILURES!!!
+Tests run: 4,  Failures: 2
+
