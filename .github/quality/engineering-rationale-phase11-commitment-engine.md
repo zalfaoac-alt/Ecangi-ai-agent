@@ -70,4 +70,5 @@ Measured by the official gate at ce169fc803b81baedf573ca58882bce100da2140 (run 5
 
 Run 51711664014 on dd125fcc measured three branches less with the same code. CommitmentTellingTest named its rows after the clock;
 by chance such a number passes for a card number, the register refuses the row, and the test passed without testing. The names are
-fixed now and the test also counts the three tries. The floor stays as measured.
+fixed now and the test also counts the three tries. That count showed a second weakness: the fake phone counted checks from the
+start of the round, so "at the last moment" in three tests came too early. It counts from the look at the calendar now.

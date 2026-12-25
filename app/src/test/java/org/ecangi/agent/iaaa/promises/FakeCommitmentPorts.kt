@@ -26,10 +26,13 @@ internal class FakeCommitmentPorts(private val dir: File) : CommitmentPorts {
     val register = PromiseStore(dir)
     val states = CommitmentStateStore(dir)
     var alive = true
-    /** Each time the engine asks whether it may go on, counted from its last look at the calendar. */
+    /** Each time the engine asks whether it may go on, counted from its last look at the calendar; not before it. */
     var whenChecked: (Int) -> Unit = {}
-    private var checks = 0
-    private fun mayGoOn(): Boolean { whenChecked(++checks); return alive }
+    private var checks: Int? = null
+    private fun mayGoOn(): Boolean {
+        checks = checks?.plus(1)?.also(whenChecked)
+        return alive
+    }
     private val always = PromisePublication.Permit { checkpoint, replace -> checkpoint(); replace() }
 
     /** A new engine each time, as after a restart: nothing survives but the files. */
