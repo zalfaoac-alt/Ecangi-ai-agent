@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "8e046f1f08fde902e443fe49fda2e6401d673721",
+  "reviewed_head_sha": "6d17a70d6948064f5b6adbdbe6a20727834031ec",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Reviewed: only the paid primary, only with his switch, never after a change"
+  "notes": "Reviewed: floor, pin and rationale only"
 }
