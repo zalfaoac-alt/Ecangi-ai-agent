@@ -240,9 +240,11 @@ class BackupRouteTest {
     }
 
     @Test fun nonPolicyStructuredServerOutageStillUsesAuthorizedFallback() = runBlocking {
-        val chat=JSONArray().put(system(rules)).put(said("user","hello"))
+        val chat=JSONArray().put(system(rules)).put(said("user",asked.text))
         val actual=Fake { throw checkNotNull(compatibleEnvelopeFailure(JSONObject("""{"error":{"code":503}}"""))) }
-        val result=wrapper(dead(),BackupRoute("One",true,actual)).complete(chat,tools,"auto")
+        val result=withContext(asked) {
+            wrapper(dead(),BackupRoute("One",true,actual)).complete(chat,tools,"auto")
+        }
         assertTrue(result.content.orEmpty().startsWith(GeminiFallbackProvider.banner("en")))
         assertEquals(1,geminiCalls)
     }
