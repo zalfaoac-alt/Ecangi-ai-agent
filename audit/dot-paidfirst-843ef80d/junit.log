@@ -1,0 +1,53 @@
+JUnit version 4.13.2
+.E.E.E
+Time: 0.24
+There were 3 failures:
+1) revokingFreeCandidateDuringResponseMustNotFallThroughToLegacyPaid(org.ecangi.agent.iaaa.provider.PaidModeRouteAudit)
+java.lang.AssertionError: Revoked authority is terminal rather than an outage/fallback permission expected:<0> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.ecangi.agent.iaaa.provider.PaidModeRouteAudit$revokingFreeCandidateDuringResponseMustNotFallThroughToLegacyPaid$1.invokeSuspend(PaidModeRouteAudit.kt:35)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:106)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:284)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:85)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:59)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:38)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source)
+	at org.ecangi.agent.iaaa.provider.PaidModeRouteAudit.revokingFreeCandidateDuringResponseMustNotFallThroughToLegacyPaid(PaidModeRouteAudit.kt:27)
+2) autoFailureWithoutQualifiedFreeCannotDispatchToSecondPaidProvider(org.ecangi.agent.iaaa.provider.PaidModeRouteAudit)
+java.lang.AssertionError: Auto permits only the designated paid primary then verified free expected:<0> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.ecangi.agent.iaaa.provider.PaidModeRouteAudit$autoFailureWithoutQualifiedFreeCannotDispatchToSecondPaidProvider$1.invokeSuspend(PaidModeRouteAudit.kt:16)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:106)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:284)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:85)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:59)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:38)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source)
+	at org.ecangi.agent.iaaa.provider.PaidModeRouteAudit.autoFailureWithoutQualifiedFreeCannotDispatchToSecondPaidProvider(PaidModeRouteAudit.kt:10)
+3) autoUnknownPaidOutcomeCannotDispatchToSecondPaidProvider(org.ecangi.agent.iaaa.provider.PaidModeRouteAudit)
+java.lang.AssertionError: Unknown cost is not approval for a different paid provider expected:<0> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.ecangi.agent.iaaa.provider.PaidModeRouteAudit$autoUnknownPaidOutcomeCannotDispatchToSecondPaidProvider$1.invokeSuspend(PaidModeRouteAudit.kt:24)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:106)
+	at kotlinx.coroutines.EventLoopImplBase.processNextEvent(EventLoop.common.kt:284)
+	at kotlinx.coroutines.BlockingCoroutine.joinBlocking(Builders.kt:85)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking(Builders.kt:59)
+	at kotlinx.coroutines.BuildersKt.runBlocking(Unknown Source)
+	at kotlinx.coroutines.BuildersKt__BuildersKt.runBlocking$default(Builders.kt:38)
+	at kotlinx.coroutines.BuildersKt.runBlocking$default(Unknown Source)
+	at org.ecangi.agent.iaaa.provider.PaidModeRouteAudit.autoUnknownPaidOutcomeCannotDispatchToSecondPaidProvider(PaidModeRouteAudit.kt:18)
+
+FAILURES!!!
+Tests run: 3,  Failures: 3
+
