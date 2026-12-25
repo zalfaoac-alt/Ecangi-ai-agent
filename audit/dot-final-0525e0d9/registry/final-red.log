@@ -1,0 +1,31 @@
+JUnit version 4.13.2
+.E.E.E.E
+Time: 0.248
+There were 4 failures:
+1) screenOffChoiceMustSurviveAnAccessibilityServiceReconnect(org.ecangi.agent.iaaa.screen.ReconnectTest)
+java.lang.AssertionError: Service lifecycle cannot reverse the owner's explicit module-off choice
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertFalse(Assert.java:65)
+	at org.ecangi.agent.iaaa.screen.ReconnectTest.screenOffChoiceMustSurviveAnAccessibilityServiceReconnect(ReconnectTest.kt:16)
+2) disablingPersonalModuleMustPreventCapturingNotificationsUntilReenabled(org.ecangi.agent.iaaa.screen.ReconnectTest)
+java.lang.AssertionError: A notification that arrives while the module is disabled must not be retained expected:<0> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.ecangi.agent.iaaa.screen.ReconnectTest.disablingPersonalModuleMustPreventCapturingNotificationsUntilReenabled(ReconnectTest.kt:22)
+3) startupCannotCrashWhenModuleStateTemporaryFileCannotBeCreated(org.ecangi.agent.iaaa.modules.RegistryDurabilityTest)
+java.lang.AssertionError: Registry initialization threw FileNotFoundException
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.ecangi.agent.iaaa.modules.RegistryDurabilityTest.startupCannotCrashWhenModuleStateTemporaryFileCannotBeCreated(RegistryDurabilityTest.kt:16)
+4) lossOfStateFileMustNotResurrectModulesAfterOwnerStopAll(org.ecangi.agent.iaaa.modules.StopAllRecoveryTest)
+java.lang.AssertionError: Owner's Stop All is present in surviving audit log but screen authority was revived after loss of state file
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertFalse(Assert.java:65)
+	at org.ecangi.agent.iaaa.modules.StopAllRecoveryTest.lossOfStateFileMustNotResurrectModulesAfterOwnerStopAll(StopAllRecoveryTest.kt:14)
+
+FAILURES!!!
+Tests run: 4,  Failures: 4
+

@@ -1,0 +1,2 @@
+package org.ecangi.agent.iaaa.orchestra
+class OrchestraModule(c:android.content.Context, registry:org.ecangi.agent.iaaa.modules.ModuleRegistry):synthetic.StubModule(ID) {companion object {const val ID="orchestra"}}

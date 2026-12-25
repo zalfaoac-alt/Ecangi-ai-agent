@@ -1,0 +1,2 @@
+package org.ecangi.agent.iaaa.photos
+class PhotosModule(c:android.content.Context):synthetic.StubModule(ID) {companion object {const val ID="photos";fun hasPhotoPermission(p:List<String>,g:(String)->Boolean)=p.all(g)}}
