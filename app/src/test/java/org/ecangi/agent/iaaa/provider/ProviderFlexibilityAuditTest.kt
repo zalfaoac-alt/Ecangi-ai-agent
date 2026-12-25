@@ -33,7 +33,8 @@ class ProviderFlexibilityAuditTest {
 
     /** The form OpenRouter documents: its usage chunk repeats the finish reason beside an empty delta. */
     @Test fun openRoutersDocumentedUsageChunkDoesNotLoseTheAnswer() {
-        val turn = stream("""{"choices":[{"index":0,"delta":{"role":"assistant","content":"Hello"},"finish_reason":null}]}""",
+        val turn = stream(
+            """{"choices":[{"index":0,"delta":{"role":"assistant","content":"Hello"},"finish_reason":null}]}""",
             """{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}""",
             """{"choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":"stop"}],""" +
                 """"usage":{"prompt_tokens":4,"completion_tokens":1,"cost":0}}""")
@@ -58,7 +59,8 @@ class ProviderFlexibilityAuditTest {
 
     /** A zero-price provider that answers 503 has done nothing and costs nothing; another free one is ready. */
     @Test fun aFreeProviderThatIsDownDoesNotEndTheConversationWhileAnotherFreeOneIsReady() = runBlocking {
-        fun free(name: String, answer: () -> ModelTurn) = FreeFirstRoute.Candidate(name, { true }, object : LLMProvider {
+        fun free(name: String, answer: () -> ModelTurn) = FreeFirstRoute.Candidate(name, { true },
+            object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = answer()
         }, FreeFirstRoute.Routing(name, dynamic = true))
         val pool = listOf(free("down") { throw CompatibleHttpError(503) }, free("ready") { ModelTurn("ok") })
@@ -77,7 +79,8 @@ class ProviderFlexibilityAuditTest {
             override fun read() = data
             override fun write(value: String) { data = value }
         })
-        source.add(checkNotNull(BackupModel.of("One", "https://one.example/v1", "m", "1", "2")), "test-only-secret", true)
+        source.add(checkNotNull(BackupModel.of("One", "https://one.example/v1", "m", "1", "2")),
+            "test-only-secret", true)
         val from = BackupExtras.Stores.of(folder.newFolder("from"), settings, source)
         val day = LocalDate.parse("2026-12-01")
         from.usage.mergeDays(mapOf(day to UsageLedger.Day(3, 100, 10, 50)))

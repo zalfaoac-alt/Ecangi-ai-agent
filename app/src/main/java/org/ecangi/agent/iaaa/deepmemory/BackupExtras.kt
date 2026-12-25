@@ -208,13 +208,13 @@ object BackupExtras {
         if (p.schedules.isNotEmpty()) s.schedules.importForOwnerReview(p.schedules)
         s.promises.restore(p.promises)
         s.learning.mergeFrom(p.learning)
-        val restoredProviders = DynamicProviderBackup.restore(s.providers, p.providerSettings)
         return Counts(
         days = s.usage.mergeDays(p.usage),
         sources = s.sources.mergeFrom(p.sources),
         events = s.events.mergeFrom(p.events),
         decisions = s.decisions.mergeFrom(p.decisions),
-        settings = restoredProviders + p.settings.count { (set, v) -> s.settings.writeIfAbsent(set.store, set.key, v) }
+        settings = p.settings.count { (set, v) -> s.settings.writeIfAbsent(set.store, set.key, v) } +
+            DynamicProviderBackup.restore(s.providers, p.providerSettings)
         )
     }
 }

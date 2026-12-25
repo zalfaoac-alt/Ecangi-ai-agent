@@ -50,10 +50,10 @@ internal class DynamicProviderRoute(
 
         fun mayEscalateToPaid() = rejected.values.none { it.preventsPaid }
 
-        fun hold(candidate: FreeFirstRoute.Candidate, daily: Boolean, permanent: Boolean, temporaryQuota: Boolean) {
+        fun hold(candidate: FreeFirstRoute.Candidate, daily: Boolean, permanent: Boolean, preventsPaid: Boolean) {
             val duration = if (daily) DAILY_HOLD_MILLIS else TRANSIENT_HOLD_MILLIS
             val hold = Hold(if (permanent) Long.MAX_VALUE else monotonicMillis() + duration,
-                candidate, !candidate.ready(), temporaryQuota)
+                candidate, !candidate.ready(), preventsPaid)
             rejected[candidate.id] = hold
             if (daily && !candidate.paid) exhaustedGroups[candidate.quotaGroup] = hold
         }
@@ -130,7 +130,7 @@ internal class DynamicProviderRoute(
     }
 
     private fun paidFallback(legacyPaid: Boolean): ModelTurn? {
-        if (legacyPaid && paidAllowed()) return null
+        if (legacyPaid && holds.mayEscalateToPaid() && paidAllowed()) return null
         val safePaid = holds.mayEscalateToPaid() && paidAllowed() && !boundary.effectFence
         if (safePaid && candidates().any { !it.paid }) return null
         throw ProviderFailure.Unavailable(unavailable())
@@ -151,13 +151,15 @@ internal class DynamicProviderRoute(
         val temporaryQuota = http?.definiteQuotaRejection == true && !http.dailyQuotaExhausted
         val daily = http?.definiteQuotaRejection == true && http.dailyQuotaExhausted
         val permanent = http?.definiteRejected == true
+        // A zero-price service that is out of order ends nothing: the next free one is asked, but never a paid one.
+        val freeDown = !candidate.paid && http?.serviceDown == true
         when {
-            e is ProviderNotDispatched || temporaryQuota || daily || permanent -> Unit
+            e is ProviderNotDispatched || temporaryQuota || daily || permanent || freeDown -> Unit
             e is ProviderFailure.Unavailable -> throw e
             else -> throw ProviderFailure.Unavailable(
                 "Provider request outcome is uncertain; no automatic retry or switch.")
         }
-        holds.hold(candidate, daily, permanent, temporaryQuota)
+        holds.hold(candidate, daily, permanent, preventsPaid = temporaryQuota || freeDown)
         selected = null
     }
 

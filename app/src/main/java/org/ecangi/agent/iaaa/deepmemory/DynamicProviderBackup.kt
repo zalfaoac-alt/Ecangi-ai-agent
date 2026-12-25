@@ -77,7 +77,8 @@ internal object DynamicProviderBackup {
         current.model == incoming.model && current.credential.isEmpty() && !current.enabled && !current.paid && !current
             .eligible
 
-    data class Result(val restored: Int = 0, val kept: Int = 0, val missing: Int = 0)
+    /** [unreadable]: this phone's provider storage cannot be opened, so nothing in it was restored or changed. */
+    data class Result(val restored: Int = 0, val kept: Int = 0, val missing: Int = 0, val unreadable: Boolean = false)
 
     fun verify(registry: DynamicProviderRegistry?, rows: JSONArray, baseline: JSONObject?): Result {
         val incoming = DynamicProviderRegistry.parseSettings(rows)
@@ -100,7 +101,7 @@ internal object DynamicProviderBackup {
     }
 
     fun restore(registry: DynamicProviderRegistry?, rows: JSONArray): Int {
-        if (rows.length() == 0) return 0
+        if (rows.length() == 0 || DynamicProviderRestore.unreadable(registry)) return 0
         val store = requireNotNull(registry) { "Provider settings storage unavailable" }
         val before = baseline(store)
         store.restoreSettings(rows)

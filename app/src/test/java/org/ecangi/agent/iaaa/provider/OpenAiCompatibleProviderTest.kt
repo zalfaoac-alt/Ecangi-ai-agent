@@ -378,4 +378,19 @@ class OpenAiCompatibleProviderTest {
         first.shutdown()
         other.shutdown()
     }
+
+    @Test fun aServiceThatIsDownIsToldFromAnErrorInsideASuccessfulReply() = runBlocking {
+        val answer = """{"error":{"code":503,"message":"x"}}"""
+        fun failure(code: Int) = runBlocking {
+            runCatching { provider(code to answer).complete(messages, tools, "auto") }.exceptionOrNull()
+                as CompatibleHttpError
+        }
+        assertEquals(503, failure(503).code)
+        assertTrue(failure(503).serviceDown)
+        assertEquals(503, failure(200).code)
+        assertFalse(failure(200).serviceDown)
+        assertFalse(failure(404).serviceDown)
+        assertTrue("an unreadable error page too", compatibleHttpFailure(502, "<html>").let {
+            it is CompatibleHttpError && it.serviceDown })
+    }
 }

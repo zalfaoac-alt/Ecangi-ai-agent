@@ -17,9 +17,63 @@ internal object ProviderStream {
     private data class Call(var id: String = "", val name: StringBuilder = StringBuilder(),
                             val arguments: StringBuilder = StringBuilder())
 
+    /** The tool calls of one turn, put together from their pieces, by their place in it. */
+    private class Calls {
+        private val byIndex = sortedMapOf<Int, Call>()
+        private var unnumbered = false
+        val none get() = byIndex.isEmpty()
+
+        fun append(pieces: JSONArray) {
+            for (i in 0 until pieces.length()) {
+                val piece = pieces.getJSONObject(i)
+                val index = if (piece.isNull("index")) whole(piece) else piece.optInt("index", -1)
+                if (index !in 0 until MAX_CALLS || piece.isNull("index") != unnumbered)
+                    throw IOException("Invalid provider tool index")
+                val call = byIndex.getOrPut(index) { Call() }
+                val id = piece.optString("id")
+                if (id.isNotBlank()) {
+                    if (call.id.isNotEmpty() && call.id != id) throw IOException("Provider changed tool identity")
+                    call.id = id
+                }
+                piece.optJSONObject("function")?.let { f ->
+                    call.name.append(f.optString("name"))
+                    call.arguments.append(f.optString("arguments"))
+                }
+            }
+        }
+
+        /** The place of a call sent without a number: only a whole call that is new can be told from the others. */
+        private fun whole(piece: JSONObject): Int {
+            if (byIndex.isEmpty()) unnumbered = true
+            val id = piece.optString("id")
+            val function = piece.optJSONObject("function")
+            val new = id.isNotBlank() && byIndex.values.none { it.id == id }
+            val said = function?.optString("name").orEmpty().isNotBlank() &&
+                readable(function?.optString("arguments").orEmpty())
+            if (!new || !said) throw IOException("Incomplete provider tool call")
+            return byIndex.size
+        }
+
+        private fun readable(arguments: String): Boolean = runCatching { JSONObject(arguments) }.isSuccess
+
+        fun completed(): JSONArray {
+            if (byIndex.isEmpty()) throw IOException("Provider stream omitted tool byIndex")
+            return JSONArray().apply { byIndex.values.forEach { put(completedCall(it)) } }
+        }
+
+        private fun completedCall(call: Call): JSONObject {
+            if (call.id.isBlank() || call.name.isBlank()) throw IOException("Incomplete provider tool call")
+            // The arguments must be complete JSON before any tool can reach the existing gate.
+            if (!readable(call.arguments.toString()))
+                throw IOException("Incomplete provider tool arguments")
+            return JSONObject().put("id", call.id).put("function", JSONObject()
+                .put("name", call.name.toString()).put("arguments", call.arguments.toString()))
+        }
+    }
+
     private class TurnState {
         val text = StringBuilder()
-        val calls = sortedMapOf<Int, Call>()
+        val calls = Calls()
         var usage: JSONObject? = null
         var finish: String? = null
 
@@ -28,15 +82,22 @@ internal object ProviderStream {
             compatibleEnvelopeFailure(json)?.let { throw it }
             json.optJSONObject("usage")?.let { usage = it }
             val choice = singleChoice(json.optJSONArray("choices")) ?: return
-            if (choice.optInt("index", 0) != 0 || finish != null)
-                throw IOException("Unexpected provider stream choice")
             val delta = choice.optJSONObject("delta") ?: JSONObject()
             val reason = choice.optString("finish_reason").takeUnless { it.isBlank() || it == "null" }
             guardRefusal(reason, delta)
+            val ended = finish != null
+            if (choice.optInt("index", 0) != 0 || ended && !empty(reason, delta))
+                throw IOException("Unexpected provider stream choice")
+            if (ended) return
             if (!delta.isNull("content")) text.append(delta.optString("content"))
-            appendCalls(delta.optJSONArray("tool_calls") ?: JSONArray())
+            calls.append(delta.optJSONArray("tool_calls") ?: JSONArray())
             finish = reason
         }
+
+        /** Some services close with a chunk for their accounts: the same ending again, or none, and nothing said. */
+        private fun empty(reason: String?, delta: JSONObject): Boolean =
+            (reason == null || reason == finish) && (delta.isNull("content") || delta.optString("content").isEmpty()) &&
+                (delta.optJSONArray("tool_calls")?.length() ?: 0) == 0
 
         private fun parseEvent(raw: String): JSONObject = try {
             JSONObject(raw)
@@ -56,44 +117,13 @@ internal object ProviderStream {
             if (reason == "error") throw CompatibleHttpError(HTTP_BAD_REQUEST)
         }
 
-        private fun appendCalls(pieces: JSONArray) {
-            for (i in 0 until pieces.length()) {
-                val piece = pieces.getJSONObject(i)
-                val index = piece.optInt("index", -1)
-                if (index !in 0 until MAX_CALLS) throw IOException("Invalid provider tool index")
-                val call = calls.getOrPut(index) { Call() }
-                val id = piece.optString("id")
-                if (id.isNotBlank()) {
-                    if (call.id.isNotEmpty() && call.id != id) throw IOException("Provider changed tool identity")
-                    call.id = id
-                }
-                piece.optJSONObject("function")?.let { f ->
-                    call.name.append(f.optString("name"))
-                    call.arguments.append(f.optString("arguments"))
-                }
-            }
-        }
-
         fun complete(): JSONObject {
             val end = finish ?: throw IOException("Provider stream ended without a finish reason")
             val message = JSONObject().put("content", text.toString())
-            if (end == "tool_calls") message.put("tool_calls", completedCalls())
+            // Some services end a turn that asks for tools with "stop". A cut turn ("length") never runs one.
+            if (end == "tool_calls" || end == "stop" && !calls.none) message.put("tool_calls", calls.completed())
             return JSONObject().put("choices", JSONArray().put(JSONObject().put("finish_reason", end)
                 .put("message", message))).also { usage?.let { u -> it.put("usage", u) } }
-        }
-
-        private fun completedCalls(): JSONArray {
-            if (calls.isEmpty()) throw IOException("Provider stream omitted tool calls")
-            return JSONArray().apply { calls.values.forEach { put(completedCall(it)) } }
-        }
-
-        private fun completedCall(call: Call): JSONObject {
-            if (call.id.isBlank() || call.name.isBlank()) throw IOException("Incomplete provider tool call")
-            // The arguments must be complete JSON before any tool can reach the existing gate.
-            if (runCatching { JSONObject(call.arguments.toString()) }.isFailure)
-                throw IOException("Incomplete provider tool arguments")
-            return JSONObject().put("id", call.id).put("function", JSONObject()
-                .put("name", call.name.toString()).put("arguments", call.arguments.toString()))
         }
     }
 

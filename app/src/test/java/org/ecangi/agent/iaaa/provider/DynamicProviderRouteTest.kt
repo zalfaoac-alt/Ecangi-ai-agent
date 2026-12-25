@@ -219,4 +219,41 @@ class DynamicProviderRouteTest {
         assertTrue(runCatching { use(route(refusal, p)) }.exceptionOrNull() is CompatibleRefusal)
         assertEquals(listOf("cancelled", "refusal"), calls)
     }
+
+    private fun paid() = candidate("paid", FreeFirstRoute.Routing("paid", paid = true, dynamic = true)) { _, _, _ ->
+        ModelTurn("paid") }
+
+    @Test fun aServiceOutOfOrderLeadsToAnotherFreeOneButNeverToAPaidOne() = runBlocking {
+        val down = candidate("down") { _, _, _ -> throw CompatibleHttpError(503) }
+        assertEquals("ok", use(route(paid(), down, candidate("next") { _, _, _ -> ModelTurn("ok") }))?.content)
+        assertEquals(listOf("down", "next"), calls)
+        calls.clear()
+        assertTrue(runCatching { use(route(paid(), down)) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals(listOf("down"), calls)
+    }
+
+    @Test fun anErrorInsideAReplyOrFromAPaidServiceEndsTheTurn() = runBlocking {
+        val inside = candidate("inside") { _, _, _ -> throw CompatibleHttpError(503, embedded = true) }
+        val next = candidate("next") { _, _, _ -> ModelTurn("wrong") }
+        assertTrue(runCatching { use(route(inside, next)) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        val costly = candidate("costly", FreeFirstRoute.Routing("costly", paid = true, dynamic = true)) { _, _, _ ->
+            throw CompatibleHttpError(503) }
+        assertTrue(runCatching { use(route(costly, paid())) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals(listOf("inside", "costly"), calls)
+    }
+
+    @Test fun aFreeServiceOutOfOrderDoesNotReachThePrimaryHePaysFor() = runBlocking {
+        var failure = CompatibleHttpError(429, true, true)
+        val free = candidate("free") { _, _, _ -> throw failure }
+        var now = 0L
+        val paidRoute = DynamicProviderRoute({ true }, { true }, { listOf(free) }, { "none" }, { now })
+        assertNull("exhausted: his paid primary may answer", paidRoute.attempt(JSONArray(), JSONArray(), "auto"))
+        failure = CompatibleHttpError(503)
+        now += 900_001
+        val later = runCatching { paidRoute.attempt(JSONArray(), JSONArray(), "auto", legacyPaid = true) }
+        assertTrue(later.exceptionOrNull() is ProviderFailure.Unavailable)
+        now += 60_001
+        failure = CompatibleHttpError(429, true, true)
+        assertNull(paidRoute.attempt(JSONArray(), JSONArray(), "auto", legacyPaid = true))
+    }
 }

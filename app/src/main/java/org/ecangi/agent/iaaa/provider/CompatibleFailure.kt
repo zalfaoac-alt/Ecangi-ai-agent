@@ -20,7 +20,12 @@ private const val SERVER_ERROR_LAST = 599
 /** Provider-owned failure metadata only. Never show the remote error body, which can echo keys or private prompts. */
 class CompatibleHttpError(val code: Int, val definiteQuotaRejection: Boolean = false,
                           val dailyQuotaExhausted: Boolean = false,
-                          val definiteRejected: Boolean = false) : IOException("Backup HTTP $code") {
+                          val definiteRejected: Boolean = false,
+                          /** Found inside a successful reply: the request ran, and may have cost something. */
+                          val embedded: Boolean = false) : IOException("Backup HTTP $code") {
+    /** The service itself answered that it is out of order; not a lost connection, not an error inside a reply. */
+    val serviceDown: Boolean get() = !embedded && kind == Kind.SERVER
+
     enum class Kind { AUTHENTICATION, BALANCE, MODEL_NOT_FOUND, RATE_LIMIT, REQUEST, SERVER, REDIRECT, OTHER }
     val kind: Kind get() = when (code) {
         HTTP_UNAUTHORIZED -> Kind.AUTHENTICATION
@@ -83,7 +88,8 @@ internal fun compatibleEnvelopeFailure(json: JSONObject, httpStatus: Int? = null
     return if (errors.isNotEmpty() || httpStatus != null)
         CompatibleHttpError(httpStatus ?: embeddedCodes.firstOrNull() ?: HTTP_BAD_REQUEST, httpStatus in setOf(
             HTTP_PAYMENT_REQUIRED, HTTP_RATE_LIMIT),
-            definiteRejected = httpStatus in setOf(HTTP_UNAUTHORIZED, HTTP_NOT_FOUND)) else null
+            definiteRejected = httpStatus in setOf(HTTP_UNAUTHORIZED, HTTP_NOT_FOUND),
+            embedded = httpStatus == null) else null
 }
 
 internal fun compatibleHttpFailure(code: Int, raw: String): IOException =

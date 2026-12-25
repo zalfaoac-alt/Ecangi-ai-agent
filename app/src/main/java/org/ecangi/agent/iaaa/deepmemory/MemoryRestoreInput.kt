@@ -217,8 +217,8 @@ internal fun missingRestoreSections(input: MemoryRestoreInput, a: MemoryRestoreV
             extras.events.count { e -> here.none { it.time == e.time && it.kind == e.kind } && !(full && e.time < oldest) }
         }
         check("decisions") { val here = stores.decided(); extras.decided().keys.count { it !in here } }
-        check("provider settings") { DynamicProviderBackup.verify(stores.providers, extras.providerSettings, null)
-            .missing }; check("settings") { extras.settings.count { (set, _) -> stores.settings.read(set.store, set
+        check("provider settings") { DynamicProviderRestore.verify(stores.providers, extras.providerSettings, null).missing }
+        check("settings") { extras.settings.count { (set, _) -> stores.settings.read(set.store, set
             .key) == null } }
     }
     return out

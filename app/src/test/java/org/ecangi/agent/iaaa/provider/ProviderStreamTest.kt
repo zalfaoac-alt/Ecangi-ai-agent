@@ -49,4 +49,43 @@ class ProviderStreamTest {
             """{"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}""","[DONE]"))
         assertTrue(OpenAiCompatibleProvider.turn(limited).toolCalls.isEmpty())
     }
+
+    private fun fails(vararg json: String) =
+        assertTrue(runCatching { ProviderStream.read(events(*json, "[DONE]")) }.exceptionOrNull()
+            is java.io.IOException)
+    private val stop = """{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}"""
+    private fun late(delta: String, reason: String = "null", index: Int = 0) =
+        """{"choices":[{"index":$index,"delta":$delta,"finish_reason":$reason}]}"""
+
+    @Test fun afterTheEndOnlyAnEmptyChunkIsAccepted() {
+        val read = ProviderStream.read(events(stop, late("""{"role":"assistant","content":""}"""), "[DONE]"))
+        assertEquals("stop", read.getJSONArray("choices").getJSONObject(0).getString("finish_reason"))
+        fails(stop, late("""{"content":"more"}"""))
+        fails(stop, late("{}", "\"length\""))
+        fails(stop, late("{}", "\"stop\"", 1))
+        fails(stop, late("""{"tool_calls":[{"index":0,"id":"c","function":{"name":"send","arguments":"{}"}}]}"""))
+        val refused = runCatching { ProviderStream.read(events(stop, late("""{"refusal":"private"}"""), "[DONE]")) }
+        assertTrue(refused.exceptionOrNull() is CompatibleRefusal)
+    }
+
+    private fun call(id: String, arguments: String = "{}", index: String = "", name: String = "read") =
+        late("""{"tool_calls":[{$index"id":"$id","function":{"name":"$name","arguments":"$arguments"}}]}""")
+
+    @Test fun callsWithoutANumberMustBeWholeAndDistinct() {
+        val both = ProviderStream.read(events(call("a"), call("b"), stop, "[DONE]"))
+        assertEquals(listOf("a", "b"), OpenAiCompatibleProvider.turn(both).toolCalls.map { it.id })
+        fails(call("a"), call("a"), stop)
+        fails(call(""), stop)
+        fails(call("a", name = ""), stop)
+        fails(call("a", arguments = "{"), stop)
+        fails(call("a"), call("b", index = "\"index\":1,"), stop)
+        fails(call("a", index = "\"index\":0,"), call("b"), stop)
+        fails(late("""{"tool_calls":[{"id":"a"}]}"""), stop)
+    }
+
+    @Test fun aCutOrUnfinishedCallNeverRunsWhateverTheEnding() {
+        fails(call("a", arguments = "{", index = "\"index\":0,"), stop)
+        val cut = ProviderStream.read(events(call("a"), late("{}", "\"length\""), "[DONE]"))
+        assertTrue(OpenAiCompatibleProvider.turn(cut).toolCalls.isEmpty())
+    }
 }

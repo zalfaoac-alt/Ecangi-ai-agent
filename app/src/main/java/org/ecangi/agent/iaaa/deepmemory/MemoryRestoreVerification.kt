@@ -16,7 +16,10 @@ internal object MemoryRestoreVerification {
         val notes: SovereignMemory.Snapshot?,
         val extras: BackupExtras.Stores?
     )
-    class Result(val restored: Int, val preserved: Int, val excluded: Int, val missing: List<String>)
+    /** [left]: said to him when a part could not be restored here and was left as it is. */
+    class Result(
+        val restored: Int, val preserved: Int, val excluded: Int, val missing: List<String>, val left: String = ""
+    )
     private fun h(vararg parts: Any?): String = MessageDigest.getInstance("SHA-256")
         .digest(parts.joinToString("\u0001") { it.toString() }.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     private fun factContent(f: FactStore.Fact) = h(f.text, f.kind, f.updated, f.trashed, f.status)
@@ -63,7 +66,7 @@ internal object MemoryRestoreVerification {
                     put("decisions", x.decided().entries.asSequence().map { it.toPair() })
                     o.put(LEARNED, x.learnedNow())
                     if ((incoming?.providerSettings?.length() ?: 0) > 0) {
-                        o.put(DynamicProviderBackup.FIELD, DynamicProviderBackup.baseline(x.providers))
+                        o.put(DynamicProviderBackup.FIELD, DynamicProviderRestore.before(x.providers))
                     }
                     put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { setting ->
                         x.settings.read(setting.store, setting.key)?.let { "${setting.store}/${setting.key}" to it }
@@ -88,7 +91,7 @@ internal object MemoryRestoreVerification {
         }
     }
     fun verify(input: MemoryRestoreInput, a: Actual, b: Baseline?): Result {
-        if (b == null) return Result(0, 0, 0, missing(input, a))
+        if (b == null) return Result(0, 0, 0, missing(input, a), left(input, a, null))
         var restored = 0; var preserved = 0; var excluded = 0
         val missing = linkedMapOf<String, Int>()
         fun miss(s: String) { missing[s] = (missing[s] ?: 0) + 1 }
@@ -224,10 +227,13 @@ internal object MemoryRestoreVerification {
                     if (here[k] != wanted) miss("decisions") else if (wanted == before) preserved++ else restored++
                 }
             }
-            section("provider settings") { val r = DynamicProviderBackup.verify(stores.providers, extras
-                .providerSettings, b.o.optJSONObject(DynamicProviderBackup.FIELD)); restored += r.restored;
-                preserved += r.kept; if (r.missing > 0) missing["provider settings"] = r.missing }; section(
-                "settings") {
+            section("provider settings") {
+                val found = DynamicProviderRestore.verify(stores.providers, extras.providerSettings,
+                    b.o.optJSONObject(DynamicProviderBackup.FIELD))
+                restored += found.restored; preserved += found.kept
+                if (found.missing > 0) missing["provider settings"] = found.missing
+            }
+            section("settings") {
                 extras.settings.forEach { (s, v) ->
                     val now = stores.settings.read(s.store, s.key)?.toString()
                     val before = b.get("settings", "${s.store}/${s.key}")
@@ -236,7 +242,15 @@ internal object MemoryRestoreVerification {
                 }
             }
         }
-        return Result(restored, preserved, excluded, missing.map { (k, n) -> "$k ($n)" })
+        return Result(restored, preserved, excluded, missing.map { (k, n) -> "$k ($n)" },
+            left(input, a, b.o.optJSONObject(DynamicProviderBackup.FIELD)))
+    }
+
+    private fun left(input: MemoryRestoreInput, a: Actual, before: JSONObject?): String {
+        val rows = input.extras?.providerSettings ?: return ""
+        val found = a.extras?.let { DynamicProviderRestore.verify(it.providers, rows, before) }
+        return if (found?.unreadable != true) "" else " Not restored: provider settings. Their storage on this phone " +
+            "cannot be opened; it was left as it is. Once it opens again, select the same backup file."
     }
     /** Presence-only check for checkpoints written by an earlier version. */
     fun missing(input: MemoryRestoreInput, a: Actual): List<String> = missingRestoreSections(input, a)

@@ -256,7 +256,7 @@ object MemoryBackup {
                 if (check.missing.isNotEmpty()) throw SecureJson.Damaged("Restore could not be verified: missing or different after restoring: " +
                     check.missing.joinToString(", ") + ". It is not reported as restored and stays pending; select the same backup file again.")
                 val absent = MemoryRestoreVerification.notInBackup(input)
-                val note = if (absent.isEmpty()) "" else " Not in this backup: " + absent.joinToString("; ") + "."
+                val note = check.left + if (absent.isEmpty()) "" else " Not in this backup: " + absent.joinToString("; ") + "."
                 val verified = if (baseline == null) " (checked for presence only: started by an earlier version)"
                     else " (restored ${check.restored}, kept local ${check.preserved}, excluded by rule ${check.excluded})"
                 val counts = extra?.let { ", usage days: ${it.days}, sources: ${it.sources}, improvement events: ${it.events}, decisions: ${it.decisions}, settings: ${it.settings}" } ?: ""
