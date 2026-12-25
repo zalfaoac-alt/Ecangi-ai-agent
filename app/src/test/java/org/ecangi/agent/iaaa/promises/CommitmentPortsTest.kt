@@ -15,7 +15,7 @@ class CommitmentPortsTest {
     @Test fun aSourceThatCannotBeReadNeverMovesItsProgress() = runBlocking {
         val phone = FakeCommitmentPorts(folder.root).apply { online = false; notes = listOf(chat("Hello")) }
         val before = CommitmentState()
-        assertSame(before, phone.mail(before).state)
+        assertSame(before, phone.mail(before) { true }.state)
         val read = phone.chats(before)
         assertTrue(read.threads.isEmpty())
         assertEquals(0, read.state.chatsTo)
