@@ -35,9 +35,13 @@ internal class FreeFirstRoute(
     private val attempts = kotlinx.coroutines.sync.Mutex()
     private var optedIn: Boolean? = null
     private var paidChosen = false
+    private var paidFailed = false
     private var pinned: Candidate? = null
     val selectedName: String? get() = dynamicRoute?.selectedName ?: pinned?.name
     val usingPaid: Boolean get() = paidChosen
+
+    /** His paid primary could not answer: a free one may take over, also in the middle of a task. */
+    fun paidCouldNotAnswer() { paidFailed = true }
 
     /** Review the same pinned model rather than quietly calling the metered primary. */
     fun pinnedProvider(): LLMProvider? = dynamicRoute?.pinnedProvider() ?: pinned?.let { candidate ->
@@ -66,8 +70,9 @@ internal class FreeFirstRoute(
             val route = dynamicRoute ?: DynamicProviderRoute(
                 enabled, paidAllowed, { (dynamicCandidates() + candidates()).distinctBy { it.id } }, unavailable
             ).also { dynamicRoute = it }
-            val result = route.attempt(messages, tools, choice, legacyPaid = paidChosen)
+            val result = route.attempt(messages, tools, choice, legacyPaid = paidChosen, paidFailed = paidFailed)
             paidChosen = result == null
+            paidFailed = false
             result
         } else attemptLegacy(messages, tools, choice)
     }

@@ -32,11 +32,12 @@ class BackupRoute(private val name: String, private val full: Boolean, private v
         private set
 
     /** When the main mind is his own model, any refusal of it (a removed model, for example) goes to DeepSeek. */
-    fun takesAnyFailure(e: Throwable): Boolean = main == Main.OWNERS_MODEL && e is Exception &&
-        e !is CancellationException && e !is ProviderFailure.Unavailable &&
-        (e !is CompatibleHttpError || e.kind in setOf(CompatibleHttpError.Kind.AUTHENTICATION,
-            CompatibleHttpError.Kind.BALANCE, CompatibleHttpError.Kind.MODEL_NOT_FOUND,
-            CompatibleHttpError.Kind.RATE_LIMIT, CompatibleHttpError.Kind.SERVER))
+    fun takesAnyFailure(e: Throwable): Boolean = main == Main.OWNERS_MODEL && when (e) {
+        is RequestTooLarge -> true
+        is CancellationException, is ProviderFailure.Unavailable -> false
+        is CompatibleHttpError -> e.code == TOO_LARGE || e.kind in others
+        else -> e is Exception
+    }
 
     /** The answer, or null when this model could not answer. Reaching its budget is reported, never bypassed. */
     suspend fun attempt(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? {
@@ -46,6 +47,8 @@ class BackupRoute(private val name: String, private val full: Boolean, private v
             else limited(messages)?.let { provider.complete(it, JSONArray(), "none").copy(toolCalls = emptyList()) }
         } catch (e: CancellationException) {
             throw e
+        } catch (_: RequestTooLarge) {
+            null
         } catch (e: ProviderFailure.Unavailable) {
             throw e
         } catch (_: Exception) {
@@ -68,6 +71,12 @@ class BackupRoute(private val name: String, private val full: Boolean, private v
     }
 
     companion object {
+        private const val TOO_LARGE = 413
+        /** Failures of the service or the account; a request that Eagle itself made wrong stays an error. */
+        private val others = setOf(CompatibleHttpError.Kind.AUTHENTICATION, CompatibleHttpError.Kind.BALANCE,
+            CompatibleHttpError.Kind.MODEL_NOT_FOUND, CompatibleHttpError.Kind.RATE_LIMIT,
+            CompatibleHttpError.Kind.SERVER)
+
         /** Self-checks and private mail scans were approved for one named provider only. */
         suspend fun allowed(): Boolean =
             coroutineContext[SelfCheckBoundary.Key] == null && coroutineContext[PromiseMailRead.Key] == null

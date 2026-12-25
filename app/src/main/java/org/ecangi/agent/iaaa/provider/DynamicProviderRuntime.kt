@@ -13,6 +13,7 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.time.Instant
 
 private const val HTTP_NOT_FOUND = 404
@@ -31,8 +32,9 @@ internal object DynamicProviderRuntime {
         return registry.list().filter { it.eligible }.sortedBy { it.health.score }.map { profile ->
             val authorized = { policy.enabled && policy.generation == policyGeneration && registry.current(profile) &&
                 !ScreenPolicy.stopped.get() && ScreenPolicy.stops == stopGeneration }
-            val ready = { authorized() && (registry.get(profile.id)?.health?.available(System.currentTimeMillis(
-                )) == true) }
+            // A free account that reported a charge stands aside this month; it does not end the conversation.
+            val ready = { authorized() && !charged(store, profile) &&
+                registry.get(profile.id)?.health?.available(System.currentTimeMillis()) == true }
             val guard = {
                 if (ScreenPolicy.stopped.get() || ScreenPolicy.stops != stopGeneration)
                     throw CancellationException("Stopped by the owner")
@@ -46,8 +48,8 @@ internal object DynamicProviderRuntime {
                         .health.score,
                     quotaGroup = FreeQuotaEvidence.group(profile.model, profile.credential)), authorized = authorized,
                 fits = { messages, tools, choice -> profile.model.contextLimit?.let { limit ->
-                    OpenAiCompatibleProvider.body(profile.model.model, messages, tools, choice)
-                        .toString().toByteArray(Charsets.UTF_8).size < limit
+                    ProviderTurn.tokens(
+                        OpenAiCompatibleProvider.body(profile.model.model, messages, tools, choice)) < limit
                 } ?: true })
         }
     }
@@ -100,6 +102,21 @@ internal object DynamicProviderRuntime {
         return if (free) FreeProviderRuntime.withRouterQuota(adapter, profile.credential, client, current) else adapter
     }
 
+    private fun charged(store: SpendMeter.Store, profile: DynamicProviderRegistry.Profile): Boolean =
+        profile.billing == DynamicProviderRegistry.Billing.FREE && (store.status(account(profile)).month > 0 ||
+            store.status(FreeQuotaEvidence.group(profile.model, profile.credential)).month > 0)
+
+    /** Only a failure of the service itself makes it rest: not Stop, not a lost network, not a request too large. */
+    private fun remember(registry: DynamicProviderRegistry, profile: DynamicProviderRegistry.Profile, e: Throwable) {
+        val http = e as? CompatibleHttpError
+        val service = http != null || e is ProviderNotDispatched ||
+            e is IOException && e !is PhoneOffline && e !is ProviderFailure.Unavailable
+        if (service) registry.observe(profile) {
+            it.failed(System.currentTimeMillis(), http?.dailyQuotaExhausted == true, permanent =
+                http?.code in setOf(HTTP_UNAUTHORIZED, HTTP_NOT_FOUND) && http?.definiteRejected == true)
+        }
+    }
+
     private fun adapter(context: Context, registry: DynamicProviderRegistry, profile: DynamicProviderRegistry.Profile,
                         store: SpendMeter.Store, current: () -> Unit): LLMProvider {
         val account = account(profile)
@@ -123,7 +140,7 @@ internal object DynamicProviderRuntime {
             }
         }
         val meter = if (free) FreeProviderRuntime.freeMeter(counted,
-            { store.status(account).month > 0 || store.status(group).month > 0 }, { context.getString(R.string
+            { charged(store, profile) }, { context.getString(R.string
                 .free_first_cost_unverified) },
             FreeProviderRuntime.admissionFor(group)) else counted
         val client = ProviderWire.client(current)
@@ -138,17 +155,9 @@ internal object DynamicProviderRuntime {
                         registry.observe(profile) { it.succeeded((System.nanoTime() - start) / NANOS_PER_MILLI) }
                     }
                 }.getOrElse { failure ->
-                    when (failure) {
-                        is ProviderNotDispatched -> registry.observe(profile) { it.failed(System.currentTimeMillis(),
-                            false) }
-                        is CompatibleHttpError -> registry.observe(profile) {
-                            it.failed(System.currentTimeMillis(), failure.dailyQuotaExhausted,
-                                permanent = failure.code in setOf(HTTP_UNAUTHORIZED, HTTP_NOT_FOUND) && failure
-                                    .definiteRejected)
-                        }
-                        else -> Unit
-                    }
-                    throw failure
+                    val meaning = ProviderWire.meaning(context, failure)
+                    remember(registry, profile, meaning)
+                    throw meaning
                 }
             }
         }

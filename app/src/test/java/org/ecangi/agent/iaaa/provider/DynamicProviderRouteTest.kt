@@ -232,28 +232,55 @@ class DynamicProviderRouteTest {
         assertEquals(listOf("down"), calls)
     }
 
-    @Test fun anErrorInsideAReplyOrFromAPaidServiceEndsTheTurn() = runBlocking {
-        val inside = candidate("inside") { _, _, _ -> throw CompatibleHttpError(503, embedded = true) }
-        val next = candidate("next") { _, _, _ -> ModelTurn("wrong") }
-        assertTrue(runCatching { use(route(inside, next)) }.exceptionOrNull() is ProviderFailure.Unavailable)
-        val costly = candidate("costly", FreeFirstRoute.Routing("costly", paid = true, dynamic = true)) { _, _, _ ->
-            throw CompatibleHttpError(503) }
-        assertTrue(runCatching { use(route(costly, paid())) }.exceptionOrNull() is ProviderFailure.Unavailable)
-        assertEquals(listOf("inside", "costly"), calls)
+    @Test fun aPaidServiceIsLeftOnlyWhenItRefusedTheRequestItself() = runBlocking {
+        fun costly(failure: Exception) =
+            candidate("costly", FreeFirstRoute.Routing("costly", paid = true, dynamic = true)) {
+                _, _, _ -> throw failure }
+        for (lost in listOf(CompatibleHttpError(503, embedded = true), java.net.SocketTimeoutException("late")))
+            assertTrue("a lost reply may have been paid for", runCatching { use(route(costly(lost), paid())) }
+                .exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals(listOf("costly", "costly"), calls)
+        assertEquals("paid", use(route(costly(CompatibleHttpError(503)), paid()))?.content)
     }
 
-    @Test fun aFreeServiceOutOfOrderDoesNotReachThePrimaryHePaysFor() = runBlocking {
-        var failure = CompatibleHttpError(429, true, true)
+    @Test fun withoutANetworkNothingIsHeldAndTheRequestMayBeRepeated() = runBlocking {
+        var offline = true
+        val one = candidate("one") { _, _, _ -> if (offline) throw PhoneOffline() else ModelTurn("ok") }
+        val r = route(one, paid())
+        assertTrue(runCatching { use(r) }.exceptionOrNull() is PhoneOffline)
+        offline = false
+        assertEquals("ok", use(r)?.content)
+        assertEquals(listOf("one", "one"), calls)
+    }
+
+    @Test fun aFreeServiceOutOfOrderNeitherOpensThePaidPrimaryNorStopsOneThatAlreadyAnswers() = runBlocking {
+        var failure = CompatibleHttpError(503)
         val free = candidate("free") { _, _, _ -> throw failure }
         var now = 0L
         val paidRoute = DynamicProviderRoute({ true }, { true }, { listOf(free) }, { "none" }, { now })
-        assertNull("exhausted: his paid primary may answer", paidRoute.attempt(JSONArray(), JSONArray(), "auto"))
-        failure = CompatibleHttpError(503)
-        now += 900_001
-        val later = runCatching { paidRoute.attempt(JSONArray(), JSONArray(), "auto", legacyPaid = true) }
-        assertTrue(later.exceptionOrNull() is ProviderFailure.Unavailable)
+        suspend fun next(paid: Boolean) = paidRoute.attempt(JSONArray(), JSONArray(), "auto", legacyPaid = paid)
+        assertTrue(runCatching { next(false) }.exceptionOrNull() is ProviderFailure.Unavailable)
         now += 60_001
         failure = CompatibleHttpError(429, true, true)
-        assertNull(paidRoute.attempt(JSONArray(), JSONArray(), "auto", legacyPaid = true))
+        assertNull("exhausted: his paid primary may answer", next(false))
+        now += 900_001
+        failure = CompatibleHttpError(503)
+        assertNull("it goes on answering", next(true))
+    }
+
+    @Test fun whenThePaidPrimaryFailsInATaskAFreeOneTakesOver() = runBlocking {
+        var exhausted = true
+        val free = candidate("free") { _, tools, _ ->
+            if (exhausted) throw CompatibleHttpError(429, true, true) else ModelTurn("free " + tools.length()) }
+        var now = 0L
+        val paidRoute = DynamicProviderRoute({ true }, { true }, { listOf(free) }, { "none" }, { now })
+        val task = JSONArray().put(JSONObject().put("role", "tool").put("content", "done"))
+        val tools = JSONArray().put(JSONObject().put("function", JSONObject().put("name", "send")))
+        assertNull(paidRoute.attempt(JSONArray(), tools, "auto"))
+        exhausted = false
+        now += 900_001
+        assertNull("not while it works", paidRoute.attempt(task, tools, "auto", legacyPaid = true))
+        assertEquals("and without the tools for changes", "free 0",
+            paidRoute.attempt(task, tools, "auto", legacyPaid = true, paidFailed = true)?.content)
     }
 }

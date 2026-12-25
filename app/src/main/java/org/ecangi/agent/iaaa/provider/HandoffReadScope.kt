@@ -10,9 +10,11 @@ import kotlin.coroutines.CoroutineContext
 /**
  * Executor-issued, in-process capability for one exact model boundary. A remote model cannot
  * mint it from a tool result. It permits only known idempotent reads, never an external action.
+ * [readOnly]: every call so far only read, so there is nothing a new service could repeat.
  */
 internal class HandoffReadScope(
-    private val history: String, private val readNames: Set<String>, private val settledIds: Set<String>
+    private val history: String, private val readNames: Set<String>, private val settledIds: Set<String>,
+    private val readOnly: Boolean = false
 ) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<HandoffReadScope>
 
@@ -42,6 +44,8 @@ internal class HandoffReadScope(
         require(ids == results && ids == settledIds)
         Prior(ids, calls)
     }.getOrNull()
+
+    fun changedNothing(messages: JSONArray): Boolean = readOnly && valid(messages)
 
     fun valid(messages: JSONArray): Boolean = prior(messages) != null
 

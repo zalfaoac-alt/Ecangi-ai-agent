@@ -19,15 +19,17 @@ internal object HandoffExecution {
         if (!DynamicProviderRoute.hasToolHistory(messages) ||
             records.any { !idempotentRead(it.name, permissionFor) && it.actionVerdict?.verified != true }) return null
         val ids = records.map { it.id }.toSet()
-        return if (ids.size == records.size) verifiedScope(messages, definitions, ids, permissionFor) else null
+        val readOnly = records.all { idempotentRead(it.name, permissionFor) }
+        return if (ids.size != records.size) null
+            else verifiedScope(messages, definitions, ids, permissionFor, readOnly)
     }
 
     private fun verifiedScope(messages: JSONArray, definitions: JSONArray, ids: Set<String>,
-                              permissionFor: (String) -> ToolPermission): HandoffReadScope? {
+                              permissionFor: (String) -> ToolPermission, readOnly: Boolean): HandoffReadScope? {
         val names = (0 until definitions.length()).mapNotNull {
             definitions.optJSONObject(it)?.optJSONObject("function")?.optString("name")
         }.filter { idempotentRead(it, permissionFor) }.toSet()
-        return HandoffReadScope(messages.toString(), names, ids).takeIf { it.valid(messages) }
+        return HandoffReadScope(messages.toString(), names, ids, readOnly).takeIf { it.valid(messages) }
     }
 
     data class Request(val messages: JSONArray, val definitions: JSONArray, val choice: String)

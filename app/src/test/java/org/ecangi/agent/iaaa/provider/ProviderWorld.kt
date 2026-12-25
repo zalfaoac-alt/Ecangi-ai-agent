@@ -32,6 +32,7 @@ internal class ProviderWorld(root: File) : AutoCloseable {
 
     init {
         phone.start()
+        ProviderWire.network = true
         ScreenPolicy.resume(byOwner = true)
         GroqKeyStore.testStorage = { name ->
             val file = if (name == "dynamic_provider_registry") "sealed-registry" else "sealed-keys"
@@ -82,6 +83,7 @@ internal class ProviderWorld(root: File) : AutoCloseable {
 
     override fun close() {
         ProviderWire.detour = null
+        ProviderWire.network = null
         GroqKeyStore.testStorage = null
         server.shutdown()
         FakePhone.stop()

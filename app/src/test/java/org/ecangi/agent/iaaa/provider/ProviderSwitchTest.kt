@@ -51,17 +51,21 @@ class ProviderSwitchTest {
     @Test fun aPhoneWithoutNetworkIsNotAFailureOfItsProviders() = runBlocking {
         ready("one"); ready("two")
         FreeProviderPolicy(world.phone).enable(true)
+        ProviderWire.network = false
         world.onTheWay = { throw UnknownHostException("no network") }
         repeat(5) { assertTrue(runCatching { ask() }.exceptionOrNull() is IOException) }
+        ProviderWire.network = true
         world.onTheWay = {}
         assertEquals("the first message after it", "ok", runCatching { ask() }.getOrElse { it.message })
     }
 
-    private fun tool(name: String) = JSONObject().put("type", "function").put("function", JSONObject().put("name", name))
+    private fun tool(name: String) =
+        JSONObject().put("type", "function").put("function", JSONObject().put("name", name))
     private val tools = JSONArray().put(tool("web_search")).put(tool("calendar_create"))
     /** One change was made and confirmed; the task goes on. */
-    private val searched = talk().put(JSONObject().put("role", "assistant").put("tool_calls", JSONArray().put(JSONObject()
-        .put("id", "s1").put("function", JSONObject().put("name", "calendar_create").put("arguments", "{}")))))
+    private val searched = talk().put(JSONObject().put("role", "assistant").put("tool_calls",
+        JSONArray().put(JSONObject().put("id", "s1")
+            .put("function", JSONObject().put("name", "calendar_create").put("arguments", "{}")))))
         .put(JSONObject().put("role", "tool").put("tool_call_id", "s1").put("content", "done"))
 
     private fun fake(answer: (JSONArray) -> ModelTurn) = object : LLMProvider {
@@ -97,7 +101,8 @@ class ProviderSwitchTest {
             else throw CompatibleHttpError(429, true, true)
         }
         val second = provider { given ->
-            offered += (0 until given.length()).map { given.getJSONObject(it).getJSONObject("function").getString("name") }
+            offered += (0 until given.length()).map {
+                given.getJSONObject(it).getJSONObject("function").getString("name") }
             when {
                 offered.size == 1 && "remember" in offered.first() ->
                     ModelTurn(null, listOf(NativeToolCall("b1", "remember", "{\"value\":\"42\"}")))
@@ -176,8 +181,8 @@ class ProviderSwitchTest {
             override val definition = ToolDefinition("look", "Looks", JSONObject("""{"type":"object"}"""))
             override suspend fun execute(arguments: JSONObject) = "seen " + arguments.getInt("n")
         }
-        val result = runCatching { NativeToolOrchestrator(provider, listOf(look), mapOf("look" to ToolPermission.READ_ONLY))
-            .run("Look twice", systemMessages = JSONArray()).text }
+        val result = runCatching { NativeToolOrchestrator(provider, listOf(look),
+            mapOf("look" to ToolPermission.READ_ONLY)).run("Look twice", systemMessages = JSONArray()).text }
         assertEquals("finished", result.getOrElse { it.message })
     }
 
@@ -190,6 +195,29 @@ class ProviderSwitchTest {
         val messages = DeepThinking.decorate(body).getJSONArray("messages")
         assertTrue(messages.getJSONObject(1).has("reasoning_content"))
         assertTrue(!messages.getJSONObject(0).has("reasoning_content"))
+    }
+
+    @Test fun aServiceThatHangsRestsWhileTheOthersAnswer() = runBlocking {
+        val one = ready("one"); val two = ready("two")
+        registry.observe(one) { it.copy(estimateMillis = 1) }
+        registry.observe(two) { it.copy(estimateMillis = 100_000) }
+        FreeProviderPolicy(world.phone).enable(true)
+        var hangs = 0
+        world.chat = { if (it.key == "key-one") { hangs++; MockResponse().setSocketPolicy(
+            okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AFTER_REQUEST) } else null }
+        repeat(3) { assertEquals("ok", ask()) }
+        assertEquals("he waits for it once, not at every message", 1, hangs)
+    }
+
+    @Test fun aFreeAccountThatReportedAChargeStandsAsideForTheOthers() = runBlocking {
+        val one = ready("one"); val two = ready("two")
+        registry.observe(one) { it.copy(estimateMillis = 1) }
+        registry.observe(two) { it.copy(estimateMillis = 100_000) }
+        FreeProviderPolicy(world.phone).enable(true)
+        world.chat = { if (it.key == "key-one") world.says("charged", cost = 0.01) else null }
+        assertTrue("the charge itself is told at once", runCatching { ask() }.isFailure)
+        assertEquals("ok", ask())
+        assertEquals(1, world.chats.count { it.key == "key-one" })
     }
 
     @Test fun theDeepSeekKeyIsNeverSentToAnotherService() = runBlocking {

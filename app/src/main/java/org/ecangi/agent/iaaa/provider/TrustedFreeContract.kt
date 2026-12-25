@@ -70,7 +70,7 @@ internal object TrustedFreeContract {
             .build().awaitCancellable(request) { response ->
                 val source = response.body?.source()
                 if (!response.isSuccessful || source == null || source.request(maximum + 1))
-                    throw ProviderFailure.Unavailable("Free contract metadata is unavailable.")
+                    throw ProviderNotDispatched("Free contract metadata is unavailable.")
                 source.readUtf8()
             }
         current()

@@ -120,14 +120,14 @@ class DeepSeekNativeProvider(
             val body = JSONObject().put("model", model).put("messages", messages)
                 .put("max_tokens", 8192)
             // Legacy names never think; the current name thinks by default, so it is switched off unless depth was asked.
-            if (deep) org.ecangi.agent.iaaa.cognitive.DeepThinking.decorate(body)
-            else if (model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
+            if (!deep && model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
             if (tools.length() > 0) {
                 body.put("tools", tools)
                 body.put("tool_choice", toolChoice)
             } else {
                 require(toolChoice != "required") { "Cannot require tools when none are registered" }
             }
+            if (deep) org.ecangi.agent.iaaa.cognitive.DeepThinking.decorate(body)
             val audit = kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key]
             val paid = audit?.let {
                 if (client.interceptors.none { interceptor -> interceptor is SpendInterceptor })

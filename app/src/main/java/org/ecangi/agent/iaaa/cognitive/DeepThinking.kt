@@ -85,15 +85,17 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
             "change it. Every factual sentence must come from a page you read."
 
         /**
-         * Pure: the request body for thinking mode. DeepSeek requires every earlier assistant turn that called tools
-         * to carry reasoning_content once thinking is on; turns made before the switch get an empty one.
+         * Pure: the request body for thinking mode. DeepSeek requires every earlier assistant turn to carry
+         * reasoning_content once thinking is on and tools are offered; turns made before the switch, or by another
+         * service, get an empty one.
          */
         fun decorate(body: JSONObject): JSONObject {
             body.put("thinking", JSONObject().put("type", "enabled")).put("reasoning_effort", "high").put("max_tokens", MAX_TOKENS)
             val messages = body.optJSONArray("messages") ?: JSONArray()
             for (i in 0 until messages.length()) {
                 val m = messages.optJSONObject(i) ?: continue
-                if (m.optString("role") == "assistant" && m.has("tool_calls") && !m.has("reasoning_content")) m.put("reasoning_content", "")
+                val needed = m.optString("role") == "assistant" && (body.has("tools") || m.has("tool_calls"))
+                if (needed && !m.has("reasoning_content")) m.put("reasoning_content", "")
             }
             return body
         }

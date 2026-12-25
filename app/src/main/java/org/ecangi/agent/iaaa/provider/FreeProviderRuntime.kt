@@ -105,8 +105,13 @@ internal object FreeProviderRuntime {
         val client = ProviderWire.client(current)
         val model = OpenAiCompatibleProvider(profile.model, profile.credential, meter, client, OpenAiCompatibleProvider
             .BillingGuard(freeOnly = true, strictDynamic = true), requireCurrent = current)
-        return if (profile.slot != FreeProviderSlot.OPEN_ROUTER) model else
+        val quota = if (profile.slot != FreeProviderSlot.OPEN_ROUTER) model else
             withRouterQuota(model, profile.credential, client, current)
+        return object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+                runCatching { quota.complete(messages, tools, toolChoice) }
+                    .getOrElse { throw ProviderWire.meaning(context, it) }
+        }
     }
 
     internal fun withRouterQuota(model: LLMProvider, credential: String, client: OkHttpClient,

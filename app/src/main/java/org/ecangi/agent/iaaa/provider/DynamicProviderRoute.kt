@@ -9,13 +9,15 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.json.JSONArray
+import java.io.IOException
 
 private const val DAILY_HOLD_MILLIS = 900_000L
 private const val NANOS_PER_MILLI = 1_000_000L
 private const val TRANSIENT_HOLD_MILLIS = 60_000L
 
 /** Distinguishes a proven pre-wire failure from one that may already have consumed a request. */
-internal class ProviderNotDispatched : ProviderFailure.Unavailable("Provider could not be reached before dispatch.")
+internal class ProviderNotDispatched(text: String = "Provider could not be reached before dispatch.") :
+    ProviderFailure.Unavailable(text)
 
 /**
  * A model handoff preserves exact history. The trusted native executor may authorize new
@@ -72,13 +74,17 @@ internal class DynamicProviderRoute(
         }
     }
 
-    suspend fun attempt(messages: JSONArray, tools: JSONArray, choice: String, legacyPaid: Boolean =
-        false): ModelTurn? =
-        serial.withLock { attemptLocked(messages, tools, choice, legacyPaid) }
+    /** [legacyPaid]: his paid primary answers this run; [paidFailed]: it could not answer now. */
+    suspend fun attempt(messages: JSONArray, tools: JSONArray, choice: String, legacyPaid: Boolean = false,
+                        paidFailed: Boolean = false): ModelTurn? = serial.withLock {
+        boundary.ensureEnabled()
+        // Nobody leaves a service that works in the middle of a task: the next message begins with a free one again.
+        if (legacyPaid && !paidFailed && hasToolHistory(messages)) null
+        else attemptLocked(messages, tools, choice, legacyPaid)
+    }
 
     private suspend fun attemptLocked(messages: JSONArray, tools: JSONArray, choice: String,
         legacyPaid: Boolean): ModelTurn? {
-        boundary.ensureEnabled()
         holds.refresh()
         val previous = attemptSelected(messages, tools, choice)
         return previous ?: attemptPool(messages, tools, choice, legacyPaid)
@@ -86,20 +92,18 @@ internal class DynamicProviderRoute(
 
     private suspend fun attemptSelected(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? {
         val previous = selected
-        if (previous == null && hasToolHistory(messages)) boundary.effectFence = true
+        if (previous == null) boundary.fence(messages)
         if (previous != null) {
             // A current profile that was revoked is not an outage or an authorization to switch.
             if (!previous.authorized()) throw ProviderFailure.Unavailable(unavailable())
-            // Prefer free again at the next safe model boundary, without reviving failed candidates.
-            val safeBoundary = !hasToolHistory(messages) || currentCoroutineContext()[HandoffReadScope]?.valid(
-                messages) == true
-            val freeReturned = previous.paid && safeBoundary && availableFree(messages, tools, choice)
+            // Prefer free again, but never in the middle of a task, and without reviving failed candidates.
+            val freeReturned = previous.paid && !hasToolHistory(messages) && availableFree(messages, tools, choice)
             if (freeReturned) selected = null
             else if (!previous.ready() || !previous.fits(messages, tools, choice)) selected = null else {
                 val result = tryComplete(previous, messages, tools, choice)
                 if (result != null) return result
             }
-            if (hasToolHistory(messages)) boundary.effectFence = true
+            boundary.fence(messages)
         }
         return null
     }
@@ -130,7 +134,7 @@ internal class DynamicProviderRoute(
     }
 
     private fun paidFallback(legacyPaid: Boolean): ModelTurn? {
-        if (legacyPaid && holds.mayEscalateToPaid() && paidAllowed()) return null
+        if (legacyPaid && paidAllowed()) return null
         val safePaid = holds.mayEscalateToPaid() && paidAllowed() && !boundary.effectFence
         if (safePaid && candidates().any { !it.paid }) return null
         throw ProviderFailure.Unavailable(unavailable())
@@ -147,24 +151,27 @@ internal class DynamicProviderRoute(
         }
 
     private fun rejectOrThrow(candidate: FreeFirstRoute.Candidate, e: Exception) {
+        if (!mayAskAnother(candidate, e)) throw if (e is PhoneOffline || e is ProviderFailure.Unavailable) e
+            else ProviderFailure.Unavailable("Provider request outcome is uncertain; no automatic retry or switch.")
         val http = e as? CompatibleHttpError
-        val temporaryQuota = http?.definiteQuotaRejection == true && !http.dailyQuotaExhausted
-        val daily = http?.definiteQuotaRejection == true && http.dailyQuotaExhausted
+        val quota = http?.definiteQuotaRejection == true
+        val daily = quota && http?.dailyQuotaExhausted == true
         val permanent = http?.definiteRejected == true
-        // A zero-price service that is out of order ends nothing: the next free one is asked, but never a paid one.
-        val freeDown = !candidate.paid && http?.serviceDown == true
-        when {
-            e is ProviderNotDispatched || temporaryQuota || daily || permanent || freeDown -> Unit
-            e is ProviderFailure.Unavailable -> throw e
-            else -> throw ProviderFailure.Unavailable(
-                "Provider request outcome is uncertain; no automatic retry or switch.")
-        }
-        holds.hold(candidate, daily, permanent, preventsPaid = temporaryQuota || freeDown)
+        val silent = !candidate.paid && !unsent(e)
+        holds.hold(candidate, daily, permanent, preventsPaid = !daily && !permanent && (quota || silent))
         selected = null
     }
 
     private class DispatchBoundary(private val enabled: () -> Boolean, private val unavailable: () -> String) {
         var effectFence = false
+            private set
+
+        /** The service changes: whatever may have been changed before is never repeated. Mere reading needs no fence. */
+        suspend fun fence(messages: JSONArray) {
+            val changedNothing = currentCoroutineContext()[HandoffReadScope]?.changedNothing(messages) == true
+            if (hasToolHistory(messages) && !changedNothing) effectFence = true
+        }
+
         suspend fun complete(candidate: FreeFirstRoute.Candidate, messages: JSONArray,
                                      tools: JSONArray, choice: String): ModelTurn {
             ensureEnabled()
@@ -196,6 +203,19 @@ internal class DynamicProviderRoute(
     }
 
     internal companion object {
+        private fun unsent(e: Exception) = e is ProviderNotDispatched || e is RequestTooLarge
+
+        /**
+         * A zero-price service that gave no answer cost nothing and changed nothing, so the next free one is asked, never
+         * a paid one. A paid service must have refused the request itself: a lost reply may have been paid for.
+         */
+        private fun mayAskAnother(candidate: FreeFirstRoute.Candidate, e: Exception): Boolean = when {
+            unsent(e) -> true
+            e is PhoneOffline || e is ProviderFailure.Unavailable -> false
+            candidate.paid -> e is CompatibleHttpError && !e.embedded
+            else -> e is IOException
+        }
+
         fun hasToolHistory(messages: JSONArray): Boolean = (0 until messages.length()).any { i ->
             val message = messages.optJSONObject(i)
             message?.optString("role") == "tool" || (message?.optJSONArray("tool_calls")?.length() ?: 0) > 0

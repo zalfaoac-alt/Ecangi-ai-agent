@@ -120,7 +120,9 @@ class GeminiFallbackProvider(
                     BackupRoute.notice(checkNotNull(free.selectedName), true, language)))
         } else {
             // Paid permission is bound to the chosen primary, not arbitrary legacy fallback.
-            if (free.usingPaid) checkNotNull(freePaidPrimary).complete(messages, tools, toolChoice) else null
+            if (free.usingPaid) try { checkNotNull(freePaidPrimary).complete(messages, tools, toolChoice) }
+                catch (e: IOException) { free.paidCouldNotAnswer(); throw e }
+            else null
         }
     }
 

@@ -76,7 +76,7 @@ class OpenAiCompatibleProvider(
             active()
             requireCurrent()
             coroutineContext[DeepThinking]?.completed(DeepThinking.FAST)
-            checkNotNull(turn)
+            ProviderTurn.distinct(checkNotNull(turn), messages)
         }
 
     private fun catalogContract() = catalogFree && TrustedFreeContract.supports(model)
@@ -90,10 +90,9 @@ class OpenAiCompatibleProvider(
                 "Provider has no verified zero-price request contract.")
         val body = body(model.model, messages, tools, toolChoice)
         model.contextLimit?.let { limit ->
-            // Conservative transport estimate; do not silently drop memory or history.
-            val room = limit - body.toString().toByteArray(Charsets.UTF_8).size
-            if (room < 1) throw org.ecangi.agent.iaaa.ProviderFailure.Unavailable(
-                "Selected model context limit is too small for this request.")
+            // A careful estimate; memory and history are never dropped in silence.
+            val room = limit - ProviderTurn.tokens(body)
+            if (room < 1) throw RequestTooLarge()
             body.put("max_tokens", minOf(MAX_TOKENS, room))
         }
         applyTransportOptions(body)
@@ -160,8 +159,7 @@ class OpenAiCompatibleProvider(
         if (!catalogFree) return
         val enabledContract = freeOnly && TrustedFreeContract.supports(model)
         if (!enabledContract || TrustedFreeContract.Evidence.verify(model, key, http, requireCurrent) == null)
-            throw org.ecangi.agent.iaaa.ProviderFailure.Unavailable(
-                "Free provider key no longer has verified zero spend cap.")
+            throw ProviderNotDispatched("Free provider key no longer has verified zero spend cap.")
     }
 
     private fun transportFailure(error: IOException, accounting: DispatchAccounting): IOException = when (error) {
