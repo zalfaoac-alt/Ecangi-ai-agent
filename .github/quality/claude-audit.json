@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "e6e8b12d27c4b1f01a91da7ddeecdab3e78cdba0",
+  "reviewed_head_sha": "accaca461036b20362ac2d3af09164ed3376020c",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Reviewed: seven conflicts resolved by keeping both sides; Dot's corrections PV-01 to PV-04 still to come"
+  "notes": "Reviewed: one test gets the owner's question from the request context, as its neighbours do; assertions unchanged"
 }
