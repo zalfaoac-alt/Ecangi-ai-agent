@@ -54,3 +54,13 @@ free providers are down: yes. The paid primary now answers when the free ones ar
 switch, the budget and the fence after a change stay; a limit that passes within the minute still opens nothing, and paid providers of
 the registry keep their own rule. The label of the switch says it in the three languages.
 Measured by the official gate at 683bce0eac025c82712dfe5c5a5e2a92a264c4cd (run 51755726865), which stopped only at the denominators: {':app': {'LINE': [26123, 36327], 'BRANCH': [24744, 38449]}} 6661 6661. Both ratios rose; no Detekt rule rose.
+
+Dot's audit of 64e36266 (Drive, 10:34), both findings correct and both corrected:
+- SWT-01: after a paid service of the registry answered with an outage, another paid one was asked although the first may have been
+  charged. Now only a free one may follow for the rest of the run, not even the paid primary. A refusal before the request ran
+  (the codes the cost meter already counts as free) still leads on. "Refused" has one definition for the meter and the route.
+- SWT-02: a missing proof of a free price counted as "not sent" and opened the paid registry. Now it leads to another free service,
+  or to the paid primary with the owner's switch, never to another paid service.
+- Added by reading on: when the paid primary failed, no paid registry service follows for the rest of that run.
+SwitchTrustAuditTest is Dot's; only an import and three long lines were laid out anew, no assertion was touched. The test that had
+expected the opposite of SWT-01 was Claude's own and is corrected.

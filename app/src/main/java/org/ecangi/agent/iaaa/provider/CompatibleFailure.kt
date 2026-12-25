@@ -26,6 +26,9 @@ class CompatibleHttpError(val code: Int, val definiteQuotaRejection: Boolean = f
     /** The service itself answered that it is out of order; not a lost connection, not an error inside a reply. */
     val serviceDown: Boolean get() = !embedded && kind == Kind.SERVER
 
+    /** Refused before it ran. Anything else, an outage included, may have been charged. */
+    val costNothing: Boolean get() = !embedded && (kind == Kind.REDIRECT || code in DEFINITE_REJECTIONS)
+
     enum class Kind { AUTHENTICATION, BALANCE, MODEL_NOT_FOUND, RATE_LIMIT, REQUEST, SERVER, REDIRECT, OTHER }
     val kind: Kind get() = when (code) {
         HTTP_UNAUTHORIZED -> Kind.AUTHENTICATION
@@ -36,6 +39,11 @@ class CompatibleHttpError(val code: Int, val definiteQuotaRejection: Boolean = f
         in SERVER_ERROR_FIRST..SERVER_ERROR_LAST -> Kind.SERVER
         in REDIRECT_FIRST..REDIRECT_LAST -> Kind.REDIRECT
         else -> Kind.OTHER
+    }
+
+    companion object {
+        /** Answers with which a service refuses a request before running it. */
+        internal val DEFINITE_REJECTIONS = setOf(400, 401, 402, 403, 404, 405, 413, 415, 422, 429, 451)
     }
 }
 

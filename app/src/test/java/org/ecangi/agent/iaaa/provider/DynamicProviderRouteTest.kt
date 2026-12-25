@@ -240,7 +240,56 @@ class DynamicProviderRouteTest {
             assertTrue("a lost reply may have been paid for", runCatching { use(route(costly(lost), paid())) }
                 .exceptionOrNull() is ProviderFailure.Unavailable)
         assertEquals(listOf("costly", "costly"), calls)
-        assertEquals("paid", use(route(costly(CompatibleHttpError(503)), paid()))?.content)
+        calls.clear()
+        assertTrue("an outage may have been paid for", runCatching { use(route(costly(CompatibleHttpError(503)),
+            paid())) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals("no other paid service", listOf("costly"), calls)
+        assertEquals("a refusal cost nothing", "paid",
+            use(route(costly(CompatibleHttpError(402)), paid()))?.content)
+    }
+
+    @Test fun afterAPaidOutageOnlyAFreeOneMayFollowForTheRestOfTheRun() = runBlocking {
+        var now = 0L
+        var paidWorks = true
+        var freeFails = false
+        var freeReady = false
+        val costly = candidate("costly", FreeFirstRoute.Routing("costly", paid = true, dynamic = true)) { _, _, _ ->
+            if (paidWorks) ModelTurn("costly") else throw CompatibleHttpError(503) }
+        val free = candidate("free", ready = { freeReady }) { _, _, _ ->
+            if (freeFails) throw CompatibleHttpError(429, true, true) else ModelTurn("free") }
+        val route = DynamicProviderRoute({ true }, { true }, { listOf(costly, free, paid()) }, { "none" }, { now })
+        val task = JSONArray().put(JSONObject().put("role", "tool").put("content", "done"))
+        assertEquals("costly", route.attempt(JSONArray(), JSONArray(), "auto")?.content)
+        paidWorks = false
+        freeReady = true
+        assertEquals("free", route.attempt(task, JSONArray(), "auto")?.content)
+        freeFails = true
+        paidWorks = true
+        now = 60_001
+        assertTrue("neither the paid ones nor his paid primary", runCatching {
+            route.attempt(JSONArray(), JSONArray(), "auto") }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals(listOf("costly", "costly", "free", "free"), calls)
+    }
+
+    @Test fun aMissingProofOfAFreePriceOpensNoOtherPaidServiceButAnotherFreeOne() = runBlocking {
+        val unproven = candidate("unproven") { _, _, _ -> throw ProviderNotDispatched("no proof") }
+        assertEquals("ok", use(route(unproven, paid(), candidate("next") { _, _, _ -> ModelTurn("ok") }))?.content)
+        assertTrue(runCatching { use(route(unproven, paid())) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertEquals(listOf("unproven", "next", "unproven"), calls)
+        val his = DynamicProviderRoute({ true }, { true }, { listOf(unproven, paid()) }, { "none" })
+        assertNull("his paid primary, with his switch", his.attempt(JSONArray(), JSONArray(), "auto"))
+    }
+
+    @Test fun whenHisPaidPrimaryFailedNoOtherPaidServiceFollows() = runBlocking {
+        var freeFails = false
+        val free = candidate("free") { _, _, _ ->
+            if (freeFails) throw CompatibleHttpError(429, true, true) else ModelTurn("free") }
+        val route = DynamicProviderRoute({ true }, { true }, { listOf(free, paid()) }, { "none" })
+        assertEquals("free", route.attempt(JSONArray(), JSONArray(), "auto", legacyPaid = true,
+            paidFailed = true)?.content)
+        freeFails = true
+        assertNull(route.attempt(JSONArray(), JSONArray(), "auto"))
+        assertEquals(listOf("free", "free"), calls)
     }
 
     @Test fun withoutANetworkNothingIsHeldAndTheRequestMayBeRepeated() = runBlocking {

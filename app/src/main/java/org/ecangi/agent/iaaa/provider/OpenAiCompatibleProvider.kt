@@ -174,7 +174,8 @@ class OpenAiCompatibleProvider(
         fun handleResponse(response: okhttp3.Response, body: JSONObject, accounting: DispatchAccounting): ModelTurn? {
             // Successful but unreadable bodies have unknown cost.
             if (response.isSuccessful) accounting.dispatched()
-            else if (response.code in REDIRECT_FIRST..REDIRECT_LAST || response.code in DEFINITE_REJECTIONS)
+            else if (response.code in REDIRECT_FIRST..REDIRECT_LAST ||
+                response.code in CompatibleHttpError.DEFINITE_REJECTIONS)
                 accounting.rejected()
             val streaming = response.isSuccessful && model.stream &&
                 response.header("Content-Type").orEmpty().startsWith("text/event-stream", ignoreCase = true)
@@ -244,7 +245,6 @@ class OpenAiCompatibleProvider(
         private const val CALL_SECONDS = 120L
         private const val MAX_TOKENS = 8192
         private const val BAD_REQUEST = 400
-        private val DEFINITE_REJECTIONS = setOf(400, 401, 402, 403, 404, 405, 413, 415, 422, 429, 451)
 
         /** Pure: the request. DeepSeek's private thinking text is dropped: other services reject the field. */
         internal fun body(model: String, messages: JSONArray, tools: JSONArray, toolChoice: String): JSONObject {

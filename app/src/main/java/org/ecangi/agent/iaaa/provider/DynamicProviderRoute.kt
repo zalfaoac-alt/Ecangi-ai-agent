@@ -16,8 +16,10 @@ private const val NANOS_PER_MILLI = 1_000_000L
 private const val TRANSIENT_HOLD_MILLIS = 60_000L
 
 /** Distinguishes a proven pre-wire failure from one that may already have consumed a request. */
-internal class ProviderNotDispatched(text: String = "Provider could not be reached before dispatch.") :
-    ProviderFailure.Unavailable(text)
+internal class ProviderNotDispatched(
+    /** Set when the proof of a zero price is missing: that is neither an outage nor a used-up free quota. */
+    val missingProof: String? = null
+) : ProviderFailure.Unavailable(missingProof ?: "Provider could not be reached before dispatch.")
 
 /**
  * A model handoff preserves exact history. The trusted native executor may authorize new
@@ -40,6 +42,12 @@ internal class DynamicProviderRoute(
         private val rejected = LinkedHashMap<String, Hold>()
         private val exhaustedGroups = LinkedHashMap<String, Hold>()
 
+        /** For the rest of this run: a paid request may have cost something, so no other paid one follows it. */
+        var paidCostUnknown = false
+
+        /** For the rest of this run: his paid primary failed, and its approval covers no other paid service. */
+        var primaryFailed = false
+
         private fun active(hold: Hold): Boolean = hold.until == Long.MAX_VALUE ||
             (monotonicMillis() < hold.until && !(hold.observedUnavailable && hold.candidate.ready()))
 
@@ -51,10 +59,10 @@ internal class DynamicProviderRoute(
         fun blocked(candidate: FreeFirstRoute.Candidate): Boolean =
             candidate.id in rejected || (!candidate.paid && candidate.quotaGroup in exhaustedGroups)
 
-        fun mayEscalateToPaid() = rejected.values.none { it.preventsPaid }
+        fun mayEscalateToPaid() = !paidCostUnknown && !primaryFailed && rejected.values.none { it.preventsPaid }
 
         /** Owner's decision of 25 December 2026: his paid primary also answers when the free ones are down. */
-        fun mayUsePrimary() = rejected.values.none { it.preventsPrimary }
+        fun mayUsePrimary() = !paidCostUnknown && rejected.values.none { it.preventsPrimary }
 
         fun hold(candidate: FreeFirstRoute.Candidate, daily: Boolean, permanent: Boolean, quota: Boolean,
                  silent: Boolean) {
@@ -83,6 +91,7 @@ internal class DynamicProviderRoute(
     suspend fun attempt(messages: JSONArray, tools: JSONArray, choice: String, legacyPaid: Boolean = false,
                         paidFailed: Boolean = false): ModelTurn? = serial.withLock {
         boundary.ensureEnabled()
+        if (paidFailed) holds.primaryFailed = true
         // Nobody leaves a service that works in the middle of a task: the next message begins with a free one again.
         if (legacyPaid && !paidFailed && hasToolHistory(messages)) null
         else attemptLocked(messages, tools, choice, legacyPaid)
@@ -162,7 +171,8 @@ internal class DynamicProviderRoute(
         val quota = http?.definiteQuotaRejection == true
         val daily = quota && http?.dailyQuotaExhausted == true
         val permanent = http?.definiteRejected == true
-        val silent = !candidate.paid && !unsent(e)
+        val silent = !candidate.paid && (!unsent(e) || (e as? ProviderNotDispatched)?.missingProof != null)
+        if (candidate.paid && http?.costNothing == false) holds.paidCostUnknown = true
         val passing = !daily && !permanent
         holds.hold(candidate, daily, permanent, quota = passing && quota, silent = passing && silent)
         selected = null
@@ -213,7 +223,8 @@ internal class DynamicProviderRoute(
 
         /**
          * A zero-price service that gave no answer cost nothing and changed nothing, so the next free one is asked,
-         * never a paid one. A paid service must have refused the request itself: a lost reply may have been paid for.
+         * never a paid one. After a paid service only a free one may follow, unless it refused the request itself;
+         * a lost reply ends the turn.
          */
         private fun mayAskAnother(candidate: FreeFirstRoute.Candidate, e: Exception): Boolean = when {
             unsent(e) -> true
