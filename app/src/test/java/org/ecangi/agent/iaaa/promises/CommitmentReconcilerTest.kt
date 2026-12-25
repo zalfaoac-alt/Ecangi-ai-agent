@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.promises
 
+import org.json.JSONArray
+import org.json.JSONObject
 import org.ecangi.agent.iaaa.promises.CommitmentFixtures.DAY
 import org.ecangi.agent.iaaa.promises.CommitmentFixtures.NOW
 import org.ecangi.agent.iaaa.promises.CommitmentFixtures.TODAY
@@ -106,5 +108,24 @@ class CommitmentReconcilerTest {
         assertEquals(4, CommitmentReconciler.candidates(rows, chat("Hello")).size)
         assertTrue(CommitmentReconciler.candidates(rows, thread.copy(texts = emptyList())).isEmpty())
         assertTrue("\"mustAct\":\"owner\"" in CommitmentReconciler.prompt(listOf(mine), thread))
+    }
+
+    /** CM-05 of Dot's audit: only what the waiting side itself states closes a commitment. */
+    @Test fun aQuestionOrSomebodyElsesWordsOnlyAsk() {
+        fun status(body: String, quote: String): PromiseStatus {
+            val row = CommitmentFixtures.row("a1")
+            val answer = JSONObject().put("changes", JSONArray().put(JSONObject().put("id", "a1")
+                .put("sourceId", "message_later").put("quote", quote).put("change", "FULFILLED")
+                .put("certainty", "clear"))).toString()
+            return CommitmentReconciler.apply(listOf(row), CommitmentFixtures.mail(row, body, false), answer, true,
+                CommitmentFixtures.NOW).single().status
+        }
+        assertEquals(PromiseStatus.DONE, status("Hello. I received the list. Shall we talk?", "I received the list."))
+        assertEquals(PromiseStatus.DONE, status("I received the list\nHow are you?", "I received the list"))
+        assertEquals("a question cut short", PromiseStatus.OPEN,
+            status("You say I received the list, is that so?", "I received the list"))
+        assertEquals(PromiseStatus.OPEN, status("هل وصلتني القائمة؟", "هل وصلتني القائمة"))
+        assertEquals("another one's words", PromiseStatus.OPEN,
+            status("Karim wrote: \"I received the list.\" I did not.", "I received the list."))
     }
 }

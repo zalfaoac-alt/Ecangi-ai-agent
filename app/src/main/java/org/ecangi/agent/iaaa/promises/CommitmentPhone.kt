@@ -31,6 +31,9 @@ internal class PickedFolders(private val context: Context) : CommitmentFiles.Tre
         return rows(tree, DocumentsContract.buildChildDocumentsUriUsingTree(tree, id))
     }
 
+    override fun holds(outer: CommitmentFiles.Entry, inner: CommitmentFiles.Entry): CommitmentFiles.Holding =
+        CommitmentFolders.holds(outer.id, inner.id)
+
     private fun rows(tree: Uri, target: Uri): List<CommitmentFiles.Entry>? = try {
         context.contentResolver.query(target, columns, null, null, null)?.use { cursor ->
             generateSequence { if (cursor.moveToNext()) cursor else null }.map {

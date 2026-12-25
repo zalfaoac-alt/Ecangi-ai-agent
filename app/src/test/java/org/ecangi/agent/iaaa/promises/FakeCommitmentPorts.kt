@@ -39,7 +39,7 @@ internal class FakeCommitmentPorts(private val dir: File) : CommitmentPorts {
     private fun report(found: Int) =
         SourceReport(if (online) SourceOutcome.OK else SourceOutcome.UNAVAILABLE, clock, found)
 
-    override suspend fun mail(state: CommitmentState): CommitmentPorts.Mail {
+    override suspend fun mail(state: CommitmentState, granted: () -> Boolean): CommitmentPorts.Mail {
         if (!online) return CommitmentPorts.Mail(emptyList(), report(0), state)
         register.merge(mailRows)
         val fresh = mailbox.filter { state.threads[it.id] != it.texts.last().id }
@@ -53,7 +53,7 @@ internal class FakeCommitmentPorts(private val dir: File) : CommitmentPorts {
         return CommitmentPorts.Texts(fresh, report(fresh.size), state.copy(chatsTo = reached))
     }
 
-    override suspend fun files(state: CommitmentState): CommitmentPorts.Texts {
+    override suspend fun files(state: CommitmentState, granted: () -> Boolean): CommitmentPorts.Texts {
         val fresh = if (online) documents.filter { it.id !in state.files } else emptyList()
         return CommitmentPorts.Texts(fresh, report(fresh.size),
             state.copy(files = state.files + fresh.associate { it.id to "1" }))

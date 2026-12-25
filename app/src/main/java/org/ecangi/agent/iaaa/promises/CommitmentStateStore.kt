@@ -13,6 +13,13 @@ internal class CommitmentStateStore(dir: File) {
 
     fun load(): CommitmentState = synchronized(LOCK) { read() }
 
+    /** His permission for [source] (or for the engine itself) as it is now; null when he does not give it. */
+    fun grant(source: CommitmentSource?): CommitmentGrant? = synchronized(LOCK) {
+        val settings = read().settings
+        val given = if (source == null) settings.on else settings.allows(source)
+        if (given) CommitmentGrant(source, CommitmentConsent.version(source)) else null
+    }
+
     /** False when the owner's choices are saved but cannot be read: the engine is off and must say so. */
     fun readable(): Boolean = synchronized(LOCK) { read() !== OFF }
 
@@ -32,6 +39,8 @@ internal class CommitmentStateStore(dir: File) {
     fun change(edit: (CommitmentState) -> CommitmentState): CommitmentState = synchronized(LOCK) {
         val before = read()
         val after = edit(before)
+        // Counted before it is written: work under the old choice ends first.
+        CommitmentConsent.changed(before.settings, after.settings)
         if (after != before) SecureJson.write(file, CommitmentState.encode(after).toString())
         after
     }

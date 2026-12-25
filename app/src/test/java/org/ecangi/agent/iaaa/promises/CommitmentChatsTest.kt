@@ -48,4 +48,29 @@ class CommitmentChatsTest {
         }
         assertEquals(sessions.map { it.id }, read)
     }
+
+    /** CM-04 of Dot's audit: nothing he wrote is passed over, however long, and nothing is read twice. */
+    @Test fun longNotesAndNotesOfOneMomentAreReadWholeAndOnce() {
+        val long = (1..12_000).joinToString(" ")
+        val at = NOW - 50
+        val many = (1..80).map { ChatMessage("user", "Note $it", at) }.toTypedArray()
+        val sessions = listOf(session("one", ChatMessage("user", long, at - 1), *many),
+            session("two", ChatMessage("user", "Same moment", at)))
+        var state = CommitmentState()
+        val texts = mutableListOf<Pair<String, SourceText>>()
+        var rounds = 0
+        do {
+            val read = CommitmentChats.read(sessions, state, NOW)
+            texts += read.threads.flatMap { thread -> thread.texts.map { thread.id to it } }
+            state = CommitmentState.decode(CommitmentState.encode(read.state))
+        } while (read.report.outcome == SourceOutcome.PARTIAL && ++rounds < 20)
+        assertEquals(CommitmentFiles.passages(long), texts.map { it.second.body }.filter { it.length > 20 })
+        assertEquals((1..80).map { "Note $it" }.toSet(),
+            texts.map { it.second.body }.filter { it.startsWith("Note") }.toSet())
+        assertTrue(texts.any { it.second.body == "Same moment" })
+        assertEquals("each passage once, each with its own name", texts.size,
+            texts.map { it.first to it.second.id }.toSet().size)
+        assertEquals(NOW, state.chatsTo)
+        assertTrue("nothing is left to remember", state.chatsRead.isEmpty())
+    }
 }

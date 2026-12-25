@@ -11,25 +11,52 @@ internal class CommitmentWork(
     val states: CommitmentStateStore,
     val ports: CommitmentPorts,
     private val permit: PromisePublication.Permit,
-    private val active: () -> Boolean
+    active: () -> Boolean
 ) {
     /** The model gave no answer (key, network, budget): the round goes on without it and tries again later. */
     private class ModelUnavailable(cause: Exception) : Exception(cause)
 
+    val gate = CommitmentGate(states, active)
     private var questions = 0
 
-    fun requireActive() {
-        if (!active()) throw CancellationException("Commitment engine stopped")
+    /**
+     * Reads one source under his permission for it. True when it was read, or when he does not or no longer allows
+     * it; false when it broke, which is reported.
+     */
+    suspend fun under(
+        source: CommitmentSource, grant: CommitmentGrant? = states.grant(source), step: suspend () -> Unit
+    ): Boolean {
+        if (grant == null) return true
+        gate.reading = grant
+        return try {
+            gate.requireMay()
+            part(step).also { read ->
+                if (!read) save { it.report(source, SourceOutcome.FAILED, ports.now()) }
+            }
+        } catch (_: CommitmentGate.Withdrawn) {
+            true
+        } finally {
+            gate.reading = null
+        }
     }
 
     fun save(edit: (CommitmentState) -> CommitmentState): CommitmentState {
-        requireActive()
-        return states.change(edit)
+        gate.requireMay()
+        return states.change {
+            gate.requireGranted()
+            edit(it)
+        }
     }
 
+    /** His settings are changed under the same lock as a publication, so the permission holds as it is published. */
     fun write(change: (List<PromiseRecord>) -> List<PromiseRecord>): List<PromiseRecord> {
-        requireActive()
-        return register.update(permit, change)
+        gate.requireMay()
+        return register.update({ checkpoint, replace ->
+            permit.publish({
+                gate.requireGranted()
+                checkpoint()
+            }, replace)
+        }, change)
     }
 
     /** The register as it is now; what is said from it later is checked against this. */
@@ -37,18 +64,19 @@ internal class CommitmentWork(
 
     /**
      * Shows him something that still holds: Stop, the module switch, a restore and every change of the register are
-     * held back while it is shown. Null, and nothing is shown, when the register changed since [seen].
+     * held back while it is shown. Null, and nothing is shown, when the register changed since [seen] or when the
+     * permission [used] for it no longer stands.
      */
-    fun announce(seen: Long, show: () -> Boolean): Boolean? {
+    fun announce(seen: Long, used: CommitmentGrant? = null, show: () -> Boolean): Boolean? {
         var shown: Boolean? = null
-        permit.publish(::requireActive) {
-            EvidenceOrder.publish({ seen() == seen }) { shown = show() }
+        permit.publish(gate::requireActive) {
+            EvidenceOrder.publish({ seen() == seen && used?.holds != false }) { shown = show() }
         }
         return shown
     }
 
     suspend fun ask(prompt: String): String {
-        requireActive()
+        gate.requireMay()
         val answer = try {
             check(questions++ < MAX_QUESTIONS) { "round limit" }
             ports.model(prompt)
@@ -59,7 +87,7 @@ internal class CommitmentWork(
         } catch (error: IOException) {
             unavailable(error)
         }
-        requireActive()
+        gate.requireMay()
         return answer
     }
 

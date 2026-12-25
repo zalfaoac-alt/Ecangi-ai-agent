@@ -74,4 +74,37 @@ class CommitmentFilesTest {
         assertEquals(SourceOutcome.OK, again.report.outcome)
         assertEquals(1, storage.opened.size)
     }
+
+    @Test fun aFileThatNeverOpensIsTriedForSomeTimeThenCountedAndNeverHoldsUpTheOthers() = runBlocking {
+        val tree = object : CommitmentFiles.Tree by storage {
+            override fun copy(entry: CommitmentFiles.Entry, target: File) = false
+        }
+        var state = allowing(setOf("other"))
+        var skipped = 0
+        var tries = 0
+        repeat(48) { hour ->
+            val read = CommitmentFiles(tree, { it.readText() }, cache.root).read(state, NOW + hour * 3_600_000L)
+            if (read.state.files != state.files) tries++
+            if (tries in 1 until FileProgress.MOST) assertEquals(SourceOutcome.PARTIAL, read.report.outcome)
+            skipped += read.skipped
+            state = read.state
+        }
+        assertEquals(FileProgress.MOST, tries)
+        assertEquals("said once, as given up", 1, skipped)
+    }
+
+    @Test fun aFileWithoutTextIsCountedAtOnceAndAWithdrawnPermissionOpensNothing() = runBlocking {
+        val read = CommitmentFiles(storage, { " " }, cache.root).read(allowing(setOf("other")), NOW)
+        assertEquals(1, read.skipped)
+        assertEquals(SourceOutcome.PARTIAL, read.report.outcome)
+        storage.opened.clear()
+        CommitmentFiles(storage, { it.readText() }, cache.root) { false }.read(allowing(setOf("work")), NOW)
+        assertTrue(storage.opened.isEmpty())
+    }
+
+    @Test fun aFolderInsideABlockedOneIsClosedAndTheRestIsStillRead() {
+        val read = read(allowing(setOf("work/clients", "other"), setOf("work")))
+        assertEquals(listOf("secret.txt"), storage.opened)
+        assertEquals(SourceOutcome.OK, read.report.outcome)
+    }
 }

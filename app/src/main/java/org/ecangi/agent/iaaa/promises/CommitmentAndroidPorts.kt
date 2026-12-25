@@ -28,8 +28,9 @@ internal class CommitmentAndroidPorts(
     private val blocked: SourceOutcome? get() =
         refusal(StrictLocal.on(), SpendMeter.Store(context).status(SpendMeter.DEEPSEEK).reached)
 
-    override suspend fun mail(state: CommitmentState): CommitmentPorts.Mail {
-        val lease = PromisePublication.admit(registry) { ModuleRegistry.activeOrNull() === registry }
+    override suspend fun mail(state: CommitmentState, granted: () -> Boolean): CommitmentPorts.Mail {
+        // Asked by the scan before each request, each question to the model and as it publishes.
+        val lease = PromisePublication.admit(registry) { ModuleRegistry.activeOrNull() === registry && granted() }
         val reason = blocked ?: SourceOutcome.UNAVAILABLE.takeIf { lease == null }
         if (reason != null || lease == null) {
             val report = SourceReport(reason ?: SourceOutcome.UNAVAILABLE, now())
@@ -47,12 +48,12 @@ internal class CommitmentAndroidPorts(
         else CommitmentChats.read(sessions, state, now())
     }
 
-    override suspend fun files(state: CommitmentState): CommitmentPorts.Texts {
+    override suspend fun files(state: CommitmentState, granted: () -> Boolean): CommitmentPorts.Texts {
         val reason = blocked
         return if (reason != null) CommitmentPorts.Texts(emptyList(), SourceReport(reason, now()), state)
         else CommitmentFiles(PickedFolders(context), { file ->
             readers.firstOrNull { it.supports(file) }?.extractText(file)
-        }, context.cacheDir).read(state, now())
+        }, context.cacheDir, granted).read(state, now())
     }
 
     override suspend fun calendar(): List<CalendarSlot>? =

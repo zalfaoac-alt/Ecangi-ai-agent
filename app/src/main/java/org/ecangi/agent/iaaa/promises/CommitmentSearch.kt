@@ -6,24 +6,18 @@ internal class CommitmentSearch(private val work: CommitmentWork) {
     private val patience = CommitmentPatience(work)
 
     /** Each source on its own: one that breaks is reported and never keeps the others from being read. */
-    suspend fun search(state: CommitmentState): Boolean = listOf(
-        source(state, CommitmentSource.GMAIL) { searchMail(state) },
-        source(state, CommitmentSource.CHATS) {
+    suspend fun search(): Boolean = listOf(
+        work.under(CommitmentSource.GMAIL) { searchMail() },
+        work.under(CommitmentSource.CHATS) {
             take(CommitmentSource.CHATS, work.ports.chats(work.states.load()))
         },
-        source(state, CommitmentSource.FILES) {
-            take(CommitmentSource.FILES, work.ports.files(work.states.load()))
+        work.under(CommitmentSource.FILES) {
+            take(CommitmentSource.FILES, work.ports.files(work.states.load(), work.gate::granted))
         }
     ).all { it }
 
-    private suspend fun source(state: CommitmentState, source: CommitmentSource, step: suspend () -> Unit): Boolean {
-        val read = !state.settings.allows(source) || work.part(step)
-        if (!read) work.save { it.report(source, SourceOutcome.FAILED, work.ports.now()) }
-        return read
-    }
-
-    private suspend fun searchMail(state: CommitmentState) {
-        val mail = work.ports.mail(state)
+    private suspend fun searchMail() {
+        val mail = work.ports.mail(work.states.load(), work.gate::granted)
         // The scan saved bare rows; their messages carry the time they were really written.
         val written = mail.threads.flatMap { it.texts }.filter { it.at > 0 }.associate { it.id to it.at }
         work.write { rows ->
@@ -54,7 +48,9 @@ internal class CommitmentSearch(private val work: CommitmentWork) {
         val report = if (understood) read.report else read.report.copy(outcome = SourceOutcome.PARTIAL)
         work.save { current ->
             val progress = if (understood) read.state else current
-            current.copy(chatsTo = progress.chatsTo, chatsFrom = progress.chatsFrom, files = progress.files,
+            current.copy(chatsTo = progress.chatsTo, chatsFrom = progress.chatsFrom,
+                chatsRead = progress.chatsRead, files = progress.files,
+                health = current.health.copy(skipped = current.health.skipped + if (understood) read.skipped else 0),
                 reports = current.reports + (source to report))
         }
     }

@@ -96,7 +96,7 @@ internal object CommitmentReconciler {
         val overtaken = track.history.any { it.proof != null && it.proof.at > source.at }
         val decided = track.history.any { it.by != CommitmentActor.EVIDENCE && it.at > source.at &&
             it.stage != CommitmentStage.OVERDUE }
-        val certain = reply.text("certainty").equals("clear", true) && strong(row, heard, found.verdict)
+        val certain = reply.text("certainty").equals("clear", true) && strong(row, heard, found)
         return when {
             seen || overtaken -> row
             certain && automatic && !decided -> settle(row, found, now)
@@ -118,15 +118,17 @@ internal object CommitmentReconciler {
     /**
      * Strong proof comes from the side that was waiting: only it can say it received the thing, released the other
      * or accepted a new date. The owner's own words to Eagle count for both sides. A dispute is never settled alone.
+     * And the words must state it: a question about the thing, or somebody else's words, prove nothing.
      */
-    private fun strong(row: PromiseRecord, heard: Heard, verdict: Verdict): Boolean {
+    private fun strong(row: PromiseRecord, heard: Heard, found: Finding): Boolean {
         val (thread, source) = heard
+        val stated = PromiseContextEvidence.isOwnStatement(found.proof.quote, CommitmentReader.safe(source.body))
         val waiting = source.mine == (row.kind == PromiseKind.OWED_TO_OWNER)
         val told = thread.channel == CommitmentChannel.CHAT && source.mine == true
         // In a conversation of several people, a third one cannot speak for the side that was waiting.
         val same = thread.channel != CommitmentChannel.GMAIL ||
             source.party.ifEmpty { thread.party }.equals(row.counterpartyAddress, ignoreCase = true)
-        return verdict != Verdict.DISPUTED && (told || waiting && same && source.mine != null)
+        return stated && found.verdict != Verdict.DISPUTED && (told || waiting && same && source.mine != null)
     }
 
     private const val INSTRUCTIONS = """Compare open commitments with later messages, by meaning and not by keywords.

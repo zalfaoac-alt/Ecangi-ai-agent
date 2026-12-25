@@ -10,29 +10,50 @@ internal object CommitmentChats {
     private const val SESSIONS_PER_ROUND = 6
     private const val PIECES = 6
 
+    /** One of his messages in passages, and how many of them were read in earlier rounds. */
+    private class Note(
+        val session: ChatSession, val at: Long, val id: String, val passages: List<String>, val done: Int
+    ) {
+        val key: String get() = CommitmentReader.digest(session.id + "/" + id)
+        val next: Int get() = minOf(done + PIECES, passages.size)
+    }
+
     fun read(sessions: List<ChatSession>, state: CommitmentState, now: Long): CommitmentPorts.Texts {
         val first = now - Duration.ofDays(state.settings.backfillDays.toLong()).toMillis()
         // A past chosen deeper later is read as well; what is already known is not added twice.
         val restart = state.chatsTo == 0L || first < state.chatsFrom
         val from = if (restart) first else state.chatsTo
-        val written = sessions.filterNot { it.trashed }.flatMap { session ->
-            session.messages.filter { it.role == "user" && it.timestamp in from + 1..now && it.content.isNotBlank() }
-                .map { session to it }
-        }.sortedBy { it.second.timestamp }
+        val open = sessions.filterNot { it.trashed }.flatMap { notes(it, from, now, state.chatsRead) }
+            .filter { it.done < it.passages.size }.sortedBy { it.at }
         // A round reads a few conversations whole-heartedly instead of starting many it cannot finish.
-        val sessionsNow = written.map { it.first.id }.distinct().take(SESSIONS_PER_ROUND).toSet()
-        val taken = written.take(PER_ROUND).takeWhile { it.first.id in sessionsNow }
-        val threads = taken.groupBy({ it.first }, { it.second }).map { (session, messages) ->
-            SourceThread(CommitmentChannel.CHAT, session.id, ACCOUNT, session.title, "", messages.flatMap { message ->
-                CommitmentFiles.passages(message.content).take(PIECES).mapIndexed { index, part ->
-                    val id = "chat-${message.timestamp}" + if (index == 0) "" else "-${index + 1}"
-                    SourceText(id, message.timestamp, true, part)
-                }
-            }.distinctBy { it.id })
+        val sessionsNow = open.map { it.session.id }.distinct().take(SESSIONS_PER_ROUND).toSet()
+        val taken = open.take(PER_ROUND).takeWhile { it.session.id in sessionsNow }
+        val threads = taken.groupBy { it.session }.map { (session, notes) ->
+            SourceThread(CommitmentChannel.CHAT, session.id, ACCOUNT, session.title, "", notes.flatMap(::texts))
         }
-        val reached = if (written.size > taken.size) taken.last().second.timestamp else now
-        val outcome = if (written.size > taken.size) SourceOutcome.PARTIAL else SourceOutcome.OK
+        // Everything before the first note that is not finished is behind; what was read after it is remembered.
+        val waiting = open.drop(taken.size) + taken.filter { it.next < it.passages.size }
+        val reached = waiting.minOfOrNull { it.at - 1 } ?: now
+        val read = state.chatsRead + taken.associate { it.key to it.next.toString() }
+        val after = sessions.flatMap { notes(it, reached, now, read) }.map { it.key }.toSet()
+        val outcome = if (waiting.isEmpty()) SourceOutcome.OK else SourceOutcome.PARTIAL
         return CommitmentPorts.Texts(threads, SourceReport(outcome, now, taken.size), state.copy(chatsTo = reached,
-            chatsFrom = if (restart) first else state.chatsFrom))
+            chatsFrom = if (restart) first else state.chatsFrom, chatsRead = read.filterKeys(after::contains)))
+    }
+
+    private fun notes(session: ChatSession, from: Long, now: Long, read: Map<String, String>): List<Note> {
+        val same = mutableMapOf<Long, Int>()
+        return session.messages.filter { it.role == "user" && it.content.isNotBlank() }.map { message ->
+            // Two notes of one moment are two notes.
+            val twin = same.merge(message.timestamp, 1, Int::plus)!! - 1
+            message to "chat-${message.timestamp}" + if (twin == 0) "" else "-m$twin"
+        }.filter { (message, _) -> message.timestamp in from + 1..now }.map { (message, id) ->
+            val done = read[CommitmentReader.digest(session.id + "/" + id)]?.toIntOrNull() ?: 0
+            Note(session, message.timestamp, id, CommitmentFiles.passages(message.content), done)
+        }
+    }
+
+    private fun texts(note: Note): List<SourceText> = (note.done until note.next).map { index ->
+        SourceText(note.id + if (index == 0) "" else "-${index + 1}", note.at, true, note.passages[index])
     }
 }

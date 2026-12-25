@@ -76,9 +76,10 @@ internal class CommitmentRuntime private constructor(private val context: Contex
 
     /** A WhatsApp Business conversation he just opened. It is compared and read once, never stored by this engine. */
     fun offer(thread: SourceThread) {
-        if (states.load().settings.allows(CommitmentSource.WHATSAPP)) scope.launch {
-            engine { it.read(thread) }
-            states.change {
+        val grant = states.grant(CommitmentSource.WHATSAPP) ?: return
+        scope.launch {
+            engine { it.read(thread, grant) }
+            if (grant.holds) states.change {
                 it.report(CommitmentSource.WHATSAPP, SourceOutcome.PARTIAL, System.currentTimeMillis(),
                     thread.texts.size)
             }
@@ -86,7 +87,8 @@ internal class CommitmentRuntime private constructor(private val context: Contex
     }
 
     fun configure(edit: (CommitmentSettings) -> CommitmentSettings): CommitmentSettings {
-        val saved = states.change { it.copy(settings = edit(it.settings)) }.settings
+        // The engine publishes under this lock: what he takes back is not published a moment later.
+        val saved = synchronized(ScreenPolicy) { states.change { it.copy(settings = edit(it.settings)) } }.settings
         resume()
         return saved
     }

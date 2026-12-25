@@ -1,7 +1,9 @@
 package org.ecangi.agent.iaaa.promises
 
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -19,7 +21,9 @@ class CommitmentConsentRaceTest {
         phone.discovery = { JSONArray().put(JSONObject().put("sourceId", "chat-000001")
             .put("side", "OWED_BY_OWNER").put("party", "Karim").put("quote", sentence).put("certainty", "clear")) }
         phone.beforeAnswer = {
-            phone.states.change { it.copy(settings = it.settings.copy(sources = it.settings.sources - CommitmentSource.CHATS)) }
+            phone.states.change {
+                it.copy(settings = it.settings.copy(sources = it.settings.sources - CommitmentSource.CHATS))
+            }
         }
         try { phone.engine().round() } catch (_: kotlinx.coroutines.CancellationException) {}
         assertTrue("Disabled chat source must not publish its in-flight answer", phone.register.load().isEmpty())
@@ -31,10 +35,13 @@ class CommitmentConsentRaceTest {
         phone.documents = listOf(CommitmentFixtures.chat("Private file evidence.")
             .copy(channel = CommitmentChannel.FILE, id = "file123"))
         phone.beforeAnswer = {
-            phone.states.change { it.copy(settings = it.settings.copy(sources = it.settings.sources - CommitmentSource.FILES)) }
+            phone.states.change {
+                it.copy(settings = it.settings.copy(sources = it.settings.sources - CommitmentSource.FILES))
+            }
         }
         try { phone.engine().round() } catch (_: kotlinx.coroutines.CancellationException) {}
-        assertFalse("Revoked file source must not reach the model", phone.questions.any { "Private file evidence." in it })
+        assertFalse("Revoked file source must not reach the model",
+            phone.questions.any { "Private file evidence." in it })
     }
 
     @Test fun transientUnsuccessfulFileReadIsNotMarkedPermanentlyFinished() = runBlocking {
@@ -51,11 +58,13 @@ class CommitmentConsentRaceTest {
             }
         }
         val scanner = CommitmentFiles(tree, { it.readText() }, folder.root)
-        val first = scanner.read(CommitmentState(CommitmentSettings(allowedFolders=setOf("home"))), CommitmentFixtures.NOW)
+        val first = scanner.read(
+            CommitmentState(CommitmentSettings(allowedFolders=setOf("home"))), CommitmentFixtures.NOW)
         assertEquals(SourceOutcome.PARTIAL, first.report.outcome)
         canRead = true
         val next = scanner.read(first.state, CommitmentFixtures.NOW + 3600000)
-        assertEquals("Previously unreadable unchanged file must be recovered after access returns", 1, next.threads.size)
+        assertEquals("Previously unreadable unchanged file must be recovered after access returns",
+            1, next.threads.size)
     }
 
     @Test fun blockedParentAlsoBlocksASeparatelyPickedChild() = runBlocking {
@@ -101,8 +110,11 @@ class CommitmentConsentRaceTest {
         val quote = "Did I receive the list?"
         val thread = CommitmentFixtures.mail(row, quote, false)
         val result = JSONObject().put("changes", JSONArray().put(JSONObject().put("id", row.id)
-            .put("sourceId", "message_later").put("quote", quote).put("change", "FULFILLED").put("certainty", "clear")))
-        val after = CommitmentReconciler.apply(listOf(row), thread, result.toString(), true, CommitmentFixtures.NOW).single()
-        assertEquals("A question is not positive evidence that a commitment was fulfilled", PromiseStatus.OPEN, after.status)
+            .put("sourceId", "message_later").put("quote", quote).put("change", "FULFILLED")
+            .put("certainty", "clear")))
+        val after = CommitmentReconciler.apply(listOf(row), thread, result.toString(), true, CommitmentFixtures.NOW)
+            .single()
+        assertEquals("A question is not positive evidence that a commitment was fulfilled",
+            PromiseStatus.OPEN, after.status)
     }
 }

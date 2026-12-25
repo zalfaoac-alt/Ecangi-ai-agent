@@ -23,7 +23,9 @@ internal data class CommitmentState(
     val chatsFrom: Long = 0,
     /** Readings the model answered wrongly, by conversation: how often, so one can never block the others. */
     val tries: Map<String, String> = emptyMap(),
-    val health: CommitmentHealth = CommitmentHealth()
+    val health: CommitmentHealth = CommitmentHealth(),
+    /** Notes after [chatsTo] that were read so far, by note: how many of their passages. */
+    val chatsRead: Map<String, String> = emptyMap()
 ) {
     data class MailProgress(
         val searchedTo: Long, val waiting: List<MailWindow>,
@@ -59,6 +61,7 @@ internal data class CommitmentState(
             })
             .put("chatsFrom", state.chatsFrom).put("tries", texts(state.tries, MAX_TRIES))
             .put("health", CommitmentHealth.encode(state.health))
+            .put("chatsRead", texts(state.chatsRead, MAX_THREADS))
 
         private fun progress(done: MailProgress) = JSONObject().put(TO, done.searchedTo)
             .put("waiting", JSONArray().apply {
@@ -83,7 +86,8 @@ internal data class CommitmentState(
                     CommitmentSource.valueOf(name) to SourceReport(SourceOutcome.valueOf(last.getString("outcome")),
                         last.getLong("at"), last.getInt("found"))
                 }, root.getLong("chatsFrom"), pairs(root.getJSONArray("tries")),
-                CommitmentHealth.decode(root.getJSONObject("health")))
+                CommitmentHealth.decode(root.getJSONObject("health")),
+                pairs(root.optJSONArray("chatsRead") ?: JSONArray()))
         }
 
         private fun readProgress(row: JSONObject): MailProgress {

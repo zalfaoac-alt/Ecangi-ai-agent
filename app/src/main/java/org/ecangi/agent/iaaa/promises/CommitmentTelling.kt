@@ -18,7 +18,8 @@ internal class CommitmentTelling(private val work: CommitmentWork) {
      */
     private suspend fun say(): Boolean {
         val state = work.states.load()
-        val calendar = if (state.settings.allows(CommitmentSource.CALENDAR)) work.ports.calendar() else null
+        val grant = work.states.grant(CommitmentSource.CALENDAR)
+        val calendar = if (grant != null) work.ports.calendar() else null
         val now = work.ports.now()
         if (CommitmentSource.CALENDAR in state.settings.sources) work.save {
             it.report(CommitmentSource.CALENDAR, if (calendar == null) SourceOutcome.UNAVAILABLE else SourceOutcome.OK,
@@ -26,30 +27,33 @@ internal class CommitmentTelling(private val work: CommitmentWork) {
         }
         val seen = work.seen()
         val rows = work.register.load()
-        val conflicts = CommitmentConflicts.find(rows, calendar.orEmpty(), now)
-        val reminded = !state.settings.alerts.due(state.lastAlert, now) || remind(seen, rows, conflicts, state, now)
-        return reminded && (!CommitmentBriefing.due(state, now) || brief(seen, rows, conflicts, state, now))
+        val known = Known(rows, CommitmentConflicts.find(rows, calendar.orEmpty(), now), state, now, seen, grant)
+        val reminded = !state.settings.alerts.due(state.lastAlert, now) || remind(known)
+        return reminded && (!CommitmentBriefing.due(state, now) || brief(known))
     }
 
-    private fun brief(
-        seen: Long, rows: List<PromiseRecord>, conflicts: List<CommitmentConflicts.Conflict>, state: CommitmentState,
-        now: Long
-    ): Boolean {
-        val value = CommitmentBriefing.of(rows, conflicts, state, now)
-        val shown = if (value.empty) true else work.announce(seen) { work.ports.briefing(value) }
+    /** What was read for this telling, and what it rests on: the register at [seen] and his permission [calendar]. */
+    private class Known(
+        val rows: List<PromiseRecord>, val conflicts: List<CommitmentConflicts.Conflict>, val state: CommitmentState,
+        val now: Long, val seen: Long, val calendar: CommitmentGrant?
+    )
+
+    private fun brief(known: Known): Boolean {
+        val now = known.now
+        val value = CommitmentBriefing.of(known.rows, known.conflicts, known.state, now)
+        val shown = if (value.empty) true else work.announce(known.seen, known.calendar) { work.ports.briefing(value) }
         if (shown == true) work.save { it.copy(briefedOn = CommitmentLifecycle.today(now).toString()) }
         if (shown == false) hidden = true
         return shown != null
     }
 
-    private fun remind(
-        seen: Long, rows: List<PromiseRecord>, conflicts: List<CommitmentConflicts.Conflict>, state: CommitmentState,
-        now: Long
-    ): Boolean {
-        val notices = CommitmentNotices.plan(rows, state.settings, now).take(CommitmentNotices.MAX_PER_ALERT)
-        val fresh = conflicts.filter { it.key !in state.conflicts }
+    private fun remind(known: Known): Boolean {
+        val now = known.now
+        val notices = CommitmentNotices.plan(known.rows, known.state.settings, now)
+            .take(CommitmentNotices.MAX_PER_ALERT)
+        val fresh = known.conflicts.filter { it.key !in known.state.conflicts }
         val quiet = notices.isEmpty() && fresh.isEmpty()
-        val shown = if (quiet) true else work.announce(seen) { work.ports.alert(notices, fresh) }
+        val shown = if (quiet) true else work.announce(known.seen, known.calendar) { work.ports.alert(notices, fresh) }
         if (shown == true) {
             if (!quiet) work.write { current -> CommitmentNotices.delivered(current, notices, now) }
             work.save { it.copy(lastAlert = now, conflicts = it.conflicts + fresh.map { one -> one.key }) }

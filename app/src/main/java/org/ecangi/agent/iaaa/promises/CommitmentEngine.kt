@@ -34,7 +34,7 @@ internal class CommitmentEngine(private val work: CommitmentWork) {
         val now = work.ports.now()
         val arrived = urgent && now - before.lastSearch >= MIN_GAP
         if (arrived || before.settings.search.due(before.lastSearch, now)) {
-            whole = search.search(before)
+            whole = search.search()
             work.save { it.copy(lastSearch = now) }
             search.details()
         }
@@ -76,12 +76,12 @@ internal class CommitmentEngine(private val work: CommitmentWork) {
     }
 
     /** Messages the owner just opened himself (WhatsApp Business), read once and not kept here. */
-    suspend fun read(thread: SourceThread) {
-        if (!work.states.load().settings.on) return
-        work.part {
-            work.optional { search.understand(thread) }
-            search.details()
-        }
+    suspend fun read(
+        thread: SourceThread, grant: CommitmentGrant? = work.states.grant(CommitmentSource.WHATSAPP)
+    ) {
+        if (grant?.holds != true) return
+        work.under(CommitmentSource.WHATSAPP, grant) { work.optional { search.understand(thread) } }
+        work.part { search.details() }
     }
 
     private suspend fun drafts() {

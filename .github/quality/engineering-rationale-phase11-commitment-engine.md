@@ -51,3 +51,18 @@ detekt.xml 20b13ebf3ddfb89158839a6bfb98af52375fefd55bebb578327004ef894114d0
 reportDebug.xml 338e5b349e54da0d18d65c1c235de8047b706987d98c80cecaadd8950df46620
 LINE 22942/32313, BRANCH 21591/34227 -> LINE 24420/34266 (71.2660%), BRANCH 22951/36011 (63.7333%), Detekt 6667 unchanged in every rule.
 No threshold lowered.
+
+## Dot's audit of 03117cb4, 2026-12-25
+
+Branch audit/dot-03117cb4-20261225 (18d062f2), merged; his file only got explicit imports and line breaks. All five were real:
+- CM-01: a source he switched off during a round was still read, asked about and kept. Each source is read under a grant now
+  (CommitmentConsent). It ends with any change of that permission, also off and on again; it is asked before each file, each
+  question and each answer, and again as a row, its progress or a notice is published, under the lock his settings are changed
+  with. Mail asks it before every request of the scan. Other sources go on. A question already sent cannot be called back.
+- CM-02: a folder inside a blocked one was read when it was picked by itself. Phone storage is compared by path; another view of
+  the same storage cannot be compared and is not read; other providers are walked through. In doubt nothing is read.
+- CM-03: a file that failed once counted as read. It is tried again after 1, 2, 4, 8 and 16 hours, keeps what was read of it, and
+  is then counted as given up.
+- CM-04: the end of a long note was dropped, and so were notes of one same moment. Each note keeps its place now.
+- CM-05: a question closed a commitment. Only a statement of the waiting side in its own words does; anything else asks him. The
+  same rule now decides whether a new commitment is clear or only proposed.

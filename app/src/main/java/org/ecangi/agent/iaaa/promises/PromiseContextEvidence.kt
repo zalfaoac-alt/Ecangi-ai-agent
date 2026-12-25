@@ -158,6 +158,23 @@ internal class PromiseContextEvidence(private val thread: List<Entry>) {
             evidence.firstOrNull() == '¿' || evidence.trimEnd('"', '\'', '”', '»', ')', ']', '}')
                 .lastOrNull() in questionEnds
 
+        /**
+         * True when the author of [body] says [quote] himself and as a statement: not as a question, also when only
+         * its first words were quoted, and not as somebody else's words.
+         */
+        fun isOwnStatement(quote: String, body: String): Boolean {
+            val own = withoutReportedSpeech(body).text
+            val words = quote.split(' ').joinToString("""[\p{Z}\s]+""") { Regex.escape(it) }
+            val ends = Regex(words).findAll(own).map { it.range.last + 1 }.toList()
+            val open = quote.last() !in sentenceEnds
+            return ends.isNotEmpty() && !isMarkedQuestion(quote) && !containsQuotedSentence(quote) &&
+                !(open && ends.any { asksOn(own.substring(it)) })
+        }
+
+        /** The sentence that goes on with [rest] ends as a question. */
+        private fun asksOn(rest: String): Boolean =
+            rest.firstOrNull { it == '\n' || it in sentenceEnds } in questionEnds
+
         fun isIsolatedQuote(evidence: String): Boolean =
             quoteEnds[evidence.firstOrNull()]?.let { it == evidence.lastOrNull() } == true
     }

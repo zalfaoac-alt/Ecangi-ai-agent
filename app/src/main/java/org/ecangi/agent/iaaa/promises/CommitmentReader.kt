@@ -65,8 +65,8 @@ internal object CommitmentReader {
         val kind = reply.choice("side", PromiseKind.entries)
         if (quote.isEmpty() || party.isEmpty() || kind == null) return null
         // A question, someone else's quoted words or an uncertain reading stays a proposal for the owner.
-        val clear = reply.text("certainty").equals("clear", true) && !PromiseContextEvidence.isMarkedQuestion(quote) &&
-            !PromiseContextEvidence.containsQuotedSentence(quote) && authorMatches(source, kind, thread.channel)
+        val clear = reply.text("certainty").equals("clear", true) && authorMatches(source, kind, thread.channel) &&
+            PromiseContextEvidence.isOwnStatement(quote, body)
         val due = PromiseDueDate.resolve(quote, java.time.Instant.ofEpochMilli(source.at))
         val track = CommitmentTrack(
             stage = if (clear) CommitmentLifecycle.running(kind) else CommitmentStage.PROPOSED,
