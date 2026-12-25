@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "757d6b69a3e4a9a878869ce9c87f54fcc850d66f",
+  "reviewed_head_sha": "b4a67c9230dcd01eaef1f4c596d7c863962da7d1",
   "date": "2026-12-25",
   "reviewer": "Claude (cloud session; owner order of 2026-12-25 20:2x to close PRIMARY-BUDGET-01)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Ratchet floor, pin and rationale: the only .github path that differs from afe87ce5 is this audit record, so the floor reviewed there is unchanged. Code reviewed: SpendInterceptor/SpendBound admission counts the request own bound under a cap. Not run locally (no Android SDK in this session); proof is the gates on this exact head."
+  "notes": "Ratchet floor, pin and rationale: re-measured by the official gate at ba50fe8d (run 51831288789) because the guard added lines; LINE 26403/36612 and BRANCH 25030/38775 do not fall against the previous floor, Detekt is identical per rule. Code: SpendInterceptor/SpendBound admission counts the request own bound under a cap. Not run locally (no Android SDK in this session); proof is the five gates on this exact head."
 }
