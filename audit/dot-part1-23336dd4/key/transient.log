@@ -1,0 +1,22 @@
+JUnit version 4.13.2
+.E.E
+Time: 0.049
+There were 2 failures:
+1) temporaryIoFailureIsNotProofTheFileIsPermanentlyUnreadable(org.ecangi.agent.KeyVaultTransientTest)
+java.lang.AssertionError: A recoverable file must not be displaced by a new credential entry expected:<0> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.ecangi.agent.KeyVaultTransientTest.prove(KeyVaultTransientTest.kt:30)
+	at org.ecangi.agent.KeyVaultTransientTest.temporaryIoFailureIsNotProofTheFileIsPermanentlyUnreadable(KeyVaultTransientTest.kt:33)
+2) temporarySecurityFailureIsNotProofTheFileIsPermanentlyUnreadable(org.ecangi.agent.KeyVaultTransientTest)
+java.lang.AssertionError: A recoverable file must not be displaced by a new credential entry expected:<0> but was:<1>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.ecangi.agent.KeyVaultTransientTest.prove(KeyVaultTransientTest.kt:30)
+	at org.ecangi.agent.KeyVaultTransientTest.temporarySecurityFailureIsNotProofTheFileIsPermanentlyUnreadable(KeyVaultTransientTest.kt:34)
+
+FAILURES!!!
+Tests run: 2,  Failures: 2
+
