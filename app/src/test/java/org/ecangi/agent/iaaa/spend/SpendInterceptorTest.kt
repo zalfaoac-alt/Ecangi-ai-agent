@@ -127,7 +127,7 @@ class SpendInterceptorTest {
 
     private fun broken(e: java.io.IOException) = { _: Request -> throw e }
 
-    private class Wire(private val answer: (Request) -> Response) {
+    private class Wire(private val bound: SpendBound? = SpendBound(700), private val answer: (Request) -> Response) {
         var sent = 0
         val costs = mutableListOf<Long?>()
         val bounds = mutableListOf<Long?>()
@@ -137,18 +137,18 @@ class SpendInterceptorTest {
         private val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter)
             .addInterceptor { sent++; answer(it.request()) }.build()
         fun send() = runCatching { client.newCall(Request.Builder().url("https://api.deepseek.com/v1")
-            .tag(SpendBound::class.java, SpendBound(700)).build()).execute().close() }
+            .tag(SpendBound::class.java, bound).build()).execute().close() }
     }
 
     /** Dot's cases of 25 December 2026. */
     @Test fun aBudgetCannotBeKeptOverACostNobodyCanBound() {
-        val wire = Wire(answered(200, body))
+        val wire = Wire(answer = answered(200, body))
         wire.status = SpendMeter.Status(0, 100, false, 1_000_000, unknownMonth = true)
         assertTrue(wire.send().exceptionOrNull() is SpendMeter.BudgetReached)
         assertEquals(0, wire.sent)
         wire.status = wire.status.copy(atMost = 700)
         assertTrue("with a bound it can", wire.send().isSuccess)
-        wire.status = wire.status.copy(atMost = 999_900)
+        wire.status = wire.status.copy(atMost = 999_201)
         assertTrue(wire.send().exceptionOrNull() is SpendMeter.BudgetReached)
         wire.status = SpendMeter.Status(0, 100, true, null, unknownMonth = true)
         assertTrue("no budget, nothing is blocked", wire.send().isSuccess)
@@ -159,14 +159,14 @@ class SpendInterceptorTest {
         val lost = listOf<(Request) -> Response>(broken(java.io.IOException("reset")),
             broken(java.net.SocketTimeoutException("timeout")), answered(503), answered(200, "not readable"))
         for (answer in lost) {
-            val wire = Wire(answer); wire.send()
+            val wire = Wire(answer = answer); wire.send()
             assertEquals(listOf<Long?>(700), wire.bounds); assertTrue(wire.costs.isEmpty())
         }
         val free = listOf<(Request) -> Response>(broken(java.net.UnknownHostException("no network")),
             broken(java.net.ConnectException("refused")), answered(402), answered(429),
             broken(java.net.SocketTimeoutException("failed to connect to api")))
         for (answer in free) {
-            val wire = Wire(answer); wire.send()
+            val wire = Wire(answer = answer); wire.send()
             assertTrue(wire.bounds.isEmpty() && wire.costs.isEmpty())
         }
     }
@@ -176,9 +176,30 @@ class SpendInterceptorTest {
         lateinit var wire: Wire
         wire = Wire { request -> if (inner == null) { inner = Result.success(Unit); inner = wire.send() }
             answered(200, body)(request) }
-        wire.status = SpendMeter.Status(0, 400, false, 1_000)
+        wire.status = SpendMeter.Status(0, 100, false, 1_000)
         assertTrue(wire.send().isSuccess)
         assertTrue("700 are on their way", inner?.exceptionOrNull() is SpendMeter.BudgetReached)
         assertTrue("it arrived, so the next may go", wire.send().isSuccess)
+    }
+
+    @Test fun aRequestLeavesOnlyWhenTheMostItCanCostStillFits() {
+        val wire = Wire(answer = answered(200, body))
+        wire.status = SpendMeter.Status(0, 400, false, 1_000)
+        assertTrue(wire.send().exceptionOrNull() is SpendMeter.BudgetReached)
+        wire.status = SpendMeter.Status(0, 300, false, 1_000)
+        assertTrue("to the last cent", wire.send().isSuccess)
+        val unpriced = Wire(bound = null, answer = answered(200, body))
+        unpriced.status = SpendMeter.Status(0, 0, false, 1_000)
+        assertTrue("nobody can say what it costs", unpriced.send().exceptionOrNull() is SpendMeter.BudgetReached)
+        unpriced.status = SpendMeter.Status(0, 0, false, null)
+        assertTrue("no budget, nothing is blocked", unpriced.send().isSuccess)
+        assertEquals(listOf(1, 1), listOf(wire.sent, unpriced.sent))
+    }
+
+    /** Every model Eagle asks DeepSeek for has a price, so his budget never closes it for want of one. */
+    @Test fun everyDeepSeekModelInUseHasABound() {
+        val used = org.ecangi.agent.iaaa.DeepSeekNativeProvider.DEFAULT_MODELS +
+            org.ecangi.agent.iaaa.cognitive.DeepThinking.MODELS
+        assertTrue(used.all { SpendBound.of(it, 1_000, 8_192) != null })
     }
 }

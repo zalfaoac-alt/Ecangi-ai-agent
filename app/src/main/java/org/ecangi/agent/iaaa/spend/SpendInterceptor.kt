@@ -30,7 +30,7 @@ class SpendInterceptor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val bound = chain.request().tag(SpendBound::class.java)
-        val arrived = inFlight.enter(bound, ::requireBudget)
+        val arrived = inFlight.enter(bound) { requireBudget(it, bound) }
         var streaming = false
         try {
             val audit = chain.request().tag(AuditPaidCalls::class.java)
@@ -55,11 +55,13 @@ class SpendInterceptor(
         }
     }
 
-    private fun requireBudget(onTheWay: Long) {
-        val now = status()
-        val open = now.budget == null || !now.beyondCounting &&
-            now.month + (now.atMost ?: 0L) + onTheWay < now.budget
-        if (!open) throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, reachedText(now))
+    /** Under a budget a request leaves only when the most it can cost still fits, beside everything before it. */
+    private fun requireBudget(onTheWay: Long, mine: SpendBound?) {
+        // A request without a bound is told like a month without one: nobody can say whether it fits.
+        val now = status().let { if (mine == null) it.copy(unknownMonth = true, atMost = null) else it }
+        val left = (now.budget ?: return) - now.month - (now.atMost ?: 0L) - onTheWay
+        if (now.beyondCounting || mine == null || left <= 0 || mine.micros > left)
+            throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, reachedText(now))
     }
 
     private fun proceed(chain: Interceptor.Chain, bound: SpendBound?): Response = try {

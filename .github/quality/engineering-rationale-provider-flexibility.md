@@ -118,3 +118,5 @@ the month held an unknown cost, and a lost reply was not recorded at all.
   month, which would have defeated his decision that DeepSeek is the base.
 - Requests on their way count too, so several at once do not pass the budget together.
 Measured by the official gate at 56c75d4ef1133c37d8930e3e39b88a1ed19d3e75 (run 51823550266), which stopped only at the denominators: {':app': {'LINE': [26401, 36610], 'BRANCH': [25026, 38771]}} 6654 6659.
+Dot's second reading (Drive, 20:15), correct and corrected: a request's own bound was not counted before it left, and a request without a bound
+could leave under a budget. Now a request leaves only when the most it can cost still fits. A budget therefore ends a few cents early, never late.
