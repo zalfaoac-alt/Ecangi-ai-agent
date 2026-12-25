@@ -228,4 +228,32 @@ class ProviderModeTest {
         now = PrimaryRest.MILLIS; assertFalse(rest.active)
         rest.begin(); rest.over(); assertFalse(rest.active)
     }
+
+    /** The last check, as a request leaves: his choice may have changed since the message began. */
+    @Test fun thePaidModelIsCheckedAgainAsEachRequestLeaves() {
+        var left = 0
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor(ProviderMode.paidGuard(world.phone))
+            .addInterceptor { left++; throw IOException("synthetic: the wire") }.build()
+        val request = okhttp3.Request.Builder().url("https://paid.example/v1").build()
+        fun send() = runCatching { client.newCall(request).execute().close() }
+        for (mode in listOf(ProviderMode.AUTO, ProviderMode.PAID_ONLY)) {
+            policy.choose(mode)
+            assertEquals("synthetic: the wire", send().exceptionOrNull()?.message)
+        }
+        policy.choose(ProviderMode.FREE_ONLY)
+        assertTrue(send().isFailure)
+        assertEquals(2, left)
+    }
+
+    /** A review of an answer goes to whoever gave it, not quietly to the paid primary. */
+    @Test fun theServiceThatTookOverAlsoReviewsItsAnswer() = runBlocking {
+        ready("one")
+        paid = ::budget
+        val message = chat()
+        assertTrue(say(message).endsWith("ok"))
+        val asked = paidCalls
+        assertEquals("ok", message.primary.complete(talk(), JSONArray(), "none").content)
+        assertEquals(asked, paidCalls)
+        assertEquals(2, world.chats.size)
+    }
 }
