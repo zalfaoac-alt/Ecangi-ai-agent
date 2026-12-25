@@ -36,20 +36,14 @@ internal fun dynamicCanDiscover(address: String, key: String, authorized: Boolea
 internal fun dynamicProviderSection() {
     val context = LocalContext.current.applicationContext
     val registry = remember(context) { DynamicProviderRegistry(context) }
-    val policy = remember(context) { FreeProviderPolicy(context) }
-    var automatic by remember { mutableStateOf(policy.enabled) }
-    var toggleFailed by remember { mutableStateOf(false) }
     var profiles by remember { mutableStateOf(runCatching { registry.list() }.getOrNull()) }
     var editor by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<String?>(null) }
-    fun refresh() { profiles = runCatching { registry.list() }.getOrNull(); automatic = policy.enabled }
+    // The choice of who answers, above, offers "free only" once a free service is ready.
+    fun refresh() { profiles = runCatching { registry.list() }.getOrNull(); FreeProviderPolicy.changes.value++ }
     Text(stringResource(R.string.dynamic_provider_title), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.dynamic_provider_help), style = MaterialTheme.typography.bodySmall)
-    if (profiles == null || toggleFailed) Text(stringResource(R.string.dynamic_provider_storage_error))
-    dynamicToggle(automatic, automatic || profiles.orEmpty().any { it.eligible }, R.string.free_first_enable,
-        "automatic") { on ->
-        toggleFailed = runCatching { policy.enable(on) }.isFailure; automatic = policy.enabled
-    }
+    if (profiles == null) Text(stringResource(R.string.dynamic_provider_storage_error))
     TextButton(enabled = profiles != null, modifier = Modifier.testTag("dynamic-add"), onClick = {
         selected = null; editor = true
     }) { Text(stringResource(R.string.dynamic_provider_add)) }

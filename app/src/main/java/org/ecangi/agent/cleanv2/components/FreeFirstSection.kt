@@ -37,7 +37,7 @@ internal fun freeFirstSection() {
     Text(stringResource(R.string.free_first_title), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.free_first_help), style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.provider_mode_title), style = MaterialTheme.typography.titleSmall)
-    providerModeChoices(policy, mode, services = records)
+    providerModeChoices(policy, mode, services = listOf(records, changes))
     FreeProviderSlot.entries.forEach { slot ->
         val profile = records[slot]
         TextButton(onClick = { chosen = slot }) {
