@@ -13,6 +13,7 @@ import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.provider.ProviderWorld.Companion.model
@@ -141,12 +142,14 @@ class ProviderSwitchTest {
                 object : ModelMeter { override fun before() = Unit; override fun after(micros: Long?) = Unit })
                 .complete(messages, tools, toolChoice)
     }
-    private val long = "word ".repeat(4000)
+    private val long = "word ".repeat(4000).trim()
+    private val chat get() = JSONArray().put(JSONObject().put("role", "system")
+        .put("content", ChatPrompts.system("", "2026-12-25", "Asia/Beirut"))).put(talk(long).getJSONObject(0))
     private suspend fun answer(primary: LLMProvider, route: BackupRoute) =
         withContext(PhoneIntents.Owner(long)) {
             runCatching {
                 GeminiFallbackProvider(primary, { """{"candidates":[{"content":{"parts":[{"text":"gemini"}]}}]}""" },
-                    { true }, route) { true }.complete(talk(long), JSONArray(), "auto").content.orEmpty()
+                    { true }, route) { true }.complete(chat, JSONArray(), "auto").content.orEmpty()
             }.getOrElse { it.message.orEmpty() }
         }
 

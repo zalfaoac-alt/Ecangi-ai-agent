@@ -166,7 +166,7 @@ internal class DynamicProviderRoute(
         var effectFence = false
             private set
 
-        /** The service changes: whatever may have been changed before is never repeated. Mere reading needs no fence. */
+        /** The service changes: what may have been changed before is never repeated. Mere reading needs no fence. */
         suspend fun fence(messages: JSONArray) {
             val changedNothing = currentCoroutineContext()[HandoffReadScope]?.changedNothing(messages) == true
             if (hasToolHistory(messages) && !changedNothing) effectFence = true
@@ -206,8 +206,8 @@ internal class DynamicProviderRoute(
         private fun unsent(e: Exception) = e is ProviderNotDispatched || e is RequestTooLarge
 
         /**
-         * A zero-price service that gave no answer cost nothing and changed nothing, so the next free one is asked, never
-         * a paid one. A paid service must have refused the request itself: a lost reply may have been paid for.
+         * A zero-price service that gave no answer cost nothing and changed nothing, so the next free one is asked,
+         * never a paid one. A paid service must have refused the request itself: a lost reply may have been paid for.
          */
         private fun mayAskAnother(candidate: FreeFirstRoute.Candidate, e: Exception): Boolean = when {
             unsent(e) -> true
