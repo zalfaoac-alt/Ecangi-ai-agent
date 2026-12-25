@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "fbe0b530b75329e16791026a0c80071a6ac9b71a",
+  "reviewed_head_sha": "a6d193efa7c7133f8e7806911ed64d1a2bec8185",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Reviewed: floor from run 51696087738, both ratios rise, no rule rises"
+  "notes": "Reviewed: grants checked at every read, question, row, progress and notice; lock order ScreenPolicy, choices; Dot's assertions untouched"
 }
