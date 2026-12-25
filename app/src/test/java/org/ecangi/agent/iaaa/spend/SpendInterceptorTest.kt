@@ -176,9 +176,46 @@ class SpendInterceptorTest {
         lateinit var wire: Wire
         wire = Wire { request -> if (inner == null) { inner = Result.success(Unit); inner = wire.send() }
             answered(200, body)(request) }
-        wire.status = SpendMeter.Status(0, 400, false, 1_000)
+        // Each request alone fits (100 + 700 <= 1000); both together do not.
+        wire.status = SpendMeter.Status(0, 100, false, 1_000)
         assertTrue(wire.send().isSuccess)
         assertTrue("700 are on their way", inner?.exceptionOrNull() is SpendMeter.BudgetReached)
         assertTrue("it arrived, so the next may go", wire.send().isSuccess)
+    }
+
+    @Test fun nextRequestBoundMustFitRemainingConfiguredBudget() {
+        val wire = Wire(answered(200, body))
+        wire.status = SpendMeter.Status(0, 400, false, 1_000)
+        assertTrue(wire.send().exceptionOrNull() is SpendMeter.BudgetReached)
+        assertEquals(0, wire.sent)
+        wire.status = SpendMeter.Status(0, 300, false, 1_000)
+        assertTrue("300 + 700 equals the cap and fits", wire.send().isSuccess)
+        assertEquals(1, wire.sent)
+    }
+
+    @Test fun configuredCapCannotAuthorizeARequestWithoutKnownUpperBound() {
+        val sent = intArrayOf(0)
+        val client = okhttp3.OkHttpClient.Builder()
+            .addInterceptor(SpendInterceptor({ SpendMeter.Status(0, 0, false, 1_000_000) }, { _, _ -> }, { "budget" }))
+            .addInterceptor { sent[0]++; answered(200, body)(it.request()) }.build()
+        val unbounded = Request.Builder().url("https://api.deepseek.com/v1").build()
+        assertTrue(runCatching { client.newCall(unbounded).execute().close() }.exceptionOrNull() is SpendMeter.BudgetReached)
+        assertEquals(0, sent[0])
+    }
+
+    @Test fun anOverflowingSumIsRefusedNotWrapped() {
+        val wire = Wire(answered(200, body))
+        wire.status = SpendMeter.Status(0, Long.MAX_VALUE - 10, false, Long.MAX_VALUE)
+        assertTrue(wire.send().exceptionOrNull() is SpendMeter.BudgetReached)
+        assertEquals(0, wire.sent)
+    }
+
+    @Test fun withoutABudgetAnUnboundedRequestStillGoes() {
+        val sent = intArrayOf(0)
+        val client = okhttp3.OkHttpClient.Builder()
+            .addInterceptor(SpendInterceptor({ SpendMeter.Status(0, 999, true, null, unknownMonth = true) }, { _, _ -> }, { "x" }))
+            .addInterceptor { sent[0]++; answered(200, body)(it.request()) }.build()
+        client.newCall(Request.Builder().url("https://api.deepseek.com/v1").build()).execute().close()
+        assertEquals(1, sent[0])
     }
 }

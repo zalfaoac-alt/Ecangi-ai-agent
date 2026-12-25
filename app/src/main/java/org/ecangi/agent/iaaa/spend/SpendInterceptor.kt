@@ -55,11 +55,19 @@ class SpendInterceptor(
         }
     }
 
-    private fun requireBudget(onTheWay: Long) {
+    /**
+     * With a budget, a request leaves only when everything already counted, plus what is on its way, plus its OWN
+     * upper bound, still fits. A request without a bound, an unbounded month, or a sum that overflows is refused
+     * before it is sent. Without a budget nothing is checked.
+     */
+    private fun requireBudget(onTheWay: Long, own: Long?) {
         val now = status()
-        val open = now.budget == null || !now.beyondCounting &&
-            now.month + (now.atMost ?: 0L) + onTheWay < now.budget
-        if (!open) throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, reachedText(now))
+        val budget = now.budget ?: return
+        val total = if (now.beyondCounting || own == null) null
+        else try {
+            Math.addExact(Math.addExact(now.month, now.atMost ?: 0L), Math.addExact(onTheWay, own))
+        } catch (_: ArithmeticException) { null }
+        if (total == null || total > budget) throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, reachedText(now))
     }
 
     private fun proceed(chain: Interceptor.Chain, bound: SpendBound?): Response = try {

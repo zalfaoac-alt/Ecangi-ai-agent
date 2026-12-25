@@ -22,9 +22,9 @@ internal data class SpendBound(val micros: Long) {
 internal class SpendInFlight {
     private var micros = 0L
 
-    /** [refused] sees what is on its way and throws when no further request may leave. */
-    @Synchronized fun enter(bound: SpendBound?, refused: (Long) -> Unit): () -> Unit {
-        refused(micros)
+    /** [refused] sees what is on its way and this request's own bound, and throws when it may not leave. */
+    @Synchronized fun enter(bound: SpendBound?, refused: (Long, Long?) -> Unit): () -> Unit {
+        refused(micros, bound?.micros)
         val mine = bound?.micros ?: 0L
         micros += mine
         val open = java.util.concurrent.atomic.AtomicBoolean(true)
