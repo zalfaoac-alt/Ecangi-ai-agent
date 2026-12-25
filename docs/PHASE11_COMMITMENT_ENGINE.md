@@ -45,6 +45,12 @@ Sources on or off; allowed folders and blocked folders (Android's folder picker,
 automatic update on strong proof; drafts; learning. A blocked folder that can no longer be recognised stops all file
 reading.
 
+A source switched off during a round, or folders chosen anew, end the work on it at once, also when it is switched on
+again (`CommitmentConsent`). A folder inside a blocked one is closed whatever way it was picked (`CommitmentFolders`).
+A file that cannot be read is tried six times over about a day, then counted as given up (`FileProgress`).
+Only a statement in the waiting side's own words closes a commitment; a question or a quotation asks the owner.
+Line numbers in the table below are those of 03117cb4.
+
 ## Limits to keep in view
 
 - WhatsApp Business is read only when the owner opens a conversation: its access key is not stored by design.

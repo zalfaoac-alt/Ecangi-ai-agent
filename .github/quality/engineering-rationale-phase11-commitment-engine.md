@@ -66,3 +66,4 @@ Branch audit/dot-03117cb4-20261225 (18d062f2), merged; his file only got explici
 - CM-04: the end of a long note was dropped, and so were notes of one same moment. Each note keeps its place now.
 - CM-05: a question closed a commitment. Only a statement of the waiting side in its own words does; anything else asks him. The
   same rule now decides whether a new commitment is clear or only proposed.
+Measured by the official gate at ce169fc803b81baedf573ca58882bce100da2140 (run 51710764783): LINE 24553/34405, BRANCH 23089/36163, both ratios higher than before; Detekt 6667, unchanged for every rule.
