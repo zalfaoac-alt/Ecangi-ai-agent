@@ -128,7 +128,7 @@ class GeminiFallbackProvider(
                 BackupRoute.notice(checkNotNull(free.selectedName), true, language)))
     }
 
-    /** His paid primary; once it is really out (no balance, or down after the retries) a free one that is ready again. */
+    /** His paid primary; once it is really out (no balance, or down after the retries), a free one that is ready. */
     private suspend fun paidOrFree(free: org.ecangi.agent.iaaa.provider.FreeFirstRoute, messages: JSONArray,
                                    tools: JSONArray, toolChoice: String): ModelTurn = try {
         checkNotNull(freePaidPrimary).complete(messages, tools, toolChoice).also { transient = 0 }

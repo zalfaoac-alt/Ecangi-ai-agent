@@ -237,7 +237,8 @@ class ProviderSwitchTest {
         assertTrue(ProviderWire.offline(world.phone, lost))
         assertEquals(lost, ProviderWire.meaning(offline = true, free = false, failure = lost))
         assertTrue(ProviderWire.meaning(offline = true, free = true, failure = lost) is PhoneOffline)
-        assertTrue(ProviderWire.meaning(offline = true, free = false, failure = ProviderNotDispatched()) is PhoneOffline)
+        assertTrue(ProviderWire.meaning(offline = true, free = false, failure = ProviderNotDispatched())
+            is PhoneOffline)
         assertTrue("an answer of the service is no lost network",
             !ProviderWire.offline(world.phone, CompatibleHttpError(503)))
     }
