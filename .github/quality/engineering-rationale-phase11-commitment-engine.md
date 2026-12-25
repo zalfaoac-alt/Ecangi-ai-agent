@@ -45,3 +45,9 @@ kept. Reviewed against the defect classes of phase 1; corrected, each with a tes
 - A search written with the phone's clock ahead was cut to "now" once the clock was right, so what had arrived since that search
   was never read. The last week is searched again then; known commitments are not added twice.
   CommitmentHealthTest.aClockThatWasAheadIsPutRight expected the old cut to "now" for the chats; it expects the week now.
+
+Measured by the official gate, run 51696087738 on f10d404afb1f38e8dfffe20ac7e43133ed6b31b1, which stopped only at the denominators.
+detekt.xml 20b13ebf3ddfb89158839a6bfb98af52375fefd55bebb578327004ef894114d0
+reportDebug.xml 338e5b349e54da0d18d65c1c235de8047b706987d98c80cecaadd8950df46620
+LINE 22942/32313, BRANCH 21591/34227 -> LINE 24420/34266 (71.2660%), BRANCH 22951/36011 (63.7333%), Detekt 6667 unchanged in every rule.
+No threshold lowered.
