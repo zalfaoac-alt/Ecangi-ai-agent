@@ -54,4 +54,17 @@ class ScheduledWorkerTest {
             assertEquals(it, "", ScheduleStore.encode(ScheduleStore.decode(legacy)).optString(it))
         }
     }
+
+    @Test fun onlyARunnableEntryHasAnAlarm() {
+        val now = LocalDateTime.of(2026, 12, 25, 8, 0)
+        val zone = java.time.ZoneId.of("Asia/Beirut")
+        val daily = ScheduleStore.Entry("a", true, "09:00", "x")
+        assertEquals(LocalDateTime.of(2026, 12, 25, 9, 0).atZone(zone).toInstant(),
+            ScheduledWorker.alarmInstant(daily, now, zone))
+        assertNull(ScheduledWorker.alarmInstant(daily.copy(enabled = false), now, zone))
+        assertNull(ScheduledWorker.alarmInstant(daily.copy(daily = false, time = "unreadable"), now, zone))
+        assertEquals("a retry in the past no longer counts", LocalDateTime.of(2026, 12, 25, 9, 0),
+            ScheduledWorker.nextRun(daily.copy(retryAt = "2026-12-25T07:15"), now))
+        assertTrue(ScheduledWorker.missedLine(daily.copy(lastResult = "")).endsWith("x"))
+    }
 }

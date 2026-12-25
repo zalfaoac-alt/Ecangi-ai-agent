@@ -39,4 +39,15 @@ class ModuleAuditLogTest {
             fail("Only fixed action names may be logged")
         } catch (_: IllegalArgumentException) {}
     }
+
+    @Test fun aDamagedLineIsSkippedAndTheOldestLeaveFirst() {
+        val file = java.io.File(java.nio.file.Files.createTempDirectory("trail").toFile(), "audit.jsonl")
+        val log = ModuleAuditLog(file, maxBytes = 256)
+        repeat(9) { log.append("module$it", "enable", ModuleAuditLog.Outcome.SUCCESS) }
+        assertTrue(file.length() <= 256)
+        assertEquals("module8", log.read().last().module)
+        file.appendText("{damaged\n")
+        assertEquals("module8", log.read().last().module)
+        assertTrue(runCatching { log.append("module", "unknown", ModuleAuditLog.Outcome.SUCCESS) }.isFailure)
+    }
 }

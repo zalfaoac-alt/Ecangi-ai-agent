@@ -36,4 +36,17 @@ class KeyStatusTextTest {
         }
         assertTrue("لم تُحذف" in KeyStatusText.settingsError(KeyStatusText.CLOSED, true))
     }
+
+    @Test fun everyTextNamesItsServiceInBothLanguages() {
+        for (arabic in listOf(true, false)) {
+            val texts = listOf(KeyStatusText.field("Exa", arabic), KeyStatusText.save("Exa", arabic),
+                KeyStatusText.saved("Exa", arabic), KeyStatusText.failed("Exa", "IOException", arabic, empty = true),
+                KeyStatusText.failed("Exa", "IOException", arabic, empty = false),
+                KeyStatusText.line("Exa", present = false, arabic = arabic, closed = true))
+            assertTrue(texts.all { "Exa" in it })
+            assertTrue(texts.all { text -> text.any { it in '\u0600'..'\u06FF' } == arabic })
+        }
+        assertEquals("other", KeyStatusText.settingsError("other", false))
+        assertTrue(KeyStatusText.settingsError("other", true) != KeyStatusText.settingsError("Enter a key.", true))
+    }
 }
