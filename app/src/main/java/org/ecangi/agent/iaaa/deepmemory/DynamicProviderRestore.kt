@@ -18,7 +18,7 @@ internal object DynamicProviderRestore {
 
     /** Checks a restore that began with [before]. */
     fun verify(
-        registry: DynamicProviderRegistry?, rows: JSONArray, before: JSONObject?
+        registry: DynamicProviderRegistry?, rows: JSONArray, before: JSONObject? = null
     ): DynamicProviderBackup.Result = when {
         rows.length() == 0 -> DynamicProviderBackup.Result()
         unreadable(registry) -> DynamicProviderBackup.Result(unreadable = true)
