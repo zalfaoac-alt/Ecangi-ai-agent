@@ -202,4 +202,17 @@ class SpendInterceptorTest {
             org.ecangi.agent.iaaa.cognitive.DeepThinking.MODELS
         assertTrue(used.all { SpendBound.of(it, 1_000, 8_192) != null })
     }
+
+    @Test fun aStreamThatWasCutIsCountedAtItsBoundAndNoLongerOnItsWay() {
+        fun stream(text: String) = { request: Request -> Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+            .code(200).message("OK").header("Content-Type", "text/event-stream")
+            .body(text.toResponseBody("text/event-stream".toMediaType())).build() }
+        val cut = Wire(answer = stream("data: {\"choices\":[]}\n\n"))
+        cut.status = SpendMeter.Status(0, 0, false, 1_000)
+        repeat(2) { assertTrue("the one before has arrived", cut.send().isSuccess) }
+        assertEquals(listOf<Long?>(700, 700), cut.bounds)
+        val whole = Wire(answer = stream("data: $body\n\n"))
+        assertTrue(whole.send().isSuccess)
+        assertTrue(whole.bounds.isEmpty() || whole.costs.isEmpty())
+    }
 }

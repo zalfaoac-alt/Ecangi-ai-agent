@@ -60,7 +60,8 @@ class SpendInterceptor(
         // A request without a bound is told like a month without one: nobody can say whether it fits.
         val now = status().let { if (mine == null) it.copy(unknownMonth = true, atMost = null) else it }
         val left = (now.budget ?: return) - now.month - (now.atMost ?: 0L) - onTheWay
-        if (now.beyondCounting || mine == null || left <= 0 || mine.micros > left)
+        val needed = maxOf(mine?.micros ?: 1L, 1L)
+        if (now.beyondCounting || left < needed)
             throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, reachedText(now))
     }
 
