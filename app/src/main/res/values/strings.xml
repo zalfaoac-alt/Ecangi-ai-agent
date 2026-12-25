@@ -147,7 +147,7 @@
     <string name="free_first_title">Free providers first</string>
     <string name="free_first_help">Free-first chat uses qualified providers with a verified zero-price request contract before the authorized paid primary. Other providers remain listed but cannot run as free until protected from charges. Background tasks keep their own approval.</string>
     <string name="free_first_enable">Enable free-first chat</string>
-    <string name="free_first_paid">Allow the current paid primary only after free options are exhausted</string>
+    <string name="free_first_paid">Allow the current paid primary only after free options are exhausted or down</string>
     <string name="free_first_not_configured">Not configured</string>
     <string name="free_first_ready">Exam passed; private conversation authorized</string>
     <string name="free_first_private_disabled">Exam passed; private context not authorized</string>

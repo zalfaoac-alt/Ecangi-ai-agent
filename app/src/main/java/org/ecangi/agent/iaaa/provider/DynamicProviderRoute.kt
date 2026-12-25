@@ -35,7 +35,8 @@ internal class DynamicProviderRoute(
     private val serial = Mutex()
     private class CandidateHolds(private val monotonicMillis: () -> Long) {
         private data class Hold(val until: Long, val candidate: FreeFirstRoute.Candidate,
-                                val observedUnavailable: Boolean, val preventsPaid: Boolean)
+                                val observedUnavailable: Boolean, val preventsPaid: Boolean,
+                                val preventsPrimary: Boolean)
         private val rejected = LinkedHashMap<String, Hold>()
         private val exhaustedGroups = LinkedHashMap<String, Hold>()
 
@@ -52,10 +53,14 @@ internal class DynamicProviderRoute(
 
         fun mayEscalateToPaid() = rejected.values.none { it.preventsPaid }
 
-        fun hold(candidate: FreeFirstRoute.Candidate, daily: Boolean, permanent: Boolean, preventsPaid: Boolean) {
+        /** Owner's decision of 25 December 2026: his paid primary also answers when the free ones are down. */
+        fun mayUsePrimary() = rejected.values.none { it.preventsPrimary }
+
+        fun hold(candidate: FreeFirstRoute.Candidate, daily: Boolean, permanent: Boolean, quota: Boolean,
+                 silent: Boolean) {
             val duration = if (daily) DAILY_HOLD_MILLIS else TRANSIENT_HOLD_MILLIS
             val hold = Hold(if (permanent) Long.MAX_VALUE else monotonicMillis() + duration,
-                candidate, !candidate.ready(), preventsPaid)
+                candidate, !candidate.ready(), quota || silent, quota)
             rejected[candidate.id] = hold
             if (daily && !candidate.paid) exhaustedGroups[candidate.quotaGroup] = hold
         }
@@ -129,13 +134,13 @@ internal class DynamicProviderRoute(
         }
         boundary.ensureEnabled()
         // Legacy paid primary approval cannot be repurposed for the dynamic pool.
-        // It may be used if free options are genuinely exhausted and no prior effects need fencing.
+        // It may be used if free options are exhausted or down and no prior effects need fencing.
         return paidFallback(legacyPaid)
     }
 
     private fun paidFallback(legacyPaid: Boolean): ModelTurn? {
         if (legacyPaid && paidAllowed()) return null
-        val safePaid = holds.mayEscalateToPaid() && paidAllowed() && !boundary.effectFence
+        val safePaid = holds.mayUsePrimary() && paidAllowed() && !boundary.effectFence
         if (safePaid && candidates().any { !it.paid }) return null
         throw ProviderFailure.Unavailable(unavailable())
     }
@@ -158,7 +163,8 @@ internal class DynamicProviderRoute(
         val daily = quota && http?.dailyQuotaExhausted == true
         val permanent = http?.definiteRejected == true
         val silent = !candidate.paid && !unsent(e)
-        holds.hold(candidate, daily, permanent, preventsPaid = !daily && !permanent && (quota || silent))
+        val passing = !daily && !permanent
+        holds.hold(candidate, daily, permanent, quota = passing && quota, silent = passing && silent)
         selected = null
     }
 

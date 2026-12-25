@@ -147,7 +147,7 @@
     <string name="free_first_title">Fournisseurs gratuits en priorité</string>
     <string name="free_first_help">La discussion utilise d’abord les fournisseurs qualifiés dont le prix nul est garanti pour chaque requête, puis le fournisseur payant autorisé. Les autres restent visibles mais bloqués en mode gratuit tant que la protection contre la facturation n’est pas vérifiée. Les tâches en arrière-plan gardent leur autorisation.</string>
     <string name="free_first_enable">Activer la priorité gratuite pour le chat</string>
-    <string name="free_first_paid">Autoriser le fournisseur principal payant actuel seulement après épuisement des options gratuites</string>
+    <string name="free_first_paid">Autoriser le fournisseur principal payant actuel seulement après épuisement ou panne des options gratuites</string>
     <string name="free_first_not_configured">Non configuré</string>
     <string name="free_first_ready">Test réussi ; conversation privée autorisée</string>
     <string name="free_first_private_disabled">Test réussi ; contexte privé non autorisé</string>

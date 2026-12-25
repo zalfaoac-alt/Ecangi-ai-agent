@@ -83,4 +83,31 @@ class FreeFirstRouteTest {
         assertTrue(runCatching { use(route(c, b, paid = true)) }.exceptionOrNull() is CancellationException)
         assertEquals(listOf("A", "C"), calls)
     }
+
+    /** Owner's decision of 25 December 2026. */
+    @Test fun whenEveryFreeServiceIsDownThePaidPrimaryAnswersOnlyWithHisSwitch() = runBlocking {
+        for (failure in listOf(CompatibleHttpError(503), ProviderNotDispatched(), java.net.SocketTimeoutException())) {
+            val a = candidate("A") { throw failure }
+            val used = candidate("B") { throw CompatibleHttpError(429, true, true) }
+            assertNull(use(route(a, used, paid = true)))
+            assertEquals("told as it is, so it may be tried again", failure,
+                runCatching { use(route(a, used)) }.exceptionOrNull())
+        }
+        val offline = candidate("A") { throw PhoneOffline() }
+        assertTrue(runCatching { use(route(offline, paid = true)) }.exceptionOrNull() is PhoneOffline)
+    }
+
+    @Test fun aServiceThatGoesDownLaterHandsOverUnlessSomethingWasChanged() = runBlocking {
+        suspend fun later(history: JSONArray): Result<ModelTurn?> {
+            var first = true
+            val r = route(candidate("A") { if (first) { first = false; ModelTurn("ok") } else
+                throw CompatibleHttpError(503) }, paid = true)
+            use(r)
+            return runCatching { r.attempt(history, noTools, "auto") }
+        }
+        val again = later(messages)
+        assertTrue(again.isSuccess && again.getOrNull() == null)
+        val changed = JSONArray().put(org.json.JSONObject().put("role", "tool").put("content", "sent"))
+        assertTrue(later(changed).exceptionOrNull() is CompatibleHttpError)
+    }
 }

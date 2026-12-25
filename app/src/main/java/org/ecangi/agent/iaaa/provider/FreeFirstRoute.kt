@@ -7,6 +7,7 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.json.JSONArray
+import java.io.IOException
 
 /** One chat run. Only a definite rejected quota request may advance to a different provider.
  * A successful turn pins the model for the rest of the run, including any tools it invokes.
@@ -78,11 +79,29 @@ internal class FreeFirstRoute(
     }
 
     private suspend fun attemptLegacy(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? =
-        pinned?.let { completePinned(it, messages, tools, choice) } ?: chooseLegacy(messages, tools, choice)
+        if (pinned == null) chooseLegacy(messages, tools, choice)
+        else try { completePinned(checkNotNull(pinned), messages, tools, choice) } catch (e: IOException) {
+            // Owner's decision of 25 December 2026: when the free service is down his paid primary goes on, unless
+            // something was already changed that it could repeat.
+            val repeats = DynamicProviderRoute.hasToolHistory(messages) &&
+                currentCoroutineContext()[HandoffReadScope]?.changedNothing(messages) != true
+            if (!down(e) || repeats || !paidAllowed()) throw e
+            paidChosen = true
+            null
+        }
+
+    /** The service gave no answer at all; not a refusal, a quota, an error inside a reply or a lost network. */
+    private fun down(e: IOException): Boolean = when (e) {
+        is CompatibleHttpError -> e.serviceDown
+        is ProviderNotDispatched -> true
+        is PhoneOffline, is ProviderFailure.Unavailable -> false
+        else -> true
+    }
 
     private suspend fun chooseLegacy(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? {
         val available = candidates()
         var allDailyExhausted = available.isNotEmpty()
+        var lastDown: IOException? = null
         for (candidate in available) {
             currentCoroutineContext().ensureActive()
             requireEnabled()
@@ -95,14 +114,16 @@ internal class FreeFirstRoute(
                 assertReady(candidate)
                 pinned = candidate
                 return turn
-            } catch (error: CompatibleHttpError) {
+            } catch (error: IOException) {
                 // An error envelope inside HTTP 200/SSE is not proven unsent or uncharged.
-                if (!error.definiteQuotaRejection) throw error
-                if (!error.dailyQuotaExhausted) allDailyExhausted = false
+                val quota = (error as? CompatibleHttpError)?.takeIf { it.definiteQuotaRejection }
+                if (quota == null && !down(error)) throw error
+                if (quota == null) lastDown = error
+                else if (!quota.dailyQuotaExhausted) allDailyExhausted = false
             }
         }
         requireEnabled()
-        if (!allDailyExhausted || !paidAllowed()) throw ProviderFailure.Unavailable(unavailable())
+        if (!allDailyExhausted || !paidAllowed()) throw lastDown ?: ProviderFailure.Unavailable(unavailable())
         paidChosen = true
         return null
     }

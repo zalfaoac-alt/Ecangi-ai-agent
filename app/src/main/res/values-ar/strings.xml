@@ -147,7 +147,7 @@
     <string name="free_first_title">المزوّدون المجانيون أولاً</string>
     <string name="free_first_help">تستخدم المحادثة المزوّدين المؤهّلين بضمان سعر صفري للطلب قبل الأساسي المدفوع المأذون. يبقى المزوّدون الآخرون ظاهرين ولكن لا يُستخدمون مجاناً قبل ضمان منع الرسوم. تبقى مهام الخلفية ملتزمة بتفويضها.</string>
     <string name="free_first_enable">تفعيل أولوية المجاني للمحادثة</string>
-    <string name="free_first_paid">السماح بالأساسي المدفوع الحالي فقط بعد نفاد الخيارات المجانية</string>
+    <string name="free_first_paid">السماح بالأساسي المدفوع الحالي فقط بعد نفاد الخيارات المجانية أو تعطّلها</string>
     <string name="free_first_not_configured">غير مهيأ</string>
     <string name="free_first_ready">نجح الامتحان؛ المحادثة الخاصة مأذونة</string>
     <string name="free_first_private_disabled">نجح الامتحان؛ السياق الخاص غير مأذون</string>

@@ -48,3 +48,8 @@ branch audit/claude-switching-20261225. Corrected:
 Measured by the official gate at 9a7f6683d16ae16c3bcb6ce2c240ebe6a67e94d8 (run 51751687476), which stopped only at the denominators: LINE 26106/36310,
 BRANCH 24711/38415, both ratios above the candidate before; Detekt 6661 against 6662, no rule raised. The run before it counted one
 branch more with the same production code; the lower count is recorded.
+
+Owner's decision, 25 December 2026, 10:29, to the question whether the paid DeepSeek he allowed in the settings may answer when all
+free providers are down: yes. The paid primary now answers when the free ones are down or silent, not only when they are used up. His
+switch, the budget and the fence after a change stay; a limit that passes within the minute still opens nothing, and paid providers of
+the registry keep their own rule. The label of the switch says it in the three languages.

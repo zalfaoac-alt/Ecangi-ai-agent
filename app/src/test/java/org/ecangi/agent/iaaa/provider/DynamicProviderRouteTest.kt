@@ -253,19 +253,36 @@ class DynamicProviderRouteTest {
         assertEquals(listOf("one", "one"), calls)
     }
 
-    @Test fun aFreeServiceOutOfOrderNeitherOpensThePaidPrimaryNorStopsOneThatAlreadyAnswers() = runBlocking {
+    @Test fun hisPaidPrimaryAnswersWhenTheFreeOnesAreDownOrUsedUp() = runBlocking {
         var failure = CompatibleHttpError(503)
         val free = candidate("free") { _, _, _ -> throw failure }
         var now = 0L
-        val paidRoute = DynamicProviderRoute({ true }, { true }, { listOf(free) }, { "none" }, { now })
+        var consent = false
+        val paidRoute = DynamicProviderRoute({ true }, { consent }, { listOf(free) }, { "none" }, { now })
         suspend fun next(paid: Boolean) = paidRoute.attempt(JSONArray(), JSONArray(), "auto", legacyPaid = paid)
-        assertTrue(runCatching { next(false) }.exceptionOrNull() is ProviderFailure.Unavailable)
+        assertTrue("not without his switch", runCatching { next(false) }.exceptionOrNull()
+            is ProviderFailure.Unavailable)
+        consent = true
+        now += 60_001
+        assertNull("owner, 25 December 2026: down is enough", next(false))
+        now += 60_001
+        failure = CompatibleHttpError(429, true)
+        assertTrue("a limit of this minute is not", runCatching { next(false) }.exceptionOrNull()
+            is ProviderFailure.Unavailable)
         now += 60_001
         failure = CompatibleHttpError(429, true, true)
         assertNull("exhausted: his paid primary may answer", next(false))
         now += 900_001
         failure = CompatibleHttpError(503)
         assertNull("it goes on answering", next(true))
+    }
+
+    @Test fun aTaskThatChangedSomethingDoesNotMoveToThePaidPrimary() = runBlocking {
+        val free = candidate("free") { _, _, _ -> throw CompatibleHttpError(503) }
+        val task = JSONArray().put(JSONObject().put("role", "tool").put("content", "sent"))
+        val route = DynamicProviderRoute({ true }, { true }, { listOf(free) }, { "none" })
+        assertTrue(runCatching { route.attempt(task, JSONArray(), "auto") }.exceptionOrNull()
+            is ProviderFailure.Unavailable)
     }
 
     @Test fun whenThePaidPrimaryFailsInATaskAFreeOneTakesOver() = runBlocking {
