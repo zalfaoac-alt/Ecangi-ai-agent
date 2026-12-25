@@ -159,6 +159,7 @@ class DeepSeekNativeProvider(
                 }.build()
             try {
                 promise?.requireActive?.invoke()
+                org.ecangi.agent.iaaa.modules.WorkLease.require()
                 transport.awaitCancellable(request) { response ->
                     if (!response.isSuccessful) {
                         // The error body never contains the key; a short excerpt makes failures understandable.

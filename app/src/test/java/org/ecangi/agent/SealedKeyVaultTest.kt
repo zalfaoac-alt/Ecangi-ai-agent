@@ -90,10 +90,13 @@ class SealedKeyVaultTest {
         phone.works = false
         assertNull("the key itself does not work now", vault.writing(mayReplace = true))
         phone.works = true
-        phone.broken = IllegalStateException("synthetic: not about the key")
-        assertNull(vault.writing(mayReplace = true))
+        for (passing in listOf(IllegalStateException("synthetic"), java.io.IOException("synthetic"),
+            GeneralSecurityException("synthetic"))) {
+            phone.broken = passing
+            assertNull("three failures prove nothing about the key", vault.writing(mayReplace = true))
+        }
         assertTrue(phone.aside.isEmpty())
-        phone.broken = GeneralSecurityException("synthetic: wrong key")
+        phone.broken = GeneralSecurityException("synthetic", javax.crypto.AEADBadTagException("synthetic"))
         assertNotNull("sealed with another key", vault.writing(mayReplace = true))
         assertEquals(1, phone.aside.size)
     }
@@ -107,5 +110,23 @@ class SealedKeyVaultTest {
         val after = checkNotNull(other.reading())
         assertFalse(before === after)
         assertEquals("", after.getString("gemini_key", ""))
+    }
+
+    /** Dot's case of 25 December 2026: the fourth attempt would open the file with every key in it. */
+    @Test fun aLongerPassingFailureKeepsTheLiveFile() {
+        for (passing in listOf(java.io.IOException("synthetic"), GeneralSecurityException("synthetic"))) {
+            phone.broken = passing
+            assertNull(vault.writing(mayReplace = true))
+            phone.broken = null
+            assertEquals("dummy-gem", vault.reading()?.getString("gemini_key", ""))
+            assertTrue(phone.aside.isEmpty())
+        }
+    }
+
+    @Test fun oneMismatchAmongPassingFailuresIsNoProof() {
+        phone.failures = 2   // both without a word about the key
+        phone.broken = null
+        assertNotNull(vault.writing(mayReplace = true))
+        assertTrue(phone.aside.isEmpty())
     }
 }

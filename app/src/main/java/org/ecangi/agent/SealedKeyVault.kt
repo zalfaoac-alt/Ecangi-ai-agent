@@ -8,9 +8,8 @@ import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.io.File
-import java.io.IOException
-import java.security.GeneralSecurityException
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -60,10 +59,11 @@ internal class SealedKeyVault(private val phone: KeyVaultPhone, private val name
     /** For a key the owner has just entered. */
     fun writing(mayReplace: Boolean): SharedPreferences? = synchronized(LOCK) {
         var found = reading()
+        var mismatch = sealedWithAnotherKey()
         repeat(RETRIES) {
-            if (found == null) { phone.pause(); found = tryOpen() }
+            if (found == null) { phone.pause(); found = tryOpen(); mismatch = mismatch && sealedWithAnotherKey() }
         }
-        found ?: if (mayReplace && unreadableForGood() && phone.setAside(name)) {
+        found ?: if (mayReplace && unreadableForGood(mismatch) && phone.setAside(name)) {
             replaced++
             note("Sealed credentials were unreadable and set aside; none was deleted")
             tryOpen()
@@ -83,15 +83,20 @@ internal class SealedKeyVault(private val phone: KeyVaultPhone, private val name
         }
     }
 
-    private fun unreadableForGood(): Boolean = phone.holdsCredentials(name) && when (phone.key()) {
+    /** The cipher itself said that the content does not belong to this key; any other failure may pass. */
+    private fun sealedWithAnotherKey(): Boolean =
+        generateSequence<Throwable>(lastFailure) { it.cause }.take(MAX_CAUSES).any { it is AEADBadTagException }
+
+    /** [mismatch]: at every attempt. */
+    private fun unreadableForGood(mismatch: Boolean): Boolean = phone.holdsCredentials(name) && when (phone.key()) {
         PhoneKey.GONE -> true
-        // The key itself works, but this file was sealed with another one.
-        PhoneKey.PRESENT -> (lastFailure is GeneralSecurityException || lastFailure is IOException) && phone.keyWorks()
+        PhoneKey.PRESENT -> mismatch && phone.keyWorks()
         PhoneKey.DOUBTFUL, PhoneKey.SILENT -> false
     }
 
     private companion object {
         const val RETRIES = 2
+        const val MAX_CAUSES = 8
         val LOCK = Any()
         /** Counts files set aside: no store goes on with, or writes back, what it had read before. */
         var replaced = 0

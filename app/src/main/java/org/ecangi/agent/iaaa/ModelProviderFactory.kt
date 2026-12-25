@@ -56,7 +56,10 @@ object ModelProviderFactory {
             wireGuard?.let { addNetworkInterceptor(it) }
             responseGuard?.let { addInterceptor(it) }
         }.build()
-        return DeepSeekNativeProvider({ GroqKeyStore(context, "deepseek").read() }, client = selected)
+        return DeepSeekNativeProvider({
+            ProviderMode.requirePaidAllowed(context)
+            GroqKeyStore(context, "deepseek").read()
+        }, client = selected)
     }
 
     /** He chose one kind of service, so nothing else answers in its place. */

@@ -170,6 +170,7 @@ class GeminiFallbackProvider(
         val allowed = if (cause == null || !geminiReady()) null
             else org.ecangi.agent.iaaa.governance.OutboundPolicy.forGemini(messages, owner)
         if (allowed == null) return null
+        org.ecangi.agent.iaaa.modules.WorkLease.require()
         val text = try { FilePickerHelper.visionTextFromResponse(gemini(request(allowed))) }
             catch (c: CancellationException) { throw c } catch (_: Throwable) { "" }
         return if (text.isBlank()) null else geminiTurn(messages, text)

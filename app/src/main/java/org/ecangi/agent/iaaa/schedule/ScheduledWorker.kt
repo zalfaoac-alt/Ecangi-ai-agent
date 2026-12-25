@@ -20,7 +20,6 @@ import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.MemoryProvider
-import org.ecangi.agent.iaaa.phone.PhoneIntents
 import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
@@ -277,7 +276,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val answer = try {
                 val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
                 org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned from run through reply
-                    val reply = kotlinx.coroutines.withContext(PhoneIntents.Unattended) {
+                    val reply = DailyWork.whileOn(permit) {
                         org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList(), turn)
                     }
                     org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content

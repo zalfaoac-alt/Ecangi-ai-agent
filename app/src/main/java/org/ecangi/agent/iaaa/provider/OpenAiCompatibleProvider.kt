@@ -140,6 +140,7 @@ class OpenAiCompatibleProvider(
         requireCurrent()
         meter.before()
         ensureCatalogProof()
+        org.ecangi.agent.iaaa.modules.WorkLease.require()
         val accounting = DispatchAccounting(meter)
         val request = Request.Builder().url(model.endpoint).header("Authorization", "Bearer $key")
             .tag(DispatchAccounting::class.java, accounting)

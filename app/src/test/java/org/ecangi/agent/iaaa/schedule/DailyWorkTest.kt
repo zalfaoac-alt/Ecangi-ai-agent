@@ -66,4 +66,20 @@ class DailyWorkTest {
         assertEquals(listOf("2026-12-25T09:00", DailyWork.SKIPPED_OFF, "", "yesterday"),
             listOf(skipped.lastRun, skipped.lastStatus, skipped.retryAt, skipped.lastResult))
     }
+
+    /** Dot's case of 25 December 2026: off after the run began, before its first request. */
+    @Test fun switchedOffAfterTheStartNothingIsAskedAnyMore() = kotlinx.coroutines.runBlocking {
+        val registry = ModuleRegistry(File(dir, "states.json"), ModuleAuditLog(File(dir, "audit.jsonl")))
+        registry.register(Schedule()); registry.setEnabled(ScheduleModule.ID, true)
+        val permit = ModulePermit.take(registry, ScheduleModule.ID)
+        var asked = 0
+        DailyWork.whileOn(permit) { asked++ }
+        registry.setEnabled(ScheduleModule.ID, false)
+        for (late in listOf(permit, null))
+            assertTrue(runCatching { DailyWork.whileOn(late) { asked++ } }.exceptionOrNull()
+                is kotlinx.coroutines.CancellationException)
+        assertEquals(1, asked)
+        registry.setEnabled(ScheduleModule.ID, true)
+        assertTrue("nor when it is on again", runCatching { DailyWork.whileOn(permit) { asked++ } }.isFailure)
+    }
 }

@@ -95,3 +95,9 @@ free providers; after the trial we go on with it or change it." With it the butt
 - "Free first", the setting before, was never installed on his phone. It keeps working for whoever has it set until a choice is made,
   but has no switch of its own any more.
 - Only typed failures switch: BudgetReached before dispatch, and what already counted as "really out". A refusal is never carried on.
+
+Dot's reading of part 1 (Drive, 17:52), both findings correct and corrected:
+- KEY01-B: three failures with a working phone key were taken as proof that the file belongs to another key. Now only the cipher's own
+  word counts (AEADBadTagException), at every attempt, and the key must work. Any other failure leaves the file where it is.
+- FA03-B: a daily run switched off after its start could still send. Its permit now goes with it (WorkLease) and is asked before every
+  request to a model, retries included.

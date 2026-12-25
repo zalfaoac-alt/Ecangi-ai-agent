@@ -1,8 +1,11 @@
 package org.ecangi.agent.iaaa.schedule
 
 import android.content.Context
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.modules.ModulePermit
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.modules.WorkLease
+import org.ecangi.agent.iaaa.phone.PhoneIntents
 
 /**
  * The owner's switch and his Stop over daily tasks. They ask a model, so they need the module on. A one-time reminder
@@ -18,6 +21,13 @@ internal object DailyWork {
     /** Null while the module is off or its state cannot be read: then nothing runs. */
     fun permit(context: Context): ModulePermit? =
         runCatching { ModulePermit.take(ModuleRegistry.forApp(context), ScheduleModule.ID) }.getOrNull()
+
+    /** The permit goes with the run to every request it makes; he may also have switched it off before the first. */
+    suspend fun <T> whileOn(permit: ModulePermit?, run: suspend () -> T): T =
+        withContext(PhoneIntents.Unattended + WorkLease { permit?.holds() == true }) {
+            WorkLease.require()
+            run()
+        }
 
     /** Why this run does not happen, or null when it may. */
     fun refusal(permit: ModulePermit?, stopped: Boolean): String? = when {
