@@ -5,6 +5,7 @@ import org.ecangi.agent.iaaa.composio.PromiseGmailRun
 import org.ecangi.agent.iaaa.promises.PromiseMailRead
 import org.ecangi.agent.iaaa.selfcheck.AuditPaidCalls
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
+import org.ecangi.agent.iaaa.spend.SpendBound
 import org.ecangi.agent.iaaa.spend.SpendInterceptor
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.ecangi.agent.iaaa.stream.DeepSeekStreamRead
@@ -150,6 +151,8 @@ class DeepSeekNativeProvider(
             val request = Request.Builder().url("https://api.deepseek.com/v1/chat/completions")
                 .header("Authorization", "Bearer $key")
                 .tag(AuditPaidCalls::class.java, paid)
+                .tag(SpendBound::class.java, SpendBound.of(model, payload.contentLength(),
+                    body.getLong("max_tokens")))
                 .tag(org.ecangi.agent.iaaa.selfcheck.TraceRuntime.TransportEvidence::class.java, traceTransport)
                 .post(outbound)
                 .build()

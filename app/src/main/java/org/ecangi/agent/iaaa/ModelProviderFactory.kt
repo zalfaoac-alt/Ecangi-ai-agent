@@ -7,6 +7,7 @@ import org.ecangi.agent.iaaa.provider.BackupMind
 import org.ecangi.agent.iaaa.provider.BackupRoute
 import org.ecangi.agent.iaaa.provider.FreeProviderPolicy
 import org.ecangi.agent.iaaa.provider.ProviderMode
+import org.ecangi.agent.iaaa.spend.SpendMeter
 
 /** Production always uses the approved DeepSeek adapter and public-page reader. */
 object ModelProviderFactory {
@@ -29,12 +30,14 @@ object ModelProviderFactory {
         .callTimeout(120, java.util.concurrent.TimeUnit.SECONDS).build().also { metered = it }
 
     private fun spendInterceptor(app: Context): org.ecangi.agent.iaaa.spend.SpendInterceptor {
-        val store = org.ecangi.agent.iaaa.spend.SpendMeter.Store(app)
-        return org.ecangi.agent.iaaa.spend.SpendInterceptor({ store.status(org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK) },
-            { at, micros -> store.record(org.ecangi.agent.iaaa.spend.SpendMeter.DEEPSEEK, at, micros) },
-            { s -> org.ecangi.agent.cleanv2.AppLanguage.localized(app).getString(
-                org.ecangi.agent.R.string.spend_budget_reached, "DeepSeek",
-                org.ecangi.agent.iaaa.spend.SpendMeter.usd(s.month), org.ecangi.agent.iaaa.spend.SpendMeter.usd(s.budget ?: 0)) })
+        val store = SpendMeter.Store(app)
+        fun text() = org.ecangi.agent.cleanv2.AppLanguage.localized(app)
+        return org.ecangi.agent.iaaa.spend.SpendInterceptor({ store.status(SpendMeter.DEEPSEEK) },
+            { at, micros -> store.record(SpendMeter.DEEPSEEK, at, micros) },
+            { s -> if (s.beyondCounting) text().getString(org.ecangi.agent.R.string.independence_unknown_spend)
+                else text().getString(org.ecangi.agent.R.string.spend_budget_reached, "DeepSeek",
+                    SpendMeter.usd(s.month + (s.atMost ?: 0L)), SpendMeter.usd(s.budget ?: 0)) },
+            unknown = { at, atMost -> store.record(SpendMeter.DEEPSEEK, at, null, atMost) })
     }
 
     internal const val PRIMARY_PROVIDER_ID = "deepseek"

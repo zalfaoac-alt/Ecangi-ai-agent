@@ -107,3 +107,13 @@ Dot's reading of part 2 (Drive, 18:22), all three findings correct and corrected
 - AUTO-02: a permission withdrawn during a free answer was taken for an outage. It now ends the message.
 - MODE-01: "Free only" could not be chosen without a ready free service. It always can; the menu says what it means.
 Measured by the official gate at 65a4ede3d37c80bdfbba1d722fedc85f68e4adc4 (run 51815580500), which stopped only at the denominators: {':app': {'LINE': [26357, 36569], 'BRANCH': [24950, 38697]}} 6659 6659.
+
+Dot's verdict on d0f3c407 (Drive, 19:21), PRIMARY-BUDGET-01, correct and corrected: the guard of DeepSeek's budget let requests go although
+the month held an unknown cost, and a lost reply was not recorded at all.
+- With a budget, an unknown cost that nobody can bound now stops the request before it is sent. Without a budget nothing is blocked.
+- Whatever may have been charged is recorded: a lost or cut reply, an outage (5xx), a reply without its usage. Not what never left (no
+  network, no connection) and not a refusal (4xx).
+- Each request carries the most it can cost: every byte a token, all output used, the dearest hours. A lost reply is counted at that
+  bound. So the budget is never passed unseen, and one lost reply (some cents) does not close his paid provider for the rest of the
+  month, which would have defeated his decision that DeepSeek is the base.
+- Requests on their way count too, so several at once do not pass the budget together.

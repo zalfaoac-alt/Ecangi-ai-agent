@@ -77,8 +77,12 @@ object SpendMeter {
     /** Thrown before a paid call once the owner's budget for [provider] is reached; [text] is shown to him. */
     class BudgetReached(val provider: String, text: String) : org.ecangi.agent.iaaa.ProviderFailure.Unavailable(text)
 
-    data class Status(val day: Long, val month: Long, val unknownToday: Boolean, val budget: Long?, val unknownMonth: Boolean = false) {
-        val reached: Boolean get() = budget != null && month >= budget
+    /** [atMost]: the most this month's replies of unknown cost can have cost; null when some of them has no bound. */
+    data class Status(val day: Long, val month: Long, val unknownToday: Boolean, val budget: Long?,
+                      val unknownMonth: Boolean = false, val atMost: Long? = null) {
+        val reached: Boolean get() = budget != null && month + (atMost ?: 0L) >= budget
+        /** A budget cannot be kept over a cost that nobody can bound. */
+        val beyondCounting: Boolean get() = budget != null && (unknownMonth || unknownToday) && atMost == null
     }
 
     class Store internal constructor(private val prefs: SharedPreferences, private val zone: ZoneId) {
@@ -88,11 +92,17 @@ object SpendMeter {
         // All store instances in the app process share the same preferences and read-modify-write totals.
         private companion object { val LOCK = Any() }
 
-        fun record(provider: String, at: Instant, micros: Long?) = synchronized(LOCK) {
+        /** [micros] null: unknown; [atMost] then says what it can have cost at the most, if anybody can say it. */
+        fun record(provider: String, at: Instant, micros: Long?, atMost: Long? = null) = synchronized(LOCK) {
             val day = at.atZone(zone).toLocalDate()
             val edit = prefs.edit()
-            if (micros == null) edit.putBoolean("$provider:unknown:$day", true).putBoolean("$provider:unknown:${month(day)}", true)
-            else {
+            if (micros == null) {
+                val month = month(day)
+                val most = if (prefs.getBoolean("$provider:unknown:$month", false)) bound(provider, month) else 0L
+                edit.putBoolean("$provider:unknown:$day", true).putBoolean("$provider:unknown:$month", true)
+                // Once one reply has no bound the month has none; an earlier version recorded none.
+                edit.putLong("$provider:atmost:$month", if (atMost == null || most == null) -1L else most + atMost)
+            } else {
                 edit.putLong("$provider:day:$day", prefs.getLong("$provider:day:$day", 0) + micros)
                 edit.putLong("$provider:month:${month(day)}", prefs.getLong("$provider:month:${month(day)}", 0) + micros)
             }
@@ -104,8 +114,11 @@ object SpendMeter {
                 prefs.getLong("$provider:day:$today", 0), prefs.getLong("$provider:month:${month(today)}", 0),
                 prefs.getBoolean("$provider:unknown:$today", false),
                 prefs.getLong("$provider:budget", -1).takeIf { it >= 0 },
-                prefs.getBoolean("$provider:unknown:${month(today)}", false))
+                prefs.getBoolean("$provider:unknown:${month(today)}", false), bound(provider, month(today)))
         }
+
+        private fun bound(provider: String, month: String): Long? =
+            prefs.getLong("$provider:atmost:$month", -1L).takeIf { it >= 0 }
 
         /** Only the owner calls this (settings); null removes the budget. Saved at once so a restart keeps it. */
         fun setBudget(provider: String, usd: Double?) = synchronized(LOCK) {
