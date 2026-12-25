@@ -35,10 +35,13 @@ class CommitmentTellingTest {
     @Test fun aRegisterThatNeverRestsIsLeftToTheNextRound() {
         phone.register.merge(listOf(row("a1", due = TODAY)))
         var on = true
+        var changes = 0
         phone.whenChecked = { check ->
-            if (check == 2 && on) phone.register.merge(listOf(row("n" + System.nanoTime())))
+            if (check == 2 && on) phone.register.merge(listOf(row("n${++changes}")))
         }
         round()
+        assertEquals("it tried again, but not without end", 3, changes)
+        assertEquals(changes + 1, phone.register.load().size)
         assertTrue(phone.alerts.isEmpty())
         on = false
         phone.clock += DAY / 24
