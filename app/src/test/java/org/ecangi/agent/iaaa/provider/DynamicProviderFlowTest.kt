@@ -36,6 +36,17 @@ class DynamicProviderFlowTest {
         return checkNotNull(registry.qualify(added, ModelExam.Result.PASSED, share = true))
     }
 
+    /** Two free providers, of which "one" is asked first. */
+    private suspend fun fasterThanTwo(): DynamicProviderRegistry.Profile {
+        val one = ready("one")
+        val two = ready("two")
+        registry.observe(one) { it.copy(estimateMillis = 1) }
+        registry.observe(two) { it.copy(estimateMillis = 100_000) }
+        policy.enable(true)
+        return one
+    }
+    private fun asked(key: String) = world.chats.count { it.key == key && "hello" in it.body }
+
     private suspend fun ask(text: String = "hello") =
         FreeProviderRuntime.route(world.phone).attempt(talk(text), JSONArray(), "auto")?.content
 
@@ -53,25 +64,23 @@ class DynamicProviderFlowTest {
     }
 
     @Test fun whenOneServiceIsDownTheNextFreeOneAnswersAndTheFirstRests() = runBlocking {
-        ready("one"); ready("two")
-        policy.enable(true)
-        val first = registry.list().minByOrNull { it.health.score }
+        val one = fasterThanTwo()
         world.chat = { if (it.key == "key-one") MockResponse().setResponseCode(503) else null }
-        repeat(2) { assertEquals("ok", ask()) }
-        val one = registry.list().single { it.model.name == "one" }
-        assertTrue(first != null && one.health.failures <= 1)
-        assertEquals("ok", ask())
-        assertTrue("asked at most once while it rests", world.chats.count { it.key == "key-one" && "hello" in it.body } <= 1)
+        repeat(3) { assertEquals("ok", ask()) }
+        assertEquals(1, registry.get(one.id)?.health?.failures)
+        assertEquals("asked once, then it rests", 1, asked("key-one"))
+        assertEquals(3, asked("key-two"))
     }
 
     @Test fun aSpentDailyQuotaIsReadFromTheAccountAndHeld() = runBlocking {
-        val one = ready("one"); ready("two")
-        policy.enable(true)
+        val one = fasterThanTwo()
         world.keyInfo = world.keyInfo.replace("\"remaining\":50", "\"remaining\":0")
         world.chat = { if (it.key == "key-one") MockResponse().setResponseCode(429) else null }
         repeat(3) { assertEquals("ok", ask()) }
         val health = checkNotNull(registry.get(one.id)).health
-        if (health.failures > 0) assertTrue(health.dailyQuotaBlocked)
+        assertTrue(health.dailyQuotaBlocked)
+        assertEquals(0, health.quotaRemaining)
+        assertEquals(1, asked("key-one"))
     }
 
     @Test fun aReportedChargeEndsTheFreeUseOfThatAccount() = runBlocking {
@@ -132,7 +141,8 @@ class DynamicProviderFlowTest {
 
     @Test fun aCatalogModelIsFreeOnlyWithItsProofFromTheAccountItself() = runBlocking {
         val added = registry.add(model("plain", id = "maker/plain"), "key-p", paid = false)
-        assertNull("not listed at zero", runCatching { DynamicProviderRuntime.verifyFree(world.phone, added) }.getOrNull())
+        assertNull("not listed at zero",
+            runCatching { DynamicProviderRuntime.verifyFree(world.phone, added) }.getOrThrow())
         world.catalog = """{"data":[{"id":"maker/plain",
             "pricing":{"prompt":"0","completion":"0","request":"0","image":"0"}}]}"""
         val proven = checkNotNull(DynamicProviderRuntime.verifyFree(world.phone, added))

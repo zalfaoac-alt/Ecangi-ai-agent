@@ -39,7 +39,8 @@ class ProviderEditorActionsTest {
     }
 
     private val listed = """{"data":[{"id":"maker/m:free","context_length":64000,
-        "pricing":{"prompt":"0","completion":"0"}},{"id":"maker/costly","pricing":{"prompt":"0.1","completion":"0"}}]}"""
+        "pricing":{"prompt":"0","completion":"0"}},{"id":"maker/costly",
+        "pricing":{"prompt":"0.1","completion":"0"}}]}"""
 
     @Test fun aProviderIsFoundSavedTestedAndSharedOnlyAsHeChose() {
         val registry = DynamicProviderRegistry(world.phone)

@@ -17,3 +17,9 @@ Claude's audit of bf99d6cd (audit/claude-bf99d6cd-20261225, 2f336aba, run 517247
 - PV-04: provider storage that cannot be opened stopped the restore of all other memory. It is noted before the restore, left
   untouched, and named to him in the result; everything else is restored and verified. A storage that opens again before the
   check is asked for its entries, so nothing is reported as restored that is not there.
+
+The merge lowered the measured ratios (run 51735872622: LINE 25634/36265, BRANCH 24327/38339), because Dot's branch had met an older,
+lower floor. The floor was not lowered. The provider runtime, the key storage and the actions behind the provider screens had no JVM
+test; they have now, over real requests to a local server. For that the five places that built the same connection share
+ProviderWire, and two hooks for tests exist beside the existing model override: ProviderWire.detour and GroqKeyStore.testStorage.
+Both are internal, restricted to tests by annotation, null in the app, and change nothing when null.

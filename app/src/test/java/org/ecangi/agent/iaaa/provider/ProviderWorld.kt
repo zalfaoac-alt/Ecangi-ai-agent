@@ -60,7 +60,8 @@ internal class ProviderWorld(root: File) : AutoCloseable {
         val text = last.optString("content")
         return when {
             last.getString("role") == "tool" ->
-                says(JSONObject().put("answer", "المجموع 7782 " + JSONObject(text).getString("receipt")).toString())
+                says(JSONObject().put("answer", "المجموع 7782 " + JSONObject(text).getString("receipt"))
+                    .toString())
             "exam_add" in text -> reply(JSONObject().put("tool_calls", JSONArray().put(JSONObject().put("id", "e1")
                 .put("function", JSONObject().put("name", "exam_add").put("arguments", """{"a":4817,"b":2965}""")))))
             "Répondez" in text && french -> says(text.substringAfter(": "))
