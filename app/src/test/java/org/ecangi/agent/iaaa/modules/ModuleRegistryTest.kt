@@ -427,4 +427,32 @@ class ModuleRegistryTest {
         reopen(dir).register(Waiting())
         assertEquals("not at every start", 1, resumed)
     }
+
+    @Test fun aModuleWithoutItsCredentialsStaysOffUntilTheyAreThere() {
+        val (registry, _) = fixture()
+        var ready = false
+        class Needs : AgentModule by FakeModule(id = "needs") { override val available get() = ready }
+        registry.register(Needs()); registry.enableByDefault("needs"); registry.enableByDefault("unknown")
+        assertFalse(registry.isEnabled("needs")); assertFalse(registry.setEnabled("unknown", true))
+        ready = true
+        registry.refreshDefaultAvailability("needs")
+        assertTrue(registry.isEnabled("needs"))
+        assertEquals("needs", registry.ownerOfTool("tool_needs")); assertNull(registry.ownerOfTool("none"))
+        registry.recordToolAction("needs", success = false); registry.recordToolAction("needs", true, denied = true)
+        assertEquals(listOf(ModuleAuditLog.Outcome.FAILED, ModuleAuditLog.Outcome.DENIED),
+            registry.audit.read().takeLast(2).map { it.result })
+    }
+
+    @Test fun aModuleThatCannotStartIsNotShownAsOn() {
+        val (registry, dir) = fixture()
+        class Broken(val fails: Boolean) : AgentModule by FakeModule(id = "broken") {
+            override fun start() = check(!fails)
+        }
+        registry.register(Broken(fails = true))
+        assertFalse(registry.setEnabled("broken", true)); assertFalse(registry.isEnabled("broken"))
+        val healthy = reopen(dir); healthy.register(Broken(fails = false))
+        assertTrue(healthy.setEnabled("broken", true))
+        val again = reopen(dir); again.register(Broken(fails = true))
+        assertFalse(again.isEnabled("broken"))
+    }
 }
