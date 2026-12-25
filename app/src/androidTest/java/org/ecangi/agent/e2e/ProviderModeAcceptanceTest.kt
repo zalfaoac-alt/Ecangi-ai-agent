@@ -1,7 +1,7 @@
 package org.ecangi.agent.e2e
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -29,7 +29,8 @@ class ProviderModeAcceptanceTest : InstrumentationBase() {
         fun text(id: Int) = compose.activity.getString(id)
         compose.onNodeWithTag("provider-mode").assertIsDisplayed().performClick()
         EmulatorEvidence.capture("provider_mode_menu")
-        compose.onNodeWithTag("mode-FREE").assertIsNotEnabled()
+        compose.onNodeWithTag("mode-FREE").assertIsEnabled()
+        compose.onNodeWithText(text(R.string.provider_mode_free_missing)).assertIsDisplayed()
         compose.onNodeWithTag("mode-PAID").performClick()
         compose.waitForIdle()
         assertEquals(ProviderMode.PAID_ONLY, policy.mode)

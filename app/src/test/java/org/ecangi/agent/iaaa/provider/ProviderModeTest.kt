@@ -153,13 +153,24 @@ class ProviderModeTest {
         assertEquals(0, gemini)
     }
 
-    @Test fun withoutAFreeServiceTheEarlierFallbacksStay() = runBlocking {
+    /** Dot's cases of 25 December 2026. */
+    @Test fun nobodyButAFreeServiceFollowsThePaidPrimary() = runBlocking {
+        var second = 0
+        backup = BackupRoute("second paid", true, object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                second++
+                return ModelTurn("charged")
+            } })
+        for (failure in listOf("DeepSeek HTTP 402", "a reply that was lost")) {
+            paid = { throw IOException(failure) }
+            val message = chat()
+            repeat(3) { assertEquals(failure, say(message)) }
+        }
+        ready("one")
         paid = { throw IOException("DeepSeek HTTP 402") }
-        assertTrue("gemini" in say())
-        backup = BackupRoute("mine", true, object : LLMProvider {
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =
-                ModelTurn("from mine") })
-        assertTrue(say().endsWith("from mine"))
+        world.chat = { policy.choose(ProviderMode.PAID_ONLY); world.says("too late") }
+        assertFalse("he changed his choice meanwhile", say().endsWith("too late"))
+        assertEquals("nothing followed", listOf(0, 0), listOf(second, gemini))
     }
 
     @Test fun paidOnlyAsksNobodyElse() = runBlocking {

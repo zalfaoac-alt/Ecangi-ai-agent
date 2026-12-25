@@ -13,7 +13,7 @@ enum class ProviderMode {
     PAID_ONLY,
     /** Only services with a verified zero price; no request goes to his paid primary, whichever part of Eagle asks. */
     FREE_ONLY,
-    /** The setting of before this choice existed: free services first. Kept until he chooses. */
+    /** Free services first: the order before his decision. The button does not offer it. */
     FREE_FIRST;
 
     companion object {

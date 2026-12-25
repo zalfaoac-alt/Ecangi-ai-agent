@@ -4,7 +4,6 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.json.JSONArray
-import java.io.IOException
 
 /**
  * One message under "Auto", the owner's decision of 25 December 2026: his paid primary is the base, and a free service
@@ -32,7 +31,10 @@ internal class PaidFirstRoute(private val enabled: () -> Boolean, candidates: ()
         else -> null
     }
 
-    /** His paid primary could not answer. Null when no free service can either: then its own error is told. */
+    /**
+     * His paid primary could not answer. Null when no free service can either: then its own error is told. A refusal, a
+     * withdrawn permission or an uncertain change is no outage: it ends the message as it is.
+     */
     suspend fun takeOver(messages: JSONArray, tools: JSONArray, choice: String, outage: Boolean): ModelTurn? {
         if (outage) rest.begin()
         return goOn(messages, tools, choice)
@@ -44,9 +46,7 @@ internal class PaidFirstRoute(private val enabled: () -> Boolean, candidates: ()
         tried = true
         return try {
             free.attempt(messages, tools, choice, legacyPaid = true, paidFailed = true)
-        } catch (refusal: CompatibleRefusal) {
-            throw refusal   // never answered by going to yet another service
-        } catch (_: IOException) {
+        } catch (_: PhoneOffline) {
             null
         }
     }

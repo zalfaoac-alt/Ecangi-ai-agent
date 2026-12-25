@@ -12,8 +12,8 @@ class ModeTextTest {
         assertNull(ModeText.of(ProviderMode.FREE_FIRST))
     }
 
-    @Test fun onlyFreeNeedsAFreeServiceFirst() {
-        assertEquals(listOf(true, true, false), ModeText.entries.map { it.selectable(freeReady = false) })
-        assertEquals(listOf(true, true, true), ModeText.entries.map { it.selectable(freeReady = true) })
+    @Test fun freeOnlySaysWhatItMeansWhenNoFreeServiceIsReady() {
+        assertEquals(ModeText.entries.map { it.help }, ModeText.entries.map { it.helpNow(freeReady = true) })
+        assertEquals(listOf(ModeText.FREE), ModeText.entries.filter { it.helpNow(freeReady = false) != it.help })
     }
 }

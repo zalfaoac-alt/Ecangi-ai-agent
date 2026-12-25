@@ -62,13 +62,11 @@ internal fun providerModeChoices(policy: FreeProviderPolicy, mode: ProviderMode,
     val ready = remember(mode, services) { freeReady(context) }
     var failed by remember { mutableStateOf(false) }
     ModeText.entries.forEach { one ->
-        val selectable = one.selectable(ready)
-        DropdownMenuItem(enabled = selectable || one.mode == mode, modifier = Modifier.testTag("mode-" + one.name),
+        DropdownMenuItem(modifier = Modifier.testTag("mode-" + one.name),
             leadingIcon = { RadioButton(selected = one.mode == mode, onClick = null) },
             text = { Column(Modifier.widthIn(max = 280.dp)) {
                 Text(stringResource(one.label))
-                Text(stringResource(if (selectable) one.help else R.string.provider_mode_free_missing),
-                    style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(one.helpNow(ready)), style = MaterialTheme.typography.bodySmall)
             } },
             onClick = {
                 failed = runCatching { policy.choose(one.mode) }.isFailure

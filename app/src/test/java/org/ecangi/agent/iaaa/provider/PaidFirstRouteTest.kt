@@ -55,6 +55,8 @@ class PaidFirstRouteTest {
         assertTrue(runCatching { takeOver(true) }.exceptionOrNull() is CancellationException)
         answer = { throw CompatibleRefusal() }
         assertTrue(runCatching { takeOver(true) }.exceptionOrNull() is CompatibleRefusal)
+        answer = { throw PhoneOffline() }
+        assertNull(takeOver(true))
         answer = { throw CompatibleHttpError(503) }
         assertNull(takeOver(true))
     }
@@ -63,7 +65,7 @@ class PaidFirstRouteTest {
         assertEquals("free", takeOver(true))
         enabled = false
         assertTrue(runCatching { attempt() }.exceptionOrNull() is ProviderFailure.Unavailable)
-        assertNull(takeOver(true))
+        assertTrue(runCatching { takeOver(true) }.exceptionOrNull() is ProviderFailure.Unavailable)
         assertEquals(1, calls)
     }
 }

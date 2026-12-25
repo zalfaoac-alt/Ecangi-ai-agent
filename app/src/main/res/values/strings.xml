@@ -153,7 +153,7 @@
     <string name="provider_mode_auto_help">Your paid provider first, then the free ones when it cannot answer or its budget is reached.</string>
     <string name="provider_mode_paid_only_help">Only your paid provider. If it cannot answer, Eagle tells you and asks no other.</string>
     <string name="provider_mode_free_only_help">Only free providers. No request goes to DeepSeek or to your own paid model, also not from background tasks.</string>
-    <string name="provider_mode_free_missing">Add and test a free provider first.</string>
+    <string name="provider_mode_free_missing">No free provider is ready now, so there will be no answer until you add and test one.</string>
     <string name="provider_mode_free_only_blocked">Free only is chosen, so nothing was sent to the paid provider. You can change this with the provider button in the chat.</string>
     <string name="free_first_not_configured">Not configured</string>
     <string name="free_first_ready">Exam passed; private conversation authorized</string>

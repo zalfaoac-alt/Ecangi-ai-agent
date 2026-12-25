@@ -20,8 +20,10 @@ class FreeProviderPolicyTest {
         }
     }
 
-    @Test fun anEarlierSettingStaysUntilHeChooses() {
-        policy.enable(true); policy.allowPaid(true)
+    @Test fun anEarlierSwitchDoesNotDefeatHisDecision() {
+        prefs.edit().putBoolean("free_first", true).commit()
+        assertEquals("the switch of before", ProviderMode.AUTO, policy.mode)
+        policy.enable(true)
         assertEquals(ProviderMode.FREE_FIRST, policy.mode)
         policy.choose(ProviderMode.AUTO)
         assertEquals(ProviderMode.AUTO, policy.mode)

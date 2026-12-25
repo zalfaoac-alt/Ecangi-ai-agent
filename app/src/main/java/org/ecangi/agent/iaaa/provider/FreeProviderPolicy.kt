@@ -14,10 +14,11 @@ internal class FreeProviderPolicy(internal val prefs: android.content.SharedPref
         context.applicationContext.getSharedPreferences("eagle_backup_model", Context.MODE_PRIVATE),
         { paidIdentity(context) })
     val generation get() = prefs.getLong("free_first_generation", 0L)
-    val enabled: Boolean get() = prefs.getBoolean("free_first", false)
-    /** His choice; while he has not chosen, what was set before stays. */
+    /** Free services before the paid one: no choice of the button any more, kept for what was built on it. */
+    val enabled: Boolean get() = mode == ProviderMode.FREE_FIRST
+    /** Until he chooses, his decision of 25 December 2026: the paid primary leads, whatever was set before. */
     val mode: ProviderMode get() = ProviderMode.entries.firstOrNull { it.name == prefs.getString(MODE, "") }
-        ?: if (enabled) ProviderMode.FREE_FIRST else ProviderMode.AUTO
+        ?: ProviderMode.AUTO
     /** Free services may be asked at all. */
     val freeUsable: Boolean get() = mode != ProviderMode.PAID_ONLY
 
@@ -33,7 +34,8 @@ internal class FreeProviderPolicy(internal val prefs: android.content.SharedPref
     } == true
 
     fun enable(on: Boolean) = synchronized(lock) {
-        if (enabled != on) check(prefs.edit().putBoolean("free_first", on).putString(MODE, "")
+        if (enabled != on) check(prefs.edit().putBoolean("free_first", on)
+            .putString(MODE, if (on) ProviderMode.FREE_FIRST.name else "")
             .putLong("free_first_generation", generation + 1).commit())
     }
 

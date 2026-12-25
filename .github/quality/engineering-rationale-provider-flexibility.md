@@ -92,8 +92,7 @@ free providers; after the trial we go on with it or change it." With it the butt
   minutes. While it rests and no free service answers, it is asked again.
 - Paid only: the primary alone, no backup, no Gemini, no free service. Free only: nothing leaves for DeepSeek or his own paid model,
   from whichever part of Eagle; paid providers of the registry are not asked either.
-- "Free first", the setting before, was never installed on his phone. It keeps working for whoever has it set until a choice is made,
-  but has no switch of its own any more.
+- "Free first", the setting before, has no switch any more, and an old stored one does not defeat his decision.
 - Only typed failures switch: BudgetReached before dispatch, and what already counted as "really out". A refusal is never carried on.
 
 Dot's reading of part 1 (Drive, 17:52), both findings correct and corrected:
@@ -101,3 +100,9 @@ Dot's reading of part 1 (Drive, 17:52), both findings correct and corrected:
   word counts (AEADBadTagException), at every attempt, and the key must work. Any other failure leaves the file where it is.
 - FA03-B: a daily run switched off after its start could still send. Its permit now goes with it (WorkLease) and is asked before every
   request to a model, retries included.
+
+Dot's reading of part 2 (Drive, 18:22), all three findings correct and corrected:
+- AUTO-01: when no free service could answer, the earlier backup model or Gemini still followed in Auto. Nobody follows now; the error of
+  the paid primary is told. This narrows an earlier behaviour on purpose: his words are "DeepSeek, after it the free providers".
+- AUTO-02: a permission withdrawn during a free answer was taken for an outage. It now ends the message.
+- MODE-01: "Free only" could not be chosen without a ready free service. It always can; the menu says what it means.
