@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "accaca461036b20362ac2d3af09164ed3376020c",
+  "reviewed_head_sha": "0db03c35fd71e5f20d6191d4ffcf7227bb0e674b",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Reviewed: one test gets the owner's question from the request context, as its neighbours do; assertions unchanged"
+  "notes": "Reviewed: streams, routing after a server error and the restore path; Dot is the independent key"
 }
