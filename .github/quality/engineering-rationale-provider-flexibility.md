@@ -64,3 +64,4 @@ Dot's audit of 64e36266 (Drive, 10:34), both findings correct and both corrected
 - Added by reading on: when the paid primary failed, no paid registry service follows for the rest of that run.
 SwitchTrustAuditTest is Dot's; only an import and three long lines were laid out anew, no assertion was touched. The test that had
 expected the opposite of SWT-01 was Claude's own and is corrected.
+Measured by the official gate at 801fb30ec8daa024cf96d51dfd3ee21705a4c920 (run 51757359090), which stopped only at the denominators: {':app': {'LINE': [26130, 36334], 'BRANCH': [24770, 38479]}} 6661 6661.
