@@ -39,7 +39,7 @@ class CommitmentHealthTest {
     @Test fun aClockThatWasAheadIsPutRight() {
         val ahead = CommitmentState(chatsTo = NOW + 9 * DAY, lastSearch = NOW + DAY, lastAlert = NOW - 1)
         val right = CommitmentHealth.repair(ahead, NOW)
-        assertEquals(listOf(NOW, NOW, NOW - 1), listOf(right.chatsTo, right.lastSearch, right.lastAlert))
+        assertEquals(listOf(NOW - 7 * DAY, NOW, NOW - 1), listOf(right.chatsTo, right.lastSearch, right.lastAlert))
     }
 
     @Test fun aBrokenSearchNeverSilencesTheRemindersAndIsReported() = runBlocking {

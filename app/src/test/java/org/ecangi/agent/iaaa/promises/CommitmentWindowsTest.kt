@@ -45,7 +45,7 @@ class CommitmentWindowsTest {
         val window = CommitmentWindows.extend(emptyList(), now + 24 * hour, now).single()
         assertTrue(window.from <= now - 8 * hour)
         assertEquals(now, window.to)
-        assertEquals("a right clock goes on from where it was", now - hour, CommitmentWindows.reached(now - hour, now))
+        assertEquals("a right clock goes on", now - hour, CommitmentWindows.reached(now - hour, now))
         val state = CommitmentState(chatsTo = now + 24 * hour)
         assertTrue(CommitmentHealth.repair(state, now).chatsTo in 1..now - 8 * hour)
     }

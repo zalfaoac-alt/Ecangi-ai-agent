@@ -42,8 +42,8 @@ internal data class CommitmentHealth(
 
         /** A phone clock that was ahead for a while must not leave the search waiting for that day. */
         fun repair(state: CommitmentState, now: Long): CommitmentState =
-            state.copy(chatsTo = CommitmentWindows.reached(state.chatsTo, now), lastSearch = minOf(state.lastSearch, now),
-                lastAlert = minOf(state.lastAlert, now))
+            state.copy(chatsTo = CommitmentWindows.reached(state.chatsTo, now),
+                lastSearch = minOf(state.lastSearch, now), lastAlert = minOf(state.lastAlert, now))
 
         fun encode(value: CommitmentHealth): JSONObject = JSONObject().put("at", value.at)
             .put("problems", JSONArray().apply { value.problems.forEach { put(it.name) } })

@@ -44,3 +44,4 @@ kept. Reviewed against the defect classes of phase 1; corrected, each with a tes
   register is unchanged since it was read; otherwise it is read again, at most three times in a round.
 - A search written with the phone's clock ahead was cut to "now" once the clock was right, so what had arrived since that search
   was never read. The last week is searched again then; known commitments are not added twice.
+  CommitmentHealthTest.aClockThatWasAheadIsPutRight expected the old cut to "now" for the chats; it expects the week now.
