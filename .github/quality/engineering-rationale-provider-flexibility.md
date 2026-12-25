@@ -117,3 +117,4 @@ the month held an unknown cost, and a lost reply was not recorded at all.
   bound. So the budget is never passed unseen, and one lost reply (some cents) does not close his paid provider for the rest of the
   month, which would have defeated his decision that DeepSeek is the base.
 - Requests on their way count too, so several at once do not pass the budget together.
+Measured by the official gate at 56c75d4ef1133c37d8930e3e39b88a1ed19d3e75 (run 51823550266), which stopped only at the denominators: {':app': {'LINE': [26401, 36610], 'BRANCH': [25026, 38771]}} 6654 6659.
