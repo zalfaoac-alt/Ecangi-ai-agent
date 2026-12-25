@@ -1,11 +1,17 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.provider.list
+import org.ecangi.agent.iaaa.provider.get
+
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.UsageLedger
 import org.ecangi.agent.iaaa.promises.PromiseKind
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStatus
 import org.ecangi.agent.iaaa.promises.PromiseStore
+import org.ecangi.agent.iaaa.provider.BackupModel
+import org.ecangi.agent.iaaa.provider.DynamicProviderRegistry
+import org.ecangi.agent.iaaa.provider.ModelExam
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals.Status
 import org.json.JSONArray
@@ -29,6 +35,62 @@ class BackupExtrasTest {
         override fun read(store: String, key: String) = map["$store/$key"]
         override fun writeIfAbsent(store: String, key: String, value: Any): Boolean =
             if (map.containsKey("$store/$key")) false else { map["$store/$key"] = value; true }
+    }
+
+    private class ProviderRecords : DynamicProviderRegistry.Records {
+        var data = ""
+        override fun read() = data
+        override fun write(value: String) { data = value }
+    }
+
+    @Test fun unreadableProviderRegistryDoesNotEraseOrBlockOtherMemoryBackupSections() {
+        val broken = DynamicProviderRegistry(object : DynamicProviderRegistry.Records {
+            override fun read(): String = error("encrypted provider registry unavailable")
+            override fun write(value: String) = error("must never reset or write")
+        })
+        val json = BackupExtras.export(BackupExtras.Stores.of(a, MapSettings(), broken))
+        assertTrue(json.optBoolean("provider_settings_unreadable"))
+        assertFalse(json.has(DynamicProviderBackup.FIELD))
+        assertTrue(json.has("promises"))
+        assertTrue(json.has("usage"))
+        assertTrue(BackupExtras.parse(json)!!.providersMissing)
+    }
+
+    @Test fun dynamicProviderRecoveryPreservesConfigurationButNeverCredentialsOrGrants() {
+        val src = DynamicProviderRegistry(ProviderRecords())
+        val config = BackupModel.of("Example provider", "https://example.invalid/v1", "model-1", "1", "2")!!
+        val active = src.qualify(src.add(config, "test-only-secret", paid = true), ModelExam.Result.PASSED, share =
+            true)!!
+        val second = src.add(config.copy(name = "Second"), "second-secret", paid = true)
+        val source = BackupExtras.Stores.of(a, MapSettings(), src)
+        val json = BackupExtras.export(source)
+        val raw = json.toString()
+        assertFalse(raw.contains("test-only-secret"))
+        assertFalse(raw.contains("second-secret"))
+        val parsed = BackupExtras.parse(JSONObject(raw))!!
+        val destRegistry = DynamicProviderRegistry(ProviderRecords())
+        // A locally configured ID is retained exactly, even if an older backup disagrees.
+        destRegistry.restoreSettings(src.exportSettings())
+        destRegistry.edit(active.id, config.copy(name = "Local name"), "local-key", paid = true)
+        destRegistry.remove(second.id)
+        val destination = BackupExtras.Stores.of(b, MapSettings(), destRegistry)
+        BackupExtras.restore(destination, parsed)
+        BackupExtras.restore(destination, parsed)
+        assertEquals(2, destRegistry.list().size)
+        assertEquals("Local name", destRegistry.get(active.id)!!.model.name)
+        assertEquals("local-key", destRegistry.get(active.id)!!.credential)
+        val restored = destRegistry.get(second.id)!!
+        assertEquals(second.model, restored.model)
+        assertEquals("", restored.credential)
+        assertFalse(restored.enabled)
+        assertFalse(restored.eligible)
+        assertFalse(restored.paid)
+    }
+
+    @Test fun invalidProviderBackupIsRejectedBeforeRestore() {
+        val good = BackupExtras.export(BackupExtras.Stores.of(a, MapSettings()))
+        good.put("dynamic_providers", JSONArray().put(JSONObject().put("id", "not-a-uuid")))
+        assertTrue(runCatching { BackupExtras.parse(good) }.isFailure)
     }
 
     private val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()

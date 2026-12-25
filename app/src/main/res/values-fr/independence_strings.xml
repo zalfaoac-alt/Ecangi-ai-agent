@@ -32,4 +32,23 @@
     <string name="independence_mail_refused">Google a refusé cette connexion. Rien n\'a été enregistré.</string>
     <string name="independence_mail_failed">Gmail injoignable. Rien n\'a été enregistré.</string>
     <string name="independence_sees">Il lit aussi les images : il prend le relais pour les images jointes si Gemini s\'arrête.</string>
+    <string name="independence_refused">Le fournisseur du modèle a refusé cette demande. Ce refus ne provient pas d’Eagle.</string>
+    <string name="independence_unknown_spend">Le coût est inconnu alors qu’un budget est défini. Aucun autre appel payant ne sera envoyé.</string>
+    <string name="independence_active">Fournisseur actif : %1$s · modèle : %2$s</string>
+    <string name="independence_remote_notice">Inférence réseau, pas sur le téléphone. Un intermédiaire peut transmettre à d’autres sociétés. Vérifiez les conditions, la conservation des données, les règles du modèle et la facturation avant d’autoriser le contexte privé. Tarifs confirmés par le propriétaire, pas un devis ; aucune location ni souscription automatique.</string>
+    <string name="independence_presets">Choisir une adresse fournisseur</string>
+    <string name="independence_private">Serveur privé ou auto-hébergé HTTPS</string>
+    <string name="independence_stream">Flux serveur (SSE ; réponse complète uniquement)</string>
+    <string name="independence_context">Fenêtre de contexte du modèle (facultatif)</string>
+    <string name="independence_context_help">Vérification conservatrice de la taille du texte ; rien n’est supprimé silencieusement. Le serveur détermine les jetons réellement utilisés.</string>
+    <string name="independence_discover">Découvrir les modèles (connexion en lecture seule)</string>
+    <string name="independence_catalog_ready">Liste reçue ; inférence et capacités non encore vérifiées.</string>
+    <string name="independence_catalog_failed">Catalogue indisponible. Saisissez manuellement un identifiant connu.</string>
+    <string name="independence_choose">Choisir le modèle (%1$d sur %2$d ; saisir pour filtrer)</string>
+    <string name="independence_model_metadata">Contexte déclaré : %1$s · outils : %2$s · entrée/sortie USD par million : %3$s / %4$s (? = inconnu)</string>
+    <string name="independence_saved_model">Configuration enregistrée : %1$s · %2$s · %3$s</string>
+    <string name="independence_primary_dynamic">choisi par tâche</string>
+    <string name="independence_router_notice">Intermédiaire : traitement et tarifs selon la route. OpenRouter désactive les replis et refuse la collecte de données. Hugging Face accepte un suffixe de fournisseur.</string>
+    <string name="independence_managed_notice">Inférence gérée : tarifs par jeton ; paramètres de conservation du compte et tarifs du matériel dédié peuvent différer.</string>
+    <string name="independence_host_notice">HTTPS personnalisé : opérateur, déploiement, licence du modèle et coût du matériel déterminent confidentialité et limites. Pas d’inférence sur le téléphone.</string>
 </resources>

@@ -44,6 +44,17 @@ class ChatErrorTextTest {
         assertEquals(text, ChatErrorText.forError(org.ecangi.agent.iaaa.ProviderFailure.Unavailable(text), "سؤال"))
     }
 
+    @Test fun explicitProviderRefusalIsAttributedInAllThreeUiLanguages() {
+        val refusal=org.ecangi.agent.iaaa.provider.CompatibleRefusal(403)
+        val en=ChatErrorText.forError(refusal,"hello")
+        val ar=ChatErrorText.forError(refusal,"مرحبا")
+        val fr=ChatErrorText.forError(refusal,"bonjour, analyse l'image")
+        assertTrue(en.contains("provider refused") && en.contains("not an Eagle restriction"))
+        assertTrue(ar.contains("المزوّد") && ar.contains("ليس قيداً من إيغل"))
+        assertTrue(fr.contains("fournisseur") && fr.contains("pas une restriction"))
+        assertFalse(en.contains("DeepSeek"))
+    }
+
     @Test fun callTimeoutIsExplainedNotShownRaw() {
         val text = ChatErrorText.forError(java.io.InterruptedIOException("timeout"), "حلّل الصورة")
         assertTrue(text.contains("وقتاً أطول"))

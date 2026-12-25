@@ -1,10 +1,12 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+
 import android.content.Context
 import org.ecangi.agent.iaaa.learning.ExperienceCodec
 import org.ecangi.agent.iaaa.learning.ExperienceState
 import org.ecangi.agent.iaaa.learning.ExperienceInbox
 import org.ecangi.agent.iaaa.learning.ExperienceStore
+import org.ecangi.agent.iaaa.provider.DynamicProviderRegistry
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStore
 import org.ecangi.agent.iaaa.schedule.ScheduleStore
@@ -38,7 +40,7 @@ object BackupExtras {
     /** Files and preference names this section carries (checked against StoreCatalog by a unit test). */
     val covered: Set<String> = setOf("schedules.json", "usage.json", "source_ledger.json", "improvement_log.json", "improvement_decisions.json") +
         SETTINGS.map { it.store } +
-        PromiseStore.FILE_NAME + ExperienceStore.FILE_NAME
+        PromiseStore.FILE_NAME + ExperienceStore.FILE_NAME + DynamicProviderBackup.STORE
 
     interface SettingsAccess {
         fun read(store: String, key: String): Any?
@@ -59,7 +61,9 @@ object BackupExtras {
         }
     }
 
-    class Stores private constructor(dir: File, val settings: SettingsAccess) {
+    class Stores private constructor(dir: File, val settings: SettingsAccess,
+        internal val providers: DynamicProviderRegistry?, internal val legacyProviders: () -> JSONArray = { JSONArray()
+        }) {
         val usage = UsageLedger(File(dir, "usage.json"))
         val sources = SourceLedger(dir)
         val events = FailureLog(File(dir, "improvement_log.json"))
@@ -77,8 +81,11 @@ object BackupExtras {
         internal fun learned(): ExperienceState = inbox.load().let { learning.load().with(it) }
 
         companion object {
-            fun of(dir: File, settings: SettingsAccess) = Stores(dir, settings)
-            fun forApp(context: Context) = of(context.filesDir, AndroidSettings(context))
+            fun of(dir: File, settings: SettingsAccess) = Stores(dir, settings, null)
+            internal fun of(dir: File, settings: SettingsAccess, providers: DynamicProviderRegistry) = Stores(dir,
+                settings, providers)
+            fun forApp(context: Context) = Stores(context.filesDir, AndroidSettings(context), DynamicProviderRegistry(
+                context)) { DynamicProviderBackup.legacy(context) }
         }
     }
 
@@ -87,9 +94,10 @@ object BackupExtras {
         val decisions: Map<String, ImprovementProposals.Status>, val settings: List<Pair<Setting, Any>>,
         /** The source ledger could not be read when this backup was made: its section is absent, not empty. */
         val sourcesMissing: Boolean = false, val schedules: List<ScheduleStore.Entry> = emptyList(),
-        val promises: List<PromiseRecord> = emptyList(), val learning: ExperienceState = ExperienceState()
+        val promises: List<PromiseRecord> = emptyList(), val learning: ExperienceState = ExperienceState(),
+        val providerSettings: JSONArray = JSONArray(), val providersMissing: Boolean = false
     ) {
-        val empty get() = learning == ExperienceState() &&
+        val empty get() = learning == ExperienceState() && providerSettings.length() == 0 &&
             promises.isEmpty() && schedules.isEmpty() && usage.isEmpty() && sources.isEmpty() &&
             events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
@@ -116,11 +124,16 @@ object BackupExtras {
                 put(ScheduleStore.encode(safe))
             }
         }
+        val providerSettings = runCatching { DynamicProviderBackup.export(s.providers, s.legacyProviders()) }
         return JSONObject().put("schedules", schedules).put("v", 1).put("usage", s.usage.exportDays()).put("sources", sources).put("events", events)
             .put("decisions", decisions).put("settings", settings)
             .put("promises", PromiseStore.encode(s.promises.load()))
             .put("learning", ExperienceCodec.encode(s.learned()))
-            .apply { if (sourceList.isFailure) put("sources_unreadable", true) }
+            .apply {
+                if (sourceList.isFailure) put("sources_unreadable", true)
+                if (providerSettings.isSuccess) put(DynamicProviderBackup.FIELD, providerSettings.getOrThrow())
+                else put("provider_settings_unreadable", true)
+            }
     }
 
     private fun valid(set: Setting, v: Any): Boolean = when (set.type) {
@@ -182,8 +195,9 @@ object BackupExtras {
         val promises = if (root.has("promises")) PromiseStore.decode(root.getJSONArray("promises")) else emptyList()
         val learning = if (!root.has("learning")) ExperienceState()
             else ExperienceCodec.decode(root.getJSONObject("learning"))
+        val providers = DynamicProviderBackup.parse(root)
         return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"),
-            reminders, promises, learning)
+            reminders, promises, learning, providers, root.optBoolean("provider_settings_unreadable"))
     }
 
     private fun rows(root: JSONObject, key: String): List<JSONObject> =
@@ -194,12 +208,13 @@ object BackupExtras {
         if (p.schedules.isNotEmpty()) s.schedules.importForOwnerReview(p.schedules)
         s.promises.restore(p.promises)
         s.learning.mergeFrom(p.learning)
+        val restoredProviders = DynamicProviderBackup.restore(s.providers, p.providerSettings)
         return Counts(
         days = s.usage.mergeDays(p.usage),
         sources = s.sources.mergeFrom(p.sources),
         events = s.events.mergeFrom(p.events),
         decisions = s.decisions.mergeFrom(p.decisions),
-        settings = p.settings.count { (set, v) -> s.settings.writeIfAbsent(set.store, set.key, v) }
+        settings = restoredProviders + p.settings.count { (set, v) -> s.settings.writeIfAbsent(set.store, set.key, v) }
         )
     }
 }

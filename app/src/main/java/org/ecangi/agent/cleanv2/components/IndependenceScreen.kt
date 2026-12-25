@@ -1,6 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -34,18 +33,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
-import org.ecangi.agent.cleanv2.BackupSight
 import org.ecangi.agent.iaaa.composio.ComposioError
 import org.ecangi.agent.iaaa.composio.ComposioFailure
 import org.ecangi.agent.iaaa.composio.DirectGmailAccount
 import org.ecangi.agent.iaaa.composio.GmailImapMailbox
-import org.ecangi.agent.iaaa.provider.BackupModel
-import org.ecangi.agent.iaaa.provider.BackupMind
 import org.ecangi.agent.iaaa.provider.ModelExam
-import org.ecangi.agent.iaaa.provider.OpenAiCompatibleProvider
 
 private const val APP_PASSWORDS = "https://myaccount.google.com/apppasswords"
-
 /** Pure: what the owner reads after the test. */
 @StringRes
 internal fun examText(result: ModelExam.Result): Int = when (result) {
@@ -53,6 +47,7 @@ internal fun examText(result: ModelExam.Result): Int = when (result) {
     ModelExam.Result.UNREACHABLE -> R.string.independence_unreachable
     ModelExam.Result.BAD_KEY -> R.string.independence_bad_key
     ModelExam.Result.BUDGET -> R.string.independence_budget
+    ModelExam.Result.REFUSED -> R.string.independence_refused
     ModelExam.Result.NO_TOOLS -> R.string.independence_no_tools
     ModelExam.Result.WRONG_ANSWER -> R.string.independence_wrong_answer
 }
@@ -70,96 +65,25 @@ internal fun independenceEntry() {
                 backupSection()
                 Spacer(Modifier.height(20.dp))
                 mailSection()
+                Spacer(Modifier.height(20.dp))
+                freeFirstSection(); dynamicProviderSection()
             }
         },
         confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.action_close)) } })
 }
 
 @Composable
-private fun settingField(value: String, @StringRes label: Int, secret: Boolean = false, onChange: (String) -> Unit) =
+internal fun settingField(value: String, @StringRes label: Int, secret: Boolean = false, onChange: (String) -> Unit) =
     OutlinedTextField(value, onChange, label = { Text(stringResource(label)) }, singleLine = true,
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
 
 @Composable
-private fun settingChoice(on: Boolean, enabled: Boolean, @StringRes label: Int, onChange: (Boolean) -> Unit) =
+internal fun settingChoice(on: Boolean, enabled: Boolean, @StringRes label: Int, onChange: (Boolean) -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = on, onCheckedChange = onChange, enabled = enabled)
     }
 
-private suspend fun examine(context: Context, store: BackupModel.Store) = withContext(Dispatchers.IO) {
-    val model = checkNotNull(store.read())
-    val key = store.key()
-    val provider = OpenAiCompatibleProvider(model, key, BackupMind.meter(context, model.name))
-    val receipt = "R" + java.util.UUID.randomUUID().toString().substringBefore('-')
-    ModelExam.run(provider, receipt).also { result ->
-        val sees = result == ModelExam.Result.PASSED && BackupSight.exam(provider)
-        store.update { if (it.fingerprint(key) == model.fingerprint(key)) it.examined(result, key, sees) else it }
-    }
-}
-
-@Composable
-private fun backupSection() {
-    val context = LocalContext.current.applicationContext
-    val store = remember(context) { BackupModel.Store(context) }
-    val scope = rememberCoroutineScope()
-    var saved by remember { mutableStateOf(store.read()) }
-    var name by remember { mutableStateOf(saved?.name.orEmpty()) }
-    var url by remember { mutableStateOf(saved?.baseUrl.orEmpty()) }
-    var model by remember { mutableStateOf(saved?.model.orEmpty()) }
-    var input by remember { mutableStateOf(saved?.prices?.input?.toString().orEmpty()) }
-    var output by remember { mutableStateOf(saved?.prices?.output?.toString().orEmpty()) }
-    var key by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var status by remember {
-        mutableStateOf(saved?.let {
-            if (it.accepted(store.key())) R.string.independence_passed else R.string.independence_not_tested
-        })
-    }
-    fun change(edit: (BackupModel) -> BackupModel) { store.update(edit); saved = store.read() }
-    Text(stringResource(R.string.independence_backup), style = MaterialTheme.typography.titleMedium)
-    Text(stringResource(R.string.independence_backup_help), style = MaterialTheme.typography.bodySmall)
-    settingField(name, R.string.independence_name) { name = it }
-    settingField(url, R.string.independence_url) { url = it }
-    settingField(model, R.string.independence_model) { model = it }
-    settingField(input, R.string.independence_input) { input = it }
-    settingField(output, R.string.independence_output) { output = it }
-    settingField(key, R.string.independence_key, secret = true) { key = it }
-    TextButton(enabled = !busy, onClick = {
-        val old = saved
-        val typed = BackupModel.of(name, url, model, input, output)
-            // Consent was given to one company; a new address starts without it.
-            ?.let {
-                if (old?.host != it.host) it
-                else it.copy(shareAll = old.shareAll, first = old.first, passed = old.passed, sees = old.sees)
-            }
-        if (typed == null || !runCatching { store.save(typed, key) }.getOrDefault(false)) {
-            status = R.string.independence_invalid
-        } else {
-            key = ""
-            busy = true
-            status = R.string.independence_testing
-            scope.launch {
-                try { status = examText(examine(context, store)) } finally { busy = false; saved = store.read() }
-            }
-        }
-    }) { Text(stringResource(R.string.independence_save_test)) }
-    status?.let { Text(stringResource(it)) }
-    if (saved?.sees == true) Text(stringResource(R.string.independence_sees))
-    saved?.let { current ->
-        settingChoice(current.shareAll, !busy, R.string.independence_share) { on ->
-            change { it.copy(shareAll = on, first = it.first && on) }
-        }
-        settingChoice(current.first, !busy && current.shareAll, R.string.independence_first) { on ->
-            change { it.copy(first = on) }
-        }
-        TextButton(enabled = !busy, onClick = {
-            store.remove(); saved = null; status = null; name = ""; url = ""; model = ""; input = ""; output = ""
-        }) { Text(stringResource(R.string.independence_remove)) }
-    }
-}
-
-/** Signs in once before saving, so a wrong password is never kept. Null means it was saved. */
 private suspend fun connectMail(store: DirectGmailAccount.Store, account: DirectGmailAccount): Int? =
     withContext(Dispatchers.IO) {
         try {
@@ -172,7 +96,6 @@ private suspend fun connectMail(store: DirectGmailAccount.Store, account: Direct
             R.string.independence_mail_failed
         }
     }
-
 @Composable
 private fun mailSection() {
     val context = LocalContext.current.applicationContext

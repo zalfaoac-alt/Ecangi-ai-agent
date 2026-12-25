@@ -60,12 +60,12 @@ fun SpendCard() {
             org.ecangi.agent.iaaa.spend.SpendMeter.GEMINI to "Gemini",
             org.ecangi.agent.iaaa.spend.SpendMeter.BACKUP to
                 context.getString(org.ecangi.agent.R.string.independence_backup))
-            .forEach { (id, name) -> BudgetRow(store, id, name) }
+            .forEach { (id, name) -> budgetRow(store, id, name) }
     }
 }
 
 @Composable
-private fun BudgetRow(store: org.ecangi.agent.iaaa.spend.SpendMeter.Store, id: String, name: String) {
+private fun budgetRow(store: org.ecangi.agent.iaaa.spend.SpendMeter.Store, id: String, name: String) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<org.ecangi.agent.iaaa.spend.SpendMeter.Status?>(null) }

@@ -15,12 +15,18 @@ import java.io.IOException
  * the answer says so. If Gemini fails too, the original DeepSeek error is reported unchanged.
  */
 class GeminiFallbackProvider(
-    val primary: LLMProvider,
+    primary: LLMProvider,
     private val gemini: suspend (String) -> String,
     private val geminiReady: () -> Boolean,
     private val backup: BackupRoute?,
     private val online: () -> Boolean
 ) : LLMProvider {
+    private val configuredPrimary = primary
+    internal var freeFirst: org.ecangi.agent.iaaa.provider.FreeFirstRoute? = null
+    internal var freePaidPrimary: LLMProvider? = null
+    val primary: LLMProvider get() = freeFirst?.pinnedProvider()
+        ?: if (freeFirst?.usingPaid == true) checkNotNull(freePaidPrimary) else configuredPrimary
+
     /** Without a backup model: Gemini's text-only answer, exactly as before. */
     constructor(primary: LLMProvider, gemini: suspend (String) -> String, geminiReady: () -> Boolean) :
         this(primary, gemini, geminiReady, null, { false })
@@ -92,15 +98,35 @@ class GeminiFallbackProvider(
     private var transient = 0
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+        val freeResult = tryFree(messages, tools, toolChoice)
+        if (freeResult != null) return freeResult
         val route = backup?.takeIf { BackupRoute.allowed() }
         val leading = route?.takeIf { it.engaged }
         return leading?.attempt(messages, tools, toolChoice)
             ?: primaryOr(messages, tools, toolChoice, route.takeIf { leading == null })
     }
 
+    private suspend fun tryFree(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn? {
+        // Only the direct owner-chat factory installs this optional route.
+        val free = freeFirst
+        if (free == null || !BackupRoute.allowed()) return null
+        val selected = free.attempt(messages, tools, toolChoice)
+        return if (selected != null) {
+                val text = selected.content
+                val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
+                val language = ToolLimitEnding.languageOf(owner.orEmpty())
+                if (text.isNullOrBlank() || selected.toolCalls.isNotEmpty()) selected
+                else selected.copy(content = BackupRoute.marked(text,
+                    BackupRoute.notice(checkNotNull(free.selectedName), true, language)))
+        } else {
+            // Paid permission is bound to the chosen primary, not arbitrary legacy fallback.
+            if (free.usingPaid) checkNotNull(freePaidPrimary).complete(messages, tools, toolChoice) else null
+        }
+    }
+
     private suspend fun primaryOr(messages: JSONArray, tools: JSONArray, toolChoice: String,
                                   route: BackupRoute?): ModelTurn = try {
-        primary.complete(messages, tools, toolChoice).also { transient = 0 }
+        configuredPrimary.complete(messages, tools, toolChoice).also { transient = 0 }
     } catch (e: Throwable) {
         if (e is IOException) transient++
         val gone = fallsBack(e, transient) || outage(e, transient, online)

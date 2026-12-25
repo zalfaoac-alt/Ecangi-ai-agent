@@ -62,7 +62,12 @@ internal object MemoryRestoreVerification {
                     put("events", x.events.strict().asSequence().map { eventKey(it) to "1" })
                     put("decisions", x.decided().entries.asSequence().map { it.toPair() })
                     o.put(LEARNED, x.learnedNow())
-                    put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { s -> x.settings.read(s.store, s.key)?.let { "${s.store}/${s.key}" to it } })
+                    if ((incoming?.providerSettings?.length() ?: 0) > 0) {
+                        o.put(DynamicProviderBackup.FIELD, DynamicProviderBackup.baseline(x.providers))
+                    }
+                    put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { setting ->
+                        x.settings.read(setting.store, setting.key)?.let { "${setting.store}/${setting.key}" to it }
+                    })
                 }
                 if (capturePromises) {
                     val stores = checkNotNull(a.extras)
@@ -219,7 +224,10 @@ internal object MemoryRestoreVerification {
                     if (here[k] != wanted) miss("decisions") else if (wanted == before) preserved++ else restored++
                 }
             }
-            section("settings") {
+            section("provider settings") { val r = DynamicProviderBackup.verify(stores.providers, extras
+                .providerSettings, b.o.optJSONObject(DynamicProviderBackup.FIELD)); restored += r.restored;
+                preserved += r.kept; if (r.missing > 0) missing["provider settings"] = r.missing }; section(
+                "settings") {
                 extras.settings.forEach { (s, v) ->
                     val now = stores.settings.read(s.store, s.key)?.toString()
                     val before = b.get("settings", "${s.store}/${s.key}")
@@ -230,71 +238,15 @@ internal object MemoryRestoreVerification {
         }
         return Result(restored, preserved, excluded, missing.map { (k, n) -> "$k ($n)" })
     }
-    /** Presence-only check, used only when no baseline exists (a checkpoint written by an earlier version). */
-    fun missing(input: MemoryRestoreInput, a: Actual): List<String> {
-        val out = mutableListOf<String>()
-        fun check(section: String, block: () -> Int) {
-            val n = runCatching(block).getOrElse { out += "$section (unreadable)"; return }
-            if (n > 0) out += "$section ($n)"
-        }
-        check("facts") {
-            (0 until input.facts.length()).count { i ->
-                val f = runCatching { FactStore.decode(input.facts.getJSONObject(i)) }.getOrNull() ?: return@count false
-                !SecretFilter.isSecret(f.text) && !a.facts.holds(f.id, f.text)
-            }
-        }
-        check("summaries") {
-            input.summaries.keys().asSequence().count { k ->
-                (a.summaries.optJSONObject(k)?.optInt("covered") ?: -1) < input.summaries.getJSONObject(k).optInt("covered")
-            }
-        }
-        check("conversations") {
-            val mine = a.sessions.associateBy { it.id }
-            input.sessions.sumOf { s ->
-                val own = mine[s.id] ?: return@sumOf 1 + s.messages.size
-                val keys = own.messages.mapTo(HashSet()) { Triple(it.timestamp, it.role, it.content) }
-                s.messages.count { Triple(it.timestamp, it.role, it.content) !in keys }
-            }
-        }
-        check("projects") {
-            val mine = a.projects.associateBy { it.id }
-            (0 until input.projects.length()).sumOf { i ->
-                val p = runCatching { ProjectStore.decode(input.projects.getJSONObject(i)) }.getOrNull() ?: return@sumOf 0
-                val own = mine[p.id] ?: return@sumOf 1
-                p.entries.count { e -> own.entries.none { it.id == e.id } }
-            }
-        }
-        input.explicit?.let { notes ->
-            check("explicit notes") {
-                val here = a.notes ?: error("notes unreadable")
-                val ids = (here.active + here.trash).mapTo(HashSet()) { it.id }
-                (notes.active + notes.trash).count { it.id !in ids && it.id !in here.deleted && !org.ecangi.agent.iaaa.SovereignMemory.holdsSecret(it) }
-            }
-        }
-        if (!input.extras?.promises.isNullOrEmpty()) out += "promises (verification baseline unavailable)"
-        val extras = input.extras
-        val stores = a.extras
-        if (extras != null && stores != null) {
-            check("usage days") { extras.usage.keys.count { stores.usage.day(it) == null } }
-            check("sources") {
-                val here = stores.sources.list()
-                extras.sources.count { e -> here.none { it.url == e.url && it.contentHash == e.contentHash } }
-            }
-            check("improvement events") {
-                val here = stores.events.strict()
-                val full = here.size >= FailureLog.MAX_EVENTS
-                val oldest = here.minOfOrNull { it.time } ?: Long.MIN_VALUE
-                extras.events.count { e -> here.none { it.time == e.time && it.kind == e.kind } && !(full && e.time < oldest) }
-            }
-            check("decisions") { val here = stores.decided(); extras.decided().keys.count { it !in here } }
-            check("settings") { extras.settings.count { (set, _) -> stores.settings.read(set.store, set.key) == null } }
-        }
-        return out
-    }
+    /** Presence-only check for checkpoints written by an earlier version. */
+    fun missing(input: MemoryRestoreInput, a: Actual): List<String> = missingRestoreSections(input, a)
     /** Sections the backup itself does not carry: told to the owner, never presented as restored. */
     fun notInBackup(input: MemoryRestoreInput): List<String> = buildList {
         if (input.explicit == null) add("explicit notes")
         if (input.extras == null) add("usage, sources, improvement records and settings")
-        else if (input.extras.sourcesMissing) add("sources (unreadable when this backup was made)")
+        input.extras?.let {
+            if (it.sourcesMissing) add("sources (unreadable when this backup was made)")
+            if (it.providersMissing) add("provider settings (unreadable when this backup was made)")
+        }
     }
 }

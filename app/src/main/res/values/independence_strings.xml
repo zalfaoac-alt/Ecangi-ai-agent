@@ -32,4 +32,23 @@
     <string name="independence_mail_refused">Google refused this login. Nothing was saved.</string>
     <string name="independence_mail_failed">Could not reach Gmail. Nothing was saved.</string>
     <string name="independence_sees">It also reads pictures: it takes over attached pictures when Gemini stops.</string>
+    <string name="independence_refused">The selected provider refused this request. This is a provider decision, not an Eagle restriction.</string>
+    <string name="independence_unknown_spend">Cost is unknown while an owner budget is set. No further paid calls will be sent.</string>
+    <string name="independence_active">Active provider: %1$s · model: %2$s</string>
+    <string name="independence_remote_notice">Network inference, not on-phone processing. A broker may route to other companies. Verify the selected service terms, retention, model policy and billing before enabling private context. Rates are owner-confirmed, not a quote; renting hardware or subscriptions is not handled here.</string>
+    <string name="independence_presets">Choose provider address</string>
+    <string name="independence_private">Private or self-hosted HTTPS endpoint</string>
+    <string name="independence_stream">Use server streaming (SSE; completed response only)</string>
+    <string name="independence_context">Model context window (optional)</string>
+    <string name="independence_context_help">An optional conservative text-size check protects the context limit; nothing is silently discarded. The server determines actual token usage.</string>
+    <string name="independence_discover">Discover models (read-only connection check)</string>
+    <string name="independence_catalog_ready">Model list received; inference and capabilities are not yet verified.</string>
+    <string name="independence_catalog_failed">Catalog unavailable. You may enter a known model ID manually.</string>
+    <string name="independence_choose">Choose model (%1$d of %2$d; type to filter)</string>
+    <string name="independence_model_metadata">Reported context: %1$s · tools: %2$s · input/output USD per million: %3$s / %4$s (? = unknown)</string>
+    <string name="independence_saved_model">Saved configuration: %1$s · %2$s · %3$s</string>
+    <string name="independence_primary_dynamic">selected per task</string>
+    <string name="independence_router_notice">Broker: downstream processing and prices depend on the route. OpenRouter requests disable fallbacks and deny data collection. Hugging Face can accept a provider-specific model suffix.</string>
+    <string name="independence_managed_notice">Managed inference: serverless token pricing; account-level retention settings and dedicated hardware pricing may differ.</string>
+    <string name="independence_host_notice">Custom HTTPS: server operator, deployment, model license and hardware costs determine privacy and limits. No claim of on-device inference.</string>
 </resources>

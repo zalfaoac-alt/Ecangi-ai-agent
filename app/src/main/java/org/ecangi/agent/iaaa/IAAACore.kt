@@ -14,6 +14,7 @@ import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.composio.GmailIntentExecution
 import org.ecangi.agent.iaaa.orchestra.OrchestraTurn
+import org.ecangi.agent.iaaa.provider.HandoffExecution
 class NativeToolOrchestrator(
     private val provider: LLMProvider,
     tools: List<NativeTool>,
@@ -85,7 +86,7 @@ class NativeToolOrchestrator(
                 requireTool == null && observations.isEmpty(), requireTool == null)
             val choice = if (requireTool != null && !requiredSucceeded) "required" else "auto"
             val reply = try {
-                ModelTransportRetry.complete(provider, messages, definitions, choice)
+                HandoffExecution.complete(provider, HandoffExecution.Request(messages, definitions, choice), observations, ::permissionFor)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

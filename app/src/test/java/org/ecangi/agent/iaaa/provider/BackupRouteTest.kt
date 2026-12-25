@@ -29,6 +29,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import java.net.UnknownHostException
 import java.time.ZonedDateTime
@@ -211,6 +212,39 @@ class BackupRouteTest {
             wrapper(dead(), BackupRoute("One", true, backup)).complete(talk, tools, "auto") }.exceptionOrNull() }
         assertEquals("DeepSeek HTTP 402", e?.message)
         assertTrue(backup.seen.isEmpty())
+    }
+
+    @Test fun explicitHttpJsonAndSseRefusalNeverReachesTheSecondaryRouter() = runBlocking {
+        val raw =
+            """{"error":{"code":403,"metadata":{"error_type":"content_policy_violation"},"message":"private text"}}"""
+        val chat = JSONArray().put(system(rules)).put(said("user","hello"))
+        val m = checkNotNull(BackupModel.of("One","https://api.one.example/v1","m","0","0"))
+        val meter = object : ModelMeter { override fun before()=Unit; override fun after(micros:Long?)=Unit }
+        for ((code, streaming) in listOf(403 to false, 200 to false, 200 to true)) {
+            var requests = 0
+            val client = okhttp3.OkHttpClient.Builder().addInterceptor { c ->
+                requests++
+                val content = if (streaming) "data: $raw\n\ndata: [DONE]\n\n" else raw
+                okhttp3.Response.Builder().request(c.request()).code(code).protocol(okhttp3.Protocol.HTTP_1_1)
+                    .message("fixture").header("Content-Type", if (streaming) "text/event-stream"
+                        else "application/json")
+                    .body(content.toResponseBody()).build()
+            }.build()
+            val backup = OpenAiCompatibleProvider(m.copy(stream=streaming),"dummy",meter,client)
+            val failed = runCatching { wrapper(dead(), BackupRoute("One",true,backup)).complete(chat,tools,"auto") }
+            assertTrue(failed.exceptionOrNull() is CompatibleRefusal)
+            assertEquals(1,requests)
+            assertEquals(0,geminiCalls)
+            assertFalse(failed.exceptionOrNull()?.message.orEmpty().contains("private text"))
+        }
+    }
+
+    @Test fun nonPolicyStructuredServerOutageStillUsesAuthorizedFallback() = runBlocking {
+        val chat=JSONArray().put(system(rules)).put(said("user","hello"))
+        val actual=Fake { throw checkNotNull(compatibleEnvelopeFailure(JSONObject("""{"error":{"code":503}}"""))) }
+        val result=wrapper(dead(),BackupRoute("One",true,actual)).complete(chat,tools,"auto")
+        assertTrue(result.content.orEmpty().startsWith(GeminiFallbackProvider.banner("en")))
+        assertEquals(1,geminiCalls)
     }
 
     @Test fun whenBothFailGeminiStillAnswersAndEagleSaysSo() = runBlocking {

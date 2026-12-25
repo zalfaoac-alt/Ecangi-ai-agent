@@ -13,5 +13,6 @@ class IgnacioApplication : Application() {
         org.ecangi.agent.iaaa.spend.GeminiMeter.install(this)
         org.ecangi.agent.iaaa.deepmemory.BackupWorker.schedule(this)
         org.ecangi.agent.iaaa.diag.Diagnostics.attachRecorder(this)
+        org.ecangi.agent.iaaa.provider.DynamicProviderQuotaWorker.schedule(this)
     }
 }
