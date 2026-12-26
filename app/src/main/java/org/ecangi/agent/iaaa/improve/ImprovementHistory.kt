@@ -18,7 +18,8 @@ internal class ImprovementHistory private constructor(private val chain: List<En
     data class Anchor(val count: Int, val head: String)
     data class Entry(
         val kind: Kind, val parent: String, val timestamp: Long, val settings: StrategySettings?,
-        val evidence: String, val actor: String, val target: String, val hash: String
+        val evidence: String, val actor: String, val target: String, val hash: String,
+        val trainingManifest: String? = null
     )
 
     val records: List<Entry> get() = chain.toList()
@@ -26,12 +27,20 @@ internal class ImprovementHistory private constructor(private val chain: List<En
 
     fun active(): StrategySettings = requireNotNull(chain.last { it.kind in activeKinds }.settings)
 
-    fun reserveTasks(taskDigests: Set<String>, at: Long, protocolDigest: String = ""): ImprovementHistory? {
-        val manifest = taskDigests.sorted().joinToString("|")
-        val used = chain.filter { it.kind == Kind.RESERVED }.flatMap { it.evidence.split('|') }.toSet()
-        val available = validManifest(manifest) && taskDigests.none { it in used }
-        if (!available || chain.last().kind == Kind.PROPOSED || !validProtocol(protocolDigest)) return null
-        return append(Entry(Kind.RESERVED, anchor.head, at, null, manifest, "", protocolDigest, ""))
+    val hasLegacyReservations: Boolean get() = chain.any { it.kind == Kind.RESERVED && it.trainingManifest == null }
+
+    fun reserveTasks(taskDigests: Set<String>, at: Long, protocolDigest: String = "",
+                     trainingDigests: Set<String> = emptySet()): ImprovementHistory? {
+        val holdout = taskDigests.sorted().joinToString("|")
+        val training = trainingDigests.sorted().joinToString("|")
+        val used = chain.filter { it.kind == Kind.RESERVED }.flatMap {
+            it.evidence.split('|') + it.trainingManifest.orEmpty().split('|')
+        }.toSet()
+        val available = validManifest(holdout) && validTraining(training) &&
+            taskDigests.none { it in used || it in trainingDigests }
+        val ready = !hasLegacyReservations && chain.last().kind != Kind.PROPOSED && validProtocol(protocolDigest)
+        if (!available || !ready) return null
+        return append(Entry(Kind.RESERVED, anchor.head, at, null, holdout, "", protocolDigest, "", training))
     }
 
     fun propose(candidate: StrategySettings, reportDigest: String, author: String, at: Long): ImprovementHistory? {
@@ -88,7 +97,9 @@ internal class ImprovementHistory private constructor(private val chain: List<En
             return if (HistoryReplay().verify(copy)) ImprovementHistory(copy) else null
         }
 
-        internal fun digest(vararg fields: String): String {
+        internal fun digest(vararg fields: String): String = digestFields(fields.asList())
+
+        internal fun digestFields(fields: List<String>): String {
             val md = MessageDigest.getInstance("SHA-256")
             fields.forEach { field ->
                 val bytes = field.toByteArray(Charsets.UTF_8)
@@ -117,24 +128,30 @@ private fun validManifest(value: String): Boolean {
     val hashes = value.split('|')
     return hashes.size in 1..MAX_CASES && hashes.all(::validHash) && hashes == hashes.distinct().sorted()
 }
+private fun validTraining(value: String) = value.isEmpty() || validManifest(value)
 private fun independentReviewer(proposal: ImprovementHistory.Entry, reviewer: String) =
     proposal.kind == ImprovementHistory.Kind.PROPOSED && validActor(reviewer) && reviewer != proposal.actor
 
 private fun hash(row: ImprovementHistory.Entry): String {
     val value = row.settings?.let { "${it.paths},${it.retrievalDepth},${it.reviewThreshold}" }.orEmpty()
-    return ImprovementHistory.digest("P16-HISTORY-V1", row.kind.name, row.parent, row.timestamp.toString(),
-        value, row.evidence, row.actor, row.target)
+    val fields = listOf(row.kind.name, row.parent, row.timestamp.toString(), value,
+        row.evidence, row.actor, row.target)
+    // Preserve the original anchor for legacy records; current reservations bind both roles.
+    return if (row.trainingManifest == null) ImprovementHistory.digestFields(listOf("P16-HISTORY-V1") + fields)
+        else ImprovementHistory.digestFields(listOf("P16-HISTORY-V2") + fields + row.trainingManifest)
 }
 
 private class HistoryReplay {
     private val seen = mutableMapOf<String, ImprovementHistory.Entry>()
-    private val reserved = mutableSetOf<String>()
+    private val used = mutableSetOf<String>()
+    private var legacy = false
     private var previous: ImprovementHistory.Entry? = null
 
     fun verify(records: List<ImprovementHistory.Entry>): Boolean = records.all { row ->
         val parent = previous
         val linked = row.parent == (parent?.hash ?: genesis) && row.timestamp >= (parent?.timestamp ?: 0)
-        val authentic = row.hash == hash(row) && row.hash !in seen
+        val authentic = row.hash == hash(row) && row.hash !in seen &&
+            (row.kind == ImprovementHistory.Kind.RESERVED || row.trainingManifest == null)
         if (!linked || !authentic || !transition(row, parent)) false
         else {
             seen[row.hash] = row
@@ -161,9 +178,19 @@ private class HistoryReplay {
 
     private fun reserve(row: ImprovementHistory.Entry, parent: ImprovementHistory.Entry?): Boolean {
         val allowed = parent != null && parent.kind != ImprovementHistory.Kind.PROPOSED && row.settings == null
-        val fresh = validManifest(row.evidence) && row.evidence.split('|').none { it in reserved }
+        val holdout = row.evidence.split('|')
+        val training = row.trainingManifest
+        val fresh = validManifest(row.evidence) && holdout.none { it in used }
         val bound = row.actor.isEmpty() && validProtocol(row.target)
-        return allowed && fresh && bound && reserved.addAll(row.evidence.split('|'))
+        val trainingHashes = training?.split('|')?.toSet().orEmpty()
+        val disjoint = holdout.none { it in trainingHashes }
+        val validTrainingRole = training == null || (!legacy && validTraining(training))
+        val validRoles = disjoint && validTrainingRole
+        val valid = allowed && fresh && bound
+        if (!valid || !validRoles) return false
+        if (training == null) legacy = true else used.addAll(trainingHashes)
+        used.addAll(holdout)
+        return true
     }
 
     private fun proposal(row: ImprovementHistory.Entry, parent: ImprovementHistory.Entry?): Boolean {

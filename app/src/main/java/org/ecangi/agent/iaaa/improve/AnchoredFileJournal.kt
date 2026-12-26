@@ -111,6 +111,7 @@ private fun encode(row: ImprovementHistory.Entry): JSONObject = JSONObject()
     .put("kind", row.kind.name).put("parent", row.parent).put("timestamp", row.timestamp)
     .put("settings", row.settings?.let { JSONObject(it.fields()) } ?: JSONObject.NULL)
     .put("evidence", row.evidence).put("actor", row.actor).put("target", row.target).put("hash", row.hash)
+    .apply { row.trainingManifest?.let { put("trainingManifest", it) } }
 
 private fun decode(row: JSONObject): ImprovementHistory.Entry {
     val settings = if (row.isNull("settings")) null else {
@@ -124,7 +125,8 @@ private fun decode(row: JSONObject): ImprovementHistory.Entry {
     }
     return ImprovementHistory.Entry(ImprovementHistory.Kind.valueOf(row.getString("kind")), row.getString("parent"),
         row.getLong("timestamp"), settings, row.getString("evidence"), row.getString("actor"),
-        row.getString("target"), row.getString("hash"))
+        row.getString("target"), row.getString("hash"),
+        if (row.has("trainingManifest")) row.getString("trainingManifest") else null)
 }
 
 private fun safely(operation: () -> Boolean): Boolean = try { operation() } catch (_: Exception) { false }
