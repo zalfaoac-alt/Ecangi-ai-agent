@@ -1,0 +1,7 @@
+package org.ecangi.agent.iaaa.metacog
+import java.io.File
+import java.util.Base64
+object Fuzz { @JvmStatic fun main(a: Array<String>) { File(a[1]).bufferedWriter().use { w -> File(a[0]).forEachLine { l ->
+  val s = String(Base64.getDecoder().decode(l), Charsets.UTF_8)
+  val r = try { "${CausalFormSyntax.accepts(s)} ${CausalForm.parse(s) != null}" } catch (e: Throwable) { "THROWS " + e.javaClass.simpleName }
+  w.write(r); w.newLine() } } } }

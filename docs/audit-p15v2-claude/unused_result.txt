@@ -1,0 +1,77 @@
+ALL 489 110 1
+ate 49 11 0
+ate / IV 0 9 0
+ate / arrowhead 10 1 0
+ate / chain 6 0 0
+ate / confounding 3 0 0
+ate / diamond 6 0 0
+ate / diamondcut 3 0 0
+ate / fork 10 0 0
+ate / frontdoor 5 1 0
+ate / mediation 6 0 0
+backadj 39 21 0
+backadj / IV 0 5 0
+backadj / arrowhead 6 0 0
+backadj / chain 9 0 0
+backadj / collision 2 0 0
+backadj / confounding 5 0 0
+backadj / diamond 5 0 0
+backadj / diamondcut 4 0 0
+backadj / fork 0 7 0
+backadj / frontdoor 0 9 0
+backadj / mediation 8 0 0
+collider_bias 60 0 0
+collider_bias / collision 60 0 0
+correlation 47 13 0
+correlation / IV 10 2 0
+correlation / arrowhead 2 4 0
+correlation / chain 2 2 0
+correlation / confounding 8 2 0
+correlation / diamond 4 0 0
+correlation / diamondcut 6 1 0
+correlation / fork 5 1 0
+correlation / frontdoor 1 0 0
+correlation / mediation 9 1 0
+det-counterfactual 60 0 0
+det-counterfactual / IV 5 0 0
+det-counterfactual / arrowhead 9 0 0
+det-counterfactual / chain 8 0 0
+det-counterfactual / confounding 6 0 0
+det-counterfactual / diamond 9 0 0
+det-counterfactual / diamondcut 5 0 0
+det-counterfactual / fork 7 0 0
+det-counterfactual / frontdoor 4 0 0
+det-counterfactual / mediation 7 0 0
+ett 53 7 0
+ett / arrowhead 16 0 0
+ett / chain 5 0 0
+ett / confounding 4 5 0
+ett / diamond 5 1 0
+ett / diamondcut 1 0 0
+ett / fork 6 0 0
+ett / frontdoor 3 0 0
+ett / mediation 13 1 0
+exp_away 57 3 0
+exp_away / collision 57 3 0
+marginal 56 3 1
+marginal / IV 4 1 0
+marginal / arrowhead 5 2 0
+marginal / chain 6 0 0
+marginal / collision 10 0 0
+marginal / confounding 5 0 0
+marginal / diamond 6 0 0
+marginal / diamondcut 5 0 0
+marginal / fork 6 0 0
+marginal / frontdoor 5 0 0
+marginal / mediation 4 0 1
+nde 26 34 0
+nde / arrowhead 0 33 0
+nde / mediation 26 1 0
+nie 42 18 0
+nie / arrowhead 0 14 0
+nie / chain 13 2 0
+nie / diamond 10 0 0
+nie / frontdoor 6 0 0
+nie / mediation 13 2 0
+answered 81.7 %
+WRONG {"id": 72374, "kind": "marginal", "graph": "mediation", "truth": "no", "note": "", "form": {"variables": ["V2", "X", "Y"], "arrows": [["X", "V2"], ["X", "Y"], ["V2", "Y"]], "hidden": [], "probabilities": [{"event": {"X": 1}, "given": {}, "p": 0.57, "radius": 0.005}, {"event": {"Y": 1}, "given": {"X": 0}, "p": 0.32, "radius": 0.005}, {"event": {"Y": 1}, "given": {"X": 1}, "p": 0.68, "radius": 0.005}], "query": {"kind": "MARGINAL", "outcome": "Y", "comparison": "GT", "threshold": 0.5}}} {'high': 0.53525, 'answer': 'yes', 'low': 0.51525, 'ms': 0.125215, 'parsed': True, 'id': 72374}
