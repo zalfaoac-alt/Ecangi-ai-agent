@@ -89,7 +89,12 @@ class DeepSeekNativeProvider(
         val route = kotlin.coroutines.coroutineContext[DeepThinking]
         if (route?.deep == true) {
             for (model in DeepThinking.MODELS) {
-                try { return completeWith(model, messages, tools, toolChoice, deep = true).also { route.completed(DeepThinking.DEEP) } }
+                try {
+                    val turn = completeWith(model, messages, tools, toolChoice, deep = true)
+                    if (route.accepts(turn)) return turn
+                    // Out of length again, on the shorter retry too: the fast route answers instead of nobody.
+                    break
+                }
                 catch (e: DeepSeekKeyMissing) { route.abandonDeep(); throw e }
                 catch (e: ProviderFailure.Unavailable) { route.abandonDeep(); throw e }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
