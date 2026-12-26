@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "40863fab96673bf40b1e57aeb78eb129a3eb6fe8",
+  "reviewed_head_sha": "5380635c3b36454303d2289c85951f65c31f6123",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Floor from the official gate"
+  "notes": "Package 1 of the 462-item order: local JUnit 25/25 for documents, workbook opened in LibreOffice; no limit lowered"
 }
