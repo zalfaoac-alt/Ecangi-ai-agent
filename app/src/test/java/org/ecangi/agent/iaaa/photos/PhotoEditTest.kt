@@ -17,4 +17,13 @@ class PhotoEditTest {
         assertEquals(800 to 600, PhotoEdit.fit(800, 600, 1600))
         assertEquals(4000 to 3000, PhotoEdit.fit(4000, 3000, null))
     }
+
+    @Test fun lightAndContrastChangeNothingWhenTheyAreNotAsked() {            // IMG-14
+        val same = floatArrayOf(1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)
+        org.junit.Assert.assertArrayEquals(same, PhotoEdit.light(PhotoEdit.Plan()), 0f)
+        assertEquals(63.75f, PhotoEdit.light(PhotoEdit.Plan(brightness = 50))[4], 0.01f)
+    }
+
+    @Test fun aCoverHoldsTheWholeBox() =
+        assertEquals(listOf(10, 20, 31, 41), PhotoEdit.pixels(listOf(10.4, 20.4, 30.2, 40.2), 100, 100))
 }

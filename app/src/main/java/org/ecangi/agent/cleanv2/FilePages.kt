@@ -37,8 +37,13 @@ internal class FilePages private constructor(private val pages: List<FilePage>, 
         private val words = TextFormatAdapter()
 
         private fun drawn(file: File, page: Int, size: Int): Bitmap? =
-            if (FilePickerHelper.isImage(file.name)) uprightPicture(file, size)
+            if (FilePickerHelper.isImage(file.name)) picture(file, page, size)
             else AndroidPdfPages(file).use { it.renderJpeg(page, size) }.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+
+        /** IMG-09: a very long picture is read piece by piece, at its own sharpness; its cover shows all of it. */
+        private fun picture(file: File, page: Int, size: Int): Bitmap? =
+            if (size < PAGE_PX || VisionPicture.size { file.inputStream() }.let { VisionPicture.pieces(it.first, it.second) }
+                .size == 1) uprightPicture(file, size) else VisionPicture.piece(file, page)
 
         /** The first page of a PDF, or the picture itself, small; null for every other file and for a broken one. */
         fun cover(file: File, size: Int): Bitmap? =
@@ -56,7 +61,8 @@ internal class FilePages private constructor(private val pages: List<FilePage>, 
             }
             in AttachmentKinds.PICTURES -> {
                 requireNotNull(uprightPicture(file, 1)) { "not a picture" }
-                FilePages(listOf(FilePage.Drawn("")), file)
+                val (width, height) = VisionPicture.size { file.inputStream() }
+                FilePages(VisionPicture.pieces(width, height).map { FilePage.Drawn("") }, file)
             }
             "docx" -> FilePages(WordBlocks.pages(WordBlocks.of(office.wordXml(file)), PIECE).map { FilePage.Document(it) })
             "xlsx" -> FilePages(office.workbook(file).map { grid(it.name, it.rows) })

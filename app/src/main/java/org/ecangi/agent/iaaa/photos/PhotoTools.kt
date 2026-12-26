@@ -4,14 +4,13 @@ import org.ecangi.agent.cleanv2.tr
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.cleanv2.FilePickerHelper
 import org.ecangi.agent.cleanv2.GeminiVisionClient
+import org.ecangi.agent.cleanv2.VisionPicture
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -124,25 +123,6 @@ class PhotoTools(private val context: Context) {
         return requireAllKnown(ids, have)
     }
 
-    private fun jpegForVision(bytes: ByteArray, active: () -> Unit): ByteArray {
-        active()
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        var s = 1; while (maxOf(bounds.outWidth, bounds.outHeight) / (s * 2) >= 1600) s *= 2
-        val orientation = PhotoEdit.orientation({ bytes.inputStream() }, bounds.outMimeType)
-        active()
-        val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s }) ?: error("not a picture")
-        var oriented = b
-        return try {
-            active()
-            oriented = PhotoEdit.orient(b, orientation)
-            active()
-            java.io.ByteArrayOutputStream().also { check(oriented.compress(Bitmap.CompressFormat.JPEG, 85, it)) }.toByteArray().also { active() }
-        } finally {
-            if (oriented !== b) oriented.recycle()
-            b.recycle()
-        }
-    }
-
     val all: List<NativeTool> = listOf(
         tool("photos_find", "Find the owner's photos: by name/album text, album, date range (YYYY-MM-DD), screenshots only/none, size in MB, or in the trash. Newest first.",
             """{"type":"object","properties":{"text":{"type":"string"},"album":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"screenshots":{"type":"boolean"},"min_mb":{"type":"number"},"max_mb":{"type":"number"},"trashed":{"type":"boolean"},"limit":{"type":"integer"},"offset":{"type":"integer","minimum":0}}}""") { a ->
@@ -225,9 +205,9 @@ class PhotoTools(private val context: Context) {
             val ids = known(ids(a), trashed = true)
             trashJson(lib.trash(ids, false), false)
         },
-        tool("photos_edit", "Make an edited copy of one photo (the original is kept): rotate 90/180/270, flip, crop [left,top,right,bottom %], " +
-            "max_side (resize), grey, format jpeg/png/webp, quality 10-100 (compress). Saved in Pictures/Eagle edits.",
-            """{"type":"object","properties":{"id":{"type":"integer"},"rotate":{"type":"integer"},"flip":{"type":"boolean"},"crop":{"type":"array","items":{"type":"number"}},"max_side":{"type":"integer"},"grey":{"type":"boolean"},"format":{"type":"string"},"quality":{"type":"integer"}},"required":["id"]}""") { a ->
+        tool("photos_edit", "Make an edited copy of one photo (the original is kept): " +
+            PhotoEdit.WORDS + " Saved in Pictures/Eagle edits. A picture attached to the chat: edit_document.",
+            """{"type":"object","properties":{"id":{"type":"integer"},${PhotoEdit.INPUT}},"required":["id"]}""") { a ->
             val requestedId = exactId(a.opt("id")) ?: return@tool err("INVALID_ARGUMENT", "Photo ID must be a positive integer.")
             val id = known(listOf(requestedId)).single(); val plan = PhotoEdit.parse(a)
             val active = activeCheck()
@@ -252,7 +232,8 @@ class PhotoTools(private val context: Context) {
             val photos = ids.map { id ->
                 val source = metadata[id] ?: return@tool err("UNAVAILABLE", "A selected photo is no longer available.")
                 val image = lib.bytesForVision(id) ?: return@tool err("UNAVAILABLE", "A selected photo could not be read within the size limit.")
-                PhotoVisionApproval.Photo(id, source.name, source.album, jpegForVision(image, active))
+                val parts = VisionPicture.jpegs({ image.inputStream() }, active)
+                PhotoVisionApproval.Photo(id, source.name, source.album, parts.first(), parts.drop(1))
             }
             val question = a.optString("question").ifBlank { "What is in each photo?" }.take(1000)
             val response = consent.send(photos, question, ScreenPolicy.stopped::get) { body ->

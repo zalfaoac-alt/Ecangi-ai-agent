@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.documents
 
+import org.ecangi.agent.cleanv2.FilePickerHelper
+import org.ecangi.agent.cleanv2.VisionPicture
+import org.ecangi.agent.iaaa.photos.PhotoEdit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -8,6 +11,10 @@ import java.io.File
 internal class DocumentChanges(private val files: DocumentFiles) {
     private companion object {
         const val LISTED = 40
+        val EDITED = Regex("-edit(?:-\\d+)?$")
+
+        /** A changed copy never bears the name of the file before it, so he can still ask for either. */
+        fun copyName(stem: String): String = EDITED.replace(stem, "").take(50) + "-edit"
     }
 
     /** Without a name: the documents Eagle made, newest first. With one: its numbered parts, or its words. */
@@ -15,6 +22,8 @@ internal class DocumentChanges(private val files: DocumentFiles) {
         if (name.isBlank()) return JSONObject().put("documents", JSONArray(list()))
         val file = found(name)
         val answer = JSONObject().put("file", file.name)
+        if (FilePickerHelper.isImage(file.name)) return answer.put("editable", "picture").put("pixels",
+            VisionPicture.size { file.inputStream() }.let { "${it.first}x${it.second}" })
         return source(file)?.let { source ->
             answer.put("title", source.title).put("version", source.version)
                 .put("previous", source.previous).put("draft", source.draft).put("parts", DocumentEdit.outline(source))
@@ -41,6 +50,7 @@ internal class DocumentChanges(private val files: DocumentFiles) {
     /** The receipt of the new version, with what changed and how much stayed exactly as it was. */
     fun edit(arguments: JSONObject, checkActive: () -> Unit): JSONObject {
         val file = found(arguments.optString("file"))
+        if (FilePickerHelper.isImage(file.name)) return picture(file, arguments, checkActive)
         val changes = DocumentChange.parse(arguments.optJSONArray("edits"))
         val status = arguments.optString("status")
         require(changes.isNotEmpty() || status.isNotBlank()) { "لا يوجد أي تعديل" }
@@ -55,12 +65,23 @@ internal class DocumentChanges(private val files: DocumentFiles) {
         } else {
             require(changes.isNotEmpty()) { "حدّد التعديل المطلوب على هذا الملف" }
             val format = format(file)
-            val receipt = files.save(file.nameWithoutExtension, format, checkActive) { staging ->
+            val receipt = files.save(copyName(file.nameWithoutExtension), format.extension, checkActive) { staging ->
                 FileWords.write(file, format, changes, staging)
             }
             DocumentProof.receipt(receipt).put("checks", JSONArray(receipt.checks))
         }
         return answer.put("previous", file.name).put("changes", changes.size)
+    }
+
+    private fun picture(file: File, arguments: JSONObject, checkActive: () -> Unit): JSONObject {
+        val plan = PictureCopy.plan(file.extension, arguments)
+        var made: PhotoEdit.Output? = null
+        val receipt = files.save(copyName(file.nameWithoutExtension), PhotoEdit.extension(plan), checkActive) { staging ->
+            made = PictureCopy.write(file, plan, staging, checkActive)
+            listOf(PictureCopy.checked(staging, checkNotNull(made)))
+        }
+        return DocumentProof.receipt(receipt).put("checks", JSONArray(receipt.checks)).put("previous", file.name)
+            .put("pixels", made?.let { "${it.width}x${it.height}" }).put("made_smaller", (made?.sample ?: 1) > 1)
     }
 
     private fun saved(source: DocumentSource, checkActive: () -> Unit): DocumentFiles.Receipt {

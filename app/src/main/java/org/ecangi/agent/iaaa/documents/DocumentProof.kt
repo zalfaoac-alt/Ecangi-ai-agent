@@ -29,7 +29,7 @@ internal object DocumentProof {
                 Character.getType(it) == Character.FORMAT.toInt() }) return null
         if (json.opt("file") != "created/$name") return null
         val format = json.opt("format") as? String ?: return null
-        if (DocumentFormat.from(format)?.extension != format || name.substringAfterLast('.') != format) return null
+        if ((DocumentFormat.from(format)?.extension != format && format !in PictureCopy.ENDINGS) || name.substringAfterLast('.') != format) return null
         val bytes = when (val n = json.opt("bytes")) {
             is Int -> n.toLong()
             is Long -> n

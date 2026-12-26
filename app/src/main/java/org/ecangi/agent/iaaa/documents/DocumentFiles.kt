@@ -38,7 +38,7 @@ internal class DocumentFiles(
 
     fun create(request: DocumentRequest, checkActive: () -> Unit = {}): Receipt = save(
         request.title + if (request.draft) " - " + org.ecangi.agent.cleanv2.tr("مسودة") else "",
-        request.format, checkActive
+        request.format.extension, checkActive
     ) { staging ->
         val pages = when (request.format) {
             DocumentFormat.DOCX, DocumentFormat.XLSX, DocumentFormat.PPTX -> {
@@ -52,7 +52,7 @@ internal class DocumentFiles(
     }
 
     /** Writes with [write], which returns its own checks, then publishes under a new name and reads it again. */
-    fun save(title: String, format: DocumentFormat, checkActive: () -> Unit, write: (File) -> List<String>): Receipt {
+    fun save(title: String, extension: String, checkActive: () -> Unit, write: (File) -> List<String>): Receipt {
         val dir = authored()
         val staging = File.createTempFile(".pending-", ".tmp", dir)
         try {
@@ -61,7 +61,7 @@ internal class DocumentFiles(
             val bytes = staging.length()
             val digest = org.ecangi.agent.iaaa.FileWriteProof.digest(staging.readBytes())
             checkActive()
-            val name = publish(dir, staging, stem(title), format.extension, checkActive)
+            val name = publish(dir, staging, stem(title), extension, checkActive)
             val finalFile = File(dir, name)
             // Reopen the published file, not only the unpublished scratch file. If this read-back
             // fails, keep the authored file but report the missing proof rather than claiming success.
@@ -71,7 +71,7 @@ internal class DocumentFiles(
                     org.ecangi.agent.iaaa.FileWriteProof.digest(finalFile.readBytes()) == digest
             }.getOrDefault(false)
             return Receipt("$AUTHORED/$name", bytes, checks, readBack,
-                readBack && format != DocumentFormat.PDF, digest)
+                readBack && extension != DocumentFormat.PDF.extension, digest)
         } finally {
             // Only the unpublished scratch file created by this call can be removed.
             if (staging.exists()) staging.delete()

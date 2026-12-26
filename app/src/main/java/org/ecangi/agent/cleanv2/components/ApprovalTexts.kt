@@ -26,7 +26,7 @@ private val TITLES: Map<String, String> = mapOf(
     org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL to
         "هل توافق على إرسال الصفحات الممسوحة؟ / Send scanned pages for OCR?",
     "create_document" to "هل أنشئ هذا المستند؟ / Create this document?",
-    "edit_document" to "هل أعمل نسخة معدّلة من هذا المستند؟ / Make a changed copy of this document?",
+    "edit_document" to "هل أعمل نسخة معدّلة من هذا الملف؟ / Make a changed copy of this file?",
     "commitment_decide" to "هل أسجّل قرارك في هذا الوعد؟ / Record your decision on this commitment?",
     "council_ask" to "الموافقة على سؤال أكثر من نموذج؟ / Approve asking several models?",
     "mcp_act" to "الموافقة على استعمال أداة خارجية؟ / Approve this external tool call?",

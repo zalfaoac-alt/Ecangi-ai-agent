@@ -703,7 +703,7 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 الموافقة على إرسال الصور إلى Gemini؟	Approve sharing photos with Gemini?	Approuver l'envoi des photos à Gemini ?
 هل توافق على إرسال الصفحات الممسوحة؟	Send scanned pages for OCR?	Envoyer les pages numérisées pour lecture ?
 هل أنشئ هذا المستند؟	Create this document?	Créer ce document ?
-هل أعمل نسخة معدّلة من هذا المستند؟	Make a changed copy of this document?	Faire une copie modifiée de ce document ?
+هل أعمل نسخة معدّلة من هذا الملف؟	Make a changed copy of this file?	Faire une copie modifiée de ce fichier ?
 هل أسجّل قرارك في هذا الوعد؟	Record your decision on this commitment?	Enregistrer votre décision sur cet engagement ?
 الموافقة على سؤال أكثر من نموذج؟	Approve asking several models?	Approuver l'interrogation de plusieurs modèles ?
 الموافقة على استعمال أداة خارجية؟	Approve this external tool call?	Approuver l'usage de cet outil externe ?
@@ -818,3 +818,18 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 رسم بياني	Chart	Graphique
 الورق: %s	Paper: %s	Papier : %s
 بالعرض	landscape	paysage
+حدّد التعديل المطلوب على الصورة	Say what to change in the picture	Précisez la modification voulue sur l’image
+الصورة المحفوظة لا تطابق المطلوب	The saved picture does not match what was asked	L’image enregistrée ne correspond pas à la demande
+فُتحت الصورة الجديدة وقياسها %s	The new picture opens; its size is %s	La nouvelle image s’ouvre ; sa taille est %s
+إخفاء %s من أجزاء الصورة بمربّع أسود	Hide %s part(s) of the picture with a black box	Masquer %s partie(s) de l’image par un cadre noir
+قصّ الصورة	Crop the picture	Recadrer l’image
+تدوير الصورة %s درجة	Turn the picture %s degrees	Tourner l’image de %s degrés
+قلب الصورة كالمرآة	Mirror the picture	Retourner l’image en miroir
+بالأبيض والأسود	In black and white	En noir et blanc
+زيادة الإضاءة	Make it brighter	Augmenter la luminosité
+تخفيف الإضاءة	Make it darker	Réduire la luminosité
+زيادة التباين	More contrast	Augmenter le contraste
+تخفيف التباين	Less contrast	Réduire le contraste
+تصغيرها إلى %s نقطة على الأكثر	Shrink it to at most %s pixels	La réduire à %s pixels au plus
+حفظها بصيغة %s	Save it as %s	L’enregistrer en %s
+السؤال: %s	Question: %s	Question : %s

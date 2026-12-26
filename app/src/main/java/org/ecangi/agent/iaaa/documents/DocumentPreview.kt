@@ -24,7 +24,9 @@ internal object DocumentPreview {
         if (page.landscape) " · " + tr("بالعرض") else ""
 
     /** Every change in words: what goes, what comes. */
-    fun changes(arguments: JSONObject): String =
+    fun changes(arguments: JSONObject): String = PictureCopy.words(arguments).ifEmpty { edits(arguments) }
+
+    private fun edits(arguments: JSONObject): String =
         runCatching { DocumentChange.parse(arguments.optJSONArray("edits")) }.getOrDefault(emptyList())
             .joinToString("\n") { change ->
                 when (change.op) {

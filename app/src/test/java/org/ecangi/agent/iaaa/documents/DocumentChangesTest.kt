@@ -69,7 +69,7 @@ class DocumentChangesTest {
             {"op":"replace_text","find":"Name: ___","with":"Name: ريتا"}]}"""), nothing)
         assertTrue(edited.getBoolean("content_verified"))
         assertArrayEquals(before, template.readBytes())
-        ZipFile(files.find("created/template.docx")!!).use { zip ->
+        ZipFile(files.find("created/template-edit.docx")!!).use { zip ->
             assertArrayEquals(logo, zip.getInputStream(zip.getEntry("word/media/logo.png")).readBytes())
             assertTrue("ريتا" in String(zip.getInputStream(zip.getEntry("word/document.xml")).readBytes()))
         }
@@ -90,7 +90,10 @@ class DocumentChangesTest {
         refused("""{"file":"data.json"}""")
         assertEquals(0, changes.open("").getJSONArray("documents").length())
         val changed = changes.edit(JSONObject("""{"file":"data.json",$edit}"""), nothing)
-        assertEquals("data.json", changed.getString("filename"))
-        assertEquals("{\"b\":1}", files.find("created/data.json")!!.readText())
+        assertEquals("data-edit.json", changed.getString("filename"))
+        assertEquals("{\"b\":1}", files.find("created/data-edit.json")!!.readText())
+        assertEquals("his own file is still the one he names", "{\"a\":1}", files.find("data.json")!!.readText())
+        val again = changes.edit(JSONObject("""{"file":"data-edit.json","edits":[{"op":"replace_text","find":"b","with":"c"}]}"""), nothing)
+        assertEquals("data-edit-2.json", again.getString("filename"))
     }
 }

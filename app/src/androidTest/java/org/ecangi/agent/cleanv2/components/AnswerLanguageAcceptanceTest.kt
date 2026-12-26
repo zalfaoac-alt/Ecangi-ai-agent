@@ -75,6 +75,12 @@ class AnswerLanguageAcceptanceTest {
         assertTrue("an Arabic answer starts at the right edge", root.right - arabic.right < arabic.left - root.left)
     }
 
+    @Test fun anArabicLineWithALongAddressStillStartsAtTheRight() {           // LNG-03, LNG-06
+        val line = "القيمة هنا https://oil.example/a/2026/prices-of-the-week في السطر"
+        show(line)
+        assertEquals(ResolvedTextDirection.Rtl, layout(node("القيمة هنا")).getParagraphDirection(0))
+    }
+
     @Test fun anArabicTableStartsAtTheRightAndAnEnglishOneAtTheLeft() {       // LNG-14
         show("| المادة | السعر |\n|---|---|\n| زيت الزيتون | 75.20 |")
         fun left(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.left

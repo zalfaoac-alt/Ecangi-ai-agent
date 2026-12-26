@@ -95,15 +95,19 @@ internal const val FLAG_LABEL_CHARS = 16
 
 internal fun sourceLineText(group: SourceGroups.Group): String =
     group.numbers.joinToString("") { "[$it]" } + " " + SourceGroups.display(group.url)
-/** Arabic-script (and Hebrew) letters outnumber other letters: the text reads right to left. */
+private val NOT_SPEECH = Regex("(?is)```.*?(?:```|\\z)|(?:https?://|www\\.)\\S+|\\S+@\\S+")
+private const val NAMES_ALLOWED = 2
+
+/**
+ * Which way a text reads, by its words: most of them, or the first when foreign names fill an Arabic sentence.
+ * Code, web and mail addresses say nothing about the language of the sentence around them.
+ */
 internal fun isRightToLeft(text: String): Boolean {
-    var rtl = 0
-    var other = 0
-    for (c in text) when {
-        c in '\u0590'..'\u08FF' || c in '\uFB1D'..'\uFDFF' || c in '\uFE70'..'\uFEFF' -> rtl++
-        c.isLetter() -> other++
-    }
-    return rtl > other
+    fun arabic(c: Char) = c in '\u0590'..'\u08FF' || c in '\uFB1D'..'\uFDFF' || c in '\uFE70'..'\uFEFF'
+    val words = NOT_SPEECH.replace(text, " ").split(' ', '\n', '\t').mapNotNull { word -> word.firstOrNull { it.isLetter() } }
+    val rtl = words.count(::arabic)
+    val other = words.size - rtl
+    return rtl > other || (words.firstOrNull()?.let(::arabic) == true && rtl * NAMES_ALLOWED >= other)
 }
 // pure:end
 

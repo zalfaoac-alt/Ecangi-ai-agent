@@ -22,6 +22,7 @@ class PhotoVisionApprovalTest {
         assertEquals(PhotoVisionApproval.DESTINATION, dialog.target)
         assertTrue(dialog.preview.contains("garden.jpg"))
         assertTrue(dialog.preview.contains("Describe the fixture."))
+        listOf("{", "SHA", "[unreadable]", "42").forEach { assertFalse("the window speaks plainly: $it", it in dialog.preview) }
         ui.decide(dialog.id, false)
         assertNull(result.await())
     }
@@ -37,6 +38,14 @@ class PhotoVisionApprovalTest {
         val image = body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(1)
             .getJSONObject("inline_data").getString("data")
         assertArrayEquals(byteArrayOf(3, 4, 5), Base64.getDecoder().decode(image))
+    }
+
+    @Test fun aLongPhotoIsSentInAllItsPieces() = runBlocking {
+        val ui = SessionToolApproval()
+        val long = PhotoVisionApproval.Photo(7, "long.png", "", byteArrayOf(1), listOf(byteArrayOf(2), byteArrayOf(3)))
+        val result = async { PhotoVisionApproval(ui).send(listOf(long), "Fixture", { false }) { it } }
+        ui.decide(ui.pending.filterNotNull().first().id, true)
+        assertEquals(3, Regex("inline_data").findAll(requireNotNull(result.await())).count())
     }
 
     @Test fun changedApprovalOrStopBeforeDispatchSendsNothing() = runBlocking {

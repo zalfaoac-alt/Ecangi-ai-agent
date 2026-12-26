@@ -11,12 +11,6 @@ class FilePickerHelperTest {
         listOf("a.heic", "a.gif", "a.bmp").forEach { assertTrue(it, FilePickerHelper.isImage(it)) }
     }
 
-    @Test fun imageResizeNeverExceeds1600() {
-        assertEquals(1600 to 1200, FilePickerHelper.scaledDimensions(4032, 3024))
-        assertEquals(800 to 1600, FilePickerHelper.scaledDimensions(2000, 4000))
-        assertEquals(320 to 240, FilePickerHelper.scaledDimensions(320, 240))
-    }
-
     @Test fun geminiResponseTextCanBeParsedWithoutAndroidRuntime() {
         val response = """{"candidates":[{"content":{"parts":[{"text":"A tree"},{"text":" and a car"}]}}]}"""
         assertEquals("A tree\nand a car", FilePickerHelper.visionTextFromResponse(response))

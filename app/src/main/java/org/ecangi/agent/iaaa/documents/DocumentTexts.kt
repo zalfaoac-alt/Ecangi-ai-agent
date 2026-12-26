@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.documents
 
+import org.ecangi.agent.iaaa.photos.PhotoEdit
+
 /** What the model is told about the document tools. */
 internal object DocumentTexts {
     const val CREATE = "Create and verify a local document when the owner asks; never sends it. " +
@@ -42,9 +44,13 @@ internal object DocumentTexts {
         "{op:set_cell, sheet, cell:\"B4\", value}; in a table made by Eagle {op:add_row, sheet, row}. " +
         "In a file he attached, his design, fonts, logos and every other word stay as they are. " +
         "status draft or final marks a document Eagle made, with or without edits. " +
-        "unchanged_parts tells how many parts stayed identical."
+        "unchanged_parts tells how many parts stayed identical. " +
+        "For a picture attached to the chat or made by Eagle give picture instead of edits: " + PhotoEdit.WORDS +
+        " The new picture appears in the chat and the first one stays. Things drawn in the picture cannot be added, " +
+        "removed or moved; say so when he asks for that."
 
     const val EDIT_INPUT = """{"type":"object","properties":{"file":{"type":"string"},
+        "picture":{"type":"object","properties":{${PhotoEdit.INPUT}}},
         "edits":{"type":"array","items":{"type":"object","properties":{
         "op":{"type":"string","enum":["replace_text","replace_part","insert_after","delete_part","set_cell","add_row"]},
         "find":{"type":"string"},"with":{"type":"string"},"all":{"type":"boolean"},"part":{"type":"integer"},

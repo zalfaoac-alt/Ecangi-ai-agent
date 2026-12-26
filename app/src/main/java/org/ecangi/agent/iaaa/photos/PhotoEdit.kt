@@ -16,18 +16,46 @@ import androidx.exifinterface.media.ExifInterface
  */
 object PhotoEdit {
     data class Plan(val rotate: Int = 0, val flip: Boolean = false, val crop: List<Double>? = null, val maxSide: Int? = null,
-                    val grey: Boolean = false, val format: String = "jpeg", val quality: Int = 90)
+                    val grey: Boolean = false, val format: String = "jpeg", val quality: Int = 90,
+                    val brightness: Int = 0, val contrast: Int = 0, val cover: List<List<Double>> = emptyList())
+
+    const val WORDS = "rotate 90/180/270, flip, crop [left,top,right,bottom %], cover [[left,top,right,bottom %]] (black " +
+        "boxes that hide a face or a number for good), brightness and contrast -100 to 100, max_side (resize), grey, " +
+        "format jpeg/png/webp, quality 10-100 (compress)."
+    const val INPUT = """"rotate":{"type":"integer"},"flip":{"type":"boolean"},"crop":{"type":"array","items":{"type":"number"}},
+        "cover":{"type":"array","items":{"type":"array","items":{"type":"number"}}},"brightness":{"type":"integer"},
+        "contrast":{"type":"integer"},"max_side":{"type":"integer"},"grey":{"type":"boolean"},
+        "format":{"type":"string"},"quality":{"type":"integer"}"""
 
     /** {"rotate":90,"flip":true,"crop":[left,top,right,bottom in %],"max_side":1600,"grey":true,"format":"png|jpeg|webp","quality":80} */
     fun parse(o: JSONObject): Plan {
         val rotate = o.optInt("rotate", 0).let { ((it % 360) + 360) % 360 }
         require(rotate % 90 == 0) { "rotate must be 90, 180 or 270" }
-        val crop = o.optJSONArray("crop")?.let { a -> (0 until a.length()).map { a.getDouble(it) } }
-        require(crop == null || (crop.size == 4 && crop.all { it in 0.0..100.0 } && crop[0] < crop[2] && crop[1] < crop[3])) { "crop is [left,top,right,bottom] in percent" }
+        val crop = o.optJSONArray("crop")?.let { box(it, "crop") }
+        val cover = o.optJSONArray("cover")?.let { a -> (0 until a.length()).map { box(a.getJSONArray(it), "cover") } }.orEmpty()
         val format = o.optString("format", "jpeg").lowercase().let { if (it == "jpg") "jpeg" else it }
         require(format in setOf("jpeg", "png", "webp")) { "format is jpeg, png or webp" }
         val maxSide = if (o.has("max_side")) o.getInt("max_side").also { require(it in 64..8000) { "max_side 64..8000" } } else null
-        return Plan(rotate, o.optBoolean("flip"), crop, maxSide, o.optBoolean("grey"), format, o.optInt("quality", 90).coerceIn(10, 100))
+        return Plan(rotate, o.optBoolean("flip"), crop, maxSide, o.optBoolean("grey"), format, o.optInt("quality", 90).coerceIn(10, 100),
+            o.optInt("brightness").coerceIn(-100, 100), o.optInt("contrast").coerceIn(-100, 100), cover)
+    }
+
+    private fun box(a: org.json.JSONArray, name: String): List<Double> {
+        val b = (0 until a.length()).map { a.getDouble(it) }
+        require(b.size == 4 && b.all { it in 0.0..100.0 } && b[0] < b[2] && b[1] < b[3]) { "$name is [left,top,right,bottom] in percent" }
+        return b
+    }
+
+    /** Pure: the four corners of a box in pixels, always holding the whole box. */
+    internal fun pixels(box: List<Double>, w: Int, h: Int): List<Int> = listOf(
+        kotlin.math.floor(w * box[0] / 100).toInt(), kotlin.math.floor(h * box[1] / 100).toInt(),
+        kotlin.math.ceil(w * box[2] / 100).toInt(), kotlin.math.ceil(h * box[3] / 100).toInt())
+
+    /** Pure: one row of colour numbers for light and contrast; 0 and 0 change nothing. */
+    internal fun light(p: Plan): FloatArray {
+        val k = 1f + p.contrast / 100f
+        val shift = 127.5f * (1 - k) + 127.5f * p.brightness / 100f
+        return floatArrayOf(k, 0f, 0f, 0f, shift, 0f, k, 0f, 0f, shift, 0f, 0f, k, 0f, shift, 0f, 0f, 0f, 1f, 0f)
     }
 
     fun extension(p: Plan) = if (p.format == "jpeg") "jpg" else p.format
@@ -85,8 +113,8 @@ object PhotoEdit {
         open().use { BitmapFactory.decodeStream(it, null, bounds) }
         val runtime = Runtime.getRuntime()
         val available = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
-        // Reserve space for two ARGB bitmaps, decoder/encoder and the rest of the app.
-        val budget = (available / 32).coerceAtLeast(1)
+        // Two ARGB bitmaps (kept outside this heap since Android 8), so a 12-megapixel photo keeps its full size.
+        val budget = (available / 12).coerceAtLeast(1)
         val sample = sampleSize(bounds.outWidth, bounds.outHeight, budget)
         active()
         val orientation = orientation(open, bounds.outMimeType)
@@ -103,6 +131,10 @@ object PhotoEdit {
             active()
             // Crop coordinates and user rotations are relative to the displayed source, not raw sensor rows.
             replace(orient(b, orientation))
+            if (p.cover.isNotEmpty()) replace(b.copy(Bitmap.Config.ARGB_8888, true).also { c ->
+                p.cover.map { pixels(it, c.width, c.height) }.forEach { (l, t, r, bottom) ->
+                    Canvas(c).drawRect(l.toFloat(), t.toFloat(), r.toFloat(), bottom.toFloat(), Paint()) }
+            })
             p.crop?.let { c ->
                 val x = (b.width * c[0] / 100).toInt(); val y = (b.height * c[1] / 100).toInt()
                 replace(Bitmap.createBitmap(b, x, y, maxOf(1, (b.width * c[2] / 100).toInt() - x), maxOf(1, (b.height * c[3] / 100).toInt() - y)))
@@ -111,8 +143,10 @@ object PhotoEdit {
                 if (p.flip) postScale(-1f, 1f); if (p.rotate != 0) postRotate(p.rotate.toFloat()) }, true))
             val (w, h) = fit(b.width, b.height, p.maxSide)
             if (w != b.width || h != b.height) replace(Bitmap.createScaledBitmap(b, w, h, true))
-            if (p.grey) replace(Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { g ->
-                Canvas(g).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) }) })
+            if (p.grey || p.brightness != 0 || p.contrast != 0)
+                replace(Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { g ->
+                    val colours = ColorMatrix().apply { if (p.grey) setSaturation(0f); postConcat(ColorMatrix(light(p))) }
+                    Canvas(g).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(colours) }) })
             val fmt = when (p.format) { "png" -> Bitmap.CompressFormat.PNG; "webp" -> Bitmap.CompressFormat.valueOf("WEBP"); else -> Bitmap.CompressFormat.JPEG }
             active()
             check(b.compress(fmt, p.quality, out)) { "could not save the picture" }

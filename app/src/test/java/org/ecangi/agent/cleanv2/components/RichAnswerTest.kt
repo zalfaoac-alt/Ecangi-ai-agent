@@ -44,6 +44,14 @@ class RichAnswerTest {
         assertEquals(true, isRightToLeft("| البلد | السكان |\n|---|---|\n| لبنان | 5.8 M |"))
     }
 
+    @Test fun addressesNamesAndCodeDoNotTurnAnArabicAnswerAround() {
+        listOf("القيمة هنا https://oil.example/a/2026/prices في السطر", "راسل sales.department@oil-company.example اليوم",
+            "اشتر Samsung Galaxy S24 Ultra من المتجر", "شغّل هذا:\n```\nfun main() { println(value) }\nreturn first second third\n```")
+            .forEach { assertEquals(it, true, isRightToLeft(it)) }
+        assertEquals(false, isRightToLeft("سوق is the Arabic word for a market in the old town"))
+        assertEquals(false, isRightToLeft("See https://oil.example/a for the price"))
+    }
+
     @Test fun englishAndFrenchAnswersAndNumbersAloneReadLeftToRight() {
         assertEquals(false, isRightToLeft("Ottawa is the capital of Canada (أوتاوا)."))
         assertEquals(false, isRightToLeft("La capitale du Canada est Ottawa."))
