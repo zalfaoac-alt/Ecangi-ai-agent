@@ -11,6 +11,7 @@ import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import kotlin.coroutines.coroutineContext
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
+import org.ecangi.agent.iaaa.actions.ActionTrail
 import org.ecangi.agent.iaaa.governance.ActionGate
 import org.ecangi.agent.iaaa.composio.GmailIntentExecution
 import org.ecangi.agent.iaaa.orchestra.OrchestraTurn
@@ -240,8 +241,8 @@ class NativeToolOrchestrator(
         val owner = registry?.ownerOfTool(call.name)
         val journal = coroutineContext[LiveExecutionJournal]
         val began = System.nanoTime()
-        val record = try { TraceRuntime.dispatch(call,
-            activeTools()[call.name]?.definition?.parameters) { started -> executeAuthorizedTool(call, policy, journal, started) } } catch (e: CancellationException) {
+        val record = try { ActionTrail.follow(call, permissionFor(call.name), boundAuditId) { TraceRuntime.dispatch(call,
+            activeTools()[call.name]?.definition?.parameters) { started -> executeAuthorizedTool(call, policy, journal, started) } } } catch (e: CancellationException) {
             journal?.cancelled(call.id, call.name); throw e
         }
         if (owner != null) registry.recordToolAction(owner, record.success,
@@ -263,9 +264,8 @@ class NativeToolOrchestrator(
             ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
         if (permission == ToolPermission.FORBIDDEN)
             return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
-        val args = try { JSONObject(call.arguments) }
-                   catch (_: Exception) { return ToolExecutionRecord(call.id, call.name, false,
-                       "INVALID_ARGUMENT_JSON") }
+        val input = ToolInput.read(call.arguments, tool.definition.parameters)
+        val args = input.arguments ?: return ToolExecutionRecord(call.id, call.name, false, input.refusal)
         when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args,
             coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null)) { null -> Unit
             RunPolicy.ASK -> observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name,

@@ -23,6 +23,7 @@ class IgnacioApplication : Application(), Configuration.Provider {
         org.ecangi.agent.iaaa.spend.GeminiMeter.install(this)
         org.ecangi.agent.iaaa.diag.Diagnostics.attachRecorder(this)
         org.ecangi.agent.iaaa.diag.ServiceWatch.install(this)
+        org.ecangi.agent.iaaa.actions.ActionLog.install(this)
         org.ecangi.agent.iaaa.notice.NoticeCare.install(this)
         AfterStart.run(this)
     }

@@ -80,6 +80,10 @@ internal object GmailIntentFinish {
         val verdict = record.actionVerdict?.status
         val unknown = parse(record.output)?.opt("result_type") == "OUTCOME_UNKNOWN"
         val text = when {
+            errorCode(parse(record.output)) in LINK_ENDED -> local(end.question,
+                "لم يُرسل شيء: انتهى ربط Gmail. اطلب مني تجديد الربط ثم أعد الطلب.",
+                "Rien n’a été envoyé : la liaison Gmail a pris fin. Demandez-moi de la renouveler.",
+                "Nothing was sent: the Gmail link ended. Ask me to renew it, then ask again.")
             errorCode(parse(record.output)) in NOT_SENT -> local(end.question,
                 "لم يُرسل شيء: لم تتم الموافقة أو تغيّر الطلب.",
                 "Rien n’a été envoyé : non approuvé ou demande modifiée.",
@@ -140,4 +144,5 @@ internal object GmailIntentFinish {
             .put("claimed_actions", JSONArray()).toString() else text, end.records.toList(), round)
 }
 
+private val LINK_ENDED = setOf(ComposioError.CONNECTION_EXPIRED.name, ComposioError.CONNECTION_REVOKED.name)
 private val NOT_SENT = setOf("DENIED_OR_TIMED_OUT", "REVIEW_CHANGED", "STOPPED_OR_REPEAT", "STOPPED")

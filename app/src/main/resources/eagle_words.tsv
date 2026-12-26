@@ -1069,3 +1069,45 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 لا خدمة مضافة بعد.	No service added yet.	Aucun service ajouté.
 ما يمكنك فعله: %s	What you can do: %s	Ce que vous pouvez faire : %s
 مشكلات انتهت (%s)	Problems that are over (%s)	Problèmes terminés (%s)
+انتهت صلاحية ربط %s، فلم أقرأ منه ولم أنفّذ فيه شيئاً. اطلب مني تجديد الربط.	The link to %s expired, so I read nothing from it and did nothing in it. Ask me to renew the link.	La liaison avec %s a expiré : je n’y ai rien lu ni rien fait. Demandez-moi de la renouveler.
+سُحب إذن %s، فلم أقرأ منه ولم أنفّذ فيه شيئاً. اطلب مني ربطه من جديد إن أردت.	Access to %s was withdrawn, so I read nothing from it and did nothing in it. Ask me to link it again if you want.	L’accès à %s a été retiré : je n’y ai rien lu ni rien fait. Demandez-moi de le relier si vous le souhaitez.
+انتهت صلاحية ربط %s. اضغط «اربط %s» لتجديده.	The link to %s expired. Tap “Connect %s” to renew it.	La liaison avec %s a expiré. Touchez « Relier %s » pour la renouveler.
+سُحب إذن %s. اضغط «اربط %s» لربطه من جديد.	Access to %s was withdrawn. Tap “Connect %s” to link it again.	L’accès à %s a été retiré. Touchez « Relier %s » pour le relier.
+انتهت صلاحية الربط. لا يستطيع Eagle استعماله حتى تجدده.	The link expired. Eagle cannot use it until you renew it.	La liaison a expiré. Eagle ne peut pas l’utiliser avant son renouvellement.
+سُحب الإذن من التطبيق. لا يستطيع Eagle استعماله.	The app’s permission was withdrawn. Eagle cannot use it.	L’autorisation de l’application a été retirée. Eagle ne peut pas l’utiliser.
+لم يعد مرتبطاً.	No longer linked.	N’est plus relié.
+الربط لم يكتمل بعد.	The link is not finished yet.	La liaison n’est pas encore terminée.
+غير متصل الآن.	Not connected now.	Non connecté pour le moment.
+فُصل الحساب، وسحب التطبيق الإذن.	The account was disconnected, and the app withdrew the permission.	Le compte est dissocié et l’application a retiré l’autorisation.
+حُذفت بيانات الدخول من الهاتف. لإبطال كلمة مرور التطبيق نفسها، احذفها من حساب Google.	The sign-in was deleted from the phone. To cancel the app password itself, delete it in your Google account.	Les identifiants ont été supprimés du téléphone. Pour annuler le mot de passe d’application, supprimez-le dans votre compte Google.
+فُصل الحساب عن Eagle. لم يؤكد التطبيق سحب الإذن عنده؛ راجع التطبيقات المسموح لها في إعدادات حسابك.	The account was disconnected from Eagle. The app did not confirm that it withdrew the permission; check the allowed apps in your account settings.	Le compte est dissocié d’Eagle. L’application n’a pas confirmé le retrait de l’autorisation ; vérifiez les applications autorisées dans les réglages du compte.
+لم أستطع التأكد من فصل الحساب. تحقق من الإنترنت وافتح هذه الشاشة من جديد.	I could not confirm that the account was disconnected. Check the internet and open this screen again.	Je n’ai pas pu confirmer la dissociation. Vérifiez Internet et rouvrez cet écran.
+لم يُفصل الحساب، وما زال مرتبطاً. حاول من جديد.	The account was not disconnected and is still linked. Try again.	Le compte n’a pas été dissocié et reste relié. Réessayez.
+جدّد الربط	Renew the link	Renouveler la liaison
+إزالة من القائمة	Remove from the list	Retirer de la liste
+افصل الحساب	Disconnect the account	Dissocier le compte
+فصل %s؟	Disconnect %s?	Dissocier %s ?
+لن يستطيع Eagle قراءة هذا الحساب ولا التصرف فيه بعد ذلك. لا يُحذف شيء من الحساب نفسه، وتستطيع ربطه من جديد لاحقاً. حدوده هنا (عمل أو مستثنى) تُمحى معه.	Eagle will no longer be able to read this account or act in it. Nothing is deleted from the account itself, and you can link it again later. Its limits here (work or excluded) are removed with it.	Eagle ne pourra plus lire ce compte ni y agir. Rien n’est supprimé du compte lui-même et vous pourrez le relier plus tard. Ses limites ici (travail ou exclu) sont effacées avec lui.
+افصل	Disconnect	Dissocier
+تعذّر تجهيز رابط التجديد الآن. حاول من جديد.	The renewal link could not be prepared now. Try again.	Le lien de renouvellement n’a pas pu être préparé. Réessayez.
+أكمل التجديد في المتصفح، ثم افتح هذه الشاشة من جديد.	Finish the renewal in the browser, then open this screen again.	Terminez le renouvellement dans le navigateur, puis rouvrez cet écran.
+تعذّر فتح المتصفح.	The browser could not be opened.	Impossible d’ouvrir le navigateur.
+قراءة	Reading	Lecture
+فعل في تطبيق مرتبط	Action in a linked app	Action dans une application reliée
+إجراء آخر	Other action	Autre action
+بموافقتك على البطاقة	With your approval on the card	Avec votre accord sur la carte
+بطلبك في المحادثة	At your request in the chat	À votre demande dans la conversation
+ضمن مهمة وافقت عليها	Within a task you approved	Dans une tâche que vous avez approuvée
+في عمل مجدول من دون حضورك	In scheduled work, without you present	Dans un travail planifié, sans votre présence
+تم، وتحققت من النتيجة	Done, and I checked the result	Fait, et j’ai vérifié le résultat
+تم	Done	Fait
+تم جزء منه	Partly done	Fait en partie
+النتيجة غير مؤكدة	The result is not confirmed	Le résultat n’est pas confirmé
+لم ينجح	Did not succeed	N’a pas réussi
+لم توافق عليه، فلم يُنفّذ	You did not approve it, so it was not done	Vous ne l’avez pas approuvé : non exécuté
+منعته قواعد الأمان	Blocked by the safety rules	Bloqué par les règles de sécurité
+أوقفته قبل أن ينتهي	You stopped it before it ended	Vous l’avez arrêté avant la fin
+استغرق %s ث	Took %s s	A pris %s s
+لا أفعال مسجّلة بعد.	No actions recorded yet.	Aucune action enregistrée.
+تعذّرت قراءة سجل الأفعال الآن.	The record of actions cannot be read now.	Le registre des actions est illisible pour le moment.
+سجل الأفعال	Record of actions	Registre des actions

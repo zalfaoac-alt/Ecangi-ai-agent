@@ -15,8 +15,9 @@ internal class DirectGmailAccount private constructor(val address: String, val p
     class Store(context: Context) {
         private val keys = GroqKeyStore(context.applicationContext, "gmail_direct")
         fun read(): DirectGmailAccount? = runCatching { fromJson(keys.read()) }.getOrNull()
-        fun save(account: DirectGmailAccount) = keys.save(account.toJson())
-        fun remove() = keys.clear()
+        fun save(account: DirectGmailAccount) { keys.save(account.toJson()); ComposioSituation.forget() }
+        /** From the next message on Eagle no longer counts this mailbox as linked. */
+        fun remove() { keys.clear(); ComposioSituation.forget() }
     }
 
     companion object {

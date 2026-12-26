@@ -26,7 +26,7 @@ object ApprovalPolicy {
         // Typing or tapping in another app after a web page or document was read: a page can never order it.
         "screen_tap", "screen_type",
         // Night research spends money while he sleeps: a page or document can never queue it unasked.
-        "overnight_add",
+        "overnight_add", "overnight_cancel",
         // A message or file that was read can never close or change a commitment by itself.
         "commitment_decide"
     )

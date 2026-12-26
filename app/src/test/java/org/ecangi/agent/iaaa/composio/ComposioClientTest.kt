@@ -346,4 +346,26 @@ class ComposioClientTest {
         assertEquals(listOf("GET", "GET", "GET", "GET"), f.calls.map { it.method })
         assertEquals("trs_owner", saved.value)
     }
+
+    private fun reviewWithout(active: String, all: String): ComposioFailure {
+        val f = Fake()
+        f.reply(200, """{"slug":"DOC_READ","name":"Read","version":"v1","toolkit":{"slug":"docs"},"tags":["readOnlyHint"]}""")
+        f.reply(200, """{"slug":"docs","enabled":true,"type":"native","toolkit_type":"api"}""")
+        f.reply(200, """{"items":[$active]}""")
+        f.reply(if (all == "down") 500 else 200, """{"items":[$all]}""")
+        val e = assertThrows(ComposioFailure::class.java) { client(f, Sessions("trs_a")).review("DOC_READ") }
+        assertTrue("nothing was sent to the app", f.calls.none { it.url.pathSegments.last() == "execute" })
+        return e
+    }
+    private fun account(status: String, user: String = "owner", kit: String = "docs") =
+        """{"id":"ca_1","user_id":"$user","status":"$status","is_disabled":false,"toolkit":{"slug":"$kit"}}"""
+
+    @Test fun anEndedLinkIsSaidAndAnUnansweredQuestionClaimsNothing() {
+        assertEquals(ComposioError.CONNECTION_EXPIRED, reviewWithout("", account("EXPIRED")).code)
+        assertEquals(ComposioError.CONNECTION_REVOKED, reviewWithout("", account("REVOKED")).code)
+        assertEquals(ComposioError.NOT_FOUND, reviewWithout("", "").code)
+        assertEquals("another person's account", ComposioError.NOT_FOUND, reviewWithout("", account("EXPIRED", "other")).code)
+        assertEquals("another app", ComposioError.NOT_FOUND, reviewWithout("", account("EXPIRED", kit = "mail")).code)
+        assertEquals(ComposioError.NOT_FOUND, reviewWithout("", "down").code)
+    }
 }

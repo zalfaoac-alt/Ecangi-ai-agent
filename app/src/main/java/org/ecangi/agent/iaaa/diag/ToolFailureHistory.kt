@@ -91,7 +91,7 @@ internal class ToolFailureHistory(private val file: File) {
                     else -> when (explicit) {
                         "TIMEOUT", "READ_TIMEOUT", "SocketTimeoutException", "TimeoutException" -> TIMEOUT
                         "NO_NETWORK", "NETWORK", "NETWORK_UNAVAILABLE", "UnknownHostException", "ConnectException" -> NETWORK_UNAVAILABLE
-                        "AUTH", "AUTHENTICATION_REQUIRED" -> AUTHENTICATION_REQUIRED
+                        "AUTH", "AUTHENTICATION_REQUIRED", "CONNECTION_EXPIRED", "CONNECTION_REVOKED" -> AUTHENTICATION_REQUIRED
                         "PROVIDER", "UNAVAILABLE" -> REMOTE_ERROR
                         "CONFLICT" -> CONFLICT
                         "UNSUPPORTED" -> UNSUPPORTED

@@ -57,7 +57,7 @@ internal class ComposioModule(
                 val turn = coroutineContext[ComposioRun]
                 val origin = coroutineContext[LiveExecutionJournal]
                 if (known?.enabled == true && !known.noAuth && !known.connected &&
-                    known.connectionStatus == "not_connected" && origin != null &&
+                    known.connectionStatus in ComposioLinkState.LINKABLE && origin != null &&
                     (found.optJSONArray("tools")?.length() ?: 0) > 0 && turn?.reserveLink(target) == true) {
                     try {
                         prepareLink(revision, target, origin)?.let { found.putConnectionStatus(it) }
@@ -207,16 +207,34 @@ internal class ComposioModule(
             return words(arabic, "تعذّر ربط %s: %s", app + status, reason)
         }
 
+        /** Said by Eagle itself, not left to the model: the link ended, and nothing was read or done. */
+        fun endedNotice(output: String, arabic: Boolean): String? {
+            val receipt = try { JSONObject(output) } catch (_: org.json.JSONException) { return null }
+            val app = receipt.optString("toolkit").takeIf(ComposioClient::id)?.let(::appName) ?: "Composio"
+            return when (receipt.optJSONObject("error")?.optString("code")) {
+                ComposioError.CONNECTION_EXPIRED.name ->
+                    words(arabic, "انتهت صلاحية ربط %s، فلم أقرأ منه ولم أنفّذ فيه شيئاً. اطلب مني تجديد الربط.", app)
+                ComposioError.CONNECTION_REVOKED.name ->
+                    words(arabic, "سُحب إذن %s، فلم أقرأ منه ولم أنفّذ فيه شيئاً. اطلب مني ربطه من جديد إن أردت.", app)
+                else -> null
+            }
+        }
+
+        private fun appName(slug: String) = if (slug.equals("gmail", ignoreCase = true)) "Gmail" else slug
+
         fun statusNotice(output: String, arabic: Boolean): String? {
             val receipt = try { JSONObject(output) } catch (_: org.json.JSONException) { return null }
             if (receipt.opt("success") != true) return null
-            fun appName(slug: String) = if (slug.equals("gmail", ignoreCase = true)) "Gmail" else slug
             val slug = receipt.optString("toolkit").takeIf(ComposioClient::id)
             val tools = receipt.optJSONArray("tools")
             if (slug != null && receipt.opt("status") == "pending_owner_connection" &&
                 receipt.opt("connection_ready_in_settings") == true) {
                 val app = appName(slug)
-                return words(arabic, "اضغط «اربط %s» لتكمل الربط.", app)
+                return when (receipt.opt("connection_status")) {
+                    ComposioLinkState.EXPIRED -> words(arabic, "انتهت صلاحية ربط %s. اضغط «اربط %s» لتجديده.", app, app)
+                    ComposioLinkState.REVOKED -> words(arabic, "سُحب إذن %s. اضغط «اربط %s» لربطه من جديد.", app, app)
+                    else -> words(arabic, "اضغط «اربط %s» لتكمل الربط.", app)
+                }
             }
             if (slug != null && receipt.opt("connection_error_code") is String) {
                 return linkFailureNotice(JSONObject().put("success", false).put("toolkit", slug)

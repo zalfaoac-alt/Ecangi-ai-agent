@@ -8,7 +8,9 @@ internal interface ComposioSessionStore {
     fun write(id: String?)
 }
 
-internal enum class ComposioError { AUTH, NOT_FOUND, RATE_LIMIT, PROVIDER, NETWORK }
+internal enum class ComposioError { AUTH, NOT_FOUND, RATE_LIMIT, PROVIDER, NETWORK,
+    /** His sign-in to the app ended by itself, or access was withdrawn. Nothing was sent. */
+    CONNECTION_EXPIRED, CONNECTION_REVOKED }
 
 internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: Long? = null,
                                val charge: JSONObject? = null, val outcome: String? = null,
@@ -28,7 +30,9 @@ internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: L
         fun excluded(code: ComposioError = ComposioError.NOT_FOUND) =
             ComposioFailure(code, outcome = "blocked", diagnostic = HIS_CHOICE)
 
-        fun noAccount(excluded: Boolean) = if (excluded) excluded() else ComposioFailure(ComposioError.NOT_FOUND)
+        /** [ended] asks why no usable account is left; when that cannot be answered, nothing is claimed about it. */
+        fun noAccount(excluded: Boolean, ended: () -> ComposioError?): ComposioFailure = if (excluded) excluded()
+            else ComposioFailure(try { ended() } catch (_: ComposioFailure) { null } ?: ComposioError.NOT_FOUND)
 
         fun network(timedOut: Boolean): ComposioFailure =
             ComposioFailure(ComposioError.NETWORK).also { it.timedOut = timedOut }

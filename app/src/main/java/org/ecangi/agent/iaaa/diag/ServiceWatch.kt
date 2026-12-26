@@ -68,7 +68,9 @@ internal object ServiceWatch {
             ComposioError.AUTH -> note(MAILBOX, Fault.KEY_REFUSED)
             ComposioError.NETWORK -> failed(MAILBOX, if (e.timedOut) Fault.TIMEOUT else Fault.UNREACHABLE)
             ComposioError.RATE_LIMIT -> note(MAILBOX, Fault.LIMIT)
-            ComposioError.NOT_FOUND, ComposioError.PROVIDER -> Unit   // the mailbox answered
+            // The mailbox answered; an ended link belongs to Composio, not to it.
+            ComposioError.NOT_FOUND, ComposioError.PROVIDER, ComposioError.CONNECTION_EXPIRED,
+            ComposioError.CONNECTION_REVOKED -> Unit
         }
         throw e
     }

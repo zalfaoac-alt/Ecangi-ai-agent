@@ -13,24 +13,47 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.composio.AccountList
 import org.ecangi.agent.iaaa.composio.AccountRules
 import org.ecangi.agent.iaaa.composio.AccountRulesText
+import org.ecangi.agent.iaaa.composio.ComposioAccounts
+import org.ecangi.agent.iaaa.composio.ComposioFailure
+import org.ecangi.agent.iaaa.composio.ComposioKey
+import org.ecangi.agent.iaaa.governance.StrictLocal
 
 /**
  * The owner's say over every linked account: his own name for it, work or personal, and whether Eagle may use it at
- * all. Changes apply to the next use; nothing here connects or disconnects an account.
+ * all. Changes apply to the next use. An account is ended here only by his own press, confirmed once.
  */
 @Composable
 internal fun accountsDialog(language: String, onClose: () -> Unit) {
     var rules by remember { mutableStateOf(AccountRules.all()) }
     var unsaved by remember { mutableStateOf(false) }
+    var live by remember { mutableStateOf<List<ComposioAccounts.Row>?>(null) }
+    var notice by remember { mutableStateOf("") }
+    var round by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(round) {
+        // In the strict local mode nothing is asked of an outside service just to show a list.
+        live = if (StrictLocal.on()) null else withContext(Dispatchers.IO) {
+            try { ComposioKey(context).linked() } catch (_: ComposioFailure) { null }
+        }
+        rules = AccountRules.all()
+    }
+    val entries = AccountList.entries(rules, live)
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(AccountsText.title(language)) },
@@ -38,13 +61,18 @@ internal fun accountsDialog(language: String, onClose: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("accounts-dialog")) {
                 if (unsaved) Text(AccountsText.notSaved(language), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
-                if (rules.isEmpty()) Text(AccountsText.empty(language))
+                if (notice.isNotEmpty()) Text(notice, Modifier.announced())
+                if (entries.isEmpty()) Text(AccountsText.empty(language))
                 if (AccountRulesText.twoRoutes(rules)) Text(AccountsText.twoRoutes(language),
                     style = MaterialTheme.typography.bodySmall)
-                rules.forEach { (id, rule) ->
-                    accountRow(language, id, rule) { change ->
-                        unsaved = !AccountRules.update(id, change)
-                        rules = AccountRules.all()
+                entries.forEach { entry ->
+                    key(entry.id) {
+                        if (entry.id in rules) accountRow(language, entry.id, entry.rule) { change ->
+                            unsaved = !AccountRules.update(entry.id, change)
+                            rules = AccountRules.all()
+                        } else Text(entry.rule.label.ifBlank { entry.id } + "  ·  " + entry.rule.toolkit,
+                            style = MaterialTheme.typography.bodySmall)
+                        accountLink(entry) { said -> notice = said; rules = AccountRules.all(); round++ }
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 }

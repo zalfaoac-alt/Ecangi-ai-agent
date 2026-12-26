@@ -153,7 +153,11 @@ open class SessionToolApproval(
             mutablePending.value = description
         }
         return try {
-            request.decision.await().also { coroutineContext.ensureActive() }
+            request.decision.await().also { answer ->
+                coroutineContext.ensureActive()
+                if (answer.allowed) coroutineContext[org.ecangi.agent.iaaa.actions.ActionTrail]?.approved(
+                    description.connector?.accounts?.firstOrNull { it.first == answer.connector?.account }?.second)
+            }
         } finally {
             request.decision.cancel()
             withContext(NonCancellable) {

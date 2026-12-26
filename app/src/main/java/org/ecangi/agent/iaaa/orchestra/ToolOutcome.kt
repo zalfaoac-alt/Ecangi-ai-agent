@@ -30,7 +30,8 @@ internal class ToolOutcome private constructor(
 
     companion object {
         /** Not the tool's fault, but another tool can still do the step. */
-        private val ELSEWHERE = setOf("AUTH", "NETWORK", "CONTRACT_CHANGED", "UNKNOWN_SERVER")
+        private val ELSEWHERE = setOf("AUTH", "NETWORK", "CONTRACT_CHANGED", "UNKNOWN_SERVER", "CONNECTION_EXPIRED",
+            "CONNECTION_REVOKED")
         private val FAULTY = setOf("PROVIDER", "NOT_FOUND", "RATE_LIMIT", "UNKNOWN_TOOL", "TOOL_ERROR",
             "RATE_LIMITED", "REDIRECT", "EMPTY", "NO_REPLY", "MALFORMED", "UNSUPPORTED_VERSION", "TOO_LARGE",
             "NO_TOOLS", "TOO_MANY_TOOLS", "TOO_MANY_PAGES", "DUPLICATE_TOOL")

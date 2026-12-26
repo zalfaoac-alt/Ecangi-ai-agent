@@ -216,7 +216,8 @@ object ActionHonesty {
         }
         val links = records.filter { it.name == "composio_connect" }
         val searches = records.filter { it.name == "composio_search" && it.success }
-        if (links.isEmpty() && searches.isEmpty()) return reply
+        val calls = records.filter { !it.success && (it.name == "composio_execute" || it.name.startsWith("gmail_")) }
+        if (links.isEmpty() && searches.isEmpty() && calls.isEmpty()) return reply
         val ar = java.util.Locale.getDefault().language == "ar" ||
             org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question) == "ar"
         val status = searches.mapNotNull {
@@ -225,8 +226,12 @@ object ActionHonesty {
         val failures = links.mapNotNull {
             org.ecangi.agent.iaaa.composio.ComposioModule.linkFailureNotice(it.output, ar)
         }
-        if (links.isEmpty() && status.isEmpty()) return reply
-        val notice = (status + failures).distinct().joinToString("\n")
+        // A link already offered for renewal in this answer says it better.
+        val ended = if (status.isNotEmpty()) emptyList() else calls.mapNotNull {
+            org.ecangi.agent.iaaa.composio.ComposioModule.endedNotice(it.output, ar)
+        }
+        if (links.isEmpty() && status.isEmpty() && ended.isEmpty()) return reply
+        val notice = (ended + status + failures).distinct().joinToString("\n")
         val usefulFallback = ExecutionOutcomeGuard.assess(records).isNotEmpty() ||
             records.any { it.name !in setOf("composio_connect", "composio_search", "think_deeply", "tool_find",
                 "tool_details") && it.success }
