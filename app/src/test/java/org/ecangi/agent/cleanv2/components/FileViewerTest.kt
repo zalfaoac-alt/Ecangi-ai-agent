@@ -58,6 +58,6 @@ class FileViewerTest {
         assertEquals(listOf(listOf("a", "b"), listOf("1", "2")), sheet.rows)
         assertTrue(openForViewing(File(folder.root, "a.md").apply { writeText("# x") }).pages!!.page(0) is FilePage.Markdown)
         val long = openForViewing(File(folder.root, "l.csv").apply { writeText((1..2500).joinToString("\n") { "$it,x" }) })
-        assertEquals(true, (long.pages!!.page(0) as FilePage.Grid).run { cut && rows.size == 2000 })
+        assertEquals(true, (long.pages!!.page(0) as FilePage.Grid).run { rows.size == 2500 && rows.last() == listOf("2500", "x") })
     }
 }

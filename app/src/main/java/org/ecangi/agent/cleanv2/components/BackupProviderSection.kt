@@ -203,7 +203,7 @@ private fun backupForm(draft: BackupProviderDraft): Unit = with(draft) {
     settingField(url, R.string.independence_url) { key = BackupModel.draftKey(key, draftAddress, it); url = it;
         discovered = emptyList(); catalogStatus = null }
     settingField(model, R.string.independence_model) { model = it }
-    settingChoice(stream, !busy, R.string.independence_stream) { stream = it }
+    settingChoice(stream, WhyNot.working(busy), R.string.independence_stream) { stream = it }
     settingField(contextLimit, R.string.independence_context) { contextLimit = it }
     Text(stringResource(R.string.independence_context_help), style = MaterialTheme.typography.bodySmall)
     settingField(input, R.string.independence_input) { input = it }
@@ -228,11 +228,13 @@ private fun backupSaved(draft: BackupProviderDraft, actions: BackupActions): Uni
     if (saved?.sees == true) Text(stringResource(R.string.independence_sees))
     saved?.let { Text(stringResource(R.string.independence_saved_model, it.name, it.model, it.baseUrl)) }
     saved?.let { current ->
-        settingChoice(current.shareAll, !busy && current.accepted(actions.store.key()), R.string.independence_share) {
+        val passed = current.accepted(actions.store.key())
+        settingChoice(current.shareAll, WhyNot.first(busy to WhyNot.WORKING, !passed to tr("احفظ النموذج واختبره أولاً.")), R.string.independence_share) {
             on ->
             actions.change { it.copy(shareAll = on, first = it.first && on) }
         }
-        settingChoice(current.first, !busy && current.shareAll && current.accepted(actions.store.key()), R.string
+        settingChoice(current.first, WhyNot.first(busy to WhyNot.WORKING, !passed to tr("احفظ النموذج واختبره أولاً."),
+            !current.shareAll to tr("وافق أولاً على مشاركة المحادثة معه.")), R.string
             .independence_first) { on ->
             actions.change { it.copy(first = on) }
         }

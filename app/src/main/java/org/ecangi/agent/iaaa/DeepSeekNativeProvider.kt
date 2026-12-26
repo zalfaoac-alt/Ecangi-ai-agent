@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa
 
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.ecangi.agent.iaaa.composio.PromiseGmailRun
+import org.ecangi.agent.iaaa.governance.OutboundGuard
 import org.ecangi.agent.iaaa.promises.PromiseMailRead
 import org.ecangi.agent.iaaa.selfcheck.AuditPaidCalls
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
@@ -68,8 +69,10 @@ class DeepSeekNativeProvider(
     }
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
-        if (kotlin.coroutines.coroutineContext[PromiseMailRead.Key] == null) completeChat(messages, tools, toolChoice)
-        else completePrivateExtraction(messages, tools, toolChoice)
+        OutboundGuard.through(messages) { safe ->
+            if (kotlin.coroutines.coroutineContext[PromiseMailRead.Key] == null) completeChat(safe, tools, toolChoice)
+            else completePrivateExtraction(safe, tools, toolChoice)
+        }
 
     private suspend fun completePrivateExtraction(
         messages: JSONArray, tools: JSONArray, toolChoice: String

@@ -18,6 +18,7 @@ internal object DocumentProof {
             .put("format", name.substringAfterLast('.')).put("bytes", result.bytes)
             .put("readBack", result.readBack).put("sha256", result.sha256)
             .put("verified", result.contentVerified).put("content_verified", result.contentVerified)
+            .also { if (!result.sourceKept) it.put("version_and_draft", "not saved; tell the owner that Eagle cannot say later which version it is or whether it is a draft") }
     }
 
     fun parse(json: JSONObject?): Proof? {

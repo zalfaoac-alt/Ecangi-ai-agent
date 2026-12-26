@@ -76,6 +76,7 @@ object Diagnostics {
             ExitHistory.newFaults(exits, seen).forEach { (e, m) -> store.record(ExitHistory.incident(e, m), build) }
             exits.maxOfOrNull { it.time }?.let { prefs(c).edit().putLong("exitSeen", maxOf(seen, it)).apply() }
         } else prefs(c).edit().putBoolean("exitUnavailable", true).apply()
+        runCatching { org.ecangi.agent.iaaa.governance.UpdateCheck.atStart(c) }.getOrNull()?.let { store(c).record(it, build) }
         check(c, daily = false)
     }
 

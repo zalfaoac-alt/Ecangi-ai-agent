@@ -22,11 +22,11 @@ class WhyNotTest {
             assertEquals("$slot $confirmed $busy", freeProfileCanQualify(slot, confirmed, busy), freeProfileWhyNot(slot, confirmed, busy) == null)
     }
 
-    /** UI-12 for every screen, also those written later: a button that can be switched off says why. */
+    /** UI-12 for every screen, also those written later: a button or a switch that can be off says why. */
     @Test fun everyButtonThatCanBeOffSaysWhy() {
         val silent = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.flatMap { file ->
             val text = file.readText()
-            Regex("\\b(TextButton|IconButton|PressIconButton|Button|OutlinedButton|Checkbox)\\(").findAll(text).mapNotNull { call ->
+            Regex("\\b(TextButton|IconButton|PressIconButton|Button|OutlinedButton|Checkbox|Switch)\\(").findAll(text).mapNotNull { call ->
                 val inside = text.substring(call.range.last + 1, closing(text, call.range.last))
                 val off = Regex("\\benabled = (?!true)").containsMatchIn(inside)
                 if (off && ".why(" !in inside) "${file.name}: ${inside.take(80)}" else null

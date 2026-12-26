@@ -72,7 +72,7 @@ object SpendMeter {
     fun parseBudget(text: String): Pair<Boolean, Double?> {
         val typed = org.ecangi.agent.iaaa.cite.WesternDigits.of(text).trim().removePrefix("$").trim()
         val amount = typed.replace(',', '.').replace('٫', '.').toDoubleOrNull()?.takeIf { it >= 0 && it.isFinite() }
-        return (typed.isEmpty() || amount != null) to amount
+        return (text.isBlank() || amount != null) to amount
     }
 
     /** Cents; an amount below one cent is shown with four decimals, so a real cost never looks like nothing. */

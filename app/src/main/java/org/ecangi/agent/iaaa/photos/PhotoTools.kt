@@ -235,7 +235,9 @@ class PhotoTools(private val context: Context) {
                 val parts = VisionPicture.jpegs({ image.inputStream() }, active)
                 PhotoVisionApproval.Photo(id, source.name, source.album, parts.first(), parts.drop(1))
             }
-            val question = a.optString("question").ifBlank { "What is in each photo?" }.take(1000)
+            val question = a.optString("question").ifBlank { "What is in each photo?" }
+            if (question.length > PhotoVisionApproval.MAX_QUESTION) return@tool err("INVALID_ARGUMENT",
+                "The question is longer than ${PhotoVisionApproval.MAX_QUESTION} characters, nothing was sent. Shorten it or ask in parts.")
             val response = consent.send(photos, question, ScreenPolicy.stopped::get) { body ->
                 GeminiVisionClient({ GroqKeyStore(context, "gemini").read() }).generate(body)
             } ?: return@tool err("PERMISSION_DENIED", "No photos were sent. Approval was declined, cancelled, or unavailable.")

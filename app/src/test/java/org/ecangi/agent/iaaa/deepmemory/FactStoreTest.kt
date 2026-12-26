@@ -194,4 +194,20 @@ class FactStoreTest {
         repeat(3) { s.upsertSlot("residence", "يسكن في جونيه", FactStore.Kind.PROFILE, now = 2L + it) }
         assertEquals(1, s.all().count { it.status == FactStore.Status.CONTRADICTED })
     }
+
+    /** PRC-15: deleted for good: no words, no history, and an older backup does not bring them back. */
+    @Test fun anErasedFactLeavesNoWordsAndDoesNotReturnFromAnOldBackup() {
+        val file = File(tmp.root, "erase.json")
+        val s = FactStore(file)
+        val gone = s.add("يسكن في زحلة", FactStore.Kind.FACT)!!
+        val kept = s.add("يحب القهوة", FactStore.Kind.FACT)!!
+        val old = org.json.JSONArray(s.all().map(FactStore::encode))
+        assertTrue(s.erase(listOf(gone.id), now = gone.updated + 10))
+        assertEquals(listOf(kept.id), s.all().map { it.id })
+        assertFalse("زحلة" in FactStore(file).all(includeTrashed = true).joinToString { it.toString() })
+        assertEquals(0, s.mergeFrom(old))
+        assertEquals(listOf(kept.id), s.all().map { it.id })
+        assertNotNull("he may say it again", s.add("يسكن في زحلة", FactStore.Kind.FACT))
+        assertEquals(2, s.all().size)
+    }
 }

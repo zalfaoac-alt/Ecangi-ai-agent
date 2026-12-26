@@ -20,6 +20,7 @@ class RetryPolicyTest {
         assertEquals(30_000L, RetryPolicy.delayMillis(1)); assertEquals(60_000L, RetryPolicy.delayMillis(2))
         assertEquals(120_000L, RetryPolicy.delayMillis(3)); assertEquals(RetryPolicy.CAP_MILLIS, RetryPolicy.delayMillis(20))
         assertEquals(36_000L, RetryPolicy.delayMillis(1, jitter = 1.0))
+        assertTrue((1..40).all { RetryPolicy.delayMillis(it, jitter = 1.0) in 30_000L..RetryPolicy.CAP_MILLIS })
     }
 
     @Test fun triesAreLimitedAndRefusalsNeverLoop() {

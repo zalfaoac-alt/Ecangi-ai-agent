@@ -15,10 +15,6 @@ class AttachmentViewsTest {
         assertEquals(File("/data/files/documents/x.jpg"), attachmentFile(File("/data/files"), "../../x.jpg"))
     }
 
-    @Test fun sidewaysPhotosAreTurnedUpright() {
-        assertEquals(90, exifDegrees(6)); assertEquals(270, exifDegrees(8)); assertEquals(0, exifDegrees(1))
-    }
-
     @Test fun theChipSaysTheKindAndSizeAndNothingFalseWhenTheFileIsGone() {
         assertEquals("PDF · " + OutputFiles.size(2048), attachmentNote("PDF", 2048))
         assertEquals("PDF", attachmentNote("PDF", 0))

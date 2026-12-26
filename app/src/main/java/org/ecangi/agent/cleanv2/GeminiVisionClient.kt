@@ -11,6 +11,7 @@ import org.ecangi.agent.iaaa.GeminiKeyMissing
 import org.ecangi.agent.iaaa.GeminiModelUnavailable
 import org.ecangi.agent.iaaa.ModelTransportRetry
 import org.ecangi.agent.iaaa.awaitCancellable
+import org.ecangi.agent.iaaa.governance.OutboundGuard
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -62,7 +63,9 @@ class GeminiVisionClient(
     }
 
     /** Returns the raw successful response body. */
-    suspend fun generate(body: String): String {
+    suspend fun generate(body: String): String = OutboundGuard.throughGemini(body, ::answer)
+
+    private suspend fun answer(body: String): String {
         if (kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Key] != null)
             throw org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached("gemini", "Gemini is not metered for Self-Audit.")
         val secret = key().trim()

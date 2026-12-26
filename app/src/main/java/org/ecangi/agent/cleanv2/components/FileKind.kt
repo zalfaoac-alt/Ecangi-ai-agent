@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Description
@@ -50,7 +51,8 @@ internal enum class FileKind(val label: String, val color: Color) {
 
     val icon: ImageVector get() = when (this) {
         PDF -> Icons.Default.PictureAsPdf
-        WORD, TEXT -> Icons.Default.Description
+        WORD -> Icons.Default.Description
+        TEXT -> Icons.AutoMirrored.Filled.Notes
         EXCEL -> Icons.Default.TableChart
         POWERPOINT -> Icons.Default.Slideshow
         PICTURE -> Icons.Default.Image

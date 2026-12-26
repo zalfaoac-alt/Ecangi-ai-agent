@@ -26,10 +26,10 @@ class DocumentsModuleTest {
         assertEquals(ModuleRisk.LOW, module.risk)
         assertEquals(ToolPermission.APPROVAL_REQUIRED, module.toolPermissions["create_document"])
         assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("create_document"))
-        val args = JSONObject("""{"format":"md","title":"ملاحظات","content":{"blocks":[]}}""")
+        val args = JSONObject("""{"format":"md","title":"ملاحظات","content":{"blocks":[{"type":"paragraph","text":"سطر أول"}]}}""")
         val preview = DocumentsModule.approvalPreview("create_document")!!.preview(args)
         assertEquals("ملاحظات (md)", preview.target)
-        assertTrue(preview.text.contains("\"blocks\""))
+        assertEquals("سطر أول", preview.text)
     }
 
     @Test fun documentModuleDoesNotAuthorizeContentBeyondWhatTheDialogCanShow() = runBlocking {

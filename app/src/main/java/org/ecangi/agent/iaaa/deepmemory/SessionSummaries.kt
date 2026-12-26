@@ -45,7 +45,8 @@ class SessionSummaries(private val file: File) {
         val all = read()
         val held = keys.filter(all::has)
         held.forEach(all::remove)
-        if (held.isNotEmpty()) write(all)
+        // Gone only when it is really written so; otherwise the caller keeps it on the list of what is left.
+        if (damaged || held.isNotEmpty() && !write(all)) throw SecureJson.Damaged("summaries could not be changed")
     }
 
     @Synchronized fun toJson(): JSONObject = read()

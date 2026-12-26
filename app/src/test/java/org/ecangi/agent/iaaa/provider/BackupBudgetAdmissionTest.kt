@@ -52,7 +52,10 @@ class BackupBudgetAdmissionTest {
                                  cancelQueued: Boolean = false, unknown: Boolean = false) = coroutineScope {
         val prefs = preferences()
         val store = SpendMeter.Store(prefs, ZoneOffset.UTC)
-        store.setBudget(SpendMeter.BACKUP, initialCap)
+        val model = checkNotNull(BackupModel.of("Mock", "https://dummy.example/v1", "m", "1", "1"))
+        // A budget holds the most one request can cost; [initialCap] is what it has beside that after the first reply.
+        val most = model.mostMicros(OpenAiCompatibleProvider.body("m", JSONArray(), JSONArray(), "auto"))
+        store.setBudget(SpendMeter.BACKUP, initialCap?.let { it + (most - 1) / 1_000_000.0 })
         val release = CountDownLatch(1)
         MockWebServer().use { server ->
             server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
@@ -62,7 +65,6 @@ class BackupBudgetAdmissionTest {
                     return MockResponse().setBody("""{"choices":[{"message":{"content":"ok"}}]$usage}""")
                 }
             }
-            val model = checkNotNull(BackupModel.of("Mock", "https://dummy.example/v1", "m", "1", "1"))
             val http = OkHttpClient.Builder().addInterceptor { chain ->
                 chain.proceed(chain.request().newBuilder().url(server.url("/v1/chat/completions")).build())
             }.build()
@@ -113,4 +115,32 @@ class BackupBudgetAdmissionTest {
     @Test fun cancellationWhileQueuedNeverDispatches() = runBlocking { scenario(0.000001, cancelQueued = true) }
     @Test fun remainingBudgetPermitsSecondRequestAfterSettlement() = runBlocking { scenario(0.000002) }
     @Test fun unknownCostBlocksQueuedRequestUnderCap() = runBlocking { scenario(0.000002, unknown = true) }
+
+    /** Dot FOURTH-02: the most a request can cost is looked at before it leaves, also for the very first one. */
+    @Test fun aRequestThatMayPassTheBudgetNeverLeaves() = runBlocking {
+        suspend fun ask(budget: (Long) -> Long?, output: String = "1", used: Long = 0): Pair<Throwable?, Int> {
+            val prefs = preferences()
+            val store = SpendMeter.Store(prefs, ZoneOffset.UTC)
+            if (used > 0) store.record(SpendMeter.BACKUP, java.time.Instant.now(), used)
+            val model = checkNotNull(BackupModel.of("Mock", "https://dummy.example/v1", "m", "1", output))
+            var sent = 0
+            val http = OkHttpClient.Builder().addInterceptor { chain ->
+                sent++
+                okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+                    .body(okhttp3.ResponseBody.create(null, """{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}""")).build()
+            }.build()
+            val body = OpenAiCompatibleProvider.body("m", JSONArray(), JSONArray(), "auto")
+            val most = model.mostMicros(body)
+            budget(most)?.let { store.setBudget(SpendMeter.BACKUP, it / 1_000_000.0) }
+            val failure = runCatching { OpenAiCompatibleProvider(model, "dummy", BackupMind.meter(store, { "Unknown" }, { "Reached" }), http)
+                .complete(JSONArray(), JSONArray(), "auto") }.exceptionOrNull()
+            return failure to sent
+        }
+        ask({ 1L }).let { (failure, sent) -> assertTrue(failure is SpendMeter.BudgetReached); assertEquals(0, sent) }
+        ask({ it - 1 }).let { (failure, sent) -> assertTrue(failure is SpendMeter.BudgetReached); assertEquals(0, sent) }
+        ask({ it }).let { (failure, sent) -> assertNull(failure); assertEquals(1, sent) }
+        ask({ it + 4 }, used = 5).let { (failure, sent) -> assertTrue(failure is SpendMeter.BudgetReached); assertEquals(0, sent) }
+        ask({ it + 5 }, used = 5).let { (failure, sent) -> assertNull(failure); assertEquals(1, sent) }
+        ask({ null }, output = "900").let { (failure, sent) -> assertNull("no budget, no limit", failure); assertEquals(1, sent) }
+    }
 }

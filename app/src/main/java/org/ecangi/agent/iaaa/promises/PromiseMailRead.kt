@@ -28,7 +28,7 @@ internal object PromiseMailRead : AbstractCoroutineContextElement(PromiseMailRea
             .put("promise_message_time", receivedTime(raw)?.toString())
     }
 
-    internal fun maskText(value: String): String = BackupSecretValues.text(GmailPrivacyMask.maskUnicode(value))
+    internal fun maskText(value: String): String = BackupSecretValues.text(GmailPrivacyMask.mask(value))
 
     private fun receivedTime(raw: JSONObject): Instant? {
         val epoch = raw.opt("internalDate")?.toString()?.toLongOrNull()

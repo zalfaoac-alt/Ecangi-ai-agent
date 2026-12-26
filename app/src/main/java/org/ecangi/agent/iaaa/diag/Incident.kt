@@ -38,6 +38,7 @@ data class Incident(
             "provider" to "iaaa/DeepSeekNativeProvider.kt, ModelTransportRetry, ProviderFailure.kt",
             "tools" to "the tool named in the evidence, iaaa/selfimprove/FailureLog.kt",
             "process" to "ApplicationExitInfo reason in the evidence; memory/ANR: the screen or worker active at that time",
+            "update" to "iaaa/governance/UpdateCheck.kt",
             "diagnostics" to "iaaa/diag/*"
         )
     }

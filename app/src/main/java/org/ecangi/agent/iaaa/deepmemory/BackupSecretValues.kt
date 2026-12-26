@@ -6,12 +6,18 @@ import org.json.JSONObject
 /** Apply the same backup policy to nested free-form values without changing record references or JSON types. */
 internal object BackupSecretValues {
     private val identityFields = setOf("id", "project", "contradicts", "slot")
+    /** A named key or token with its value (the group), also inside JSON. */
+    internal val credentialValue = Regex("(?iu)\\b(?:api[ _-]?key|access[ _-]?token|refresh[ _-]?token|client[ _-]?secret|authorization)" +
+        "[\"']?\\s*[:=]\\s*[\"']?(?:(?:bearer|basic)\\s+)?([^\\s&,;\"'{}\\[\\]]{4,})")
     private val credential = Regex("(?iu)\\b(?:api[ _-]?key|access[ _-]?token|refresh[ _-]?token|authorization)\\s*[:=]\\s*(?:bearer\\s+)?[^\\s&,;]+")
     private val queryCredential = Regex("(?iu)([?&](?:password|api_key|access_token|refresh_token|token|sig|signature)=)[^&\\s#]+")
 
     fun text(value: String): String = SecretFilter.mask(value)
         .let { credential.replace(it, "•••") }
         .let { queryCredential.replace(it) { m -> m.groupValues[1] + "REDACTED" } }
+
+    /** A public service gets neither a named credential nor one that stands in an address. */
+    fun withoutCredentials(value: String): String = queryCredential.replace(credential.replace(credentialValue.replace(value, ""), ""), "")
 
     fun objectCopy(value: JSONObject): JSONObject = JSONObject().apply {
         value.keys().forEach { key -> put(key, if (key in identityFields) value.get(key) else copy(value.get(key))) }

@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.documents
 
+import org.ecangi.agent.cleanv2.tr
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,8 +25,12 @@ class DocumentPreviewTest {
         assertEquals("\nعنوان\nنص\n• أول\n• ثانٍ\nأ  |  ب", shown)
     }
 
-    @Test fun whatCannotBeReadIsStillShownWhole() {
-        assertTrue(preview("""{"format":"xlsx","title":"t","content":{"odd":1}}""").contains("odd"))
+    /** Dot, 63accf68: a request that makes no file is said in words, not shown as code; the JSON he asked for is his content. */
+    @Test fun aRequestThatCannotWorkIsSaidInWords() {
+        val broken = """{"format":"xlsx","title":"t","content":{"odd":1}}"""
+        assertTrue(runCatching { DocumentRequest.parse(JSONObject(broken)) }.isFailure)
+        assertTrue(preview(broken).let { "odd" !in it && tr("هذا الطلب ناقص أو غير صحيح، ولن يُنشأ به أي ملف.") == it })
+        assertTrue(DocumentPreview.changes(JSONObject("""{"edits":[{"op":"wipe"}]}""")) == tr("هذا الطلب ناقص أو غير صحيح، ولن يُنشأ به أي ملف."))
         assertTrue(preview("""{"format":"json","title":"t","content":{"blocks":[{"type":"paragraph","text":"x"}]}}""").contains("\"x\""))
     }
 }

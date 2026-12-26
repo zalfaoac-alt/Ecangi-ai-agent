@@ -41,4 +41,35 @@ class MemoryRestoreCheckpointStagingTest {
         assertEquals(listOf(1, 2, 3), resumed)
         assertFalse(journal.pending())
     }
+
+    private fun firstRecord(): String = path("other").let { marker ->
+        runCatching { MemoryRestoreJournal(marker, 6, baselined = true).apply(backup, List(6) { { error("stop") } }) }
+        marker.readText().also { marker.delete() }
+    }
+
+    /** Dot FOURTH-01: the power went between the first record and its place; the same backup goes on, whole. */
+    @Test fun aRestoreThatStoppedBeforeItsFirstRecordStartsAgain() {
+        val whole = firstRecord()
+        for (written in listOf(whole, whole.take(20), "")) {
+            val marker = path("progress")
+            val staged = path("progress.new").apply { writeText(written) }
+            assertTrue("held until he chooses the backup", MemoryRestoreJournal(marker, 6, true).pending())
+            if (written == whole) assertThrows("another backup", SecureJson.Damaged::class.java) {
+                MemoryRestoreJournal(marker, 6, true).nextStage("another backup".toByteArray()) }
+            assertEquals(written, staged.readText())
+            val ran = mutableListOf<Int>()
+            val journal = MemoryRestoreJournal(marker, 6, true)
+            assertEquals(0, journal.nextStage(backup))
+            journal.apply(backup, (0..5).map { i -> { assertTrue("the record is in place first", marker.exists()); ran += i } })
+            assertEquals((0..5).toList(), ran)
+            assertFalse(journal.pending())
+        }
+    }
+
+    @Test fun aLaterRecordAloneIsStillRefused() {
+        path("progress.new").writeText(firstRecord().dropLast(1) + "3")
+        val journal = MemoryRestoreJournal(path("progress"), 6, true)
+        assertFalse(journal.neverStarted(backup))
+        assertThrows(SecureJson.Damaged::class.java) { journal.nextStage(backup) }
+    }
 }
