@@ -32,14 +32,14 @@ object SendPlan {
         // An attachment alone is enough to send: the message then says what to do with it.
         val prompt = input.trim().ifEmpty { attachment?.let { defaultPrompt(it) } ?: return null }
         val user = ChatMessage("user", prompt, attachment = attachment)
-        return Plan(prompt, attachment, user, messages.takeLast(10), messages + user)
+        return Plan(prompt, attachment, user, ChatFiles.recent(messages), messages + user)
     }
 
     fun retry(messages: List<ChatMessage>, failed: Failed): Plan {
         val index = messages.indexOfLast { it == failed.message }
         val before = if (index >= 0) messages.subList(0, index) else messages
         val after = if (index >= 0) messages else messages + failed.message
-        return Plan(failed.message.content, failed.attachment, failed.message, before.takeLast(10), after)
+        return Plan(failed.message.content, failed.attachment, failed.message, ChatFiles.recent(before), after)
     }
 
     fun notSentLabel(question: String): String = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) {

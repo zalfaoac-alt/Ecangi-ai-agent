@@ -29,7 +29,7 @@ object ExecutionTools {
 
     fun available(context: Context): List<NativeTool> = listOf(
         ArithmeticNativeTool(),
-        WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() }),
+        WebSearchNativeTool.forApp(context),
         ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir)),
         ReadFileNativeTool(context), SaveToFileNativeTool(context),
         ReadDocumentNativeTool(File(context.filesDir, "documents").also { it.mkdirs() }),

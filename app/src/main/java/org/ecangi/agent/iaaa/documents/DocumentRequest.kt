@@ -25,7 +25,7 @@ internal sealed interface DocumentBlock {
     data class Table(val data: DocumentTable) : DocumentBlock
 }
 
-internal data class DocumentTable(val header: List<Any>, val rows: List<List<Any>>) {
+internal data class DocumentTable(val header: List<Any>, val rows: List<List<Any>>, val name: String = "Sheet1") {
     val allRows: List<List<Any>> get() = if (header.isEmpty()) rows else listOf(header) + rows
 }
 
@@ -35,7 +35,9 @@ internal data class DocumentRequest(
     val title: String,
     val blocks: List<DocumentBlock>,
     val table: DocumentTable?,
-    val content: JSONObject
+    val content: JSONObject,
+    /** Every sheet of a workbook; one for the other table formats. */
+    val sheets: List<DocumentTable> = listOfNotNull(table)
 ) {
     companion object {
         fun parse(args: JSONObject): DocumentRequest {
@@ -44,8 +46,10 @@ internal data class DocumentRequest(
             require(title.isNotBlank() && title.length <= 120) { "عنوان المستند مطلوب (حتى 120 حرفًا)" }
             val content = args.getJSONObject("content")
             require(content.toString().length <= 250_000) { "محتوى المستند كبير جدًا" }
-            if (format == DocumentFormat.CSV || format == DocumentFormat.XLSX) {
-                return DocumentRequest(format, title, emptyList(), table(content), content)
+            if (format == DocumentFormat.XLSX || format == DocumentFormat.CSV) {
+                val sheets = if (format == DocumentFormat.CSV) listOf(table(content))
+                    else SheetRequest.sheets(content) { table(it, formulas = true) }
+                return DocumentRequest(format, title, emptyList(), sheets.first(), content, sheets)
             }
             val blocks = content.getJSONArray("blocks").items().map {
                 require(it is JSONObject) { "قسم المستند ليس كائنًا" }
@@ -67,11 +71,11 @@ internal data class DocumentRequest(
             else -> throw IllegalArgumentException("نوع قسم المستند غير مدعوم")
         }
 
-        private fun table(input: JSONObject): DocumentTable {
-            val header = if (input.has("header")) row(input.getJSONArray("header")) else emptyList()
+        private fun table(input: JSONObject, formulas: Boolean = false): DocumentTable {
+            val header = if (input.has("header")) row(input.getJSONArray("header"), false) else emptyList()
             val rows = input.getJSONArray("rows").items().map {
                 require(it is JSONArray) { "كل صف يجب أن يكون مصفوفة" }
-                row(it)
+                row(it, formulas)
             }
             val columns = header.takeIf { it.isNotEmpty() }?.size ?: rows.firstOrNull()?.size ?: 0
             require(columns in 1..256 && rows.size <= 10_000 && rows.all { it.size == columns }) {
@@ -80,8 +84,12 @@ internal data class DocumentRequest(
             return DocumentTable(header, rows)
         }
 
-        private fun row(array: JSONArray): List<Any> = array.items().map {
+        private fun row(array: JSONArray, formulas: Boolean): List<Any> = array.items().map {
             when (it) {
+                is JSONObject -> {
+                    require(formulas) { "المعادلات متاحة في ملفات Excel فقط" }
+                    SheetFormula.of(text(it.get("formula")), it.optBoolean("percent"))
+                }
                 is String -> text(it)
                 is Number, is Boolean -> it
                 JSONObject.NULL -> ""

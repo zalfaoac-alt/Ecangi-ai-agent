@@ -151,7 +151,7 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
 
     private suspend fun executeVerifiedResearch(prompt: String): BackgroundTaskStore.Verified {
         val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(applicationContext.filesDir))
-        val search = WebSearchNativeTool(tavilyKey = { GroqKeyStore(applicationContext, "tavily").read() })
+        val search = WebSearchNativeTool.forApp(applicationContext)
         val tools = listOf<NativeTool>(search, readWeb)
         val permissions = tools.associate { it.definition.name to ToolPermission.READ_ONLY }
         val provider = ModelProviderFactory.create(applicationContext)

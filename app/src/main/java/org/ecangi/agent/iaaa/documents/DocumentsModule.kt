@@ -34,7 +34,10 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
         override val definition = ToolDefinition(
             TOOL,
             "Create and verify a local document when the owner asks; never sends it. " +
-                "For csv/xlsx, content has rows (arrays of cells) and optional header. " +
+                "For csv/xlsx, content has rows (arrays of cells) and optional header; an xlsx with several sheets " +
+                "has sheets instead, each with name, rows and optional header. In xlsx a calculated cell is an object, never a string: " +
+                "{\"formula\":\"=(C2-B2)/B2\",\"percent\":true}; row 1 is the header. " +
+                "Allowed: cells, ranges, + - * / %, comparisons, SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, IF. " +
                 "For the other formats, content has blocks: heading (text, optional level 1–6), " +
                 "paragraph (text), bullets (items of text), or table (rows and optional header). " +
                 "Report saved, readBack and content_verified separately. PDF content is not independently verified by page count.",
@@ -57,7 +60,7 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
                 val reason = if (e is IllegalArgumentException || e is IllegalStateException) {
                     e.message?.takeIf { it.any { ch -> ch in '\u0600'..'\u06ff' } }
                 } else null
-                JSONObject().put("saved", false).put("verified", false)
+                JSONObject().put("status", "error").put("saved", false).put("verified", false)
                     .put("checks", JSONArray().put(reason ?: "تعذّر إنشاء المستند والتحقّق منه (${e.javaClass.simpleName})")).toString()
             }
         }
@@ -74,8 +77,7 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
             override fun preview(arguments: JSONObject): PendingPreview {
                 val title = arguments.optString("title")
                 val format = arguments.optString("format")
-                val content = arguments.optJSONObject("content")?.toString(2).orEmpty()
-                return PendingPreview("$title ($format)", content)
+                return PendingPreview("$title ($format)", DocumentPreview.text(arguments))
             }
         } else null
     }

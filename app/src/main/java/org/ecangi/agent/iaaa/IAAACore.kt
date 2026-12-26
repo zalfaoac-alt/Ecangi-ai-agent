@@ -62,7 +62,7 @@ class NativeToolOrchestrator(
         val messages = JSONArray(systemMessages.toString())
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
-        context.takeLast(10).forEach { (role, content) ->
+        context.takeLast(org.ecangi.agent.cleanv2.ChatFiles.KEPT).forEach { (role, content) ->
             require(role == "user" || role == "assistant")
             messages.put(JSONObject().put("role", role).put("content", ReceiptMarks.strip(content).take(4000)))
         }

@@ -59,7 +59,7 @@ private fun engineFor(context: Context): InsightEngine {
     val whole = ModelProviderFactory.create(context)
     val main = (whole as? GeminiFallbackProvider)?.primary ?: whole
     val mainId = org.ecangi.agent.iaaa.spend.SpendMeter.account(ModelProviderFactory.primaryId(context))
-    val search = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
+    val search = WebSearchNativeTool.forApp(context)
     val read = ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir))
     val geminiKey = { GroqKeyStore(context, "gemini") }
     return InsightEngine(

@@ -9,13 +9,15 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Request
+import org.ecangi.agent.iaaa.research.ExaPages
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-/** Read-only search: Tavily when the owner saved a key (approved 26 Nov 2026, free plan), then keyless
+/** Read-only search: Tavily when the owner saved a key (approved 26 Nov 2026, free plan), then Exa with his key,
+ * then keyless
  * DuckDuckGo HTML, then Wikimedia API fallback. Any Tavily failure (no key, quota, network) falls through.
  * Wikimedia is encyclopedia search, not a full replacement for live web search.
  * External pages are untrusted. No arbitrary URL is fetched.
@@ -24,7 +26,9 @@ class WebSearchNativeTool(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .callTimeout(15, TimeUnit.SECONDS).build(),
     /** The app passes the stored key; the JVM exam reads TAVILY_API_KEY. Never logged or returned. */
-    private val tavilyKey: () -> String = { System.getenv("TAVILY_API_KEY").orEmpty() }
+    private val tavilyKey: () -> String = { System.getenv("TAVILY_API_KEY").orEmpty() },
+    /** Same rule for the Exa key he can save in Settings. */
+    private val exaKey: () -> String = { "" }
 ) : NativeTool {
     private val searchHttp = client.newBuilder().retryOnConnectionFailure(false).build()
 
@@ -41,7 +45,7 @@ class WebSearchNativeTool(
         if ((arguments.length() != 1 && !(arguments.length() == 2 && arguments.opt("purpose") == "counter")) ||
             query.length !in 2..200)
             return@withContext failed(query, "INVALID_QUERY", "Invalid search query")
-        tavily(query)?.let { return@withContext it }
+        (tavily(query) ?: exa(query))?.let { return@withContext it }
         try {
             val htmlUrl = "https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(query, "UTF-8")
             val html = fetch(htmlUrl)
@@ -102,6 +106,24 @@ class WebSearchNativeTool(
         }
     }
 
+    /** Exa web search with the owner's key; null when there is no key or the call fails. */
+    private suspend fun exa(query: String): String? {
+        val key = runCatching { exaKey().trim() }.getOrDefault("")
+        if (key.isEmpty()) return null
+        return try {
+            val request = Request.Builder().url("https://api.exa.ai/search").header("x-api-key", key)
+                .post(ExaPages.body(query, EXA_RESULTS, SEARCH_SNIPPET_CHARS)
+                    .toRequestBody("application/json".toMediaType()))
+                .build()
+            val hits = exaHits(fetchOnceWithRetry(request))
+            if (hits.length() == 0) null else result(query, "exa", hits, "")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private suspend fun fetch(url: String): String {
         val request = Request.Builder().url(url)
             .header("User-Agent", "IgnacioAI/1.0 (Android search client)")
@@ -127,6 +149,19 @@ class WebSearchNativeTool(
     }
 
     companion object {
+        /** The one search every part of the app uses: chat, tasks, insight. */
+        fun forApp(context: android.content.Context) = WebSearchNativeTool(
+            tavilyKey = { org.ecangi.agent.GroqKeyStore(context, "tavily").read() },
+            exaKey = { org.ecangi.agent.GroqKeyStore(context, "exa").read() })
+
+        internal fun exaHits(raw: String): JSONArray = tavilyHits(JSONObject().put("results", JSONArray().also { rows ->
+            val found = JSONObject(raw).optJSONArray("results") ?: JSONArray()
+            for (i in 0 until found.length()) found.optJSONObject(i)?.let { hit ->
+                rows.put(JSONObject().put("title", hit.optString("title")).put("url", hit.optString("url"))
+                    .put("content", hit.optString("text")))
+            }
+        }).toString())
+
         /** Keeps title, https URL and a short snippet; pages must still be read before they are cited. */
         internal fun tavilyHits(raw: String): JSONArray {
             val rows = JSONObject(raw).optJSONArray("results") ?: JSONArray()
@@ -189,3 +224,4 @@ class WebSearchNativeTool(
 }
 
 private const val SEARCH_SNIPPET_CHARS = 500
+private const val EXA_RESULTS = 6

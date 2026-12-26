@@ -56,6 +56,7 @@ class DeepResearchEngine(
     private val searched = mutableSetOf<String>()
     private val modelCalls = AtomicInteger(0)
     private val ids = AtomicInteger(0)
+    private var providerFailure: Exception? = null
     private val observationScope = UUID.randomUUID().toString()
 
     private fun observationId(recordId: String) = "deep:$observationScope:$recordId"
@@ -67,9 +68,11 @@ class DeepResearchEngine(
             .put("content", OutboundPolicy.LESSONS_HEAD + " below to the final report where they do not conflict with " +
                 "the citation and JSON rules:\n" + lessons))
         val report = run(question, system)
-        val evidence = DeepResearchGate.assess(records)
+        val lang = org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)
+        val evidence = DeepResearchGate.assess(records).also { it.lang = lang }
+        if (report == null) DeepResearchText.rethrowIfBlocked(providerFailure, evidence.distinctPages)
         return (report ?: AgentAnswer(JSONObject().put("mode", "chat").put("answer",
-            if (evidence.distinctPages == 0) "لم تُسترجع صفحات قابلة للاستشهاد." else "لم تكفِ النتائج لصياغة خلاصة موثقة.")
+            DeepResearchText.ending(DeepResearchText.cause(records), lang))
             .put("citations", JSONArray()).toString(), records.toList(), modelCalls.get()))
             .copy(researchEvidence = evidence)
     }
@@ -219,6 +222,7 @@ class DeepResearchEngine(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        providerFailure = e
         records += ToolExecutionRecord("deep-provider:$observationScope:${modelCalls.get()}", "deep_research_provider", false,
             JSONObject().put("error", e.javaClass.simpleName).toString())
         null

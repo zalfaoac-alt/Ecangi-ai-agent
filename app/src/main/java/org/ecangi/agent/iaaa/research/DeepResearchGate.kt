@@ -8,10 +8,14 @@ import java.util.Locale
 
 /** Completion describes observed work, never the correctness of a conclusion. */
 object DeepResearchGate {
+    private const val PAGES = 4
+
     enum class Status { COMPLETE, PARTIAL, INSUFFICIENT_EVIDENCE }
     data class Evidence(val distinctPages: Int, val counterExecuted: Boolean) {
+        /** The language of the question, for the notice only. */
+        var lang: String = "ar"
         val status: Status get() = when {
-            distinctPages >= 4 && counterExecuted -> Status.COMPLETE
+            distinctPages >= PAGES && counterExecuted -> Status.COMPLETE
             distinctPages < 3 -> Status.INSUFFICIENT_EVIDENCE
             else -> Status.PARTIAL
         }
@@ -64,6 +68,5 @@ object DeepResearchGate {
     }
 
     fun notice(evidence: Evidence): String = if (evidence.status == Status.COMPLETE) "" else
-        "بحث محدود (${evidence.distinctPages}/4 صفحات مميّزة؛ البحث المعارض: " +
-            (if (evidence.counterExecuted) "نُفِّذ)." else "لم يُنفَّذ بنجاح).")
+        DeepResearchText.notice(evidence.distinctPages, PAGES, evidence.counterExecuted, evidence.lang)
 }

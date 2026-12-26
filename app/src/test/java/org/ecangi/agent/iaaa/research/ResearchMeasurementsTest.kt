@@ -143,11 +143,11 @@ class ResearchMeasurementsTest {
         assertEquals(3, answer.toolResults.count { it.name == "read_web_page" || it.name == "web_search" })
         assertEquals(DeepResearchGate.Status.INSUFFICIENT_EVIDENCE, answer.researchEvidence!!.status)
         val rendered = ChatTurn.reply(answer, AnswerSourceFlow(), { "unexpected failure" }, prompt)
-        assertTrue(rendered.message.content.startsWith("بحث محدود"))
+        assertTrue(rendered.message.content.startsWith("Limited research ("))
         assertTrue("The rich cited view takes its text from cited.answer, not message.content",
-            rendered.cited?.answer?.startsWith("بحث محدود") == true)
+            rendered.cited?.answer?.startsWith("Limited research (") == true)
         assertTrue("The notice must remain visible after reopening history",
             org.ecangi.agent.iaaa.cite.VerificationCodec.decode(rendered.message.verification)
-                ?.answer?.startsWith("بحث محدود") == true)
+                ?.answer?.startsWith("Limited research (") == true)
     }
 }

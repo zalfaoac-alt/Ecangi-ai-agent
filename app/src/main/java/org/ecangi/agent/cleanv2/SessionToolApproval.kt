@@ -63,7 +63,7 @@ open class SessionToolApproval(
                     "إرسال صور خاصة للتحليل / Upload private photos for analysis\n" +
                         arguments.getJSONArray("photos").toString(2) + "\n\n" + arguments.getString("prompt") +
                         "\n\nSHA-256: " + arguments.getString("payload_sha256"))
-                "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / DuckDuckGo / Wikipedia",
+                "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / Exa / DuckDuckGo / Wikipedia",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()))
                 "read_web_page" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), "")
                 // What leaves the phone, shown whole: the exact server, tool, contract and input (or the exact question).

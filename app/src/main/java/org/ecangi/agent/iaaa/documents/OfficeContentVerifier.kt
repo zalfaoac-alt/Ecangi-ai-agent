@@ -15,14 +15,14 @@ import javax.xml.parsers.DocumentBuilderFactory
 /** Independent namespace-aware reader for Eagle's limited authored Office profile, not arbitrary imports. */
 internal object OfficeContentVerifier {
     private const val WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-    private const val SHEET = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    internal const val SHEET = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     private const val TYPES = "http://schemas.openxmlformats.org/package/2006/content-types"
     private const val RELS = "http://schemas.openxmlformats.org/package/2006/relationships"
-    private const val OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    internal const val OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     private const val XML = "http://www.w3.org/XML/1998/namespace"
     private const val XMLNS = "http://www.w3.org/2000/xmlns/"
 
-    private data class Shape(
+    internal data class Shape(
         val ns: String, val name: String,
         val attrs: Map<Pair<String, String>, String> = emptyMap(),
         val children: List<Shape> = emptyList(),
@@ -30,7 +30,8 @@ internal object OfficeContentVerifier {
     )
 
     fun verify(request: DocumentRequest, file: File): List<String> {
-        val expected = if (request.format == DocumentFormat.DOCX) word(request) else spreadsheet(requireNotNull(request.table))
+        val expected = if (request.format == DocumentFormat.DOCX) word(request)
+            else SheetShapes(this).workbook(request.sheets)
         ZipFile(file).use { zip ->
             val names = zip.entries().asSequence().map { it.name }.toList()
             require(names.size == expected.size && names.toSet() == expected.keys) { "أجزاء Office لا تطابق الطلب" }
@@ -89,22 +90,31 @@ internal object OfficeContentVerifier {
         for (i in children.indices) compare(children[i], expected.children[i], path)
     }
 
-    private fun attrs(ns: String, values: Map<String, String>) = values.mapKeys { ns to it.key }
+    internal fun attrs(ns: String, values: Map<String, String>) = values.mapKeys { ns to it.key }
     private fun w(name: String, vararg children: Shape, a: Map<String, String> = emptyMap(), text: String? = null, preserve: Boolean = false) =
         Shape(WORD, name, attrs(WORD, a) + (if (preserve) mapOf((XML to "space") to "preserve") else emptyMap()), children.toList(), text)
-    private fun x(name: String, vararg children: Shape, a: Map<String, String> = emptyMap(), text: String? = null, numeric: Boolean = false, preserve: Boolean = false) =
+    internal fun group(name: String, children: List<Shape>, a: Map<String, String> = emptyMap()) =
+        Shape(SHEET, name, attrs("", a), children)
+    internal fun x(name: String, vararg children: Shape, a: Map<String, String> = emptyMap(), text: String? = null, numeric: Boolean = false, preserve: Boolean = false) =
         Shape(SHEET, name, attrs("", a) + (if (preserve) mapOf((XML to "space") to "preserve") else emptyMap()), children.toList(), text, numeric)
     private fun plain(ns: String, name: String, vararg children: Shape, a: Map<String, String> = emptyMap()) =
         Shape(ns, name, attrs("", a), children.toList())
 
-    private fun contentTypes(vararg overrides: Pair<String, String>) = plain(TYPES, "Types",
+    internal fun contentTypes(overrides: List<Pair<String, String>>) = Shape(TYPES, "Types", children = listOf(
         plain(TYPES, "Default", a = mapOf("Extension" to "rels", "ContentType" to "application/vnd.openxmlformats-package.relationships+xml")),
-        plain(TYPES, "Default", a = mapOf("Extension" to "xml", "ContentType" to "application/xml")),
-        *overrides.map { (part, type) -> plain(TYPES, "Override", a = mapOf("PartName" to part, "ContentType" to type)) }.toTypedArray())
-    private fun relationship(type: String, target: String) = plain(RELS, "Relationships",
-        plain(RELS, "Relationship", a = mapOf("Id" to "rId1", "Type" to "$OFFICE/$type", "Target" to target)))
+        plain(TYPES, "Default", a = mapOf("Extension" to "xml", "ContentType" to "application/xml"))) +
+        overrides.map { (part, type) ->
+            plain(TYPES, "Override", a = mapOf("PartName" to part, "ContentType" to type))
+        })
+    internal fun relationship(links: List<Pair<String, String>>) = Shape(RELS, "Relationships",
+        children = links.mapIndexed { i, (type, target) ->
+            val id = "rId" + (i + 1)
+            plain(RELS, "Relationship", a = mapOf("Id" to id, "Type" to "$OFFICE/$type", "Target" to target))
+        })
 
-    private fun arabic(text: String) = text.any { Character.getDirectionality(it) == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+    internal fun arabic(text: String) = text.any {
+        Character.getDirectionality(it) == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+    }
 
     private fun paragraph(value: String, size: Int? = null, bullet: Boolean = false): Shape {
         val rtl = arabic(value)
@@ -155,44 +165,10 @@ internal object OfficeContentVerifier {
             w("pgMar", a = mapOf("top" to "1440", "right" to "1440", "bottom" to "1440", "left" to "1440",
                 "header" to "720", "footer" to "720", "gutter" to "0")))
         return mapOf(
-            "[Content_Types].xml" to contentTypes("/word/document.xml" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"),
-            "_rels/.rels" to relationship("officeDocument", "word/document.xml"),
+            "[Content_Types].xml" to contentTypes(listOf("/word/document.xml" to
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml")),
+            "_rels/.rels" to relationship(listOf("officeDocument" to "word/document.xml")),
             "word/document.xml" to w("document", w("body", *blocks.toTypedArray()))
-        )
-    }
-
-    private fun column(index: Int): String {
-        var n = index
-        val reversed = StringBuilder()
-        do { reversed.append('A' + n % 26); n = n / 26 - 1 } while (n >= 0)
-        return reversed.reverse().toString()
-    }
-
-    private fun spreadsheet(table: DocumentTable): Map<String, Shape> {
-        val rows = table.allRows.mapIndexed { i, row ->
-            val rowNumber = i + 1
-            val cells = row.mapIndexed { j, value ->
-                val address = column(j) + rowNumber
-                when (value) {
-                    is Boolean -> x("c", x("v", text = if (value) "1" else "0"), a = mapOf("r" to address, "t" to "b"))
-                    is Number -> x("c", x("v", text = value.toString(), numeric = true), a = mapOf("r" to address))
-                    else -> x("c", x("is", x("t", text = value.toString(), preserve = true)), a = mapOf("r" to address, "t" to "inlineStr"))
-                }
-            }
-            x("row", *cells.toTypedArray(), a = mapOf("r" to rowNumber.toString()))
-        }
-        val data = x("sheetData", *rows.toTypedArray())
-        val views = if (table.allRows.any { row -> row.any { it is String && arabic(it) } })
-            listOf(x("sheetViews", x("sheetView", a = mapOf("workbookViewId" to "0", "rightToLeft" to "1")))) else emptyList()
-        val sheet = Shape(SHEET, "sheet", attrs("", mapOf("name" to "Sheet1", "sheetId" to "1")) + ((OFFICE to "id") to "rId1"))
-        return mapOf(
-            "[Content_Types].xml" to contentTypes(
-                "/xl/workbook.xml" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
-                "/xl/worksheets/sheet1.xml" to "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"),
-            "_rels/.rels" to relationship("officeDocument", "xl/workbook.xml"),
-            "xl/workbook.xml" to x("workbook", x("bookViews", x("workbookView")), x("sheets", sheet)),
-            "xl/_rels/workbook.xml.rels" to relationship("worksheet", "worksheets/sheet1.xml"),
-            "xl/worksheets/sheet1.xml" to x("worksheet", *(views + data).toTypedArray())
         )
     }
 }

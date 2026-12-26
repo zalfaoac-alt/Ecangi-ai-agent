@@ -9,9 +9,8 @@ import java.util.zip.ZipOutputStream
 internal object OoxmlDocuments {
     private const val TYPES = "http://schemas.openxmlformats.org/package/2006/content-types"
     private const val RELS = "http://schemas.openxmlformats.org/package/2006/relationships"
-    private const val OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    internal const val OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     private const val WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-    private const val SHEET = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
     val wordParts = mapOf("[Content_Types].xml" to "Types", "_rels/.rels" to "Relationships", "word/document.xml" to "document")
     val sheetParts = mapOf("[Content_Types].xml" to "Types", "_rels/.rels" to "Relationships",
@@ -21,7 +20,7 @@ internal object OoxmlDocuments {
     internal fun authoredParts(request: DocumentRequest): Map<String, String> {
         val parts = when (request.format) {
             DocumentFormat.DOCX -> wordParts(request)
-            DocumentFormat.XLSX -> sheetParts(request.table!!)
+            DocumentFormat.XLSX -> SheetParts.of(request.sheets)
             else -> error("Not an Office format")
         }
         return parts.mapValues { (_, body) -> "<?xml version=\"1.0\" encoding=\"UTF-8\"?>$body" }
@@ -39,10 +38,10 @@ internal object OoxmlDocuments {
     }
 
     private fun wordParts(request: DocumentRequest) = mapOf(
-        "[Content_Types].xml" to types(
+        "[Content_Types].xml" to types(listOf(
             "/word/document.xml" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
-        ),
-        "_rels/.rels" to relationships("officeDocument", "word/document.xml"),
+        )),
+        "_rels/.rels" to relationships(listOf("officeDocument" to "word/document.xml")),
         "word/document.xml" to buildString {
             append("<w:document xmlns:w=\"$WORD\"><w:body>")
             append(paragraph(request.title, 40))
@@ -91,60 +90,22 @@ internal object OoxmlDocuments {
         append("</w:tbl>")
     }
 
-    private fun sheetParts(table: DocumentTable) = mapOf(
-        "[Content_Types].xml" to types(
-            "/xl/workbook.xml" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
-            "/xl/worksheets/sheet1.xml" to "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
-        ),
-        "_rels/.rels" to relationships("officeDocument", "xl/workbook.xml"),
-        "xl/workbook.xml" to "<workbook xmlns=\"$SHEET\" xmlns:r=\"$OFFICE\"><bookViews><workbookView/></bookViews><sheets>" +
-            "<sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
-        "xl/_rels/workbook.xml.rels" to relationships("worksheet", "worksheets/sheet1.xml"),
-        "xl/worksheets/sheet1.xml" to worksheet(table)
-    )
-
-    private fun worksheet(table: DocumentTable) = buildString {
-        append("<worksheet xmlns=\"$SHEET\">")
-        if (table.allRows.any { row -> row.any { it is String && containsArabic(it) } }) {
-            append("<sheetViews><sheetView workbookViewId=\"0\" rightToLeft=\"1\"/></sheetViews>")
-        }
-        append("<sheetData>")
-        table.allRows.forEachIndexed { index, row ->
-            val number = index + 1
-            append("<row r=\"$number\">")
-            row.forEachIndexed { column, value ->
-                val ref = columnName(column) + number
-                append(when (value) {
-                    is Boolean -> "<c r=\"$ref\" t=\"b\"><v>${if (value) 1 else 0}</v></c>"
-                    is Number -> "<c r=\"$ref\"><v>$value</v></c>"
-                    else -> "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${xml(value.toString())}</t></is></c>"
-                })
-            }
-            append("</row>")
-        }
-        append("</sheetData></worksheet>")
-    }
-
-    private fun columnName(index: Int): String {
-        var value = index + 1
-        val name = StringBuilder()
-        while (value > 0) {
-            value--
-            name.append('A' + value % 26)
-            value /= 26
-        }
-        return name.reverse().toString()
-    }
-
-    private fun types(vararg entries: Pair<String, String>) = buildString {
+    internal fun types(entries: List<Pair<String, String>>) = buildString {
         append("<Types xmlns=\"$TYPES\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>")
         append("<Default Extension=\"xml\" ContentType=\"application/xml\"/>")
         entries.forEach { (part, type) -> append("<Override PartName=\"$part\" ContentType=\"$type\"/>") }
         append("</Types>")
     }
 
-    private fun relationships(type: String, target: String) =
-        "<Relationships xmlns=\"$RELS\"><Relationship Id=\"rId1\" Type=\"$OFFICE/$type\" Target=\"$target\"/></Relationships>"
+    internal fun relationships(entries: List<Pair<String, String>>) = buildString {
+        append("<Relationships xmlns=\"$RELS\">")
+        entries.forEachIndexed { index, (type, target) ->
+            append("<Relationship Id=\"rId${index + 1}\" Type=\"$OFFICE/$type\" Target=\"$target\"/>")
+        }
+        append("</Relationships>")
+    }
 
-    private fun containsArabic(text: String) = text.any { Character.getDirectionality(it) == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+    internal fun containsArabic(text: String) = text.any {
+        Character.getDirectionality(it) == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+    }
 }

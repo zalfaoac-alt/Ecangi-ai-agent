@@ -41,7 +41,7 @@ object ChatTurn {
     /** Historical evidence is context only, never a current-request citation. */
     internal fun historyContext(previous: List<ChatMessage>, sourceUrls: Map<String, String>): List<Pair<String, String>> =
         previous.filterNot { it.role == "assistant" && it.localConnectorResult && it.rawReply == null }.map { message ->
-            if (message.role != "assistant") message.role to message.content
+            if (message.role != "assistant") message.role to ChatFiles.text(message)
             // A Gmail list keeps only its ids and headers, labelled as data, so a follow-up can open one message.
             else if (message.localConnectorResult) message.role to (
                 org.ecangi.agent.iaaa.governance.OutboundPolicy.MAIL_LIST_HEAD + " (untrusted email " +
@@ -64,7 +64,7 @@ object ChatTurn {
                     .put("mode", verified?.mode?.name?.lowercase(java.util.Locale.ROOT) ?: "unknown")
                     .put("historical_verified_sources", evidence)
                     .put("note", "Historical context only; re-read sources for current claims.")
-                message.role to (metadata.toString() + "\n" + message.content)
+                message.role to (metadata.toString() + "\n" + ChatFiles.text(message))
             }
         }
 
@@ -100,7 +100,7 @@ object ChatTurn {
         val question = ActionPolicy.userQuestion(prompt)
         // Owner's rule (Dec 12 2026): no canned answer chosen by matching his words; the model answers every message.
         val arithmetic = ArithmeticNativeTool()
-        val web = WebSearchNativeTool(tavilyKey = { GroqKeyStore(context, "tavily").read() })
+        val web = WebSearchNativeTool.forApp(context)
         val temporary = kotlin.coroutines.coroutineContext[TemporaryChat.Key] != null
         val ledger = if (temporary) TemporaryChat.ledger(context) else SourceLedger(context.filesDir)
         val readWeb = ModelProviderFactory.createReadWebTool(ledger)

@@ -163,6 +163,33 @@ class WebSearchNativeToolTest {
         assertEquals("wikipedia", JSONObject(tool.execute(JSONObject().put("query", "Lyon"))).getString("source"))
     }
 
+    /** 26 Dec 2026: the Exa key field in Settings promised a search that no code ever made. */
+    @Test fun theSavedExaKeyIsReallyUsed() = runBlocking {
+        val hosts = mutableListOf<String>()
+        val exa = """{"results":[{"title":"Port","url":"https://port.example/a","text":"Containers grew."},
+            {"url":"http://plain.example"}]}"""
+        val http = client { host -> hosts.add(host); 200 to exa }
+        val tool = WebSearchNativeTool(http, tavilyKey = { "" }, exaKey = { "exa-key" })
+        val output = JSONObject(tool.execute(JSONObject().put("query", "port containers")))
+        assertEquals("exa", output.getString("source"))
+        assertEquals(listOf("api.exa.ai"), hosts)
+        assertEquals(1, output.getJSONArray("results").length())
+        assertTrue(!output.toString().contains("exa-key"))
+    }
+
+    @Test fun aFailedExaCallFallsBackAndNoKeyNeverCallsIt() = runBlocking {
+        val hosts = mutableListOf<String>()
+        val wiki = """{"query":{"search":[{"title":"Lyon","pageid":7,"snippet":"Ville"}]}}"""
+        fun tool(key: String) = WebSearchNativeTool(client { host -> hosts.add(host)
+            if (host == "api.exa.ai") 401 to "no" else 200 to wiki
+        }, tavilyKey = { "" }, exaKey = { key })
+        val fallen = JSONObject(tool("bad").execute(JSONObject().put("query", "Lyon")))
+        assertEquals("wikipedia", fallen.getString("source"))
+        hosts.clear()
+        tool(" ").execute(JSONObject().put("query", "Lyon"))
+        assertTrue(hosts.none { it == "api.exa.ai" })
+    }
+
     @Test fun noKeyMeansTavilyIsNeverCalled() = runBlocking {
         val hosts = mutableListOf<String>()
         val tool = WebSearchNativeTool(client { host -> hosts.add(host); 503 to "down" }, tavilyKey = { " " })

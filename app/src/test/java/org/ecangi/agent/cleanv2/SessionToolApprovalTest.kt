@@ -197,7 +197,7 @@ class SessionToolApprovalTest {
         assertNull(gate.pending.value)
         val approval = async { gate.approved(call("web_search"), args) }
         val shown = withTimeout(5000) { gate.pending.first { it != null } }!!
-        assertEquals("Tavily / DuckDuckGo / Wikipedia", shown.target)
+        assertEquals("Tavily / Exa / DuckDuckGo / Wikipedia", shown.target)
         assertEquals("garden layout", shown.preview)
         gate.decide(shown.id, false)
         assertFalse(approval.await())
