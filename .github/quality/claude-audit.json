@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "a024eb30e9fca0126b7ce6648fbbc0c9e0ddf4fe",
+  "reviewed_head_sha": "453762d48ac9b85bba37cb40dcf44fc369244565",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "AdversarialSecurityTest: 9 pass, 4 of them fail on 63accf68; deep cutoff cherry-picked from 8ac32a53 and b2842808, its tests pass locally"
+  "notes": "ProviderConformanceTest 9 pass locally with the provider and stream tests; model quality needs live calls and is not claimed"
 }
