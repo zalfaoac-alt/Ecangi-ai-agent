@@ -7,13 +7,20 @@ package org.ecangi.agent.iaaa.stream
  */
 object PartialAnswer {
     private val ANSWER_KEY = Regex("\"answer\"\\s*:\\s*\"")
+    private val LIST_START = Regex("^\\[\\s*(\\{|$)")
+    private const val FENCE = "```json"
     private const val HEX = 4
     private const val RADIX = 16
 
     fun visible(raw: String): String {
-        val body = raw.trimStart().removePrefix("```json").removePrefix("```").trimStart()
-        if (!body.startsWith("{")) return body
-        return ANSWER_KEY.find(body)?.let { decode(body, it.range.last + 1) } ?: ""
+        val text = raw.trimStart()
+        val body = text.removePrefix(FENCE).removePrefix("```").trimStart()
+        return when {
+            body.startsWith("{") -> ANSWER_KEY.find(body)?.let { decode(body, it.range.last + 1) } ?: ""
+            // An old-format reply is a list of objects, and an opening fence may still turn into an envelope.
+            LIST_START.containsMatchIn(body) || FENCE.startsWith(text) -> ""
+            else -> text
+        }
     }
 
     private fun decode(text: String, from: Int): String {

@@ -175,8 +175,8 @@ fun CleanChatScreen() {
         val sessionId = currentSessionId; val temporary = !TemporaryChat.saved(sessionId, temporaryId)
         val journal = LiveExecutionJournal(UUID.randomUUID().toString()); liveJournal = journal
         runningJob = scope.launch(start = CoroutineStart.LAZY) {
-            var answered = false
-            fun keepUnfinished() = InterruptedAnswer.of(draftText, prompt)?.let { part ->   // what was written stays (STR-07)
+            var answered = false; val stream = org.ecangi.agent.iaaa.stream.ReplyStream(sink = { draftText = it })
+            fun keepUnfinished() = InterruptedAnswer.of(stream.unfinished(), prompt)?.let { part -> draftText = ""   // what was written stays (STR-07)
                 val all = upsertMessages(messages + part); if (!temporary) scope.launch(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, all) } }
             try {
                 val firstSnapshot = upsertMessages(plan.messages)
@@ -187,7 +187,7 @@ fun CleanChatScreen() {
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt))?.let { ChatMessage("assistant", it) } ?: run {
                 val reply = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned run..reply
-                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.stream.ReplyStream(sink = { draftText = it }) + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + org.ecangi.agent.iaaa.deepmemory.ChatProject(project()) + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = withContext(Dispatchers.IO + journal + stream + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + org.ecangi.agent.iaaa.deepmemory.ChatProject(project()) + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else AttachedFiles.prompt(prompt, plan.user.attachments, { FilePickerHelper.preparePictures(context, prompt, it, attachedThisSend) }) { file -> FilePickerHelper.preparePrompt(context, prompt, file, attachedThisSend) } }
                 }
                 withContext(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }
@@ -197,16 +197,17 @@ fun CleanChatScreen() {
                 reply.message }
                 coroutineContext.ensureActive(); check(currentSessionId == sessionId) { "Session changed during request" }
                 check(assistant.content.isNotBlank() || assistant.outputs.isNotEmpty()) { "Empty response" }
+                stream.close(); draftText = ""   // never the draft and the answer together (STR-08)
                 val finalSnapshot = upsertMessages(messages + assistant); answered = true
                 if (!temporary && !withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }) error = tr("تعذّر حفظ المحادثة على الهاتف.")
                 if (!temporary) scope.launch { withContext(Dispatchers.IO) { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
-                if (currentSessionId == sessionId) { if (!answered) { failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); keepUnfinished() }
+                stream.close(); if (currentSessionId == sessionId) { if (!answered) { failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); keepUnfinished() }
                     error = StopNotice.forStop(org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), prompt) }
             } catch (e: Exception) {
-                if (currentSessionId == sessionId) { if (!answered) { failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); keepUnfinished() }; error = ChatErrorText.forError(e, prompt) }
+                stream.close(); if (currentSessionId == sessionId) { if (!answered) { failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); keepUnfinished() }; error = ChatErrorText.forError(e, prompt) }
             } finally {
                 try { journal.endObservation() } finally { stopController.remove("chat"); runningJob = null; busy = false; draftText = "" }
             }
@@ -241,7 +242,7 @@ fun CleanChatScreen() {
         topBar = { ChatTopBar(onOpenMenu = { scope.launch { drawer.open() } }, onNewChat = { if (!busy) openChat(UUID.randomUUID().toString(), emptyList()) }, busy = busy) },
         bottomBar = {
             Column {
-                if (busy) Text(androidx.compose.ui.res.stringResource(R.string.chat_thinking), Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.primary)
+                if (busy) turnActivity(liveJournal, writing = draftText.isNotBlank())
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
@@ -263,6 +264,7 @@ fun CleanChatScreen() {
                 LiveWorkspacePanel(events, approvalDialogOpen = pending != null)
             }
             ChatThreadNavigation(currentSessionId, shownMessages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null, find = findWords,
+                draft = draftText.takeIf { busy },
                 accessory = { if (!showHome) ApprovedAvatarPortrait(listening = false, portraitSize = 42.dp, canSwitch = false) },
                 emptyContent = { ChatEmptyState({ input = it }, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
                     PhotoWorkspacePanel(tile, approvalDialogOpen = pending != null, asTile = true)
@@ -271,7 +273,6 @@ fun CleanChatScreen() {
                         org.ecangi.agent.cleanv2.components.ComposioConnectCard(liveJournal, inChat = true)
                         FollowUpChips(followUps) { input = it; followUps = emptyList() }
                     }
-                    if (busy && draftText.isNotBlank()) liveDraft(draftText)
                 }
             ) { msg -> CompositionLocalProvider(LocalMessageBox provides { words -> input = words },
                 LocalVersionSteps provides (AnswerVersions.place(messages, msg)?.let { place -> VersionSteps(place) { versions[place.first] = it } }

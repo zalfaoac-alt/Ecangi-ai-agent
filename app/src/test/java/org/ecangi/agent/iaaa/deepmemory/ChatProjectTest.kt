@@ -47,7 +47,7 @@ class ChatProjectTest {
         val asked = mutableListOf<String?>()
         val file = java.io.File.createTempFile("eagle-project", ".json").also { it.delete() }
         val tool = RecallNativeTool(SovereignMemory(MemoryStore(file)), retrieve = {
-            asked += coroutineContext[ChatProject]?.name
+            asked += kotlin.coroutines.coroutineContext[ChatProject]?.name
             MemorySearch.Retrieval(KnowledgeAuthority.Outcome.NOT_FOUND, emptyList(), emptyList(), emptyList())
         })
         kotlinx.coroutines.withContext(ChatProject("Villa")) {

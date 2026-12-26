@@ -39,7 +39,7 @@ internal class ComposioDispatchFence {
     fun <T> exchange(call: okhttp3.Call, read: (okhttp3.Response) -> T): T {
         val discovery = scope.get()
         check()
-        if (discovery == null) return call.execute().use(read)
+        if (discovery == null) return ComposioCalls.exchange(call, read)
         return discovery.track(call) { check(); call.execute().use(read) }
     }
 

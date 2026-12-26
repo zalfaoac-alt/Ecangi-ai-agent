@@ -15,6 +15,8 @@ import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.ecangi.agent.iaaa.composio.PromiseGmailRun
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendMeter
+import org.ecangi.agent.iaaa.stream.DeepSeekStreamRead
+import org.ecangi.agent.iaaa.stream.ReplyStream
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -113,7 +115,7 @@ class OpenAiCompatibleProvider(
     }
 
     /** Per actual attempt, not per logical turn: an unresolved dispatched request costs an unknown amount. */
-    private class DispatchAccounting(private val meter: ModelMeter) {
+    private class DispatchAccounting(private val meter: ModelMeter, val live: ReplyStream? = null) {
         private var sent = false
         private var finished = false
         private var settled = false
@@ -141,7 +143,7 @@ class OpenAiCompatibleProvider(
         meter.before()
         ensureCatalogProof()
         org.ecangi.agent.iaaa.modules.WorkLease.require()
-        val accounting = DispatchAccounting(meter)
+        val accounting = DispatchAccounting(meter, DeepSeekStreamRead.streamFor(currentCoroutineContext()))
         val request = Request.Builder().url(model.endpoint).header("Authorization", "Bearer $key")
             .tag(DispatchAccounting::class.java, accounting)
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
@@ -181,7 +183,7 @@ class OpenAiCompatibleProvider(
             val streaming = response.isSuccessful && model.stream &&
                 response.header("Content-Type").orEmpty().startsWith("text/event-stream", ignoreCase = true)
             if (streaming) {
-                val json = streamReply(response)
+                val json = streamReply(response, accounting.live)
                 settle(accounting, json.optJSONObject("usage"))
                 return turn(json)
             }
@@ -189,8 +191,21 @@ class OpenAiCompatibleProvider(
             return if (response.isSuccessful) read(raw, accounting) else handleError(response, raw, body)
         }
 
-        private fun streamReply(response: okhttp3.Response): JSONObject =
-            readSafely("Backup stream was not readable") { ProviderStream.read(checkNotNull(response.body).source()) }
+        /** STR-01: his answer reaches the screen while the service writes it, as with the first provider. */
+        private fun streamReply(response: okhttp3.Response, live: ReplyStream?): JSONObject {
+            live?.reset()
+            val json = readSafely("Backup stream was not readable") {
+                try {
+                    ProviderStream.read(checkNotNull(response.body).source()) { live?.offer(it) }
+                } catch (refused: CompatibleRefusal) {
+                    live?.withdraw()
+                    throw refused
+                }
+            }
+            val message = json.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+            if (message.has("tool_calls")) live?.withdraw() else live?.flush(message.optString("content"))
+            return json
+        }
 
         private fun <T> readSafely(message: String, block: () -> T): T =
             runCatching(block).getOrElse { failure ->

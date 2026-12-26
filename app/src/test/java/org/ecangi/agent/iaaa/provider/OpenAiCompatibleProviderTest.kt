@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.provider
 
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.stream.StreamFixtures
+import org.ecangi.agent.iaaa.stream.ReplyStream
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.SocketPolicy
@@ -392,5 +395,45 @@ class OpenAiCompatibleProviderTest {
         assertFalse(failure(404).serviceDown)
         assertTrue("an unreadable error page too", compatibleHttpFailure(502, "<html>").let {
             it is CompatibleHttpError && it.serviceDown })
+    }
+
+    private fun streamed(vararg replies: String, shown: MutableList<String>): Pair<ReplyStream, OpenAiCompatibleProvider> {
+        val queue = ArrayDeque(replies.toList())
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("x")
+                .header("Content-Type", "text/event-stream").body(queue.removeFirst().toResponseBody()).build()
+        }.build()
+        var now = 0L
+        return ReplyStream({ shown += it }, { now += 100; now }) to
+            OpenAiCompatibleProvider(model.copy(stream = true), "key-1", meter, http)
+    }
+
+    /** STR-01: another service's answer is shown while it is written, exactly like the first provider's. */
+    @Test fun aStreamingServiceShowsItsAnswerWhileItArrives() = runBlocking {
+        val shown = mutableListOf<String>()
+        val (stream, provider) = streamed(StreamFixtures.answerStream("{\"answer\":\"Hel", "lo\"}"), shown = shown)
+        val turn = withContext(stream) { ReplyStream.round { provider.complete(JSONArray(), JSONArray(), "none") } }
+        assertEquals("{\"answer\":\"Hello\"}", turn.content)
+        assertEquals(listOf("", "Hel", "Hello"), shown)
+    }
+
+    @Test fun aToolRoundOrARewriteOfAStreamingServiceShowsNothing() = runBlocking {
+        val shown = mutableListOf<String>()
+        val (stream, provider) = streamed(StreamFixtures.toolCallStream(), StreamFixtures.answerStream("x"), shown = shown)
+        val turn = withContext(stream) { ReplyStream.round { provider.complete(JSONArray(), tools, "auto") } }
+        assertEquals("open_app", turn.toolCalls.single().name)
+        withContext(stream) { provider.complete(JSONArray(), JSONArray(), "none") }
+        assertTrue(shown.all { it.isEmpty() })
+        assertEquals("", stream.unfinished())
+    }
+
+    @Test fun aBrokenStreamKeepsWhatItWrote() = runBlocking {
+        val shown = mutableListOf<String>()
+        val (stream, provider) = streamed(StreamFixtures.text("Half an ans"), shown = shown)
+        val failure = runCatching {
+            withContext(stream) { ReplyStream.round { provider.complete(JSONArray(), JSONArray(), "none") } }
+        }.exceptionOrNull()
+        assertTrue(failure is java.io.IOException)
+        assertEquals("Half an ans", stream.unfinished())
     }
 }

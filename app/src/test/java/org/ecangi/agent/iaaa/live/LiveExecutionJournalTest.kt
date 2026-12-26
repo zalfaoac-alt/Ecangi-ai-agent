@@ -96,4 +96,22 @@ class LiveExecutionJournalTest {
             root.deleteRecursively()
         }
     }
+
+    /** STR-03: any tool is named while it runs, also those without a row in the workspace, and never afterwards. */
+    @Test fun theActivityIsTheToolThatIsRunningNow() {
+        val journal = LiveExecutionJournal()
+        assertNull(journal.activity.value)
+        journal.waitingApproval("0", "save_to_file")
+        assertNull(journal.activity.value)
+        journal.started("1", "creative_insight")
+        journal.started("2", "read_web_page")
+        assertEquals("read_web_page", journal.activity.value)
+        journal.finished("2", "read_web_page", false, "x")
+        assertEquals("creative_insight", journal.activity.value)
+        journal.cancelled("1", "creative_insight")
+        assertNull(journal.activity.value)
+        journal.started("3", "web_search")
+        journal.endObservation()
+        assertNull(journal.activity.value)
+    }
 }

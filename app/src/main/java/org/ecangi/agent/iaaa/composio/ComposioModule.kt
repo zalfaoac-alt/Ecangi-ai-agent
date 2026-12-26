@@ -3,8 +3,6 @@ package org.ecangi.agent.iaaa.composio
 import org.ecangi.agent.cleanv2.latin
 import org.ecangi.agent.cleanv2.words
 import android.content.Context
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runInterruptible
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
@@ -46,7 +44,7 @@ internal class ComposioModule(
             if (value.length !in 2..200 || value.any { it !in ' '..'~' } ||
                 value.none { it in 'a'..'z' || it in 'A'..'Z' }) return@tool denied("INVALID_ARGUMENT")
             val revision = handoff.revision()
-            val (known, found) = runInterruptible(Dispatchers.IO) {
+            val (known, found) = stoppableExchange {
                 val current = target?.let(toolkitStatus)
                 if (current?.connected == true) clearConnectionFor(ComposioOffers.key(current.slug))
                 val toolkits = if (target == null) catalog() else listOfNotNull(current)
@@ -77,7 +75,7 @@ internal class ComposioModule(
             if (!ComposioClient.id(value) || !ComposioOffers.isPublic(value)) return@tool denied("TOOLKIT_UNAVAILABLE")
             if (coroutineContext[ComposioRun]?.reserveLink(value) == false)
                 return@tool linkFailure(value, "LINK_ALREADY_ATTEMPTED")
-            val current = runInterruptible(Dispatchers.IO) { toolkitStatus(value) }
+            val current = stoppableExchange { toolkitStatus(value) }
                 ?: return@tool linkFailure(value, "TOOLKIT_UNAVAILABLE")
             if (!current.enabled || current.noAuth) return@tool linkFailure(value, "TOOLKIT_UNAVAILABLE")
             if (current.connected) {
@@ -96,7 +94,7 @@ internal class ComposioModule(
     // A link is a local, turn-bound handoff. Only the existing button consumes and opens it.
     private suspend fun prepareLink(revision: Long, toolkit: String, origin: LiveExecutionJournal?): String? {
         if (!handoff.isCurrent(revision)) return null
-        val url = runInterruptible(Dispatchers.IO) { link(toolkit) }
+        val url = stoppableExchange { link(toolkit) }
         if (!available || !handoff.offer(revision, toolkit, url, origin)) return null
         return "pending_owner_connection"
     }

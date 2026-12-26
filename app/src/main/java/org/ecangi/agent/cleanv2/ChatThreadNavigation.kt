@@ -37,6 +37,7 @@ import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.components.EaglePalette
 import org.ecangi.agent.cleanv2.components.chatFindBar
+import org.ecangi.agent.cleanv2.components.liveDraft
 
 internal data class ChatQuestionAnchor(val index: Int, val number: Int, val preview: String)
 private val whiteSpace = Regex("\\s+")
@@ -62,6 +63,16 @@ internal fun chatTimelineKeys(messages: List<ChatMessage>): List<String> {
     }
 }
 
+private fun draftKey(question: String?) = "draft:$question"
+
+/** The answer takes the place its draft had, so the line he is reading does not move when it is complete (STR-10). */
+internal fun answerInDraftPlace(messages: List<ChatMessage>, keys: List<String>, drafted: Set<String>): List<String> =
+    keys.mapIndexed { index, key ->
+        val question = keys.getOrNull(index - 1)
+        if (question in drafted && messages[index].role == "assistant" && messages[index - 1].role == "user")
+            draftKey(question) else key
+    }
+
 /** Do not bury a short last answer above optional follow-up buttons on a small viewport. */
 private suspend fun LazyListState.scrollToConversationEnd(tailIndex: Int, lastMessage: Int) {
     scrollToItem(tailIndex)
@@ -86,18 +97,26 @@ internal fun ChatThreadNavigation(
     approvalDialogOpen: Boolean = false,
     /** Words the chat was found by in the list: it opens at them, with the search bar ready. */
     find: String = "",
+    /** The answer while it is being written, or null. It grows in its own place, where the answer then stays. */
+    draft: String? = null,
     message: @Composable (ChatMessage) -> Unit
 ) = key(sessionId, find) {
     val direction = LocalLayoutDirection.current
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val anchors = remember(messages) { chatQuestionAnchors(messages) }
-    val messageKeys = remember(messages) { chatTimelineKeys(messages) }
+    val writing = !draft.isNullOrBlank()
+    val drafted = remember { mutableSetOf<String>() }
+    val messageKeys = remember(messages, writing) {
+        val keys = chatTimelineKeys(messages)
+        if (writing) keys.lastOrNull()?.let(drafted::add)
+        answerInDraftPlace(messages, keys, drafted)
+    }
     val newestQuestion = anchors.lastOrNull()
     val newestKey = newestQuestion?.let { messageKeys[it.index] }
     var displayedNewestKey by remember { mutableStateOf(newestKey) }
     val hasThread = messages.isNotEmpty() || busy
-    val tailIndex = messages.size + 1 // Footer then an explicit last item, even after a screen-tall answer.
+    val tailIndex = messages.size + (if (writing) 2 else 1) // Any draft, the footer then an explicit last item, even after a screen-tall answer.
     val currentCount by rememberUpdatedState(messages.size)
     var following by remember { mutableStateOf(find.isBlank()) }
     var bottomRequest by remember { mutableIntStateOf(0) }
@@ -147,6 +166,13 @@ internal fun ChatThreadNavigation(
         }
     }
 
+    // STR-10..12: the growing answer is followed only while he is at its end; one touch upwards and it stays still.
+    LaunchedEffect(draft?.length) {
+        if (writing && following && !manualScroll) withContext(Dispatchers.Main) {
+            if (following && !manualScroll) scroll.scrollToItem(tailIndex)
+        }
+    }
+
     fun jumpTo(index: Int) {
         manualScroll = false
         following = false
@@ -172,6 +198,7 @@ internal fun ChatThreadNavigation(
                             Box(Modifier.testTag("eagle-chat-message-$index").then(if (index != found) Modifier else
                                 Modifier.border(2.dp, EaglePalette.Amber, RoundedCornerShape(12.dp)))) { message(bubble) }
                         }
+                        if (writing) item(key = draftKey(messageKeys.lastOrNull())) { liveDraft(draft.orEmpty()) }
                         item(key = "footer") { footer() }
                         item(key = "tail") { Spacer(Modifier.height(1.dp)) }
                     } }

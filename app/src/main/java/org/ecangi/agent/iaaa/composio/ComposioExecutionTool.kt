@@ -79,7 +79,7 @@ internal class ComposioExecutionTool(
         var entry: JSONObject? = null
         return try {
             val client = runInterruptible(Dispatchers.IO) { clientSource() }
-            val review = runInterruptible(Dispatchers.IO) {
+            val review = stoppableExchange {
                 client.withDispatchFence(readFence) {
                     client.review(slug, allowSessionChanges = auditSession == null)
                 }
@@ -127,21 +127,21 @@ internal class ComposioExecutionTool(
             val account = ComposioGate.chooseAccount(accounts, pinned ?: selected?.account)
                 ?: return refused("ACCOUNT_REQUIRED")
             if (radarRead?.bind(account, client.grantScope()) == false) return refused("RADAR_ACCOUNT_CHANGED")
-            val response = runInterruptible(Dispatchers.IO) {
+            val response = stoppableExchange {
                 // Recheck the catalog, live owner key, chosen account and session after any wait for consent.
-                if (clientSource() !== client) return@runInterruptible refused("REVIEW_CHANGED")
+                if (clientSource() !== client) return@stoppableExchange refused("REVIEW_CHANGED")
                 if (selected != null || radarRead != null) {
                     val current = client.withDispatchFence(readFence) { client.review(slug) }
-                    if (current != review) return@runInterruptible refused("REVIEW_CHANGED")
+                    if (current != review) return@stoppableExchange refused("REVIEW_CHANGED")
                 }
                 promise?.bind(account)
                 ctx.ensureActive()
                 // Owner's budget for Composio reached: a tool that may charge is not sent (free reads still run).
                 if (review.showsChargeWarning &&
                     spend?.status(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO)?.reached == true)
-                    return@runInterruptible refused("BUDGET_REACHED")
+                    return@stoppableExchange refused("BUDGET_REACHED")
                 if (stopped() || radarRead?.active() == false || !turn.reserve(slug, args))
-                    return@runInterruptible refused("STOPPED_OR_REPEAT")
+                    return@stoppableExchange refused("STOPPED_OR_REPEAT")
                 if (auditSession == null) {
                     audit = File(root, "composio-action-log/" + UUID.randomUUID() + ".json")
                     entry = JSONObject().put("when_utc", java.time.Instant.now().toString()).put("ordered_by", "owner")
@@ -151,7 +151,7 @@ internal class ComposioExecutionTool(
                     SecureJson.write(checkNotNull(audit), checkNotNull(entry).toString())
                 }
                 ctx.ensureActive()
-                if (stopped() || radarRead?.active() == false) return@runInterruptible refused("STOPPED")
+                if (stopped() || radarRead?.active() == false) return@stoppableExchange refused("STOPPED")
                 val active = {
                     ctx.ensureActive()
                     AccountRules.recheck(account, approved = selected != null)
