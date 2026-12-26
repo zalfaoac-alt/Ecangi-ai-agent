@@ -158,6 +158,8 @@ private fun assignments(names: Set<String>): List<Event> =
     }
 
 private fun backdoor(graph: CausalGraph, q: CausalQuery, x: String): ProbabilityRange? {
+    // A graphical adjustment criterion cannot recommend a variable that is unobserved.
+    if ((q.adjust + q.alternative.orEmpty()).any { it in graph.hidden }) return null
     val first = graph.isBackdoorSet(x, q.outcome, q.adjust)
     val second = q.alternative?.let { graph.isBackdoorSet(x, q.outcome, it) }
     return if (second == first) null else exact(if (first) 1.0 else 0.0)

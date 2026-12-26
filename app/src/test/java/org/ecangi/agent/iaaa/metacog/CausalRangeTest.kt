@@ -27,6 +27,26 @@ class CausalRangeTest {
         assertEquals("yes", CausalForm.parse(form)?.answer())
         assertNull(CausalForm.parse(form.replace("\"alternative\":[]","\"alternative\":[\"Z\"]"))?.answer())
     }
+    @Test fun hiddenBackdoorAdjustmentAbstainsEvenWhenGraphCriterionHolds() {
+        val arrows = listOf("U" to "X", "U" to "Y", "X" to "Y")
+        val hidden = CausalGraph(arrows, hidden = setOf("U"))
+        val measured = CausalGraph(arrows)
+        val q = query(CausalKind.BACKDOOR).copy(adjust = setOf("U"))
+        assertTrue(hidden.isBackdoorSet("X", "Y", setOf("U")))
+        assertNull(CausalCalculator(hidden, emptyList()).bounds(q))
+        assertEquals(1.0, CausalCalculator(measured, emptyList()).evaluate(q)!!, 0.0)
+    }
+
+    @Test fun hiddenBackdoorComparisonAbstainsForEitherAlternative() {
+        val arrows = listOf("U" to "X", "U" to "Y", "X" to "Y")
+        val hidden = CausalCalculator(CausalGraph(arrows, hidden = setOf("U")), emptyList())
+        val measured = CausalCalculator(CausalGraph(arrows), emptyList())
+        val q = query(CausalKind.BACKDOOR).copy(adjust = setOf("U"), alternative = emptySet())
+        assertNull(hidden.bounds(q))
+        assertNull(hidden.bounds(q.copy(adjust = emptySet(), alternative = setOf("U"))))
+        assertEquals(1.0, measured.evaluate(q)!!, 0.0)
+    }
+
     private val x = mapOf("X" to 1)
     private val y = mapOf("Y" to 1)
     private fun query(kind: CausalKind) = CausalQuery(kind, "X", "Y", emptyMap(), emptySet(),
