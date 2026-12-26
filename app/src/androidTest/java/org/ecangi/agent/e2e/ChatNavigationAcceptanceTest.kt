@@ -21,6 +21,7 @@ import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.cleanv2.CleanChatScreen
 import org.ecangi.agent.cleanv2.ChatThreadNavigation
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
@@ -65,6 +66,24 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("eagle-chat-bottom").assertIsDisplayed().assertIsNotEnabled()
         press("eagle-chat-questions")
         compose.onNodeWithText(target.getString(org.ecangi.agent.R.string.chat_nav_empty)).assertIsDisplayed()
+    }
+
+    /** CHT-13: "answer again" keeps the first answer; he steps back to it and forward again. */
+    @Test fun twoAnswersToOneQuestionAreVersionsHeCanStepBetween() {
+        require(ChatHistoryManager.saveSessions(target, listOf(ChatSession("nav-v", "versions", listOf(
+            ChatMessage("user", "One question", 200L), ChatMessage("assistant", "The first version", 201L),
+            ChatMessage("assistant", "The second version", 202L)), 200L))))
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        compose.onNodeWithText("The second version").assertIsDisplayed()
+        compose.onNodeWithText("The first version").assertDoesNotExist()
+        compose.onNodeWithText("2/2").assertIsDisplayed()
+        compose.onNodeWithContentDescription(tr("الجواب السابق")).performClick()
+        compose.onNodeWithText("The first version").assertIsDisplayed()
+        compose.onNodeWithText("The second version").assertDoesNotExist()
+        compose.onNodeWithText("1/2").assertIsDisplayed()
+        compose.onNodeWithContentDescription(tr("الجواب التالي")).performClick()
+        compose.onNodeWithText("The second version").assertIsDisplayed()
     }
 
     @Test fun rightRailJumpsToTopBottomAndExactQuestionsInRtl() {

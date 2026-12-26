@@ -32,7 +32,7 @@ class DocumentsAndroidTest {
     private val documents get() = File(app.filesDir, "documents").apply { mkdirs() }
 
     @Test fun createsAndReopensSevenFormatsAndOnlySharesAuthoredFiles() = runBlocking<Unit> {
-        val tool = ActionGate.guard(DocumentsModule(app).tools.single())
+        val tool = ActionGate.guard(DocumentsModule(app).tools.single { it.definition.name == DocumentsModule.TOOL })
         val title = "EAGLE-T3-${UUID.randomUUID()}"
         val table = JSONObject("""{"header":["Name","Count"],"rows":[["قلم & <\"",5]]}""")
         val blocks = JSONObject("""{"blocks":[{"type":"paragraph","text":"مرحبا بالعالم\nLatin text < & \""}]}""")
@@ -141,7 +141,7 @@ class DocumentsAndroidTest {
     @Test fun readsEagleAuthoredArabicPdfByItsLeafAndActualCreatedPath() = runBlocking<Unit> {
         PDFBoxResourceLoader.init(app)
         val title = "ملاحظاتي-" + UUID.randomUUID().toString().take(8)
-        val tool = ActionGate.guard(DocumentsModule(app).tools.single())
+        val tool = ActionGate.guard(DocumentsModule(app).tools.single { it.definition.name == DocumentsModule.TOOL })
         val args = JSONObject().put("format", "pdf").put("title", title)
             .put("content", JSONObject("""{"blocks":[{"type":"paragraph","text":"تجربة الحفظ"}]}"""))
         val saved = JSONObject(withContext(PhoneIntents.Owner("أنشئ مستند PDF")) { tool.execute(args) })
@@ -164,7 +164,7 @@ class DocumentsAndroidTest {
         val title = "Bidi-" + UUID.randomUUID().toString().take(8)
         val expectedArabic = "مرحبا بالعالم الجديد"
         val expectedLatin = "Invoice number 123"
-        val tool = ActionGate.guard(DocumentsModule(app).tools.single())
+        val tool = ActionGate.guard(DocumentsModule(app).tools.single { it.definition.name == DocumentsModule.TOOL })
         val blocks = org.json.JSONArray()
             .put(JSONObject().put("type", "paragraph").put("text", expectedArabic))
             .put(JSONObject().put("type", "paragraph").put("text", expectedLatin))

@@ -35,7 +35,7 @@ class DynamicProviderAcceptanceTest {
         try {
             compose.setContent { MaterialTheme { independenceEntry() } }
             compose.onNodeWithText(context.getString(R.string.independence_title), substring = true).performClick()
-        compose.onNodeWithTag("independence-others").performClick()
+            compose.onNodeWithTag("independence-others").performClick()
             compose.onNodeWithTag("dynamic-add").performScrollTo().performClick()
             compose.onNodeWithTag("dynamic-name").performScrollTo().performTextInput(name)
             compose.onNodeWithTag("dynamic-url").performScrollTo().performTextInput("https://arbitrary.invalid/v1")

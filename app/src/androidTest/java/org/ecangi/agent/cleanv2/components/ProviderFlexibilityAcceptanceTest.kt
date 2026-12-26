@@ -27,7 +27,7 @@ class ProviderFlexibilityAcceptanceTest {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         compose.setContent { MaterialTheme { independenceEntry() } }
         compose.onNodeWithText(context.getString(R.string.independence_title), substring = true).performClick()
-        compose.onNodeWithTag("independence-others").performClick()
+        compose.onNodeWithTag("independence-backup").performClick()
         val address=compose.onNodeWithText(context.getString(R.string.independence_url))
         val key=compose.onNodeWithText(context.getString(R.string.independence_key))
         fun enter(url:String) { address.performScrollTo().performTextReplacement(url) }
@@ -46,7 +46,7 @@ class ProviderFlexibilityAcceptanceTest {
         val before = store.read()
         compose.setContent { MaterialTheme { independenceEntry() } }
         compose.onNodeWithText(context.getString(R.string.independence_title), substring = true).performClick()
-        compose.onNodeWithTag("independence-others").performClick()
+        compose.onNodeWithTag("independence-backup").performClick()
         compose.onNodeWithText(context.getString(R.string.independence_presets)).performScrollTo().performClick()
         compose.onNodeWithText("Together AI").performClick()
         compose.onNodeWithText("https://api.together.ai/v1").performScrollTo().assertIsDisplayed()
