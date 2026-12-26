@@ -31,8 +31,8 @@ internal object ChatExport {
     /** His words as typed; Eagle's keep tables and lists, without the app's inner marks. Passwords stay out. */
     private fun words(message: ChatMessage): String =
         if (message.role == "user") BackupSecretValues.text(message.content).trim()
-        else VisualBlock.inWords(BackupSecretValues.text(message.content)).replace(MarkdownLite.FLAG_UNVERIFIED, "")
-            .replace(MarkdownLite.FLAG_DERIVED, "").trim()
+        else VisualBlock.inWords(BackupSecretValues.text(message.content))
+            .filterNot { it == MarkdownLite.FLAG_UNVERIFIED || it == MarkdownLite.FLAG_DERIVED }.trim()
 
     private fun files(message: ChatMessage) = listOfNotNull(message.attachment) + message.outputs
 
