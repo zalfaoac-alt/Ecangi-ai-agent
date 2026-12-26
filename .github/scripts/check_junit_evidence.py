@@ -24,7 +24,7 @@ ANDROID_REQUIRED = {
     ("org.ecangi.agent.e2e." + cls, method)
     for cls, methods in {
         "RemediationStartupStopTest": ("actualLauncherShowsAChatControl", "stoppedChatCannotPrepareAnAttachment"),
-        "AlarmAuthorizationAcceptanceTest": ("aBareYesOrSameRequestCannotDispatchASecondAlarm", "onlyTheAuthorizedClockIntentLeavesTheNativeTool"),
+        "AlarmAuthorizationAcceptanceTest": ("oneRequestCannotDispatchASecondAlarm", "onlyTheAuthorizedClockIntentLeavesTheNativeTool"),
         "LiveWorkspaceAcceptanceTest": (
             "existingFileIsNotOverwrittenOrReportedAsSuccess", "refusingTheApprovalDoesNotCreateAFileOrShowVerified",
             "pendingApprovalDismissesTheQuestionLadderBeforeAnySecondWrite", "newApprovalClosesReadOnlyDetailsBeforeAnySecondWrite",
@@ -48,7 +48,7 @@ ANDROID_REQUIRED.add(("org.ecangi.agent.iaaa.execution.TaskDispatchAndroidTest",
                       "sealedDispatchFenceSurvivesReplacingOnlyTheTaskSnapshot"))
 
 ANDROID_REQUIRED.update({
-    ("org.ecangi.agent.e2e.EagleVisualHomeAcceptanceTest", "opensOnNavyWorkspaceWithRealVoiceAndPhotoEntryPoints"),
+    ("org.ecangi.agent.e2e.EagleVisualHomeAcceptanceTest", "opensOnNavyWorkspaceWithPhotoEntryPoints"),
     ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "durableTaskCompletionAndActualToolResultAppearWithoutNotification"),
     ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "completedButUnverifiedWorkNeverFillsTheHomeProgressBar"),
 })
