@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "a691e3cd5338140bf1eab93704a85dab8e9782ec",
+  "reviewed_head_sha": "471a05a7c1c0bd1fdd64932b5b5675507840b4af",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "The semantic Send is a touch again; outcomes and timeouts unchanged. Self-check only."
+  "notes": "Joined version of both tracks, all 25 areas except SEC-R02. Local full JVM run before the last two test and screen commits. Audit by Dot pending."
 }
