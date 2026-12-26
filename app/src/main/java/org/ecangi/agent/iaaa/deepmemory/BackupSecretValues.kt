@@ -17,7 +17,8 @@ internal object BackupSecretValues {
         .let { queryCredential.replace(it) { m -> m.groupValues[1] + "REDACTED" } }
 
     /** A public service gets neither a named credential nor one that stands in an address. */
-    fun withoutCredentials(value: String): String = queryCredential.replace(credential.replace(credentialValue.replace(value, ""), ""), "")
+    fun credentialSpans(value: String): List<IntRange> =
+        listOf(credentialValue, credential, queryCredential).flatMap { p -> p.findAll(value).map { it.range }.toList() }
 
     fun objectCopy(value: JSONObject): JSONObject = JSONObject().apply {
         value.keys().forEach { key -> put(key, if (key in identityFields) value.get(key) else copy(value.get(key))) }

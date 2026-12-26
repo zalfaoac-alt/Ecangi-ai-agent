@@ -96,18 +96,22 @@ object OutboundPolicy {
                 .put(JSONObject().put("role", "user").put("content", words))
     }
 
-    private val SEARCH_SECRETS = listOf(
-        Regex("(?<![0-9٠-٩])(?:[0-9٠-٩][ -]?){13,19}(?![0-9٠-٩])"),       // card / account numbers
-        Regex("\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b"),                 // IBAN
-        Regex("\\b(?:sk|pk|gsk|tvly|AIza)[-_A-Za-z0-9]{16,}"),        // API keys
-        Regex("(?i)(?:password|passcode|pin|otp|cvv|mot de passe|كلمة (?:ال)?(?:سر|مرور)|رمز التحقق)\\s*[:=]\\s*\\S+"))
-
-    /** Pure: a search query as it may leave the phone ("" = nothing left worth searching: do not send it). */
+    /**
+     * Pure: a search query as it may leave the phone ("" = nothing left worth searching: do not send it). Every private
+     * place is found in his original words before anything is removed, so that one finding cannot cut another short.
+     */
     fun forSearch(query: String): String {
-        val shaped = SEARCH_SECRETS.fold(BackupSecretValues.withoutCredentials(query)) { t, p -> p.replace(t, "") }
-        val known = PrivateValues.find(shaped).filter { it.kind !in Pseudonyms.REACHABLE }
-            .foldRight(shaped) { found, text -> text.removeRange(found.range) }
-        val masked = Pseudonyms.without(known, "").replace(Regex("\\s{2,}"), " ").trim()
+        val spans = (SecretFilter.searchSpans(query) + BackupSecretValues.credentialSpans(query) +
+            PrivateValues.find(query).filter { it.kind !in Pseudonyms.REACHABLE }.map { it.range }).sortedBy { it.first }
+        val open = buildString(query.length) {
+            var at = 0
+            for (span in spans) {
+                if (span.first > at) append(query, at, span.first)
+                at = maxOf(at, span.last + 1)
+            }
+            append(query, at, query.length)
+        }
+        val masked = Pseudonyms.without(open, "").replace(Regex("\\s{2,}"), " ").trim()
         return if (masked.count { it.isLetter() } < 2) "" else masked
     }
 }

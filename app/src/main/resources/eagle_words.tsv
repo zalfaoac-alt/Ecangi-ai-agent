@@ -1120,3 +1120,11 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 وافق أولاً على مشاركة المحادثة معه.	First agree to share the chat with it.	Acceptez d’abord de partager la conversation avec lui.
 هنا رقم بطاقة أو كلمة سر. احذفها: Eagle لا يأخذ الأسرار في المحادثة.	There is a card number or a password here. Remove it: Eagle takes no secrets in a chat.	Il y a ici un numéro de carte ou un mot de passe. Supprimez-le : Eagle ne prend aucun secret dans une conversation.
 تُفتح الصفحة…	Opening the page…	Ouverture de la page…
+تحقّق من ملف تحديث قبل تثبيته	Check an update file before installing it	Vérifier un fichier de mise à jour avant de l'installer
+هذا تحديث صحيح لإيجل: التوقيع نفسه، وهو أحدث من النسخة المثبّتة.	This is a genuine Eagle update: the same signature, and newer than the installed version.	C'est une vraie mise à jour d'Eagle : même signature, et plus récente que la version installée.
+هذه هي النسخة المثبّتة نفسها.	This is the same version that is installed.	C'est la version déjà installée.
+هذا الملف من إيجل، لكنه أقدم من النسخة المثبّتة. لا تثبّته إلا إذا أردت الرجوع إليها.	This file is Eagle's, but older than the installed version. Install it only if you want to go back.	Ce fichier vient d'Eagle, mais il est plus ancien que la version installée. Ne l'installez que pour revenir en arrière.
+توقيع هذا الملف هو توقيع إيجل، لكن لا يمكن معرفة إن كان أحدث من النسخة المثبّتة.	This file has Eagle's signature, but Eagle cannot tell whether it is newer than the installed version.	Ce fichier porte la signature d'Eagle, mais impossible de savoir s'il est plus récent que la version installée.
+هذا الملف تطبيق آخر، وليس إيجل. لا تثبّته على أنه تحديث.	This file is another app, not Eagle. Do not install it as an update.	Ce fichier est une autre application, pas Eagle. Ne l'installez pas comme mise à jour.
+هذا الملف يحمل اسم إيجل، لكن توقيعه مختلف. لا تثبّته.	This file carries Eagle's name, but its signature is different. Do not install it.	Ce fichier porte le nom d'Eagle, mais sa signature est différente. Ne l'installez pas.
+هذا الملف تالف أو تغيّر بعد توقيعه، أو ليس تطبيقاً. لا تثبّته.	This file is damaged, was changed after it was signed, or is not an app. Do not install it.	Ce fichier est endommagé, a été modifié après sa signature, ou n'est pas une application. Ne l'installez pas.
