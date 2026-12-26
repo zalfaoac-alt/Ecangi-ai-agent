@@ -9,32 +9,22 @@ package org.ecangi.agent.iaaa.deepmemory
  * secret whose label is unknown is still caught when its value has a secret's shape.
  */
 object SecretFilter {
-    private val SHAPES = listOf(
+    private val PATTERNS = listOf(
         Regex("(?<![0-9])(?:[0-9][ -]?){13,19}(?![0-9])"),                       // card / account numbers
         Regex("\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b"),                           // IBAN
         Regex("\\b(?:sk|pk|gsk|tvly|AIza)[-_A-Za-z0-9]{16,}"),                  // API keys
-        Regex("(?i)\\bEAGLE(?:[ -]?[0-9A-Z]{4}){9}\\b")                          // his memory recovery code
+        Regex("(?i)\\bEAGLE(?:[ -]?[0-9A-Z]{4}){9}\\b"),                         // his memory recovery code
+        // ASCII labels need word boundaries; labels with other letters or scripts must not use \b (Java's \b ignores them).
+        Regex("(?iu)(?:\\b(?:password|passcode|pin|otp|cvv|mot de passe|code secret|contrasena|senha|passwort|sifre|parola|" +
+            "wachtwoord)\\b|" +
+            "contraseña|şifre|пароль|пин-код|hasło|كلمة (?:ال)?(?:سر|مرور)|الرمز السري|رمز التحقق|رمز عبور|رمز یکبار مصرف|" +
+            "密码|密碼|口令|验证码|驗證碼|비밀번호|暗証番号|パスワード|पासवर्ड)\\s*[:=：،,]?\\s*\\S+")
     )
-    // ASCII labels need word boundaries; labels with other letters or scripts must not use \b (Java's \b ignores them).
-    private const val LABEL = "(?iu)(?:\\b(?:password|passcode|pin|otp|cvv|mot de passe|code secret|contrasena|senha|passwort|sifre|parola|" +
-        "wachtwoord)\\b|" +
-        "contraseña|şifre|пароль|пин-код|hasło|كلمة (?:ال)?(?:سر|مرور)|الرمز السري|رمز التحقق|رمز عبور|رمز یکبار مصرف|" +
-        "密码|密碼|口令|验证码|驗證碼|비밀번호|暗証番号|パスワード|पासवर्ड)"
-    private val PATTERNS = SHAPES + Regex(LABEL + "\\s*[:=：،,]?\\s*\\S+")
-    // A search needs the mark after the label, so that "best password manager" and "OTP not received" still leave as they are;
-    // the label may then stand inside a longer name ("mypassword:").
-    private val MARKED = Regex(LABEL.replace("\\b", "") + "\\s*[:=：،,]\\s*\\S+")
 
     /** His recovery code however he writes it, also without "EAGLE". Its check characters tell it from other text. */
     private val CODE = Regex("(?i)(?<![0-9A-Z])(?=([0-9A-Z](?:[^\\p{L}\\p{N}]{0,3}[0-9A-Z]){35})(?![0-9A-Z]))")
     internal fun recoveryCodes(ascii: String): Sequence<IntRange> = CODE.findAll(ascii)
         .mapNotNull { it.groups[1] }.filter { RecoveryCode.normalize(it.value.toCharArray()) != null }.map { it.range }
-
-    /** What a public search must not receive, as places in the original words (Dot, SEC-R02). */
-    internal fun searchSpans(text: String): List<IntRange> {
-        val ascii = asciiDigits(text)
-        return (SHAPES + MARKED).flatMap { p -> p.findAll(ascii).map { it.range }.toList() } + recoveryCodes(ascii)
-    }
 
     fun isSecret(text: String): Boolean {
         val ascii = asciiDigits(text)
