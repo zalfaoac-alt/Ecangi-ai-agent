@@ -77,10 +77,11 @@ class DiscoveryEngine(private val plan: DiscoveryPlan, private val stopped: () -
         val opposes = BettingEvidence(1 - scaled(checkNotNull(hypothesis.prediction).minimumGain))
         private val ladder = List(STEPS) { BettingEvidence(scaled(it.toDouble() / STEPS)) }
         private var total = 0.0
+        private var measured = 0
+        private var failed = 0
         private var failedInARow = 0
-        var failed = 0
+        var tries = 0
             private set
-        val tries get() = supports.count + failed
         val broken get() = failedInARow >= GIVE_UP_AFTER
 
         /** Settled when no result of the other hypotheses could take the decision back. */
@@ -89,19 +90,31 @@ class DiscoveryEngine(private val plan: DiscoveryPlan, private val stopped: () -
             return !settled && !broken && tries < plan.trialsEach
         }
 
+        /** A result that arrives after Stop is left out: the work was done, but nothing new is concluded from it. */
         suspend fun step(seed: Long) {
             val trial = attempt(TrialSeeds.of(seed, stream, tries))?.takeIf { it.valid }
+            tries++
+            if (!stopped()) take(trial)
+        }
+
+        /**
+         * A trial without a result may be missing because of what it would have shown. It therefore counts as the worst
+         * case for every conclusion: as a full loss against "it helps" and as a full gain against "it does not".
+         */
+        private fun take(trial: Trial?) {
             if (trial == null) {
                 failed++
                 failedInARow++
             } else {
+                measured++
                 failedInARow = 0
                 total += trial.gain
-                val x = scaled(trial.gain)
-                supports.add(x)
-                opposes.add(1 - x)
-                ladder.forEach { it.add(x) }
             }
+            val least = trial?.let { scaled(it.gain) } ?: 0.0
+            val most = trial?.let { scaled(it.gain) } ?: 1.0
+            supports.add(least)
+            opposes.add(1 - most)
+            ladder.forEach { it.add(least) }
         }
 
         private suspend fun attempt(seed: Long): Trial? = try {
@@ -114,14 +127,14 @@ class DiscoveryEngine(private val plan: DiscoveryPlan, private val stopped: () -
 
         fun finding(helps: Boolean, fails: Boolean, needed: Double): Finding {
             val outcome = when {
-                supports.count == 0 || broken -> Outcome.NOT_TESTED
+                measured == 0 || broken -> Outcome.NOT_TESTED
                 helps -> if (fails) Outcome.TOO_SMALL else Outcome.SUPPORTED
                 fails -> Outcome.REFUTED
                 else -> Outcome.INCONCLUSIVE
             }
             val sure = outcome == Outcome.SUPPORTED || outcome == Outcome.TOO_SMALL
-            val mean = if (supports.count == 0) null else total / supports.count
-            return Finding(hypothesis, outcome, supports.count, failed, mean, if (sure) atLeast(needed) else null,
+            val mean = if (measured == 0) null else total / measured
+            return Finding(hypothesis, outcome, measured, failed, mean, if (sure) atLeast(needed) else null,
                 supports.capital, opposes.capital)
         }
 

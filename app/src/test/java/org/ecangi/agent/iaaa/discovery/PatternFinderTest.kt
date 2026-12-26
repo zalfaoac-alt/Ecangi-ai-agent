@@ -51,4 +51,14 @@ class PatternFinderTest {
         }
         assertEquals(0.0, PatternFinder.distanceCorrelation(List(5) { 1.0 }, List(5) { it.toDouble() }), 0.0)
     }
+
+    @Test fun `extreme or constant values confirm nothing by overflow`() {
+        val extreme = List(60) { if (it % 2 == 0) 1e308 else -1e308 }
+        val constant = PatternFinder().find(mapOf("a" to extreme, "b" to List(60) { 3.0 }), 1)
+        assertTrue(constant.confirmed.isEmpty())
+        val small = extreme.map { it / 1e308 }
+        val other = List(60) { (it % 7).toDouble() }
+        val expected = PatternFinder.distanceCorrelation(small, other)
+        assertEquals(expected, PatternFinder.distanceCorrelation(extreme, other), 1e-12)
+    }
 }

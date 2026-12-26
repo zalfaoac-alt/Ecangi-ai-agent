@@ -47,8 +47,9 @@ With no relation in the data, `PatternFinder` confirmed something in 4 of 200 ru
 
 ## Limits and NOT VERIFIED
 
-- The guarantee needs trials without bias. If trials fail more often on one side, the result can be wrong; failed trials
-  are counted and shown.
+- A trial without a result counts as the worst case for every conclusion, because results may be missing exactly when
+  they are bad (found by Dot's audit). Many failures therefore make an idea inconclusive, never supported.
+- A result that arrives after Stop is not used. In 400 simulated runs the stated certain gain was never above the true one.
 - "Not found in the search" is never reported as new.
 - No real idea of the owner has been tested yet, and no gain with a real model has been measured (paid calls).
 - No Android code, so nothing was run on a device.

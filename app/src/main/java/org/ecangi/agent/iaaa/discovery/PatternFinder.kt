@@ -44,7 +44,10 @@ class PatternFinder(private val level: Double = 0.05, private val carryOver: Int
         val same = x.indices.toList()
         val real = product(a, b, same)
         val asStrong = (1..shuffles).count { product(a, b, same.shuffled(r)) >= real }
-        return Relation(pair.first, pair.second, strength(a, b), (1.0 + asStrong) / (1 + shuffles))
+        val strength = strength(a, b)
+        // Without variation, or without a usable number, there is nothing to confirm.
+        val p = if (strength > 0 && real.isFinite()) (1.0 + asStrong) / (1 + shuffles) else 1.0
+        return Relation(pair.first, pair.second, strength, p)
     }
 
     companion object {
@@ -67,7 +70,10 @@ class PatternFinder(private val level: Double = 0.05, private val carryOver: Int
         }
 
         /** Distances between all pairs of values, minus the averages of row and column, plus the overall average. */
-        private fun centred(x: List<Double>): Array<DoubleArray> {
+        private fun centred(raw: List<Double>): Array<DoubleArray> {
+            // The strength does not depend on the scale; values near the largest possible number would overflow.
+            val largest = raw.maxOf { abs(it) }
+            val x = if (largest > 0) raw.map { it / largest } else raw
             val d = Array(x.size) { i -> DoubleArray(x.size) { j -> abs(x[i] - x[j]) } }
             val means = DoubleArray(x.size) { d[it].average() }
             val all = means.average()

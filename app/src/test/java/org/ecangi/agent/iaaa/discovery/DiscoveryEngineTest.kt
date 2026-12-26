@@ -94,4 +94,40 @@ class DiscoveryEngineTest {
         val twice = mapOf(idea("a", 0.1) to null, idea("a", 0.2) to null)
         assertThrows(IllegalArgumentException::class.java) { run(twice) }
     }
+
+    @Test fun `results that are missing when they are bad never become support`() {
+        var n = 0
+        val hidesLosses = Experiment { if (n++ % 2 == 0) Trial(1.0, 0.0) else null }
+        val f = run(mapOf(idea("a") to hidesLosses), DiscoveryPlan(400)).findings.single()
+        assertEquals(Outcome.INCONCLUSIVE, f.outcome)
+        assertEquals(200, f.failedTrials)
+    }
+
+    @Test fun `a few failures do not hide a strong gain`() {
+        var n = 0
+        val f = run(mapOf(idea("a") to Experiment { if (n++ % 20 == 7) null else Trial(0.8, 0.3) })).findings.single()
+        assertEquals(Outcome.SUPPORTED, f.outcome)
+        assertTrue(f.atLeast!! <= 0.5)
+    }
+
+    @Test fun `a result that arrives after stop changes no conclusion`() = runBlocking {
+        val before = DiscoveryEngine(DiscoveryPlan(8)).run(mapOf(idea("a") to Experiment { Trial(1.0, 0.0) }), 1)
+        var n = 0
+        val stopsInside = mapOf(idea("a") to Experiment { n++; Trial(1.0, 0.0) })
+        val report = DiscoveryEngine(DiscoveryPlan(100)) { n >= 9 }.run(stopsInside, 1)
+        assertEquals(before.findings, report.findings)
+        assertEquals(9, report.trialsUsed)
+        assertTrue(report.stopped)
+    }
+
+    /** The stated certain gain may be above the true one in at most 5 % of the findings. */
+    @Test fun `the certain gain is rarely above the true gain`() {
+        val runs = 400
+        val tooHigh = (0 until runs).count { seed ->
+            val f = run(mapOf(idea("a", 0.05) to coin(0.2)), DiscoveryPlan(300), seed.toLong()).findings.single()
+            (f.atLeast ?: 0.0) > 0.2
+        }
+        println("certain gain above the true gain in $tooHigh of $runs runs")
+        assertTrue(tooHigh <= runs * 0.05)
+    }
 }
