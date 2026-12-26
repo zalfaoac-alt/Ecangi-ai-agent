@@ -27,7 +27,7 @@ class ModelPaths(private val provider: LLMProvider, private val question: String
         /** Null for anything but the agreed form: a reply that cannot be read is no vote. */
         fun parse(reply: String?, family: String): PathAnswer? {
             val text = reply.orEmpty()
-            val json = text.indices.filter { text[it] == '{' }.firstNotNullOfOrNull { read(text.substring(it)) }
+            val json = text.indices.filter { text[it] == '{' }.firstNotNullOfOrNull { read(text, it) }
             val answer = when (val raw = json?.opt("answer")) {
                 is String -> raw.trim()
                 is Number, is Boolean -> raw.toString()
@@ -45,8 +45,30 @@ class ModelPaths(private val provider: LLMProvider, private val question: String
             return if (texts.size == items.size) texts.map { it.trim() }.filter { it.isNotEmpty() } else null
         }
 
-        private fun read(text: String): JSONObject? = runCatching {
-            JSONObject(text.trim().removeSuffix("```").trim()).takeIf { it.has("answer") }
-        }.getOrNull()
+        /** The object that starts at [from], if it is complete and nothing but a closing code fence follows it. */
+        private fun read(text: String, from: Int): JSONObject? {
+            val end = closing(text, from)
+            val rest = if (end < 0) null else text.substring(end + 1).trim()
+            return if (rest != "" && rest != "```") null
+            else runCatching { JSONObject(text.substring(from, end + 1)) }.getOrNull()?.takeIf { it.has("answer") }
+        }
+
+        /** Where the bracket at [from] is closed, or -1. Brackets inside texts do not count. */
+        internal fun closing(text: String, from: Int): Int {
+            var depth = 0
+            var inText = false
+            var at = from
+            while (at < text.length) {
+                when (text[at]) {
+                    '\\' -> if (inText) at++
+                    '"' -> inText = !inText
+                    '{' -> if (!inText) depth++
+                    '}' -> if (!inText) depth--
+                }
+                if (depth == 0) return at
+                at++
+            }
+            return -1
+        }
     }
 }

@@ -39,4 +39,19 @@ class ModelPathsTest {
         assertEquals(Strategy.entries.size, sent.distinct().size)
         assertFalse(sent.any { "secret" in it })
     }
+
+    @Test fun `nothing may follow the final object`() {
+        val good = "{\"answer\": \"yes\", \"assumptions\": [\"a } in a text\"]}"
+        assertEquals("yes", ModelPaths.parse("Because {this}. $good\n", "m")?.answer)
+        listOf("$good Correction: no.", "$good}", "{\"result\": $good}", good.dropLast(1))
+            .forEach { assertNull(it, ModelPaths.parse(it, "m")) }
+        assertEquals("no", ModelPaths.parse(good + good.replace("yes", "no"), "m")?.answer)
+    }
+
+    @Test fun `finds where an object ends`() {
+        assertEquals(1, ModelPaths.closing("{}", 0))
+        assertEquals(7, ModelPaths.closing("{\"a\":{}} x", 0))
+        assertEquals(6, ModelPaths.closing("{\"\\\"}\"}", 0))
+        assertEquals(-1, ModelPaths.closing("{\"}\"", 0))
+    }
 }
