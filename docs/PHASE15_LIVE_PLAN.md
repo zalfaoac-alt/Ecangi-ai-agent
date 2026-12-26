@@ -22,5 +22,13 @@ request at its highest possible cost before it leaves and stops at 2.90. It runs
 The comparison with "deep" and the cost are reported and decide nothing alone. If deep thinking is better, the document
 says so, and the engine is then of use where a check exists or where "I am not sure" matters.
 
+**How it is reported** (from the reviews of Dot and GPT, before the run): every planned question has a row for every
+method: sure, not sure, or missing because the money ran out. Right answers are counted over all planned questions, errors
+over those where the method said it was sure, with the coverage next to them. Methods are compared only on questions for
+which all four got their calls, with the difference, its 95 % interval and the sign test. Calls, tokens, models and cost are
+listed for each method. The two sets stay separate, because in the number set the engine may recalculate: a gain there
+comes from the check, not from a cleverer model. Condition 3 can only show harm; passing it does not prove equality.
+A tag is set before the first paid call and blocks every later run.
+
 **Limits**: one model, one day, English questions, two kinds of tasks. The causal set can be known to the model. This is not
 a measurement of all of Eagle.

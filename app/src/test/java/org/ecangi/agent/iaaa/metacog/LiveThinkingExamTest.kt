@@ -11,7 +11,6 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
-import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.ecangi.agent.iaaa.spend.SpendBound
 import org.ecangi.agent.iaaa.spend.SpendMeter
@@ -59,50 +58,72 @@ class LiveThinkingExamTest {
 
     private fun right(q: Question, answer: String?) = answer != null && AnswerKey.of(answer) == AnswerKey.of(q.truth)
 
-    private fun row(q: Question, arm: String, answer: String?, sure: Boolean, calls: Int, note: String) = JSONObject()
-        .put("id", q.id).put("set", q.set).put("type", q.type).put("arm", arm).put("answer", answer ?: JSONObject.NULL)
-        .put("right", right(q, answer)).put("sure", sure).put("calls", calls).put("note", note)
+    private class Arm(purse: Purse, key: String, val name: String, seconds: Long) {
+        val meter = ArmMeter(purse)
+        val provider = DeepSeekNativeProvider({ key }, client = meter.client(seconds))
+    }
 
-    private suspend fun ask(q: Question, provider: LLMProvider, deep: LLMProvider): List<JSONObject> {
-        val paths = ModelPaths(provider, q.text, "deepseek")
-        val votes = List(VOTES) { paths.run(Strategy.DIRECT, it)?.answer }
-        val top = votes.filterNotNull().groupBy { AnswerKey.of(it) }.values.maxByOrNull { it.size }?.first()
-        val kind = if (q.set == "causal") TaskKind.CAUSAL else TaskKind.CALCULATION
-        val f = MetacognitiveEngine(paths, checker(q)).solve(TaskProfile(kind, Stakes.NORMAL, q.rule != null))
-        val state = DeepThinking().apply { escalate("exam") }
-        val deepAnswer = withContext(state) { ModelPaths(deep, q.text, "deepseek").run(Strategy.DIRECT, 0)?.answer }
-        val sure = f.verdict == Verdict.VERIFIED || f.verdict == Verdict.AGREED
-        return listOf(row(q, "one", votes[0], votes[0] != null, 1, ""), row(q, "vote", top, top != null, VOTES, ""),
-            row(q, "engine", f.answer, sure, f.paths.size, f.verdict.name),
-            row(q, "deep", deepAnswer, deepAnswer != null, 1, state.achieved ?: "none"))
+    /** One finished or missing result. Every planned question gives one row for every method, whatever happens. */
+    private class Row(val q: Question, val arm: String, val state: String, val answer: String?, val sure: Boolean,
+                      val calls: Int, val note: String)
+
+    private fun json(r: Row) = JSONObject().put("id", r.q.id).put("set", r.q.set).put("type", r.q.type)
+        .put("arm", r.arm).put("state", r.state).put("answer", r.answer ?: JSONObject.NULL)
+        .put("right", right(r.q, r.answer)).put("sure", r.sure).put("calls", r.calls).put("note", r.note)
+
+    /** A result during which the purse closed is missing, not wrong: the method did not get its calls. */
+    private suspend fun result(q: Question, arm: String, purse: Purse, block: suspend () -> Row): JSONObject {
+        val row = if (purse.closed) null else runCatching { block() }.getOrNull()
+        return json(if (row == null || purse.closed) Row(q, arm, "missing", null, false, 0, "") else row)
+    }
+
+    private fun simple(q: Question, arm: String, answer: String?, calls: Int, note: String = "") =
+        Row(q, arm, if (answer == null) "abstained" else "completed", answer, answer != null, calls, note)
+
+    private suspend fun ask(q: Question, arms: Map<String, Arm>, purse: Purse, write: (JSONObject) -> Unit) {
+        fun paths(arm: String) = ModelPaths(arms.getValue(arm).provider, q.text, "deepseek")
+        var first: Row? = null
+        write(result(q, "vote", purse) {
+            val votes = List(VOTES) { paths("vote").run(Strategy.DIRECT, it)?.answer }
+            first = simple(q, "one", votes[0], 1)
+            simple(q, "vote", votes.filterNotNull().groupBy { AnswerKey.of(it) }.values.maxByOrNull { it.size }?.first(), VOTES)
+        })
+        write(result(q, "one", purse) { checkNotNull(first) })
+        write(result(q, "engine", purse) {
+            val kind = if (q.set == "causal") TaskKind.CAUSAL else TaskKind.CALCULATION
+            val task = TaskProfile(kind, Stakes.NORMAL, q.rule != null)
+            val f = MetacognitiveEngine(paths("engine"), checker(q)).solve(task)
+            val sure = f.verdict == Verdict.VERIFIED || f.verdict == Verdict.AGREED
+            Row(q, "engine", if (sure) "completed" else "abstained", f.answer, sure, f.paths.size, f.verdict.name)
+        })
+        write(result(q, "deep", purse) {
+            val state = DeepThinking().apply { escalate("exam") }
+            val answer = withContext(state) { paths("deep").run(Strategy.DIRECT, 0)?.answer }
+            simple(q, "deep", answer, 1, state.achieved ?: "none")
+        })
     }
 
     @Test fun `paid comparison`() {
         val key = System.getenv("DEEPSEEK_API_KEY").orEmpty().trim()
         assumeTrue("Only in its own workflow", System.getenv("EAGLE_LIVE_THINKING") == "1" && key.isNotEmpty())
         val out = File("build/thinking-live").apply { mkdirs() }
+        val file = File(out, "rows.jsonl")
         val purse = Purse(LIMIT_MICROS)
-        val provider = DeepSeekNativeProvider({ key }, client = purse.client(90))
-        val deep = DeepSeekNativeProvider({ key }, client = purse.client(600))
+        val arms = listOf(Arm(purse, key, "vote", 90), Arm(purse, key, "engine", 90), Arm(purse, key, "deep", 600))
+            .associateBy { it.name }
+        val rows = java.util.Collections.synchronizedList(ArrayList<JSONObject>())
+        val write = { r: JSONObject -> synchronized(rows) { rows.add(r); file.appendText("$r\n") } }
         val gate = Semaphore(PARALLEL)
-        val rows = runBlocking(Dispatchers.IO) {
-            questions().map { q ->
-                async {
-                    gate.withPermit {
-                        // Only questions that every method could answer are compared.
-                        if (purse.closed) emptyList() else runCatching { ask(q, provider, deep) }.getOrElse {
-                            println("${q.id}: ${it.javaClass.simpleName} ${it.message?.take(120)}"); emptyList()
-                        }.takeIf { !purse.closed }.orEmpty()
-                    }
-                }
-            }.awaitAll().flatten()
+        val planned = questions()
+        runBlocking(Dispatchers.IO) {
+            planned.map { q -> async { gate.withPermit { ask(q, arms, purse, write) } } }.awaitAll()
         }
-        File(out, "rows.jsonl").writeText(rows.joinToString("\n"))
-        val report = LiveReport.of(rows) + "\nspent at most ${SpendMeter.usd(purse.spent)} in " +
+        val cost = arms.values.joinToString("\n") { "  cost ${it.name}: ${it.meter}" }
+        val report = LiveReport.of(rows, planned.size) + "\n[cost]\n$cost\nbooked in all ${SpendMeter.usd(purse.spent)} in " +
             "${purse.requests} requests, limit reached: ${purse.closed}"
         File(out, "report.txt").writeText(report)
         println(report)
-        assertTrue("No question was answered", rows.isNotEmpty())
+        assertEquals("Every question needs a row for every method", planned.size * 4, rows.size)
     }
 
     @Test fun `the questions have the published or recalculated answers`() {
@@ -123,6 +144,17 @@ class LiveThinkingExamTest {
         assertEquals(600, purse.spent)
     }
 
+    @Test fun `the report keeps missing and unsure results apart`() {
+        fun r(id: String, arm: String, state: String, right: Boolean) = JSONObject().put("id", id).put("set", "causal")
+            .put("arm", arm).put("state", state).put("right", right).put("sure", state == "completed").put("calls", 1)
+        val rows = listOf("one", "vote", "deep").flatMap { listOf(r("a", it, "completed", false), r("b", it, "completed", true)) } +
+            r("a", "engine", "abstained", true) + r("b", "engine", "missing", false)
+        val text = LiveReport.of(rows, 2)
+        assertTrue(text, "engine against one on 1 common: better 1, worse 0" in text)
+        assertTrue(text, "sure 0, not sure 1, missing 1 | right 1 (0.500 of planned)" in text)
+        assertEquals(0.0625, LiveReport.twoSided(0, 5), 1e-12)
+    }
+
     private companion object {
         const val VOTES = 5
         const val PARALLEL = 8
@@ -133,7 +165,7 @@ class LiveThinkingExamTest {
 }
 
 /** Every request is booked at the most it can cost before it leaves, and corrected when its real use is known. */
-internal class Purse(private val limit: Long) : Interceptor {
+internal class Purse(private val limit: Long) {
     @Volatile var spent = 0L
         private set
     @Volatile var closed = false
@@ -150,54 +182,85 @@ internal class Purse(private val limit: Long) : Interceptor {
         requests++
     }
 
-    @Synchronized private fun correct(most: Long, real: Long) { spent += real - most }
+    @Synchronized fun correct(most: Long, real: Long) { spent += real - most }
+}
+
+/** The calls of one method. No repeats and no redirects, so one booking is one request on the network. */
+internal class ArmMeter(private val purse: Purse) : Interceptor {
+    private val models = sortedSetOf<String>()
+    private var calls = 0
+    private var input = 0L
+    private var output = 0L
+    private var micros = 0L
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val most = chain.request().tag(SpendBound::class.java)?.micros ?: throw IOException("No price for this request")
-        reserve(most)
+        purse.reserve(most)
         val response = chain.proceed(chain.request())
         // Without a readable use the highest possible cost stays booked.
-        runCatching {
-            val body = JSONObject(response.peekBody(8_000_000).string())
-            val u = body.getJSONObject("usage")
-            SpendMeter.costMicros(body.getString("model"), Instant.now(), u.getLong("prompt_tokens"),
-                u.optLong("prompt_cache_hit_tokens"), u.getLong("completion_tokens"))?.let { correct(most, it) }
-        }
+        val real = runCatching { read(JSONObject(response.peekBody(8_000_000).string())) }.getOrNull()
+        if (real != null) purse.correct(most, real)
+        synchronized(this) { calls++; micros += real ?: most }
         return response
     }
 
+    @Synchronized private fun read(body: JSONObject): Long? {
+        val u = body.getJSONObject("usage")
+        val model = body.getString("model")
+        val real = SpendMeter.costMicros(model, Instant.now(), u.getLong("prompt_tokens"),
+            u.optLong("prompt_cache_hit_tokens"), u.getLong("completion_tokens"))
+        models += model
+        input += u.getLong("prompt_tokens")
+        output += u.getLong("completion_tokens")
+        return real
+    }
+
     fun client(seconds: Long): OkHttpClient = OkHttpClient.Builder().addInterceptor(this)
-        .retryOnConnectionFailure(false)
+        .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(seconds, TimeUnit.SECONDS)
         .callTimeout(seconds + 30, TimeUnit.SECONDS).build()
+
+    @Synchronized override fun toString() = "$calls requests, $input tokens in, $output out, " +
+        "$" + "%.4f".format(Locale.ROOT, micros / 1e6) + ", models $models"
 }
 
 internal object LiveReport {
     private val ARMS = listOf("one", "vote", "deep", "engine")
 
-    fun of(rows: List<JSONObject>): String = listOf("causal", "number", "all").joinToString("\n") { set ->
+    fun of(rows: List<JSONObject>, planned: Int): String = listOf("causal", "number", "all").joinToString("\n") { set ->
         val here = rows.filter { set == "all" || it.getString("set") == set }
+        // Only questions for which every method got its calls are compared; the rest is shown as missing.
+        val common = here.groupBy { it.getString("id") }.values
+            .filter { q -> q.size == ARMS.size && q.none { it.getString("state") == "missing" } }
         val lines = ARMS.map { arm -> line(arm, here.filter { it.getString("arm") == arm }) }
-        val pairs = (ARMS - "engine").map { "  engine against $it: " + sign(here, it) }
-        (listOf("[$set]") + lines + pairs).joinToString("\n")
+        val pairs = (ARMS - "engine").map { "  engine against $it on ${common.size} common: " + pair(common, it) }
+        (listOf("[$set]" + if (set == "all") " planned $planned" else "") + lines + pairs).joinToString("\n")
     }
 
     private fun line(arm: String, rows: List<JSONObject>): String {
-        val n = rows.size.coerceAtLeast(1)
+        fun state(s: String) = rows.count { it.getString("state") == s }
         val sure = rows.filter { it.getBoolean("sure") }
         val wrong = sure.count { !it.getBoolean("right") }
-        return "  %-7s n %d | right %.3f | says sure %d | wrong when sure %d (%.3f) | calls %.2f".format(Locale.ROOT, arm,
-            rows.size, rows.count { it.getBoolean("right") }.toDouble() / n, sure.size, wrong,
-            wrong.toDouble() / sure.size.coerceAtLeast(1), rows.sumOf { it.getInt("calls") }.toDouble() / n)
+        val right = rows.count { it.getBoolean("right") }
+        val got = rows.size - state("missing")
+        return "  %-7s planned %d, sure %d, not sure %d, missing %d | right %d (%.3f of planned)".format(Locale.ROOT,
+            arm, rows.size, state("completed"), state("abstained"), state("missing"), right, share(right, rows.size)) +
+            " | wrong when sure %d of %d (%.3f)".format(Locale.ROOT, wrong, sure.size, share(wrong, sure.size)) +
+            " | calls %.2f".format(Locale.ROOT, share(rows.sumOf { it.getInt("calls") }, got))
     }
 
-    /** Exact two-sided sign test on the questions where only one of the two is right. */
-    private fun sign(rows: List<JSONObject>, other: String): String {
-        val by = rows.groupBy { it.getString("id") }.values
-            .map { q -> q.associate { it.getString("arm") to it.getBoolean("right") } }
+    private fun share(part: Int, of: Int) = part.toDouble() / of.coerceAtLeast(1)
+
+    /** Difference in right answers with its 95 % interval, and the exact two-sided sign test. */
+    private fun pair(common: List<List<JSONObject>>, other: String): String {
+        val by = common.map { q -> q.associate { it.getString("arm") to it.getBoolean("right") } }
         val better = by.count { it["engine"] == true && it[other] == false }
         val worse = by.count { it["engine"] == false && it[other] == true }
-        return "better $better, worse $worse, p %.4f".format(Locale.ROOT, twoSided(minOf(better, worse), better + worse))
+        val n = by.size.coerceAtLeast(1).toDouble()
+        val difference = (better - worse) / n
+        val spread = 1.96 * Math.sqrt((better + worse - (better - worse) * (better - worse) / n).coerceAtLeast(0.0)) / n
+        return "better %d, worse %d, difference %.3f (%.3f to %.3f), p %.4f".format(Locale.ROOT, better, worse,
+            difference, difference - spread, difference + spread, twoSided(minOf(better, worse), better + worse))
     }
 
     fun twoSided(few: Int, n: Int): Double {
