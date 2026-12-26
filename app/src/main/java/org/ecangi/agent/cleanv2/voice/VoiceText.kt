@@ -1,13 +1,37 @@
 package org.ecangi.agent.cleanv2.voice
 
+import org.ecangi.agent.cleanv2.UiWords
 import org.ecangi.agent.iaaa.cite.MarkdownLite
 
 /** Pure helpers for voice: language tags, texts in the owner's language, and what is read aloud. */
 object VoiceText {
     enum class Key {
         LISTENING, NO_PERMISSION, NO_RECOGNIZER, NOTHING_HEARD, NETWORK, BUSY, TRY_AGAIN,
-        NO_VOICE, SPEED, READ, STOP_READING, MIC, STOP_MIC
+        NO_VOICE, SPEED, READ, STOP_READING, MIC, STOP_MIC,
+        OPENING, HEARING, WRITING, NO_LANGUAGE, NOT_ON_PHONE, IN_CALL, NO_SOUND, NOISY, UNCLEAR,
+        PREPARING, READING, NO_SPEAKER, READ_FAILED, VOLUME_OFF, MIC_OPEN, MIC_CLOSED, MIC_BLOCKED
     }
+
+    /** These have their English and French in the one dictionary of screen texts. */
+    private val dictionary = mapOf(
+        Key.OPENING to "يُفتح الميكروفون…",
+        Key.HEARING to "🎙 أسمعك…",
+        Key.WRITING to "أُغلق الميكروفون. أكتب ما قلته…",
+        Key.NO_LANGUAGE to "هاتفك لا يتعرّف على الكلام بهذه اللغة. اختر لغة أخرى من «الصوت والإملاء» أو اكتب.",
+        Key.NOT_ON_PHONE to "الوضع المحلي الصارم مفعّل، ولا يوجد في هاتفك تعرّف على الكلام يعمل داخله. اكتب رسالتك.",
+        Key.IN_CALL to "هناك مكالمة جارية. أعد المحاولة بعدها.",
+        Key.NO_SOUND to "لا يصل أي صوت من الميكروفون. قد يكون مكتوماً أو يستعمله تطبيق آخر. يمكنك الكتابة.",
+        Key.NOISY to "المكان صاخب ولم أميّز كلاماً. قرّب الهاتف من فمك أو اكتب.",
+        Key.UNCLEAR to "بعض الكلام لم يكن واضحاً. راجع المكتوب قبل الإرسال.",
+        Key.PREPARING to "أجهّز القراءة…",
+        Key.READING to "أقرأ الآن",
+        Key.NO_SPEAKER to "محرّك القراءة في هاتفك لا يعمل. الجواب باقٍ مكتوباً أمامك.",
+        Key.READ_FAILED to "توقفت القراءة بسبب خطأ في محرّك الصوت. الجواب باقٍ مكتوباً أمامك.",
+        Key.VOLUME_OFF to "صوت الوسائط مغلق في هاتفك. ارفعه لتسمع القراءة.",
+        Key.MIC_OPEN to "الميكروفون مفتوح",
+        Key.MIC_CLOSED to "الميكروفون مغلق",
+        Key.MIC_BLOCKED to "الميكروفون غير مسموح"
+    )
 
     private val ar = mapOf(
         Key.LISTENING to "🎙 أستمع…",
@@ -55,7 +79,17 @@ object VoiceText {
         Key.STOP_MIC to "Arrêter la dictée"
     )
 
-    fun text(key: Key, lang: String): String = (when (lang) { "ar" -> ar; "fr" -> fr; else -> en })[key].orEmpty()
+    fun text(key: Key, lang: String): String = dictionary[key]?.let { UiWords.translate(it, lang) }
+        ?: (when (lang) { "ar" -> ar; "fr" -> fr; else -> en })[key].orEmpty()
+
+    /** The status line of the microphone; empty when it is closed. */
+    internal fun line(phase: MicPhase, lang: String): String = when (phase) {
+        MicPhase.OFF -> ""
+        MicPhase.OPENING -> text(Key.OPENING, lang)
+        MicPhase.LISTENING -> text(Key.LISTENING, lang)
+        MicPhase.HEARING -> text(Key.HEARING, lang)
+        MicPhase.WRITING -> text(Key.WRITING, lang)
+    }
 
     /** Language tag for recognition: Lebanese Arabic, French (France), English (US). */
     fun recognitionTag(lang: String): String = when (lang) { "ar" -> "ar-LB"; "fr" -> "fr-FR"; else -> "en-US" }

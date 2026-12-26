@@ -17,6 +17,13 @@ class ChatDraftsTest {
         assertEquals("", again.of("c"))
     }
 
+    @Test fun wordsHeDoesNotWantStoredNeverReachTheDisk() {
+        val drafts = ChatDrafts({ disk }, { disk = it }, { box -> box.substringBefore(" spoken") })
+        drafts.keep("a", "typed spoken secret")
+        assertEquals("typed", open().of("a"))
+        assertFalse(disk.orEmpty().contains("secret"))
+    }
+
     @Test fun aSentOrErasedDraftLeavesNothingBehind() {
         val drafts = open()
         drafts.keep("a", "secret plan")

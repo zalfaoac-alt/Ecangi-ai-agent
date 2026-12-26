@@ -1,64 +1,128 @@
 package org.ecangi.agent.cleanv2.voice
 
+import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.speech.SpeechRecognizer
+import androidx.core.content.ContextCompat
+import org.ecangi.agent.iaaa.governance.StrictLocal
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 
-/** Tap-to-talk dictation with Android's own recognizer. Nothing is recorded unless the owner taps; no audio is kept. */
+/** The message box a dictation writes in. */
+class VoiceTarget(val current: () -> String, val write: (String) -> Unit)
+
+/**
+ * Tap-to-talk dictation with Android's own recognizer. The microphone opens only from his tap, only one at a time in
+ * all of Eagle, and closes when he taps again, leaves the screen, turns the screen off or presses Stop (VOI-18). No
+ * audio is kept, and none reaches Eagle. Main thread only.
+ */
 class VoiceInput(private val context: Context) {
-    private var recognizer: SpeechRecognizer? = null
+    private var session: DictationSession? = null
+    private var release: () -> Unit = {}
 
-    val available: Boolean get() = SpeechRecognizer.isRecognitionAvailable(context)
-    val listening: Boolean get() = recognizer != null
+    val available: Boolean get() = PhoneRecognizer.exists(context)
+    val listening: Boolean get() = session?.active == true
 
-    /** Main thread only. [onHeard] gets the partial text while speaking and the final text at the end. */
-    fun start(
-        lang: String, onHeard: (text: String, final: Boolean) -> Unit,
-        onFailure: (VoiceText.Key) -> Unit, onEnd: () -> Unit
-    ) {
-        stop()
-        val created = SpeechRecognizer.createSpeechRecognizer(context)
-        recognizer = created
-        created.setRecognitionListener(object : RecognitionListener {
-            override fun onResults(results: Bundle?) { onHeard(best(results), true); finish(onEnd) }
-            override fun onPartialResults(partialResults: Bundle?) { onHeard(best(partialResults), false) }
-            override fun onError(error: Int) { errorKey(error)?.let(onFailure); finish(onEnd) }
-            override fun onReadyForSpeech(params: Bundle?) = Unit
-            override fun onBeginningOfSpeech() = Unit
-            override fun onRmsChanged(rmsdB: Float) = Unit
-            override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() = Unit
-            override fun onEvent(eventType: Int, params: Bundle?) = Unit
-        })
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, VoiceText.recognitionTag(lang))
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        runCatching { created.startListening(intent) }.onFailure { finish(onEnd) }
+    /** [lang] is the language of the notices; the dictation language is his own choice. */
+    fun start(lang: String, box: VoiceTarget) {
+        holder?.cancel()
+        VoiceOutput.stop()  // he speaks now, and Eagle's own voice must not be written as his words
+        val refusal = VoiceGate.refusal(gate())
+        if (refusal != null) { VoiceControls.fail(refusal, lang); return }
+        val text = DictationText(box.current())
+        DictatedWords.current.begin(box.current())
+        val tag = SpeechLanguages.pick(VoiceText.recognitionTag(VoiceSettings.language(context)), SpeechLanguages.known)
+        val created = DictationSession(DictationPlan.attempts(tag, StrictLocal.on(), lastWay),
+            { way -> PhoneRecognizer(context, way.onPhoneOnly) }, clock(),
+            Screen(lang, box, text))
+        holder = this
+        session = created
+        release = hold()
+        created.start()
     }
 
-    fun stop() {
-        recognizer?.let { runCatching { it.stopListening() }; runCatching { it.destroy() } }
-        recognizer = null
+    /** His second tap: the microphone closes now and the last words are still written. */
+    fun stop() { session?.stop() }
+
+    /** Closed at once; nothing more is written. */
+    fun cancel() { session?.cancel() }
+
+    private inner class Screen(val lang: String, val box: VoiceTarget, val text: DictationText) : DictationOut {
+        override fun phase(phase: MicPhase) = VoiceControls.show(phase, lang)
+        override fun level(db: Float) = VoiceControls.heardLevel(SoundMeter.bar(db))
+        override fun worked(attempt: Attempt) { lastWay = attempt }
+
+        override fun newSentence() { text.settle(); DictatedWords.current.settle() }
+
+        override fun words(text: String, final: Boolean) {
+            val merged = this.text.next(box.current(), text, final)
+            DictatedWords.current.heard(this.text.added, final)
+            box.write(merged)
+        }
+
+        override fun ended(problem: VoiceText.Key?) {
+            release(); release = {}
+            session = null
+            if (holder === this@VoiceInput) holder = null
+            if (problem != null) VoiceControls.fail(problem, lang)
+        }
     }
 
-    private fun finish(onEnd: () -> Unit) { stop(); onEnd() }
+    private fun gate() = VoiceGate.State(
+        permitted = permitted(context), recognizer = available, strictLocal = StrictLocal.on(),
+        onPhone = PhoneRecognizer.existsOnPhone(context), inCall = VoiceSound.inCall(context)
+    )
 
-    private fun best(results: Bundle?): String =
-        results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+    private fun clock(): VoiceClock {
+        val main = Handler(Looper.getMainLooper())
+        return VoiceClock(SystemClock::elapsedRealtime) { wait, work -> main.postDelayed(work, wait) }
+    }
+
+    /** Pauses music while he speaks, and closes the microphone with the screen or with Eagle's Stop. */
+    private fun hold(): () -> Unit {
+        val main = Handler(Looper.getMainLooper())
+        val screenOff = object : BroadcastReceiver() {
+            override fun onReceive(receiver: Context?, intent: Intent?) = cancel()
+        }
+        ContextCompat.registerReceiver(context, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED)
+        val stopped: (Boolean) -> Unit = { stop -> if (stop) main.post { cancel() } }
+        ScreenPolicy.addStopListener(stopped)
+        // The recognizer may ask for the sound itself, so losing it is no reason to stop listening.
+        val quiet = VoiceSound.take(context, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE) {}
+        return {
+            runCatching { context.unregisterReceiver(screenOff) }
+            ScreenPolicy.removeStopListener(stopped)
+            quiet?.invoke()
+        }
+    }
 
     companion object {
+        /** The one dictation that has the microphone now, in the chat or in the bottom panel. */
+        private var holder: VoiceInput? = null
+        private var lastWay: Attempt? = null
+
+        /** Closes the microphone wherever it is open: a sent message is never followed by late words. */
+        fun closeAll() { holder?.cancel() }
+
+        fun permitted(context: Context): Boolean = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
         /** The message the owner needs for a recognizer error code; null when nothing should be said (he cancelled). */
         fun errorKey(code: Int): VoiceText.Key? = when (code) {
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> VoiceText.Key.NO_PERMISSION
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> VoiceText.Key.NOTHING_HEARD
             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
             SpeechRecognizer.ERROR_SERVER -> VoiceText.Key.NETWORK
-            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> VoiceText.Key.BUSY
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY, DictationPlan.TOO_MANY_REQUESTS -> VoiceText.Key.BUSY
+            DictationPlan.LANGUAGE_NOT_SUPPORTED, DictationPlan.LANGUAGE_UNAVAILABLE -> VoiceText.Key.NO_LANGUAGE
             SpeechRecognizer.ERROR_CLIENT -> null
             else -> VoiceText.Key.TRY_AGAIN
         }

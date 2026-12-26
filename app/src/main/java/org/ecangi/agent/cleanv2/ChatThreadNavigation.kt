@@ -37,6 +37,7 @@ import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.components.EaglePalette
 import org.ecangi.agent.cleanv2.components.chatFindBar
+import org.ecangi.agent.cleanv2.voice.voiceStaysWithChat
 
 internal data class ChatQuestionAnchor(val index: Int, val number: Int, val preview: String)
 private val whiteSpace = Regex("\\s+")
@@ -88,6 +89,7 @@ internal fun ChatThreadNavigation(
     find: String = "",
     message: @Composable (ChatMessage) -> Unit
 ) = key(sessionId, find) {
+    voiceStaysWithChat(sessionId)
     val direction = LocalLayoutDirection.current
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()

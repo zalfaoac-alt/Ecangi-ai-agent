@@ -11,14 +11,16 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.cleanv2.voice.VoiceControls
+import org.ecangi.agent.cleanv2.voice.VoiceInput
+import org.ecangi.agent.cleanv2.voice.voiceBar
+import org.ecangi.agent.cleanv2.voice.voiceMicButton
 
 internal fun showBackgroundTaskButton(input: String, busy: Boolean) = !busy && input.isNotBlank()
 
@@ -43,9 +45,7 @@ fun ChatInputBar(
             .padding(start = 48.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             attachments.forEach { name -> AttachmentThumb(name, 64, { onRemoveAttachment(name) }) }
         }
-        val voiceNote by org.ecangi.agent.cleanv2.voice.VoiceControls.message.collectAsState()
-        if (voiceNote.isNotBlank()) Text(voiceNote, style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
+        voiceBar(busy)
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             PressIconButton(
                 onClick = onAttach,
@@ -66,7 +66,7 @@ fun ChatInputBar(
 
             OutlinedTextField(
                 value = input,
-                onValueChange = onInputChange,
+                onValueChange = { VoiceControls.typed(); onInputChange(it) },
                 modifier = Modifier.weight(1f),
                 placeholder = { Text(androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.chat_input_hint)) },
                 // What you type follows its own language: Arabic from the right, other languages from the left.
@@ -80,9 +80,7 @@ fun ChatInputBar(
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface
                 )
             )
-            if (!busy && attachments.isEmpty()) {
-                org.ecangi.agent.cleanv2.voice.voiceMicButton(input, onInputChange, true)
-            }
+            if (!busy) voiceMicButton(input, onInputChange, true)
             Spacer(Modifier.width(8.dp))
             if (busy) {
                 // The same place, size and weight as Send, in the colour of Stop: impossible to miss while Eagle works.
@@ -94,7 +92,7 @@ fun ChatInputBar(
                 ) { Icon(Icons.Default.Stop, contentDescription = tr("إيقاف الرد")) }
             } else {
                 if (input.isNotBlank() || attachments.isNotEmpty()) PressIconButton(
-                    onClick = onSend,
+                    onClick = { VoiceInput.closeAll(); onSend() },
                     enabled = !busy,
                     modifier = Modifier.padding(bottom = 4.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -111,7 +109,7 @@ fun ChatInputBar(
                 }
             }
         }
-        if (showBackgroundTaskButton(input, busy)) TextButton(onClick = onBackgroundTask) {
+        if (showBackgroundTaskButton(input, busy)) TextButton(onClick = { VoiceInput.closeAll(); onBackgroundTask() }) {
             Text(tr("مهمة خلفية"))
         }
         Text(
