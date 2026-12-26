@@ -215,6 +215,7 @@ fun ChatMessageItem(message: ChatMessage,
             message.outputs.forEach { OutputFileCard(it) }
             // Wraps on a narrow screen: the time was pushed off the edge (owner's phone, Dec 26 2026).
             FlowRow(verticalArrangement = Arrangement.Center) {
+                answerVersionSwitch()
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
                 }

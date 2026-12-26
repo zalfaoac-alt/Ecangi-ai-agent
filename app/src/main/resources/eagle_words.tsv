@@ -486,3 +486,5 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 إضافة بعد القسم %s: %s	Added after part %s: %s	Ajout après la partie %s : %s
 الخلية %s تصبح %s	Cell %s becomes %s	La cellule %s devient %s
 صف جديد: %s	New row: %s	Nouvelle ligne : %s
+الجواب السابق	Previous answer	Réponse précédente
+الجواب التالي	Next answer	Réponse suivante

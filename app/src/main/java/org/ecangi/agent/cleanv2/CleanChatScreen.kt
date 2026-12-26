@@ -80,6 +80,7 @@ fun CleanChatScreen() {
     val startup = remember(context) { ChatHistoryManager.resumeSession(initialSessions, currentSessionId, temporaryId)
         ?.also { currentSessionId = it.id } }
     var messages by remember(context) { mutableStateOf(startup?.messages ?: emptyList<ChatMessage>()) }
+    val versions = remember { mutableStateMapOf<Long, Int>() }; val shownMessages = AnswerVersions.shown(messages, versions)
     val drafts = remember(context) { ChatDrafts(context) }; var input by rememberSaveable { mutableStateOf(drafts.of(currentSessionId)) }
     var attached by remember { mutableStateOf(emptyList<String>()) }; var newlyAttached by remember { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
@@ -112,7 +113,7 @@ fun CleanChatScreen() {
     LaunchedEffect(input, currentSessionId) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) withContext(Dispatchers.IO) { drafts.keep(currentSessionId, input) } }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
         if (TemporaryChat.saved(currentSessionId, temporaryId)) drafts.keep(currentSessionId, input)
-        stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
+        stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; versions.clear(); sourceLines.clear(); citedAnswers.clear()
         input = drafts.of(id); attached = emptyList(); failedSend = SendPlan.interrupted(msgs); error = failedSend?.let { SendPlan.interruptedNotice(it.message.content) }.orEmpty(); followUps = emptyList()
     }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
@@ -146,7 +147,8 @@ fun CleanChatScreen() {
         if (busy) return
         val plan = if (retry != null) SendPlan.retry(messages, retry)
             else SendPlan.fresh(messages, input, attached) ?: return
-        val prompt = plan.prompt; val previous = plan.previous
+        val prompt = plan.prompt; val previous = if (retry != null) plan.previous else ChatFiles.recent(AnswerVersions.context(messages, versions))
+        if (retry != null) versions.clear()
         val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
         if (retry == null) { attached = emptyList(); input = "" }
         failedSend = null; error = ""; followUps = emptyList()
@@ -236,7 +238,7 @@ fun CleanChatScreen() {
                 val events by journal.events.collectAsState(Dispatchers.Main.immediate)
                 LiveWorkspacePanel(events, approvalDialogOpen = pending != null)
             }
-            ChatThreadNavigation(currentSessionId, messages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
+            ChatThreadNavigation(currentSessionId, shownMessages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
                 accessory = { if (!showHome) ApprovedAvatarPortrait(listening = false, portraitSize = 42.dp, canSwitch = false) },
                 emptyContent = { ChatEmptyState({ input = it }, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
                     PhotoWorkspacePanel(tile, approvalDialogOpen = pending != null, asTile = true)
@@ -247,12 +249,13 @@ fun CleanChatScreen() {
                     }
                     if (busy && draftText.isNotBlank()) liveDraft(draftText)
                 }
-            ) { msg -> CompositionLocalProvider(LocalMessageBox provides { words -> input = words }) {
+            ) { msg -> CompositionLocalProvider(LocalMessageBox provides { words -> input = words },
+                LocalVersionSteps provides AnswerVersions.place(messages, msg)?.let { place -> VersionSteps(place) { versions[place.first] = it } }) {
                 ChatMessageItem(msg,
                     sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
                     cited = if (msg.role == "assistant") citedAnswers[msg] else null,
                     onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } }, retryStatus = failedSend?.takeIf { it.message == msg && it.interrupted }?.let { SendPlan.interruptedLabel(msg.content) },
-                    onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
+                    onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == shownMessages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
                     onEdit = if (msg.role == "user" && !busy) { { input = msg.content; attached = msg.attachments; newlyAttached = false } } else null, temporary = temporaryId == currentSessionId)
             } }
         }
