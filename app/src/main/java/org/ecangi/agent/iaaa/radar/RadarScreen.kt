@@ -32,9 +32,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.UiWords
 import java.time.Instant
 
-internal fun radarText(ar: Boolean, arabic: String, french: String): String = if (ar) arabic else french
+/** Arabic and French are written beside each call; English comes from the shared dictionary. */
+internal fun radarText(ar: Boolean, arabic: String, french: String): String =
+    if (ar) arabic else if (java.util.Locale.getDefault().language == "fr") french else UiWords.translate(arabic, "en")
 
 @Composable
 internal fun radarScreen(onClose: () -> Unit) {

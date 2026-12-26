@@ -30,7 +30,7 @@ object AppLock {
     @Suppress("DEPRECATION")
     fun intent(activity: Activity) = activity.getSystemService(KeyguardManager::class.java)
         ?.takeIf { it.isDeviceSecure }
-        ?.createConfirmDeviceCredentialIntent("Eagle", "افتح Eagle / Unlock Eagle")
+        ?.createConfirmDeviceCredentialIntent("Eagle", tr("افتح إيجل"))
 
     fun phoneSecure(context: Context): Boolean = context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
 }

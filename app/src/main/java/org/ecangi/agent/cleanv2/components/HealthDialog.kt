@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.diag.Diagnostics
 import org.ecangi.agent.iaaa.diag.HealthReport
 import org.ecangi.agent.iaaa.diag.HealthDetails
@@ -84,7 +85,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
     suspend fun load() {
         details = withContext(Dispatchers.IO) { HealthDetails.read(app) }
         incidents = withContext(Dispatchers.IO) { runCatching { Diagnostics.store(app).all() } }
-            .onFailure { problem = "تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء)." }.getOrDefault(incidents)
+            .onFailure { problem = tr("تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء).") }.getOrDefault(incidents)
         audit = withContext(Dispatchers.IO) {
             try { AuditReport.read(app.noBackupFilesDir,
                 java.time.Instant.now(), java.time.ZoneId.systemDefault()) }
@@ -103,20 +104,20 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
         else org.json.JSONObject(HealthReport.json(incidents, overall, Diagnostics.build, last))
             .put("activity", sections.json()).toString(2)
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, text), "مشاركة تقرير الصحة"))
+            .putExtra(Intent.EXTRA_TEXT, text), tr("مشاركة تقرير الصحة")))
     }
 
-    AlertDialog(onDismissRequest = onClose, title = { Text("صحة إيجل") }, text = {
+    AlertDialog(onDismissRequest = onClose, title = { Text(tr("صحة إيجل")) }, text = {
         LazyColumn(Modifier.heightIn(max = 460.dp)) {
             item {
-                Text("الحالة الإجمالية للسجل: " + HealthReport.label(overall), style = MaterialTheme.typography.titleSmall)
-                Text("الإصدار: ${Diagnostics.build}", style = MaterialTheme.typography.bodySmall)
+                Text(tr("الحالة الإجمالية للسجل: ") + tr(HealthReport.label(overall)), style = MaterialTheme.typography.titleSmall)
+                Text(tr("الإصدار: %s", Diagnostics.build), style = MaterialTheme.typography.bodySmall)
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 HealthReport.coverage(Diagnostics.exitCoverage()).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text(Diagnostics.resources(app), style = MaterialTheme.typography.bodySmall)
                 // Stacked, not in a Row: narrow screens hid the third button before.
                 TextButton(enabled = !busy, onClick = { scope.launch { busy = true
-                    withContext(Dispatchers.IO) { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text("افحص الآن") }
+                    withContext(Dispatchers.IO) { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text(tr("افحص الآن")) }
                 TextButton(enabled = details != null, onClick = {
                     val clip = ClipData.newPlainText("Eagle health summary", details?.clipboard(overall, Diagnostics.build, last,
                         incidents.count { it.open }).orEmpty())
@@ -124,8 +125,8 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     if (clipboard != null) { clipboard.setPrimaryClip(clip); copied = true }
                 }) { Text(stringResource(if (copied) R.string.health_copy_done else R.string.health_copy_safe)) }
-                TextButton(enabled = details != null, onClick = { share(true) }) { Text("مشاركة التقرير (لـ ChatGPT / Claude / Codex)") }
-                TextButton(enabled = details != null, onClick = { share(false) }) { Text("مشاركة بصيغة JSON") }
+                TextButton(enabled = details != null, onClick = { share(true) }) { Text(tr("مشاركة التقرير (لـ ChatGPT / Claude / Codex)")) }
+                TextButton(enabled = details != null, onClick = { share(false) }) { Text(tr("مشاركة بصيغة JSON")) }
                 Text(stringResource(R.string.health_audit_heading), style = MaterialTheme.typography.titleSmall)
                 SelfCheckControls(app.noBackupFilesDir, onSuiteStarted) { result -> currentCheck = result; auditCopied = false }
                 if (exportable == null) Text(stringResource(R.string.health_audit_unavailable), style = MaterialTheme.typography.bodySmall)
@@ -155,26 +156,26 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                 items(visible.failures.orEmpty()) { group -> Text(visible.line(group, stringResource(R.string.health_blocked_by_eagle)), modifier = Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall) }
             }
             val groups = HealthReport.openGroups(incidents, Diagnostics.build)
-            if (groups.values.all { it.isEmpty() }) item { Text("لا حوادث مفتوحة.") }
+            if (groups.values.all { it.isEmpty() }) item { Text(tr("لا حوادث مفتوحة.")) }
             item {
-                Text("التقسيم بحسب الإصدار الذي سُجلت فيه الحادثة، لا إثباتاً لإصدار حدوثها. الحوادث السابقة لا تُعدّ محلولة تلقائياً.",
+                Text(tr("التقسيم بحسب الإصدار الذي سُجلت فيه الحادثة، لا إثباتاً لإصدار حدوثها. الحوادث السابقة لا تُعدّ محلولة تلقائياً."),
                     style = MaterialTheme.typography.bodySmall)
             }
             groups.forEach { (scope, rows) ->
                 item(key = "build-scope-${scope.key}") {
-                    Text("${scope.arabic} (${rows.size})", modifier = Modifier.padding(top = 12.dp),
+                    Text("${tr(scope.arabic)} (${rows.size})", modifier = Modifier.padding(top = 12.dp),
                         style = MaterialTheme.typography.titleSmall)
                 }
                 items(rows, key = { it.fingerprint }) { i ->
                     Column(Modifier.padding(top = 10.dp)) {
                         Text("${i.severity} · ${i.title}", style = MaterialTheme.typography.titleSmall)
-                        Text("${i.component} · ${i.status} · السبب: ${i.cause} · ${i.count}×", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("%s · %s · السبب: %s · %s×", i.component, i.status, i.cause, i.count), style = MaterialTheme.typography.bodySmall)
                         if (i.observed.isNotBlank()) Text(i.observed, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
-    }, confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } })
+    }, confirmButton = { TextButton(onClick = onClose) { Text(tr("إغلاق")) } })
 }
 
 /** Open incidents, most severe first, newest first within a severity (resolved ones are only counted in the report). */

@@ -217,7 +217,8 @@ internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String
                     context.createConfigurationContext(config).getString(R.string.label_memory_answer)
                 }
             }
-            Text(memoryLabel ?: stringResource(R.string.label_general_answer), color = muted, style = label)
+            // A plain chat answer carries no note of its own: the line under the message box already says to check.
+            memoryLabel?.let { Text(it, color = muted, style = label) }
         }
         else {
             if (cited.factualCount > 0) Text(stringResource(R.string.source_coverage, cited.supportedCount, cited.factualCount),

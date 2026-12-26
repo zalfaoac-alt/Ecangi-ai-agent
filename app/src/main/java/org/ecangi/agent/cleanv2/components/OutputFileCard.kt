@@ -35,6 +35,7 @@ import org.ecangi.agent.cleanv2.canExport
 import org.ecangi.agent.cleanv2.openOutput
 import org.ecangi.agent.cleanv2.rememberExport
 import org.ecangi.agent.cleanv2.shareOutput
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.documents.DocumentFiles
 import java.io.File
 
@@ -76,7 +77,7 @@ fun OutputFileCard(name: String, modifier: Modifier = Modifier) {
     val export = rememberExport(context, toast)
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp, shadowElevation = 2.dp,
         modifier = modifier.widthIn(max = 340.dp).fillMaxWidth().padding(vertical = 6.dp).testTag("eagle-output-card")
-            .pressable(enabled = file != null) { file?.let { runCatching { openOutput(context, it) }.onFailure { toast("تعذّر فتح الملف") } } }) {
+            .pressable(enabled = file != null) { file?.let { runCatching { openOutput(context, it) }.onFailure { toast(tr("تعذّر فتح الملف")) } } }) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(kind.color), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Description, contentDescription = null, tint = Color.White)
@@ -85,15 +86,15 @@ fun OutputFileCard(name: String, modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f)) {
                 Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface)
-                Text(if (file == null) "الملف لم يعد موجوداً" else kind.label + " · " + OutputFiles.size(file.length()),
+                Text(if (file == null) tr("الملف لم يعد موجوداً") else kind.label + " · " + OutputFiles.size(file.length()),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (file != null) {
-                PressIconButton(onClick = { runCatching { shareOutput(context, file) }.onFailure { toast("تعذّرت المشاركة") } }) {
-                    Icon(Icons.Default.Share, contentDescription = "مشاركة", tint = MaterialTheme.colorScheme.primary)
+                PressIconButton(onClick = { runCatching { shareOutput(context, file) }.onFailure { toast(tr("تعذّرت المشاركة")) } }) {
+                    Icon(Icons.Default.Share, contentDescription = tr("مشاركة"), tint = MaterialTheme.colorScheme.primary)
                 }
                 PressIconButton(onClick = { export(file) }) {
-                    Icon(Icons.Default.Download, contentDescription = "حفظ في الهاتف", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Default.Download, contentDescription = tr("حفظ في الهاتف"), tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.R
@@ -66,21 +67,25 @@ internal fun buildEvidenceExport(
     lines: List<AnswerSourceFlow.Line>?, fallback: String,
     urls: Map<String, String>
 ): String {
-    if (lines == null) return "النوع: غير موثّق\nالنص: $fallback\nالسبب: no_structured_evidence"
+    if (lines == null) return tr("النوع: غير موثّق\nالنص: %s\nالسبب: no_structured_evidence", fallback)
     return lines.mapIndexed { index, line ->
         buildString {
-            append("#${index + 1}\nالنوع: ${line.type}\n")
-            append("النص: ${line.text}\n")
-            append("الحالة: ${if (line.status == AnswerSourceFlow.Status.SUPPORTED) "مدعوم" else "غير موثّق"}\n")
-            append("الاقتباس: ${line.quote ?: "غير متوفر"}\n")
-            append("المصدر: ${line.sourceId ?: "غير متوفر"}\n")
-            append("الرابط: ${line.sourceId?.let { urls[it] } ?: "غير متوفر"}\n")
-            if (line.type == "calc") append("العملية: ${line.expression}\nالنتيجة: ${line.result}\n")
+            append(tr("#%s\nالنوع: %s\n", index + 1, line.type))
+            append(tr("النص: %s\n", line.text))
+            append(tr("الحالة: %s\n", if (line.status == AnswerSourceFlow.Status.SUPPORTED) tr("مدعوم") else tr("غير موثّق")))
+            append(tr("الاقتباس: %s\n", line.quote ?: tr("غير متوفر")))
+            append(tr("المصدر: %s\n", line.sourceId ?: tr("غير متوفر")))
+            append(tr("الرابط: %s\n", line.sourceId?.let { urls[it] } ?: tr("غير متوفر")))
+            if (line.type == "calc") append(tr("العملية: %s\nالنتيجة: %s\n", line.expression, line.result))
             if (line.type == "analysis") append("basis (0-based): ${line.basis.joinToString(", ")}\n")
-            append("سبب الرفض: ${line.reason ?: "لا يوجد"}")
+            append(tr("سبب الرفض: %s", line.reason ?: tr("لا يوجد")))
         }
     }.joinToString("\n\n")
 }
+
+/** "Copy with sources" exists only where the answer has sources. */
+internal fun hasSources(cited: CitedAnswerVerifier.Result?, lines: List<AnswerSourceFlow.Line>?): Boolean =
+    cited?.validCitations?.isNotEmpty() == true || lines.orEmpty().any { it.sourceId != null }
 
 @Composable
 fun ChatMessageItem(message: ChatMessage,
@@ -112,12 +117,12 @@ fun ChatMessageItem(message: ChatMessage,
     }
     val copy: () -> Unit = {
         clipboard.setText(AnnotatedString(visibleContent))
-        Toast.makeText(context, "تم النسخ", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("تم النسخ"), Toast.LENGTH_SHORT).show()
     }
     val copyEvidence: () -> Unit = {
         clipboard.setText(AnnotatedString(if (shown != null) CitedExport.build(shown, urls)
             else buildEvidenceExport(sourceLines, visibleContent, urls)))
-        Toast.makeText(context, "تم النسخ مع المصادر", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("تم النسخ مع المصادر"), Toast.LENGTH_SHORT).show()
     }
 
     if (isUser) {
@@ -143,11 +148,11 @@ fun ChatMessageItem(message: ChatMessage,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
+                    Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
                 }
                 // Edit: the text (and its file) go back into the message box; the earlier exchange stays.
                 if (onEdit != null) IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Edit, "Edit and resend", Modifier.size(16.dp))
+                    Icon(Icons.Default.Edit, tr("تعديل وإعادة إرسال"), Modifier.size(16.dp))
                 }
             }
         }
@@ -174,7 +179,7 @@ fun ChatMessageItem(message: ChatMessage,
                             Column(Modifier.clickable { selectedAnalysis = line }.padding(vertical = 6.dp)) {
                                 Surface(color = MaterialTheme.colorScheme.tertiaryContainer,
                                     shape = RoundedCornerShape(6.dp)) {
-                                    Text("تحليل", modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    Text(tr("تحليل"), modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                         style = MaterialTheme.typography.labelSmall)
                                 }
                                 Text(line.text, style = MaterialTheme.typography.bodyLarge,
@@ -199,19 +204,20 @@ fun ChatMessageItem(message: ChatMessage,
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
             }
             message.outputs.forEach { OutputFileCard(it) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Wraps on a narrow screen: the time was pushed off the edge (owner's phone, Dec 26 2026).
+            FlowRow(verticalArrangement = Arrangement.Center) {
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(16.dp))
+                    Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
                 }
                 org.ecangi.agent.cleanv2.voice.readAloudButton(message.timestamp.toString(), message.content)
-                TextButton(onClick = copyEvidence) { Text("نسخ مع المصادر") }
+                if (hasSources(shown, sourceLines)) TextButton(onClick = copyEvidence) { Text(tr("نسخ مع المصادر")) }
                 IconButton(onClick = { shareText(context, visibleContent) }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Share, "Share", Modifier.size(18.dp))
+                    Icon(Icons.Default.Share, tr("مشاركة"), Modifier.size(18.dp))
                 }
                 IconButton(onClick = { org.ecangi.agent.cleanv2.PrintAnswer.print(context, "Eagle", visibleContent) },
-                    modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Print, "Print", Modifier.size(18.dp)) }
+                    modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Print, tr("طباعة"), Modifier.size(18.dp)) }
                 if (onRegenerate != null) IconButton(onClick = onRegenerate, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Default.Refresh, "Answer again", Modifier.size(18.dp))
+                    Icon(Icons.Default.Refresh, tr("أجب من جديد"), Modifier.size(18.dp))
                 }
                 if (shouldShowTimestamp(showTimestamp)) Text(time, maxLines = 1, softWrap = false,
                     style = MaterialTheme.typography.labelSmall,
@@ -222,18 +228,18 @@ fun ChatMessageItem(message: ChatMessage,
     }
     selectedQuote?.let { source ->
         AlertDialog(onDismissRequest = { selectedQuote = null },
-            title = { Text("اقتباس من المصدر") },
-            text = { Text("المصدر: ${source.sourceId}\n${source.quote}\n${source.sourceId?.let { urls[it] } ?: ""}") },
-            confirmButton = { TextButton(onClick = { selectedQuote = null }) { Text("إغلاق") } })
+            title = { Text(tr("اقتباس من المصدر")) },
+            text = { Text(tr("المصدر: %s\n%s\n%s", source.sourceId, source.quote, source.sourceId?.let { urls[it] } ?: "")) },
+            confirmButton = { TextButton(onClick = { selectedQuote = null }) { Text(tr("إغلاق")) } })
     }
     selectedAnalysis?.let { analysis ->
         AlertDialog(onDismissRequest = { selectedAnalysis = null },
-            title = { Text("أساس التحليل") },
+            title = { Text(tr("أساس التحليل")) },
             text = { Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 analysis.basis.forEach { index ->
                     val item = sourceLines?.getOrNull(index)
                     if (item != null) {
-                        Text("#${index + 1} · ${if (item.type == "calc") "حساب" else "حقيقة"}",
+                        Text("#${index + 1} · ${if (item.type == "calc") tr("حساب") else tr("حقيقة")}",
                             style = MaterialTheme.typography.titleSmall)
                         if (item.type == "calc") Text("${item.expression} = ${item.result}")
                         else {
@@ -245,6 +251,6 @@ fun ChatMessageItem(message: ChatMessage,
                     }
                 }
             } },
-            confirmButton = { TextButton(onClick = { selectedAnalysis = null }) { Text("إغلاق") } })
+            confirmButton = { TextButton(onClick = { selectedAnalysis = null }) { Text(tr("إغلاق")) } })
     }
 }

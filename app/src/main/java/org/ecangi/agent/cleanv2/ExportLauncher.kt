@@ -29,15 +29,15 @@ fun OutputFilesRow(context: Context, export: (File) -> Unit, onError: (String) -
         File(context.filesDir, "agent_outputs").listFiles().orEmpty())
         .filter { canExport(it, context.filesDir) }.sortedByDescending { it.lastModified() }
     files.take(3).forEach { org.ecangi.agent.cleanv2.components.OutputFileCard(it.name) }
-    if (files.size > 3) TextButton(onClick = { showDocuments = true }) { Text("كل الملفات (${files.size})") }
+    if (files.size > 3) TextButton(onClick = { showDocuments = true }) { Text(tr("كل الملفات (%s)", files.size)) }
     if (showDocuments) AlertDialog(onDismissRequest = { showDocuments = false },
-        title = { Text("الملفات") },
+        title = { Text(tr("الملفات")) },
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 files.forEach { org.ecangi.agent.cleanv2.components.OutputFileCard(it.name) }
             }
         },
-        confirmButton = { TextButton(onClick = { showDocuments = false }) { Text("إغلاق") } })
+        confirmButton = { TextButton(onClick = { showDocuments = false }) { Text(tr("إغلاق")) } })
 }
 
 /** Only authored outputs may receive an external URI, never the imported documents. */

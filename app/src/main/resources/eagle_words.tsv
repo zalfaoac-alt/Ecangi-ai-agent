@@ -1,0 +1,439 @@
+  (غير مؤكَّد)	  (unconfirmed)	  (non confirmé)
+  (⚠️ يتعارض مع معلومة مؤكدة)	  (⚠️ conflicts with a confirmed fact)	  (⚠️ contredit un fait confirmé)
+  (استُبدل)	  (superseded)	  (remplacé)
+\n   سابقاً: 	\n   Before: 	\n   Avant : 
+⚠️ لا تُكتب أي نسخة قبل وضع كلمة سر للنسخة.	⚠️ No backup is written until you set a backup passphrase.	⚠️ Aucune sauvegarde n’est écrite avant de définir une phrase secrète.
+تُحفظ نسختان مشفّرتان بالتناوب (A وB) في المجلد الذي اخترته. تشمل الحقائق والمحادثات والمشاريع والملاحظات، لا حالة تشغيل المهام.	Two encrypted backups (A and B) alternate in the folder you chose. They include facts, chats, projects and notes, not running task state.	Deux sauvegardes chiffrées (A et B) alternent dans le dossier choisi. Elles contiennent les faits, conversations, projets et notes, pas l’état des tâches en cours.
+لم تختر مجلداً بعد: الذاكرة محفوظة داخل الهاتف فقط.	No folder chosen yet: the memory is kept on the phone only.	Aucun dossier choisi : la mémoire reste uniquement sur le téléphone.
+تُحفظ نسخة بعد كل رد في المجلد الذي اخترته.	A copy is written after every answer to the folder you chose.	Une copie est écrite après chaque réponse dans le dossier choisi.
+تم الحفظ	Saved	Enregistré
+اختير المجلد؛ ضع كلمة سر للنسخة	Folder set; now set a passphrase	Dossier choisi ; définissez une phrase secrète
+تعذّر اختيار المجلد	Could not use this folder	Dossier inutilisable
+الملف لا يحتوي على بيانات للاستعادة	The file has no records to restore	Le fichier ne contient rien à restaurer
+تمت الاستعادة (%s)	Restored (%s)	Restauré (%s)
+الاستعادة غير مكتملة. اختر ملف النسخة نفسه للمتابعة. %s	The restore is not finished. Choose the same backup file to continue. %s	Restauration inachevée. Choisissez le même fichier pour continuer. %s
+لم تكتمل الاستعادة: %s	The restore did not finish: %s	Restauration inachevée : %s
+كلمة السر خاطئة أو الملف غير صالح	Wrong passphrase, or not an Eagle memory file	Phrase secrète incorrecte ou fichier non valide
+حفظ	Save	Enregistrer
+إلغاء	Cancel	Annuler
+قد يتعارض مع: 	May conflict with: 	Contredit peut-être : 
+يتعارض مع: 	Conflicts with: 	Contredit : 
+هذا هو الصحيح	This one is right	Celui-ci est correct
+تأكيد	Confirm	Confirmer
+تعديل	Edit	Modifier
+↑ للبطاقة	↑ To the card	↑ Vers la fiche
+↓ من البطاقة	↓ Out of the card	↓ Hors de la fiche
+سلة	Trash	Corbeille
+الذاكرة	Memory	Mémoire
+لم يُحفظ التغيير	Change not saved	Modification non enregistrée
+بطاقة التعريف — يقرؤها Eagle مع كل رسالة	Profile card — Eagle reads it with every message	Fiche de profil — Eagle la lit à chaque message
+أضف سطراً	Add a line	Ajouter une ligne
+إضافة	Add	Ajouter
+ما يتذكره (%s)	What it remembers (%s)	Ce qu’il retient (%s)
+سلة المحذوفات (%s)	Trash (%s)	Corbeille (%s)
+استرجاع	Restore	Restaurer
+النسخة على هاتفك	Backup on your phone	Sauvegarde sur votre téléphone
+الاستعادة غير مكتملة. أوقفنا النسخ التلقائي مؤقتًا؛ اختر ملف النسخة نفسه للمتابعة.	The restore is not finished. Automatic backup is paused; choose the same backup file to continue.	Restauration inachevée. La sauvegarde automatique est suspendue ; choisissez le même fichier pour continuer.
+⚠️ تعذّر فتح ملف الذاكرة؛ حُفظت نسخته جانباً. استعد من النسخة الاحتياطية.	⚠️ The memory file could not be opened; it was kept aside. Restore from a backup.	⚠️ Fichier mémoire illisible ; il a été mis de côté. Restaurez une sauvegarde.
+⚠️ قاعدة الذاكرة لا تفتح الآن، ولم يُستعمل أي بديل عنها. أعد تشغيل الهاتف، وإن بقيت المشكلة استعد من النسخة الاحتياطية.	⚠️ The memory database cannot be opened now, and nothing is used in its place. Restart the phone; if it stays, restore from a backup.	⚠️ La base mémoire ne s’ouvre pas et rien ne la remplace. Redémarrez le téléphone ; si cela persiste, restaurez une sauvegarde.
+⚠️ جزء من الذاكرة تلف فحُفظ جانباً كما هو. استعد من النسخة الاحتياطية، أو ابدأ هذا الجزء من جديد.	⚠️ Part of the memory was damaged and kept aside as it was. Restore from a backup, or start that part afresh.	⚠️ Une partie de la mémoire est endommagée et mise de côté. Restaurez une sauvegarde ou recommencez cette partie.
+ابدأ من جديد (يبقى التالف محفوظاً)	Start afresh (the damaged copy is kept)	Recommencer (la copie endommagée est conservée)
+⚠️ الملف (%s) كان تالفاً فحُفظ جانباً وبدأ من جديد. إن كان فيه ما يهمك فاستعد من النسخة الاحتياطية.	⚠️ The file (%s) was damaged: it was kept aside and started afresh. If it held something you need, restore from a backup.	⚠️ Le fichier (%s) était endommagé : mis de côté et recommencé. S’il contenait des données utiles, restaurez une sauvegarde.
+محفوظ جانباً (%s) — لا يُقرأ كذاكرة إلا إذا دمجته	Kept aside (%s) — never used as memory unless you merge it	Mis de côté (%s) — jamais utilisé sans fusion de votre part
+دُمج في الذاكرة دون استبدال شيء (%s)	Merged into the memory, nothing replaced (%s)	Fusionné dans la mémoire, rien n’a été remplacé (%s)
+لم يُدمج: %s	Not merged: %s	Non fusionné : %s
+دمج	Merge	Fusionner
+حذف نهائي	Delete for good	Supprimer définitivement
+حذف %s المحفوظ جانباً نهائياً؟ لا يمكن التراجع.	Delete the kept copy %s for good? This cannot be undone.	Supprimer définitivement la copie %s ? Action irréversible.
+لم يُحذف: %s	Not deleted: %s	Non supprimé : %s
+حذف	Delete	Supprimer
+ضع كلمة سر للنسخة الاحتياطية (8 أحرف على الأقل) واحفظها عندك: بدونها لا تُفتح النسخة على هاتف جديد. لا تُكتب أي نسخة قبل ذلك.	Set a backup passphrase (at least 8 characters) and keep it safe: without it the backup cannot be opened on a new phone. No backup is written before that.	Définissez une phrase secrète (8 caractères minimum) et conservez-la : sans elle, la sauvegarde ne s’ouvrira pas sur un nouveau téléphone. Rien n’est écrit avant.
+كلمة سر النسخة	Backup passphrase	Phrase secrète de la sauvegarde
+أعد كتابتها	Repeat it	Répétez-la
+تم حفظ كلمة السر	Passphrase saved	Phrase secrète enregistrée
+تعذّر	It did not work	Échec
+تغيير كلمة السر	Change the passphrase	Changer la phrase secrète
+حفظ كلمة السر	Save the passphrase	Enregistrer la phrase secrète
+استخراج أذكى عبر DeepSeek (يُرسل رسالتك)	Smarter extraction through DeepSeek (sends your message)	Extraction plus fine via DeepSeek (envoie votre message)
+اختيار المجلد	Choose the folder	Choisir le dossier
+تعذّر الحفظ	Could not save	Échec de l’enregistrement
+احفظ الآن	Save now	Enregistrer maintenant
+اضغط مرة ثانية لحذف النسخ القديمة المقروءة	Tap again to delete the old readable copies	Touchez encore pour supprimer les anciennes copies lisibles
+عدد الملفات المحذوفة: %s	Files deleted: %s	Fichiers supprimés : %s
+حذف النسخ القديمة المقروءة (.json/.md)	Delete the old readable copies (.json/.md)	Supprimer les anciennes copies lisibles (.json/.md)
+استعادة من ملف (اكتب كلمة السر أولاً)	Restore from a file (type the passphrase first)	Restaurer depuis un fichier (saisissez d’abord la phrase secrète)
+إغلاق	Close	Fermer
+منخفض	Low	Faible
+متوسط	Medium	Moyen
+مرتفع	High	Élevé
+يقرأ إيجل الشاشة وينقر ويكتب ويمرّر في التطبيقات الأخرى. فعّل إيجل في إعدادات تسهيل الاستخدام. زر الإيقاف ظاهر دائماً.	Eagle reads the screen, taps, types and scrolls in other apps. Turn Eagle on in the accessibility settings. The Stop button is always visible.	Eagle lit l’écran, touche, saisit et fait défiler dans les autres applications. Activez Eagle dans l’accessibilité. Le bouton Stop reste visible.
+يجهّز منبّهاً أو مؤقّتاً أو حدثاً أو مسودة بريد أو رسالة أو اتصالاً أو مساراً. أنت تضغط للحفظ أو الإرسال أو الاتصال.	Prepares an alarm, timer, event, e-mail draft, message, call or route. You press Save, Send or Call.	Prépare une alarme, un minuteur, un événement, un brouillon, un message, un appel ou un itinéraire. Vous validez vous-même.
+يقرأ المواعيد ويجد أرقام جهات الاتصال ويلخّص الإشعارات الحديثة، باستثناء رموز الدخول وتطبيقات المصارف. لا يغيّر شيئاً ولا يرسل شيئاً.	Reads appointments, finds contact numbers and sums up recent notifications, except sign-in codes and banking apps. It changes and sends nothing.	Lit les rendez-vous, trouve les numéros et résume les notifications récentes, sauf codes d’accès et banques. Ne modifie ni n’envoie rien.
+يلخّص فيديو YouTube أو يجيب عن سؤال عنه من رابطه. يحتاج مفتاح Gemini.	Sums up a YouTube video, or answers a question about it, from its link. Needs a Gemini key.	Résume une vidéo YouTube ou répond à une question à son sujet. Nécessite une clé Gemini.
+يتذكّر هدف كل مشروع وآخر حالاته وقراراته والخطوات المعلّقة.	Remembers each project’s goal, latest state, decisions and open steps.	Retient l’objectif, l’état, les décisions et les étapes ouvertes de chaque projet.
+يرسل تذكيرات في الوقت الذي تختاره وإشعارات للمهام اليومية مثل موجز الصباح وتنبيهات الوظائف.	Sends reminders at the time you choose, and daily notices such as the morning brief and job alerts.	Envoie des rappels à l’heure choisie et des avis quotidiens (point du matin, alertes emploi).
+يعثر على الصور وينظّمها ويعدّلها ويزيل النسخ المكرّرة. يطلب موافقتك قبل التغيير ولا يحذف الصور نهائياً.	Finds, organises and edits photos and removes duplicates. Asks before any change and never deletes photos for good.	Trouve, classe et modifie les photos, retire les doublons. Demande avant tout changement, ne supprime jamais définitivement.
+يخطّط للمهام الطويلة وينفّذها خطوة بخطوة في الخلفية، ثم يتحقّق من الخطوات ويعرض النتيجة.	Plans long tasks and does them step by step in the background, then checks the steps and shows the result.	Planifie les longues tâches, les exécute étape par étape en arrière-plan, puis vérifie et montre le résultat.
+يرصد الفرص من المصادر المأذون بها ويعرضها للمراجعة من دون إرسال أو تقديم تلقائي.	Watches the allowed sources for opportunities and shows them to you; it never sends or applies by itself.	Surveille les sources autorisées et vous montre les opportunités, sans rien envoyer.
+يختار أفضل أداة لكل خطوة من تطبيقاتك وخوادم الأدوات، ويقترح بديلاً عند الفشل. لا ينفّذ بنفسه.	Picks the best tool for each step from your apps and tool servers, and suggests another if one fails. It runs nothing itself.	Choisit le meilleur outil pour chaque étape et en propose un autre en cas d’échec. N’exécute rien lui-même.
+يعدّ على هاتفك فقط ما نجح وما فشل وما رفضته، ويقترح عليك قواعد. لا تُطبَّق قاعدة إلا بموافقتك، ولا تغيّر أي صلاحية.	Counts, on your phone only, what worked, failed or was refused, and suggests rules. No rule applies without your approval, and none changes a permission.	Compte, sur votre téléphone seulement, réussites, échecs et refus, et propose des règles. Aucune ne s’applique sans votre accord ni ne change une autorisation.
+يعثر على أدوات التطبيقات ويجهّز لك رابط الربط بها.	Finds tools of your apps and prepares the link to connect them.	Trouve les outils de vos applications et prépare le lien de connexion.
+قراءة التقويم	Read the calendar	Lire l’agenda
+قراءة جهات الاتصال	Read the contacts	Lire les contacts
+قراءة الصور	Read the photos	Lire les photos
+قراءة الصور المختارة	Read the chosen photos	Lire les photos choisies
+تفعيل	Turn on	Activer
+تعطيل	Turn off	Désactiver
+إيقاف جميع الوحدات	Stop all modules	Arrêter tous les modules
+بدء	Start	Démarrer
+تسجيل الوحدة	Register the module	Enregistrer le module
+استخدام أداة	Use a tool	Utiliser un outil
+لم تُمنح أذونات الصور المطلوبة	The photo permissions were not granted	Autorisations photo non accordées
+تعذّر التفعيل	Could not turn it on	Activation impossible
+لم تُمنح الأذونات المطلوبة	The permissions were not granted	Autorisations non accordées
+لم تُمنح أذونات الصور	Photo access was not granted	Accès aux photos non accordé
+سجل إجراءات الوحدات	Module activity log	Journal des modules
+الوحدات	Modules	Modules
+لا توجد إجراءات مسجّلة	No recorded activity	Aucune action enregistrée
+نجح	Succeeded	Réussi
+مرفوض	Refused	Refusé
+أخفق	Failed	Échoué
+كل الوحدات	All modules	Tous les modules
+لا توجد وحدات متاحة بعد. جميع الوحدات معطّلة افتراضياً.	No modules available yet. All modules are off by default.	Aucun module disponible. Tous sont désactivés par défaut.
+مستوى الخطر: 	Risk level: 	Niveau de risque : 
+أذونات أندرويد: 	Android permissions: 	Autorisations Android : 
+فتح الرادار	Open the radar	Ouvrir le radar
+اختيار صور إضافية	Choose more photos	Choisir d’autres photos
+تعذّر تغيير حالة الوحدة	Could not change the module	Changement impossible
+توقّفت الوحدات، لكن فشل تنظيف بعض الموارد	The modules stopped, but some resources were not released	Modules arrêtés, mais certaines ressources n’ont pas été libérées
+إيقاف كل الوحدات	Stop all modules	Arrêter tous les modules
+سجل الإجراءات	Activity log	Journal
+السماح بقراءة الإشعارات	Allow reading notifications	Autoriser la lecture des notifications
+رجوع	Back	Retour
+تأكيد تفعيل %s	Turn on %s?	Activer %s ?
+مستوى الخطر: %s\nستتمكن الوحدة من الوصول إلى: %s\nأذونات أندرويد: %s	Risk level: %s\nThe module will be able to: %s\nAndroid permissions: %s	Niveau de risque : %s\nLe module pourra : %s\nAutorisations Android : %s
+لا أذونات إضافية	No extra permissions	Aucune autorisation supplémentaire
+تعذّر التفعيل. تحقق من أذونات أندرويد.	Could not turn it on. Check the Android permissions.	Activation impossible. Vérifiez les autorisations Android.
+موافق	Agree	D’accord
+موافقة وتنفيذ	Approve and run	Approuver et exécuter
+رفض	Refuse	Refuser
+إيقاف مؤقت	Pause	Pause
+استئناف	Resume	Reprendre
+حصلت فعلاً، أكمل	It did happen, continue	C’est bien arrivé, continuer
+لم تحصل، أعِدها	It did not happen, do it again	Ce n’est pas arrivé, refaire
+النتيجة صحيحة، تابع	The result is right, continue	Le résultat est correct, continuer
+خطة جاهزة	Plan ready	Plan prêt
+تنتظر موافقتك	Waiting for your approval	En attente de votre accord
+بالدور	In the queue	En file d’attente
+قيد التنفيذ	Running	En cours
+تنتظر الإنترنت أو الخدمة	Waiting for the internet or the service	En attente d’Internet ou du service
+ستُعاد المحاولة	Will be tried again	Nouvelle tentative prévue
+متوقفة	Paused	En pause
+قيد التحقق	Being checked	Vérification en cours
+اكتملت (انظر ✓ و? لكل خطوة)	Finished (see ✓ and ? for each step)	Terminée (voir ✓ et ? par étape)
+توقفت	Stopped	Arrêtée
+أُلغيت	Cancelled	Annulée
+انقطعت خطوة أثناء تنفيذها: تحقّق إن حصلت	A step was cut off while running: check whether it happened	Une étape a été interrompue : vérifiez si elle a eu lieu
+ ⬆ عاجلة	 ⬆ urgent	 ⬆ urgent
+ ⬇ غير عاجلة	 ⬇ not urgent	 ⬇ non urgent
+جارٍ	In progress	En cours
+تحقّق	Reached	Atteint
+فات موعده	Overdue	En retard
+توقّف	Stopped	Arrêté
+انتهت الخطة — هل تحقّق الهدف؟	The plan is finished — was the goal reached?	Plan terminé — l’objectif est-il atteint ?
+موافقة واحدة لكل الخطوات القابلة للتراجع في هذه المهمة	One approval for all the reversible steps of this task	Un seul accord pour toutes les étapes réversibles
+موافقة لهذه العملية فقط	Approval for this step only	Accord pour cette opération seulement
+يحتاج وجودك على الهاتف	You need to be at the phone	Votre présence est nécessaire
+الخطوة %s: %s (%s) — %s\nالتفاصيل كاملة: %s	Step %s: %s (%s) — %s\nFull details: %s	Étape %s : %s (%s) — %s\nDétails complets : %s
+%s تنتظر الإذن	%s waiting for approval	%s en attente d’accord
+%s تحتاج تحققًا	%s to check	%s à vérifier
+%s جارية أو بالدور	%s running or queued	%s en cours ou en file
+%s منتهية	%s finished	%s terminées
+المهام الطويلة · غير متاحة	Long tasks · unavailable	Longues tâches · indisponibles
+المهام الطويلة · %s	Long tasks · %s	Longues tâches · %s
+المهام الطويلة	Long tasks	Longues tâches
+تغيّرت المهمة. راجع التفاصيل الجديدة قبل الموافقة.	The task changed. Read the new details before approving.	La tâche a changé. Lisez les nouveaux détails avant d’approuver.
+تغيّرت المهمة. راجع التفاصيل الجديدة قبل الرفض.	The task changed. Read the new details before refusing.	La tâche a changé. Lisez les nouveaux détails avant de refuser.
+تغيّرت نتيجة الخطوة. راجع التفاصيل الجديدة قبل تأكيدها.	The step’s result changed. Read the new details before confirming.	Le résultat de l’étape a changé. Relisez avant de confirmer.
+لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف.	It cannot be deleted now: a later task depends on it, or it is the record of a goal’s current plan.	Suppression impossible : une autre tâche en dépend, ou elle documente le plan actuel d’un objectif.
+تغيّرت نتيجة المهمة. راجع التقرير الجديد قبل تأكيده.	The task’s result changed. Read the new report before confirming.	Le résultat de la tâche a changé. Relisez le rapport avant de confirmer.
+تعذّر تنفيذ الطلب: %s	Could not do it: %s	Impossible : %s
+تعذّر فتح مخزن المهام. لا قرارات قبل إعادة القراءة بنجاح.	The task store could not be opened. Nothing can be decided until it is read again.	Impossible d’ouvrir les tâches. Aucune décision avant une nouvelle lecture réussie.
+أعد فتح المخزن	Open it again	Rouvrir
+لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.	No tasks. Ask Eagle for a task with several steps and it will appear here.	Aucune tâche. Demandez à Eagle une tâche en plusieurs étapes.
+🎯 %s — %s · خطة %s	🎯 %s — %s · plan %s	🎯 %s — %s · plan %s
+ (خطة قديمة)	 (old plan)	 (ancien plan)
+نعم، تحقّق الهدف	Yes, the goal was reached	Oui, l’objectif est atteint
+تنتظر مهمة قبلها (أو تأكيدك لنتيجتها)	Waiting for an earlier task (or for you to confirm its result)	En attente d’une tâche précédente (ou de votre confirmation)
+%s (%s)\nالتفاصيل: %s	%s (%s)\nDetails: %s	%s (%s)\nDétails : %s
+إخفاء نتائج الأدوات	Hide the tool results	Masquer les résultats
+عرض نتائج الأدوات	Show the tool results	Afficher les résultats
+نتيجة متحقّق منها	Checked result	Résultat vérifié
+مخرجات الأداة، لا تثبت اكتمال الخطوة	Tool output; it does not prove the step is complete	Sortie de l’outil ; ne prouve pas que l’étape est terminée
+آخر حدث: %s	Latest event: %s	Dernier événement : %s
+اكتب CONFIRM للتأكيد	Type CONFIRM to confirm	Saisissez CONFIRM pour confirmer
+اسمح دائمًا بهذه الأداة لهذا الحساب	Always allow this tool for this account	Toujours autoriser cet outil pour ce compte
+نفّذ	Approve	Approuver
+لا، وأوقف الطلب	No, and stop the request	Non, et arrêter la demande
+لا	No	Non
+مفاتيح الخدمات	Service keys	Clés des services
+أدخل مفتاحاً بديلاً لتغييره.	Enter a replacement to change it.	Saisissez une nouvelle clé pour la remplacer.
+أدخل مفتاح DeepSeek.	Enter your DeepSeek key.	Saisissez votre clé DeepSeek.
+مفتاح DeepSeek	DeepSeek key	Clé DeepSeek
+Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis only	Gemini Vision, pour l’analyse d’images uniquement
+يحلّل Gemini الصور، ثم تُرسَل أوصافها إلى DeepSeek.	Images are analysed by Gemini; their descriptions are sent to DeepSeek.	Gemini analyse les images ; leurs descriptions sont envoyées à DeepSeek.
+🧰 الأدوات الخارجية	🧰 External tools	🧰 Outils externes
+🩺 صحة إيجل	🩺 Eagle’s health	🩺 Santé d’Eagle
+قفل إيجل ببصمة الهاتف	Lock Eagle with the phone’s fingerprint	Verrouiller Eagle par empreinte
+بحث الويب عبر Tavily (اختياري، وتوجد خطة مجانية).	Web search with Tavily (optional; has a free plan).	Recherche web avec Tavily (facultatif ; offre gratuite).
+بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Tavily.	Once this key is saved, search words are sent to Tavily.	Une fois la clé enregistrée, les recherches sont envoyées à Tavily.
+اقتراحات التحسين	Suggested improvements	Améliorations proposées
+بحث معمّق عبر Exa (اختياري، ويوجد رصيد مجاني شهري).	Web search with Exa (optional; free monthly credit).	Recherche web avec Exa (facultatif ; crédit mensuel gratuit).
+بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Exa.	Once this key is saved, search words are sent to Exa when Tavily is not used.	Une fois la clé enregistrée, les recherches sont envoyées à Exa si Tavily n’est pas utilisé.
+مفتاح كومبوزيو	Composio key	Clé Composio
+مُسحت أذونات كومبوزيو.	Composio permissions cleared.	Autorisations Composio effacées.
+تعذّر مسح أذونات كومبوزيو.	Could not clear the Composio permissions.	Impossible d’effacer les autorisations Composio.
+مسح أذونات السماح الدائم لكومبوزيو	Clear Composio’s “always allow” permissions	Effacer les autorisations permanentes de Composio
+اربط %s	Connect %s	Connecter %s
+حسابك المرتبط	Your linked account	Votre compte lié
+تم إيقاف المهمة	Task stopped	Tâche arrêtée
+خطة غير صالحة	The plan is not valid	Plan non valide
+تعذّر إنشاء المهمة: %s	Could not create the task: %s	Impossible de créer la tâche : %s
+المهام الخلفية (%s)	Background tasks (%s)	Tâches de fond (%s)
+المهام الخلفية	Background tasks	Tâches de fond
+لا توجد مهام محفوظة	No saved tasks	Aucune tâche enregistrée
+المهام غير المكتملة	Unfinished tasks	Tâches inachevées
+%s · الخطوة %s من %s	%s · step %s of %s	%s · étape %s sur %s
+السبب: %s	Reason: %s	Raison : %s
+إيقاف	Stop	Arrêter
+المهام الموقوفة	Stopped tasks	Tâches arrêtées
+أُوقفت · الخطوات %s من %s	Stopped · %s of %s steps	Arrêtée · %s étapes sur %s
+المهام المكتملة	Finished tasks	Tâches terminées
+مكتملة · عدد الخطوات %s	Finished · %s steps	Terminée · %s étapes
+تحديث	Refresh	Actualiser
+تأكيد حذف المهمة	Delete this task?	Supprimer cette tâche ?
+حذف المهمة ونتائجها المحفوظة؟	Delete the task and its saved results?	Supprimer la tâche et ses résultats ?
+اكتملت: %s	Finished: %s	Terminée : %s
+جمل غير موثّقة حُذفت: %s	Unsupported sentences removed: %s	Phrases non étayées supprimées : %s
+أمثلة: 	Examples: 	Exemples : 
+المقترح: 	Suggestion: 	Proposition : 
+الخطورة: 	Risk: 	Risque : 
+الحالة: 	Status: 	État : 
+جديد	New	Nouveau
+موافق عليه	Approved	Approuvé
+لاحقاً	Later	Plus tard
+لا اقتراحات حالياً: تظهر هنا حين يتكرر الخطأ نفسه 3 مرات خلال أسبوعين.	No suggestions yet: they appear when the same failure repeats 3 times in two weeks.	Aucune proposition : elles apparaissent quand la même erreur se répète 3 fois en deux semaines.
+تعذّر حفظ القرار	Could not save the decision	Décision non enregistrée
+نُسخ أمر العمل	Work order copied	Ordre de travail copié
+نسخ	Copy	Copier
+أدوات من خوادم أخرى	Tools from other servers	Outils d’autres serveurs
+لا يعمل شيء تلقائيًا حتى تسمح أنت. الأخضر فقط يُقرأ دون سؤال.	Nothing runs on its own until you allow it. Only green tools read without asking.	Rien ne s’exécute sans votre accord. Seuls les outils verts lisent sans demander.
+القراءة التلقائية	Automatic reading	Lecture automatique
+الكلفة	Cost	Coût
+مجاني	Free	Gratuit
+مدفوع	Paid	Payant
+غير معروف	Unknown	Inconnu
+استدعاء مجهول النتيجة: 	Call with unknown result: 	Appel au résultat inconnu : 
+تحققت بنفسي: اسمح بتكرار هذا الاستدعاء فقط	I checked: allow repeating only this call	J’ai vérifié : autoriser uniquement la répétition de cet appel
+فحص	Check	Vérifier
+إزالة	Remove	Retirer
+الاسم	Name	Nom
+إضافة خادم	Add a server	Ajouter un serveur
+اختبار بجواب معروف	Test with a known answer	Test à réponse connue
+اسم الأداة	Tool name	Nom de l’outil
+المدخلات JSON	Input (JSON)	Entrée (JSON)
+نص يجب أن يظهر في الجواب	Text the answer must contain	Texte attendu dans la réponse
+الجواب يطابق النص تمامًا	The answer must equal the text exactly	La réponse doit être identique au texte
+إضافة الاختبار	Add the test	Ajouter le test
+النوع: غير موثّق\nالنص: %s\nالسبب: no_structured_evidence	Type: not supported\nText: %s\nReason: no_structured_evidence	Type : non étayé\nTexte : %s\nRaison : no_structured_evidence
+#%s\nالنوع: %s\n	#%s\nType: %s\n	#%s\nType : %s\n
+النص: %s\n	Text: %s\n	Texte : %s\n
+الحالة: %s\n	Status: %s\n	État : %s\n
+مدعوم	Supported	Étayé
+غير موثّق	Not supported	Non étayé
+الاقتباس: %s\n	Quotation: %s\n	Citation : %s\n
+غير متوفر	Not available	Non disponible
+المصدر: %s\n	Source: %s\n	Source : %s\n
+الرابط: %s\n	Link: %s\n	Lien : %s\n
+العملية: %s\nالنتيجة: %s\n	Calculation: %s\nResult: %s\n	Calcul : %s\nRésultat : %s\n
+سبب الرفض: %s	Reason for refusal: %s	Motif du refus : %s
+لا يوجد	None	Aucun
+تم النسخ	Copied	Copié
+تم النسخ مع المصادر	Copied with sources	Copié avec les sources
+تحليل	Analysis	Analyse
+نسخ مع المصادر	Copy with sources	Copier avec les sources
+اقتباس من المصدر	Quotation from the source	Citation de la source
+المصدر: %s\n%s\n%s	Source: %s\n%s\n%s	Source : %s\n%s\n%s
+أساس التحليل	Basis of the analysis	Fondement de l’analyse
+حساب	Calculation	Calcul
+حقيقة	Fact	Fait
+تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء).	The health log cannot be opened now (nothing was changed).	Journal de santé indisponible (rien n’a changé).
+مشاركة تقرير الصحة	Share the health report	Partager le rapport de santé
+صحة إيجل	Eagle’s health	Santé d’Eagle
+الحالة الإجمالية للسجل: 	Overall state of the log: 	État général du journal : 
+الإصدار: %s	Version: %s	Version : %s
+افحص الآن	Check now	Vérifier maintenant
+مشاركة التقرير (لـ ChatGPT / Claude / Codex)	Share the report (for ChatGPT / Claude / Codex)	Partager le rapport (pour ChatGPT / Claude / Codex)
+مشاركة بصيغة JSON	Share as JSON	Partager en JSON
+لا حوادث مفتوحة.	No open incidents.	Aucun incident ouvert.
+التقسيم بحسب الإصدار الذي سُجلت فيه الحادثة، لا إثباتاً لإصدار حدوثها. الحوادث السابقة لا تُعدّ محلولة تلقائياً.	Grouped by the version that recorded the incident, which does not prove when it began. Earlier incidents are not counted as solved by themselves.	Classé par version ayant enregistré l’incident, sans prouver son origine. Les anciens incidents ne sont pas considérés comme résolus.
+%s · %s · السبب: %s · %s×	%s · %s · reason: %s · %s×	%s · %s · raison : %s · %s×
+عدد الرسائل: %s	Messages: %s	Messages : %s
+تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى.	Could not confirm that the trash decision was saved. Open the history again and retry.	Décision de corbeille non confirmée. Rouvrez l’historique et réessayez.
+ابحث في المحادثات	Search the chats	Rechercher dans les conversations
+السلة فارغة.	The trash is empty.	La corbeille est vide.
+لا توجد محادثات.	No chats.	Aucune conversation.
+إعادة تسمية	Rename	Renommer
+إلى السلة	To the trash	Vers la corbeille
+المحادثات	Chats	Conversations
+السلة	Trash	Corbeille
+تذكيرات لم تظهر لأن إشعارات Eagle مغلقة أو محجوبة:\n	Reminders that did not appear because Eagle’s notifications are off or blocked:\n	Rappels non affichés car les notifications d’Eagle sont désactivées ou bloquées :\n
+تذكيرات فاتتك	Missed reminders	Rappels manqués
+اطّلعت عليها	I have seen them	J’ai vu
+مهمة خلفية	Background task	Tâche de fond
+كل الملفات (%s)	All files (%s)	Tous les fichiers (%s)
+الملفات	Files	Fichiers
+اختيار الحقائق للمسودة	Choose the facts for the draft	Faits pour le brouillon
+لا توجد حقائق شخصية مؤكدة ومتاحة	No confirmed profile facts are available	Aucun fait de profil vérifié disponible
+تعذّر التحقق من المسودة	The draft could not be checked	Brouillon non confirmé
+إنشاء مسودة	Create a draft	Créer un brouillon
+تعذّر الوصول المأذون أو التحقق	Authorised access or the check is not available	Accès autorisé ou vérification indisponible
+القراءة غير متاحة	Reading is not available	Lecture indisponible
+لم تُثبت القراءة	Reading not confirmed	Lecture non confirmée
+تغيّرت صلاحية الجلسة	The session is no longer valid	Session devenue invalide
+تنبيهات Gmail — قراءة فقط	Gmail alerts — read only	Alertes Gmail — lecture seule
+ابحث في حسابك المربوط بنفسك. لا تغيير للبريد ولا إرسال. الاستيراد إشارة غير مؤكدة.	Search the account you linked yourself. Nothing in the mailbox changes and nothing is sent. An import is an unconfirmed lead.	Recherchez dans votre compte connecté. Aucun envoi ni modification. Import non vérifié.
+استعلام البحث في البريد	Mail search words	Requête Gmail
+قراءة القائمة	Read the list	Lire la liste
+القائمة جزئية	The list is partial	Liste partielle
+قراءة الإشارة	Read the lead	Lire la piste
+إشارة غير موثّقة؛ ليست عرض عمل مؤكداً	An unchecked lead, not a confirmed job offer	Piste non vérifiée, pas une offre confirmée
+حفظ الإشارة محلياً	Save the lead on this phone	Enregistrer la piste
+إضافة إشارة للمراجعة	Add a lead to review	Ajouter une piste à vérifier
+الإشارة غير مؤكدة ولا يُفتح الرابط تلقائياً.	The lead is not confirmed; the link is not opened by itself.	Piste non confirmée ; le lien ne sera pas ouvert automatiquement.
+العنوان	Title	Titre
+الرابط الرسمي	Official link	Lien officiel
+حفظ محلي	Save on this phone	Enregistrer localement
+إضافة إشارة يدوياً	Add a lead yourself	Ajouter une piste
+لم يُسجّل إشعار	No notification recorded	Aucune notification enregistrée
+وصول الإشعار غير مؤكد	It is not confirmed that the notification arrived	Réception de la notification non confirmée
+قبل أندرويد الإشعار؛ وصوله غير مثبت	Android accepted the notification; its arrival is not proved	Notification acceptée par Android ; réception non vérifiée
+الإشعار محجوب	Notification blocked	Notification bloquée
+تعذّر إتمام العملية؛ لم تثبت النتيجة.	It was not completed; the result is not proved.	Opération non confirmée.
+رادار الفرص	Opportunity radar	Radar des opportunités
+مسح المصدر الآن	Scan the source now	Analyser la source
+إيقاف الرصد	Stop watching	Arrêter la surveillance
+قراءة تنبيهات Gmail	Read Gmail alerts	Lire les alertes Gmail
+تحديث الحالة	Refresh the status	Actualiser
+ — غير متاح للرصد الآلي	 — not available for automatic watching	 — surveillance automatique indisponible
+ — مأذون بالإعدادات	 — allowed in the settings	 — autorisé dans les paramètres
+لم يحدث مسح بعد	No scan yet	Aucune analyse
+اكتمل مسح المصدر المسجّل	The saved source was scanned	Source enregistrée analysée
+مسح ناقص أو مصدر غير متاح	Partial scan, or a source is not available	Analyse partielle ou source indisponible
+بلغ حد المسح	Scan limit reached	Limite d’analyse atteinte
+توقّف المسح	Scan stopped	Analyse arrêtée
+ · نتائج لم تُقرأ	 · Unread results	 · Résultats non lus
+ · تعذّر الوصول إلى مصدر أو التحقق من بعض السجلات	 · A source could not be reached or some records could not be checked	 · Source inaccessible ou notices non vérifiables
+وظيفة	Job	Emploi
+استشارة	Consultancy	Consultance
+إشارة تحتاج التحقق	A lead to check	Piste à vérifier
+موثّقة عند آخر قراءة	Documented at the last reading	Documentée lors de la dernière lecture
+غير مؤكدة	Not confirmed	Non confirmée
+الموعد: 	Deadline: 	Échéance : 
+غير معلوم	Unknown	Inconnue
+التعويض: 	Pay: 	Rémunération : 
+غير معلن	Not published	Non publiée
+آخر تحقق: 	Last check: 	Dernière vérification : 
+الموعد لم ينقضِ عند آخر تحقق	The deadline had not passed at the last check	Échéance non dépassée lors de la vérification
+منتهية	Expired	Expirée
+الوضع الحالي غير مؤكد	Current state not confirmed	Statut actuel non confirmé
+ملاءمة وظيفية مؤقتة، وليست إثباتاً للأهلية أو المهارات.	A provisional job match, not proof of eligibility or skills.	Adéquation de fonction provisoire, pas une preuve de compétences ou d’admissibilité.
+نطاق التوافق المؤقت: 	Provisional match range: 	Adéquation provisoire : 
+الأهلية غير مؤكدة؛ ليس احتمال نجاح	Eligibility not confirmed; this is not a chance of success	Admissibilité non confirmée ; pas une probabilité de succès
+الدولة توافق اختيارك	The country matches your choice	Pays conforme à votre choix
+عوامل تحتاج أدلة: 	Points that need evidence: 	Critères à documenter : 
+قيد المراجعة	To review	À examiner
+محفوظة	Saved	Enregistrée
+مرفوضة	Dismissed	Écartée
+أبلغت بالتقديم	You said you applied	Candidature déclarée
+أبلغ بأنني تقدّمت	I say that I applied	Déclarer ma candidature
+مسودة محلية فقط	Draft on this phone only	Brouillon local uniquement
+المصدر: ReliefWeb. تُرسل الدولة المختارة والمعرّف المعتمد فقط.	Source: ReliefWeb. Only the chosen country and the approved identifier are sent.	Source : ReliefWeb. Seuls le pays choisi et l’identifiant approuvé sont transmis.
+الدولة	Country	Pays
+معرّف التطبيق المعتمد	Approved application identifier	Identifiant d’application approuvé
+أؤكد اعتماد هذا المعرّف من المصدر	I confirm that the source approved this identifier	Je confirme l’approbation par la source
+رصد يومي عند توافر الشبكة	Daily watch when there is a network	Surveillance quotidienne selon le réseau
+إشعار محلي اختياري	Optional notification on this phone	Notification locale facultative
+إذن تقييم الملاءمة المهنية	Permission to assess the job match	Autorisation d’adéquation professionnelle
+المزوّد المأذون: 	Allowed provider: 	Fournisseur autorisé : 
+إلغاء إذن التقييم	Withdraw the permission	Révoquer l’autorisation
+أوزان التوافق	Match weights	Poids d’adéquation
+حفظ الإعدادات	Save the settings	Enregistrer
+المهارات	Skills	Compétences
+الوظيفة	Role	Fonction
+الأهلية	Eligibility	Admissibilité
+الهدف	Goal	Objectif
+الاستقرار	Stability	Stabilité
+الموقع	Location	Lieu
+مجموع الأوزان 100	The weights must total 100	Total des poids : 100
+الموافقة على مشاركة حقائق مهنية محددة	Approve sharing chosen professional facts	Autoriser des faits professionnels sélectionnés
+يُرسل إلى المزوّد المحدد أدناه نص الحقائق التي تختارها فقط وعناوين الفرص العامة. طلب واحد كحد أقصى لكل مسح، وقد يكون مدفوعاً. لا إرسال إلى مزوّد احتياطي؛ يتوقف الإذن عند تغيير المزوّد أو الملف.	Only the facts you choose and public opportunity titles go to the provider named below. One request at most for each scan; it may cost money. No backup provider is used; the permission ends if the provider or the profile changes.	Seuls les faits cochés et les titres publics sont transmis au fournisseur ci-dessous. Une requête par analyse au maximum, éventuellement payante. Aucun fournisseur de secours ; l’autorisation expire si le fournisseur ou le profil change.
+اختر حتى ثماني حقائق تثبت خبرتك المهنية.	Choose up to eight facts that show your professional experience.	Choisissez jusqu’à huit faits attestant votre expérience professionnelle.
+لا توجد حقائق مناسبة للمشاركة.	No facts suitable for sharing.	Aucun fait sélectionnable.
+أسمح بالتقييم أيضاً في المسح المجدول ضمن ميزانية المزوّد القائمة	I also allow the assessment in scheduled scans, within the provider’s existing budget	J’autorise aussi les analyses planifiées dans le budget existant du fournisseur
+أوافق على المزوّد والحقائق	I approve the provider and the facts	Autoriser le fournisseur et les faits
+سليم (آخر فحص حديث، ولا حوادث مفتوحة مهمة)	Healthy (checked recently, no important open incident)	Sain (vérifié récemment, aucun incident important)
+يحتاج انتباهاً	Needs attention	À surveiller
+حادثة حرجة مفتوحة	A critical incident is open	Incident critique ouvert
+غير معروف: الفحص قديم أو التغطية ناقصة	Unknown: the check is old or incomplete	Inconnu : vérification ancienne ou incomplète
+حوادث مسجلة في الإصدار الحالي	Recorded in this version	Enregistrés dans cette version
+سجل سابق	Earlier versions	Versions précédentes
+إصدار غير محدد	Version not known	Version inconnue
+الاستهلاك اليوم: 	Today: 	Aujourd’hui : 
+\nهذا الشهر: 	\nThis month: 	\nCe mois : 
+\nرصيد DeepSeek: 	\nDeepSeek balance: 	\nSolde DeepSeek : 
+تعذّر جلب الرصيد	not available	indisponible
+تحديث الرصيد	Check the balance	Actualiser le solde
+%s طلب · %s ألف رمز (%s% من التخزين المؤقت)	%s requests · %sk tokens (%s% cached)	%s requêtes · %sk jetons (%s% en cache)
+تعذّر فتح الملف	Could not open the file	Impossible d’ouvrir le fichier
+الملف لم يعد موجوداً	The file is no longer there	Le fichier n’existe plus
+تعذّرت المشاركة	Could not share	Partage impossible
+مشاركة	Share	Partager
+حفظ في الهاتف	Save to the phone	Enregistrer sur le téléphone
+لا تُستورد الملفات في المحادثة المؤقتة. افتح محادثة عادية إذا أردت إرفاق ملف.	Files cannot be added in a temporary chat. Open a normal chat to attach a file.	Pas de fichiers dans une conversation temporaire. Ouvrez une conversation normale.
+🕶 محادثة مؤقتة: لا تُحفظ ولا تدخل الذاكرة	🕶 Temporary chat: not saved, not remembered	🕶 Conversation temporaire : ni enregistrée ni mémorisée
+محادثة جديدة	New chat	Nouvelle conversation
+تعذّر حفظ المحادثة على الهاتف.	The chat could not be saved on the phone.	La conversation n’a pas pu être enregistrée.
+افتح إيجل	Unlock Eagle	Déverrouiller Eagle
+تذكير	Reminder	Rappel
+طباعة	Print	Imprimer
+أجب من جديد	Answer again	Répondre à nouveau
+تعديل وإعادة إرسال	Edit and resend	Modifier et renvoyer
+إيقاف الرد	Stop response	Arrêter la réponse
+إرسال	Send	Envoyer
+إرفاق صورة أو ملف	Attach image or PDF	Joindre une image ou un fichier
+التقاط صورة	Take a photo	Prendre une photo
+إزالة المرفق	Remove attachment	Retirer la pièce jointe
+الصورة المرفقة	Attached image	Image jointe
+القائمة	Menu	Menu
+بدء محادثة جديدة	New Chat	Nouvelle discussion
+إرسال صور خاصة للتحليل	Upload private photos for analysis	Envoyer des photos privées pour analyse
+مجلس النماذج	Council of models	Conseil de modèles
+المحاولات والتكلفة: لم يعلنها المزوّدون	Attempts and cost: not reported by the providers	Tentatives et coût : non communiqués
+المقارنة: %s (الكلمات المشتركة %s%)	Comparison: %s (words in common %s%)	Comparaison : %s (mots communs %s%)
+أرقام وردت في %s فقط: %s	Numbers only in %s: %s	Nombres seulement dans %s : %s
+لم يُقارَن: %s	Not compared: %s	Non comparé : %s
+الاتفاق ليس دليلاً على الصحة	A shared answer is not proof it is right	Une réponse commune n’est pas une preuve
+مجلس النماذج: لم يُرسل شيء (%s)	Council of models: nothing was sent (%s)	Conseil de modèles : rien n’a été envoyé (%s)
+• %s: فشل (%s)	• %s: failed (%s)	• %s : échec (%s)
+اقتُطع إلى %s من %s حرف	cut to %s of %s chars	coupé à %s sur %s caractères
+توقّف النموذج نفسه عند حده الأقصى	the model itself stopped at its output limit	le modèle s’est arrêté à sa limite
+أداة خارجية: 	External tool: 	Outil externe : 
+نص الخادم، غير موثّق:	Server text, not verified:	Texte du serveur, non vérifié :
+مقتطع: الجواب الكامل %s حرف	Cut: %s chars in the full answer	Coupé : %s caractères dans la réponse complète
+محتوى لا يستطيع إيجل عرضه	Content Eagle cannot show	Contenu qu’Eagle ne peut pas afficher
+حُفظ: %s، فُحص: %s (%s)	Saved: %s, checked: %s (%s)	Enregistré : %s, vérifié : %s (%s)
+أُرسل وردّ الخادم؛ لا يستطيع إيجل التحقق من الأثر.	Sent, and the server replied. Eagle cannot verify any effect.	Envoyé, le serveur a répondu ; Eagle ne peut pas vérifier l’effet.
+أُرسل وأبلغ الخادم عن خطأ.	Sent; the server reported an error.	Envoyé ; le serveur a signalé une erreur.
+النتيجة مجهولة: قد يكون نُفّذ وقد لا يكون. لن يُكرَّر؛ تحقّق من الطرف الآخر.	Result UNKNOWN: it may or may not have happened. It will not be repeated; check at the other end.	Résultat INCONNU : l’action a peut-être eu lieu. Elle ne sera pas répétée ; vérifiez de l’autre côté.
+لم يُرسل أو رُفض (%s).	Not sent or refused (%s).	Non envoyé ou refusé (%s).

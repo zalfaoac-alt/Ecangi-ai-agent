@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.execution.ExecutionPolicy
 import org.ecangi.agent.iaaa.execution.ExecutionStore
 import org.ecangi.agent.iaaa.execution.ExecutionTasks
@@ -30,8 +31,8 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 
 /** What the owner may press for a task in each state (pure, tested). */
 enum class LongTaskAction(val label: String) {
-    APPROVE("موافقة وتنفيذ"), DENY("رفض"), PAUSE("إيقاف مؤقت"), RESUME("استئناف"), CANCEL("إلغاء"), DELETE("حذف"),
-    HAPPENED("حصلت فعلاً، أكمل"), NOT_HAPPENED("لم تحصل، أعِدها"), CONFIRM("النتيجة صحيحة، تابع")
+    APPROVE(tr("موافقة وتنفيذ")), DENY(tr("رفض")), PAUSE(tr("إيقاف مؤقت")), RESUME(tr("استئناف")), CANCEL(tr("إلغاء")), DELETE(tr("حذف")),
+    HAPPENED(tr("حصلت فعلاً، أكمل")), NOT_HAPPENED(tr("لم تحصل، أعِدها")), CONFIRM(tr("النتيجة صحيحة، تابع"))
 }
 
 /** [unproven] = a finished task without independent proof that he has not confirmed (tasks after it wait — T7-002). */
@@ -45,28 +46,28 @@ fun longTaskActions(state: State, unproven: Boolean = false): List<LongTaskActio
 }
 
 fun longTaskStateLabel(state: State): String = when (state) {
-    State.CREATED, State.PLANNED -> "خطة جاهزة"; State.WAITING_FOR_APPROVAL -> "تنتظر موافقتك"; State.QUEUED -> "بالدور"
-    State.RUNNING -> "قيد التنفيذ"; State.WAITING_FOR_RESOURCE -> "تنتظر الإنترنت أو الخدمة"; State.RETRYING -> "ستُعاد المحاولة"
-    State.PAUSED -> "متوقفة"; State.VERIFYING -> "قيد التحقق"; State.COMPLETED -> "اكتملت (انظر ✓ و? لكل خطوة)"
-    State.FAILED -> "توقفت"; State.CANCELLED -> "أُلغيت"
-    State.OUTCOME_UNKNOWN -> "انقطعت خطوة أثناء تنفيذها: تحقّق إن حصلت"
+    State.CREATED, State.PLANNED -> tr("خطة جاهزة"); State.WAITING_FOR_APPROVAL -> tr("تنتظر موافقتك"); State.QUEUED -> tr("بالدور")
+    State.RUNNING -> tr("قيد التنفيذ"); State.WAITING_FOR_RESOURCE -> tr("تنتظر الإنترنت أو الخدمة"); State.RETRYING -> tr("ستُعاد المحاولة")
+    State.PAUSED -> tr("متوقفة"); State.VERIFYING -> tr("قيد التحقق"); State.COMPLETED -> tr("اكتملت (انظر ✓ و? لكل خطوة)")
+    State.FAILED -> tr("توقفت"); State.CANCELLED -> tr("أُلغيت")
+    State.OUTCOME_UNKNOWN -> tr("انقطعت خطوة أثناء تنفيذها: تحقّق إن حصلت")
 }
 
-fun priorityMark(p: Int) = when (p) { TaskOrder.HIGH -> " ⬆ عاجلة"; TaskOrder.LOW -> " ⬇ غير عاجلة"; else -> "" }
+fun priorityMark(p: Int) = when (p) { TaskOrder.HIGH -> tr(" ⬆ عاجلة"); TaskOrder.LOW -> tr(" ⬇ غير عاجلة"); else -> "" }
 
 fun goalLabel(s: org.ecangi.agent.iaaa.execution.GoalStore.Status) = when (s) {
-    org.ecangi.agent.iaaa.execution.GoalStore.Status.ACTIVE -> "جارٍ"; org.ecangi.agent.iaaa.execution.GoalStore.Status.DONE -> "تحقّق"
-    org.ecangi.agent.iaaa.execution.GoalStore.Status.OVERDUE -> "فات موعده"; org.ecangi.agent.iaaa.execution.GoalStore.Status.STOPPED -> "توقّف"
-    org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW -> "انتهت الخطة — هل تحقّق الهدف؟"
+    org.ecangi.agent.iaaa.execution.GoalStore.Status.ACTIVE -> tr("جارٍ"); org.ecangi.agent.iaaa.execution.GoalStore.Status.DONE -> tr("تحقّق")
+    org.ecangi.agent.iaaa.execution.GoalStore.Status.OVERDUE -> tr("فات موعده"); org.ecangi.agent.iaaa.execution.GoalStore.Status.STOPPED -> tr("توقّف")
+    org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW -> tr("انتهت الخطة — هل تحقّق الهدف؟")
 }
 
 /** The step he is asked about, with what approving it allows (from ExecutionPolicy, never from the model). */
 fun approvalLine(task: ExecutionStore.Task): String {
     val s = task.current ?: return ""
     val what = when (ExecutionPolicy.levelOf(s.tool)) {
-        ExecutionPolicy.Level.REVERSIBLE -> "موافقة واحدة لكل الخطوات القابلة للتراجع في هذه المهمة"
-        ExecutionPolicy.Level.PER_OPERATION -> "موافقة لهذه العملية فقط"
-        else -> "يحتاج وجودك على الهاتف"
+        ExecutionPolicy.Level.REVERSIBLE -> tr("موافقة واحدة لكل الخطوات القابلة للتراجع في هذه المهمة")
+        ExecutionPolicy.Level.PER_OPERATION -> tr("موافقة لهذه العملية فقط")
+        else -> tr("يحتاج وجودك على الهاتف")
     }
     // A grouped approval must show the actual arguments of every remaining reversible operation it covers.
     val covered = if (ExecutionPolicy.levelOf(s.tool) == ExecutionPolicy.Level.REVERSIBLE)
@@ -74,7 +75,7 @@ fun approvalLine(task: ExecutionStore.Task): String {
             ExecutionPolicy.levelOf(it.value.tool) == ExecutionPolicy.Level.REVERSIBLE }
     else listOf(IndexedValue(task.next, s))
     return covered.joinToString("\n") { (index, step) ->
-        "الخطوة ${index + 1}: ${step.title} (${step.tool}) — $what\nالتفاصيل كاملة: ${step.args}"
+        tr("الخطوة %s: %s (%s) — %s\nالتفاصيل كاملة: %s", index + 1, step.title, step.tool, what, step.args)
     }
 }
 
@@ -139,15 +140,15 @@ internal fun LongTaskStatusButton(enabled: Boolean, showRows: Boolean = false, o
     }
     val summary = tasks?.let(::longTaskStatus)?.let {
         when {
-            it.approvals > 0 -> "${it.approvals} تنتظر الإذن"
-            it.uncertain > 0 -> "${it.uncertain} تحتاج تحققًا"
-            it.active > 0 -> "${it.active} جارية أو بالدور"
-            it.results > 0 -> "${it.results} منتهية"
+            it.approvals > 0 -> tr("%s تنتظر الإذن", it.approvals)
+            it.uncertain > 0 -> tr("%s تحتاج تحققًا", it.uncertain)
+            it.active > 0 -> tr("%s جارية أو بالدور", it.active)
+            it.results > 0 -> tr("%s منتهية", it.results)
             else -> null
         }
     }
-    val label = if (unavailable) "المهام الطويلة · غير متاحة"
-        else if (summary != null) "المهام الطويلة · $summary" else "المهام الطويلة"
+    val label = if (unavailable) tr("المهام الطويلة · غير متاحة")
+        else if (summary != null) tr("المهام الطويلة · %s", summary) else tr("المهام الطويلة")
     val entry: @Composable () -> Unit = {
         TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("eagle-long-task-status")) {
             Text(label)
@@ -218,72 +219,72 @@ fun LongTasksDialog(onClose: () -> Unit) {
                             now = System.currentTimeMillis(), stopNow = ScreenPolicy.stopped::get)
                         if (TaskRunner.advance(store, t.id, "panel", env, ExecutionTools.executor(context, t, attended = true)) != TaskRunner.Outcome.STEP_DONE) break
                     }
-                } else { note = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الموافقة." }
+                } else { note = tr("تغيّرت المهمة. راجع التفاصيل الجديدة قبل الموافقة.") }
                 LongTaskAction.DENY -> if (!TaskRunner.denyShown(store, task)) {
-                    note = "تغيّرت المهمة. راجع التفاصيل الجديدة قبل الرفض."
+                    note = tr("تغيّرت المهمة. راجع التفاصيل الجديدة قبل الرفض.")
                 }
                 LongTaskAction.HAPPENED, LongTaskAction.NOT_HAPPENED -> if (!TaskRunner.resolveUnknown(store, task, happened = a == LongTaskAction.HAPPENED)) {
-                    note = "تغيّرت نتيجة الخطوة. راجع التفاصيل الجديدة قبل تأكيدها."
+                    note = tr("تغيّرت نتيجة الخطوة. راجع التفاصيل الجديدة قبل تأكيدها.")
                 }
                 LongTaskAction.PAUSE -> store.apply(task.id, Event.PAUSE, "paused by the owner")
                 LongTaskAction.RESUME -> store.apply(task.id, Event.RESUME, "resumed by the owner")
                 LongTaskAction.CANCEL -> store.apply(task.id, Event.CANCEL, "cancelled by the owner")
-                LongTaskAction.DELETE -> if (!store.delete(task.id)) note = "لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف."
+                LongTaskAction.DELETE -> if (!store.delete(task.id)) note = tr("لا يمكن حذفها الآن: مهمة لاحقة تعتمد عليها، أو هي دليل الخطة الحالية لهدف.")
                 LongTaskAction.CONFIRM -> if (!TaskRunner.confirmShownResult(store, task)) {
-                    note = "تغيّرت نتيجة المهمة. راجع التقرير الجديد قبل تأكيده."
+                    note = tr("تغيّرت نتيجة المهمة. راجع التقرير الجديد قبل تأكيده.")
                 }
             }
             ExecutionTasks.schedule(context)
             note
         } }
         outcome.onSuccess { note -> if (note != null) problem = note }
-            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = "تعذّر تنفيذ الطلب: ${it.message ?: it.javaClass.simpleName}" }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; problem = tr("تعذّر تنفيذ الطلب: %s", it.message ?: it.javaClass.simpleName) }
         refresh(); busy = false
     }
 
-    AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-long-task-dialog"), title = { Text("المهام الطويلة") },
+    AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-long-task-dialog"), title = { Text(tr("المهام الطويلة")) },
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                 if (readIssue) item {
-                    Text("تعذّر فتح مخزن المهام. لا قرارات قبل إعادة القراءة بنجاح.")
-                    TextButton(onClick = { scope.launch { refresh() } }) { Text("أعد فتح المخزن") }
+                    Text(tr("تعذّر فتح مخزن المهام. لا قرارات قبل إعادة القراءة بنجاح."))
+                    TextButton(onClick = { scope.launch { refresh() } }) { Text(tr("أعد فتح المخزن")) }
                 }
-                if (loaded && !readIssue && tasks.isEmpty()) item { Text("لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.") }
+                if (loaded && !readIssue && tasks.isEmpty()) item { Text(tr("لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.")) }
                 items(if (readIssue) emptyList() else tasks, key = { it.id }) { t ->
                     var receiptsOpen by remember(t.id) { mutableStateOf(false) }
                     Column(Modifier.padding(bottom = 14.dp)) {
-                        goals[t.goalId]?.let { g -> Text("🎯 ${g.text.take(80)} — ${goalLabel(g.status)} · خطة ${g.version}" +
-                            (if (t.planVersion != g.version) " (خطة قديمة)" else ""), style = MaterialTheme.typography.labelMedium)
+                        goals[t.goalId]?.let { g -> Text(tr("🎯 %s — %s · خطة %s", g.text.take(80), goalLabel(g.status), g.version) +
+                            (if (t.planVersion != g.version) tr(" (خطة قديمة)") else ""), style = MaterialTheme.typography.labelMedium)
                             if (g.status == org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW) TextButton(enabled = !busy && !readIssue, onClick = { scope.launch {
                                 withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).confirm(g.id, g.version, ExecutionTasks.store(context).all()) } }
-                                refresh() } }) { Text("نعم، تحقّق الهدف") } }
+                                refresh() } }) { Text(tr("نعم، تحقّق الهدف")) } }
                         Text(t.goal + priorityMark(t.priority), style = MaterialTheme.typography.titleSmall)
-                        if (!t.state.terminal && !TaskOrder.ready(t, tasks)) Text("تنتظر مهمة قبلها (أو تأكيدك لنتيجتها)", style = MaterialTheme.typography.bodySmall)
+                        if (!t.state.terminal && !TaskOrder.ready(t, tasks)) Text(tr("تنتظر مهمة قبلها (أو تأكيدك لنتيجتها)"), style = MaterialTheme.typography.bodySmall)
                         Text(longTaskStateLabel(t.state), color = MaterialTheme.colorScheme.primary)
                         if (t.state == State.WAITING_FOR_APPROVAL) Text(approvalLine(t))
                         if (t.state == State.OUTCOME_UNKNOWN) t.current?.let { step ->
-                            Text("${step.title} (${step.tool})\nالتفاصيل: ${step.args}")
+                            Text(tr("%s (%s)\nالتفاصيل: %s", step.title, step.tool, step.args))
                         }
                         Text(StepVerifier.report(t).lines().drop(1).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
                         val returned = t.steps.filter { it.output.isNotBlank() }
                         if (returned.isNotEmpty()) {
                             TextButton(onClick = { receiptsOpen = !receiptsOpen }) {
-                                Text(if (receiptsOpen) "إخفاء نتائج الأدوات" else "عرض نتائج الأدوات")
+                                Text(if (receiptsOpen) tr("إخفاء نتائج الأدوات") else tr("عرض نتائج الأدوات"))
                             }
                             if (receiptsOpen) returned.forEach { step ->
-                                val status = if (step.verified == true) "نتيجة متحقّق منها"
-                                    else "مخرجات الأداة، لا تثبت اكتمال الخطوة"
+                                val status = if (step.verified == true) tr("نتيجة متحقّق منها")
+                                    else tr("مخرجات الأداة، لا تثبت اكتمال الخطوة")
                                 Text("${step.title} · $status", style = MaterialTheme.typography.labelMedium)
                                 Text(step.output, style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.testTag("eagle-long-task-receipt"))
                             }
                         }
-                        t.audit.lastOrNull()?.detail?.takeIf { it.isNotBlank() }?.let { Text("آخر حدث: $it", style = MaterialTheme.typography.bodySmall) }
+                        t.audit.lastOrNull()?.detail?.takeIf { it.isNotBlank() }?.let { Text(tr("آخر حدث: %s", it), style = MaterialTheme.typography.bodySmall) }
                         Row { longTaskActions(t.state, t.state == State.COMPLETED && !StepVerifier.allVerified(t) && !t.resultConfirmed).forEach { a -> TextButton(enabled = !busy && !readIssue, onClick = { act(t, a) }) { Text(a.label) } } }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } })
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("إغلاق")) } })
 }

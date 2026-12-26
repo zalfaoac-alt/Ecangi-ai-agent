@@ -20,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskController
 import org.ecangi.agent.iaaa.BackgroundTaskStore
@@ -46,7 +47,7 @@ internal fun conversationBusy(normalBusy: Boolean, @Suppress("UNUSED_PARAMETER")
 /** A normal chat Stop must not call BackgroundTaskController.stop(). */
 internal fun stopNormalConversation(onNormalStop: () -> Unit) = onNormalStop()
 internal fun stopFeedback(wasStopped: Boolean): String? =
-    if (wasStopped) "تم إيقاف المهمة" else null
+    if (wasStopped) tr("تم إيقاف المهمة") else null
 internal fun completedAtLabel(completedAt: Long?): String? = completedAt?.let { org.ecangi.agent.iaaa.diag.Stamp.full(it) }
 
 /** UI ownership stays here so CleanChatScreen remains under 300 lines. */
@@ -94,7 +95,7 @@ fun BackgroundTaskInputs(
     fun create() {
         if (busy || input.isBlank()) return
         val instructions = try { BackgroundTaskStore.plan(input) }
-            catch (e: IllegalArgumentException) { onError(e.message ?: "خطة غير صالحة"); return }
+            catch (e: IllegalArgumentException) { onError(e.message ?: tr("خطة غير صالحة")); return }
         if (Build.VERSION.SDK_INT >= 33 &&
             !notificationPrefs.getBoolean("asked", false)) {
             notificationPrefs.edit().putBoolean("asked", true).apply()
@@ -107,13 +108,13 @@ fun BackgroundTaskInputs(
                 onInputChange("")
                 panelOpen = true
                 refresh()
-            } catch (e: Exception) { onError("تعذّر إنشاء المهمة: ${e.message ?: e.javaClass.simpleName}") }
+            } catch (e: Exception) { onError(tr("تعذّر إنشاء المهمة: %s", e.message ?: e.javaClass.simpleName)) }
         }
     }
     Column {
         // Only running work earns a link on the chat screen; everything else is in the side menu.
         if (showLongTaskEntry || incompleteTasks(tasks).isNotEmpty()) FlowRow {
-            if (incompleteTasks(tasks).isNotEmpty()) TextButton(onClick = { panelOpen = true }) { Text("المهام الخلفية (${incompleteTasks(tasks).size})") }
+            if (incompleteTasks(tasks).isNotEmpty()) TextButton(onClick = { panelOpen = true }) { Text(tr("المهام الخلفية (%s)", incompleteTasks(tasks).size)) }
             if (showLongTaskEntry) LongTaskStatusButton(enabled = !approvalDialogOpen, onClick = { longTasksOpen = true })
             taskAccessory()
         }
@@ -151,23 +152,23 @@ fun BackgroundTasksPanel(
     var stopMessage by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("المهام الخلفية") },
+        title = { Text(tr("المهام الخلفية")) },
         text = {
             Column {
                 if (stopMessage != null) Text(stopMessage!!, color = MaterialTheme.colorScheme.primary)
-                if (tasks.isEmpty()) Text("لا توجد مهام محفوظة")
+                if (tasks.isEmpty()) Text(tr("لا توجد مهام محفوظة"))
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     if (incompleteTasks(tasks).isNotEmpty()) item {
-                        Text("المهام غير المكتملة", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("المهام غير المكتملة"), style = MaterialTheme.typography.titleMedium)
                     }
                     items(incompleteTasks(tasks), key = { it.id }) { task ->
                         Column(Modifier.padding(bottom = 12.dp)) {
                             Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
-                            Text("${task.state.name} · الخطوة ${task.next + 1} من ${task.steps.size}")
-                            task.errorCode?.let { Text("السبب: $it") }
+                            Text(tr("%s · الخطوة %s من %s", task.state.name, task.next + 1, task.steps.size))
+                            task.errorCode?.let { Text(tr("السبب: %s", it)) }
                             Row {
                                 if (task.state != BackgroundTaskStore.State.RUNNING)
-                                    TextButton(onClick = { onResume(task.id) }) { Text("استئناف") }
+                                    TextButton(onClick = { onResume(task.id) }) { Text(tr("استئناف")) }
                                 if (task.state == BackgroundTaskStore.State.RUNNING ||
                                     task.state == BackgroundTaskStore.State.QUEUED)
                                     TextButton(onClick = {
@@ -175,50 +176,50 @@ fun BackgroundTasksPanel(
                                             stopMessage = stopFeedback(onStop(task.id))
                                             onRefresh()
                                         }
-                                    }) { Text("إيقاف") }
-                                TextButton(onClick = { deleteTarget = task.id }) { Text("حذف") }
+                                    }) { Text(tr("إيقاف")) }
+                                TextButton(onClick = { deleteTarget = task.id }) { Text(tr("حذف")) }
                             }
                         }
                     }
                     if (cancelledTasks(tasks).isNotEmpty()) item {
-                        Text("المهام الموقوفة", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("المهام الموقوفة"), style = MaterialTheme.typography.titleMedium)
                     }
                     items(cancelledTasks(tasks), key = { it.id }) { task ->
                         Column(Modifier.padding(bottom = 12.dp)) {
                             Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
-                            Text("أُوقفت · ${task.next} من ${task.steps.size} خطوات",
+                            Text(tr("أُوقفت · الخطوات %s من %s", task.next, task.steps.size),
                                 style = MaterialTheme.typography.titleSmall)
                             StepCheckpoints(task)
-                            TextButton(onClick = { deleteTarget = task.id }) { Text("حذف") }
+                            TextButton(onClick = { deleteTarget = task.id }) { Text(tr("حذف")) }
                         }
                     }
                     if (completedTasks(tasks).isNotEmpty()) item {
-                        Text("المهام المكتملة", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("المهام المكتملة"), style = MaterialTheme.typography.titleMedium)
                     }
                     items(completedTasks(tasks), key = { it.id }) { task ->
                         Column(Modifier.padding(bottom = 12.dp)) {
                             Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
-                            Text("مكتملة · ${task.steps.size} خطوات",
+                            Text(tr("مكتملة · عدد الخطوات %s", task.steps.size),
                                 style = MaterialTheme.typography.titleSmall)
                             StepCheckpoints(task)
-                            TextButton(onClick = { deleteTarget = task.id }) { Text("حذف") }
+                            TextButton(onClick = { deleteTarget = task.id }) { Text(tr("حذف")) }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("إغلاق") } },
-        dismissButton = { TextButton(onClick = onRefresh) { Text("تحديث") } }
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("إغلاق")) } },
+        dismissButton = { TextButton(onClick = onRefresh) { Text(tr("تحديث")) } }
     )
     deleteTarget?.let { id ->
         AlertDialog(onDismissRequest = { deleteTarget = null },
-            title = { Text("تأكيد حذف المهمة") },
-            text = { Text("حذف المهمة ونتائجها المحفوظة؟") },
+            title = { Text(tr("تأكيد حذف المهمة")) },
+            text = { Text(tr("حذف المهمة ونتائجها المحفوظة؟")) },
             confirmButton = { TextButton(onClick = {
                 approvedDeletionId(deleteTarget, true)?.let(onDelete)
                 deleteTarget = null
-            }) { Text("حذف") } },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("إلغاء") } })
+            }) { Text(tr("حذف")) } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(tr("إلغاء")) } })
     }
 }
 
@@ -227,7 +228,7 @@ fun BackgroundTasksPanel(
 private fun StepCheckpoints(task: BackgroundTaskStore.Task) {
     task.steps.filter { it.state == BackgroundTaskStore.StepState.COMPLETED }.forEach { step ->
         Text(step.instruction, style = MaterialTheme.typography.titleSmall)
-        completedAtLabel(step.completedAt)?.let { Text("اكتملت: $it") }
+        completedAtLabel(step.completedAt)?.let { Text(tr("اكتملت: %s", it)) }
         val lines = step.citations.map {
             AnswerSourceFlow.Line(it.text, AnswerSourceFlow.Status.SUPPORTED, it.sourceId, it.quote)
         }
@@ -235,7 +236,7 @@ private fun StepCheckpoints(task: BackgroundTaskStore.Task) {
             ChatMessage("assistant", step.answer.orEmpty()),
             sourceLines = lines, showTimestamp = checkpointShowsChatTimestamp()
         )
-        if (step.discarded > 0) Text("حُذفت ${step.discarded} جمل غير موثّقة")
+        if (step.discarded > 0) Text(tr("جمل غير موثّقة حُذفت: %s", step.discarded))
         Spacer(Modifier.height(8.dp))
     }
 }

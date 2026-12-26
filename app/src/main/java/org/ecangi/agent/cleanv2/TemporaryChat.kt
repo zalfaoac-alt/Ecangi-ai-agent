@@ -23,6 +23,6 @@ object TemporaryChat : kotlin.coroutines.AbstractCoroutineContextElement(Tempora
         runCatching { File(context.cacheDir, "temporary-chat").deleteRecursively() }
     }
 
-    const val ATTACHMENTS_UNAVAILABLE = "لا تُستورد الملفات في المحادثة المؤقتة. افتح محادثة عادية إذا أردت إرفاق ملف."
-    const val BANNER = "🕶 محادثة مؤقتة: لا تُحفظ ولا تدخل الذاكرة / Temporary chat: not saved, not remembered"
+    val ATTACHMENTS_UNAVAILABLE get() = tr("لا تُستورد الملفات في المحادثة المؤقتة. افتح محادثة عادية إذا أردت إرفاق ملف.")
+    val BANNER get() = tr("🕶 محادثة مؤقتة: لا تُحفظ ولا تدخل الذاكرة")
 }

@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.speaking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -46,9 +47,9 @@ class ApprovalPhrasesTest {
     }
 
     @Test fun anAccountNeverShowsAsNull() {
-        assertEquals("حسابك المرتبط (ca_1)", accountName(null, "ca_1", true))
-        assertEquals("Your linked account (ca_1)", accountName("null", "ca_1", false))
-        assertEquals("Your linked account (ca_1)", accountName("ca_1", "ca_1", false))
-        assertEquals("me@example.com (ca_1)", accountName("me@example.com", "ca_1", false))
+        assertEquals("حسابك المرتبط (ca_1)", speaking("ar") { accountName(null, "ca_1") })
+        assertEquals("Your linked account (ca_1)", speaking("en") { accountName("null", "ca_1") })
+        assertEquals("Your linked account (ca_1)", speaking("en") { accountName("ca_1", "ca_1") })
+        assertEquals("me@example.com (ca_1)", accountName("me@example.com", "ca_1"))
     }
 }

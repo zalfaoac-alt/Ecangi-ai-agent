@@ -30,7 +30,9 @@ class CouncilReceiptTest {
             "members":[{"name":"A","untrusted_answer":"fine","truncated":false,"full_length":4},
             {"name":"B","error_code":"HTTP_402"}]}"""
         val text = CouncilReceipt.block(listOf(record(json)))
-        assertTrue(text, text.contains("B: failed (HTTP_402)") && text.contains("فشل"))
+        assertTrue(text, text.contains("B: failed (HTTP_402)"))
+        val arabic = speaking("ar") { CouncilReceipt.block(listOf(record(json))) }
+        assertTrue(arabic, arabic.contains("B: فشل (HTTP_402)") && !arabic.contains("failed"))
     }
 
     @Test fun aRefusalBeforeAnythingWasSentSaysNothingWasSent() {

@@ -4,6 +4,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import org.ecangi.agent.cleanv2.tr
 import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
@@ -29,12 +30,11 @@ class UsageLedger(private val file: File) : Interceptor {
         }.getOrNull()
 
         /** "12 طلباً · 48 ألف رمز" style line, in thousands of tokens. */
-        fun line(d: Day?, arabic: Boolean = false): String {
+        fun line(d: Day?): String {
             if (d == null || d.calls == 0L) return "0"
             val tokens = (d.input + d.output + 500) / 1000
             val cache = d.cached * 100 / maxOf(1, d.input)
-            return if (arabic) "${d.calls} طلب · $tokens ألف رمز ($cache% من التخزين المؤقت)"
-            else "${d.calls} × · ${tokens}k tokens ($cache% cached)"
+            return tr("%s طلب · %s ألف رمز (%s% من التخزين المؤقت)", d.calls, tokens, cache)
         }
 
         fun balance(key: String): String? = runCatching {

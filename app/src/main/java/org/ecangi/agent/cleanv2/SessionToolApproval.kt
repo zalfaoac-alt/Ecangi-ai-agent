@@ -60,7 +60,7 @@ open class SessionToolApproval(
                 PdfVisionConsent.TOOL -> PendingToolApproval(call.id, call.name, PdfVisionConsent.SERVICE,
                     arguments.getString("file") + "\n" + arguments.getInt("page_count").toString())
                 PhotoVisionApproval.TOOL -> PendingToolApproval(call.id, call.name, PhotoVisionApproval.DESTINATION,
-                    "إرسال صور خاصة للتحليل / Upload private photos for analysis\n" +
+                    tr("إرسال صور خاصة للتحليل") + "\n" +
                         arguments.getJSONArray("photos").toString(2) + "\n\n" + arguments.getString("prompt") +
                         "\n\nSHA-256: " + arguments.getString("payload_sha256"))
                 "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / Exa / DuckDuckGo / Wikipedia",

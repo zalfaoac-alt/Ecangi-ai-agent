@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.cite.SourceGroups
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -49,12 +50,12 @@ class ChatEndToEndTest : InstrumentationBase() {
         EmulatorEvidence.capture("02_request_sent")
     }
 
-    @Test fun greetingIsAnsweredNaturallyWithGeneralLabel() {
+    @Test fun greetingIsAnsweredNaturallyWithoutASourceNote() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)
         send("hello")
         awaitText("Hello! I can search the web")
-        awaitText(ctx.getString(R.string.label_general_answer))
+        compose.onNodeWithText(ctx.getString(R.string.label_general_answer)).assertDoesNotExist()
         compose.onNodeWithText("json_parse_failed", substring = true).assertDoesNotExist()
         compose.onNodeWithText("{\"mode\"", substring = true).assertDoesNotExist()
         EmulatorEvidence.capture("03_general_answer")
@@ -65,7 +66,7 @@ class ChatEndToEndTest : InstrumentationBase() {
         useFake(FakeModelProvider.Mode.PLAIN_PROSE)
         send("hello")
         awaitText("Hello there, how can I help you today?")
-        awaitText(ctx.getString(R.string.label_general_answer))
+        compose.onNodeWithText(ctx.getString(R.string.label_general_answer)).assertDoesNotExist()
         compose.onNodeWithText("json_parse_failed", substring = true).assertDoesNotExist()
         EmulatorEvidence.capture("03_plain_prose_shown")
     }
@@ -126,10 +127,10 @@ class ChatEndToEndTest : InstrumentationBase() {
         EmulatorEvidence.capture("03_supported_fact_displayed")
         compose.onNodeWithText(notVerified(), substring = true).assertDoesNotExist()
         compose.onNodeWithText(FakeReadWebTool.TEXT_A).performClick()
-        awaitText("اقتباس من المصدر")
+        awaitText(tr("اقتباس من المصدر"))
         awaitText(FakeReadWebTool.URL_A)
         EmulatorEvidence.capture("04_quote_dialog_with_url")
-        compose.onNodeWithText("إغلاق").performClick()
+        compose.onNodeWithText(tr("إغلاق")).performClick()
         EmulatorEvidence.capture("05_quote_closed")
     }
 
@@ -142,7 +143,7 @@ class ChatEndToEndTest : InstrumentationBase() {
         compose.onNodeWithText("تعذّر التحقق", substring = true).assertDoesNotExist()
         EmulatorEvidence.capture("03_mixed_answer_visible")
         compose.onNodeWithText(FakeReadWebTool.TEXT_A).performClick()
-        awaitText("اقتباس من المصدر")
+        awaitText(tr("اقتباس من المصدر"))
         EmulatorEvidence.capture("04_supported_line_still_clickable")
     }
 
@@ -151,9 +152,9 @@ class ChatEndToEndTest : InstrumentationBase() {
         send("Compare both independent reports")
         awaitText("بينما سجل المصدر الأول 500")
         EmulatorEvidence.capture("03_supported_analysis_displayed")
-        compose.onNodeWithText("تحليل").assertIsDisplayed()
+        compose.onNodeWithText(tr("تحليل")).assertIsDisplayed()
         compose.onNodeWithText("بينما سجل المصدر الأول 500", substring = true).performClick()
-        awaitText("أساس التحليل")
+        awaitText(tr("أساس التحليل"))
         awaitText(FakeReadWebTool.TEXT_A)
         awaitText(FakeReadWebTool.TEXT_B)
         EmulatorEvidence.capture("04_analysis_basis_dialog")

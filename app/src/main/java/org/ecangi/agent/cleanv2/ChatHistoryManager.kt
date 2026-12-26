@@ -41,7 +41,7 @@ object ChatHistoryManager {
 
     internal fun titleFor(messages: List<ChatMessage>): String {
         val first = messages.firstOrNull { it.role == "user" }?.content?.trim().orEmpty()
-        if (first.isEmpty()) return "محادثة جديدة"
+        if (first.isEmpty()) return tr("محادثة جديدة")
         return first.take(30) + if (first.length > 30) "..." else ""
     }
 

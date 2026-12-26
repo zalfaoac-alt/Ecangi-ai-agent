@@ -177,7 +177,7 @@ fun CleanChatScreen() {
                 coroutineContext.ensureActive(); check(currentSessionId == sessionId) { "Session changed during request" }
                 check(assistant.content.isNotBlank() || assistant.outputs.isNotEmpty()) { "Empty response" }
                 val finalSnapshot = upsertMessages(messages + assistant); answered = true
-                if (!temporary && !withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }) error = "تعذّر حفظ المحادثة على الهاتف."
+                if (!temporary && !withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }) error = tr("تعذّر حفظ المحادثة على الهاتف.")
                 if (!temporary) scope.launch { withContext(Dispatchers.IO) { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }

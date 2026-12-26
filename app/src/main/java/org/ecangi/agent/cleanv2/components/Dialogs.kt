@@ -17,6 +17,7 @@ import org.ecangi.agent.R
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.PendingToolApproval
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.SourceLedger
 import kotlinx.coroutines.CancellationException
@@ -44,7 +45,7 @@ fun ToolApprovalDialog(
         else whatsAppApprovalResources(request.tool, secure)
     val titleText = specialLabels?.first?.let(context::getString) ?: approvalTitleIn(request.tool, arabic)
     val bodyText = specialLabels?.second?.let(context::getString) ?: approvalBodyIn(request.tool, arabic)
-    fun label(id: Int, ar: String, en: String) = if (specialLabels != null) context.getString(id) else if (arabic) ar else en
+    fun label(id: Int, usual: String) = if (specialLabels != null) context.getString(id) else usual
     AlertDialog(
         onDismissRequest = { onDecision(request.id, false) },
         properties = androidx.compose.ui.window.DialogProperties(securePolicy = if (secure)
@@ -60,15 +61,15 @@ fun ToolApprovalDialog(
                 connector?.accounts?.forEach { (id, label) ->
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         RadioButton(selected = account == id, onClick = { account = id })
-                        Text(accountName(label, id, arabic))
+                        Text(accountName(label, id))
                     }
                 }
                 if (connector?.strict == true)
                     OutlinedTextField(typed, { typed = it }, singleLine = true,
-                        label = { Text(if (arabic) "اكتب CONFIRM للتأكيد" else "Type CONFIRM") })
+                        label = { Text(tr("اكتب CONFIRM للتأكيد")) })
                 if (connector?.allowRemember == true) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(checked = allowAlways, onCheckedChange = { allowAlways = it })
-                    Text(if (arabic) "اسمح دائمًا بهذه الأداة لهذا الحساب" else "Always allow this tool here")
+                    Text(tr("اسمح دائمًا بهذه الأداة لهذا الحساب"))
                 }
             }
         },
@@ -78,12 +79,12 @@ fun ToolApprovalDialog(
                 else account?.let { connector.submit(it, typed, allowAlways) }
             }, enabled = connector == null || (account != null && (!connector.strict || typed == "CONFIRM")),
                 colors = ButtonDefaults.buttonColors(containerColor = EaglePalette.Green,
-                    contentColor = EaglePalette.Abyss)) { Text(label(R.string.wa_approve, "نفّذ", "Approve")) }
+                    contentColor = EaglePalette.Abyss)) { Text(label(R.string.wa_approve, tr("نفّذ"))) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { onDecision(request.id, false); onStop() }) { Text(label(R.string.wa_deny_stop, "لا، وأوقف الطلب", "Deny and stop")) }
-                TextButton(onClick = { onDecision(request.id, false) }) { Text(label(R.string.wa_deny, "لا", "Deny")) }
+                TextButton(onClick = { onDecision(request.id, false); onStop() }) { Text(label(R.string.wa_deny_stop, tr("لا، وأوقف الطلب"))) }
+                TextButton(onClick = { onDecision(request.id, false) }) { Text(label(R.string.wa_deny, tr("لا"))) }
             }
         }
     )
@@ -100,7 +101,6 @@ fun ChatSettingsDialog(
 ) {
     val context = LocalContext.current.applicationContext
     val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
-    fun copy(ar: String, en: String) = if (arabic) ar else en
     val geminiStore = remember(context) { GroqKeyStore(context, "gemini") }
     var geminiDraft by remember { mutableStateOf("") }
     var geminiStatus by remember { mutableStateOf("") }
@@ -115,23 +115,23 @@ fun ChatSettingsDialog(
     if (showMcp) { McpToolsScreen(onDismiss = { showMcp = false }); return }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(copy("مفاتيح الخدمات", "API keys")) },
+        title = { Text(tr("مفاتيح الخدمات")) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text(KeyStatusText.line("DeepSeek", keyPresent, arabic))
-                Text(if (keyPresent) copy("أدخل مفتاحاً بديلاً لتغييره.", "Enter a replacement to change it.")
-                    else copy("أدخل مفتاح DeepSeek.", "Enter your DeepSeek API key."))
+                Text(if (keyPresent) tr("أدخل مفتاحاً بديلاً لتغييره.")
+                    else tr("أدخل مفتاح DeepSeek."))
                 OutlinedTextField(
                     value = keyDraft,
                     onValueChange = onDraftChange,
-                    label = { Text(copy("مفتاح DeepSeek", "API key")) },
+                    label = { Text(tr("مفتاح DeepSeek")) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true
                 )
                 if (settingsError.isNotBlank())
                     Text(KeyStatusText.settingsError(settingsError, arabic), color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(12.dp))
-                Text(copy("Gemini Vision لتحليل الصور فقط", "Gemini Vision — required only for image analysis"))
+                Text(tr("Gemini Vision لتحليل الصور فقط"))
                 Text(KeyStatusText.line("Gemini", geminiPresent, arabic,
                     !geminiPresent && runCatching { geminiStore.unavailable }.getOrDefault(true)))
                 OutlinedTextField(
@@ -155,31 +155,31 @@ fun ChatSettingsDialog(
                     }
                 }) { Text(KeyStatusText.save("Gemini", arabic)) }
                 if (geminiStatus.isNotBlank()) Text(geminiStatus)
-                Text(copy("يحلّل Gemini الصور، ثم تُرسَل أوصافها إلى DeepSeek.", "Images are analyzed by Gemini; descriptions are sent to DeepSeek."))
+                Text(tr("يحلّل Gemini الصور، ثم تُرسَل أوصافها إلى DeepSeek."))
                 Row {
-                    TextButton(onClick = { showModules = true }) { Text(copy("الوحدات", "الوحدات / Modules")) }
-                    TextButton(onClick = { showMemory = true }) { Text(copy("الذاكرة", "الذاكرة / Memory")) }
+                    TextButton(onClick = { showModules = true }) { Text(tr("الوحدات")) }
+                    TextButton(onClick = { showMemory = true }) { Text(tr("الذاكرة")) }
                 }
-                TextButton(onClick = { showMcp = true }) { Text(copy("🧰 الأدوات الخارجية", "🧰 External tools")) }
+                TextButton(onClick = { showMcp = true }) { Text(tr("🧰 الأدوات الخارجية")) }
                 // Own row: a third button in the row above was pushed off narrow screens (owner could not find it).
                 var showHealth by remember { mutableStateOf(false) }
-                TextButton(onClick = { showHealth = true }) { Text(copy("🩺 صحة إيجل", "🩺 صحة إيجل / Health")) }
+                TextButton(onClick = { showHealth = true }) { Text(tr("🩺 صحة إيجل")) }
                 if (showHealth) HealthDialog(onClose = { showHealth = false })
                 independenceEntry(); UsageCard(); SpendCard()
                 var locked by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLock.enabled(context)) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(copy("قفل إيجل ببصمة الهاتف", "قفل Eagle ببصمة الهاتف / Lock"), Modifier.weight(1f))
+                    Text(tr("قفل إيجل ببصمة الهاتف"), Modifier.weight(1f))
                     Switch(checked = locked, onCheckedChange = { org.ecangi.agent.cleanv2.AppLock.setEnabled(context, it); locked = it })
                 }
                 Spacer(Modifier.height(12.dp))
-                OptionalKeyField("Tavily", copy("بحث الويب عبر Tavily (اختياري، وتوجد خطة مجانية).", "Tavily web search — optional, better sources (free plan: tavily.com)"))
-                Text(copy("بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Tavily.", "Search words are sent to Tavily when this key is saved."))
-                TextButton(onClick = { showProposals = true }) { Text(copy("اقتراحات التحسين", "اقتراحات التحسين / Improvements")) }
+                OptionalKeyField("Tavily", tr("بحث الويب عبر Tavily (اختياري، وتوجد خطة مجانية)."))
+                Text(tr("بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Tavily."))
+                TextButton(onClick = { showProposals = true }) { Text(tr("اقتراحات التحسين")) }
                 Spacer(Modifier.height(12.dp))
-                OptionalKeyField("Exa", copy("بحث معمّق عبر Exa (اختياري، ويوجد رصيد مجاني شهري).", "Exa web search for deep research — optional (free monthly credit: exa.ai)"))
-                Text(copy("بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Exa.", "Search words are sent to Exa when this key is saved."))
+                OptionalKeyField("Exa", tr("بحث معمّق عبر Exa (اختياري، ويوجد رصيد مجاني شهري)."))
+                Text(tr("بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Exa."))
                 Spacer(Modifier.height(12.dp))
-                OptionalKeyField("Composio", copy("مفتاح كومبوزيو", "Composio key"), onSaved = { org.ecangi.agent.iaaa.composio.ComposioModule.clearConnection() })
+                OptionalKeyField("Composio", tr("مفتاح كومبوزيو"), onSaved = { org.ecangi.agent.iaaa.composio.ComposioModule.clearConnection() })
                 ComposioConnectCard()
                 val connectorScope = rememberCoroutineScope()
                 var clearResult by remember { mutableStateOf("") }
@@ -187,16 +187,16 @@ fun ChatSettingsDialog(
                     connectorScope.launch {
                         clearResult = withContext(Dispatchers.IO) {
                             runCatching { org.ecangi.agent.iaaa.composio.ComposioExecutionTool.clearRemembered(context) }
-                                .fold({ copy("مُسحت أذونات كومبوزيو.", "Composio permissions cleared.") },
-                                    { copy("تعذّر مسح أذونات كومبوزيو.", "Could not clear Composio permissions.") })
+                                .fold({ tr("مُسحت أذونات كومبوزيو.") },
+                                    { tr("تعذّر مسح أذونات كومبوزيو.") })
                         }
                     }
-                }) { Text(copy("مسح أذونات السماح الدائم لكومبوزيو", "Clear Composio Always Allow")) }
+                }) { Text(tr("مسح أذونات السماح الدائم لكومبوزيو")) }
                 if (clearResult.isNotBlank()) Text(clearResult)
             }
         },
-        confirmButton = { TextButton(onClick = onSave) { Text(copy("حفظ", "Save")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(copy("إلغاء", "Cancel")) } }
+        confirmButton = { TextButton(onClick = onSave) { Text(tr("حفظ")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("إلغاء")) } }
     )
 }
 
@@ -207,7 +207,6 @@ internal fun ComposioConnectCard(
     inChat: Boolean = false
 ) {
     val context = LocalContext.current
-    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     val link by org.ecangi.agent.iaaa.composio.ComposioModule.connection.collectAsState()
     val pending = link?.takeIf { !inChat || it.belongsTo(turn) } ?: return
     OutlinedCard {
@@ -217,7 +216,7 @@ internal fun ComposioConnectCard(
                 context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-        }) { Text(if (arabic) "اربط ${pending.toolkit}" else "Connect ${pending.toolkit}") }
+        }) { Text(tr("اربط %s", pending.toolkit)) }
     }
 }
 
@@ -267,8 +266,8 @@ private fun approvalPreviewText(request: PendingToolApproval, arabic: Boolean) {
 }
 
 /** Pure: a name the owner understands for an account row; a missing or "null" label never shows. */
-internal fun accountName(label: String?, id: String, arabic: Boolean): String {
+internal fun accountName(label: String?, id: String): String {
     val usable = label?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) && it != id }
     return usable?.let { "$it ($id)" }
-        ?: (if (arabic) "حسابك المرتبط" else "Your linked account") + " ($id)"
+        ?: tr("حسابك المرتبط") + " ($id)"
 }

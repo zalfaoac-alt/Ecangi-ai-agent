@@ -12,9 +12,10 @@ import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.AppLanguage
 import org.ecangi.agent.cleanv2.ChatSession
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.TextIndex
 
-internal fun historySubtitle(session: ChatSession): String = "${session.messages.size} رسالة"
+internal fun historySubtitle(session: ChatSession): String = tr("عدد الرسائل: %s", session.messages.size)
 
 /** A word typed in the search box matches a chat's title or any of its messages (Arabic letters normalised). */
 internal fun historyMatches(session: ChatSession, query: String): Boolean {
@@ -80,14 +81,14 @@ fun HistoryDialog(
         title = { Text(HistoryText.title(lang(), trash, archive)) },
         text = {
             Column {
-                if (saveError) Text("تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى.", color = MaterialTheme.colorScheme.error)
+                if (saveError) Text(tr("تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى."), color = MaterialTheme.colorScheme.error)
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("ابحث في المحادثات / Search") })
+                    label = { Text(tr("ابحث في المحادثات")) })
                 if (!trash) TextButton(onClick = { archive = !archive }) {
                     Text(HistoryText.archiveSwitch(lang(), archive))
                 }
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                    if (shown.isEmpty()) item { Text(if (trash) "السلة فارغة." else "لا توجد محادثات.") }
+                    if (shown.isEmpty()) item { Text(if (trash) tr("السلة فارغة.") else tr("لا توجد محادثات.")) }
                     items(shown, key = { it.id }) { session ->
                         Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(enabled = !trash) { onSelect(session) }) {
                             Column(Modifier.padding(12.dp)) {
@@ -97,17 +98,17 @@ fun HistoryDialog(
                                         TextButton(onClick = {
                                             if (newTitle.isNotBlank()) change(session.id) { it.copy(title = newTitle.trim()) }
                                             renaming = null
-                                        }) { Text("حفظ") }
-                                        TextButton(onClick = { renaming = null }) { Text("إلغاء") }
+                                        }) { Text(tr("حفظ")) }
+                                        TextButton(onClick = { renaming = null }) { Text(tr("إلغاء")) }
                                     }
                                 } else {
                                     Text(HistoryText.titled(session), style = MaterialTheme.typography.titleMedium)
                                     Text(historySubtitle(session), style = MaterialTheme.typography.bodySmall)
                                     Row {
-                                        if (!trash) TextButton(onClick = { renaming = session.id; newTitle = session.title }) { Text("إعادة تسمية") }
+                                        if (!trash) TextButton(onClick = { renaming = session.id; newTitle = session.title }) { Text(tr("إعادة تسمية")) }
                                         if (!trash) pinArchiveButtons(session, lang(), ::change)
                                         TextButton(enabled = session.id != activeRequest, onClick = { moveToTrash(session, !trash) }) {
-                                            Text(if (trash) "استرجاع" else "إلى السلة")
+                                            Text(if (trash) tr("استرجاع") else tr("إلى السلة"))
                                         }
                                     }
                                 }
@@ -117,7 +118,7 @@ fun HistoryDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } },
-        dismissButton = { TextButton(onClick = { trash = !trash }) { Text(if (trash) "المحادثات" else "السلة") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("إغلاق")) } },
+        dismissButton = { TextButton(onClick = { trash = !trash }) { Text(if (trash) tr("المحادثات") else tr("السلة")) } }
     )
 }

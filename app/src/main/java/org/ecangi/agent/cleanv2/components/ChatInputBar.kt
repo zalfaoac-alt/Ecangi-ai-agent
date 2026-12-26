@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import org.ecangi.agent.cleanv2.tr
 
 internal fun showBackgroundTaskButton(input: String, busy: Boolean) = !busy && input.isNotBlank()
 
@@ -48,7 +49,7 @@ fun ChatInputBar(
                 colors = IconButtonDefaults.iconButtonColors(
                     contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
                 )
-            ) { Icon(Icons.Default.AttachFile, contentDescription = "Attach image or PDF") }
+            ) { Icon(Icons.Default.AttachFile, contentDescription = tr("إرفاق صورة أو ملف")) }
             PressIconButton(
                 onClick = onCamera,
                 enabled = !busy,
@@ -56,7 +57,7 @@ fun ChatInputBar(
                 colors = IconButtonDefaults.iconButtonColors(
                     contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
                 )
-            ) { Icon(Icons.Default.PhotoCamera, contentDescription = "Take a photo") }
+            ) { Icon(Icons.Default.PhotoCamera, contentDescription = tr("التقاط صورة")) }
 
             OutlinedTextField(
                 value = input,
@@ -85,7 +86,7 @@ fun ChatInputBar(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
                     )
-                ) { Icon(Icons.Default.Stop, contentDescription = "Stop response") }
+                ) { Icon(Icons.Default.Stop, contentDescription = tr("إيقاف الرد")) }
             } else {
                 if (input.isNotBlank() || attachment != null) PressIconButton(
                     onClick = onSend,
@@ -101,12 +102,12 @@ fun ChatInputBar(
                         color = MaterialTheme.colorScheme.surface,
                         strokeWidth = 2.dp
                     )
-                    else Icon(Icons.Default.ArrowUpward, contentDescription = "Send")
+                    else Icon(Icons.Default.ArrowUpward, contentDescription = tr("إرسال"))
                 }
             }
         }
         if (showBackgroundTaskButton(input, busy)) TextButton(onClick = onBackgroundTask) {
-            Text("مهمة خلفية")
+            Text(tr("مهمة خلفية"))
         }
         Text(
             androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.chat_disclaimer),

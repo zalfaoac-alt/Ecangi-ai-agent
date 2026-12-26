@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,7 +43,7 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         }
         awaitText(lines)
         editor.assertTextEquals(lines)
-        val create = compose.onNodeWithText("مهمة خلفية")
+        val create = compose.onNodeWithText(tr("مهمة خلفية"))
         create.assertIsDisplayed().assertIsEnabled()
         EmulatorEvidence.capture("01_three_line_plan_entered")
         create.performClick()
@@ -69,9 +70,9 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         }
         EmulatorEvidence.capture("03_all_three_checkpoints_completed")
         // Panel refreshes every 1.5 sec, then the actual UI must display timestamps.
-        awaitText("المهام المكتملة")
-        awaitText("مكتملة · 3 خطوات")
-        awaitText("اكتملت:")
+        awaitText(tr("المهام المكتملة"))
+        awaitText(tr("مكتملة · عدد الخطوات %s", 3))
+        awaitText(tr("اكتملت: %s", "").trim())
         EmulatorEvidence.capture("04_completed_panel_with_times")
         val task = store.list().first { it.steps.first().instruction.startsWith(unique) }
         assertEquals(instructions, task.steps.map { it.instruction })
@@ -83,11 +84,11 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         val unique = "TASK-STOP-${System.nanoTime()}"
         createFromUi("$unique A\n$unique B\n$unique C")
         awaitText(unique)
-        awaitText("إيقاف")
+        awaitText(tr("إيقاف"))
         EmulatorEvidence.capture("03_active_task_in_panel")
-        compose.onNodeWithText("إيقاف").assertIsDisplayed().assertIsEnabled().performClick()
-        awaitText("تم إيقاف المهمة")
-        awaitText("المهام الموقوفة")
+        compose.onNodeWithText(tr("إيقاف")).assertIsDisplayed().assertIsEnabled().performClick()
+        awaitText(tr("تم إيقاف المهمة"))
+        awaitText(tr("المهام الموقوفة"))
         EmulatorEvidence.capture("04_stop_confirmed_and_cancelled")
         val store = BackgroundTaskStore(InstrumentationRegistry.getInstrumentation()
             .targetContext.applicationContext.filesDir)

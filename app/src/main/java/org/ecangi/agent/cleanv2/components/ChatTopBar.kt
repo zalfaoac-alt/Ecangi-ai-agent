@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import org.ecangi.agent.cleanv2.tr
 
 internal const val CHAT_TOP_BAR_TITLE = "Eagle"
 
@@ -19,7 +20,7 @@ fun ChatTopBar(onOpenMenu: () -> Unit, onNewChat: () -> Unit, busy: Boolean = fa
     CenterAlignedTopAppBar(
         navigationIcon = {
             IconButton(onClick = onOpenMenu, modifier = Modifier.testTag("eagle-menu")) {
-                Icon(Icons.Default.Menu, contentDescription = "Menu")
+                Icon(Icons.Default.Menu, contentDescription = tr("القائمة"))
             }
         },
         title = { Text(CHAT_TOP_BAR_TITLE, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold,
@@ -27,7 +28,7 @@ fun ChatTopBar(onOpenMenu: () -> Unit, onNewChat: () -> Unit, busy: Boolean = fa
         actions = {
             providerModeButton(enabled = !busy)
             IconButton(onClick = onNewChat, enabled = !busy) {
-                Icon(Icons.Default.Add, contentDescription = "New Chat")
+                Icon(Icons.Default.Add, contentDescription = tr("بدء محادثة جديدة"))
             }
         },
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = MaterialTheme.colorScheme.surface)

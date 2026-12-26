@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.speaking
 import org.ecangi.agent.iaaa.modules.ModuleRisk
 import org.junit.Assert.*
 import org.junit.Test
@@ -11,9 +12,9 @@ class ModulesScreenTest {
         assertTrue(needsModuleConfirmation(ModuleRisk.HIGH))
     }
     @Test fun screenUsesExplicitRiskLabels() {
-        assertEquals("LOW", riskLabel(ModuleRisk.LOW))
-        assertEquals("MEDIUM", riskLabel(ModuleRisk.MEDIUM))
-        assertEquals("HIGH", riskLabel(ModuleRisk.HIGH))
+        val labels = listOf(ModuleRisk.LOW, ModuleRisk.MEDIUM, ModuleRisk.HIGH)
+        assertEquals(listOf("Low", "Medium", "High"), speaking("en") { labels.map(::riskLabel) })
+        assertEquals(listOf("Faible", "Moyen", "Élevé"), speaking("fr") { labels.map(::riskLabel) })
     }
 
     @Test fun onlyMissingPermissionsAreAskedFor() {
@@ -32,9 +33,15 @@ class ModulesScreenTest {
     }
     @Test fun arabicDescriptionsAndPermissionsAreLocalizedInThePresentationLayer() {
         val original = "Discover app tools and prepare a connection for the owner."
-        assertEquals("يعثر على أدوات التطبيقات ويجهّز لك رابط الربط بها.", moduleDescription("composio", original, true))
-        assertEquals(original, moduleDescription("composio", original, false))
-        assertEquals("قراءة الصور", modulePermission("android.permission.READ_MEDIA_IMAGES", true))
-        assertEquals("قراءة التقويم", modulePermission("android.permission.READ_CALENDAR", true))
+        speaking("ar") {
+            assertEquals("يعثر على أدوات التطبيقات ويجهّز لك رابط الربط بها.", moduleDescription("composio", original))
+            assertEquals("قراءة الصور", modulePermission("android.permission.READ_MEDIA_IMAGES"))
+            assertEquals("قراءة التقويم", modulePermission("android.permission.READ_CALENDAR"))
+        }
+        speaking("en") {
+            assertEquals("Finds tools of your apps and prepares the link to connect them.", moduleDescription("composio", original))
+            assertEquals("Read the photos", modulePermission("android.permission.READ_MEDIA_IMAGES"))
+        }
+        assertEquals("a module without a line shows its own description", original, moduleDescription("other", original))
     }
 }

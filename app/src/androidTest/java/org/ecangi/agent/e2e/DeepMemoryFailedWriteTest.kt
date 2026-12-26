@@ -16,6 +16,7 @@ import androidx.compose.ui.test.printToLog
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.cleanv2.components.DeepMemoryScreen
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.FactDatabase
@@ -39,10 +40,10 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
     private val original = "الاجتماع يوم الخميس"
     private val edited = "الاجتماع يوم الجمعة"
-    private val writeError = "لم يُحفظ التغيير / Change not saved"
+    private val writeError = tr("لم يُحفظ التغيير")
 
     /** The owner scrolls the dialog to its Save button, then taps it; the test does the same. */
-    private fun saveButton() = compose.onNodeWithText("حفظ / Save").also { it.performScrollTo() }
+    private fun saveButton() = compose.onNodeWithText(tr("حفظ")).also { it.performScrollTo() }
 
     /** Every window the compose rule can see (the activity and its dialog), logged as evidence when an assertion fails. */
     private fun <T> evidence(block: () -> T): T = try { block() } catch (e: AssertionError) {
@@ -76,7 +77,7 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         writesFail(true)
         compose.setContent { DeepMemoryScreen(onDismiss = {}) }
         compose.waitForIdle()
-        compose.onAllNodesWithText("تعديل").onFirst().performClick()
+        compose.onAllNodesWithText(tr("تعديل")).onFirst().performClick()
         compose.onNode(hasSetTextAction() and hasText(original)).performTextReplacement(edited)
         saveButton().performClick()
         compose.waitForIdle()
@@ -91,7 +92,7 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         assertEquals(original, truth.text)
 
         // 4) cancel: the row shows the stored text, never the failed draft
-        compose.onNodeWithText("إلغاء / Cancel").performClick()
+        compose.onNodeWithText(tr("إلغاء")).performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText(edited, substring = true).assertCountEquals(0)
         compose.onAllNodesWithText(original, substring = true).onFirst().assertIsDisplayed()
@@ -105,7 +106,7 @@ class DeepMemoryFailedWriteTest : InstrumentationBase() {
         // Keep the same draft across failure and a successful explicit retry.
         compose.setContent { DeepMemoryScreen(onDismiss = {}) }
         compose.waitForIdle()
-        compose.onAllNodesWithText("تعديل").onFirst().performClick()
+        compose.onAllNodesWithText(tr("تعديل")).onFirst().performClick()
         compose.onNode(hasSetTextAction() and hasText(original)).performTextReplacement(edited)
         writesFail(true)
         saveButton().performClick()

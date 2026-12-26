@@ -29,30 +29,30 @@ internal object CouncilReceipt {
         val json = runCatching { JSONObject(record.output) }.getOrNull() ?: return null   // refused before it ran
         val members = json.optJSONArray("members")
             ?: return refused(json.optString("error_code", "REFUSED"))
-        val lines = mutableListOf("Council of models / مجلس النماذج")
+        val lines = mutableListOf(tr("مجلس النماذج"))
         for (i in 0 until members.length()) lines += member(members.getJSONObject(i))
-        lines += "Attempts and cost: not reported by the providers / المحاولات والتكلفة غير معلنة / " +
-            "tentatives et coût non communiqués"
-        lines += "Comparison: ${json.optString("verdict")} (words in common ${json.optInt("shared_words_percent")}%)"
+        lines += tr("المحاولات والتكلفة: لم يعلنها المزوّدون")
+        lines += tr("المقارنة: %s (الكلمات المشتركة %s%)",
+            json.optString("verdict"), json.optInt("shared_words_percent"))
         val only = json.optJSONObject("numbers_only_in")
-        only?.keys()?.forEach { lines += "Numbers only in $it: ${only.optJSONArray(it)}" }
-        json.optJSONArray("comparison_limits")?.takeIf { it.length() > 0 }?.let { lines += "Not compared: $it" }
-        lines += "A shared answer is not proof it is right / الاتفاق ليس دليلاً على الصحة"
+        only?.keys()?.forEach { lines += tr("أرقام وردت في %s فقط: %s", it, only.optJSONArray(it)) }
+        json.optJSONArray("comparison_limits")?.takeIf { it.length() > 0 }?.let { lines += tr("لم يُقارَن: %s", it) }
+        lines += tr("الاتفاق ليس دليلاً على الصحة")
         return lines.joinToString("\n")
     }
 
     private fun refused(code: String) =
-        "Council of models / مجلس النماذج: nothing was sent ($code) / لم يُرسل شيء ($code)"
+        tr("مجلس النماذج: لم يُرسل شيء (%s)", code)
 
     private fun member(m: JSONObject): String {
         val name = m.optString("name")
         val shown = m.optString("untrusted_answer").length
-        if (!m.has("untrusted_answer")) return "• $name: failed (${m.optString("error_code")}) / فشل / échec"
+        if (!m.has("untrusted_answer")) return tr("• %s: فشل (%s)", name, m.optString("error_code"))
         val cut = buildList {
-            if (m.optBoolean("truncated")) add("cut to $shown of ${m.optInt("full_length")} chars")
-            if (m.optBoolean("provider_cut")) add("the model itself stopped at its output limit")
+            if (m.optBoolean("truncated")) add(tr("اقتُطع إلى %s من %s حرف", shown, m.optInt("full_length")))
+            if (m.optBoolean("provider_cut")) add(tr("توقّف النموذج نفسه عند حده الأقصى"))
         }
-        val flag = if (cut.isEmpty()) "" else " [${cut.joinToString("; ")} / مقتطع]"
+        val flag = if (cut.isEmpty()) "" else " [${cut.joinToString("; ")}]"
         return "• $name$flag:\n${ReceiptText.safe(m.optString("untrusted_answer"), MEMBER_SHOWN)}"
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolPermission
@@ -57,8 +58,8 @@ class ModulesEndToEndTest : InstrumentationBase() {
     private fun openModules() {
         compose.onNodeWithTag("eagle-menu").performClick(); compose.onNodeWithTag("drawer-settings").performClick()
         EmulatorEvidence.capture("01_settings_open")
-        compose.onNodeWithText("الوحدات / Modules").performClick()
-        awaitText("إيقاف كل الوحدات")
+        compose.onNodeWithText(tr("الوحدات")).performClick()
+        awaitText(tr("إيقاف كل الوحدات"))
         EmulatorEvidence.capture("02_modules_open")
     }
 
@@ -69,24 +70,24 @@ class ModulesEndToEndTest : InstrumentationBase() {
         openModules()
         lastToggle().assertIsOff()
         lastToggle().performClick()
-        awaitText("تأكيد تفعيل")
+        awaitText(tr("تأكيد تفعيل %s", module.name))
         EmulatorEvidence.capture("03_high_risk_confirmation_prompt")
         assertFalse(registry().isEnabled(id))
-        compose.onNodeWithText("إلغاء").performClick()
+        compose.onNodeWithText(tr("إلغاء")).performClick()
         assertFalse(registry().isEnabled(id))
         EmulatorEvidence.capture("04_activation_cancelled")
         lastToggle().performClick()
-        awaitText("تأكيد تفعيل")
-        compose.onNodeWithText("موافق").performClick()
-        awaitText("إيقاف كل الوحدات")
+        awaitText(tr("تأكيد تفعيل %s", module.name))
+        compose.onNodeWithText(tr("موافق")).performClick()
+        awaitText(tr("إيقاف كل الوحدات"))
         assertTrue(registry().isEnabled(id))
         EmulatorEvidence.capture("05_activated_after_confirmation")
-        compose.onNodeWithText("إيقاف كل الوحدات").performScrollTo().performClick()
+        compose.onNodeWithText(tr("إيقاف كل الوحدات")).performScrollTo().performClick()
         assertFalse(registry().isEnabled(id))
         lastToggle().assertIsOff()
         EmulatorEvidence.capture("06_all_modules_disabled")
-        compose.onNodeWithText("سجل الإجراءات").performScrollTo().performClick()
-        awaitText("stop_all")
+        compose.onNodeWithText(tr("سجل الإجراءات")).performScrollTo().performClick()
+        awaitText(tr("إيقاف جميع الوحدات"))
         EmulatorEvidence.capture("07_audit_stop_all_visible")
     }
 
@@ -113,11 +114,11 @@ class ModulesEndToEndTest : InstrumentationBase() {
         openModules()
         assertTrue(registry().isEnabled(id))
         EmulatorEvidence.capture("05_module_state_after_recreate")
-        compose.onNodeWithText("إغلاق").performClick()
+        compose.onNodeWithText(tr("إغلاق")).performClick()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithTag("eagle-menu").performClick(); compose.onNodeWithTag("drawer-background-tasks").performClick()
         awaitText(unique)
-        awaitText("المهام المكتملة")
+        awaitText(tr("المهام المكتملة"))
         EmulatorEvidence.capture("06_completed_task_after_recreate")
     }
 }

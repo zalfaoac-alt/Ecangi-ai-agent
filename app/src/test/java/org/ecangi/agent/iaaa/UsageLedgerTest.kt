@@ -16,7 +16,8 @@ class UsageLedgerTest {
         ledger.add(LocalDate.of(2026, 11, 27), d); ledger.add(LocalDate.of(2026, 11, 27), d); ledger.add(LocalDate.of(2026, 11, 2), d)
         assertEquals(UsageLedger.Day(2, 2000, 1600, 400), ledger.day(LocalDate.of(2026, 11, 27)))
         assertEquals(3L, ledger.month(LocalDate.of(2026, 11, 27)).calls)
-        assertEquals("2 × · 2k tokens (80% cached)", UsageLedger.line(ledger.day(LocalDate.of(2026, 11, 27))))
+        assertEquals("2 requests · 2k tokens (80% cached)",
+            org.ecangi.agent.cleanv2.speaking("en") { UsageLedger.line(ledger.day(LocalDate.of(2026, 11, 27))) })
     }
 
     @Test fun balanceAndErrorsAreRead() {

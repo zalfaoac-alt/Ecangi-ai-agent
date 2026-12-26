@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.FilePickerHelper
 import java.io.File
+import org.ecangi.agent.cleanv2.tr
 
 /** Largest power of two that keeps the decoded picture at least [target] pixels on its long side. */
 internal fun thumbSampleSize(width: Int, height: Int, target: Int): Int {
@@ -70,7 +71,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
             Icon(Icons.Default.Description, contentDescription = null)
             Spacer(Modifier.width(6.dp))
             Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-            if (onRemove != null) IconButton(onClick = onRemove, Modifier.size(28.dp)) { Icon(Icons.Default.Close, "Remove attachment") }
+            if (onRemove != null) IconButton(onClick = onRemove, Modifier.size(28.dp)) { Icon(Icons.Default.Close, tr("إزالة المرفق")) }
         }
         return
     }
@@ -78,13 +79,13 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
     LaunchedEffect(name) { thumb = withContext(Dispatchers.IO) { decode(file, sizeDp * 3) } }
     Box {
         val image = thumb
-        if (image != null) Image(image.asImageBitmap(), contentDescription = "Attached image",
+        if (image != null) Image(image.asImageBitmap(), contentDescription = tr("الصورة المرفقة"),
             modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).clickable { full = true },
             contentScale = ContentScale.Crop)
         else Box(Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
         if (onRemove != null) IconButton(onClick = onRemove,
             Modifier.align(Alignment.TopEnd).padding(2.dp).size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface)) {
-            Icon(Icons.Default.Close, "Remove attachment", Modifier.size(16.dp))
+            Icon(Icons.Default.Close, tr("إزالة المرفق"), Modifier.size(16.dp))
         }
     }
     if (full) {
@@ -93,7 +94,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
         Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { full = false },
                 contentAlignment = Alignment.Center) {
-                large?.let { Image(it.asImageBitmap(), contentDescription = "Attached image", Modifier.fillMaxWidth(), contentScale = ContentScale.Fit) }
+                large?.let { Image(it.asImageBitmap(), contentDescription = tr("الصورة المرفقة"), Modifier.fillMaxWidth(), contentScale = ContentScale.Fit) }
             }
         }
     }

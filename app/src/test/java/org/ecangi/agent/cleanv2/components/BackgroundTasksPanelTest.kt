@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.speaking
 import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.BackgroundTaskController
 import org.junit.Rule
@@ -69,7 +70,8 @@ class BackgroundTasksPanelTest {
 
     @Test fun stopFeedbackOnlyAppearsAfterSuccessfulStop() {
         assertNull(stopFeedback(false))
-        assertEquals("تم إيقاف المهمة", stopFeedback(true))
+        assertEquals("تم إيقاف المهمة", speaking("ar") { stopFeedback(true) })
+        assertEquals("Task stopped", speaking("en") { stopFeedback(true) })
     }
 
     @Test fun timestampLabelUsesStoredCompletionNotCurrentTime() {

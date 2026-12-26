@@ -1,4 +1,5 @@
 package org.ecangi.agent.iaaa.schedule
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import android.app.AlarmManager
 import android.app.Notification
@@ -100,7 +101,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             s.update(e.id) { current ->
                 if (!current.runnable || current.daily) current else {
                     val outcome = try {
-                        notificationBlockReason(context) ?: if (notify(context, current.id, "تذكير / Reminder", current.text))
+                        notificationBlockReason(context) ?: if (notify(context, current.id, tr("تذكير"), current.text))
                             "NOTIFICATION_POST_REQUESTED"
                         else notificationBlockReason(context) ?: "NOTIFICATION_POST_NOT_ACCEPTED"
                     } catch (ex: Exception) {
@@ -230,7 +231,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 .setStyle(Notification.BigTextStyle().bigText(text.take(NOTIFICATION_BODY_LIMIT))).setAutoCancel(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)  // the lock screen shows only "Eagle", not the text
                 .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder)
-                    .setContentTitle("Eagle").setContentText("تذكير / Reminder").build())
+                    .setContentTitle("Eagle").setContentText(tr("تذكير")).build())
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE))
             }

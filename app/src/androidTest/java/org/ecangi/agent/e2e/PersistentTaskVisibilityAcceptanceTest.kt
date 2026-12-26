@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.iaaa.execution.ExecutionStore
 import org.ecangi.agent.iaaa.execution.ExecutionTasks
@@ -52,7 +53,7 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
         ))
         try {
             requireNotNull(store.apply(task.id, TaskMachine.Event.QUEUE))
-            awaitContains("جارية أو بالدور")
+            awaitContains(tr("%s جارية أو بالدور", "").trim())
             compose.onNodeWithTag("eagle-long-task-status").assertIsDisplayed()
             awaitContains(goal)
             compose.onNodeWithTag("eagle-home-task-list").assertIsDisplayed()
@@ -65,7 +66,7 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
                 true to tool.execute(input)
             }
             assertEquals(TaskRunner.Outcome.COMPLETED, outcome)
-            awaitContains("منتهية")
+            awaitContains(tr("%s منتهية", "").trim())
             awaitContains(context.getString(R.string.eagle_home_task_progress, 1, 1))
             compose.onNodeWithText(context.getString(R.string.eagle_home_task_verified)).assertIsDisplayed()
             EmulatorEvidence.capture("home_task_verified_progress")
@@ -73,17 +74,17 @@ class PersistentTaskVisibilityAcceptanceTest : InstrumentationBase() {
             awaitContains(goal)
             compose.onNodeWithText(goal).assertIsDisplayed()
             compose.onNodeWithTag("eagle-long-task-receipt").assertDoesNotExist()
-            compose.onNodeWithText("عرض نتائج الأدوات").performClick()
+            compose.onNodeWithText(tr("عرض نتائج الأدوات")).performClick()
             awaitContains("357")
             compose.onNodeWithTag("eagle-long-task-receipt").assertIsDisplayed()
             EmulatorEvidence.capture("persistent_task_real_receipt")
             // A destroyed screen must unregister cleanly; the rebuilt screen reads the same stored result.
             compose.activityRule.scenario.recreate()
-            awaitContains("منتهية")
+            awaitContains(tr("%s منتهية", "").trim())
             compose.onNodeWithTag("eagle-long-task-status").performClick()
             awaitContains(goal)
             compose.onNodeWithTag("eagle-long-task-receipt").assertDoesNotExist()
-            compose.onNodeWithText("عرض نتائج الأدوات").performClick()
+            compose.onNodeWithText(tr("عرض نتائج الأدوات")).performClick()
             awaitContains("357")
             compose.onNodeWithTag("eagle-long-task-receipt").assertIsDisplayed()
         } finally {
