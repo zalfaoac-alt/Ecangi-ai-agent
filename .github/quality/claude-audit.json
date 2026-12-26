@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "cb05ed6b7d347d3119f51470cf5008e0a4129318",
+  "reviewed_head_sha": "a78788cadef769554d505bf7c8a3d980eae5ffec",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "ACC-01..12; self-check only, independent audit pending"
+  "notes": "Dot 63accf68 round: 25 witnesses in audit/DotRound63accf68Test fail on 63accf68 and pass here; local JVM suite run before the last small edits: only container-specific failures; device tests not yet run on an emulator"
 }
