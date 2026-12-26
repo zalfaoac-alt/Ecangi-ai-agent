@@ -66,6 +66,7 @@ object StepVerifier {
             "photos_move" -> photoMove(json, arguments)
             "photos_copy", "photos_trash", "photos_restore" -> photoBatch(tool, json, arguments)
             "photos_edit" -> photoEdit(json, arguments)
+            "edit_document" -> org.ecangi.agent.iaaa.documents.DocumentProof.verdict(json)
             "create_document" -> org.ecangi.agent.iaaa.documents.DocumentProof.verdict(json, arguments?.opt("format") as? String)
             else -> when {
                 json?.optBoolean("ok", true) == false || json?.has("error") == true -> Verdict(false, json!!.optString("error").ifBlank { "the tool said it failed" })

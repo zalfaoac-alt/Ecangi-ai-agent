@@ -26,6 +26,8 @@ internal object LiveToolReceipts {
         LiveTool.READ_DOCUMENT -> args?.string("filename")?.trim()?.let(::documentReadLeaf)
             ?.let { LiveReceiptTarget(name = it) }
         LiveTool.CREATE_DOCUMENT -> args?.string("format")?.takeIf(formats::contains)?.let { LiveReceiptTarget(format = it) }
+        LiveTool.EDIT_DOCUMENT -> args?.string("file")?.substringAfterLast('.')?.lowercase()?.takeIf(formats::contains)
+            ?.let { LiveReceiptTarget(format = it) }
         LiveTool.READ_WEB_PAGE -> null
         LiveTool.MOVE_PHOTOS -> PhotoMoveReceipt.request(args)?.let {
             LiveReceiptTarget(name = it.album, count = it.ids.size, identity = it.identity)
@@ -55,7 +57,7 @@ internal object LiveToolReceipts {
         if (receipt.opt("ok") == false || receipt.has("error")) return Decision(LivePhase.FAILED, reason = LiveReason.TOOL_ERROR)
         return when (tool) {
             LiveTool.SAVE_FILE -> saved(receipt, target)
-            LiveTool.CREATE_DOCUMENT -> created(receipt, target)
+            LiveTool.CREATE_DOCUMENT, LiveTool.EDIT_DOCUMENT -> created(receipt, target)
             LiveTool.READ_FILE -> read(receipt, target)
             LiveTool.READ_DOCUMENT -> extracted(receipt, target)
             LiveTool.READ_WEB_PAGE -> web(receipt)

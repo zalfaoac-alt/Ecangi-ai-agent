@@ -4,6 +4,7 @@
     <string name="live_workspace_details">التفاصيل</string>
     <string name="live_workspace_close">إغلاق</string>
     <string name="live_workspace_save">حفظ ملف</string>
+    <string name="live_workspace_edit">تعديل مستند</string>
     <string name="live_workspace_create">إنشاء مستند</string>
     <string name="live_workspace_read">قراءة ملف محفوظ</string>
     <string name="live_workspace_document">قراءة مستند</string>

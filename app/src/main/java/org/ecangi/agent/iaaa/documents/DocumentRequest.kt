@@ -38,10 +38,15 @@ internal data class DocumentRequest(
     val table: DocumentTable?,
     val content: JSONObject,
     /** Every sheet of a workbook; one for the other table formats. */
-    val sheets: List<DocumentTable> = listOfNotNull(table)
+    val sheets: List<DocumentTable> = listOfNotNull(table),
+    /** A draft says so in the name of its file; a final document has the plain name. */
+    val draft: Boolean = false
 ) {
     companion object {
-        fun parse(args: JSONObject): DocumentRequest {
+        fun parse(args: JSONObject): DocumentRequest =
+            read(args).copy(draft = args.optString("status") == DocumentSource.DRAFT)
+
+        private fun read(args: JSONObject): DocumentRequest {
             val format = requireNotNull(DocumentFormat.from(args.optString("format"))) { "صيغة المستند غير مدعومة" }
             val title = text(args.get("title")).trim()
             require(title.isNotBlank() && title.length <= 120) { "عنوان المستند مطلوب (حتى 120 حرفًا)" }

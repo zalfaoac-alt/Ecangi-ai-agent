@@ -48,7 +48,7 @@ internal fun liveDisplayPhase(event: LiveExecutionEvent): LivePhase {
     val supportedReceipt = when (event.tool) {
         LiveTool.SAVE_FILE ->
             evidence?.kind == LiveEvidenceKind.TEXT_READ_BACK && (evidence.bytes ?: 0) > 0
-        LiveTool.CREATE_DOCUMENT ->
+        LiveTool.CREATE_DOCUMENT, LiveTool.EDIT_DOCUMENT ->
             evidence != null && (evidence.bytes ?: 0) > 0 &&
                 (evidence.kind == LiveEvidenceKind.TEXT_READ_BACK ||
                     (evidence.kind == LiveEvidenceKind.DOCUMENT_STRUCTURE && evidence.contentVerified))
@@ -62,8 +62,16 @@ internal fun liveDisplayPhase(event: LiveExecutionEvent): LivePhase {
     return if (supportedReceipt) LivePhase.VERIFIED else LivePhase.UNVERIFIED
 }
 
+/** Proof he can read; an unconfirmed one only for a document, whose file is there. */
+private fun showsEvidence(event: LiveExecutionEvent, phase: LivePhase): Boolean = when (phase) {
+    LivePhase.VERIFIED, LivePhase.OBSERVED -> true
+    LivePhase.UNVERIFIED -> event.tool in setOf(LiveTool.CREATE_DOCUMENT, LiveTool.EDIT_DOCUMENT)
+    else -> false
+}
+
 private fun LiveTool.title(): Int = when (this) {
     LiveTool.SAVE_FILE -> R.string.live_workspace_save
+    LiveTool.EDIT_DOCUMENT -> R.string.live_workspace_edit
     LiveTool.CREATE_DOCUMENT -> R.string.live_workspace_create
     LiveTool.READ_FILE -> R.string.live_workspace_read
     LiveTool.READ_DOCUMENT -> R.string.live_workspace_document
@@ -240,8 +248,7 @@ private fun WorkspaceEventRow(
             style = MaterialTheme.typography.labelMedium,
             color = phase.tint()
         )
-        if (phase == LivePhase.VERIFIED || phase == LivePhase.OBSERVED ||
-            (phase == LivePhase.UNVERIFIED && event.tool == LiveTool.CREATE_DOCUMENT && event.evidence != null)) {
+        if (showsEvidence(event, phase)) {
             event.evidence?.let { evidence ->
                 evidence.displayName?.let { name ->
                     Text(name, style = MaterialTheme.typography.bodyMedium, color = workTitle,

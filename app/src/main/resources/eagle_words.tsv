@@ -479,3 +479,10 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 لا يمكن عرض هذا الملف هنا	This file cannot be shown here	Ce fichier ne peut pas être affiché ici
 يُفتح الملف…	Opening the file…	Ouverture du fichier…
 مكتملة	Finished	Terminée
+مسودة	draft	brouillon
+«%s» تصبح «%s»	“%s” becomes “%s”	« %s » devient « %s »
+حذف القسم %s	Remove part %s	Supprimer la partie %s
+القسم %s يصبح: %s	Part %s becomes: %s	La partie %s devient : %s
+إضافة بعد القسم %s: %s	Added after part %s: %s	Ajout après la partie %s : %s
+الخلية %s تصبح %s	Cell %s becomes %s	La cellule %s devient %s
+صف جديد: %s	New row: %s	Nouvelle ligne : %s

@@ -15,11 +15,12 @@ object ActionPolicy {
     // his mail: private and written by others (audit Dec 12 2026)
     private val GMAIL_TOOLS = setOf("gmail_list", "gmail_open", "gmail_thread")
     private val PRIVATE_PHOTO_TOOLS = setOf("photos_find", "photos_albums", "photos_duplicates", "photos_describe")
-    val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "read_saved_file", "recall",
+    val UNTRUSTED_TOOLS = setOf("web_search", "read_web_page", "read_document", "open_document",
+        "read_saved_file", "recall",
         "screen_read",
         "read_calendar", "find_contact", "read_notifications", "youtube_video",
         "creative_insight", "overnight_status") + PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
-    val PRIVATE_TOOLS = setOf("recall", "read_document", "read_saved_file", "screen_read",
+    val PRIVATE_TOOLS = setOf("recall", "read_document", "open_document", "read_saved_file", "screen_read",
         "read_calendar", "find_contact", "read_notifications", "creative_insight", "overnight_status") +
         PRIVATE_PHOTO_TOOLS + GMAIL_TOOLS
     const val URL_NOT_ALLOWED = "URL_NOT_FROM_SEARCH_OR_USER_DENIED"

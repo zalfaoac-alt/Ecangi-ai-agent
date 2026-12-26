@@ -11,7 +11,8 @@ object ResultPrivacy {
         "get_time", "arithmetic", "web_search", "read_web_page", "youtube_video", "think_deeply",
         // receipts of an action the owner just asked for
         "set_alarm", "set_timer", "navigate", "find_nearby", "add_calendar_event", "remind_at", "schedule_daily",
-        "cancel_schedule", "compose_message", "dial", "save_to_file", "create_document", "remember", "learn_lesson",
+        "cancel_schedule", "compose_message", "dial", "save_to_file", "create_document", "edit_document",
+        "remember", "learn_lesson",
         "insight_feedback", "overnight_add", "overnight_cancel", "overnight_run_now",
         "photos_move", "photos_copy", "photos_edit", "photos_trash", "photos_restore", "photos_share",
         // outside connectors: their results are outside content, followed by their own rules in RunPolicy

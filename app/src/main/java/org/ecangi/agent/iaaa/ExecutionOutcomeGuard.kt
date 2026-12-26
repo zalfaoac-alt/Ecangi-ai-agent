@@ -31,7 +31,7 @@ internal object ExecutionOutcomeGuard {
         }
 
     private fun file(record: ToolExecutionRecord): JSONObject? =
-        if (record.success && record.name in setOf("save_to_file", "create_document"))
+        if (record.success && record.name in setOf("save_to_file", "create_document", "edit_document"))
             runCatching { JSONObject(record.output) }.getOrNull() else null
 
     /** Computed once with the dispatched arguments when available; only the bounded verdict is retained. */
@@ -68,7 +68,7 @@ internal object ExecutionOutcomeGuard {
         .map { r ->
             val v = r.actionVerdict ?: verdict(r)
             val j = file(r)
-            val proof = if (r.name == "create_document") DocumentProof.parse(j) else null
+            val proof = if (r.name == "create_document" || r.name == "edit_document") DocumentProof.parse(j) else null
             val name = (proof?.name ?: (j?.opt("filename") as? String))?.takeIf { n ->
                 n.isNotBlank() && n.length <= 255 && n.none { it.isISOControl() || it == '/' || it == '\\' || it == '[' || it == ']' ||
                     Character.getType(it) == Character.FORMAT.toInt() }

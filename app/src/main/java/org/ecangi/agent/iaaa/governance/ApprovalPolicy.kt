@@ -36,7 +36,7 @@ object ApprovalPolicy {
      * new file inside Eagle, replaces nothing, is sent nowhere and is shown to him as a card. A run without him still
      * asks, so it is refused there.
      */
-    private val OWN_DOCUMENTS = setOf("create_document")
+    private val OWN_DOCUMENTS = setOf("create_document", "edit_document")
 
     /** FREE actions that never ask: they open or move around and change nothing lasting by themselves. */
     private val FREE_OPEN = setOf(
@@ -57,7 +57,8 @@ object ApprovalPolicy {
      * the app he asked Eagle to work in is part of that work and does not count; risky steps ask by their own tier.
      */
     val OUTSIDE_CONTENT_TOOLS = setOf(
-        "web_search", "read_web_page", "read_document", "read_saved_file", "youtube_video", "read_notifications", "composio_search", "composio_connect", "composio_execute",
+        "web_search", "read_web_page", "read_document", "open_document", "read_saved_file", "youtube_video",
+        "read_notifications", "composio_search", "composio_connect", "composio_execute",
         "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover", "gmail_list", "gmail_open", "gmail_thread",
         "creative_insight", "overnight_status", "tool_find", "commitments_query"
     )

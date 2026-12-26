@@ -20,7 +20,8 @@ internal class ToolFailureHistory(private val file: File) {
         companion object {
             fun of(tool: String): Action = when (tool) {
                 "web_search" -> SEARCH; "read_web_page" -> WEB_PAGE; "read_saved_file" -> READ_FILE
-                "read_document" -> READ_DOCUMENT; "save_to_file" -> WRITE_FILE; "create_document" -> DOCUMENT
+                "read_document", "open_document" -> READ_DOCUMENT
+                "save_to_file" -> WRITE_FILE; "create_document", "edit_document" -> DOCUMENT
                 "arithmetic" -> CALCULATE; "gmail_list" -> GMAIL_LIST; "gmail_open" -> GMAIL_OPEN
                 "composio_execute" -> CONNECTOR; "read_calendar" -> CALENDAR; "find_contact" -> CONTACT
                 "compose_message" -> DRAFT_MESSAGE; "dial" -> CALL; "open_app" -> OPEN_APP

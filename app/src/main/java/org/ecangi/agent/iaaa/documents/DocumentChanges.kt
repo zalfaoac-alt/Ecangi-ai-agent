@@ -1,0 +1,83 @@
+package org.ecangi.agent.iaaa.documents
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Opens a document for changing, and makes the changed version beside the one before it. */
+internal class DocumentChanges(private val files: DocumentFiles) {
+    private companion object {
+        const val LISTED = 40
+    }
+
+    /** Without a name: the documents Eagle made, newest first. With one: its numbered parts, or its words. */
+    fun open(name: String): JSONObject {
+        if (name.isBlank()) return JSONObject().put("documents", JSONArray(list()))
+        val file = found(name)
+        val answer = JSONObject().put("file", file.name)
+        return source(file)?.let { source ->
+            answer.put("title", source.title).put("version", source.version)
+                .put("previous", source.previous).put("draft", source.draft).put("parts", DocumentEdit.outline(source))
+        } ?: words(file, answer)
+    }
+
+    private fun words(file: File, answer: JSONObject): JSONObject {
+        val format = format(file)
+        return answer.put("editable", "replace_text" + if (format == DocumentFormat.XLSX) ", set_cell" else "")
+            .put("words", if (format == DocumentFormat.PDF) JSONArray() else FileWords.shown(file, format))
+    }
+
+    private fun list(): List<JSONObject> = files.authored().listFiles().orEmpty()
+        .filter { it.isFile && !it.name.startsWith(".") }.sortedByDescending { it.lastModified() }.take(LISTED)
+        .map { file ->
+            val source = source(file)
+            JSONObject().put("file", file.name).put("version", source?.version ?: 1)
+                .put("previous", source?.previous.orEmpty()).put("draft", source?.draft == true)
+        }
+
+    fun create(request: DocumentRequest, checkActive: () -> Unit): DocumentFiles.Receipt = saved(DocumentSource(
+        request.format.extension, request.title, request.content, draft = request.draft), checkActive)
+
+    /** The receipt of the new version, with what changed and how much stayed exactly as it was. */
+    fun edit(arguments: JSONObject, checkActive: () -> Unit): JSONObject {
+        val file = found(arguments.optString("file"))
+        val changes = DocumentChange.parse(arguments.optJSONArray("edits"))
+        val status = arguments.optString("status")
+        require(changes.isNotEmpty() || status.isNotBlank()) { "لا يوجد أي تعديل" }
+        val source = source(file)
+        val answer = if (source != null) {
+            val edited = DocumentEdit.apply(source, changes)
+            val draft = if (status.isBlank()) source.draft else status == DocumentSource.DRAFT
+            val next = source.copy(title = edited.title, content = edited.content, version = source.version + 1,
+                previous = file.name, draft = draft)
+            DocumentProof.receipt(saved(next, checkActive)).put("version", next.version).put("draft", draft)
+                .put("unchanged_parts", edited.untouched)
+        } else {
+            require(changes.isNotEmpty()) { "حدّد التعديل المطلوب على هذا الملف" }
+            val format = format(file)
+            val receipt = files.save(file.nameWithoutExtension, format, checkActive) { staging ->
+                FileWords.write(file, format, changes, staging)
+            }
+            DocumentProof.receipt(receipt).put("checks", JSONArray(receipt.checks))
+        }
+        return answer.put("previous", file.name).put("changes", changes.size)
+    }
+
+    private fun saved(source: DocumentSource, checkActive: () -> Unit): DocumentFiles.Receipt {
+        val receipt = files.create(DocumentRequest.parse(source.arguments()), checkActive)
+        // The document itself is saved and proven; without its source only its words can be changed later.
+        runCatching { DocumentSource.save(files.authored(), receipt.file.substringAfterLast('/'), source) }
+        return receipt
+    }
+
+    private fun source(file: File): DocumentSource? =
+        if (files.isAuthored(file)) DocumentSource.read(files.authored(), file.name) else null
+
+    private fun found(name: String): File =
+        requireNotNull(files.find(name)) { "لم أجد ملفًا بهذا الاسم: ${name.take(DocumentChange.SAID)}" }
+
+    private fun format(file: File): DocumentFormat =
+        requireNotNull(DocumentFormat.from(file.extension)) {
+            "لا أستطيع تعديل هذا النوع من الملفات: ${file.extension}"
+        }
+}

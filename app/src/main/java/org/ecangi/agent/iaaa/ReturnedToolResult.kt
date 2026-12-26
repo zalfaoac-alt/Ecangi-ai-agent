@@ -79,5 +79,5 @@ internal object ReturnedToolResult {
         return best
     }
 
-    private val FILE_WRITES = setOf("save_to_file", "create_document")
+    private val FILE_WRITES = setOf("save_to_file", "create_document", "edit_document")
 }

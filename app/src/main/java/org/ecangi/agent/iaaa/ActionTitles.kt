@@ -5,6 +5,8 @@ object ActionTitles {
     private val titles = mapOf(
         "save_to_file" to listOf("حفظ ملف", "Enregistrer un fichier", "Save file"),
         "create_document" to listOf("إنشاء مستند", "Créer un document", "Create document"),
+        "edit_document" to listOf("تعديل مستند", "Modifier un document", "Edit document"),
+        "open_document" to listOf("فتح مستند", "Ouvrir un document", "Open document"),
         "remember" to listOf("حفظ في الذاكرة", "Mémoriser", "Save memory"),
         "forget" to listOf("نقل إلى سلة الذاكرة", "Mettre en corbeille mémoire", "Trash memory"),
         "compose_message" to listOf("تجهيز رسالة", "Préparer un message", "Prepare message"),

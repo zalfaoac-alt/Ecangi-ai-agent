@@ -112,6 +112,11 @@ class ProviderEditorActionsTest {
         draft.question = "What is the capital of Lebanon?"
         press { probe() }
         assertEquals("ok", draft.reply)
+        profiles.remove(slot); draft.saved = null; draft.key = "key-slot"; draft.model = ""
+        press { findWorking() }
+        assertEquals("one tap finds and saves it", R.string.independence_passed to "maker/m:free",
+            draft.status to profiles.read(slot)?.model?.model)
+        assertEquals("maker/m:free", draft.model)
         world.catalog = "<html>"
         press { discover() }
         assertEquals(R.string.independence_catalog_failed, draft.status)
@@ -130,11 +135,6 @@ class ProviderEditorActionsTest {
         world.catalog = listed
         press { discover() }
         assertEquals(R.string.independence_catalog_ready, draft.catalogStatus)
-        profiles.remove(slot); draft.saved = null; draft.key = "key-slot"; draft.model = ""
-        press { findWorking() }
-        assertEquals("one tap finds and saves it", R.string.independence_passed to "maker/m:free",
-            draft.status to profiles.read(slot)?.model?.model)
-        assertEquals("maker/m:free", draft.model)
         world.catalog = "<html>"
         press { discover() }
         assertEquals(R.string.independence_catalog_failed, draft.catalogStatus)

@@ -12,6 +12,7 @@ enum class LiveTool(val key: String, internal val writes: Boolean = false) {
     SAVE_FILE("save_to_file", true),
     READ_FILE("read_saved_file"),
     CREATE_DOCUMENT("create_document", true),
+    EDIT_DOCUMENT("edit_document", true),
     READ_DOCUMENT("read_document"),
     READ_WEB_PAGE("read_web_page"),
     MOVE_PHOTOS("photos_move", true);

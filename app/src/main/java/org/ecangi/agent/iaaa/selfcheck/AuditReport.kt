@@ -250,7 +250,8 @@ internal object AuditReport {
 
     private val EXTERNAL_CODES = setOf<Any?>("NETWORK", "TIMEOUT", "RATE_LIMIT", "AUTH", "PROVIDER", "HTTP_5XX")
     private val GATE_CODES = setOf<Any?>("FORBIDDEN", "UNKNOWN_TOOL", "MODULE_DISABLED", "SELFCHECK_EFFECT_BLOCKED")
-    private val REVIEWED_EFFECTS = setOf<Any?>("set_alarm", "add_calendar_event", "save_to_file", "create_document",
+    private val REVIEWED_EFFECTS = setOf<Any?>("set_alarm", "add_calendar_event", "save_to_file", "create_document", 
+        "edit_document",
         "photos_move", "photos_copy", "photos_trash", "photos_restore", "schedule_daily", "cancel_schedule")
 
     private fun buildIdentity(version: String, commit: String): Pair<String, String>? {

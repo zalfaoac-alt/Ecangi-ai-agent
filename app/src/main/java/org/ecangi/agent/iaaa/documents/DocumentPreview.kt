@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.documents
 
+import org.ecangi.agent.cleanv2.tr
 import org.json.JSONObject
 
 /** The document as a person reads it, for the approval window: every word and cell that will be saved, no code. */
@@ -15,6 +16,30 @@ internal object DocumentPreview {
             DocumentFormat.PPTX -> SlidePlan.of(request).mapIndexed(::slide).joinToString("\n\n")
             else -> request.blocks.joinToString("\n", transform = ::block)
         }
+    }
+
+    /** Every change in words: what goes, what comes. */
+    fun changes(arguments: JSONObject): String =
+        runCatching { DocumentChange.parse(arguments.optJSONArray("edits")) }.getOrDefault(emptyList())
+            .joinToString("\n") { change ->
+                when (change.op) {
+                    DocumentChange.REPLACE_TEXT -> tr("«%s» تصبح «%s»", change.find, change.with)
+                    DocumentChange.DELETE_PART -> tr("حذف القسم %s", change.part)
+                    DocumentChange.REPLACE_PART -> tr("القسم %s يصبح: %s", change.part, piece(change.given))
+                    DocumentChange.INSERT_AFTER -> tr("إضافة بعد القسم %s: %s", change.part, piece(change.given))
+                    DocumentChange.SET_CELL -> tr("الخلية %s تصبح %s", change.cell, cell(change.given.opt("value")))
+                    else -> tr("صف جديد: %s", change.given.optJSONArray("row")?.let { row ->
+                        (0 until row.length()).joinToString("  |  ") { cell(row.get(it)) } }.orEmpty())
+                }
+            }
+
+    private fun cell(value: Any?): String =
+        if (value is JSONObject) value.optString("formula") else value?.toString().orEmpty()
+
+    private fun piece(given: JSONObject): String {
+        val blocks = org.json.JSONArray().put(given.optJSONObject("block") ?: JSONObject())
+        val content = JSONObject().put("blocks", blocks)
+        return text(JSONObject().put("format", "md").put("title", "-").put("content", content))
     }
 
     private fun slide(index: Int, slide: Slide): String = "${index + 1}. ${slide.title}" +

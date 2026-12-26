@@ -4,6 +4,7 @@
     <string name="live_workspace_details">Details</string>
     <string name="live_workspace_close">Close</string>
     <string name="live_workspace_save">Save file</string>
+    <string name="live_workspace_edit">Edit document</string>
     <string name="live_workspace_create">Create document</string>
     <string name="live_workspace_read">Read saved file</string>
     <string name="live_workspace_document">Read document</string>

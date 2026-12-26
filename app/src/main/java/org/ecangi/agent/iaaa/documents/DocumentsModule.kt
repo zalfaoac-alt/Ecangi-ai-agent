@@ -28,34 +28,36 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
     override val description = "ينشئ ملفات قابلة للفتح والمشاركة ويتحقّق منها."
     override val risk = ModuleRisk.LOW
     override val androidPermissions = emptyList<String>()
-    override val toolPermissions = mapOf(TOOL to ToolPermission.APPROVAL_REQUIRED)
+    override val toolPermissions = mapOf(TOOL to ToolPermission.APPROVAL_REQUIRED,
+        OPEN to ToolPermission.READ_ONLY, EDIT to ToolPermission.APPROVAL_REQUIRED)
 
-    override val tools: List<NativeTool> = listOf(object : NativeTool {
-        override val definition = ToolDefinition(
-            TOOL,
-            "Create and verify a local document when the owner asks; never sends it. " +
-                "For csv/xlsx, content has rows (arrays of cells) and optional header; an xlsx with several sheets " +
-                "has sheets instead, each with name, rows and optional header. In xlsx a calculated cell is an object, never a string: " +
-                "{\"formula\":\"=(C2-B2)/B2\",\"percent\":true}; row 1 is the header. " +
-                "Allowed: cells, ranges, + - * / %, comparisons, SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, IF. " +
-                "For the other formats, content has blocks: heading (text, optional level 1–6), " +
-                "paragraph (text), bullets (items of text), or table (rows and optional header). " +
-                "pptx is a presentation: every heading of level 1 or 2 starts a new slide; " +
-                "prefer up to 6 short bullets each. " +
-                "Report saved, readBack and content_verified separately. PDF content is not independently verified by page count.",
-            JSONObject("""{"type":"object","properties":{
-                "format":{"type":"string","enum":["csv","json","md","html","docx","xlsx","pptx","pdf"]},
-                "title":{"type":"string"},"content":{"type":"object"}},"required":["format","title","content"]}""")
-        )
+    private val changes = DocumentChanges(files)
+
+    override val tools: List<NativeTool> = listOf(
+        tool(TOOL, DocumentTexts.CREATE, DocumentTexts.CREATE_INPUT) { arguments, active ->
+            val result = changes.create(DocumentRequest.parse(arguments), active)
+            DocumentProof.receipt(result).put("checks", JSONArray(result.checks))
+        },
+        tool(OPEN, DocumentTexts.OPEN, DocumentTexts.OPEN_INPUT) { arguments, _ ->
+            changes.open(arguments.optString("file"))
+        },
+        tool(EDIT, DocumentTexts.EDIT, DocumentTexts.EDIT_INPUT) { arguments, active ->
+            changes.edit(arguments, active)
+        }
+    )
+
+    private fun tool(
+        name: String, description: String, input: String, run: (JSONObject, () -> Unit) -> JSONObject
+    ) = object : NativeTool {
+        override val definition = ToolDefinition(name, description, JSONObject(input))
 
         override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
             val callContext = currentCoroutineContext()
             try {
-                val result = files.create(DocumentRequest.parse(arguments)) {
+                run(arguments) {
                     callContext.ensureActive()
                     if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by the owner")
-                }
-                DocumentProof.receipt(result).put("checks", JSONArray(result.checks)).toString()
+                }.toString()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -63,10 +65,11 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
                     e.message?.takeIf { it.any { ch -> ch in '\u0600'..'\u06ff' } }
                 } else null
                 JSONObject().put("status", "error").put("saved", false).put("verified", false)
-                    .put("checks", JSONArray().put(reason ?: "تعذّر إنشاء المستند والتحقّق منه (${e.javaClass.simpleName})")).toString()
+                    .put("checks", JSONArray().put(reason ?:
+                        "تعذّر إنشاء المستند والتحقّق منه (${e.javaClass.simpleName})")).toString()
             }
         }
-    })
+    }
 
     override fun start() = Unit
     override fun stop() = Unit
@@ -74,13 +77,18 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
     companion object {
         const val ID = "documents"
         const val TOOL = "create_document"
+        const val OPEN = "open_document"
+        const val EDIT = "edit_document"
 
-        fun approvalPreview(tool: String): ApprovalPreview? = if (tool == TOOL) object : ApprovalPreview {
-            override fun preview(arguments: JSONObject): PendingPreview {
-                val title = arguments.optString("title")
-                val format = arguments.optString("format")
-                return PendingPreview("$title ($format)", DocumentPreview.text(arguments))
-            }
-        } else null
+        fun approvalPreview(tool: String): ApprovalPreview? = when (tool) {
+            TOOL -> preview { "${it.optString("title")} (${it.optString("format")})" to DocumentPreview.text(it) }
+            EDIT -> preview { it.optString("file") to DocumentPreview.changes(it) }
+            else -> null
+        }
+
+        private fun preview(words: (JSONObject) -> Pair<String, String>) = object : ApprovalPreview {
+            override fun preview(arguments: JSONObject): PendingPreview =
+                words(arguments).let { (target, text) -> PendingPreview(target, text) }
+        }
     }
 }

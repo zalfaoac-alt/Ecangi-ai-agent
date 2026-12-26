@@ -13,27 +13,53 @@ internal class DocumentFiles(
     data class Receipt(val file: String, val bytes: Long, val checks: List<String>,
                        val readBack: Boolean, val contentVerified: Boolean, val sha256: String)
 
-    fun create(request: DocumentRequest, checkActive: () -> Unit = {}): Receipt {
+    /** The folder of the documents Eagle made; never a link to somewhere else. */
+    fun authored(): File {
         val dir = File(root, AUTHORED)
         if (!dir.isDirectory) dir.mkdirs()
         require(dir.isDirectory && dir.canonicalFile == File(root.canonicalFile, AUTHORED)) {
             "تعذّر فتح مجلّد المستندات"
         }
+        return dir
+    }
+
+    /** A document Eagle made, or a file he attached; when both have the name, the one touched last. */
+    fun find(name: String): File? {
+        val leaf = name.removePrefix("$AUTHORED/")
+        if (!LEAF.matches(leaf) || ".." in leaf) return null
+        val places = if (leaf != name) listOf(authored()) else listOf(authored(), root)
+        return places.map { File(it, leaf) }
+            .filter { it.isFile && it.canonicalFile.parentFile == it.parentFile?.canonicalFile }
+            .maxByOrNull { it.lastModified() }
+    }
+
+    fun isAuthored(file: File): Boolean = file.canonicalFile.parentFile == authored().canonicalFile
+
+    fun create(request: DocumentRequest, checkActive: () -> Unit = {}): Receipt = save(
+        request.title + if (request.draft) " - " + org.ecangi.agent.cleanv2.tr("مسودة") else "",
+        request.format, checkActive
+    ) { staging ->
+        val pages = when (request.format) {
+            DocumentFormat.DOCX, DocumentFormat.XLSX, DocumentFormat.PPTX -> {
+                OoxmlDocuments.write(request, staging); null
+            }
+            DocumentFormat.PDF -> pdfWriter(staging, request, checkActive)
+            else -> { staging.writeText(TextDocuments.content(request)); null }
+        }
+        DocumentChecks.verify(request, staging, pages, pdfPages)
+    }
+
+    /** Writes with [write], which returns its own checks, then publishes under a new name and reads it again. */
+    fun save(title: String, format: DocumentFormat, checkActive: () -> Unit, write: (File) -> List<String>): Receipt {
+        val dir = authored()
         val staging = File.createTempFile(".pending-", ".tmp", dir)
         try {
             checkActive()
-            val pages = when (request.format) {
-                DocumentFormat.DOCX, DocumentFormat.XLSX, DocumentFormat.PPTX -> {
-                    OoxmlDocuments.write(request, staging); null
-                }
-                DocumentFormat.PDF -> pdfWriter(staging, request, checkActive)
-                else -> { staging.writeText(TextDocuments.content(request)); null }
-            }
-            val checks = DocumentChecks.verify(request, staging, pages, pdfPages)
+            val checks = write(staging)
             val bytes = staging.length()
             val digest = org.ecangi.agent.iaaa.FileWriteProof.digest(staging.readBytes())
             checkActive()
-            val name = publish(dir, staging, stem(request.title), request.format.extension, checkActive)
+            val name = publish(dir, staging, stem(title), format.extension, checkActive)
             val finalFile = File(dir, name)
             // Reopen the published file, not only the unpublished scratch file. If this read-back
             // fails, keep the authored file but report the missing proof rather than claiming success.
@@ -43,7 +69,7 @@ internal class DocumentFiles(
                     org.ecangi.agent.iaaa.FileWriteProof.digest(finalFile.readBytes()) == digest
             }.getOrDefault(false)
             return Receipt("$AUTHORED/$name", bytes, checks, readBack,
-                readBack && request.format != DocumentFormat.PDF, digest)
+                readBack && format != DocumentFormat.PDF, digest)
         } finally {
             // Only the unpublished scratch file created by this call can be removed.
             if (staging.exists()) staging.delete()
@@ -52,6 +78,7 @@ internal class DocumentFiles(
 
     companion object {
         const val AUTHORED = "created"
+        private val LEAF = Regex("[^./\\\\\\s][^/\\\\]*")
 
         fun directory(filesDir: File) = File(filesDir, "documents/$AUTHORED")
 
