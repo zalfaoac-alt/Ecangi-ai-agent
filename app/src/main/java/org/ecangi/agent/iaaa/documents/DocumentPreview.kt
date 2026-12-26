@@ -7,8 +7,7 @@ import org.json.JSONObject
 /** The document as a person reads it, for the approval window: every word and cell that will be saved, no code. */
 internal object DocumentPreview {
     fun text(arguments: JSONObject): String {
-        val request = runCatching { DocumentRequest.parse(arguments) }.getOrNull()
-            ?: return arguments.optJSONObject("content")?.toString(2).orEmpty()
+        val request = runCatching { DocumentRequest.parse(arguments) }.getOrElse { return broken() }
         return when (request.format) {
             DocumentFormat.XLSX, DocumentFormat.CSV -> request.sheets.joinToString("\n\n") { sheet ->
                 (if (request.sheets.size > 1) sheet.name + "\n" else "") + rows(sheet) +
@@ -20,6 +19,9 @@ internal object DocumentPreview {
         }.let { words -> if (request.page == PageSetup()) words else paper(request.page) + "\n" + words }
     }
 
+    /** What cannot be made is said in words, never shown as code. */
+    private fun broken() = tr("هذا الطلب ناقص أو غير صحيح، ولن يُنشأ به أي ملف.")
+
     private fun paper(page: PageSetup) = tr("الورق: %s", page.paper.name) +
         if (page.landscape) " · " + tr("بالعرض") else ""
 
@@ -27,7 +29,7 @@ internal object DocumentPreview {
     fun changes(arguments: JSONObject): String = PictureCopy.words(arguments).ifEmpty { edits(arguments) }
 
     private fun edits(arguments: JSONObject): String =
-        runCatching { DocumentChange.parse(arguments.optJSONArray("edits")) }.getOrDefault(emptyList())
+        runCatching { DocumentChange.parse(arguments.optJSONArray("edits")) }.getOrElse { return broken() }
             .joinToString("\n") { change ->
                 when (change.op) {
                     DocumentChange.REPLACE_TEXT -> tr("«%s» تصبح «%s»", change.find, change.with)

@@ -16,6 +16,8 @@ class HealthReportTest {
         assertEquals(Overall.UNKNOWN, HealthReport.overall(emptyList(), null, now, true))
         assertEquals(Overall.UNKNOWN, HealthReport.overall(emptyList(), now - HealthReport.STALE_MS - 1, now, true))
         assertEquals(Overall.UNKNOWN, HealthReport.overall(emptyList(), now - 1000, now, exitCoverage = false))
+        assertEquals("a check from the future proves nothing", Overall.UNKNOWN, HealthReport.overall(emptyList(), now + 1, now, true))
+        assertEquals("a known fault is said all the same", Overall.CRITICAL, HealthReport.overall(listOf(inc(Severity.P0)), now + 1, now, true))
         assertEquals(Overall.ATTENTION, HealthReport.overall(listOf(inc(Severity.P2)), now - 1000, now, true))
         assertEquals(Overall.HEALTHY, HealthReport.overall(listOf(inc(Severity.P3)), now - 1000, now, true))
         assertEquals(Overall.CRITICAL, HealthReport.overall(listOf(inc(Severity.P0)), now - 1000, now, true))

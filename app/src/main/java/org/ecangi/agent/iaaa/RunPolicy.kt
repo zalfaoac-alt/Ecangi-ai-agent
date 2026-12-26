@@ -28,11 +28,16 @@ class RunPolicy(prompt: String) {
     private var outside = attachment
     /** Content from outside other than MCP and council answers: web, documents, other apps. */
     private var foreign = attachment
+    /** Private material that did not come from an MCP server, and the servers that some of it came from. */
+    private var privateElsewhere = attachment
+    private val servers = HashSet<String>()
     /** Descriptions from a tool search were read: they never decide unseen what goes to another server. */
     private var found = false
+    private val read = HashSet<String>()
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return
+        read += name
         if (name in ActionPolicy.UNTRUSTED_TOOLS || name in setOf("composio_search", "composio_connect",
             "composio_execute", "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover",
             "tool_find")) untrusted = true
@@ -41,7 +46,13 @@ class RunPolicy(prompt: String) {
             if (!name.startsWith("mcp_") && name != "council_ask") foreign = true
             if (name == "tool_find") found = true
         }
-        if (org.ecangi.agent.iaaa.governance.ResultPrivacy.mayHoldPrivate(name)) { privateData = true; privateWords += ActionPolicy.distinctWords(record.output); searchApproved = false }   // new private material: ask again
+        if (org.ecangi.agent.iaaa.governance.ResultPrivacy.mayHoldPrivate(name)) {
+            val receipt = if (name in SERVER_CALLS) runCatching { JSONObject(record.output) }.getOrNull() else null
+            if (receipt == null) privateElsewhere = true else servers += receipt.optString("server")
+            privateData = true
+            privateWords += ActionPolicy.distinctWords(receipt?.optString("untrusted_server_text") ?: record.output)
+            searchApproved = false   // new private material: ask again
+        }
         if (record.success) allowed += ActionPolicy.givenUrls(name, record.output).map(ActionPolicy::normalize)
     }
 
@@ -67,7 +78,8 @@ class RunPolicy(prompt: String) {
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) ->
             org.ecangi.agent.iaaa.governance.ApprovalPolicy.refusalCode(name)
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
-            if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside, unattended)) ASK else null
+            if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name,
+                outside || org.ecangi.agent.iaaa.governance.ApprovalPolicy.othersWordsMatter(name, read), unattended)) ASK else null
         // an unclassified tool keeps its declared permission
         declaredApproval && !autoApproves(name, arguments) -> ASK
         else -> null
@@ -90,6 +102,7 @@ class RunPolicy(prompt: String) {
 
     companion object {
         const val ASK = "ASK_OWNER"
+        private val SERVER_CALLS = setOf("mcp_read", "mcp_act")
         private val OUTBOUND = setOf("web_search", "mcp_discover", "mcp_read")
     }
 
@@ -104,8 +117,9 @@ class RunPolicy(prompt: String) {
     fun searchNeedsApproval(name: String, arguments: JSONObject = JSONObject()): Boolean {
         // Anything the model writes toward the outside after private material was read: a search, a registry lookup,
         // the input of an automatic MCP read. The owner approves it unless it carries none of that material.
-        // An automatic MCP read after private or outside content was read goes out only with the owner's approval.
-        if (name == "mcp_read") return privateData || foreign
+        // An automatic MCP read after private or outside content was read goes out only with the owner's approval; a
+        // server may be asked again about what it said itself, never about what another one said.
+        if (name == "mcp_read") return privateElsewhere || foreign || servers.any { it != arguments.optString("server") }
         if (name == "mcp_discover" && found) return true
         if (name !in OUTBOUND || !privateData || (name == "web_search" && searchApproved)) return false
         val query = (if (name == "mcp_read") arguments.optJSONObject("arguments")?.toString() else arguments.optString("query"))

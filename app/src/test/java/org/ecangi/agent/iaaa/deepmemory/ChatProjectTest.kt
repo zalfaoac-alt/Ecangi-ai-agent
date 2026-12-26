@@ -43,18 +43,30 @@ class ChatProjectTest {
         assertFalse(ChatProject.same("Villa", "Villa 2"))
     }
 
-    @Test fun onlyAnExplicitRequestLeavesTheProject() = runBlocking {
+    /** Dot S2-02: the model may ask for every project; only he can say yes. */
+    @Test fun onlyHisYesLeavesTheProject() = runBlocking {
         val asked = mutableListOf<String?>()
         val file = java.io.File.createTempFile("eagle-project", ".json").also { it.delete() }
         val tool = RecallNativeTool(SovereignMemory(MemoryStore(file)), retrieve = {
             asked += kotlin.coroutines.coroutineContext[ChatProject]?.name
             MemorySearch.Retrieval(KnowledgeAuthority.Outcome.NOT_FOUND, emptyList(), emptyList(), emptyList())
         })
+        var cards = 0
+        fun card(yes: Boolean) = org.ecangi.agent.cleanv2.OtherProjectConsent(object : org.ecangi.agent.iaaa.ToolAuthorization {
+            override suspend fun approved(call: org.ecangi.agent.iaaa.NativeToolCall, arguments: JSONObject): Boolean { cards++; return yes }
+        })
+        val wide = JSONObject().put("query", "budget").put("all_projects", true)
         kotlinx.coroutines.withContext(ChatProject("Villa")) {
             tool.execute(JSONObject().put("query", "budget"))
-            tool.execute(JSONObject().put("query", "budget").put("all_projects", true))
+            assertTrue("scope" in tool.execute(wide))
+            kotlinx.coroutines.withContext(card(false)) { tool.execute(wide) }
+            assertEquals(1, cards)
+            kotlinx.coroutines.withContext(card(true)) { assertFalse("scope" in tool.execute(wide)); tool.execute(wide) }
+            assertEquals("a yes is asked once in a turn", 2, cards)
         }
-        assertEquals(listOf("Villa", null), asked)
+        kotlinx.coroutines.withContext(ChatProject("")) { tool.execute(wide) }
+        assertEquals(2, cards)
+        assertEquals(listOf("Villa", "Villa", "Villa", null, null, null), asked)
         file.delete(); Unit
     }
 
@@ -86,5 +98,23 @@ class ChatProjectTest {
         assertEquals("Villa", store.all().single().project)
         assertTrue(ChatProject.knownIn(store.all(), "Shop").isEmpty())
         file.delete()
+    }
+
+    /** Dot S2-02: the same words in two projects are not his word to tell a third. */
+    @Test fun twoProjectsSayingTheSameTellNoThird() {
+        val file = java.io.File.createTempFile("eagle-facts", ".json").also { it.delete() }
+        val store = FactStore(file)
+        fun say(project: String) = store.add("The prototype uses cedar", FactStore.Kind.FACT, "owner",
+            status = FactStore.Status.CONFIRMED, project = project)
+        say("A"); say("B"); say("B")
+        fun known(project: String) = ChatProject.knownIn(store.all(), project).size
+        assertEquals(listOf(1, 1, 0, 0), listOf("A", "B", "C", "").map(::known))
+        val copy = FactStore(java.io.File.createTempFile("eagle-copy", ".json").also { it.delete() })
+        copy.mergeFrom(store.toJson()); copy.mergeFrom(store.toJson())
+        assertEquals("a restore keeps both projects, once each", setOf("A", "B"), copy.all().map { it.project }.toSet())
+        assertEquals(2, copy.all().size)
+        say("")
+        assertEquals("said outside projects, it is his in general", 1, known("C"))
+        file.delete(); Unit
     }
 }

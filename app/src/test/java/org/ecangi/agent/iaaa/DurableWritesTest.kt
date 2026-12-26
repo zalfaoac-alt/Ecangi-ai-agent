@@ -28,12 +28,13 @@ class DurableWritesTest {
         // Scratch copies in the cache, read once and removed.
         "ArchiveFormatAdapter.kt" to 1, "GmailAttachmentFiles.kt" to 1, "CommitmentPhone.kt" to 2,
         "ReadDocumentNativeTool.kt" to 1, "AuditFileFixture.kt" to 2,
+        "UpdateCheck.kt" to 1,
         // A copy kept of a file that is already damaged; the damaged one itself stays.
         "FactBackend.kt" to 1,
         // Written to a place he chose outside Eagle, or to the printer; checked there.
         "ExportLauncher.kt" to 1, "PrintFile.kt" to 1, "PhotoTools.kt" to 1,
         // Memory only, or a method of another kind with this name.
-        "StreamUsageTap.kt" to 1, "PdfFormatAdapter.kt" to 2
+        "StreamUsageTap.kt" to 1, "PdfFormatAdapter.kt" to 3
     )
 
     private val sources = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
+import org.ecangi.agent.iaaa.deepmemory.erased
 import org.ecangi.agent.iaaa.deepmemory.FactStore
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 
@@ -47,7 +48,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val store = remember(context) { DeepMemory.facts(context) }
     var version by remember { mutableStateOf(0) }
-    val facts = remember(version) { store.all(includeTrashed = true) }
+    val facts = remember(version) { store.all(includeTrashed = true).filterNot { it.erased } }
     // C3: the same authority rules as the chat; disagreeing confirmed records are shown together for the owner to settle.
     val authority = remember(version) { org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.resolve(facts) }
     var editing by remember { mutableStateOf<String?>(null) }
@@ -156,7 +157,10 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 TextButton(onClick = { showTrash = !showTrash }) { Text(tr("سلة المحذوفات (%s)", trashed.size)) }
                 if (showTrash) trashed.forEach { f ->
                     Text(f.text)
-                    TextButton(onClick = { factWriteApplied(store.restore(f.id)) }) { Text(tr("استرجاع")) }
+                    Row {
+                        TextButton(onClick = { factWriteApplied(store.restore(f.id)) }) { Text(tr("استرجاع")) }
+                        eraseFactButton(f.text) { factWriteApplied(store.erase(listOf(f.id))) }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(tr("النسخة على هاتفك"), style = MaterialTheme.typography.titleSmall)

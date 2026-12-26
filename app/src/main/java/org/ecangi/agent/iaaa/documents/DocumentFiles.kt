@@ -12,7 +12,9 @@ internal class DocumentFiles(
     private val pdfWords: ((File) -> String)? = null
 ) {
     data class Receipt(val file: String, val bytes: Long, val checks: List<String>,
-                       val readBack: Boolean, val contentVerified: Boolean, val sha256: String)
+                       val readBack: Boolean, val contentVerified: Boolean, val sha256: String,
+                       /** False: the file is there, but its version and draft state could not be written down. */
+                       val sourceKept: Boolean = true)
 
     /** The folder of the documents Eagle made; never a link to somewhere else. */
     fun authored(): File {

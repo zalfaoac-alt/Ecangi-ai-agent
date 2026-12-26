@@ -192,6 +192,12 @@ class OfficeFormatAdapter : FileFormatAdapter {
         return ordered.ifEmpty { parts.numbered("ppt/slides/slide") }
     }
 
+    /** Every slide with its words, for showing the presentation whole. */
+    fun slideTexts(file: File): List<String> = ZipFile(file).use { zip ->
+        val parts = Parts(zip)
+        slides(parts).mapIndexed { at, name -> "Slide ${at + 1}:\n" + slideText(parts.read(name).orEmpty()) }
+    }
+
     override suspend fun extractText(file: File): String = ZipFile(file).use { zip ->
         val parts = Parts(zip)
         val out = StringBuilder()

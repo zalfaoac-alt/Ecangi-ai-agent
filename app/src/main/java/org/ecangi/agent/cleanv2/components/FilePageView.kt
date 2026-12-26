@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -72,6 +73,12 @@ internal object PageLook {
         }.map { at -> words[at].range.first..words[at + wanted.size - 1].range.last }
     }
 
+    /** The first row that holds the searched words, or -1. A long sheet goes there by itself. */
+    fun firstRow(rows: List<List<String>>, query: String): Int {
+        val wanted = TextIndex.normalize(query.trim())
+        return if (wanted.isEmpty()) -1 else rows.indexOfFirst { row -> wanted in TextIndex.normalize(row.joinToString(" | ")) }
+    }
+
     fun columnWidths(rows: List<List<String>>): List<Int> {
         val sample = rows.take(MEASURED)
         return (0 until (rows.maxOfOrNull { it.size } ?: 0)).map { column ->
@@ -105,7 +112,8 @@ private fun drawnPage(pages: FilePages, number: Int, words: String) {
         picture = withContext(Dispatchers.IO) { runCatching { pages.picture(number) }.getOrNull() }
         broken = picture == null
     }
-    if (broken) Text(tr("تعذّر عرض هذه الصفحة"), Modifier.padding(24.dp))
+    if (broken) Text(tr("تعذّر عرض هذه الصفحة"), Modifier.padding(24.dp).testTag("eagle-page-problem").announced())
+    else if (picture == null) opening(tr("تُفتح الصفحة…"))
     else zoomablePicture(picture, label = tr("صفحة %s من %s", number + 1, pages.count) + ". " + words)
 }
 
@@ -156,14 +164,17 @@ private fun sheetDirection(rows: List<List<String>>, content: @Composable () -> 
 @Composable
 private fun gridPage(page: FilePage.Grid, found: String) {
     val widths = remember(page) { PageLook.columnWidths(page.rows) }
+    val list = rememberLazyListState()
+    LaunchedEffect(page, found) {
+        val row = withContext(Dispatchers.Default) { PageLook.firstRow(page.rows, found) }
+        if (row >= 0) list.scrollToItem(row)
+    }
     Column(Modifier.fillMaxSize()) {
         if (page.name.isNotBlank()) Text(tr("الورقة: %s", page.name), Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.titleSmall)
-        if (page.cut) Text(tr("تظهر هنا أول %s صف فقط", page.rows.size), Modifier.padding(horizontal = 16.dp),
-            style = MaterialTheme.typography.labelMedium)
         sheetDirection(page.rows) {
             Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                LazyColumn(Modifier.width(widths.sum().coerceAtLeast(1).dp).testTag("eagle-sheet")) {
+                LazyColumn(Modifier.width(widths.sum().coerceAtLeast(1).dp).testTag("eagle-sheet"), state = list) {
                     itemsIndexed(page.rows) { at, row -> gridRow(row, widths, at == 0, found) }
                 }
             }

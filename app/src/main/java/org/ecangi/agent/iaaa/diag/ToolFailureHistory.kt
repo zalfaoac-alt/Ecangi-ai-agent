@@ -65,7 +65,8 @@ internal class ToolFailureHistory(private val file: File) {
                 "FINANCIAL_ACTIONS_DISABLED", "BUDGET_REACHED", "OUTSIDE_EVIDENCE_SCOPE", "APPROVAL_PREVIEW_TOO_LARGE",
                 "DUPLICATE_READ_CALL", "URL_NOT_FROM_SEARCH_OR_USER_DENIED", "NO_EXTERNAL_EXECUTION", "PENDING_OWNER_APPROVAL",
                 "OWNER_ABSOLUTE_BAN")
-            private val uncertain = setOf("OUTCOME_UNKNOWN_NO_RETRY", "TAP_PREVIOUS_OUTCOME_UNVERIFIED", "TAP_OUTCOME_UNVERIFIED")
+            private val uncertain = setOf("OUTCOME_UNKNOWN", "OUTCOME_UNKNOWN_NO_RETRY", "OUTCOME_UNKNOWN_DO_NOT_REPEAT",
+                "TAP_PREVIOUS_OUTCOME_UNVERIFIED", "TAP_OUTCOME_UNVERIFIED")
 
             fun of(output: String): Code? {
                 val receipt = if (output.length <= 128_000) runCatching { JSONObject(output) }.getOrNull() else null
@@ -73,6 +74,8 @@ internal class ToolFailureHistory(private val file: File) {
                     ?: (receipt?.opt("failureReason") as? String) ?: (receipt?.opt("code") as? String)
                     ?: output.substringBefore(':').take(70)
                 if (explicit in excluded) return null
+                // What was sent and never answered for certain stays so, whatever error came with it.
+                if (receipt?.opt("result_type") in uncertain) return OUTCOME_UNKNOWN
                 when (explicit) {
                     "PERMISSION_DENIED" -> return PERMISSION_DENIED
                     "UNKNOWN_TOOL" -> return UNKNOWN_TOOL

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -163,8 +164,11 @@ internal fun formView(spec: FormSpec) = card(spec.title, "eagle-form") {
             }
         }
     }
-    if (messageBox != null) Button(onClick = { messageBox(spec.message(answers)) },
-        enabled = answers.any { it.isNotBlank() }, modifier = Modifier.why(WhyNot.first(answers.none { it.isNotBlank() } to tr("املأ خانة واحدة على الأقل.")))) { Text(tr("ضعها في خانة الرسالة")) }
+    val secret = remember(answers) { spec.holdsSecret(answers) }
+    val refusal = tr("هنا رقم بطاقة أو كلمة سر. احذفها: Eagle لا يأخذ الأسرار في المحادثة.")
+    if (secret) Text(refusal, Modifier.testTag("eagle-form-secret").announced(), color = MaterialTheme.colorScheme.error)
+    val whyNot = WhyNot.first(answers.none { it.isNotBlank() } to tr("املأ خانة واحدة على الأقل."), secret to refusal)
+    if (messageBox != null) Button(onClick = { messageBox(spec.message(answers)) }, enabled = whyNot == null, modifier = Modifier.why(whyNot)) { Text(tr("ضعها في خانة الرسالة")) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

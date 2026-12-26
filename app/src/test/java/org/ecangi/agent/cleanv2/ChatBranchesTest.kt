@@ -75,4 +75,18 @@ class ChatBranchesTest {
         assertEquals(mine.messages, across.messages)
         assertTrue(across.branches.single().messages.map { it.content } == listOf("q2", "a2"))
     }
+
+    /** Dot S2-01: two phones share his question, but the answers differ. */
+    @Test fun aVersionWithTheSameQuestionAndAnotherAnswerIsKept() {
+        val screen = listOf(user("q", 1), eagle("mine", 2))
+        val other = ChatBranch(0, listOf(user("q", 1), eagle("theirs", 3)))
+        assertEquals(listOf(other), ChatBranches.join(screen, emptyList(), listOf(other)))
+        val whole = ChatBranch(0, screen)
+        assertEquals("the same version is not kept twice", emptyList<ChatBranch>(), ChatBranches.join(screen, emptyList(), listOf(whole)))
+        val thread = Thread(screen, listOf(other))
+        assertEquals(AnswerVersions.Place(0, 2, 2), ChatBranches.place(thread, screen[0]))
+        val shown = ChatBranches.show(thread, 0, 1)
+        assertEquals("q theirs", words(shown))
+        assertEquals("q mine", words(ChatBranches.show(shown, 0, 1)))
+    }
 }

@@ -15,9 +15,9 @@ object ResultPrivacy {
         "remember", "learn_lesson",
         "insight_feedback", "overnight_add", "overnight_cancel", "overnight_run_now",
         "photos_move", "photos_copy", "photos_edit", "photos_trash", "photos_restore", "photos_share",
-        // outside connectors: their results are outside content, followed by their own rules in RunPolicy
-        "composio_search", "composio_connect", "composio_execute", "mcp_servers", "mcp_tools", "mcp_read", "mcp_act",
-        "mcp_discover", "mcp_add_server", "council_ask", "tool_find", "tool_details"
+        // what a connector offers, not what it holds; the content of a connected app or server (composio_execute,
+        // mcp_read, mcp_act) is his private material and is not listed here
+        "composio_search", "composio_connect", "mcp_servers", "mcp_tools", "mcp_discover", "mcp_add_server", "council_ask", "tool_find", "tool_details"
     )
 
     fun mayHoldPrivate(tool: String): Boolean = tool !in NOT_PRIVATE

@@ -24,7 +24,7 @@ class TextFormatAdapter : FileFormatAdapter {
         val EXTENSIONS = setOf("txt", "md", "markdown", "log", "csv", "tsv", "json", "xml", "html", "htm", "yaml", "yml",
             "ini", "toml", "conf", "properties", "srt", "vtt", "ics", "vcf", "eml",
             "py", "kt", "java", "js", "ts", "css", "sql", "sh")
-        private const val MAX_BYTES = 5 * 1024 * 1024
+        internal const val MAX_BYTES = 5 * 1024 * 1024
         private const val BUFFER = 16 * 1024
         private const val BYTE_ORDER_MARK = '\uFEFF'
         private const val REPLACED = '\uFFFD'

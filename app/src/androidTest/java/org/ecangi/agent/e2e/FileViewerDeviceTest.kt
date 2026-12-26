@@ -24,7 +24,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.cleanv2.FilePages
 import org.ecangi.agent.cleanv2.ViewProblem
+import org.ecangi.agent.cleanv2.components.AttachmentThumb
 import org.ecangi.agent.cleanv2.components.fileViewer
+import org.ecangi.agent.cleanv2.VisionPicture
+import org.ecangi.agent.cleanv2.components.uprightPicture
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.ecangi.agent.cleanv2.tr
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -111,6 +116,45 @@ class FileViewerDeviceTest {
         await(tr("لا نتائج"))
     }
 
+    /** PRV-15: a sent picture that is gone is no empty square: it says so, and a tap gives the exact reason. */
+    @Test fun aSentPictureThatIsGoneSaysSoAndATapSaysWhy() {
+        File(app.filesDir, "documents/broken-test.jpg").delete()
+        compose.setContent { MaterialTheme { AttachmentThumb("broken-test.jpg", 160) } }
+        await(tr("تعذّر عرض الصورة"))
+        compose.onNodeWithTag("eagle-broken-picture").performClick()
+        await(ViewProblem.GONE.words())
+    }
+
+    @Test fun aSentPictureThatIsDamagedSaysSoToo() {
+        val broken = File(app.filesDir, "documents/broken-test.jpg").apply { parentFile!!.mkdirs(); writeText("not a picture") }
+        try {
+            compose.setContent { MaterialTheme { AttachmentThumb("broken-test.jpg", 96) } }
+            await(tr("تعذّر عرض الصورة"))
+            compose.onNodeWithTag("eagle-broken-picture").performClick()
+            await(ViewProblem.DAMAGED.words())
+        } finally { broken.delete() }
+    }
+
+    /** PRV-08: beyond page 300 too, and a page without words is named instead of a plain "no results". */
+    @Test fun theSearchReachesTheLastPageOfALongPdf() {
+        show(pdf(303))
+        await(tr("صفحة %s من %s", 1, 303))
+        compose.onNode(hasSetTextAction()).performTextReplacement("Invoice 303")
+        compose.waitUntil(60_000) { compose.onAllNodesWithText("1/1").fetchSemanticsNodes().isNotEmpty() }
+        await(tr("صفحة %s من %s", 303, 303))
+    }
+
+    @Test fun aPageWithoutWordsIsNamedByTheSearch() {
+        val document = PdfDocument()
+        document.finishPage(document.startPage(PdfDocument.PageInfo.Builder(300, 400, 1).create()))
+        file("blank.pdf").outputStream().use(document::writeTo)
+        document.close()
+        show(file("blank.pdf"))
+        await(tr("ابحث في الملف"))
+        compose.onNode(hasSetTextAction()).performTextReplacement("x")
+        await(tr("صفحات بلا نص مكتوب (صور أو فارغة): %s من %s. البحث لا يشملها.", 1, 1))
+    }
+
     @Test fun aDamagedFileSaysExactlyWhy() {
         file("d.pdf").writeText("not a pdf")
         show(file("d.pdf"))
@@ -123,5 +167,49 @@ class FileViewerDeviceTest {
         assertEquals(true, maxOf(cover!!.width, cover.height) <= 400)
         assertNull(FilePages.cover(file("d.pdf").apply { writeText("x") }, 200))
         assertNull(FilePages.cover(file("n.txt").apply { writeText("x") }, 200))
+    }
+
+    /** IMG-08, Dot 63accf68: a photo with any of the eight orientation notes looks the same on the screen and to the model. */
+    @Test fun everyOrientationNoteIsFollowed() {
+        val upright = Bitmap.createBitmap(60, 40, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.WHITE)
+            for (x in 0 until 20) for (y in 0 until 20) setPixel(x, y, Color.RED)   // red top left, blue bottom right
+            for (x in 40 until 60) for (y in 20 until 40) setPixel(x, y, Color.BLUE)
+        }
+        for (note in 1..8) {
+            val stored = file("photo$note.jpg")
+            // The stored picture is what the phone's sensor saw: the upright one with the note undone.
+            val undo = android.graphics.Matrix().apply {
+                val turn = mapOf(3 to 180f, 4 to 180f, 5 to 270f, 6 to 90f, 7 to 90f, 8 to 270f)[note] ?: 0f
+                postRotate(-turn)
+                if (note in setOf(2, 4, 5, 7)) postScale(-1f, 1f)
+            }
+            val sensor = Bitmap.createBitmap(upright, 0, 0, 60, 40, undo, true)
+            stored.outputStream().use { sensor.compress(Bitmap.CompressFormat.JPEG, 100, it) }
+            android.media.ExifInterface(stored.path).apply {
+                setAttribute(android.media.ExifInterface.TAG_ORIENTATION, note.toString()); saveAttributes() }
+            for (shown in listOf(uprightPicture(stored, 60)!!, VisionPicture.piece(stored, 0))) {
+                assertEquals("$note", 60 to 40, shown.width to shown.height)
+                shown.getPixel(8, 8).let { assertEquals("red $note", true, Color.red(it) > 180 && Color.blue(it) < 90) }
+                shown.getPixel(52, 32).let { assertEquals("blue $note", true, Color.blue(it) > 180 && Color.red(it) < 90) }
+            }
+        }
+    }
+
+    /** ACC-08, ACC-12: without a finger on the picture it still comes closer; what went wrong is announced. */
+    @Test fun aScreenReaderZoomsAndHearsWhatIsWrong() {
+        val picture = file("b.png").apply { outputStream().use {
+            Bitmap.createBitmap(50, 50, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        var shown by androidx.compose.runtime.mutableStateOf(picture)
+        compose.setContent { MaterialTheme { fileViewer(shown, onOutside = null) {} } }
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("eagle-picture").fetchSemanticsNodes().isNotEmpty() }
+        val node = compose.onNodeWithTag("eagle-picture")
+        val closer = node.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions].first { it.label == tr("تكبير الصورة") }
+        compose.runOnIdle { closer.action() }
+        compose.waitForIdle()
+        assertEquals(tr("التكبير %s×", "1.6"), node.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        shown = file("c.pdf").apply { writeText("no pdf") }
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("eagle-file-problem").fetchSemanticsNodes().isNotEmpty() }
+        assertNotNull(compose.onNodeWithTag("eagle-file-problem").fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion))
     }
 }

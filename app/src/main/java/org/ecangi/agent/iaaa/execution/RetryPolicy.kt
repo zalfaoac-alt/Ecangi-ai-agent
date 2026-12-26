@@ -36,10 +36,10 @@ object RetryPolicy {
         else -> Kind.PERMANENT
     }
 
-    /** Wait before try number [attempt] (1 = the first retry); [jitter] in 0..1 spreads retries apart. */
+    /** Wait before try number [attempt] (1 = the first retry); [jitter] in 0..1 spreads retries apart, never past [CAP_MILLIS]. */
     fun delayMillis(attempt: Int, jitter: Double = 0.0): Long {
         val base = BASE_MILLIS shl (attempt - 1).coerceIn(0, 10)
-        return (minOf(base, CAP_MILLIS) * (1.0 + 0.2 * jitter.coerceIn(0.0, 1.0))).toLong()
+        return minOf((base * (1.0 + 0.2 * jitter.coerceIn(0.0, 1.0))).toLong(), CAP_MILLIS)
     }
 
     /** The event a failure leads to, given how many tries the step already used. */

@@ -73,6 +73,8 @@ object ActionGate {
         "commitments_query" to Category.PRIVATE_READ, "commitment_decide" to Category.DEVICE_REVERSIBLE
     )
 
+    internal val classified: Set<String> get() = CATEGORY.keys
+
     /** An unknown (future) tool has no category and is refused until it is classified here. */
     fun categoryOf(tool: String): Category? = CATEGORY[tool]
 

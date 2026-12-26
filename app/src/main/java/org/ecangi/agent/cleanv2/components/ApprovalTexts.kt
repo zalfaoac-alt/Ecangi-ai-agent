@@ -25,6 +25,7 @@ private val TITLES: Map<String, String> = mapOf(
         "الموافقة على إرسال الصور إلى Gemini؟ / Approve sharing photos with Gemini?",
     org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL to
         "هل توافق على إرسال الصفحات الممسوحة؟ / Send scanned pages for OCR?",
+    org.ecangi.agent.cleanv2.OtherProjectConsent.ALL to "هل أبحث خارج هذا المشروع؟ / Search outside this project?",
     org.ecangi.agent.cleanv2.OtherProjectConsent.TOOL to "هل أفتح هذا الملف هنا؟ / Open this file here?",
     "create_document" to "هل أنشئ هذا المستند؟ / Create this document?",
     "edit_document" to "هل أعمل نسخة معدّلة من هذا الملف؟ / Make a changed copy of this file?",
@@ -87,6 +88,9 @@ private val EXPLANATIONS: Map<String, String> = mapOf(
         "topic in brackets to the MCP server registry; nothing is run:",
     "mcp_add_server" to "ستُضاف هذه الوجهة إلى قائمة الخوادم، ولن يعمل منها شيء دون موافقتك. / " +
         "This address will be added to the server list; nothing from it runs without your approval:",
+    org.ecangi.agent.cleanv2.OtherProjectConsent.ALL to
+        "هذه المحادثة داخل مشروع. إذا وافقت يبحث Eagle في باقي مشاريعك ومحادثاتك لهذا الجواب فقط. / " +
+        "This chat belongs to a project. If you agree, Eagle searches your other projects and chats for this answer only.",
     org.ecangi.agent.cleanv2.OtherProjectConsent.TOOL to
         "الملف من مكان آخر غير هذه المحادثة. إذا وافقت يقرؤه Eagle هنا، ولا ينتقل من مكانه. / " +
         "The file comes from another place than this chat. If you agree, Eagle reads it here; it stays where it is.",

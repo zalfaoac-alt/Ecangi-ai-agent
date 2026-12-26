@@ -39,4 +39,25 @@ class SheetMathTest {
             assertThrows(it, IllegalArgumentException::class.java) { value(it) }
         }
     }
+
+    private fun number(formula: String) = (SheetFormula.computed(listOf(listOf<Any>(SheetFormula.of(formula, false))))
+        .single().single() as SheetFormula).value.toPlainString()
+
+    /** Dot, 63accf68: fifteen digits as a spreadsheet keeps them, whatever the size; a division leaves no dust behind. */
+    @Test fun numbersKeepTheirDigitsAndNotTheirDust() {
+        assertEquals("0.333333333333333", number("1/3"))
+        assertEquals("1", number("1/3*3"))
+        assertEquals("0", number("1-1/3*3"))
+        assertEquals("0.0000000000001", number("0.0000000000001"))
+        assertEquals("2", number("1/(0.0000000000005*1000000000000)"))
+        assertEquals("0.3", number("0.1+0.2"))
+    }
+
+    @Test fun bothSidesOfAnIfMustBeWrittenRight() {
+        assertEquals("2", number("IF(1,2,1/0)"))
+        assertEquals("2", number("IF(1,2,IF(0,1/0,SUM(A9:B12)/0))"))
+        listOf("IF(1,2,1+)", "IF(0,1+,2)", "IF(1,2,NOPE(1))", "IF(1,2,(3)", "IF(1,2,ROUND(1))", "IF(1,2,3,4)").forEach {
+            org.junit.Assert.assertThrows(it, IllegalArgumentException::class.java) { number(it) }
+        }
+    }
 }
