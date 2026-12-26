@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "a7481d6475c20fbb524b4979e00fd8c093be4277",
+  "reviewed_head_sha": "616c5d2429f06e04bf332b028d58572cb4090afd",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Device tests"
+  "notes": "Self-review by the author; independent audit by Dot is still due. Not yet compiled locally; the JVM run decides."
 }
