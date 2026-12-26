@@ -66,16 +66,8 @@ class DiscoveryEngine(private val plan: DiscoveryPlan, private val stopped: () -
         // Bounds of the selected only: the level is lowered by the share selected (e-BY, Xu, Wang and Ramdas, 2022).
         val needed = if (helps.isEmpty()) Double.MAX_VALUE else tracks.size / (plan.falseShare * helps.size)
         val findings = all.map { h ->
-            val t = byId[h.id]
-            val outcome = when {
-                t == null || t.supports.count == 0 || t.broken -> Outcome.NOT_TESTED
-                h.id in helps -> if (h.id in fails) Outcome.TOO_SMALL else Outcome.SUPPORTED
-                h.id in fails -> Outcome.REFUTED
-                else -> Outcome.INCONCLUSIVE
-            }
-            val sure = outcome == Outcome.SUPPORTED || outcome == Outcome.TOO_SMALL
-            Finding(h, outcome, t?.supports?.count ?: 0, t?.failed ?: 0, t?.mean(),
-                if (sure) t?.atLeast(needed) else null, t?.supports?.capital ?: 1.0, t?.opposes?.capital ?: 1.0)
+            byId[h.id]?.finding(h.id in helps, h.id in fails, needed)
+                ?: Finding(h, Outcome.NOT_TESTED, 0, 0, null, null, 1.0, 1.0)
         }
         return DiscoveryReport(findings.sortedByDescending { it.worth }, used, stopped(), plan.falseShare)
     }
@@ -120,10 +112,21 @@ class DiscoveryEngine(private val plan: DiscoveryPlan, private val stopped: () -
             null
         }
 
-        fun mean(): Double? = if (supports.count == 0) null else total / supports.count
+        fun finding(helps: Boolean, fails: Boolean, needed: Double): Finding {
+            val outcome = when {
+                supports.count == 0 || broken -> Outcome.NOT_TESTED
+                helps -> if (fails) Outcome.TOO_SMALL else Outcome.SUPPORTED
+                fails -> Outcome.REFUTED
+                else -> Outcome.INCONCLUSIVE
+            }
+            val sure = outcome == Outcome.SUPPORTED || outcome == Outcome.TOO_SMALL
+            val mean = if (supports.count == 0) null else total / supports.count
+            return Finding(hypothesis, outcome, supports.count, failed, mean, if (sure) atLeast(needed) else null,
+                supports.capital, opposes.capital)
+        }
 
         /** The largest gain on a ladder of one-percent steps that all lower steps have already been beaten up to. */
-        fun atLeast(needed: Double): Double = ladder.takeWhile { it.capital >= needed }.size.minus(1)
+        private fun atLeast(needed: Double): Double = ladder.takeWhile { it.capital >= needed }.size.minus(1)
             .coerceAtLeast(0).toDouble() / STEPS
     }
 
