@@ -82,7 +82,7 @@ internal object VisualBlock {
     }
 
     private fun words(block: Any): String = when (block) {
-        is ChartSpec -> lines(block.title, block.labels.indices.map { block.labels[it] + ": " + block.note(it) })
+        is ChartSpec -> lines(block.title, block.rows() + listOf(block.footnote()).filter { it.isNotEmpty() })
         is DiagramSpec -> lines(block.title, block.links())
         is TimelineSpec -> lines(block.title, block.events.map { it.at + ": " + it.what })
         is CalculatorSpec -> lines(block.title, block.inputs.map { it.label + ": " + it.value } + block.results

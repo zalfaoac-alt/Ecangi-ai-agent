@@ -21,7 +21,7 @@ import java.io.File
 /** Creates a document only through the registry's owner gate and existing approval flow. */
 class DocumentsModule internal constructor(private val files: DocumentFiles) : AgentModule {
     constructor(context: Context) : this(DocumentFiles(File(context.filesDir, "documents"),
-        DocumentPdfWriter::write, DocumentPdfWriter::pageCount))
+        DocumentPdfWriter::write, DocumentPdfWriter::pageCount, PdfWords::read))
 
     override val id = ID
     override val name = "المستندات / Documents"

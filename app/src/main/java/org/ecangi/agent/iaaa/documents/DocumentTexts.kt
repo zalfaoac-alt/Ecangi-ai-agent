@@ -9,7 +9,12 @@ internal object DocumentTexts {
         "{\"formula\":\"=(C2-B2)/B2\",\"percent\":true}; row 1 is the header. " +
         "Allowed: cells, ranges, + - * / %, comparisons, SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, IF. " +
         "For the other formats, content has blocks: heading (text, optional level 1–6), " +
-        "paragraph (text), bullets (items of text), or table (rows and optional header). " +
+        "paragraph (text), bullets (items of text), table (rows and optional header), " +
+        "or chart (kind bar, line or pie; title, labels, values, or series: a list of name and values; " +
+        "unit and source of the numbers whenever they are known). " +
+        "In xlsx a sheet may have chart: {type, title, labels:\"A\", values:[\"B\"]} with its own columns. " +
+        "content.page sets the paper only when he asks: {size: A4, A3, A5, Letter or Legal, orientation: portrait or landscape}. " +
+        "title names the file: say what it is, never just document or file. " +
         "pptx is a presentation: every heading of level 1 or 2 starts a new slide; " +
         "prefer up to 6 short bullets each. " +
         "status is draft only when he asks for a draft or facts are still missing. " +
@@ -33,7 +38,7 @@ internal object DocumentTexts {
         "and use its exact words and part numbers. " +
         "edits is a list: {op:replace_text, find, with, all}; for a document Eagle made also " +
         "{op:replace_part, part, block}, {op:insert_after, part (0 = at the start), block}, {op:delete_part, part}, " +
-        "with the same blocks as create_document; in a table made by Eagle or an attached xlsx " +
+        "with the same blocks as create_document, charts too; in a table made by Eagle or an attached xlsx " +
         "{op:set_cell, sheet, cell:\"B4\", value}; in a table made by Eagle {op:add_row, sheet, row}. " +
         "In a file he attached, his design, fonts, logos and every other word stay as they are. " +
         "status draft or final marks a document Eagle made, with or without edits. " +

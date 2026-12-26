@@ -27,9 +27,9 @@ class ChartSpecTest {
     }
 
     @Test fun longLabelsAndTitlesAreCut() {
-        val spec = ChartSpec.parse("""{"title":"${"t".repeat(200)}","labels":["${"l".repeat(40)}"],"values":[1]}""")!!
+        val spec = ChartSpec.parse("""{"title":"${"t".repeat(200)}","labels":["${"l".repeat(100)}"],"values":[1]}""")!!
         assertEquals(80, spec.title.length)
-        assertEquals(14, spec.labels.single().length)
+        assertEquals(40, spec.labels.single().length)
         assertNotNull(spec)
     }
 
@@ -58,5 +58,17 @@ class ChartSpecTest {
         assertEquals("3", ChartSpec.shown(3.0))
         assertEquals("2.50", ChartSpec.shown(2.5))
         assertEquals("-4", ChartSpec.shown(-4.0))
+    }
+
+    @Test fun severalRowsOfNumbersShareOneScaleAndSayTheirNamesUnitAndSource() {
+        val spec = ChartSpec.parse("""{"labels":["a","b"],"series":[{"name":"2025","values":[1,2]},{"name":"2026","values":[4,-4]}],
+            "unit":"USD","source":"Invoices"}""")!!
+        assertEquals(listOf(0.625f, 0.75f), spec.fractions())
+        assertEquals(0.5f, spec.baseline())
+        assertEquals("a: 2025 1, 2026 4. b: 2025 2, 2026 -4. USD · Invoices", spec.spoken())
+        assertNull("rows without names cannot be told apart",
+            ChartSpec.parse("""{"labels":["a"],"series":[{"values":[1]},{"values":[2]}]}"""))
+        assertNull(ChartSpec.parse("""{"type":"pie","labels":["a"],"series":[{"name":"x","values":[1]},{"name":"y","values":[2]}]}"""))
+        assertNull(ChartSpec.parse("""{"labels":["a","b"],"series":[{"name":"x","values":[1]}]}"""))
     }
 }

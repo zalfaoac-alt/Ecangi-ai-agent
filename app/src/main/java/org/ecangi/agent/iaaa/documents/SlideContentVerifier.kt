@@ -27,7 +27,12 @@ internal object SlideContentVerifier {
             val targets = links(documents, "", "/officeDocument").single()
             val slides = order(documents, targets)
             require(slides.size == expected.size) { MISMATCH }
-            slides.zip(expected).forEach { (path, slide) -> compare(part(documents, path), slide) }
+            slides.zip(expected).forEach { (path, slide) ->
+                compare(part(documents, path), slide)
+                val charts = links(documents, path, "/chart").map { part(documents, it).documentElement }
+                require(charts.size == listOfNotNull(slide.chart).size) { MISMATCH }
+                charts.forEach { ChartVerifier.check(it, slide.chart!!) }
+            }
             // No link of the package may lead nowhere.
             names.filter { it.endsWith(".rels") }.map { it.replace("_rels/", "").removeSuffix(".rels") }
                 .forEach { from -> links(documents, from, "").forEach { part(documents, it) } }
@@ -78,10 +83,11 @@ internal object SlideContentVerifier {
     private fun compare(document: Document, slide: Slide) {
         val shapes = elements(document.documentElement, "sp")
         val lines = shapes.flatMap { elements(it, "p") }.map { p -> words(p) to elements(p, "buChar").isNotEmpty() }
-        require(lines == listOf(slide.title to false) + slide.lines.map { it.text to it.bullet }) { MISMATCH }
+        require(lines == listOf(slide.title to false) + slide.lines.map { it.text.replace("\u200E", "") to it.bullet } +
+            listOfNotNull(slide.chart?.source?.takeIf { it.isNotBlank() }?.let { it to false })) { MISMATCH }
         val cells = elements(document.documentElement, "tr").map { row -> elements(row, "tc").map { words(it) } }
         require(cells == slide.table?.allRows.orEmpty().map { row -> row.map { it.toString() } }) { MISMATCH }
     }
 
-    private fun words(part: Element) = elements(part, "t").joinToString("") { it.textContent }
+    private fun words(part: Element) = elements(part, "t").joinToString("") { it.textContent.replace("\u200E", "") }
 }

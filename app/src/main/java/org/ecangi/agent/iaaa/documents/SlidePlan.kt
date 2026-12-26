@@ -1,7 +1,10 @@
 package org.ecangi.agent.iaaa.documents
 
+import org.ecangi.agent.cleanv2.components.ChartSpec
+
 /** One slide as a person sees it: a title, then lines (a bullet keeps its point), then at most one table. */
-internal data class Slide(val title: String, val lines: List<Line> = emptyList(), val table: DocumentTable? = null) {
+internal data class Slide(val title: String, val lines: List<Line> = emptyList(), val table: DocumentTable? = null,
+                          val chart: ChartSpec? = null) {
     data class Line(val text: String, val bullet: Boolean)
 }
 
@@ -35,6 +38,7 @@ internal object SlidePlan {
                 is DocumentBlock.Paragraph ->
                     lines += block.text.lines().filter { it.isNotBlank() }.map { Slide.Line(it, false) }
                 is DocumentBlock.Bullets -> lines += block.items.map { Slide.Line(it, true) }
+                is DocumentBlock.Chart -> { close(); slides += Slide(title, chart = block.spec) }
                 is DocumentBlock.Table -> { close(); tables(block.data).forEach { slides += Slide(title, table = it) } }
             }
         }

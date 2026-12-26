@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.documents
 
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
@@ -8,99 +11,160 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import org.ecangi.agent.iaaa.cite.NumberDirection
 import java.io.File
 import kotlin.math.ceil
 
 /** Android's layout engine handles wrapping and bidi text before drawing it into the PDF. */
 internal object DocumentPdfWriter {
-    private const val WIDTH = 595
-    private const val HEIGHT = 842
     private const val MARGIN = 48
     private const val MAX_PAGES = 200
-
-    data class Paragraph(val text: String, val size: Float = 12f, val bold: Boolean = false)
-
-    fun paragraphs(request: DocumentRequest): List<Paragraph> = buildList {
-        add(Paragraph(request.title, 22f, true))
-        request.blocks.forEach { block ->
-            when (block) {
-                is DocumentBlock.Heading -> add(Paragraph(block.text, 19f - block.level, true))
-                is DocumentBlock.Paragraph -> add(Paragraph(block.text))
-                is DocumentBlock.Bullets -> block.items.forEach { add(Paragraph("• $it")) }
-                is DocumentBlock.Table -> block.data.allRows.forEachIndexed { index, row ->
-                    add(Paragraph(row.joinToString("   |   "), bold = index == 0 && block.data.header.isNotEmpty()))
-                }
-            }
-        }
-    }
 
     fun write(file: File, request: DocumentRequest, checkActive: () -> Unit): Int {
         val pdf = PdfDocument()
         try {
-            return render(pdf, file, request, checkActive)
+            val pages = Pages(pdf, request.page, checkActive)
+            try {
+                PdfPiece.of(request).forEach { piece ->
+                    checkActive()
+                    when (piece) {
+                        is PdfPiece.Text -> pages.text(piece)
+                        is PdfPiece.Table -> pages.table(piece.data)
+                        is PdfPiece.Chart -> pages.chart(piece)
+                    }
+                }
+            } finally {
+                pages.finish()
+            }
+            checkActive()
+            file.outputStream().buffered().use(pdf::writeTo)
+            return pages.count
         } finally {
             pdf.close()
         }
     }
 
-    private fun render(pdf: PdfDocument, file: File, request: DocumentRequest, checkActive: () -> Unit): Int {
-        var page: PdfDocument.Page? = null
+    /** Fills one page after the other; every page carries its number. */
+    private class Pages(private val pdf: PdfDocument, private val paper: PageSetup, private val checkActive: () -> Unit) {
         var count = 0
-        var y = MARGIN
+            private set
+        private var page: PdfDocument.Page? = null
+        private var y = MARGIN
+        private val room = paper.width - 2 * MARGIN
+        private val bottom = paper.height - MARGIN
 
         fun finish() {
-            page?.let(pdf::finishPage)
+            page?.let { open ->
+                val small = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = NUMBER; textAlign = Paint.Align.CENTER }
+                open.canvas.drawText(count.toString(), paper.width / 2f, paper.height - MARGIN / 2f, small)
+                pdf.finishPage(open)
+            }
             page = null
         }
 
-        fun newPage(): PdfDocument.Page {
+        private fun next(): Canvas {
             finish()
             checkActive()
             require(count < MAX_PAGES) { "تجاوز المستند الحد الأقصى لعدد الصفحات" }
             y = MARGIN
-            return pdf.startPage(PdfDocument.PageInfo.Builder(WIDTH, HEIGHT, ++count).create()).also { page = it }
+            return pdf.startPage(PdfDocument.PageInfo.Builder(paper.width, paper.height, ++count).create()).also { page = it }.canvas
         }
 
-        try {
-            for (paragraph in paragraphs(request)) {
-                checkActive()
-                val paint = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    textSize = paragraph.size
-                    typeface = if (paragraph.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                }
-                val layout = StaticLayout.Builder.obtain(paragraph.text, 0, paragraph.text.length, paint, WIDTH - 2 * MARGIN)
-                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
-                    .setIncludePad(true)
-                    .build()
-                var line = 0
-                while (line < layout.lineCount) {
-                    val top = layout.getLineTop(line)
-                    var target = page ?: newPage()
-                    if (y + layout.getLineBottom(line) - top > HEIGHT - MARGIN) {
-                        target = newPage()
-                    }
-                    var next = line + 1
-                    while (next < layout.lineCount && y + layout.getLineBottom(next) - top <= HEIGHT - MARGIN) next++
-                    val height = layout.getLineBottom(next - 1) - top
-                    target.canvas.apply {
-                        val marker = save()
-                        clipRect(MARGIN, y, WIDTH - MARGIN, y + height)
-                        translate(MARGIN.toFloat(), (y - top).toFloat())
-                        layout.draw(this)
-                        restoreToCount(marker)
-                    }
-                    y += height
-                    line = next
-                }
-                y += ceil(paragraph.size / 2).toInt()
+        /** The page with [height] free on it. */
+        private fun place(height: Int): Canvas = page?.canvas?.takeIf { y + height <= bottom } ?: next()
+
+        fun text(text: PdfPiece.Text) {
+            val layout = layout(text.text, text.size, text.bold, room)
+            var line = 0
+            while (line < layout.lineCount) {
+                val top = layout.getLineTop(line)
+                val canvas = place(layout.getLineBottom(line) - top)
+                var after = line + 1
+                while (after < layout.lineCount && y + layout.getLineBottom(after) - top <= bottom) after++
+                val height = layout.getLineBottom(after - 1) - top
+                canvas.window(MARGIN, y, room, height) { translate(0f, -top.toFloat()); layout.draw(this) }
+                y += height
+                line = after
             }
-        } finally {
-            finish()
+            y += ceil(text.size / 2).toInt()
         }
-        checkActive()
-        file.outputStream().buffered().use(pdf::writeTo)
-        return count
+
+        /** Real cells with lines; the header comes again on every page, and Arabic tables start at the right. */
+        fun table(data: DocumentTable) {
+            val widths = PdfPiece.columns(data, room)
+            val rtl = data.allRows.any { row -> row.any { OoxmlDocuments.containsArabic(it.toString()) } }
+            val head = data.header.takeIf { it.isNotEmpty() }?.let { cells(it, widths, true) }
+            if (head != null) row(head, widths, rtl)
+            data.rows.forEach { row ->
+                val cells = cells(row, widths, false)
+                if (head != null && y + height(cells) > bottom) { next(); row(head, widths, rtl) }
+                row(cells, widths, rtl)
+            }
+            y += PdfPiece.BODY.toInt()
+        }
+
+        private fun cells(row: List<Any>, widths: List<Int>, bold: Boolean) =
+            row.mapIndexed { c, value -> layout(value.toString(), CELL, bold, (widths[c] - 2 * PADDING).coerceAtLeast(1)) }
+
+        private fun height(cells: List<StaticLayout>) = cells.maxOf { it.height } + 2 * PADDING
+
+        private fun row(cells: List<StaticLayout>, widths: List<Int>, rtl: Boolean) {
+            val whole = height(cells)
+            var done = 0
+            // A cell longer than a page goes on to the next one; nothing of it is cut away.
+            while (done < whole) {
+                val canvas = place(minOf(whole - done, LINE))
+                val part = minOf(whole - done, bottom - y)
+                var left = if (rtl) MARGIN + room else MARGIN
+                cells.forEachIndexed { c, cell ->
+                    if (rtl) left -= widths[c]
+                    canvas.drawRect(RectF(left.toFloat(), y.toFloat(), (left + widths[c]).toFloat(), (y + part).toFloat()), BORDER)
+                    canvas.window(left + PADDING, y, widths[c] - 2 * PADDING, part) {
+                        translate(0f, (PADDING - done).toFloat())
+                        cell.draw(this)
+                    }
+                    if (!rtl) left += widths[c]
+                }
+                y += part
+                done += part
+            }
+        }
+
+        fun chart(chart: PdfPiece.Chart) {
+            val canvas = place(CHART)
+            PdfChart(chart.spec, canvas, RectF(MARGIN.toFloat(), y.toFloat(), (MARGIN + room).toFloat(), (y + CHART).toFloat())).draw()
+            y += CHART + PdfPiece.BODY.toInt()
+        }
+
+        private fun Canvas.window(x: Int, y: Int, width: Int, height: Int, draw: Canvas.() -> Unit) {
+            val marker = save()
+            clipRect(x, y, x + width, y + height)
+            translate(x.toFloat(), y.toFloat())
+            draw()
+            restoreToCount(marker)
+        }
+
+        private fun layout(text: String, size: Float, bold: Boolean, width: Int): StaticLayout {
+            val words = if (OoxmlDocuments.containsArabic(text)) NumberDirection.keep(text) else text
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size
+                typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            }
+            return StaticLayout.Builder.obtain(words, 0, words.length, paint, width)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+                .setIncludePad(true)
+                .build()
+        }
+
+        private companion object {
+            const val NUMBER = 9f
+            const val CELL = 10.5f
+            const val PADDING = 5
+            const val LINE = 24
+            const val CHART = 200
+            val BORDER by lazy { Paint().apply { style = Paint.Style.STROKE; color = 0xFF808080.toInt(); strokeWidth = 0.7f } }
+        }
     }
 
     fun pageCount(file: File): Int {

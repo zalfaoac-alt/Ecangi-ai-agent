@@ -8,7 +8,8 @@ import java.nio.file.Files
 internal class DocumentFiles(
     private val root: File,
     private val pdfWriter: (File, DocumentRequest, () -> Unit) -> Int,
-    private val pdfPages: (File) -> Int
+    private val pdfPages: (File) -> Int,
+    private val pdfWords: ((File) -> String)? = null
 ) {
     data class Receipt(val file: String, val bytes: Long, val checks: List<String>,
                        val readBack: Boolean, val contentVerified: Boolean, val sha256: String)
@@ -46,7 +47,8 @@ internal class DocumentFiles(
             DocumentFormat.PDF -> pdfWriter(staging, request, checkActive)
             else -> { staging.writeText(TextDocuments.content(request)); null }
         }
-        DocumentChecks.verify(request, staging, pages, pdfPages)
+        DocumentChecks.verify(request, staging, pages, pdfPages) +
+            listOfNotNull(pdfWords?.takeIf { pages != null }?.let { PdfWords.check(request, it(staging)) })
     }
 
     /** Writes with [write], which returns its own checks, then publishes under a new name and reads it again. */

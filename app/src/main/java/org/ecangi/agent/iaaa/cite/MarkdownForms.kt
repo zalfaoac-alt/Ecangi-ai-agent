@@ -11,6 +11,9 @@ internal object MarkdownForms {
     private val SQUARE_MATH = Regex("\\\\\\[(.+?)\\\\]")
     private val PICTURE = Regex("!\\[([^\\]]*)]\\((https?://[^)\\s]+)(?:\\s+\"[^\"]*\")?\\)")
     private val LINK = Regex("\\[([^\\]]+)]\\(((?:https?://|mailto:|tel:)[^)\\s]+)(?:\\s+\"[^\"]*\")?\\)")
+    /** ART-19: a download address the model made up; a real file has a card of its own under the answer. */
+    private val MADE_UP = Regex("\\[([^\\]]+)]\\((?:(?:sandbox|file|attachment|blob|content):|/|[^()\\s:]+\\." +
+        "(?:pdf|docx?|xlsx?|pptx?|csv|zip|png|jpe?g|txt|md|json|html?)\\b)[^)]*\\)", RegexOption.IGNORE_CASE)
     private val ADDRESS = Regex("<(https?://[^>\\s]+)>")
     private val BREAK = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
     private val MATH_LINES = mapOf("$$" to "$$", "\\[" to "\\]")
@@ -28,7 +31,7 @@ internal object MarkdownForms {
             }
             '[' -> LINK.matchAt(text, i)?.let {
                 MarkdownLite.Link(it.groupValues[1], it.groupValues[2]) to it.range.last + 1
-            }
+            } ?: MADE_UP.matchAt(text, i)?.let { MarkdownLite.Text(it.groupValues[1]) to it.range.last + 1 }
             '<' -> ADDRESS.matchAt(text, i)?.let {
                 MarkdownLite.Link(it.groupValues[1], it.groupValues[1]) to it.range.last + 1
             } ?: BREAK.matchAt(text, i)?.let { MarkdownLite.Text("\n") to it.range.last + 1 }

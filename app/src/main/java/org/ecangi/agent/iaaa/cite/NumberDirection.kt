@@ -25,5 +25,10 @@ object NumberDirection {
     /** The text without the marks, for copying. */
     fun bare(text: String): String = text.filterNot { it == START || it == END }
 
+    /** The same for a file: older office programs draw the marks above as boxes, but know this one. */
+    fun inFile(text: String): String = NUMBERS.replace(text) { LEFT_TO_RIGHT + it.value + LEFT_TO_RIGHT }
+
+    const val LEFT_TO_RIGHT = "\u200E"
+
     fun keep(text: String): String = NUMBERS.replace(text) { START + it.value + END }
 }

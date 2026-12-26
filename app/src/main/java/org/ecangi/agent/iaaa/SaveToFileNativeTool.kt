@@ -13,6 +13,7 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
         "save_to_file",
         "Save a result as a file the owner can export or share. A name ending in .pdf makes a formatted A4 document " +
             "(use it for a CV, letter or report: '# ' title, '## ' headings, '- ' bullets); .txt keeps plain text. " +
+            "Source code and data keep their own ending (.py, .js, .html, .json, .sql, .yaml and others). " +
             "Saves directly for the owner's local request; approval is required after outside content or in unattended work. Existing files are never overwritten.",
         JSONObject("""{"type":"object","properties":{"filename":{"type":"string"},"content":{"type":"string"}},"required":["filename","content"],"additionalProperties":false}""")
     )
