@@ -12,12 +12,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.iaaa.notice.NoticeWords
+import org.ecangi.agent.iaaa.schedule.DailyCatchUp
 import org.ecangi.agent.iaaa.schedule.ScheduleStore
 import org.ecangi.agent.iaaa.schedule.ScheduledWorker
 
 /** Pure: the dialog text for reminders that could not be shown. */
 fun missedText(entries: List<ScheduleStore.Entry>) =
-    tr("تذكيرات لم تظهر لأن إشعارات Eagle مغلقة أو محجوبة:\n") + entries.joinToString("\n") { ScheduledWorker.missedLine(it) }
+    entries.partition { it.lastStatus == DailyCatchUp.LOST }.let { (late, blocked) ->
+        listOf(tr("تذكيرات لم تظهر لأن إشعارات Eagle مغلقة أو محجوبة:\n") to blocked,
+            tr("مهام يومية لم تُنفّذ لأن الهاتف كان مطفأً أو إيجل موقوفاً في موعدها:\n") to late)
+            .filter { it.second.isNotEmpty() }
+            .joinToString("\n\n") { (head, list) ->
+                head + list.joinToString("\n") { ScheduledWorker.missedLine(plain(it)) }
+            }
+    }
+
+/** Why a reminder did not show, in words; the answer of a daily task stays as it is. */
+private fun plain(e: ScheduleStore.Entry) =
+    if (e.daily || e.lastResult.isBlank()) e else e.copy(lastResult = NoticeWords.reason(e.lastResult))
 
 /**
  * Reminders that could not be shown stay here every time Eagle opens until he presses «اطّلعت عليها»

@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.schedule
 import android.content.Context
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.notice.Notices
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.EnableService
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -48,8 +49,14 @@ class ScheduleTools(private val context: Context) {
     private val store get() = ScheduledWorker.store(context)
 
     val all: List<NativeTool> = listOf(
-        tool("remind_at", true, "Remind the owner with a phone notification. For a relative request (e.g. in 5 minutes), pass the requested positive integer in in_minutes, not a calculated when. The device computes the time. For an absolute request use when (e.g. 2026-12-03T09:30). Pass exactly one. Report the exact persisted minute from the receipt, never 'about' or an estimated minute. State registration and notification warnings. If registration failed do not create a duplicate. Notification delivery is not verified.",
-            """{"type":"object","properties":{"when":{"type":"string","description":"Absolute local date and minute"},"in_minutes":{"type":"integer","minimum":1,"description":"Minutes from the device clock; mutually exclusive with when"},"text":{"type":"string"}},"required":["text"],"oneOf":[{"required":["when"],"not":{"required":["in_minutes"]}},{"required":["in_minutes"],"not":{"required":["when"]}}]}""") { a ->
+        tool("remind_at", true, "Remind the owner with a phone notification. For a relative request (e.g. in 5 minutes), pass the requested positive integer in in_minutes, not a calculated when. The device computes the time. For an absolute request use when (e.g. 2026-12-03T09:30). Pass exactly one. Report the exact persisted minute from the receipt, never 'about' or an estimated minute. State registration and notification warnings. If registration failed do not create a duplicate. Notification delivery is not verified. " +
+            "A reminder that repeats: give the first occasion and the rule in repeat; " +
+            "it costs nothing, unlike schedule_daily. " +
+            "To postpone or move a reminder that exists, pass its id from list_schedules with the new time, " +
+            "never a second reminder. " +
+            "When it is about one of his long tasks or project actions pass about, " +
+            "so it does not ring once that is done.",
+            """{"type":"object","properties":{"when":{"type":"string","description":"Absolute local date and minute"},"in_minutes":{"type":"integer","minimum":1,"description":"Minutes from the device clock; mutually exclusive with when"},"text":{"type":"string","description":"Needed unless id is given"},"repeat":{"type":"string","description":"RFC 5545 rule in local time, hourly at most: FREQ=DAILY, FREQ=WEEKLY;BYDAY=MO,TH, FREQ=MONTHLY;BYMONTHDAY=31, FREQ=YEARLY, FREQ=HOURLY;INTERVAL=8; may end with COUNT or UNTIL"},"id":{"type":"string","description":"An existing reminder to move"},"about":{"type":"string","description":"task:<id> or action:<id>"}},"oneOf":[{"required":["when"],"not":{"required":["in_minutes"]}},{"required":["in_minutes"],"not":{"required":["when"]}}]}""") { a ->
             val now = ZonedDateTime.now()
             val owner = kotlin.coroutines.coroutineContext[PhoneIntents.Owner]
             val duration = owner?.text?.let(ScheduleReceipt::explicitMinutes)
@@ -62,11 +69,19 @@ class ScheduleTools(private val context: Context) {
                 else ScheduleReceipt.requestedPinned(a, now, pin))
                 ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "Use exactly one future minute-aligned when or positive integer in_minutes. The time must be representable in the device timezone.")
             val text = (a.opt("text") as? String)?.trim().orEmpty()
-            if (text.isEmpty()) return@tool ScreenPolicy.error("INVALID_ARGUMENT", "reminder text is missing")
             val s = store
+            val more = ScheduleReceipt.More(a.optString("repeat").trim(), a.optString("about").trim(),
+                a.optString("id").trim().ifEmpty { null })
+            if (text.isEmpty() && more.move == null)
+                return@tool ScreenPolicy.error("INVALID_ARGUMENT", "reminder text is missing")
+            ReminderRequest.problem(more, requested.at, more.move?.let(s::get)) { ReminderLinks.known(context, it) }
+                ?.let { return@tool ScreenPolicy.error("INVALID_ARGUMENT", it) }
+            val kept = more.copy(repeat = Recurrence.normal(more.repeat).orEmpty())
             val commit: () -> JSONObject = {
                 var registration: ScheduledWorker.AlarmRegistration? = null
-                ScheduleReceipt.recordReminder(s, requested, text) { registration = ScheduledWorker.plan(context, it) }.apply {
+                ScheduleReceipt.recordReminder(s, requested, text, kept) {
+                registration = ScheduledWorker.plan(context, it)
+            }.apply {
                     registration?.let { put("alarm_registration", it.name.lowercase(java.util.Locale.ROOT)) }
                     val stored = s.get(optString("id"))
                     stored?.let {
@@ -80,7 +95,8 @@ class ScheduleTools(private val context: Context) {
             (if (pin == null) commit() else pin.commit(commit)).toString()
         },
         tool("schedule_daily", true, "Every day (or only on some week days, e.g. days \"mon,thu\") at HH:MM, run the owner's " +
-            "instruction (weather and dollar rate, job alerts) and notify him the answer.",
+            "instruction (weather and dollar rate, job alerts) and notify him the answer. " +
+            "For a plain reminder use remind_at with repeat.",
             """{"type":"object","properties":{"time":{"type":"string"},"instruction":{"type":"string"},"days":{"type":"string"}},"required":["time","instruction"]}""") { a ->
             val time = ScheduleStore.timeOfDay(a.optString("time"))?.takeIf { it.second == 0 && it.nano == 0 } ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "time must be HH:MM")
             val instruction = (a.opt("instruction") as? String)?.trim().orEmpty()
@@ -101,6 +117,8 @@ class ScheduleTools(private val context: Context) {
             """{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}""") { a ->
             val s = store
             val e = s.update(a.optString("id")) { it.copy(enabled = false) } ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "unknown id")
+            // Also when it is on the screen now.
+            Notices.withdraw(context, ReminderActions.key(e.id), ReminderActions.noticeId(e.id))
             ScheduleReceipt.persisted("cancel_schedule", s, e) { ScheduledWorker.plan(context, it) }.toString()
         }
     )

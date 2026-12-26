@@ -1,15 +1,6 @@
 package org.ecangi.agent.iaaa.overnight
 
-import org.ecangi.agent.iaaa.QuietHours
-import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -17,7 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
-import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.BackgroundTaskWorker
@@ -28,6 +19,10 @@ import org.ecangi.agent.iaaa.NativeToolOrchestrator
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.WebSearchNativeTool
+import org.ecangi.agent.iaaa.notice.Notice
+import org.ecangi.agent.iaaa.notice.NoticeKind
+import org.ecangi.agent.iaaa.notice.NoticePlace
+import org.ecangi.agent.iaaa.notice.Notices
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendMeter
@@ -45,8 +40,7 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
         const val MODE = "overnight_mode"
         const val CLOSE = "close"
         const val MANUAL = "overnight_manual"
-        private const val CHANNEL = "eagle_overnight"
-        private const val NOTICE_ID = 7007
+        private const val NOTICE_ID = 7008
 
         /** Pure: how long to wait; never negative. */
         fun delayMillis(now: Instant, until: Instant): Long = maxOf(0L, until.toEpochMilli() - now.toEpochMilli())
@@ -179,23 +173,7 @@ class OvernightWorker(context: Context, parameters: WorkerParameters) : Coroutin
     }
 
     private fun notifyBrief(text: String) {
-        val app = applicationContext
-        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        val manager = app.getSystemService(NotificationManager::class.java)
-        if (!granted || manager == null) return
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle overnight",
-            NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(app, NOTICE_ID, Intent(app, CleanChatActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notice = Notification.Builder(app, QuietHours.channelFor(app, CHANNEL))
-            .setSmallIcon(android.R.drawable.ic_menu_agenda)
-            .setContentTitle("Eagle: morning brief")
-            .setContentText(text.lineSequence().drop(1).firstOrNull() ?: text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setContentIntent(open).setAutoCancel(true)
-            .build()
-        manager.notify(NOTICE_ID, notice)
+        Notices.post(applicationContext, Notice(NoticeKind.OVERNIGHT, "overnight", tr("ملخص عمل الليل"), text,
+            NoticePlace.OVERNIGHT, id = NOTICE_ID))
     }
 }

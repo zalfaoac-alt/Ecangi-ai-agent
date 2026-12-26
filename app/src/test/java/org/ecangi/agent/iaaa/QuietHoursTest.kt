@@ -43,4 +43,8 @@ class QuietHoursTest {
         assertEquals("Heures calmes: 23:00–06:00", QuietHours.title("fr", 2))
         assertEquals("Quiet hours: off", QuietHours.title("en", 42))
     }
+
+    @Test fun theSilentTwinIsAnotherChannelOfTheSameKind() {
+        assertEquals("eagle_long_tasks_quiet", QuietHours.twin("eagle_long_tasks"))
+    }
 }

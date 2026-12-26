@@ -1,20 +1,18 @@
 package org.ecangi.agent.iaaa.cognitive
 
 import org.ecangi.agent.cleanv2.tr
-import org.ecangi.agent.iaaa.QuietHours
-import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import org.ecangi.agent.iaaa.notice.Notice
+import org.ecangi.agent.iaaa.notice.NoticeKind
+import org.ecangi.agent.iaaa.notice.NoticeOutcome
+import org.ecangi.agent.iaaa.notice.NoticePlace
+import org.ecangi.agent.iaaa.notice.Notices
 import org.ecangi.agent.iaaa.projects.ProjectStore
 import org.ecangi.agent.iaaa.schedule.ScheduleStore
 import java.time.Duration
@@ -30,7 +28,8 @@ import java.util.concurrent.TimeUnit
  */
 object Proactive {
     const val HOUR = 8
-    private const val CHANNEL = "eagle_morning"
+    private const val ID = 7007
+    private const val SHOWN = 8
     private const val PREFS = "eagle_proactive"
 
     /** Pure: the lines of the morning note, in the language chosen in Eagle. */
@@ -78,6 +77,11 @@ object Proactive {
     fun deliverable(appNotificationsOn: Boolean, channelImportance: Int?): Boolean =
         appNotificationsOn && channelImportance != NotificationManager.IMPORTANCE_NONE
 
+    /** What waits for him now, read afresh: the notice of this morning may be old by the time he taps it. */
+    fun today(context: Context): List<String> = brief(
+        org.ecangi.agent.iaaa.schedule.ScheduledWorker.store(context).all(),
+        org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all(), LocalDate.now())
+
     class Worker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
             val app = applicationContext
@@ -86,29 +90,13 @@ object Proactive {
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (prefs.getString("sent", "") == today.toString()) return Result.success()   // once a day
             if (org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()) return Result.success()      // the owner's Stop
-            val lines = runCatching {
-                brief(org.ecangi.agent.iaaa.schedule.ScheduledWorker.store(app).all(),
-                    org.ecangi.agent.iaaa.projects.ProjectTools.store(app).all(), today)
-            }.getOrDefault(emptyList())
+            val lines = runCatching { today(app) }.getOrDefault(emptyList())
             if (lines.isEmpty()) return Result.success()
-            if (Build.VERSION.SDK_INT >= 33 &&
-                app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                prefs.edit().putString("blocked", today.toString()).apply(); return Result.success() }
-            val manager = app.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle morning note", NotificationManager.IMPORTANCE_DEFAULT))
-            if (!deliverable(manager.areNotificationsEnabled(), manager.getNotificationChannel(CHANNEL)?.importance)) {
-                prefs.edit().putString("blocked", today.toString()).apply()   // shown as blocked, never as sent
-                return Result.success()
-            }
-            val open = app.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
-                PendingIntent.getActivity(app, 7, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
-            val n = Notification.Builder(app, QuietHours.channelFor(app, CHANNEL))
-                .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle(tr("صباح الخير — ما ينتظرك اليوم")).setContentText(lines.first())
-                .setStyle(Notification.BigTextStyle().bigText(lines.take(8).joinToString("\n")))
-                .setContentIntent(open).setAutoCancel(true).build()
-            manager.notify(7007, n)
-            prefs.edit().putString("sent", today.toString()).apply()
+            val said = Notices.post(app, Notice(NoticeKind.MORNING, "morning", tr("صباح الخير — ما ينتظرك اليوم"),
+                lines.take(SHOWN).joinToString("\n"), NoticePlace.MORNING, id = ID, occasion = today.toString()))
+            // Blocked is written as blocked, never as sent; switched off by him is neither.
+            if (said.outcome == NoticeOutcome.BLOCKED) prefs.edit().putString("blocked", today.toString()).apply()
+            if (said.delivered) prefs.edit().putString("sent", today.toString()).apply()
             return Result.success()
         }
     }

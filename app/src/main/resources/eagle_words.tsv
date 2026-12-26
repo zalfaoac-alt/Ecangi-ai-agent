@@ -799,6 +799,93 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 خصوصية الإملاء	Dictation privacy	Confidentialité de la dictée
 احفظ ما أمليته قبل إرساله	Keep dictated words before I send them	Garder les mots dictés avant l’envoi
 لا يُحفظ صوتك أبداً. يفتح الميكروفون بضغطتك فقط، ويُغلق عندما تضغط ثانية أو تترك الشاشة.	Your voice is never stored. The microphone opens only when you tap it, and closes when you tap again or leave the screen.	Votre voix n’est jamais enregistrée. Le micro s’ouvre seulement quand vous le touchez, et se ferme quand vous le touchez à nouveau ou quittez l’écran.
+%s (بلا صوت)	%s (silent)	%s (silencieux)
+انتهت المهمة الخلفية «%s». افتحها لترى النتيجة.	The background task “%s” has finished. Open it to see the result.	La tâche en arrière-plan « %s » est terminée. Ouvrez-la pour voir le résultat.
+توقفت المهمة الخلفية «%s» قبل أن تكتمل. افتحها لتكملها.	The background task “%s” stopped before it was done. Open it to continue.	La tâche en arrière-plan « %s » s’est arrêtée avant la fin. Ouvrez-la pour continuer.
+ملخص عمل الليل	Summary of the night’s work	Résumé du travail de la nuit
+تذكير متأخر، كان موعده %s	Late reminder, it was due %s	Rappel en retard, prévu pour %s
+كل ساعة	Every hour	Toutes les heures
+كل %s ساعات	Every %s hours	Toutes les %s heures
+كل يوم	Every day	Tous les jours
+كل %s أيام	Every %s days	Tous les %s jours
+كل أسبوع	Every week	Toutes les semaines
+كل %s أسابيع	Every %s weeks	Toutes les %s semaines
+كل شهر	Every month	Tous les mois
+كل %s أشهر	Every %s months	Tous les %s mois
+كل سنة	Every year	Tous les ans
+كل %s سنوات	Every %s years	Tous les %s ans
+%s مرات	%s times	%s fois
+حتى %s	until %s	jusqu’au %s
++10 دقائق	+10 minutes	+10 minutes
++ساعة	+1 hour	+1 heure
++يوم	+1 day	+1 jour
+افتح إيجل لتقرأه	Open Eagle to read it	Ouvrez Eagle pour le lire
+تنبيهات تحتاجك	Alerts that need you	Alertes qui ont besoin de vous
+للعلم فقط	For information only	Pour information seulement
+التذكيرات	Reminders	Rappels
+أجوبة المهام اليومية	Answers of daily tasks	Réponses des tâches quotidiennes
+مهام تنتظر قرارك	Tasks waiting for your decision	Tâches en attente de votre décision
+الوعود المستحقة	Commitments due	Engagements à échéance
+تعطّل النسخ الاحتياطي	Backup problems	Problèmes de sauvegarde
+نتائج المهام الطويلة	Results of long tasks	Résultats des tâches longues
+ملخص الوعود	Commitments summary	Résumé des engagements
+ملاحظة الصباح	Morning note	Note du matin
+نتائج عمل الليل	Results of the night’s work	Résultats du travail de la nuit
+الذكاء الاستباقي	Predictive intelligence	Intelligence prédictive
+تقدّم المهام الخلفية	Progress of background tasks	Avancement des tâches en arrière-plan
+إشعارات إيجل مقفلة في الهاتف: لن يظهر أي تذكير.	Eagle’s notifications are off on this phone: no reminder will appear.	Les notifications d’Eagle sont désactivées sur ce téléphone : aucun rappel n’apparaîtra.
+«%s» مقفل في إعدادات الهاتف: لن يظهر.	“%s” is off in the phone’s settings: it will not appear.	« %s » est désactivé dans les réglages du téléphone : il n’apparaîtra pas.
+الهاتف يمنع إيجل من العمل في الخلفية: قد تتأخر التذكيرات أو لا تأتي.	The phone stops Eagle from working in the background: reminders may be late or not come.	Le téléphone empêche Eagle de travailler en arrière-plan : les rappels peuvent être en retard ou ne pas arriver.
+المنبّه الدقيق غير مسموح: قد يتأخر التذكير دقائق أو أكثر.	Exact alarms are not allowed: a reminder may be minutes late or more.	Les alarmes exactes ne sont pas autorisées : un rappel peut avoir plusieurs minutes de retard ou plus.
+وضع عدم الإزعاج مفعّل الآن: تصل الإشعارات بلا صوت أو لا تظهر.	Do Not Disturb is on now: notifications come without sound or do not show.	Ne pas déranger est activé : les notifications arrivent sans son ou n’apparaissent pas.
+توفير البطارية قد يؤخّر عمل إيجل في الخلفية، مثل أجوبة المهام اليومية.	Battery saving may delay Eagle’s background work, such as the answers of daily tasks.	L’économie de batterie peut retarder le travail d’Eagle en arrière-plan, comme les réponses des tâches quotidiennes.
+«قبله الهاتف» لا يعني أنك رأيته: أندرويد لا يخبر أي تطبيق بذلك.	“Accepted by the phone” does not mean you saw it: Android tells no app that.	« Accepté par le téléphone » ne veut pas dire que vous l’avez vu : Android ne le dit à aucune application.
+إذا أوقفت إيجل إجبارياً من إعدادات الهاتف توقفت التذكيرات حتى تفتحه.	If you force-stop Eagle in the phone’s settings, reminders stop until you open it.	Si vous forcez l’arrêt d’Eagle dans les réglages du téléphone, les rappels s’arrêtent jusqu’à ce que vous l’ouvriez.
+بعد إعادة تشغيل الهاتف لا تأتي التذكيرات قبل أن تفتح قفله أول مرة، ثم يأتي ما فات موعده متأخراً ويقول ذلك.	After a restart, no reminder comes before you unlock the phone for the first time; then the overdue ones come late and say so.	Après un redémarrage, aucun rappel n’arrive avant le premier déverrouillage ; ceux qui sont en retard arrivent ensuite et le disent.
+بعض الشركات تضيف توفير بطارية خاصاً بها لا يستطيع إيجل رؤيته.	Some phone makers add their own battery saving, which Eagle cannot see.	Certains fabricants ajoutent leur propre économie de batterie, qu’Eagle ne peut pas voir.
+إشعارات إيجل مقفلة في إعدادات الهاتف	Eagle’s notifications are off in the phone’s settings	Les notifications d’Eagle sont désactivées dans les réglages du téléphone
+هذا النوع مقفل في إعدادات الهاتف	This kind is off in the phone’s settings	Ce type est désactivé dans les réglages du téléphone
+خدمة الإشعارات في الهاتف لم تستجب	The phone’s notification service did not answer	Le service de notifications du téléphone n’a pas répondu
+أوقفت هذا النوع في إيجل	You turned this kind off in Eagle	Vous avez désactivé ce type dans Eagle
+كان الهاتف مطفأً أو إيجل موقوفاً في موعدها	The phone was off or Eagle was stopped at its hour	Le téléphone était éteint ou Eagle arrêté à l’heure prévue
+انتهى موضوعه قبل موعده	What it was about was done before its hour	Son sujet était réglé avant l’heure prévue
+كان إيجل موقوفاً بأمرك	Eagle was stopped by you	Eagle était arrêté par vous
+رفض الهاتف عرضه	The phone refused to show it	Le téléphone a refusé de l’afficher
+قبله الهاتف، ولا يعرف إيجل إن رأيته	Accepted by the phone; Eagle does not know if you saw it	Accepté par le téléphone ; Eagle ne sait pas si vous l’avez vu
+لم يظهر: %s	Not shown: %s	Non affiché : %s
+لم يُرسل: %s	Not sent: %s	Non envoyé : %s
+فتحته	You opened it	Vous l’avez ouvert
+أزحته	You swept it away	Vous l’avez écarté
+سُحب لأن موضوعه انتهى أو تغيّر	Taken back because its subject is over or has changed	Retiré car son sujet est terminé ou a changé
+بصوت	With sound	Avec son
+بلا صوت	Silent	Silencieux
+موقوف	Off	Désactivé
+النص ظاهر، ويُخفى على شاشة القفل حسب إعداد هاتفك	Text shown; hidden on the lock screen as your phone is set	Texte affiché ; masqué sur l’écran verrouillé selon le réglage du téléphone
+بلا نص في أي إشعار، تقرأه داخل إيجل	No text in any notification; you read it inside Eagle	Aucun texte dans les notifications ; vous le lisez dans Eagle
+لا يظهر شيء على شاشة القفل	Nothing appears on the lock screen	Rien n’apparaît sur l’écran verrouillé
+مهام يومية لم تُنفّذ لأن الهاتف كان مطفأً أو إيجل موقوفاً في موعدها:\n	Daily tasks not done because the phone was off or Eagle was stopped at their hour:\n	Tâches quotidiennes non faites car le téléphone était éteint ou Eagle arrêté à l’heure prévue :\n
+الإشعارات والتذكيرات	Notifications and reminders	Notifications et rappels
+هل تصل الإشعارات؟	Do notifications get through?	Les notifications arrivent-elles ?
+التذكيرات القادمة	Upcoming reminders	Rappels à venir
+الخصوصية خارج إيجل	Privacy outside Eagle	Confidentialité hors d’Eagle
+آخر الإشعارات	Recent notifications	Notifications récentes
+ما لا يستطيع أي تطبيق ضمانه	What no app can guarantee	Ce qu’aucune application ne peut garantir
+لا شيء في إعدادات هاتفك يمنعها الآن.	Nothing in your phone’s settings blocks them now.	Rien dans les réglages de votre téléphone ne les bloque actuellement.
+افتح الإعداد	Open the setting	Ouvrir le réglage
+تعذّر فتح السجل الآن	The record cannot be opened now	Impossible d’ouvrir l’historique pour le moment
+لا إشعارات بعد.	No notifications yet.	Pas encore de notifications.
+مهمة يومية	Daily task	Tâche quotidienne
+تعذّر فتح التذكيرات الآن	Reminders cannot be opened now	Impossible d’ouvrir les rappels pour le moment
+لا تذكيرات قادمة.	No upcoming reminders.	Aucun rappel à venir.
+تراجع عن الإلغاء	Undo cancel	Rétablir le rappel
+تأجيل	Postpone	Reporter
+ما ينتظرك اليوم	What waits for you today	Ce qui vous attend aujourd’hui
+لا شيء ينتظرك الآن.	Nothing is waiting for you now.	Rien ne vous attend pour le moment.
+لا توجد نتائج محفوظة.	No saved results.	Aucun résultat enregistré.
+تعذّر فتحه الآن	It cannot be opened now	Impossible de l’ouvrir pour le moment
+هذا التذكير لم يعد موجوداً.	This reminder no longer exists.	Ce rappel n’existe plus.
+رادار إيغل	Eagle radar	Radar Eagle
+فرص جديدة للمراجعة	New opportunities to review	Nouvelles opportunités à examiner
 يستخدم إحدى أدواته…	Using one of its tools…	Utilise un de ses outils…
 يبحث في الإنترنت…	Searching the web…	Recherche sur Internet…
 يقرأ صفحة من الإنترنت…	Reading a web page…	Lit une page web…

@@ -1,22 +1,12 @@
 package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.cleanv2.tr
-import org.ecangi.agent.iaaa.QuietHours
-import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import java.io.File
@@ -26,7 +16,6 @@ import java.util.concurrent.TimeUnit
 object ExecutionTasks {
     const val WORK = "eagle-execution"
     const val RESOURCE_WAIT = 15 * 60_000L
-    private const val CHANNEL = "eagle_long_tasks"
     private const val GOAL_SHOWN = 60
 
     fun goals(context: Context): GoalStore {
@@ -93,22 +82,5 @@ object ExecutionTasks {
                 tr("مهمة «%s»: انقطعت خطوة «%s» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت.", goal, step)
             else -> null
         }
-    }
-
-    fun notify(context: Context, t: ExecutionStore.Task) {
-        notifyText(context, "exec:" + t.id, message(t) ?: return)
-    }
-
-    fun notifyText(context: Context, key: String, text: String) {
-        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle long tasks", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, key.hashCode(), Intent(context, CleanChatActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        manager.notify(key.hashCode() and Int.MAX_VALUE,
-            Notification.Builder(context, QuietHours.channelFor(context, CHANNEL))
-            .setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle("Eagle").setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text)).setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build())
     }
 }

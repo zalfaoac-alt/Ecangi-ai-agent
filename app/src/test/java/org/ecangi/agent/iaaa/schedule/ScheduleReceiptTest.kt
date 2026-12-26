@@ -235,4 +235,40 @@ class ScheduleReceiptTest {
         assertEquals(2L, ScheduleReceipt.explicitMinutes("ذكّرني بعد ٢ دقيقة أن أشرب الماء"))
         assertNull(ScheduleReceipt.explicitMinutes("ذكّرني بعد دقيقتين ثم بعد 5 دقائق"))
     }
+
+    @Test fun aRepeatingReminderIsVerifiedWithItsRuleAndItsSubject() {
+        val store = ScheduleStore(File(tmp.root, "repeat.json"))
+        val now = ZonedDateTime.parse("2027-01-01T08:00+02:00[Asia/Beirut]")
+        val args = JSONObject().put("when", "2027-01-04T09:00").put("text", "دواء")
+            .put("repeat", "freq=weekly;byday=mo").put("about", "task:t1")
+        val requested = ScheduleReceipt.requestedReminder(args, now)!!
+        val out = ScheduleReceipt.recordReminder(store, requested, "دواء",
+            ScheduleReceipt.More("FREQ=WEEKLY;BYDAY=MO", "task:t1")) {}
+        val saved = store.all().single()
+        assertEquals("FREQ=WEEKLY;BYDAY=MO", saved.repeat)
+        assertEquals("2027-01-04T09:00", saved.anchor)
+        assertEquals("task:t1", saved.about)
+        assertEquals(saved, ScheduleStore.decode(ScheduleStore.encode(saved)))
+        assertTrue(ScheduleReceipt.matches("remind_at", out, args))
+        assertFalse(ScheduleReceipt.matches("remind_at", out, JSONObject(args.toString()).put("repeat", "FREQ=DAILY")))
+        assertFalse(ScheduleReceipt.matches("remind_at", out, JSONObject(args.toString()).put("about", "task:t2")))
+    }
+
+    @Test fun aMovedReminderStaysTheSameOneAndNoSecondIsMade() {
+        val store = ScheduleStore(File(tmp.root, "move.json"))
+        val first = store.add(false, "2027-01-04T09:00", "دواء", tie = ScheduleStore.Tie("FREQ=DAILY"))
+        val now = ZonedDateTime.parse("2027-01-04T08:00+02:00[Asia/Beirut]")
+        val args = JSONObject().put("when", "2027-01-04T11:30").put("id", first.id)
+        val requested = ScheduleReceipt.requestedReminder(args, now)!!
+        val out = ScheduleReceipt.recordReminder(store, requested, "", ScheduleReceipt.More(move = first.id)) {}
+        val moved = store.all().single()
+        assertEquals(first.id to "2027-01-04T11:30", moved.id to moved.time)
+        assertEquals("دواء", moved.text)
+        assertEquals("FREQ=DAILY" to "2027-01-04T09:00", moved.repeat to moved.anchor)
+        assertTrue(ScheduleReceipt.matches("remind_at", out, args))
+        assertFalse(ScheduleReceipt.matches("remind_at", out, JSONObject(args.toString()).put("id", "other")))
+        assertThrows(IllegalStateException::class.java) {
+            ScheduleReceipt.recordReminder(store, requested, "", ScheduleReceipt.More(move = "none")) {}
+        }
+    }
 }
