@@ -1,0 +1,95 @@
+package org.ecangi.agent.iaaa.schedule
+
+import android.content.Context
+import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.iaaa.Formats
+import org.ecangi.agent.iaaa.notice.Notice
+import org.ecangi.agent.iaaa.notice.NoticeKind
+import org.ecangi.agent.iaaa.notice.NoticeOutcome
+import org.ecangi.agent.iaaa.notice.NoticePlace
+import org.ecangi.agent.iaaa.notice.Notices
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+/** The moment a reminder rings: still wanted, said once, said honestly when late, and its outcome kept. */
+internal object ReminderDelivery {
+    const val POSTED = "NOTIFICATION_POST_REQUESTED"
+    const val SUBJECT_DONE = "subject_done"
+    private const val FAILED = "NOTIFICATION_POST_FAILED:"
+    private const val LATE_MINUTES = 5L
+
+    fun remind(context: Context, e: ScheduleStore.Entry, path: String, receivedAt: String) {
+        val store = ScheduledWorker.store(context)
+        if (ReminderLinks.finished(context, e)) ReminderLinks.end(context, store, e)
+            else ring(context, store, e, path to receivedAt)
+    }
+
+    /** [arrival] is how the alarm reached Eagle, and when. */
+    private fun ring(context: Context, store: ScheduleStore, e: ScheduleStore.Entry, arrival: Pair<String, String>) {
+        val (path, receivedAt) = arrival
+        // Preserve the received stage before asking Android to post, so an interrupted attempt is distinguishable.
+        val accepted = store.update(e.id) { current ->
+            if (!rings(current)) current else current.copy(
+                alarmReceivedAt = received(current, receivedAt),
+                deliveryPath = path, lastStatus = "notification_pending")
+        }
+        if (accepted == null || !rings(accepted)) return
+        // Recheck under the lock after recording the stage: cancellation still wins.
+        val after = store.update(e.id) { current ->
+            if (!rings(current)) current else settled(current, post(context, current), LocalDateTime.now())
+        }
+        if (after != null && after.runnable) ScheduledWorker.plan(context, after)
+    }
+
+    /** A repeating reminder keeps the arrival of its latest occasion, a single one its first. */
+    private fun received(e: ScheduleStore.Entry, at: String) =
+        if (e.repeat.isEmpty()) e.alarmReceivedAt.ifBlank { at } else at
+
+    private fun rings(e: ScheduleStore.Entry) = e.runnable && !e.daily
+
+    private fun post(context: Context, e: ScheduleStore.Entry): String {
+        val outcome = try {
+            val due = due(e)
+            val said = Notices.post(context, Notice(NoticeKind.REMINDER, ReminderActions.key(e.id),
+                title(due, LocalDateTime.now()), e.text, NoticePlace.REMINDER, e.id, ReminderActions.noticeId(e.id),
+                e.time, due?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0))
+            when {
+                said.delivered -> POSTED
+                said.outcome == NoticeOutcome.BLOCKED -> said.reason
+                else -> "NOTIFICATION_POST_NOT_ACCEPTED"
+            }
+        } catch (ex: Exception) {
+            FAILED + ex.javaClass.simpleName
+        }
+        ScheduledWorker.trace(e.id, "notification", outcome)
+        return outcome
+    }
+
+    private fun due(e: ScheduleStore.Entry): LocalDateTime? =
+        e.pinnedInstant?.atZone(ZoneId.systemDefault())?.toLocalDateTime()
+        ?: runCatching { LocalDateTime.parse(e.time) }.getOrNull()
+
+    /** Pure: a reminder that comes late says so, with the time it was meant for (NTF-12, NTF-15). */
+    fun title(due: LocalDateTime?, now: LocalDateTime): String =
+        if (due == null || Duration.between(due, now).toMinutes() < LATE_MINUTES) tr("تذكير")
+        else tr("تذكير متأخر، كان موعده %s", due.format(Formats.formatter("MMM d, uuuu, h:mm a")))
+
+    /**
+     * Pure: the entry after it rang. A repeating one goes to its next occasion after now, so days with the phone off
+     * bring one reminder and not a heap of them; a rule that has ended switches it off.
+     */
+    fun settled(e: ScheduleStore.Entry, outcome: String, now: LocalDateTime): ScheduleStore.Entry {
+        val posted = outcome == POSTED
+        val next = if (e.repeat.isEmpty()) null
+            else runCatching { Recurrence.next(e.repeat, LocalDateTime.parse(e.anchor), now) }.getOrNull()
+        return e.copy(enabled = next != null, time = next?.toString() ?: e.time,
+            lastRun = now.truncatedTo(ChronoUnit.MINUTES).toString(), missed = !posted, lastResult = outcome,
+            lastStatus = when {
+                outcome.startsWith(FAILED) -> "notification_failed"
+                posted -> "notification_post_requested"
+                else -> "not_shown"
+            })
+    }
+}

@@ -77,10 +77,13 @@ class GoalStore(private val file: File, private val now: () -> Long = System::cu
         return out
     }
 
-    private fun write(list: List<Goal>) = SecureJson.write(file, JSONArray().apply { list.forEach { g -> put(JSONObject()
+    private fun write(list: List<Goal>) {
+        SecureJson.write(file, JSONArray().apply { list.forEach { g -> put(JSONObject()
         .put("id", g.id).put("text", g.text).put("criteria", g.criteria).put("status", g.status.name).put("version", g.version)
         .put("reasons", JSONArray(g.reasons)).put("deadline", g.deadline).put("budget", g.budgetSteps)
         .put("created", g.created).put("updated", g.updated)) } }.toString())
+        org.ecangi.agent.iaaa.notice.NoticeCare.changed()
+    }
 
     private fun decode(o: JSONObject) = Goal(o.getString("id"), o.getString("text"), o.optString("criteria"),
         runCatching { Status.valueOf(o.getString("status")) }.getOrDefault(Status.ACTIVE), o.optInt("version", 1),

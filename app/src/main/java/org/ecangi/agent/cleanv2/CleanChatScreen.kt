@@ -55,17 +55,17 @@ class CleanChatActivity : ComponentActivity() {
         runCatching { com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext) }; org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(this)  // storage fails closed from here on
         org.ecangi.agent.iaaa.diag.Diagnostics.install(this); org.ecangi.agent.iaaa.diag.DiagnosticsWorker.schedule(this); org.ecangi.agent.iaaa.cognitive.Proactive.schedule(this)   // Phase 5A; morning note
         Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
-        if (savedInstanceState == null) { IncomingShare.accept(intent); CommitmentOpen.accept(intent) }
+        if (savedInstanceState == null) { IncomingShare.accept(intent); openedFrom(this, intent) }
         predictiveReview.launched(savedInstanceState?.getBoolean(PredictiveReviewRequest.STATE_KEY), intent.action)
         setContent { EagleVisualTheme {
-            CleanChatScreen()
+            CleanChatScreen(); if (predictiveReview.unlocked) noticePlaces()
             // Keep the notification review in the existing locked host; no separate unlocked activity.
             if (predictiveReview.open) predictiveNotificationDestination { predictiveReview.close() }
         } }
     }
     override fun onNewIntent(intent: android.content.Intent) {
         // The review request is saved separately; keep the original launch intent identity.
-        super.onNewIntent(intent); IncomingShare.accept(intent); CommitmentOpen.accept(intent)
+        super.onNewIntent(intent); IncomingShare.accept(intent); openedFrom(this, intent)
         predictiveReview.arrived(intent.action)
     }
     override fun onSaveInstanceState(outState: Bundle) {

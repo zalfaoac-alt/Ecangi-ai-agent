@@ -1,16 +1,16 @@
 package org.ecangi.agent.iaaa
 
 import org.ecangi.agent.cleanv2.tr
-import android.Manifest
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.iaaa.notice.Notice
+import org.ecangi.agent.iaaa.notice.NoticeKind
+import org.ecangi.agent.iaaa.notice.NoticeOutcome
+import org.ecangi.agent.iaaa.notice.NoticePlace
+import org.ecangi.agent.iaaa.notice.Notices
 
 /** Ordinary notifications only. No foreground service or setForeground calls. */
 class BackgroundTaskNotifier(private val context: Context) {
@@ -19,6 +19,7 @@ class BackgroundTaskNotifier(private val context: Context) {
         const val STOP_ACTION = "org.ignacio.aiagent.STOP_BACKGROUND_TASK"
         const val EXTRA_TASK_ID = "background_task_id"
         const val STOPPED_TIMEOUT_MILLIS = 5_000L
+        private const val TITLE_SHOWN = 60
         fun stoppedIdentifier(taskId: String): Int = identifier(taskId + ":stopped")
         fun shouldConfirmStop(stopped: Boolean) = stopped
         fun canNotify(permissionGranted: Boolean) = permissionGranted
@@ -27,47 +28,37 @@ class BackgroundTaskNotifier(private val context: Context) {
     private val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     fun show(taskId: String, step: Int, total: Int): Boolean {
-        val permissionGranted = Build.VERSION.SDK_INT < 33 ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (!canNotify(permissionGranted)) return false
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle tasks",
-            NotificationManager.IMPORTANCE_LOW))
-        val launch = PendingIntent.getActivity(context, identifier(taskId),
-            Intent(context, CleanChatActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getBroadcast(context, identifier(taskId),
             Intent(context, BackgroundTaskStopReceiver::class.java)
                 .setAction(STOP_ACTION).putExtra(EXTRA_TASK_ID, taskId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_popup_sync)
-            .setContentTitle("Eagle — " + tr("المهمة الخلفية"))
-            .setContentText(tr("الخطوة %s من %s", step, total))
-            .setContentIntent(launch).setOnlyAlertOnce(true).setOngoing(false)
-            .addAction(Notification.Action.Builder(null, tr("إيقاف"), stop).build())
-            .build()
-        manager.notify(identifier(taskId), notification)
-        return true
+        return Notices.post(context, Notice(
+            NoticeKind.PROGRESS, "background:$taskId", "Eagle — " + tr("المهمة الخلفية"),
+            tr("الخطوة %s من %s", step, total), NoticePlace.BACKGROUND, taskId, identifier(taskId))) {
+            it.setOnlyAlertOnce(true).setAutoCancel(false)
+                .addAction(Notification.Action.Builder(null, tr("إيقاف"), stop).build())
+        }.outcome == NoticeOutcome.POSTED
     }
+
     /** Separate ID prevents a late Worker's clear() from erasing the stop confirmation. */
     fun showStopped(taskId: String): Boolean {
-        val permissionGranted = Build.VERSION.SDK_INT < 33 ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
-        if (!canNotify(permissionGranted)) return false
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle tasks",
-            NotificationManager.IMPORTANCE_LOW))
         manager.cancel(identifier(taskId))
-        val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_popup_sync)
-            .setContentTitle("Eagle")
-            .setContentText(tr("تم إيقاف المهمة الخلفية"))
-            .setAutoCancel(true)
-            .setTimeoutAfter(STOPPED_TIMEOUT_MILLIS)
-            .build()
-        manager.notify(stoppedIdentifier(taskId), notification)
-        return true
+        return Notices.post(context, Notice(NoticeKind.PROGRESS, "background-stopped:$taskId", "Eagle",
+            tr("تم إيقاف المهمة الخلفية"), NoticePlace.BACKGROUND, taskId, stoppedIdentifier(taskId))) {
+            it.setTimeoutAfter(STOPPED_TIMEOUT_MILLIS)
+        }.outcome == NoticeOutcome.POSTED
     }
+
+    /** The work he left running has ended, or stopped by a fault and waits for him: said once, and it leads there. */
+    fun showEnd(taskId: String, title: String, finished: Boolean): Boolean {
+        val words = if (finished) tr("انتهت المهمة الخلفية «%s». افتحها لترى النتيجة.", title.take(TITLE_SHOWN))
+            else tr("توقفت المهمة الخلفية «%s» قبل أن تكتمل. افتحها لتكملها.", title.take(TITLE_SHOWN))
+        return Notices.post(context, Notice(if (finished) NoticeKind.TASKS else NoticeKind.NEEDS_YOU,
+            "background-end:$taskId", "Eagle", words, NoticePlace.BACKGROUND, taskId)).delivered
+    }
+
+    /** The task went on, was stopped or removed: what was said of its end no longer holds. */
+    fun clearEnd(taskId: String) = Notices.withdraw(context, "background-end:$taskId")
 
     fun clear(taskId: String) { manager.cancel(identifier(taskId)) }
 }

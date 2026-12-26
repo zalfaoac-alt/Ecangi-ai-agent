@@ -1,12 +1,8 @@
 package org.ecangi.agent.iaaa.predictive
 
 import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.work.CoroutineWorker
@@ -20,9 +16,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.cleanv2.AppLanguage
-import org.ecangi.agent.cleanv2.CleanChatActivity
-import org.ecangi.agent.iaaa.QuietHours
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.notice.Notice
+import org.ecangi.agent.iaaa.notice.NoticeKind
+import org.ecangi.agent.iaaa.notice.NoticePlace
+import org.ecangi.agent.iaaa.notice.NoticeSettings
+import org.ecangi.agent.iaaa.notice.NoticeSound
+import org.ecangi.agent.iaaa.notice.Notices
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import java.util.concurrent.TimeUnit
 
@@ -76,7 +76,7 @@ class PredictiveWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
 /** No account, quoted mail, title, identity, recommendation or model content in a lock-screen alert. */
 internal object PredictiveNotification {
-    private const val CHANNEL = "eagle-predictive"
+    private const val KEY = "predictive"
     private const val ID = 9062
 
     fun copy(language: String): Pair<String, String> = when (language) {
@@ -87,11 +87,11 @@ internal object PredictiveNotification {
 
     fun allowed(context: Context): Boolean = try {
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
-        val title = copy(AppLanguage.current(context)).first
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_DEFAULT))
+        val channel = Notices.channel(context, NoticeKind.PREDICTIVE)
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        permitted(granted, manager.areNotificationsEnabled(), manager.getNotificationChannel(CHANNEL)?.importance)
+        permitted(granted, manager.areNotificationsEnabled(), manager.getNotificationChannel(channel)?.importance) &&
+            NoticeSettings.sound(context, NoticeKind.PREDICTIVE) != NoticeSound.OFF
     } catch (_: Exception) { false }
 
     /** The phone's grant, its global switch and this channel's own switch must all allow the alert. */
@@ -99,18 +99,11 @@ internal object PredictiveNotification {
         granted && enabled && importance != NotificationManager.IMPORTANCE_NONE
 
     const val REVIEW_ACTION = "org.ecangi.agent.action.PREDICTIVE_REVIEW"
-    internal fun reviewIntent(context: Context): Intent = Intent(context, CleanChatActivity::class.java)
-        .setAction(REVIEW_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
     fun post(context: Context) {
-        val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
         val (title, text) = copy(AppLanguage.current(context))
-        val review = PendingIntent.getActivity(context, ID, reviewIntent(context), PendingIntent.FLAG_IMMUTABLE)
-        val channel = QuietHours.channelFor(context, CHANNEL)
-        manager.notify(ID, Notification.Builder(context, channel).setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(title).setContentText(text).setAutoCancel(true)
-            .setVisibility(Notification.VISIBILITY_SECRET).setContentIntent(review).build())
+        Notices.post(context, Notice(NoticeKind.PREDICTIVE, KEY, title, text, NoticePlace.PREDICTIVE, id = ID))
     }
 
-    fun cancel(context: Context) { context.getSystemService(NotificationManager::class.java)?.cancel(ID) }
+    fun cancel(context: Context) = Notices.withdraw(context, KEY, ID)
 }

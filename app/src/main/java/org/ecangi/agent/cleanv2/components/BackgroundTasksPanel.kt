@@ -24,6 +24,7 @@ import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskController
 import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.iaaa.notice.NoticeOpen
 
 /** Pure panel selectors are also unit tested; Compose renders only these task states. */
 internal fun incompleteTasks(tasks: List<BackgroundTaskStore.Task>) = tasks.filter {
@@ -91,6 +92,9 @@ fun BackgroundTaskInputs(
     }
     var longTasksOpen by remember(approvalDialogOpen) { mutableStateOf(false) }
     LaunchedEffect(tasksRequest) { if (tasksRequest > 0) panelOpen = true }
+    LaunchedEffect(Unit) {
+        NoticeOpen.background.collect { if (it) { NoticeOpen.showBackground(false); panelOpen = true } }
+    }
     LaunchedEffect(longTasksRequest) { if (longTasksRequest > 0 && !approvalDialogOpen) longTasksOpen = true }
     fun create() {
         if (busy || input.isBlank()) return

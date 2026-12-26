@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import org.ecangi.agent.cleanv2.tr
 import java.util.Calendar
 
 /**
@@ -62,13 +63,17 @@ object QuietHours {
     private fun nowMinute(): Int =
         Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * MINUTES_PER_HOUR + it.get(Calendar.MINUTE) }
 
-    /** The channel to post on: [base] normally, its silent twin during quiet hours (created on first use). */
-    fun channelFor(context: Context, base: String): String {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager == null || !quietAt(preset(context), nowMinute())) return base
-        val name = manager.getNotificationChannel(base)?.name ?: "Eagle"
-        manager.createNotificationChannel(
-            NotificationChannel(base + SUFFIX, "$name (quiet)", NotificationManager.IMPORTANCE_LOW))
-        return base + SUFFIX
+    /** Is quiet time on at this minute? */
+    fun now(context: Context): Boolean = quietAt(preset(context), nowMinute())
+
+    fun twin(base: String): String = base + SUFFIX
+
+    /** The silent twin of the channel [base], created on first use. */
+    fun silent(context: Context, base: String): String {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return base
+        val loud = manager.getNotificationChannel(base)
+        manager.createNotificationChannel(NotificationChannel(twin(base), tr("%s (بلا صوت)", loud?.name ?: "Eagle"),
+            NotificationManager.IMPORTANCE_LOW).apply { group = loud?.group })
+        return twin(base)
     }
 }

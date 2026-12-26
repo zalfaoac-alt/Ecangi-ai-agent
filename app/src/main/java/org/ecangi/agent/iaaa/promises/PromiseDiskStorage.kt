@@ -51,6 +51,7 @@ internal class PromiseDiskStorage(private val file: File) {
             if (primaryNeedsMoving) SecureJson.moveAside(file, ".damaged-" + System.currentTimeMillis())
             SecureJson.write(file, payload)
         }
+        org.ecangi.agent.iaaa.notice.NoticeCare.changed()
     }
 
     fun validateJson(body: String) { PromiseStore.decode(JSONArray(body)) }

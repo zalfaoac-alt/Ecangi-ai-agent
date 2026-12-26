@@ -34,9 +34,22 @@ class ScheduleStore(private val file: File) {
                      val deliveryPath: String = "",
                      val notificationStateAtRegistration: String = "",
                      val awaitingActivation: Boolean = false,
-                     val pinnedInstant: Instant? = null) {
+                     val pinnedInstant: Instant? = null,
+                     /** The rule of a repeating reminder (RFC 5545); empty = once. [time] is its next occasion. */
+                     val repeat: String = "",
+                     /** The first occasion of the rule: the 31st stays the 31st after a shorter month. */
+                     val anchor: String = "",
+                     /** "promise:id", "task:id" or "action:id": when that is done, it does not ring. */
+                     val about: String = "",
+                     /** When he set it (epoch ms); 0 for entries older than this field. */
+                     val created: Long = 0,
+                     /** The minute a daily task was planned for: a run lost to a phone that was off is known. */
+                     val plannedFor: String = "") {
         init {
             require(pinnedInstant == null || !daily) { "Only one-time reminders can pin an instant" }
+            require(repeat.isEmpty() || !daily && anchor.isNotEmpty()) {
+                "Only reminders repeat, from a first occasion"
+            }
         }
         val runnable get() = enabled && !awaitingActivation
     }
@@ -88,7 +101,9 @@ class ScheduleStore(private val file: File) {
             .put("days", e.days).put("lastStatus", e.lastStatus).put("retryAt", e.retryAt)
             .put("alarmRegistration", e.alarmRegistration).put("alarmRegisteredAt", e.alarmRegisteredAt)
             .put("registrationDetail", e.registrationDetail).put("alarmReceivedAt", e.alarmReceivedAt)
-            .put("deliveryPath", e.deliveryPath).put("notificationStateAtRegistration", e.notificationStateAtRegistration).apply {
+            .put("deliveryPath", e.deliveryPath).put("notificationStateAtRegistration", e.notificationStateAtRegistration)
+            .put("repeat", e.repeat).put("anchor", e.anchor).put("about", e.about).put("created", e.created)
+            .put("plannedFor", e.plannedFor).apply {
                 e.pinnedInstant?.let { put("pinnedInstant", it.toString()) }
             }
 
@@ -98,11 +113,17 @@ class ScheduleStore(private val file: File) {
             val entry = decode(row)
             require(entry.id.matches(Regex("[a-fA-F0-9]{8}"))) { "Invalid reminder id" }
             val canonical = encode(entry)
-            require(canonical.keys().asSequence().all { !row.has(it) || row.opt(it) == canonical.get(it) }) {
+            require(canonical.keys().asSequence().all { !row.has(it) || same(row.opt(it), canonical.get(it)) }) {
                 "Invalid reminder field type"
             }
             require(if (entry.daily) timeOfDay(entry.time) != null else runCatching { LocalDateTime.parse(entry.time) }.isSuccess) {
                 "Invalid reminder time"
+            }
+            require(entry.repeat.isEmpty() || Recurrence.normal(entry.repeat) == entry.repeat) {
+                "Invalid reminder rule"
+            }
+            require(entry.anchor.isEmpty() || runCatching { LocalDateTime.parse(entry.anchor) }.isSuccess) {
+                "Invalid first occasion"
             }
             require(entry.days.isEmpty() || entry.days.split(',').all { it.trim().toIntOrNull() in isoWeek }) {
                 "Invalid reminder days"
@@ -115,7 +136,10 @@ class ScheduleStore(private val file: File) {
             o.optString("days"), o.optString("lastStatus"), o.optString("retryAt"),
             o.optString("alarmRegistration"), o.optString("alarmRegisteredAt"), o.optString("registrationDetail"),
             o.optString("alarmReceivedAt"), o.optString("deliveryPath"), o.optString("notificationStateAtRegistration"), o.optBoolean("awaitingActivation"),
-            if (o.has("pinnedInstant")) readPinnedInstant(o.get("pinnedInstant")) else null)
+            if (o.has("pinnedInstant")) readPinnedInstant(o.get("pinnedInstant")) else null,
+            // An unreadable rule must not keep the other reminders from him: this one then rings once.
+            o.optString("repeat").takeIf { o.optString("anchor").isNotEmpty() && !o.optBoolean("daily") }.orEmpty(),
+            o.optString("anchor"), o.optString("about"), o.optLong("created"), o.optString("plannedFor"))
 
         internal fun readPinnedInstant(raw: Any): Instant {
             require(raw is String) { "Invalid pinned reminder instant" }
@@ -131,12 +155,17 @@ class ScheduleStore(private val file: File) {
     fun all(): List<Entry> = synchronized(LOCK) { read() }
     fun get(id: String): Entry? = synchronized(LOCK) { read().firstOrNull { it.id == id } }
 
-    fun add(daily: Boolean, time: String, text: String, days: String = "", pinnedInstant: Instant? = null): Entry =
+    /** What binds a reminder: the rule it repeats by, what it is about, the instant it must keep in any time zone. */
+    data class Tie(val repeat: String = "", val about: String = "", val pinnedInstant: Instant? = null)
+
+    fun add(daily: Boolean, time: String, text: String, days: String = "", tie: Tie = Tie()): Entry =
         synchronized(LOCK) {
             val entries = read()
             val id = generateSequence { UUID.randomUUID().toString().take(ID_LENGTH) }
                 .first { id -> entries.none { it.id == id } }
-            Entry(id, daily, time, text.trim(), days = days, pinnedInstant = pinnedInstant).also { write(entries + it) }
+            Entry(id, daily, time, text.trim(), days = days, pinnedInstant = tie.pinnedInstant, repeat = tie.repeat,
+                anchor = if (tie.repeat.isEmpty()) "" else time, about = tie.about,
+                created = System.currentTimeMillis()).also { write(entries + it) }
         }
 
     fun update(id: String, change: (Entry) -> Entry): Entry? = synchronized(LOCK) {
@@ -197,3 +226,7 @@ class ScheduleStore(private val file: File) {
         list.forEach { entry -> put(encode(entry).apply { if (entry.awaitingActivation) put("awaitingActivation", true) }) }
     }.toString())
 }
+
+/** A small whole number read back from JSON is an Int where a Long was written. */
+private fun same(read: Any?, written: Any): Boolean =
+    read == written || read is Int && written is Long && read.toLong() == written
