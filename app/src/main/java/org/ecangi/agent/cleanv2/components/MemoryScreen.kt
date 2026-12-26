@@ -11,16 +11,23 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.Formats
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.StorageRecovery
 import java.time.Instant
 
+/** When Eagle read this page and how much of it, in his own way of writing dates and numbers. */
+internal fun readOn(entry: SourceLedger.Entry): String = tr("قرأها Eagle: %s", Formats.formatter("MMM d, uuuu, h:mm a")
+    .withZone(java.time.ZoneId.systemDefault()).format(Instant.ofEpochSecond(entry.fetchedAt))) + " · " +
+    tr("عدد الأحرف: %s", Formats.show("%,d".format(java.util.Locale.US, entry.contentLength)))
+
 /** The two views of the memory screen: what the agent remembers, and what was deleted. */
 internal enum class MemoryView { ENTRIES, TRASH }
 
 internal fun memoryTitle(view: MemoryView, entries: Int, trashed: Int): String =
-    if (view == MemoryView.ENTRIES) "Memory ($entries)" else "Trash ($trashed)"
+    if (view == MemoryView.ENTRIES) tr("الذاكرة (%s)", entries) else tr("السلة (%s)", trashed)
 
 /**
  * The owner sees every memory entry and deletes any of them directly (to the trash, restorable).
@@ -47,13 +54,13 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            notice = "Could not load memory: " + e.javaClass.simpleName
+            notice = tr("تعذّرت قراءة الذاكرة. أغلق هذه الشاشة وافتحها من جديد.")
         }
     }
     fun act(block: suspend () -> Unit) {
         scope.launch {
             try { block(); reload() } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                notice = "Action failed: " + e.javaClass.simpleName
+                notice = tr("لم يتم التغيير. حاول مرة أخرى.")
             }
         }
     }
@@ -65,35 +72,35 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
             Column(Modifier.fillMaxWidth()) {
                 notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Row {
-                    TextButton(onClick = { view = MemoryView.ENTRIES }) { Text("Entries") }
-                    TextButton(onClick = { view = MemoryView.TRASH }) { Text("Trash") }
+                    TextButton(onClick = { view = MemoryView.ENTRIES }) { Text(tr("المحفوظ")) }
+                    TextButton(onClick = { view = MemoryView.TRASH }) { Text(tr("السلة")) }
                 }
                 val shown = if (view == MemoryView.ENTRIES) entries else trashed
-                if (shown.isEmpty()) Text(if (view == MemoryView.ENTRIES) "No saved entries." else "Trash is empty.")
+                if (shown.isEmpty()) Text(if (view == MemoryView.ENTRIES) tr("لا شيء محفوظ هنا بعد. قل لـ Eagle: تذكّر، ثم ما تريد حفظه.") else tr("السلة فارغة."))
                 else LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp)) {
                     items(shown, key = { it.id }) { entry ->
                         Column(Modifier.padding(vertical = 6.dp)) {
                             Text(entry.key, style = MaterialTheme.typography.titleSmall)
                             Text(entry.value, style = MaterialTheme.typography.bodyMedium)
                             if (view == MemoryView.ENTRIES)
-                                TextButton(onClick = { act { memory.forget(entry.id) } }) { Text("Delete (to trash)") }
-                            else TextButton(onClick = { act { memory.restore(entry.id) } }) { Text("Restore") }
+                                TextButton(onClick = { act { memory.forget(entry.id) } }) { Text(tr("إلى السلة")) }
+                            else TextButton(onClick = { act { memory.restore(entry.id) } }) { Text(tr("استرجاع")) }
                         }
                     }
                 }
                 if (view == MemoryView.TRASH && trashed.isNotEmpty())
-                    TextButton(onClick = { confirmEmpty = true }) { Text("Empty trash (permanent)") }
+                    TextButton(onClick = { confirmEmpty = true }) { Text(tr("إفراغ السلة نهائياً")) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        dismissButton = { TextButton(onClick = { showSources = true }) { Text("Sources") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("إغلاق")) } },
+        dismissButton = { TextButton(onClick = { showSources = true }) { Text(tr("الصفحات التي قرأها")) } }
     )
     if (confirmEmpty) AlertDialog(
         onDismissRequest = { confirmEmpty = false },
-        title = { Text("Delete " + trashed.size + " entries for good?") },
-        text = { Text("This cannot be undone.") },
-        confirmButton = { TextButton(onClick = { confirmEmpty = false; act { memory.emptyTrash() } }) { Text("Delete for good") } },
-        dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } }
+        title = { Text(tr("حذف ما في السلة نهائياً؟ العدد: %s", trashed.size)) },
+        text = { Text(tr("لا يمكن التراجع عن هذا.")) },
+        confirmButton = { TextButton(onClick = { confirmEmpty = false; act { memory.emptyTrash() } }) { Text(tr("حذف نهائي")) } },
+        dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text(tr("إلغاء")) } }
     )
 }
 
@@ -113,7 +120,7 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = "Could not read sources: " + e.javaClass.simpleName
+            error = tr("تعذّرت قراءة قائمة الصفحات. حاول مرة أخرى.")
         } finally {
             loading = false
         }
@@ -121,34 +128,31 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { reload() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sources") },
+        title = { Text(tr("الصفحات التي قرأها")) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
-                if (loading) Text("Loading sources…")
-                else if (entries.isEmpty()) Text("No saved sources.")
+                if (loading) Text(tr("جارٍ التحميل…"))
+                else if (entries.isEmpty()) Text(tr("لم يقرأ Eagle صفحة من الإنترنت بعد. ما يقرؤه يظهر هنا."))
                 else LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(entries.asReversed(), key = { it.sourceId }) { entry ->
                         Column {
                             Text(entry.url, style = MaterialTheme.typography.titleSmall)
-                            Text("ID: " + entry.sourceId, style = MaterialTheme.typography.bodySmall)
-                            Text("Fetched: " + Instant.ofEpochSecond(entry.fetchedAt).toString())
-                            Text("HTTP " + entry.httpCode + " · " + entry.contentLength + " characters")
-                            Text("SHA-256: " + entry.contentHash, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { selected = entry }) { Text("Delete source") }
+                            Text(readOn(entry), style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { selected = entry }) { Text(tr("حذف")) }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Back") } },
-        dismissButton = { TextButton(onClick = { scope.launch { reload() } }, enabled = !loading) { Text("Refresh") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("رجوع")) } },
+        dismissButton = { TextButton(onClick = { scope.launch { reload() } }, enabled = !loading, modifier = Modifier.why(WhyNot.first(loading to WhyNot.LOADING))) { Text(tr("تحديث")) } }
     )
     selected?.let { entry ->
         AlertDialog(
             onDismissRequest = { selected = null },
-            title = { Text("Delete this source?") },
-            text = { Text(entry.url + "\n" + entry.sourceId) },
+            title = { Text(tr("حذف هذه الصفحة من القائمة؟")) },
+            text = { Text(entry.url) },
             confirmButton = {
                 TextButton(onClick = {
                     selected = null
@@ -159,12 +163,12 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            error = "Delete failed: " + e.javaClass.simpleName
+                            error = tr("لم يتم الحذف. حاول مرة أخرى.")
                         }
                     }
-                }) { Text("Delete") }
+                }) { Text(tr("حذف")) }
             },
-            dismissButton = { TextButton(onClick = { selected = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { selected = null }) { Text(tr("إلغاء")) } }
         )
     }
 }

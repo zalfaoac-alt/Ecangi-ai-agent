@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.predictive
 
+import org.ecangi.agent.cleanv2.components.WhyNot
+import org.ecangi.agent.cleanv2.components.why
+import org.ecangi.agent.cleanv2.tr
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -102,14 +105,14 @@ private fun review(resources: Resources, state: PredictiveReviewState, consent: 
 private fun sourceSwitch(label: String, source: PredictiveSource, change: (PredictiveSelection) -> Unit) {
     Row(Modifier.fillMaxWidth()) {
         Checkbox(checked = source.checked, onCheckedChange = { change(source.choose(it)) }, enabled = source.enabled,
-            modifier = Modifier.testTag(source.tag))
+            modifier = Modifier.testTag(source.tag).why(WhyNot.first(!source.enabled to tr("هذا المصدر غير متاح على هذا الهاتف."))))
         Text(label)
     }
 }
 
 @Composable
 private fun action(label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
-    TextButton(enabled = enabled, onClick = onClick, modifier = Modifier.testTag(tag)) { Text(label) }
+    TextButton(enabled = enabled, onClick = onClick, modifier = Modifier.testTag(tag).why(WhyNot.working(!enabled))) { Text(label) }
 }
 
 @Composable

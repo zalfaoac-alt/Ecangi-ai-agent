@@ -1,5 +1,9 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.cleanv2.components.WhyNot
+import org.ecangi.agent.cleanv2.components.why
+import org.ecangi.agent.cleanv2.tr
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -27,7 +31,7 @@ internal fun radarManualScreen(ar: Boolean, save: (OpportunityRecord) -> Unit, c
                 OutlinedTextField(url, { url = it }, label = { Text(radarText(ar, "الرابط الرسمي", "Lien officiel")) })
             }
         }, confirmButton = {
-            TextButton(enabled = lead != null, onClick = { lead?.let(save) }) {
+            TextButton(enabled = lead != null, modifier = Modifier.why(WhyNot.first((lead == null) to tr("املأ الخانات أولاً."))), onClick = { lead?.let(save) }) {
                 Text(radarText(ar, "حفظ محلي", "Enregistrer localement"))
             }
         }, dismissButton = { TextButton(onClick = close) { Text(radarText(ar, "إلغاء", "Annuler")) } })
@@ -38,7 +42,7 @@ internal fun manualPreview(title: String, url: String, now: Instant) = RadarManu
 @Composable
 internal fun radarManualImport(ar: Boolean, busy: Boolean, save: (OpportunityRecord) -> Unit) {
     var opened by remember { mutableStateOf(false) }
-    TextButton(enabled = !busy, onClick = { opened = true }) {
+    TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { opened = true }) {
         Text(radarText(ar, "إضافة إشارة يدوياً", "Ajouter une piste"))
     }
     if (opened) radarManualScreen(ar, save = { record -> opened = false; save(record) }, close = { opened = false })

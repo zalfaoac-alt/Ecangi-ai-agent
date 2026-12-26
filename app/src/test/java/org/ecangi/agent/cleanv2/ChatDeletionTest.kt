@@ -33,17 +33,31 @@ class ChatDeletionTest {
         assertEquals(listOf("a"), ChatHistoryManager.merge(listOf(chat("a")), listOf(chat("a")), setOf("a")).map { it.id })
     }
 
-    /** A summary or search row that cannot go keeps the chat in the trash; nothing is called deleted while a rest stays. */
-    @Test fun whatWasMadeOutOfTheChatGoesFirstOrNothingGoes() {
+    /** What must go with a chat is written down first, dropped after it, and stays known while it could not go. */
+    @Test fun whatCouldNotGoIsKnownUntilItIsGone() {
         saved = listOf(chat("a"), chat("b"))
         val shown = saved
-        val order = ArrayList<String>()
-        val delete = { order += "delete"; ChatDeletion.commit(shown, { saved }, ::write) }
-        assertNull(ChatDeletion.inOrder(shown, { order += it.id; it.id != "b" }, delete))
-        assertEquals(listOf("a", "b") to listOf("a", "b"), order to saved.map { it.id })
-        order.clear()
-        assertEquals(2, ChatDeletion.inOrder(shown, { order += it.id; true }, delete)!!.size)
-        assertEquals(listOf("a", "b", "delete", "a", "b"), order)
-        assertTrue(saved.isEmpty())
+        var disk: String? = null
+        val rests = ChatLeftovers({ disk }, { disk = it; true })
+        var broken = true
+        val settle = { rests.settle(saved.mapTo(HashSet()) { it.id }) { it.chat != "b" || !broken } }
+        val delete = { ChatDeletion.commit(shown, { saved }, ::write) }
+        assertNull("nothing goes when it cannot be written down", ChatDeletion.inOrder(shown, { false }, settle, delete))
+        assertEquals(2, saved.size)
+        assertEquals(2, ChatDeletion.inOrder(shown, rests::expect, settle, delete)!!.size)
+        assertEquals("the failure is known", listOf("b"), rests.all().map { it.chat })
+        assertTrue("no words are kept", !disk!!.contains("user"))
+        broken = false
+        ChatLeftovers({ disk }, { disk = it; true }).settle(emptySet()) { true }   // Eagle was closed and opened again
+        assertEquals(0, rests.waiting())
+    }
+
+    @Test fun aFailedDeletionForgetsNothing() {
+        saved = listOf(chat("a"))
+        var disk: String? = null
+        val rests = ChatLeftovers({ disk }, { disk = it; true })
+        val dropped = ArrayList<String>()
+        assertNull(ChatDeletion.inOrder(saved, rests::expect, { rests.settle(setOf("a")) { dropped.add(it.chat) } }) { null })
+        assertTrue("its summary stays with it", dropped.isEmpty() && rests.waiting() == 0)
     }
 }

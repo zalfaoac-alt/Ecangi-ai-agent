@@ -182,8 +182,6 @@
 مفتاح DeepSeek	DeepSeek key	Clé DeepSeek
 Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis only	Gemini Vision, pour l’analyse d’images uniquement
 يحلّل Gemini الصور، ثم تُرسَل أوصافها إلى DeepSeek.	Images are analysed by Gemini; their descriptions are sent to DeepSeek.	Gemini analyse les images ; leurs descriptions sont envoyées à DeepSeek.
-🧰 الأدوات الخارجية	🧰 External tools	🧰 Outils externes
-🩺 صحة إيجل	🩺 Eagle’s health	🩺 Santé d’Eagle
 قفل إيجل ببصمة الهاتف	Lock Eagle with the phone’s fingerprint	Verrouiller Eagle par empreinte
 بحث الويب عبر Tavily (اختياري، وتوجد خطة مجانية).	Web search with Tavily (optional; has a free plan).	Recherche web avec Tavily (facultatif ; offre gratuite).
 بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Tavily.	Once this key is saved, search words are sent to Tavily.	Une fois la clé enregistrée, les recherches sont envoyées à Tavily.
@@ -949,3 +947,86 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 السؤال: %s	Question: %s	Question : %s
 تعذّر حفظ هذا التغيير على الهاتف، فلم يتغيّر شيء. حاول مرة أخرى.	This change could not be saved on the phone, so nothing changed. Try again.	Ce changement n’a pas pu être enregistré sur le téléphone, donc rien n’a changé. Réessayez.
 لم تُحفظ كلماتك غير المرسلة على الهاتف. لا تغلق Eagle قبل إرسالها أو نسخها.	Your unsent words were not saved on the phone. Send or copy them before you close Eagle.	Vos mots non envoyés n’ont pas été enregistrés sur le téléphone. Envoyez-les ou copiez-les avant de fermer Eagle.
+المظهر واللغة	Look and language	Apparence et langue
+الصوت والإشعارات	Voice and notifications	Voix et notifications
+الخصوصية والأمان	Privacy and security	Confidentialité et sécurité
+الخدمات والحسابات	Services and accounts	Services et comptes
+الأدوات والوحدات	Tools and modules	Outils et modules
+الاستخدام والصحة	Usage and health	Utilisation et santé
+الذاكرة والنسخ الاحتياطي	Memory and backup	Mémoire et sauvegarde
+الأدوات الخارجية	External tools	Outils externes
+الاستخدام والمصروف	Usage and spending	Utilisation et dépenses
+النموذج الذي يفكّر ويجيب. تُرسَل إليه رسائلك.	The model that thinks and answers. Your messages are sent to it.	Le modèle qui réfléchit et répond. Vos messages lui sont envoyés.
+يربط إيجل بتطبيقاتك مثل البريد والتقويم (اختياري).	Connects Eagle to your apps, such as mail and calendar (optional).	Relie Eagle à vos applications, comme la messagerie et l’agenda (facultatif).
+حُذفت المحادثة، لكن ملخصها أو ما بقي منها في البحث لم يُمحَ بعد. سيعيد Eagle المحاولة وحده.	The chat is deleted, but its summary or what search kept of it is not erased yet. Eagle will try again by itself.	La discussion est supprimée, mais son résumé ou ses traces dans la recherche ne sont pas encore effacés. Eagle réessaiera tout seul.
+من محادثة خارج المشاريع	From a chat outside projects	D’une discussion hors projets
+من مشروع: %s	From project: %s	Du projet : %s
+هذا المصدر غير متاح على هذا الهاتف.	This source is not available on this phone.	Cette source n’est pas disponible sur ce téléphone.
+وافق على الإعدادات أولاً.	Agree to the settings first.	Acceptez d’abord les réglages.
+لم يتأكد Eagle من هذه الفرصة بعد.	Eagle has not confirmed this opportunity yet.	Eagle n’a pas encore confirmé cette opportunité.
+املأ الخانات أولاً.	Fill in the fields first.	Remplissez d’abord les champs.
+اختر شيئاً واحداً على الأقل.	Choose at least one item.	Choisissez au moins un élément.
+اكتب عبارة البحث أولاً.	Write what to search for first.	Écrivez d’abord la recherche.
+أكمل الإعدادات أعلاه أولاً.	Complete the settings above first.	Complétez d’abord les réglages ci-dessus.
+خفّف الاختيار أولاً.	Choose fewer items first.	Choisissez d’abord moins d’éléments.
+غير متاح في المحادثة المؤقتة. افتح محادثة عادية أولاً.	Not available in a temporary chat. Open a normal chat first.	Indisponible dans une discussion temporaire. Ouvrez d’abord une discussion normale.
+المحادثة فارغة بعد.	The chat is still empty.	La discussion est encore vide.
+لا أسئلة في هذه المحادثة بعد.	There are no questions in this chat yet.	Il n’y a pas encore de questions dans cette discussion.
+شغّل الفحص الذاتي أولاً.	Run the self-check first.	Lancez d’abord l’autocontrôle.
+شغّل المتابعة أولاً.	Turn the follow-up on first.	Activez d’abord le suivi.
+كلمة السر 8 أحرف على الأقل.	The password needs at least 8 characters.	Le mot de passe doit avoir au moins 8 caractères.
+كلمتا السر غير متطابقتين.	The two passwords are not the same.	Les deux mots de passe sont différents.
+اكتب كلمة السر أولاً.	Write the password first.	Écrivez d’abord le mot de passe.
+لا موضع آخر.	There is no other place.	Il n’y a pas d’autre endroit.
+اكتب العنوان والمفتاح وأعطِ الموافقة أولاً.	Write the address and the key and give your consent first.	Écrivez l’adresse et la clé et donnez d’abord votre accord.
+احفظ التغييرات أولاً.	Save the changes first.	Enregistrez d’abord les modifications.
+أعطِ الموافقة المكتوبة أعلاه أولاً.	Give the consent written above first.	Donnez d’abord l’accord écrit ci-dessus.
+لا فحص متاح لهذه الخدمة الآن.	No test is available for this service now.	Aucun test n’est disponible pour ce service actuellement.
+أكّد أولاً أن الحساب مجاني.	First confirm that the account is free.	Confirmez d’abord que le compte est gratuit.
+اكتب رقم المحادثة أولاً.	Write the number of the chat first.	Écrivez d’abord le numéro de la discussion.
+ضع رمز القراءة أولاً.	Enter the reading token first.	Saisissez d’abord le jeton de lecture.
+اعرض المحادثة أولاً؛ الرد ممكن خلال 24 ساعة من آخر رسالة وصلتك.	Show the chat first; a reply is possible within 24 hours of the last message you received.	Affichez d’abord la discussion ; une réponse est possible dans les 24 heures suivant le dernier message reçu.
+اكتب رقم الأعمال أولاً.	Write the business number first.	Écrivez d’abord le numéro professionnel.
+ضع رمز الإرسال أولاً.	Enter the sending token first.	Saisissez d’abord le jeton d’envoi.
+اكتب الرسالة أولاً.	Write the message first.	Écrivez d’abord le message.
+اكتب الملاحظة أولاً.	Write the note first.	Écrivez d’abord la note.
+اختر الرسالة التي تستند إليها أولاً.	First choose the message it is based on.	Choisissez d’abord le message sur lequel elle s’appuie.
+لا تُحفظ الأسرار والرموز في الملاحظات.	Secrets and tokens are not kept in notes.	Les secrets et les jetons ne sont pas gardés dans les notes.
+أكمل الملاحظة أعلاه أولاً.	Complete the note above first.	Complétez d’abord la note ci-dessus.
+اكتب اسم المشروع أولاً.	Write the project name first.	Écrivez d’abord le nom du projet.
+لا نماذج تطابق البحث.	No model matches the search.	Aucun modèle ne correspond à la recherche.
+لا رابط محفوظ لهذه الرسالة.	No link is saved for this message.	Aucun lien n’est enregistré pour ce message.
+Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start it first.	Eagle est arrêté. Relancez-le d’abord.
+املأ خانة واحدة على الأقل.	Fill in at least one field.	Remplissez au moins un champ.
+تعذّرت قراءة المهام المحفوظة، فلا يتغيّر شيء منها الآن.	The saved tasks could not be read, so nothing in them changes now.	Les tâches enregistrées n’ont pas pu être lues ; rien n’y est modifié pour l’instant.
+هذه أول نسخة.	This is the first version.	C’est la première version.
+هذه آخر نسخة.	This is the last version.	C’est la dernière version.
+اختر الحساب أولاً.	Choose the account first.	Choisissez d’abord le compte.
+اكتب CONFIRM أولاً.	Type CONFIRM first.	Tapez d’abord CONFIRM.
+هذه أول صفحة.	This is the first page.	C’est la première page.
+هذه آخر صفحة.	This is the last page.	C’est la dernière page.
+اكتب السؤال أولاً.	Write the question first.	Écrivez d’abord la question.
+اكتب العنوان أولاً.	Write the address first.	Écrivez d’abord l’adresse.
+انتظر حتى ينتهي العمل الجاري.	Wait until the current work ends.	Attendez la fin du travail en cours.
+انتظر حتى يكتمل الرد، أو أوقفه أولاً.	Wait until the answer is complete, or stop it first.	Attendez la fin de la réponse, ou arrêtez-la d’abord.
+أجب أولاً عن بطاقة الموافقة.	Answer the approval card first.	Répondez d’abord à la carte d’approbation.
+انتظر حتى يكتمل التحميل.	Wait until loading is complete.	Attendez la fin du chargement.
+هل أفتح هذا الملف هنا؟	Open this file here?	Ouvrir ce fichier ici ?
+الملف من مكان آخر غير هذه المحادثة. إذا وافقت يقرؤه Eagle هنا، ولا ينتقل من مكانه.	The file comes from another place than this chat. If you agree, Eagle reads it here; it stays where it is.	Le fichier vient d’un autre endroit que cette discussion. Si vous acceptez, Eagle le lit ici ; il reste à sa place.
+قرأها Eagle: %s	Eagle read it: %s	Lue par Eagle : %s
+عدد الأحرف: %s	Characters: %s	Caractères : %s
+الذاكرة (%s)	Memory (%s)	Mémoire (%s)
+السلة (%s)	Trash (%s)	Corbeille (%s)
+تعذّرت قراءة الذاكرة. أغلق هذه الشاشة وافتحها من جديد.	The memory could not be read. Close this screen and open it again.	La mémoire n’a pas pu être lue. Fermez cet écran et rouvrez-le.
+لم يتم التغيير. حاول مرة أخرى.	Nothing was changed. Try again.	Rien n’a été modifié. Réessayez.
+المحفوظ	Saved	Enregistré
+لا شيء محفوظ هنا بعد. قل لـ Eagle: تذكّر، ثم ما تريد حفظه.	Nothing is saved here yet. Say to Eagle: remember, then what to keep.	Rien n’est encore enregistré ici. Dites à Eagle : souviens-toi, puis ce qu’il faut garder.
+إفراغ السلة نهائياً	Empty the trash for good	Vider la corbeille définitivement
+الصفحات التي قرأها	Pages it read	Pages lues
+حذف ما في السلة نهائياً؟ العدد: %s	Delete what is in the trash for good? Count: %s	Supprimer définitivement le contenu de la corbeille ? Nombre : %s
+لا يمكن التراجع عن هذا.	This cannot be undone.	Cette action est irréversible.
+تعذّرت قراءة قائمة الصفحات. حاول مرة أخرى.	The list of pages could not be read. Try again.	La liste des pages n’a pas pu être lue. Réessayez.
+جارٍ التحميل…	Loading…	Chargement…
+لم يقرأ Eagle صفحة من الإنترنت بعد. ما يقرؤه يظهر هنا.	Eagle has not read a web page yet. What it reads appears here.	Eagle n’a pas encore lu de page web. Ce qu’il lit apparaît ici.
+حذف هذه الصفحة من القائمة؟	Delete this page from the list?	Supprimer cette page de la liste ?
+لم يتم الحذف. حاول مرة أخرى.	It was not deleted. Try again.	La suppression n’a pas eu lieu. Réessayez.

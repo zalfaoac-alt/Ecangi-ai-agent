@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.tr
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -51,7 +52,7 @@ internal fun commitmentSettings(onClose: () -> Unit) {
         title = { Text(stringResource(R.string.commit_settings)) },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.promises_close)) } },
         dismissButton = {
-            TextButton(onClick = { runtime.roundNow() }, enabled = now.on) { Text(stringResource(R.string.commit_now)) }
+            TextButton(onClick = { runtime.roundNow() }, enabled = now.on, modifier = Modifier.why(WhyNot.first(!now.on to tr("شغّل المتابعة أولاً.")))) { Text(stringResource(R.string.commit_now)) }
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("commit-settings-dialog"),

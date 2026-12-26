@@ -1,8 +1,6 @@
 package org.ecangi.agent.cleanv2
 
 import android.content.Context
-import org.ecangi.agent.iaaa.deepmemory.ArchiveHolder
-import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 
 /**
@@ -27,22 +25,29 @@ internal object ChatDeletion {
 
     /** Returns the chats that are gone, or null when the phone could not do it all. Call it off the main thread. */
     suspend fun forGood(context: Context, shown: List<ChatSession>): List<ChatSession>? {
-        val gone = inOrder(shown.filter { it.trashed }, { forgetDerived(context, it) }) { ChatHistoryManager.deleteForGood(context, shown) }
+        val rests = ChatLeftovers(context)
+        val gone = inOrder(shown.filter { it.trashed }, rests::expect, { ChatLeftovers.settle(context) }) {
+            ChatHistoryManager.deleteForGood(context, shown)
+        }
         // His automatic copy is written again without them; a copy that fails is said by the backup's own notice.
         if (!gone.isNullOrEmpty()) MemoryBackup.autoBackup(context)
         return gone
     }
 
     /**
-     * What was made out of a chat goes first: when it cannot go, the chat stays in the trash and he is told, so "deleted"
-     * never hides a remainder. It is dropped once more afterwards, for what was made again in between.
+     * What will have to go with the chats is written down first; when that fails, nothing is deleted. After the deletion
+     * it is dropped, and what could not go stays written down until it is ([ChatLeftovers]).
      */
     internal fun inOrder(
-        leaving: List<ChatSession>, forget: (ChatSession) -> Boolean, delete: () -> List<ChatSession>?
-    ): List<ChatSession>? = if (!leaving.map(forget).all { it }) null else delete()?.onEach { forget(it) }
+        leaving: List<ChatSession>, expect: (List<ChatSession>) -> Boolean, settle: () -> Unit, delete: () -> List<ChatSession>?
+    ): List<ChatSession>? {
+        synchronized(ChatLeftovers) {
+            if (!expect(leaving)) return null
+            return try { delete() } finally { settle() }
+        }
+    }
 
     /** The summary and the search rows are made again from what the chat holds now (nothing, once it is deleted). */
-    fun forgetDerived(context: Context, chat: ChatSession): Boolean = listOf(
-        runCatching { DeepMemory.summaries(context).remove(chat.everyMessage.mapTo(HashSet()) { it.timestamp.toString() }) },
-        runCatching { ArchiveHolder.get(context)?.remove(chat.id) }).all { it.isSuccess }
+    fun forgetDerived(context: Context, chat: ChatSession): Boolean = ChatLeftovers.forget(context,
+        ChatLeftovers.Rest(chat.id, chat.everyMessage.mapTo(HashSet()) { it.timestamp.toString() }))
 }

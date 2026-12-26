@@ -214,7 +214,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), singleLine = true)
                 OutlinedTextField(pass2, { pass2 = it }, Modifier.fillMaxWidth(), label = { Text(tr("أعد كتابتها")) },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), singleLine = true)
-                TextButton(enabled = pass.length >= 8 && pass == pass2, onClick = {
+                TextButton(enabled = pass.length >= 8 && pass == pass2, modifier = Modifier.why(WhyNot.first((pass.length < 8) to tr("كلمة السر 8 أحرف على الأقل."), (pass != pass2) to tr("كلمتا السر غير متطابقتين."))), onClick = {
                     scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { MemoryBackup.setPassphrase(context, pass.toCharArray()) }.getOrDefault(false) }
                         if (ok) { hasPass = true; withContext(Dispatchers.IO) { runCatching { MemoryBackup.autoBackup(context) } } }
                         toast(if (ok) tr("تم حفظ كلمة السر") else tr("تعذّر")) }

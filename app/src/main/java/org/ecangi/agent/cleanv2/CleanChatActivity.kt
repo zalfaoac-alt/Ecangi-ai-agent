@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -62,6 +63,11 @@ class CleanChatActivity : ComponentActivity() {
             // Keep the notification review in the existing locked host; no separate unlocked activity.
             if (predictiveReview.open) predictiveNotificationDestination { predictiveReview.close() }
         } }
+    }
+    /** Turning the phone, night mode or another font size redraws the screen in place: a running answer goes on (UI-08, 14). */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        TextSize.apply(this)
     }
     override fun onNewIntent(intent: Intent) {
         // The review request is saved separately; keep the original launch intent identity.

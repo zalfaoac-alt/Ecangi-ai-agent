@@ -244,6 +244,7 @@ class VoiceAcceptanceTest : InstrumentationBase() {
 
     @Test fun heChoosesVoiceSpeedAndDictationLanguageByEar() {
         compose.onNodeWithContentDescription("Menu", substring = true, ignoreCase = true).performClick()
+        compose.onNodeWithTag("drawer-settings").performScrollTo().performClick()
         compose.onNodeWithTag("drawer-voice").performScrollTo().performClick()
         compose.onNodeWithTag("voice-lang-ar").performClick()
         await("the Arabic voices are listed") { compose.onAllNodesWithTag("voice-2").fetchSemanticsNodes().isNotEmpty() }

@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -182,7 +183,7 @@ internal fun freeProfileDialog(slot: FreeProviderSlot, profiles: FreeProviderPro
                 freePublicProbe(slot, draft, actions)
             }
         },
-        confirmButton = { TextButton(enabled = !draft.busy, onClick = close) { Text(stringResource(R.string
+        confirmButton = { TextButton(enabled = !draft.busy, modifier = Modifier.why(WhyNot.working(draft.busy)), onClick = close) { Text(stringResource(R.string
             .action_close)) } })
 }
 
@@ -193,12 +194,12 @@ private fun freeForm(slot: FreeProviderSlot, draft: FreeProfileDialog): Unit = w
         Modifier.testTag("free-cost-unverified-dialog"), style = MaterialTheme.typography.bodySmall)
     if (slot == FreeProviderSlot.CLOUDFLARE) OutlinedTextField(account, {
         account = it; key = ""; confirmedFree = false; options = emptyList()
-    }, enabled = !busy, label = { Text(stringResource(R.string.free_first_account)) }, singleLine = true)
+    }, enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), label = { Text(stringResource(R.string.free_first_account)) }, singleLine = true)
     Text(slot.endpoint(account).orEmpty(), style = MaterialTheme.typography.bodySmall)
     OutlinedTextField(model, { model = it; confirmedFree = false },
-        enabled = !busy, label = { Text(stringResource(R.string.independence_model)) }, singleLine = true)
+        enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), label = { Text(stringResource(R.string.independence_model)) }, singleLine = true)
     if (slot == FreeProviderSlot.OPEN_ROUTER) Text(stringResource(R.string.free_first_router_hint))
-    OutlinedTextField(key, { key = it; confirmedFree = false; options = emptyList() }, enabled = !busy,
+    OutlinedTextField(key, { key = it; confirmedFree = false; options = emptyList() }, enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)),
         label = { Text(stringResource(R.string.independence_key)) }, singleLine = true,
         visualTransformation = PasswordVisualTransformation())
     freeToggle(confirmedFree, !busy, stringResource(R.string.free_first_plan_confirm), "free-plan-confirm") {
@@ -216,10 +217,10 @@ private fun catalogRow(item: DiscoveredModel) = Column {
 private fun freeCatalog(slot: FreeProviderSlot, draft: FreeProfileDialog, actions: FreeDialogActions): Unit = with(
     draft) {
     if (slot != FreeProviderSlot.CLOUDFLARE) {
-        TextButton(enabled = confirmedFree && !busy, onClick = { actions.discover() }) { Text(stringResource(R.string
+        TextButton(enabled = confirmedFree && !busy, modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, !confirmedFree to tr("أكّد أولاً أن الحساب مجاني."))), onClick = { actions.discover() }) { Text(stringResource(R.string
             .independence_discover)) }
         if (slot == FreeProviderSlot.OPEN_ROUTER) TextButton(enabled = confirmedFree && !busy,
-            modifier = Modifier.testTag("free-find"), onClick = { actions.findWorking() }) {
+            modifier = Modifier.testTag("free-find").why(WhyNot.first(busy to WhyNot.WORKING, !confirmedFree to tr("أكّد أولاً أن الحساب مجاني."))), onClick = { actions.findWorking() }) {
             Text(stringResource(R.string.free_first_find))
         }
         if (trying.isNotBlank()) Text(stringResource(R.string.free_first_trying, trying))
@@ -231,10 +232,10 @@ private fun freeCatalog(slot: FreeProviderSlot, draft: FreeProfileDialog, action
             }
         }
     } else {
-        TextButton(enabled = !busy, onClick = { model = "@cf/google/gemma-4-26b-a4b-it"; confirmedFree = false }) {
+        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { model = "@cf/google/gemma-4-26b-a4b-it"; confirmedFree = false }) {
             Text("Gemma 4 26B")
         }
-        TextButton(enabled = !busy, onClick = { model = "@cf/zai-org/glm-4.7-flash"; confirmedFree = false }) {
+        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { model = "@cf/zai-org/glm-4.7-flash"; confirmedFree = false }) {
             Text("GLM-4.7-Flash")
         }
     }
@@ -245,10 +246,10 @@ private fun freeQualification(slot: FreeProviderSlot, draft: FreeProfileDialog, 
     if (slot != FreeProviderSlot.GEMINI) freeToggle(privateConsent, !busy,
         stringResource(R.string.free_first_private_consent)) { privateConsent = it }
     else Text(stringResource(R.string.free_first_gemini_notice), style = MaterialTheme.typography.bodySmall)
-    TextButton(enabled = freeProfileCanQualify(slot, confirmedFree, busy), onClick = { actions.qualify() }) { Text(
+    TextButton(enabled = freeProfileCanQualify(slot, confirmedFree, busy), modifier = Modifier.why(freeProfileWhyNot(slot, confirmedFree, busy)), onClick = { actions.qualify() }) { Text(
         stringResource(R.string.free_first_save_test)) }
     status?.let { Text(stringResource(it)) }
-    if (saved != null) TextButton(enabled = !busy, onClick = {
+    if (saved != null) TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = {
         val result = runCatching { actions.profiles.remove(slot) }
         if (result.isSuccess) {
             saved = null; key = ""; confirmedFree = false; privateConsent = false; reply = ""
@@ -261,9 +262,9 @@ private fun freePublicProbe(slot: FreeProviderSlot, draft: FreeProfileDialog, ac
     draft) {
     if (slot == FreeProviderSlot.GEMINI && saved?.eligible == true) {
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(question, { question = it }, enabled = !busy,
+        OutlinedTextField(question, { question = it }, enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)),
             label = { Text(stringResource(R.string.free_first_public_question)) })
-        TextButton(enabled = freeProfileCanQualify(slot, confirmedFree, busy) && question.isNotBlank(), onClick = {
+        TextButton(enabled = freeProfileCanQualify(slot, confirmedFree, busy) && question.isNotBlank(), modifier = Modifier.why(freeProfileWhyNot(slot, confirmedFree, busy) ?: WhyNot.first(question.isBlank() to tr("اكتب السؤال أولاً."))), onClick = {
             actions.probe() }) { Text(stringResource(R.string.free_first_public_ask)) }
         if (reply.isNotBlank()) Text(reply)
     }

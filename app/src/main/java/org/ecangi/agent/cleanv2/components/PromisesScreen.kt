@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.tr
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -126,11 +127,11 @@ private fun promiseHeading(onClose: () -> Unit) {
 @Composable
 private fun promiseScanButtons(enabled: Boolean, hasOlder: Boolean, onScan: (Boolean) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { onScan(false) }, enabled = enabled, modifier = Modifier.testTag("promises-scan")) {
+        Button(onClick = { onScan(false) }, enabled = enabled, modifier = Modifier.testTag("promises-scan").why(WhyNot.working(!enabled))) {
             Text(stringResource(R.string.promises_scan))
         }
         if (hasOlder) TextButton(onClick = { onScan(true) }, enabled = enabled,
-            modifier = Modifier.testTag("promises-scan-older")) {
+            modifier = Modifier.testTag("promises-scan-older").why(WhyNot.working(!enabled))) {
             Text(stringResource(R.string.promises_scan_older))
         }
     }
@@ -144,7 +145,7 @@ private fun promiseAccounts(accounts: List<String>, visible: String, state: Prom
         val label = promiseAccountLabel(visible, accounts, state.records)
         if (accounts.size == 1) Text(label, Modifier.testTag("promises-account-scope"))
         else TextButton(enabled = !state.busy, onClick = { menu = true },
-            modifier = Modifier.testTag("promises-account-scope")) { Text(label) }
+            modifier = Modifier.testTag("promises-account-scope").why(WhyNot.working(state.busy))) { Text(label) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             accounts.forEach { account ->
                 DropdownMenuItem(text = { Text(promiseAccountLabel(account, accounts, state.records)) },
@@ -210,18 +211,18 @@ private fun promiseCard(row: PromiseRecord, controls: CardControls) {
 private fun promiseCardActions(row: PromiseRecord, controls: CardControls) {
     FlowRow {
         val url = PromisesPresentation.sourceUrl(row)
-        TextButton(enabled = url != null, onClick = { url?.let(controls.actions.viewMail) }) {
+        TextButton(enabled = url != null, modifier = Modifier.why(WhyNot.first((url == null) to tr("لا رابط محفوظ لهذه الرسالة."))), onClick = { url?.let(controls.actions.viewMail) }) {
             Text(stringResource(R.string.promises_view_mail))
         }
         TextButton(onClick = { controls.actions.change(row, PromiseStatus.DONE) }, enabled = !controls.busy,
-            modifier = Modifier.testTag("promise-done-${row.id}")) {
+            modifier = Modifier.testTag("promise-done-${row.id}").why(WhyNot.working(controls.busy))) {
             Text(stringResource(R.string.promises_done))
         }
         TextButton(onClick = { controls.actions.change(row, PromiseStatus.DISMISSED) }, enabled = !controls.busy,
-            modifier = Modifier.testTag("promise-dismiss-${row.id}")) {
+            modifier = Modifier.testTag("promise-dismiss-${row.id}").why(WhyNot.working(controls.busy))) {
             Text(stringResource(R.string.promises_dismiss))
         }
-        TextButton(onClick = { controls.actions.reminder(row) }, enabled = !controls.busy && !controls.stopped) {
+        TextButton(onClick = { controls.actions.reminder(row) }, enabled = !controls.busy && !controls.stopped, modifier = Modifier.why(WhyNot.first(controls.busy to WhyNot.WORKING, controls.stopped to tr("Eagle متوقّف الآن. شغّله أولاً.")))) {
             Text(stringResource(R.string.promises_remind))
         }
     }

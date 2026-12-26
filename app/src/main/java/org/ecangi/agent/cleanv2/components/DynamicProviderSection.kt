@@ -45,7 +45,7 @@ internal fun dynamicProviderSection() {
     Text(stringResource(R.string.dynamic_provider_title), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.dynamic_provider_help), style = MaterialTheme.typography.bodySmall)
     if (profiles == null) Text(stringResource(R.string.dynamic_provider_storage_error))
-    TextButton(enabled = profiles != null, modifier = Modifier.testTag("dynamic-add"), onClick = {
+    TextButton(enabled = profiles != null, modifier = Modifier.testTag("dynamic-add").why(WhyNot.first((profiles == null) to WhyNot.LOADING)), onClick = {
         selected = null; editor = true
     }) { Text(stringResource(R.string.dynamic_provider_add)) }
     profiles.orEmpty().forEach { profile ->

@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.cleanv2.components.WhyNot
+import org.ecangi.agent.cleanv2.components.why
+import org.ecangi.agent.cleanv2.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -133,9 +136,9 @@ internal fun radarGmailScreen(ar: Boolean, onImported: () -> Unit, close: () -> 
 private fun gmailList(view: RadarGmailScreen, ar: Boolean) {
     Text(radarText(ar, "ابحث في حسابك المربوط بنفسك. لا تغيير للبريد ولا إرسال. الاستيراد إشارة غير مؤكدة.",
         "Recherchez dans votre compte connecté. Aucun envoi ni modification. Import non vérifié."))
-    OutlinedTextField(view.query, view::edit, enabled = !view.busy,
+    OutlinedTextField(view.query, view::edit, enabled = !view.busy, modifier = Modifier.why(WhyNot.working(view.busy)),
         label = { Text(radarText(ar, "استعلام البحث في البريد", "Requête Gmail")) })
-    TextButton(enabled = !view.busy && view.query.isNotBlank(), onClick = view::list) {
+    TextButton(enabled = !view.busy && view.query.isNotBlank(), modifier = Modifier.why(WhyNot.first(view.busy to WhyNot.WORKING, view.query.isBlank() to tr("اكتب عبارة البحث أولاً."))), onClick = view::list) {
         Text(radarText(ar, "قراءة القائمة", "Lire la liste"))
     }
     if (view.alerts?.partial == true) Text(radarText(ar, "القائمة جزئية", "Liste partielle"))
@@ -143,7 +146,7 @@ private fun gmailList(view: RadarGmailScreen, ar: Boolean) {
         HorizontalDivider()
         Text(header.subject)
         Text(header.sender)
-        TextButton(enabled = !view.busy, onClick = { view.open(header) }) {
+        TextButton(enabled = !view.busy, modifier = Modifier.why(WhyNot.working(view.busy)), onClick = { view.open(header) }) {
             Text(radarText(ar, "قراءة الإشارة", "Lire la piste"))
         }
     }
@@ -155,7 +158,7 @@ private fun gmailLead(view: RadarGmailScreen, candidate: OpportunityRecord, ar: 
     Text(candidate.notice.title)
     Text(radarText(ar, "إشارة غير موثّقة؛ ليست عرض عمل مؤكداً", "Piste non vérifiée, pas une offre confirmée"))
     Text(candidate.evidence.firstOrNull()?.url.orEmpty())
-    TextButton(enabled = !view.busy, onClick = { view.save(onImported) }) {
+    TextButton(enabled = !view.busy, modifier = Modifier.why(WhyNot.working(view.busy)), onClick = { view.save(onImported) }) {
         Text(radarText(ar, "حفظ الإشارة محلياً", "Enregistrer la piste"))
     }
 }

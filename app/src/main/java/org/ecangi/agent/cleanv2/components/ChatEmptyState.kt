@@ -80,7 +80,7 @@ internal fun EagleActionTile(label: Int, icon: ImageVector, tint: androidx.compo
     modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     OutlinedButton(onClick = onClick, enabled = enabled,
-        modifier = modifier.heightIn(min = 67.dp).background(
+        modifier = modifier.why(WhyNot.approval(!enabled)).heightIn(min = 67.dp).background(
             Brush.linearGradient(listOf(EaglePalette.Raised, EaglePalette.Panel)), shape),
         shape = shape, border = androidx.compose.foundation.BorderStroke(1.dp, EaglePalette.Outline),
         contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp)) {

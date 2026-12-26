@@ -161,12 +161,12 @@ fun ChatMessageItem(message: ChatMessage,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconButton(onClick = copy, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
+                    Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(18.dp))
                 }
                 answerVersionSwitch()
                 // Edit: the text (and its file) go back into the message box; the earlier exchange stays as a version.
                 if (onEdit != null) IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Edit, tr("تعديل وإعادة إرسال"), Modifier.size(16.dp))
+                    Icon(Icons.Default.Edit, tr("تعديل وإعادة إرسال"), Modifier.size(18.dp))
                 }
             }
         }
@@ -222,7 +222,7 @@ fun ChatMessageItem(message: ChatMessage,
             FlowRow(verticalArrangement = Arrangement.Center) {
                 answerVersionSwitch()
                 IconButton(onClick = copy, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
+                    Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(18.dp))
                 }
                 org.ecangi.agent.cleanv2.voice.readAloudButton(message.timestamp.toString(), VisualBlock.inWords(message.content))
                 if (hasSources(shown, sourceLines)) TextButton(onClick = copyEvidence) { Text(tr("نسخ مع المصادر")) }

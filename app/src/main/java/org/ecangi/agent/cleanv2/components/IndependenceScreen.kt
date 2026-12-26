@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Hub
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -67,7 +69,7 @@ internal enum class IndependenceSection(@StringRes val title: Int, val tag: Stri
 @Composable
 internal fun independenceEntry() {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text("🧠 " + stringResource(R.string.independence_title)) }
+    settingRow(stringResource(R.string.independence_title), Icons.Default.Hub, "settings-independence") { open = true }
     var shown by remember { mutableStateOf<IndependenceSection?>(null) }
     if (open) AlertDialog(
         onDismissRequest = { if (shown == null) open = false else shown = null },
@@ -136,7 +138,7 @@ private fun mailSection() {
     }) { Text(stringResource(R.string.independence_mail_get)) }
     settingField(address, R.string.independence_mail_address) { address = it }
     settingField(password, R.string.independence_mail_password, secret = true) { password = it }
-    TextButton(enabled = !busy, onClick = {
+    TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = {
         val account = DirectGmailAccount.of(address, password)
         if (account == null) status = R.string.independence_mail_invalid else {
             password = ""
@@ -148,7 +150,7 @@ private fun mailSection() {
         }
     }) { Text(stringResource(R.string.independence_save_test)) }
     status?.let { Text(stringResource(it)) }
-    if (saved != null) TextButton(enabled = !busy, onClick = { store.remove(); saved = null; address = "" }) {
+    if (saved != null) TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { store.remove(); saved = null; address = "" }) {
         Text(stringResource(R.string.independence_remove))
     }
 }

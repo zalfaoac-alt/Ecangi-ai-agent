@@ -46,13 +46,31 @@ object TextSize {
     fun title(lang: String, size: Float): String =
         when (lang) { "ar" -> "حجم الخط"; "fr" -> "Taille du texte"; else -> "Text size" } + ": " + label(lang, size)
 
+    /**
+     * Dialogs and menus are windows of their own: they take the size from the window's configuration, not from the
+     * screen under them. So his choice is written there too, always on top of the phone's own font size.
+     */
+    @Suppress("DEPRECATION") // the only way to change an open window's font size without closing his screen
+    fun apply(context: Context) {
+        val resources = context.resources
+        val wanted = phoneScale(context) * scale
+        if (context === context.applicationContext || kotlin.math.abs(resources.configuration.fontScale - wanted) < SAME) return
+        val config = android.content.res.Configuration(resources.configuration).apply { fontScale = wanted }
+        resources.updateConfiguration(config, resources.displayMetrics)
+    }
+
+    /** The phone's own font size, whatever Eagle chose on top of it. */
+    fun phoneScale(context: Context): Float = context.applicationContext.resources.configuration.fontScale
+
     fun load(context: Context) {
         val stored = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(KEY, 1.0f)
         scale = valid(stored)
+        apply(context)
     }
 
     fun set(context: Context, value: Float) {
         scale = valid(value)
+        apply(context)
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putFloat(KEY, scale).apply()
     }
 }

@@ -188,14 +188,14 @@ internal fun LiveWorkspacePanel(
                 TextButton(
                     onClick = { showDetails = !showDetails },
                     enabled = !approvalPending,
-                    modifier = Modifier.testTag("eagle-live-workspace-details")
+                    modifier = Modifier.testTag("eagle-live-workspace-details").why(WhyNot.approval(approvalPending))
                 ) {
                     Text(stringResource(R.string.live_workspace_details), color = if (approvalPending) workDetails else workAction)
                 }
                 TextButton(
                     onClick = { hidden = true },
                     enabled = !approvalPending,
-                    modifier = Modifier.testTag("eagle-live-workspace-hide")
+                    modifier = Modifier.testTag("eagle-live-workspace-hide").why(WhyNot.approval(approvalPending))
                 ) {
                     Text(stringResource(R.string.live_workspace_hide), color = if (approvalPending) workDetails else workAction)
                 }

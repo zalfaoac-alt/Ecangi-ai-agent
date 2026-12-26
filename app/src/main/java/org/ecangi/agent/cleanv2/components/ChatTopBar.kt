@@ -27,7 +27,7 @@ fun ChatTopBar(onOpenMenu: () -> Unit, onNewChat: () -> Unit, busy: Boolean = fa
             color = MaterialTheme.colorScheme.primary) },
         actions = {
             providerModeButton(enabled = !busy)
-            IconButton(onClick = onNewChat, enabled = !busy) {
+            IconButton(onClick = onNewChat, enabled = !busy, modifier = Modifier.why(WhyNot.answering(busy))) {
                 Icon(Icons.Default.Add, contentDescription = tr("بدء محادثة جديدة"))
             }
         },

@@ -81,14 +81,14 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                     }
                     hub.unresolved(s.id).forEach { u ->
                         Text(tr("استدعاء مجهول النتيجة: ") + u.tool)
-                        TextButton(enabled = !busy, onClick = { run { hub.clearUnknown(s.id, u.key) } }) {
+                        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { run { hub.clearUnknown(s.id, u.key) } }) {
                             Text(tr("تحققت بنفسي: اسمح بتكرار هذا الاستدعاء فقط"))
                         }
                     }
                     Row {
-                        TextButton(enabled = !busy, onClick = { run { hub.refresh(s.id).let { r -> if (r.ok) hub.runFixtures(s.id) else r } } }) {
+                        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { run { hub.refresh(s.id).let { r -> if (r.ok) hub.runFixtures(s.id) else r } } }) {
                             Text(tr("فحص")) }
-                        TextButton(enabled = !busy, onClick = { scope.launch { withContext(Dispatchers.IO) { store.remove(s.id) }; reload() } }) {
+                        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { scope.launch { withContext(Dispatchers.IO) { store.remove(s.id) }; reload() } }) {
                             Text(tr("إزالة")) }
                     }
                 }
@@ -96,7 +96,7 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                 OutlinedTextField(name, { name = it }, label = { Text(tr("الاسم")) }, singleLine = true)
                 OutlinedTextField(url, { url = it }, label = { Text("https://…") }, singleLine = true)
                 if (message.isNotBlank()) Text(message, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                TextButton(enabled = !busy && url.isNotBlank(), onClick = {
+                TextButton(enabled = !busy && url.isNotBlank(), modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, url.isBlank() to tr("اكتب العنوان أولاً."))), onClick = {
                     val n = name; val u = url.trim()
                     run {
                         val added = hub.add(n, u, McpSource.OWNER, McpCost.UNKNOWN)
@@ -124,7 +124,7 @@ private fun McpTestForm(server: McpServer, onAdd: (String, String, String, McpMa
         Text(tr("الجواب يطابق النص تمامًا"), Modifier.weight(1f))
         Switch(checked = exact, onCheckedChange = { exact = it })
     }
-    TextButton(enabled = tool.isNotBlank() && expect.isNotBlank(), onClick = {
+    TextButton(enabled = tool.isNotBlank() && expect.isNotBlank(), modifier = Modifier.why(WhyNot.first((tool.isBlank() || expect.isBlank()) to tr("املأ الخانات أولاً."))), onClick = {
         onAdd(tool.trim(), args, expect, if (exact) McpMatch.EXACT else McpMatch.CONTAINS)
     }) {
         Text(tr("إضافة الاختبار")) }

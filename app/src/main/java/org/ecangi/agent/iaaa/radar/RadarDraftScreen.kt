@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.cleanv2.components.WhyNot
+import org.ecangi.agent.cleanv2.components.why
+import org.ecangi.agent.cleanv2.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -55,7 +58,7 @@ internal fun radarDraftDialog(record: OpportunityRecord, ar: Boolean, close: () 
             }
         },
         confirmButton = {
-            TextButton(enabled = !loading && profile != null && selected.isNotEmpty(), onClick = {
+            TextButton(enabled = !loading && profile != null && selected.isNotEmpty(), modifier = Modifier.why(WhyNot.first((loading || profile == null) to WhyNot.LOADING, selected.isEmpty() to tr("اختر شيئاً واحداً على الأقل."))), onClick = {
                 val original = profile ?: return@TextButton
                 val chosen = selected.toList()
                 loading = true

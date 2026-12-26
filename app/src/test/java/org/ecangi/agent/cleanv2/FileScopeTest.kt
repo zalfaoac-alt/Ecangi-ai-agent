@@ -1,7 +1,15 @@
 package org.ecangi.agent.cleanv2
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.ecangi.agent.iaaa.deepmemory.ChatProject
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,14 +21,45 @@ class FileScopeTest {
 
     /** ATT-25: two chats of two projects; neither reaches the other's file, attached or made. */
     @Test fun aProjectOpensOnlyItsOwnFiles() {
-        listOf("rent.pdf", "rent.docx", "documents/rent.pdf").forEach { assertTrue(it, FileScope.permits(chats, it, " home ")) }
-        listOf("plan.pdf", "plan.docx", "free.pdf").forEach { assertFalse(it, FileScope.permits(chats, it, "Home")) }
-        assertFalse(FileScope.permits(chats, "rent.pdf", "Work"))
-        assertTrue("a file two projects share", FileScope.permits(chats + chat("d", "Work", "rent.pdf", "d.md"), "rent.pdf", "Work"))
+        listOf("rent.pdf", "rent.docx", "documents/rent.pdf").forEach { assertNull(it, FileScope.foreign(chats, it, " home ")) }
+        listOf("plan.pdf", "plan.docx").forEach { assertEquals(it, "Work", FileScope.foreign(chats, it, "Home")) }
+        assertEquals("", FileScope.foreign(chats, "free.pdf", "Home"))
+        assertNull("a file two projects share", FileScope.foreign(chats + chat("d", "Work", "rent.pdf", "d.md"), "rent.pdf", "Work"))
     }
 
-    @Test fun aChatOutsideProjectsAndAFileOfNoChatStayOpen() {
-        listOf(null, "").forEach { assertTrue(FileScope.permits(chats, "plan.pdf", it)) }
-        assertTrue(FileScope.permits(chats, "imported.txt", "Home"))
+    /** Dot, 64a0d3c2: a chat outside projects does not reach into them by itself either. */
+    @Test fun aChatOutsideProjectsOpensOnlyWhatIsOutside() {
+        assertEquals("Work", FileScope.foreign(chats, "plan.pdf", ""))
+        listOf("free.pdf", "free.docx", "imported.txt").forEach { assertNull(it, FileScope.foreign(chats, it, "")) }
+        assertNull("work without a chat", FileScope.foreign(chats, "plan.pdf", null))
+    }
+
+    @Test fun onlyTheWholeFileNameCountsAsNamingIt() {
+        listOf("اقرأ plan.pdf الآن", "Read PLAN.pdf.", "«plan.pdf»").forEach { assertTrue(it, FileScope.named(it, "documents/plan.pdf")) }
+        listOf("make me a plan", "read plan", "read my-plan.pdf", "read plan.pdfx", "").forEach { assertFalse(it, FileScope.named(it, "plan.pdf")) }
+    }
+
+    @Test fun hisYesOpensItAndHisNoDoesNot() = runBlocking {
+        for (allow in listOf(false, true)) {
+            val ui = SessionToolApproval()
+            val asked = async(start = CoroutineStart.UNDISPATCHED) {
+                withContext(ChatProject("") + PhoneIntents.Owner("what is in the work plan?") + OtherProjectConsent(ui)) {
+                    FileScope.permits("plan.pdf") { chats } to (allow && FileScope.permits("plan.pdf") { chats })
+                }
+            }
+            val card = requireNotNull(ui.pending.value)
+            assertEquals("plan.pdf", card.target)
+            assertTrue(card.preview, "Work" in card.preview)
+            ui.decide(card.id, allow)
+            assertEquals("a yes is asked once in a turn", allow to allow, asked.await())
+        }
+    }
+
+    @Test fun withoutHisWordNothingOfAnotherPlaceOpens() = runBlocking {
+        suspend fun opens(owner: String, more: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext) =
+            withContext(ChatProject("") + PhoneIntents.Owner(owner) + more) { FileScope.permits("plan.pdf") { chats } }
+        assertFalse(opens("summarise my work"))
+        assertTrue("he wrote its name", opens("summarise plan.pdf"))
+        assertFalse("nobody is there to ask", opens("summarise plan.pdf", PhoneIntents.Unattended))
     }
 }

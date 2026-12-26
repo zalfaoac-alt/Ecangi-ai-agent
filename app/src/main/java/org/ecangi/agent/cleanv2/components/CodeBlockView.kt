@@ -68,7 +68,7 @@ internal fun codeBlockView(code: String, language: String) {
                 IconButton(modifier = Modifier.size(48.dp), onClick = {
                     clipboard.setText(AnnotatedString(code))
                     Toast.makeText(context, CodeBlockView.copied(lang), Toast.LENGTH_SHORT).show()
-                }) { Icon(Icons.Default.ContentCopy, CodeBlockView.copy(lang), Modifier.size(16.dp)) }
+                }) { Icon(Icons.Default.ContentCopy, CodeBlockView.copy(lang), Modifier.size(18.dp)) }
             }
             Text(
                 styled, Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),

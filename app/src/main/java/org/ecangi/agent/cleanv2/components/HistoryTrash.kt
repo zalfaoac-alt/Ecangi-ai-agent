@@ -39,7 +39,7 @@ internal fun deleteChatsDialog(
         title = { Text(tr("حذف نهائي")) },
         text = { Text(deletionWarning(chats)) },
         confirmButton = {
-            TextButton(enabled = !working, modifier = Modifier.testTag("eagle-chat-delete-confirm"), onClick = {
+            TextButton(enabled = !working, modifier = Modifier.testTag("eagle-chat-delete-confirm").why(WhyNot.working(working)), onClick = {
                 working = true
                 scope.launch {
                     val gone = withContext(Dispatchers.IO) { runCatching { ChatDeletion.forGood(context, chats) }.getOrNull() }
@@ -48,5 +48,5 @@ internal fun deleteChatsDialog(
                 }
             }) { Text(tr("احذف نهائيًا"), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(enabled = !working, onClick = onClose) { Text(tr("إلغاء")) } })
+        dismissButton = { TextButton(enabled = !working, modifier = Modifier.why(WhyNot.working(working)), onClick = onClose) { Text(tr("إلغاء")) } })
 }

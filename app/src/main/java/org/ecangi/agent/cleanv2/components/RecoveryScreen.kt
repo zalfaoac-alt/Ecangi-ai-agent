@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.tr
 import android.app.Activity
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -155,8 +156,8 @@ private fun placesSection(state: RecoveryState, v: RecoveryView) {
             else -> folderChoice(state, t)
         }
     }
-    TextButton(state::saveNow, enabled = !state.busy) { Text(stringResource(R.string.recovery_now)) }
-    TextButton(state::restoreHere, enabled = !state.busy && state.typed.isNotEmpty()) {
+    TextButton(state::saveNow, enabled = !state.busy, modifier = Modifier.why(WhyNot.working(state.busy))) { Text(stringResource(R.string.recovery_now)) }
+    TextButton(state::restoreHere, enabled = !state.busy && state.typed.isNotEmpty(), modifier = Modifier.why(WhyNot.first(state.busy to WhyNot.WORKING, state.typed.isEmpty() to tr("اكتب كلمة السر أولاً.")))) {
         Text(stringResource(R.string.recovery_restore_phone))
     }
 }
@@ -164,7 +165,7 @@ private fun placesSection(state: RecoveryState, v: RecoveryView) {
 @Composable
 private fun folderChoice(state: RecoveryState, t: BackupTarget) {
     val pick = rememberLauncherForActivityResult(OpenDocumentTree()) { uri -> uri?.let { state.choose(t, listOf(it)) } }
-    TextButton({ pick.launch(null) }, enabled = !state.busy) { Text(stringResource(R.string.recovery_choose)) }
+    TextButton({ pick.launch(null) }, enabled = !state.busy, modifier = Modifier.why(WhyNot.working(state.busy))) { Text(stringResource(R.string.recovery_choose)) }
 }
 
 @Composable
@@ -172,7 +173,7 @@ private fun offlineChoice(state: RecoveryState) {
     val save = rememberLauncherForActivityResult(CreateDocument(FILE_TYPE)) { uri ->
         uri?.let { state.choose(BackupTarget.OFFLINE, listOf(it)) }
     }
-    TextButton({ save.launch(FILE_NAME) }, enabled = !state.busy) { Text(stringResource(R.string.recovery_save)) }
+    TextButton({ save.launch(FILE_NAME) }, enabled = !state.busy, modifier = Modifier.why(WhyNot.working(state.busy))) { Text(stringResource(R.string.recovery_save)) }
 }
 
 @Composable
@@ -186,7 +187,7 @@ private fun cloudChoice(state: RecoveryState) {
         first = uri
         if (uri != null) second.launch("Eagle-memory-B.eagle")
     }
-    TextButton({ start.launch("Eagle-memory-A.eagle") }, enabled = !state.busy) {
+    TextButton({ start.launch("Eagle-memory-A.eagle") }, enabled = !state.busy, modifier = Modifier.why(WhyNot.working(state.busy))) {
         Text(stringResource(R.string.recovery_choose))
     }
     Text(stringResource(R.string.recovery_cloud_help), style = MaterialTheme.typography.bodySmall)
@@ -199,9 +200,9 @@ private fun lostSection(state: RecoveryState) {
     secretField(state)
     Row {
         val ready = !state.busy && state.typed.isNotEmpty()
-        TextButton({ pick.launch(arrayOf("*/*")) }, enabled = ready) {
+        TextButton({ pick.launch(arrayOf("*/*")) }, enabled = ready, modifier = Modifier.why(WhyNot.first(state.busy to WhyNot.WORKING, state.typed.isEmpty() to tr("اكتب كلمة السر أولاً.")))) {
             Text(stringResource(R.string.recovery_lost_file))
         }
-        TextButton({ state.prepare(null) }, enabled = ready) { Text(stringResource(R.string.recovery_lost_phone)) }
+        TextButton({ state.prepare(null) }, enabled = ready, modifier = Modifier.why(WhyNot.first(state.busy to WhyNot.WORKING, state.typed.isEmpty() to tr("اكتب كلمة السر أولاً.")))) { Text(stringResource(R.string.recovery_lost_phone)) }
     }
 }

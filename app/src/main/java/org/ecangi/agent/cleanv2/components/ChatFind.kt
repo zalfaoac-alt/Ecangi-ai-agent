@@ -61,9 +61,9 @@ internal fun chatFindBar(messages: List<ChatMessage>, onShow: (Int?) -> Unit, st
                 label = { Text(tr("ابحث في هذه المحادثة")) })
             Text(if (places.isEmpty()) "0" else "${at + 1}/${places.size}", Modifier.padding(horizontal = 6.dp),
                 style = MaterialTheme.typography.labelMedium)
-            IconButton(onClick = { at = ChatFind.step(at, -1, places.size) }, enabled = places.size > 1) {
+            IconButton(onClick = { at = ChatFind.step(at, -1, places.size) }, enabled = places.size > 1, modifier = Modifier.why(WhyNot.first((places.size <= 1) to tr("لا موضع آخر.")))) {
                 Icon(Icons.Default.KeyboardArrowUp, tr("النتيجة السابقة")) }
-            IconButton(onClick = { at = ChatFind.step(at, 1, places.size) }, enabled = places.size > 1) {
+            IconButton(onClick = { at = ChatFind.step(at, 1, places.size) }, enabled = places.size > 1, modifier = Modifier.why(WhyNot.first((places.size <= 1) to tr("لا موضع آخر.")))) {
                 Icon(Icons.Default.KeyboardArrowDown, tr("النتيجة التالية")) }
             IconButton(onClick = { onShow(null); onClose() }) { Icon(Icons.Default.Close, tr("إغلاق")) }
         }

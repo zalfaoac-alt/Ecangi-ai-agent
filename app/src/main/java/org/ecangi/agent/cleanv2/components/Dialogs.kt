@@ -12,9 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalContext
-import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.R
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.PendingToolApproval
 import org.ecangi.agent.cleanv2.tr
@@ -77,7 +75,7 @@ fun ToolApprovalDialog(
             Button(onClick = {
                 if (connector == null) onDecision(request.id, true)
                 else account?.let { connector.submit(it, typed, allowAlways) }
-            }, enabled = connector == null || (account != null && (!connector.strict || typed == "CONFIRM")),
+            }, enabled = connector == null || (account != null && (!connector.strict || typed == "CONFIRM")), modifier = Modifier.why(WhyNot.first((connector != null && account == null) to tr("اختر الحساب أولاً."), (connector?.strict == true && typed != "CONFIRM") to tr("اكتب CONFIRM أولاً."))),
                 colors = ButtonDefaults.buttonColors(containerColor = EaglePalette.Green,
                     contentColor = EaglePalette.Abyss)) { Text(label(R.string.wa_approve, tr("نفّذ"))) }
         },
@@ -87,116 +85,6 @@ fun ToolApprovalDialog(
                 TextButton(onClick = { onDecision(request.id, false) }) { Text(label(R.string.wa_deny, tr("لا"))) }
             }
         }
-    )
-}
-
-@Composable
-fun ChatSettingsDialog(
-    keyPresent: Boolean,
-    keyDraft: String,
-    settingsError: String,
-    onDraftChange: (String) -> Unit,
-    onSave: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current.applicationContext
-    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
-    val geminiStore = remember(context) { GroqKeyStore(context, "gemini") }
-    var geminiDraft by remember { mutableStateOf("") }
-    var geminiStatus by remember { mutableStateOf("") }
-    var geminiPresent by remember { mutableStateOf(runCatching { geminiStore.read().isNotBlank() }.getOrDefault(false)) }
-    var showModules by remember { mutableStateOf(false) }
-    var showProposals by remember { mutableStateOf(false) }
-    var showMcp by remember { mutableStateOf(false) }
-    var showMemory by remember { mutableStateOf(false) }
-    if (showMemory) { DeepMemoryScreen(onDismiss = { showMemory = false }); return }
-    if (showModules) { ModulesScreen(onDismiss = { showModules = false }); return }
-    if (showProposals) { ProposalsScreen(onDismiss = { showProposals = false }); return }
-    if (showMcp) { McpToolsScreen(onDismiss = { showMcp = false }); return }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("مفاتيح الخدمات")) },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                Text(KeyStatusText.line("DeepSeek", keyPresent, arabic))
-                Text(if (keyPresent) tr("أدخل مفتاحاً بديلاً لتغييره.")
-                    else tr("أدخل مفتاح DeepSeek."))
-                OutlinedTextField(
-                    value = keyDraft,
-                    onValueChange = onDraftChange,
-                    label = { Text(tr("مفتاح DeepSeek")) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true
-                )
-                if (settingsError.isNotBlank())
-                    Text(KeyStatusText.settingsError(settingsError, arabic), color = MaterialTheme.colorScheme.error)
-                Spacer(Modifier.height(12.dp))
-                Text(tr("Gemini Vision لتحليل الصور فقط"))
-                Text(KeyStatusText.line("Gemini", geminiPresent, arabic,
-                    !geminiPresent && runCatching { geminiStore.unavailable }.getOrDefault(true)))
-                OutlinedTextField(
-                    value = geminiDraft,
-                    onValueChange = { geminiDraft = it; geminiStatus = "" },
-                    label = { Text(KeyStatusText.field("Gemini", arabic)) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true
-                )
-                TextButton(onClick = {
-                    try {
-                        require(geminiDraft.isNotBlank()) { "Enter Gemini API key" }
-                        val key = geminiDraft.trim()
-                        geminiStore.save(key)
-                        check(geminiStore.read() == key) { "Key verification failed" }
-                        geminiDraft = ""
-                        geminiStatus = KeyStatusText.saved("Gemini", arabic)
-                        geminiPresent = true
-                    } catch (e: Exception) {
-                        geminiStatus = KeyStatusText.failed("Gemini", e.javaClass.simpleName, arabic, geminiDraft.isBlank())
-                    }
-                }) { Text(KeyStatusText.save("Gemini", arabic)) }
-                if (geminiStatus.isNotBlank()) Text(geminiStatus)
-                Text(tr("يحلّل Gemini الصور، ثم تُرسَل أوصافها إلى DeepSeek."))
-                Row {
-                    TextButton(onClick = { showModules = true }) { Text(tr("الوحدات")) }
-                    TextButton(onClick = { showMemory = true }) { Text(tr("الذاكرة")) }
-                }
-                TextButton(onClick = { showMcp = true }) { Text(tr("🧰 الأدوات الخارجية")) }
-                // Own row: a third button in the row above was pushed off narrow screens (owner could not find it).
-                var showHealth by remember { mutableStateOf(false) }
-                TextButton(onClick = { showHealth = true }) { Text(tr("🩺 صحة إيجل")) }
-                if (showHealth) HealthDialog(onClose = { showHealth = false })
-                independenceEntry(); UsageCard(); SpendCard()
-                var locked by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLock.enabled(context)) }
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(tr("قفل إيجل ببصمة الهاتف"), Modifier.weight(1f))
-                    Switch(checked = locked, onCheckedChange = { org.ecangi.agent.cleanv2.AppLock.setEnabled(context, it); locked = it })
-                }
-                Spacer(Modifier.height(12.dp))
-                OptionalKeyField("Tavily", tr("بحث الويب عبر Tavily (اختياري، وتوجد خطة مجانية)."))
-                Text(tr("بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Tavily."))
-                TextButton(onClick = { showProposals = true }) { Text(tr("اقتراحات التحسين")) }
-                Spacer(Modifier.height(12.dp))
-                OptionalKeyField("Exa", tr("بحث معمّق عبر Exa (اختياري، ويوجد رصيد مجاني شهري)."))
-                Text(tr("بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Exa."))
-                Spacer(Modifier.height(12.dp))
-                OptionalKeyField("Composio", tr("مفتاح كومبوزيو"), onSaved = { org.ecangi.agent.iaaa.composio.ComposioModule.clearConnection() })
-                ComposioConnectCard()
-                val connectorScope = rememberCoroutineScope()
-                var clearResult by remember { mutableStateOf("") }
-                TextButton(onClick = {
-                    connectorScope.launch {
-                        clearResult = withContext(Dispatchers.IO) {
-                            runCatching { org.ecangi.agent.iaaa.composio.ComposioExecutionTool.clearRemembered(context) }
-                                .fold({ tr("مُسحت أذونات كومبوزيو.") },
-                                    { tr("تعذّر مسح أذونات كومبوزيو.") })
-                        }
-                    }
-                }) { Text(tr("مسح أذونات السماح الدائم لكومبوزيو")) }
-                if (clearResult.isNotBlank()) Text(clearResult)
-            }
-        },
-        confirmButton = { TextButton(onClick = onSave) { Text(tr("حفظ")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("إلغاء")) } }
     )
 }
 
@@ -218,37 +106,6 @@ internal fun ComposioConnectCard(
             }
         }) { Text(tr("اربط %s", pending.toolkit)) }
     }
-}
-
-/** One optional provider key: shows saved/missing, never the key itself. */
-@Composable
-private fun OptionalKeyField(provider: String, title: String, onSaved: () -> Unit = {}) {
-    val context = LocalContext.current.applicationContext
-    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
-    val store = remember(context) { GroqKeyStore(context, provider.lowercase()) }
-    var draft by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("") }
-    var present by remember { mutableStateOf(runCatching { store.read().isNotBlank() }.getOrDefault(false)) }
-    Text(title)
-    Text(KeyStatusText.line(provider, present, arabic,
-        !present && runCatching { store.unavailable }.getOrDefault(true)))
-    OutlinedTextField(value = draft, onValueChange = { draft = it; status = "" },
-        label = { Text(KeyStatusText.field(provider, arabic)) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-    TextButton(onClick = {
-        status = try {
-            require(draft.isNotBlank()) { "Enter $provider API key" }
-            val key = draft.trim()
-            store.save(key)
-            check(store.read() == key) { "Key verification failed" }
-            draft = ""
-            present = true
-            onSaved()
-            KeyStatusText.saved(provider, arabic)
-        } catch (e: Exception) {
-            KeyStatusText.failed(provider, e.javaClass.simpleName, arabic, draft.isBlank())
-        }
-    }) { Text(KeyStatusText.save(provider, arabic)) }
-    if (status.isNotBlank()) Text(status)
 }
 
 /** What the action touches and exactly what it will do: a plain sentence where Eagle knows the tool. */
