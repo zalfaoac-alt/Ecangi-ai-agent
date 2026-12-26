@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "be5b294f24d0de2c1aaaaab78e91b7f1d8518225",
+  "reviewed_head_sha": "c09fd33e0bcedeb5df75c3141b7b6f50bb6d6d0e",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Package 4b"
+  "notes": "Package 5"
 }
