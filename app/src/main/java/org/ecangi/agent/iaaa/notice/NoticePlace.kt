@@ -18,17 +18,20 @@ internal enum class NoticePlace {
  */
 internal object NoticeOpen {
     data class Target(val place: NoticePlace, val about: String)
+    /** The very posting that was tapped. */
+    data class Tap(val key: String, val token: String)
 
     const val PLACE = "eagle_notice_place"
     const val ABOUT = "eagle_notice_about"
     const val KEY = "eagle_notice_key"
+    const val TOKEN = "eagle_notice_token"
     private const val MOST = 80
     private val asked = MutableStateFlow<Target?>(null)
     val target: StateFlow<Target?> = asked
 
-    fun intent(context: Context, key: String, place: NoticePlace, about: String): Intent =
-        Intent(context, CleanChatActivity::class.java).putExtra(KEY, key).putExtra(PLACE, place.name)
-            .putExtra(ABOUT, about).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply {
+    fun intent(context: Context, tap: Tap, place: NoticePlace, about: String): Intent =
+        Intent(context, CleanChatActivity::class.java).putExtra(KEY, tap.key).putExtra(TOKEN, tap.token)
+            .putExtra(PLACE, place.name).putExtra(ABOUT, about).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply {
                 // The predictive review has its own door, guarded by its own switch.
                 if (place == NoticePlace.PREDICTIVE) setAction(PredictiveNotification.REVIEW_ACTION)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -42,12 +45,12 @@ internal object NoticeOpen {
     }
 
     /**
-     * The key of the opened notice, so that it is not said again; null when no notice was tapped. Eagle opened in any
+     * The opened notice, so that it is not said again; null when no notice was tapped. Eagle opened in any
      * other way lets an older tap go: its place must not come up by itself later.
      */
-    fun accept(intent: Intent?): String? {
+    fun accept(intent: Intent?): Tap? {
         asked.value = read(intent?.getStringExtra(PLACE), intent?.getStringExtra(ABOUT))
-        return intent?.getStringExtra(KEY)
+        return intent?.getStringExtra(KEY)?.let { Tap(it, intent.getStringExtra(TOKEN).orEmpty()) }
     }
 
     fun ask(target: Target) { asked.value = target }

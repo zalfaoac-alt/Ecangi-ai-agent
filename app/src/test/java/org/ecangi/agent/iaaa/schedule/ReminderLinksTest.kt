@@ -65,4 +65,14 @@ class ReminderLinksTest {
             assertFalse(it, ReminderLinks.known(it, task(TaskMachine.State.RUNNING)))
         }
     }
+
+    /** Dot, NTF-R3: a single reminder that rang is off, but its subject can still end it. */
+    @Test fun aReminderThatRangIsLookedAtAlsoWhenARestartTookItsNoticeAway() {
+        val rang = ReminderDelivery.settled(reminder, ReminderDelivery.POSTED,
+            java.time.LocalDateTime.parse("2027-01-04T09:00:05"))
+        assertFalse(rang.enabled)
+        assertTrue(Occasions.live(rang))
+        assertFalse(Occasions.live(rang.copy(offer = "")))
+        assertFalse(Occasions.live(reminder.copy(daily = true)))
+    }
 }

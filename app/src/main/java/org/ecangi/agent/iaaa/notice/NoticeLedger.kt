@@ -18,12 +18,18 @@ internal class NoticeLedger(private val file: File) {
     data class Row(
         val key: String, val kind: NoticeKind, val id: Int, val mark: String, val state: NoticeState, val at: Long,
         val reason: String = "", val title: String = "", val body: String = "",
-        val place: NoticePlace = NoticePlace.CHAT, val about: String = ""
+        val place: NoticePlace = NoticePlace.CHAT, val about: String = "",
+        /** The occasion it was said for, such as the hour of a reminder. */
+        val occasion: String = "",
+        /** One posting and no other: a late tap or sweep of an older notice never closes the newer one. */
+        val token: String = ""
     )
 
     companion object {
         private const val MOST = 120
         private val LOCK = Any()
+        /** Changes that could not be written yet, by file: kept in order and written with the next one that can be. */
+        private val OWED = mutableMapOf<String, MutableList<(List<Row>) -> List<Row>>>()
 
         fun of(context: Context): NoticeLedger {
             DeviceKey.init(context)
@@ -33,6 +39,7 @@ internal class NoticeLedger(private val file: File) {
         fun encode(row: Row): JSONObject = JSONObject().put("key", row.key).put("kind", row.kind.name).put("id", row.id)
             .put("mark", row.mark).put("state", row.state.name).put("at", row.at).put("reason", row.reason)
             .put("title", row.title).put("body", row.body).put("place", row.place.name).put("about", row.about)
+            .put("occasion", row.occasion).put("token", row.token)
 
         /** A row of a kind this version does not know is left out; it never breaks the rest. */
         fun decode(o: JSONObject): Row? {
@@ -41,27 +48,58 @@ internal class NoticeLedger(private val file: File) {
             if (kind == null || state == null) return null
             val place = NoticePlace.entries.firstOrNull { it.name == o.optString("place") } ?: NoticePlace.CHAT
             return Row(o.optString("key"), kind, o.optInt("id"), o.optString("mark"), state, o.optLong("at"),
-                o.optString("reason"), o.optString("title"), o.optString("body"), place, o.optString("about"))
+                o.optString("reason"), o.optString("title"), o.optString("body"), place, o.optString("about"),
+                o.optString("occasion"), o.optString("token"))
         }
     }
 
-    fun all(): List<Row> = synchronized(LOCK) { read() }
-    fun row(key: String): Row? = all().firstOrNull { it.key == key }
+    fun all(): List<Row> = synchronized(LOCK) { withOwed(read()) }
 
-    /** One row for each notice, the latest last. */
-    fun put(row: Row) = synchronized(LOCK) {
-        write((read().filterNot { it.key == row.key } + row).takeLast(MOST))
+    /** The latest known of one notice; what could not be written yet counts, also when the file cannot be opened. */
+    fun row(key: String): Row? = synchronized(LOCK) {
+        withOwed(runCatching { read() }.getOrDefault(emptyList())).firstOrNull { it.key == key }
     }
 
-    /** He opened it or swept it away, or it no longer holds. Its words are let go. */
-    fun close(key: String, state: NoticeState, now: Long = System.currentTimeMillis()) = synchronized(LOCK) {
-        val rows = read()
-        val closed = rows.map {
-            if (it.key == key && it.state == NoticeState.POSTED) it.copy(state = state, at = now, title = "", body = "")
+    /** One row for each notice, the latest last. False = it is not on the phone's storage yet. */
+    fun put(row: Row): Boolean = change { rows -> (rows.filterNot { it.key == row.key } + row).takeLast(MOST) }
+
+    /**
+     * He opened it or swept it away, or it no longer holds. Its words are let go. With a [token] only that very posting
+     * is closed. False = the change is not on the phone's storage yet.
+     */
+    fun close(
+        key: String, state: NoticeState, token: String? = null, reason: String = "",
+        now: Long = System.currentTimeMillis()
+    ): Boolean = change { rows ->
+        rows.map {
+            val same = it.key == key && (token == null || it.token == token)
+            if (same && it.state == NoticeState.POSTED)
+                it.copy(state = state, at = now, reason = reason, title = "", body = "")
             else it
         }
-        if (closed != rows) write(closed)
     }
+
+    /** Writes what is still owed; true when nothing is. */
+    fun settle(): Boolean = synchronized(LOCK) {
+        val owed = OWED[file.path] ?: return@synchronized true
+        val done = runCatching {
+            val rows = withOwed(read())
+            write(rows)
+            check(read() == rows) { "The record could not be read back" }
+        }.isSuccess
+        if (done) OWED.remove(file.path) else while (owed.size > MOST) owed.removeAt(0)
+        done
+    }
+
+    private fun change(step: (List<Row>) -> List<Row>): Boolean = synchronized(LOCK) {
+        val now = runCatching { all() }.getOrNull()
+        if (now != null && step(now) == now) return@synchronized settle()
+        OWED.getOrPut(file.path) { mutableListOf() } += step
+        settle()
+    }
+
+    private fun withOwed(rows: List<Row>): List<Row> =
+        OWED[file.path].orEmpty().fold(rows) { known, step -> step(known) }
 
     private fun read(): List<Row> {
         val array = JSONArray(SecureJson.text(file) ?: return emptyList())

@@ -77,16 +77,16 @@ internal object ReminderLinks {
 
     /** Switched off, not deleted; its alarm and its notice go. */
     fun end(context: Context, store: ScheduleStore, e: ScheduleStore.Entry) {
-        if (e.enabled) store.update(e.id) { it.copy(enabled = false, lastStatus = ReminderDelivery.SUBJECT_DONE) }
+        if (e.enabled || e.offer.isNotEmpty())
+            store.update(e.id) { it.copy(enabled = false, offer = "", lastStatus = ReminderDelivery.SUBJECT_DONE) }
             ?.let { ScheduledWorker.plan(context, it) }
         Notices.withdraw(context, ReminderActions.key(e.id), ReminderActions.noticeId(e.id))
     }
 
-    /** Ends every reminder, waiting or on the screen, whose subject is done. */
+    /** Ends every reminder, waiting or already rung, whose subject is done. */
     fun sweep(context: Context) = runCatching {
         val store = ScheduledWorker.store(context)
-        val showing = Notices.showing(context)
-        val live = store.all().filter { !it.daily && (it.enabled || ReminderActions.noticeId(it.id) in showing) }
+        val live = store.all().filter(Occasions::live)
         if (live.isEmpty()) return@runCatching
         val have = things(context)
         live.filter { finished(it, have) }.forEach { end(context, store, it) }

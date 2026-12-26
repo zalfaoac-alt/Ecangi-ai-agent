@@ -37,5 +37,6 @@ internal object ReminderRequest {
     /** Pure: the same reminder at another time. Of a repeating one only the next occasion moves (NTF-10). */
     fun moved(e: ScheduleStore.Entry, at: LocalDateTime, text: String): ScheduleStore.Entry = e.copy(
         time = at.toString(), text = text.trim().ifEmpty { e.text }, enabled = true, missed = false,
-        pinnedInstant = null, alarmReceivedAt = "", deliveryPath = "", lastStatus = "postponed", lastResult = "")
+        pinnedInstant = null, alarmReceivedAt = "", deliveryPath = "", lastStatus = "postponed", lastResult = "",
+        offer = if (e.repeat.isEmpty()) "" else e.offer)
 }

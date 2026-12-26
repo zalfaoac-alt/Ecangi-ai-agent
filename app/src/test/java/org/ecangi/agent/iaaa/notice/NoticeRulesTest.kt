@@ -73,4 +73,12 @@ class NoticeRulesTest {
         assertEquals(listOf(waiting), NoticeRules.lost(rows, emptySet(), 20 * hour))
         assertEquals(emptyList<NoticeLedger.Row>(), NoticeRules.lost(rows, setOf(1), 20 * hour))
     }
+
+    /** Dot, NTF-R3: a notice shown again just before its end does not get a second life. */
+    @Test fun shownAgainItLivesOnlyWhatWasLeft() {
+        val day = 24 * hour
+        assertEquals(60_000L, NoticeRules.left(NoticeKind.DAILY, 0, day - 60_000))
+        assertEquals("a clock set back gives no longer life", day, NoticeRules.left(NoticeKind.DAILY, hour, 0))
+        assertEquals(0L, NoticeRules.left(NoticeKind.REMINDER, 0, day))
+    }
 }

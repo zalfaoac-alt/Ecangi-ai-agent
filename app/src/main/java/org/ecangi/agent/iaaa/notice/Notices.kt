@@ -12,6 +12,7 @@ import android.os.Build
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.QuietHours
 import org.ecangi.agent.iaaa.schedule.ReminderActions
+import java.util.UUID
 
 /** One notice. [key] names what it is about: a newer notice with the same key takes the place of the older one. */
 internal data class Notice(
@@ -26,7 +27,10 @@ internal data class Notice(
 
 internal enum class NoticeOutcome { POSTED, REPEATED, OFF, BLOCKED }
 
-internal data class NoticeResult(val outcome: NoticeOutcome, val reason: String = "") {
+/** [recorded] false = Android's answer stands, but the record of it is not on the phone's storage yet. */
+internal data class NoticeResult(
+    val outcome: NoticeOutcome, val reason: String = "", val recorded: Boolean = true
+) {
     /** He has it, or had it already: nothing is owed to him. */
     val delivered: Boolean get() = outcome == NoticeOutcome.POSTED || outcome == NoticeOutcome.REPEATED
 }
@@ -34,8 +38,14 @@ internal data class NoticeResult(val outcome: NoticeOutcome, val reason: String 
 /** The one door through which Eagle speaks outside the app: his choices, quiet hours, privacy, no repeats, a record. */
 internal object Notices {
     const val OWNER_OFF = "OWNER_SWITCHED_OFF"
+    const val EXPIRED = "EXPIRED"
     private const val PREVIEW = 200
     private const val LONGEST = 3000
+
+    /** How one posting is dressed: its channel, its token, how long it lives, and what a kind adds of its own. */
+    class Look(
+        val channel: String, val token: String, val life: Long, val dress: (Notification.Builder) -> Unit = {}
+    )
 
     /** Why Android would not show it now, or null. His switch in the phone's settings holds for the silent twin too. */
     fun blocked(context: Context, kind: NoticeKind): String? {
@@ -58,10 +68,11 @@ internal object Notices {
             val now = System.currentTimeMillis()
             val sound = NoticeRules.sound(NoticeSettings.sound(context, notice.kind), notice.kind,
                  QuietHours.now(context))
-            channel(context, notice.kind)
+            val base = channel(context, notice.kind)
             // A ledger that cannot be opened right now never keeps a notice from him.
             val ledger = NoticeLedger.of(context)
-            val earlier = runCatching { ledger.row(notice.key) }.getOrNull()
+            val earlier = ledger.row(notice.key)
+            val token = UUID.randomUUID().toString()
             val mark = NoticeRules.mark(notice.title, notice.body, notice.occasion)
             val refusal = blocked(context, notice.kind)
             val result = when {
@@ -69,11 +80,13 @@ internal object Notices {
                 refusal != null -> NoticeResult(NoticeOutcome.BLOCKED, refusal)
                 NoticeRules.repeated(notice.kind, mark, earlier, notice.id in showing(context), now) ->
                     NoticeResult(NoticeOutcome.REPEATED)
-                else -> show(context, notice, sound, dress)
+                else -> show(context, notice, Look(
+                    if (sound == NoticeSound.SILENT) QuietHours.silent(context, base) else base,
+                    token, notice.kind.life, dress))
             }
-            if (result.outcome != NoticeOutcome.REPEATED && notice.kind.level != NoticeLevel.PROGRESS)
-                runCatching { ledger.put(record(notice, mark, result, now)) }
-            result
+            if (result.outcome == NoticeOutcome.REPEATED || notice.kind.level == NoticeLevel.PROGRESS) result
+            else result.copy(
+                recorded = NoticeGap.note(context, ledger.put(record(notice, mark, result, now).copy(token = token))))
         }
 
     /** Pure: the line of the ledger; only a notice that waits for him keeps its words. */
@@ -85,14 +98,16 @@ internal object Notices {
         }
         val waits = state == NoticeState.POSTED
         return NoticeLedger.Row(notice.key, notice.kind, notice.id, mark, state, now, result.reason,
-            if (waits) notice.title else "", if (waits) notice.body.take(LONGEST) else "", notice.place, notice.about)
+            if (waits) notice.title else "", if (waits) notice.body.take(LONGEST) else "", notice.place, notice.about,
+            notice.occasion)
     }
 
-    private fun show(
-        context: Context, notice: Notice, sound: NoticeSound, dress: (Notification.Builder) -> Unit
-    ): NoticeResult {
-        val base = channel(context, notice.kind)
-        val used = if (sound == NoticeSound.SILENT) QuietHours.silent(context, base) else base
+    /** Posts it as it is told, with no question asked: for [post] and for what comes back. */
+    fun show(context: Context, notice: Notice, look: Look): NoticeResult {
+        val used = look.channel
+        val tap = NoticeOpen.Tap(notice.key, look.token)
+        // Each posting has its own intents: Android would otherwise hand the newer one's to the older notice.
+        val code = look.token.hashCode()
         val privacy = NoticeSettings.privacy(context)
         val hidden = tr("افتح إيجل لتقرأه")
         val worded = privacy != NoticePrivacy.WORDLESS
@@ -100,44 +115,45 @@ internal object Notices {
         val covered = Notification.Builder(context, used).setSmallIcon(icon(notice.kind)).setContentTitle("Eagle")
             .setContentText(notice.kind.label).build()
         val text = if (worded) notice.body else hidden
-        val builder = Notification.Builder(context, used).setSmallIcon(icon(notice.kind))
-            .setContentTitle(if (worded) notice.title else notice.kind.label).setContentText(text.take(PREVIEW))
-            .setStyle(Notification.BigTextStyle().bigText(text.take(LONGEST))).setAutoCancel(true)
+        val builder = Notification.Builder(context, used).setSmallIcon(icon(notice.kind)).setAutoCancel(true)
             .setCategory(category(notice.kind))
-            .setVisibility(visibility(notice.kind, privacy)).setPublicVersion(covered)
-            .setContentIntent(PendingIntent.getActivity(context, notice.id,
-                NoticeOpen.intent(context, notice.key, notice.place, notice.about), FLAGS))
-            .setDeleteIntent(PendingIntent.getBroadcast(context, notice.id,
-                NoticeSwept.intent(context, notice.key), FLAGS))
         if (notice.at > 0) builder.setWhen(notice.at).setShowWhen(true)
-        if (notice.kind.life > 0) builder.setTimeoutAfter(notice.kind.life)
-        if (notice.kind == NoticeKind.REMINDER) ReminderActions.attach(context, builder, notice.about)
-        dress(builder)
+        if (look.life > 0) builder.setTimeoutAfter(look.life)
+        if (notice.kind == NoticeKind.REMINDER)
+            ReminderActions.attach(context, builder, notice.about, notice.occasion)
+        look.dress(builder)
+        // Last, so that nothing a kind adds can say more than he allowed.
+        builder.setContentTitle(if (worded) notice.title else notice.kind.label).setContentText(text.take(PREVIEW))
+            .setStyle(Notification.BigTextStyle().bigText(text.take(LONGEST)))
+            .setVisibility(visibility(notice.kind, privacy)).setPublicVersion(covered)
+            .setContentIntent(PendingIntent.getActivity(context, code,
+                NoticeOpen.intent(context, tap, notice.place, notice.about), FLAGS))
+            .setDeleteIntent(PendingIntent.getBroadcast(context, code, NoticeSwept.intent(context, tap), FLAGS))
         context.getSystemService(NotificationManager::class.java).notify(notice.id, builder.build())
         return NoticeResult(NoticeOutcome.POSTED)
     }
 
-    /** What it speaks of is over: it leaves the screen and the record says so (NTF-09, NTF-12). */
-    fun withdraw(context: Context, key: String, id: Int = key.hashCode() and Int.MAX_VALUE) {
+    /**
+     * What it speaks of is over: it leaves the screen and the record says so (NTF-09, NTF-12). With [only], a newer
+     * notice that took its place in the meantime stays. False = the record of it is not on the phone's storage yet.
+     */
+    fun withdraw(
+        context: Context, key: String, id: Int = key.hashCode() and Int.MAX_VALUE, reason: String = "",
+        only: (NoticeLedger.Row) -> Boolean = { true }
+    ): Boolean = synchronized(this) {
+        val ledger = NoticeLedger.of(context)
+        val row = ledger.row(key)
+        if (row != null && !only(row)) return@synchronized true
         context.getSystemService(NotificationManager::class.java)?.cancel(id)
-        runCatching { NoticeLedger.of(context).close(key, NoticeState.WITHDRAWN) }
+        NoticeGap.note(context, ledger.close(key, NoticeState.WITHDRAWN, reason = reason))
     }
 
-    fun closed(context: Context, key: String, state: NoticeState) {
-        runCatching { NoticeLedger.of(context).close(key, state) }
-    }
+    /** He tapped or swept this very posting; an older one says nothing about the newer. */
+    fun closed(context: Context, tap: NoticeOpen.Tap, state: NoticeState): Boolean =
+        NoticeGap.note(context, NoticeLedger.of(context).close(tap.key, state, tap.token))
 
-    /** After a restart or an update: what he had not dealt with comes back, silently and in its own words (NTF-14). */
-    fun restore(context: Context) = synchronized(this) {
-        val rows = runCatching { NoticeLedger.of(context).all() }.getOrDefault(emptyList())
-        NoticeRules.lost(rows, showing(context), System.currentTimeMillis()).forEach { row ->
-            val off = NoticeSettings.sound(context, row.kind) == NoticeSound.OFF
-            if (!off && blocked(context, row.kind) == null) {
-                val back = Notice(row.kind, row.key, row.title, row.body, row.place, row.about, row.id, at = row.at)
-                show(context, back, NoticeSound.SILENT) {}
-            }
-        }
-    }
+    /** Tries again to write what the record still owes. */
+    fun settle(context: Context): Boolean = NoticeGap.note(context, NoticeLedger.of(context).settle())
 
     fun showing(context: Context): Set<Int> = runCatching {
         context.getSystemService(NotificationManager::class.java).activeNotifications.map { it.id }.toSet()

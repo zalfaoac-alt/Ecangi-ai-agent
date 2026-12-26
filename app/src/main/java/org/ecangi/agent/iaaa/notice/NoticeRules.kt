@@ -44,6 +44,10 @@ internal object NoticeRules {
 
     fun expired(kind: NoticeKind, at: Long, now: Long): Boolean = kind.life > 0 && now - at >= kind.life
 
+    /** What is left of its life, counted from when it was first said: shown again, it does not live longer. */
+    fun left(kind: NoticeKind, at: Long, now: Long): Long =
+        if (kind.life == 0L) 0 else (at + kind.life - now).coerceIn(1, kind.life)
+
     /** What a restart took away before he dealt with it, and still holds. */
     fun lost(rows: List<NoticeLedger.Row>, showing: Set<Int>, now: Long): List<NoticeLedger.Row> = rows.filter {
         it.state == NoticeState.POSTED && it.kind.level != NoticeLevel.PROGRESS && it.body.isNotEmpty() &&

@@ -34,6 +34,7 @@ import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.diag.Stamp
 import org.ecangi.agent.iaaa.notice.DeliveryHealth
+import org.ecangi.agent.iaaa.notice.NoticeGap
 import org.ecangi.agent.iaaa.notice.NoticeKind
 import org.ecangi.agent.iaaa.notice.NoticeLedger
 import org.ecangi.agent.iaaa.notice.NoticeLevel
@@ -145,6 +146,9 @@ private fun recent() {
         lines = withContext(Dispatchers.IO) {
             runCatching { recentNotices(NoticeLedger.of(app).all()) }.getOrElse { listOf(tr("تعذّر فتح السجل الآن")) }
         }
+    }
+    NoticeWords.gap(NoticeGap.since(app))?.let {
+        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
     if (lines?.isEmpty() == true) Text(tr("لا إشعارات بعد."), style = MaterialTheme.typography.bodyMedium)
     lines.orEmpty().forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
