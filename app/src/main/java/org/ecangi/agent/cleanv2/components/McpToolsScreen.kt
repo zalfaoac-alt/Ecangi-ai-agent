@@ -27,12 +27,13 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
     val hub = remember(store) { McpHub(store, { McpClient(it.id, it.url) }) }
     val scope = rememberMainScope()
     var servers by remember { mutableStateOf(emptyList<McpServer>()) }
+    var known by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    fun reload() { scope.launch { servers = offMain { store.all() } } }
+    fun reload() { scope.launch { servers = offMain { store.all() }; known = true } }
     fun run(work: () -> McpHub.Outcome) {
         if (busy) return
         busy = true
@@ -56,6 +57,7 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()).testTag("mcp-screen")) {
                 Text(tr("لا يعمل شيء تلقائيًا حتى تسمح أنت. الأخضر فقط يُقرأ دون سؤال."))
+                if (known && servers.isEmpty()) Text(tr("لا خوادم بعد. أضف أول خادم من هنا."))
                 servers.forEach { s ->
                     val colors = s.tools.groupingBy { hub.assess(s, it).color }.eachCount()
                     Spacer(Modifier.height(10.dp))

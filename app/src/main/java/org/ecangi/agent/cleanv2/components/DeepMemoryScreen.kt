@@ -155,6 +155,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 val trashed = facts.filter { it.trashed }
                 TextButton(onClick = { showTrash = !showTrash }) { Text(tr("سلة المحذوفات (%s)", trashed.size)) }
+                if (showTrash && trashed.isEmpty()) Text(tr("السلة فارغة."))
                 if (showTrash) trashed.forEach { f ->
                     Text(f.text)
                     Row {

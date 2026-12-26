@@ -39,6 +39,7 @@ internal fun factList(facts: List<FactStore.Fact>, row: @Composable (FactStore.F
     if (facts.size >= FactList.SEARCH_FROM || words.isNotEmpty()) OutlinedTextField(words, { words = it; shown = FactList.PAGE },
         Modifier.fillMaxWidth(), label = { Text(tr("ابحث فيما يتذكره")) }, singleLine = true)
     val found = remember(facts, words) { FactList.matching(facts, words) }
+    if (facts.isEmpty()) Text(tr("لا شيء بعد. قل لإيجل ما تريد أن يتذكره."))
     if (found.isEmpty() && words.isNotBlank()) Text(tr("لا شيء بهذه الكلمات."), Modifier.announced())
     found.take(shown).forEach { fact -> key(fact.id) { row(fact) } }
     if (found.size > shown) TextButton(onClick = { shown += FactList.PAGE }) {

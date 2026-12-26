@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -114,6 +115,40 @@ class ScreenReaderAcceptanceTest {
             EmulatorEvidence.capture("reader_" + title.replace(' ', '_'))
         }
         assertTrue("walked $touched, not wholly seen: $hidden", touched > 100 && hidden.size < touched / 10)
+        assertEquals(faults.joinToString("\n"), 0, faults.size)
+    }
+
+    /** ACC-10: what stands lower or later on the screen is never read before what stands above it. */
+    @Test fun everyScreenIsReadFromTheTopDown() {
+        val shown = mutableStateOf(0)
+        compose.setContent { EagleVisualTheme { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            key(shown.value) { screens[shown.value].second() }
+        } } }
+        val faults = ArrayList<String>()
+        var pairs = 0
+        screens.forEachIndexed { index, (title, _) ->
+            shown.value = index
+            compose.waitForIdle()
+            val roots = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+            fun walk(node: SemanticsNode) {
+                val said = node.children.filter { name(it).isNotBlank() && it.size.height > 0 }
+                said.zipWithNext().forEach { (first, second) ->
+                    pairs++
+                    // A switch beside a block of text is its neighbour, not a line of that block.
+                    val sameColumn = second.positionInRoot.x < first.positionInRoot.x + first.size.width &&
+                        first.positionInRoot.x < second.positionInRoot.x + second.size.width
+                    val above = sameColumn &&
+                        second.positionInRoot.y + second.size.height <= first.positionInRoot.y + 1f
+                    val row = second.positionInRoot.y < first.positionInRoot.y + first.size.height &&
+                        first.positionInRoot.y < second.positionInRoot.y + second.size.height
+                    val backwards = row && second.positionInRoot.x >= first.positionInRoot.x + first.size.width - 1f
+                    if (above || backwards) faults += "$title: [${name(first)}] before [${name(second)}]"
+                }
+                node.children.forEach(::walk)
+            }
+            roots.forEach(::walk)
+        }
+        assertTrue("compared $pairs", pairs > 60)
         assertEquals(faults.joinToString("\n"), 0, faults.size)
     }
 
