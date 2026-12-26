@@ -9,6 +9,10 @@ internal object BackupSecretValues {
     private val credential = Regex("(?iu)\\b(?:api[ _-]?key|access[ _-]?token|refresh[ _-]?token|authorization)\\s*[:=]\\s*(?:bearer\\s+)?[^\\s&,;]+")
     private val queryCredential = Regex("(?iu)([?&](?:password|api_key|access_token|refresh_token|token|sig|signature)=)[^&\\s#]+")
 
+    /** Search reuses exactly these labelled and URL credential rules, without changing backup behavior. */
+    internal fun searchCredentialSpans(value: String): List<IntRange> =
+        listOf(credential, queryCredential).flatMap { pattern -> pattern.findAll(value).map { it.range }.toList() }
+
     fun text(value: String): String = SecretFilter.mask(value)
         .let { credential.replace(it, "•••") }
         .let { queryCredential.replace(it) { m -> m.groupValues[1] + "REDACTED" } }

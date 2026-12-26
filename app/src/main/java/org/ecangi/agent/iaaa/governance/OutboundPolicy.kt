@@ -4,6 +4,7 @@ import org.ecangi.agent.iaaa.IAAAPrompts
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
+import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
 import org.ecangi.agent.iaaa.research.DeepResearchPrompts
 import org.json.JSONArray
@@ -95,15 +96,20 @@ object OutboundPolicy {
                 .put(JSONObject().put("role", "user").put("content", words))
     }
 
-    private val SEARCH_SECRETS = listOf(
-        Regex("(?<![0-9٠-٩])(?:[0-9٠-٩][ -]?){13,19}(?![0-9٠-٩])"),       // card / account numbers
-        Regex("\\b[A-Z]{2}\\d{2}[A-Z0-9]{11,30}\\b"),                 // IBAN
-        Regex("\\b(?:sk|pk|gsk|tvly|AIza)[-_A-Za-z0-9]{16,}"),        // API keys
-        Regex("(?i)(?:password|passcode|pin|otp|cvv|mot de passe|كلمة (?:ال)?(?:سر|مرور)|رمز التحقق)\\s*[:=]\\s*\\S+"))
-
     /** Pure: a search query as it may leave the phone ("" = nothing left worth searching: do not send it). */
     fun forSearch(query: String): String {
-        val masked = SEARCH_SECRETS.fold(query) { t, p -> p.replace(t, "") }.replace(Regex("\\s{2,}"), " ").trim()
+        // Calculate all ranges on the original query before removing any. A shared
+        // credential or recovery-code span must never be shortened by an overlapping match.
+        val spans = (SecretFilter.searchSpans(query) + BackupSecretValues.searchCredentialSpans(query))
+            .sortedBy { it.first }
+        val masked = buildString(query.length) {
+            var cursor = 0
+            for (span in spans) {
+                if (span.first >= cursor) append(query, cursor, span.first)
+                cursor = maxOf(cursor, span.last + 1)
+            }
+            append(query, cursor, query.length)
+        }.replace(Regex("\\s{2,}"), " ").trim()
         return if (masked.count { it.isLetter() } < 2) "" else masked
     }
 }
