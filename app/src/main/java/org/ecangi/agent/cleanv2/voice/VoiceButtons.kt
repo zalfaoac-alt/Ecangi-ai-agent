@@ -71,7 +71,9 @@ internal fun voiceMicButton(input: String, onInput: (String) -> Unit, enabled: B
         screen.lifecycle.addObserver(away)
         onDispose { screen.lifecycle.removeObserver(away); voice.cancel(); VoiceControls.typed() }
     }
-    fun begin() = voice.start(lang, VoiceTarget({ latest[0] }) { text -> latest[0] = text; write(text) })
+    fun begin() = voice.start(lang, VoiceTarget({ latest[0] }, DictatedWords.current) { text ->
+        latest[0] = text; write(text)
+    })
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         refused = !granted
         if (granted) begin() else VoiceControls.fail(VoiceText.Key.NO_PERMISSION, lang)

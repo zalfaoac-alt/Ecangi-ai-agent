@@ -35,13 +35,16 @@ public class FakeVoice extends ContentProvider {
     private static volatile RecognitionService.Callback listening;
     /** How long each piece of text is "spoken". */
     private static volatile int millis = 300;
+    /** As an engine that refuses every voice on the phone and stays on its network voice. */
+    private static volatile boolean onlyNetwork;
 
     @Override public Bundle call(String method, String arg, Bundle extras) {
         Bundle out = new Bundle();
         RecognitionService.Callback mind = listening;
         try {
             switch (method) {
-                case "reset": LOG.clear(); listening = null; millis = 300; break;
+                case "reset": LOG.clear(); listening = null; millis = 300; onlyNetwork = false; break;
+                case "onlyNetwork": onlyNetwork = true; break;
                 case "log": synchronized (LOG) { out.putStringArrayList("log", new ArrayList<>(LOG)); } break;
                 case "length": millis = Integer.parseInt(arg); break;
                 case "partial": if (mind != null) mind.partialResults(words(arg)); break;
@@ -99,6 +102,7 @@ public class FakeVoice extends ContentProvider {
             return new Voice(name, new Locale(lang), Voice.QUALITY_NORMAL, Voice.LATENCY_NORMAL, network, new HashSet<String>());
         }
         @Override public int onIsValidVoiceName(String name) {
+            if (onlyNetwork && !name.endsWith("-net")) return TextToSpeech.ERROR;
             for (Voice each : onGetVoices()) if (each.getName().equals(name)) return TextToSpeech.SUCCESS;
             return TextToSpeech.ERROR;
         }

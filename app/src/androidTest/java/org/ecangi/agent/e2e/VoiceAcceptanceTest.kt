@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,21 +22,27 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import org.ecangi.agent.cleanv2.ChatDrafts
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.voice.DictationSession
 import org.ecangi.agent.cleanv2.voice.MicPhase
 import org.ecangi.agent.cleanv2.voice.VoiceChoice
 import org.ecangi.agent.cleanv2.voice.VoiceControls
 import org.ecangi.agent.cleanv2.voice.VoiceInput
 import org.ecangi.agent.cleanv2.voice.VoiceOutput
+import org.ecangi.agent.cleanv2.voice.VoiceSettings
 import org.ecangi.agent.cleanv2.voice.VoiceSources
 import org.ecangi.agent.cleanv2.voice.VoiceTarget
 import org.ecangi.agent.cleanv2.voice.VoiceText
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -240,6 +247,50 @@ class VoiceAcceptanceTest : InstrumentationBase() {
         read("هذه جملة عربية كاملة للقراءة.")
         await("it is read") { spoken().isNotEmpty() }
         assertTrue("${spoken()}", spoken().first().startsWith("say ar-one "))
+    }
+
+    @Test fun whenThePhonesVoiceIsRefusedNothingIsReadByTheNetworkVoice() {
+        tell("onlyNetwork")
+        read("هذه جملة خاصة لا تخرج من الهاتف.")
+        await("he is told") { problems == listOf(VoiceText.Key.NO_VOICE) }
+        Thread.sleep(PAUSE_MS)
+        assertTrue("${spoken()}", spoken().isEmpty())
+        assertNull(VoiceOutput.now.value)
+    }
+
+    @Test fun aForgottenMicrophoneClosesWithinAMinuteThoughTheRecognizerNeverEnds() {
+        open()
+        val opened = SystemClock.elapsedRealtime()
+        phase(MicPhase.LISTENING)
+        compose.waitUntil(DictationSession.SILENCE_MS + WAIT_MS) { VoiceControls.phase.value == MicPhase.OFF }
+        val after = SystemClock.elapsedRealtime() - opened
+        assertTrue("closed after $after ms", after in DictationSession.SILENCE_MS - WAIT_MS..DictationSession.SILENCE_MS + PAUSE_MS * 3)
+        await("the recognizer is told to stop") { "stop" in log() && "cancel" in log() }
+        assertEquals("it does not open again", 1, log().count { it.startsWith("listen") })
+    }
+
+    @Test fun anEditedDictatedSentenceIsNotStoredWhenHeDoesNotWantIt() {
+        VoiceSettings.setKeepsDrafts(app, false)
+        val before = drafts()
+        box().performTextInput("Groceries")
+        open()
+        hear("hidden zeppelin", final = true)
+        compose.onNodeWithTag("eagle-mic").performClick()
+        phase(MicPhase.OFF)
+        box().performTextReplacement("Groceries hidden zeppelim")
+        await("the typed part is stored") { drafts() != before && "Groceries" in drafts() }
+        Thread.sleep(PAUSE_MS)
+        assertTrue(drafts(), "zepp" !in drafts() && "hidden" !in drafts())
+        box().assertTextContains("Groceries hidden zeppelim")
+        box().performTextReplacement("")
+        await("nothing is left") { "Groceries" !in drafts() }
+    }
+
+    /** The stored drafts of all chats, opened with the phone's key. */
+    private fun drafts(): String {
+        var found = ""
+        SecureJson.read(File(app.filesDir, ChatDrafts.FILE)) { found = it }
+        return found
     }
 
     @Test fun heChoosesVoiceSpeedAndDictationLanguageByEar() {

@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
+import org.ecangi.agent.cleanv2.voice.DictatedWords
+import org.ecangi.agent.cleanv2.voice.VoiceSettings
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.promises.CommitmentOpen
@@ -37,7 +39,7 @@ fun CleanChatScreen() {
     var branches by remember(context) { mutableStateOf(startup?.branches.orEmpty()) }; var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var newProject by rememberSaveable { mutableStateOf("") }; var findWords by remember { mutableStateOf("") }
     val versions = remember { mutableStateMapOf<Long, Int>() }; val shownMessages = AnswerVersions.shown(messages, versions)
-    val drafts = remember(context) { ChatDrafts(context) }; var input by rememberSaveable { mutableStateOf(drafts.of(currentSessionId)) }
+    val drafts = remember(context) { ChatDrafts(context) }; var input by rememberSaveable(stateSaver = DictatedWords.box()) { mutableStateOf(drafts.of(currentSessionId)) }
     var attached by rememberSaveable { mutableStateOf(emptyList<String>()) }; var newlyAttached by rememberSaveable { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
     var busy by remember { mutableStateOf(false) }; var draftText by remember { mutableStateOf("") }
@@ -66,7 +68,7 @@ fun CleanChatScreen() {
     val pending by approvals.pending.collectAsState(Dispatchers.Main.immediate)   // set by workers, drawn here
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(input, currentSessionId) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) withContext(Dispatchers.IO) { drafts.keep(currentSessionId, input) } }
+    LaunchedEffect(input, currentSessionId, VoiceSettings.draftRule) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) withContext(Dispatchers.IO) { drafts.keep(currentSessionId, input) } }
     val intake = remember { IntakeState() }
     fun letGo(names: List<String>) { val chats = sessions; if (names.isNotEmpty()) scope.launch(Dispatchers.IO) { names.forEach { IntakeState.discard(context, it, chats) } } }
     fun openChat(id: String, msgs: List<ChatMessage>, aside: List<ChatBranch> = emptyList(), project: String = "", words: String = "") {  // new chat, temporary chat or one from the history
@@ -127,7 +129,7 @@ fun CleanChatScreen() {
         editing = null; findWords = ""
         if (retry != null) versions.clear()
         val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
-        if (retry == null) { attached = emptyList(); input = "" }
+        if (retry == null) { attached = emptyList(); input = ""; DictatedWords.current.forget() }
         failedSend = null; error = ""; followUps = emptyList()
         busy = true
         val sessionId = currentSessionId; val temporary = !TemporaryChat.saved(sessionId, temporaryId)

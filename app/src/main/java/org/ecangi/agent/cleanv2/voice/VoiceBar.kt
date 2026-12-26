@@ -72,7 +72,8 @@ internal object VoiceBar {
     fun repair(problem: VoiceText.Key?, sdk: Int): String? = when (problem) {
         VoiceText.Key.NO_PERMISSION -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
         VoiceText.Key.NO_VOICE, VoiceText.Key.NO_SPEAKER -> SPEAKING
-        VoiceText.Key.NO_LANGUAGE, VoiceText.Key.NO_RECOGNIZER -> Settings.ACTION_VOICE_INPUT_SETTINGS
+        VoiceText.Key.NO_LANGUAGE, VoiceText.Key.NO_RECOGNIZER, VoiceText.Key.NO_DICTATION ->
+            Settings.ACTION_VOICE_INPUT_SETTINGS
         VoiceText.Key.VOLUME_OFF -> if (sdk >= Build.VERSION_CODES.Q) Settings.Panel.ACTION_VOLUME else null
         else -> null
     }
