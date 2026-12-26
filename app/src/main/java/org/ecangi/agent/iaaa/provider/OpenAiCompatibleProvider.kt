@@ -10,6 +10,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.awaitCancellable
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.ecangi.agent.iaaa.composio.PromiseGmailRun
@@ -88,8 +89,7 @@ class OpenAiCompatibleProvider(
         // Never treat an unchecked free-plan checkbox, local zero price, or another origin as a billing promise.
         // Enforce this even when the adapter is invoked directly, before admission, testing or any network request.
         if (freeOnly && !verifiedFreeContract())
-            throw org.ecangi.agent.iaaa.ProviderFailure.Unavailable(
-                "Provider has no verified zero-price request contract.")
+            throw ProviderFailure.Unavailable("Provider has no verified zero-price request contract.")
         val body = body(model.model, messages, tools, toolChoice)
         model.contextLimit?.let { limit ->
             // A careful estimate; memory and history are never dropped in silence.
@@ -166,7 +166,7 @@ class OpenAiCompatibleProvider(
     }
 
     private fun transportFailure(error: IOException, accounting: DispatchAccounting): IOException = when (error) {
-        is org.ecangi.agent.iaaa.ProviderFailure.Unavailable, is CompatibleHttpError,
+        is ProviderFailure.Unavailable, is CompatibleHttpError,
         is javax.net.ssl.SSLException -> error
         else -> if (strictDynamic && !accounting.wasDispatched()) ProviderNotDispatched() else error
     }
@@ -241,8 +241,7 @@ class OpenAiCompatibleProvider(
             }
             accounting.usage(micros)
             if (freeOnly && usd != null && usd.signum() > 0)
-                throw org.ecangi.agent.iaaa.ProviderFailure.Unavailable(
-                    "Free provider reported a charge; request stopped.")
+                throw ProviderFailure.Unavailable("Free provider reported a charge; request stopped.")
         }
 
         /** A reply of the wrong shape is reported without its text or a parser message that quotes it. */

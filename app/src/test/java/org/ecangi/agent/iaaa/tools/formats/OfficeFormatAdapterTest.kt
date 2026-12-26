@@ -37,6 +37,25 @@ class OfficeFormatAdapterTest {
         assertEquals("Sheet: Budget\nItem | USD\nRent | 450\n\nSheet: Notes\nok", text)
     }
 
+    @Test fun datesTruthsAndEmptyPlacesStayWhatHeSees() = runBlocking {
+        val styles = "<styleSheet><numFmts><numFmt numFmtId=\"164\" formatCode=\"dd/mm/yyyy;@\"/>" +
+            "<numFmt numFmtId=\"165\" formatCode=\"#,##0&quot; days&quot;\"/></numFmts><cellStyleXfs><xf numFmtId=\"14\"/>" +
+            "</cellStyleXfs><cellXfs><xf numFmtId=\"0\"/><xf numFmtId=\"164\"/><xf numFmtId=\"22\"/><xf numFmtId=\"165\"/></cellXfs></styleSheet>"
+        val sheet = "<x:worksheet><x:row r=\"1\"><x:c r=\"A1\" s=\"1\"><x:v>46382</x:v></x:c><x:c r=\"D1\" s=\"2\"><x:v>46382.5</x:v></x:c>" +
+            "<x:c r=\"E1\" s=\"3\"><x:v>46382</x:v></x:c><x:c r=\"F1\" t=\"b\"><x:v>1</x:v></x:c><x:c r=\"G1\"><x:v>0.5</x:v></x:c></x:row></x:worksheet>"
+        val book = "<x:workbook><x:sheets><x:sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></x:sheets></x:workbook>"
+        val rels = "<Relationships><Relationship Type=\"x\" Target=\"/xl/worksheets/sheet1.xml\" Id=\"rId1\"/></Relationships>"
+        val text = OfficeFormatAdapter().extractText(zip("d.xlsx", mapOf("xl/styles.xml" to styles,
+            "xl/worksheets/sheet1.xml" to sheet, "xl/workbook.xml" to book, "xl/_rels/workbook.xml.rels" to rels)))
+        assertEquals("Sheet: S\n2026-12-26 |  |  | 2026-12-26 12:00 | 46382 | TRUE | 0.5", text)
+    }
+
+    @Test fun wordOnlineFilesAndFootnotesAreRead() = runBlocking {
+        fun part(words: String) = "<w:p><w:r><w:t>$words</w:t></w:r></w:p>"
+        assertEquals("Body\n\nFootnotes:\nNote", OfficeFormatAdapter().extractText(zip("o.docx",
+            mapOf("word/document2.xml" to part("Body"), "word/footnotes.xml" to part("Note")))))
+    }
+
     @Test fun slidesComeInOrder() = runBlocking {
         val text = OfficeFormatAdapter().extractText(zip("d.pptx", mapOf(
             "ppt/slides/slide10.xml" to "<p:sld><a:p><a:r><a:t>Ten</a:t></a:r></a:p></p:sld>",

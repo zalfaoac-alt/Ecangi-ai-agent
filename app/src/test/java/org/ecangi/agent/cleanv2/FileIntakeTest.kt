@@ -47,13 +47,52 @@ class FileIntakeTest {
             speaking("ar") { FileIntake.words(FileIntake.Problem.NOT_WHAT_IT_SAYS, "a.pdf") })
     }
 
+    private fun office(vararg parts: String) = java.io.ByteArrayOutputStream().also { out ->
+        java.util.zip.ZipOutputStream(out).use { zip ->
+            parts.forEach { zip.putNextEntry(java.util.zip.ZipEntry(it)); zip.write(ByteArray(3000) { b -> b.toByte() }); zip.closeEntry() }
+        }
+    }.toByteArray()
+
+    @Test fun aBrokenEmptyOrLockedFileIsRefusedForWhatItIs() {
+        fun of(name: String, body: ByteArray) = refused(name, ByteArrayInputStream(body))
+        val good = office("[Content_Types].xml", "word/document.xml")
+        assertEquals(good.size.toLong(), FileIntake.receive(ByteArrayInputStream(good), File(folder.root, "ok.docx")))
+        assertEquals(FileIntake.Problem.DAMAGED, of("cut.docx", good.copyOf(good.size / 2)))
+        assertEquals(FileIntake.Problem.DAMAGED, of("table.xlsx", good))
+        assertEquals(FileIntake.Problem.DAMAGED, of("cut.zip", good.copyOf(good.size / 2)))
+        assertEquals(FileIntake.Problem.EMPTY, of("none.txt", ByteArray(0)))
+        val locked = byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte(), 1, 2)
+        assertEquals(FileIntake.Problem.LOCKED, of("locked.docx", locked))
+    }
+
+    @Test fun whatCannotBeTakenIsSaidBeforeAnythingIsCopied() {
+        val room = 1_000_000L
+        assertEquals(FileIntake.Problem.UNSUPPORTED, FileIntake.refusedBefore("app.apk", 5, room))
+        assertEquals(FileIntake.Problem.UNSUPPORTED, FileIntake.refusedBefore("film.mp4", null, room))
+        assertEquals(FileIntake.Problem.OLD_OFFICE, FileIntake.refusedBefore("letter.doc", 5, room))
+        assertEquals(FileIntake.Problem.TOO_BIG, FileIntake.refusedBefore("a.pdf", FileIntake.MAX_BYTES + 1, room))
+        assertEquals(FileIntake.Problem.NO_SPACE, FileIntake.refusedBefore("a.pdf", room + 1, room))
+        assertEquals(null, FileIntake.refusedBefore("a.pdf", null, room))
+        FileIntake.Problem.entries.forEach { problem ->
+            listOf("ar", "en", "fr").forEach { l -> assertTrue(speaking(l) { FileIntake.words(problem, "a.b") }.contains("a.b")) }
+        }
+    }
+
     @Test fun theBeginningOfAFileMustFitItsName() {
         fun bytes(vararg b: Int) = ByteArray(b.size) { b[it].toByte() }
         assertTrue(FileIntake.matches("x.JPG", bytes(0xFF, 0xD8, 0xFF)))
         assertTrue(FileIntake.matches("x.docx", "PK\u0003\u0004".toByteArray()))
         assertTrue(FileIntake.matches("x.webp", "RIFF....WEBP".toByteArray()))
         assertTrue(FileIntake.matches("notes.txt", "مرحبا".toByteArray()))
-        assertTrue("an unknown kind is left to the reader", FileIntake.matches("x.heic", bytes(1, 2)))
+        assertTrue("an unknown kind is left to the reader", FileIntake.matches("x.unknown", bytes(1, 2)))
+        assertTrue(FileIntake.matches("x.heic", bytes(0, 0, 0, 24) + "ftypheic".toByteArray()))
+        assertTrue(FileIntake.matches("x.gif", "GIF89a".toByteArray()))
+        assertTrue(FileIntake.matches("x.ogg", "OggS".toByteArray()))
+        assertTrue("UTF-16 says so at its beginning", FileIntake.matches("x.csv", bytes(0xFF, 0xFE, 'a'.code, 0)))
+        assertFalse(FileIntake.matches("x.heic", bytes(1, 2)))
+        assertFalse(FileIntake.matches("x.mp3", "MZ".toByteArray()))
+        assertFalse(FileIntake.matches("x.wav", "RIFF....WEBP".toByteArray()))
+        assertFalse("not a text", FileIntake.matches("x.txt", bytes('a'.code, 0, 7)))
         assertFalse(FileIntake.matches("x.png", bytes(0xFF, 0xD8)))
         assertFalse(FileIntake.matches("x.csv", bytes(0x7F, 'E'.code, 'L'.code, 'F'.code)))
         assertFalse(FileIntake.matches("x.txt", "PK\u0003\u0004".toByteArray()))

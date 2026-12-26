@@ -7,6 +7,7 @@ class IncomingShareTest {
     @Test fun sharedFilesAndTextAreTaken() {
         assertTrue(IncomingShare.accepts("android.intent.action.SEND", null, hasFile = true))
         assertTrue(IncomingShare.accepts("android.intent.action.SEND", "https://example.com", hasFile = false))
+        assertTrue(IncomingShare.accepts("android.intent.action.SEND_MULTIPLE", null, hasFile = true))
     }
 
     @Test fun otherIntentsAndEmptySharesAreIgnored() {

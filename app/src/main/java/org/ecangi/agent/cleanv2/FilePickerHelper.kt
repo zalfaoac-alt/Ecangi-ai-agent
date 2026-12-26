@@ -14,22 +14,14 @@ import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import java.util.Locale
 import android.net.Uri
+import android.os.CancellationSignal
 import android.provider.OpenableColumns
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 
 object FilePickerHelper {
     /** Validate an untrusted provider filename before using it in the private documents directory. */
@@ -52,39 +44,77 @@ object FilePickerHelper {
     internal fun importable(scheme: String?, authority: String?, ownPackage: String): Boolean =
         scheme == "content" && authority?.startsWith(ownPackage) != true
 
-    /** Copies a URI to the private documents folder; never overwrites an existing file. */
-    fun copyUriToDocuments(context: Context, uri: Uri): String? =
-        try { receive(context, uri) } catch (_: Exception) { null }
+    /** One file on its way in. [stop] works even while a cloud app keeps Eagle waiting for the first byte. */
+    internal class Intake {
+        @Volatile var active = true
+            private set
+        private var opening: CancellationSignal? = null
 
-    /** The same, with progress, a way to stop, and the exact reason ([FileIntake.Refused]) when it is refused. */
+        @Synchronized fun stop() { active = false; opening?.cancel() }
+
+        @Synchronized private fun signal(): CancellationSignal? =
+            if (active) CancellationSignal().also { opening = it } else null
+
+        fun open(context: Context, uri: Uri): InputStream? = signal()
+            ?.let { context.contentResolver.openAssetFileDescriptor(uri, "r", it) }?.createInputStream()
+    }
+
+    /**
+     * Copies a URI to the private documents folder; never overwrites an existing file. [onBytes] gets the name, what
+     * has arrived and the whole size when the other app told it. A refusal has its exact reason ([FileIntake.Refused]).
+     */
     internal fun receive(
-        context: Context, uri: Uri, active: () -> Boolean = { true }, onBytes: (String, Long) -> Unit = { _, _ -> }
+        context: Context, uri: Uri, intake: Intake = Intake(), onBytes: (String, Long, Long?) -> Unit = { _, _, _ -> }
     ): String {
         fun refuse(): Nothing = throw FileIntake.Refused(FileIntake.Problem.UNREADABLE)
         if (!importable(uri.scheme, uri.authority, context.packageName)) refuse()
         val folder = File(context.filesDir, "documents").canonicalFile
-        val asked = safeFileName(getFileName(context, uri)) ?: refuse()
+        val (shown, size) = about(context, uri)
+        val asked = safeFileName(shown) ?: refuse()
+        folder.mkdirs()
+        FileIntake.refusedBefore(asked, size, folder.usableSpace)?.let { throw FileIntake.Refused(it) }
         val name = freeName(asked) { File(folder, it).exists() }
         val destination = File(folder, name).canonicalFile
-        val ready = (folder.isDirectory || folder.mkdirs()) && destination.parentFile == folder
+        val ready = folder.isDirectory && destination.parentFile == folder
         if (!ready || !destination.createNewFile()) refuse()
-        val input = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
-        if (input == null) { destination.delete(); refuse() }
-        input.use { stream -> FileIntake.receive(stream, destination, active) { onBytes(name, it) } }
+        val input = runCatching { intake.open(context, uri) }.getOrNull()
+        if (input == null) {
+            destination.delete()
+            if (intake.active) refuse() else throw FileIntake.Refused(FileIntake.Problem.STOPPED)
+        }
+        input.use { stream -> FileIntake.receive(stream, destination, intake::active) { onBytes(name, it, size) } }
+        if (!decodes(destination)) {
+            destination.delete()
+            throw FileIntake.Refused(FileIntake.Problem.DAMAGED)
+        }
         return name
     }
 
-    internal fun nameOf(context: Context, uri: Uri): String = safeFileName(getFileName(context, uri)) ?: "?"
+    /** A picture without readable measures, or a PDF without a readable structure, is broken; a locked PDF is not. */
+    private fun decodes(file: File): Boolean = when {
+        isImage(file.name) -> BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            .also { BitmapFactory.decodeFile(file.absolutePath, it) }.outWidth > 0
+        AttachmentKinds.ending(file.name) == "pdf" ->
+            try { AndroidPdfPages(file).use { it.count > 0 } } catch (_: SecurityException) { true } catch (_: IOException) { false }
+        else -> true
+    }
 
-    private fun getFileName(context: Context, uri: Uri): String? = try {
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+    internal fun nameOf(context: Context, uri: Uri): String = safeFileName(about(context, uri).first) ?: "?"
+
+    /** The name another app gives for its file, completed from its type, and the size when it says one. */
+    private fun about(context: Context, uri: Uri): Pair<String?, Long?> = try {
+        val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        val (name, size) = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
             if (!cursor.moveToFirst()) null
             else {
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) displayName(cursor.getString(index)) else null
+                val at = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val much = cursor.getColumnIndex(OpenableColumns.SIZE)
+                displayName(if (at >= 0) cursor.getString(at) else null) to
+                    (if (much >= 0 && !cursor.isNull(much)) cursor.getLong(much).takeIf { it > 0 } else null)
             }
-        }
-    } catch (_: Exception) { null }
+        } ?: (null to null)
+        AttachmentKinds.named(name, mime) to size
+    } catch (_: Exception) { null to null }
 
     /** Some providers return URL-encoded names ("My%20file.pdf"); the owner sees "My file.pdf". */
     internal fun displayName(raw: String?): String? {
@@ -95,7 +125,7 @@ object FilePickerHelper {
     const val ATTACHMENT_RULE = "Answer from the attached content only; if it cannot be read, say so; " +
         "do not search the web unless the owner asks."
     internal fun isImage(name: String): Boolean =
-        name.substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("jpg", "jpeg", "png", "webp")
+        AttachmentKinds.ending(name) in AttachmentKinds.PICTURES
 
     internal fun scaledDimensions(width: Int, height: Int): Pair<Int, Int> {
         require(width > 0 && height > 0)
@@ -234,9 +264,7 @@ object FilePickerHelper {
                 val encrypted = result.optString("reason").contains("InvalidPasswordException")
                 throw DocumentUnreadable(if (encrypted) DocumentUnreadable.Reason.ENCRYPTED else DocumentUnreadable.Reason.CORRUPT)
             }
-            check(result.optString("status") == "ok") {
-                "Document read failed: " + result.optString("reason").take(100)
-            }
+            if (result.optString("status") != "ok") throw DocumentUnreadable(DocumentUnreadable.Reason.of(result))
             val text = result.optString("text")
             if (text.isBlank() && coverage == null) throw DocumentUnreadable(DocumentUnreadable.Reason.EMPTY)
             val shown = text.take(24000)
@@ -251,20 +279,4 @@ object FilePickerHelper {
                 shown + "\nAnswer the question using the document text. " + ATTACHMENT_RULE + cutNote
         }
 
-}
-
-/** The launcher is kept outside CleanChatScreen to respect the 300-line quality gate. */
-@Composable
-fun FileAttachButton(onImported: (String?) -> Unit) {
-    val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) scope.launch {
-            val name = withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }
-            onImported(name)
-        }
-    }
-    IconButton(onClick = { launcher.launch("*/*") }) {
-        Icon(Icons.Default.AttachFile, contentDescription = "Attach File")
-    }
 }

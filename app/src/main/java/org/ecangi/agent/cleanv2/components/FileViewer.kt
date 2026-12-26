@@ -27,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,7 +50,8 @@ import org.ecangi.agent.cleanv2.tr
  * attachments stay inside Eagle, so for them there is none. */
 @Composable
 internal fun fileViewer(file: File, onOutside: (() -> Unit)?, onClose: () -> Unit) {
-    val opened by produceState(ViewedFile(), file) { value = openForViewing(file) }
+    var opened by remember(file) { mutableStateOf(ViewedFile()) }
+    LaunchedEffect(file) { opened = openForViewing(file) }
     var page by remember(file) { mutableIntStateOf(0) }
     var words by remember(file) { mutableStateOf("") }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -107,9 +107,9 @@ private fun viewerSearch(
 @Composable
 private fun viewedPage(pages: FilePages, page: Int) {
     if (pages.drawn) {
-        val picture by produceState<Bitmap?>(null, pages, page) {
-            value = null
-            value = withContext(Dispatchers.IO) { runCatching { pages.picture(page) }.getOrNull() }
+        var picture by remember(pages, page) { mutableStateOf<Bitmap?>(null) }
+        LaunchedEffect(pages, page) {
+            picture = withContext(Dispatchers.IO) { runCatching { pages.picture(page) }.getOrNull() }
         }
         zoomablePicture(picture, label = tr("صفحة %s من %s", page + 1, pages.count) + ". " + pages.text(page))
     } else SelectionContainer {

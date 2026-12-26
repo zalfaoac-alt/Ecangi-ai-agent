@@ -14,7 +14,7 @@ class NumberDirectionTest {
     }
 
     @Test fun signedNumbersAndMoneyStayLeftToRight() {
-        listOf("-20%", "+1.3%", "+12.5%", "-\$1,250.50").forEach {
+        listOf("-20%", "+1.3%", "+12.5%", "-\$1,250.50", "\$75.20", "99.5€", "15%", "10-35%").forEach {
             assertEquals("التغيّر ${kept(it)}.", NumberDirection.keep("التغيّر $it."))
         }
     }

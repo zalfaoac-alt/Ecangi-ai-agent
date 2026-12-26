@@ -3,6 +3,8 @@ package org.ecangi.agent.cleanv2
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.ZipFile
+import org.ecangi.agent.iaaa.tools.formats.TextFormatAdapter
 
 /** Receives one file from outside: counts real bytes, can be stopped, checks that the content fits the name. */
 internal object FileIntake {
@@ -14,7 +16,16 @@ internal object FileIntake {
     private val PROGRAMS = listOf(intArrayOf('M'.code, 'Z'.code), intArrayOf(0x7F, 'E'.code, 'L'.code, 'F'.code),
         intArrayOf('d'.code, 'e'.code, 'x'.code, '\n'.code))
 
-    enum class Problem { TOO_BIG, NOT_WHAT_IT_SAYS, NO_SPACE, UNREADABLE, STOPPED }
+    /** How Office stores a document locked with a password, and every document older than 2007. */
+    private val OLE = intArrayOf(0xD0, 0xCF, 0x11, 0xE0)
+    /** Recordings that may begin in several ways. */
+    private val WITHOUT_BEGINNING = setOf("mp3", "m4a", "aac", "aiff")
+    private const val BOX_NAME = 4
+    /** How the part without which an Office file has nothing to read begins (Word online calls it document2.xml). */
+    private val OFFICE_PARTS = mapOf("docx" to "word/document", "xlsx" to "xl/workbook",
+        "pptx" to "ppt/presentation")
+
+    enum class Problem { TOO_BIG, NOT_WHAT_IT_SAYS, NO_SPACE, UNREADABLE, STOPPED, EMPTY, DAMAGED, LOCKED, OLD_OFFICE, UNSUPPORTED }
     class Refused(val problem: Problem) : IOException(problem.name)
 
     /** Writes [from] to [to]; on any problem nothing stays behind and the reason is thrown as [Refused]. */
@@ -33,7 +44,7 @@ internal object FileIntake {
                     onBytes(total)
                 }
             }
-            refuse(Problem.NOT_WHAT_IT_SAYS.takeIf { !matches(to.name, head.toByteArray()) })
+            refuse(verdict(to, total, head.toByteArray()))
             return total
         } catch (e: IOException) {
             to.delete()
@@ -41,22 +52,63 @@ internal object FileIntake {
         }
     }
 
+    private fun verdict(file: File, size: Long, head: ByteArray): Problem? {
+        val kind = AttachmentKinds.ending(file.name)
+        return when {
+            size == 0L -> Problem.EMPTY
+            kind in OFFICE_PARTS && begins(head, OLE) -> Problem.LOCKED
+            !matches(file.name, head) -> Problem.NOT_WHAT_IT_SAYS
+            !opens(file, kind) -> Problem.DAMAGED
+            else -> null
+        }
+    }
+
+    /** A zip or an Office file cut on its way still begins correctly; only opening it shows that it is broken. */
+    private fun opens(file: File, kind: String): Boolean {
+        if (kind != "zip" && kind !in OFFICE_PARTS) return true
+        return try {
+            ZipFile(file).use { zip ->
+                val part = OFFICE_PARTS[kind]
+                part == null || zip.entries().asSequence().any { it.name.startsWith(part) && it.name.endsWith(".xml") }
+            }
+        } catch (_: IOException) { false }
+    }
+
+    /** Before anything is read: the reason a file cannot be taken, from its name and announced size. */
+    fun refusedBefore(name: String, size: Long?, room: Long): Problem? = when {
+        AttachmentKinds.oldOffice(name) -> Problem.OLD_OFFICE
+        !AttachmentKinds.readable(name) -> Problem.UNSUPPORTED
+        size != null && size > MAX_BYTES -> Problem.TOO_BIG
+        size != null && size > room -> Problem.NO_SPACE
+        else -> null
+    }
+
+    private fun begins(head: ByteArray, bytes: IntArray, at: Int = 0): Boolean =
+        head.size >= at + bytes.size && bytes.indices.all { head[at + it] == bytes[it].toByte() }
+
     private fun refuse(problem: Problem?) { if (problem != null) throw Refused(problem) }
 
     /** Pure: the first bytes against the name. A kind without a known beginning (plain text) must not be a program. */
     fun matches(name: String, head: ByteArray): Boolean {
-        fun starts(vararg bytes: Int, at: Int = 0) =
-            head.size >= at + bytes.size && bytes.indices.all { head[at + it] == bytes[it].toByte() }
-        val zip = starts('P'.code, 'K'.code)
-        return when (name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)) {
+        fun starts(vararg bytes: Int, at: Int = 0) = begins(head, bytes, at)
+        fun says(word: String, at: Int = 0) = begins(head, IntArray(word.length) { word[it].code }, at)
+        val zip = says("PK")
+        val program = PROGRAMS.any { begins(head, it) }
+        val kind = AttachmentKinds.ending(name)
+        return when (kind) {
             "pdf" -> String(head, Charsets.ISO_8859_1).contains("%PDF")
             "docx", "xlsx", "pptx", "zip" -> zip
             "png" -> starts(0x89, 'P'.code, 'N'.code, 'G'.code)
             "jpg", "jpeg" -> starts(0xFF, 0xD8)
-            "webp" -> starts('R'.code, 'I'.code, 'F'.code, 'F'.code) &&
-                starts('W'.code, 'E'.code, 'B'.code, 'P'.code, at = RIFF_NAME)
-            "txt", "md", "csv", "tsv", "json", "xml", "html", "htm", "log", "yaml", "yml", "ini", "toml" ->
-                !zip && PROGRAMS.none { program -> starts(*program) }
+            "webp" -> says("RIFF") && says("WEBP", at = RIFF_NAME)
+            "gif" -> says("GIF8")
+            "bmp" -> says("BM")
+            "heic", "heif" -> says("ftyp", at = BOX_NAME)
+            "ogg", "oga", "opus" -> says("OggS")
+            "wav" -> says("RIFF") && says("WAVE", at = RIFF_NAME)
+            "flac" -> says("fLaC") || says("ID3")
+            in WITHOUT_BEGINNING -> !zip && !program
+            in TextFormatAdapter.EXTENSIONS -> !zip && !program && TextFormatAdapter.looksLikeText(head)
             else -> true
         }
     }
@@ -67,5 +119,10 @@ internal object FileIntake {
         Problem.NO_SPACE -> tr("لا مساحة كافية على الهاتف للملف %s", name)
         Problem.UNREADABLE -> tr("تعذّرت قراءة الملف %s", name)
         Problem.STOPPED -> tr("أُوقف استلام الملف %s", name)
+        Problem.EMPTY -> tr("الملف %s فارغ", name)
+        Problem.DAMAGED -> tr("الملف %s تالف أو غير مكتمل، فلم أستلمه", name)
+        Problem.LOCKED -> tr("الملف %s محمي بكلمة سر أو محفوظ بصيغة أوفيس قديمة، فلا أستطيع قراءته", name)
+        Problem.OLD_OFFICE -> tr("الملف %s بصيغة أوفيس قديمة. احفظه بصيغة docx أو xlsx أو pptx ثم أرفقه", name)
+        Problem.UNSUPPORTED -> tr("لا أستطيع قراءة هذا النوع من الملفات: %s. أقرأ الصور وPDF وWord وExcel وPowerPoint والنصوص وCSV وJSON والتسجيلات الصوتية وZIP", name)
     }
 }

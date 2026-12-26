@@ -58,7 +58,6 @@ object DeepMemory {
         val relFacts = HybridRetriever.rank(question, facts.map { it.text }, RELEVANT_FACTS).map { facts[it] }
         return (core + relProfile) to relFacts
     }
-    private val CORE = Regex("(?i)يريد|تفضيل|يفضل|يفضّل|اسلوب|أسلوب|لهجة|لغة|prefers|wants|style|language|préfère|langue")
 
     private fun shown(f: FactStore.Fact) = when (f.status) {
         FactStore.Status.CONFIRMED -> f.text

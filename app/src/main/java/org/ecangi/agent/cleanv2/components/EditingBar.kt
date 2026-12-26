@@ -25,9 +25,13 @@ internal fun editingBar(editing: Boolean, onCancel: () -> Unit) {
     }
 }
 
+/** What the bar says; null when the chat is in no project. */
+internal fun projectLabel(project: String): String? = project.trim().takeIf { it.isNotEmpty() }?.let { "📁 $it" }
+
 /** The project of the open chat, over the message box: what Eagle remembers there stays inside it. */
 @Composable
 internal fun projectBar(project: String) {
-    if (project.isNotBlank()) Text("📁 $project", Modifier.padding(horizontal = 12.dp).testTag("eagle-chat-project"),
+    val label = projectLabel(project) ?: return
+    Text(label, Modifier.padding(horizontal = 12.dp).testTag("eagle-chat-project"),
         maxLines = 1, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
