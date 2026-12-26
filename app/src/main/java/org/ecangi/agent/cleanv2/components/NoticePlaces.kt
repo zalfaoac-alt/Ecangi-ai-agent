@@ -16,8 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -79,8 +81,9 @@ private fun nightBrief(context: Context): String {
 @Composable
 private fun textDialog(title: String, none: String, onClose: () -> Unit, read: (Context) -> String) {
     val app = LocalContext.current.applicationContext
-    val text by produceState<String?>(null) {
-        value = withContext(Dispatchers.IO) { runCatching { read(app) }.getOrElse { tr("تعذّر فتحه الآن") } }
+    var text by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        text = withContext(Dispatchers.IO) { runCatching { read(app) }.getOrElse { tr("تعذّر فتحه الآن") } }
     }
     AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-notice-text"), title = { Text(title) },
         text = { Text(text?.ifBlank { none }.orEmpty(), Modifier.verticalScroll(rememberScrollState())) },
@@ -92,8 +95,9 @@ private fun textDialog(title: String, none: String, onClose: () -> Unit, read: (
 private fun reminderDialog(id: String, onClose: () -> Unit) {
     val app = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    val found by produceState<Result<ScheduleStore.Entry?>?>(null, id) {
-        value = withContext(Dispatchers.IO) { runCatching { ScheduledWorker.store(app).get(id) } }
+    var found by remember(id) { mutableStateOf<Result<ScheduleStore.Entry?>?>(null) }
+    LaunchedEffect(id) {
+        found = withContext(Dispatchers.IO) { runCatching { ScheduledWorker.store(app).get(id) } }
     }
     val entry = found?.getOrNull()
     AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-notice-reminder"),

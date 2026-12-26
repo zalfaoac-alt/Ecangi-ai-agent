@@ -24,6 +24,9 @@ class NoticePlaceTest {
         assertEquals(target, NoticeOpen.target.value)
         NoticeOpen.taken()
         assertNull(NoticeOpen.target.value)
+        NoticeOpen.ask(target)
+        assertNull(NoticeOpen.accept(null))
+        assertNull("opened without a notice, the old tap is over", NoticeOpen.target.value)
         NoticeOpen.showBackground(true)
         assertEquals(true, NoticeOpen.background.value)
     }

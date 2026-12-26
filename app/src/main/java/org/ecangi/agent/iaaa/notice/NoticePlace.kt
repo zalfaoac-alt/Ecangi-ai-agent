@@ -41,9 +41,12 @@ internal object NoticeOpen {
             .takeIf { known != NoticePlace.CHAT && known != NoticePlace.PREDICTIVE }
     }
 
-    /** The key of the opened notice, so that it is not said again; null when no notice was tapped. */
+    /**
+     * The key of the opened notice, so that it is not said again; null when no notice was tapped. Eagle opened in any
+     * other way lets an older tap go: its place must not come up by itself later.
+     */
     fun accept(intent: Intent?): String? {
-        read(intent?.getStringExtra(PLACE), intent?.getStringExtra(ABOUT))?.let(::ask)
+        asked.value = read(intent?.getStringExtra(PLACE), intent?.getStringExtra(ABOUT))
         return intent?.getStringExtra(KEY)
     }
 

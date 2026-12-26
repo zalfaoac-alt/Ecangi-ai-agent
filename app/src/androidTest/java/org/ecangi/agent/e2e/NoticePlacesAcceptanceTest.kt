@@ -32,7 +32,8 @@ class NoticePlacesAcceptanceTest : InstrumentationBase() {
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
     private val manager get() = app.getSystemService(NotificationManager::class.java)
 
-    private fun tap(notice: Notice) {
+    private fun tap(what: Notice) {
+        val notice = what.copy(occasion = System.nanoTime().toString())
         Notices.post(app, notice)
         compose.waitUntil(10_000) { manager.activeNotifications.any { it.id == notice.id } }
         manager.activeNotifications.first { it.id == notice.id }.notification.contentIntent.send()
@@ -62,7 +63,7 @@ class NoticePlacesAcceptanceTest : InstrumentationBase() {
         tap(Notice(NoticeKind.TASKS, "test:task", "t", "b", NoticePlace.TASK, "none"))
         appears("eagle-long-task-dialog")
         compose.activityRule.scenario.recreate()
-        tap(Notice(NoticeKind.MORNING, "test:morning", "t", "b", NoticePlace.MORNING))
+        tap(Notice(NoticeKind.TASKS, "test:morning", "t", "b", NoticePlace.MORNING))
         appears("eagle-notice-text")
     }
 

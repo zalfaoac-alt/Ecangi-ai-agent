@@ -60,7 +60,7 @@ class ReminderLifeTest : InstrumentationBase() {
 
     @Test fun aReminderOfSomethingDoneDoesNotRingAndLeavesTheScreen() {
         val projects = ProjectTools.store(app)
-        val project = projects.create("Synthetic project ${System.nanoTime()}", "x")
+        val project = projects.create("Synthetic ${System.nanoTime() % 1000}", "Synthetic objective")
         val action = projects.addEntry(project.id, "action", "Synthetic call")!!
         val first = store.add(false, now.toString(), "Synthetic call",
             tie = ScheduleStore.Tie(about = "action:${action.id}"))
