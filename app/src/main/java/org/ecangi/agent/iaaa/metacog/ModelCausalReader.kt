@@ -27,9 +27,9 @@ internal class ModelCausalReader(private val provider: LLMProvider) : CausalRead
                 """"probabilities":[{"event":{"T":1},"given":{"H":0},"p":0.20,"radius":0.005},""" +
                 """{"event":{"T":1},"given":{"H":1},"p":0.65,"radius":0.005}],""" +
                 """"query":{"kind":"ATE","cause":"H","outcome":"T","comparison":"LT","threshold":0}}""",
-            "The switch has a direct effect on the lamp. A fuse has a direct effect on the lamp. The switch and " +
-                "the fuse cause the lamp to be lit. We observed the fuse is whole. Would the lamp be dark if the " +
-                "switch were on?" to
+            "The switch has a direct effect on the lamp. A fuse has a direct effect on the lamp. The lamp is " +
+                "lit if and only if the switch is on and the fuse is whole. We observed the fuse is whole. Would the " +
+                "lamp be dark if the switch were on?" to
                 """{"variables":["S","F","L"],"arrows":[["S","L"],["F","L"]],"hidden":[],""" +
                 """"probabilities":[{"event":{"L":1},"given":{"S":0,"F":0},"p":0,"radius":0},""" +
                 """{"event":{"L":1},"given":{"S":0,"F":1},"p":0,"radius":0},""" +
@@ -57,7 +57,8 @@ internal class ModelCausalReader(private val provider: LLMProvider) : CausalRead
             other keys named for its kind. Each kind has a value. Choose comparison and threshold so
             that "value comparison threshold" is true exactly when the answer to the question is yes.
             - MARGINAL: the overall probability of outcome=1. Compare with 0.5 when the question is
-            whether it is more or less likely than not.
+            whether it is more or less likely than not. Key given only when the question limits it to
+            those with a known value.
             - ASSOCIATION, keys cause, given: probability of outcome=1 when cause is seen to be 1, minus
             when it is seen to be 0. given holds what else is known, {} if nothing. For seeing or
             observing, not for acting.
@@ -65,8 +66,9 @@ internal class ModelCausalReader(private val provider: LLMProvider) : CausalRead
             - ETT, key cause: the same effect, only for those whose cause really is 1. Asked whether the
             outcome would be more likely for them without the cause, use LT 0; less likely without it,
             GT 0.
-            - NDE, keys cause, mediators (a list): the part of the effect that does not go through the
-            mediators. NIE, same keys: the part that goes through them.
+            - NDE, keys cause, mediators (a list): the change in outcome when cause goes from 0 to 1 while
+            the mediators stay as they would be with cause 0. NIE, same keys: the change in outcome when
+            cause stays 0 and the mediators go from their values with cause 0 to those with cause 1.
             - BACKDOOR, keys cause, adjust (a list), and alternative (a list) when two methods are
             compared: 1 when adjust is the right set to look at case by case and alternative is not. A
             method that looks directly or in general has [].

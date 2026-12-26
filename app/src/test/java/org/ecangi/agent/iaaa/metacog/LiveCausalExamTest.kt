@@ -1,315 +1,208 @@
 package org.ecangi.agent.iaaa.metacog
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
-import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
-import org.ecangi.agent.iaaa.DeepSeekNativeProvider
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
-import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.ecangi.agent.iaaa.spend.SpendBound
-import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.File
 import java.io.IOException
-import java.time.Instant
-import java.util.Locale
-import java.util.concurrent.TimeUnit
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
-/**
- * The second paid comparison, approved by the owner on 2026-12-26: 300 questions, once, at most 3 US dollars.
- * Plan and pass conditions, written before the run: docs/phase15-v2-live/PLAN.md. It runs only in its own workflow.
- */
+/** Free checks of the program for the second paid comparison. No outside service is called. */
 class LiveCausalExamTest {
-    internal class Question(json: JSONObject) {
-        val id: String = json.getString("id")
-        val type: String = json.getString("type")
-        val graph: String = json.getString("graph")
-        val truth: String = json.getString("truth")
-        val text: String = json.getString("text")
+    /** Each step is a reply, an exception to throw, or [HANG]. */
+    private class Script(private val steps: List<Any?>) : LLMProvider {
+        var asked = 0
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+            when (val step = steps[asked++]) {
+                HANG -> awaitCancellation()
+                is Exception -> throw step
+                else -> ModelTurn(step as String?)
+            }
     }
 
-    private fun lines(name: String) = checkNotNull(javaClass.getResource("/metacog/$name")).readText().lines()
-        .filter { it.isNotBlank() }.map(::JSONObject)
+    private val question = LiveQuestion(JSONObject().put("id", "x").put("type", "ate").put("graph", "g")
+        .put("truth", "no").put("text", ModelCausalReader.EXAMPLES[0].first))
+    private val form = ModelCausalReader.EXAMPLES[0].second
+    private fun says(answer: String) = JSONObject().put("answer", answer).put("assumptions", JSONArray()).toString()
+    private fun row(form: List<Any?>, vararg deep: Any?, waitMs: Long = 5_000) =
+        runBlocking { LiveCausalExam(Script(form), Script(deep.toList()), 0, waitMs).ask(question) }
+    private fun seen(row: JSONObject, vararg names: String) =
+        names.map { row.get(it).takeIf { v -> v != JSONObject.NULL } }
 
-    private fun questions() = lines("live_questions_2.jsonl").map(::Question).sortedBy { it.id.hashCode() }
-
-    /** Keeps what the model really said and whether the call itself failed; the engine only sees "no answer". */
-    private class Heard(private val inner: LLMProvider) : LLMProvider {
-        val replies = ArrayList<String?>()
-        var broken = 0
-        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = try {
-            inner.complete(messages, tools, toolChoice).also { replies += it.content }
-        } catch (e: IOException) {
-            broken++
-            throw e
-        }
-    }
-
-    /**
-     * Both methods share the first deep answer: it is what Eagle does today, and what the engine starts from. So a
-     * difference between them can only come from the calculator and the one further deep path that it causes.
-     */
-    private suspend fun ask(q: Question, fast: LLMProvider, strong: LLMProvider): JSONObject {
-        val reader = Heard(fast)
-        val deep = Heard(strong)
-        val levels = ArrayList<String>()
-        val path = DeepPath { question ->
-            val state = DeepThinking().apply { escalate("exam") }
-            withContext(state) { ModelDeepPath(deep, "deepseek").answer(question) }
-                .also { levels += state.achieved ?: "none" }
-        }
-        val found = DeepCausalEngine(ModelCausalReader(reader), path, timeoutMs = WAIT_MS).solve(q.text)
-        val answers = deep.replies.map(::plain)
-        return JSONObject().put("id", q.id).put("type", q.type).put("graph", q.graph).put("truth", q.truth)
-            .put("state", if (reader.broken + deep.broken > 0) "failed" else "completed")
-            .put("deep", answers.firstOrNull() ?: JSONObject.NULL)
-            .put("second", answers.getOrNull(1) ?: JSONObject.NULL)
-            .put("engine", found.answer ?: JSONObject.NULL)
-            .put("calculated", found.calculation ?: JSONObject.NULL)
-            .put("verdict", found.verdict.name).put("disagreement", found.disagreement)
-            .put("levels", JSONArray(levels)).put("form", JSONArray(reader.replies))
-            .put("said", JSONArray(deep.replies))
-    }
-
-    /** "Yes." is an answer for a person, so it counts for deep thinking even where the engine is stricter. */
-    private fun plain(reply: String?): String? =
-        ModelPaths.parse(reply, "deepseek")?.answer?.lowercase()?.let { Regex("^(yes|no)\\b").find(it)?.value }
-
-    @Test fun `paid comparison`() {
-        val key = System.getenv("DEEPSEEK_API_KEY").orEmpty().trim()
-        assumeTrue("Only in its own workflow", System.getenv("EAGLE_LIVE_CAUSAL") == "1" && key.isNotEmpty())
-        val out = File("build/causal-live").apply { mkdirs() }
-        val file = File(out, "rows.jsonl")
-        val purse = LivePurse(LIMIT_MICROS)
-        val meters = listOf(LiveMeter(purse), LiveMeter(purse))
-        val fast = DeepSeekNativeProvider({ key }, client = meters[0].client(90))
-        val strong = DeepSeekNativeProvider({ key }, client = meters[1].client(600))
-        val rows = ArrayList<JSONObject>()
-        val gate = Semaphore(PARALLEL)
-        val planned = questions()
-        runBlocking(Dispatchers.IO) {
-            planned.map { q ->
-                async {
-                    gate.withPermit {
-                        val row = ask(q, fast, strong)
-                        synchronized(rows) { rows += row; file.appendText("$row\n") }
-                    }
-                }
-            }.awaitAll()
-        }
-        val report = CausalReport.of(rows) + "\nreader: ${meters[0]}\ndeep: ${meters[1]}\nbooked in all " +
-            "${SpendMeter.usd(purse.spent)} in ${purse.requests} requests, limit reached: ${purse.closed}"
-        File(out, "report.txt").writeText(report)
-        println(report)
-        assertEquals("Every question needs a row", planned.size, rows.size)
-    }
-
-    @Test fun `three hundred new questions, half yes and half no in every type`() {
-        val all = questions()
-        assertEquals(300, all.map { it.id }.toSet().size)
+    @Test fun threeHundredNewQuestionsHalfYesAndHalfNoInEveryType() {
+        val all = LiveQuestion.all()
+        assertEquals(CausalReport.PLANNED, all.map { it.id }.toSet().size)
         all.groupBy { it.type }.also { assertEquals(10, it.size) }.values.forEach { type ->
             assertEquals(mapOf("yes" to 15, "no" to 15), type.groupingBy { it.truth }.eachCount())
         }
-        val first = lines("live_questions_1.txt").map { it.getString("id") }.toSet()
+        val first = LiveQuestion.lines("live_questions_1.txt").map { it.getString("id") }.toSet()
         assertTrue(all.none { it.id in first })
     }
 
-    private class Script(private val replies: List<String?>) : LLMProvider {
-        private var at = 0
-        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
-            ModelTurn(replies[at++] ?: throw IOException("gone"))
-    }
-
-    private val question = Question(JSONObject().put("id", "x").put("type", "ate").put("graph", "g").put("truth", "no")
-        .put("text", ModelCausalReader.EXAMPLES[0].first))
-    private val form = ModelCausalReader.EXAMPLES[0].second
-    private fun says(answer: String) = """{"answer":"$answer","assumptions":[]}"""
-    private fun row(form: String?, vararg deep: String?) =
-        runBlocking { ask(question, Script(listOf(form)), Script(deep.toList())) }
-
-    @Test fun `the calculator can correct a wrong deep answer only with a second path`() {
-        val corrected = row(form, says("yes"), says("no"))
-        val seen = listOf("deep", "second", "engine", "calculated").map(corrected::get)
-        assertEquals(listOf("yes", "no", "no", "no"), seen)
-        val outvoted = row(form, says("yes"), says("yes"))
+    @Test fun theCalculatorCorrectsAWrongDeepAnswerOnlyWithASecondPath() {
+        assertEquals(listOf("yes", "no", "no", "no", "completed"),
+            seen(row(listOf(form), says("yes"), says("no")), "deep", "second", "engine", "calculated", "state"))
+        val outvoted = row(listOf(form), says("yes"), says("yes"))
         assertEquals("yes", outvoted.get("engine"))
         assertTrue(outvoted.getBoolean("disagreement"))
-        val agreed = row(form, says("no"))
-        assertEquals(JSONObject.NULL, agreed.get("second"))
-        assertEquals("completed", agreed.get("state"))
+        assertEquals(listOf("no", null, "no", "completed"),
+            seen(row(listOf(form), says("no")), "deep", "second", "engine", "state"))
     }
 
-    @Test fun `an answer with a full stop still counts for deep thinking`() {
-        assertEquals("yes", row(form, says("Yes."), says("no")).get("deep"))
-        assertEquals("no", row("no form", says("No, it does not")).get("deep"))
+    @Test fun withoutAUsableFormBothMethodsGiveTheSameAnswer() {
+        for (words in listOf("yes", "Yes.", "No, it does not", "maybe")) {
+            val r = row(listOf("I cannot do that"), says(words))
+            assertEquals(words, r.get("deep"), r.get("engine"))
+            assertEquals("completed", r.get("state"))
+            assertEquals("I cannot do that", r.getJSONArray("form").getString(0))
+        }
+        assertEquals(listOf("yes", "no", null), listOf("Yes.", " No, it does not", "nobody").map(LiveCausalExam::plain))
     }
 
-    @Test fun `without a usable form the engine gives today's answer`() {
-        val r = row("I cannot do that", says("yes"))
-        assertEquals(listOf("yes", "yes", JSONObject.NULL), listOf("deep", "engine", "calculated").map(r::get))
-        assertEquals("I cannot do that", r.getJSONArray("form").getString(0))
+    @Test fun aLostCallIsRepeatedOnceAndThenShownAsFailed() {
+        assertEquals("completed", row(listOf(IOException("gone"), form), says("no")).get("state"))
+        for (error in listOf(IOException("gone"), JSONException("not a reply"), IllegalStateException("odd"))) {
+            val reader = row(listOf(error, error), says("no"))
+            assertEquals(listOf("failed", "completed", "no"), seen(reader, "state", "baseline", "deep"))
+            assertEquals(2, reader.getJSONArray("troubles").length())
+            assertEquals(listOf("failed", "failed", null),
+                seen(row(listOf(form), error, error), "state", "baseline", "deep"))
+        }
     }
 
-    @Test fun `a lost call is shown as failed and not as a wrong answer`() {
-        assertEquals("failed", row(form, null).get("state"))
-        assertEquals("failed", row(null, says("no")).get("state"))
-        val text = CausalReport.of(listOf(row(form, null), row(form, says("yes"), says("no"))))
-        assertTrue(text, "planned 2, compared 1, failed 1" in text)
-        assertTrue(text, "better 1, worse 0" in text)
+    @Test fun aLostSecondPathKeepsTheSharedDeepAnswer() {
+        val gone = IOException("gone")
+        val r = row(listOf(form), says("yes"), gone, gone)
+        assertEquals(listOf("failed", "completed", "yes"), seen(r, "state", "baseline", "deep"))
+        val text = CausalReport.of(listOf(r))
+        assertTrue(text, "compared 0, failed 1" in text && "later call failed: right 0 of 1" in text)
     }
 
-    @Test fun `the sign test and the verdict follow the plan`() {
+    @Test fun aTimeLimitIsAFailureAndNotAnEmptyAnswer() {
+        assertEquals("failed", row(listOf(HANG), says("no"), waitMs = 50).get("state"))
+        assertEquals(listOf("failed", "failed"), seen(row(listOf(form), HANG, waitMs = 300), "state", "baseline"))
+    }
+
+    private fun fake(type: String, state: String, deep: String, engine: String) = JSONObject().put("type", type)
+        .put("truth", "yes").put("state", state).put("baseline", state).put("deep", deep).put("engine", engine)
+        .put("calculated", engine).put("verdict", "AGREED").put("disagreement", deep != engine)
+        .put("levels", JSONArray(listOf("deep")))
+
+    private fun exam(failed: Int, better: Int, inOneType: Boolean = false) = List(CausalReport.PLANNED) { i ->
+        val lost = if (inOneType) i % 10 == 0 && i / 10 < failed else i < failed
+        fake("t${i % 10}", if (lost) "failed" else "completed",
+            if (i >= CausalReport.PLANNED - better) "no" else "yes", "yes")
+    }
+
+    @Test fun noClaimIsMadeFromAnIncompleteRun() {
+        assertTrue("GAIN PROVEN" in CausalReport.of(exam(0, 6)))
+        assertTrue("GAIN PROVEN" in CausalReport.of(exam(15, 6)))
+        for (rows in listOf(exam(294, 6), exam(16, 6), exam(4, 6, inOneType = true), exam(0, 6).drop(1))) {
+            val text = CausalReport.of(rows)
+            assertFalse(text, "PROVEN" in text || "READS WELL" in text)
+            assertTrue(text, "INCOMPLETE, NO CLAIM" in text)
+        }
+    }
+
+    @Test fun theSignTestAndTheVerdictFollowThePlan() {
         assertEquals(0.0625, CausalReport.twoSided(0, 5), 1e-12)
         assertEquals(1.0, CausalReport.twoSided(3, 6), 1e-12)
-        assertEquals("GAIN PROVEN", CausalReport.verdict(9, 1))
-        assertEquals("GAIN NOT PROVEN", CausalReport.verdict(5, 0))
-        assertEquals("HARM", CausalReport.verdict(1, 9))
+        assertEquals(listOf("GAIN PROVEN", "GAIN NOT PROVEN", "HARM"),
+            listOf(CausalReport.verdict(9, 1), CausalReport.verdict(5, 0), CausalReport.verdict(1, 9)))
     }
 
-    @Test fun `no request leaves that could pass the limit and a lost one stays booked`() {
-        val purse = LivePurse(1_000)
-        val meter = LiveMeter(purse)
-        val request = Request.Builder().url("http://127.0.0.1:1/").tag(SpendBound::class.java, SpendBound(600)).build()
-        assertThrows(IOException::class.java) { meter.client(1).newCall(request).execute() }
-        assertEquals(600, purse.spent)
-        assertThrows(IOException::class.java) { purse.reserve(600) }
-        assertTrue(purse.closed)
-        val unpriced = Request.Builder().url("http://127.0.0.1:1/").build()
-        assertThrows(IOException::class.java) { LiveMeter(LivePurse(1_000)).client(1).newCall(unpriced).execute() }
-    }
+    /** Answers every request on this computer with the next reply; the last one is used again. */
+    private class Server(private vararg val replies: String) : AutoCloseable {
+        val requests = AtomicInteger()
+        private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        val url = "http://127.0.0.1:${socket.localPort}/"
 
-    private companion object {
-        const val PARALLEL = 6
-        const val WAIT_MS = 1_300_000L
-        /** Ten cents below what the owner approved. */
-        const val LIMIT_MICROS = 2_900_000L
-    }
-}
+        init { thread(isDaemon = true) { runCatching { while (true) serve(socket.accept()) } } }
 
-/** Every request is booked at the most it can cost before it leaves, and corrected when its real use is known. */
-internal class LivePurse(private val limit: Long) {
-    @Volatile var spent = 0L
-        private set
-    @Volatile var closed = false
-        private set
-    var requests = 0
-        private set
-
-    @Synchronized fun reserve(most: Long) {
-        if (closed || spent + most > limit) {
-            closed = true
-            throw IOException("Limit of the paid comparison")
+        private fun serve(client: java.net.Socket) = client.use {
+            val input = it.getInputStream().buffered()
+            val head = StringBuilder()
+            while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
+            val length = Regex("(?i)content-length: (\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
+            repeat(length) { input.read() }
+            val reply = replies[minOf(requests.getAndIncrement(), replies.lastIndex)]
+            it.getOutputStream().apply { write(reply.toByteArray()); flush() }
         }
-        spent += most
-        requests++
+
+        override fun close() = socket.close()
     }
 
-    @Synchronized fun correct(most: Long, real: Long) { spent += real - most }
-}
+    private fun http(status: String, body: String, more: String = "") =
+        "HTTP/1.1 $status\r\nContent-Length: ${body.length}\r\nConnection: close\r\n$more\r\n$body"
+    private fun receipt(input: Long, cached: Long, output: Long, model: String = "deepseek-flash") =
+        """{"model":"$model","usage":{"prompt_tokens":$input,"prompt_cache_hit_tokens":$cached,""" +
+            """"completion_tokens":$output}}"""
+    private fun send(client: OkHttpClient, url: String, most: Long? = 600) = client.newCall(Request.Builder().url(url)
+        .post("x".repeat(400).toRequestBody()).apply { most?.let { tag(SpendBound::class.java, SpendBound(it)) } }
+        .build()).execute().use { it.code }
 
-/** The calls of one method. No repeats and no redirects, so one booking is one request on the network. */
-internal class LiveMeter(private val purse: LivePurse) : Interceptor {
-    private val models = sortedSetOf<String>()
-    private var calls = 0
-    private var micros = 0L
-
-    override fun intercept(chain: Interceptor.Chain): Response {
-        val most = chain.request().tag(SpendBound::class.java)?.micros ?: throw IOException("No price for this request")
-        purse.reserve(most)
-        synchronized(this) { calls++; micros += most }
-        val response = chain.proceed(chain.request())
-        // Without a readable use the highest possible cost stays booked.
-        val real = runCatching { read(JSONObject(response.peekBody(8_000_000).string())) }.getOrNull()
-        if (real != null) {
-            purse.correct(most, real)
-            synchronized(this) { micros += real - most }
+    @Test fun oneBookingIsOneRequestOnTheNetworkEvenWhenTheServerAsksForARepeat() {
+        for (status in listOf("503 Busy", "408 Slow", "421 Elsewhere", "500 No")) {
+            Server(http(status, "", "Retry-After: 0\r\n"), http("200 OK", receipt(10, 0, 10))).use { server ->
+                val purse = LivePurse(10_000)
+                val code = runCatching { send(LiveMeter(purse).client(5), server.url) }.getOrNull()
+                assertEquals(if (status == "503 Busy") null else status.take(3).toInt(), code)
+                assertEquals(status, 1, server.requests.get())
+                assertEquals(1, purse.requests)
+                assertEquals(600, purse.spent)
+            }
         }
-        return response
     }
 
-    @Synchronized private fun read(body: JSONObject): Long? {
-        val use = body.getJSONObject("usage")
-        val model = body.getString("model")
-        models += model
-        return SpendMeter.costMicros(model, Instant.now(), use.getLong("prompt_tokens"),
-            use.optLong("prompt_cache_hit_tokens"), use.getLong("completion_tokens"))
-    }
-
-    fun client(seconds: Long): OkHttpClient = OkHttpClient.Builder().addInterceptor(this)
-        .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
-        .connectTimeout(10, TimeUnit.SECONDS).readTimeout(seconds, TimeUnit.SECONDS)
-        .callTimeout(seconds + 30, TimeUnit.SECONDS).build()
-
-    @Synchronized override fun toString() =
-        "$calls requests, $" + "%.4f".format(Locale.ROOT, micros / 1e6) + ", models $models"
-}
-
-/** The table and the verdict of the plan, from the rows alone. */
-internal object CausalReport {
-    private const val SURE = 0.05
-    private const val READS_WELL = 0.95
-
-    fun of(rows: List<JSONObject>): String {
-        val whole = rows.filter { it.getString("state") == "completed" }
-        val types = rows.map { it.getString("type") }.distinct().sorted()
-        val better = whole.count { right(it, "engine") && !right(it, "deep") }
-        val worse = whole.count { !right(it, "engine") && right(it, "deep") }
-        val calculated = whole.filter { it.get("calculated") is String }
-        val good = calculated.count { right(it, "calculated") }
-        val quiet = whole.filter { it.getString("verdict") == "AGREED" && !it.getBoolean("disagreement") }
-        val fast = whole.count { r ->
-            r.getJSONArray("levels").let { l -> (0 until l.length()).any { l.get(it) != "deep" } }
+    @Test fun onlyAReceiptThatMakesSenseReplacesTheHighestCost() {
+        fun spent(body: String): Long = Server(http("200 OK", body)).use { server ->
+            LivePurse(10_000).also { send(LiveMeter(it).client(5), server.url) }.spent
         }
-        val split = whole.filter { it.getBoolean("disagreement") }
-        return listOf("planned ${rows.size}, compared ${whole.size}, failed ${rows.size - whole.size}, " +
-            "deep answers that fell back to the fast model $fast", line("all", whole)).plus(
-            types.map { t -> line(t, whole.filter { it.getString("type") == t }) }).plus(listOf(
-            "engine against deep: better $better, worse $worse, p %.4f: ".format(Locale.ROOT,
-                twoSided(minOf(better, worse), better + worse)) + verdict(better, worse),
-            "calculator gave an answer to ${calculated.size}, right $good (${share(good, calculated.size)}): " +
-                if (good >= READS_WELL * calculated.size && calculated.isNotEmpty()) "READS WELL"
-                else "DOES NOT READ WELL",
-            "agreed at once ${quiet.size}, right ${quiet.count { right(it, "engine") }}; disagreed ${split.size}, " +
-                "right ${split.count { right(it, "engine") }}"
-        )).joinToString("\n")
+        assertTrue(spent(receipt(100, 0, 100)) in 1..599)
+        listOf("not json", "{}", receipt(-5, 0, 10), receipt(100, 200, 10), receipt(100, -1, 10), receipt(100, 0, -9),
+            receipt(401, 0, 10), receipt(100, 0, 10, "unknown")).forEach { assertEquals(it, 600, spent(it)) }
     }
 
-    private fun right(row: JSONObject, method: String) = row.get(method) == row.getString("truth")
-
-    private fun line(name: String, rows: List<JSONObject>) =
-        "%-18s %3d questions | deep right %3d | engine right %3d | ".format(Locale.ROOT, name, rows.size,
-            rows.count { right(it, "deep") }, rows.count { right(it, "engine") }) +
-        "calculator right ${rows.count { right(it, "calculated") }}, " +
-        "wrong ${rows.count { it.get("calculated") is String && !right(it, "calculated") }}, " +
-        "no answer ${rows.count { it.get("calculated") !is String }}"
-
-    private fun share(part: Int, of: Int) = "%.3f".format(Locale.ROOT, part.toDouble() / of.coerceAtLeast(1))
-
-    fun verdict(better: Int, worse: Int): String = when {
-        twoSided(minOf(better, worse), better + worse) >= SURE -> "GAIN NOT PROVEN"
-        better > worse -> "GAIN PROVEN"
-        else -> "HARM"
+    @Test fun aReceiptAboveTheBookingClosesThePurseForGood() {
+        Server(http("200 OK", receipt(100, 0, 1_000_000))).use { server ->
+            val purse = LivePurse(10_000_000)
+            val client = LiveMeter(purse).client(5)
+            send(client, server.url)
+            assertTrue(purse.closed && purse.spent > 600 && purse.doubts.size == 1)
+            assertThrows(IOException::class.java) { send(client, server.url) }
+            assertEquals(1, server.requests.get())
+        }
+        val purse = LivePurse(1_000).apply { reserve(900); settle(900, -1_000) }
+        assertTrue(purse.closed && purse.spent == 900L)
     }
 
-    fun twoSided(few: Int, n: Int): Double {
-        var term = Math.pow(0.5, n.toDouble())
-        var sum = term
-        for (k in 1..few) { term *= (n - k + 1).toDouble() / k; sum += term }
-        return minOf(1.0, 2 * sum)
+    @Test fun manyRequestsAtOnceNeverPassTheLimit() {
+        Server(http("500 No", "")).use { server ->
+            val purse = LivePurse(2_000)
+            val client = LiveMeter(purse).client(5)
+            List(12) { thread { runCatching { send(client, server.url) } } }.forEach { it.join() }
+            assertEquals(3, server.requests.get())
+            assertEquals(1_800, purse.spent)
+            val unpriced = LiveMeter(LivePurse(1_000)).client(5)
+            assertThrows(IOException::class.java) { send(unpriced, server.url, most = null) }
+            assertEquals(3, server.requests.get())
+        }
     }
+
+    private companion object { val HANG = Any() }
 }

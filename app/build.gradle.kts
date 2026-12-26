@@ -93,6 +93,8 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+    // The one paid run has its own workflow (causal-live.yml); it is not part of the free tests.
+    if (System.getenv("EAGLE_LIVE_CAUSAL") != "1") exclude("**/LiveCausalPaidTest*")
     reports {
         junitXml.required.set(true)
         html.required.set(true)

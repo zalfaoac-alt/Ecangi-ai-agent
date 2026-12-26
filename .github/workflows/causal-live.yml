@@ -1,11 +1,13 @@
 # The second paid comparison, approved by the owner on 2026-12-26 at 17:09 Beirut: at most 3 US dollars, once. It starts
-# only when .github/causal-live-request.txt is changed on this branch. No APK.
+# only when .github/causal-live-request.txt is changed on this branch. That file holds the audited commit and nothing
+# else; it must be the parent of this one, with a green free gate, and nothing but that file may differ. No APK.
 name: Phase 15 v2 live comparison
 on:
   push:
     branches: ["cognition-15-v2-live"]
     paths: [".github/causal-live-request.txt"]
 permissions:
+  actions: read
   contents: write   # only for the one-time lock
 concurrency:
   group: causal-live
@@ -15,6 +17,21 @@ jobs:
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Only the audited code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          approved="$(tr -d '[:space:]' < .github/causal-live-request.txt)"
+          [[ "$approved" =~ ^[0-9a-f]{40}$ ]]
+          [ "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA $approved" ]
+          [ "$(git diff --name-only "$approved" HEAD)" = ".github/causal-live-request.txt" ]
+          gate="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cognition-gates.yml/runs?head_sha=$approved&status=success" --jq .total_count)"
+          [ "$gate" -ge 1 ]
+          echo "audited commit $approved, its tree $(git rev-parse "$approved^{tree}")"
+          echo "this commit $GITHUB_SHA, its tree $(git rev-parse "HEAD^{tree}"), one file more"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,7 +51,7 @@ jobs:
         env:
           EAGLE_LIVE_CAUSAL: '1'
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-        run: gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.iaaa.metacog.LiveCausalExamTest' --rerun-tasks --stacktrace
+        run: gradle --no-daemon :app:testDebugUnitTest --tests 'org.ecangi.agent.iaaa.metacog.LiveCausalPaidTest' --rerun --stacktrace
       - name: Show the result in the log
         if: always()
         run: cat app/build/causal-live/report.txt || true
