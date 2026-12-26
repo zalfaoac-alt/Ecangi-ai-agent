@@ -17,7 +17,6 @@ import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendMeter
-import org.json.JSONArray
 import org.json.JSONObject
 internal class ComposioExecutionTool(
     private val clientSource: () -> ComposioClient, private val root: File,
@@ -259,15 +258,11 @@ internal class ComposioExecutionTool(
                 SecureJson.write(checkNotNull(audit), checkNotNull(entry).put("result", status)
                     .put("instant_charge", e.charge).toString())
             } }
-            // Live exam, Dec 11 2026: the model named tools that do not exist (GMAIL_LIST_MESSAGES) and then gave up.
             val known = if (!phase.sent && e.code == ComposioError.NOT_FOUND) turn.discovered() else emptyList()
-            JSONObject(refused(e.code.name)).put("slug", slug).put("toolkit", app).put("result_type", status)
-                .put("instant_charge", e.charge).put("retry_after_seconds", e.retryAfterSeconds)
-                .put(EffectProof.FIELD, phase.proof(e.charge != null, turn.unresolved)).apply {
-                    if (known.isNotEmpty()) put("tool_does_not_exist_use_one_of", JSONArray(known))
-                    else if (!phase.sent && e.code == ComposioError.NOT_FOUND) put("hint",
-                        "call composio_search first; use only a tool_slug it returns")
-                }.toString()
+            SignInEnded.guide(JSONObject(refused(e.code.name)).put("slug", slug).put("toolkit", app)
+                .put("result_type", status).put("instant_charge", e.charge)
+                .put("retry_after_seconds", e.retryAfterSeconds)
+                .put(EffectProof.FIELD, phase.proof(e.charge != null, turn.unresolved)), e, phase.sent, known).toString()
         } catch (_: Exception) {
             if (phase.sent) turn.markUnresolved()
             JSONObject(refused("PROVIDER")).put("result_type", if (phase.sent) "OUTCOME_UNKNOWN" else "blocked")

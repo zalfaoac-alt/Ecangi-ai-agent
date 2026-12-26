@@ -92,9 +92,9 @@ internal class GmailImapMailbox(private val account: DirectGmailAccount, visits:
     }
 
     private fun <T> notSent(work: () -> T): T = try { work() } catch (e: ComposioFailure) {
-        throw ComposioFailure(e.code, outcome = "failed").also { it.initCause(e) }
+        throw ComposioFailure(e.code, outcome = "failed", diagnostic = e.diagnostic).also { it.initCause(e) }
     } catch (e: MessagingException) {
-        throw ComposioFailure(code(e), outcome = "failed").also { it.initCause(e) }
+        throw failure(e, outcome = "failed")
     }
 
     private fun origin(mail: Message) = OutgoingMail.Origin(mail.getHeader("Message-ID")?.firstOrNull(),
@@ -123,6 +123,14 @@ internal class GmailImapMailbox(private val account: DirectGmailAccount, visits:
             e is AuthenticationFailedException -> ComposioError.AUTH
             e.nextException is IOException -> ComposioError.NETWORK
             else -> ComposioError.PROVIDER
+        }
+
+        /** A refused login is the saved app password, not the Composio key: the owner renews it elsewhere. */
+        fun failure(e: MessagingException, outcome: String? = null): ComposioFailure {
+            val code = code(e)
+            return ComposioFailure(code, outcome = outcome,
+                diagnostic = SignInEnded.MAIL_PASSWORD.name.takeIf { code == ComposioError.AUTH })
+                .also { it.initCause(e) }
         }
 
         fun properties() = Properties().apply {

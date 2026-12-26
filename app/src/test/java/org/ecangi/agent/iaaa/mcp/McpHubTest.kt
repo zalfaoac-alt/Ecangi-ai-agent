@@ -113,6 +113,14 @@ class McpHubTest {
         assertEquals("AUTH", h.refresh(id).code)
     }
 
+    @Test fun anActionWhoseSessionEndedStaysUnknownAndIsNotRepeated() {
+        val f = fake(FakeMcpServer.tool("write")); val h = hub(f); val id = added(h); h.refresh(id)
+        f.forgetBefore = "tools/call"
+        val act = { h.call(id, "write", JSONObject(), McpHub.Mode.ACT, ctr(id, "write")).code }
+        assertEquals("OUTCOME_UNKNOWN", act()); assertEquals("OUTCOME_UNKNOWN_DO_NOT_REPEAT", act())
+        assertEquals(1, f.methods.count { it == "tools/call" })
+    }
+
     @Test fun anApprovalForAnotherContractIsRefused() {
         val h = hub(fake(FakeMcpServer.tool("write"))); val id = added(h); h.refresh(id)
         assertEquals("CONTRACT_CHANGED", h.call(id, "write", JSONObject(), McpHub.Mode.ACT, "0000").code)

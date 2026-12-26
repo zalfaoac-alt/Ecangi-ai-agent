@@ -174,7 +174,17 @@ object ActionHonesty {
 
     /** Actual chat rendering uses only the native report, never the legacy wording heuristics. */
     fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply =
-        connectorReply(guard(withOutputs(reply, records), records, question), records, question)
+        withSignIn(connectorReply(guard(withOutputs(reply, records), records, question), records, question),
+            records, question)
+
+    /** An ended sign-in is said in Eagle's own words under the reply, whatever cause the model guessed. */
+    private fun withSignIn(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>,
+        question: String): ChatTurn.Reply {
+        val notice = org.ecangi.agent.iaaa.composio.SignInEnded.notice(records, question) ?: return reply
+        val said = reply.message.content
+        return reply.copy(message = reply.message.copy(
+            content = listOf(said, notice).filter { it.isNotBlank() }.joinToString("\n\n")), lines = null)
+    }
 
     private fun connectorReply(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>,
         question: String): ChatTurn.Reply {

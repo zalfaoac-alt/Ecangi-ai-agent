@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.orchestra
 
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.composio.SignInEnded
 import org.ecangi.agent.iaaa.mcp.EffectProof
 import org.json.JSONObject
 
@@ -30,7 +31,7 @@ internal class ToolOutcome private constructor(
 
     companion object {
         /** Not the tool's fault, but another tool can still do the step. */
-        private val ELSEWHERE = setOf("AUTH", "NETWORK", "CONTRACT_CHANGED", "UNKNOWN_SERVER")
+        private val ELSEWHERE = setOf("AUTH", "NETWORK", "SESSION_ENDED", "CONTRACT_CHANGED", "UNKNOWN_SERVER")
         private val FAULTY = setOf("PROVIDER", "NOT_FOUND", "RATE_LIMIT", "UNKNOWN_TOOL", "TOOL_ERROR",
             "RATE_LIMITED", "REDIRECT", "EMPTY", "NO_REPLY", "MALFORMED", "UNSUPPORTED_VERSION", "TOO_LARGE",
             "NO_TOOLS", "TOO_MANY_TOOLS", "TOO_MANY_PAGES", "DUPLICATE_TOOL")
@@ -56,10 +57,12 @@ internal class ToolOutcome private constructor(
             val receipt = json(record.output)
             val code = receipt?.optJSONObject("error")?.optString("code")
                 ?: receipt?.optString("error_code") ?: record.output
-            val faulty = code in FAULTY || FAULTY_FAMILIES.any(code::startsWith)
+            // An app whose sign-in ended answers "not found": the tool is there, only its account is not.
+            val signIn = receipt?.has(SignInEnded.FIELD) == true
+            val faulty = !signIn && (code in FAULTY || FAULTY_FAMILIES.any(code::startsWith))
             val verdict = when {
                 code in INPUT -> Verdict.CORRECTABLE
-                (faulty || code in ELSEWHERE) && EffectProof.holds(receipt) -> Verdict.REPLACEABLE
+                (faulty || signIn || code in ELSEWHERE) && EffectProof.holds(receipt) -> Verdict.REPLACEABLE
                 else -> Verdict.FINAL
             }
             return ToolOutcome(key, contract, verdict, if (faulty) false else null)
