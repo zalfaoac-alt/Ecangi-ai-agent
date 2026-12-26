@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "a4d4087e230049c9df6db117a74ed05d45657112",
+  "reviewed_head_sha": "5ed910162022172315d8a014b97170b23749d26c",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Order fixed after the official run showed it could vary; assertion made stricter"
+  "notes": "Package 3: UiWords dictionary, supportsRtl, screens converted, tests follow the chosen language"
 }
