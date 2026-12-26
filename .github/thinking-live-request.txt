@@ -1,0 +1,4 @@
+One paid comparison on DeepSeek, 180 questions, at most 3 US dollars.
+Approved by the owner on 2026-12-26 at 03:25 and confirmed at 11:02 Beirut.
+Phase 15 accepted by GPT: d11f20b90e67564711af1cb4d5bf1bd6ebb843b8
+Program checked without cost at ec146575d9712ef8b92af017cb2f204cf82532e3, run 51891291169
