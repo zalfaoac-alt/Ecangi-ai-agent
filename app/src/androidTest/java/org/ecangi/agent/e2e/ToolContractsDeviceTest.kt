@@ -26,6 +26,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +38,12 @@ class ToolContractsDeviceTest : InstrumentationBase() {
     @get:Rule(order = 2) val compose = createAndroidComposeRule<CleanChatActivity>()
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
     private val bound get() = ModuleRegistry.forApp(app).enabledTools()
+
+    /** Other tests end with every module off; here all that this phone allows are on, as after installing. */
+    @Before fun everythingOn() {
+        val registry = ModuleRegistry.forApp(app)
+        registry.rows.value.forEach { registry.setEnabled(it.id, true, confirmed = true) }
+    }
 
     /** What a real chat request hands to the model. */
     private fun shown(): List<JSONObject> {
