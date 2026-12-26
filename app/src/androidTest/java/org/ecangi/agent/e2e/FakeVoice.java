@@ -2,6 +2,7 @@ package org.ecangi.agent.e2e;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.ContextParams;
 import android.content.Intent;
 import android.database.Cursor;
 import android.media.AudioFormat;
@@ -63,6 +64,9 @@ public class FakeVoice extends ContentProvider {
         @Override protected void onStartListening(Intent intent, Callback callback) {
             LOG.add("listen " + intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE) + " offline="
                 + intent.getBooleanExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false));
+            // As Android asks of every recognizer: the microphone is used in the name of the app that asked for it.
+            createContext(new ContextParams.Builder()
+                .setNextAttributionSource(callback.getCallingAttributionSource()).build());
             try {
                 callback.readyForSpeech(new Bundle());
                 callback.rmsChanged(5f);
@@ -114,9 +118,10 @@ public class FakeVoice extends ContentProvider {
             int space = text.indexOf(' ');
             if (space > 0) callback.rangeStart(1, 0, space);
             byte[] silence = new byte[RATE / 1000 * STEP_MS * 2];
-            for (int done = 0; done < millis && !stopped; done += STEP_MS)
-                if (callback.audioAvailable(silence, 0, silence.length) != TextToSpeech.SUCCESS) break;
-            if (stopped) LOG.add("silenced"); else callback.done();
+            boolean heard = true;  // a stop shows as a refused piece of sound, sometimes before onStop
+            for (int done = 0; done < millis && heard; done += STEP_MS)
+                heard = !stopped && callback.audioAvailable(silence, 0, silence.length) == TextToSpeech.SUCCESS;
+            if (heard) callback.done(); else LOG.add("silenced");
         }
     }
 
