@@ -62,4 +62,22 @@ class MarkdownLiteTest {
         val md = "## Title\n**Bold** text [1] ${MarkdownLite.FLAG_UNVERIFIED}.\n\n- item *one*\n\n| A | B |\n|---|---|\n| 1 | 2 [2] |"
         assertEquals("Title\n\nBold text.\n\n• item one\n\nA | B\n1 | 2", MarkdownLite.plain(md))
     }
+
+    @Test fun aHeadingKeepsASignThatBelongsToItsName() {                     // TXT-02
+        fun title(text: String) = MarkdownLite.plain((MarkdownLite.parse(text).single() as MarkdownLite.Heading).inlines)
+        assertEquals("C#", title("# C#"))
+        assertEquals("F# and C#", title("## F# and C# ##"))
+        assertEquals("Title", title("### Title ###"))
+    }
+
+    @Test fun nestedNumbersStartAgainAndTheOuterCountGoesOn() {               // TXT-07, TXT-09
+        val list = MarkdownLite.parse("1. root\n  1. child\n  2. second\n2. next\n  1. other").single() as MarkdownLite.OrderedList
+        assertEquals(listOf(1, 1, 2, 2, 1), MarkdownForms.numbers(list.start, list.indents, list.items.size))
+        assertEquals("1. root\n  1. child\n2. next", MarkdownLite.plain("1. root\n  1. child\n2. next"))
+    }
+
+    @Test fun anEscapedBarStaysInItsCellAndNoCellIsLost() {                   // TXT-10
+        val table = MarkdownLite.parse("| A | B |\n| --- | --- |\n| a\\|b | c |").single() as MarkdownLite.Table
+        assertEquals(listOf("a|b", "c"), table.rows.single().map { MarkdownLite.plain(it) })
+    }
 }

@@ -11,8 +11,8 @@ object MarkdownHtml {
     private fun block(block: MarkdownLite.Block): String = when (block) {
         is MarkdownLite.Heading -> "h${block.level}".let { "<$it>${words(block.inlines)}</$it>" }
         is MarkdownLite.Paragraph -> "<p>${words(block.inlines)}</p>"
-        is MarkdownLite.BulletList -> "<ul>${items(block.items)}</ul>"
-        is MarkdownLite.OrderedList -> "<ol start=\"${block.start}\">${items(block.items)}</ol>"
+        is MarkdownLite.BulletList -> list(block.items, block.indents, "ul", "<ul>")
+        is MarkdownLite.OrderedList -> list(block.items, block.indents, "ol", "<ol start=\"${block.start}\">")
         is MarkdownLite.Quote -> "<blockquote>${words(block.inlines)}</blockquote>"
         is MarkdownLite.Table -> "<table border=\"1\">${row(block.header, "th")}" +
             block.rows.joinToString("") { row(it, "td") } + "</table>"
@@ -20,7 +20,20 @@ object MarkdownHtml {
         MarkdownLite.Rule -> "<hr>"
     }
 
-    private fun items(all: List<List<MarkdownLite.Inline>>) = all.joinToString("") { "<li>${words(it)}</li>" }
+    /** A deeper item is a list inside the item above it, so the copy keeps who belongs to whom. */
+    private fun list(items: List<List<MarkdownLite.Inline>>, indents: List<Int>, tag: String, first: String) = buildString {
+        val open = ArrayDeque<Int>()
+        items.forEachIndexed { k, item ->
+            val level = indents.getOrElse(k) { 0 }
+            while (open.size > 1 && open.last() > level) { append("</li></$tag>"); open.removeLast() }
+            if (open.isEmpty() || open.last() < level) {
+                append(if (open.isEmpty()) first else "<$tag>")
+                open.addLast(level)
+            } else append("</li>")
+            append("<li>").append(words(item))
+        }
+        open.forEach { _ -> append("</li></$tag>") }
+    }
 
     private fun row(cells: List<List<MarkdownLite.Inline>>, tag: String) =
         cells.joinToString("", "<tr>", "</tr>") { "<$tag>${words(it)}</$tag>" }

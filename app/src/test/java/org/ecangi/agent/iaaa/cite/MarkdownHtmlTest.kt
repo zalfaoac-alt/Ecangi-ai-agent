@@ -26,4 +26,12 @@ class MarkdownHtmlTest {
         assertFalse(html.contains("[1]"))
         assertFalse(html.contains(MarkdownLite.FLAG_UNVERIFIED))
     }
+
+    @Test fun aListInsideAListStaysInsideItsItem() {                          // TXT-24, TXT-09
+        fun html(text: String) = MarkdownHtml.of(text, false).removePrefix("<div dir=\"ltr\">").removeSuffix("</div>")
+        assertEquals("<ul><li>root<ul><li>child</li></ul></li><li>next</li></ul>", html("- root\n  - child\n- next"))
+        assertEquals("<ol start=\"1\"><li>a<ol><li>b<ol><li>c</li></ol></li></ol></li><li>d</li></ol>",
+            html("1. a\n  1. b\n    1. c\n2. d"))
+        assertEquals("<ul><li>a</li><li>b</li></ul>", html("- a\n- b"))
+    }
 }

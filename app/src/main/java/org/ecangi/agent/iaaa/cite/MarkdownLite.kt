@@ -33,6 +33,8 @@ object MarkdownLite {
     object Rule : Block
 
     private val HEADING = Regex("^\\s{0,3}(#{1,6})\\s+(.*)$")
+    /** Marks that close a heading stand apart from it: "## Title ##", never the one in "C#". */
+    private val CLOSING_MARKS = Regex("(?:^|\\s+)#+\\s*$")
     private val BULLET = Regex("^\\s*[-*+•]\\s+(.*)$")
     private val ORDERED = Regex("^\\s*(\\d{1,3})[.)]\\s+(.*)$")
     private val QUOTE = Regex("^\\s{0,3}>\\s?(.*)$")
@@ -77,7 +79,7 @@ object MarkdownLite {
                 HEADING.matches(line) -> {
                     flush()
                     val m = HEADING.find(line)!!
-                    blocks += Heading(m.groupValues[1].length, inline(m.groupValues[2].trimEnd('#', ' ')))
+                    blocks += Heading(m.groupValues[1].length, inline(CLOSING_MARKS.replace(m.groupValues[2], "").trim()))
                 }
                 BULLET.matches(line) -> {
                     flush()

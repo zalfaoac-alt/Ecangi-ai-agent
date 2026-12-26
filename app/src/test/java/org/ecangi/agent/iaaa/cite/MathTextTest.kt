@@ -28,4 +28,14 @@ class MathTextTest {
         assertEquals("السرعة = (d)/(t)", MathText.simplify("\\text{السرعة} = \\frac{d}{t}"))
         assertEquals("a ∈ A ⇒ b", MathText.simplify("a \\in A \\Rightarrow b"))
     }
+
+    @Test fun simpleFormulasAreReadAndMoneyStaysMoney() {                     // TXT-15
+        fun read(text: String) = MarkdownLite.plain(MarkdownLite.inline(text))
+        assertEquals("x+1=2", read("\$x+1=2\$"))
+        assertEquals("let x be 2y = 3a - 4", read("let \$x\$ be \$2y = 3a - 4\$"))
+        assertEquals("xᵢ and x₁₂", read("\$x_i\$ and \$x_{12}\$"))
+        listOf("\$5 and \$10", "\$5-\$10", "from \$5+\$3 to \$20", "\$HOME=/usr\$", "US\$ 5, CA\$ 7", "\$5M/\$7M").forEach {
+            assertEquals(it, read(it))
+        }
+    }
 }
