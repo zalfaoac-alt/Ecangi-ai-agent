@@ -8,13 +8,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import org.ecangi.agent.cleanv2.components.EagleVisualTheme
+import org.ecangi.agent.cleanv2.components.noticePlaces
+import org.ecangi.agent.cleanv2.components.openedFrom
 import org.ecangi.agent.iaaa.cognitive.Proactive
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.diag.Diagnostics
 import org.ecangi.agent.iaaa.diag.DiagnosticsWorker
 import org.ecangi.agent.iaaa.predictive.PredictiveReviewRequest
 import org.ecangi.agent.iaaa.predictive.predictiveNotificationDestination
-import org.ecangi.agent.iaaa.promises.CommitmentOpen
 import org.ecangi.agent.iaaa.schedule.ScheduledWorker
 
 /** The one window of Eagle: its lock, what other apps hand it, and the chat inside. */
@@ -53,17 +54,18 @@ class CleanChatActivity : ComponentActivity() {
         DiagnosticsWorker.schedule(this)
         Proactive.schedule(this)   // the morning note
         Thread { ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
-        if (savedInstanceState == null) { IncomingShare.accept(intent); CommitmentOpen.accept(intent) }
+        if (savedInstanceState == null) { IncomingShare.accept(intent); openedFrom(this, intent) }
         predictiveReview.launched(savedInstanceState?.getBoolean(PredictiveReviewRequest.STATE_KEY), intent.action)
         setContent { EagleVisualTheme {
             CleanChatScreen()
+            if (predictiveReview.unlocked) noticePlaces()
             // Keep the notification review in the existing locked host; no separate unlocked activity.
             if (predictiveReview.open) predictiveNotificationDestination { predictiveReview.close() }
         } }
     }
     override fun onNewIntent(intent: Intent) {
         // The review request is saved separately; keep the original launch intent identity.
-        super.onNewIntent(intent); IncomingShare.accept(intent); CommitmentOpen.accept(intent)
+        super.onNewIntent(intent); IncomingShare.accept(intent); openedFrom(this, intent)
         predictiveReview.arrived(intent.action)
     }
     override fun onSaveInstanceState(outState: Bundle) {

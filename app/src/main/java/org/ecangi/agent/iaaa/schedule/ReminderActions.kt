@@ -1,28 +1,24 @@
 package org.ecangi.agent.iaaa.schedule
 
 import android.app.Notification
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.iaaa.notice.Notices
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
-/** Buttons under a reminder: again in ten minutes or in an hour. The text stays on the phone and is never re-read. */
+/**
+ * Buttons under a reminder: again in ten minutes, in an hour, or tomorrow.
+ * The text stays on the phone and is never re-read.
+ */
 class ReminderActions : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(ID) ?: return
         val minutes = intent.getIntExtra(MINUTES, 0).takeIf { it in CHOICES } ?: return
-        runCatching {
-            val store = ScheduledWorker.store(context)
-            val old = store.get(id) ?: return@runCatching
-            val later = store.add(false, again(LocalDateTime.now(), minutes), old.text)
-            ScheduledWorker.plan(context, later)
-            // Only when the new time is really registered does the old notice go away.
-            context.getSystemService(NotificationManager::class.java)?.cancel(noticeId(id))
-        }
+        runCatching { snooze(context, id, minutes) }
     }
 
     companion object {
@@ -30,7 +26,53 @@ class ReminderActions : BroadcastReceiver() {
         private const val MINUTES = "reminder_minutes"
         private const val SHORT = 10
         private const val LONG = 60
-        internal val CHOICES = listOf(SHORT, LONG)
+        private const val TOMORROW = 24 * 60
+        internal val CHOICES = listOf(SHORT, LONG, TOMORROW)
+
+        /** One that rang, once more. A repeating one keeps its own next occasion besides. */
+        internal fun snooze(context: Context, id: String, minutes: Int) {
+            val store = ScheduledWorker.store(context)
+            val old = store.get(id) ?: return
+            // It stays tied to what it is about: a promise kept in the meantime will not ring.
+            val later = store.add(false, again(LocalDateTime.now(), minutes), old.text,
+                tie = ScheduleStore.Tie(about = ReminderLinks.about(context, old)))
+            ScheduledWorker.plan(context, later)
+            // Only when the new time is really registered does the old notice go away.
+            Notices.withdraw(context, key(id), noticeId(id))
+        }
+
+        /** Pure: a waiting reminder put off from its own hour, not from now (NTF-10). */
+        internal fun postponed(e: ScheduleStore.Entry, now: LocalDateTime, minutes: Int): ScheduleStore.Entry {
+            val due = ScheduledWorker.nextRun(e, now)?.takeIf { it.isAfter(now) } ?: now
+            return ReminderRequest.moved(e, LocalDateTime.parse(again(due, minutes)), "")
+        }
+
+        internal fun postpone(context: Context, id: String, minutes: Int) {
+            ScheduledWorker.store(context).update(id) {
+                if (it.runnable && !it.daily) postponed(it, LocalDateTime.now(), minutes) else it
+            }?.let { ScheduledWorker.plan(context, it) }
+        }
+
+        /** Switched off or back on, never deleted: he can take it back. */
+        internal fun turn(context: Context, id: String, on: Boolean) {
+            ScheduledWorker.store(context).update(id) { it.copy(enabled = on) }
+                ?.let { ScheduledWorker.plan(context, it) }
+            if (!on) Notices.withdraw(context, key(id), noticeId(id))
+        }
+
+        internal fun key(id: String): String = "reminder:$id"
+        internal fun label(minutes: Int): String = when (minutes) {
+            SHORT -> tr("بعد 10 دقائق")
+            LONG -> tr("بعد ساعة")
+            else -> tr("غداً")
+        }
+
+        /** The same choices for a reminder that has not rung yet: added to its own hour. */
+        internal fun later(minutes: Int): String = when (minutes) {
+            SHORT -> tr("+10 دقائق")
+            LONG -> tr("+ساعة")
+            else -> tr("+يوم")
+        }
 
         internal fun noticeId(id: String): Int = id.hashCode() and Int.MAX_VALUE
 
@@ -47,8 +89,7 @@ class ReminderActions : BroadcastReceiver() {
                     .putExtra(ID, id).putExtra(MINUTES, minutes)
                 val act = PendingIntent.getBroadcast(context, 0, open,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                val label = if (minutes == SHORT) tr("بعد 10 دقائق") else tr("بعد ساعة")
-                builder.addAction(Notification.Action.Builder(null, label, act).build())
+                builder.addAction(Notification.Action.Builder(null, label(minutes), act).build())
             }
         }
     }

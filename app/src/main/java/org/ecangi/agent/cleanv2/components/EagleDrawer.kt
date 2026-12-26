@@ -148,6 +148,7 @@ private fun ServiceControls() {
         icon = { Icon(Icons.Default.NotificationsOff, contentDescription = null) },
         selected = false, modifier = Modifier.testTag("drawer-quiet-hours"),
         onClick = { quiet = QuietHours.next(quiet); QuietHours.set(context, quiet) })
+    noticeEntry()
     var local by remember { mutableStateOf(StrictLocal.on()) }
     NavigationDrawerItem(
         label = { Text(StrictLocal.title(language, local)) },

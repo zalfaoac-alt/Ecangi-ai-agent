@@ -35,6 +35,9 @@ internal object ScheduleReceipt {
     data class ReminderTime(
         val at: LocalDateTime, val deviceMinute: ZonedDateTime, val inMinutes: Long?, val pinnedInstant: Instant? = null
     )
+    /** A rule to repeat by, what it is about, or the waiting reminder that only changes its time. */
+    data class More(val repeat: String = "", val about: String = "", val move: String? = null)
+
     data class RecordedReminder(val time: String, val zone: String, val pinnedInstant: Instant? = null)
 
     /** Device-clock arithmetic. The existing worker stores local minutes; reject a minute that cannot
@@ -63,9 +66,13 @@ internal object ScheduleReceipt {
     }
 
     /** Persist and read back the exact computed minute before returning the native receipt. */
-    fun recordReminder(store: ScheduleStore, requested: ReminderTime, text: String,
+    fun recordReminder(store: ScheduleStore, requested: ReminderTime, text: String, more: More = More(),
                        register: (ScheduleStore.Entry) -> Unit): JSONObject {
-        val entry = store.add(false, requested.at.toString(), text, pinnedInstant = requested.pinnedInstant)
+        val entry = if (more.move == null) store.add(false, requested.at.toString(), text,
+            tie = ScheduleStore.Tie(more.repeat, more.about, requested.pinnedInstant))
+            else checkNotNull(store.update(more.move) { ReminderRequest.moved(it, requested.at, text) }) {
+                "Unknown reminder"
+            }
         var registrationFailure: Exception? = null
         val receipt = persisted("remind_at", store, entry) {
             try { register(it) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -73,6 +80,8 @@ internal object ScheduleReceipt {
         }.put("device_time", requested.deviceMinute.toString()).apply {
             requested.inMinutes?.let { put("requested_in_minutes", it) }
             entry.pinnedInstant?.let { put("pinned_instant", it.toString()) }
+            if (entry.repeat.isNotEmpty()) put("repeat", entry.repeat)
+            if (entry.about.isNotEmpty()) put("about", entry.about)
         }
         registrationFailure?.let { failure ->
             val detail = "ALARM_REGISTRATION_FAILED:" + failure.javaClass.simpleName
@@ -217,7 +226,18 @@ private fun matchReminder(out: JSONObject, args: JSONObject): Boolean {
             !out.has("requested_in_minutes") && (!out.has("device_time") || ScheduleReceipt.recordedReminder(out)?.time == it)
         }
     }
-    return matchDetails(out, time, "", args.opt("text"))
+    val rule = (args.opt("repeat") as? String).orEmpty()
+    val sameRule = rule.isBlank() || out.opt("repeat") == Recurrence.normal(rule)
+    val sameSubject = !args.has("about") || out.optString("about") == args.opt("about")
+    return if (args.has("id")) matchMoved(out, args, time)
+        else sameRule && sameSubject && matchDetails(out, time, "", args.opt("text"))
+}
+
+/** A reminder that was moved: the same record at the time he asked for; its words count only if he changed them. */
+private fun matchMoved(out: JSONObject, args: JSONObject, time: String?): Boolean {
+    val words = (args.opt("text") as? String).orEmpty()
+    return out.opt("id") == args.opt("id") && time != null && out.opt("time") == time &&
+        (words.isBlank() || matchDetails(out, time, "", words))
 }
 
 private fun relativeReceiptTime(out: JSONObject, args: JSONObject): String? {

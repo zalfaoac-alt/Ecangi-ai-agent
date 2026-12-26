@@ -1,50 +1,40 @@
 package org.ecangi.agent.iaaa.radar
 
-import org.ecangi.agent.iaaa.QuietHours
+import org.ecangi.agent.iaaa.notice.Notice
+import org.ecangi.agent.iaaa.notice.NoticeKind
+import org.ecangi.agent.iaaa.notice.NoticePlace
+import org.ecangi.agent.iaaa.notice.Notices
 import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 
 /** Generic local alert; no private profile, identifier, or vacancy details on the lock screen. */
 internal object RadarNotification {
-    private const val CHANNEL = "eagle-radar"
+    private const val KEY = "radar"
     private const val ID = 9061
     private const val NOTIFICATION_PERMISSION_SDK = 33
 
     internal fun allowed(sdk: Int, permission: Boolean, enabled: Boolean, channelEnabled: Boolean): Boolean =
         (sdk < NOTIFICATION_PERMISSION_SDK || permission) && enabled && channelEnabled
 
-    fun cancel(context: Context) {
-        context.getSystemService(NotificationManager::class.java)?.cancel(ID)
-    }
+    fun cancel(context: Context) = Notices.withdraw(context, KEY, ID)
 
     fun post(context: Context): AlertDelivery = try {
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
         val ar = org.ecangi.agent.cleanv2.AppLanguage.current(context) == "ar"
-        manager.createNotificationChannel(NotificationChannel(CHANNEL,
-            if (ar) "رادار الفرص" else "Radar des opportunités", NotificationManager.IMPORTANCE_DEFAULT))
+        val channel = Notices.channel(context, NoticeKind.RADAR)
         if (!allowed(Build.VERSION.SDK_INT,
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
                     PackageManager.PERMISSION_GRANTED,
                 manager.areNotificationsEnabled(),
-                manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)) {
+                manager.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE)) {
             AlertDelivery.BLOCKED
         } else {
-            val notification = Notification.Builder(context, QuietHours.channelFor(context, CHANNEL))
-                .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle(if (ar) "رادار إيغل" else "Radar Eagle")
-                .setContentText(if (ar) "فرص جديدة للمراجعة" else "Nouvelles opportunités à examiner")
-                .setAutoCancel(true).setVisibility(Notification.VISIBILITY_SECRET)
-            context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-                notification.setContentIntent(PendingIntent.getActivity(context, ID, it, PendingIntent.FLAG_IMMUTABLE))
-            }
-            manager.notify(ID, notification.build())
-            AlertDelivery.POSTED
+            val said = Notices.post(context, Notice(NoticeKind.RADAR, KEY, radarText(ar, "رادار إيغل", "Radar Eagle"),
+                radarText(ar, "فرص جديدة للمراجعة", "Nouvelles opportunités à examiner"), NoticePlace.RADAR, id = ID))
+            if (said.delivered) AlertDelivery.POSTED else AlertDelivery.BLOCKED
         }
     } catch (_: Exception) {
         AlertDelivery.UNKNOWN

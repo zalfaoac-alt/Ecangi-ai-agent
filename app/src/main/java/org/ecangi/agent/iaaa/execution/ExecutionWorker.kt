@@ -40,7 +40,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
             // T7: a task whose earlier task failed is never run on a broken basis; he is told and asked for a new plan.
             store.all().filter { !it.state.terminal && it.state != State.RUNNING }.forEach { t -> TaskOrder.blockedBy(t, store.all())?.let {
                 store.apply(t.id, TaskMachine.Event.CANCEL, "blocked: an earlier task of this goal did not complete — a new plan is needed")
-                    ?.let { c -> ExecutionTasks.notify(ctx, c) } } }
+                    ?.let { c -> TaskNotices.say(ctx, c) } } }
             goalUpkeep(ctx, store)
             // T7 resources: on low battery (not charging) background steps wait.
             if (!battery(ctx)) { ExecutionTasks.scheduleLater(ctx); return Result.success() }
@@ -60,7 +60,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 if (out != TaskRunner.Outcome.STEP_DONE) tried += task.id
                 if (out != TaskRunner.Outcome.NOTHING && out != TaskRunner.Outcome.RETRY_LATER) moved = true
                 if (out != TaskRunner.Outcome.STEP_DONE && out != TaskRunner.Outcome.RETRY_LATER && out != TaskRunner.Outcome.NOTHING)
-                    store.get(task.id)?.let { ExecutionTasks.notify(ctx, it) }
+                    store.get(task.id)?.let { TaskNotices.say(ctx, it) }
             }
             if (!permit.switchedOn()) return Result.success()
             goalUpkeep(ctx, store)
@@ -79,13 +79,15 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         goals.all().filter { it.status == GoalStore.Status.ACTIVE || it.status == GoalStore.Status.OVERDUE }.forEach { g ->
             val next = GoalStore.status(g, tasks, now)
             if (next != g.status) goals.save(g.copy(status = next))
-            if (next == GoalStore.Status.REVIEW) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
+            if (next == GoalStore.Status.REVIEW) TaskNotices.say(ctx, TaskNotices.GOAL + g.id,
                 tr("انتهت خطة الهدف «%s» وكل نتائجها مثبتة. هل تحقّق الهدف فعلاً؟ افتح المهام وأكّد.", g.text.take(60)))
-            if (next == GoalStore.Status.OVERDUE && g.status != GoalStore.Status.OVERDUE) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
+            if (next == GoalStore.Status.OVERDUE && g.status != GoalStore.Status.OVERDUE)
+                        TaskNotices.say(ctx, TaskNotices.GOAL + g.id,
                 tr("فات موعد الهدف «%s» ولم يكتمل. افتح إيجل: نكمل كما هو، أم نضع خطة جديدة؟", g.text.take(60)))
         }
         tasks.filter { !it.state.terminal }.flatMap { TaskOrder.awaitingConfirmation(it, tasks) }.distinctBy { it.id }.forEach { d ->
-            ExecutionTasks.notifyText(ctx, "confirm:" + d.id, tr("انتهت مهمة «%s» دون دليل مستقل على نتيجتها، والمهمة التالية تنتظر تأكيدك. " +
+            TaskNotices.say(ctx, TaskNotices.CONFIRM + d.id,
+                            tr("انتهت مهمة «%s» دون دليل مستقل على نتيجتها، والمهمة التالية تنتظر تأكيدك. " +
                 "افتح المهام وتحقّق، ثم اضغط «النتيجة صحيحة، تابع».", d.goal.take(60))) }
     }
 

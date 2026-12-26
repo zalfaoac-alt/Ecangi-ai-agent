@@ -53,6 +53,10 @@ fun longTaskStateLabel(state: State): String = when (state) {
     State.OUTCOME_UNKNOWN -> tr("انقطعت خطوة أثناء تنفيذها: تحقّق إن حصلت")
 }
 
+/** Pure: the task he tapped in a notice, or those of its goal, before the others. */
+internal fun focused(tasks: List<ExecutionStore.Task>, focus: String): List<ExecutionStore.Task> =
+    if (focus.isEmpty()) tasks else tasks.sortedByDescending { it.id == focus || it.goalId == focus }
+
 fun priorityMark(p: Int) = when (p) { TaskOrder.HIGH -> tr(" ⬆ عاجلة"); TaskOrder.LOW -> tr(" ⬇ غير عاجلة"); else -> "" }
 
 fun goalLabel(s: org.ecangi.agent.iaaa.execution.GoalStore.Status) = when (s) {
@@ -162,7 +166,7 @@ internal fun LongTaskStatusButton(enabled: Boolean, showRows: Boolean = false, o
 }
 
 @Composable
-fun LongTasksDialog(onClose: () -> Unit) {
+fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
     val local = LocalContext.current
     val context = local.applicationContext
     val lifecycle = local.componentActivity()?.lifecycle
@@ -251,7 +255,7 @@ fun LongTasksDialog(onClose: () -> Unit) {
                     TextButton(onClick = { scope.launch { refresh() } }) { Text(tr("أعد فتح المخزن")) }
                 }
                 if (loaded && !readIssue && tasks.isEmpty()) item { Text(tr("لا توجد مهام. اطلب من إيجل مهمة على مراحل وستظهر هنا.")) }
-                items(if (readIssue) emptyList() else tasks, key = { it.id }) { t ->
+                items(if (readIssue) emptyList() else focused(tasks, focus), key = { it.id }) { t ->
                     var receiptsOpen by remember(t.id) { mutableStateOf(false) }
                     Column(Modifier.padding(bottom = 14.dp)) {
                         goals[t.goalId]?.let { g -> Text(tr("🎯 %s — %s · خطة %s", g.text.take(80), goalLabel(g.status), g.version) +

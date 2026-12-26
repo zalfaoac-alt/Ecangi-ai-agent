@@ -51,4 +51,13 @@ class LongTasksPanelTest {
         assertTrue(shown.contains("two.txt"))
         assertFalse(shown.contains("not-approved"))
     }
+
+    @Test fun theTaskOfATappedNoticeComesFirst() {
+        fun task(id: String, goal: String = "") = org.ecangi.agent.iaaa.execution.ExecutionStore.Task(
+            id, "g", "o", org.ecangi.agent.iaaa.execution.TaskMachine.State.RUNNING, emptyList(), goalId = goal)
+        val all = listOf(task("a"), task("b", "goal"), task("c"))
+        org.junit.Assert.assertEquals(listOf("c", "a", "b"), focused(all, "c").map { it.id })
+        org.junit.Assert.assertEquals(listOf("b", "a", "c"), focused(all, "goal").map { it.id })
+        org.junit.Assert.assertEquals(all, focused(all, ""))
+    }
 }

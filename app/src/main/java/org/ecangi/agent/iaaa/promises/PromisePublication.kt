@@ -102,6 +102,7 @@ internal object PromisePublication {
                 if (damagedPrimary) SecureJson.moveAside(primary, ".damaged-" + System.currentTimeMillis())
                 if (oldBody != null) replace(previous, previousFile)
                 EvidenceOrder.changing(PromiseStore.revision) { replace(next, primary) }
+                org.ecangi.agent.iaaa.notice.NoticeCare.changed()
             }
         } finally {
             stage.deleteRecursively()

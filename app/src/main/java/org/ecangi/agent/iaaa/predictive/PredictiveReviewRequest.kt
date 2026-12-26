@@ -8,7 +8,8 @@ import androidx.compose.runtime.setValue
 internal class PredictiveReviewRequest {
     var requested by mutableStateOf(false)
         private set
-    private var unlocked by mutableStateOf(false)
+    var unlocked by mutableStateOf(false)
+        private set
     val open: Boolean get() = requested && unlocked
 
     /** [saved] is the state kept by a recreated host; without one, only a review notification asks for the review. */

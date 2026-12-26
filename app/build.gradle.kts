@@ -77,6 +77,8 @@ dependencies {
     // Phase 4 (memory): encrypted SQLite with FTS5 for the archive index; the same pairing mainstream encrypted apps use.
     implementation("net.zetetic:sqlcipher-android:4.9.0@aar")
     implementation("androidx.sqlite:sqlite:2.4.0")
+    // Repeating reminders: the calendar standard RFC 5545 (Apache 2.0; its two small companions are by the same author).
+    implementation("org.dmfs:lib-recur:0.17.1")
     // Owner-approved 2026-11-27 (VOICE-02): WebRTC voice activity detection, on the phone (MIT, < 1 MB).
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

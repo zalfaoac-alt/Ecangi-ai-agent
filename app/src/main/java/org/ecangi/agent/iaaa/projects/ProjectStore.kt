@@ -144,5 +144,8 @@ class ProjectStore(private val file: File) {
         }
     }
 
-    private fun write(list: List<Project>) = SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
+    private fun write(list: List<Project>) {
+        SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
+        org.ecangi.agent.iaaa.notice.NoticeCare.changed()
+    }
 }

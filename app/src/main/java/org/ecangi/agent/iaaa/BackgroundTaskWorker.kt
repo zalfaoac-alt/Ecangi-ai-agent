@@ -136,7 +136,8 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
             }
             when (outcome) {
                 Outcome.CHECKPOINTED -> BackgroundTaskController(applicationContext).scheduleNext(taskId)
-                Outcome.FINISHED, Outcome.SKIPPED -> notifier.clear(taskId)
+                Outcome.FINISHED -> { notifier.clear(taskId); notifier.showEnd(taskId, title(store, taskId), true) }
+                Outcome.SKIPPED -> notifier.clear(taskId)
             }
             Result.success()
         } catch (e: CancellationException) {
@@ -145,9 +146,14 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
         } catch (e: Exception) {
             store.pause(taskId, lease, failureReason(e))
             notifier.clear(taskId)
+            if (store.get(taskId)?.state == BackgroundTaskStore.State.PAUSED)
+                notifier.showEnd(taskId, title(store, taskId), false)
             Result.failure()
         }
     }
+
+    private fun title(store: BackgroundTaskStore, taskId: String): String =
+        store.get(taskId)?.steps?.firstOrNull()?.instruction.orEmpty()
 
     private suspend fun executeVerifiedResearch(prompt: String): BackgroundTaskStore.Verified {
         val readWeb = ModelProviderFactory.createReadWebTool(SourceLedger(applicationContext.filesDir))

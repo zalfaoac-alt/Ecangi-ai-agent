@@ -2,14 +2,11 @@ package org.ecangi.agent.iaaa.schedule
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import android.app.AlarmManager
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -21,6 +18,12 @@ import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.MemoryProvider
+import org.ecangi.agent.iaaa.cognitive.Proactive
+import org.ecangi.agent.iaaa.notice.Notice
+import org.ecangi.agent.iaaa.notice.NoticeKind
+import org.ecangi.agent.iaaa.notice.NoticeOutcome
+import org.ecangi.agent.iaaa.notice.NoticePlace
+import org.ecangi.agent.iaaa.notice.Notices
 import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
@@ -35,9 +38,11 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
     class Alarm : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.hasExtra(SelfCheckBoundary.AUDIT_ID)) return
-            if (intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, "android.intent.action.MY_PACKAGE_REPLACED",
-                    Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED)) {  // restart, update, new time zone or clock
-                planAll(context); return
+            if (intent.action in RENEWALS) {
+                planAll(context)
+                Proactive.schedule(context)   // the morning note too stays at its local hour
+                Notices.restore(context)      // what Android dropped at a restart comes back
+                return
             }
             val id = intent.getStringExtra(ID) ?: return
             val receivedAt = Instant.now().toString()
@@ -55,27 +60,25 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 }
                 return
             }
-            val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id))
-                .addTag(ScheduleModule.TAG)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) work.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP, work.build())
+            run(context, id)
         }
     }
     companion object {
         private const val ID = "schedule_id"
+        /** A restart, an update, a new time zone or clock, or his permission for exact alarms given back. */
+        private val RENEWALS = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED")
         private const val RECEIVED_AT = "alarm_received_at"
-        private const val CHANNEL = "eagle_reminders"
         private const val MINUTE_STAMP_LENGTH = 16
         private const val NOTIFICATION_TITLE_LIMIT = 60
-        private const val NOTIFICATION_PREVIEW_LIMIT = 200
-        private const val NOTIFICATION_BODY_LIMIT = 3000
         private const val DAILY_RESULT_LIMIT = 4000
         private const val DAILY_RETRY_MINUTES = 15L
         private const val DAILY_MISSED_LIMIT = 1500
         private const val REMINDER_MISSED_LIMIT = 160
         private const val SCHEDULE_ID_RADIX = 16
         /** Local, content-free diagnostics: no reminder text, user data, or secrets in logcat. */
-        private fun trace(id: String, stage: String, detail: String) {
+        internal fun trace(id: String, stage: String, detail: String) {
             android.util.Log.i("EagleReminder", "id=$id stage=$stage detail=$detail")
         }
         private fun recovery(context: Context, id: String, receivedAt: String, reason: String) {
@@ -87,37 +90,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             }.onFailure { trace(id, "recovery_enqueue_failed", it.javaClass.simpleName) }
         }
         fun store(context: Context) = ScheduleStore(File(context.filesDir, "schedules.json")).also { org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(context) }
-        fun remind(context: Context, e: ScheduleStore.Entry, path: String = "direct", receivedAt: String = "") {
-            val s = store(context)
-            // Preserve the received stage before asking Android to post, so an interrupted attempt is distinguishable.
-            s.update(e.id) { current ->
-                if (!current.runnable || current.daily) current else current.copy(
-                    alarmReceivedAt = current.alarmReceivedAt.ifBlank { receivedAt }, deliveryPath = path,
-                    lastStatus = "notification_pending")
-            }?.takeIf { it.runnable && !it.daily } ?: return
-            // Recheck under the lock after recording the stage: cancellation still wins.
-            s.update(e.id) { current ->
-                if (!current.runnable || current.daily) current else {
-                    val outcome = try {
-                        notificationBlockReason(context)
-                            ?: if (notify(context, current.id, tr("تذكير"), current.text, again = true))
-                            "NOTIFICATION_POST_REQUESTED"
-                        else notificationBlockReason(context) ?: "NOTIFICATION_POST_NOT_ACCEPTED"
-                    } catch (ex: Exception) {
-                        "NOTIFICATION_POST_FAILED:" + ex.javaClass.simpleName
-                    }
-                    trace(current.id, "notification", outcome)
-                    val posted = outcome == "NOTIFICATION_POST_REQUESTED"
-                    current.copy(enabled = false, lastRun = LocalDateTime.now().toString().take(MINUTE_STAMP_LENGTH),
-                        missed = !posted, lastResult = outcome,
-                        lastStatus = when {
-                            outcome.startsWith("NOTIFICATION_POST_FAILED:") -> "notification_failed"
-                            posted -> "notification_post_requested"
-                            else -> "not_shown"
-                        })
-                }
-            }
-        }
+        fun remind(context: Context, e: ScheduleStore.Entry, path: String = "direct", receivedAt: String = "") =
+            ReminderDelivery.remind(context, e, path, receivedAt)
         /** Pure: the line he reads for a reminder that could not be shown. */
         fun missedLine(e: ScheduleStore.Entry) = "⏰ " + e.lastRun.replace('T', ' ') + " — " + e.text +
             (if (e.lastResult.isNotBlank()) ":\n" + e.lastResult.take(if (e.daily) DAILY_MISSED_LIMIT else REMINDER_MISSED_LIMIT) else "")
@@ -165,12 +139,12 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, operation)
                 AlarmRegistration.INEXACT
             }
-            if (!e.daily) {
+            if (e.daily) store(context).update(e.id) { it.copy(plannedFor = nextRun(e, now)?.toString().orEmpty()) }
+            else {
                 val notificationState = runCatching {
-                    val manager = context.getSystemService(NotificationManager::class.java)
-                    manager?.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle reminders", NotificationManager.IMPORTANCE_HIGH))
-                    notificationBlockReason(context) ?: "ENABLED_IMPORTANCE_" +
-                        (manager?.getNotificationChannel(CHANNEL)?.importance?.toString() ?: "UNKNOWN")
+                    val channel = Notices.channel(context, NoticeKind.REMINDER)
+                    notificationBlockReason(context) ?: "ENABLED_IMPORTANCE_" + (context.getSystemService(
+                        NotificationManager::class.java)?.getNotificationChannel(channel)?.importance ?: "UNKNOWN")
                 }.getOrElse { "NOTIFICATION_PREFLIGHT_FAILED:" + it.javaClass.simpleName }
                 trace(e.id, "alarm_registered", "$detail target=$millis notification=$notificationState")
                 val saved = store(context).update(e.id) { current ->
@@ -190,53 +164,37 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val now = LocalDateTime.now()
             val wm = WorkManager.getInstance(context)
             store(context).all().forEach { wm.cancelUniqueWork("eagle-schedule-" + it.id) }  // jobs of the first version
+            ReminderLinks.sweep(context)
             store(context).all().filter { it.runnable }.forEach { e ->
-                runCatching { plan(context, e, now) }.onFailure { failure ->
+                runCatching { DailyCatchUp.settle(context, e, now); plan(context, e, now) }.onFailure { failure ->
                     val detail = "ALARM_REGISTRATION_FAILED:" + failure.javaClass.simpleName
                     trace(e.id, "replan_failed", detail)
                     if (!e.daily) runCatching {
-                        store(context).update(e.id) { current ->
-                            if (!current.runnable) current else current.copy(lastStatus = "registration_failed",
-                                alarmRegistration = "failed", alarmRegisteredAt = Instant.now().toString(),
-                                registrationDetail = detail)
+                        store(context).update(e.id) {
+                            it.copy(lastStatus = "registration_failed", alarmRegistration = "failed",
+                                alarmRegisteredAt = Instant.now().toString(), registrationDetail = detail)
                         }
                     }.onFailure { trace(e.id, "replan_evidence_failed", it.javaClass.simpleName) }
                 }
             }
         }.onFailure { trace("-", "plan_all_failed", it.javaClass.simpleName) }
 
-        fun notificationBlockReason(context: Context): String? {
-            val manager = context.getSystemService(NotificationManager::class.java)
-            val postPermissionDenied = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            return when {
-                manager == null -> "NOTIFICATION_SERVICE_UNAVAILABLE"
-                postPermissionDenied -> "POST_NOTIFICATIONS_DENIED"
-                !manager.areNotificationsEnabled() -> "NOTIFICATIONS_DISABLED"
-                manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE ->
-                    "REMINDER_CHANNEL_DISABLED"
-                else -> null
-            }
-        }
+        fun notificationBlockReason(context: Context): String? = Notices.blocked(context, NoticeKind.REMINDER)
 
-        fun notificationsAllowed(context: Context): Boolean = notificationBlockReason(context) == null
+        /** The answer of a daily task, or why it did not run. */
+        private fun answer(context: Context, e: ScheduleStore.Entry, text: String, occasion: String): Boolean =
+            Notices.post(context, Notice(NoticeKind.DAILY, ReminderActions.key(e.id),
+                "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), text, NoticePlace.REMINDER, e.id,
+                ReminderActions.noticeId(e.id), occasion)).outcome != NoticeOutcome.BLOCKED
 
-        fun notify(context: Context, id: String, title: String, text: String, again: Boolean = false): Boolean {
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle reminders", NotificationManager.IMPORTANCE_HIGH))
-            if (!notificationsAllowed(context)) return false
-            val builder = Notification.Builder(context, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title).setContentText(text.take(NOTIFICATION_PREVIEW_LIMIT))
-                .setStyle(Notification.BigTextStyle().bigText(text.take(NOTIFICATION_BODY_LIMIT))).setAutoCancel(true)
-                .setVisibility(Notification.VISIBILITY_PRIVATE)  // the lock screen shows only "Eagle", not the text
-                .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder)
-                    .setContentTitle("Eagle").setContentText(tr("تذكير")).build())
-            context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-                builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE))
-            }
-            if (again) ReminderActions.attach(context, builder, id)
-            manager.notify(ReminderActions.noticeId(id), builder.build())
-            return true
+        /** Puts today's run in the queue once, however many times it is asked for. */
+        internal fun run(context: Context, id: String) {
+            val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id))
+                .addTag(ScheduleModule.TAG)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                work.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork("eagle-schedule-run-$id", ExistingWorkPolicy.KEEP, work.build())
         }
     }
 
@@ -268,7 +226,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         DailyWork.refusal(permit, org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())?.let { why ->
             DailyWork.skipped(s, e.id, stamp, why)   // his Stop holds until he resumes, his switch until he turns it on
             if (why == DailyWork.SKIPPED_STOPPED)
-                notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), DailyWork.STOP_NOTICE)
+                answer(ctx, e, DailyWork.STOP_NOTICE, stamp)
             s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }
             return Result.success()
         }
@@ -288,7 +246,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             } catch (t: Throwable) { failed = true; tr("تعذّر تنفيذ المهمة: ") + t.javaClass.simpleName }
             if (permit?.holds() != true) return Result.success()  // switched off or stopped meanwhile: nothing is shown
             val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
-            val shown = if (retry) true else notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), answer)
+            val shown = if (retry) true else answer(ctx, e, answer, stamp)
             s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(DAILY_RESULT_LIMIT), missed = it.missed || !shown,
                 lastStatus = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" },
                 retryAt = if (retry) LocalDateTime.now().plusMinutes(DAILY_RETRY_MINUTES).toString().take(MINUTE_STAMP_LENGTH) else "") }
