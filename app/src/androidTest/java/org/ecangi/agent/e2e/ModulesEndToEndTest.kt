@@ -3,6 +3,8 @@ package org.ecangi.agent.e2e
 import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
@@ -115,7 +117,11 @@ class ModulesEndToEndTest : InstrumentationBase() {
         assertTrue(registry().isEnabled(id))
         EmulatorEvidence.capture("05_module_state_after_recreate")
         compose.onNodeWithText(tr("إغلاق")).performClick()
-        compose.onNodeWithText("Cancel").performClick()
+        // UI-13 replaced the old settings dialog (Cancel) with a full-screen settings page.
+        // Close the same owner-facing screen through its real navigation button.
+        compose.onNodeWithTag("eagle-settings").assertIsDisplayed()
+        compose.onNodeWithTag("eagle-settings-close").assertIsDisplayed().assertIsEnabled().performClick()
+        compose.onNodeWithTag("eagle-settings").assertDoesNotExist()
         compose.onNodeWithTag("eagle-menu").performClick(); compose.onNodeWithTag("drawer-background-tasks").performClick()
         awaitText(unique)
         awaitText(tr("المهام المكتملة"))
