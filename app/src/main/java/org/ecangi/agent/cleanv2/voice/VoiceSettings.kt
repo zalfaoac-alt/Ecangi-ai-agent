@@ -44,7 +44,10 @@ internal class DictatedWords {
     }
 
     /** The sentence is over, also when its recognizer failed. */
-    @Synchronized fun settle() { if (sentence.isNotEmpty()) spoken += sentence; sentence = "" }
+    @Synchronized fun settle() {
+        if (sentence.isNotEmpty()) { spoken += sentence }
+        sentence = ""
+    }
 
     @Synchronized fun forget() { typed = null; spoken.clear(); sentence = "" }
 
