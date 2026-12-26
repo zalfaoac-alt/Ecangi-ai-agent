@@ -1,10 +1,9 @@
 package org.ecangi.agent.iaaa.promises
 
+import org.ecangi.agent.iaaa.Formats
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Answers from the whole saved register, always with the evidence and with what could not be checked. */
 internal object CommitmentAnswers {
@@ -18,7 +17,7 @@ internal object CommitmentAnswers {
     )
 
     private const val MAX_ROWS = 25
-    private val moment = DateTimeFormatter.ofPattern("EEE dd MMM uuuu, h:mm a", Locale.ENGLISH)
+    private val moment get() = Formats.formatter("EEE dd MMM uuuu, h:mm a")
 
     fun time(at: Long): String = Instant.ofEpochMilli(at).atZone(PromiseDueDate.beirut).format(moment)
 

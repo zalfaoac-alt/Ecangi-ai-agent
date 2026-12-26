@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.iaaa.Formats
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -145,7 +146,8 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
     val colors = InlineColors(scheme.primary, scheme.error, scheme.onSurfaceVariant, scheme.surfaceVariant)
     val unverified = stringResource(R.string.label_not_verified)
     val derived = stringResource(R.string.label_derived)
-    val blocks = remember(markdown) { MarkdownLite.parse(markdown) }
+    val style = FormatChoice.style
+    val blocks = remember(markdown, style) { MarkdownLite.parse(Formats.show(markdown, style)) }
     val text: (List<MarkdownLite.Inline>) -> AnnotatedString = {
         annotated(layoutInlines(it, unverified, derived, glyphOnly = true, NumberDirection::keep), colors, clickable, onCite) }
     val body = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface)
@@ -153,7 +155,7 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
     val rtl = remember(markdown) { isRightToLeft(markdown) }
     val dir: (AnnotatedString) -> TextDirection = { directionOf(it.text, rtl) }
     CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-    carefulLinks { SelectionContainer {
+    carefulLinks { plainCopy { SelectionContainer {
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             blocks.forEach { block ->
                 when (block) {
@@ -171,7 +173,7 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
             val noteStyle = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content)
             FlagNote.lines(markdown, unverified, derived).forEach { Text(it, color = scheme.onSurfaceVariant, style = noteStyle) }
         }
-    } }
+    } } }
     }
 }
 

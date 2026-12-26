@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.iaaa.Formats
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.promises.CommitmentChannel
 import org.ecangi.agent.iaaa.promises.PromiseKind
@@ -8,8 +9,6 @@ import org.ecangi.agent.iaaa.promises.PromiseStatus
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 internal data class PromisesNotice(val resource: Int, val count: Int? = null, val detail: String? = null)
 
@@ -18,7 +17,7 @@ internal object PromisesPresentation {
     /** Every source together: mail, chats, files and WhatsApp in one list, most urgent first. */
     const val EVERYTHING = "*"
     val beirut: ZoneId = ZoneId.of("Asia/Beirut")
-    private val englishDate = DateTimeFormatter.ofPattern("EEE dd MMM uuuu", Locale.ENGLISH)
+    private val englishDate get() = Formats.formatter("EEE dd MMM uuuu")
 
     fun date(date: LocalDate): String = date.format(englishDate)
     fun scopes(records: List<PromiseRecord>, scannedAccount: String? = null): List<String> =

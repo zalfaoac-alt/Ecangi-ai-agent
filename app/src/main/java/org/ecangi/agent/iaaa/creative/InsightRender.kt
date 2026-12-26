@@ -1,9 +1,8 @@
 package org.ecangi.agent.iaaa.creative
 
+import org.ecangi.agent.iaaa.Formats
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * The owner-facing text of an outcome, in Arabic, French or English. It shows only what the engine actually knows:
@@ -56,7 +55,7 @@ object InsightRender {
 
     /** Times are always English AM/PM, whatever the language (owner's rule). */
     fun time(epochMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
-        DateTimeFormatter.ofPattern("yyyy-MM-dd h:mm a", Locale.ENGLISH).withZone(zone).format(Instant.ofEpochMilli(epochMs))
+        Formats.formatter("uuuu-MM-dd h:mm a").withZone(zone).format(Instant.ofEpochMilli(epochMs))
 
     fun render(o: InsightOutcome, lang: String, zone: ZoneId = ZoneId.systemDefault()): String {
         val w = words(lang)

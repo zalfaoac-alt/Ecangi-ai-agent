@@ -1,11 +1,10 @@
 package org.ecangi.agent.iaaa.overnight
 
+import org.ecangi.agent.iaaa.Formats
 import org.ecangi.agent.iaaa.BackgroundTaskStore
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * The one-page morning brief: what the night did, task by task, in plain words. Pure. Findings shown are only the
@@ -26,7 +25,7 @@ object MorningBrief {
     private fun scope(provider: String) = " (estimate from token counts at " +
         (if (provider == SpendMeter.DEEPSEEK) "DeepSeek's published prices" else "the prices you entered") +
         "; all Eagle use of ${mind(provider)} during the night; web search and other providers not included)"
-    private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+    private val TIME get() = Formats.formatter("h:mm a")
 
     fun build(last: OvernightStore.Last, task: (String) -> BackgroundTaskStore.Task?, zone: ZoneId): String {
         val cost = last.spendMicros?.let { SpendMeter.usd(it) + scope(last.provider) }

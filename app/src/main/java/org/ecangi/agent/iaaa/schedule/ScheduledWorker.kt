@@ -282,12 +282,12 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     val reply = DailyWork.whileOn(permit) {
                         org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList(), turn)
                     }
-                    org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { "تعذّر الرد ($it)" }, question = e.text).message.content
+                    org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { tr("تعذّر الرد (%s)", it) }, question = e.text).message.content
                 }
             } catch (cancelled: CancellationException) {
                 trace(e.id, "worker_cancelled", cancelled.javaClass.simpleName)
                 return Result.success()  // the owner pressed Stop: no false error notice
-            } catch (t: Throwable) { failed = true; "تعذّر تنفيذ المهمة: " + t.javaClass.simpleName }
+            } catch (t: Throwable) { failed = true; tr("تعذّر تنفيذ المهمة: ") + t.javaClass.simpleName }
             if (permit?.holds() != true) return Result.success()  // switched off or stopped meanwhile: nothing is shown
             val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
             val shown = if (retry) true else notify(ctx, e.id, "Eagle — " + e.text.take(NOTIFICATION_TITLE_LIMIT), answer)

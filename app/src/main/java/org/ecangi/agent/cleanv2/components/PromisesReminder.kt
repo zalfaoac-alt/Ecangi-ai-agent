@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.iaaa.Formats
 import android.app.DatePickerDialog
 import android.app.Dialog
 import android.app.TimePickerDialog
@@ -22,8 +23,6 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
 /** One foreground picker. Its callbacks cannot schedule anything after close or the owner's Stop. */
@@ -125,7 +124,7 @@ internal class PromisesReminder(private val context: Context) {
 
     companion object {
         private const val DEFAULT_REMINDER_HOUR = 9
-        private val englishTime = DateTimeFormatter.ofPattern("EEE dd MMM uuuu, h:mm a", Locale.ENGLISH)
+        private val englishTime get() = Formats.formatter("EEE dd MMM uuuu, h:mm a")
 
         internal fun commitReservation(
             store: PromiseStore, request: Request, registry: ModuleRegistry,

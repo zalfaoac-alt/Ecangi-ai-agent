@@ -1,5 +1,8 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.UiWords
+import org.ecangi.agent.cleanv2.speaking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,5 +47,24 @@ class ApprovalTextsTest {
         val generic = org.ecangi.agent.cleanv2.SessionToolApproval.APPROVABLE
             .filter { it != "save_to_file" && approvalTitle(it) == fileTitle }
         assertTrue("these approvable tools fall back to the save-file title: $generic", generic.isEmpty())
+    }
+
+    @Test fun everyApprovalIsWrittenInFrenchToo() {
+        approvalArabicTexts().forEach { assertTrue(it, it in UiWords.table) }
+        val fields = ApprovalWords.FIELDS.values + ApprovalWords.DECISIONS.values
+        fields.forEach { (arabic, _) -> assertTrue(arabic, arabic in UiWords.table) }
+        speaking("fr") {
+            assertEquals("Préparer cet appel ?", approvalTitleIn("dial", false))
+            assertEquals("Approuver l'enregistrement d'un fichier ?", approvalTitleIn("save_to_file", false))
+            assertEquals("Titre: x\nDécision: fait", ApprovalWords.lines("{\"title\":\"x\",\"action\":\"DONE\"}", false))
+        }
+        assertEquals("Approve saving a file?", speaking("en") { approvalTitleIn("save_to_file", false) })
+        assertEquals("الموافقة على حفظ ملف؟", approvalTitleIn("save_to_file", true))
+    }
+
+    @Test fun everyModuleHasItsNameInTheChosenLanguage() {
+        assertEquals("Contrôle de l'écran", speaking("fr") { moduleName("screen", "التحكم بالشاشة / Screen control") })
+        assertEquals("مجلس النماذج", speaking("ar") { moduleName("council", "Council of models") })
+        assertEquals("Composio", speaking("ar") { moduleName("composio", "Composio") })
     }
 }

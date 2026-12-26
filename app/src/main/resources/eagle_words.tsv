@@ -511,3 +511,238 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 كلامك في الميكروفون: عند خدمة التعرّف على الكلام المثبّتة في هاتفك.	What you say to the microphone: at the speech service installed on your phone.	Ce que vous dites au micro : au service vocal installé sur votre téléphone.
 البحث والتطبيقات المرتبطة: متوقفة، لأن الوضع المحلي الصارم مفعّل.	Search and linked apps: off, because strict local mode is on.	Recherche et applications liées : arrêtées, car le mode local strict est activé.
 البحث والتطبيقات المرتبطة: عند الخدمة التي يستعملها الطلب.	Search and linked apps: at the service each request uses.	Recherche et applications liées : chez le service utilisé par chaque demande.
+المهمة تحتاج بين 1 و12 سطراً غير فارغ؛ الحد الأقصى 12 خطوة	The task needs 1 to 12 non-empty lines; 12 steps at most	La tâche demande de 1 à 12 lignes non vides ; 12 étapes au plus
+كل خطوة يجب ألا تتجاوز 4000 حرف	A step cannot be longer than 4000 characters	Une étape ne peut pas dépasser 4000 caractères
+المهمة الخلفية	Background task	Tâche en arrière-plan
+الخطوة %s من %s	Step %s of %s	Étape %s sur %s
+تم إيقاف المهمة الخلفية	The background task was stopped	La tâche en arrière-plan a été arrêtée
+قد يترتب رسوم.	This action may incur a charge.	Cette action peut entraîner des frais.
+يتطلب موافقتك لاختيار الحساب الذي سيُقرأ منه.	Confirm which account may be read.	Confirmez le compte qui peut être lu.
+يتطلب موافقتك لأنه يغيّر شيئاً في حسابك.	This requires your approval because it changes your account.	Votre accord est nécessaire, car cela modifie votre compte.
+الإجراء:	Action:	Action :
+سيُرسَل هذا البريد باسمك فور موافقتك، ولا يمكن سحبه بعد ذلك.	This email is sent in your name the moment you approve, and cannot be recalled.	Cet e-mail part en votre nom dès votre accord et ne peut plus être rappelé.
+الأداة:	Tool:	Outil :
+التفاصيل:	Details:	Détails :
+إرسال بريد إلكتروني	Send an email	Envoyer un e-mail
+الرد على رسالة	Reply to a message	Répondre à un message
+إلى	To	À
+الموضوع	Subject	Objet
+النص	Text	Texte
+نسخة (CC)	Copy (CC)	Copie (CC)
+نسخة مخفية (BCC)	Hidden copy (BCC)	Copie cachée (CCI)
+المحادثة	Conversation	Conversation
+لم يؤكّد Composio أن إعدادات الجلسة آمنة. تحقّق من تحديث إيغل ثم اطلب الربط مجدداً.	Composio did not confirm a safe session. Check for an Eagle update before asking to connect again.	Composio n'a pas confirmé une session sûre. Vérifiez si Eagle a une mise à jour avant de redemander la connexion.
+تغيّر إعداد كومبوزيو أثناء تجهيز الرابط. اطلب الربط مجدداً إن أردت.	Composio settings changed while preparing the link. Request it again if needed.	Les réglages Composio ont changé pendant la préparation du lien. Redemandez-le si besoin.
+راجِع مفتاح Composio في الإعدادات؛ تعذّر التحقّق منه.	Check your Composio key in Settings; authentication failed.	Vérifiez la clé Composio dans les réglages ; elle n'a pas été acceptée.
+تعذّر الاتصال بخدمة Composio. تحقّق من الإنترنت ثم اطلب الربط مجدداً.	Could not reach Composio. Check your internet connection before asking to connect again.	Composio est injoignable. Vérifiez votre connexion avant de redemander.
+بلغت طلبات الربط حدّ Composio. انتظر قليلاً ثم اطلب الربط مجدداً.	Composio rate-limited the connection request. Wait before asking again.	Composio limite les demandes de connexion. Attendez un peu avant de redemander.
+لم يعرض Composio التطبيق كخيار متاح للربط. تحقّق من تفعيله أو من وجود حساب مرتبط.	Composio did not list the app as connectable. Check if it is enabled or already connected.	Composio ne propose pas cette application. Vérifiez si elle est activée ou déjà connectée.
+لم أتمكن من التحقق من حالة الربط، فلم أطلب رابطاً جديداً.	I could not verify the connection state, so I did not request a new link.	Je n'ai pas pu vérifier l'état de la connexion, donc je n'ai pas demandé de nouveau lien.
+لم يجد Composio التطبيق أو جلسة الربط. تحقّق من التطبيق ثم اطلب الربط مجدداً.	Composio could not find the app or session. Check the app before asking again.	Composio n'a pas trouvé l'application ou la session. Vérifiez l'application avant de redemander.
+اطلب الربط في محادثة مفتوحة وأنت حاضر.	Request the connection in an attended chat.	Demandez la connexion dans une discussion ouverte, en étant présent.
+رفض Composio طلب الربط. تحقّق من إعداد الربط لهذا التطبيق.	Composio rejected the connection request. Check the app's connection settings.	Composio a refusé la demande. Vérifiez les réglages de connexion de cette application.
+لم أحصل على رابط ربط صالح من Composio. اطلب الربط مجدداً إن استمرّ التعذّر.	Composio did not return a usable connection link. Ask to connect again if needed.	Composio n'a pas donné de lien utilisable. Redemandez la connexion si cela persiste.
+تعذّر ربط %s: %s	Could not connect %s: %s	Connexion de %s impossible : %s
+اضغط «اربط %s» لتكمل الربط.	Tap Connect %s to finish linking.	Touchez Connecter %s pour terminer.
+%s مرتبط، لكن بحث كومبوزيو لم يجد أداة مناسبة لهذا الطلب.	%s is connected, but the Composio search found no suitable tool for this request.	%s est connecté, mais Composio n'a trouvé aucun outil adapté à cette demande.
+%s مرتبط بالفعل؛ لا حاجة إلى إعادة الربط.	%s is already connected; there is no need to reconnect.	%s est déjà connecté ; inutile de recommencer.
+%s مرتبط، وعثر كومبوزيو على أدوات له.	%s is connected and Composio found tools for it.	%s est connecté et Composio a trouvé des outils.
+\n\nتنبيه: أُرسل الطلب نفسه تماماً قبل %s دقيقة. تأكد أنك تريد تكراره.	\n\nWarning: this exact request was already sent %s minute(s) ago. Confirm you want it repeated.	\n\nAttention : cette même demande a déjà été envoyée il y a %s minute(s). Confirmez que vous voulez la répéter.
+Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فعّل الخدمة»	Eagle is stopped: long-press ▶ or write “enable the service” to it	Eagle est arrêté : appuyez longuement sur ▶ ou écrivez-lui « réactive le service »
+✅ تفعّلت الخدمة، فيّ إشتغل عالتلفون هلّق.	✅ The service is on; I can work on the phone now.	✅ Le service est activé ; je peux travailler sur le téléphone.
+تعذّر حفظ تفعيل الخدمة. الخدمة لا تزال متوقفة؛ حاول مجدداً.	Turning the service on could not be saved. It is still stopped; try again.	L'activation n'a pas pu être enregistrée. Le service reste arrêté ; réessayez.
+✅ الخدمة شغّالة أصلاً.	✅ The service is already on.	✅ Le service est déjà activé.
+تعذّر الرد (%s)	Could not answer (%s)	Réponse impossible (%s)
+تعذّر تنفيذ المهمة: 	Could not run the task: 	Tâche impossible : 
+لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.	The task did not run today because Eagle is stopped. To resume, write “enable the service” to it or long-press ▶.	La tâche n'a pas été exécutée aujourd'hui, car Eagle est arrêté. Pour reprendre, écrivez-lui « réactive le service » ou appuyez longuement sur ▶.
+متأخر	late	en retard
+اليوم	today	aujourd'hui
+غداً	tomorrow	demain
+صباح الخير — ما ينتظرك اليوم	Good morning: what awaits you today	Bonjour : ce qui vous attend aujourd'hui
+مشاركة الصور	Share photos	Partager les photos
+انتهت خطة الهدف «%s» وكل نتائجها مثبتة. هل تحقّق الهدف فعلاً؟ افتح المهام وأكّد.	The plan for the goal “%s” is finished and all its results are proven. Is the goal really reached? Open Tasks and confirm.	Le plan de l'objectif « %s » est terminé et tous ses résultats sont prouvés. L'objectif est-il vraiment atteint ? Ouvrez les tâches et confirmez.
+فات موعد الهدف «%s» ولم يكتمل. افتح إيجل: نكمل كما هو، أم نضع خطة جديدة؟	The goal “%s” passed its date and is not finished. Open Eagle: go on as planned, or make a new plan?	L'objectif « %s » a dépassé sa date sans être terminé. Ouvrez Eagle : continuer ainsi ou faire un nouveau plan ?
+انتهت مهمة «%s» دون دليل مستقل على نتيجتها، والمهمة التالية تنتظر تأكيدك. افتح المهام وتحقّق، ثم اضغط «النتيجة صحيحة، تابع».	The task “%s” finished without independent proof of its result, and the next task awaits your word. Open Tasks, check, then tap “The result is right, go on”.	La tâche « %s » s'est terminée sans preuve indépendante, et la suivante attend votre avis. Ouvrez les tâches, vérifiez, puis touchez « Le résultat est bon, continue ».
+مهمة «%s» تنتظر موافقتك: %s	The task “%s” awaits your approval: %s	La tâche « %s » attend votre accord : %s
+انتهت مهمة «%s» وتم التحقق من كل خطواتها.	The task “%s” is finished and every step was checked.	La tâche « %s » est terminée et chaque étape a été vérifiée.
+انتهت مهمة «%s»؛ بعض خطواتها تمّت دون تحقق مستقل (التفاصيل في التطبيق).	The task “%s” is finished; some steps were done without independent proof (details in the app).	La tâche « %s » est terminée ; certaines étapes sont sans preuve indépendante (détails dans l'application).
+توقفت مهمة «%s»: %s من %s خطوات تمّت. افتح إيجل لترى السبب.	The task “%s” stopped: %s of %s steps were done. Open Eagle to see why.	La tâche « %s » s'est arrêtée : %s étapes sur %s ont été faites. Ouvrez Eagle pour voir pourquoi.
+مهمة «%s» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف.	The task “%s” did not start because an earlier task of the same goal was not completed. Ask Eagle for a new plan.	La tâche « %s » n'a pas commencé, car une tâche précédente du même objectif n'est pas terminée. Demandez un nouveau plan à Eagle.
+مهمة «%s» متوقفة (Stop).	The task “%s” is stopped.	La tâche « %s » est arrêtée.
+مهمة «%s»: انقطعت خطوة «%s» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت.	Task “%s”: the step “%s” was cut off while running. I will not repeat it on my own; open Eagle and tell me whether it happened.	Tâche « %s » : l'étape « %s » a été interrompue. Je ne la répéterai pas seul ; ouvrez Eagle et dites-moi si elle a eu lieu.
+(تمّ دون تحقق مستقل)	(done without independent proof)	(fait sans preuve indépendante)
+(تمّ جزئياً فقط: %s)	(only partly done: %s)	(fait en partie seulement : %s)
+(انقطع أثناء التنفيذ: تحقّق إن حصل)	(cut off while running: check whether it happened)	(interrompu en cours : vérifiez si cela a eu lieu)
+مصدر هذه الكلمات غير معروف هنا	Where these words came from is unknown here	L'origine de ces mots est inconnue ici
+كتبه نموذج إيغل لا أنت. مقارنة كلمات فقط وليست فحص خصوصية.	Written by Eagle's model, not by you. This compares words only; it is not a privacy check.	Écrit par le modèle d'Eagle, pas par vous. Simple comparaison de mots, pas un contrôle de confidentialité.
+كل الكلمات الطويلة من رسائلك.	Every longer word is in your own messages.	Tous les mots longs viennent de vos messages.
+كلمات ليست من رسائلك (%s): %s	Words not from your messages (%s): %s	Mots absents de vos messages (%s) : %s
+أداة تفشل باستمرار: %s	A tool that keeps failing: %s	Un outil qui échoue sans cesse : %s
+فشل استدعاء الأداة '%s' %s مرات خلال آخر 14 يوماً.	The tool '%s' failed %s times in the last 14 days.	L'outil '%s' a échoué %s fois ces 14 derniers jours.
+راجع سبب الفشل المسجّل لأداة الهاتف وهل تغيّرت الشاشة. فرّق بين الرفض الأمني والفشل، واقرأ الشاشة الحالية قبل اقتراح فعل آخر، ولا تكرر نقرة مجهولة النتيجة تلقائياً.	Check the recorded reason of the phone tool and whether the screen changed. Tell a safety refusal from a failure, read the current screen before proposing another action, and never repeat a tap of unknown result automatically.	Vérifiez la cause enregistrée de l'outil du téléphone et si l'écran a changé. Distinguez un refus de sécurité d'un échec, lisez l'écran actuel avant de proposer une autre action et ne répétez jamais automatiquement un appui au résultat inconnu.
+اعرف السبب من الأمثلة (موقع محجوب أو تنسيق أو انتهاء مهلة) ثم عالجه ببديل أو رسالة أوضح أو بتجاوز هذا المصدر.	Find the cause in the examples (blocked site, format or timeout), then fix it with an alternative, a clearer message or by skipping this source.	Cherchez la cause dans les exemples (site bloqué, format ou délai dépassé), puis corrigez-la par une alternative, un message plus clair ou en évitant cette source.
+منخفض: محصور في معالجة أخطاء هذه الأداة.	Low: limited to the error handling of this tool.	Faible : limité à la gestion des erreurs de cet outil.
+أخطاء خدمة الذكاء الاصطناعي: %s	AI service errors: %s	Erreurs du service d'IA : %s
+ردّت الخدمة بـ'%s' %s مرات خلال آخر 14 يوماً.	The service answered '%s' %s times in the last 14 days.	Le service a répondu '%s' %s fois ces 14 derniers jours.
+افحص الحساب (الرصيد والمفتاح والحدود) وإعادة المحاولة أو البديل لهذا الخطأ.	Check the account (balance, key, limits) and the retry or the alternative for this error.	Vérifiez le compte (solde, clé, limites) et la nouvelle tentative ou l'alternative pour cette erreur.
+منخفض إلى متوسط: يؤثر في إعادة محاولة الطلبات.	Low to medium: affects how requests are retried.	Faible à moyen : touche la répétition des demandes.
+إجابات ضعيفة المصادر	Weakly sourced answers	Réponses mal étayées
+%s إجابات دُعمت بأقل من 60% من المقاطع التي يحصيها فاحص المصادر الآلي. هذا ليس مقياساً لدقة الإجابات عموماً.	%s answers had less than 60% of their passages supported, as counted by the automatic source checker. This does not measure the accuracy of answers in general.	%s réponses avaient moins de 60% de passages étayés selon le contrôle automatique des sources. Cela ne mesure pas l'exactitude des réponses en général.
+راجع هذه الأسئلة في الامتحان: أضفها كسيناريوهات ثم حسّن قواعد البحث أو الاستشهاد.	Review these questions in the exam: add them as scenarios, then improve the search or citation rules.	Revoyez ces questions dans l'examen : ajoutez-les comme scénarios, puis améliorez les règles de recherche ou de citation.
+متوسط: مطالبات البحث وقواعد التحقق مشتركة بين كل الإجابات.	Medium: search prompts and checking rules are shared by all answers.	Moyen : les consignes de recherche et de contrôle servent à toutes les réponses.
+المراجعات جعلت الإجابات أسوأ	Revisions made answers worse	Les révisions ont dégradé les réponses
+أنتجت جولة المراجعة إجابة أسوأ %s مرات فأُهملت.	The revision round gave a worse answer %s times, so it was dropped.	La révision a donné une moins bonne réponse %s fois et a été écartée.
+اجعل تعليمات المراجعة أدق لهذه الحالات.	Make the revision instructions more precise for these cases.	Précisez les consignes de révision pour ces cas.
+متوسط: يؤثر في كل إجابة تُراجَع.	Medium: affects every answer that is revised.	Moyen : touche chaque réponse révisée.
+لا تفاصيل إضافية.	No further details.	Pas d'autre détail.
+يسأل أكثر من نموذج السؤال نفسه ويبيّن أين تختلف إجاباتها.	Asks more than one model the same question and shows where their answers differ.	Pose la même question à plusieurs modèles et montre où leurs réponses diffèrent.
+ينجز بحثاً تتركه لليل والهاتف يُشحن على Wi-Fi، ويُبقي ما له مصادر فقط، ويترك لك موجزاً صباحياً.	Does research you leave for the night while the phone charges on Wi-Fi, keeps only what has sources and leaves a morning brief.	Fait la recherche laissée pour la nuit pendant la charge en Wi-Fi, ne garde que ce qui a des sources et laisse un résumé le matin.
+يعثر على أدوات تقدّمها خوادم أخرى ويستعملها، مع لون يبيّن مدى الثقة بكل منها.	Finds and uses tools offered by other servers, with a colour that shows how far each is trusted.	Trouve et utilise des outils d'autres serveurs, avec une couleur indiquant la confiance accordée à chacun.
+يجد خيارات غير ظاهرة لهدف مفتوح ويختبرها على مصادر حقيقية.	Finds options that are not obvious for an open goal and tests them against real sources.	Trouve des options peu évidentes pour un objectif ouvert et les teste sur de vraies sources.
+يجد الالتزامات في المصادر التي تسمح بها ويتابعها ويذكّرك ويجهّز مسودات المتابعة. لا يرسل شيئاً أبداً.	Finds commitments in the sources you allow, follows them, reminds you and prepares follow-up drafts. It never sends anything.	Trouve les engagements dans les sources autorisées, les suit, vous les rappelle et prépare des brouillons de relance. N'envoie jamais rien.
+ينشئ ملفات قابلة للفتح والمشاركة ويتحقّق منها.	Creates files you can open and share, and checks them.	Crée des fichiers à ouvrir et partager, et les vérifie.
+عمل الليل	Overnight work	Travail de nuit
+أدوات من خوادم أخرى (MCP)	Tools from other servers (MCP)	Outils d'autres serveurs (MCP)
+محرّك الأفكار	Insight Engine	Moteur d'idées
+الرقم: %s	Number: %s	Numéro : %s
+الساعة %s	At %s	À %s
+المدة: 	Length: 	Durée : 
+العنوان: %s\nالبدء: %s	Title: %s\nStarts: %s	Titre : %s\nDébut : %s
+\nالمكان: %s	\nPlace: %s	\nLieu : %s
+\nالعنوان: %s	\nLabel: %s	\nLibellé : %s
+عبر: 	Through: 	Par : 
+\nإلى: %s	\nTo: %s	\nÀ : %s
+\nالموضوع: %s	\nSubject: %s	\nObjet : %s
+\nالنص:\n%s	\nText:\n%s	\nTexte :\n%s
+رسالة نصية	SMS	SMS
+البريد	e-mail	e-mail
+%s دقيقة	%s min	%s min
+%s ثانية	%s sec	%s s
+مفتاح %s: 	%s key: 	Clé %s : 
+محفوظ	saved	enregistrée
+غير محفوظ	missing	absente
+مفتاح %s	%s API key	Clé API %s
+حفظ مفتاح %s	Save %s key	Enregistrer la clé %s
+حُفظ مفتاح %s بأمان	%s key saved securely	Clé %s enregistrée en sécurité
+تعذّر حفظ مفتاح %s: 	%s key save failed: 	Échec de l'enregistrement de la clé %s : 
+أدخل المفتاح أولاً.	Enter a key.	Saisissez une clé.
+التخزين الآمن غير متاح.	Secure storage unavailable	Stockage sécurisé indisponible
+أُنجز	done	fait
+أُنجز جزئياً	partly done	fait en partie
+أُلغي	cancelled	annulé
+موضع خلاف	disputed	contesté
+ليس وعداً	not a commitment	pas un engagement
+موعد جديد	new date	nouvelle date
+تأجيل التنبيه	snooze	reporter le rappel
+قبول الاقتراح	accept the suggestion	accepter la suggestion
+رفض الاقتراح	reject the suggestion	refuser la suggestion
+إعادة فتح	reopen	rouvrir
+مهم	important	important
+غير مهم	not important	pas important
+الطرف الآخر هو الملتزم	the other side must act	c'est à l'autre partie d'agir
+المحتوى	Content	Contenu
+من	From	De
+نص الرسالة	Message	Message
+نسخة إلى	Cc	Copie à
+نسخة مخفية إلى	Bcc	Copie cachée à
+التاريخ	Date	Date
+الوقت	Time	Heure
+الموعد	When	Date prévue
+البدء	Starts	Début
+الانتهاء	Ends	Fin
+تاريخ الاستحقاق	Due	Échéance
+الأيام	Days	Jours
+الدقائق	Minutes	Minutes
+الساعة	Hour	Heure
+الدقيقة	Minute	Minute
+التكرار	Repeat	Répétition
+القرار	Decision	Décision
+الرمز الداخلي	Internal code	Code interne
+الشخص	Person	Personne
+الرقم	Number	Numéro
+التطبيق	App	Application
+المكان	Place	Lieu
+الملف	File	Fichier
+اسم الملف	File name	Nom du fichier
+الصور	Photos	Photos
+الألبوم	Album	Album
+الخطوات	Steps	Étapes
+المهمة	Task	Tâche
+السؤال	Question	Question
+عبارة البحث	Search words	Mots recherchés
+الرابط	Link	Lien
+السبب	Reason	Raison
+ملاحظة	Note	Note
+البند	Item	Élément
+القيمة	Value	Valeur
+القاعدة	Rule	Règle
+يسري على	Applies to	S'applique à
+الأولوية	Priority	Priorité
+الميزانية	Budget	Budget
+العدد	Count	Nombre
+الوصف	Label	Description
+الموافقة على هذا الإجراء؟	Approve this action?	Approuver cette action ?
+راجع ما سيحدث بالتحديد قبل الموافقة:	Review exactly what will happen before you approve:	Vérifiez exactement ce qui va se passer avant d'approuver :
+هل أجهّز لك الاتصال؟	Prepare this call?	Préparer cet appel ?
+هل أجهّز لك هذه الرسالة؟	Prepare this message?	Préparer ce message ?
+هل أضبط المنبّه؟	Set this alarm?	Régler cette alarme ?
+هل أبدأ المؤقّت؟	Start this timer?	Démarrer ce minuteur ?
+هل أضيف هذا الحدث إلى التقويم؟	Add this event to your calendar?	Ajouter cet événement à votre agenda ?
+هل أضغط على الشاشة؟	Tap the screen?	Appuyer sur l'écran ?
+هل أكتب هذا النص في التطبيق؟	Type this text in the app?	Saisir ce texte dans l'application ?
+الموافقة على إجراء في تطبيق خارجي؟	Approve external action?	Approuver une action dans une application externe ?
+الموافقة على إرسال عبارة البحث؟	Approve sending this search query?	Approuver l'envoi de cette recherche ?
+الموافقة على إرسال الصور إلى Gemini؟	Approve sharing photos with Gemini?	Approuver l'envoi des photos à Gemini ?
+هل توافق على إرسال الصفحات الممسوحة؟	Send scanned pages for OCR?	Envoyer les pages numérisées pour lecture ?
+هل أنشئ هذا المستند؟	Create this document?	Créer ce document ?
+هل أعمل نسخة معدّلة من هذا المستند؟	Make a changed copy of this document?	Faire une copie modifiée de ce document ?
+هل أسجّل قرارك في هذا الوعد؟	Record your decision on this commitment?	Enregistrer votre décision sur cet engagement ?
+الموافقة على سؤال أكثر من نموذج؟	Approve asking several models?	Approuver l'interrogation de plusieurs modèles ?
+الموافقة على استعمال أداة خارجية؟	Approve this external tool call?	Approuver l'usage de cet outil externe ?
+الموافقة على قراءة من خادم خارجي؟	Approve reading from an external server?	Approuver la lecture depuis un serveur externe ?
+الموافقة على البحث في سجل الخوادم؟	Approve searching the server registry?	Approuver la recherche dans le registre des serveurs ?
+الموافقة على البحث عن أدوات لهذه المهمة؟	Approve searching for tools for this task?	Approuver la recherche d'outils pour cette tâche ?
+الموافقة على إضافة خادم أدوات؟	Approve adding this tool server?	Approuver l'ajout de ce serveur d'outils ?
+أفتح لوحة الاتصال فقط؛ لن أتصل أنا، فالضغط على زر الاتصال بيدك.	I only open the dialer; I never place the call, you press Call yourself.	J'ouvre seulement le clavier d'appel ; je n'appelle jamais, c'est vous qui appuyez sur Appeler.
+أجهّز الرسالة للمراجعة؛ لن أرسلها أنا، فالإرسال بيدك.	I only prepare the message for you to check; I never send it, you do.	Je prépare seulement le message ; je ne l'envoie jamais, c'est vous qui l'envoyez.
+سأضبط منبّهًا في تطبيق الساعة.	I will set an alarm in the clock app.	Je vais régler une alarme dans l'application Horloge.
+سأبدأ مؤقّتًا في تطبيق الساعة.	I will start a timer in the clock app.	Je vais démarrer un minuteur dans l'application Horloge.
+سأفتح التقويم بحدث جديد جاهز لتحفظه أنت.	I will open the calendar with a new event ready for you to save.	J'ouvre l'agenda avec un nouvel événement prêt, à enregistrer par vous.
+سيضغط Eagle على عنصر في التطبيق المفتوح.	Eagle will tap an item in the open app.	Eagle va appuyer sur un élément de l'application ouverte.
+سيكتب Eagle هذا النص في التطبيق المفتوح.	Eagle will type this text in the open app.	Eagle va saisir ce texte dans l'application ouverte.
+راجع الإجراء والحساب الذي سيُستعمل.	Review this action and the account that will be used.	Vérifiez l'action et le compte qui sera utilisé.
+اطّلع Eagle على بيانات خاصة في هذا الطلب. راجع العبارة التي ستُرسَل إلى خدمة البحث.	Eagle read private material in this request. Review the query that would leave your phone.	Eagle a lu des données privées dans cette demande. Vérifiez la recherche qui quitterait votre téléphone.
+ستُرسل الصفحات الممسوحة من هذا الملف للتحليل. اسم الملف وعدد صفحاته:	Scanned pages of this file will be sent for OCR. File name and total pages:	Les pages numérisées de ce fichier seront envoyées pour analyse. Nom du fichier et nombre de pages :
+سيُحفظ هذا المحتوى كمستند على هاتفك:	This content will be saved as a document on your phone:	Ce contenu sera enregistré comme document sur votre téléphone :
+هذا ما سيتغيّر، والملف الأصلي يبقى كما هو:	This is what changes; the original stays as it is:	Voici ce qui change ; l'original reste tel quel :
+هذا ما سيُسجَّل:	This is what will be recorded:	Voici ce qui sera enregistré :
+سيُرسَل هذا النص بالضبط إلى أكثر من شركة، وقد يكلّف. قد يحوي تفاصيل من محادثتك إن وضعها النموذج فيه، فاقرأه قبل الموافقة؛ ولا يُرسَل غيره.	Exactly this text goes to more than one company, and it may cost. It may contain details from your chat if the model put them there, so read it first; nothing else is sent:	Ce texte exact part vers plusieurs sociétés, avec un coût possible. Il peut contenir des détails de votre discussion si le modèle les y a mis ; lisez-le d'abord. Rien d'autre n'est envoyé :
+سيُرسَل هذا الطلب إلى خادم خارجي، وقد يغيّر شيئًا هناك أو يكلّف. راجع الخادم والأداة والمدخلات.	This request goes to an outside server and may change something there or cost money. Check the server, tool and input:	Cette demande part vers un serveur externe et peut y modifier quelque chose ou coûter. Vérifiez le serveur, l'outil et les données :
+سيُرسَل هذا الطلب إلى خادم خارجي لقراءة معلومات فقط، فالخادم يصرّح بأن هذه الأداة لا تغيّر شيئًا، لكنه سيرى المدخلات. راجع الخادم والأداة والمدخلات.	This request goes to an outside server to read information only; the server declares this tool changes nothing, but it will see the input. Check the server, tool and input:	Cette demande part vers un serveur externe pour lire seulement ; le serveur déclare que l'outil ne change rien, mais il verra les données. Vérifiez le serveur, l'outil et les données :
+ستُرسَل عبارة البحث هذه إلى سجل خوادم MCP الرسمي لإيجاد خوادم؛ لن يُضاف شيء ولن يُشغَّل شيء.	This search phrase goes to the official MCP server registry to find servers; nothing is added or run:	Cette recherche part vers le registre officiel des serveurs MCP ; rien n'est ajouté ni lancé :
+اطّلع Eagle على محتوى خاص أو خارجي في هذا الطلب. ستُرسَل هذه الأوصاف وحدها إلى Composio، والموضوع بين القوسين إلى سجل خوادم MCP؛ ولن يُشغَّل شيء.	Eagle read private or outside content in this request. Only these descriptions go to Composio, and the topic in brackets to the MCP server registry; nothing is run:	Eagle a lu un contenu privé ou externe dans cette demande. Seules ces descriptions partent vers Composio, et le sujet entre parenthèses vers le registre MCP ; rien n'est lancé :
+ستُضاف هذه الوجهة إلى قائمة الخوادم، ولن يعمل منها شيء دون موافقتك.	This address will be added to the server list; nothing from it runs without your approval:	Cette adresse sera ajoutée à la liste des serveurs ; rien n'y est lancé sans votre accord :
+ستُرسَل الصور المذكورة والسؤال إلى Google للتحليل. اختر الرفض إذا لم توافق.	The listed photos and question will be sent to Google for analysis.	Les photos indiquées et la question seront envoyées à Google pour analyse.
+الموافقة على حفظ ملف؟	Approve saving a file?	Approuver l'enregistrement d'un fichier ?
+الموافقة على الحفظ في الذاكرة؟	Approve saving to memory?	Approuver l'enregistrement en mémoire ?
+الموافقة على حذف من الذاكرة؟	Approve deleting memory?	Approuver la suppression de la mémoire ?
+الموافقة على فتح هذه الصفحة؟	Approve opening this page?	Approuver l'ouverture de cette page ?
+سيُحفظ هذا النص كملف على هاتفك:	This text will be saved as a file:	Ce texte sera enregistré comme fichier :
+يريد الوكيل حفظ هذا في ذاكرته الدائمة. راجعه:	Eagle wants to keep this in its long-term memory. Check it:	Eagle veut garder ceci dans sa mémoire durable. Vérifiez-le :
+ستُحذف هذه الإدخالات من الذاكرة:	These memory entries will be deleted:	Ces éléments de mémoire seront supprimés :
+هذا العنوان لم تكتبه أنت ولم يأتِ من نتيجة بحث. فتحه قد يُرسل معلومات إلى ذلك الموقع. العنوان:	This address was not written by you and did not come from a search result. Opening it could send information to that site. Address:	Cette adresse n'a pas été écrite par vous et ne vient pas d'une recherche. L'ouvrir pourrait envoyer des informations à ce site. Adresse :
+المشاريع	Projects	Projets
+اختيار الأدوات	Tool orchestration	Choix des outils
+متابعة الالتزامات	Commitment follow-up	Suivi des engagements
+الفيديو	Videos	Vidéos
+التحكم بالشاشة	Screen control	Contrôle de l'écran
+التذكيرات والمهام اليومية	Reminders & daily tasks	Rappels et tâches quotidiennes
+بياناتي	My calendar, contacts, notifications	Mon agenda, mes contacts, mes notifications
+أدوات الهاتف	Phone actions	Actions du téléphone
+التعلم المتقدم	Advanced Learning	Apprentissage avancé
+المستندات	Documents	Documents
+خزنة المفاتيح لا تُفتح الآن. مفاتيحك لم تُحذف. أعد المحاولة بعد قليل.	The keys do not open right now. None was deleted. Try again shortly.	Les clés ne s'ouvrent pas pour l'instant. Aucune n'a été supprimée. Réessayez bientôt.
+الوقت: %s	Time: %s	Heure : %s
+التاريخ: %s	Date: %s	Date : %s
+كما هو في كل شاشة	as on each screen	selon chaque écran
+الأرقام: %s	Numbers: %s	Nombres : %s

@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.composio
 
+import org.ecangi.agent.cleanv2.latin
+import org.ecangi.agent.cleanv2.words
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -178,7 +180,7 @@ internal class ComposioModule(
             if (code == "LINK_ALREADY_ATTEMPTED") return null
             val app = receipt.optString("toolkit").takeIf(ComposioClient::id) ?: "Composio"
             val status = receipt.optInt("http_status").takeIf { it in 400..599 }?.let { " (HTTP $it)" }.orEmpty()
-            fun text(ar: String, en: String) = if (arabic) ar else en
+            fun text(ar: String, en: String) = if (arabic) ar else latin(ar, en)
             val reason = when {
                 receipt.optString("diagnostic") == "SESSION_CONFIG_UNCONFIRMED" ->
                     text("لم يؤكّد Composio أن إعدادات الجلسة آمنة. تحقّق من تحديث إيغل ثم اطلب الربط مجدداً.",
@@ -204,7 +206,7 @@ internal class ComposioModule(
                 else -> text("لم أحصل على رابط ربط صالح من Composio. اطلب الربط مجدداً إن استمرّ التعذّر.",
                              "Composio did not return a usable connection link. Ask to connect again if needed.")
             }
-            return text("تعذّر ربط $app$status: $reason", "Could not connect $app$status: $reason")
+            return words(arabic, "تعذّر ربط %s: %s", app + status, reason)
         }
 
         fun statusNotice(output: String, arabic: Boolean): String? {
@@ -216,7 +218,7 @@ internal class ComposioModule(
             if (slug != null && receipt.opt("status") == "pending_owner_connection" &&
                 receipt.opt("connection_ready_in_settings") == true) {
                 val app = appName(slug)
-                return if (arabic) "اضغط «اربط $app» لتكمل الربط." else "Tap Connect $app to finish linking."
+                return words(arabic, "اضغط «اربط %s» لتكمل الربط.", app)
             }
             if (slug != null && receipt.opt("connection_error_code") is String) {
                 return linkFailureNotice(JSONObject().put("success", false).put("toolkit", slug)
@@ -225,15 +227,9 @@ internal class ComposioModule(
             if (slug != null && receipt.opt("connection_status") == "connected") {
                 val app = appName(slug)
                 return when {
-                    tools?.length() == 0 -> if (arabic)
-                        "$app مرتبط، لكن بحث كومبوزيو لم يجد أداة مناسبة لهذا الطلب."
-                    else "$app is connected, but the Composio search found no suitable tool for this request."
-                    receipt.opt("status") == "already_connected" -> if (arabic)
-                        "$app مرتبط بالفعل؛ لا حاجة إلى إعادة الربط."
-                    else "$app is already connected; there is no need to reconnect."
-                    tools != null -> if (arabic)
-                        "$app مرتبط، وعثر كومبوزيو على أدوات له."
-                    else "$app is connected and Composio found tools for it."
+                    tools?.length() == 0 -> words(arabic, "%s مرتبط، لكن بحث كومبوزيو لم يجد أداة مناسبة لهذا الطلب.", app)
+                    receipt.opt("status") == "already_connected" -> words(arabic, "%s مرتبط بالفعل؛ لا حاجة إلى إعادة الربط.", app)
+                    tools != null -> words(arabic, "%s مرتبط، وعثر كومبوزيو على أدوات له.", app)
                     else -> null
                 }
             }
@@ -242,8 +238,7 @@ internal class ComposioModule(
                 .filter { it.opt("connection_status") == "connected" }
                 .mapNotNull { it.optString("toolkit").takeIf(ComposioClient::id) }.distinct().map(::appName)
             return apps.takeIf { it.isNotEmpty() }?.joinToString("\n") {
-                if (arabic) "$it مرتبط، وعثر كومبوزيو على أدوات له."
-                else "$it is connected and Composio found tools for it."
+                words(arabic, "%s مرتبط، وعثر كومبوزيو على أدوات له.", it)
             }
         }
 

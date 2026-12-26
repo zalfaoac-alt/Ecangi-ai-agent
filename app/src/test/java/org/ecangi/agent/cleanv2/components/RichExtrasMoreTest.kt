@@ -117,7 +117,8 @@ class RichExtrasMoreTest {
         val bullets = MarkdownLite.BulletList(listOf(listOf(MarkdownLite.Text("a"))), listOf(2))
         assertEquals(2, RichExtras.levelOf(bullets, 0))
         assertEquals(0, RichExtras.levelOf(bullets, 5))
-        assertEquals("•", RichExtras.markerOf(bullets, 0, bullets.items[0]))
+        assertEquals("▪", RichExtras.markerOf(bullets, 0, bullets.items[0]))   // TXT-09: each level has its own bullet
+        assertEquals(listOf("•", "◦"), listOf(0, 1).map { RichExtras.markerOf(bullets.copy(indents = listOf(it)), 0, bullets.items[0]) })
         val ordered = MarkdownLite.OrderedList(7, listOf(listOf(MarkdownLite.Text("a"))), listOf(1))
         assertEquals(1, RichExtras.levelOf(ordered, 0))
         assertEquals("7.", RichExtras.markerOf(ordered, 0, ordered.items[0]))

@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.photos
 
+import org.ecangi.agent.cleanv2.tr
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -275,7 +276,7 @@ class PhotoTools(private val context: Context) {
                 .apply { clipData = clip }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             withContext(Dispatchers.Main.immediate) {
                 active()
-                context.startActivity(Intent.createChooser(send, "مشاركة الصور").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                context.startActivity(Intent.createChooser(send, tr("مشاركة الصور")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
             }
             JSONObject().put("opened", uris.size).put("note", "The owner chooses where to send; nothing was sent by Eagle.").toString()
         })

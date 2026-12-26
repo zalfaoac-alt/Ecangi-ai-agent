@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import org.ecangi.agent.iaaa.Formats
 import android.content.Context
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.components.VisualBlock
@@ -36,7 +37,8 @@ internal object ChatExport {
 
     private fun files(message: ChatMessage) = message.attachments + message.outputs
 
-    private fun moment(at: Long) = SimpleDateFormat("yyyy-MM-dd h:mm a", Locale.ENGLISH).format(Date(at))
+    private fun moment(at: Long) = Formats.formatter("uuuu-MM-dd h:mm a")
+        .format(java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()))
 
     fun fileName(title: String, day: String): String {
         val safe = title.replace(Regex("[^\\p{L}\\p{N}_-]+"), " ").trim().take(MAX_NAME).trim()

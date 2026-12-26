@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.cognitive
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.QuietHours
 import android.Manifest
 import android.app.Notification
@@ -32,7 +33,7 @@ object Proactive {
     private const val CHANNEL = "eagle_morning"
     private const val PREFS = "eagle_proactive"
 
-    /** Pure: the lines of the morning note, in Arabic (his language). */
+    /** Pure: the lines of the morning note, in the language chosen in Eagle. */
     fun brief(reminders: List<ScheduleStore.Entry>, projects: List<ProjectStore.Project>, today: LocalDate): List<String> {
         val lines = mutableListOf<String>()
         reminders.filter { it.enabled }.forEach { e ->
@@ -44,9 +45,9 @@ object Proactive {
             p.entries.filter { it.kind == "action" && it.state == ProjectStore.ActionState.PLANNED }.forEach { a ->
                 val due = runCatching { LocalDate.parse(a.due.trim().take(10)) }.getOrNull() ?: return@forEach
                 val label = when {
-                    due.isBefore(today) -> "متأخر"
-                    due == today -> "اليوم"
-                    due == today.plusDays(1) -> "غداً"
+                    due.isBefore(today) -> tr("متأخر")
+                    due == today -> tr("اليوم")
+                    due == today.plusDays(1) -> tr("غداً")
                     else -> return@forEach
                 }
                 lines += "📌 ${p.name}: ${a.text.take(80)} ($label)"
@@ -103,7 +104,7 @@ object Proactive {
                 PendingIntent.getActivity(app, 7, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
             val n = Notification.Builder(app, QuietHours.channelFor(app, CHANNEL))
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle("صباح الخير — ما ينتظرك اليوم").setContentText(lines.first())
+                .setContentTitle(tr("صباح الخير — ما ينتظرك اليوم")).setContentText(lines.first())
                 .setStyle(Notification.BigTextStyle().bigText(lines.take(8).joinToString("\n")))
                 .setContentIntent(open).setAutoCancel(true).build()
             manager.notify(7007, n)

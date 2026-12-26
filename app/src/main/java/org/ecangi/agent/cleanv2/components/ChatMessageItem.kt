@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.iaaa.Formats
 import org.ecangi.agent.cleanv2.SendPlan
 
 import android.widget.Toast
@@ -28,9 +29,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.SourceLedger
@@ -109,11 +107,12 @@ fun ChatMessageItem(message: ChatMessage,
     val shown = cited ?: saved
     val verificationLost = !isUser && shown == null && message.verification != null
     val visibleContent = if (isUser) message.content else
-        sourceLines?.let(::visibleEvidence) ?: MarkdownLite.plain(VisualBlock.inWords(message.content))
+        sourceLines?.let(::visibleEvidence) ?: MarkdownLite.plain(Formats.show(VisualBlock.inWords(message.content), FormatChoice.style))
     var selectedQuote by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
     var selectedAnalysis by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
     // Owner's rule (Dec 12 2026): times always in English ("11:05 PM"), whatever the phone's language.
-    val time = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date(message.timestamp))
+    val time = Formats.formatter("h:mm a", FormatChoice.style)
+        .format(java.time.Instant.ofEpochMilli(message.timestamp).atZone(java.time.ZoneId.systemDefault()))
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val urls = remember(context, sourceLines, shown, temporary) {
@@ -127,7 +126,7 @@ fun ChatMessageItem(message: ChatMessage,
         if (isUser || sourceLines != null) clipboard.setText(AnnotatedString(visibleContent))
         else context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(
             android.content.ClipData.newHtmlText("Eagle", visibleContent,
-                MarkdownHtml.of(VisualBlock.inWords(message.content), isRightToLeft(message.content))))
+                MarkdownHtml.of(Formats.show(VisualBlock.inWords(message.content), FormatChoice.style), isRightToLeft(message.content))))
         Toast.makeText(context, tr("تم النسخ"), Toast.LENGTH_SHORT).show()
     }
     val copyEvidence: () -> Unit = {
@@ -146,10 +145,10 @@ fun ChatMessageItem(message: ChatMessage,
                     AttachmentThumb(it, if (message.moreAttachments.isEmpty()) 160 else 96)
                     Spacer(Modifier.height(8.dp))
                 }
-                SelectionContainer {
+                plainCopy { SelectionContainer {
                     Text(NumberDirection.keep(message.content), color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
-                }
+                } }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

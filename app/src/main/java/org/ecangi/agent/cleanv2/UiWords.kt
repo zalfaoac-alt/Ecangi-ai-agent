@@ -41,6 +41,16 @@ internal object UiWords {
     }
 }
 
+/** The same dictionary where the caller already knows whether the screen is Arabic; French has its own words too. */
+internal fun words(arabic: Boolean, text: String, vararg values: Any?): String =
+    UiWords.fill(UiWords.translate(text, if (arabic) "ar" else latinLanguage()), values.asList())
+
+/** The words beside an Arabic text on a screen that is not Arabic: French from the dictionary, otherwise [english]. */
+internal fun latin(arabic: String, english: String): String =
+    if (latinLanguage() == "fr") UiWords.table[arabic]?.second ?: english else english
+
+private fun latinLanguage() = if (Locale.getDefault().language == "fr") "fr" else "en"
+
 /** The screen text in Eagle's chosen language, with its values filled in. */
 internal fun tr(arabic: String, vararg values: Any?): String =
     UiWords.fill(UiWords.translate(arabic, Locale.getDefault().language), values.asList())

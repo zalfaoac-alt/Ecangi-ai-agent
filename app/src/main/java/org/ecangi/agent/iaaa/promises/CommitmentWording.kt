@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.promises
 
+import org.ecangi.agent.iaaa.Formats
 import org.ecangi.agent.R
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -9,7 +10,7 @@ import java.util.Locale
 internal class CommitmentWording(private val text: (Int) -> String) {
     private val slot = Regex("%([1-9])\\$[sd]")
     private val day = DateTimeFormatter.ofPattern("EEE dd MMM", Locale.ENGLISH)
-    private val clock = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+    private val clock get() = Formats.formatter("h:mm a")
 
     /** Filled in one pass, so a quoted sentence that happens to look like a slot is never expanded. */
     fun say(id: Int, vararg values: Any): String =

@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.execution
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.QuietHours
 import android.Manifest
 import android.app.Notification
@@ -26,6 +27,7 @@ object ExecutionTasks {
     const val WORK = "eagle-execution"
     const val RESOURCE_WAIT = 15 * 60_000L
     private const val CHANNEL = "eagle_long_tasks"
+    private const val GOAL_SHOWN = 60
 
     fun goals(context: Context): GoalStore {
         DeviceKey.init(context)
@@ -75,16 +77,22 @@ object ExecutionTasks {
     }
 
     /** Pure: the line he sees for a task that needs him or has finished (null = nothing to tell). */
-    fun message(t: ExecutionStore.Task): String? = when (t.state) {
-        State.WAITING_FOR_APPROVAL -> "مهمة «${t.goal.take(60)}» تنتظر موافقتك: ${t.current?.title.orEmpty()}"
-        State.COMPLETED -> if (StepVerifier.allVerified(t)) "انتهت مهمة «${t.goal.take(60)}» وتم التحقق من كل خطواتها."
-            else "انتهت مهمة «${t.goal.take(60)}»؛ بعض خطواتها تمّت دون تحقق مستقل (التفاصيل في التطبيق)."
-        State.FAILED -> "توقفت مهمة «${t.goal.take(60)}»: ${t.steps.count { it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }} من ${t.steps.size} خطوات تمّت. افتح إيجل لترى السبب."
-        State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) null
-            else "مهمة «${t.goal.take(60)}» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف."
-        State.PAUSED -> "مهمة «${t.goal.take(60)}» متوقفة (Stop)."
-        State.OUTCOME_UNKNOWN -> "مهمة «${t.goal.take(60)}»: انقطعت خطوة «${t.current?.title.orEmpty()}» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت."
-        else -> null
+    fun message(t: ExecutionStore.Task): String? {
+        val goal = t.goal.take(GOAL_SHOWN)
+        val step = t.current?.title.orEmpty()
+        return when (t.state) {
+            State.WAITING_FOR_APPROVAL -> tr("مهمة «%s» تنتظر موافقتك: %s", goal, step)
+            State.COMPLETED -> if (StepVerifier.allVerified(t)) tr("انتهت مهمة «%s» وتم التحقق من كل خطواتها.", goal)
+                else tr("انتهت مهمة «%s»؛ بعض خطواتها تمّت دون تحقق مستقل (التفاصيل في التطبيق).", goal)
+            State.FAILED -> tr("توقفت مهمة «%s»: %s من %s خطوات تمّت. افتح إيجل لترى السبب.", goal, t.steps.count {
+                it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }, t.steps.size)
+            State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) null
+                else tr("مهمة «%s» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف.", goal)
+            State.PAUSED -> tr("مهمة «%s» متوقفة (Stop).", goal)
+            State.OUTCOME_UNKNOWN ->
+                tr("مهمة «%s»: انقطعت خطوة «%s» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت.", goal, step)
+            else -> null
+        }
     }
 
     fun notify(context: Context, t: ExecutionStore.Task) {

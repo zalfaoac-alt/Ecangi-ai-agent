@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.composio
 
+import org.ecangi.agent.cleanv2.words
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -21,8 +22,7 @@ internal object GmailDuplicateGuard {
     fun warning(key: String, nowMs: Long, arabic: Boolean): String {
         val earlier = sent[key]?.takeIf { nowMs - it in 0..WINDOW_MS } ?: return ""
         val minutes = (nowMs - earlier) / MS_PER_MINUTE
-        return if (arabic) "\n\nتنبيه: أُرسل الطلب نفسه تماماً قبل $minutes دقيقة. تأكد أنك تريد تكراره."
-        else "\n\nWarning: this exact request was already sent $minutes minute(s) ago. Confirm you want it repeated."
+        return words(arabic, "\n\nتنبيه: أُرسل الطلب نفسه تماماً قبل %s دقيقة. تأكد أنك تريد تكراره.", minutes)
     }
 
     internal fun clear() = sent.clear()

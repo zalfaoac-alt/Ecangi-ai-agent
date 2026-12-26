@@ -8,7 +8,7 @@ import org.junit.Test
 class ProposalsScreenTest {
     @Test fun cardShowsProblemExamplesRiskAndStatus() {
         val p = ImprovementProposals.Proposal("id", "Title", "Problem text", listOf("ex1", "ex2"), 3, "Fix it", "Low")
-        val text = speaking("en") { proposalCardText(p, ImprovementProposals.Status.LATER, false) }
+        val text = speaking("en") { proposalCardText(p, ImprovementProposals.Status.LATER) }
         assertTrue(text.contains("Problem text"))
         assertTrue(text.contains("ex1 | ex2"))
         assertTrue(text.contains("Risk: Low"))

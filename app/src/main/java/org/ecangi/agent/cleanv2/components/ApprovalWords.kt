@@ -1,13 +1,14 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.iaaa.Formats
+import org.ecangi.agent.cleanv2.latin
+import org.ecangi.agent.cleanv2.words
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * Any action in plain lines, whatever the tool: built from the action's own data, so a new tool never shows raw code.
@@ -15,8 +16,8 @@ import java.util.Locale
  */
 internal object ApprovalWords {
     private const val INDENT = "  "
-    private val DAY = DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ENGLISH)
-    private val MOMENT = DateTimeFormatter.ofPattern("d/M/yyyy, h:mm a", Locale.ENGLISH)
+    private val DAY get() = Formats.formatter("d/M/uuuu")
+    private val MOMENT get() = Formats.formatter("d/M/uuuu, h:mm a")
 
     /** Null when the text is not an action's data; it is then shown exactly as it is. */
     fun lines(text: String, arabic: Boolean): String? {
@@ -27,7 +28,7 @@ internal object ApprovalWords {
         }
         return ordered(data)
             .joinToString("\n") { entry(name(it, arabic), data.get(it), arabic, "") }
-            .ifBlank { if (arabic) "لا تفاصيل إضافية." else "No further details." }
+            .ifBlank { words(arabic, "لا تفاصيل إضافية.") }
     }
 
     /** Who and what come first, then the decision, then the rest; the same order every time. */
@@ -52,10 +53,10 @@ internal object ApprovalWords {
     }
 
     private fun plain(value: Any, arabic: Boolean): String = when (value) {
-        true -> if (arabic) "نعم" else "yes"
-        false -> if (arabic) "لا" else "no"
+        true -> words(arabic, "نعم")
+        false -> words(arabic, "لا")
         JSONObject.NULL -> "—"
-        is String -> moment(value) ?: DECISIONS[value]?.let { if (arabic) it.first else it.second } ?: value
+        is String -> moment(value) ?: DECISIONS[value]?.let { inWords(it, arabic) } ?: value
         else -> value.toString()
     }
 
@@ -70,14 +71,17 @@ internal object ApprovalWords {
         null
     }
 
+    private fun inWords(pair: Pair<String, String>, arabic: Boolean): String =
+        if (arabic) pair.first else latin(pair.first, pair.second)
+
     private fun name(key: String, arabic: Boolean): String =
-        FIELDS[key]?.let { if (arabic) it.first else it.second } ?: key.replace('_', ' ')
+        FIELDS[key]?.let { inWords(it, arabic) } ?: key.replace('_', ' ')
 
     private val FIRST = listOf("person", "title", "name", "to", "subject", "date", "when", "action", "text", "body")
     private const val DATE_LENGTH = 10
     private const val LONGEST_MOMENT = 19
 
-    private val DECISIONS = mapOf(
+    internal val DECISIONS = mapOf(
         "CONFIRM" to ("تأكيد" to "confirm"), "DONE" to ("أُنجز" to "done"), "PARTIAL" to ("أُنجز جزئياً" to "partly done"),
         "CANCELLED" to ("أُلغي" to "cancelled"), "DISPUTED" to ("موضع خلاف" to "disputed"),
         "NOT_A_COMMITMENT" to ("ليس وعداً" to "not a commitment"), "NEW_DATE" to ("موعد جديد" to "new date"),
@@ -87,7 +91,7 @@ internal object ApprovalWords {
         "WRONG_SIDE" to ("الطرف الآخر هو الملتزم" to "the other side must act")
     )
 
-    private val FIELDS = mapOf(
+    internal val FIELDS = mapOf(
         "title" to ("العنوان" to "Title"), "text" to ("النص" to "Text"), "content" to ("المحتوى" to "Content"),
         "name" to ("الاسم" to "Name"), "to" to ("إلى" to "To"), "from" to ("من" to "From"),
         "subject" to ("الموضوع" to "Subject"), "body" to ("نص الرسالة" to "Message"), "cc" to ("نسخة إلى" to "Cc"),

@@ -66,13 +66,33 @@ class UiWordsTest {
         assertEquals("Opportunity radar", speaking("en") { UiWords.translate("رادار الفرص", "en") })
     }
 
+    /** LNG-09: any text asked from the dictionary, anywhere in Eagle, has its English and French there. */
+    @Test fun everyDictionaryCallInTheAppHasItsRow() {
+        val root = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "src/main/java/org/ecangi/agent") }.first { it.isDirectory }
+        val joined = Regex("\"\\s*\\+\\s*\\n\\s*\"")
+        val call = Regex("\\b(?:tr\\(|words\\((?:arabic|true|false),|latin\\()\\s*\"((?:[^\"\\\\\\n]|\\\\.)*)\"")
+        val missing = root.walk().filter { it.extension == "kt" }.flatMap { file ->
+            call.findAll(joined.replace(file.readText(), "")).map { it.groupValues[1].replace("\\n", "\n") }
+        }.filter { arabicLetter.containsMatchIn(it) && it !in UiWords.table }.toList()
+        assertEquals(emptyList<String>(), missing)
+    }
+
+    @Test fun aLatinScreenGetsFrenchOnlyWhenEagleSpeaksFrench() {
+        assertEquals("مفتاح Exa", speaking("fr") { words(true, "مفتاح %s", "Exa") })
+        assertEquals("Exa API key", speaking("en") { words(false, "مفتاح %s", "Exa") })
+        assertEquals("Clé API Exa", speaking("fr") { words(false, "مفتاح %s", "Exa") })
+        assertEquals("Projets", speaking("fr") { latin("المشاريع", "Projects") })
+        assertEquals("new", speaking("fr") { latin("ليس في القاموس", "new") })
+    }
+
     private companion object {
         val CONVERTED = listOf("DeepMemoryScreen", "ModulesScreen", "LongTasksPanel", "Dialogs", "BackgroundTasksPanel",
             "ProposalsScreen", "McpToolsScreen", "ChatMessageItem", "HealthDialog", "HistoryDialog",
             "MissedRemindersDialog", "ChatInputBar", "UsageCard", "OutputFileCard", "AttachmentViews", "ChatTopBar", "ThemeChoice",
             "VisualBlocks", "PictureZoom", "ChatFind", "ChatProjects", "MemorySwitchRow",
             "NotificationBar", "DrawerChoices", "IntakeState", "IntakeBar", "FileViewer",
-            "AnswerVersionSwitch", "LinkCare", "DataPlaces")
+            "AnswerVersionSwitch", "LinkCare", "DataPlaces", "FormatChoice")
             .map { "components/$it.kt" } + listOf("ExportLauncher.kt", "McpReceipt.kt", "CouncilReceipt.kt",
             "TemporaryChat.kt", "AppLock.kt", "ChatExport.kt", "FileIntake.kt", "../iaaa/UsageLedger.kt")
     }

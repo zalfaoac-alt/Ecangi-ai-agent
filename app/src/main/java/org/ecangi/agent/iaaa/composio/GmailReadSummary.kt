@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.composio
 
+import org.ecangi.agent.iaaa.Formats
 import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ToolLimitEnding
@@ -11,7 +12,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** The model gets only four projected fields, in a terminal call with no tools. */
 internal object GmailReadSummary {
@@ -22,7 +22,7 @@ internal object GmailReadSummary {
     private const val BODY_LIMIT = 6_000
     private const val LIMIT = 20
     // Owner's rule (Dec 12 2026): times always in English, e.g. "Dec 11, 8:56 PM".
-    private val dateFormat = DateTimeFormatter.ofPattern("MMM d, uuuu, h:mm a", Locale.ENGLISH)
+    private val dateFormat get() = Formats.formatter("MMM d, uuuu, h:mm a")
     private val link = Regex("""(?i)(?:https?://|www\.|mailto:)\S+""")
     private val address = Regex("""[^\s<>()@]+@[^\s<>()@]+""")
 

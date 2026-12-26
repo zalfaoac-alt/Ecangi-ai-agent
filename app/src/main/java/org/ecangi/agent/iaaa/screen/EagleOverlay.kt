@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.screen
 
+import org.ecangi.agent.cleanv2.tr
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -19,7 +20,7 @@ import android.widget.TextView
 class EagleOverlay(private val context: Context) {
     companion object {
         const val STOP_LABEL = "■ STOP Eagle"
-        const val STOPPED_LABEL = "Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فعّل الخدمة»"
+        val STOPPED_LABEL: String get() = tr("Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فعّل الخدمة»")
         private const val CHAT_COLOR = "#1565C0"
         private const val CHAT_DP = 44
         private const val CHAT_GAP_DP = 6

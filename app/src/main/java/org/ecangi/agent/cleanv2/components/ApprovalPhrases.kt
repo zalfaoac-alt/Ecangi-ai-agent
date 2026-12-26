@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.words
 import org.json.JSONObject
 
 /** Pure: a plain sentence in the owner's language for tools whose raw input is JSON. Null means "show it as it is". */
@@ -22,14 +23,14 @@ internal object ApprovalPhrases {
     private fun field(a: JSONObject, key: String) = a.optString(key).trim()
 
     private fun dial(a: JSONObject, arabic: Boolean): String? = field(a, "number").takeIf { it.isNotEmpty() }
-        ?.let { if (arabic) "الرقم: $it" else "Number: $it" }
+        ?.let { words(arabic, "الرقم: %s", it) }
 
     private fun alarm(a: JSONObject, arabic: Boolean): String? = field(a, "time").takeIf { it.isNotEmpty() }
-        ?.let { (if (arabic) "الساعة $it" else "At $it") + label(field(a, "label"), arabic) }
+        ?.let { (words(arabic, "الساعة %s", it)) + label(field(a, "label"), arabic) }
 
     private fun timer(a: JSONObject, arabic: Boolean): String? = a.optInt("seconds", 0).takeIf { it > 0 }
         ?.let {
-            (if (arabic) "المدة: " else "Length: ") + ApprovalUnits.duration(it, arabic) +
+            (words(arabic, "المدة: ")) + ApprovalUnits.duration(it, arabic) +
                 label(field(a, "label"), arabic)
         }
 
@@ -38,13 +39,13 @@ internal object ApprovalPhrases {
         val place = field(a, "location")
         return buildString {
             val start = field(a, "start").let { ApprovalWords.moment(it) ?: it }
-            append(if (arabic) "العنوان: $title\nالبدء: $start" else "Title: $title\nStarts: $start")
-            if (place.isNotEmpty()) append(if (arabic) "\nالمكان: $place" else "\nPlace: $place")
+            append(words(arabic, "العنوان: %s\nالبدء: %s", title, start))
+            if (place.isNotEmpty()) append(words(arabic, "\nالمكان: %s", place))
         }
     }
 
     private fun label(text: String, arabic: Boolean) =
-        if (text.isEmpty()) "" else if (arabic) "\nالعنوان: $text" else "\nLabel: $text"
+        if (text.isEmpty()) "" else words(arabic, "\nالعنوان: %s", text)
 
     private fun message(a: JSONObject, arabic: Boolean): String? {
         val body = field(a, "text")
@@ -53,10 +54,10 @@ internal object ApprovalPhrases {
         return body.takeIf { it.isNotEmpty() }?.let {
             buildString {
                 val way = ApprovalUnits.channel(field(a, "channel").lowercase(), arabic)
-                append(if (arabic) "عبر: " else "Through: ").append(way)
-                if (to.isNotEmpty()) append(if (arabic) "\nإلى: $to" else "\nTo: $to")
-                if (subject.isNotEmpty()) append(if (arabic) "\nالموضوع: $subject" else "\nSubject: $subject")
-                append(if (arabic) "\nالنص:\n$it" else "\nText:\n$it")
+                append(words(arabic, "عبر: ")).append(way)
+                if (to.isNotEmpty()) append(words(arabic, "\nإلى: %s", to))
+                if (subject.isNotEmpty()) append(words(arabic, "\nالموضوع: %s", subject))
+                append(words(arabic, "\nالنص:\n%s", it))
             }
         }
     }
@@ -68,8 +69,8 @@ internal object ApprovalUnits {
 
     fun channel(name: String, arabic: Boolean) = when (name) {
         "whatsapp" -> "WhatsApp"
-        "sms" -> if (arabic) "رسالة نصية" else "SMS"
-        "email" -> if (arabic) "البريد" else "e-mail"
+        "sms" -> words(arabic, "رسالة نصية")
+        "email" -> words(arabic, "البريد")
         else -> name
     }
 
@@ -77,8 +78,8 @@ internal object ApprovalUnits {
         val m = seconds / SECONDS_PER_MINUTE
         val s = seconds % SECONDS_PER_MINUTE
         val parts = buildList {
-            if (m > 0) add(if (arabic) "$m دقيقة" else "$m min")
-            if (s > 0) add(if (arabic) "$s ثانية" else "$s sec")
+            if (m > 0) add(words(arabic, "%s دقيقة", m))
+            if (s > 0) add(words(arabic, "%s ثانية", s))
         }
         return parts.joinToString(if (arabic) " و" else " ")
     }

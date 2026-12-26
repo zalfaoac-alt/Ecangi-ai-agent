@@ -329,7 +329,7 @@ class TaskRunnerTest {
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
         val t = store.get(id)!!
         assertEquals(ExecutionStore.StepState.EXECUTED, t.steps[0].state); assertNull(t.steps[0].verified)
-        assertFalse(StepVerifier.allVerified(t)); assertTrue(t.report.contains("دون تحقق مستقل"))
+        assertFalse(StepVerifier.allVerified(t)); assertTrue(t.report.contains("without independent proof"))
     }
 
     /** Re-audit R-T5-04: a partial step stays PARTIAL in the store and report, and the task does not complete. */

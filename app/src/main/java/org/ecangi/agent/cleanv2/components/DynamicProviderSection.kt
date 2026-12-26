@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.iaaa.Formats
 import org.ecangi.agent.iaaa.provider.list
 
 import androidx.compose.foundation.layout.Row
@@ -72,14 +73,14 @@ internal fun dynamicProviderHealthText(profile: DynamicProviderRegistry.Profile)
         .failures),
         style = MaterialTheme.typography.bodySmall)
     if (h.quotaRemaining != null && h.quotaLimit != null) {
-        val checked = java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a", java.util.Locale.ENGLISH)
+        val checked = Formats.formatter("MMM d, h:mm a")
             .withZone(java.time.ZoneId.of("Asia/Beirut")).format(java.time.Instant.ofEpochMilli(h.quotaCheckedAtMillis))
         Text(stringResource(R.string.dynamic_provider_quota, h.quotaRemaining, h.quotaLimit, checked),
             style = MaterialTheme.typography.bodySmall)
     }
     if (h.blockedUntilMillis == Long.MAX_VALUE) Text(stringResource(R.string.dynamic_provider_suspended))
     else if (h.blockedUntilMillis > System.currentTimeMillis()) {
-        val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a", java.util.Locale.ENGLISH)
+        val formatter = Formats.formatter("MMM d, h:mm a")
             .withZone(java.time.ZoneId.of("Asia/Beirut"))
         Text(stringResource(R.string.dynamic_provider_retry_at,
             formatter.format(java.time.Instant.ofEpochMilli(h.blockedUntilMillis))), style = MaterialTheme.typography

@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.latin
+
 private const val SAVE_FILE_TITLE = "Approve saving a file?"
 private const val SAVE_FILE_BODY = "This text will be saved as a file:"
 private const val GENERIC_TITLE = "الموافقة على هذا الإجراء؟ / Approve this action?"
@@ -34,7 +36,7 @@ private val TITLES: Map<String, String> = mapOf(
     "mcp_add_server" to "الموافقة على إضافة خادم أدوات؟ / Approve adding this tool server?"
 )
 
-/** What the amber approval dialog says for each tool, in Arabic and English (and French where written). */
+/** What the amber approval dialog says for each tool, in Arabic and English; its French is in the dictionary. */
 internal fun approvalTitle(tool: String): String =
     TITLES[tool] ?: if (tool == "save_to_file") SAVE_FILE_TITLE else GENERIC_TITLE
 
@@ -67,8 +69,7 @@ private val EXPLANATIONS: Map<String, String> = mapOf(
     "council_ask" to "سيُرسَل هذا النص بالضبط إلى أكثر من شركة، وقد يكلّف. " +
         "قد يحوي تفاصيل من محادثتك إن وضعها النموذج فيه، " +
         "فاقرأه قبل الموافقة؛ ولا يُرسَل غيره. / Exactly this text goes to more than one company, and it may cost. " +
-        "It may contain details from your chat if the model put them there, so read it first; nothing else is sent. " +
-        "/ Ce texte exact est envoyé à plusieurs sociétés, avec un coût possible. Lisez-le avant d'approuver:",
+        "It may contain details from your chat if the model put them there, so read it first; nothing else is sent:",
     "mcp_act" to "سيُرسَل هذا الطلب إلى خادم خارجي، وقد يغيّر شيئًا هناك أو يكلّف. " +
         "راجع الخادم والأداة والمدخلات. / " +
         "This request goes to an outside server and may change something there or cost money. " +
@@ -113,9 +114,18 @@ private val ARABIC_BODIES = mapOf(
     "read_web_page" to "هذا العنوان لم تكتبه أنت ولم يأتِ من نتيجة بحث. فتحه قد يُرسل معلومات إلى ذلك الموقع. العنوان:"
 )
 
+/** Every Arabic approval text, so a test can check that each has its French. */
+internal fun approvalArabicTexts(): List<String> = ARABIC_TITLES.values + ARABIC_BODIES.values +
+    (TITLES.values + EXPLANATIONS.values + GENERIC_TITLE + GENERIC_BODY).filter { " / " in it }.map { oneLanguage(it, true) }
+
+private fun inLanguage(known: String?, both: String, arabic: Boolean): String {
+    val words = known ?: oneLanguage(both, true)
+    return if (arabic) words else latin(words, oneLanguage(both, false))
+}
+
 /** What the dialog shows: one language, the owner's. */
 internal fun approvalTitleIn(tool: String, arabic: Boolean): String =
-    ARABIC_TITLES[tool].takeIf { arabic } ?: oneLanguage(approvalTitle(tool), arabic)
+    inLanguage(ARABIC_TITLES[tool], approvalTitle(tool), arabic)
 
 internal fun approvalBodyIn(tool: String, arabic: Boolean): String =
-    ARABIC_BODIES[tool].takeIf { arabic } ?: oneLanguage(approvalExplanation(tool), arabic)
+    inLanguage(ARABIC_BODIES[tool], approvalExplanation(tool), arabic)

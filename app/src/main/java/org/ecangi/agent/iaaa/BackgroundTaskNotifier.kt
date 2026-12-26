@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.cleanv2.tr
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -40,10 +41,10 @@ class BackgroundTaskNotifier(private val context: Context) {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_sync)
-            .setContentTitle("Eagle — المهمة الخلفية")
-            .setContentText("الخطوة $step من $total")
+            .setContentTitle("Eagle — " + tr("المهمة الخلفية"))
+            .setContentText(tr("الخطوة %s من %s", step, total))
             .setContentIntent(launch).setOnlyAlertOnce(true).setOngoing(false)
-            .addAction(Notification.Action.Builder(null, "إيقاف", stop).build())
+            .addAction(Notification.Action.Builder(null, tr("إيقاف"), stop).build())
             .build()
         manager.notify(identifier(taskId), notification)
         return true
@@ -60,7 +61,7 @@ class BackgroundTaskNotifier(private val context: Context) {
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_popup_sync)
             .setContentTitle("Eagle")
-            .setContentText("تم إيقاف المهمة الخلفية")
+            .setContentText(tr("تم إيقاف المهمة الخلفية"))
             .setAutoCancel(true)
             .setTimeoutAfter(STOPPED_TIMEOUT_MILLIS)
             .build()

@@ -168,6 +168,7 @@ private fun ServiceControls() {
         icon = { Icon(Icons.Default.TextFields, contentDescription = null) },
         selected = false, modifier = Modifier.testTag("drawer-text-size"),
         onClick = { TextSize.set(context, TextSize.next(TextSize.scale)) })
+    formatEntries()
     voiceEntry(language)
     themeEntry()
     NavigationDrawerItem(

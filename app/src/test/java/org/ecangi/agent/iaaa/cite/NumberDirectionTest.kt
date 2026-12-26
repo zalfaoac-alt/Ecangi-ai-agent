@@ -25,8 +25,20 @@ class NumberDirectionTest {
         }
     }
 
+    @Test fun addressesAndClockTimesStayInOnePiece() {
+        listOf("https://oil.example/a?x=1&y=2/", "sales.team@oil-co.com", "9:30 PM", "11:05 am").forEach {
+            assertEquals("انظر ${kept(it)}، ثم", NumberDirection.keep("انظر $it، ثم"))
+        }
+        assertEquals("(${kept("https://a.example/b")}).", NumberDirection.keep("(https://a.example/b)."))
+    }
+
+    @Test fun theMarksNeverLeaveWithACopy() {
+        val line = "رقمه +961 3 123 456 وبريده a.b@c.com"
+        assertEquals(line, NumberDirection.bare(NumberDirection.keep(line)))
+    }
+
     @Test fun twiceIsTheSameAsOnce() {
-        val once = NumberDirection.keep("اتصل على +961 3 123 456")
+        val once = NumberDirection.keep("اتصل على +961 3 123 456 أو a.b@c.com عند 9:30 PM")
         assertEquals(once, NumberDirection.keep(once))
     }
 }

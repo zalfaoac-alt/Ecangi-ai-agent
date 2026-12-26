@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.execution
 
+import org.ecangi.agent.cleanv2.speaking
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -8,6 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExecutionTasksMoreTest {
+    private fun said(t: ExecutionStore.Task) = speaking("ar") { ExecutionTasks.message(t) }
+
     private fun step(state: ExecutionStore.StepState = ExecutionStore.StepState.PENDING, verified: Boolean? = null) =
         ExecutionStore.Step("s", "step title", "web_search", "{}", "c", state = state, verified = verified)
 
@@ -49,16 +52,16 @@ class ExecutionTasksMoreTest {
     }
 
     @Test fun cancelledDependentIsExplainedButPlainCancelIsSilent() {
-        assertNull(ExecutionTasks.message(task(State.CANCELLED)))
+        assertNull(said(task(State.CANCELLED)))
         val dependent = task(State.CANCELLED).copy(goalId = "g1", dependsOn = listOf("a"))
-        assertTrue(ExecutionTasks.message(dependent)!!.contains("لم تبدأ"))
-        assertNull(ExecutionTasks.message(task(State.CANCELLED).copy(goalId = "", dependsOn = listOf("a"))))
-        assertNull(ExecutionTasks.message(task(State.CANCELLED).copy(goalId = "g1")))
+        assertTrue(said(dependent)!!.contains("لم تبدأ"))
+        assertNull(said(task(State.CANCELLED).copy(goalId = "", dependsOn = listOf("a"))))
+        assertNull(said(task(State.CANCELLED).copy(goalId = "g1")))
     }
 
     @Test fun pausedAndUnknownOutcomeAreAnnounced() {
-        assertTrue(ExecutionTasks.message(task(State.PAUSED))!!.contains("متوقفة"))
-        val unknown = ExecutionTasks.message(task(State.OUTCOME_UNKNOWN))!!
+        assertTrue(said(task(State.PAUSED))!!.contains("متوقفة"))
+        val unknown = said(task(State.OUTCOME_UNKNOWN))!!
         assertTrue(unknown, unknown.contains("step title"))
         assertTrue(unknown, unknown.contains("لن أعيدها"))
     }
@@ -66,20 +69,20 @@ class ExecutionTasksMoreTest {
     @Test fun failedCountsDoneAndExecutedSteps() {
         val steps = listOf(step(ExecutionStore.StepState.DONE), step(ExecutionStore.StepState.EXECUTED),
             step(ExecutionStore.StepState.FAILED))
-        val text = ExecutionTasks.message(task(State.FAILED, steps))!!
+        val text = said(task(State.FAILED, steps))!!
         assertTrue(text, text.contains("2 من 3"))
     }
 
     @Test fun longGoalsAreCutInMessages() {
         val long = "g".repeat(200)
-        val text = ExecutionTasks.message(task(State.PAUSED, goal = long))!!
+        val text = said(task(State.PAUSED, goal = long))!!
         assertTrue(text.contains("g".repeat(60)))
         assertTrue(!text.contains("g".repeat(61)))
     }
 
     @Test fun otherStatesSayNothing() {
         listOf(State.CREATED, State.PLANNED, State.QUEUED, State.RUNNING, State.RETRYING, State.VERIFYING,
-            State.WAITING_FOR_RESOURCE).forEach { assertNull(it.name, ExecutionTasks.message(task(it))) }
-        assertNotNull(ExecutionTasks.message(task(State.WAITING_FOR_APPROVAL)))
+            State.WAITING_FOR_RESOURCE).forEach { assertNull(it.name, said(task(it))) }
+        assertNotNull(said(task(State.WAITING_FOR_APPROVAL)))
     }
 }

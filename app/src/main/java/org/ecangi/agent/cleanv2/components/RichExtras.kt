@@ -30,10 +30,11 @@ import androidx.compose.ui.unit.dp
 import org.ecangi.agent.iaaa.cite.MarkdownForms
 import org.ecangi.agent.iaaa.cite.MarkdownLite
 import org.ecangi.agent.iaaa.cite.MathText
+import org.ecangi.agent.iaaa.cite.NumberDirection
 
 /** Rendering of strike-through, underline, links, maths, checklists, quotes and indented lists. */
 internal object RichExtras {
-    private val RAW_URL = Regex("https?://[^\\s<>\"]+")
+    private val RAW_URL = Regex("https?://[^\\s<>\"\u2066-\u2069]+")
     private val BULLETS = listOf("•", "◦", "▪")
     private const val INDENT_DP = 16
     private const val BULLET_DP = 24
@@ -49,7 +50,7 @@ internal object RichExtras {
             is MarkdownLite.Strike -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.STRIKE) }
             is MarkdownLite.Underline -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.UNDERLINE) }
             is MarkdownLite.Link -> {
-                sb.append(LinkCare.label(node.label, node.url))
+                sb.append(NumberDirection.keep(LinkCare.label(node.label, node.url)))
                 runs += InlineRun(start, sb.length, RunKind.LINK, url = node.url)
             }
             is MarkdownLite.Math -> {

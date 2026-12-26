@@ -18,12 +18,12 @@ import org.ecangi.agent.iaaa.selfimprove.ImprovementProposals.Status
 import java.io.File
 
 /** Pure text of one proposal card, tested on the JVM. */
-internal fun proposalCardText(p: ImprovementProposals.Proposal, status: Status, arabic: Boolean): String = buildString {
-    val card = if (arabic) ProposalArabic.of(p) else null
-    appendLine(card?.problem ?: p.problem)
+internal fun proposalCardText(p: ImprovementProposals.Proposal, status: Status): String = buildString {
+    val card = ProposalArabic.of(p)
+    appendLine(card.problem)
     if (p.evidence.isNotEmpty()) appendLine(tr("أمثلة: ") + p.evidence.joinToString(" | "))
-    appendLine(tr("المقترح: ") + (card?.suggestion ?: p.suggestion))
-    appendLine(tr("الخطورة: ") + (card?.risk ?: p.risk))
+    appendLine(tr("المقترح: ") + card.suggestion)
+    appendLine(tr("الخطورة: ") + card.risk)
     append(tr("الحالة: ") + when (status) {
         Status.NEW -> tr("جديد")
         Status.APPROVED -> tr("موافق عليه")
@@ -40,7 +40,6 @@ internal fun emptyProposalsText(): String =
 fun ProposalsScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val clipboard = LocalClipboardManager.current
-    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     val decisions = remember(context) { ImprovementProposals.Decisions(File(context.filesDir, "improvement_decisions.json")) }
     var version by remember { mutableStateOf(0) }
     val rows = remember(version) {
@@ -62,9 +61,9 @@ fun ProposalsScreen(onDismiss: () -> Unit) {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 if (rows.isEmpty()) Text(emptyProposalsText())
                 rows.forEach { (p, status) ->
-                    Text(if (arabic) ProposalArabic.of(p).title else p.title,
+                    Text(ProposalArabic.of(p).title,
                         style = MaterialTheme.typography.titleSmall)
-                    Text(proposalCardText(p, status, arabic), style = MaterialTheme.typography.bodySmall)
+                    Text(proposalCardText(p, status), style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(onClick = { decide(p, Status.APPROVED) }, modifier = Modifier.weight(1f)) {
                             Text(if (status == Status.APPROVED) tr("نسخ") else tr("موافق"),

@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.cleanv2.tr
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -55,8 +56,8 @@ class BackgroundTaskStore(
         const val MAX_STEPS = 12
         fun plan(text: String): List<String> {
             val steps = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-            require(steps.size in 1..MAX_STEPS) { "المهمة تحتاج بين 1 و12 سطراً غير فارغ؛ الحد الأقصى 12 خطوة" }
-            require(steps.all { it.length <= 4000 }) { "كل خطوة يجب ألا تتجاوز 4000 حرف" }
+            require(steps.size in 1..MAX_STEPS) { tr("المهمة تحتاج بين 1 و12 سطراً غير فارغ؛ الحد الأقصى 12 خطوة") }
+            require(steps.all { it.length <= 4000 }) { tr("كل خطوة يجب ألا تتجاوز 4000 حرف") }
             return steps
         }
     }

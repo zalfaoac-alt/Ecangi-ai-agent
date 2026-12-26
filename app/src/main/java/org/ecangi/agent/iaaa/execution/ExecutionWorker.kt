@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.execution
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import android.content.Context
 import androidx.work.CoroutineWorker
@@ -79,13 +80,13 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val next = GoalStore.status(g, tasks, now)
             if (next != g.status) goals.save(g.copy(status = next))
             if (next == GoalStore.Status.REVIEW) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
-                "انتهت خطة الهدف «${g.text.take(60)}» وكل نتائجها مثبتة. هل تحقّق الهدف فعلاً؟ افتح المهام وأكّد.")
+                tr("انتهت خطة الهدف «%s» وكل نتائجها مثبتة. هل تحقّق الهدف فعلاً؟ افتح المهام وأكّد.", g.text.take(60)))
             if (next == GoalStore.Status.OVERDUE && g.status != GoalStore.Status.OVERDUE) ExecutionTasks.notifyText(ctx, "goal:" + g.id,
-                "فات موعد الهدف «${g.text.take(60)}» ولم يكتمل. افتح إيجل: نكمل كما هو، أم نضع خطة جديدة؟")
+                tr("فات موعد الهدف «%s» ولم يكتمل. افتح إيجل: نكمل كما هو، أم نضع خطة جديدة؟", g.text.take(60)))
         }
         tasks.filter { !it.state.terminal }.flatMap { TaskOrder.awaitingConfirmation(it, tasks) }.distinctBy { it.id }.forEach { d ->
-            ExecutionTasks.notifyText(ctx, "confirm:" + d.id, "انتهت مهمة «${d.goal.take(60)}» دون دليل مستقل على نتيجتها، " +
-                "والمهمة التالية تنتظر تأكيدك. افتح المهام وتحقّق، ثم اضغط «النتيجة صحيحة، تابع».") }
+            ExecutionTasks.notifyText(ctx, "confirm:" + d.id, tr("انتهت مهمة «%s» دون دليل مستقل على نتيجتها، والمهمة التالية تنتظر تأكيدك. " +
+                "افتح المهام وتحقّق، ثم اضغط «النتيجة صحيحة، تابع».", d.goal.take(60))) }
     }
 
     private fun battery(ctx: Context): Boolean = runCatching {

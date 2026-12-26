@@ -1,9 +1,7 @@
 package org.ecangi.agent.iaaa.mcp
 
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import org.ecangi.agent.iaaa.Formats
+
 
 /** One honest line per server for the weekly report: only facts Eagle measured; unknown is written as unknown. */
 internal object McpWeeklyLine {
@@ -20,6 +18,6 @@ internal object McpWeeklyLine {
             "checked $checked | $status"
     }
 
-    private fun stamp(time: Long): String = SimpleDateFormat("EEE d MMM, h:mm a", Locale.ENGLISH)
-        .apply { timeZone = TimeZone.getTimeZone("Asia/Beirut") }.format(Date(time))
+    private fun stamp(time: Long): String = Formats.formatter("EEE d MMM, h:mm a")
+        .format(java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.of("Asia/Beirut")))
 }

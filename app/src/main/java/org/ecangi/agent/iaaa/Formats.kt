@@ -1,0 +1,54 @@
+package org.ecangi.agent.iaaa
+
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * LNG-15: how the owner wants times, dates and numbers written. The start value is his rule of Dec 12 2026
+ * ("11:05 PM", English month names); each choice then holds on every screen, in notices and in answers.
+ */
+object Formats {
+    enum class Clock { TWELVE, TWENTY_FOUR }
+    enum class Dates(val withYear: String?) { AS_IS(null), DAY_FIRST("dd/MM/uuuu"), YEAR_FIRST("uuuu-MM-dd"), MONTH_NAME("MMM d, uuuu") }
+    enum class Numbers(val group: String, val decimal: String) { POINT(",", "."), COMMA(".", ","), SPACE("\u00A0", ",") }
+    data class Style(val clock: Clock = Clock.TWELVE, val dates: Dates = Dates.AS_IS, val numbers: Numbers = Numbers.POINT)
+
+    @Volatile var style = Style()
+
+    private val DATE_WITH_YEAR = listOf("MMM d, uuuu", "dd MMM uuuu", "d/M/uuuu", "uuuu-MM-dd")
+    private const val NOON = 12
+    private const val CODE = "```[\\s\\S]*?(?:```|$)|`[^`\\n]*`"
+    private const val ADDRESS = "https?://\\S+|\\S+@\\S+"
+    private const val QUOTE = "(?m)^[ \\t]*>.*$"
+    private const val TIME = "(?<![\\d:])(1[0-2]|0?[1-9]):([0-5]\\d)[ \u00A0]?([AaPp])[Mm]\\b"
+    private const val NUMBER = "(?<![\\p{L}\\d.,:/])(?:\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+\\.\\d+)(?![\\d:/]|[.,]\\d)"
+    private val PARTS = Regex("$CODE|$ADDRESS|$QUOTE|$TIME|($NUMBER)")
+
+    /** The same screen pattern with his clock and his order of the date. */
+    fun pattern(own: String, chosen: Style = style): String {
+        val date = DATE_WITH_YEAR.firstOrNull { it in own }
+        val dated = if (date == null || chosen.dates.withYear == null) own else own.replace(date, chosen.dates.withYear)
+        return if (chosen.clock == Clock.TWENTY_FOUR) dated.replace("h:mm a", "HH:mm") else dated
+    }
+
+    fun formatter(own: String, chosen: Style = style): DateTimeFormatter =
+        DateTimeFormatter.ofPattern(pattern(own, chosen), Locale.ENGLISH)
+
+    /** An answer in his formats. Code, addresses and quoted lines keep every character. */
+    fun show(text: String, chosen: Style = style): String {
+        if (chosen.clock == Clock.TWELVE && chosen.numbers == Numbers.POINT) return text
+        return PARTS.replace(text) { found ->
+            val (hour, minute, half, number) = found.destructured
+            when {
+                hour.isNotEmpty() && chosen.clock == Clock.TWENTY_FOUR ->
+                    "%02d:%s".format(Locale.ROOT, hour.toInt() % NOON + if (half.lowercase() == "p") NOON else 0, minute)
+                number.isNotEmpty() -> number.map { when (it) {
+                    ',' -> chosen.numbers.group
+                    '.' -> chosen.numbers.decimal
+                    else -> it.toString()
+                } }.joinToString("")
+                else -> found.value
+            }
+        }
+    }
+}

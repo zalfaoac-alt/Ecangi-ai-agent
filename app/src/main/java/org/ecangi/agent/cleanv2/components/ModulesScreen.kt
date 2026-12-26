@@ -39,6 +39,12 @@ internal fun moduleDescription(id: String, original: String): String = when (id)
     "orchestra" -> tr("يختار أفضل أداة لكل خطوة من تطبيقاتك وخوادم الأدوات، ويقترح بديلاً عند الفشل. لا ينفّذ بنفسه.")
     "learning" -> tr("يعدّ على هاتفك فقط ما نجح وما فشل وما رفضته، ويقترح عليك قواعد. لا تُطبَّق قاعدة إلا بموافقتك، ولا تغيّر أي صلاحية.")
     "composio" -> tr("يعثر على أدوات التطبيقات ويجهّز لك رابط الربط بها.")
+    "council" -> tr("يسأل أكثر من نموذج السؤال نفسه ويبيّن أين تختلف إجاباتها.")
+    "overnight" -> tr("ينجز بحثاً تتركه لليل والهاتف يُشحن على Wi-Fi، ويُبقي ما له مصادر فقط، ويترك لك موجزاً صباحياً.")
+    "mcp" -> tr("يعثر على أدوات تقدّمها خوادم أخرى ويستعملها، مع لون يبيّن مدى الثقة بكل منها.")
+    "insight" -> tr("يجد خيارات غير ظاهرة لهدف مفتوح ويختبرها على مصادر حقيقية.")
+    "commitments" -> tr("يجد الالتزامات في المصادر التي تسمح بها ويتابعها ويذكّرك ويجهّز مسودات المتابعة. لا يرسل شيئاً أبداً.")
+    "documents" -> tr("ينشئ ملفات قابلة للفتح والمشاركة ويتحقّق منها.")
     else -> original
 }
 
@@ -60,9 +66,18 @@ private fun auditAction(action: String) = when (action) {
     else -> action
 }
 
+/** Pure: the module's name in the chosen language; "عربي / English" names are in the dictionary under their Arabic half. */
+internal fun moduleName(id: String, name: String): String = when (id) {
+    "overnight" -> tr("عمل الليل")
+    "council" -> tr("مجلس النماذج")
+    "mcp" -> tr("أدوات من خوادم أخرى (MCP)")
+    "insight" -> tr("محرّك الأفكار")
+    else -> if (" / " in name) tr(oneLanguage(name, true)) else name
+}
+
 @Composable
-private fun rowTitle(row: ModuleRegistry.Row, arabic: Boolean): String =
-    if (row.id == PredictiveModule.ID) stringResource(R.string.predictive_title) else oneLanguage(row.name, arabic)
+private fun rowTitle(row: ModuleRegistry.Row): String =
+    if (row.id == PredictiveModule.ID) stringResource(R.string.predictive_title) else moduleName(row.id, row.name)
 
 @Composable
 private fun rowDescription(row: ModuleRegistry.Row): String =
@@ -79,7 +94,6 @@ fun ModulesScreen(onDismiss: () -> Unit) {
 @Composable
 internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Unit) {
     val rows by registry.rows.collectAsState()
-    val arabic = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ar"
     var confirmId by remember { mutableStateOf<String?>(null) }
     var showAudit by remember { mutableStateOf(false) }
     var showRadar by remember { mutableStateOf(false) }
@@ -136,7 +150,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                             org.ecangi.agent.iaaa.modules.ModuleAuditLog.Outcome.FAILED -> tr("أخفق")
                         }
                         val module = rows.firstOrNull { it.id == entry.module }
-                            ?.let { oneLanguage(it.name, arabic) } ?: if (entry.module == "all") tr("كل الوحدات") else entry.module
+                            ?.let { moduleName(it.id, it.name) } ?: if (entry.module == "all") tr("كل الوحدات") else entry.module
                         Text("${entry.time} · $module · $action · $result",
                             style = MaterialTheme.typography.bodySmall)
                     }
@@ -146,7 +160,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
-                                Text(rowTitle(row, arabic), style = MaterialTheme.typography.titleMedium)
+                                Text(rowTitle(row), style = MaterialTheme.typography.titleMedium)
                                 Text(rowDescription(row))
                                 Text(tr("مستوى الخطر: ") + riskLabel(row.risk))
                                 if (row.permissions.isNotEmpty())
@@ -195,7 +209,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
         dismissButton = { if (showAudit) TextButton(onClick = { showAudit = false }) { Text(tr("رجوع")) } }
     )
     pending?.let { module ->
-        val name = oneLanguage(module.name, arabic)
+        val name = moduleName(module.id, module.name)
         val description = moduleDescription(module.id, module.description)
         val displayedPermissions = module.permissions.map { modulePermission(it) }
         AlertDialog(

@@ -8,6 +8,7 @@ class IgnacioApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(this)
+        org.ecangi.agent.cleanv2.components.FormatChoice.load(this)
         VaultInstaller.install(this)
         org.ecangi.agent.iaaa.governance.StrictLocal.install(this)
         org.ecangi.agent.iaaa.spend.GeminiMeter.install(this)

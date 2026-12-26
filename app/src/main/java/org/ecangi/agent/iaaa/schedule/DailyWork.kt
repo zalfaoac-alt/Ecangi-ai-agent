@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.schedule
 
+import org.ecangi.agent.cleanv2.tr
 import android.content.Context
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.modules.ModulePermit
@@ -14,9 +15,7 @@ import org.ecangi.agent.iaaa.phone.PhoneIntents
 internal object DailyWork {
     const val SKIPPED_OFF = "skipped_module_off"
     const val SKIPPED_STOPPED = "skipped_stopped"
-    const val STOP_NOTICE = "لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). " +
-        "ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.\n" +
-        "Not run today: Eagle is stopped. To resume, write «فعّل الخدمة» to Eagle or long-press ▶."
+    val STOP_NOTICE: String get() = tr("لم تُنفَّذ المهمة اليوم لأن Eagle موقوف (Stop). ليعود: اكتب له «فعّل الخدمة» أو اضغط مطولاً على ▶.")
 
     /** Null while the module is off or its state cannot be read: then nothing runs. */
     fun permit(context: Context): ModulePermit? =

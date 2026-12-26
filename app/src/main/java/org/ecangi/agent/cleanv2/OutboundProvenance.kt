@@ -26,16 +26,13 @@ internal object OutboundProvenance {
 
     /** Pure: the card line. [owner] is null when the owner's own messages are not known to this call. */
     fun note(text: String, owner: PhoneIntents.Owner?): String {
-        if (owner == null) return "Where these words came from is unknown here / " +
-            "مصدر هذه الكلمات غير معروف هنا"
+        if (owner == null) return tr("مصدر هذه الكلمات غير معروف هنا")
         val own = ActionPolicy.distinctWords(owner.text + " " + owner.earlier)
         val foreign = ActionPolicy.distinctWords(text).filter { it !in own }.sorted()
-        val head = "Written by Eagle's model, not by you. This compares words only; it is not a privacy check. / " +
-            "كتبه نموذج إيغل لا أنت. مقارنة كلمات فقط وليست فحص خصوصية."
-        return if (foreign.isEmpty()) "$head\nEvery longer word is in your own messages. / " +
-            "كل الكلمات الطويلة من رسائلك."
-        else "$head\nWords not from your messages (${foreign.size}): ${foreign.take(MAX_SHOWN).joinToString(", ")}" +
-            (if (foreign.size > MAX_SHOWN) ", …" else "") + " / كلمات ليست من رسائلك"
+        val head = tr("كتبه نموذج إيغل لا أنت. مقارنة كلمات فقط وليست فحص خصوصية.")
+        return if (foreign.isEmpty()) head + "\n" + tr("كل الكلمات الطويلة من رسائلك.")
+        else head + "\n" + tr("كلمات ليست من رسائلك (%s): %s", foreign.size,
+            foreign.take(MAX_SHOWN).joinToString(", ") + if (foreign.size > MAX_SHOWN) ", …" else "")
     }
 
     private fun strings(value: Any?): String = when (value) {

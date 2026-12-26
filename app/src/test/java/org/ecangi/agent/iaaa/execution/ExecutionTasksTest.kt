@@ -1,10 +1,13 @@
 package org.ecangi.agent.iaaa.execution
 
+import org.ecangi.agent.cleanv2.speaking
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.junit.Assert.*
 import org.junit.Test
 
 class ExecutionTasksTest {
+    private fun said(t: ExecutionStore.Task) = speaking("ar") { ExecutionTasks.message(t) }
+
     private fun t(state: State, retryAt: Long? = null) = ExecutionStore.Task("t$state$retryAt", "قارن التلفونات", "o", state,
         listOf(ExecutionStore.Step("s", "ابحث", "web_search", "{}", "c")), retryAt = retryAt)
 
@@ -21,12 +24,12 @@ class ExecutionTasksTest {
     }
 
     @Test fun heIsToldWhatNeedsHimAndWhatFinished() {
-        assertTrue(ExecutionTasks.message(t(State.WAITING_FOR_APPROVAL))!!.contains("تنتظر موافقتك: ابحث"))
+        assertTrue(said(t(State.WAITING_FOR_APPROVAL))!!.contains("تنتظر موافقتك: ابحث"))
         val verified = t(State.COMPLETED).let { it.copy(steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.DONE, verified = true) }) }
-        assertTrue(ExecutionTasks.message(verified)!!.contains("تم التحقق"))
-        assertTrue(ExecutionTasks.message(t(State.COMPLETED))!!.contains("دون تحقق مستقل"))   // never "verified" without proof
-        assertTrue(ExecutionTasks.message(t(State.FAILED))!!.contains("0 من 1"))
-        assertNull(ExecutionTasks.message(t(State.RUNNING)))
+        assertTrue(said(verified)!!.contains("تم التحقق"))
+        assertTrue(said(t(State.COMPLETED))!!.contains("دون تحقق مستقل"))   // never "verified" without proof
+        assertTrue(said(t(State.FAILED))!!.contains("0 من 1"))
+        assertNull(said(t(State.RUNNING)))
     }
 
     @Test fun aStepCutShortIsLookedAtAgainOnceItsLeaseIsStale() {

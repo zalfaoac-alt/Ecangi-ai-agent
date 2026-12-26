@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.composio
 
+import org.ecangi.agent.cleanv2.latin
+import org.ecangi.agent.cleanv2.words
 import java.util.Locale
 import org.json.JSONObject
 
@@ -7,7 +9,7 @@ import org.json.JSONObject
 internal object ComposioApprovalPreview {
     fun text(review: ComposioClient.Reviewed, args: JSONObject, language: String): String {
         val arabic = language == "ar"
-        fun localized(ar: String, en: String) = if (arabic) ar else en
+        fun localized(ar: String, en: String) = if (arabic) ar else latin(ar, en)
         val notice = when {
             review.showsChargeWarning -> localized("قد يترتب رسوم.", "This action may incur a charge.")
             review.tier == ComposioGate.Tier.READ_ONLY ->
@@ -34,20 +36,20 @@ internal object ComposioApprovalPreview {
 
     /** A name the owner reads in his language; connector wording is kept only for tools Eagle does not know. */
     private fun actionName(review: ComposioClient.Reviewed, arabic: Boolean): String = when (review.slug) {
-        "GMAIL_SEND_EMAIL" -> if (arabic) "إرسال بريد إلكتروني" else "Send an email"
-        "GMAIL_REPLY_TO_THREAD" -> if (arabic) "الرد على رسالة" else "Reply to a message"
+        "GMAIL_SEND_EMAIL" -> words(arabic, "إرسال بريد إلكتروني")
+        "GMAIL_REPLY_TO_THREAD" -> words(arabic, "الرد على رسالة")
         else -> safe(review.action)
     }
 
     private fun fieldName(key: String, arabic: Boolean): String {
-        if (!arabic) return safe(key)
+        if (!arabic && Locale.getDefault().language != "fr") return safe(key)
         return when (key) {
-            "recipient_email" -> "إلى"
-            "subject" -> "الموضوع"
-            "body", "message_body" -> "النص"
-            "cc" -> "نسخة (CC)"
-            "bcc" -> "نسخة مخفية (BCC)"
-            "thread_id" -> "المحادثة"
+            "recipient_email" -> words(arabic, "إلى")
+            "subject" -> words(arabic, "الموضوع")
+            "body", "message_body" -> words(arabic, "النص")
+            "cc" -> words(arabic, "نسخة (CC)")
+            "bcc" -> words(arabic, "نسخة مخفية (BCC)")
+            "thread_id" -> words(arabic, "المحادثة")
             else -> safe(key)
         }
     }
