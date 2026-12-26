@@ -84,7 +84,8 @@ class SearchSecretBoundaryTest {
     /** R02-C1: a comma after "password" only goes on with the sentence. The whole question reaches all four providers. */
     @Test fun ordinaryQuestionsWithACommaStayWhole() = runBlocking {
         for (query in listOf("forgot password, iPhone 15 locked", "change SIM PIN, Android settings", "نسيت كلمة السر، حساب جيميل",
-            "how to spin, bowling technique", "passkey vs password, OTP, SMS security", "token: what is it", "bearer of bad news origin")) assertSearch(query, query)
+            "how to spin, bowling technique", "passkey vs password, OTP, SMS security",
+            "forgot password, Windows 2019 server", "token: what is it", "bearer of bad news origin")) assertSearch(query, query)
     }
 
     /** R02-J1 (GPT): a value may also follow a comma and a short word. The question around it still goes out. */
