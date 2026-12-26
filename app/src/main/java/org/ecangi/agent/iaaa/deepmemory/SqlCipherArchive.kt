@@ -115,11 +115,16 @@ object SqlCipherArchive {
         return runCatching { opened(context, key) }.getOrNull()
     }
 
+    /** False: there is no archive on this phone, so nothing of a chat can be left in it. */
+    fun exists(context: Context): Boolean = file(context).exists()
+
+    private fun file(context: Context) = File(context.noBackupFilesDir, "eagle_archive.db")
+
     private fun opened(context: Context, key: SecretKey): SqlArchive {
         if (!loaded) { System.loadLibrary("sqlcipher"); loaded = true }
         val dir = context.noBackupFilesDir
         val passphrase = ArchiveFiles.passphrase(File(dir, "archive-key.enc"), key)
-        val file = File(dir, "eagle_archive.db")
+        val file = file(context)
         // Wrong key or damaged file: derived data, set aside and rebuilt from the conversations.
         return SqlArchive(CipherPort(runCatching { create(file, passphrase) }.getOrElse {
             ArchiveFiles.setAside(file)

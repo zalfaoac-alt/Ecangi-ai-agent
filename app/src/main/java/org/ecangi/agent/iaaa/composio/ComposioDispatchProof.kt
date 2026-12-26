@@ -18,8 +18,11 @@ internal class ComposioDispatchProof {
 
     fun sending() { sent = true }
 
-    /** An action that was sent and failed without a stated outcome is unknown, whatever the HTTP status says. */
-    fun status(e: ComposioFailure): String = e.outcome ?: when {
+    /**
+     * An action that was sent and failed is unknown, whatever the HTTP status or the provider says: "failed" is its word,
+     * not proof that nothing happened. (With a charge its word is shown, and the turn stays unresolved because of the charge.)
+     */
+    fun status(e: ComposioFailure): String = if (sent && !read && e.charge == null) "OUTCOME_UNKNOWN" else e.outcome ?: when {
         !sent -> "blocked"
         read && e.code !in setOf(ComposioError.NETWORK, ComposioError.PROVIDER) -> "blocked"
         else -> "OUTCOME_UNKNOWN"

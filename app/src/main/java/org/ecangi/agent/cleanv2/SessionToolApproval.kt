@@ -41,7 +41,7 @@ open class SessionToolApproval(
 ) : ToolAuthorization {
     companion object {
         val APPROVABLE = setOf("save_to_file", "forget", "remember", "read_web_page", "web_search", PhotoVisionApproval.TOOL, PdfVisionConsent.TOOL,
-            OtherProjectConsent.TOOL,
+            OtherProjectConsent.TOOL, OtherProjectConsent.ALL,
             "mcp_act", "mcp_add_server", "mcp_read", "mcp_discover", "council_ask", "tool_find")
         const val PREVIEW_LIMIT = 20_000
 
@@ -60,6 +60,7 @@ open class SessionToolApproval(
                     clip(arguments.optString("value")))
                 PdfVisionConsent.TOOL -> PendingToolApproval(call.id, call.name, PdfVisionConsent.SERVICE,
                     arguments.getString("file") + "\n" + arguments.getInt("page_count").toString())
+                OtherProjectConsent.ALL -> PendingToolApproval(call.id, call.name, tr("محادثاتك ومشاريعك كلها"), "")
                 OtherProjectConsent.TOOL -> PendingToolApproval(call.id, call.name, arguments.getString("file"),
                     OtherProjectConsent.words(arguments))
                 PhotoVisionApproval.TOOL -> PendingToolApproval(call.id, call.name, PhotoVisionApproval.DESTINATION,

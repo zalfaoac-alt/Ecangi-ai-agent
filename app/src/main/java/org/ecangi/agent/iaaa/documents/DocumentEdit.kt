@@ -138,11 +138,16 @@ internal object SheetEdit {
 
     private fun sheet(content: JSONObject, name: String): JSONObject {
         val sheets = DocumentEdit.parts(content)
-        if (name.isBlank() && sheets.size == 1 || !content.has("sheets")) return sheets.first()
-        return requireNotNull(sheets.firstOrNull { it.optString("name") == name }) {
-            "حدّد اسم الورقة: " + sheets.joinToString("، ") { it.optString("name") }
+        if (name.isBlank() && sheets.size == 1) return sheets.first()
+        // One table without a list of sheets is saved as the sheet "Sheet1"; another name means another file.
+        return requireNotNull(sheets.firstOrNull { called(content, it).equals(name.trim(), ignoreCase = true) }) {
+            "حدّد اسم الورقة: " + sheets.joinToString("، ") { called(content, it) }
         }
     }
+
+    private fun called(content: JSONObject, sheet: JSONObject) = if (content.has("sheets")) sheet.optString("name") else ONLY
+
+    private const val ONLY = "Sheet1"
 
     private fun setCell(sheet: JSONObject, rows: JSONArray, change: DocumentChange) {
         val at = CellAddress.of(change.cell)

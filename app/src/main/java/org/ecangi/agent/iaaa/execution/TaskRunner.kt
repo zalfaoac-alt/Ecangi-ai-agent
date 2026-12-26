@@ -24,6 +24,9 @@ object TaskRunner {
         fun isStopped(): Boolean = stopped || stopNow()
     }
 
+    /** A wait longer than any there is means the date was moved back: the try is due. */
+    fun retryDue(task: ExecutionStore.Task, now: Long): Boolean = (task.retryAt ?: 0) - now !in 1..RetryPolicy.CAP_MILLIS
+
     suspend fun advance(store: ExecutionStore, id: String, workerId: String, env: Env, executor: StepExecutor): Outcome {
         if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, env.boundAuditId))
             return Outcome.NOTHING
@@ -32,7 +35,7 @@ object TaskRunner {
         if (task.state.terminal) return Outcome.NOTHING
         if (env.isStopped()) return pauseForStop(store, id)
         if (task.state == State.RETRYING) {
-            if ((task.retryAt ?: 0) > env.now) return Outcome.RETRY_LATER
+            if (!retryDue(task, env.now)) return Outcome.RETRY_LATER
             task = store.apply(id, Event.RETRY_DUE) { it.copy(retryAt = null) } ?: return Outcome.NOTHING
         }
         if (task.state == State.VERIFYING) return finish(store, id)
@@ -147,7 +150,7 @@ object TaskRunner {
      */
     fun recover(store: ExecutionStore, now: Long, alive: String? = null): Int = store.all().count { t ->
         val step = t.current
-        if (t.state != State.RUNNING || step == null || (alive != null && t.lease == alive) || now - (t.leaseAt ?: 0) < STALE_LEASE) false
+        if (t.state != State.RUNNING || step == null || (alive != null && t.lease == alive) || now - (t.leaseAt ?: 0) in -STALE_LEASE until STALE_LEASE) false
         else interrupted(store, t, "the app was closed during this step")
     }
 
@@ -213,7 +216,8 @@ object TaskRunner {
             t.copy(approvedAt = if (reversible) now else t.approvedAt,
                 approvedPlan = if (reversible) ExecutionPolicy.planHash(t) else t.approvedPlan,
                 steps = t.steps.mapIndexed { i, s ->
-                    if (i == t.next && !reversible) s.copy(approvedAt = now, approvedHash = ExecutionPolicy.stepHash(s)) else s
+                    if (i == t.next && !reversible) s.copy(approvedAt = now, approvedHash = ExecutionPolicy.stepHash(s),
+                        approvedSteady = SteadyClock.stamp()) else s
                 })
         } != null
 

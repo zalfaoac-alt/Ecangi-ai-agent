@@ -55,6 +55,7 @@ data class Incident(
             "performance" to "the place named in the evidence, iaaa/perf/PaceRules.kt, PaceWatch.kt",
             "background" to "the worker named in the evidence and the frames under it",
             "connector" to "iaaa/composio/ComposioClient.kt, GmailFolders.kt, iaaa/mcp/McpTransport.kt, iaaa/diag/ServiceWatch.kt",
+            "update" to "iaaa/governance/UpdateCheck.kt",
             "diagnostics" to "iaaa/diag/*"
         )
     }

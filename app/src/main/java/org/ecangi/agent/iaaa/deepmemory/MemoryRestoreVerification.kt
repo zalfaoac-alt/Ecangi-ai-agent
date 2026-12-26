@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.iaaa.SovereignMemory
+import org.ecangi.agent.iaaa.projects.ProjectMerge
 import org.ecangi.agent.iaaa.projects.ProjectStore
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.json.JSONObject
@@ -27,6 +28,9 @@ internal object MemoryRestoreVerification {
     private fun versions(f: FactStore.Fact) = f.history.map { h(it.text, it.at) }   // timestamped correction history
     private fun factText(t: String) = h(TextIndex.normalize(t).trim())
     private fun projectContent(p: ProjectStore.Project) = h(p.name, p.objective, p.state, p.stage, p.status, p.updated)
+    /** Each on its own: a restore may take the closing from one side and the wording from the other, never a third value. */
+    private fun projectFields(p: ProjectStore.Project) = listOf(h(p.name), h(p.objective), h(p.state), h(p.stage), h(p.status))
+    private fun projectDates(p: ProjectStore.Project) = listOf(p.stateAt, p.stageAt, p.statusAt)
     private fun entryContent(e: ProjectStore.Entry) = h(e.kind, e.text, e.at, e.due, e.state)
     private fun noteContent(e: SovereignMemory.Entry) = h(e.key, e.value, e.timestamp)
     private fun messageKey(sid: String, ts: Long, role: String, content: String) = h(sid, ts, role, content)
@@ -56,6 +60,8 @@ internal object MemoryRestoreVerification {
                 put("sessions", a.sessions.asSequence().map { it.id to h(it.title) })
                 put("messages", a.sessions.asSequence().flatMap { s -> s.everyMessage.asSequence().map { messageKey(s.id, it.timestamp, it.role, it.content) to "1" } })
                 put("projects", a.projects.asSequence().map { it.id to (projectContent(it) + ":" + it.updated) })
+                put("projectFields", a.projects.asSequence().map { it.id to (projectFields(it) + projectDates(it)).joinToString(",") })
+                put("entryStates", a.projects.asSequence().flatMap { p -> p.entries.asSequence().map { h(p.id, it.id) to it.state.name } })
                 put("entries", a.projects.asSequence().flatMap { p -> p.entries.asSequence().map { h(p.id, it.id) to entryContent(it) } })
                 a.notes?.let { n -> put("notes", (n.active.map { it to "a" } + n.trash.map { it to "t" }).asSequence().map { (e, w) -> e.id to (w + noteContent(e)) }) }
                 a.extras?.let { x ->
@@ -112,7 +118,7 @@ internal object MemoryRestoreVerification {
                             .containsAll(f.history.filterNot { SecretFilter.isSecret(it.text) }.map { it.text })) restored++ else miss("facts")
                     // C4: a kept record's governance and timestamped history are unchanged too (pre-C4 checkpoints: as before).
                     else -> if (final != null && factContent(final) == before.substringBeforeLast(':') &&
-                        (TextIndex.normalize(final.text).trim() == TextIndex.normalize(f.text).trim() || final.history.any { it.text == f.text }) &&
+                        (final.erased || TextIndex.normalize(final.text).trim() == TextIndex.normalize(f.text).trim() || final.history.any { it.text == f.text }) &&
                         b.get("factMeta", f.id)?.split(',')?.let { m -> m[0] == governed(final) && versions(final).containsAll(m.drop(1)) } != false)
                         preserved++ else miss("facts")
                 }
@@ -150,13 +156,23 @@ internal object MemoryRestoreVerification {
                 val p = ProjectStore.decode(input.projects.getJSONObject(i))
                 val fin = here[p.id] ?: run { miss("projects"); null } ?: continue
                 val before = b.get("projects", p.id)
-                if (before == null || p.updated > before.substringAfterLast(':').toLong()) {
-                    if (projectContent(fin) == projectContent(p)) restored++ else miss("projects")
-                } else if (projectContent(fin) == before.substringBeforeLast(':')) preserved++ else miss("projects")
+                val newer = before == null || p.updated > before.substringAfterLast(':').toLong()
+                val sides = b.get("projectFields", p.id)?.split(',')
+                val whole = when {
+                    before == null -> projectContent(fin) == projectContent(p)
+                    // A baseline written by an earlier version: the backup is in it, or it is as it was.
+                    sides == null -> ProjectMerge.of(fin, p) == fin
+                    else -> ProjectMerge.of(fin, p) == fin && fin.updated == maxOf(p.updated, before.substringAfterLast(':').toLong()) &&
+                        projectFields(fin).zip(projectFields(p)).withIndex().all { (n, v) -> v.first == v.second || v.first == sides[n] } &&
+                        // Each decision is his latest one: a date that went back is a decision that was lost.
+                        projectDates(fin)[2] >= sides[7].toLong() && projectDates(fin)[1] >= sides[6].toLong()
+                }
+                if (!whole) miss("projects") else if (newer) restored++ else preserved++
                 p.entries.forEach { e ->
                     val fe = fin.entries.firstOrNull { it.id == e.id }
                     val be = b.get("entries", h(p.id, e.id))
-                    if (fe == null) miss("project entries")
+                    val was = b.get("entryStates", h(p.id, e.id))?.let(ProjectStore.ActionState::valueOf)
+                    if (fe == null || (was != null && ProjectMerge.rank(fe.state) < ProjectMerge.rank(was))) miss("project entries")
                     else if (be == null && entryContent(fe) != entryContent(e)) miss("project entries")
                     else if (be != null && entryContent(fe) != be && entryContent(fe) != entryContent(e)) miss("project entries")
                 }

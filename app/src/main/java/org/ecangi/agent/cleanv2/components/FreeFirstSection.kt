@@ -63,11 +63,12 @@ internal fun freeFirstSection() {
 }
 
 @Composable
-internal fun freeToggle(checked: Boolean, enabled: Boolean, text: String, tag: String? = null, change: (Boolean) ->
+internal fun freeToggle(checked: Boolean, whyNot: String?, text: String, tag: String? = null, change: (Boolean) ->
     Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Switch(checked, change, modifier = (if (tag == null) Modifier else Modifier.testTag(tag)).named(text), enabled = enabled)
+        Switch(checked, change, modifier = (if (tag == null) Modifier else Modifier.testTag(tag)).named(text).why(whyNot),
+            enabled = whyNot == null)
     }
 }
 

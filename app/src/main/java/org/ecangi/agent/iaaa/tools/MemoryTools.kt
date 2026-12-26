@@ -85,7 +85,11 @@ class RecallNativeTool(
         val query = arguments.optString("query", "").trim().ifBlank { key }
         // C3-AUD-03: every mode (query, key only, everything) passes the same fence and gets a typed outcome first;
         // nothing is read from the notes directly while memory is unavailable or a restore is unfinished.
-        val retrieval = if (!arguments.optBoolean("all_projects")) retrieve?.invoke(query)
+        val everywhere = arguments.optBoolean("all_projects")
+        // Leaving the project is his decision, not the model's: he says yes on a card, otherwise the search stays inside.
+        val inside = everywhere && !kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name.isNullOrEmpty() &&
+            kotlin.coroutines.coroutineContext[org.ecangi.agent.cleanv2.OtherProjectConsent]?.approveAll() != true
+        val retrieval = if (!everywhere || inside) retrieve?.invoke(query)
             else kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.deepmemory.ChatProject(null)) { retrieve?.invoke(query) }
         val blocked = retrieval?.outcome in setOf(KnowledgeAuthority.Outcome.RESTORE_PENDING, KnowledgeAuthority.Outcome.UNAVAILABLE)
         if (blocked) return JSONObject().put("status", "unavailable").put("outcome", retrieval!!.outcome.name)
@@ -115,6 +119,7 @@ class RecallNativeTool(
             put("count", entries.size)
             put("entries", arr)
             put("related_count", related.size)
+            if (inside) put("scope", "Only this project was searched: the owner did not agree to search his other projects.")
             retrieval?.let { r ->
                 // Notes found by key or listed in full count as found, unless the stores report something worse.
                 val outcome = if (entries.isNotEmpty() && r.outcome == KnowledgeAuthority.Outcome.NOT_FOUND) KnowledgeAuthority.Outcome.FOUND else r.outcome

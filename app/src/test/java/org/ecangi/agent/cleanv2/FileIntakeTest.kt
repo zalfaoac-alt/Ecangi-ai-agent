@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import org.ecangi.agent.iaaa.StorageRecovery
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -11,6 +12,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.CancellationException
 
 class FileIntakeTest {
     @get:Rule val folder = TemporaryFolder()
@@ -114,5 +116,27 @@ class FileIntakeTest {
         }.problem
         assertEquals(FileIntake.Problem.STOPPED, problem)
         assertFalse(file.exists())
+    }
+
+    /** The other app takes its permission back, or the screen goes away, half way: his folder is as it was. */
+    @Test fun whateverEndsItEarlyLeavesHisFolderAsItWas() {
+        val mine = File(folder.root, "mine.txt").apply { writeText("his own words") }
+        fun halfWay(end: Exception) = object : InputStream() {
+            private var first = true
+            override fun read() = throw UnsupportedOperationException()
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (!first) throw end
+                first = false
+                return "part".toByteArray().also { it.copyInto(b, off) }.size
+            }
+        }
+        fun arrive(end: Exception) = runCatching {
+            StorageRecovery.land(File(folder.root, "new.txt")) { FileIntake.receive(halfWay(end), it, name = "new.txt") }
+        }.exceptionOrNull()
+        assertEquals(FileIntake.Problem.UNREADABLE, (arrive(SecurityException("revoked")) as FileIntake.Refused).problem)
+        assertTrue("a cancellation stays one", arrive(CancellationException("gone")) is CancellationException)
+        assertTrue(arrive(IllegalStateException("broken provider")) is IllegalStateException)
+        assertEquals("no part, visible or hidden", listOf("mine.txt"), folder.root.list()!!.toList())
+        assertEquals("his own words", mine.readText())
     }
 }

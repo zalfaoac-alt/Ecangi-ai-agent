@@ -22,7 +22,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         /** Pure: tasks this run should try now. */
         fun due(tasks: List<ExecutionStore.Task>, now: Long) = TaskOrder.order(tasks.filter {
             it.state == State.QUEUED || it.state == State.VERIFYING ||
-                (it.state == State.RETRYING && (it.retryAt ?: 0) <= now)
+                (it.state == State.RETRYING && TaskRunner.retryDue(it, now))
         }, tasks)   // T7: only tasks whose dependencies are done; higher priority and nearer deadline first
     }
 

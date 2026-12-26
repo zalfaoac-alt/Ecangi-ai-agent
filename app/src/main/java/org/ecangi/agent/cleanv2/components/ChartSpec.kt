@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.iaaa.documents.ShownNumber
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,7 +26,8 @@ internal data class ChartSpec(
     val series: List<Series> get() = listOf(Series(name, values)) + more
 
     /** Each slice's share of the whole circle. */
-    fun shares(): List<Float> = values.sum().let { whole -> values.map { (it / whole).toFloat() } }
+    fun shares(): List<Float> = values.map { it / values.size }.let { parts -> if (values.sum().isFinite()) values else parts }
+        .let { parts -> parts.sum().let { whole -> parts.map { (it / whole).toFloat() } } }
 
     /** One line for each label with all its numbers. */
     fun rows(): List<String> = labels.indices.map { labels[it] + ": " + note(it) }
@@ -39,24 +41,29 @@ internal data class ChartSpec(
     /** The value of one label, with its percentage in a pie, or the value of each series with its name. */
     fun note(index: Int): String = when {
         more.isNotEmpty() -> series.joinToString(", ") { it.name + " " + shown(it.values[index]) }
-        pie -> shown(values[index]) + " (" + "%.1f".format(java.util.Locale.ROOT, shares()[index] * PERCENT) + "%)"
+        pie -> shown(values[index]) + " (" + ShownNumber.text((shares()[index] * PERCENT).toString().toBigDecimal(), 1) + "%)"
         else -> shown(values[index])
     }
 
     private fun low() = series.minOf { it.values.minOrNull() ?: 0.0 }.coerceAtMost(0.0)
-    private fun span() = series.maxOf { it.values.maxOrNull() ?: 0.0 }.coerceAtLeast(0.0) - low()
+    private fun high() = series.maxOf { it.values.maxOrNull() ?: 0.0 }.coerceAtLeast(0.0)
+    private fun span() = high() - low()
 
     /** Where each value sits between the lowest (0.0) and highest (1.0) edge; zero is always inside the range. */
     fun fractions(of: List<Double> = values): List<Float> {
         val low = low()
         val span = span()
-        return of.map { if (span == 0.0) 0f else ((it - low) / span).toFloat() }
+        // Two very large numbers of opposite signs: their distance is no number, half of each has one.
+        return of.map { if (span == 0.0) 0f else if (span.isFinite()) ((it - low) / span).toFloat()
+            else ((it / 2 - low / 2) / (high() / 2 - low / 2)).toFloat() }
     }
 
     /** The zero line's place in the same scale. */
     fun baseline(): Float = fractions(listOf(0.0)).single()
 
     companion object {
+        /** Another kind that was asked for is not drawn as one of these; without a kind it is bars. */
+        private val TYPES = setOf("bar", "line", "pie")
         const val MAX_POINTS = 24
         const val MAX_SERIES = 4
         private const val MAX_LABEL = 40
@@ -74,12 +81,13 @@ internal data class ChartSpec(
             val rows = json.optJSONArray("series")?.let { list -> (0 until list.length()).map { at ->
                 list.getJSONObject(at).let { Series(it.optString("name").take(MAX_LABEL), numbers(it.getJSONArray("values"))) } }
             } ?: listOf(Series("", numbers(json.getJSONArray("values"))))
-            val pie = json.optString("type") == "pie"
-            val sound = labels.length() in 1..MAX_POINTS && rows.size in 1..MAX_SERIES &&
+            val type = json.optString("type").ifBlank { "bar" }
+            val pie = type == "pie"
+            val sound = type in TYPES && labels.length() in 1..MAX_POINTS && rows.size in 1..MAX_SERIES &&
                 rows.all { row -> row.values.size == labels.length() && row.values.all { it.isFinite() } } &&
                 (rows.size == 1 || !pie && rows.none { it.name.isBlank() })
             if (!sound || pie && !oneWhole(rows.first().values)) return null
-            return ChartSpec(json.optString("type") == "line", json.optString("title").take(MAX_TITLE),
+            return ChartSpec(type == "line", json.optString("title").take(MAX_TITLE),
                 (0 until labels.length()).map { labels.optString(it).take(if (pie) MAX_TITLE else MAX_LABEL) },
                 rows.first().values, pie, rows.first().name, rows.drop(1),
                 json.optString("unit").take(MAX_LABEL), json.optString("source").take(MAX_SOURCE))
@@ -92,6 +100,6 @@ internal data class ChartSpec(
 
         fun shown(value: Double): String =
             if (value == Math.rint(value) && Math.abs(value) < WHOLE_LIMIT) value.toLong().toString()
-            else "%.2f".format(java.util.Locale.ROOT, value)
+            else ShownNumber.text(value.toString().toBigDecimal(), 2)
     }
 }

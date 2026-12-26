@@ -32,6 +32,7 @@ class PendingAlarmTest {
         assertFalse(PendingAlarm.answers(PhoneIntents.Owner("نعم", "شو الطقس"), now = 1))
         assertFalse(PendingAlarm.answers(PhoneIntents.Owner("نعم", vague), now = PendingAlarm.TTL_MS + 1))
         assertTrue(PendingAlarm.answers(PhoneIntents.Owner("نعم", vague), now = PendingAlarm.TTL_MS))
+        assertFalse("a date moved back proves nothing", PendingAlarm.answers(PhoneIntents.Owner("نعم", vague), now = -1))
     }
 
     // Owner protocol (Dec 10 2026): the gate no longer reads his words, so an offer is not needed to pass it; it still

@@ -1,0 +1,38 @@
+package org.ecangi.agent.cleanv2
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** PRC-13: the trash is emptied only after the time he chose, counted from the day the chat went there. */
+class RetentionTest {
+    private val day = 86_400_000L
+    private fun chat(id: String, trashed: Boolean = true, revision: Long = 1) = ChatSession(id, id, emptyList(), 0, trashed, revision)
+    private fun due(chats: List<ChatSession>, seen: Map<String, Long>, days: Int, now: Long) = Retention.plan(chats, seen, days, now).due.map { it.id }
+
+    @Test fun nothingGoesUnlessHeChoseATime() = assertEquals(emptyList<String>(), due(listOf(chat("a")), mapOf("a:1" to 0L), 0, 9999 * day))
+
+    @Test fun onlyChatsInTheTrashForTheWholeTimeGo() {
+        val chats = listOf(chat("old"), chat("new"), chat("kept", trashed = false))
+        val seen = mapOf("old:1" to 0L, "new:1" to day, "kept:1" to 0L)
+        assertEquals(emptyList<String>(), due(chats, seen, 30, 30 * day - 1))
+        assertEquals(listOf("old"), due(chats, seen, 30, 30 * day))
+    }
+
+    @Test fun aChatSeenForTheFirstTimeOrPutBackStartsAnew() {
+        val plan = Retention.plan(listOf(chat("a", revision = 3)), mapOf("a:1" to 0L), 30, 90 * day)
+        assertEquals(emptyList<ChatSession>(), plan.due)
+        assertEquals(mapOf("a:3" to 90 * day), plan.seen)
+    }
+
+    @Test fun aClockThatWasWrongDoesNotHurryIt() {
+        val plan = Retention.plan(listOf(chat("a")), mapOf("a:1" to 500 * day), 30, 10 * day)
+        assertEquals(emptyList<ChatSession>(), plan.due)
+        assertEquals(10 * day, plan.seen["a:1"])
+    }
+
+    @Test fun theChoicesGoRoundAndSayWhatTheyDo() = speaking("en") {
+        assertEquals(listOf(30, 90, 365, 0), generateSequence(Retention.next(0), Retention::next).take(4).toList())
+        assertEquals("Emptying the chat trash: after 30 days", Retention.title(30))
+        assertEquals("Emptying the chat trash: you empty it", Retention.title(0))
+    }
+}

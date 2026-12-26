@@ -261,7 +261,7 @@ internal class ComposioExecutionTool(
             // Live exam, Dec 11 2026: the model named tools that do not exist (GMAIL_LIST_MESSAGES) and then gave up.
             val known = if (!phase.sent && e.code == ComposioError.NOT_FOUND) turn.discovered() else emptyList()
             JSONObject(refused(e.code.name)).put("slug", slug).put("toolkit", app).put("result_type", status)
-                .put("instant_charge", e.charge).put("retry_after_seconds", e.retryAfterSeconds)
+                .put("instant_charge", e.charge).put("retry_after_seconds", e.retryAfterSeconds).put("provider_status", e.outcome)
                 .put(EffectProof.FIELD, phase.proof(e.charge != null, turn.unresolved)).apply {
                     if (known.isNotEmpty()) put("tool_does_not_exist_use_one_of", JSONArray(known))
                     else if (!phase.sent && e.code == ComposioError.NOT_FOUND) put("hint",

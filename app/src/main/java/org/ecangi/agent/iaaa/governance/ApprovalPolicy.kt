@@ -26,7 +26,9 @@ object ApprovalPolicy {
         // Typing or tapping in another app after a web page or document was read: a page can never order it.
         "screen_tap", "screen_type",
         // Night research spends money while he sleeps: a page or document can never queue it unasked.
-        "overnight_add", "overnight_cancel",
+        "overnight_add",
+        // Nor may it call off the work he queued for the night.
+        "overnight_cancel",
         // What he asked for is not taken back because a page says so.
         "undo_last_action",
         // A message or file that was read can never close or change a commitment by itself.
@@ -64,6 +66,21 @@ object ApprovalPolicy {
         "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover", "gmail_list", "gmail_open", "gmail_thread",
         "creative_insight", "overnight_status", "tool_find", "commitments_query"
     )
+
+    /**
+     * His own places that also carry other people's words: an invitation in his calendar, writing in a photo, what a
+     * task read, a message on the screen. Quick undoable actions stay free after them; what lasts or speaks for him asks.
+     */
+    private val OTHERS_WORDS_TOOLS = setOf("read_calendar", "photos_describe", "task_status")
+    private const val SCREEN = "screen_read"
+    private val LASTING = setOf("remember", "learn_lesson", "schedule_daily", "overnight_add", "overnight_cancel",
+        "task_start", "goal_plan", "project_update", "commitment_decide")
+    private val HANDS = setOf("screen_tap", "screen_type")
+
+    /** Pure: after [read] (tools already used in this request), must [tool] ask as it would after a web page? */
+    fun othersWordsMatter(tool: String, read: Set<String>): Boolean =
+        tool in LASTING && (SCREEN in read || read.any { it in OTHERS_WORDS_TOOLS }) ||
+            tool in HANDS && read.any { it in OTHERS_WORDS_TOOLS }
 
     /** null = not classified here: the tool keeps its declared permission (reads, native approvals). */
     fun tierOf(tool: String): Tier? = when (tool) {

@@ -202,7 +202,7 @@ private fun freeForm(slot: FreeProviderSlot, draft: FreeProfileDialog): Unit = w
     OutlinedTextField(key, { key = it; confirmedFree = false; options = emptyList() }, enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)),
         label = { Text(stringResource(R.string.independence_key)) }, singleLine = true,
         visualTransformation = PasswordVisualTransformation())
-    freeToggle(confirmedFree, !busy, stringResource(R.string.free_first_plan_confirm), "free-plan-confirm") {
+    freeToggle(confirmedFree, WhyNot.working(busy), stringResource(R.string.free_first_plan_confirm), "free-plan-confirm") {
         confirmedFree = it }
 }
 /** A model of the list, with what is known about keeping his text. */
@@ -243,7 +243,7 @@ private fun freeCatalog(slot: FreeProviderSlot, draft: FreeProfileDialog, action
 @Composable
 private fun freeQualification(slot: FreeProviderSlot, draft: FreeProfileDialog, actions: FreeDialogActions): Unit =
     with(draft) {
-    if (slot != FreeProviderSlot.GEMINI) freeToggle(privateConsent, !busy,
+    if (slot != FreeProviderSlot.GEMINI) freeToggle(privateConsent, WhyNot.working(busy),
         stringResource(R.string.free_first_private_consent)) { privateConsent = it }
     else Text(stringResource(R.string.free_first_gemini_notice), style = MaterialTheme.typography.bodySmall)
     TextButton(enabled = freeProfileCanQualify(slot, confirmedFree, busy), modifier = Modifier.why(freeProfileWhyNot(slot, confirmedFree, busy)), onClick = { actions.qualify() }) { Text(

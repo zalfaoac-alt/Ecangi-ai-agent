@@ -44,7 +44,8 @@ internal class GmailAttachmentFiles(
             attachmentFail("ATTACHMENT_FILE_NOT_FOUND")
         if (file.length() !in 0..GmailAttachmentRequest.MAX_BYTES.toLong())
             attachmentFail("ATTACHMENT_SIZE_UNSUPPORTED")
-        val bytes = file.inputStream().use { bounded(it, GmailAttachmentRequest.MAX_BYTES) }
+        val bytes = org.ecangi.agent.iaaa.governance.PictureDetails.without(
+            file.inputStream().use { bounded(it, GmailAttachmentRequest.MAX_BYTES) })
         val mime = URLConnection.guessContentTypeFromName(leaf)?.takeIf(GmailAttachmentRequest::safeMime)
             ?: "application/octet-stream"
         return Snapshot(source, leaf, mime, bytes)

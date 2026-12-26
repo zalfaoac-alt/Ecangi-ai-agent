@@ -33,4 +33,22 @@ class ResultPrivacyTest {
             }
         }
     }
+
+    /** Dot THIRD-01: what a connected server or app answers is his private material. */
+    @Test fun whatAServerSaidDoesNotLeaveUnseen() {
+        fun receipt(server: String) = JSONObject().put("success", true).put("untrusted_server_text", "syntheticconfidentialname")
+            .put("server", server).toString()
+        listOf("mcp_read", "mcp_act", "composio_execute").forEach { tool ->
+            val run = RunPolicy("what does my server say?")
+            run.observe(tool, ToolExecutionRecord("1", tool, true, receipt("s1")))
+            val derived = JSONObject().put("query", "syntheticconfidentialname address")
+            assertTrue(tool, run.searchNeedsApproval("web_search", derived))
+            assertTrue(tool, run.searchNeedsApproval("mcp_discover", derived))
+            assertTrue(tool, run.urlNeedsApproval("read_web_page", JSONObject().put("url", "https://a.example/?q=syntheticconfidentialname")))
+            assertFalse("a general question goes on", run.searchNeedsApproval("web_search", JSONObject().put("query", "weather in Paris")))
+            assertTrue("another server", run.searchNeedsApproval("mcp_read", JSONObject().put("server", "s2")))
+        }
+        val same = RunPolicy("q").apply { observe("mcp_read", ToolExecutionRecord("1", "mcp_read", true, receipt("s1"))) }
+        assertFalse("the same server may be read on", same.searchNeedsApproval("mcp_read", JSONObject().put("server", "s1")))
+    }
 }

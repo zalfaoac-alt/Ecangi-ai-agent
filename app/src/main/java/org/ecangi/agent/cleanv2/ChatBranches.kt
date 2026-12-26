@@ -36,7 +36,7 @@ internal object ChatBranches {
         val key = keyAt(thread.messages, index)
         val all = versions(thread, key, thread.messages.drop(index))
         if (all.size < 2) return null
-        return AnswerVersions.Place(key, all.indexOfFirst { it.messages.first() == message } + 1, all.size)
+        return AnswerVersions.Place(key, all.indexOfFirst { it.messages == thread.messages.drop(index) } + 1, all.size)
     }
 
     /** Puts version [number] at this place on screen, and keeps the one that was there. */
@@ -49,9 +49,12 @@ internal object ChatBranches {
             else Thread(thread.messages.take(index) + chosen.messages, thread.branches - chosen + ChatBranch(key, live))
     }
 
-    /** Two copies of the same chat: every version either of them holds, none twice, none that is already on screen. */
+    /**
+     * Two copies of the same chat: every version either of them holds, none twice, none that is wholly on screen. One
+     * that shares his question but goes on differently is a version of its own.
+     */
     fun join(messages: List<ChatMessage>, mine: List<ChatBranch>, other: List<ChatBranch>): List<ChatBranch> =
-        (mine + other.filter { branch -> branch.messages.firstOrNull()?.let { first -> messages.any { same(it, first) } } == false })
+        (mine + other.filterNot { branch -> branch.messages.all { said -> messages.any { same(it, said) } } })
             .distinctBy { branch -> branch.after to branch.messages.map { Triple(it.timestamp, it.role, it.content) } }
 
     private fun same(a: ChatMessage, b: ChatMessage) = a.timestamp == b.timestamp && a.role == b.role && a.content == b.content

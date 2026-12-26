@@ -8,7 +8,6 @@ import org.ecangi.agent.iaaa.ToolAuthorization
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
-import java.util.Base64
 import java.util.UUID
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -17,6 +16,7 @@ import kotlin.coroutines.coroutineContext
 /** Only a foreground request with an approval UI supplies this capability. */
 internal class PhotoVisionApproval(private val authorization: ToolAuthorization) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<PhotoVisionApproval> {
+        const val MAX_QUESTION = 4000
         const val TOOL = "approve_photo_vision_upload"
         const val DESTINATION = "Google Gemini (generativelanguage.googleapis.com)"
 
@@ -41,14 +41,12 @@ internal class PhotoVisionApproval(private val authorization: ToolAuthorization)
         coroutineContext.ensureActive()
         if (stopped()) return null
         require(photos.size in 1..4 && photos.map { it.id }.distinct().size == photos.size)
-        require(question.length <= 1000 && photos.all { it.jpeg.isNotEmpty() && it.rest.none { part -> part.isEmpty() } })
+        require(question.length <= MAX_QUESTION && photos.all { it.jpeg.isNotEmpty() && it.rest.none { part -> part.isEmpty() } })
         val prompt = "Look at these photos carefully. Do not invent details; say when unsure. " +
-            VisionReading.READING_RULE + "Question: $question"
+            VisionReading.READING_RULE + (if (photos.size > 1) "Compare the pictures by number. " else "") + "Question: $question"
         val parts = JSONArray().put(JSONObject().put("text", prompt))
-        photos.flatMap { listOf(it.jpeg) + it.rest }.forEach { jpeg ->
-            parts.put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg")
-                .put("data", Base64.getEncoder().encodeToString(jpeg))))
-        }
+        // Numbered, without the names of his private photos.
+        VisionReading.pictures(photos.map { VisionReading.Shot("", listOf(it.jpeg) + it.rest) }).forEach(parts::put)
         val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts))).toString()
         val preview = JSONObject()
             .put("destination", DESTINATION)

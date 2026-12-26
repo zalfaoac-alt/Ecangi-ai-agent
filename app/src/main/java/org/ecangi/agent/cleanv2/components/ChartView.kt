@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -109,7 +110,7 @@ private fun chartRow(cells: List<String>) {
 private fun legend(color: Color, at: Int, words: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.background(color).padding(horizontal = 5.dp)) {
-            Text("${at + 1}", color = MaterialTheme.colorScheme.surface, style = MaterialTheme.typography.labelSmall)
+            Text("${at + 1}", color = inkOn(color, MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface), style = MaterialTheme.typography.labelSmall)
         }
         Text(words, Modifier.padding(start = 6.dp),
             style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Content))
@@ -117,9 +118,9 @@ private fun legend(color: Color, at: Int, words: String) {
 }
 
 /** ACC-04: the number of a slice or a row, written on its colour here and in the list, so colour is never the only sign. */
-private class SliceNumbers(private val measurer: TextMeasurer, private val style: TextStyle) {
+private class SliceNumbers(private val measurer: TextMeasurer, private val style: TextStyle, private val inks: Pair<Color, Color>) {
     fun DrawScope.draw(at: Int, middle: Offset, ground: Color) {
-        val words = measurer.measure("${at + 1}", style)
+        val words = measurer.measure("${at + 1}", style.copy(color = inkOn(ground, inks.first, inks.second)))
         val corner = middle - Offset(words.size.width / 2f, words.size.height / 2f)
         val left = corner.x.coerceIn(0f, maxOf(0f, size.width - words.size.width))
         val top = corner.y.coerceIn(0f, maxOf(0f, size.height - words.size.height))
@@ -129,8 +130,18 @@ private class SliceNumbers(private val measurer: TextMeasurer, private val style
 }
 
 @Composable
-private fun sliceNumbers() = SliceNumbers(rememberTextMeasurer(),
-    MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.surface))
+private fun sliceNumbers() = SliceNumbers(rememberTextMeasurer(), MaterialTheme.typography.labelSmall,
+    MaterialTheme.colorScheme.surface to MaterialTheme.colorScheme.onSurface)
+
+/** ACC-03: of two inks, the one that is easier to read on [ground]. */
+internal fun inkOn(ground: Color, one: Color, other: Color): Color =
+    if (contrast(one, ground) >= contrast(other, ground)) one else other
+
+private const val GLARE = 0.05f
+internal fun contrast(a: Color, b: Color): Float {
+    val (dark, light) = listOf(a.luminance(), b.luminance()).sorted()
+    return (light + GLARE) / (dark + GLARE)
+}
 
 private const val FULL_CIRCLE = 360f
 private const val NUMBER_AT = 0.7f
@@ -138,8 +149,7 @@ private const val NARROW_SLICE = 0.05f
 private const val TOP = -90f
 
 /** The colours of the slices, in order; each is also named by its square in the list beside the circle. */
-@Composable
-private fun sliceColors(): List<Color> = listOf(EaglePalette.Cyan, EaglePalette.Amber, EaglePalette.Green,
+internal fun sliceColors(): List<Color> = listOf(EaglePalette.Cyan, EaglePalette.Amber, EaglePalette.Green,
     EaglePalette.Violet, EaglePalette.Red, EaglePalette.Subtle, EaglePalette.Sky, EaglePalette.Outline)
 
 @Composable

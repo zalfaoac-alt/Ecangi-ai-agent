@@ -30,7 +30,7 @@ object ExecutionTasks {
     }
 
     fun store(context: Context): ExecutionStore {
-        DeviceKey.init(context)
+        DeviceKey.init(context); SteadyClock.init(context)
         return ExecutionStore(File(context.filesDir, "execution/tasks.json").also { it.parentFile?.mkdirs() })
     }
 
@@ -38,7 +38,7 @@ object ExecutionTasks {
     data class Wake(val delayMillis: Long, val network: Boolean)
     fun nextWake(tasks: List<ExecutionStore.Task>, now: Long): Wake? {
         // A step left RUNNING is looked at again once its lease is stale (the worker or app died mid-step).
-        val stale = tasks.filter { it.state == State.RUNNING }.map { ((it.leaseAt ?: 0) + TaskRunner.STALE_LEASE - now).coerceAtLeast(0) }.minOrNull()
+        val stale = tasks.filter { it.state == State.RUNNING }.map { ((it.leaseAt ?: 0) + TaskRunner.STALE_LEASE - now).coerceIn(0, 2 * TaskRunner.STALE_LEASE) }.minOrNull()
         // Audit T7-006: a task waiting for an earlier one does not wake the worker; the earlier one's progress or his
         // approval/confirmation does. A deadline wakes it once to tell him (T7-005).
         val live = tasks.filter { (it.state == State.QUEUED || it.state == State.RETRYING || it.state == State.WAITING_FOR_RESOURCE ||

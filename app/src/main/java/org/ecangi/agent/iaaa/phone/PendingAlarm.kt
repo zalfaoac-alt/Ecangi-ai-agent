@@ -28,7 +28,7 @@ object PendingAlarm {
     fun offer(time: Pair<Int, Int>, label: Any?, askedAfter: String, now: Long = System.currentTimeMillis()): Offer =
         Offer(time, normalLabel(label), askedAfter, now).also { current.set(it) }
 
-    private fun live(now: Long): Offer? = current.get()?.takeIf { now - it.at <= TTL_MS }
+    private fun live(now: Long): Offer? = current.get()?.takeIf { now - it.at in 0..TTL_MS }
 
     /** Does this owner message answer the live offer with a bare yes? (no arguments checked, nothing consumed) */
     fun answers(owner: PhoneIntents.Owner?, now: Long = System.currentTimeMillis()): Boolean {

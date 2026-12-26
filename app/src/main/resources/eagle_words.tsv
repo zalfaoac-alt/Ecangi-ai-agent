@@ -928,7 +928,6 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 أرفقته أنت · %s	Attached by you · %s	Joint par vous · %s
 تعذّر عرض هذه الصفحة	This page couldn't be shown	Impossible d'afficher cette page
 الورقة: %s	Sheet: %s	Feuille : %s
-تظهر هنا أول %s صف فقط	Only the first %s rows are shown here	Seules les %s premières lignes sont affichées ici
 تعذّرت الطباعة	Printing didn't work	L'impression a échoué
 لا نتائج	No results	Aucun résultat
 رسم بياني	Chart	Graphique
@@ -1127,3 +1126,100 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 الموقع يطلب تسجيل دخول أو يرفض القراءة.	The site asks for a sign-in or refuses to be read.	Le site demande une connexion ou refuse la lecture.
 الخدمة لا تستجيب الآن.	The service is not responding now.	Le service ne répond pas pour le moment.
 مهمة «%s» تنتظرك: %s بعدها اضغط «استئناف».	Task “%s” is waiting for you: %s Then press “Resume”.	La tâche « %s » vous attend : %s Appuyez ensuite sur « Reprendre ».
+الباقي من الميزانية لا يكفي لهذا الطلب: قد يكلّف حتى %s.	What is left of the budget does not cover this request: it can cost up to %s.	Le reste du budget ne suffit pas pour cette demande : elle peut coûter jusqu’à %s.
+لم أرسل طلبك: تعذّر إخفاء رقم أو كلمة سر فيه قبل خروجه من هاتفك. احذفه من رسالتك ثم أعد الإرسال.	Your request was not sent: a number or password in it could not be hidden before leaving your phone. Remove it from your message and send again.	Votre demande n’a pas été envoyée : un numéro ou un mot de passe n’a pas pu être masqué avant de quitter votre téléphone. Retirez-le du message puis renvoyez.
+محادثاتك ومشاريعك كلها	All your chats and projects	Toutes vos discussions et tous vos projets
+هل أبحث خارج هذا المشروع؟	Search outside this project?	Chercher en dehors de ce projet ?
+هذه المحادثة داخل مشروع. إذا وافقت يبحث Eagle في باقي مشاريعك ومحادثاتك لهذا الجواب فقط.	This chat belongs to a project. If you agree, Eagle searches your other projects and chats for this answer only.	Cette discussion fait partie d’un projet. Si vous acceptez, Eagle cherche dans vos autres projets et discussions pour cette réponse seulement.
+رسالتك وما يلزم للجواب عنها	Your message and what is needed to answer it	Votre message et ce qu’il faut pour y répondre
+نماذجك البديلة	Your backup models	Vos modèles de secours
+رسالتك، أو سؤالك وحده إن لم تسمح بأكثر	Your message, or only your question if you did not allow more	Votre message, ou seulement votre question si vous n’avez pas autorisé plus
+الصور والتسجيلات والصفحات التي ترفقها أو توافق عليها	The pictures, recordings and pages you attach or agree to	Les images, enregistrements et pages que vous joignez ou acceptez
+كلمات البحث	The search words	Les mots de la recherche
+موقع الصفحة	The website of the page	Le site de la page
+عنوان الصفحة فقط	Only the address of the page	Seulement l’adresse de la page
+ما تطلب تنفيذه في تطبيقاتك المرتبطة	What you ask to do in your connected apps	Ce que vous demandez de faire dans vos applications connectées
+الملف الذي توافق على إرساله، بلا مكان الصورة ووقتها	The file you agree to send, without the place and time of a photo	Le fichier que vous acceptez d’envoyer, sans le lieu ni l’heure d’une photo
+خوادم الأدوات التي أضفتها	The tool servers you added	Les serveurs d’outils que vous avez ajoutés
+ما تراه على بطاقة الموافقة	What you see on the approval card	Ce que vous voyez sur la carte d’accord
+الرسالة التي توافق على إرسالها	The message you agree to send	Le message que vous acceptez d’envoyer
+وصف الأداة التي تبحث عنها	The description of the tool you look for	La description de l’outil que vous cherchez
+سؤال عن رصيدك فقط	Only a question about your balance	Seulement une question sur votre solde
+مواقع النماذج	The websites of the models	Les sites des modèles
+طلب قائمة النماذج	A request for the list of models	Une demande de la liste des modèles
+سؤال عن حدود المفتاح	A question about the limits of the key	Une question sur les limites de la clé
+ما يتذكره Eagle عنك	What Eagle remembers about you	Ce qu’Eagle retient de vous
+ما طلبت منه أن يحفظه	What you asked it to keep	Ce que vous lui avez demandé de garder
+بُحث حتى الآن في %s من %s صفحة	Searched so far: %s of %s pages	Pages parcourues jusqu’ici : %s sur %s
+صفحات تعذّرت قراءة كلماتها: %s من %s. البحث لا يشملها.	Pages whose words could not be read: %s of %s. The search does not cover them.	Pages dont les mots n’ont pas pu être lus : %s sur %s. La recherche ne les couvre pas.
+صفحات بلا نص مكتوب (صور أو فارغة): %s من %s. البحث لا يشملها.	Pages without written text (pictures or empty): %s of %s. The search does not cover them.	Pages sans texte écrit (images ou vides) : %s sur %s. La recherche ne les couvre pas.
+تفريغ سلة المحادثات: أنت تفرغها	Emptying the chat trash: you empty it	Vider la corbeille des conversations : vous la videz
+تفريغ سلة المحادثات: بعد %s يوماً	Emptying the chat trash: after %s days	Vider la corbeille des conversations : après %s jours
+الملف طويل جداً: يظهر هنا أوله فقط، والبحث والطباعة لا يشملان الباقي.	The file is very long: only its beginning is shown here, and searching and printing do not cover the rest.	Le fichier est très long : seul son début est affiché ici, et la recherche et l’impression ne couvrent pas le reste.
+كل المحادثات	All chats	Toutes les conversations
+كل ما يتذكره Eagle عنك	Everything Eagle remembers about you	Tout ce qu’Eagle retient de vous
+قائمة الصفحات التي قرأها	The list of pages it read	La liste des pages qu’il a lues
+الملفات المحفوظة داخل Eagle	The files saved inside Eagle	Les fichiers enregistrés dans Eagle
+أرقام البطاقات والحسابات وكلمات السر والمفاتيح وأرقام الهاتف الدولية وعناوين البريد: يستبدلها Eagle برموز قبل أن تخرج رسالتك، ثم يعيدها في الجواب. هذا يعمل دائماً.	Card and account numbers, passwords, keys, international phone numbers and email addresses: Eagle replaces them with codes before your message leaves, then puts them back in the answer. This is always on.	Numéros de carte et de compte, mots de passe, clés, numéros de téléphone internationaux et adresses e-mail : Eagle les remplace par des codes avant l’envoi de votre message, puis les remet dans la réponse. C’est toujours actif.
+لم تخرج أي رسالة منذ فتحت Eagle.	No message has left since you opened Eagle.	Aucun message n’est parti depuis que vous avez ouvert Eagle.
+في آخر رسالة: لم يكن فيها شيء من ذلك.	In the last message: there was nothing of this kind.	Dans le dernier message : il n’y avait rien de tel.
+في آخر رسالة أخفى Eagle: %s.	In the last message Eagle hid: %s.	Dans le dernier message, Eagle a caché : %s.
+كلمات سر ورموز	passwords and codes	mots de passe et codes
+مفاتيح	keys	clés
+أرقام بطاقات	card numbers	numéros de carte
+أرقام حسابات	account numbers	numéros de compte
+أرقام هاتف	phone numbers	numéros de téléphone
+عناوين بريد	email addresses	adresses e-mail
+احتمال أن يدل النص عليك: كبير.	The chance that the text points to you: high.	Risque que le texte vous désigne : élevé.
+احتمال أن يدل النص عليك: متوسط.	The chance that the text points to you: medium.	Risque que le texte vous désigne : moyen.
+احتمال أن يدل النص عليك: قليل.	The chance that the text points to you: low.	Risque que le texte vous désigne : faible.
+إخفاء الأرقام لا يجعلك مجهولاً: ما تكتبه قد يدل عليك.	Hiding numbers does not make you anonymous: what you write may point to you.	Cacher des numéros ne vous rend pas anonyme : ce que vous écrivez peut vous désigner.
+بقي في آخر رسالة: %s.	Still in the last message: %s.	Encore dans le dernier message : %s.
+اسمك	your name	votre nom
+مكان سكنك	where you live	votre lieu de vie
+عملك	your work	votre travail
+أحد من عائلتك	someone in your family	quelqu’un de votre famille
+أمر خاص كالصحة أو المال	something private such as health or money	quelque chose de privé, comme la santé ou l’argent
+ما يُخفى قبل أن يخرج	What is hidden before it leaves	Ce qui est caché avant l’envoi
+ما قد يدل عليك	What may point to you	Ce qui peut vous désigner
+إلى أين يمكن أن يخرج شيء	Where something may go	Où quelque chose peut aller
+نسخة مقروءة من بياناتي	A readable copy of my data	Une copie lisible de mes données
+حذف بياناتي	Delete my data	Supprimer mes données
+حُفظت النسخة	The copy is saved	La copie est enregistrée
+لم تكتمل النسخة. لا تعتمد على هذا الملف، وحاول مرة أخرى.	The copy is not complete. Do not rely on this file, and try again.	La copie n’est pas complète. Ne vous fiez pas à ce fichier et réessayez.
+ملف مضغوط فيه محادثاتك وما يتذكره Eagle ومشاريعك والصفحات التي قرأها. كل من يفتحه يستطيع قراءته، فاحفظه في مكان آمن. كلمات السر وأرقام البطاقات لا تدخل فيه.	A compressed file with your chats, what Eagle remembers, your projects and the pages it read. Anyone who opens it can read it, so keep it in a safe place. Passwords and card numbers are not in it.	Un fichier compressé avec vos conversations, ce qu’Eagle retient, vos projets et les pages lues. Toute personne qui l’ouvre peut le lire, gardez-le donc en lieu sûr. Les mots de passe et numéros de carte n’y sont pas.
+اختر مكان الحفظ	Choose where to save	Choisir où enregistrer
+اختر ما تريد حذفه نهائيًا. ستُسأل مرة ثانية قبل الحذف.	Choose what you want to delete for good. You will be asked again before it is deleted.	Choisissez ce que vous voulez supprimer définitivement. La question vous sera reposée avant la suppression.
+لا يمكن التراجع عن ذلك.	This cannot be undone.	C’est irréversible.
+تبقى المحادثات، لكن ملفاتها لا تُفتح بعد ذلك.	The chats stay, but their files no longer open.	Les conversations restent, mais leurs fichiers ne s’ouvrent plus.
+تبقى في أي نسخة احتياطية قديمة تحتفظ بها.	It stays in any old backup you keep.	Cela reste dans toute ancienne sauvegarde que vous gardez.
+لا يمكن قراءة هذه البيانات الآن، فلن يُحذف شيء.	This data cannot be read now, so nothing will be deleted.	Ces données ne peuvent pas être lues maintenant, rien ne sera donc supprimé.
+نعم، أريد حذفها نهائيًا	Yes, I want to delete it for good	Oui, je veux les supprimer définitivement
+لا يوجد شيء لحذفه	There is nothing to delete	Il n’y a rien à supprimer
+ضع علامة الموافقة أولًا	Tick the box first	Cochez d’abord la case
+حُذفت	Deleted	Supprimé
+لم يُحذف كل شيء. حاول مرة أخرى.	Not everything was deleted. Try again.	Tout n’a pas été supprimé. Réessayez.
+اعرف السبب	Find out why	Savoir pourquoi
+تعذّر عرض الصورة	The picture cannot be shown	L’image ne peut pas être affichée
+لا نتائج بعد	No results yet	Aucun résultat pour l’instant
+هذا الطلب ناقص أو غير صحيح، ولن يُنشأ به أي ملف.	This request is incomplete or not valid, so no file will be made from it.	Cette demande est incomplète ou incorrecte ; aucun fichier n’en sera créé.
+الصور والتسجيلات والصفحات الممسوحة ضوئياً: لا تُرسل ولا تُقرأ، لأن الوضع المحلي الصارم مفعّل.	Pictures, recordings and scanned pages: not sent and not read, because strict local mode is on.	Photos, enregistrements et pages scannées : ni envoyés ni lus, car le mode local strict est activé.
+تكبير الصورة	Zoom in	Agrandir l’image
+تصغير الصورة	Zoom out	Réduire l’image
+إلى اليمين	Move right	Vers la droite
+إلى اليسار	Move left	Vers la gauche
+إلى الأعلى	Move up	Vers le haut
+إلى الأسفل	Move down	Vers le bas
+احفظ النموذج واختبره أولاً.	Save the model and test it first.	Enregistrez et testez d’abord le modèle.
+وافق أولاً على مشاركة المحادثة معه.	First agree to share the chat with it.	Acceptez d’abord de partager la conversation avec lui.
+هنا رقم بطاقة أو كلمة سر. احذفها: Eagle لا يأخذ الأسرار في المحادثة.	There is a card number or a password here. Remove it: Eagle takes no secrets in a chat.	Il y a ici un numéro de carte ou un mot de passe. Supprimez-le : Eagle ne prend aucun secret dans une conversation.
+تُفتح الصفحة…	Opening the page…	Ouverture de la page…
+تحقّق من ملف تحديث قبل تثبيته	Check an update file before installing it	Vérifier un fichier de mise à jour avant de l'installer
+هذا تحديث صحيح لإيجل: التوقيع نفسه، وهو أحدث من النسخة المثبّتة.	This is a genuine Eagle update: the same signature, and newer than the installed version.	C'est une vraie mise à jour d'Eagle : même signature, et plus récente que la version installée.
+هذه هي النسخة المثبّتة نفسها.	This is the same version that is installed.	C'est la version déjà installée.
+هذا الملف من إيجل، لكنه أقدم من النسخة المثبّتة. لا تثبّته إلا إذا أردت الرجوع إليها.	This file is Eagle's, but older than the installed version. Install it only if you want to go back.	Ce fichier vient d'Eagle, mais il est plus ancien que la version installée. Ne l'installez que pour revenir en arrière.
+توقيع هذا الملف هو توقيع إيجل، لكن لا يمكن معرفة إن كان أحدث من النسخة المثبّتة.	This file has Eagle's signature, but Eagle cannot tell whether it is newer than the installed version.	Ce fichier porte la signature d'Eagle, mais impossible de savoir s'il est plus récent que la version installée.
+هذا الملف تطبيق آخر، وليس إيجل. لا تثبّته على أنه تحديث.	This file is another app, not Eagle. Do not install it as an update.	Ce fichier est une autre application, pas Eagle. Ne l'installez pas comme mise à jour.
+هذا الملف يحمل اسم إيجل، لكن توقيعه مختلف. لا تثبّته.	This file carries Eagle's name, but its signature is different. Do not install it.	Ce fichier porte le nom d'Eagle, mais sa signature est différente. Ne l'installez pas.
+هذا الملف تالف أو تغيّر بعد توقيعه، أو ليس تطبيقاً. لا تثبّته.	This file is damaged, was changed after it was signed, or is not an app. Do not install it.	Ce fichier est endommagé, a été modifié après sa signature, ou n'est pas une application. Ne l'installez pas.
+طلب ربط حساب أو فصله أو قراءة حالته	A request to link an account, unlink it or read its state	Une demande pour relier un compte, le dissocier ou lire son état

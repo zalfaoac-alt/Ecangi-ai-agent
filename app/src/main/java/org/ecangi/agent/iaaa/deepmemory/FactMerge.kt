@@ -1,0 +1,76 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.ecangi.agent.iaaa.deepmemory.FactStore.Fact
+import org.ecangi.agent.iaaa.deepmemory.FactStore.Status
+import org.ecangi.agent.iaaa.deepmemory.FactStore.Version
+import java.util.UUID
+
+/** Facts staged by a restore, written in batches; [saying] lets a repeated wording inside one backup be seen. */
+internal class PendingFacts {
+    val facts = LinkedHashMap<String, Fact>()
+    private val wordings = HashMap<String, MutableSet<String>>()
+
+    fun add(f: Fact) { facts[f.id] = f; wordings.getOrPut(FactStore.norm(f.text)) { LinkedHashSet() } += f.id }
+
+    fun saying(words: String): List<Fact> = wordings[words].orEmpty().mapNotNull(facts::get).filter { FactStore.norm(it.text) == words }
+}
+
+/**
+ * How a restored fact joins the memory of this phone. What he said himself outweighs what a model inferred, whichever of
+ * them is newer; the same words of two projects stay two facts; nothing he deleted comes back.
+ */
+internal object FactMerge {
+    /** Stages what changes; the number of facts that did. */
+    fun merged(incoming: Fact, pending: PendingFacts, backend: FactBackend): Int {
+        val mine = pending.facts[incoming.id] ?: backend.byId(incoming.id) ?: return joined(incoming, pending, backend)
+        if (mine.erased && incoming.updated <= mine.updated) return 0   // deleted for good; an older copy does not bring it back
+        val (newer, older) = if (incoming.updated > mine.updated) incoming to mine else mine to incoming
+        val overruled = inferred(newer) && !newer.trashed && !older.erased && older.status == Status.CONFIRMED
+        val base = if (overruled) older.copy(kind = newer.kind) else newer
+        val other = if (overruled) newer else older
+        val differs = !other.erased && !same(other.text, base.text)
+        val history = (mine.history + incoming.history + listOfNotNull(Version(other.text, other.updated).takeIf { differs && !overruled }))
+            .distinct().sortedBy { it.at }
+        val merged = base.copy(history = history, sensitive = base.sensitive || other.sensitive && !base.erased)
+        val doubt = if (overruled && differs && !merged.trashed) beside(merged, other, pending, backend) else null
+        listOfNotNull(merged.takeIf { it != mine }, doubt).also { it.forEach(pending::add) }.let { return if (it.isEmpty()) 0 else 1 }
+    }
+
+    /** A fact this phone does not have under its id: new, a repetition, or his own word for what was only inferred here. */
+    private fun joined(incoming: Fact, pending: PendingFacts, backend: FactBackend): Int {
+        val alike = alike(incoming.text, pending, backend)
+        val sure = incoming.status == Status.CONFIRMED && !incoming.trashed
+        if (alike.any { it.trashed }) return 0
+        val here = alike.filter { ChatProject.same(it.project, incoming.project) }
+        val settled = here.firstOrNull { it.status == Status.CONFIRMED }
+        val raised = if (!sure) null else when {
+            settled != null -> settled.takeIf { it.origin.isNotEmpty() && incoming.origin.isEmpty() }
+            else -> here.firstOrNull { it.status == Status.PROVISIONAL }
+        }
+        // The same words said in general cover a project, except when only he confirmed them there.
+        val known = settled != null || alike.any { it.project.isEmpty() && (!sure || it.status == Status.CONFIRMED) } || !sure && here.isNotEmpty()
+        when {
+            raised != null -> pending.add(raised.copy(status = Status.CONFIRMED, source = incoming.source, origin = incoming.origin,
+                updated = maxOf(raised.updated, incoming.updated), sensitive = raised.sensitive || incoming.sensitive,
+                slot = raised.slot.ifEmpty { incoming.slot }, history = (raised.history + incoming.history).distinct().sortedBy { it.at }))
+            known -> return 0
+            else -> pending.add(incoming)
+        }
+        return 1
+    }
+
+    /** The inferred wording waits beside his own, once, for him to decide. */
+    private fun beside(fact: Fact, inferred: Fact, pending: PendingFacts, backend: FactBackend): Fact? {
+        val id = UUID.nameUUIDFromBytes((fact.id + "\n" + FactStore.norm(inferred.text)).toByteArray()).toString()
+        val known = pending.facts[id] != null || backend.byId(id) != null || alike(inferred.text, pending, backend)
+            .any { it.trashed || it.contradicts == fact.id }
+        return if (known) null else Fact(id, inferred.text, fact.kind, inferred.updated, inferred.updated, source = inferred.source,
+            status = Status.CONTRADICTED, sensitive = inferred.sensitive, project = fact.project, contradicts = fact.id, slot = fact.slot)
+    }
+
+    private fun alike(text: String, pending: PendingFacts, backend: FactBackend): List<Fact> = FactStore.norm(text).let { words ->
+        pending.saying(words) + backend.withNorm(words).filter { it.id !in pending.facts } }
+
+    private fun inferred(f: Fact) = f.status == Status.PROVISIONAL || f.status == Status.CONTRADICTED
+    private fun same(a: String, b: String) = FactStore.norm(a) == FactStore.norm(b)
+}

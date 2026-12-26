@@ -23,12 +23,12 @@ internal object VisionPicture {
     private const val PIXELS = 24_000_000L
 
     /** Pure: the whole picture, or pieces of a very long one that share a small strip with their neighbour. */
-    fun pieces(width: Int, height: Int): List<Piece> {
+    fun pieces(width: Int, height: Int, repeated: Boolean = true): List<Piece> {
         require(width > 0 && height > 0)
         val short = minOf(width, height)
         val long = maxOf(width, height)
         if (long < short * LONG) return listOf(Piece(0, 0, width, height))
-        val shared = (short * PIECE * OVERLAP).toInt()
+        val shared = if (repeated) (short * PIECE * OVERLAP).toInt() else 0
         val step = maxOf((short * PIECE).toInt(), (long + MOST - 1) / MOST)
         return (0 until long step step).map { start ->
             val from = maxOf(0, start - shared)
@@ -58,13 +58,10 @@ internal object VisionPicture {
         }
     }
 
-    /** One picture whatever its shape, for a model that takes a single one. */
-    fun whole(file: File): ByteArray = jpeg(upright { file.inputStream() }) { true }
-
     /** One piece as a picture for the screen. */
-    fun piece(file: File, number: Int): Bitmap {
+    fun piece(file: File, number: Int, shared: Boolean = true): Bitmap {
         val whole = upright { file.inputStream() }
-        val part = cut(whole, pieces(whole.width, whole.height).let { it[number.coerceIn(0, it.lastIndex)] })
+        val part = cut(whole, pieces(whole.width, whole.height, shared).let { it[number.coerceIn(0, it.lastIndex)] })
         if (part !== whole) whole.recycle()
         return part
     }

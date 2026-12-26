@@ -14,6 +14,9 @@ internal object MemorySwitch {
         "on in the Memory screen."
     private val TOOLS = setOf("remember", "recall", "connect_dots", "learn_lesson")
 
+    /** Work that takes time: not begun when memory is off, and its result dropped when he switched it off meanwhile. */
+    suspend fun <T> whileOn(on: () -> Boolean, work: suspend () -> T): T? = if (on()) work().takeIf { on() } else null
+
     fun off(context: Context): Boolean = prefs(context).getBoolean(KEY, false)
 
     fun set(context: Context, off: Boolean) = prefs(context).edit().putBoolean(KEY, off).apply()

@@ -181,7 +181,7 @@ private fun editorCatalog(draft: DynamicEditorDraft, actions: DynamicEditorActio
     dynamicField(key, R.string.independence_key to "key", !busy, secret = true) {
         key = it; boundAt = url; models = emptyList(); catalogConsent = false; paid = false; share = false; edited()
     }
-    dynamicToggle(catalogConsent, !busy, R.string.dynamic_provider_catalog_consent, "catalog-consent") {
+    dynamicToggle(catalogConsent, WhyNot.working(busy), R.string.dynamic_provider_catalog_consent, "catalog-consent") {
         catalogConsent = it }
     TextButton(enabled = dynamicCanDiscover(url, credential(actions.saved), catalogConsent, busy), modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, !dynamicCanDiscover(url, credential(actions.saved), catalogConsent, busy) to tr("اكتب العنوان والمفتاح وأعطِ الموافقة أولاً."))), onClick = { actions
         .discover() }) { Text(stringResource(R.string.independence_discover)) }
@@ -204,9 +204,9 @@ private fun editorConfiguration(draft: DynamicEditorDraft): Unit = with(draft) {
     dynamicField(input, R.string.independence_input to "input", !busy) { input = it; changedConfiguration() }
     dynamicField(output, R.string.independence_output to "output", !busy) { output = it; changedConfiguration() }
     dynamicField(limit, R.string.independence_context to "context", !busy) { limit = it; changedConfiguration() }
-    dynamicToggle(stream, !busy, R.string.independence_stream, "stream") { stream = it; changedConfiguration() }
+    dynamicToggle(stream, WhyNot.working(busy), R.string.independence_stream, "stream") { stream = it; changedConfiguration() }
     Text(stringResource(R.string.dynamic_provider_cost_warning), style = MaterialTheme.typography.bodySmall)
-    dynamicToggle(paid, !busy, R.string.dynamic_provider_paid_consent, "paid") { paid = it; share = false; edited() }
+    dynamicToggle(paid, WhyNot.working(busy), R.string.dynamic_provider_paid_consent, "paid") { paid = it; share = false; edited() }
 }
 @Composable
 private fun editorSave(draft: DynamicEditorDraft, actions: DynamicEditorActions): Unit = with(draft) {
@@ -221,7 +221,7 @@ private fun editorSaved(draft: DynamicEditorDraft, actions: DynamicEditorActions
     actions.saved?.let { profile ->
         Text(stringResource(dynamicBilling(profile.billing)) + " · " + stringResource(dynamicState(profile)))
         dynamicProviderHealthText(profile)
-        dynamicToggle(share, !busy, R.string.free_first_private_consent, "share") { share = it }
+        dynamicToggle(share, WhyNot.working(busy), R.string.free_first_private_consent, "share") { share = it }
         TextButton(enabled = !busy && !dirty && (profile.canExamine || profile.canVerifyFree) && share,
             modifier = Modifier.testTag("dynamic-qualify").why(WhyNot.first(busy to WhyNot.WORKING, dirty to tr("احفظ التغييرات أولاً."), !share to tr("أعطِ الموافقة المكتوبة أعلاه أولاً."), true to tr("لا فحص متاح لهذه الخدمة الآن.")).takeUnless { !busy && !dirty && (profile.canExamine || profile.canVerifyFree) && share }), onClick = { actions.qualify(profile) }) { Text(
                 stringResource(R.string.free_first_save_test)) }

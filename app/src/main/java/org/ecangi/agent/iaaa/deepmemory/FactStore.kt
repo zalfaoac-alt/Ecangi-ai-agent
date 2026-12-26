@@ -68,7 +68,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
             // Already known on its own: it stays independent (deleting the new source later does not remove it).
             // C4 third audit: the same words from stronger evidence raise authority, never a repetition of inference:
             // his confirming an inference confirms it; his own words make a note-derived fact independent of the note.
-            val old = backend.withNorm(norm(clean)).firstOrNull { !it.trashed }
+            val old = known(clean, project)
             if (old != null) strengthen(old, status, source, origin, now, project) else {
                 val fact = Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = source, status = status,
                     sensitive = Sensitivity.isSensitive(clean), project = project, origin = origin)
@@ -77,8 +77,12 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
         } catch (_: SecureJson.Damaged) { null }
     }
 
+    /** The same words, known where [project] may see them: two projects saying the same never make them his in general. */
+    private fun known(text: String, project: String): Fact? = backend.withNorm(norm(text)).filter { !it.trashed }.let { all ->
+        all.firstOrNull { it.project.isEmpty() } ?: all.firstOrNull { project.isEmpty() || ChatProject.same(it.project, project) } }
+
     private fun strengthen(old: Fact, status: Status, source: String, origin: String, now: Long, project: String): Fact? {
-        val wider = old.project.isNotEmpty() && !ChatProject.same(old.project, project)   // said elsewhere too: his in general
+        val wider = old.project.isNotEmpty() && project.isEmpty()   // he said it outside projects too: his in general
         val stronger = status == Status.CONFIRMED && old.status == Status.PROVISIONAL
         val independent = status == Status.CONFIRMED && origin.isEmpty() && old.origin.isNotEmpty()
         if (!stronger && !independent && !wider) return old
@@ -177,7 +181,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
 
     /** Restores from a backup without losing anything on either side; returns how many facts changed. */
     @Synchronized fun mergeFrom(array: JSONArray): Int {
-        val pending = Pending()
+        val pending = PendingFacts()
         var changed = 0
         try {
             for (i in 0 until array.length()) {
@@ -185,7 +189,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
                 val incoming = runCatching { decode(array.getJSONObject(i)) }.getOrNull()
                     ?.let { f -> f.copy(history = f.history.filterNot { SecretFilter.isSecret(it.text) }) } ?: continue
                 if (SecretFilter.isSecret(incoming.text)) continue
-                changed += merged(incoming, pending)
+                changed += FactMerge.merged(incoming, pending, backend)
                 if (pending.facts.size >= MERGE_BATCH) flush(pending)
             }
             flush(pending)
@@ -195,35 +199,16 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
         return changed
     }
 
-    /** Facts staged by a restore, written in batches; [norms] lets a repeated wording inside one backup be seen. */
-    private class Pending {
-        val facts = LinkedHashMap<String, Fact>()
-        val norms = HashSet<String>()
-        fun add(f: Fact) { facts[f.id] = f; norms += norm(f.text) }
-    }
-
-    private fun flush(pending: Pending) {
+    private fun flush(pending: PendingFacts) {
         if (pending.facts.isEmpty()) return
         if (!put(pending.facts.values.toList())) throw SecureJson.Damaged("not written")
         pending.facts.clear()
     }
 
-    private fun merged(incoming: Fact, pending: Pending): Int {
-        val mine = pending.facts[incoming.id] ?: backend.byId(incoming.id)
-        if (mine == null) {
-            val known = norm(incoming.text) in pending.norms || backend.withNorm(norm(incoming.text)).isNotEmpty()
-            if (!known) pending.add(incoming)
-            return if (known) 0 else 1
-        }
-        val newer = if (incoming.updated > mine.updated) incoming else mine
-        val older = if (newer === incoming) mine else incoming
-        val history = (mine.history + incoming.history + listOfNotNull(
-            Version(older.text, older.updated).takeIf { !same(older.text, newer.text) })).distinct().sortedBy { it.at }
-        val merged = newer.copy(history = history)
-        if (merged == mine) return 0
-        pending.add(merged)
-        return 1
-    }
+    /** For good: the words and their history go; only the id stays, so an older backup cannot bring them back. */
+    @Synchronized fun erase(ids: Collection<String>, now: Long = System.currentTimeMillis()): Boolean = try {
+        ids.mapNotNull(backend::byId).chunked(MERGE_BATCH).all { some -> put(some.map { it.asErased(now) }) }
+    } catch (_: SecureJson.Damaged) { false }
 
     private fun change(id: String, edit: (Fact) -> Fact): Boolean = try {
         backend.byId(id)?.let { put(listOf(edit(it))) } ?: false
@@ -241,13 +226,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
         EvidenceOrder.changing(EvidenceOrder.facts) { backend.write(changed, emptyList()) }
         refused = false
         true
-    } catch (_: SecureJson.Damaged) {
-        false
-    } catch (_: IOException) {
-        false
-    } catch (_: SecurityException) {
-        false
-    }
+    } catch (_: SecureJson.Damaged) { false } catch (_: IOException) { false } catch (_: SecurityException) { false }
 
     /**
      * C3: the owner says which of disagreeing confirmed records is right. The others are not deleted: they become

@@ -127,6 +127,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                 }) { Text(stringResource(if (copied) R.string.health_copy_done else R.string.health_copy_safe)) }
                 TextButton(enabled = details != null, modifier = Modifier.why(WhyNot.first((details == null) to WhyNot.LOADING)), onClick = { share(true) }) { Text(tr("مشاركة التقرير (لـ ChatGPT / Claude / Codex)")) }
                 TextButton(enabled = details != null, modifier = Modifier.why(WhyNot.first((details == null) to WhyNot.LOADING)), onClick = { share(false) }) { Text(tr("مشاركة بصيغة JSON")) }
+                UpdateCheckRow()
                 Text(stringResource(R.string.health_audit_heading), style = MaterialTheme.typography.titleSmall)
                 SelfCheckControls(app.noBackupFilesDir, onSuiteStarted) { result -> currentCheck = result; auditCopied = false }
                 if (exportable == null) Text(stringResource(R.string.health_audit_unavailable), style = MaterialTheme.typography.bodySmall)

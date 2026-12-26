@@ -5,7 +5,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.ecangi.agent.iaaa.deepmemory.ArchiveHolder
+import org.ecangi.agent.iaaa.deepmemory.ArchiveIndex
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
+import org.ecangi.agent.iaaa.deepmemory.SqlCipherArchive
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,27 +21,38 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
 
     data class Rest(val chat: String, val times: Set<String>)
 
-    fun all(): List<Rest> = runCatching {
+    fun all(): List<Rest> = read().orEmpty()
+
+    /** Null when the list cannot be read: then nobody knows what is left, and nothing may be written over it. */
+    private fun read(): List<Rest>? = runCatching {
         val rows = JSONArray(load() ?: "[]")
         (0 until rows.length()).map { rows.getJSONObject(it) }.map { row ->
             val times = row.getJSONArray("times")
             Rest(row.getString("chat"), (0 until times.length()).mapTo(LinkedHashSet()) { times.getString(it) })
         }
-    }.getOrDefault(emptyList())
+    }.getOrNull()
 
-    fun waiting(): Int = all().size
+    val damaged: Boolean get() = read() == null
+
+    /** How many are left; a list that cannot be read counts as one, so it is shown and tried again. */
+    fun waiting(): Int = read()?.size ?: 1
 
     /** False when it could not be written down; then nothing may be deleted. */
     fun expect(chats: List<ChatSession>): Boolean {
         val coming = chats.map { chat -> Rest(chat.id, chat.everyMessage.mapTo(LinkedHashSet()) { it.timestamp.toString() }) }
-        return write(all().filter { old -> coming.none { it.chat == old.chat } } + coming)
+        return write((read() ?: return false).filter { old -> coming.none { it.chat == old.chat } } + coming)
     }
 
     /** Tries each one with [forget] and keeps only those that failed. A chat that is still [stored] was not deleted. */
     fun settle(stored: Set<String>, forget: (Rest) -> Boolean) {
-        val before = all()
+        val before = read() ?: return
         val left = before.filter { it.chat !in stored && !forget(it) }
         if (left.size != before.size) write(left)
+    }
+
+    /** After everything without a chat was dropped by [sweep], a list that could not be read starts again; its text is kept in [aside]. */
+    fun startAgain(aside: (String) -> Boolean, sweep: () -> Boolean) {
+        if (damaged && sweep() && aside(runCatching { load() }.getOrNull().orEmpty())) write(emptyList())
     }
 
     private fun write(rows: List<Rest>): Boolean = runCatching {
@@ -49,12 +62,25 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
     companion object {
         const val PREFS = "eagle_chat_leftovers"
         private const val KEY = "rest"
+        private const val ASIDE = "rest_unreadable"
         private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
         /** Drops the summary and the search rows; false when one of them could not go. */
         fun forget(context: Context, rest: Rest): Boolean = listOf(
             runCatching { DeepMemory.summaries(context).remove(rest.times) },
-            runCatching { ArchiveHolder.get(context)?.remove(rest.chat) }).all { it.isSuccess }
+            runCatching { archive(context)?.remove(rest.chat) }).all { it.isSuccess }
+
+        /** Null only when this phone has no archive; one that cannot be opened now is an error, not an empty one. */
+        private fun archive(context: Context): ArchiveIndex? =
+            ArchiveHolder.get(context) ?: if (SqlCipherArchive.exists(context)) error("the archive cannot be opened now") else null
+
+        /** The list is lost: whatever was made out of a chat that is not [kept] any more goes. */
+        private fun sweep(context: Context, kept: List<ChatSession>): Boolean = runCatching {
+            val chats = kept.mapTo(HashSet()) { it.id }
+            val times = kept.flatMapTo(HashSet()) { chat -> chat.everyMessage.map { it.timestamp.toString() } }
+            DeepMemory.summaries(context).let { all -> all.remove(all.toJson().keys().asSequence().filter { it !in times }.toSet()) }
+            archive(context)?.let { rows -> (rows.marks().keys - chats).forEach(rows::remove) }
+        }.isSuccess
 
         /** At every opening of Eagle: what a deletion before could not drop is tried again. */
         fun resume(context: Context) { CoroutineScope(Dispatchers.IO).launch { runCatching { settle(context) } } }
@@ -63,8 +89,10 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
         fun settle(context: Context): Unit = synchronized(this) {
             val rests = ChatLeftovers(context)
             if (rests.waiting() == 0) return@synchronized
-            val stored = ChatHistoryManager.loadSessions(context).mapTo(HashSet()) { it.id }
-            if (!ChatHistoryManager.unreadable) rests.settle(stored) { forget(context, it) }
+            val chats = ChatHistoryManager.loadSessions(context)
+            if (ChatHistoryManager.unreadable) return@synchronized
+            rests.startAgain({ prefs(context).edit().putString(ASIDE, it).commit() }) { sweep(context, chats) }
+            rests.settle(chats.mapTo(HashSet()) { it.id }) { forget(context, it) }
         }
     }
 }

@@ -15,7 +15,7 @@ object SecretFilter {
         Regex("\\b(?:sk|pk|gsk|tvly|AIza)[-_A-Za-z0-9]{16,}"),                  // API keys
         Regex("(?i)\\bEAGLE(?:[ -]?[0-9A-Z]{4}){9}\\b"),                         // his memory recovery code
         // ASCII labels need word boundaries; labels with other letters or scripts must not use \b (Java's \b ignores them).
-        Regex("(?i)(?:\\b(?:password|passcode|pin|otp|cvv|mot de passe|code secret|contrasena|senha|passwort|sifre|parola|" +
+        Regex("(?iu)(?:\\b(?:password|passcode|pin|otp|cvv|mot de passe|code secret|contrasena|senha|passwort|sifre|parola|" +
             "wachtwoord)\\b|" +
             "contraseña|şifre|пароль|пин-код|hasło|كلمة (?:ال)?(?:سر|مرور)|الرمز السري|رمز التحقق|رمز عبور|رمز یکبار مصرف|" +
             "密码|密碼|口令|验证码|驗證碼|비밀번호|暗証番号|パスワード|पासवर्ड)\\s*[:=：،,]?\\s*\\S+")
@@ -23,7 +23,7 @@ object SecretFilter {
 
     /** His recovery code however he writes it, also without "EAGLE". Its check characters tell it from other text. */
     private val CODE = Regex("(?i)(?<![0-9A-Z])(?=([0-9A-Z](?:[^\\p{L}\\p{N}]{0,3}[0-9A-Z]){35})(?![0-9A-Z]))")
-    private fun recoveryCodes(ascii: String): Sequence<IntRange> = CODE.findAll(ascii)
+    internal fun recoveryCodes(ascii: String): Sequence<IntRange> = CODE.findAll(ascii)
         .mapNotNull { it.groups[1] }.filter { RecoveryCode.normalize(it.value.toCharArray()) != null }.map { it.range }
 
     fun isSecret(text: String): Boolean {
@@ -41,7 +41,7 @@ object SecretFilter {
         val out = StringBuilder()
         var pos = 0
         for (r in spans) {
-            if (r.first < pos) continue
+            if (r.first < pos) { pos = maxOf(pos, r.last + 1); continue }   // two findings that overlap are hidden to the end of the longer
             out.append(text, pos, r.first).append("•••")
             pos = r.last + 1
         }
@@ -49,6 +49,6 @@ object SecretFilter {
     }
 
     /** Each digit of any script as its ASCII form, one character for one character, so match positions stay the same. */
-    private fun asciiDigits(text: String): String =
+    internal fun asciiDigits(text: String): String =
         buildString(text.length) { for (c in text) append(if (Character.isDigit(c)) '0' + Character.digit(c, 10) else c) }
 }

@@ -56,8 +56,10 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
     val seen = related.associate { it.id to it.updated }
     // The network call holds no memory lock; the result is applied afterwards inside the restore fence, against the
     // memory as it is then (C4 third audit: a delayed result never reverses a deletion, restore or correction).
-    val out = ModelProviderFactory.create(context).complete(messages, JSONArray(), "none").content
+    val on = { !MemorySwitch.off(context) }
+    val out = MemorySwitch.whileOn(on) { ModelProviderFactory.create(context).complete(messages, JSONArray(), "none").content } ?: return
     MemoryBackup.changeMemory(context, Unit) {
+        if (!on()) return@changeMemory   // he switched memory off while this was waiting for its turn
         val current = facts(context)
         FactExtractor.apply(current, FactExtractor.parse(out, seen.keys), seen, project)
         if (current.refused) MemoryWriteHealth.failed(MemoryWriteHealth.Kind.FACTS)
@@ -79,8 +81,10 @@ fun DeepMemory.summaryPlan(conversation: List<ChatMessage>, question: String, re
 internal suspend fun DeepMemory.summarize(context: Context, previous: List<ChatMessage>, question: String, reply: String) {
     val store = summaries(context)
     val plan = summaryPlan(previous, question, reply, store) ?: return
-    val out = if (cloudExtraction(context)) ModelProviderFactory.create(context)
-        .complete(outboundSummary(plan.before, plan.newer), JSONArray(), "none").content
+    val out = MemorySwitch.whileOn({ !MemorySwitch.off(context) }) {
+        if (cloudExtraction(context)) ModelProviderFactory.create(context)
+            .complete(outboundSummary(plan.before, plan.newer), JSONArray(), "none").content
         else LocalSummary.summarize(plan.before, plan.newer)   // on the phone: the owner's own sentences, nothing invented
+    }
     if (!out.isNullOrBlank()) store.put(plan.key, plan.covered, out)
 }
