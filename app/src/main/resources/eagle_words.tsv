@@ -1128,3 +1128,6 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 هذا الملف تطبيق آخر، وليس إيجل. لا تثبّته على أنه تحديث.	This file is another app, not Eagle. Do not install it as an update.	Ce fichier est une autre application, pas Eagle. Ne l'installez pas comme mise à jour.
 هذا الملف يحمل اسم إيجل، لكن توقيعه مختلف. لا تثبّته.	This file carries Eagle's name, but its signature is different. Do not install it.	Ce fichier porte le nom d'Eagle, mais sa signature est différente. Ne l'installez pas.
 هذا الملف تالف أو تغيّر بعد توقيعه، أو ليس تطبيقاً. لا تثبّته.	This file is damaged, was changed after it was signed, or is not an app. Do not install it.	Ce fichier est endommagé, a été modifié après sa signature, ou n'est pas une application. Ne l'installez pas.
+ابحث فيما يتذكره	Search what it remembers	Rechercher dans ses souvenirs
+لا شيء بهذه الكلمات.	Nothing with these words.	Rien avec ces mots.
+عرض المزيد (بقي %s)	Show more (%s left)	Afficher plus (%s restants)

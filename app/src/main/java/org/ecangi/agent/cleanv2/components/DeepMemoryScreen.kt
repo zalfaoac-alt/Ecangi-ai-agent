@@ -151,7 +151,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 val remembered = facts.filter { !it.trashed && it.kind == FactStore.Kind.FACT }.sortedByDescending { it.updated }
                 Text(tr("ما يتذكره (%s)", remembered.size), style = MaterialTheme.typography.titleSmall)
-                remembered.take(200).forEach { FactRow(it) }
+                factList(remembered) { FactRow(it) }
                 Spacer(Modifier.height(12.dp))
                 val trashed = facts.filter { it.trashed }
                 TextButton(onClick = { showTrash = !showTrash }) { Text(tr("سلة المحذوفات (%s)", trashed.size)) }

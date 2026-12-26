@@ -1,9 +1,6 @@
 package org.ecangi.agent.e2e
 
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
@@ -11,58 +8,29 @@ import org.ecangi.agent.cleanv2.DataErasure
 import org.ecangi.agent.cleanv2.ReadableCopy
 import org.ecangi.agent.cleanv2.Retention
 import org.ecangi.agent.cleanv2.components.ChatMessage
-import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
-import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.FactStore
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.UUID
-import javax.crypto.KeyGenerator
 
 /** PRC-13, 14, 15 on a phone, in a folder of their own: emptying the trash in time, the readable copy, and deleting for good. */
 @RunWith(AndroidJUnit4::class)
 class PrivacyDeviceTest {
-    private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
-    private val name = "privacy-test-" + UUID.randomUUID()
-    private val root = File(app.noBackupFilesDir, name)
-    private val own = object : ContextWrapper(app) {
-        override fun getApplicationContext(): Context = this
-        override fun getFilesDir() = File(root, "files").apply { mkdirs() }
-        override fun getNoBackupFilesDir() = File(root, "private").apply { mkdirs() }
-        override fun getDatabasePath(database: String) = File(root, database)
-        override fun getSharedPreferences(preferences: String, mode: Int) = app.getSharedPreferences("$name-$preferences", mode)
-    }
+    @get:Rule val folder = OwnFolder()
+    private val own get() = folder.context
+    private val name get() = folder.name
     private val day = 86_400_000L
 
-    private val before = DeviceKey.override
-
-    @Before fun fresh() {
-        root.mkdirs()
-        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-        DeviceKey.override = { key }
-        MemoryProvider.resetForTests()
-    }
-
-    @After fun clean() {
-        DeviceKey.override = before
-        MemoryProvider.resetForTests()
-        root.deleteRecursively()
-        File(app.dataDir, "shared_prefs").listFiles().orEmpty().filter { it.name.startsWith(name) }
-            .forEach { app.deleteSharedPreferences(it.nameWithoutExtension) }
-    }
-
     /** A chat deleted for good never returns while Eagle is open, so no two of these tests may share an id. */
-    private val a = "a-$name"
-    private val b = "b-$name"
+    private val a get() = "a-$name"
+    private val b get() = "b-$name"
 
     private suspend fun chat(id: String, words: String = "words $id") = assertTrue(ChatHistoryManager.saveSessions(own,
         ChatHistoryManager.loadSessions(own) + ChatSession(id, "chat $id", listOf(ChatMessage("user", words, 5L)), 5L)))
