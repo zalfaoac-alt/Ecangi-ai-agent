@@ -37,9 +37,9 @@ class ModelPaths(private val provider: LLMProvider, private val question: String
             return if (answer.isEmpty() || assumptions == null) null else PathAnswer(answer, family, assumptions)
         }
 
-        /** Null when the field is there but is not a list of texts: then the reply did not follow the form. */
+        /** Null when the list is missing or holds anything but texts: then the reply did not follow the form. */
         private fun assumptions(json: JSONObject): List<String>? {
-            val list = json.optJSONArray("assumptions") ?: return if (json.has("assumptions")) null else emptyList()
+            val list = json.optJSONArray("assumptions") ?: return null
             val items = (0 until list.length()).map { list.opt(it) }
             val texts = items.filterIsInstance<String>()
             return if (texts.size == items.size) texts.map { it.trim() }.filter { it.isNotEmpty() } else null

@@ -17,11 +17,12 @@ class ModelPathsTest {
     }
 
     @Test fun `anything else is no vote`() {
-        listOf(null, "", "The answer is 42", "{\"answer\": \"\"}", "{\"answer\": null}", "{\"other\": 1}", "{broken",
+        listOf(null, "", "The answer is 42", "{\"answer\": \"yes\"}", "{\"answer\": null}", "{\"other\": 1}", "{broken",
             "{\"answer\": {\"value\": \"yes\"}}", "{\"answer\": [1]}",
             "{\"answer\": \"yes\", \"assumptions\": \"none\"}",
             "{\"answer\": \"yes\", \"assumptions\": [1]}")
             .forEach { assertNull("$it", ModelPaths.parse(it, "m")) }
+        assertNull(ModelPaths.parse("{\"answer\": \"\", \"assumptions\": []}", "m"))
     }
 
     @Test fun `each path is a separate call without tools and without earlier answers`() = runBlocking {
@@ -30,7 +31,7 @@ class ModelPathsTest {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                 assertEquals(0, tools.length()); assertEquals("none", toolChoice)
                 sent += messages.toString()
-                return ModelTurn("{\"answer\":\"secret-${sent.size}\"}")
+                return ModelTurn("{\"answer\":\"secret-${sent.size}\",\"assumptions\":[]}")
             }
         }
         val paths = ModelPaths(provider, "Q?", "deepseek")
