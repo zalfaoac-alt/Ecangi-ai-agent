@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -50,32 +51,36 @@ internal object PictureZoom {
     fun afterDoubleTap(now: Float): Float = if (now > WHOLE) WHOLE else CLOSE_UP
 }
 
-/** A picture on the whole screen: two fingers or two taps bring it closer, one finger moves it, ✕ or one tap closes. */
+/**
+ * A picture on the whole screen: two fingers or two taps bring it closer, one finger moves it, ✕ or one tap closes.
+ * Without [onClose] it is a page inside another screen.
+ */
 @Composable
-internal fun zoomablePicture(picture: Bitmap?, onClose: () -> Unit) {
-    var scale by remember { mutableFloatStateOf(PictureZoom.WHOLE) }
-    var shift by remember { mutableStateOf(Offset.Zero) }
+internal fun zoomablePicture(picture: Bitmap?, label: String = tr("الصورة المرفقة"), onClose: (() -> Unit)? = null) {
+    var scale by remember(picture) { mutableFloatStateOf(PictureZoom.WHOLE) }
+    var shift by remember(picture) { mutableStateOf(Offset.Zero) }
     val shown = tr("التكبير %s×", String.format(java.util.Locale.ROOT, "%.1f", scale))
-    Box(Modifier.fillMaxSize().background(Color.Black).testTag("eagle-picture")
+    val behind = if (onClose == null) Color.Transparent else Color.Black
+    Box(Modifier.fillMaxSize().background(behind).testTag("eagle-picture")
         .semantics { stateDescription = shown }
-        .pointerInput(Unit) {
+        .clipToBounds().pointerInput(picture) {
             detectTransformGestures { _, pan, zoom, _ ->
                 scale = PictureZoom.scale(scale, zoom)
                 shift = PictureZoom.shift(shift + pan, scale, size.width, size.height)
             }
         }
-        .pointerInput(Unit) {
+        .pointerInput(picture) {
             detectTapGestures(onDoubleTap = {
                 scale = PictureZoom.afterDoubleTap(scale); shift = Offset.Zero
-            }, onTap = { if (scale == PictureZoom.WHOLE) onClose() })
+            }, onTap = { if (scale == PictureZoom.WHOLE) onClose?.invoke() })
         }, contentAlignment = Alignment.Center) {
         picture?.let {
-            Image(it.asImageBitmap(), contentDescription = tr("الصورة المرفقة"), contentScale = ContentScale.Fit,
+            Image(it.asImageBitmap(), contentDescription = label, contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     scaleX = scale; scaleY = scale; translationX = shift.x; translationY = shift.y
                 })
         }
-        IconButton(onClick = onClose, Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+        if (onClose != null) IconButton(onClick = onClose, Modifier.align(Alignment.TopEnd).padding(12.dp)) {
             Icon(Icons.Default.Close, tr("إغلاق"), tint = Color.White)
         }
     }

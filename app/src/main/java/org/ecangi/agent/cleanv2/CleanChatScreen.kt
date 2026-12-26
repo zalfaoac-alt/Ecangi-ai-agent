@@ -131,16 +131,15 @@ fun CleanChatScreen() {
         share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) { attached = AttachedFiles.add(attached, listOf(it)); newlyAttached = true } else error = tr("تعذّر استلام الملف") } } } } }
     val startCamera = rememberCameraStarter(allowed = { TemporaryChat.saved(currentSessionId, temporaryId) },
         onPhoto = { attached = AttachedFiles.add(attached, listOf(it)); newlyAttached = true }, onError = { error = it })
+    val intake = remember { IntakeState() }
     val fileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetMultipleContents()
     ) { uris ->
         if (uris.isNotEmpty() && TemporaryChat.saved(currentSessionId, temporaryId)) scope.launch {
-            val target = currentSessionId; val names = withContext(Dispatchers.IO) {
-                uris.take(AttachedFiles.MAX).mapNotNull { FilePickerHelper.copyUriToDocuments(context, it) }
-            }
+            val target = currentSessionId; val (names, problem) = intake.receive(context, uris)
             if (target != currentSessionId) return@launch
             if (names.isNotEmpty()) { attached = AttachedFiles.add(attached, names); newlyAttached = true }
-            if (names.size < uris.size) error = tr("استُلم %s من %s ملفات (الحد 10 ملفات و20 ميغابايت للملف)", names.size, uris.size)
+            error = problem
         }
     }
     fun sendMessage(retry: SendPlan.Failed? = null) {
@@ -222,7 +221,7 @@ fun CleanChatScreen() {
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
-                ServiceStoppedBar(); notificationBar(busy)
+                ServiceStoppedBar(); notificationBar(busy); intakeBar(intake)
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,

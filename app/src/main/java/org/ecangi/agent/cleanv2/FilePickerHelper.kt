@@ -53,39 +53,28 @@ object FilePickerHelper {
         scheme == "content" && authority?.startsWith(ownPackage) != true
 
     /** Copies a URI to the private documents folder; never overwrites an existing file. */
-    fun copyUriToDocuments(context: Context, uri: Uri): String? {
-        if (!importable(uri.scheme, uri.authority, context.packageName)) return null
-        val docsDir = File(context.filesDir, "documents").canonicalFile
-        if (!docsDir.isDirectory && !docsDir.mkdirs()) return null
-        val name = safeFileName(getFileName(context, uri))?.let { n -> freeName(n) { File(docsDir,
-            it).exists() } } ?: return null
-        val destination = File(docsDir, name).canonicalFile
-        if (destination.parentFile != docsDir || destination.exists()) return null
-        val input = try { context.contentResolver.openInputStream(uri) } catch (_: Exception) { null }
-            ?: return null
-        var created = false
-        return try {
-            input.use { stream ->
-                if (!destination.createNewFile()) return null
-                created = true
-                destination.outputStream().use { output ->
-                    val bytes = ByteArray(8192)
-                    var total = 0L
-                    while (true) {
-                        val count = stream.read(bytes)
-                        if (count < 0) break
-                        total += count
-                        require(total <= 20L * 1024 * 1024) { "File exceeds 20 MB" }
-                        output.write(bytes, 0, count)
-                    }
-                }
-            }
-            name
-        } catch (_: Exception) {
-            if (created) destination.delete()
-            null
-        }
+    fun copyUriToDocuments(context: Context, uri: Uri): String? =
+        try { receive(context, uri) } catch (_: Exception) { null }
+
+    /** The same, with progress, a way to stop, and the exact reason ([FileIntake.Refused]) when it is refused. */
+    internal fun receive(
+        context: Context, uri: Uri, active: () -> Boolean = { true }, onBytes: (String, Long) -> Unit = { _, _ -> }
+    ): String {
+        fun refuse(): Nothing = throw FileIntake.Refused(FileIntake.Problem.UNREADABLE)
+        if (!importable(uri.scheme, uri.authority, context.packageName)) refuse()
+        val folder = File(context.filesDir, "documents").canonicalFile
+        val asked = safeFileName(getFileName(context, uri)) ?: refuse()
+        val name = freeName(asked) { File(folder, it).exists() }
+        val destination = File(folder, name).canonicalFile
+        val ready = (folder.isDirectory || folder.mkdirs()) && destination.parentFile == folder
+        if (!ready || !destination.createNewFile()) refuse()
+        val input = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+        if (input == null) { destination.delete(); refuse() }
+        input.use { stream -> FileIntake.receive(stream, destination, active) { onBytes(name, it) } }
+        return name
     }
+
+    internal fun nameOf(context: Context, uri: Uri): String = safeFileName(getFileName(context, uri)) ?: "?"
 
     private fun getFileName(context: Context, uri: Uri): String? = try {
         context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->

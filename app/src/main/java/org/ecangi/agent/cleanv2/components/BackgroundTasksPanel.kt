@@ -141,6 +141,15 @@ fun BackgroundTaskInputs(
         onRefresh = { refresh() })
 }
 
+/** The state of a task in his words, never the name used in the code. */
+internal fun stateWords(state: BackgroundTaskStore.State): String = when (state) {
+    BackgroundTaskStore.State.QUEUED -> tr("بالدور")
+    BackgroundTaskStore.State.RUNNING -> tr("قيد التنفيذ")
+    BackgroundTaskStore.State.PAUSED -> tr("متوقفة")
+    BackgroundTaskStore.State.COMPLETED -> tr("مكتملة")
+    BackgroundTaskStore.State.CANCELLED -> tr("أُلغيت")
+}
+
 @Composable
 fun BackgroundTasksPanel(
     tasks: List<BackgroundTaskStore.Task>, onClose: () -> Unit,
@@ -164,7 +173,7 @@ fun BackgroundTasksPanel(
                     items(incompleteTasks(tasks), key = { it.id }) { task ->
                         Column(Modifier.padding(bottom = 12.dp)) {
                             Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
-                            Text(tr("%s · الخطوة %s من %s", task.state.name, task.next + 1, task.steps.size))
+                            Text(tr("%s · الخطوة %s من %s", stateWords(task.state), task.next + 1, task.steps.size))
                             task.errorCode?.let { Text(tr("السبب: %s", it)) }
                             Row {
                                 if (task.state != BackgroundTaskStore.State.RUNNING)

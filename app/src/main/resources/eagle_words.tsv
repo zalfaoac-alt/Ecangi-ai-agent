@@ -238,7 +238,7 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 فحص	Check	Vérifier
 إزالة	Remove	Retirer
 الاسم	Name	Nom
-إضافة خادم	Add a server	Ajouter un serveur
+إضافة خادم	Add server	Ajouter un serveur
 اختبار بجواب معروف	Test with a known answer	Test à réponse connue
 اسم الأداة	Tool name	Nom de l’outil
 المدخلات JSON	Input (JSON)	Entrée (JSON)
@@ -455,7 +455,6 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 تصدير	Export	Exporter
 تعذّر تصدير المحادثة	The chat could not be exported	Export impossible
 تعذّر استلام الملف	The file could not be received	Fichier non reçu
-استُلم %s من %s ملفات (الحد 10 ملفات و20 ميغابايت للملف)	%s of %s files received (limit: 10 files, 20 MB each)	%s fichiers reçus sur %s (10 fichiers maximum, 20 Mo chacun)
 اسمح بالإشعارات ليظهر تذكيرك	Allow notifications so your reminder appears	Autorisez les notifications pour voir votre rappel
 بعد 10 دقائق	In 10 minutes	Dans 10 minutes
 بعد ساعة	In an hour	Dans une heure
@@ -465,3 +464,18 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 صوت الهاتف	the phone’s voice	voix du téléphone
 لا أصوات أخرى مثبّتة لهذه اللغة	no other voice installed for this language	aucune autre voix installée pour cette langue
 مرحباً، هكذا سأقرأ لك.	Hello, this is how I will read to you.	Bonjour, voici ma voix de lecture.
+الملف %s أكبر من 20 ميغابايت	%s is larger than 20 MB	%s dépasse 20 Mo
+محتوى الملف %s لا يطابق نوعه، فلم أستلمه	The content of %s does not match its type, so it was not received	Le contenu de %s ne correspond pas à son type ; fichier refusé
+لا مساحة كافية على الهاتف للملف %s	Not enough space on the phone for %s	Espace insuffisant sur le téléphone pour %s
+تعذّرت قراءة الملف %s	%s could not be read	%s est illisible
+أُوقف استلام الملف %s	Receiving %s was stopped	Réception de %s arrêtée
+يُستلم %s: %s	Receiving %s: %s	Réception de %s : %s
+يمكن إرفاق 10 ملفات في الرسالة الواحدة	A message can carry 10 files	Un message peut contenir 10 fichiers
+صفحة %s من %s	Page %s of %s	Page %s sur %s
+الصفحة السابقة	Previous page	Page précédente
+الصفحة التالية	Next page	Page suivante
+ابحث في الملف	Search in the file	Rechercher dans le fichier
+افتح بتطبيق آخر	Open with another app	Ouvrir avec une autre application
+لا يمكن عرض هذا الملف هنا	This file cannot be shown here	Ce fichier ne peut pas être affiché ici
+يُفتح الملف…	Opening the file…	Ouverture du fichier…
+مكتملة	Finished	Terminée

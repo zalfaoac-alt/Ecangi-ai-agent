@@ -24,6 +24,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.FilePages
 import org.ecangi.agent.cleanv2.FilePickerHelper
 import java.io.File
 import org.ecangi.agent.cleanv2.tr
@@ -66,13 +67,16 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
     val file = remember(name) { attachmentFile(context.filesDir, name) }
     var full by remember(name) { mutableStateOf(false) }
     if (!FilePickerHelper.isImage(name)) {
-        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(8.dp),
+        val shows = remember(name) { file.isFile && FilePages.canShow(name) }
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable(enabled = shows) { full = true }.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Description, contentDescription = null)
             Spacer(Modifier.width(6.dp))
             Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             if (onRemove != null) IconButton(onClick = onRemove, Modifier.size(28.dp)) { Icon(Icons.Default.Close, tr("إزالة المرفق")) }
         }
+        if (full) fileViewer(file, onOutside = null) { full = false }
         return
     }
     var thumb by remember(name) { mutableStateOf<Bitmap?>(null) }
@@ -92,7 +96,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
         var large by remember(name) { mutableStateOf<Bitmap?>(null) }
         LaunchedEffect(name) { large = withContext(Dispatchers.IO) { decode(file, 2048) } }
         Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            zoomablePicture(large) { full = false }
+            zoomablePicture(large, onClose = { full = false })
         }
     }
 }

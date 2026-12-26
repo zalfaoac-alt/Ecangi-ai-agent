@@ -97,4 +97,12 @@ class BackgroundTasksPanelTest {
         assertFalse(shouldShowTimestamp(checkpointShowsChatTimestamp()))
         assertNotNull(completedAtLabel(1_700_000_000_000L))
     }
+
+    @Test fun everyStateHasWordsAndNoCodeName() {
+        listOf("ar", "en", "fr").forEach { language -> speaking(language) {
+            val words = BackgroundTaskStore.State.entries.map(::stateWords)
+            assertEquals(words.size, words.toSet().size)
+            BackgroundTaskStore.State.entries.forEach { assertEquals(false, it.name in words) }
+        } }
+    }
 }

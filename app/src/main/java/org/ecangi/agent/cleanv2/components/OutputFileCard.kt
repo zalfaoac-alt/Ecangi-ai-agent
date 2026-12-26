@@ -21,7 +21,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,13 +34,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.io.File
+import org.ecangi.agent.cleanv2.FilePages
 import org.ecangi.agent.cleanv2.canExport
 import org.ecangi.agent.cleanv2.openOutput
 import org.ecangi.agent.cleanv2.rememberExport
 import org.ecangi.agent.cleanv2.shareOutput
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.documents.DocumentFiles
-import java.io.File
 
 /** Owner's choice (Dec 10 2026): a file Eagle made appears as a card inside the reply that made it, like ChatGPT. */
 internal object OutputFiles {
@@ -75,9 +79,16 @@ fun OutputFileCard(name: String, modifier: Modifier = Modifier) {
     val kind = OutputFiles.kind(name)
     val toast: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     val export = rememberExport(context, toast)
+    val outside: (File) -> Unit = { made ->
+        runCatching { openOutput(context, made) }.onFailure { toast(tr("تعذّر فتح الملف")) }
+    }
+    var viewing by remember(name) { mutableStateOf(false) }
+    if (viewing && file != null) fileViewer(file, onOutside = { outside(file) }) { viewing = false }
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp, shadowElevation = 2.dp,
         modifier = modifier.widthIn(max = 340.dp).fillMaxWidth().padding(vertical = 6.dp).testTag("eagle-output-card")
-            .pressable(enabled = file != null) { file?.let { runCatching { openOutput(context, it) }.onFailure { toast(tr("تعذّر فتح الملف")) } } }) {
+            .pressable(enabled = file != null) {
+                file?.let { if (FilePages.canShow(it.name)) viewing = true else outside(it) }
+            }) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(kind.color), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Description, contentDescription = null, tint = Color.White)

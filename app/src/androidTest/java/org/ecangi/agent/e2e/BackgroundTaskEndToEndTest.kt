@@ -84,9 +84,9 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
         val unique = "TASK-STOP-${System.nanoTime()}"
         createFromUi("$unique A\n$unique B\n$unique C")
         awaitText(unique)
-        awaitText(tr("إيقاف"))
+        awaitText(tr("المهام غير المكتملة"))
         EmulatorEvidence.capture("03_active_task_in_panel")
-        compose.onNodeWithText(tr("إيقاف")).assertIsDisplayed().assertIsEnabled().performClick()
+        compose.onNode(hasText(tr("إيقاف")) and hasAnyAncestor(isDialog())).assertIsDisplayed().assertIsEnabled().performClick()
         awaitText(tr("تم إيقاف المهمة"))
         awaitText(tr("المهام الموقوفة"))
         EmulatorEvidence.capture("04_stop_confirmed_and_cancelled")

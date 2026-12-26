@@ -20,6 +20,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.cleanv2.components.LiveWorkspacePanel
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
@@ -153,7 +154,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
     @Test fun refusingTheApprovalDoesNotCreateAFileOrShowVerified() = saveFixture { output ->
         startSave(output)
         assertFalse(output.exists())
-        compose.onNodeWithText("Deny").performClick()
+        compose.onNodeWithText(tr("لا")).performClick()
         val blocked = context.getString(R.string.live_workspace_blocked)
         awaitText(blocked)
         compose.onNodeWithText(blocked).assertIsDisplayed()
@@ -215,7 +216,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             compose.onNode(hasText(second.name) and hasAnyAncestor(isDialog())).assertIsDisplayed()
             assertFalse("approval for the first file never approves the second", second.exists())
 
-            compose.onNodeWithText("Deny").performClick()
+            compose.onNodeWithText(tr("لا")).performClick()
             awaitText(context.getString(R.string.live_workspace_blocked))
             compose.onNodeWithTag("eagle-live-workspace-log").assertDoesNotExist()
             assertEquals(sample, first.readText())
@@ -234,7 +235,7 @@ class LiveWorkspaceAcceptanceTest : InstrumentationBase() {
             nextCall.complete(Unit)
             awaitText("Approve saving a file?")
             compose.onNodeWithTag("eagle-chat-question-list").assertDoesNotExist()
-            compose.onNodeWithText("Deny").performClick()
+            compose.onNodeWithText(tr("لا")).performClick()
             awaitText(context.getString(R.string.live_workspace_blocked))
             assertEquals(sample, first.readText())
             assertFalse(nextOutput(first).exists())
