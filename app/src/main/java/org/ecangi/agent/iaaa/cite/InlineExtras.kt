@@ -54,7 +54,8 @@ internal object InlineExtras {
     ): Pair<MarkdownLite.Quote, Int> {
         val quoted = mutableListOf<String>()
         var i = from
-        while (i < lines.size && pattern.matches(lines[i])) quoted += pattern.find(lines[i++])!!.groupValues[1]
+        while (i < lines.size && pattern.matches(lines[i])) quoted +=
+            MarkdownForms.quoted(pattern.find(lines[i++])!!.groupValues[1])
         return MarkdownLite.Quote(parse(quoted.joinToString("\n"))) to i
     }
 

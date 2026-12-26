@@ -14,4 +14,18 @@ class MathTextTest {
     @Test fun signsAndGreekLetters() {
         assertEquals("2 × π ≤ ∞", MathText.simplify("2 \\times \\pi \\leq \\infty"))
     }
+
+    @Test fun formulasInsideFormulasAreReadFromTheInsideOut() {
+        assertEquals("(-b ± √(b² - 4ac))/(2a)", MathText.simplify("\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"))
+        assertEquals("³√(x)", MathText.simplify("\\sqrt[3]{x}"))
+        assertEquals("x₁ + xₙ", MathText.simplify("x_1 + x_{n}"))
+        assertEquals("Σᵢ₌₁^N i", MathText.simplify("\\sum_{i=1}^{N} i"))
+    }
+
+    @Test fun noCommandSignIsLeftOnTheScreen() {
+        listOf("E = mc^2", "\\text{السرعة} = \\frac{d}{t}", "\\int_0^\\infty e^{-x}\\,dx = 1", "a \\in A \\Rightarrow b", "\\unknown{x}")
+            .forEach { formula -> assertEquals(formula, 0, MathText.simplify(formula).count { it in "\\{}" }) }
+        assertEquals("السرعة = (d)/(t)", MathText.simplify("\\text{السرعة} = \\frac{d}{t}"))
+        assertEquals("a ∈ A ⇒ b", MathText.simplify("a \\in A \\Rightarrow b"))
+    }
 }

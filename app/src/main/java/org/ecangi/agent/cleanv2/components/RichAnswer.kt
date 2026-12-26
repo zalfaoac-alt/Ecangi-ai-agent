@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -156,8 +157,7 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             blocks.forEach { block ->
                 when (block) {
-                    is MarkdownLite.Heading -> text(block.inlines).let { t -> Text(t, Modifier.semantics { heading() }, style = (if (block.level <= 2)
-                        MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
+                    is MarkdownLite.Heading -> text(block.inlines).let { t -> Text(t, Modifier.semantics { heading() }, style = headingStyle(block.level)
                         .copy(fontWeight = FontWeight.Bold, color = scheme.onSurface, textDirection = dir(t))) }
                     is MarkdownLite.Paragraph -> text(block.inlines).let { t -> Text(t, style = body.copy(textDirection = dir(t))) }
                     is MarkdownLite.BulletList, is MarkdownLite.OrderedList ->
@@ -165,7 +165,7 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
                     is MarkdownLite.Quote -> RichExtras.quote(text(block.inlines), body, scheme.primary, dir)
                     is MarkdownLite.Table -> TableView(block, text, rtl)
                     is MarkdownLite.CodeBlock -> fencedBlockView(block.text, block.lang)
-                    MarkdownLite.Rule -> HorizontalDivider()
+                    MarkdownLite.Rule -> HorizontalDivider(Modifier.testTag("eagle-answer-rule"))
                 }
             }
             val noteStyle = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content)
@@ -173,6 +173,12 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
         }
     } }
     }
+}
+
+/** TXT-02: each level is smaller than the one above it, and the last ones keep the size of the text. */
+@Composable
+private fun headingStyle(level: Int) = MaterialTheme.typography.run {
+    listOf(headlineSmall, titleLarge, titleMedium, titleSmall)[(level - 1).coerceIn(0, 3)]
 }
 
 @Composable

@@ -33,14 +33,14 @@ object MarkdownLite {
     object Rule : Block
 
     private val HEADING = Regex("^\\s{0,3}(#{1,6})\\s+(.*)$")
-    private val BULLET = Regex("^\\s*[-*•]\\s+(.*)$")
+    private val BULLET = Regex("^\\s*[-*+•]\\s+(.*)$")
     private val ORDERED = Regex("^\\s*(\\d{1,3})[.)]\\s+(.*)$")
     private val QUOTE = Regex("^\\s{0,3}>\\s?(.*)$")
     private val RULE = Regex("^\\s*(?:-{3,}|\\*{3,}|_{3,})\\s*$")
     private val TABLE_SEPARATOR = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(?:\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
 
     fun parse(markdown: String): List<Block> {
-        val lines = markdown.replace("\r\n", "\n").split('\n')
+        val lines = MarkdownForms.lines(markdown)
         val blocks = mutableListOf<Block>()
         val paragraph = mutableListOf<String>()
         fun flush() = paragraph.takeIf { it.isNotEmpty() }?.let { blocks += Paragraph(inline(it.joinToString("\n"))) }
@@ -114,7 +114,7 @@ object MarkdownLite {
         var t = row.trim()
         if (t.startsWith("|")) t = t.substring(1)
         if (t.endsWith("|")) t = t.substring(0, t.length - 1)
-        return t.split('|').map { inline(it.trim()) }
+        return MarkdownForms.cells(t).map { inline(it.trim()) }
     }
 
     /** Inline parser: **bold**, __bold__, *italic*, _italic_, `code`, [n] citations, status flags. */
@@ -125,7 +125,13 @@ object MarkdownLite {
         var i = 0
         while (i < text.length) {
             val c = text[i]
+            val special = MarkdownForms.at(text, i) { t -> inline(t) }
             when {
+                special != null -> {
+                    val node = special.first
+                    if (node is Text) buf.append(node.text) else { flushText(); out += node }
+                    i = special.second
+                }
                 c == FLAG_UNVERIFIED || c == FLAG_DERIVED -> { flushText(); out += Flag(c == FLAG_DERIVED); i++ }
                 c == '`' -> {
                     val end = text.indexOf('`', i + 1)
@@ -163,9 +169,11 @@ object MarkdownLite {
         when (block) {
             is Heading -> plain(block.inlines)
             is Paragraph -> plain(block.inlines)
-            is BulletList -> block.items.joinToString("\n") { "• " + plain(it) }
+            is BulletList -> block.items.mapIndexed { k, it ->
+                "  ".repeat(block.indents.getOrElse(k) { 0 }) + "• " + plain(it) }.joinToString("\n")
             is Quote -> plain(block.inlines)
-            is OrderedList -> block.items.mapIndexed { k, it -> "${block.start + k}. " + plain(it) }.joinToString("\n")
+            is OrderedList -> MarkdownForms.numbers(block.start, block.indents, block.items.size)
+                .mapIndexed { k, n -> "  ".repeat(block.indents.getOrElse(k) { 0 }) + "$n. " + plain(block.items[k]) }.joinToString("\n")
             is Table -> (listOf(block.header) + block.rows).joinToString("\n") { row -> row.joinToString(" | ") { plain(it) } }
             is CodeBlock -> block.text
             Rule -> "—"

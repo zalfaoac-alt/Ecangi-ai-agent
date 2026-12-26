@@ -24,6 +24,7 @@ internal object LinkCare {
     fun host(url: String): String? = runCatching { URI(url).host }.getOrNull()?.lowercase()?.removePrefix("www.")
 
     fun doubt(url: String): Doubt? {
+        if (url.startsWith("mailto:") || url.startsWith("tel:")) return null   // the mail or phone screen shows it
         val uri = runCatching { URI(url) }.getOrNull()
         val host = uri?.host ?: return if (url.any { it.code > ASCII }) Doubt.LOOKALIKE_LETTERS else Doubt.UNREADABLE
         return when {

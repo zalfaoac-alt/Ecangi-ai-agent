@@ -230,7 +230,7 @@ fun ChatMessageItem(message: ChatMessage,
                     Icon(Icons.Default.Share, tr("مشاركة"), Modifier.size(18.dp))
                 }
                 IconButton(onClick = { org.ecangi.agent.cleanv2.PrintAnswer.print(context, "Eagle", visibleContent) },
-                    modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Print, tr("طباعة"), Modifier.size(18.dp)) }
+                    modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Print, tr("طباعة"), Modifier.size(18.dp)) }
                 if (onRegenerate != null) IconButton(onClick = onRegenerate, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Refresh, tr("أجب من جديد"), Modifier.size(18.dp))
                 }

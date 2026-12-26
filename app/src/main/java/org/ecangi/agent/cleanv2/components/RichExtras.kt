@@ -27,12 +27,14 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import org.ecangi.agent.iaaa.cite.MarkdownForms
 import org.ecangi.agent.iaaa.cite.MarkdownLite
 import org.ecangi.agent.iaaa.cite.MathText
 
 /** Rendering of strike-through, underline, links, maths, checklists, quotes and indented lists. */
 internal object RichExtras {
     private val RAW_URL = Regex("https?://[^\\s<>\"]+")
+    private val BULLETS = listOf("•", "◦", "▪")
     private const val INDENT_DP = 16
     private const val BULLET_DP = 24
     private const val QUOTE_BAR_DP = 3
@@ -99,8 +101,8 @@ internal object RichExtras {
     /** Marker drawn before an item: a bullet, a number, or nothing when the item starts with a checkbox. */
     fun markerOf(block: MarkdownLite.Block, k: Int, item: List<MarkdownLite.Inline>): String = when {
         item.firstOrNull() is MarkdownLite.Check -> ""
-        block is MarkdownLite.OrderedList -> "${block.start + k}."
-        else -> "•"
+        block is MarkdownLite.OrderedList -> "${MarkdownForms.numbers(block.start, block.indents, block.items.size)[k]}."
+        else -> BULLETS[levelOf(block, k).coerceAtMost(BULLETS.lastIndex)]
     }
 
     @Composable
