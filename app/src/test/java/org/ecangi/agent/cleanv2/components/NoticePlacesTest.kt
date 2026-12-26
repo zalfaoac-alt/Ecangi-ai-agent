@@ -12,7 +12,7 @@ class NoticePlacesTest {
 
     /** A notice opened from a locked phone must not show his things past the app lock. */
     @Test fun placesAreComposedOnlyWhileTheAppLockIsOpen() {
-        val screen = source("cleanv2/CleanChatScreen.kt")
+        val screen = source("cleanv2/CleanChatActivity.kt")
         assertEquals(1, Regex("noticePlaces\\(\\)").findAll(screen).count())
         assertTrue(screen.contains("if (predictiveReview.unlocked) noticePlaces()"))
     }

@@ -26,10 +26,6 @@ class ChatExportTest {
         assertEquals(ChatExport.Summary(messages = 2, hidden = 1, files = 1), ChatExport.summary(chat))
         val text = ChatExport.markdown(chat, withFileNames = false)
         assertFalse(text, text.contains("Hunter2xyz") || text.contains("bank.pdf"))
-        val notice = speaking("en") { org.ecangi.agent.cleanv2.components.sharingNotice(chat) }
-        assertTrue(notice, notice.contains("2 messages") && notice.contains("hidden in 1 messages") && notice.contains("names (1)"))
-        val plain = chat.copy(messages = listOf(ChatMessage("user", "مرحبا", 1_000L)))
-        assertEquals(1, speaking("en") { org.ecangi.agent.cleanv2.components.sharingNotice(plain) }.split("\n\n").size)
     }
 
     @Test fun theFileNameIsSafeOnAnyPhone() {

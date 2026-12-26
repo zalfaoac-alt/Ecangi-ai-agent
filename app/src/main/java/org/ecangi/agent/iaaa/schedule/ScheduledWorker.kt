@@ -48,9 +48,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val receivedAt = Instant.now().toString()
             trace(id, "alarm_received", receivedAt)
             // Storage failures must be visible and recoverable, not swallowed.
-            val e = runCatching { store(context).get(id) }.getOrElse {
-                recovery(context, id, receivedAt, "storage_read_failed:" + it.javaClass.simpleName); return
-            }
+            val e = runCatching { store(context).get(id) }
+                .getOrElse { return recovery(context, id, receivedAt, "storage_read_failed:" + it.javaClass.simpleName) }
             if (e == null || !e.runnable) {
                 trace(id, "alarm_ignored", if (e == null) "entry_missing" else "disabled")
                 return

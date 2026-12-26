@@ -5,14 +5,27 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,13 +33,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.ecangi.agent.cleanv2.FilePages
 import org.ecangi.agent.cleanv2.FilePickerHelper
-import java.io.File
 import org.ecangi.agent.cleanv2.tr
 
 /** Largest power of two that keeps the decoded picture at least [target] pixels on its long side. */
@@ -46,7 +56,8 @@ internal fun attachmentFile(filesDir: File, name: String): File = File(File(file
 internal fun attachmentNote(kind: String, bytes: Long): String =
     if (bytes <= 0) kind else kind + " · " + OutputFiles.size(bytes)
 
-private fun decode(file: File, target: Int): Bitmap? = runCatching {
+/** The picture as he took it (phones store it sideways with a note), at least [target] pixels long; null when broken. */
+internal fun uprightPicture(file: File, target: Int): Bitmap? = runCatching {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
     if (bounds.outWidth <= 0) return null
@@ -71,17 +82,15 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
     val file = remember(name) { attachmentFile(context.filesDir, name) }
     var full by remember(name) { mutableStateOf(false) }
     if (!FilePickerHelper.isImage(name)) {
-        val shows = remember(name) { file.isFile && FilePages.canShow(name) }
         Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
-            .clickable(enabled = shows) { full = true }.padding(8.dp),
+            .clickable { full = true }.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            val kind = remember(name) { OutputFiles.kind(name) }
-            Icon(Icons.Default.Description, contentDescription = null, tint = kind.color)
+            fileCover(name, file, 36.dp)
             Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f, fill = false)) {
                 Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(attachmentNote(kind.label, file.length()), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Text(attachmentNote(OutputFiles.label(name), file.length()), style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
             if (onRemove != null) IconButton(onClick = onRemove, Modifier.size(48.dp)) { Icon(Icons.Default.Close, tr("إزالة المرفق")) }
         }
@@ -89,7 +98,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
         return
     }
     var thumb by remember(name) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(name) { thumb = withContext(Dispatchers.IO) { decode(file, sizeDp * 3) } }
+    LaunchedEffect(name) { thumb = withContext(Dispatchers.IO) { uprightPicture(file, sizeDp * 3) } }
     Box {
         val image = thumb
         if (image != null) Image(image.asImageBitmap(), contentDescription = tr("الصورة المرفقة"),
@@ -101,11 +110,5 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
             Icon(Icons.Default.Close, tr("إزالة المرفق"), Modifier.size(16.dp))
         }
     }
-    if (full) {
-        var large by remember(name) { mutableStateOf<Bitmap?>(null) }
-        LaunchedEffect(name) { large = withContext(Dispatchers.IO) { decode(file, 2048) } }
-        Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            zoomablePicture(large, onClose = { full = false })
-        }
-    }
+    if (full) fileViewer(file, onOutside = null) { full = false }
 }

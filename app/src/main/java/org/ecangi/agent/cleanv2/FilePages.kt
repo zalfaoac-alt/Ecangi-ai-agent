@@ -2,58 +2,78 @@ package org.ecangi.agent.cleanv2
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import com.tom_roush.pdfbox.pdmodel.PDDocument
-import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.components.uprightPicture
 import org.ecangi.agent.iaaa.deepmemory.TextIndex
-import org.ecangi.agent.iaaa.tools.formats.FileFormatAdapter
 import org.ecangi.agent.iaaa.tools.formats.OfficeFormatAdapter
+import org.ecangi.agent.iaaa.tools.formats.PdfFormatAdapter
 import org.ecangi.agent.iaaa.tools.formats.TextFormatAdapter
 import java.io.File
 
-/** A file as pages to look at: the real pages of a PDF, the slides, the sheets, or readable pieces of a long text. */
-internal class FilePages private constructor(val count: Int, private val texts: List<String>, private val pdf: File?) {
-    val drawn: Boolean get() = pdf != null
-    fun text(page: Int): String = texts.getOrNull(page).orEmpty()
+/**
+ * A file as pages to look at: the real pages of a PDF, a picture, the slides, the sheets as tables, a Word document
+ * with its headings and tables, or readable pieces of a long text.
+ */
+internal class FilePages private constructor(private val pages: List<FilePage>, private val source: File? = null) {
+    val count: Int get() = pages.size
+    val drawn: Boolean get() = source != null
+    fun page(number: Int): FilePage = pages.getOrNull(number) ?: FilePage.Words("")
+    fun text(page: Int): String = pages.getOrNull(page)?.text.orEmpty()
 
-    /** The picture of one PDF page; the file is opened for this page only, so a long document never fills memory. */
-    fun picture(page: Int): Bitmap? = pdf?.let { file ->
-        AndroidPdfPages(file).use { it.renderJpeg(page, PAGE_PX) }.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-    }
+    /** The picture of one page; the file is opened for this page only, so a long document never fills memory. */
+    fun picture(page: Int): Bitmap? = source?.let { drawn(it, page, PAGE_PX) }
 
-    fun find(words: String): List<Int> = found(texts, words)
+    fun find(words: String): List<Int> = found(pages.map { it.text }, words)
 
     companion object {
         private const val PAGE_PX = 1800
         private const val PIECE = 3000
         private const val MAX_SEARCHED = 300
+        private const val MAX_ROWS = 2000
         private val PART = Regex("(?m)^(?=(?:Slide \\d+:|Sheet: ))")
-        private val readers: List<FileFormatAdapter> = listOf(TextFormatAdapter(), OfficeFormatAdapter())
+        private val office = OfficeFormatAdapter()
+        private val words = TextFormatAdapter()
 
-        fun canShow(name: String): Boolean =
-            File(name).let { file -> file.extension.lowercase() == "pdf" || readers.any { it.supports(file) } }
+        private fun drawn(file: File, page: Int, size: Int): Bitmap? =
+            if (FilePickerHelper.isImage(file.name)) uprightPicture(file, size)
+            else AndroidPdfPages(file).use { it.renderJpeg(page, size) }.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
 
-        suspend fun of(file: File): FilePages = if (file.extension.lowercase() == "pdf") {
-            val count = AndroidPdfPages(file).use { it.count }
-            FilePages(count, pdfTexts(file), file)
-        } else {
-            val text = readers.first { it.supports(file) }.extractText(file)
-            pieces(text).let { FilePages(it.size, it, null) }
+        /** The first page of a PDF, or the picture itself, small; null for every other file and for a broken one. */
+        fun cover(file: File, size: Int): Bitmap? =
+            if (FilePickerHelper.isImage(file.name) || AttachmentKinds.ending(file.name) == "pdf")
+                runCatching { drawn(file, 0, size) }.getOrNull() else null
+
+        fun canShow(name: String): Boolean = AttachmentKinds.readable(name) &&
+            AttachmentKinds.ending(name) != "zip" && !AudioTranscriber.isAudio(name)
+
+        suspend fun of(file: File): FilePages = when (val kind = AttachmentKinds.ending(file.name)) {
+            "pdf" -> {
+                val count = AndroidPdfPages(file).use { it.count }
+                val texts = pdfTexts(file)
+                FilePages((0 until count).map { FilePage.Drawn(texts.getOrNull(it).orEmpty()) }, file)
+            }
+            in AttachmentKinds.PICTURES -> {
+                requireNotNull(uprightPicture(file, 1)) { "not a picture" }
+                FilePages(listOf(FilePage.Drawn("")), file)
+            }
+            "docx" -> FilePages(WordBlocks.pages(WordBlocks.of(office.wordXml(file)), PIECE).map { FilePage.Document(it) })
+            "xlsx" -> FilePages(office.workbook(file).map { grid(it.name, it.rows) })
+            "csv", "tsv" -> FilePages(listOf(grid("", CsvRows.of(words.extractText(file), MAX_ROWS + 1))))
+            "md", "markdown" -> FilePages(pieces(words.extractText(file)).map { FilePage.Markdown(it) })
+            else -> {
+                val text = if (kind == "pptx") office.extractText(file) else words.extractText(file)
+                FilePages(pieces(text).map { FilePage.Words(it) })
+            }
         }
 
+        private fun grid(name: String, rows: List<List<String>>) = FilePage.Grid(name, rows.take(MAX_ROWS), rows.size > MAX_ROWS)
+
         /** A scanned PDF has no words: its pages are still shown, only the search finds nothing. */
-        private suspend fun pdfTexts(file: File): List<String> = runCatching {
-            PDDocument.load(file).use { document ->
-                (1..minOf(document.numberOfPages, MAX_SEARCHED)).map { number ->
-                    currentCoroutineContext().ensureActive()
-                    PDFTextStripper().apply { startPage = number; endPage = number }.getText(document)
-                }
-            }
-        }.getOrElse { if (it is CancellationException) throw it else emptyList() }
+        private suspend fun pdfTexts(file: File): List<String> =
+            runCatching { PdfFormatAdapter().pageTexts(file, MAX_SEARCHED) }
+                .getOrElse { if (it is CancellationException) throw it else emptyList() }
 
         /** Slides and sheets keep their own page; other text is cut at line ends. */
         internal fun pieces(text: String): List<String> {
@@ -76,11 +96,19 @@ internal class FilePages private constructor(val count: Int, private val texts: 
     }
 }
 
-/** Opening a file for viewing: still opening, opened, or not possible. */
-internal data class ViewedFile(val pages: FilePages? = null, val failed: Boolean = false)
+/** Opening a file for viewing: still opening, opened, or the exact reason why not. */
+internal data class ViewedFile(val pages: FilePages? = null, val problem: ViewProblem? = null) {
+    val failed: Boolean get() = problem != null
+}
 
 internal suspend fun openForViewing(file: File): ViewedFile = withContext(Dispatchers.IO) {
-    runCatching { ViewedFile(FilePages.of(file)) }.getOrElse {
-        if (it is CancellationException) throw it else ViewedFile(failed = true)
+    when {
+        !file.isFile -> ViewedFile(problem = ViewProblem.GONE)
+        !FilePages.canShow(file.name) -> ViewedFile(problem = ViewProblem.UNSUPPORTED)
+        file.length() == 0L -> ViewedFile(problem = ViewProblem.EMPTY)
+        else -> runCatching { FilePages.of(file) }.fold({ pages ->
+            val empty = pages.count == 0 || !pages.drawn && (0 until pages.count).all { pages.text(it).isBlank() }
+            if (empty) ViewedFile(problem = ViewProblem.EMPTY) else ViewedFile(pages)
+        }) { if (it is CancellationException) throw it else ViewedFile(problem = ViewProblem.of(it)) }
     }
 }

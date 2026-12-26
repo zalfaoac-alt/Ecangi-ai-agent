@@ -49,6 +49,12 @@ object ChatErrorText {
                 DocumentUnreadable.Reason.EMPTY -> pick("الملف فارغ: لا يحتوي على نص أو صفحات يمكن قراءتها.",
                     "The file is empty: it has no readable text or pages.",
                     "Le fichier est vide : il ne contient ni texte ni pages lisibles.")
+                DocumentUnreadable.Reason.UNSUPPORTED -> pick("لا أستطيع قراءة هذا النوع من الملفات.",
+                    "I cannot read this type of file.",
+                    "Je ne peux pas lire ce type de fichier.")
+                DocumentUnreadable.Reason.TOO_LARGE -> pick("محتوى الملف أكبر مما أستطيع قراءته دفعة واحدة. قسّمه ثم أرفقه.",
+                    "The file holds more than I can read at once. Split it, then attach it.",
+                    "Le fichier contient plus que ce que je peux lire en une fois. Divisez-le, puis joignez-le.")
             }
         else -> null
     }

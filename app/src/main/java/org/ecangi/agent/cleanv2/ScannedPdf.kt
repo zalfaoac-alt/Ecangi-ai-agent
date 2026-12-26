@@ -17,7 +17,18 @@ interface PdfPages : Closeable {
 
 /** A document that cannot be read at all; the owner gets a clear message and nothing is analysed. */
 class DocumentUnreadable(val reason: Reason) : IllegalArgumentException("Document unreadable: $reason") {
-    enum class Reason { ENCRYPTED, CORRUPT, EMPTY }
+    enum class Reason {
+        ENCRYPTED, CORRUPT, EMPTY, UNSUPPORTED, TOO_LARGE;
+
+        companion object {
+            /** From the exact answer of the document reader. */
+            fun of(result: org.json.JSONObject): Reason = when {
+                result.optJSONObject("error")?.optString("code") == "UNSUPPORTED_FORMAT" -> UNSUPPORTED
+                listOf("too large", "holds more than").any { it in result.optString("reason") } -> TOO_LARGE
+                else -> CORRUPT
+            }
+        }
+    }
 }
 
 /** Scanned PDFs (no text layer): the first pages are rendered and sent to image analysis. */

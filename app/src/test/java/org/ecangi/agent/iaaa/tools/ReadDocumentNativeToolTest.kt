@@ -81,6 +81,13 @@ class ReadDocumentNativeToolTest {
         assertFalse(adapter.supports(tempFile))
     }
 
+    @Test fun aLongTextSaysThatItWasCut() = runBlocking {
+        File(tempDir, "long.txt").writeText("ا".repeat(120_000))
+        val out = JSONObject(tool.execute(JSONObject().put("filename", "long.txt")))
+        assertEquals(100_000, out.getString("text").length)
+        assertTrue(out.getString("truncated").contains("120000"))
+    }
+
     @Test fun readDocumentRejectsUnsupportedExtension() = runBlocking {
         val f = File(tempDir, "data.xyz")
         f.writeBytes(byteArrayOf(1, 2, 3, 4))

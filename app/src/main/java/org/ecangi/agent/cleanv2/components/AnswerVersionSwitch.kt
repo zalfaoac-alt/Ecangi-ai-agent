@@ -19,7 +19,11 @@ import org.ecangi.agent.cleanv2.AnswerVersions
 import org.ecangi.agent.cleanv2.tr
 
 /** The versions of the answer, or of his edited message, being drawn, and what a step to another one does. */
-internal class VersionSteps(val place: AnswerVersions.Place, val edits: Boolean = false, val show: (Int) -> Unit)
+internal class VersionSteps(val place: AnswerVersions.Place, val edits: Boolean = false, val show: (Int) -> Unit) {
+    fun can(step: Int): Boolean = place.number + step in 1..place.count
+    fun go(step: Int) { if (can(step)) show(place.number + step) }
+    val shown: String get() = "${place.number}/${place.count}"
+}
 
 internal val LocalVersionSteps = compositionLocalOf<VersionSteps?> { null }
 
@@ -27,14 +31,13 @@ internal val LocalVersionSteps = compositionLocalOf<VersionSteps?> { null }
 @Composable
 internal fun answerVersionSwitch() {
     val steps = LocalVersionSteps.current ?: return
-    val place = steps.place
     Row(Modifier.testTag("eagle-answer-versions"), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { steps.show(place.number - 1) }, enabled = place.number > 1, modifier = Modifier.size(48.dp)) {
+        IconButton(onClick = { steps.go(-1) }, enabled = steps.can(-1), modifier = Modifier.size(48.dp)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, if (steps.edits) tr("النسخة السابقة") else tr("الجواب السابق"), Modifier.size(20.dp))
         }
-        Text("${place.number}/${place.count}", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium,
+        Text(steps.shown, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        IconButton(onClick = { steps.show(place.number + 1) }, enabled = place.number < place.count,
+        IconButton(onClick = { steps.go(1) }, enabled = steps.can(1),
             modifier = Modifier.size(48.dp)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, if (steps.edits) tr("النسخة التالية") else tr("الجواب التالي"), Modifier.size(20.dp))
         }

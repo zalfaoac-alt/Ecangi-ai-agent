@@ -91,7 +91,7 @@ class UiWordsTest {
             "ProposalsScreen", "McpToolsScreen", "ChatMessageItem", "HealthDialog", "HistoryDialog",
             "MissedRemindersDialog", "ChatInputBar", "UsageCard", "OutputFileCard", "AttachmentViews", "ChatTopBar", "ThemeChoice",
             "VisualBlocks", "PictureZoom", "ChatFind", "ChatProjects", "MemorySwitchRow",
-            "NotificationBar", "DrawerChoices", "IntakeState", "IntakeBar", "FileViewer",
+            "NotificationBar", "DrawerChoices", "IntakeState", "FileViewer",
             "AnswerVersionSwitch", "LinkCare", "DataPlaces", "FormatChoice")
             .map { "components/$it.kt" } + listOf("ExportLauncher.kt", "McpReceipt.kt", "CouncilReceipt.kt",
             "TemporaryChat.kt", "AppLock.kt", "ChatExport.kt", "FileIntake.kt", "../iaaa/UsageLedger.kt")

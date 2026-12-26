@@ -15,9 +15,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -54,8 +55,9 @@ internal object NotificationBar {
 internal fun notificationBar(busy: Boolean) {
     val context = LocalContext.current.applicationContext
     var asked by remember { mutableIntStateOf(0) }
-    val blocked by produceState<String?>(null, busy, asked) {
-        value = withContext(Dispatchers.IO) { runCatching {
+    var blocked by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(busy, asked) {
+        blocked = withContext(Dispatchers.IO) { runCatching {
             ScheduledWorker.notificationBlockReason(context)
                 .takeIf { NotificationBar.needed(ScheduledWorker.store(context).all(), it) }
         }.getOrNull() }

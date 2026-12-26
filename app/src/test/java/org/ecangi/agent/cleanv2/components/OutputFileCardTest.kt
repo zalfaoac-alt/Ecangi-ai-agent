@@ -12,10 +12,10 @@ class OutputFileCardTest {
     @get:Rule val tmp = TemporaryFolder()
 
     @Test fun eachOfficeTypeHasItsOwnBadge() {
-        assertEquals("PDF", OutputFiles.kind("ملاحظاتي.pdf").label)
-        assertEquals("Word", OutputFiles.kind("ملاحظات.docx").label)
-        assertEquals("Excel", OutputFiles.kind("budget.XLSX").label)
-        assertEquals("PowerPoint", OutputFiles.kind("talk.pptx").label)
+        assertEquals("PDF", OutputFiles.label("ملاحظاتي.pdf"))
+        assertEquals("Word", OutputFiles.label("ملاحظات.docx"))
+        assertEquals("Excel", OutputFiles.label("budget.XLSX"))
+        assertEquals("PowerPoint", OutputFiles.label("talk.pptx"))
     }
 
     @Test fun anAuthoredFileIsFoundByItsArabicNameAndNothingOutsideIsReachable() {
