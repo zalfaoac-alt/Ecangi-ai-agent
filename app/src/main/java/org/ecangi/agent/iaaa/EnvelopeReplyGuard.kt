@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.json.JSONArray
@@ -17,6 +19,7 @@ object EnvelopeReplyGuard {
         val corrected = JSONArray(messages.toString())
             .put(JSONObject().put("role", "assistant").put("content", text))
             .put(JSONObject().put("role", "user").put("content", ChatPrompts.formatRetry(reason)))
+        currentCoroutineContext().ensureActive()   // stopped meanwhile: no corrective call goes out
         val revision = try {
             provider.complete(corrected, JSONArray(), "none")
         } catch (e: CancellationException) {
@@ -45,6 +48,7 @@ object EnvelopeReplyGuard {
         val corrected = JSONArray(messages.toString())
             .put(JSONObject().put("role", "assistant").put("content", kept.text))
             .put(JSONObject().put("role", "user").put("content", instruction))
+        currentCoroutineContext().ensureActive()
         val reply = try { provider.complete(corrected, JSONArray(), "none") }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (failClosed) throw e else null }

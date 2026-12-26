@@ -73,6 +73,12 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
         }
         if (reason != null) return Verdict("fact", text, false, reason)
         val result = sourceChecker.checkLiteralQuote(id!!, quote!!, sources)
+        // The words are there, but the page's sentence says more than was quoted: a condition may have been left out.
+        val whole = sources[id]?.let { sourceChecker.sentencesOf(it, quote) }
+        fun quoted(all: String) = sourceChecker.textContainsQuote(quote, all.trimEnd('.', ' '))
+        // A label before the words ("Report: …") changes nothing in them.
+        if (result.status == "SUPPORTED" && whole != null && !quoted(whole) && !quoted(whole.substringAfter(": ")))
+            return Verdict("fact", text, false, "quote_clipped")
         return if (result.status == "SUPPORTED") Verdict("fact", text, true,
             quote = result.quote, sourceId = result.sourceId)
         else Verdict("fact", text, false, result.reason)

@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.cite
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 enum class ClaimType(val wire: String) {
     CURRENT_FACT("current_fact"), GENERAL_FACT("general_fact"), APP_DATA("app_data"),
@@ -15,7 +16,10 @@ data class AnswerEnvelope(
     val confidence: Map<ClaimType, Double> = emptyMap()
 )
 
-/** Parses {"mode","answer","citations","confidence"}; a bare object or one ```json fence, nothing else. */
+/**
+ * Parses {"mode","answer","citations","confidence"}; a bare object or one ```json fence, nothing else. Each field must be
+ * of its own type (COM-R01): org.json would turn an object into prose, 1.9 into 1, and stop reading at a second object.
+ */
 object AnswerEnvelopeParser {
     sealed interface Parsed {
         data class Ok(val envelope: AnswerEnvelope) : Parsed
@@ -42,14 +46,15 @@ object AnswerEnvelopeParser {
     fun parse(raw: String): Parsed {
         val body = unfence(raw)
         if (!body.startsWith("{")) return Parsed.Invalid("no_json_object")
-        val obj = try { JSONObject(body) } catch (_: Exception) { return Parsed.Invalid("json_parse_failed") }
-        val mode = when (obj.optString("mode")) {
+        val obj = try { single(body) } catch (_: Exception) { null } ?: return Parsed.Invalid("json_parse_failed")
+        val mode = when (obj.opt("mode")) {
             "chat" -> CitedAnswerVerifier.Mode.CHAT
             "research" -> CitedAnswerVerifier.Mode.RESEARCH
             else -> return Parsed.Invalid("bad_mode")
         }
         // Android's org.json returns "null" from optString for JSON null, so check isNull first.
-        val answer = if (obj.isNull("answer")) "" else WesternDigits.of(CitationMarkers.normalize(obj.optString("answer").trim()))
+        val written = if (obj.isNull("answer")) "" else obj.opt("answer") as? String ?: return Parsed.Invalid("bad_answer")
+        val answer = WesternDigits.of(CitationMarkers.normalize(written.trim()))
         if (answer.isEmpty()) return Parsed.Invalid("empty_answer")
         val array: JSONArray = when {
             obj.isNull("citations") -> JSONArray()
@@ -60,13 +65,22 @@ object AnswerEnvelopeParser {
             val c = array.optJSONObject(i) ?: return Parsed.Invalid("bad_citation")
             // Models sometimes rename the key; the value is still checked against pages read in this request.
             val idKey = ID_KEYS.firstOrNull { !c.isNull(it) }
+            val n = when (val value = c.opt("n")) { is Int -> value.toLong(); is Long -> value; else -> null }
+            if (n == null || n !in 1L..99L) return Parsed.Invalid("bad_citation_number")
             citations += CitedAnswerVerifier.Citation(
-                n = c.optInt("n", -1),
-                sourceId = idKey?.let { c.optString(it) },
-                quote = if (c.isNull("quote")) null else c.optString("quote")
+                n = n.toInt(),
+                sourceId = idKey?.let { c.opt(it) as? String ?: return Parsed.Invalid("bad_citation") },
+                quote = if (c.isNull("quote")) null else c.opt("quote") as? String ?: return Parsed.Invalid("bad_citation")
             )
         }
         return Parsed.Ok(AnswerEnvelope(mode, answer, citations, readConfidence(obj)))
+    }
+
+    /** One object and nothing after it; null otherwise. */
+    private fun single(body: String): JSONObject? {
+        val reader = JSONTokener(body)
+        val value = reader.nextValue() as? JSONObject
+        return value.takeIf { reader.nextClean() == '\u0000' }
     }
 
     /** Model confidence is an observation only; never a source, receipt, permission or verdict. */
@@ -82,7 +96,7 @@ object AnswerEnvelopeParser {
 
     /** Missing/malformed is null, distinct from an explicit empty list. Legacy envelopes remain readable. */
     internal fun actionClaims(raw: String): List<String>? {
-        val obj = runCatching { JSONObject(unfence(raw)) }.getOrNull() ?: return null
+        val obj = runCatching { single(unfence(raw)) }.getOrNull() ?: return null
         val claims = obj.optJSONArray("claimed_actions") ?: return null
         if (claims.length() > 48) return null
         return (0 until claims.length()).map { i ->
