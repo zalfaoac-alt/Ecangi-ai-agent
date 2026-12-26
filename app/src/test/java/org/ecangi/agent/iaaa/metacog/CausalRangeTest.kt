@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.metacog
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -76,7 +79,8 @@ class CausalRangeTest {
                 val form = case.getJSONObject("form")
                 val facts = form.getJSONArray("probabilities")
                 repeat(facts.length()) { i ->
-                    facts.getJSONObject(i).put("radius", if (case.getString("type") == "det-counterfactual") 0.0 else 0.005)
+                    facts.getJSONObject(i).put("radius",
+                        if (case.getString("type") == "det-counterfactual") 0.0 else 0.005)
                 }
                 val result = CausalForm.parse(form.toString(), requirePrecision = true)?.answer()
                 when {
