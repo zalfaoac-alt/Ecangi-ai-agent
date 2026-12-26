@@ -23,7 +23,8 @@ private val TITLES: Map<String, String> = mapOf(
         "الموافقة على إرسال الصور إلى Gemini؟ / Approve sharing photos with Gemini?",
     org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL to
         "هل توافق على إرسال الصفحات الممسوحة؟ / Send scanned pages for OCR?",
-    "create_document" to "الموافقة على إنشاء المستند؟",
+    "create_document" to "هل أنشئ هذا المستند؟ / Create this document?",
+    "commitment_decide" to "هل أسجّل قرارك في هذا الوعد؟ / Record your decision on this commitment?",
     "council_ask" to "الموافقة على سؤال أكثر من نموذج؟ / Approve asking several models?",
     "mcp_act" to "الموافقة على استعمال أداة خارجية؟ / Approve this external tool call?",
     "mcp_read" to "الموافقة على قراءة من خادم خارجي؟ / Approve reading from an external server?",
@@ -58,7 +59,8 @@ private val EXPLANATIONS: Map<String, String> = mapOf(
     org.ecangi.agent.iaaa.tools.PdfVisionConsent.TOOL to
         "ستُرسل الصفحات الممسوحة من هذا الملف للتحليل. اسم الملف وعدد صفحاته: / " +
         "Scanned pages of this file will be sent for OCR. File name and total pages:",
-    "create_document" to "رح ينحفظ هذا المحتوى كمستند على تلفونك:",
+    "create_document" to "سيُحفظ هذا المحتوى كمستند على هاتفك: / This content will be saved as a document on your phone:",
+    "commitment_decide" to "هذا ما سيُسجَّل: / This is what will be recorded:",
     "council_ask" to "سيُرسَل هذا النص بالضبط إلى أكثر من شركة، وقد يكلّف. " +
         "قد يحوي تفاصيل من محادثتك إن وضعها النموذج فيه، " +
         "فاقرأه قبل الموافقة؛ ولا يُرسَل غيره. / Exactly this text goes to more than one company, and it may cost. " +

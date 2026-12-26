@@ -79,9 +79,13 @@ fun ChatInputBar(
             }
             Spacer(Modifier.width(8.dp))
             if (busy) {
-                IconButton(onClick = onStop, modifier = Modifier.padding(bottom = 4.dp)) {
-                    Icon(Icons.Default.Stop, contentDescription = "Stop response")
-                }
+                // The same place, size and weight as Send, in the colour of Stop: impossible to miss while Eagle works.
+                PressIconButton(onClick = onStop, enabled = true, modifier = Modifier.padding(bottom = 4.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) { Icon(Icons.Default.Stop, contentDescription = "Stop response") }
             } else {
                 if (input.isNotBlank() || attachment != null) PressIconButton(
                     onClick = onSend,

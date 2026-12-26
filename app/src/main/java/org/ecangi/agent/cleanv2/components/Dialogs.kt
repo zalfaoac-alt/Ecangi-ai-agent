@@ -256,6 +256,7 @@ private fun OptionalKeyField(provider: String, title: String, onSaved: () -> Uni
 @Composable
 private fun approvalPreviewText(request: PendingToolApproval, arabic: Boolean) {
     val plain = ApprovalPhrases.sentence(request.tool, request.preview, arabic)
+        ?: ApprovalWords.lines(request.preview, arabic)?.takeIf { request.target == request.tool }
     val pad = Modifier.padding(vertical = 6.dp)
     if (plain != null) Text(plain, style = MaterialTheme.typography.titleSmall, modifier = pad)
     else {

@@ -33,6 +33,10 @@ object ActionTitles {
         "photos_describe" to listOf("تحليل صور", "Analyser des photos", "Analyze photos"),
         "task_start" to listOf("إنشاء مهمة", "Créer une tâche", "Create task"),
         "goal_plan" to listOf("إنشاء خطة", "Créer un plan", "Create plan"),
+        "commitment_decide" to listOf("تسجيل قرار في وعد", "Enregistrer une décision", "Record a decision"),
+        "overnight_add" to listOf("إضافة عمل ليلي", "Ajouter un travail de nuit", "Add night work"),
+        "overnight_run_now" to listOf("بدء العمل الليلي الآن", "Lancer le travail de nuit", "Run night work now"),
+        "insight_feedback" to listOf("حفظ رأيك في فكرة", "Enregistrer votre avis", "Save your opinion"),
         "learn_lesson" to listOf("حفظ درس", "Enregistrer une leçon", "Save a lesson"),
         "gmail_list" to listOf("قراءة رسائل Gmail", "Lire les e-mails Gmail", "Read Gmail messages"),
         "gmail_open" to listOf("فتح رسالة Gmail", "Ouvrir un e-mail Gmail", "Open Gmail message")

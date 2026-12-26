@@ -1,0 +1,104 @@
+package org.ecangi.agent.cleanv2.components
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.time.DateTimeException
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Any action in plain lines, whatever the tool: built from the action's own data, so a new tool never shows raw code.
+ * Every value stays visible; only the punctuation of the code, field names and date formats are turned into words.
+ */
+internal object ApprovalWords {
+    private const val INDENT = "  "
+    private val DAY = DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ENGLISH)
+    private val MOMENT = DateTimeFormatter.ofPattern("d/M/yyyy, h:mm a", Locale.ENGLISH)
+
+    /** Null when the text is not an action's data; it is then shown exactly as it is. */
+    fun lines(text: String, arabic: Boolean): String? {
+        val data = try {
+            JSONObject(text)
+        } catch (_: JSONException) {
+            return null
+        }
+        return data.keys().asSequence().toList()
+            .joinToString("\n") { entry(name(it, arabic), data.get(it), arabic, "") }
+            .ifBlank { if (arabic) "لا تفاصيل إضافية." else "No further details." }
+    }
+
+    private fun entry(label: String, value: Any, arabic: Boolean, pad: String): String = when (value) {
+        is JSONObject -> "$pad$label:\n" + value.keys().asSequence().toList()
+            .joinToString("\n") { entry(name(it, arabic), value.get(it), arabic, pad + INDENT) }
+        is JSONArray -> "$pad$label:\n" + (0 until value.length())
+            .joinToString("\n") { item(value.get(it), arabic, pad + INDENT) }
+        else -> "$pad$label: " + plain(value, arabic)
+    }
+
+    private fun item(value: Any, arabic: Boolean, pad: String): String = when (value) {
+        is JSONObject -> "$pad• " + value.keys().asSequence().toList()
+            .joinToString("\n") { entry(name(it, arabic), value.get(it), arabic, pad + INDENT) }.trim()
+        is JSONArray -> "$pad• " + (0 until value.length()).joinToString("، ".takeIf { arabic } ?: ", ") {
+            plain(value.get(it), arabic)
+        }
+        else -> "$pad• " + plain(value, arabic)
+    }
+
+    private fun plain(value: Any, arabic: Boolean): String = when (value) {
+        true -> if (arabic) "نعم" else "yes"
+        false -> if (arabic) "لا" else "no"
+        JSONObject.NULL -> "—"
+        is String -> moment(value) ?: DECISIONS[value]?.let { if (arabic) it.first else it.second } ?: value
+        else -> value.toString()
+    }
+
+    /** "2026-12-27T09:00" reads as "27/12/2026, 9:00 AM"; anything else is left as written. */
+    fun moment(value: String): String? = try {
+        when (value.length) {
+            DATE_LENGTH -> LocalDate.parse(value).format(DAY)
+            in DATE_LENGTH + 1..LONGEST_MOMENT -> LocalDateTime.parse(value).format(MOMENT)
+            else -> null
+        }
+    } catch (_: DateTimeException) {
+        null
+    }
+
+    private fun name(key: String, arabic: Boolean): String =
+        FIELDS[key]?.let { if (arabic) it.first else it.second } ?: key.replace('_', ' ')
+
+    private const val DATE_LENGTH = 10
+    private const val LONGEST_MOMENT = 19
+
+    private val DECISIONS = mapOf(
+        "CONFIRM" to ("تأكيد" to "confirm"), "DONE" to ("أُنجز" to "done"), "PARTIAL" to ("أُنجز جزئياً" to "partly done"),
+        "CANCELLED" to ("أُلغي" to "cancelled"), "DISPUTED" to ("موضع خلاف" to "disputed"),
+        "NOT_A_COMMITMENT" to ("ليس وعداً" to "not a commitment"), "NEW_DATE" to ("موعد جديد" to "new date"),
+        "SNOOZE" to ("تأجيل التنبيه" to "snooze"), "ACCEPT_SUGGESTION" to ("قبول الاقتراح" to "accept the suggestion"),
+        "REJECT_SUGGESTION" to ("رفض الاقتراح" to "reject the suggestion"), "REOPEN" to ("إعادة فتح" to "reopen"),
+        "IMPORTANT" to ("مهم" to "important"), "NOT_IMPORTANT" to ("غير مهم" to "not important"),
+        "WRONG_SIDE" to ("الطرف الآخر هو الملتزم" to "the other side must act")
+    )
+
+    private val FIELDS = mapOf(
+        "title" to ("العنوان" to "Title"), "text" to ("النص" to "Text"), "content" to ("المحتوى" to "Content"),
+        "name" to ("الاسم" to "Name"), "to" to ("إلى" to "To"), "from" to ("من" to "From"),
+        "subject" to ("الموضوع" to "Subject"), "body" to ("نص الرسالة" to "Message"), "cc" to ("نسخة إلى" to "Cc"),
+        "bcc" to ("نسخة مخفية إلى" to "Bcc"), "date" to ("التاريخ" to "Date"), "time" to ("الوقت" to "Time"),
+        "when" to ("الموعد" to "When"), "at" to ("الموعد" to "At"), "start" to ("البدء" to "Starts"),
+        "end" to ("الانتهاء" to "Ends"), "due" to ("تاريخ الاستحقاق" to "Due"), "days" to ("الأيام" to "Days"),
+        "minutes" to ("الدقائق" to "Minutes"), "hour" to ("الساعة" to "Hour"), "minute" to ("الدقيقة" to "Minute"),
+        "repeat" to ("التكرار" to "Repeat"), "action" to ("القرار" to "Decision"), "id" to ("الرمز الداخلي" to "Internal code"),
+        "person" to ("الشخص" to "Person"), "number" to ("الرقم" to "Number"), "app" to ("التطبيق" to "App"),
+        "location" to ("المكان" to "Place"), "file" to ("الملف" to "File"), "filename" to ("اسم الملف" to "File name"),
+        "files" to ("الملفات" to "Files"), "photos" to ("الصور" to "Photos"), "album" to ("الألبوم" to "Album"),
+        "goal" to ("الهدف" to "Goal"), "steps" to ("الخطوات" to "Steps"), "task" to ("المهمة" to "Task"),
+        "question" to ("السؤال" to "Question"), "query" to ("عبارة البحث" to "Search words"), "url" to ("الرابط" to "Link"),
+        "reason" to ("السبب" to "Reason"), "note" to ("ملاحظة" to "Note"), "key" to ("البند" to "Item"),
+        "value" to ("القيمة" to "Value"), "lesson" to ("القاعدة" to "Rule"), "scope" to ("يسري على" to "Applies to"),
+        "priority" to ("الأولوية" to "Priority"), "budget" to ("الميزانية" to "Budget"), "count" to ("العدد" to "Count"),
+        "label" to ("الوصف" to "Label"), "description" to ("الوصف" to "Description")
+    )
+}

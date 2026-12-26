@@ -37,7 +37,7 @@ internal object ApprovalPhrases {
         val title = field(a, "title").takeIf { it.isNotEmpty() } ?: return null
         val place = field(a, "location")
         return buildString {
-            val start = field(a, "start")
+            val start = field(a, "start").let { ApprovalWords.moment(it) ?: it }
             append(if (arabic) "العنوان: $title\nالبدء: $start" else "Title: $title\nStarts: $start")
             if (place.isNotEmpty()) append(if (arabic) "\nالمكان: $place" else "\nPlace: $place")
         }

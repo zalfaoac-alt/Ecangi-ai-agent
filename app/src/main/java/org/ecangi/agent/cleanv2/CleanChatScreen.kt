@@ -109,7 +109,7 @@ fun CleanChatScreen() {
         File(context.filesDir, "sovereign_memory.json") } }
     val approvals = remember { SessionToolApproval({
         org.ecangi.agent.iaaa.whatsapp.WhatsAppActions.preview(it, uiContext.getString(R.string.wa_project_preview))
-            ?: org.ecangi.agent.iaaa.documents.DocumentsModule.approvalPreview(it)
+            ?: AppPreviews.of(it, context)
     }) { args -> forgetPreview(memory, args) } }
     val pending by approvals.pending.collectAsState(Dispatchers.Main.immediate)   // set by workers, drawn here
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }

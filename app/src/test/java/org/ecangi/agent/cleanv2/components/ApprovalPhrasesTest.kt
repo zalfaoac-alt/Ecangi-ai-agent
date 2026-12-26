@@ -28,7 +28,7 @@ class ApprovalPhrasesTest {
     @Test fun anEventShowsTitleAndStartAndOtherToolsAreLeftAlone() {
         val event = ApprovalPhrases.sentence("add_calendar_event",
             """{"title":"اختبار إيجل","start":"2026-12-23T10:00"}""", true)!!
-        assertTrue(event.contains("اختبار إيجل") && event.contains("2026-12-23T10:00"))
+        assertTrue(event.contains("اختبار إيجل") && event.contains("23/12/2026, 10:00 AM") && !event.contains("T10"))
         assertNull(ApprovalPhrases.sentence("web_search", """{"query":"x"}""", true))
         assertNull(ApprovalPhrases.sentence("dial", "not json", true))
     }

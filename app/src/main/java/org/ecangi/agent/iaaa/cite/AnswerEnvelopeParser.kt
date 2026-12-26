@@ -49,7 +49,7 @@ object AnswerEnvelopeParser {
             else -> return Parsed.Invalid("bad_mode")
         }
         // Android's org.json returns "null" from optString for JSON null, so check isNull first.
-        val answer = if (obj.isNull("answer")) "" else CitationMarkers.normalize(obj.optString("answer").trim())
+        val answer = if (obj.isNull("answer")) "" else WesternDigits.of(CitationMarkers.normalize(obj.optString("answer").trim()))
         if (answer.isEmpty()) return Parsed.Invalid("empty_answer")
         val array: JSONArray = when {
             obj.isNull("citations") -> JSONArray()
