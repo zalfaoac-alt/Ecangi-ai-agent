@@ -8,4 +8,5 @@
     <string name="spend_budget_hint">Monthly budget for %1$s in USD (empty = no limit)</string>
     <string name="spend_budget_save">Save budget</string>
     <string name="spend_budget_saved">Budget saved.</string>
+    <string name="spend_budget_invalid">Not a valid amount. Type a number such as 5 or 2.50; leave it empty for no limit.</string>
 </resources>

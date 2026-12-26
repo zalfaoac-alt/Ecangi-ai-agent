@@ -51,4 +51,11 @@
     <string name="independence_router_notice">Intermédiaire : traitement et tarifs selon la route. OpenRouter désactive les replis et refuse la collecte de données. Hugging Face accepte un suffixe de fournisseur.</string>
     <string name="independence_managed_notice">Inférence gérée : tarifs par jeton ; paramètres de conservation du compte et tarifs du matériel dédié peuvent différer.</string>
     <string name="independence_host_notice">HTTPS personnalisé : opérateur, déploiement, licence du modèle et coût du matériel déterminent confidentialité et limites. Pas d’inférence sur le téléphone.</string>
+    <string name="independence_no_route">Aucun fournisseur de ce modèle n\'accepte les conditions d\'Eagle pour l\'instant (gratuit, outils, rien de conservé). Choisissez-en un autre.</string>
+    <string name="independence_limit">Le service indique que la limite ou le solde est épuisé. Réessayez plus tard.</string>
+    <string name="free_first_find">Trouver un modèle gratuit qui fonctionne</string>
+    <string name="free_first_trying">Test en cours : %1$s</string>
+    <string name="free_first_keeps_nothing">✓ ne conserve rien</string>
+    <string name="free_first_may_store">peut conserver votre texte : refusé</string>
+    <string name="free_first_none_passed">Aucun modèle gratuit n\'a réussi le test. La liste gratuite change ; réessayez plus tard. Vos réglages sont inchangés.</string>
 </resources>

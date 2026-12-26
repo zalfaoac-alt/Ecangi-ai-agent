@@ -15,7 +15,7 @@ import java.io.IOException
  * measure of how deep or accurate the model is; the repository's Eagle Exam measures that.
  */
 object ModelExam {
-    enum class Result { PASSED, UNREACHABLE, BAD_KEY, BUDGET, REFUSED, NO_TOOLS, WRONG_ANSWER }
+    enum class Result { PASSED, UNREACHABLE, BAD_KEY, BUDGET, REFUSED, NO_TOOLS, WRONG_ANSWER, NO_ROUTE, LIMIT }
 
     private const val TOOL = "exam_add"
     private const val FIRST = 4817
@@ -26,7 +26,10 @@ object ModelExam {
     private val GROUPED = Regex("[0-9]{1,3}(?:$GROUP[0-9]{3})+")
     private val NUMBER = Regex("[-\u2212]?(?:[0-9]{1,3}(?:$GROUP[0-9]{3})+(?![0-9])|[0-9]+)(?:[.,\u066B][0-9]+)*")
     private const val REJECTED = "HTTP (401|403)"
-    private const val REFUSED_REQUEST = "HTTP (400|404|422)"
+    private const val REFUSED_REQUEST = "HTTP (400|422)"
+    /** No such model here, or no provider of it accepts the conditions sent (price, no storage, tools). */
+    private const val NOWHERE = "HTTP 404"
+    private const val TOO_MANY = "HTTP (402|429)"
     private val tools = JSONArray().put(JSONObject().put("type", "function").put("function", JSONObject()
         .put("name", TOOL).put("description", "Add two whole numbers. Returns the sum and a receipt code.")
         .put("parameters", JSONObject("""{"type":"object","properties":{"a":{"type":"integer"},""" +
@@ -55,6 +58,8 @@ object ModelExam {
         when {
             Regex(REJECTED).containsMatchIn(text) -> Result.BAD_KEY
             Regex(REFUSED_REQUEST).containsMatchIn(text) -> Result.NO_TOOLS
+            Regex(NOWHERE).containsMatchIn(text) -> Result.NO_ROUTE
+            Regex(TOO_MANY).containsMatchIn(text) -> Result.LIMIT
             else -> Result.UNREACHABLE
         }
     } catch (_: JSONException) {

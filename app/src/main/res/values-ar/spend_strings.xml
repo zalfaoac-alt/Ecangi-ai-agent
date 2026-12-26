@@ -8,4 +8,5 @@
     <string name="spend_budget_hint">الميزانية الشهرية لـ %1$s بالدولار (فارغ = بلا حد)</string>
     <string name="spend_budget_save">حفظ الميزانية</string>
     <string name="spend_budget_saved">حُفظت الميزانية.</string>
+    <string name="spend_budget_invalid">المبلغ غير صحيح. اكتب رقماً مثل 5 أو 2.50، أو اترك الخانة فارغة بلا حد.</string>
 </resources>

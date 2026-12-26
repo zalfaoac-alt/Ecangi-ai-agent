@@ -220,7 +220,7 @@ fun CleanChatScreen() {
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp))
-                ServiceStoppedBar()
+                ServiceStoppedBar(); notificationBar(busy)
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,

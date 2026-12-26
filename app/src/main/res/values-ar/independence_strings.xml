@@ -51,4 +51,11 @@
     <string name="independence_router_notice">وسيط: المعالجة والأسعار حسب المسار. طلبات OpenRouter تمنع التحويل الاحتياطي وتطلب منع جمع البيانات. يمكن تعيين مزوّد محدد في اسم نموذج Hugging Face.</string>
     <string name="independence_managed_notice">استدلال مُدار: تسعير وفق الرموز؛ قد تختلف إعدادات الاحتفاظ بالحساب وتكلفة الأجهزة المخصصة.</string>
     <string name="independence_host_notice">خادم HTTPS خاص: الخصوصية والحدود تتوقف على مشغّل الخادم والنشر وترخيص النموذج وتكلفة الأجهزة. لا ادعاء معالجة على الهاتف.</string>
+    <string name="independence_no_route">لا مزوّد لهذا النموذج يقبل شروط إيجل الآن (مجاني، يستعمل الأدوات، ولا يخزّن شيئاً). اختر نموذجاً آخر.</string>
+    <string name="independence_limit">تقول الخدمة إن الحد أو الرصيد انتهى حالياً. جرّب لاحقاً.</string>
+    <string name="free_first_find">ابحث لي عن نموذج مجاني يعمل</string>
+    <string name="free_first_trying">يُختبر الآن: %1$s</string>
+    <string name="free_first_keeps_nothing">✓ لا يخزّن شيئاً</string>
+    <string name="free_first_may_store">قد يخزّن كلامك: يُرفض</string>
+    <string name="free_first_none_passed">لم ينجح أي نموذج مجاني في الاختبار الآن. القائمة المجانية تتغير، فجرّب لاحقاً. إعداداتك المحفوظة لم تتغير.</string>
 </resources>

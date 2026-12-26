@@ -24,6 +24,8 @@ internal class ProviderWorld(root: File) : AutoCloseable {
     var keyInfo = """{"data":{"is_management_key":false,"include_byok_in_limit":true,"limit":0,"limit_remaining":0,
         "free_model_daily_requests":{"limit":50,"remaining":50}}}"""
     var catalog = """{"data":[]}"""
+    /** The models that keep nothing of a request; null = the service does not say. */
+    var keepNothing: String? = null
     /** What happens to a request on its way: nothing, or a failure of the connection. */
     var onTheWay: () -> Unit = {}
     /** False: the phone's sealed storage cannot be opened. */
@@ -45,6 +47,8 @@ internal class ProviderWorld(root: File) : AutoCloseable {
                 seen += one
                 return when {
                     one.path.endsWith("/models") -> MockResponse().setBody(catalog)
+                    one.path.endsWith("/zdr") -> keepNothing?.let { MockResponse().setBody(it) }
+                        ?: MockResponse().setResponseCode(404)
                     one.path.endsWith("/key") -> MockResponse().setBody(keyInfo)
                     else -> chat(one) ?: exam(one)
                 }

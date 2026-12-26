@@ -46,7 +46,7 @@ data class BackupModel(
     /** Pure: a clear failure ends an earlier pass; an exam that could not be held changes nothing. */
     fun examined(result: ModelExam.Result, key: String, reads: Boolean): BackupModel = when (result) {
         ModelExam.Result.PASSED -> copy(passed = fingerprint(key), sees = reads)
-        ModelExam.Result.UNREACHABLE, ModelExam.Result.BUDGET -> this
+        ModelExam.Result.UNREACHABLE, ModelExam.Result.BUDGET, ModelExam.Result.LIMIT -> this
         else -> copy(passed = "", sees = false)
     }
 

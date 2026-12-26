@@ -65,6 +65,12 @@ object ModelProviderFactory {
         }, client = selected)
     }
 
+    /** The service and model that normally answer him; a fallback names itself above its reply. */
+    internal fun mind(context: Context): String =
+        if (FreeProviderPolicy(context).mode == ProviderMode.FREE_ONLY) "only the free services in his settings"
+        else BackupMind.main(context)?.model?.let { it.name + " / " + it.model }
+            ?: ("DeepSeek / " + DeepSeekNativeProvider.DEFAULT_MODELS.first())
+
     /** He chose one kind of service, so nothing else answers in its place. */
     private fun alone(context: Context): Boolean = FreeProviderPolicy(context).mode.let {
         it == ProviderMode.PAID_ONLY || it == ProviderMode.FREE_ONLY }

@@ -37,14 +37,14 @@ class FreeSlotFlowTest {
         "key-slot", confirmedFreePlan = true))
 
     private suspend fun saveSlot() = FreeProviderProfiles(phone).save(
-        checkNotNull(FreeProviderRuntime.examine(phone, draft())).withPrivateConsent(true))
+        checkNotNull(FreeProviderRuntime.examine(phone, draft()).profile).withPrivateConsent(true))
 
     @Test fun onlyAProvenZeroPriceServiceIsTestedAndUsed() = runBlocking {
         val groq = checkNotNull(FreeProviderProfile.draft(FreeProviderSlot.GROQ, "", "m", "key-g", true))
-        assertNull(FreeProviderRuntime.examine(phone, groq))
+        assertEquals(ModelExam.Result.REFUSED, FreeProviderRuntime.examine(phone, groq).result)
         assertTrue(world.seen.isEmpty())
         world.french = false
-        assertNull(FreeProviderRuntime.examine(phone, draft()))
+        assertEquals(ModelExam.Result.WRONG_ANSWER, FreeProviderRuntime.examine(phone, draft()).result)
         world.french = true
         saveSlot()
         policy.enable(true)

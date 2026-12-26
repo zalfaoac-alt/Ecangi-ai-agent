@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2.components
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -25,7 +26,8 @@ class ProviderFlexibilityAcceptanceTest {
     @Test fun manualHostAndPortEditsClearDraftCredentialAndPresetClearsItToo() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         compose.setContent { MaterialTheme { independenceEntry() } }
-        compose.onNodeWithText(context.getString(R.string.independence_title), substring=true).performClick()
+        compose.onNodeWithText(context.getString(R.string.independence_title), substring = true).performClick()
+        compose.onNodeWithTag("independence-others").performClick()
         val address=compose.onNodeWithText(context.getString(R.string.independence_url))
         val key=compose.onNodeWithText(context.getString(R.string.independence_key))
         fun enter(url:String) { address.performScrollTo().performTextReplacement(url) }
@@ -44,6 +46,7 @@ class ProviderFlexibilityAcceptanceTest {
         val before = store.read()
         compose.setContent { MaterialTheme { independenceEntry() } }
         compose.onNodeWithText(context.getString(R.string.independence_title), substring = true).performClick()
+        compose.onNodeWithTag("independence-others").performClick()
         compose.onNodeWithText(context.getString(R.string.independence_presets)).performScrollTo().performClick()
         compose.onNodeWithText("Together AI").performClick()
         compose.onNodeWithText("https://api.together.ai/v1").performScrollTo().assertIsDisplayed()

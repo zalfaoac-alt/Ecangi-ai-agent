@@ -29,6 +29,7 @@ class FreeProviderAcceptanceTest {
         val before = profiles.read(FreeProviderSlot.GROQ)?.model
         compose.setContent { MaterialTheme { independenceEntry() } }
         compose.onNodeWithText(app.getString(R.string.independence_title), substring = true).performClick()
+        compose.onNodeWithTag("independence-free").performClick()
         compose.onNodeWithText("Groq ·", substring = true).performScrollTo().performClick()
         compose.onNodeWithText(app.getString(R.string.free_first_plan_warning)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(app.getString(R.string.free_first_save_test)).performScrollTo().assertIsNotEnabled()

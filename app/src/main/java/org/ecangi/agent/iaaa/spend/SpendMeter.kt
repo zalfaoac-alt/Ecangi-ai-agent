@@ -25,6 +25,7 @@ object SpendMeter {
     fun account(provider: String): String = provider.substringBefore(':')
     private const val PREFS = "eagle_spend"
     private const val MICROS = 1_000_000.0
+    private const val CENTS = 100
 
     /** DeepSeek official prices, USD per 1M tokens: cache hit, cache miss, output. */
     data class Rates(val hit: Double, val miss: Double, val output: Double)
@@ -68,11 +69,15 @@ object SpendMeter {
     }
 
     /** Pure: owner's typed budget. Empty = remove the budget; anything not a number >= 0 = invalid (no change). */
-    fun parseBudget(text: String): Pair<Boolean, Double?> = text.trim().let { t ->
-        if (t.isEmpty()) true to null else t.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }?.let { true to it } ?: (false to null)
+    fun parseBudget(text: String): Pair<Boolean, Double?> {
+        val typed = org.ecangi.agent.iaaa.cite.WesternDigits.of(text).trim().removePrefix("$").trim()
+        val amount = typed.replace(',', '.').replace('٫', '.').toDoubleOrNull()?.takeIf { it >= 0 && it.isFinite() }
+        return (typed.isEmpty() || amount != null) to amount
     }
 
-    fun usd(micros: Long): String = "$" + String.format(java.util.Locale.ROOT, "%.2f", micros / MICROS)
+    /** Cents; an amount below one cent is shown with four decimals, so a real cost never looks like nothing. */
+    fun usd(micros: Long): String = "$" + String.format(java.util.Locale.ROOT,
+        if (micros in 1 until MICROS.toLong() / CENTS) "%.4f" else "%.2f", micros / MICROS)
 
     /** Thrown before a paid call once the owner's budget for [provider] is reached; [text] is shown to him. */
     class BudgetReached(val provider: String, text: String) : org.ecangi.agent.iaaa.ProviderFailure.Unavailable(text)

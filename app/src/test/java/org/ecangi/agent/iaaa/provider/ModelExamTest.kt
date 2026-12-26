@@ -38,6 +38,8 @@ class ModelExamTest {
 
     @Test fun failuresAreNamed() {
         assertEquals(ModelExam.Result.BAD_KEY, run(IOException("Backup HTTP 401: no")))
+        assertEquals(ModelExam.Result.NO_ROUTE, run(IOException("Backup HTTP 404")))
+        assertEquals(ModelExam.Result.LIMIT, run(IOException("Backup HTTP 429")))
         assertEquals(ModelExam.Result.UNREACHABLE, run(java.net.UnknownHostException("x")))
         assertEquals(ModelExam.Result.BUDGET, run(ProviderFailure.Unavailable("budget")))
     }

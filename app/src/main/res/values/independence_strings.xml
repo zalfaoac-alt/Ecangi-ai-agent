@@ -51,4 +51,11 @@
     <string name="independence_router_notice">Broker: downstream processing and prices depend on the route. OpenRouter requests disable fallbacks and deny data collection. Hugging Face can accept a provider-specific model suffix.</string>
     <string name="independence_managed_notice">Managed inference: serverless token pricing; account-level retention settings and dedicated hardware pricing may differ.</string>
     <string name="independence_host_notice">Custom HTTPS: server operator, deployment, model license and hardware costs determine privacy and limits. No claim of on-device inference.</string>
+    <string name="independence_no_route">This model has no provider that accepts Eagle\'s conditions now (free, tools, nothing stored). Choose another model.</string>
+    <string name="independence_limit">The service says its limit or balance is used up for now. Try later.</string>
+    <string name="free_first_find">Find a free model that works</string>
+    <string name="free_first_trying">Testing: %1$s</string>
+    <string name="free_first_keeps_nothing">✓ keeps nothing</string>
+    <string name="free_first_may_store">may store your text: refused</string>
+    <string name="free_first_none_passed">No free model passed the test now. The free list changes; try later. Your saved settings are unchanged.</string>
 </resources>

@@ -34,9 +34,9 @@ object ChatTurn {
         val cited: CitedAnswerVerifier.Result?
     )
     fun systemMessages(tools: List<Pair<String, String>>, modules: List<String>,
-                       today: String, zone: String): JSONArray =
+                       today: String, zone: String, mind: String? = null): JSONArray =
         JSONArray().put(JSONObject().put("role", "system")
-            .put("content", ChatPrompts.system(CapabilityManifest.build(tools, modules), today, zone)))
+            .put("content", ChatPrompts.system(CapabilityManifest.build(tools, modules, mind = mind), today, zone)))
 
     /** Historical evidence is context only, never a current-request citation. */
     internal fun historyContext(previous: List<ChatMessage>, sourceUrls: Map<String, String>): List<Pair<String, String>> =
@@ -114,7 +114,7 @@ object ChatTurn {
         val base = systemMessages(
             (tools + registry?.enabledTools().orEmpty().map { it.tool }).map { it.definition.name to it.definition.description },
             registry?.rows?.value.orEmpty().filter { it.enabled }.map { it.name },
-            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id)
+            java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id, ModelProviderFactory.mind(context))
         val system = if (temporary) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
             else org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context),
                 org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)))

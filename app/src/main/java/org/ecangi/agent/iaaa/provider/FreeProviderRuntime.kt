@@ -114,22 +114,26 @@ internal object FreeProviderRuntime {
         })
     }
 
+    /** How the test went, and the tested profile when it passed. */
+    data class Examination(val result: ModelExam.Result, val profile: FreeProviderProfile? = null)
+
     /** Uses only synthetic text and the existing tool/Arabic test, plus a French receipt, before saving. */
-    suspend fun examine(context: Context, draft: FreeProviderProfile): FreeProviderProfile? {
-        if (!supportsFreeRequest(draft)) return null
+    suspend fun examine(context: Context, draft: FreeProviderProfile): Examination {
+        if (!supportsFreeRequest(draft)) return Examination(ModelExam.Result.REFUSED)
         val probe = provider(context, draft) {}
         val receipt = "R" + java.util.UUID.randomUUID().toString().substringBefore('-')
         val result = ModelExam.run(probe, receipt)
-        return if (result == ModelExam.Result.PASSED) finishExamination(probe, receipt, draft, result) else null
+        return if (result == ModelExam.Result.PASSED) finishExamination(probe, receipt, draft, result)
+            else Examination(result)
     }
 
     private suspend fun finishExamination(probe: LLMProvider, receipt: String, draft: FreeProviderProfile,
-                                          result: ModelExam.Result): FreeProviderProfile? {
+                                          result: ModelExam.Result): Examination {
         val french = probe.complete(JSONArray().put(JSONObject().put("role", "user")
             .put("content", "Répondez uniquement : Bonjour, reçu $receipt")), JSONArray(), "none")
         return if (french.content?.trim() == "Bonjour, reçu $receipt" && french.toolCalls.isEmpty()) {
             currentCoroutineContext().ensureActive()
-            draft.examined(result)
-        } else null
+            Examination(result, draft.examined(result))
+        } else Examination(ModelExam.Result.WRONG_ANSWER)
     }
 }

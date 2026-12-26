@@ -49,6 +49,16 @@ class ApprovalPolicyTest {
         assertFalse(ApprovalPolicy.asksFirst("screen_scroll", outsideContentSeen = true))
     }
 
+    /** Owner's rule, 26 Dec 2026: he orders a table from his file and gets it, with no window in between. */
+    @Test fun aDocumentHeOrdersFromHisFileNeedsNoWindowButNeverRunsWithoutHim() {
+        val p = RunPolicy("Turn the table of this file into Excel")
+        p.observe("read_document", ToolExecutionRecord("r", "read_document", true, """{"text":"source"}"""))
+        assertNull(p.gate("create_document", declaredApproval = true))
+        assertEquals(RunPolicy.ASK, p.gate("create_document", declaredApproval = true, unattended = true))
+        for (other in listOf("remember", "save_to_file", "set_alarm", "dial", "photos_trash", "commitment_decide"))
+            assertEquals(other, RunPolicy.ASK, p.gate(other, declaredApproval = true))
+    }
+
     @Test fun ownerLocalSaveIsAutomaticButOutsideContentAndUnattendedWritesStillAsk() {
         val p = RunPolicy("Save my draft inside Eagle")
         assertNull(p.gate("save_to_file", declaredApproval = true))

@@ -32,10 +32,12 @@ import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
+import org.ecangi.agent.iaaa.provider.FreeModelSearch
 import org.ecangi.agent.iaaa.provider.FreeProviderProfile
 import org.ecangi.agent.iaaa.provider.FreeProviderProfiles
 import org.ecangi.agent.iaaa.provider.FreeProviderRuntime
 import org.ecangi.agent.iaaa.provider.FreeProviderSlot
+import org.ecangi.agent.iaaa.provider.ModelExam
 import org.ecangi.agent.iaaa.provider.ProviderCatalog
 import org.ecangi.agent.iaaa.provider.DiscoveredModel
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -56,6 +58,7 @@ internal class FreeProfileDialog(slot: FreeProviderSlot, initial: FreeProviderPr
     var showOptions by mutableStateOf(false)
     var question by mutableStateOf("")
     var reply by mutableStateOf("")
+    var trying by mutableStateOf("")
 }
 
 internal class FreeDialogActions(private val slot: FreeProviderSlot, val profiles: FreeProviderProfiles,
@@ -71,10 +74,9 @@ internal class FreeDialogActions(private val slot: FreeProviderSlot, val profile
                 scope.launch {
                     try {
                         ScreenPolicy.attach(context)
-                        options = ScreenPolicy.stoppable { ProviderCatalog().discover(address, credential) }
-                            .filter { slot != FreeProviderSlot.OPEN_ROUTER ||
-                                (it.id.endsWith(":free") && it.inputUsdPerMillion == 0.0 && it
-                                    .outputUsdPerMillion == 0.0) }
+                        options = ScreenPolicy.stoppable { if (slot == FreeProviderSlot.OPEN_ROUTER)
+                            ProviderCatalog().discoverFree(address, credential)
+                            else ProviderCatalog().discover(address, credential) }
                         showOptions = options.isNotEmpty()
                         status = if (showOptions) R.string.independence_catalog_ready else R.string
                             .independence_catalog_failed
@@ -101,16 +103,44 @@ internal class FreeDialogActions(private val slot: FreeProviderSlot, val profile
                         val tested = ScreenPolicy.stoppable { withContext(Dispatchers.IO) {
                             FreeProviderRuntime.examine(context, draft)
                         } }
-                        if (tested == null) status = R.string.free_first_exam_failed
-                        else {
-                            profiles.save(tested.withPrivateConsent(share))
-                            saved = profiles.read(slot); key = ""; confirmedFree = false
-                            status = R.string.independence_passed
-                        }
+                        keep(tested, share)
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) { status = R.string.free_first_exam_failed }
                     finally { busy = false }
                 }
+            }
+        }
+
+        /** The reason is shown exactly; only a passed test changes what is saved. */
+        private fun keep(tested: FreeProviderRuntime.Examination, share: Boolean): Unit = with(draftState) {
+            tested.profile?.let {
+                profiles.save(it.withPrivateConsent(share))
+                saved = profiles.read(slot); model = it.model.model; key = ""; confirmedFree = false
+            }
+            status = examText(tested.result)
+        }
+
+        /** One tap: reads the free list and tests its suitable models one after another until one passes. */
+        fun findWorking(): Unit = with(draftState) {
+            val address = slot.endpoint()
+            val credential = key.trim().ifBlank { saved?.takeIf { it.model.baseUrl == address }?.credential.orEmpty() }
+            if (address == null || credential.isBlank()) { status = R.string.independence_invalid; return@with }
+            val share = privateConsent
+            busy = true; status = R.string.independence_testing
+            scope.launch {
+                try {
+                    ScreenPolicy.attach(context)
+                    val tested = ScreenPolicy.stoppable { withContext(Dispatchers.IO) {
+                        val found = ProviderCatalog().discoverFree(address, credential)
+                            .filter { it.keepsNothing != false }
+                            .mapNotNull { FreeProviderProfile.draft(slot, account, it.id, credential, true) }
+                        FreeModelSearch.firstThatPasses(context, found) { trying = it.model.model }
+                    } }
+                    keep(tested, share)
+                    if (tested.result == ModelExam.Result.NO_ROUTE) status = R.string.free_first_none_passed
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { status = R.string.independence_unreachable }
+                finally { busy = false; trying = "" }
             }
         }
 
@@ -174,15 +204,28 @@ private fun freeForm(slot: FreeProviderSlot, draft: FreeProfileDialog): Unit = w
     freeToggle(confirmedFree, !busy, stringResource(R.string.free_first_plan_confirm), "free-plan-confirm") {
         confirmedFree = it }
 }
+/** A model of the list, with what is known about keeping his text. */
+@Composable
+private fun catalogRow(item: DiscoveredModel) = Column {
+    Text(item.id)
+    item.keepsNothing?.let { Text(stringResource(if (it) R.string.free_first_keeps_nothing
+        else R.string.free_first_may_store), style = MaterialTheme.typography.labelSmall) }
+}
+
 @Composable
 private fun freeCatalog(slot: FreeProviderSlot, draft: FreeProfileDialog, actions: FreeDialogActions): Unit = with(
     draft) {
     if (slot != FreeProviderSlot.CLOUDFLARE) {
         TextButton(enabled = confirmedFree && !busy, onClick = { actions.discover() }) { Text(stringResource(R.string
             .independence_discover)) }
+        if (slot == FreeProviderSlot.OPEN_ROUTER) TextButton(enabled = confirmedFree && !busy,
+            modifier = Modifier.testTag("free-find"), onClick = { actions.findWorking() }) {
+            Text(stringResource(R.string.free_first_find))
+        }
+        if (trying.isNotBlank()) Text(stringResource(R.string.free_first_trying, trying))
         DropdownMenu(expanded = showOptions, onDismissRequest = { showOptions = false }) {
             options.forEach { item ->
-                DropdownMenuItem(text = { Text(item.id) }, onClick = {
+                DropdownMenuItem(text = { catalogRow(item) }, onClick = {
                     model = item.id; showOptions = false
                 })
             }

@@ -173,7 +173,7 @@
     <string name="free_first_unavailable">No approved free provider is available. Paid fallback is not authorized or the provider has changed.</string>
     <string name="free_first_save_test">Test free provider and save</string>
 
-    <string name="dynamic_provider_title">Dynamic provider registry</string>
+    <string name="dynamic_provider_title">Add another provider</string>
     <string name="dynamic_provider_help">Add any provider using the supported HTTPS protocol. Only tested, explicitly authorized profiles can take over a conversation.</string>
     <string name="dynamic_provider_add">Add a provider</string>
     <string name="dynamic_provider_protocol">Protocol: OpenAI-compatible HTTPS (chat completions and optional model catalog).</string>

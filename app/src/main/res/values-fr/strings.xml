@@ -173,7 +173,7 @@
     <string name="free_first_unavailable">Aucun fournisseur gratuit autorisé disponible. Le repli payant est non autorisé ou le fournisseur a changé.</string>
     <string name="free_first_save_test">Tester et enregistrer le fournisseur gratuit</string>
 
-    <string name="dynamic_provider_title">Registre dynamique des fournisseurs</string>
+    <string name="dynamic_provider_title">Ajouter un autre fournisseur</string>
     <string name="dynamic_provider_help">Ajoutez tout fournisseur utilisant le protocole HTTPS pris en charge. Seuls les profils testés et expressément autorisés peuvent reprendre une conversation.</string>
     <string name="dynamic_provider_add">Ajouter un fournisseur</string>
     <string name="dynamic_provider_protocol">Protocole : HTTPS compatible OpenAI (dialogue et catalogue de modèles facultatif).</string>

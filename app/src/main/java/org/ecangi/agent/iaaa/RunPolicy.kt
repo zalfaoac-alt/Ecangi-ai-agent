@@ -67,7 +67,7 @@ class RunPolicy(prompt: String) {
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) ->
             org.ecangi.agent.iaaa.governance.ApprovalPolicy.refusalCode(name)
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
-            if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside || unattended)) ASK else null
+            if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside, unattended)) ASK else null
         // an unclassified tool keeps its declared permission
         declaredApproval && !autoApproves(name, arguments) -> ASK
         else -> null

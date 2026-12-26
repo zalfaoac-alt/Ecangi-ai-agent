@@ -5,8 +5,7 @@ import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.composio.ComposioError
 import org.ecangi.agent.iaaa.composio.ComposioFailure
 import org.ecangi.agent.iaaa.composio.DirectGmailAccount
@@ -50,6 +51,16 @@ internal fun examText(result: ModelExam.Result): Int = when (result) {
     ModelExam.Result.REFUSED -> R.string.independence_refused
     ModelExam.Result.NO_TOOLS -> R.string.independence_no_tools
     ModelExam.Result.WRONG_ANSWER -> R.string.independence_wrong_answer
+    ModelExam.Result.NO_ROUTE -> R.string.independence_no_route
+    ModelExam.Result.LIMIT -> R.string.independence_limit
+}
+
+/** The four subjects of this window, one at a time: together they made him fill the wrong box (26 Dec 2026). */
+internal enum class IndependenceSection(@StringRes val title: Int, val tag: String) {
+    FREE(R.string.free_first_title, "independence-free"),
+    OTHERS(R.string.dynamic_provider_title, "independence-others"),
+    BACKUP(R.string.independence_backup, "independence-backup"),
+    MAIL(R.string.independence_mail, "independence-mail")
 }
 
 /** One button in settings, so the settings list stays short. */
@@ -57,18 +68,26 @@ internal fun examText(result: ModelExam.Result): Int = when (result) {
 internal fun independenceEntry() {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }) { Text("🧠 " + stringResource(R.string.independence_title)) }
+    var shown by remember { mutableStateOf<IndependenceSection?>(null) }
     if (open) AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text(stringResource(R.string.independence_title)) },
+        onDismissRequest = { if (shown == null) open = false else shown = null },
+        title = { Text(stringResource(shown?.title ?: R.string.independence_title)) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                backupSection()
-                Spacer(Modifier.height(20.dp))
-                mailSection()
-                Spacer(Modifier.height(20.dp))
-                freeFirstSection(); dynamicProviderSection()
+                when (shown) {
+                    null -> IndependenceSection.entries.forEach { section ->
+                        TextButton(onClick = { shown = section }, Modifier.fillMaxWidth().testTag(section.tag)) {
+                            Text(stringResource(section.title), Modifier.fillMaxWidth())
+                        }
+                    }
+                    IndependenceSection.FREE -> freeFirstSection()
+                    IndependenceSection.OTHERS -> dynamicProviderSection()
+                    IndependenceSection.BACKUP -> backupSection()
+                    IndependenceSection.MAIL -> mailSection()
+                }
             }
         },
+        dismissButton = { if (shown != null) TextButton(onClick = { shown = null }) { Text(tr("رجوع")) } },
         confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.action_close)) } })
 }
 

@@ -67,15 +67,19 @@ private fun budgetRow(store: org.ecangi.agent.iaaa.spend.SpendMeter.Store, id: S
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<org.ecangi.agent.iaaa.spend.SpendMeter.Status?>(null) }
     var draft by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
     LaunchedEffect(id) { status = withContext(Dispatchers.IO) { store.status(id) } }
     status?.let { Text(spendLine(context, name, it), style = MaterialTheme.typography.bodySmall) }
-    OutlinedTextField(value = draft, onValueChange = { draft = it }, singleLine = true,
+    OutlinedTextField(value = draft, onValueChange = { draft = it; note = "" }, singleLine = true,
         label = { Text(context.getString(org.ecangi.agent.R.string.spend_budget_hint, name)) })
     TextButton(onClick = {
         scope.launch {
             val (valid, usd) = org.ecangi.agent.iaaa.spend.SpendMeter.parseBudget(draft)
             if (valid) { status = withContext(Dispatchers.IO) { store.setBudget(id, usd); store.status(id) }; draft = "" }
+            note = context.getString(if (valid) org.ecangi.agent.R.string.spend_budget_saved
+                else org.ecangi.agent.R.string.spend_budget_invalid)
         }
     }) { Text(context.getString(org.ecangi.agent.R.string.spend_budget_save)) }
+    if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall)
 }
 

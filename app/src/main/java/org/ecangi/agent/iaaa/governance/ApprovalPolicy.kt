@@ -21,7 +21,7 @@ object ApprovalPolicy {
     /** FREE actions that ask first only after outside content was read in the same request. */
     private val FREE_GUARDED = setOf(
         "set_alarm", "set_timer", "remind_at", "schedule_daily", "cancel_schedule", "add_calendar_event",
-        "compose_message", "save_to_file", "create_document", "remember", "learn_lesson", "project_update",
+        "compose_message", "save_to_file", "remember", "learn_lesson", "project_update",
         "task_start", "goal_plan", "insight_feedback", "photos_move", "photos_copy", "photos_edit", "photos_restore",
         // Typing or tapping in another app after a web page or document was read: a page can never order it.
         "screen_tap", "screen_type",
@@ -30,6 +30,13 @@ object ApprovalPolicy {
         // A message or file that was read can never close or change a commitment by itself.
         "commitment_decide"
     )
+
+    /**
+     * Owner's rule (26 Dec 2026): a document he orders needs no window, also after his file was read. It is always a
+     * new file inside Eagle, replaces nothing, is sent nowhere and is shown to him as a card. A run without him still
+     * asks, so it is refused there.
+     */
+    private val OWN_DOCUMENTS = setOf("create_document")
 
     /** FREE actions that never ask: they open or move around and change nothing lasting by themselves. */
     private val FREE_OPEN = setOf(
@@ -57,16 +64,20 @@ object ApprovalPolicy {
 
     /** null = not classified here: the tool keeps its declared permission (reads, native approvals). */
     fun tierOf(tool: String): Tier? = when (tool) {
-        in FREE_GUARDED, in FREE_OPEN -> Tier.FREE
+        in FREE_GUARDED, in FREE_OPEN, in OWN_DOCUMENTS -> Tier.FREE
         in CONFIRM -> Tier.CONFIRM
         in STRICT -> Tier.STRICT
         in FINANCIAL, in NEVER -> Tier.FINANCIAL
         else -> null
     }
 
-    /** Pure: does this call ask the owner first? [outsideContentSeen] = this request already read outside content. */
-    fun asksFirst(tool: String, outsideContentSeen: Boolean): Boolean = when (tierOf(tool)) {
-        Tier.FREE -> outsideContentSeen && tool in FREE_GUARDED
+    /**
+     * Pure: does this call ask the owner first? [outsideContentSeen] = this request already read outside content;
+     * [unattended] = nobody is watching.
+     */
+    fun asksFirst(tool: String, outsideContentSeen: Boolean, unattended: Boolean = false): Boolean =
+        when (tierOf(tool)) {
+        Tier.FREE -> (outsideContentSeen || unattended) && tool in FREE_GUARDED || unattended && tool in OWN_DOCUMENTS
         Tier.CONFIRM, Tier.STRICT -> true
         Tier.FINANCIAL -> true
         null -> false

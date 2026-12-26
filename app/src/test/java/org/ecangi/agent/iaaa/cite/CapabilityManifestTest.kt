@@ -10,7 +10,7 @@ class CapabilityManifestTest {
             listOf("web_search" to "Search the web", "arithmetic" to "Add\nnumbers"), emptyList(), emptyList())
         assertTrue(text.indexOf("- arithmetic: Add numbers") < text.indexOf("- web_search: Search the web"))
         assertTrue(text.contains("Enabled phone modules: none."))
-        assertTrue(text.contains("Not available yet: reading notifications"))
+        assertTrue(text.contains("Not available now: reading notifications; reading or sending email;"))
     }
 
     @Test fun enabledModulesAreNamed() {
@@ -31,6 +31,16 @@ class CapabilityManifestTest {
         assertTrue(text.contains("switched off: الصور / Photos."))
         assertTrue(text.contains("«الوحدات / Modules»"))
         assertTrue(text.contains("do not say you cannot"))
+    }
+
+    @Test fun whatItCanDoIsNeverDenied() {
+        val text = CapabilityManifest.build(listOf("gmail_read_intent" to "Mail", "read_notifications" to "N"),
+            emptyList(), emptyList(), "DeepSeek / deepseek-flash")
+        assertFalse(text, text.contains("reading or sending email") || text.contains("reading notifications"))
+        assertFalse(text, text.contains("no voice or microphone"))
+        assertTrue(text.contains("microphone button") && text.contains("reads an answer aloud"))
+        assertTrue(text.contains("writes your replies here: DeepSeek / deepseek-flash."))
+        assertFalse(CapabilityManifest.build(emptyList(), emptyList(), emptyList()).contains("If he asks who answers"))
     }
 
     @Test fun nothingSwitchedOffAddsNoLine() {

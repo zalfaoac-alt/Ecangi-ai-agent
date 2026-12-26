@@ -173,7 +173,7 @@
     <string name="free_first_unavailable">لا يوجد مزوّد مجاني مأذون متاح. الانتقال إلى المدفوع غير مأذون أو تغيّر المزوّد.</string>
     <string name="free_first_save_test">اختبر المزوّد المجاني واحفظه</string>
 
-    <string name="dynamic_provider_title">سجل المزودين الديناميكي</string>
+    <string name="dynamic_provider_title">إضافة مزوّد آخر</string>
     <string name="dynamic_provider_help">أضف أي مزود يستخدم بروتوكول HTTPS المدعوم. لا يتولى المحادثة إلا المزود الذي اجتاز الاختبار وحصل على تفويض صريح.</string>
     <string name="dynamic_provider_add">إضافة مزود</string>
     <string name="dynamic_provider_protocol">البروتوكول: HTTPS متوافق مع OpenAI (إكمال المحادثة ودليل النماذج الاختياري).</string>
