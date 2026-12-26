@@ -860,4 +860,6 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 تصغيرها إلى %s نقطة على الأكثر	Shrink it to at most %s pixels	La réduire à %s pixels au plus
 حفظها بصيغة %s	Save it as %s	L’enregistrer en %s
 السؤال: %s	Question: %s	Question : %s
+تعذّر حفظ هذا التغيير على الهاتف، فلم يتغيّر شيء. حاول مرة أخرى.	This change could not be saved on the phone, so nothing changed. Try again.	Ce changement n’a pas pu être enregistré sur le téléphone, donc rien n’a changé. Réessayez.
+لم تُحفظ كلماتك غير المرسلة على الهاتف. لا تغلق Eagle قبل إرسالها أو نسخها.	Your unsent words were not saved on the phone. Send or copy them before you close Eagle.	Vos mots non envoyés n’ont pas été enregistrés sur le téléphone. Envoyez-les ou copiez-les avant de fermer Eagle.
 لم تعمل خدمة الكلام في هاتفك. اكتب رسالتك، أو راجع الخدمة من الإعدادات.	Your phone’s speech service did not open. Type your message, or check the service in settings.	Le service vocal du téléphone ne s’est pas ouvert. Écrivez votre message ou vérifiez-le dans les réglages.

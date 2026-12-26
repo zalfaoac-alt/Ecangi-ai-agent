@@ -90,7 +90,7 @@ object ChatTurn {
                     // A turn that read his apps still learns from his own words, never from the reply: it carries app content.
                     if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
                         org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prepared, previous,
-                            if (it.toolResults.none { r -> r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES }) it else it.copy(text = ""))
+                            if (it.toolResults.none { r -> r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES }) it else it.copy(text = ""), kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name)
                 }
             }
         } }
@@ -116,7 +116,7 @@ object ChatTurn {
             registry?.rows?.value.orEmpty().filter { it.enabled }.map { it.name },
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id, ModelProviderFactory.mind(context))
         val system = if (temporary) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
-            else org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context),
+            else org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context, kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name),
                 org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)))
         val apps = if (registry?.enabledTools().orEmpty().none { it.tool.definition.name == "composio_search" }) null else
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ecangi.agent.iaaa.composio.ComposioSituation.connected(System.currentTimeMillis()) { org.ecangi.agent.iaaa.composio.ComposioKey(context).client().toolkits() } }

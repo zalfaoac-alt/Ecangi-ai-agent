@@ -37,4 +37,16 @@ class PartialAnswerTest {
         assertEquals("", PartialAnswer.visible("```"))
         assertEquals("```kotlin\nval a", PartialAnswer.visible("```kotlin\nval a"))
     }
+
+    /** STR-07, 09, 14: only the envelope's own answer is ever shown, as in the finished reply. */
+    @Test fun anAnswerInsideAnotherPartIsNeverShown() {
+        val nested = "{\"meta\":{\"answer\":\"hidden } note\",\"l\":[{\"answer\":\"x\"}]},\"note\":\"say \\\"answer\\\":\\\"no\\\"\",\"answer\":\"Real\"}"
+        nested.indices.forEach { end ->
+            val seen = PartialAnswer.visible(nested.substring(0, end))
+            assertEquals("after $end letters", true, "Real".startsWith(seen))
+        }
+        assertEquals("Real", PartialAnswer.visible(nested))
+        assertEquals("", PartialAnswer.visible("{\"kind\":\"answer\",\"n\":1"))
+        assertEquals("the last one counts, as in the finished reply", "b", PartialAnswer.visible("{\"answer\":\"a\",\"answer\":\"b\"}"))
+    }
 }

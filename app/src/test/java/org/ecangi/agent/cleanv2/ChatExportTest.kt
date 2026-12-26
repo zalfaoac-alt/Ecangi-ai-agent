@@ -7,6 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatExportTest {
+    @get:org.junit.Rule val folder = org.junit.rules.TemporaryFolder()
+
     @Test fun theWholeChatIsWrittenInOrderWithNamesOfItsFiles() {
         val chat = ChatSession("1", "تقرير المبيعات", listOf(
             ChatMessage("user", "لخّص الملف", 1_000L, attachment = "sales.pdf"),
@@ -31,5 +33,15 @@ class ChatExportTest {
     @Test fun theFileNameIsSafeOnAnyPhone() {
         assertEquals("ملخص 2026 2026-12-26.md", ChatExport.fileName("ملخص: 2026/", "2026-12-26"))
         assertEquals("Eagle 2026-12-26.md", ChatExport.fileName("???", "2026-12-26"))
+    }
+
+    /** CHT-15: two chats with the same title on the same day are two files; the same words are not written twice. */
+    @Test fun anExportNeverReplacesAnother() {
+        val first = ChatExport.save(folder.root, "Rent 2026-12-26.md", "one")
+        val second = ChatExport.save(folder.root, "Rent 2026-12-26.md", "two")
+        assertEquals("Rent 2026-12-26.md" to "Rent 2026-12-26-2.md", first.name to second.name)
+        assertEquals("one" to "two", first.readText() to second.readText())
+        assertEquals(second, ChatExport.save(folder.root, "Rent 2026-12-26.md", "two"))
+        assertEquals("nothing half-written stays", 2, folder.root.list()!!.size)
     }
 }

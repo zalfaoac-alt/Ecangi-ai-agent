@@ -6,8 +6,9 @@ package org.ecangi.agent.iaaa.stream
  * shown as it is. Nothing is guessed: an incomplete escape simply waits for the next piece.
  */
 object PartialAnswer {
-    private val ANSWER_KEY = Regex("\"answer\"\\s*:\\s*\"")
     private val LIST_START = Regex("^\\[\\s*(\\{|$)")
+    private const val ANSWER = "answer"
+    private val NAMED = Regex("\\s*:")
     private const val FENCE = "```json"
     private const val HEX = 4
     private const val RADIX = 16
@@ -16,11 +17,45 @@ object PartialAnswer {
         val text = raw.trimStart()
         val body = text.removePrefix(FENCE).removePrefix("```").trimStart()
         return when {
-            body.startsWith("{") -> ANSWER_KEY.find(body)?.let { decode(body, it.range.last + 1) } ?: ""
+            body.startsWith("{") -> answerStart(body)?.let { decode(body, it) } ?: ""
             // An old-format reply is a list of objects, and an opening fence may still turn into an envelope.
             LIST_START.containsMatchIn(body) || FENCE.startsWith(text) -> ""
             else -> text
         }
+    }
+
+    /**
+     * Where the words of the envelope's own "answer" begin, or null. An "answer" inside another part of the envelope
+     * (its notes, its sources) is not the answer, exactly as in the finished reply.
+     */
+    private fun answerStart(text: String): Int? {
+        var depth = 0
+        var key: String? = null
+        var i = 0
+        var found: Int? = null
+        while (i < text.length) {
+            when (text[i]) {
+                '{', '[' -> { depth++; key = null }
+                '}', ']' -> { depth--; if (depth == 0) return found }
+                ',' -> key = null
+                '"' -> {
+                    val end = closing(text, i + 1)
+                    val named = depth == 1 && key == null && end != null && NAMED.matchesAt(text, end + 1)
+                    if (named) key = decode(text, i + 1) else if (depth == 1 && key == ANSWER) found = i + 1
+                    if (end == null) return found
+                    i = end
+                }
+            }
+            i++
+        }
+        return found
+    }
+
+    /** The quotation mark that ends the string starting at [from], or null while it is still being written. */
+    private fun closing(text: String, from: Int): Int? {
+        var i = from
+        while (i < text.length && text[i] != '"') i += if (text[i] == '\\') 2 else 1
+        return i.takeIf { it < text.length }
     }
 
     private fun decode(text: String, from: Int): String {

@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.deepmemory.ChatProject
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.FactStore
 import org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority
@@ -124,6 +125,7 @@ object PersonalGraph {
         override suspend fun execute(arguments: JSONObject): String {
             val names = arguments.optJSONArray("names")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
             if (names.none { it.isNotBlank() }) return JSONObject().put("status", "error").put("reason", "no names").toString()
+            val chat = kotlinx.coroutines.currentCoroutineContext()[ChatProject]?.name?.ifEmpty { null }   // CHT-20
             return MemoryBackup.stableLocalMemory(context, unavailable("RESTORE_PENDING")) {
                 try {
                     if (VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE || SecureJson.vaultDamaged)
@@ -133,7 +135,7 @@ object PersonalGraph {
                         "saved by owner", "note:${it.id}", true) }
                     val facts = if (!DeepMemory.enabled()) emptyList() else {
                         val store = DeepMemory.facts(context)
-                        val all = store.all()
+                        val all = ChatProject.foundIn(store.all(), chat)
                         if (store.damaged != null || SecureJson.vaultDamaged) return@stableLocalMemory unavailable("UNAVAILABLE")
                         val res = KnowledgeAuthority.resolve(DeepMemory.withoutOrphans(all, saved.mapTo(HashSet()) { it.id }))
                         res.current.filter { !it.sensitive && it.status == FactStore.Status.CONFIRMED }.map {
@@ -145,7 +147,7 @@ object PersonalGraph {
                             Record(SecretFilter.mask(it.text), it.source, it.updated, status, "fact:${it.id}", true)
                         }
                     }
-                    val projects = ProjectTools.store(context).all().map {
+                    val projects = ProjectTools.store(context).all().filter { chat == null || ChatProject.same(it.name, chat) }.map {
                         Record(SecretFilter.mask(ProjectStore.brief(it)), "project", it.updated, it.stage.name,
                             "project:${it.id}", it.stage != ProjectStore.Stage.DRAFT)
                     }

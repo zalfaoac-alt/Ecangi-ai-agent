@@ -32,4 +32,18 @@ class ChatDeletionTest {
         assertEquals(listOf("b"), ChatHistoryManager.merge(stale, listOf(chat("b")), setOf("a")).map { it.id })
         assertEquals(listOf("a"), ChatHistoryManager.merge(listOf(chat("a")), listOf(chat("a")), setOf("a")).map { it.id })
     }
+
+    /** A summary or search row that cannot go keeps the chat in the trash; nothing is called deleted while a rest stays. */
+    @Test fun whatWasMadeOutOfTheChatGoesFirstOrNothingGoes() {
+        saved = listOf(chat("a"), chat("b"))
+        val shown = saved
+        val order = ArrayList<String>()
+        val delete = { order += "delete"; ChatDeletion.commit(shown, { saved }, ::write) }
+        assertNull(ChatDeletion.inOrder(shown, { order += it.id; it.id != "b" }, delete))
+        assertEquals(listOf("a", "b") to listOf("a", "b"), order to saved.map { it.id })
+        order.clear()
+        assertEquals(2, ChatDeletion.inOrder(shown, { order += it.id; true }, delete)!!.size)
+        assertEquals(listOf("a", "b", "delete", "a", "b"), order)
+        assertTrue(saved.isEmpty())
+    }
 }

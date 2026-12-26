@@ -132,4 +132,13 @@ class DocumentsModuleTest {
         assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED,
             org.ecangi.agent.iaaa.ExecutionOutcomeGuard.assess(listOf(record)).single().status)
     }
+
+    /** ATT-25: a copy of another project's file cannot be made either. */
+    @Test fun aFileOfAnotherProjectIsNotEdited() = runBlocking {
+        java.io.File(tmp.root, "rent.md").writeText("private words")
+        val module = DocumentsModule(DocumentFiles(tmp.root, { _, _, _ -> 1 }, { 1 })) { it != "rent.md" }
+        val out = module.tools.first { it.definition.name == "edit_document" }.execute(JSONObject().put("file", "rent.md"))
+        assertEquals("error", JSONObject(out).getString("status"))
+        assertEquals(listOf("rent.md"), tmp.root.list()!!.toList())
+    }
 }

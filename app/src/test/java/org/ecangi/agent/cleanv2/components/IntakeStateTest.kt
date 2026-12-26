@@ -91,4 +91,14 @@ class IntakeStateTest {
         assertFalse(File(docs, "new.pdf").exists())
         assertTrue(File(docs, "sent.pdf").exists() && outside.exists())
     }
+
+    /** ATT-17: the file arrived in the same moment as Stop: it is not attached, and it does not stay on the phone. */
+    @Test fun aFileThatArrivesInTheMomentOfStopIsNotAttached() = runBlocking {
+        val state = IntakeState()
+        val thrown = LinkedBlockingQueue<String>()
+        val (names, problems) = state.all(listOf("a.txt"), { it }, thrown::add) { file, _ -> state.stop(); file }
+        assertEquals(emptyList<String>(), names)
+        assertEquals(1, problems.size)
+        assertEquals("a.txt", thrown.poll(10, TimeUnit.SECONDS))
+    }
 }

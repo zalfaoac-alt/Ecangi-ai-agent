@@ -24,6 +24,7 @@ import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.CleanChatActivity
 import org.ecangi.agent.cleanv2.FileIntake
 import org.ecangi.agent.cleanv2.FilePickerHelper
+import org.ecangi.agent.cleanv2.components.OutputFiles
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.json.JSONObject
 import org.junit.After
@@ -74,11 +75,12 @@ class AttachmentIntakeDeviceTest : InstrumentationBase() {
         Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).compress(format, 90, it)
     }.toByteArray()
 
-    private val word = zip("word/document.xml" to "<w:p><w:r><w:t>Signed agreement</w:t></w:r></w:p>")
-    private val excel = zip("xl/workbook.xml" to "<workbook><sheets><sheet name=\"Rent\" r:id=\"rId1\"/></sheets></workbook>",
+    private val types = "[Content_Types].xml" to "<Types/>"
+    private val word = zip(types, "word/document.xml" to "<w:document xmlns:w=\"w\"><w:p><w:r><w:t>Signed agreement</w:t></w:r></w:p></w:document>")
+    private val excel = zip(types, "xl/workbook.xml" to "<workbook xmlns:r=\"r\"><sheets><sheet name=\"Rent\" r:id=\"rId1\"/></sheets></workbook>",
         "xl/_rels/workbook.xml.rels" to "<Relationships><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\"/></Relationships>",
         "xl/worksheets/sheet1.xml" to "<worksheet><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>January</t></is></c><c r=\"B1\"><v>450</v></c></row></worksheet>")
-    private val slides = zip("ppt/presentation.xml" to "<p:presentation/>",
+    private val slides = zip(types, "ppt/presentation.xml" to "<p:presentation xmlns:p=\"p\"/>",
         "ppt/slides/slide1.xml" to "<p:sld><a:p><a:r><a:t>Opening slide</a:t></a:r></a:p></p:sld>")
 
     /** ATT-01, 05 to 11, 14: every kind arrives through another app and its words are really read. */
@@ -199,5 +201,25 @@ class AttachmentIntakeDeviceTest : InstrumentationBase() {
         assertTrue(FilePickerHelper.isImage(name!!))
         assertFalse(capture.exists())
         assertEquals(null, CameraCapture.adopt(app, CameraCapture.newTarget(app).first))
+    }
+
+    /** ATT-15: before sending, a picture too says its name, its kind and its size. */
+    @Test fun aWaitingPictureSaysItsNameKindAndSize() {
+        val body = picture(Bitmap.CompressFormat.PNG)
+        share(elsewhere("holiday.png", body))
+        waitFor("holiday.png")
+        compose.onNodeWithText(OutputFiles.size(body.size.toLong()), substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Remove attachment").performClick()
+        compose.waitUntil(10_000) { kept().isEmpty() }
+    }
+
+    /** ATT-24: a recording is sent out once, with its own message; asked about again or unattended, it stays here. */
+    @Test fun aRecordingIsNotSentAgainByItself() = runBlocking {
+        val folder = File(app.filesDir, "documents").apply { mkdirs() }
+        File(folder, "memo.mp3").writeBytes(ByteArray(10))
+        val again = FilePickerHelper.preparePrompt(app, "What did it say?", "memo.mp3", attachedThisSend = false)
+        assertTrue(again, again.contains("was not sent for transcription again"))
+        val unattended = FilePickerHelper.preparePrompt(app, "What did it say?", "memo.mp3", attachedThisSend = true)
+        assertTrue(unattended, unattended.contains("was not sent for transcription again"))
     }
 }

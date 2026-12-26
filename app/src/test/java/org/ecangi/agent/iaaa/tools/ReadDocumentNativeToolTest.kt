@@ -137,4 +137,13 @@ class ReadDocumentNativeToolTest {
         assertTrue(out.getJSONObject("error").getString("message").contains("ملاحظاتي.pdf"))
         assertEquals(out.getString("reason"), out.getJSONObject("error").getString("message"))
     }
+
+    /** ATT-25: a file of another project's chat is not opened, and none of its words come out. */
+    @Test fun aFileOfAnotherProjectIsNotOpened() = runBlocking {
+        File(tempDir, "rent.txt").writeText("private words")
+        val guarded = ReadDocumentNativeTool(baseDir = tempDir, permitted = { it != "rent.txt" })
+        val out = guarded.execute(JSONObject().put("filename", "rent.txt"))
+        assertEquals("error", JSONObject(out).getString("status"))
+        assertFalse(out.contains("private words"))
+    }
 }

@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.HistoryEdit
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -99,6 +100,7 @@ fun HistoryDialog(
     var renaming by remember { mutableStateOf<String?>(null) }
     var newTitle by remember { mutableStateOf("") }
     var saveError by remember { mutableStateOf(false) }
+    var editError by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(emptyList<ChatSession>()) }
     fun moveToTrash(shown: ChatSession, toTrash: Boolean) {
         val saved = runCatching { ChatHistoryManager.setTrashed(context, shown, toTrash) }.getOrNull()
@@ -109,8 +111,9 @@ fun HistoryDialog(
     }
     fun change(id: String, edit: (ChatSession) -> ChatSession) {
         // Only the chat that was edited is written: newer messages of other chats on disk are never overwritten.
-        runCatching { ChatHistoryManager.update(context) { saved -> saved.map { if (it.id == id) edit(it) else it } } }
-        onChanged(sessions.map { if (it.id == id) edit(it) else it })
+        val next = HistoryEdit.apply(sessions, id, edit) { ChatHistoryManager.update(context, it) }
+        editError = next == null
+        next?.let(onChanged)
     }
     val projects = ChatProjects.names(sessions)
     val shown = visibleSessions(ChatProjects.of(sessions, project.takeIf { it in projects }), query, trash, archive)
@@ -120,6 +123,7 @@ fun HistoryDialog(
         text = {
             Column {
                 if (saveError) Text(tr("تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى."), color = MaterialTheme.colorScheme.error)
+                if (editError) Text(tr("تعذّر حفظ هذا التغيير على الهاتف، فلم يتغيّر شيء. حاول مرة أخرى."), color = MaterialTheme.colorScheme.error)
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(tr("ابحث في المحادثات")) })
                 if (!trash) projectFilter(projects, project) { project = it }

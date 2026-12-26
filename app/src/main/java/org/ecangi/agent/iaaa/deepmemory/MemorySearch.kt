@@ -122,7 +122,7 @@ object MemorySearch {
             if (DeepMemory.enabled()) {
                 runCatching {
                     val store = DeepMemory.facts(context)
-                    val all = store.working(query).filterNot { it.trashed }
+                    val all = ChatProject.foundIn(store.working(query), chatProject).filterNot { it.trashed }
                     if (store.damaged != null) corrupted = true
                     // C3: each subject's Latest Confirmed State, with doubts and unverified records labelled; history and
                     // sensitive records are not offered for search.

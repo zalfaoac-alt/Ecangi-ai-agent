@@ -25,18 +25,24 @@ internal object ChatDeletion {
         return gone.takeIf { all -> all.none { it.id in left } }
     }
 
-    /** Returns the chats that are gone, or null when the phone could not save. Call it off the main thread. */
+    /** Returns the chats that are gone, or null when the phone could not do it all. Call it off the main thread. */
     suspend fun forGood(context: Context, shown: List<ChatSession>): List<ChatSession>? {
-        val gone = ChatHistoryManager.deleteForGood(context, shown) ?: return null
-        gone.forEach { forgetDerived(context, it) }
-        // His automatic copy is written again without them; a copy he keeps elsewhere is his to replace.
-        if (gone.isNotEmpty()) runCatching { MemoryBackup.autoBackup(context) }
+        val gone = inOrder(shown.filter { it.trashed }, { forgetDerived(context, it) }) { ChatHistoryManager.deleteForGood(context, shown) }
+        // His automatic copy is written again without them; a copy that fails is said by the backup's own notice.
+        if (!gone.isNullOrEmpty()) MemoryBackup.autoBackup(context)
         return gone
     }
 
+    /**
+     * What was made out of a chat goes first: when it cannot go, the chat stays in the trash and he is told, so "deleted"
+     * never hides a remainder. It is dropped once more afterwards, for what was made again in between.
+     */
+    internal fun inOrder(
+        leaving: List<ChatSession>, forget: (ChatSession) -> Boolean, delete: () -> List<ChatSession>?
+    ): List<ChatSession>? = if (!leaving.map(forget).all { it }) null else delete()?.onEach { forget(it) }
+
     /** The summary and the search rows are made again from what the chat holds now (nothing, once it is deleted). */
-    fun forgetDerived(context: Context, chat: ChatSession) {
-        runCatching { DeepMemory.summaries(context).remove(chat.everyMessage.mapTo(HashSet()) { it.timestamp.toString() }) }
-        runCatching { ArchiveHolder.get(context)?.remove(chat.id) }
-    }
+    fun forgetDerived(context: Context, chat: ChatSession): Boolean = listOf(
+        runCatching { DeepMemory.summaries(context).remove(chat.everyMessage.mapTo(HashSet()) { it.timestamp.toString() }) },
+        runCatching { ArchiveHolder.get(context)?.remove(chat.id) }).all { it.isSuccess }
 }

@@ -29,23 +29,29 @@ internal class ChatDrafts(
         kept
     }
 
+    /** False after a write that failed: the next one is tried again even when the words did not change. */
+    private var stored = true
+
     @Synchronized fun of(chat: String): String = drafts[chat].orEmpty()
 
-    /** An unreadable key only means the draft lives until Eagle closes; it is never written unsealed. */
-    @Synchronized fun keep(chat: String, box: String) {
+    /**
+     * True when the words are on the phone. An unreadable key means the draft lives only until Eagle closes, and the
+     * screen says so; it is never written unsealed. A draft is stored whole, whatever its length.
+     */
+    @Synchronized fun keep(chat: String, box: String): Boolean {
         val words = storable(box)
-        if (of(chat) == words) return
+        if (stored && of(chat) == words) return true
         drafts.remove(chat)
-        if (words.isNotBlank()) drafts[chat] = words.take(MAX_LENGTH)
+        if (words.isNotBlank()) drafts[chat] = words
         while (drafts.size > MAX_CHATS) drafts.remove(drafts.keys.first())
-        runCatching { save(JSONObject(drafts as Map<*, *>).toString()) }
+        stored = runCatching { save(JSONObject(drafts as Map<*, *>).toString()) }.isSuccess
+        return stored
     }
 
     companion object {
-        const val MAX_CHATS = 50
+        const val MAX_CHATS = 500
         /** Written when his fingers rest, not at every letter. */
         const val REST_MS = 400L
-        private const val MAX_LENGTH = 20_000
         const val FILE = "chat_drafts.json"
         private fun file(context: Context) = File(context.filesDir, FILE)
     }

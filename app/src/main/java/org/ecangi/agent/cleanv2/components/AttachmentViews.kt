@@ -81,11 +81,12 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
     val context = LocalContext.current.applicationContext
     val file = remember(name) { attachmentFile(context.filesDir, name) }
     var full by remember(name) { mutableStateOf(false) }
-    if (!FilePickerHelper.isImage(name)) {
+    // Before sending, a picture says its name, kind and size like every other file (ATT-15).
+    if (!FilePickerHelper.isImage(name) || onRemove != null) {
         Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
             .clickable { full = true }.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            fileCover(name, file, 36.dp)
+            fileCover(name, file, if (FilePickerHelper.isImage(name)) 56.dp else 36.dp)
             Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f, fill = false)) {
                 Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1,
@@ -101,14 +102,10 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
     LaunchedEffect(name) { thumb = withContext(Dispatchers.IO) { uprightPicture(file, sizeDp * 3) } }
     Box {
         val image = thumb
-        if (image != null) Image(image.asImageBitmap(), contentDescription = tr("الصورة المرفقة"),
+        if (image != null) Image(image.asImageBitmap(), contentDescription = tr("الصورة المرفقة") + ": " + name,
             modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).clickable { full = true },
             contentScale = ContentScale.Crop)
         else Box(Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
-        if (onRemove != null) IconButton(onClick = onRemove,
-            Modifier.align(Alignment.TopEnd).padding(2.dp).size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface)) {
-            Icon(Icons.Default.Close, tr("إزالة المرفق"), Modifier.size(16.dp))
-        }
     }
     if (full) fileViewer(file, onOutside = null) { full = false }
 }

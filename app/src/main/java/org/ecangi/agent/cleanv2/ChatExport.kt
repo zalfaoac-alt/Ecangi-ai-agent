@@ -51,11 +51,27 @@ internal object ChatExport {
         return safe.ifEmpty { "Eagle" } + " " + day + ".md"
     }
 
-    /** Writes the conversation among the files Eagle made (replacing the same day's copy) and returns it. */
+    /** Writes the conversation among the files Eagle made and returns it. */
     fun write(context: Context, session: ChatSession, withFileNames: Boolean = true): File {
         val folder = DocumentFiles.directory(context.filesDir)
         check(folder.isDirectory || folder.mkdirs()) { "no folder" }
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).format(Date())
-        return File(folder, fileName(BackupSecretValues.text(session.title), day)).also { it.writeText(markdown(session, withFileNames), Charsets.UTF_8) }
+        return save(folder, fileName(BackupSecretValues.text(session.title), day), markdown(session, withFileNames))
+    }
+
+    /** Whole or not at all, and never over another file: a copy with the same words is used again, any other has its own name. */
+    internal fun save(folder: File, name: String, words: String): File {
+        val bytes = words.toByteArray(Charsets.UTF_8)
+        val free = FilePickerHelper.freeName(name) { taken ->
+            File(folder, taken).let { it.exists() && !(it.length() == bytes.size.toLong() && it.readBytes().contentEquals(bytes)) }
+        }
+        val target = File(folder, free)
+        if (target.exists()) return target
+        val staging = File.createTempFile(".pending-", ".tmp", folder)
+        try {
+            staging.writeBytes(bytes)
+            java.nio.file.Files.move(staging.toPath(), target.toPath())
+        } finally { staging.delete() }
+        return target
     }
 }

@@ -89,7 +89,7 @@ internal class IntakeState {
                 val work = OUTSIDE.async { runCatching { take(file, mine.intake) } }
                 var end: Result<String>? = null
                 try {
-                    end = select { work.onAwait { it }; mine.stopped.onAwait { null } }
+                    end = select { mine.stopped.onAwait { null }; work.onAwait { it } }.takeUnless { mine.stopped.isCompleted }
                 } finally {
                     if (end == null) { mine.stop(); OUTSIDE.launch { work.await().onSuccess(throwAway) } }
                 }

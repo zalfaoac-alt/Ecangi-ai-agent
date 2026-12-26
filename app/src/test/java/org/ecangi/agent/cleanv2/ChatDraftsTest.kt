@@ -43,4 +43,18 @@ class ChatDraftsTest {
         sealed.keep("a", "x")
         assertTrue(sealed.of("a") == "x")
     }
+
+    /** CHT-19: a long draft comes back whole, and a write that failed is said and tried again. */
+    @Test fun aLongDraftIsWholeAndAFailedWriteIsKnown() {
+        val long = "كلمة ".repeat(20_000)
+        assertTrue(open().keep("a", long))
+        assertEquals(long, open().of("a"))
+        var full = true
+        val drafts = ChatDrafts({ disk }, { if (full) error("disk full"); disk = it })
+        assertFalse(drafts.keep("b", "words"))
+        assertEquals("still in the box", "words", drafts.of("b"))
+        full = false
+        assertTrue("the same words are tried again", drafts.keep("b", "words"))
+        assertEquals("words", open().of("b"))
+    }
 }

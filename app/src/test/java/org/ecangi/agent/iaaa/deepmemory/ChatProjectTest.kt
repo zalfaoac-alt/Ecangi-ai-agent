@@ -57,4 +57,34 @@ class ChatProjectTest {
         assertEquals(listOf("Villa", null), asked)
         file.delete(); Unit
     }
+
+    /** CHT-20: what he says in one project is learned for that project; what is about him is his everywhere. */
+    @Test fun aFactLearnedInAProjectStaysThere() {
+        val file = java.io.File.createTempFile("eagle-facts", ".json").also { it.delete() }
+        val store = FactStore(file)
+        fun add(text: String, kind: FactStore.Kind, project: String?) = store.add(text, kind, "owner",
+            status = FactStore.Status.CONFIRMED, project = ChatProject.ofFact(kind, null, project))
+        add("The roof costs 900", FactStore.Kind.FACT, "Villa")
+        add("The shelf costs 70", FactStore.Kind.FACT, "Shop")
+        add("Prefers short answers", FactStore.Kind.PROFILE, "Villa")
+        fun known(project: String?) = ChatProject.knownIn(store.all(), project).map { it.text }.toSet()
+        assertEquals(setOf("The roof costs 900", "Prefers short answers"), known(" villa "))
+        assertEquals(setOf("Prefers short answers"), known(""))
+        assertEquals(3, known(null).size)
+        assertEquals("a search from outside reaches all", 3, ChatProject.foundIn(store.all(), "").size)
+        assertEquals("", ChatProject.ofFact(FactStore.Kind.FACT, "residence", "Villa"))
+        // The same words said in the other project too: no longer only the first one's.
+        add("The roof costs 900", FactStore.Kind.FACT, "Shop")
+        assertTrue("The roof costs 900" in known("Shop") && "The roof costs 900" in known("Villa"))
+        file.delete()
+    }
+
+    @Test fun factsFromTheModelAlsoStayInTheirProject() {
+        val file = java.io.File.createTempFile("eagle-facts", ".json").also { it.delete() }
+        val store = FactStore(file)
+        FactExtractor.apply(store, listOf(FactExtractor.Op.Add("Painter comes Monday", FactStore.Kind.FACT)), project = "Villa")
+        assertEquals("Villa", store.all().single().project)
+        assertTrue(ChatProject.knownIn(store.all(), "Shop").isEmpty())
+        file.delete()
+    }
 }
