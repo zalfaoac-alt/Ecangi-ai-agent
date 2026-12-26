@@ -15,8 +15,8 @@ class CommitmentPreviewTest {
     @Test fun theWindowNamesThePersonAndThePromiseInsteadOfACode() {
         val shown = CommitmentPreview { id -> promise.takeIf { it.id == id } }.preview(done)
         assertEquals("commitment_decide", shown.target)
-        val lines = ApprovalWords.lines(shown.text, true)!!.lines().toSet()
-        assertEquals(setOf("الشخص: سامر", "العنوان: إرسال التقرير", "التاريخ: 27/12/2026", "القرار: أُنجز"), lines)
+        val lines = ApprovalWords.lines(shown.text, true)!!.lines()
+        assertEquals(listOf("الشخص: سامر", "العنوان: إرسال التقرير", "التاريخ: 27/12/2026", "القرار: أُنجز"), lines)
     }
 
     @Test fun anUnknownCommitmentIsShownWholeSoNothingIsHidden() {

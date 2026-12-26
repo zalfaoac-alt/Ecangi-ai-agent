@@ -25,13 +25,17 @@ internal object ApprovalWords {
         } catch (_: JSONException) {
             return null
         }
-        return data.keys().asSequence().toList()
+        return ordered(data)
             .joinToString("\n") { entry(name(it, arabic), data.get(it), arabic, "") }
             .ifBlank { if (arabic) "لا تفاصيل إضافية." else "No further details." }
     }
 
+    /** Who and what come first, then the decision, then the rest; the same order every time. */
+    private fun ordered(data: JSONObject): List<String> = data.keys().asSequence().toList()
+        .sortedWith(compareBy({ FIRST.indexOf(it).takeIf { at -> at >= 0 } ?: FIRST.size }, { it }))
+
     private fun entry(label: String, value: Any, arabic: Boolean, pad: String): String = when (value) {
-        is JSONObject -> "$pad$label:\n" + value.keys().asSequence().toList()
+        is JSONObject -> "$pad$label:\n" + ordered(value)
             .joinToString("\n") { entry(name(it, arabic), value.get(it), arabic, pad + INDENT) }
         is JSONArray -> "$pad$label:\n" + (0 until value.length())
             .joinToString("\n") { item(value.get(it), arabic, pad + INDENT) }
@@ -39,7 +43,7 @@ internal object ApprovalWords {
     }
 
     private fun item(value: Any, arabic: Boolean, pad: String): String = when (value) {
-        is JSONObject -> "$pad• " + value.keys().asSequence().toList()
+        is JSONObject -> "$pad• " + ordered(value)
             .joinToString("\n") { entry(name(it, arabic), value.get(it), arabic, pad + INDENT) }.trim()
         is JSONArray -> "$pad• " + (0 until value.length()).joinToString("، ".takeIf { arabic } ?: ", ") {
             plain(value.get(it), arabic)
@@ -69,6 +73,7 @@ internal object ApprovalWords {
     private fun name(key: String, arabic: Boolean): String =
         FIELDS[key]?.let { if (arabic) it.first else it.second } ?: key.replace('_', ' ')
 
+    private val FIRST = listOf("person", "title", "name", "to", "subject", "date", "when", "action", "text", "body")
     private const val DATE_LENGTH = 10
     private const val LONGEST_MOMENT = 19
 
