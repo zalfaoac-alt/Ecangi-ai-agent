@@ -14,9 +14,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.ecangi.agent.iaaa.documents.DocumentFiles
 import org.ecangi.agent.iaaa.documents.DocumentFormat
 import java.io.File
@@ -70,20 +73,29 @@ fun shareOutput(context: Context, file: File) {
     context.startActivity(Intent.createChooser(send, file.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
+private fun copyOutput(context: Context, source: File?, to: Uri) {
+    check(canExport(source, context.filesDir)) { "not an agent output" }
+    context.contentResolver.openOutputStream(to)?.use { out -> source!!.inputStream().use { it.copyTo(out) } }
+        ?: error("cannot write")
+}
+
 /** "Export <file>": the phone's save dialog, then a copy of the file to where the owner chose. */
 @Composable
 fun rememberExport(context: Context, onResult: (String) -> Unit): (File) -> Unit {
-    var pending by remember { mutableStateOf<File?>(null) }
+    // Saved with the screen: Android may close Eagle while its save window is open, and the file must still be known after.
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberMainScope()
     val save: (android.net.Uri?) -> Unit = save@{ uri ->
-        val source = pending
+        val source = pending?.let(::File)
         pending = null
         if (uri == null) return@save
-        onResult(try {
-            check(canExport(source, context.filesDir)) { "not an agent output" }
-            context.contentResolver.openOutputStream(uri)?.use { out -> source!!.inputStream().use { it.copyTo(out) } }
-                ?: error("cannot write")
-            tr("حُفظ الملف: %s", source!!.name)
-        } catch (e: Exception) { tr("تعذّر حفظ الملف (%s)", e.javaClass.simpleName) })
+        scope.launch {
+            onResult(try {
+                offMain { copyOutput(context, source, uri) }
+                tr("حُفظ الملف: %s", source!!.name)
+            } catch (e: CancellationException) { throw e
+            } catch (e: Exception) { tr("تعذّر حفظ الملف (%s)", e.javaClass.simpleName) })
+        }
     }
     val contract = remember { object : ActivityResultContract<File, Uri?>() {
         override fun createIntent(context: Context, input: File): Intent =
@@ -93,5 +105,5 @@ fun rememberExport(context: Context, onResult: (String) -> Unit): (File) -> Unit
             if (resultCode == android.app.Activity.RESULT_OK) intent?.data else null
     } }
     val launcher = rememberLauncherForActivityResult(contract, save)
-    return { file -> pending = file; launcher.launch(file) }
+    return { file -> pending = file.path; launcher.launch(file) }
 }
