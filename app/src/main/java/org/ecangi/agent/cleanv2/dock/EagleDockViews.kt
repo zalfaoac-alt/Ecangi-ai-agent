@@ -11,6 +11,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import org.ecangi.agent.cleanv2.voice.VoiceText
 
 internal class DockActions(
     val send: () -> Unit, val stop: () -> Unit, val close: () -> Unit,
@@ -61,7 +62,9 @@ internal fun buildDockViews(context: Context, lang: String, actions: DockActions
     val row = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(input)
-        addView(dockRound(context, "🎤", DockStyle.GRAY) { actions.mic() })
+        addView(dockRound(context, "🎤", DockStyle.GRAY) { actions.mic() }.also {
+            it.contentDescription = VoiceText.text(VoiceText.Key.MIC, lang)
+        })
         addView(dockRound(context, "➤", DockStyle.BLUE) { actions.send() })
         addView(dockRound(context, "■", DockStyle.RED) { actions.stop() })
         addView(dockRound(context, "✕", DockStyle.GRAY) { actions.close() }.also {

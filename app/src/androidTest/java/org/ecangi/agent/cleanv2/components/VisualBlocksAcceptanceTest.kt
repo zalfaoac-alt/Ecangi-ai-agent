@@ -1,5 +1,8 @@
 package org.ecangi.agent.cleanv2.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -68,17 +71,20 @@ class VisualBlocksAcceptanceTest {
 
     /** VIS-03, 04, 07, 08, 09, 05, 06, 10: each is drawn as itself, never as code. */
     @Test fun everyKindIsDrawnAndNoCodeIsSeen() {
-        show(listOf(
-            block("chart", """{"type":"line","title":"Growth","labels":["Jan","Feb"],"series":[{"name":"2025","values":[1,2]},{"name":"2026","values":[3,4]}]}"""),
-            block("chart", """{"type":"pie","title":"Costs","labels":["Rent","Food"],"values":[3,1]}"""),
-            block("diagram", """{"title":"Order","nodes":[{"id":"a","text":"Receive"},{"id":"b","text":"Paid?","type":"decision"}],"edges":[{"from":"a","to":"b"}]}"""),
-            block("timeline", """{"title":"Trip","events":[{"when":"May 3","what":"Departure"}]}"""),
-            block("cards", """{"title":"Facts","cards":[{"label":"Total","value":"75","note":"USD"}]}"""),
-            block("places", """{"title":"Map","places":[{"name":"Office","address":"Hamra"}]}""")).joinToString("\n\n"))
-        listOf("2026", "Rent: 3 (75.0%)", "Paid?", "Departure", "USD", "Hamra").forEach {
-            compose.onNodeWithText(it, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        var shown by mutableStateOf("")
+        compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) { RichMarkdown(shown) } } }
+        listOf(
+            "2026" to block("chart", """{"type":"line","title":"Growth","labels":["Jan","Feb"],"series":[{"name":"2025","values":[1,2]},{"name":"2026","values":[3,4]}]}"""),
+            "Rent: 3 (75.0%)" to block("chart", """{"type":"pie","title":"Costs","labels":["Rent","Food"],"values":[3,1]}"""),
+            "Paid?" to block("diagram", """{"title":"Order","nodes":[{"id":"a","text":"Receive"},{"id":"b","text":"Paid?","type":"decision"}],"edges":[{"from":"a","to":"b"}]}"""),
+            "Departure" to block("timeline", """{"title":"Trip","events":[{"when":"May 3","what":"Departure"}]}"""),
+            "USD" to block("cards", """{"title":"Facts","cards":[{"label":"Total","value":"75","note":"USD"}]}"""),
+            "Hamra" to block("places", """{"title":"Map","places":[{"name":"Office","address":"Hamra"}]}""")
+        ).forEach { (words, code) ->
+            compose.runOnIdle { shown = code }
+            compose.onNodeWithText(words, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            assertEquals(words, 0, compose.onAllNodesWithText("{", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
         }
-        assertEquals(0, compose.onAllNodesWithText("{", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     /** VIS-13: his number, Eagle's arithmetic. VIS-12: the form goes only to the message box. */

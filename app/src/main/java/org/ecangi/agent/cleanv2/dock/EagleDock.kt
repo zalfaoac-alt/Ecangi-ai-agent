@@ -22,8 +22,10 @@ import org.ecangi.agent.cleanv2.PendingToolApproval
 import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.forgetPreview
+import org.ecangi.agent.cleanv2.voice.VoiceControls
 import org.ecangi.agent.cleanv2.voice.VoiceInput
-import org.ecangi.agent.cleanv2.voice.VoiceText
+import org.ecangi.agent.cleanv2.voice.VoiceOutput
+import org.ecangi.agent.cleanv2.voice.VoiceTarget
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.cite.AssessmentTurns
@@ -65,11 +67,14 @@ class EagleDock(private val context: Context) {
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
         if (runCatching { windows.addView(built.root, lp) }.isSuccess) { views = built; params = lp }
-        collector = scope.launch { approvals.pending.collect { request -> onApproval(request) } }
+        collector = scope.launch {
+            launch { VoiceControls.message.collect { note -> if (job?.isActive != true) status(note) } }
+            approvals.pending.collect { request -> onApproval(request) }
+        }
     }
 
     fun hide() {
-        voice.stop()
+        voice.cancel()
         job?.cancel(); job = null
         collector?.cancel(); collector = null
         views?.let { runCatching { windows.removeView(it.root) } }
@@ -90,11 +95,11 @@ class EagleDock(private val context: Context) {
         (v.answer.parent as? View)?.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
     }
 
+    private val status: (String) -> Unit = { line ->
+        views?.let { it.status.text = line; it.status.visibility = if (line.isBlank()) View.GONE else View.VISIBLE }
+    }
     private val working: (Boolean) -> Unit = { on ->
-        views?.let {
-            it.status.text = EagleDockText.text(EagleDockText.Key.WORKING, lang)
-            it.status.visibility = if (on) View.VISIBLE else View.GONE
-        }
+        status(if (on) EagleDockText.text(EagleDockText.Key.WORKING, lang) else "")
     }
 
     private fun onApproval(request: PendingToolApproval?) {
@@ -114,20 +119,11 @@ class EagleDock(private val context: Context) {
 
     private fun dictate() {
         val v = views ?: return
-        val micOk = context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        when {
-            voice.listening -> { voice.stop(); working(false) }
-            !micOk -> showAnswer(VoiceText.text(VoiceText.Key.NO_PERMISSION, lang))
-            else -> {
-                val before = v.input.text.toString()
-                allowTyping(false)
-                voice.start(lang,
-                    onHeard = { heard, _ -> v.input.setText(VoiceText.mergeDictation(before, heard)) },
-                    onFailure = { showAnswer(VoiceText.text(it, lang)) },
-                    onEnd = { })
-            }
-        }
+        if (voice.listening) { voice.stop(); return }
+        allowTyping(false)
+        voice.start(lang, VoiceTarget({ v.input.text.toString() }) {
+            v.input.setText(it); v.input.setSelection(it.length)
+        })
     }
 
     private fun decide(approved: Boolean) {
@@ -147,6 +143,8 @@ class EagleDock(private val context: Context) {
         val v = views ?: return
         val prompt = v.input.text.toString().trim()
         if (prompt.isBlank() || job?.isActive == true) return
+        VoiceInput.closeAll()
+        VoiceOutput.stop()
         v.input.setText("")
         allowTyping(false)
         showAnswer("")

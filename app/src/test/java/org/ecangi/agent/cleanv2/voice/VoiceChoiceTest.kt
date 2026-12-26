@@ -1,17 +1,15 @@
 package org.ecangi.agent.cleanv2.voice
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class VoiceChoiceTest {
-    @Test fun eachTapGivesTheNextVoiceThenThePhonesOwn() {
+    @Test fun eachVoiceHasItsPlaceAndZeroIsThePhonesOwn() {
         val names = listOf("ar-a", "ar-b")
-        assertEquals("ar-a", VoiceChoice.next(names, null))
-        assertEquals("ar-b", VoiceChoice.next(names, "ar-a"))
-        assertNull(VoiceChoice.next(names, "ar-b"))
-        assertEquals("a removed voice starts over", "ar-a", VoiceChoice.next(names, "gone"))
-        assertNull(VoiceChoice.next(emptyList(), null))
+        assertEquals(listOf(1, 2), names.map { VoiceChoice.place(names, it) })
+        assertEquals(0, VoiceChoice.place(names, null))
+        assertEquals("a removed voice goes back to the phone's own", 0, VoiceChoice.place(names, "gone"))
+        assertEquals(0, VoiceChoice.place(emptyList(), null))
         assertEquals(emptyList<String>(), VoiceChoice.local(null, "ar"))
     }
 }

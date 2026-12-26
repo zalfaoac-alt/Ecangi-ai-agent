@@ -1,8 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application>
         <!-- Test only: stands for a folder app and a cloud app, reached through Android's real content resolver. -->
         <provider android:name="org.ecangi.agent.e2e.FakeDocuments" android:authorities="org.ecangi.agent.test.documents"
             android:exported="true" android:grantUriPermissions="true" />
+        <!-- Test only: a speech recognizer and a speaking engine that do what a test tells them, reached as a phone's own. -->
+        <provider android:name="org.ecangi.agent.e2e.FakeVoice" android:authorities="org.ecangi.agent.test.voice"
+            android:exported="true" />
+        <service android:name="org.ecangi.agent.e2e.FakeVoice$Recognizer" android:exported="true">
+            <intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter>
+        </service>
+        <service android:name="org.ecangi.agent.e2e.FakeVoice$Speaker" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

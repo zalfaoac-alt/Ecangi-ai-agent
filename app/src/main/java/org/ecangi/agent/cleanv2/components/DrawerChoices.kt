@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import org.ecangi.agent.cleanv2.tr
-import org.ecangi.agent.cleanv2.voice.VoiceOutput
+import org.ecangi.agent.cleanv2.voice.voiceDialog
 
 /** What the menu says about the reading voice: its place among the installed ones, or the phone's own. */
 internal fun voiceName(place: Int, count: Int): String = when {
@@ -24,18 +24,16 @@ internal fun voiceName(place: Int, count: Int): String = when {
     else -> "$place/$count"
 }
 
-/** One tap: the next installed voice, heard at once. */
+/** Opens every voice choice: who reads, the speed, the dictation language and its privacy. */
 @Composable
-internal fun voiceEntry(language: String) {
-    val context = LocalContext.current
-    var voice by remember { mutableStateOf(tr("صوت الهاتف")) }
+internal fun voiceEntry() {
+    var open by remember { mutableStateOf(false) }
     NavigationDrawerItem(
-        label = { Text(tr("صوت القراءة: %s", voice)) },
+        label = { Text(tr("الصوت والإملاء")) },
         icon = { Icon(Icons.Default.RecordVoiceOver, contentDescription = null) },
         selected = false, modifier = Modifier.testTag("drawer-voice"),
-        onClick = { VoiceOutput.cycleVoice(context, language, tr("مرحباً، هكذا سأقرأ لك.")) { place, count ->
-            voice = voiceName(place, count)
-        } })
+        onClick = { open = true })
+    if (open) voiceDialog { open = false }
 }
 
 /** One tap: like the phone, light, dark. */

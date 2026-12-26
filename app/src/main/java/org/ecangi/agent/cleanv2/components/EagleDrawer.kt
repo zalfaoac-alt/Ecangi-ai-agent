@@ -169,7 +169,7 @@ private fun ServiceControls() {
         selected = false, modifier = Modifier.testTag("drawer-text-size"),
         onClick = { TextSize.set(context, TextSize.next(TextSize.scale)) })
     formatEntries()
-    voiceEntry(language)
+    voiceEntry()
     themeEntry()
     NavigationDrawerItem(
         label = { Text(stringResource(R.string.drawer_language) + ": " + org.ecangi.agent.cleanv2.AppLanguage.label(language)) },

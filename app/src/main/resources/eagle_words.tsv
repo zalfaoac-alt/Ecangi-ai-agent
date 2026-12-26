@@ -772,6 +772,33 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 مؤرشفة	Archived	Archivée
 محادثة جديدة في هذا المشروع	New chat in this project	Nouvelle discussion dans ce projet
 إفراغ السلة (%s)	Empty trash (%s)	Vider la corbeille (%s)
+يُفتح الميكروفون…	Opening the microphone…	Ouverture du micro…
+🎙 أسمعك…	🎙 I hear you…	🎙 Je vous entends…
+أُغلق الميكروفون. أكتب ما قلته…	The microphone is closed. Writing what you said…	Le micro est fermé. J’écris ce que vous avez dit…
+هاتفك لا يتعرّف على الكلام بهذه اللغة. اختر لغة أخرى من «الصوت والإملاء» أو اكتب.	Your phone does not recognise speech in this language. Choose another one in “Voice and dictation”, or type.	Votre téléphone ne reconnaît pas la parole dans cette langue. Choisissez-en une autre dans « Voix et dictée », ou écrivez.
+الوضع المحلي الصارم مفعّل، ولا يوجد في هاتفك تعرّف على الكلام يعمل داخله. اكتب رسالتك.	Strict local mode is on, and your phone has no speech recognition that works on the phone itself. Type your message.	Le mode local strict est activé, et votre téléphone n’a pas de reconnaissance vocale qui fonctionne sur l’appareil. Écrivez votre message.
+هناك مكالمة جارية. أعد المحاولة بعدها.	A call is in progress. Try again after it.	Un appel est en cours. Réessayez après.
+لا يصل أي صوت من الميكروفون. قد يكون مكتوماً أو يستعمله تطبيق آخر. يمكنك الكتابة.	No sound comes from the microphone. It may be muted or used by another app. You can type.	Aucun son n’arrive du micro. Il est peut-être coupé ou utilisé par une autre application. Vous pouvez écrire.
+المكان صاخب ولم أميّز كلاماً. قرّب الهاتف من فمك أو اكتب.	It is noisy and I could not make out any words. Hold the phone closer, or type.	L’endroit est bruyant et je n’ai distingué aucun mot. Rapprochez le téléphone, ou écrivez.
+بعض الكلام لم يكن واضحاً. راجع المكتوب قبل الإرسال.	Some words were not clear. Check the text before you send it.	Certains mots n’étaient pas clairs. Vérifiez le texte avant de l’envoyer.
+أجهّز القراءة…	Getting ready to read…	Préparation de la lecture…
+أقرأ الآن	Reading now	Lecture en cours
+محرّك القراءة في هاتفك لا يعمل. الجواب باقٍ مكتوباً أمامك.	Your phone’s reading engine does not work. The written answer is still in front of you.	Le moteur de lecture de votre téléphone ne fonctionne pas. La réponse écrite reste devant vous.
+توقفت القراءة بسبب خطأ في محرّك الصوت. الجواب باقٍ مكتوباً أمامك.	Reading stopped because the voice engine failed. The written answer is still in front of you.	La lecture s’est arrêtée à cause d’une erreur du moteur vocal. La réponse écrite reste devant vous.
+صوت الوسائط مغلق في هاتفك. ارفعه لتسمع القراءة.	Your phone’s media volume is off. Turn it up to hear the reading.	Le volume multimédia de votre téléphone est coupé. Montez-le pour entendre la lecture.
+الميكروفون مفتوح	Microphone open	Micro ouvert
+الميكروفون مغلق	Microphone closed	Micro fermé
+الميكروفون غير مسموح	Microphone not allowed	Micro non autorisé
+افتح إعدادات الهاتف	Open phone settings	Ouvrir les réglages du téléphone
+صوت %s	Voice %s	Voix %s
+لغة Eagle	Eagle’s language	Langue d’Eagle
+خدمة الكلام في هاتفك لا تذكر هذه اللغة: %s	Your phone’s speech service does not list this language: %s	Le service vocal de votre téléphone ne mentionne pas cette langue : %s
+الصوت والإملاء	Voice and dictation	Voix et dictée
+ثبّت أصواتاً أخرى من إعدادات الهاتف	Install more voices in phone settings	Installer d’autres voix dans les réglages
+لغة الإملاء	Dictation language	Langue de dictée
+خصوصية الإملاء	Dictation privacy	Confidentialité de la dictée
+احفظ ما أمليته قبل إرساله	Keep dictated words before I send them	Garder les mots dictés avant l’envoi
+لا يُحفظ صوتك أبداً. يفتح الميكروفون بضغطتك فقط، ويُغلق عندما تضغط ثانية أو تترك الشاشة.	Your voice is never stored. The microphone opens only when you tap it, and closes when you tap again or leave the screen.	Votre voix n’est jamais enregistrée. Le micro s’ouvre seulement quand vous le touchez, et se ferme quand vous le touchez à nouveau ou quittez l’écran.
 يستخدم إحدى أدواته…	Using one of its tools…	Utilise un de ses outils…
 يبحث في الإنترنت…	Searching the web…	Recherche sur Internet…
 يقرأ صفحة من الإنترنت…	Reading a web page…	Lit une page web…

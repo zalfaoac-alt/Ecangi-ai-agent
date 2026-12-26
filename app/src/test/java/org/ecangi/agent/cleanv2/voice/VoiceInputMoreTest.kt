@@ -16,6 +16,11 @@ class VoiceInputMoreTest {
         assertEquals(VoiceText.Key.NETWORK, VoiceInput.errorKey(SpeechRecognizer.ERROR_NETWORK))
     }
 
+    @Test fun aLanguageThePhoneDoesNotKnowAndTooManyRequestsAreNamed() {
+        assertEquals(setOf(VoiceText.Key.NO_LANGUAGE), listOf(12, 13).map(VoiceInput::errorKey).toSet())
+        assertEquals(VoiceText.Key.BUSY, VoiceInput.errorKey(10))
+    }
+
     @Test fun unknownCodesAskTheOwnerToTryAgain() {
         assertEquals(VoiceText.Key.TRY_AGAIN, VoiceInput.errorKey(SpeechRecognizer.ERROR_AUDIO))
         assertEquals(VoiceText.Key.TRY_AGAIN, VoiceInput.errorKey(9999))
