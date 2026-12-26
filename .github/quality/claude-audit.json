@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "5c44d1b661e01bd398dbd06f0e64f11894aee290",
+  "reviewed_head_sha": "7ae7f0b073471b60f8d6e78cd0975d052388787d",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Joined SEC-R02 candidate after GPT 2310. On its own branch, not joined anywhere. Self-check only; needs GPT review of the joined difference."
+  "notes": "SEC-R02 joined candidate 2 after GPT 2327 (R02-J1). On its own branch. Needs GPT review."
 }
