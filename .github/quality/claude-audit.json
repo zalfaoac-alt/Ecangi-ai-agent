@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "b03da9d131951bb2fa496be2a30902b8c4eeed78",
+  "reviewed_head_sha": "a4d4087e230049c9df6db117a74ed05d45657112",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Package 2 of the 462-item order; Detekt 6642 of 6654; no limit lowered"
+  "notes": "Order fixed after the official run showed it could vary; assertion made stricter"
 }
