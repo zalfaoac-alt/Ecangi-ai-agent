@@ -138,6 +138,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
         },
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                memorySwitch(context)
                 Text(tr("بطاقة التعريف — يقرؤها Eagle مع كل رسالة"), style = MaterialTheme.typography.titleSmall)
                 facts.filter { !it.trashed && it.kind == FactStore.Kind.PROFILE }.forEach { FactRow(it) }
                 OutlinedTextField(newLine, { newLine = it }, Modifier.fillMaxWidth(), label = { Text(tr("أضف سطراً")) })

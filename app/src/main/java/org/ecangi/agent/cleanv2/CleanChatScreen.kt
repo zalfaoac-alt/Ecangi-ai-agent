@@ -80,7 +80,7 @@ fun CleanChatScreen() {
     val startup = remember(context) { ChatHistoryManager.resumeSession(initialSessions, currentSessionId, temporaryId)
         ?.also { currentSessionId = it.id } }
     var messages by remember(context) { mutableStateOf(startup?.messages ?: emptyList<ChatMessage>()) }
-    var input by rememberSaveable { mutableStateOf("") }
+    val drafts = remember(context) { ChatDrafts(context) }; var input by rememberSaveable { mutableStateOf(drafts.of(currentSessionId)) }
     var attached by remember { mutableStateOf(emptyList<String>()) }; var newlyAttached by remember { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
     var busy by remember { mutableStateOf(false) }; var draftText by remember { mutableStateOf("") }
@@ -109,9 +109,11 @@ fun CleanChatScreen() {
     val pending by approvals.pending.collectAsState(Dispatchers.Main.immediate)   // set by workers, drawn here
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(input, currentSessionId) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) withContext(Dispatchers.IO) { drafts.keep(currentSessionId, input) } }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
+        if (TemporaryChat.saved(currentSessionId, temporaryId)) drafts.keep(currentSessionId, input)
         stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
-        input = ""; attached = emptyList(); failedSend = SendPlan.interrupted(msgs); error = failedSend?.let { SendPlan.interruptedNotice(it.message.content) }.orEmpty(); followUps = emptyList()
+        input = drafts.of(id); attached = emptyList(); failedSend = SendPlan.interrupted(msgs); error = failedSend?.let { SendPlan.interruptedNotice(it.message.content) }.orEmpty(); followUps = emptyList()
     }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
@@ -163,7 +165,7 @@ fun CleanChatScreen() {
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt))?.let { ChatMessage("assistant", it) } ?: run {
                 val reply = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned run..reply
                 val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.stream.ReplyStream(sink = { draftText = it }) + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
-                    ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else AttachedFiles.prompt(prompt, plan.user.attachments) { file -> FilePickerHelper.preparePrompt(context, prompt, file, attachedThisSend) } }
+                    ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else AttachedFiles.prompt(prompt, plan.user.attachments, { FilePickerHelper.preparePictures(context, prompt, it, attachedThisSend) }) { file -> FilePickerHelper.preparePrompt(context, prompt, file, attachedThisSend) } }
                 }
                 withContext(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }
                 check(currentSessionId == sessionId) { "Session changed during request" }

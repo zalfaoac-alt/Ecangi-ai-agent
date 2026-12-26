@@ -101,7 +101,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             s.update(e.id) { current ->
                 if (!current.runnable || current.daily) current else {
                     val outcome = try {
-                        notificationBlockReason(context) ?: if (notify(context, current.id, tr("تذكير"), current.text))
+                        notificationBlockReason(context)
+                            ?: if (notify(context, current.id, tr("تذكير"), current.text, again = true))
                             "NOTIFICATION_POST_REQUESTED"
                         else notificationBlockReason(context) ?: "NOTIFICATION_POST_NOT_ACCEPTED"
                     } catch (ex: Exception) {
@@ -222,7 +223,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
         fun notificationsAllowed(context: Context): Boolean = notificationBlockReason(context) == null
 
-        fun notify(context: Context, id: String, title: String, text: String): Boolean {
+        fun notify(context: Context, id: String, title: String, text: String, again: Boolean = false): Boolean {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return false
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Eagle reminders", NotificationManager.IMPORTANCE_HIGH))
             if (!notificationsAllowed(context)) return false
@@ -235,7 +236,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE))
             }
-            manager.notify(id.hashCode() and Int.MAX_VALUE, builder.build())
+            if (again) ReminderActions.attach(context, builder, id)
+            manager.notify(ReminderActions.noticeId(id), builder.build())
             return true
         }
     }

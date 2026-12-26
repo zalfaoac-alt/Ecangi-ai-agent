@@ -1,0 +1,39 @@
+package org.ecangi.agent.cleanv2
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChatDraftsTest {
+    private var disk: String? = null
+    private fun open() = ChatDrafts({ disk }, { disk = it })
+
+    @Test fun unsentWordsStayWithTheirChatAfterClosingEagle() {
+        open().apply { keep("a", "رسالة لم أرسلها"); keep("b", "other") }
+        val again = open()
+        assertEquals("رسالة لم أرسلها", again.of("a"))
+        assertEquals("other", again.of("b"))
+        assertEquals("", again.of("c"))
+    }
+
+    @Test fun aSentOrErasedDraftLeavesNothingBehind() {
+        val drafts = open()
+        drafts.keep("a", "secret plan")
+        drafts.keep("a", "")
+        assertEquals("", open().of("a"))
+        assertFalse(disk.orEmpty().contains("secret plan"))
+    }
+
+    @Test fun onlyTheLatestChatsAreKeptAndDamageNeverBreaksTyping() {
+        val drafts = open()
+        (0..ChatDrafts.MAX_CHATS).forEach { drafts.keep("c$it", "w$it") }
+        assertEquals("", drafts.of("c0"))
+        assertEquals("w1", drafts.of("c1"))
+        disk = "not json"
+        assertEquals("", open().of("c1"))
+        val sealed = ChatDrafts({ error("no key") }, { error("no key") })
+        sealed.keep("a", "x")
+        assertTrue(sealed.of("a") == "x")
+    }
+}

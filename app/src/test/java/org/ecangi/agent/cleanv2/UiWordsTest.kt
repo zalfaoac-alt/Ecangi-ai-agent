@@ -70,7 +70,8 @@ class UiWordsTest {
         val CONVERTED = listOf("DeepMemoryScreen", "ModulesScreen", "LongTasksPanel", "Dialogs", "BackgroundTasksPanel",
             "ProposalsScreen", "McpToolsScreen", "ChatMessageItem", "HealthDialog", "HistoryDialog",
             "MissedRemindersDialog", "ChatInputBar", "UsageCard", "OutputFileCard", "AttachmentViews", "ChatTopBar", "ThemeChoice",
-            "VisualBlocks", "PictureZoom", "ChatFind", "ChatProjects")
+            "VisualBlocks", "PictureZoom", "ChatFind", "ChatProjects", "MemorySwitchRow",
+            "NotificationBar", "DrawerChoices")
             .map { "components/$it.kt" } + listOf("ExportLauncher.kt", "McpReceipt.kt", "CouncilReceipt.kt",
             "TemporaryChat.kt", "AppLock.kt", "ChatExport.kt", "../iaaa/UsageLedger.kt")
     }

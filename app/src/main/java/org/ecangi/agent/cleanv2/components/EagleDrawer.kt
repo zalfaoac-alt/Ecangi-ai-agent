@@ -20,7 +20,6 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Stop
@@ -168,11 +167,8 @@ private fun ServiceControls() {
         icon = { Icon(Icons.Default.TextFields, contentDescription = null) },
         selected = false, modifier = Modifier.testTag("drawer-text-size"),
         onClick = { TextSize.set(context, TextSize.next(TextSize.scale)) })
-    NavigationDrawerItem(
-        label = { Text(ThemeChoice.title(ThemeChoice.mode)) },
-        icon = { Icon(Icons.Default.Contrast, contentDescription = null) },
-        selected = false, modifier = Modifier.testTag("drawer-theme"),
-        onClick = { ThemeChoice.set(context, ThemeChoice.next(ThemeChoice.mode)) })
+    voiceEntry(language)
+    themeEntry()
     NavigationDrawerItem(
         label = { Text(stringResource(R.string.drawer_language) + ": " + org.ecangi.agent.cleanv2.AppLanguage.label(language)) },
         icon = { Icon(Icons.Default.Language, contentDescription = null) },

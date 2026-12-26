@@ -107,7 +107,7 @@ object DeepMemory {
 
     /** Confirmed, non-sensitive facts for the turn brief (contradiction check); none when memory is off. */
     fun confirmed(context: Context): List<FactStore.Fact> {
-        if (!enabled()) return emptyList()
+        if (!enabled() || MemorySwitch.off(context)) return emptyList()
         if (MemoryBackup.restorePending(context)) return unchecked(KnowledgeAuthority.Outcome.RESTORE_PENDING)
         return MemoryBackup.stableLocalMemory(context, unchecked(KnowledgeAuthority.Outcome.RESTORE_PENDING)) {
             try {
@@ -132,6 +132,7 @@ object DeepMemory {
         // C3: every turn gets a memory status. An unfinished or running restore, an unreadable store or a failure is
         // said, never turned into "no memory".
         fun with(text: String) = JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", text))
+        if (MemorySwitch.off(context)) return with(MemorySwitch.NOTE)
         val pending = KnowledgeAuthority.Health(restorePending = true)
         if (MemoryBackup.restorePending(context)) return with(statusOnly(KnowledgeAuthority.Outcome.RESTORE_PENDING, pending))
         return MemoryBackup.stableLocalMemory(context, with(statusOnly(KnowledgeAuthority.Outcome.RESTORE_PENDING, pending))) {
@@ -276,10 +277,12 @@ object DeepMemory {
         scope.launch {
             lock.withLock {
                 if (ScreenPolicy.stopped.get()) return@withLock
-                rememberWords(app, question)   // on the phone, always
-                if (cloudExtraction(app)) runCatching { if (TextIndex.tokens(question).size >= 3) extract(app, question, reply) }
+                val learns = !MemorySwitch.off(app)   // his switch; chats are still backed up below
+                if (learns) rememberWords(app, question)   // on the phone
+                val cloud = learns && cloudExtraction(app) && TextIndex.tokens(question).size >= 3
+                if (cloud) runCatching { extract(app, question, reply) }
                 if (ScreenPolicy.stopped.get()) return@withLock
-                MemoryWriteHealth.track(MemoryWriteHealth.Kind.SUMMARY) {
+                if (learns) MemoryWriteHealth.track(MemoryWriteHealth.Kind.SUMMARY) {
                     summarize(app, conversationOf(ChatHistoryManager.loadSessions(app), previous), question, reply)
                 }
                 kotlinx.coroutines.delay(3000) // let the chat screen save this exchange first

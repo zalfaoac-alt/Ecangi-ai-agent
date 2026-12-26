@@ -85,6 +85,7 @@
         </provider>
         <receiver android:name="org.ecangi.agent.iaaa.BackgroundTaskStopReceiver"
             android:exported="false" />
+        <receiver android:name="org.ecangi.agent.iaaa.schedule.ReminderActions" android:exported="false" />
         <receiver android:name="org.ecangi.agent.iaaa.schedule.ScheduledWorker$Alarm" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

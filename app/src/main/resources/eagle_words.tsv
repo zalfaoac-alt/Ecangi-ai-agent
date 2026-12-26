@@ -457,3 +457,11 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 تعذّر استلام الملف	The file could not be received	Fichier non reçu
 استُلم %s من %s ملفات (الحد 10 ملفات و20 ميغابايت للملف)	%s of %s files received (limit: 10 files, 20 MB each)	%s fichiers reçus sur %s (10 fichiers maximum, 20 Mo chacun)
 اسمح بالإشعارات ليظهر تذكيرك	Allow notifications so your reminder appears	Autorisez les notifications pour voir votre rappel
+بعد 10 دقائق	In 10 minutes	Dans 10 minutes
+بعد ساعة	In an hour	Dans une heure
+الذاكرة تعمل	Memory is on	La mémoire est active
+الذاكرة متوقفة: لا يحفظ إيجل شيئاً جديداً ولا يستعمل المحفوظ. لم يُحذف شيء.	Memory is off: Eagle saves nothing new and uses nothing it kept. Nothing was deleted.	Mémoire désactivée : Eagle n’enregistre rien de nouveau et n’utilise rien. Rien n’a été supprimé.
+صوت القراءة: %s	Reading voice: %s	Voix de lecture : %s
+صوت الهاتف	the phone’s voice	voix du téléphone
+لا أصوات أخرى مثبّتة لهذه اللغة	no other voice installed for this language	aucune autre voix installée pour cette langue
+مرحباً، هكذا سأقرأ لك.	Hello, this is how I will read to you.	Bonjour, voici ma voix de lecture.

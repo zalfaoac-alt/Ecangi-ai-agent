@@ -3,14 +3,13 @@ package org.ecangi.agent.cleanv2.voice
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.ecangi.agent.cleanv2.ReadAloudState
 
 /** Reads an answer aloud with the phone's own voice. One reading at a time; a new tap or Stop cancels at once. */
 object VoiceOutput {
-    private const val PREFS = "eagle_voice"
+    internal const val PREFS = "eagle_voice"
     private const val RATE_KEY = "rate"
     const val MAX_CHUNK = 3500
     private const val LAST_MARK = "#last="
@@ -33,6 +32,19 @@ object VoiceOutput {
         return next
     }
 
+    /** One tap: the next voice of [lang], heard at once. [onChosen] gets its place and how many there are. */
+    fun cycleVoice(context: Context, lang: String, sample: String, onChosen: (Int, Int) -> Unit) {
+        stop()
+        withEngine(context) { tts ->
+            val names = VoiceChoice.local(tts.voices, lang)
+            val next = VoiceChoice.next(names, VoiceChoice.saved(context, lang))
+            VoiceChoice.save(context, lang, next)
+            onChosen(if (next == null) 0 else names.indexOf(next) + 1, names.size)
+            VoiceChoice.use(context, tts, lang)
+            tts.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "sample")
+        }
+    }
+
     /** Main thread. [onProblem] gets a message key when no voice exists for the language. */
     fun read(
         context: Context, messageId: String, markdown: String, appLang: String,
@@ -45,7 +57,7 @@ object VoiceOutput {
         val id = state.begin()
         mutableSpeaking.value = messageId
         withEngine(context) { tts ->
-            val result = tts.setLanguage(Locale.forLanguageTag(if (tag == "ar") "ar" else tag))
+            val result = VoiceChoice.use(context, tts, tag)
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
                 finish(id); onProblem(VoiceText.Key.NO_VOICE)
             } else {

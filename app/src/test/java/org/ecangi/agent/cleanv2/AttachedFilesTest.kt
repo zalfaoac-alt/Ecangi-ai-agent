@@ -27,6 +27,15 @@ class AttachedFilesTest {
         assertTrue(text.contains("only the first part") && text.length < 26_000)
     }
 
+    @Test fun severalPicturesAreLookedAtTogetherSoTheyCanBeCompared() = runBlocking {
+        val files = listOf("a.jpg", "report.pdf", "b.png")
+        val text = AttachedFiles.prompt("قارن", files, { "BOTH " + it.joinToString("+") }) { "one $it" }
+        assertTrue(text, text.contains("attached 3 files") && text.contains("BOTH a.jpg+b.png"))
+        assertTrue(text, text.contains("FILE 1 of 1: report.pdf\none report.pdf") && !text.contains("one a.jpg"))
+        val alone = AttachedFiles.prompt("قارن", files, { error("offline") }) { "one $it" }
+        files.forEach { assertTrue(alone, alone.contains("one $it")) }
+    }
+
     @Test fun filesAreAddedOnceAndNeverTooMany() {
         assertEquals(listOf("a", "b"), AttachedFiles.add(listOf("a"), listOf("b", "a")))
         assertEquals(AttachedFiles.MAX, AttachedFiles.add(emptyList(), (1..15).map { "$it" }).size)

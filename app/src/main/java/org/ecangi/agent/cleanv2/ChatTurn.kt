@@ -108,7 +108,7 @@ object ChatTurn {
         val individual = listOf(arithmetic, web, readWeb, org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool())
         val tools = if (temporary) (individual + clock).filter { TemporaryChat.permitsTool(it.definition.name) }
             else individual + listOf(ReadFileNativeTool(context), SaveToFileNativeTool(context), RememberNativeTool(memory), org.ecangi.agent.iaaa.cognitive.PersonalGraph.Tool(context, memory), org.ecangi.agent.iaaa.cognitive.Lessons.Tool(memory),
-                RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(context, memory, q) }), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock)
+                RecallNativeTool(memory, retrieve = { q -> org.ecangi.agent.iaaa.deepmemory.MemorySearch.retrieve(context, memory, q) }), ForgetNativeTool(memory), FilePickerHelper.documentTool(context), clock).filter { org.ecangi.agent.iaaa.deepmemory.MemorySwitch.let { m -> m.permits(m.off(context), it.definition.name) } }
         val registry = if (temporary) null else ModuleRegistry.forApp(context)
         val learning = org.ecangi.agent.iaaa.learning.LearningPermit.of(registry) // before any tool runs
         val base = systemMessages(

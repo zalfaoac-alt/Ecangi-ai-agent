@@ -54,6 +54,11 @@ class ProviderEditorActionsTest {
         press { actions(it).discover() }
         assertEquals(listOf("maker/m:free", "maker/costly"), draft.models.map { it.id })
         assertTrue(draft.selecting && !draft.busy)
+        profiles.remove(slot); draft.saved = null; draft.key = "key-slot"; draft.model = ""
+        press { findWorking() }
+        assertEquals("one tap finds and saves it", R.string.independence_passed to "maker/m:free",
+            draft.status to profiles.read(slot)?.model?.model)
+        assertEquals("maker/m:free", draft.model)
         world.catalog = "<html>"
         press { actions(it).discover() }
         assertEquals(R.string.independence_catalog_failed, draft.status)
@@ -97,7 +102,11 @@ class ProviderEditorActionsTest {
         draft.confirmedFree = true
         world.chat = { MockResponse().setResponseCode(500) }
         press { qualify() }
-        assertEquals(R.string.free_first_exam_failed, draft.status)
+        assertEquals("the real reason is shown", R.string.independence_unreachable, draft.status)
+        assertNull(profiles.read(slot))
+        world.chat = { MockResponse().setResponseCode(404) }
+        press { findWorking() }
+        assertEquals(R.string.free_first_none_passed, draft.status)
         assertNull(profiles.read(slot))
         world.chat = { null }
         draft.privateConsent = true
