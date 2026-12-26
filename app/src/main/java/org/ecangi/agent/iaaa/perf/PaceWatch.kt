@@ -13,6 +13,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.view.FrameMetrics
 import android.view.Window
+import org.ecangi.agent.iaaa.diag.Diagnostics
 import org.ecangi.agent.iaaa.diag.Sanitize
 import java.io.File
 import java.time.LocalDate
@@ -30,7 +31,7 @@ internal object PaceWatch {
     private val seen = PaceTally()
     @Volatile private var watching: Thread? = null
 
-    fun log(context: Context) = PaceLog(File(File(context.filesDir, "diag"), PaceLog.NAME))
+    fun log(context: Context) = PaceLog(File(File(context.filesDir, "diag"), PaceLog.NAME), Diagnostics.build)
 
     /** Once, when the process is created. */
     fun install(context: Context) {

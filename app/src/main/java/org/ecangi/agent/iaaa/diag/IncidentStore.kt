@@ -25,12 +25,12 @@ class IncidentStore(private val file: File, private val now: () -> Long = System
     fun record(i: Incident, build: String): Incident = synchronized(LOCK) {
         val list = read().toMutableList(); val t = now()
         val k = list.indexOfFirst { it.fingerprint == i.fingerprint }
-        val merged = if (k < 0) i.copy(firstSeen = t, lastSeen = t, builds = listOf(build), count = 1)
+        val merged = if (k < 0) i.copy(firstSeen = t, lastSeen = t, builds = listOf(build), count = 1).moved(i.status, t, build)
         else list[k].let { o -> o.copy(count = o.count + 1, lastSeen = t, builds = (o.builds + build).distinct().takeLast(8),
             severity = minOf(o.severity, i.severity), observed = i.observed.ifBlank { o.observed },
             evidence = (o.evidence + i.evidence).distinct().takeLast(MAX_EVIDENCE), traceId = i.traceId.ifBlank { o.traceId },
-            cause = if (i.cause.ordinal < o.cause.ordinal) i.cause else o.cause,
-            status = if (o.status == Status.VERIFIED_RESOLVED) Status.REOPENED else o.status) }
+            cause = if (i.cause.ordinal < o.cause.ordinal) i.cause else o.cause)
+            .let { if (o.status == Status.VERIFIED_RESOLVED) it.moved(Status.REOPENED, t, build) else it } }
         val clean = Sanitize.incident(merged)
         if (k < 0) list += clean else list[k] = clean
         write(cap(list)); clean
@@ -39,9 +39,11 @@ class IncidentStore(private val file: File, private val now: () -> Long = System
     /**
      * Rule-based incidents: [stillFailing] = fingerprints the rules found in this run. An open incident of a rule that
      * passed on a newer build than where it was seen moves to VERIFIED_RESOLVED; a crash needs a quiet week on a newer build.
+     * [proven] = fingerprints of a state outside the code (a service, a file, free space) that was measured again and is
+     * good now: that needs no newer build, because the measurement itself is the proof.
      */
     fun recheck(rulesRun: Set<String>, stillFailing: Set<String>, build: String, subjects: Set<String>? = null,
-                lineage: BuildLineage? = null): Int = synchronized(LOCK) {
+                lineage: BuildLineage? = null, proven: Set<String> = emptySet()): Int = synchronized(LOCK) {
         var changed = 0; val t = now()
         val list = read().map { i ->
             // R7.3: only a build from the approved line whose history contains every build where it was seen can verify a fix.
@@ -49,7 +51,9 @@ class IncidentStore(private val file: File, private val now: () -> Long = System
             val gone = subjects != null && i.subject.isNotBlank() && i.subject !in subjects
             val passed = i.rule in rulesRun && i.fingerprint !in stillFailing
             val next = when {
-                !i.open || !newer -> i.status
+                !i.open -> i.status
+                i.fingerprint in proven && i.fingerprint !in stillFailing -> Status.VERIFIED_RESOLVED
+                !newer -> i.status
                 passed && gone -> Status.INSUFFICIENT_EVIDENCE            // the symptom vanished with its evidence: not a verified fix
                 passed -> Status.VERIFIED_RESOLVED
                 (i.component == "crash" || i.component == "process") && t - i.lastSeen >= QUIET_FOR_RESOLVE -> Status.VERIFIED_RESOLVED
@@ -57,7 +61,7 @@ class IncidentStore(private val file: File, private val now: () -> Long = System
                 else -> i.status
             }
             if (next != i.status) changed++
-            i.copy(status = next)
+            if (next == i.status) i else i.moved(next, t, build)
         }
         write(list); changed
     }
@@ -87,6 +91,8 @@ class IncidentStore(private val file: File, private val now: () -> Long = System
         .put("cause", i.cause.name).put("status", i.status.name).put("count", i.count)
         .put("first", i.firstSeen).put("last", i.lastSeen).put("builds", JSONArray(i.builds.map { Sanitize.text(it, 60) }))
         .put("trace", Sanitize.text(i.traceId, 64)).put("subject", Sanitize.text(i.subject, 64))
+        .put("history", JSONArray(i.history.map { JSONObject().put("status", it.status.name).put("at", it.at)
+            .put("build", Sanitize.text(it.build, 60)) }))
 
     private fun JSONObject.strings(k: String) = (optJSONArray(k) ?: JSONArray()).let { a -> (0 until a.length()).map { a.getString(it) } }
 
@@ -95,5 +101,8 @@ class IncidentStore(private val file: File, private val now: () -> Long = System
         o.optString("expected"), o.optString("observed"), o.strings("evidence"),
         runCatching { Incident.Cause.valueOf(o.getString("cause")) }.getOrDefault(Incident.Cause.UNKNOWN),
         runCatching { Status.valueOf(o.getString("status")) }.getOrDefault(Status.DETECTED), o.optInt("count", 1),
-        o.optLong("first"), o.optLong("last"), o.strings("builds"), o.optString("trace"), o.optString("subject"))
+        o.optLong("first"), o.optLong("last"), o.strings("builds"), o.optString("trace"), o.optString("subject"),
+        (o.optJSONArray("history") ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { n -> runCatching {
+            a.getJSONObject(n).let { Incident.Step(Status.valueOf(it.getString("status")), it.getLong("at"), it.optString("build")) }
+        }.getOrNull() } })
 }

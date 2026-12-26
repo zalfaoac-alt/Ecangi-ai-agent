@@ -32,7 +32,7 @@ internal open class ComposioClient(
                         val silent: Boolean = false)   // he was not asked: a work account is then refused
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).authenticator(Authenticator.NONE)
-        .proxyAuthenticator(Authenticator.NONE).cache(null)
+        .proxyAuthenticator(Authenticator.NONE).cache(null).addInterceptor(org.ecangi.agent.iaaa.diag.ServiceWatch.composio)
         .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
         .callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
     private val api = "https://backend.composio.dev/api/v3.1".toHttpUrl()

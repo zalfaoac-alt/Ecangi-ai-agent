@@ -1037,3 +1037,35 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 لم تعمل خدمة الكلام في هاتفك. اكتب رسالتك، أو راجع الخدمة من الإعدادات.	Your phone’s speech service did not open. Type your message, or check the service in settings.	Le service vocal du téléphone ne s’est pas ouvert. Écrivez votre message ou vérifiez-le dans les réglages.
 عرض المصدر	Show the source	Afficher la source
 سؤالك	Your question	Votre question
+احفظ نسخة احتياطية من الذاكرة الآن، ثم شارك هذا التقرير. لم يغيّر Eagle شيئاً في الملف.	Make a backup of the memory now, then share this report. Eagle changed nothing in the file.	Faites maintenant une sauvegarde de la mémoire, puis partagez ce rapport. Eagle n’a rien changé dans le fichier.
+أفرغ بعض مساحة الهاتف من إعداداته.	Free some space in the phone’s settings.	Libérez de l’espace dans les réglages du téléphone.
+أغلق التطبيقات التي لا تستعملها قبل العمل على ملفات كبيرة.	Close the apps you are not using before working on large files.	Fermez les applications inutilisées avant de travailler sur de gros fichiers.
+راجع المهام الليلية والمتابعة التلقائية في الإعدادات، وأوقف ما لا تحتاجه.	Look at the night tasks and automatic follow-up in the settings, and turn off what you do not need.	Vérifiez les tâches de nuit et le suivi automatique dans les réglages, et désactivez ce qui est inutile.
+افتح لوحة المهام وقل ما الذي حدث فعلاً في الخطوة المعلّقة.	Open the Tasks panel and say what really happened in the waiting step.	Ouvrez le panneau des tâches et indiquez ce qui s’est réellement passé à l’étape en attente.
+اضغط «افحص الآن». إن تكرر ذلك، اسمح لـEagle بالعمل في الخلفية من إعدادات البطارية.	Tap “Check now”. If it happens again, let Eagle work in the background in the battery settings.	Touchez « Vérifier maintenant ». Si cela se répète, autorisez Eagle à travailler en arrière-plan dans les réglages de la batterie.
+شارك التقرير مع من يصلح Eagle. لا يغيّر Eagle نفسه بنفسه.	Share the report with the person who repairs Eagle. Eagle does not change itself.	Partagez le rapport avec la personne qui répare Eagle. Eagle ne se modifie pas lui-même.
+المفتاح أو تسجيل الدخول مرفوض. أدخله من جديد في الإعدادات.	The key or sign-in was refused. Enter it again in the settings.	La clé ou la connexion a été refusée. Saisissez-la de nouveau dans les réglages.
+رصيد هذه الخدمة انتهى. اشحنه من موقعها أو اختر خدمة أخرى في الإعدادات.	This service has no balance left. Top it up on its site or choose another service in the settings.	Le solde de ce service est épuisé. Rechargez-le sur son site ou choisissez un autre service dans les réglages.
+بلغت حدّ الطلبات في هذه الخدمة. انتظر قليلاً أو اختر خدمة أخرى.	You reached this service’s request limit. Wait a little or choose another service.	Vous avez atteint la limite de demandes de ce service. Patientez un peu ou choisissez un autre service.
+العطل عند الخدمة نفسها غالباً. انتظر قليلاً، ثم جرّب مرة أخرى.	The fault is most likely at the service itself. Wait a little, then try again.	La panne vient probablement du service lui-même. Patientez un peu, puis réessayez.
+آخر مرة عملت: %s	last worked: %s	dernier fonctionnement : %s
+لا تعمل الآن. %s	does not work now. %s	ne fonctionne pas actuellement. %s
+فشل آخر طلب. %s	the last request failed. %s	la dernière demande a échoué. %s
+تعمل	works	fonctionne
+لم تُستعمل بعد	not used yet	pas encore utilisé
+المفتاح أو تسجيل الدخول مرفوض.	The key or sign-in was refused.	La clé ou la connexion a été refusée.
+الرصيد انتهى.	The balance has run out.	Le solde est épuisé.
+بلغت حدّ الطلبات.	You reached the request limit.	Vous avez atteint la limite de demandes.
+عطل عند الخدمة نفسها.	The fault is at the service itself.	La panne vient du service lui-même.
+تأخر الردّ كثيراً.	The reply took too long.	La réponse a trop tardé.
+تعذّر الوصول إليها.	It could not be reached.	Il est injoignable.
+ثبت أنه انتهى	proven to be over	terminé, vérifié
+عاد بعد إصلاحه	came back after it was corrected	revenu après correction
+إصدار جديد، بانتظار التأكد	new version, waiting for proof	nouvelle version, en attente de vérification
+لا يمكن التأكد من انتهائه	cannot be proven to be over	impossible de vérifier que c’est terminé
+سُجّل	recorded	enregistré
+الخدمات التي يعتمد عليها Eagle	Services Eagle depends on	Services dont dépend Eagle
+تعذّرت قراءة سجل الخدمات الآن.	The record of the services cannot be read now.	Le registre des services est illisible pour le moment.
+لا خدمة مضافة بعد.	No service added yet.	Aucun service ajouté.
+ما يمكنك فعله: %s	What you can do: %s	Ce que vous pouvez faire : %s
+مشكلات انتهت (%s)	Problems that are over (%s)	Problèmes terminés (%s)

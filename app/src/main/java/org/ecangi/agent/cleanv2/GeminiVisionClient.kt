@@ -13,6 +13,8 @@ import org.ecangi.agent.iaaa.ModelTransportRetry
 import org.ecangi.agent.iaaa.awaitCancellable
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import org.ecangi.agent.iaaa.diag.Service
+import org.ecangi.agent.iaaa.diag.ServiceWatch
 
 /**
  * Gemini image analysis with the same resilience as the DeepSeek path:
@@ -35,7 +37,8 @@ class GeminiVisionClient(
         private val client: OkHttpClient by lazy {
             OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
                 // 1600 px images (and up to 5 scanned pages) need more than 60 s on mobile networks.
-                .readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS).build()
+                .readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS)
+                .addInterceptor(ServiceWatch.on(Service.Kind.GEMINI)).build()
         }
 
         private suspend fun http(model: String, key: String, body: String): Pair<Int, String> {

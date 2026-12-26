@@ -83,4 +83,22 @@ class PaceRulesTest {
             lowMemory = 5, use = PhoneUse(awakeMs = 9_000_000)), 6L to PaceDay(cold = List(5) { 1_000 }, touches = 100))
         assertEquals(PaceRules.IDS, all.map { it.rule }.toSet())
     }
+
+    private fun judge(vararg all: PaceLog.Sample) = PaceRules.judge(all.toList(), today, "new")
+    private fun on(day: Long, build: String, pace: PaceDay) = PaceLog.Sample(today.minusDays(day), build, pace)
+
+    @Test fun `an update is not blamed for the days before it, and is compared with them`() {
+        val slow = PaceDay(cold = List(5) { 9_000 }); val fast = PaceDay(cold = List(5) { 900 })
+        assertEquals(emptyList<String>(), judge(on(0, "old", slow), on(0, "new", fast)).incidents.map { it.rule })
+        assertEquals("slower on the very day of the update", listOf("slower-than-before"),
+            judge(on(0, "old", fast), on(0, "new", PaceDay(cold = List(5) { 3_000 }))).incidents.map { it.rule })
+    }
+
+    @Test fun `a rule without enough measurements proves nothing`() {
+        assertEquals(emptySet<String>(), judge(on(0, "old", PaceDay(cold = List(9) { 900 }, frames = 9_000, touches = 900))).measured)
+        assertEquals(setOf("slow-start"), judge(on(0, "new", PaceDay(cold = List(3) { 900 }))).measured)
+        val full = PaceDay(cold = List(5) { 900 }, frames = 900, touches = 90, use = PhoneUse(cpuMs = 9))
+        val all = (0L..2L).map { on(it, "new", full) } + (3L..6L).map { on(it, "old", full) }
+        assertEquals(PaceRules.IDS, PaceRules.judge(all, today, "new").measured)
+    }
 }

@@ -15,8 +15,14 @@ interface SqlPort {
     fun stream(sql: String, args: Array<String>, each: (List<Any?>) -> Unit) = query(sql, args).forEach(each)
 }
 
+internal fun SqlPort.integrity(): List<String> =
+    query("PRAGMA quick_check(8)", emptyArray()).map { it.firstOrNull().toString() }
+
 /** The archive's statements, over any [SqlPort]. */
 class SqlArchive(private val sql: SqlPort) : ArchiveIndex {
+    /** SQLite's own check of the whole file: "ok", or what is wrong. */
+    fun integrity(): List<String> = sql.integrity()
+
     private val none = emptyArray<String>()
 
     @Synchronized override fun marks(): Map<String, Long> =

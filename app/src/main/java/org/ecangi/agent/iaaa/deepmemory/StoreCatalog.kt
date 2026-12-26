@@ -35,6 +35,7 @@ object StoreCatalog {
         Entry("eagle_approved_avatar_ui", Class.BACKED_UP, "chosen portrait (BackupExtras setting)"),
         Entry("incidents.json", Class.EXCLUDED, "diagnostics tied to this phone's builds; misleading elsewhere"),
         Entry("tool-failures.json", Class.EXCLUDED, "sanitized tool-failure history tied to this phone and its builds"),
+        Entry("services.json", Class.EXCLUDED, "when each service last answered this phone; stale on another"),
         Entry("pace.json", Class.EXCLUDED, "speed, battery and network counts of this phone; meaningless on another"),
         Entry("agent_modules.json", Class.EXCLUDED, "enabling a module grants tools; the owner re-confirms on a new phone"),
         Entry("agent_modules_audit.jsonl", Class.EXCLUDED, "audit trail of this phone"),

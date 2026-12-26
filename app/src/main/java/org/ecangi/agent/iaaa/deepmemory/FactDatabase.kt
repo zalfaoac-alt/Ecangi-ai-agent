@@ -113,7 +113,14 @@ object FactDatabase {
     /** Opens (or creates) the database in [dir] under [key]. */
     internal fun open(dir: File, key: SecretKey): FactTable = SqlFactTable(openPort(dir, key))
 
-    @Synchronized internal fun openPort(dir: File, key: SecretKey): SqlPort {
+    /** Reads the whole facts database through on a connection of its own. */
+    internal fun integrity(dir: File, key: SecretKey): List<String> = database(dir, key).let { db ->
+        try { CipherPort(db).integrity() } finally { db.close() }
+    }
+
+    internal fun openPort(dir: File, key: SecretKey): SqlPort = CipherPort(database(dir, key))
+
+    @Synchronized private fun database(dir: File, key: SecretKey): SQLiteDatabase {
         if (!loaded) { System.loadLibrary("sqlcipher"); loaded = true }
         val database = File(dir, DATABASE)
         val existing = databaseEvidence(dir)
@@ -128,6 +135,6 @@ object FactDatabase {
         } finally {
             if (!ready) db.close()
         }
-        return CipherPort(db)
+        return db
     }
 }

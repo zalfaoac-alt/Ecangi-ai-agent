@@ -47,9 +47,30 @@ internal object PaceRules {
     private fun share(part: Long, whole: Long, least: Long): Double? =
         if (whole < least) null else part * PERCENT.toDouble() / whole
 
-    fun incidents(days: Map<LocalDate, PaceDay>, today: LocalDate): List<Incident> {
-        val recent = days.filterKeys { it.isAfter(today.minusDays(RECENT_DAYS)) && !it.isAfter(today) }
-        return over(recent) + trend(days, today)
+    /** [measured] = the rules that had enough to judge by; a rule without measurements proves neither good nor bad. */
+    data class Result(val measured: Set<String>, val incidents: List<Incident>)
+
+    fun incidents(days: Map<LocalDate, PaceDay>, today: LocalDate): List<Incident> =
+        judge(days.map { PaceLog.Sample(it.key, "", it.value) }, today, "").incidents
+
+    /**
+     * The limits look at the last [RECENT_DAYS] days of this [build] alone, so a slow older version is not held against
+     * the one that corrected it. The comparison is with everything before that, whatever the version.
+     */
+    fun judge(samples: List<PaceLog.Sample>, today: LocalDate, build: String): Result {
+        val (now, before) = samples.filter { !it.day.isAfter(today) }
+            .partition { it.build == build && it.day.isAfter(today.minusDays(RECENT_DAYS)) }
+        val recent = now.associate { it.day to it.pace }
+        val then = before.map { it.pace }
+        return Result(measured(recent.values.toList(), then), over(recent) + trend(recent.values.toList(), then))
+    }
+
+    private fun measured(recent: List<PaceDay>, before: List<PaceDay>): Set<String> = buildSet {
+        if (recent.sumOf { it.cold.size } >= STARTS) add("slow-start")
+        if (recent.sumOf { it.frames } >= TREND_FRAMES) { add("ui-freeze"); add("low-memory") }
+        if (recent.sumOf { it.touches } >= TOUCHES) add("late-touch")
+        if (recent.any { it.use != PhoneUse() }) add("background-use")
+        if (measures.all { it.of(recent) != null && it.of(before) != null }) add("slower-than-before")
     }
 
     private fun over(recent: Map<LocalDate, PaceDay>): List<Incident> = buildList {
@@ -79,20 +100,17 @@ internal object PaceRules {
             "rarely", "$short times in $RECENT_DAYS days", emptyList(), Incident.Cause.PROBABLE))
     }
 
-    /** The last [RECENT_DAYS] days against the ones before them; both sides need enough measurements. */
-    private fun trend(days: Map<LocalDate, PaceDay>, today: LocalDate): List<Incident> {
-        val (now, before) = days.filterKeys { !it.isAfter(today) }.entries
-            .partition { it.key.isAfter(today.minusDays(RECENT_DAYS)) }
-        return measures.mapNotNull { m ->
-            val then = m.of(before.map { it.value }) ?: return@mapNotNull null
-            val new = m.of(now.map { it.value }) ?: return@mapNotNull null
+    /** The recent days against the ones before them; both sides need enough measurements. */
+    private fun trend(now: List<PaceDay>, before: List<PaceDay>): List<Incident> =
+        measures.mapNotNull { m ->
+            val then = m.of(before) ?: return@mapNotNull null
+            val new = m.of(now) ?: return@mapNotNull null
             if (new < then * WORSE || new - then < m.noise) return@mapNotNull null
             incident("slower-than-before", Incident.Severity.P3, "Eagle became slower: ${m.name}",
                 "about ${then.toLong()} ${m.unit}, as in the ${before.size} days before",
                 "${new.toLong()} ${m.unit} in the last $RECENT_DAYS days", listOf("measure=${m.name}"),
                 Incident.Cause.PROBABLE, m.name)
         }
-    }
 
     private fun incident(rule: String, severity: Incident.Severity, title: String, expected: String, observed: String,
                          evidence: List<String>, cause: Incident.Cause = Incident.Cause.CONFIRMED, key: String = "") =
