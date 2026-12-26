@@ -37,3 +37,26 @@ internal object WeaknessFinder {
             .thenByDescending { it.failures }.thenBy { it.source }.thenBy { it.reference })
     }
 }
+
+/** A trusted experiment author names one weakness from the ranked evidence and its eligible knobs. */
+internal enum class StrategyKnob { PATHS, RETRIEVAL_DEPTH, REVIEW_THRESHOLD }
+
+private const val MAX_REFERENCE = 240
+
+internal class WeaknessTarget(val weakness: WeaknessFinder.Weakness, knobs: Set<StrategyKnob>) {
+    val eligible = knobs.toSet()
+    fun valid(): Boolean = !weakness.critical && weakness.failures > 0 && eligible.isNotEmpty() &&
+        weakness.reference.isNotBlank() && weakness.reference.length <= MAX_REFERENCE &&
+        (weakness.opportunities == null || weakness.opportunities >= weakness.failures)
+
+    fun domain(baseline: StrategySettings): List<StrategySettings> = StrategySettings.domain().filter {
+        (StrategyKnob.PATHS in eligible || it.paths == baseline.paths) &&
+            (StrategyKnob.RETRIEVAL_DEPTH in eligible || it.retrievalDepth == baseline.retrievalDepth) &&
+            (StrategyKnob.REVIEW_THRESHOLD in eligible || it.reviewThreshold == baseline.reviewThreshold)
+    }
+
+    fun evidence(): String = ImprovementHistory.digest(
+        weakness.source.name, weakness.reference, weakness.failures.toString(),
+        weakness.opportunities.toString(), eligible.map { it.name }.sorted().joinToString("|")
+    )
+}

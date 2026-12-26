@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.improve
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ImprovementHistoryTest {
@@ -24,6 +26,18 @@ class ImprovementHistoryTest {
         assertEquals(next, accepted.active())
     }
 
+    @Test fun declineIsAuthenticatedAndReopensSearchWithoutChangingActive() {
+        val proposal = ImprovementHistory.initialize(base).reserve(evidence, 1)!!
+            .propose(next, "b".repeat(64), "dot", 2)!!
+        assertNull(proposal.decline("dot", "test-proof:${proposal.declineDigest()}", testApproval, 3))
+        assertNull(proposal.decline("independent", "test-proof:${proposal.anchor.head}", testApproval, 3))
+        val declined = proposal.decline("independent", "test-proof:${proposal.declineDigest()}", testApproval, 3)!!
+        assertEquals(base, declined.active())
+        assertEquals(ImprovementHistory.Kind.DECLINED, declined.records.last().kind)
+        val restored = ImprovementHistory.restore(declined.records, declined.anchor)!!
+        assertNotNull(restored.reserve("c".repeat(64), 4))
+    }
+
     @Test fun missingAlteredAndTruncatedRecordsCannotBeRestoredAgainstAnchor() {
         val initial = ImprovementHistory.initialize(base)
         val reserved = initial.reserve(evidence, 1)!!
@@ -45,7 +59,8 @@ class ImprovementHistoryTest {
         val accepted = proposed.accept("independent", "test-proof:${proposed.anchor.head}", testApproval, 3)!!
         val rollbackDigest = accepted.rollbackDigest(initial.anchor.head)
         assertNull(accepted.rollback(initial.anchor.head, "independent", "x", noApproval, 4))
-        val back = accepted.rollback(initial.anchor.head, "independent", "test-proof:$rollbackDigest", testApproval, 4)!!
+        val back = accepted.rollback(initial.anchor.head, "independent", "test-proof:$rollbackDigest",
+            testApproval, 4)!!
         assertEquals(base, back.active())
         assertEquals(accepted.records.size + 1, back.records.size)
         assertEquals(accepted.records, back.records.dropLast(1))

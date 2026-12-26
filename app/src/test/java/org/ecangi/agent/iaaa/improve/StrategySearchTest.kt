@@ -1,7 +1,18 @@
 package org.ecangi.agent.iaaa.improve
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+
+internal val fixtureEvaluator = StrategyEvaluator { settings, task, _ ->
+    Evaluation((task as SandboxTask).evaluate(settings), 1)
+}
+internal fun fixturePlan(seed: Long) = SearchPlan(16, 8, 6, listOf(3, 4, 4), seed, CostLimits(10, 640, 20_000, 0))
+internal fun fixtureGate(tried: Int) = HoldoutPlan(tried, 41L, 10, 20_000, 0)
 
 class StrategySearchTest {
     private fun tasks(n: Int, prefix: String) = (0 until n).map {
@@ -11,8 +22,10 @@ class StrategySearchTest {
 
     @Test fun equalBudgetsAndRepeatableSearch() {
         val training = tasks(16, "train")
-        val first = StrategySearch.compare(training, 64, 41L) { false }
-        val second = StrategySearch.compare(training, 64, 41L) { false }
+        val first = StrategySearch.compare(training, fixturePlan(41L), StrategySettings.domain(),
+            fixtureEvaluator) { false }
+        val second = StrategySearch.compare(training, fixturePlan(41L), StrategySettings.domain(),
+            fixtureEvaluator) { false }
         assertEquals(first, second)
         assertEquals(64, first.random.evaluations)
         assertEquals(64, first.halving.evaluations)
@@ -21,7 +34,8 @@ class StrategySearchTest {
 
     @Test fun stopPreventsProposalAndBoundsWork() {
         var calls = 0
-        val result = StrategySearch.compare(tasks(16, "train"), 64, 41L) { ++calls > 9 }
+        val result = StrategySearch.compare(tasks(16, "train"), fixturePlan(41L), StrategySettings.domain(),
+            fixtureEvaluator) { ++calls > 9 }
         assertNull(result.chosen)
         assertTrue(result.random.evaluations + result.halving.evaluations <= 9)
     }
@@ -35,15 +49,30 @@ class StrategySearchTest {
         } + (0 until 10).map {
             SandboxTask("complex-$it", "challenge", 3, 2, 4 + it % 5, 90 + it / 5 * 10)
         }
-        val result = StrategySearch.compare(training, 64, 41L) { false }
+        val result = StrategySearch.compare(training, fixturePlan(41L), StrategySettings.domain(),
+            fixtureEvaluator) { false }
         assertEquals(6, result.random.comparisonPasses)
         assertEquals(8, result.halving.comparisonPasses)
-        val outcome = PairedGate.evaluate(StrategySettings(1, 1, 90), requireNotNull(result.chosen),
-            training, OneUseHoldout(held), 8, setOf("easy", "challenge")) { false }
+        val outcome = PairedGate.evaluate(PairedGate.Request(StrategySettings(1, 1, 90),
+            requireNotNull(result.chosen), training, OneUseHoldout(held), fixtureGate(8), setOf("easy",
+                "challenge")), fixtureEvaluator) { false }
         assertEquals(10, outcome.baselinePassed)
         assertEquals(8, outcome.candidatePassed)
         assertEquals(setOf("easy"), outcome.regressed)
         assertEquals(GateVerdict.REJECTED, outcome.verdict)
+    }
+
+    @Test fun invalidPlanCannotRunAndExcessiveCostIsRecorded() {
+        try {
+            SearchPlan(16, 8, 6, listOf(3, 4, 3), 41L, CostLimits(10, 640, 20_000, 0))
+            fail("unequal allocation")
+        } catch (_: IllegalArgumentException) { }
+        val evaluator = StrategyEvaluator { _, _, _ -> Evaluation(true, 11) }
+        val result = StrategySearch.compare(tasks(16, "train"), fixturePlan(41L), StrategySettings.domain(),
+            evaluator) { false }
+        assertNull(result.chosen)
+        assertEquals(1, result.random.evaluations)
+        assertEquals(11L, result.random.costs.single().cost)
     }
 
     @Test fun taskDoesNotHaveExecutableCandidateCode() {
@@ -53,3 +82,4 @@ class StrategySearchTest {
         assertFalse(task.evaluate(StrategySettings(4, 4, 90)))
     }
 }
+

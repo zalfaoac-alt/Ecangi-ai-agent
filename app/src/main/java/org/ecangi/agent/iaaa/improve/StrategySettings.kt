@@ -1,11 +1,17 @@
 package org.ecangi.agent.iaaa.improve
 
 /** These are isolated experimental knobs, never security, spend, permission or Stop settings. */
+internal const val MIN_PATHS = 1
+internal const val MAX_PATHS = 4
+internal const val MIN_REVIEW = 80
+internal const val MAX_REVIEW = 100
+internal const val REVIEW_STEP = 5
+
 internal data class StrategySettings(val paths: Int, val retrievalDepth: Int, val reviewThreshold: Int) {
     init {
-        require(paths in 1..4)
-        require(retrievalDepth in 1..4)
-        require(reviewThreshold in 80..100 && reviewThreshold % 5 == 0)
+        require(paths in MIN_PATHS..MAX_PATHS)
+        require(retrievalDepth in MIN_PATHS..MAX_PATHS)
+        require(reviewThreshold in MIN_REVIEW..MAX_REVIEW && reviewThreshold % REVIEW_STEP == 0)
     }
 
     fun fields(): Map<String, Int> = mapOf("paths" to paths, "retrievalDepth" to retrievalDepth,
@@ -20,8 +26,10 @@ internal data class StrategySettings(val paths: Int, val retrievalDepth: Int, va
             } catch (_: IllegalArgumentException) { null }
         }
 
-        fun domain(): List<StrategySettings> = (1..4).flatMap { paths ->
-            (1..4).flatMap { depth -> (80..100 step 5).map { StrategySettings(paths, depth, it) } }
+        fun domain(): List<StrategySettings> = (MIN_PATHS..MAX_PATHS).flatMap { paths ->
+            (MIN_PATHS..MAX_PATHS).flatMap { depth ->
+                (MIN_REVIEW..MAX_REVIEW step REVIEW_STEP).map { StrategySettings(paths, depth, it) }
+            }
         }
     }
 }

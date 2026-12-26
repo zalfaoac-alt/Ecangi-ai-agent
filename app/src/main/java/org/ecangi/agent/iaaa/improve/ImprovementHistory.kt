@@ -2,14 +2,19 @@ package org.ecangi.agent.iaaa.improve
 
 import java.security.MessageDigest
 
-/** Trusted integration must provide authentication outside the candidate/search engine. No default allow. */
+/** Trusted integration authenticates outside the candidate/search engine. No default allow. */
 internal fun interface HistoryApproval {
     fun verifies(reviewer: String, decisionDigest: String, proof: String): Boolean
 }
 
-/** Immutable ledger projection, not a production settings writer. The anchor must be retained independently. */
+private const val HASH_LENGTH = 64
+private const val MAX_MANIFEST_LENGTH = 130000
+private const val MAX_ENTRIES = 10000
+private const val BYTE_MASK = 255
+
+/** Immutable ledger projection, not a production settings writer. Retain anchor independently. */
 internal class ImprovementHistory private constructor(private val chain: List<Entry>) {
-    enum class Kind { INITIAL, RESERVED, PROPOSED, ACCEPTED, ROLLBACK, REJECTED }
+    enum class Kind { INITIAL, RESERVED, PROPOSED, ACCEPTED, ROLLBACK, REJECTED, DECLINED }
     data class Anchor(val count: Int, val head: String)
     data class Entry(
         val kind: Kind, val parent: String, val timestamp: Long, val settings: StrategySettings?,
@@ -19,103 +24,68 @@ internal class ImprovementHistory private constructor(private val chain: List<En
     val records: List<Entry> get() = chain.toList()
     val anchor: Anchor get() = Anchor(chain.size, chain.last().hash)
 
-    fun active(): StrategySettings = requireNotNull(chain.last { it.kind in setOf(Kind.INITIAL, Kind.ACCEPTED, Kind.ROLLBACK) }.settings)
+    fun active(): StrategySettings = requireNotNull(chain.last { it.kind in activeKinds }.settings)
 
-    fun reserve(holdoutDigest: String, at: Long): ImprovementHistory? = reserveTasks(setOf(holdoutDigest), at)
-
-    fun reserveTasks(taskDigests: Set<String>, at: Long): ImprovementHistory? {
+    fun reserveTasks(taskDigests: Set<String>, at: Long, protocolDigest: String = ""): ImprovementHistory? {
         val manifest = taskDigests.sorted().joinToString("|")
         val used = chain.filter { it.kind == Kind.RESERVED }.flatMap { it.evidence.split('|') }.toSet()
-        if (!validManifest(manifest) || taskDigests.any { it in used } || chain.last().kind == Kind.PROPOSED) return null
-        return append(Kind.RESERVED, null, manifest, "", "", at)
+        val available = validManifest(manifest) && taskDigests.none { it in used }
+        if (!available || chain.last().kind == Kind.PROPOSED || !validProtocol(protocolDigest)) return null
+        return append(Entry(Kind.RESERVED, anchor.head, at, null, manifest, "", protocolDigest, ""))
     }
 
     fun propose(candidate: StrategySettings, reportDigest: String, author: String, at: Long): ImprovementHistory? {
         if (chain.last().kind != Kind.RESERVED || !validHash(reportDigest) || !validActor(author)) return null
-        return append(Kind.PROPOSED, candidate, reportDigest, author, chain.last().hash, at)
+        return append(Entry(Kind.PROPOSED, anchor.head, at, candidate, reportDigest, author, anchor.head, ""))
     }
 
     fun reject(reportDigest: String, at: Long): ImprovementHistory? {
         if (chain.last().kind != Kind.RESERVED || !validHash(reportDigest)) return null
-        return append(Kind.REJECTED, null, reportDigest, "", chain.last().hash, at)
+        return append(Entry(Kind.REJECTED, anchor.head, at, null, reportDigest, "", anchor.head, ""))
     }
 
     fun accept(reviewer: String, proof: String, authority: HistoryApproval, at: Long): ImprovementHistory? {
         val proposal = chain.last()
-        if (proposal.kind != Kind.PROPOSED || !validActor(reviewer) || reviewer == proposal.actor ||
-            !authority.verifies(reviewer, proposal.hash, proof)) return null
-        return append(Kind.ACCEPTED, proposal.settings, proposal.evidence, reviewer, proposal.hash, at)
+        if (!independentReviewer(proposal, reviewer) || !authority.verifies(reviewer, proposal.hash, proof)) {
+            return null
+        }
+        return append(Entry(Kind.ACCEPTED, anchor.head, at, proposal.settings,
+            proposal.evidence, reviewer, proposal.hash, ""))
     }
 
-    fun rollbackDigest(target: String): String = digest("rollback", anchor.head, target)
-
-    fun rollback(target: String, reviewer: String, proof: String, authority: HistoryApproval, at: Long): ImprovementHistory? {
-        val row = chain.firstOrNull { it.hash == target && it.kind in setOf(Kind.INITIAL, Kind.ACCEPTED, Kind.ROLLBACK) }
-            ?: return null
-        if (!validActor(reviewer) || !authority.verifies(reviewer, rollbackDigest(target), proof)) return null
-        return append(Kind.ROLLBACK, row.settings, rollbackDigest(target), reviewer, target, at)
+    fun decline(reviewer: String, proof: String, authority: HistoryApproval, at: Long): ImprovementHistory? {
+        val proposal = chain.last()
+        if (!independentReviewer(proposal, reviewer) || !authority.verifies(reviewer, declineDigest(), proof)) {
+            return null
+        }
+        return append(Entry(Kind.DECLINED, anchor.head, at, null, declineDigest(), reviewer, proposal.hash, ""))
     }
 
-    private fun append(kind: Kind, settings: StrategySettings?, evidence: String, actor: String, target: String,
-                       at: Long): ImprovementHistory? {
-        if (at < chain.last().timestamp || chain.size >= MAX_ENTRIES) return null
-        val entry = entry(kind, anchor.head, at, settings, evidence, actor, target)
-        return ImprovementHistory(chain + entry)
+    fun rollback(target: String, reviewer: String, proof: String,
+                 authority: HistoryApproval, at: Long): ImprovementHistory? {
+        val row = chain.firstOrNull { it.hash == target && it.kind in activeKinds }
+        val permitted = row != null && validActor(reviewer) &&
+            authority.verifies(reviewer, rollbackDigest(target), proof)
+        return if (permitted) append(Entry(Kind.ROLLBACK, anchor.head, at, row?.settings,
+            rollbackDigest(target), reviewer, target, "")) else null
+    }
+
+    private fun append(entry: Entry): ImprovementHistory? {
+        if (entry.timestamp < chain.last().timestamp || chain.size >= MAX_ENTRIES) return null
+        return ImprovementHistory(chain + entry.copy(hash = hash(entry)))
     }
 
     companion object {
-        private const val MAX_ENTRIES = 10000
-        private val genesis = "0".repeat(64)
-        private fun validHash(value: String) = value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' }
-        private fun validManifest(value: String): Boolean {
-            if (value.isEmpty() || value.length > 130000) return false
-            val hashes = value.split('|')
-            return hashes.size in 1..2000 && hashes.all(::validHash) && hashes == hashes.distinct().sorted()
+        fun initialize(initial: StrategySettings): ImprovementHistory {
+            val row = Entry(Kind.INITIAL, genesis, 0, initial, "", "", "", "")
+            return ImprovementHistory(listOf(row.copy(hash = hash(row))))
         }
-        private fun validActor(value: String) = value.matches(Regex("[a-z0-9_-]{1,40}"))
-
-        fun initialize(initial: StrategySettings): ImprovementHistory =
-            ImprovementHistory(listOf(entry(Kind.INITIAL, genesis, 0, initial, "", "", "")))
 
         fun restore(records: List<Entry>, expected: Anchor): ImprovementHistory? {
             val copy = records.toList()
-            if (copy.size !in 1..MAX_ENTRIES || copy.size != expected.count || copy.last().hash != expected.head) return null
-            val seen = mutableMapOf<String, Entry>()
-            val reserved = mutableSetOf<String>()
-            var previous: Entry? = null
-            for (row in copy) {
-                val parent = previous
-                if (row.parent != (parent?.hash ?: genesis) || row.timestamp < (parent?.timestamp ?: 0) ||
-                    row.hash != entry(row.kind, row.parent, row.timestamp, row.settings, row.evidence, row.actor, row.target).hash ||
-                    row.hash in seen) return null
-                val valid = when (row.kind) {
-                    Kind.INITIAL -> parent == null && row.settings != null && row.timestamp == 0L &&
-                        row.evidence.isEmpty() && row.actor.isEmpty() && row.target.isEmpty()
-                    Kind.RESERVED -> parent != null && parent.kind != Kind.PROPOSED && row.settings == null &&
-                        validManifest(row.evidence) && row.evidence.split('|').none { it in reserved } &&
-                        reserved.addAll(row.evidence.split('|')) && row.actor.isEmpty() && row.target.isEmpty()
-                    Kind.PROPOSED -> parent?.kind == Kind.RESERVED && row.settings != null && validHash(row.evidence) &&
-                        validActor(row.actor) && row.target == parent.hash
-                    Kind.REJECTED -> parent?.kind == Kind.RESERVED && row.settings == null && validHash(row.evidence) &&
-                        row.actor.isEmpty() && row.target == parent.hash
-                    Kind.ACCEPTED -> parent?.kind == Kind.PROPOSED && row.settings == parent.settings &&
-                        row.evidence == parent.evidence && validActor(row.actor) && row.actor != parent.actor &&
-                        row.target == parent.hash
-                    Kind.ROLLBACK -> parent != null && validActor(row.actor) && row.evidence == digest("rollback", parent.hash, row.target) &&
-                        seen[row.target]?.let { it.kind in setOf(Kind.INITIAL, Kind.ACCEPTED, Kind.ROLLBACK) && row.settings == it.settings } == true
-                }
-                if (!valid) return null
-                seen[row.hash] = row
-                previous = row
-            }
-            return ImprovementHistory(copy)
-        }
-
-        private fun entry(kind: Kind, parent: String, at: Long, settings: StrategySettings?, evidence: String,
-                          actor: String, target: String): Entry {
-            val value = settings?.let { "${it.paths},${it.retrievalDepth},${it.reviewThreshold}" }.orEmpty()
-            return Entry(kind, parent, at, settings, evidence, actor, target,
-                digest("P16-HISTORY-V1", kind.name, parent, at.toString(), value, evidence, actor, target))
+            val validSize = copy.size in 1..MAX_ENTRIES && copy.size == expected.count
+            if (!validSize || copy.last().hash != expected.head) return null
+            return if (HistoryReplay().verify(copy)) ImprovementHistory(copy) else null
         }
 
         internal fun digest(vararg fields: String): String {
@@ -125,7 +95,98 @@ internal class ImprovementHistory private constructor(private val chain: List<En
                 md.update("${bytes.size}:".toByteArray(Charsets.US_ASCII))
                 md.update(bytes)
             }
-            return md.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+            return md.digest().joinToString("") { "%02x".format(it.toInt() and BYTE_MASK) }
         }
     }
+}
+
+internal fun ImprovementHistory.reserve(holdoutDigest: String, at: Long): ImprovementHistory? =
+    reserveTasks(setOf(holdoutDigest), at)
+internal fun ImprovementHistory.declineDigest(): String = ImprovementHistory.digest("decline", anchor.head)
+internal fun ImprovementHistory.rollbackDigest(target: String): String =
+    ImprovementHistory.digest("rollback", anchor.head, target)
+
+private val genesis = "0".repeat(HASH_LENGTH)
+private val activeKinds = setOf(ImprovementHistory.Kind.INITIAL, ImprovementHistory.Kind.ACCEPTED,
+    ImprovementHistory.Kind.ROLLBACK)
+private fun validHash(value: String) = value.length == HASH_LENGTH && value.all { it in '0'..'9' || it in 'a'..'f' }
+private fun validProtocol(value: String) = value.isEmpty() || validHash(value)
+private fun validActor(value: String) = value.matches(Regex("[a-z0-9_-]{1,40}"))
+private fun validManifest(value: String): Boolean {
+    if (value.isEmpty() || value.length > MAX_MANIFEST_LENGTH) return false
+    val hashes = value.split('|')
+    return hashes.size in 1..MAX_CASES && hashes.all(::validHash) && hashes == hashes.distinct().sorted()
+}
+private fun independentReviewer(proposal: ImprovementHistory.Entry, reviewer: String) =
+    proposal.kind == ImprovementHistory.Kind.PROPOSED && validActor(reviewer) && reviewer != proposal.actor
+
+private fun hash(row: ImprovementHistory.Entry): String {
+    val value = row.settings?.let { "${it.paths},${it.retrievalDepth},${it.reviewThreshold}" }.orEmpty()
+    return ImprovementHistory.digest("P16-HISTORY-V1", row.kind.name, row.parent, row.timestamp.toString(),
+        value, row.evidence, row.actor, row.target)
+}
+
+private class HistoryReplay {
+    private val seen = mutableMapOf<String, ImprovementHistory.Entry>()
+    private val reserved = mutableSetOf<String>()
+    private var previous: ImprovementHistory.Entry? = null
+
+    fun verify(records: List<ImprovementHistory.Entry>): Boolean = records.all { row ->
+        val parent = previous
+        val linked = row.parent == (parent?.hash ?: genesis) && row.timestamp >= (parent?.timestamp ?: 0)
+        val authentic = row.hash == hash(row) && row.hash !in seen
+        if (!linked || !authentic || !transition(row, parent)) false
+        else {
+            seen[row.hash] = row
+            previous = row
+            true
+        }
+    }
+
+    private fun transition(row: ImprovementHistory.Entry, parent: ImprovementHistory.Entry?): Boolean =
+        when (row.kind) {
+            ImprovementHistory.Kind.INITIAL -> initial(row, parent)
+            ImprovementHistory.Kind.RESERVED -> reserve(row, parent)
+            ImprovementHistory.Kind.PROPOSED -> proposal(row, parent)
+            ImprovementHistory.Kind.REJECTED -> rejected(row, parent)
+            ImprovementHistory.Kind.ACCEPTED -> reviewed(row, parent, true)
+            ImprovementHistory.Kind.DECLINED -> reviewed(row, parent, false)
+            ImprovementHistory.Kind.ROLLBACK -> rollback(row, parent)
+        }
+
+    private fun initial(row: ImprovementHistory.Entry, parent: ImprovementHistory.Entry?): Boolean {
+        val started = parent == null && row.settings != null && row.timestamp == 0L
+        return started && row.evidence.isEmpty() && blankActorTarget(row)
+    }
+
+    private fun reserve(row: ImprovementHistory.Entry, parent: ImprovementHistory.Entry?): Boolean {
+        val allowed = parent != null && parent.kind != ImprovementHistory.Kind.PROPOSED && row.settings == null
+        val fresh = validManifest(row.evidence) && row.evidence.split('|').none { it in reserved }
+        val bound = row.actor.isEmpty() && validProtocol(row.target)
+        return allowed && fresh && bound && reserved.addAll(row.evidence.split('|'))
+    }
+
+    private fun proposal(row: ImprovementHistory.Entry, parent: ImprovementHistory.Entry?): Boolean {
+        val linked = parent?.kind == ImprovementHistory.Kind.RESERVED && row.target == parent.hash
+        return linked && row.settings != null && validHash(row.evidence) && validActor(row.actor)
+    }
+
+    private fun rejected(row: ImprovementHistory.Entry, parent: ImprovementHistory.Entry?): Boolean {
+        val linked = parent?.kind == ImprovementHistory.Kind.RESERVED && row.target == parent.hash
+        return linked && row.settings == null && validHash(row.evidence) && row.actor.isEmpty()
+    }
+
+    private fun reviewed(row: ImprovementHistory.Entry, parent: ImprovementHistory.Entry?, accept: Boolean): Boolean {
+        if (parent == null || !independentReviewer(parent, row.actor) || row.target != parent.hash) return false
+        return if (accept) row.settings == parent.settings && row.evidence == parent.evidence
+        else row.settings == null && row.evidence == ImprovementHistory.digest("decline", parent.hash)
+    }
+
+    private fun rollback(row: ImprovementHistory.Entry, parent: ImprovementHistory.Entry?): Boolean {
+        val authentic = parent != null && row.evidence == ImprovementHistory.digest("rollback", parent.hash, row.target)
+        val matching = seen[row.target]?.let { it.kind in activeKinds && row.settings == it.settings } == true
+        return authentic && matching && validActor(row.actor)
+    }
+
+    private fun blankActorTarget(row: ImprovementHistory.Entry) = row.actor.isEmpty() && row.target.isEmpty()
 }
