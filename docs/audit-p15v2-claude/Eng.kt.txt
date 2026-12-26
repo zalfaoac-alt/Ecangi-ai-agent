@@ -1,0 +1,32 @@
+package org.ecangi.agent.iaaa.metacog
+import kotlinx.coroutines.*
+import org.ecangi.agent.iaaa.*
+import org.json.*
+object Eng {
+  val F = """{"variables":["X","Y"],"arrows":[["X","Y"]],"hidden":[],"probabilities":[{"event":{"Y":1},"given":{"X":0},"p":0.1,"radius":0},{"event":{"Y":1},"given":{"X":1},"p":0.9,"radius":0}],"query":{"kind":"ATE","cause":"X","outcome":"Y","comparison":"GT","threshold":0}}"""
+  fun show(n: String, b: () -> Any?) = println("$n -> " + try { b().toString() } catch (e: Throwable) { "THROWS " + e.javaClass.name })
+  fun p(s: String, q: Boolean = false) = CausalForm.parse(s, q)?.let { it.answer() ?: "null" } ?: "refused"
+  @JvmStatic fun main(a: Array<String>) = runBlocking<Unit> {
+    val c = HashMap<String, Any?>()
+    suspend fun solve(r: CausalReader, d: DeepPath, s: Stakes = Stakes.NORMAL, t: Long = 90_000, st: () -> Boolean = { false }) = try { DeepCausalEngine(r, d, st, t).solve("q", DeepCausalPlan(s, 1)).toString() } catch (e: Throwable) { "THROWS " + e.javaClass.name }
+    println("reader hangs -> " + solve({ delay(9999); F }, { "yes" }, t = 50))
+    println("deep hangs -> " + solve({ F }, { delay(9999); "yes" }, t = 50))
+    println("inner timeout in deep provider -> " + solve({ F }, { withTimeout(20) { delay(999); "yes" } }))
+    println("inner timeout in reader provider -> " + solve({ withTimeout(20) { delay(999); F } }, { "yes" }))
+    println("deep throws -> " + solve({ F }, { error("net") }))
+    println("deep free text -> " + solve({ F }, { "probably yes" }))
+    println("HIGH agree -> " + solve({ F }, { "yes" }, Stakes.HIGH)); println("HIGH dispute -> " + run { var n = 0; solve({ F }, { if (n++ == 0) "no" else null }, Stakes.HIGH) })
+    println("HIGH stopped -> " + solve({ F }, { "yes" }, Stakes.HIGH, st = { true }))
+    val job = launch { DeepCausalEngine({ delay(9999); F }, { "yes" }).solve("q") }; delay(30); job.cancel(); job.join(); println("outer cancel honoured " + job.isCancelled)
+    val mr = ModelCausalReader(object : LLMProvider { override suspend fun complete(m: JSONArray, t: JSONArray, c: String): ModelTurn { println("tools ${t.length()} choice $c roles ${m.length()}"); return ModelTurn(F.replace(",\"radius\":0}", "}")) } })
+    println("missing radius -> " + mr.read("q"))
+    show("dup key p") { p(F.replace("\"p\":0.1", "\"p\":0.95,\"p\":0.1")) }
+    show("dup query") { p(F.dropLast(1) + ",\"query\":{\"kind\":\"ATE\",\"cause\":\"X\",\"outcome\":\"Y\",\"comparison\":\"LT\",\"threshold\":0}}") }
+    show("NaN p") { p(F.replace("0.1", "NaN")) }; show("p string") { p(F.replace("0.1", "\"0.1\"")) }; show("event 1.0") { p(F.replace("{\"Y\":1}", "{\"Y\":1.0}")) }; show("event true") { p(F.replace("{\"Y\":1}", "{\"Y\":true}")) }
+    show("event 2") { p(F.replace("{\"Y\":1}", "{\"Y\":2}")) }; show("neg p") { p(F.replace("0.1", "-0.1")) }; show("radius NaN") { p(F.replace("\"radius\":0", "\"radius\":NaN")) }
+    show("radius 0.5") { p(F.replace("\"radius\":0", "\"radius\":0.5")) }; show("threshold 1e400") { p(F.replace("\"threshold\":0", "\"threshold\":1e400")) }
+    show("cycle") { p(F.replace("[[\"X\",\"Y\"]]", "[[\"X\",\"Y\"],[\"Y\",\"X\"]]")) }; show("comment") { p(F.replace("\"hidden\"", "/* no */\"hidden\"")) }; show("single quotes") { p(F.replace('"', '\'')) }
+    show("trailing obj") { p("$F{}") }; show("two objects") { p("{}$F") }; show("null p") { p(F.replace("0.1", "null")) }; show("deep nesting") { p("{".repeat(8000) + "}".repeat(8000)) }
+    show("cause=outcome") { p(F.replace("\"cause\":\"X\"", "\"cause\":\"Y\"")) }; show("valid") { p(F, true) }
+  }
+}

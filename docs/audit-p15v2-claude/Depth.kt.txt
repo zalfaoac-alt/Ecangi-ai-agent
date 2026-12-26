@@ -1,0 +1,2 @@
+package org.ecangi.agent.iaaa.metacog
+object Depth { @JvmStatic fun main(a: Array<String>) { for (n in listOf(50,200,500,1000,2000,4000,8000)) { var r = ""; val t = Thread(null, { r = try { "" + CausalForm.parse("{\"a\":".repeat(n) + "1" + "}".repeat(n)) } catch (e: Throwable) { e.javaClass.simpleName } }, "t", 1024L*1024); t.start(); t.join(); println("$n -> $r") } } }

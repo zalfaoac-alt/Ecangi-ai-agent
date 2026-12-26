@@ -1,0 +1,21 @@
+package org.ecangi.agent.iaaa.metacog
+import org.json.*
+import java.io.File
+private fun f(o: Any, n: String): Any? = o.javaClass.getDeclaredField(n).also { it.isAccessible = true }.get(o)
+fun main(a: Array<String>) {
+    File(a[1]).bufferedWriter().use { w ->
+        File(a[0]).forEachLine { line ->
+            val r = JSONObject(line); val t = System.nanoTime()
+            val form = CausalForm.parse(r.getJSONObject("form").toString())
+            val out = JSONObject().put("id", r.get("id")).put("parsed", form != null)
+            try {
+                if (form != null) {
+                    val b = CausalCalculator(f(form, "graph") as CausalGraph, @Suppress("UNCHECKED_CAST") (f(form, "facts") as List<ProbabilityFact>)).bounds(f(form, "query") as CausalQuery)
+                    if (b != null) out.put("low", b.low).put("high", b.high)
+                    out.put("answer", form.answer() ?: JSONObject.NULL)
+                }
+            } catch (e: Throwable) { out.put("error", e.toString()) }
+            w.write(out.put("ms", (System.nanoTime() - t) / 1e6).toString()); w.newLine()
+        }
+    }
+}
