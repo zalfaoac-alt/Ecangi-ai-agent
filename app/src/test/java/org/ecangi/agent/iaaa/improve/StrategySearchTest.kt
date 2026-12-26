@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 internal val fixtureEvaluator = StrategyEvaluator { settings, task, _ ->
@@ -81,5 +82,62 @@ class StrategySearchTest {
         assertTrue(task.evaluate(StrategySettings(2, 2, 90)))
         assertFalse(task.evaluate(StrategySettings(4, 4, 90)))
     }
-}
 
+    @Test fun invalidAllocationOrCostLimitsCannotDefineExperiment() {
+        val limits = CostLimits(10, 640, 20_000, 0)
+        val invalid = listOf<() -> Any>(
+            { SearchPlan(0, 8, 6, listOf(3, 4, 4), 41L, limits) },
+            { SearchPlan(2001, 8, 6, listOf(3, 4, 4), 41L, limits) },
+            { SearchPlan(16, 1, 6, listOf(3, 4, 4), 41L, limits) },
+            { SearchPlan(16, 65, 6, listOf(3, 4, 4), 41L, limits) },
+            { SearchPlan(16, 3, 6, listOf(3, 4, 4), 41L, limits) },
+            { SearchPlan(16, 8, 0, listOf(3, 4, 4), 41L, limits) },
+            { SearchPlan(16, 8, 17, listOf(3, 4, 4), 41L, limits) },
+            { SearchPlan(16, 8, 6, listOf(0, 4, 4), 41L, limits) },
+            { SearchPlan(16, 8, 6, listOf(3, 4), 41L, limits) },
+            { SearchPlan(16, 8, 6, listOf(3, 4, 17), 41L, limits) },
+            { SearchPlan(16, 8, 6, listOf(3, 4, 4), 41L, limits.copy(case = 0)) },
+            { SearchPlan(16, 8, 6, listOf(3, 4, 4), 41L, limits.copy(case = 1_000_001)) },
+            { SearchPlan(16, 8, 6, listOf(3, 4, 4), 41L, limits.copy(method = 0)) },
+            { SearchPlan(16, 8, 6, listOf(3, 4, 4), 41L, limits.copy(method = 1_000_000_001)) },
+            { SearchPlan(16, 8, 6, listOf(3, 4, 4), 41L, limits.copy(holdout = 0)) },
+            { SearchPlan(16, 8, 6, listOf(3, 4, 4), 41L, limits.copy(holdout = 1_000_000_001)) },
+            { SearchPlan(16, 8, 6, listOf(3, 4, 4), 41L, limits.copy(increase = -1)) },
+            { SearchPlan(16, 8, 6, listOf(3, 4, 4), 41L, limits.copy(increase = 20_001)) }
+        )
+        invalid.forEach { make -> assertThrows(IllegalArgumentException::class.java) { make() } }
+    }
+
+    @Test fun malformedTaskOrCostEvidenceIsRejected() {
+        val task = SandboxTask("fixture", "logic", 2, 2, 5, 90)
+        val invalid = listOf<() -> Any>(
+            { task.copy(id = "") }, { task.copy(id = "a".repeat(81)) },
+            { task.copy(category = "") }, { task.copy(category = "b".repeat(81)) },
+            { task.copy(requiredPaths = 0) }, { task.copy(requiredPaths = 5) },
+            { task.copy(requiredRetrieval = 0) }, { task.copy(requiredRetrieval = 5) },
+            { task.copy(maxEffort = 1) }, { task.copy(maxEffort = 9) },
+            { task.copy(minReviewThreshold = 79) }, { task.copy(minReviewThreshold = 101) },
+            { Evaluation(true, -1) }
+        )
+        invalid.forEach { make -> assertThrows(IllegalArgumentException::class.java) { make() } }
+        assertFalse(task.evaluate(StrategySettings(2, 1, 90)))
+        assertFalse(task.evaluate(StrategySettings(2, 2, 85)))
+    }
+
+    @Test fun trainingSeedIsStableAcrossArmsAndDistinctAcrossTasks() {
+        val training = tasks(16, "train").mapIndexed { i, task ->
+            // Every fingerprint used here is distinct.
+            task.copy(id = "seed-$i", requiredPaths = 1 + i % 4, requiredRetrieval = 1 + i / 4)
+        }
+        val received = mutableMapOf<String, MutableSet<Long>>()
+        val evaluator = StrategyEvaluator { settings, task, seed ->
+            received.getOrPut(task.fingerprint()) { mutableSetOf() }.add(seed)
+            fixtureEvaluator.evaluate(settings, task, seed)
+        }
+        StrategySearch.compare(training, fixturePlan(41L), StrategySettings.domain(), evaluator) { false }
+        assertEquals(16, received.size)
+        assertTrue(received.values.all { it.size == 1 })
+        assertEquals(16, received.values.flatten().distinct().size)
+    }
+
+}

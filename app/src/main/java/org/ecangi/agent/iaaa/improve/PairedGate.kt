@@ -80,7 +80,7 @@ internal object PairedGate {
         checkStop(stop)
         val total = if (m.baseline) m.samples.baseline else m.samples.candidate
         if (total >= m.plan.maxHoldoutCost) throw Interrupted(GateVerdict.REFUSED)
-        val sample = evaluator.evaluate(m.settings, m.task, m.plan.seed)
+        val sample = evaluator.evaluate(m.settings, m.task, TrialSeeds.forTask(m.plan.seed, m.task.fingerprint()))
         m.samples.costs += CaseCost(ImprovementHistory.digest(m.task.fingerprint()), m.settings, sample.cost)
         checkStop(stop)
         if (sample.cost > m.plan.maxCaseCost || sample.cost > m.plan.maxHoldoutCost - total) {

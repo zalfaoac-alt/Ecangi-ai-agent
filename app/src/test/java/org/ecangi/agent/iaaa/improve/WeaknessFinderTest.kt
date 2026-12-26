@@ -9,6 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.ecangi.agent.iaaa.selfcheck.AuditDecision
+import org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry
 import org.junit.Test
 
 class WeaknessFinderTest {
@@ -35,4 +37,33 @@ class WeaknessFinderTest {
         assertTrue(WeaknessFinder.rank(emptyList(), ExperienceState(), emptyList(),
             LocalDate.of(2026, 12, 26), 1798240000000L).isEmpty())
     }
+
+    @Test fun auditedDenominatorCountsOnlyPassFailAndCriticalRouteCannotBeSearched() {
+        val rule = AuditRuleRegistry.Rule(7, "fixture", emptySet(), true, true)
+        fun row(verdict: AuditDecision.Verdict?) = AuditRuleRegistry.Result(rule,
+            AuditRuleRegistry.Coverage.EVALUATED, verdict, AuditRuleRegistry.Witness.RECEIPT_AND_SCOPE)
+        val audit = listOf(row(AuditDecision.Verdict.FAIL), row(AuditDecision.Verdict.PASS), row(null))
+        val state = ExperienceState()
+        val day = LocalDate.of(2026, 12, 26)
+        val weakness = WeaknessFinder.rank(emptyList(), state, audit, day, 1798240000000L).single()
+        assertEquals(1, weakness.failures)
+        assertEquals(2, weakness.opportunities)
+        assertTrue(weakness.critical)
+        assertFalse(WeaknessTarget(weakness, setOf(StrategyKnob.PATHS)).valid())
+        assertTrue(WeaknessFinder.rank(emptyList(), state, listOf(row(AuditDecision.Verdict.PASS)),
+            day, 1798240000000L).isEmpty())
+    }
+
+    @Test fun weaknessMustBeNamedBoundedNoncriticalAndObserved() {
+        val valid = WeaknessFinder.Weakness(WeaknessFinder.Source.EXPERIENCE, "fixture", 2, 5, false)
+        val knobs = setOf(StrategyKnob.PATHS)
+        assertTrue(WeaknessTarget(valid, knobs).valid())
+        assertFalse(WeaknessTarget(valid.copy(failures = 0), knobs).valid())
+        assertFalse(WeaknessTarget(valid, emptySet()).valid())
+        assertFalse(WeaknessTarget(valid.copy(reference = ""), knobs).valid())
+        assertFalse(WeaknessTarget(valid.copy(reference = "x".repeat(241)), knobs).valid())
+        assertFalse(WeaknessTarget(valid.copy(opportunities = 1), knobs).valid())
+        assertTrue(WeaknessTarget(valid.copy(opportunities = null), knobs).valid())
+    }
+
 }

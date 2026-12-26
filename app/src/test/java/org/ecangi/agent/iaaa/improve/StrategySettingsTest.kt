@@ -22,4 +22,14 @@ class StrategySettingsTest {
         assertEquals(all.size, all.distinct().size)
         all.forEach { assertEquals(it, StrategySettings.parse(it.fields())) }
     }
+
+    @Test fun everyNumericKnobRejectsBothOutOfRangeEndsAndFractionalStep() {
+        val settings = StrategySettings(2, 2, 90)
+        val invalid = mapOf("paths" to listOf(0, 5), "retrievalDepth" to listOf(0, 5),
+            "reviewThreshold" to listOf(79, 101, 91))
+        invalid.forEach { (knob, values) ->
+            values.forEach { assertNull(StrategySettings.parse(settings.fields() + (knob to it))) }
+        }
+    }
+
 }

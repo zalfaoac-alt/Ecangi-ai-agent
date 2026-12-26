@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.improve
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import kotlin.random.Random
 
@@ -156,4 +157,45 @@ class PairedGateTest {
         assertTrue(nullResult.first <= 50)
         assertTrue(alternative.first > nullResult.first)
     }
+
+    @Test fun seedOnlyNullEvaluatorDoesNotMistakeSharedLuckForEvidence() {
+        val runs = Random(83172L)
+        val falseProposals = (0 until 1000).count { run ->
+            val tasks = (0 until 41).map {
+                CalibrationTask(7_000_000L + run * 100L + it, if (it == 0) "protected" else "challenge")
+            }
+            val evaluator = StrategyEvaluator { settings, task, seed ->
+                val arm = if (settings == candidate && task.category != "protected") 77123L else 0L
+                Evaluation(Random(seed xor arm).nextBoolean(), 1)
+            }
+            val plan = HoldoutPlan(8, runs.nextLong(), 10, 200, 0)
+            val result = PairedGate.evaluate(PairedGate.Request(base, candidate, emptyList(), OneUseHoldout(tasks),
+                plan, setOf("protected")), evaluator) { false }
+            result.verdict == GateVerdict.PROPOSED
+        }
+        println("P16 seeded-null false proposals=$falseProposals/1000")
+        assertTrue("false proposals $falseProposals exceed 5%", falseProposals <= 50)
+    }
+
+    @Test fun malformedHoldoutLimitsFailBeforeEvaluation() {
+        val invalid = listOf<() -> Any>(
+            { HoldoutPlan(0, 7, 10, 200, 0) }, { HoldoutPlan(81, 7, 10, 200, 0) },
+            { HoldoutPlan(8, 7, 0, 200, 0) }, { HoldoutPlan(8, 7, 1_000_001, 200, 0) },
+            { HoldoutPlan(8, 7, 10, 0, 0) }, { HoldoutPlan(8, 7, 10, 1_000_000_001, 0) },
+            { HoldoutPlan(8, 7, 10, 200, -1) }, { HoldoutPlan(8, 7, 10, 200, 201) }
+        )
+        invalid.forEach { make -> assertThrows(IllegalArgumentException::class.java) { make() } }
+    }
+
+    @Test fun excessiveCostAndEvaluatorFailureRefuseRatherThanPromote() {
+        val tasks = (0 until 20).map { CalibrationTask(8_000_000L + it, "logic") }
+        fun run(evaluator: StrategyEvaluator, cost: Long) =
+            PairedGate.evaluate(PairedGate.Request(base, candidate, emptyList(), OneUseHoldout(tasks),
+                HoldoutPlan(1, 7, 10, cost, 0), setOf("logic")), evaluator) { false }
+        assertEquals(GateVerdict.REFUSED, run(StrategyEvaluator { _, _, _ -> Evaluation(true, 11) }, 100).verdict)
+        assertEquals(GateVerdict.REFUSED, run(StrategyEvaluator { _, _, _ -> Evaluation(true, 1) }, 1).verdict)
+        assertEquals(GateVerdict.REFUSED, run(StrategyEvaluator { _, _, _ -> error("unavailable sandbox") },
+            100).verdict)
+    }
+
 }

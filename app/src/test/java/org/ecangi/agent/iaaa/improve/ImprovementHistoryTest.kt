@@ -80,4 +80,39 @@ class ImprovementHistoryTest {
         assertNull(history.reserve(evidence, 2))
         assertNull(history.accept("independent", "test-proof:${history.anchor.head}", testApproval, 2))
     }
+
+    @Test fun rejectionRestoresWithoutApplyingAndAllowsFreshOnly() {
+        val initial = ImprovementHistory.initialize(base)
+        assertNull(initial.reject(evidence, 0))
+        assertNull(initial.propose(next, evidence, "dot", 0))
+        assertNull(initial.reserveTasks(emptySet(), 1))
+        assertNull(initial.reserveTasks(setOf("x"), 1))
+        assertNull(initial.reserveTasks(setOf(evidence), 1, "invalid"))
+        val reserved = initial.reserve(evidence, 1)!!
+        assertNull(reserved.reject("invalid", 2))
+        assertNull(reserved.reject(evidence, 0))
+        assertNull(reserved.propose(next, "invalid", "dot", 2))
+        assertNull(reserved.propose(next, evidence, "Bad Author", 2))
+        val rejected = reserved.reject(evidence, 2)!!
+        val restored = ImprovementHistory.restore(rejected.records, rejected.anchor)!!
+        assertEquals(base, restored.active())
+        assertEquals(ImprovementHistory.Kind.REJECTED, restored.records.last().kind)
+        assertNull(restored.reserve(evidence, 3))
+        assertNotNull(restored.reserve("c".repeat(64), 3))
+    }
+
+    @Test fun acceptedAndRollbackHistoriesReplayExactly() {
+        val initial = ImprovementHistory.initialize(base)
+        val proposed = initial.reserve(evidence, 1)!!.propose(next, "b".repeat(64), "dot", 2)!!
+        assertNull(proposed.reserve("c".repeat(64), 3))
+        assertNull(proposed.accept("Bad Reviewer", "x", testApproval, 3))
+        val accepted = proposed.accept("independent", "test-proof:${proposed.anchor.head}", testApproval, 3)!!
+        assertEquals(next, ImprovementHistory.restore(accepted.records, accepted.anchor)!!.active())
+        assertNull(accepted.rollback(evidence, "independent", "x", testApproval, 4))
+        assertNull(accepted.rollback(initial.anchor.head, "Bad Reviewer", "x", testApproval, 4))
+        val proof = "test-proof:${accepted.rollbackDigest(initial.anchor.head)}"
+        val rolled = accepted.rollback(initial.anchor.head, "independent", proof, testApproval, 4)!!
+        assertEquals(base, ImprovementHistory.restore(rolled.records, rolled.anchor)!!.active())
+    }
+
 }

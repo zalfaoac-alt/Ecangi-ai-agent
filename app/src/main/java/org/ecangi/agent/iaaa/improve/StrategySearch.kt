@@ -124,7 +124,7 @@ internal object StrategySearch {
         fun evaluate(candidate: StrategySettings, subset: List<EvaluationTask>): Int = subset.count {
             if (stop() || used == plan.budget || total >= plan.limits.method) throw Stopped()
             used++
-            val sample = evaluator.evaluate(candidate, it, plan.seed)
+            val sample = evaluator.evaluate(candidate, it, TrialSeeds.forTask(plan.seed, it.fingerprint()))
             costs += CaseCost(ImprovementHistory.digest(it.fingerprint()), candidate, sample.cost)
             if (sample.cost > plan.limits.case || sample.cost > plan.limits.method - total || stop()) throw Stopped()
             total += sample.cost
