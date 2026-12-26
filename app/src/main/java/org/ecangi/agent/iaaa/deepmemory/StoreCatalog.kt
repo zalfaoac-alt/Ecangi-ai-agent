@@ -70,6 +70,7 @@ object StoreCatalog {
         Entry("eagle_formats", Class.EXCLUDED, "per-device display choice of times, dates and numbers"),
         Entry("eagle_accounts", Class.EXCLUDED, "per-device names and choices for linked accounts"),
         Entry("eagle_accounts_copy", Class.EXCLUDED, "second copy of eagle_accounts"),
+        Entry("eagle_update", Class.EXCLUDED, "last look for a new version on this phone, and the choice to look"),
         Entry("eagle_strict_local", Class.EXCLUDED, "per-device local-only choice"),
         Entry("eagle_floating_buttons", Class.EXCLUDED, "per-device display choice"),
         Entry("eagle_proactive", Class.EXCLUDED, "date of the last morning note"),
