@@ -4,6 +4,8 @@ import android.content.Context
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
+import org.ecangi.agent.iaaa.actions.ActionUndo
+import org.ecangi.agent.iaaa.actions.UndoWays
 import org.ecangi.agent.iaaa.modules.AgentModule
 import org.ecangi.agent.iaaa.modules.ModuleRisk
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -101,7 +103,8 @@ class ExecutionModule(context: Context) : AgentModule {
             JSONObject().put("tasks", JSONArray().apply { ExecutionTasks.store(app).all().takeLast(10).forEach { t ->
                 put(JSONObject().put("goal", t.goal).put("state", t.state.name).put("report", StepVerifier.report(t))
                     .put("goalId", t.goalId).put("priority", t.priority).put("waitsFor", t.dependsOn.size)) } }).toString()
-        })
+        },
+        ActionUndo.Tool { UndoWays.forApp(app) })
     /** A saved plan with any action waits for his approval; a reading-only plan is queued. */
     private fun queue(store: ExecutionStore, created: ExecutionStore.Task): ExecutionStore.Task {
         val needs = created.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ }

@@ -1111,3 +1111,9 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 لا أفعال مسجّلة بعد.	No actions recorded yet.	Aucune action enregistrée.
 تعذّرت قراءة سجل الأفعال الآن.	The record of actions cannot be read now.	Le registre des actions est illisible pour le moment.
 سجل الأفعال	Record of actions	Registre des actions
+تراجع عن هذا الفعل	Undo this action	Annuler cette action
+تم التراجع عنه	Undone	Annulée
+فات وقت التراجع: حدث أو بدأ أو تغيّر بعد ذلك. لم يُمسّ شيء.	Too late to undo: it already happened, started or was changed since. Nothing was touched.	Trop tard pour annuler : c’est déjà arrivé, commencé ou modifié depuis. Rien n’a été touché.
+لم أستطع التأكد من التراجع. راجع الأمر بنفسك.	I could not confirm the undo. Please check it yourself.	Je n’ai pas pu confirmer l’annulation. Vérifiez vous-même.
+لا يستطيع Eagle التراجع عن هذا الفعل.	Eagle cannot undo this action.	Eagle ne peut pas annuler cette action.
+لا فعل يمكن التراجع عنه.	There is no action to undo.	Aucune action à annuler.

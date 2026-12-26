@@ -21,8 +21,16 @@ internal data class ActionEntry(
     val source: Source,
     val end: End,
     val code: String,
-    val millis: Long
+    val millis: Long,
+    /** Ids only: what is needed to take it back; empty when there is no way back. */
+    val undo: List<String> = emptyList(),
+    /** When it was taken back; 0 = it was not. */
+    val undone: Long = 0
 ) {
+    /** The same line of the record, whatever was noted on it since. */
+    fun same(other: ActionEntry) = at == other.at && tool == other.tool && undo == other.undo
+
+
     /** On whose word it ran. */
     enum class Source { HIS_MESSAGE, HIS_APPROVAL, HIS_TASK, WITHOUT_HIM }
 
@@ -49,7 +57,8 @@ internal data class ActionEntry(
             val code = code(record, receipt)
             val reads = receipt?.opt("read_only") == true || !ExecutionOutcomeGuard.isAction(record.name, permission)
             return ActionEntry(at, record.name, target(receipt, arguments), trail.account.take(MOST_NAME), reads,
-                trail.source(), end(record, code, reads, arguments), code, millis)
+                trail.source(), end(record, code, reads, arguments), code, millis,
+                if (reads) emptyList() else ActionUndo.reference(record, arguments))
         }
 
         private fun end(record: ToolExecutionRecord, code: String, reads: Boolean, arguments: JSONObject?): End = when {

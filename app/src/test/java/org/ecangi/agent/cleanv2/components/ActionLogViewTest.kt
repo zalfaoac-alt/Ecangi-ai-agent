@@ -28,4 +28,12 @@ class ActionLogViewTest {
         assertTrue(ActionLogWords.took(3_200)!!.contains("3"))
         assertTrue(ActionLogWords.details(entry("dial")).contains("1970"))
     }
+
+    @Test fun `every answer to an undo has its own words, and an undone action says so`() {
+        val all = org.ecangi.agent.iaaa.actions.ActionUndo.Outcome.entries
+        assertEquals(all.size, all.map(ActionLogWords::undo).toSet().size)
+        val done = ActionLogWords.undo(org.ecangi.agent.iaaa.actions.ActionUndo.Outcome.UNDONE)
+        assertFalse(done in ActionLogWords.details(entry("remind_at")))
+        assertTrue(done in ActionLogWords.details(entry("remind_at").copy(undone = 5)))
+    }
 }

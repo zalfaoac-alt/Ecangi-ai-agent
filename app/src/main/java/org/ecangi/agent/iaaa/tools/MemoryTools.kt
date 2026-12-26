@@ -44,11 +44,13 @@ class RememberNativeTool(private val memory: SovereignMemory) : NativeTool {
             .let { v -> if (about.isEmpty()) v else v + "\n[about: " + about.joinToString("; ") + "]" }
         if (SovereignMemory.holdsSecret(SovereignMemory.Entry("", key, value)))
             return errorJson("not saved: it looks like a password, key, token or card number, which is never kept in memory")
+        val replaced = memory.recall(key).map { it.id }   // goes to the trash, and back if he takes this back
         val entry = memory.remember(key, value)
         return JSONObject().apply {
             put("status", "saved")
             put("id", entry.id)
             put("key", entry.key)
+            put("replaced", JSONArray(replaced))
         }.toString()
     }
 
@@ -144,6 +146,7 @@ class ForgetNativeTool(private val memory: SovereignMemory) : NativeTool {
     override suspend fun execute(arguments: JSONObject): String {
         val id = arguments.optString("id", "").trim()
         val key = arguments.optString("key", "").trim()
+        val matching = memory.recallAll().filter { if (id.isNotBlank()) it.id == id else it.key == key }.map { it.id }
         val removed: Int = when {
             id.isNotBlank() -> if (memory.forget(id)) 1 else 0
             key.isNotBlank() -> memory.forgetKey(key)
@@ -154,6 +157,7 @@ class ForgetNativeTool(private val memory: SovereignMemory) : NativeTool {
         return JSONObject().apply {
             put("status", "ok")
             put("removed", removed)
+            put("ids", JSONArray(if (removed == matching.size) matching else emptyList<String>()))
         }.toString()
     }
 }

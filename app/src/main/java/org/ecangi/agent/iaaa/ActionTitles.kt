@@ -16,6 +16,7 @@ object ActionTitles {
         "remind_at" to listOf("تسجيل تذكير", "Créer un rappel", "Set reminder"),
         "schedule_daily" to listOf("جدولة مهمة يومية", "Planifier une tâche quotidienne", "Schedule daily task"),
         "cancel_schedule" to listOf("إلغاء جدولة", "Annuler la planification", "Cancel schedule"),
+        "undo_last_action" to listOf("التراجع عن آخر فعل", "Annuler la dernière action", "Undo the last action"),
         "add_calendar_event" to listOf("إضافة موعد", "Ajouter un événement", "Add calendar event"),
         "navigate" to listOf("فتح الملاحة", "Ouvrir la navigation", "Open navigation"),
         "find_nearby" to listOf("فتح البحث القريب", "Ouvrir la recherche locale", "Open nearby search"),

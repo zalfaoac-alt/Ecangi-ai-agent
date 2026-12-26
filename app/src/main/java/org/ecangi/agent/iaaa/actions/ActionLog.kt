@@ -20,6 +20,11 @@ internal class ActionLog(private val file: File, private val writer: Executor = 
             .onFailure { StorageRecovery.report("An action could not be added to the record of actions.") }
     }
 
+    /** Written at once and read back by the next look: he sees the line change when he takes the action back. */
+    fun undone(entry: ActionEntry, at: Long) = synchronized(lock) {
+        write(read().map { if (it.same(entry)) it.copy(undone = at) else it })
+    }
+
     /** Newest first. Throws when the record is there and cannot be opened: that is not "nothing was done". */
     fun all(): List<ActionEntry> = synchronized(lock) { read() }.asReversed()
 
@@ -37,11 +42,12 @@ internal class ActionLog(private val file: File, private val writer: Executor = 
 
     private fun encode(e: ActionEntry) = JSONObject().put("at", e.at).put("tool", e.tool).put("target", e.target)
         .put("account", e.account).put("reads", e.reads).put("source", e.source.name).put("end", e.end.name)
-        .put("code", e.code).put("ms", e.millis)
+        .put("code", e.code).put("ms", e.millis).put("undo", JSONArray(e.undo)).put("undone", e.undone)
 
     private fun decode(o: JSONObject) = ActionEntry(o.getLong("at"), o.getString("tool"), o.optString("target"),
         o.optString("account"), o.optBoolean("reads"), ActionEntry.Source.valueOf(o.getString("source")),
-        ActionEntry.End.valueOf(o.getString("end")), o.optString("code"), o.optLong("ms"))
+        ActionEntry.End.valueOf(o.getString("end")), o.optString("code"), o.optLong("ms"),
+        o.optJSONArray("undo")?.let { ids -> List(ids.length()) { ids.getString(it) } }.orEmpty(), o.optLong("undone"))
 
     companion object {
         const val NAME = "actions.json"
