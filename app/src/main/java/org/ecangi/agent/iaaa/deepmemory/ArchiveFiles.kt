@@ -59,7 +59,7 @@ object ArchiveFiles {
     }
 
     /** The rebuildable archive passphrase: read from its sealed file, or made fresh when missing or unreadable. */
-    fun passphrase(keyFile: File, key: SecretKey): String {
+    @Synchronized fun passphrase(keyFile: File, key: SecretKey): String {
         if (keyFile.exists()) {
             val opened = runCatching { String(MemoryCrypto.open(key, keyFile.readBytes()), Charsets.UTF_8) }
                 .getOrNull()
@@ -68,7 +68,7 @@ object ArchiveFiles {
         }
         val bytes = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
         val fresh = bytes.joinToString("") { "%02x".format(it) }
-        keyFile.writeBytes(MemoryCrypto.seal(key, fresh.toByteArray(Charsets.UTF_8)))
+        atomicReplace(keyFile, MemoryCrypto.seal(key, fresh.toByteArray(Charsets.UTF_8)))
         return fresh
     }
 }

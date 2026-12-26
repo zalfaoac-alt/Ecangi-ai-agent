@@ -5,6 +5,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.iaaa.spend.StreamUsageTap
 import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
@@ -15,6 +16,9 @@ import java.util.concurrent.TimeUnit
  * account balance is read from DeepSeek on request (same host, same key). Nothing else is sent anywhere.
  */
 class UsageLedger(private val file: File) : Interceptor {
+    /** Every model client, the backup and the usage card hold their own ledger over the one file. */
+    private val lock = StorageRecovery.lockOf(file)
+
     data class Day(val calls: Long, val input: Long, val cached: Long, val output: Long)
 
     companion object {
@@ -44,7 +48,7 @@ class UsageLedger(private val file: File) : Interceptor {
         }.getOrNull()
     }
 
-    @Synchronized fun add(day: LocalDate, d: Day) {
+    fun add(day: LocalDate, d: Day): Unit = synchronized(lock) {
         val all = read()
         val old = all.optJSONObject(day.toString())
         all.put(day.toString(), JSONObject().put("calls", (old?.optLong("calls") ?: 0) + d.calls)
@@ -55,19 +59,17 @@ class UsageLedger(private val file: File) : Interceptor {
 
     private fun writeAll(all: JSONObject) {
         if (org.ecangi.agent.iaaa.deepmemory.SecureJson.isRouted(file)) { org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, all.toString()); return }
-        file.parentFile?.mkdirs()
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(all.toString())
-        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+        StorageRecovery.writeAtomically(file, all.toString())
     }
 
     /** EAG-014: every recorded day, for the owner's encrypted backup. */
-    @Synchronized fun exportDays(): JSONObject =
+    fun exportDays(): JSONObject = synchronized(lock) {
         // Strict for the backup: a record that cannot be opened right now throws instead of exporting as empty.
         if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null) JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: "{}") else JSONObject(legacyRead().toString())
+    }
 
     /** EAG-014 restore: adds only days this phone has no record of; a day already here is kept (no double counting). */
-    @Synchronized fun mergeDays(incoming: Map<LocalDate, Day>): Int {
+    fun mergeDays(incoming: Map<LocalDate, Day>): Int = synchronized(lock) {
         val all = read()
         var added = 0
         incoming.forEach { (day, d) ->
@@ -77,13 +79,13 @@ class UsageLedger(private val file: File) : Interceptor {
             }
         }
         if (added > 0) writeAll(all)
-        return added
+        added
     }
 
     /** R7.1: [complete] = the ledger was read and nothing was lost for [day]; an unreadable or reset ledger is not a measured zero. */
     data class Measured(val day: Day?, val complete: Boolean, val reason: String = "")
 
-    @Synchronized fun measuredDay(day: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Measured {
+    fun measuredDay(day: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Measured = synchronized(lock) {
         val stored = try { org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null }
             catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { return Measured(null, false, "usage ledger unavailable or set aside") }
         if (stored && runCatching { org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) }.exceptionOrNull() is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
@@ -96,15 +98,15 @@ class UsageLedger(private val file: File) : Interceptor {
         val since = day.atStartOfDay(zone).toInstant().toEpochMilli()
         val resetToday = (org.ecangi.agent.iaaa.deepmemory.SecureJson.lastAsideAt(file) ?: 0L) >= since || file.parentFile?.listFiles()?.any { f -> f.name.startsWith(file.name + ".damaged-") &&
             (f.name.substringAfterLast('-').toLongOrNull() ?: 0) >= since } == true
-        return if (resetToday) Measured(day(day), false, "usage ledger was reset today; today's count is partial")
+        if (resetToday) Measured(day(day), false, "usage ledger was reset today; today's count is partial")
         else Measured(day(day), true)
     }
 
-    @Synchronized fun day(day: LocalDate): Day? = read().optJSONObject(day.toString())?.let {
+    fun day(day: LocalDate): Day? = synchronized(lock) { read() }.optJSONObject(day.toString())?.let {
         Day(it.optLong("calls"), it.optLong("input"), it.optLong("cached"), it.optLong("output"))
     }
 
-    @Synchronized fun month(day: LocalDate): Day = read().let { all ->
+    fun month(day: LocalDate): Day = synchronized(lock) { read() }.let { all ->
         all.keys().asSequence().filter { it.startsWith(day.toString().take(7)) }.mapNotNull { all.optJSONObject(it) }
             .fold(Day(0, 0, 0, 0)) { a, o -> Day(a.calls + o.optLong("calls"), a.input + o.optLong("input"), a.cached + o.optLong("cached"), a.output + o.optLong("output")) }
     }
@@ -129,7 +131,12 @@ class UsageLedger(private val file: File) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
-        runCatching { parseUsage(response.peekBody(8_000_000).string())?.let { add(LocalDate.now(), it) } }
+        fun count(reply: String?) { runCatching { reply?.let(::parseUsage)?.let { add(LocalDate.now(), it) } } }
+        val body = response.body
+        // A reply that is still being written is counted at its end: reading it here first would hold back every word.
+        if (body != null && StreamUsageTap.isStream(response))
+            return response.newBuilder().body(StreamUsageTap(body, ::count)).build()
+        runCatching { response.peekBody(8_000_000).string() }.getOrNull().let(::count)
         return response
     }
 }

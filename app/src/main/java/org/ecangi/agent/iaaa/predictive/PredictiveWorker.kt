@@ -23,6 +23,7 @@ import org.ecangi.agent.iaaa.notice.NoticePlace
 import org.ecangi.agent.iaaa.notice.NoticeSettings
 import org.ecangi.agent.iaaa.notice.NoticeSound
 import org.ecangi.agent.iaaa.notice.Notices
+import org.ecangi.agent.iaaa.perf.QuietWork
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import java.util.concurrent.TimeUnit
 
@@ -65,7 +66,7 @@ class PredictiveWorker(context: Context, params: WorkerParameters) : CoroutineWo
         internal fun schedule(context: Context, token: String, replace: Boolean) {
             require(validToken(token))
             val request = PeriodicWorkRequestBuilder<PredictiveWorker>(DAILY_HOURS, TimeUnit.HOURS)
-                .setInputData(workDataOf(TOKEN to token)).addTag("ignacio-module:predictive").build()
+                .setConstraints(QuietWork.local()).setInputData(workDataOf(TOKEN to token)).addTag("ignacio-module:predictive").build()
             val policy = if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
                 else ExistingPeriodicWorkPolicy.KEEP
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, policy, request)

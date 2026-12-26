@@ -24,10 +24,9 @@ import org.ecangi.agent.iaaa.tools.*
 import java.io.File
 import java.util.UUID
 @Composable
-fun CleanChatScreen() {
+internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
     val uiContext = LocalContext.current; val context = uiContext.applicationContext
     val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val initialSessions = remember(context) { ChatHistoryManager.loadSessions(context) }
     var sessions by remember(context) { mutableStateOf(initialSessions) }
     var currentSessionId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var temporaryId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -139,7 +138,7 @@ fun CleanChatScreen() {
             try {
                 val firstSnapshot = upsertMessages(plan.messages)
                 withContext(Dispatchers.IO) {
-                    org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(context); if (!temporary) ChatHistoryManager.saveSessions(context, firstSnapshot)
+                    org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(context); if (!temporary && !ChatHistoryManager.saveSessions(context, firstSnapshot)) error = PhoneFull.notSaved(context)
                     if (from != null && !temporary) ChatDeletion.forgetDerived(context, firstSnapshot.first { it.id == sessionId })
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
@@ -157,7 +156,7 @@ fun CleanChatScreen() {
                 check(assistant.content.isNotBlank() || assistant.outputs.isNotEmpty()) { "Empty response" }
                 stream.close(); draftText = ""   // never the draft and the answer together (STR-08)
                 val finalSnapshot = upsertMessages(messages + assistant); answered = true
-                if (!temporary && !withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }) error = tr("تعذّر حفظ المحادثة على الهاتف.")
+                if (!temporary && !withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }) error = withContext(Dispatchers.IO) { PhoneFull.notSaved(context) }
                 if (!temporary) scope.launch { withContext(Dispatchers.IO) { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
@@ -204,7 +203,7 @@ fun CleanChatScreen() {
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
-                ServiceStoppedBar(); notificationBar(busy); intakeBar(intake)
+                ServiceStoppedBar(); phoneFullBar(busy); notificationBar(busy); intakeBar(intake)
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
                 else projectBar(project())
                 editingBar(editing != null) { editing = null; input = ""; letGo(attached); attached = emptyList() }

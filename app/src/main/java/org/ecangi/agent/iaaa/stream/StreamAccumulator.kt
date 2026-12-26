@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.stream
 
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 
@@ -26,8 +27,11 @@ class StreamAccumulator {
             finished = true
             return false
         }
-        val choice = JSONObject(data).optJSONArray("choices")?.optJSONObject(0)
-        return choice != null && take(choice)
+        return try {
+            JSONObject(data).optJSONArray("choices")?.optJSONObject(0)?.let(::take) ?: false
+        } catch (e: JSONException) {
+            throw IOException("Model stream was garbled on the way", e)   // like a cut one: the caller may ask again
+        }
     }
 
     private fun take(choice: JSONObject): Boolean {

@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.iaaa.StorageRecovery
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -21,11 +22,18 @@ fun interface CommitGate {
 
 /** [bytes] replace [file] in one rename, when [gate] still allows it; otherwise they are removed. */
 internal fun atomicReplace(file: File, bytes: ByteArray, gate: CommitGate = CommitGate.ALWAYS): Boolean {
+    // The name is fixed (other stores look for it), so two writers of one file take turns.
     val tmp = File(file.path + ".tmp")
-    FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
-    val done = gate.commit {
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    synchronized(StorageRecovery.lockOf(tmp)) {
+        var done = false
+        try {
+            FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
+            done = gate.commit {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            }
+            return done
+        } finally {
+            if (!done && tmp.isFile) tmp.delete()   // refused, or stopped half way (a full phone): nothing of it stays
+        }
     }
-    if (!done) tmp.delete()
-    return done
 }

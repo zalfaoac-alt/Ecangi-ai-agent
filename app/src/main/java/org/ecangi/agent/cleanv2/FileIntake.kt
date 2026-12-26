@@ -25,7 +25,8 @@ internal object FileIntake {
     class Refused(val problem: Problem) : IOException(problem.name)
 
     /** Writes [from] to [to]; on any problem nothing stays behind and the reason is thrown as [Refused]. */
-    fun receive(from: InputStream, to: File, active: () -> Boolean = { true }, onBytes: (Long) -> Unit = {}): Long {
+    fun receive(from: InputStream, to: File, active: () -> Boolean = { true }, name: String = to.name,
+                onBytes: (Long) -> Unit = {}): Long {
         val room = to.absoluteFile.parentFile?.usableSpace ?: 0L
         val head = ArrayList<Byte>()
         var total = 0L
@@ -40,7 +41,7 @@ internal object FileIntake {
                     onBytes(total)
                 }
             }
-            refuse(verdict(to, total, head.toByteArray()))
+            refuse(verdict(to, name, total, head.toByteArray()))
             refuse(Problem.STOPPED.takeIf { !active() })   // Stop during the last piece or the check still counts
             return total
         } catch (e: IOException) {
@@ -49,12 +50,12 @@ internal object FileIntake {
         }
     }
 
-    private fun verdict(file: File, size: Long, head: ByteArray): Problem? {
-        val kind = AttachmentKinds.ending(file.name)
+    private fun verdict(file: File, name: String, size: Long, head: ByteArray): Problem? {
+        val kind = AttachmentKinds.ending(name)
         return when {
             size == 0L -> Problem.EMPTY
             kind in OfficePackage.KINDS && begins(head, OLE) -> Problem.LOCKED
-            !matches(file.name, head) -> Problem.NOT_WHAT_IT_SAYS
+            !matches(name, head) -> Problem.NOT_WHAT_IT_SAYS
             !opens(file, kind) -> Problem.DAMAGED
             else -> null
         }

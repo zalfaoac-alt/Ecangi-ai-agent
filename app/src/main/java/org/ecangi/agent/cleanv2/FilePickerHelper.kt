@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2
 import android.content.Context
 import android.graphics.BitmapFactory
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import org.ecangi.agent.iaaa.StorageRecovery
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -67,32 +68,36 @@ object FilePickerHelper {
         val asked = safeFileName(shown) ?: refuse()
         folder.mkdirs()
         FileIntake.refusedBefore(asked, size, folder.usableSpace)?.let { throw FileIntake.Refused(it) }
-        val name = freeName(asked) { File(folder, it).exists() }
-        val destination = File(folder, name).canonicalFile
-        val ready = folder.isDirectory && destination.parentFile == folder
-        if (!ready || !destination.createNewFile()) refuse()
-        val input = runCatching { intake.open(context, uri) }.getOrNull()
-        if (input == null) {
-            destination.delete()
-            if (intake.active) refuse() else throw FileIntake.Refused(FileIntake.Problem.STOPPED)
+        val name = synchronized(arriving) {
+            freeName(asked) { it in arriving || File(folder, it).exists() }.also(arriving::add)
         }
-        input.use { stream -> FileIntake.receive(stream, destination, intake::active) { onBytes(name, it, size) } }
-        if (!decodes(destination)) {
-            destination.delete()
-            throw FileIntake.Refused(FileIntake.Problem.DAMAGED)
+        try {
+            val destination = File(folder, name).canonicalFile
+            if (!folder.isDirectory || destination.parentFile != folder) refuse()
+            val stopped = FileIntake.Refused(FileIntake.Problem.STOPPED)
+            val input = runCatching { intake.open(context, uri) }.getOrNull() ?: if (intake.active) refuse() else throw stopped
+            // The file takes its name only when it is whole and checked: a crash never leaves half of it in his folder.
+            StorageRecovery.land(destination) { staging ->
+                input.use { stream ->
+                    FileIntake.receive(stream, staging, intake::active, name) { onBytes(name, it, size) }
+                }
+                if (!decodes(staging, name)) throw FileIntake.Refused(FileIntake.Problem.DAMAGED)
+                if (!intake.active) throw stopped
+            }
+            return name
+        } finally {
+            synchronized(arriving) { arriving.remove(name) }
         }
-        if (!intake.active) {
-            destination.delete()
-            throw FileIntake.Refused(FileIntake.Problem.STOPPED)
-        }
-        return name
     }
 
+    /** Names given to files that are still being received. */
+    private val arriving = HashSet<String>()
+
     /** A picture without readable measures, or a PDF without a readable structure, is broken; a locked PDF is not. */
-    private fun decodes(file: File): Boolean = when {
-        isImage(file.name) -> BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    private fun decodes(file: File, name: String): Boolean = when {
+        isImage(name) -> BitmapFactory.Options().apply { inJustDecodeBounds = true }
             .also { BitmapFactory.decodeFile(file.absolutePath, it) }.outWidth > 0
-        AttachmentKinds.ending(file.name) == "pdf" ->
+        AttachmentKinds.ending(name) == "pdf" ->
             try { AndroidPdfPages(file).use { it.count > 0 } } catch (_: SecurityException) { true } catch (_: IOException) { false }
         else -> true
     }

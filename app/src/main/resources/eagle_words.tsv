@@ -404,6 +404,10 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 🕶 محادثة مؤقتة: لا تُحفظ ولا تدخل الذاكرة	🕶 Temporary chat: not saved, not remembered	🕶 Conversation temporaire : ni enregistrée ni mémorisée
 محادثة جديدة	New chat	Nouvelle conversation
 تعذّر حفظ المحادثة على الهاتف.	The chat could not be saved on the phone.	La conversation n’a pas pu être enregistrée.
+مساحة الهاتف تكاد تمتلئ. قد لا تُحفظ المحادثات والملفات الجديدة.	The phone is almost full. New chats and files may not be saved.	Le téléphone est presque plein. Les nouvelles conversations et les nouveaux fichiers risquent de ne pas être enregistrés.
+لم تُحفظ المحادثة لأن مساحة الهاتف ممتلئة. أفرغ بعض المساحة ولا تغلق Eagle قبل ذلك.	The chat was not saved because the phone is full. Free some space, and do not close Eagle before that.	La conversation n’a pas été enregistrée car le téléphone est plein. Libérez de l’espace et ne fermez pas Eagle avant.
+إفراغ مساحة	Free space	Libérer de l’espace
+أفتح محادثاتك…	Opening your chats…	Ouverture de vos conversations…
 افتح إيجل	Unlock Eagle	Déverrouiller Eagle
 تذكير	Reminder	Rappel
 طباعة	Print	Imprimer

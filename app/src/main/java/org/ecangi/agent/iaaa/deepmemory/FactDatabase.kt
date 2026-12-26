@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import android.content.Context
+import org.ecangi.agent.iaaa.StorageRecovery
 import java.io.File
 import javax.crypto.SecretKey
 import net.zetetic.database.sqlcipher.SQLiteDatabase
@@ -77,7 +78,7 @@ class SqlFactTable(private val sql: SqlPort) : FactTable {
 /** Sets the "rows are the truth" flag before the import is committed, so an interrupted start never falls back. */
 class FlaggedFactTable(private val inner: FactTable, private val flag: File) : FactTable by inner {
     override fun write(upserts: List<FactRow>, removed: Collection<String>, markMigrated: Boolean) {
-        if (markMigrated) flag.writeText("1")
+        if (markMigrated) StorageRecovery.writeAtomically(flag, "1")
         inner.write(upserts, removed, markMigrated)
     }
 }
