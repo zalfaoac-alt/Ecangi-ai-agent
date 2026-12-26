@@ -4,7 +4,7 @@ import org.ecangi.agent.iaaa.documents.OfficeContentVerifier.Shape
 
 /** What an authored workbook must contain, written apart from the writer so one mistake cannot hide in both. */
 internal class SheetShapes(private val office: OfficeContentVerifier) {
-    fun workbook(sheets: List<DocumentTable>): Map<String, Shape> {
+    fun workbook(sheets: List<DocumentTable>, page: PageSetup): Map<String, Shape> {
         val percent = sheets.flatMap { it.rows }.flatten().any { (it as? SheetFormula)?.percent == true }
         val base = "application/vnd.openxmlformats-officedocument.spreadsheetml"
         val types = ArrayList<Pair<String, String>>()
@@ -15,13 +15,14 @@ internal class SheetShapes(private val office: OfficeContentVerifier) {
             val file = "worksheets/sheet" + (i + 1) + ".xml"
             types += "/xl/$file" to "$base.worksheet+xml"
             links += "worksheet" to file
-            parts["xl/$file"] = sheet(sheet)
+            parts["xl/$file"] = sheet(sheet, page)
         }
         if (percent) {
             types += "/xl/styles.xml" to "$base.styles+xml"
             links += "styles" to "styles.xml"
             parts["xl/styles.xml"] = styles()
         }
+        for ((i, sheet) in sheets.withIndex()) if (sheet.chart != null) drawing(i + 1, sheet, types, parts)
         parts["[Content_Types].xml"] = office.contentTypes(types)
         parts["_rels/.rels"] = office.relationship(listOf("officeDocument" to "xl/workbook.xml"))
         parts["xl/_rels/workbook.xml.rels"] = office.relationship(links)
@@ -35,8 +36,31 @@ internal class SheetShapes(private val office: OfficeContentVerifier) {
         return parts
     }
 
-    private fun sheet(table: DocumentTable): Shape {
-        val body = ArrayList<Shape>()
+    private fun drawing(
+        number: Int, table: DocumentTable, types: MutableList<Pair<String, String>>, parts: MutableMap<String, Shape>
+    ) {
+        types += "/xl/drawings/drawing$number.xml" to "application/vnd.openxmlformats-officedocument.drawing+xml"
+        types += "/xl/charts/chart$number.xml" to "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+        parts["xl/worksheets/_rels/sheet$number.xml.rels"] = office.relationship(listOf("drawing" to "../drawings/drawing$number.xml"))
+        parts["xl/drawings/_rels/drawing$number.xml.rels"] = office.relationship(listOf("chart" to "../charts/chart$number.xml"))
+        fun d(name: String, vararg inside: Shape, a: Map<String, String> = emptyMap(), text: String? = null) =
+            Shape(PLACE, name, office.attrs("", a), inside.toList(), text)
+        fun a(name: String, vararg inside: Shape, a: Map<String, String> = emptyMap()) =
+            Shape(DRAWING, name, office.attrs("", a), inside.toList())
+        fun corner(name: String, column: Int, row: Int) = d(name, d("col", text = "$column"), d("colOff", text = "0"),
+            d("row", text = "$row"), d("rowOff", text = "0"))
+        val first = table.allRows.first().size + 1
+        val link = Shape(CHART, "chart", mapOf((OfficeContentVerifier.OFFICE to "id") to "rId1"))
+        val frame = d("graphicFrame", d("nvGraphicFramePr", d("cNvPr",
+            a = mapOf("id" to "2", "name" to "Chart", "descr" to table.chart!!.spec.spoken())), d("cNvGraphicFramePr")),
+            d("xfrm", a("off", a = mapOf("x" to "0", "y" to "0")), a("ext", a = mapOf("cx" to "0", "cy" to "0"))),
+            a("graphic", a("graphicData", link, a = mapOf("uri" to CHART))), a = mapOf("macro" to ""))
+        parts["xl/drawings/drawing$number.xml"] =
+            d("wsDr", d("twoCellAnchor", corner("from", first, 0), corner("to", first + 8, 18), frame, d("clientData")))
+    }
+
+    private fun sheet(table: DocumentTable, page: PageSetup): Shape {
+        val body = arrayListOf(office.x("sheetPr", office.x("pageSetUpPr", a = mapOf("fitToPage" to "1"))))
         if (table.allRows.flatten().any { it is String && office.arabic(it) })
             body += office.x("sheetViews",
                 office.x("sheetView", a = mapOf("workbookViewId" to "0", "rightToLeft" to "1")))
@@ -52,6 +76,10 @@ internal class SheetShapes(private val office: OfficeContentVerifier) {
             office.group("row", row.mapIndexed { c, value -> cell(column(c) + number, value) }, mapOf("r" to number))
         }
         body += office.group("sheetData", rows)
+        body += office.x("pageSetup", a = mapOf("paperSize" to page.paper.excel.toString(), "fitToWidth" to "1",
+            "fitToHeight" to "0", "orientation" to if (page.landscape) "landscape" else "portrait"))
+        if (table.chart != null) body += Shape(OfficeContentVerifier.SHEET, "drawing",
+            mapOf((OfficeContentVerifier.OFFICE to "id") to "rId1"))
         return office.group("worksheet", body)
     }
 
@@ -99,5 +127,8 @@ internal class SheetShapes(private val office: OfficeContentVerifier) {
         const val MIN_WIDTH = 10
         const val MAX_WIDTH = 60
         const val ALPHABET = 26
+        const val PLACE = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+        const val DRAWING = "http://schemas.openxmlformats.org/drawingml/2006/main"
+        const val CHART = "http://schemas.openxmlformats.org/drawingml/2006/chart"
     }
 }

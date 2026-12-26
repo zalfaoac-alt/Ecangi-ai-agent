@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.documents
 
+import org.ecangi.agent.cleanv2.components.ChartSpec
 import org.ecangi.agent.iaaa.documents.TextDocuments.xml
 
 /** The smallest package that PowerPoint, Google Slides and LibreOffice all open: one layout, plain shapes. */
@@ -22,19 +23,23 @@ internal object SlideParts {
     private const val TITLE_SIZE = 3200
     private const val BODY_SIZE = 2400
     private const val TABLE_SIZE = 1600
+    private const val SOURCE_SIZE = 1200
+    private const val SOURCE_HEIGHT = 400000
     private const val TITLE_COLOR = "accent1"
     private const val BODY_COLOR = "tx1"
     private const val PLAIN_COLOR = "bg1"
 
     fun of(slides: List<Slide>): Map<String, String> {
         val numbers = slides.indices.map { it + 1 }
+        val charts = numbers.filter { slides[it - 1].chart != null }
         val parts = linkedMapOf(
             "[Content_Types].xml" to OoxmlDocuments.types(listOf(
                 "/ppt/presentation.xml" to APP + "presentation.main+xml",
                 "/ppt/slideMasters/slideMaster1.xml" to APP + "slideMaster+xml",
                 "/ppt/slideLayouts/slideLayout1.xml" to APP + "slideLayout+xml",
                 "/ppt/theme/theme1.xml" to "application/vnd.openxmlformats-officedocument.theme+xml") +
-                numbers.map { "/ppt/slides/slide$it.xml" to APP + "slide+xml" }),
+                numbers.map { "/ppt/slides/slide$it.xml" to APP + "slide+xml" } +
+                charts.map { "/ppt/charts/chart$it.xml" to ChartParts.TYPE }),
             "_rels/.rels" to OoxmlDocuments.relationships(listOf("officeDocument" to "ppt/presentation.xml")),
             "ppt/presentation.xml" to presentation(numbers),
             "ppt/_rels/presentation.xml.rels" to OoxmlDocuments.relationships(
@@ -53,7 +58,9 @@ internal object SlideParts {
         slides.forEachIndexed { index, slide ->
             parts["ppt/slides/slide${index + 1}.xml"] = slide(slide, opening = index == 0)
             parts["ppt/slides/_rels/slide${index + 1}.xml.rels"] = OoxmlDocuments.relationships(
-                listOf("slideLayout" to "../slideLayouts/slideLayout1.xml"))
+                listOf("slideLayout" to "../slideLayouts/slideLayout1.xml") +
+                    if (slide.chart == null) emptyList() else listOf("chart" to "../charts/chart${index + 1}.xml"))
+            slide.chart?.let { parts["ppt/charts/chart${index + 1}.xml"] = ChartParts.xml(it) }
         }
         return parts
     }
@@ -86,6 +93,7 @@ internal object SlideParts {
             paragraph(Slide.Line(slide.title, false), if (opening) OPENING_SIZE else TITLE_SIZE, color))
         val body = when {
             slide.table != null -> table(slide.table)
+            slide.chart != null -> chart(slide.chart)
             slide.lines.isEmpty() -> ""
             else -> shape("Content", BODY_TOP, BODY_HEIGHT, BODY_COLOR,
                 slide.lines.joinToString("") { paragraph(it, BODY_SIZE, BODY_COLOR) })
@@ -107,15 +115,22 @@ internal object SlideParts {
 
     private fun paragraph(line: Slide.Line, size: Int, color: String, right: Boolean = false) = buildString {
         val rtl = OoxmlDocuments.containsArabic(line.text)
-        val side = if (rtl) " algn='r' rtl='1'" else if (right) " algn='r'" else " algn='l'"
+        val side = if (rtl) " algn='r' rtl='1'" else if (right) " algn='r' rtl='0'" else " algn='l' rtl='0'"
         val hang = if (!line.bullet) "" else (if (rtl) " marR='342900'" else " marL='342900'") + " indent='-342900'"
         append("<a:p><a:pPr$hang$side><a:spcBef><a:spcPts val='600'/></a:spcBef>")
         if (line.bullet) append("<a:buFont typeface='Arial'/><a:buChar char='•'/>") else append("<a:buNone/>")
         append("</a:pPr><a:r><a:rPr lang='${if (rtl) "ar" else "en"}' sz='$size'")
         append((if (color == BODY_COLOR) "" else " b='1'") + " dirty='0'>")
         append(paint(color) + "</a:rPr>")
-        append("<a:t>${xml(line.text)}</a:t></a:r></a:p>")
+        append("<a:t>${OoxmlDocuments.words(line.text)}</a:t></a:r></a:p>")
     }
+
+    private fun chart(chart: ChartSpec): String = "<p:graphicFrame><p:nvGraphicFramePr>" +
+        "<p:cNvPr id='3' name='Chart' descr='${xml(chart.spoken())}'/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>" +
+        "<p:xfrm><a:off x='$MARGIN' y='$BODY_TOP'/><a:ext cx='$INNER' cy='$BODY_HEIGHT'/></p:xfrm>" +
+        ChartParts.graphic("rId2") + "</p:graphicFrame>" +
+        if (chart.source.isBlank()) "" else shape("Source", BODY_TOP + BODY_HEIGHT, SOURCE_HEIGHT, BODY_COLOR,
+            paragraph(Slide.Line(chart.source, false), SOURCE_SIZE, BODY_COLOR)).replace("id='3'", "id='4'")
 
     private fun table(table: DocumentTable) = buildString {
         val rows = table.allRows

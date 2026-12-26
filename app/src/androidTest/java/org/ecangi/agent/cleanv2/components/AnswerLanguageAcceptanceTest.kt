@@ -58,7 +58,7 @@ class AnswerLanguageAcceptanceTest {
     }
 
     @Test fun numbersAndAddressesKeepTheirOrderInsideArabic() {               // LNG-04, 05, 06, 07, 08
-        val parts = listOf("+961 3 123 456", "26/12/2026", "9:30 PM", "-20%", "-\$1,250.50", "\$75.20",
+        val parts = listOf("+961 3 123 456", "26/12/2026", "9:30 PM", "-20%", "-\$1,250.50", "\$75.20", "15%", "10-35%", "99.5€",
             "sales@oil.example", "https://oil.example/a/2026/")
         show(parts.joinToString("\n\n") { "القيمة هنا $it في السطر" })
         parts.forEach(::assertReadsLeftToRight)
@@ -67,7 +67,7 @@ class AnswerLanguageAcceptanceTest {
     @Test fun eachParagraphFollowsItsOwnLanguage() {                          // LNG-01, 02, 03, 10
         show("هذه فقرة عربية فيها كلمة Eagle في وسطها\n\nThis is an English paragraph\n\nوهذه فقرة عربية ثانية طويلة قليلاً")
         fun direction(text: String) = layout(node(text)).getParagraphDirection(0)
-        assertEquals(ResolvedTextDirection.Rtl, direction("هذه فقرة"))
+        assertEquals(ResolvedTextDirection.Rtl, direction("عربية فيها كلمة"))
         assertEquals(ResolvedTextDirection.Ltr, direction("This is an English"))
         assertReadsLeftToRight("Eagle")
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
@@ -97,7 +97,7 @@ class AnswerLanguageAcceptanceTest {
         compose.onNodeWithTag("drawer-numbers").performClick()
         compose.waitForIdle()
         node("21:05").assertExists()
-        node("1.250,50").assertExists()
+        node("والسعر 1.250,50").assertExists()
         node("x = 1.5").assertExists()
         FormatChoice.load(app)
         compose.runOnIdle { assertEquals(Formats.Clock.TWENTY_FOUR, Formats.style.clock) }

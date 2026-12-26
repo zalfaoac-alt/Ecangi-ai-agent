@@ -5,7 +5,7 @@ import org.junit.Test
 
 class SavedOutputNameTest {
     @Test fun unicodeLeafNamesKeepArabicAccentsSpacesAndExistingAsciiNames() {
-        listOf("ملاحظات الشحنة.txt", "تقرير.pdf", "صَحيفة.txt", "Résumé 2026.pdf", "Report-1.txt")
+        listOf("ملاحظات الشحنة.txt", "تقرير.pdf", "صَحيفة.txt", "Résumé 2026.pdf", "Report-1.txt", "main.py", "بيانات.json", "style.css")
             .forEach { assertTrue(it, SavedOutputName.isValid(it)) }
     }
     @Test fun leafNamesRejectPathsHiddenControlsInvalidExtensionsAndExcessBytes() {

@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.documents
 
+import org.ecangi.agent.cleanv2.components.ChartSpec
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -24,9 +25,11 @@ internal sealed interface DocumentBlock {
     data class Paragraph(val text: String) : DocumentBlock
     data class Bullets(val items: List<String>) : DocumentBlock
     data class Table(val data: DocumentTable) : DocumentBlock
+    data class Chart(val spec: ChartSpec) : DocumentBlock
 }
 
-internal data class DocumentTable(val header: List<Any>, val rows: List<List<Any>>, val name: String = "Sheet1") {
+internal data class DocumentTable(val header: List<Any>, val rows: List<List<Any>>, val name: String = "Sheet1",
+                                  val chart: SheetChart? = null) {
     val allRows: List<List<Any>> get() = if (header.isEmpty()) rows else listOf(header) + rows
 }
 
@@ -40,11 +43,13 @@ internal data class DocumentRequest(
     /** Every sheet of a workbook; one for the other table formats. */
     val sheets: List<DocumentTable> = listOfNotNull(table),
     /** A draft says so in the name of its file; a final document has the plain name. */
-    val draft: Boolean = false
+    val draft: Boolean = false,
+    val page: PageSetup = PageSetup()
 ) {
     companion object {
         fun parse(args: JSONObject): DocumentRequest =
-            read(args).copy(draft = args.optString("status") == DocumentSource.DRAFT)
+            read(args).copy(draft = args.optString("status") == DocumentSource.DRAFT,
+                page = PageSetup.of(args.getJSONObject("content")))
 
         private fun read(args: JSONObject): DocumentRequest {
             val format = requireNotNull(DocumentFormat.from(args.optString("format"))) { "صيغة المستند غير مدعومة" }
@@ -76,7 +81,16 @@ internal data class DocumentRequest(
             "paragraph" -> DocumentBlock.Paragraph(text(input.get("text")))
             "bullets" -> DocumentBlock.Bullets(input.getJSONArray("items").items().map(::text))
             "table" -> DocumentBlock.Table(table(input))
+            "chart" -> DocumentBlock.Chart(chart(input))
             else -> throw IllegalArgumentException("نوع قسم المستند غير مدعوم")
+        }
+
+        private fun chart(input: JSONObject): ChartSpec {
+            val drawn = requireNotNull(ChartSpec.of(JSONObject(input.toString()).put("type", input.optString("kind", "bar")))) {
+                "أرقام الرسم البياني لا تصلح لهذا النوع من الرسوم"
+            }
+            (listOf(drawn.title, drawn.unit, drawn.source) + drawn.labels + drawn.series.map { it.name }).forEach(::text)
+            return drawn
         }
 
         private fun table(input: JSONObject, formulas: Boolean = false): DocumentTable {

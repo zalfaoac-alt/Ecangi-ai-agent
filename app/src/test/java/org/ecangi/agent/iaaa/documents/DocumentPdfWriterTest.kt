@@ -1,16 +1,17 @@
 package org.ecangi.agent.iaaa.documents
 
-import org.ecangi.agent.iaaa.documents.DocumentRequestTest.Companion.parseBlocks
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.File
+import java.util.concurrent.CancellationException
 
 class DocumentPdfWriterTest {
-    @Test fun laysOutAllBlocksInOrderBeforeRendering() {
-        val request = parseBlocks("pdf")
-        val lines = DocumentPdfWriter.paragraphs(request)
-        assertEquals(request.title, lines.first().text)
-        assertTrue(lines.first().bold)
-        assertTrue(lines.any { it.text.startsWith("• باب") })
-        assertTrue(lines.any { it.text == "ليمون   |   4" })
+    @Test fun aPdfThatIsNotFinishedLeavesNoFileBehind() {
+        val file = File.createTempFile("stopped", ".pdf").apply { delete() }
+        assertThrows(RuntimeException::class.java) {
+            DocumentPdfWriter.write(file, DocumentRequestTest.parseBlocks("pdf")) { throw CancellationException("stop") }
+        }
+        assertFalse(file.exists())
     }
 }

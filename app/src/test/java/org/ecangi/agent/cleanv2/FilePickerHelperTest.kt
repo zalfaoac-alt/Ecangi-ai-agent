@@ -8,6 +8,7 @@ class FilePickerHelperTest {
         assertTrue(FilePickerHelper.isImage("photo.JPG"))
         assertTrue(FilePickerHelper.isImage("image.webp"))
         assertFalse(FilePickerHelper.isImage("invoice.pdf"))
+        listOf("a.heic", "a.gif", "a.bmp").forEach { assertTrue(it, FilePickerHelper.isImage(it)) }
     }
 
     @Test fun imageResizeNeverExceeds1600() {

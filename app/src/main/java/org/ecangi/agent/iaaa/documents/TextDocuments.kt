@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.documents
 
+import org.ecangi.agent.cleanv2.components.ChartSpec
 import org.json.JSONObject
 
 /** Once structured values are validated, escape them for the intended reader. */
@@ -30,15 +31,25 @@ internal object TextDocuments {
                 is DocumentBlock.Heading -> appendLine("${"#".repeat(block.level)} ${md(block.text)}")
                 is DocumentBlock.Paragraph -> appendLine(md(block.text))
                 is DocumentBlock.Bullets -> block.items.forEach { appendLine("- ${md(it)}") }
-                is DocumentBlock.Table -> {
-                    val columns = block.data.allRows.first().size
-                    val header = block.data.header.ifEmpty { List(columns) { "" } }
-                    appendLine(mdRow(header))
-                    appendLine(mdRow(List(columns) { "---" }))
-                    block.data.rows.forEach { appendLine(mdRow(it)) }
-                }
+                is DocumentBlock.Chart -> { appendLine(md(block.spec.title)); appendLine(); append(table(numbers(block.spec))); source(block.spec, ::md) }
+                is DocumentBlock.Table -> append(table(block.data))
             }
         }
+    }
+
+    private fun table(data: DocumentTable) = buildString {
+        val columns = data.allRows.first().size
+        appendLine(mdRow(data.header.ifEmpty { List(columns) { "" } }))
+        appendLine(mdRow(List(columns) { "---" }))
+        data.rows.forEach { appendLine(mdRow(it)) }
+    }
+
+    /** The numbers of a chart as a table: a text file has no drawing, and no number may be lost. */
+    internal fun numbers(chart: ChartSpec) = DocumentTable(listOf(chart.unit) + chart.series.map { it.name },
+        chart.labels.mapIndexed { at, label -> listOf(label) + chart.series.map { ChartSpec.shown(it.values[at]) } })
+
+    private fun StringBuilder.source(chart: ChartSpec, safe: (String) -> String) {
+        if (chart.source.isNotBlank()) { appendLine(); appendLine(safe(chart.source)) }
     }
 
     private fun mdRow(row: List<Any>) = row.joinToString(" | ", "| ", " |") {
@@ -63,16 +74,20 @@ internal object TextDocuments {
                     block.items.forEach { appendLine("<li dir=\"auto\">${xml(it)}</li>") }
                     appendLine("</ul>")
                 }
-                is DocumentBlock.Table -> {
-                    appendLine("<table>")
-                    if (block.data.header.isNotEmpty()) appendLine("<thead>${htmlRow(block.data.header, "th")}</thead>")
-                    appendLine("<tbody>")
-                    block.data.rows.forEach { appendLine(htmlRow(it, "td")) }
-                    appendLine("</tbody></table>")
-                }
+                is DocumentBlock.Table -> append(htmlTable(block.data))
+                is DocumentBlock.Chart -> appendLine("<figure><figcaption dir=\"auto\">${xml(block.spec.title)}</figcaption>" +
+                    htmlTable(numbers(block.spec)) + "<p dir=\"auto\">${xml(block.spec.source)}</p></figure>")
             }
         }
         appendLine("</body></html>")
+    }
+
+    private fun htmlTable(data: DocumentTable) = buildString {
+        appendLine("<table>")
+        if (data.header.isNotEmpty()) appendLine("<thead>${htmlRow(data.header, "th")}</thead>")
+        appendLine("<tbody>")
+        data.rows.forEach { appendLine(htmlRow(it, "td")) }
+        appendLine("</tbody></table>")
     }
 
     private fun htmlRow(row: List<Any>, tag: String) = row.joinToString("", "<tr>", "</tr>") {

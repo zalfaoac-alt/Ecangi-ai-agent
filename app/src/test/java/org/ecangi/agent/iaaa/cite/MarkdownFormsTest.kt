@@ -68,5 +68,12 @@ class MarkdownFormsTest {
         assertTrue((System.nanoTime() - started) / 1_000_000_000 < 10)
     }
 
+    @Test fun aMadeUpDownloadLinkIsNoLink() {
+        listOf("[حمّل التقرير](sandbox:/mnt/data/r.pdf)", "[حمّل التقرير](report.docx)", "[حمّل التقرير](/data/x.pdf)")
+            .forEach { assertEquals(it, "حمّل التقرير", MarkdownLite.plain(it)) }
+        assertTrue(MarkdownLite.parse("[a](https://x.org/r.pdf)").toString().contains("Link("))
+        assertEquals("f[a](x)", MarkdownLite.plain("f[a](x)"))
+    }
+
     private companion object { const val LONG = 2_000 }
 }

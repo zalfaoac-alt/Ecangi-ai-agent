@@ -9,14 +9,17 @@ internal object SheetRequest {
     private val FORBIDDEN = Regex("[\\[\\]:*?/\\\\\\p{Cntrl}]")
 
     fun sheets(content: JSONObject, table: (JSONObject) -> DocumentTable): List<DocumentTable> {
-        val given = content.optJSONArray("sheets") ?: return listOf(computed(table(content)))
+        val given = content.optJSONArray("sheets") ?: return listOf(withChart(computed(table(content)), content))
         require(given.length() in 1..MAX_SHEETS) { "عدد الأوراق بين 1 و$MAX_SHEETS" }
         val names = HashSet<String>()
         return (0 until given.length()).map { index ->
             val sheet = requireNotNull(given.optJSONObject(index)) { "كل ورقة يجب أن تكون كائنًا فيه rows" }
-            computed(table(sheet)).copy(name = unique(sheet.optString("name"), index, names))
+            withChart(computed(table(sheet)).copy(name = unique(sheet.optString("name"), index, names)), sheet)
         }
     }
+
+    private fun withChart(table: DocumentTable, given: JSONObject): DocumentTable =
+        given.optJSONObject("chart")?.let { table.copy(chart = SheetChart.of(it, table)) } ?: table
 
     private fun computed(table: DocumentTable): DocumentTable {
         val all = SheetFormula.computed(table.allRows)

@@ -43,9 +43,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val receivedAt = Instant.now().toString()
             trace(id, "alarm_received", receivedAt)
             // Storage failures must be visible and recoverable, not swallowed.
-            val e = runCatching { store(context).get(id) }.getOrElse {
-                recovery(context, id, receivedAt, "storage_read_failed:" + it.javaClass.simpleName); return
-            }
+            val e = runCatching { store(context).get(id) }
+                .getOrElse { return recovery(context, id, receivedAt, "storage_read_failed:" + it.javaClass.simpleName) }
             if (e == null || !e.runnable) {
                 trace(id, "alarm_ignored", if (e == null) "entry_missing" else "disabled")
                 return
@@ -91,12 +90,11 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         fun remind(context: Context, e: ScheduleStore.Entry, path: String = "direct", receivedAt: String = "") {
             val s = store(context)
             // Preserve the received stage before asking Android to post, so an interrupted attempt is distinguishable.
-            val accepted = s.update(e.id) { current ->
+            s.update(e.id) { current ->
                 if (!current.runnable || current.daily) current else current.copy(
                     alarmReceivedAt = current.alarmReceivedAt.ifBlank { receivedAt }, deliveryPath = path,
                     lastStatus = "notification_pending")
-            } ?: return
-            if (!accepted.runnable || accepted.daily) return
+            }?.takeIf { it.runnable && !it.daily } ?: return
             // Recheck under the lock after recording the stage: cancellation still wins.
             s.update(e.id) { current ->
                 if (!current.runnable || current.daily) current else {
