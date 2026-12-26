@@ -10,7 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.notice.NoticeWords
 import org.ecangi.agent.iaaa.schedule.DailyCatchUp
@@ -39,10 +40,10 @@ private fun plain(e: ScheduleStore.Entry) =
 @Composable
 fun MissedRemindersDialog() {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var entries by remember { mutableStateOf(emptyList<ScheduleStore.Entry>()) }
     var hidden by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entries = withContext(Dispatchers.IO) { ScheduledWorker.missed(context) } }
+    LaunchedEffect(Unit) { entries = offMain { ScheduledWorker.missed(context) } }
     if (entries.isEmpty() || hidden) return
     AlertDialog(onDismissRequest = { hidden = true },   // kept: shown again next time
         title = { Text(tr("تذكيرات فاتتك")) },

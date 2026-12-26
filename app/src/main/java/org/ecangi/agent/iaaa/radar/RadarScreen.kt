@@ -26,19 +26,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.UiWords
 import java.time.Instant
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 /** Arabic and French are written beside each call; English comes from the shared dictionary. */
 internal fun radarText(ar: Boolean, arabic: String, french: String): String =
@@ -49,7 +48,7 @@ internal fun radarScreen(onClose: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
     val runtime = remember(context) { RadarRuntime.get(context) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var state by remember { mutableStateOf<RadarState?>(null) }
     var profile by remember { mutableStateOf<ConfirmedProfile?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -63,7 +62,7 @@ internal fun radarScreen(onClose: () -> Unit) {
         feedback = ""
         scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { operation() }
+                val result = offMain { operation() }
                 if (result != null) { state = result; feedback = "" } else feedback = error
             } catch (cancel: CancellationException) {
                 throw cancel
@@ -75,7 +74,7 @@ internal fun radarScreen(onClose: () -> Unit) {
         }
     }
     LaunchedEffect(runtime) { run({ runtime.snapshot() }) }
-    LaunchedEffect(state?.scanSerial) { profile = withContext(Dispatchers.IO) { RadarProfile.read(context) } }
+    LaunchedEffect(state?.scanSerial) { profile = offMain { RadarProfile.read(context) } }
     if (gmail) {
         radarGmailScreen(arabic, onImported = { gmail = false; run({ runtime.snapshot() }) }, close = { gmail = false })
         return

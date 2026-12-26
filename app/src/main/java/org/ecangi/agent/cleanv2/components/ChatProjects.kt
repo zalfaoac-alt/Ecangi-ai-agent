@@ -22,9 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.ChatSession
+import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.projects.ProjectTools
 
@@ -59,7 +58,7 @@ internal fun projectDialog(session: ChatSession, known: List<String>, onChoose: 
     val context = LocalContext.current.applicationContext
     var name by remember { mutableStateOf(session.project) }
     val followed by produceState(emptyList<String>()) {
-        value = withContext(Dispatchers.IO) {
+        value = offMain {
             runCatching { ProjectTools.store(context).all().map { it.name } }.getOrDefault(emptyList())
         }
     }

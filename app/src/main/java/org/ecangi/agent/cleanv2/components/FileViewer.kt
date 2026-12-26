@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,12 +41,13 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.FileOrigin
 import org.ecangi.agent.cleanv2.FilePages
 import org.ecangi.agent.cleanv2.PrintFile
 import org.ecangi.agent.cleanv2.ViewedFile
+import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.openForViewing
+import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 
 /**
@@ -57,7 +57,7 @@ import org.ecangi.agent.cleanv2.tr
 @Composable
 internal fun fileViewer(file: File, onOutside: (() -> Unit)?, onClose: () -> Unit) {
     var opened by remember(file) { mutableStateOf(ViewedFile()) }
-    LaunchedEffect(file) { opened = openForViewing(file) }
+    LaunchedEffect(file) { opened = offMain { openForViewing(file) } }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().testTag("eagle-file-viewer"), color = MaterialTheme.colorScheme.background) {
             Column {
@@ -89,9 +89,9 @@ private fun openedFile(pages: FilePages, modifier: Modifier) {
     var places by remember(pages) { mutableStateOf(emptyList<Int>()) }
     var wentTo by remember(pages) { mutableStateOf("") }
     val read = pages.words?.searched ?: pages.count
-    LaunchedEffect(pages) { withContext(Dispatchers.IO) { pages.words?.readAll() } }
+    LaunchedEffect(pages) { offMain { pages.words?.readAll() } }
     LaunchedEffect(pages, words, read) {
-        places = withContext(Dispatchers.Default) { pages.find(words) }
+        places = offMain(Dispatchers.Default) { pages.find(words) }
         // More pages may be found while he reads: only new words move him, never the pages that come later.
         if (words != wentTo && places.isNotEmpty()) { page = places.first(); wentTo = words }
     }
@@ -109,7 +109,7 @@ private fun openedFile(pages: FilePages, modifier: Modifier) {
 @Composable
 private fun viewerTitle(file: File, pages: FilePages?, onOutside: (() -> Unit)?, onClose: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var printing by remember(file) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {

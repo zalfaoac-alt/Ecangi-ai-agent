@@ -10,14 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.governance.UpdateCheck
 
@@ -25,13 +24,13 @@ import org.ecangi.agent.iaaa.governance.UpdateCheck
 @Composable
 internal fun UpdateCheckRow() {
     val app = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var busy by remember { mutableStateOf(false) }
     var answer by remember { mutableStateOf<UpdateCheck.Verdict?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             busy = true; answer = null
-            answer = withContext(Dispatchers.IO) {
+            answer = offMain {
                 try { UpdateCheck.file(app, uri) }
                 catch (_: java.io.IOException) { UpdateCheck.Verdict.UNREADABLE }
                 catch (_: SecurityException) { UpdateCheck.Verdict.UNREADABLE }

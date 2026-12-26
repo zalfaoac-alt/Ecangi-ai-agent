@@ -8,15 +8,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.Formats
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.StorageRecovery
 import java.time.Instant
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 /** When Eagle read this page and how much of it, in his own way of writing dates and numbers. */
 internal fun readOn(entry: SourceLedger.Entry): String = tr("قرأها Eagle: %s", Formats.formatter("MMM d, uuuu, h:mm a")
@@ -40,7 +40,7 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
         SourceLedgerDialog(ledger, onDismiss = { showSources = false })
         return
     }
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var view by remember { mutableStateOf(MemoryView.ENTRIES) }
     var entries by remember(memory) { mutableStateOf<List<SovereignMemory.Entry>>(emptyList()) }
     var trashed by remember(memory) { mutableStateOf<List<SovereignMemory.Entry>>(emptyList()) }
@@ -106,7 +106,7 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
 
 @Composable
 private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var entries by remember { mutableStateOf<List<SourceLedger.Entry>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -116,7 +116,7 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
         loading = true
         error = null
         try {
-            entries = withContext(Dispatchers.IO) { ledger.list() }
+            entries = offMain { ledger.list() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -158,7 +158,7 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
                     selected = null
                     scope.launch {
                         try {
-                            withContext(Dispatchers.IO) { ledger.delete(entry.sourceId) }
+                            offMain { ledger.delete(entry.sourceId) }
                             reload()
                         } catch (e: CancellationException) {
                             throw e

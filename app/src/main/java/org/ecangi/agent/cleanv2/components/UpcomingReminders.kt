@@ -12,14 +12,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.Formats
 import org.ecangi.agent.iaaa.schedule.Recurrence
@@ -28,6 +25,8 @@ import org.ecangi.agent.iaaa.schedule.ScheduleStore
 import org.ecangi.agent.iaaa.schedule.ScheduledWorker
 import java.time.LocalDateTime
 import java.time.ZoneId
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 /** What will ring, soonest first: he can put it off or cancel it without asking Eagle in the chat. */
 internal object UpcomingReminders {
@@ -56,18 +55,18 @@ internal object UpcomingReminders {
 @Composable
 internal fun upcomingReminders() {
     val app = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var rows by remember { mutableStateOf<List<ScheduleStore.Entry>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var cancelled by remember { mutableStateOf(emptySet<String>()) }
     suspend fun read() {
-        val all = withContext(Dispatchers.IO) { runCatching { ScheduledWorker.store(app).all() } }
+        val all = offMain { runCatching { ScheduledWorker.store(app).all() } }
         failed = all.isFailure
         rows = UpcomingReminders.list(all.getOrDefault(emptyList()), LocalDateTime.now(), cancelled)
     }
     fun act(change: (Context) -> Unit) {
         scope.launch {
-            val done = withContext(Dispatchers.IO) { runCatching { change(app) } }
+            val done = offMain { runCatching { change(app) } }
             read()
             if (done.isFailure) failed = true
         }

@@ -17,7 +17,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -27,13 +26,14 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.learning.ExperienceObserver
 import org.ecangi.agent.iaaa.learning.ExperienceStore
 import org.ecangi.agent.iaaa.learning.LearningReview
 import java.io.File
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 private const val MAX_HEIGHT = 520
 
@@ -44,7 +44,7 @@ internal fun learningScreen(onDismiss: () -> Unit) {
     val text = LearningText.of(LocalConfiguration.current)
     // What the screen shows changes on the main thread only: a result written from another thread while the screen is
     // being drawn for the first time can be lost.
-    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
+    val scope = rememberMainScope()
     var view by remember { mutableStateOf<LearningReview.View?>(null) }
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -54,7 +54,7 @@ internal fun learningScreen(onDismiss: () -> Unit) {
         busy = true
         scope.launch(Dispatchers.Main) {   // what the screen shows changes on its own thread, whoever opened it
             try {
-                val (done, fresh) = withContext(Dispatchers.IO) { change(context, block) }
+                val (done, fresh) = offMain { change(context, block) }
                 view = fresh
                 notice = if (done) "" else text.stale
             } catch (e: CancellationException) {

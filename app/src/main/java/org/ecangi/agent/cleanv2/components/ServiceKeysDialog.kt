@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -26,10 +25,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.composio.ComposioExecutionTool
 import org.ecangi.agent.iaaa.composio.ComposioModule
@@ -109,11 +108,11 @@ internal fun saveKey(typed: String, save: (String) -> Unit, read: () -> String) 
 @Composable
 private fun forgetComposioPermissions() {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var result by remember { mutableStateOf("") }
     TextButton(onClick = {
         scope.launch {
-            result = withContext(Dispatchers.IO) {
+            result = offMain {
                 runCatching { ComposioExecutionTool.clearRemembered(context) }
                     .fold({ tr("مُسحت أذونات كومبوزيو.") }, { tr("تعذّر مسح أذونات كومبوزيو.") })
             }

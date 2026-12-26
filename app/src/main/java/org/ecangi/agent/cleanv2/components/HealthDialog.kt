@@ -46,6 +46,8 @@ import org.ecangi.agent.iaaa.selfcheck.AuditSpendLedger
 import org.ecangi.agent.iaaa.selfcheck.AuditSuiteRunner
 import java.io.File
 import org.ecangi.agent.iaaa.diag.Incident
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 /** Phase 5A: Eagle's own health — what it found, the evidence, what it cannot see; shared only when he taps it. */
 @Composable
@@ -56,7 +58,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
     val context = LocalContext.current
     val app = context.applicationContext
     // As in learningScreen: what is shown changes on the main thread only.
-    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
+    val scope = rememberMainScope()
     var incidents by remember { mutableStateOf(emptyList<Incident>()) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -73,7 +75,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
         pendingAuditExport = null
         if (uri != null && evidence != null) scope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                offMain {
                     val output = context.contentResolver.openOutputStream(uri)
                         ?: throw java.io.IOException("Report destination unavailable")
                     output.bufferedWriter(Charsets.UTF_8).use { it.write(evidence) }
@@ -83,10 +85,10 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
         }
     }
     suspend fun load() {
-        details = withContext(Dispatchers.IO) { HealthDetails.read(app) }
-        incidents = withContext(Dispatchers.IO) { runCatching { Diagnostics.store(app).all() } }
+        details = offMain { HealthDetails.read(app) }
+        incidents = offMain { runCatching { Diagnostics.store(app).all() } }
             .onFailure { problem = tr("تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء).") }.getOrDefault(incidents)
-        audit = withContext(Dispatchers.IO) {
+        audit = offMain {
             try { AuditReport.read(app.noBackupFilesDir,
                 java.time.Instant.now(), java.time.ZoneId.systemDefault()) }
             catch (_: java.io.IOException) { null }
@@ -117,7 +119,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                 Text(Diagnostics.resources(app), style = MaterialTheme.typography.bodySmall)
                 // Stacked, not in a Row: narrow screens hid the third button before.
                 TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { scope.launch { busy = true
-                    withContext(Dispatchers.IO) { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text(tr("افحص الآن")) }
+                    offMain { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text(tr("افحص الآن")) }
                 TextButton(enabled = details != null, modifier = Modifier.why(WhyNot.first((details == null) to WhyNot.LOADING)), onClick = {
                     val clip = ClipData.newPlainText("Eagle health summary", details?.clipboard(overall, Diagnostics.build, last,
                         incidents.count { it.open }).orEmpty())
@@ -186,7 +188,7 @@ internal fun openFirst(incidents: List<Incident>) = HealthReport.sortedOpen(inci
 private fun SelfCheckControls(
     directory: File, onSuiteStarted: (Job, java.util.UUID) -> Unit, onReport: (AuditReport.Export?) -> Unit
 ) {
-    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
+    val scope = rememberMainScope()
     var job by remember { mutableStateOf<Job?>(null) }
     var mode by remember { mutableStateOf(AuditRunPolicy.Mode.FIXTURE) }
     var result by remember { mutableStateOf<AuditSuiteRunner.Result?>(null) }
@@ -235,7 +237,7 @@ private fun SelfCheckControls(
             val activeRun = scope.launch(start = CoroutineStart.LAZY) {
                 var receiptEnd = AuditSuiteRunner.End.INCOMPLETE
                 try {
-                    val pair = withContext(Dispatchers.Default) {
+                    val pair = offMain(Dispatchers.Default) {
                         val run = AuditSuiteRunner.run(selected, onTrialCompleted = count::set) { step ->
                             withContext(Dispatchers.Main) { progress = step }
                         }
