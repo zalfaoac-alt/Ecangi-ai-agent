@@ -16,6 +16,9 @@ internal object TaskNotices {
     const val CONFIRM = "confirm:"
 
     /** Pure: does this state wait for his decision, or is it only news. */
+    fun kind(task: ExecutionStore.Task): NoticeKind =
+        if (task.state == State.PAUSED && TaskBlocker.of(task) != null) NoticeKind.NEEDS_YOU else kind(task.state)
+
     fun kind(state: State): NoticeKind = when (state) {
         State.COMPLETED, State.PAUSED -> NoticeKind.TASKS
         else -> NoticeKind.NEEDS_YOU
@@ -23,7 +26,7 @@ internal object TaskNotices {
 
     fun say(context: Context, task: ExecutionStore.Task) {
         val words = ExecutionTasks.message(task) ?: return
-        Notices.post(context, Notice(kind(task.state), TASK + task.id, "Eagle", words, NoticePlace.TASK, task.id,
+        Notices.post(context, Notice(kind(task), TASK + task.id, "Eagle", words, NoticePlace.TASK, task.id,
             occasion = task.updated.toString()))
     }
 

@@ -35,6 +35,24 @@ object SourceGroups {
                        urlsBySourceId: Map<String, String>): List<Pair<Int, CitedAnswerVerifier.Citation>> =
         pairs(result).filter { (n, c) -> n in group.numbers && urlOf(c, urlsBySourceId) == group.url }
 
+    /** The site of an address: "www." and "m." are the same site. */
+    fun site(url: String): String = runCatching { java.net.URI(url.trim()).host.orEmpty() }.getOrDefault("")
+        .lowercase(java.util.Locale.ROOT).removePrefix("www.").removePrefix("m.")
+
+    enum class Support { NONE, ONE_SITE, SAME_TEXT, SEVERAL }
+
+    /**
+     * SRC-05: do the pages behind this answer speak for themselves? Several pages of one site are one voice, and so are
+     * sites that carry the very same text. [Support.SEVERAL] says only that this was not seen, not that they are independent.
+     */
+    fun support(result: CitedAnswerVerifier.Result, urlsBySourceId: Map<String, String>): Support {
+        val said = pairs(result).map { (_, c) -> site(urlOf(c, urlsBySourceId)) to c.quote.orEmpty().filter(Char::isLetterOrDigit).lowercase() }
+            .filter { it.first.isNotEmpty() }
+        if (said.isEmpty()) return Support.NONE
+        if (said.distinctBy { it.first }.size == 1) return Support.ONE_SITE
+        return if (said.distinctBy { it.second }.size == 1) Support.SAME_TEXT else Support.SEVERAL
+    }
+
     fun display(url: String): String =
         url.removePrefix("https://").removePrefix("http://").removePrefix("www.").trimEnd('/')
 }

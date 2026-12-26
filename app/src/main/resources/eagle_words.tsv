@@ -402,6 +402,10 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 🕶 محادثة مؤقتة: لا تُحفظ ولا تدخل الذاكرة	🕶 Temporary chat: not saved, not remembered	🕶 Conversation temporaire : ni enregistrée ni mémorisée
 محادثة جديدة	New chat	Nouvelle conversation
 تعذّر حفظ المحادثة على الهاتف.	The chat could not be saved on the phone.	La conversation n’a pas pu être enregistrée.
+مساحة الهاتف تكاد تمتلئ. قد لا تُحفظ المحادثات والملفات الجديدة.	The phone is almost full. New chats and files may not be saved.	Le téléphone est presque plein. Les nouvelles conversations et les nouveaux fichiers risquent de ne pas être enregistrés.
+لم تُحفظ المحادثة لأن مساحة الهاتف ممتلئة. أفرغ بعض المساحة ولا تغلق Eagle قبل ذلك.	The chat was not saved because the phone is full. Free some space, and do not close Eagle before that.	La conversation n’a pas été enregistrée car le téléphone est plein. Libérez de l’espace et ne fermez pas Eagle avant.
+إفراغ مساحة	Free space	Libérer de l’espace
+أفتح محادثاتك…	Opening your chats…	Ouverture de vos conversations…
 افتح إيجل	Unlock Eagle	Déverrouiller Eagle
 تذكير	Reminder	Rappel
 طباعة	Print	Imprimer
@@ -1036,6 +1040,96 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 لم تعمل خدمة الكلام في هاتفك. اكتب رسالتك، أو راجع الخدمة من الإعدادات.	Your phone’s speech service did not open. Type your message, or check the service in settings.	Le service vocal du téléphone ne s’est pas ouvert. Écrivez votre message ou vérifiez-le dans les réglages.
 عرض المصدر	Show the source	Afficher la source
 سؤالك	Your question	Votre question
+احفظ نسخة احتياطية من الذاكرة الآن، ثم شارك هذا التقرير. لم يغيّر Eagle شيئاً في الملف.	Make a backup of the memory now, then share this report. Eagle changed nothing in the file.	Faites maintenant une sauvegarde de la mémoire, puis partagez ce rapport. Eagle n’a rien changé dans le fichier.
+أفرغ بعض مساحة الهاتف من إعداداته.	Free some space in the phone’s settings.	Libérez de l’espace dans les réglages du téléphone.
+أغلق التطبيقات التي لا تستعملها قبل العمل على ملفات كبيرة.	Close the apps you are not using before working on large files.	Fermez les applications inutilisées avant de travailler sur de gros fichiers.
+راجع المهام الليلية والمتابعة التلقائية في الإعدادات، وأوقف ما لا تحتاجه.	Look at the night tasks and automatic follow-up in the settings, and turn off what you do not need.	Vérifiez les tâches de nuit et le suivi automatique dans les réglages, et désactivez ce qui est inutile.
+افتح لوحة المهام وقل ما الذي حدث فعلاً في الخطوة المعلّقة.	Open the Tasks panel and say what really happened in the waiting step.	Ouvrez le panneau des tâches et indiquez ce qui s’est réellement passé à l’étape en attente.
+اضغط «افحص الآن». إن تكرر ذلك، اسمح لـEagle بالعمل في الخلفية من إعدادات البطارية.	Tap “Check now”. If it happens again, let Eagle work in the background in the battery settings.	Touchez « Vérifier maintenant ». Si cela se répète, autorisez Eagle à travailler en arrière-plan dans les réglages de la batterie.
+شارك التقرير مع من يصلح Eagle. لا يغيّر Eagle نفسه بنفسه.	Share the report with the person who repairs Eagle. Eagle does not change itself.	Partagez le rapport avec la personne qui répare Eagle. Eagle ne se modifie pas lui-même.
+المفتاح أو تسجيل الدخول مرفوض. أدخله من جديد في الإعدادات.	The key or sign-in was refused. Enter it again in the settings.	La clé ou la connexion a été refusée. Saisissez-la de nouveau dans les réglages.
+رصيد هذه الخدمة انتهى. اشحنه من موقعها أو اختر خدمة أخرى في الإعدادات.	This service has no balance left. Top it up on its site or choose another service in the settings.	Le solde de ce service est épuisé. Rechargez-le sur son site ou choisissez un autre service dans les réglages.
+بلغت حدّ الطلبات في هذه الخدمة. انتظر قليلاً أو اختر خدمة أخرى.	You reached this service’s request limit. Wait a little or choose another service.	Vous avez atteint la limite de demandes de ce service. Patientez un peu ou choisissez un autre service.
+العطل عند الخدمة نفسها غالباً. انتظر قليلاً، ثم جرّب مرة أخرى.	The fault is most likely at the service itself. Wait a little, then try again.	La panne vient probablement du service lui-même. Patientez un peu, puis réessayez.
+آخر مرة عملت: %s	last worked: %s	dernier fonctionnement : %s
+لا تعمل الآن. %s	does not work now. %s	ne fonctionne pas actuellement. %s
+فشل آخر طلب. %s	the last request failed. %s	la dernière demande a échoué. %s
+تعمل	works	fonctionne
+لم تُستعمل بعد	not used yet	pas encore utilisé
+المفتاح أو تسجيل الدخول مرفوض.	The key or sign-in was refused.	La clé ou la connexion a été refusée.
+الرصيد انتهى.	The balance has run out.	Le solde est épuisé.
+بلغت حدّ الطلبات.	You reached the request limit.	Vous avez atteint la limite de demandes.
+عطل عند الخدمة نفسها.	The fault is at the service itself.	La panne vient du service lui-même.
+تأخر الردّ كثيراً.	The reply took too long.	La réponse a trop tardé.
+تعذّر الوصول إليها.	It could not be reached.	Il est injoignable.
+ثبت أنه انتهى	proven to be over	terminé, vérifié
+عاد بعد إصلاحه	came back after it was corrected	revenu après correction
+إصدار جديد، بانتظار التأكد	new version, waiting for proof	nouvelle version, en attente de vérification
+لا يمكن التأكد من انتهائه	cannot be proven to be over	impossible de vérifier que c’est terminé
+سُجّل	recorded	enregistré
+الخدمات التي يعتمد عليها Eagle	Services Eagle depends on	Services dont dépend Eagle
+تعذّرت قراءة سجل الخدمات الآن.	The record of the services cannot be read now.	Le registre des services est illisible pour le moment.
+لا خدمة مضافة بعد.	No service added yet.	Aucun service ajouté.
+ما يمكنك فعله: %s	What you can do: %s	Ce que vous pouvez faire : %s
+مشكلات انتهت (%s)	Problems that are over (%s)	Problèmes terminés (%s)
+انتهت صلاحية ربط %s، فلم أقرأ منه ولم أنفّذ فيه شيئاً. اطلب مني تجديد الربط.	The link to %s expired, so I read nothing from it and did nothing in it. Ask me to renew the link.	La liaison avec %s a expiré : je n’y ai rien lu ni rien fait. Demandez-moi de la renouveler.
+سُحب إذن %s، فلم أقرأ منه ولم أنفّذ فيه شيئاً. اطلب مني ربطه من جديد إن أردت.	Access to %s was withdrawn, so I read nothing from it and did nothing in it. Ask me to link it again if you want.	L’accès à %s a été retiré : je n’y ai rien lu ni rien fait. Demandez-moi de le relier si vous le souhaitez.
+انتهت صلاحية ربط %s. اضغط «اربط %s» لتجديده.	The link to %s expired. Tap “Connect %s” to renew it.	La liaison avec %s a expiré. Touchez « Relier %s » pour la renouveler.
+سُحب إذن %s. اضغط «اربط %s» لربطه من جديد.	Access to %s was withdrawn. Tap “Connect %s” to link it again.	L’accès à %s a été retiré. Touchez « Relier %s » pour le relier.
+انتهت صلاحية الربط. لا يستطيع Eagle استعماله حتى تجدده.	The link expired. Eagle cannot use it until you renew it.	La liaison a expiré. Eagle ne peut pas l’utiliser avant son renouvellement.
+سُحب الإذن من التطبيق. لا يستطيع Eagle استعماله.	The app’s permission was withdrawn. Eagle cannot use it.	L’autorisation de l’application a été retirée. Eagle ne peut pas l’utiliser.
+لم يعد مرتبطاً.	No longer linked.	N’est plus relié.
+الربط لم يكتمل بعد.	The link is not finished yet.	La liaison n’est pas encore terminée.
+غير متصل الآن.	Not connected now.	Non connecté pour le moment.
+فُصل الحساب، وسحب التطبيق الإذن.	The account was disconnected, and the app withdrew the permission.	Le compte est dissocié et l’application a retiré l’autorisation.
+حُذفت بيانات الدخول من الهاتف. لإبطال كلمة مرور التطبيق نفسها، احذفها من حساب Google.	The sign-in was deleted from the phone. To cancel the app password itself, delete it in your Google account.	Les identifiants ont été supprimés du téléphone. Pour annuler le mot de passe d’application, supprimez-le dans votre compte Google.
+فُصل الحساب عن Eagle. لم يؤكد التطبيق سحب الإذن عنده؛ راجع التطبيقات المسموح لها في إعدادات حسابك.	The account was disconnected from Eagle. The app did not confirm that it withdrew the permission; check the allowed apps in your account settings.	Le compte est dissocié d’Eagle. L’application n’a pas confirmé le retrait de l’autorisation ; vérifiez les applications autorisées dans les réglages du compte.
+لم أستطع التأكد من فصل الحساب. تحقق من الإنترنت وافتح هذه الشاشة من جديد.	I could not confirm that the account was disconnected. Check the internet and open this screen again.	Je n’ai pas pu confirmer la dissociation. Vérifiez Internet et rouvrez cet écran.
+لم يُفصل الحساب، وما زال مرتبطاً. حاول من جديد.	The account was not disconnected and is still linked. Try again.	Le compte n’a pas été dissocié et reste relié. Réessayez.
+جدّد الربط	Renew the link	Renouveler la liaison
+إزالة من القائمة	Remove from the list	Retirer de la liste
+افصل الحساب	Disconnect the account	Dissocier le compte
+فصل %s؟	Disconnect %s?	Dissocier %s ?
+لن يستطيع Eagle قراءة هذا الحساب ولا التصرف فيه بعد ذلك. لا يُحذف شيء من الحساب نفسه، وتستطيع ربطه من جديد لاحقاً. حدوده هنا (عمل أو مستثنى) تُمحى معه.	Eagle will no longer be able to read this account or act in it. Nothing is deleted from the account itself, and you can link it again later. Its limits here (work or excluded) are removed with it.	Eagle ne pourra plus lire ce compte ni y agir. Rien n’est supprimé du compte lui-même et vous pourrez le relier plus tard. Ses limites ici (travail ou exclu) sont effacées avec lui.
+افصل	Disconnect	Dissocier
+تعذّر تجهيز رابط التجديد الآن. حاول من جديد.	The renewal link could not be prepared now. Try again.	Le lien de renouvellement n’a pas pu être préparé. Réessayez.
+أكمل التجديد في المتصفح، ثم افتح هذه الشاشة من جديد.	Finish the renewal in the browser, then open this screen again.	Terminez le renouvellement dans le navigateur, puis rouvrez cet écran.
+تعذّر فتح المتصفح.	The browser could not be opened.	Impossible d’ouvrir le navigateur.
+قراءة	Reading	Lecture
+فعل في تطبيق مرتبط	Action in a linked app	Action dans une application reliée
+إجراء آخر	Other action	Autre action
+بموافقتك على البطاقة	With your approval on the card	Avec votre accord sur la carte
+بطلبك في المحادثة	At your request in the chat	À votre demande dans la conversation
+ضمن مهمة وافقت عليها	Within a task you approved	Dans une tâche que vous avez approuvée
+في عمل مجدول من دون حضورك	In scheduled work, without you present	Dans un travail planifié, sans votre présence
+تم، وتحققت من النتيجة	Done, and I checked the result	Fait, et j’ai vérifié le résultat
+تم	Done	Fait
+تم جزء منه	Partly done	Fait en partie
+النتيجة غير مؤكدة	The result is not confirmed	Le résultat n’est pas confirmé
+لم ينجح	Did not succeed	N’a pas réussi
+لم توافق عليه، فلم يُنفّذ	You did not approve it, so it was not done	Vous ne l’avez pas approuvé : non exécuté
+منعته قواعد الأمان	Blocked by the safety rules	Bloqué par les règles de sécurité
+أوقفته قبل أن ينتهي	You stopped it before it ended	Vous l’avez arrêté avant la fin
+استغرق %s ث	Took %s s	A pris %s s
+لا أفعال مسجّلة بعد.	No actions recorded yet.	Aucune action enregistrée.
+تعذّرت قراءة سجل الأفعال الآن.	The record of actions cannot be read now.	Le registre des actions est illisible pour le moment.
+سجل الأفعال	Record of actions	Registre des actions
+تراجع عن هذا الفعل	Undo this action	Annuler cette action
+تم التراجع عنه	Undone	Annulée
+فات وقت التراجع: حدث أو بدأ أو تغيّر بعد ذلك. لم يُمسّ شيء.	Too late to undo: it already happened, started or was changed since. Nothing was touched.	Trop tard pour annuler : c’est déjà arrivé, commencé ou modifié depuis. Rien n’a été touché.
+لم أستطع التأكد من التراجع. راجع الأمر بنفسك.	I could not confirm the undo. Please check it yourself.	Je n’ai pas pu confirmer l’annulation. Vérifiez vous-même.
+لا يستطيع Eagle التراجع عن هذا الفعل.	Eagle cannot undo this action.	Eagle ne peut pas annuler cette action.
+لا فعل يمكن التراجع عنه.	There is no action to undo.	Aucune action à annuler.
+انتهى ربط الحساب المطلوب. جدّده من «حساباتي».	The connection of the needed account has ended. Renew it in “My accounts”.	Le lien du compte nécessaire a pris fin. Renouvelez-le dans « Mes comptes ».
+الخدمة ترفض مفتاحها. تحقّق من المفتاح في الإعدادات.	The service refuses its key. Check the key in Settings.	Le service refuse sa clé. Vérifiez la clé dans les réglages.
+نفد رصيد الخدمة أو بلغت حدّ الصرف الذي وضعته.	The service’s balance is used up, or the spending limit you set was reached.	Le solde du service est épuisé, ou la limite de dépense que vous avez fixée est atteinte.
+الأداة المطلوبة مطفأة في «الوحدات».	The tool it needs is switched off in “Modules”.	L’outil nécessaire est désactivé dans « Modules ».
+التحكم بالشاشة مطفأ في إعدادات الهاتف.	Screen control is off in the phone’s settings.	Le contrôle de l’écran est désactivé dans les réglages du téléphone.
+ذاكرة الهاتف ممتلئة.	The phone’s storage is full.	Le stockage du téléphone est plein.
+لا يوجد اتصال بالإنترنت.	There is no internet connection.	Il n’y a pas de connexion Internet.
+الموقع يطلب تسجيل دخول أو يرفض القراءة.	The site asks for a sign-in or refuses to be read.	Le site demande une connexion ou refuse la lecture.
+الخدمة لا تستجيب الآن.	The service is not responding now.	Le service ne répond pas pour le moment.
+مهمة «%s» تنتظرك: %s بعدها اضغط «استئناف».	Task “%s” is waiting for you: %s Then press “Resume”.	La tâche « %s » vous attend : %s Appuyez ensuite sur « Reprendre ».
 الباقي من الميزانية لا يكفي لهذا الطلب: قد يكلّف حتى %s.	What is left of the budget does not cover this request: it can cost up to %s.	Le reste du budget ne suffit pas pour cette demande : elle peut coûter jusqu’à %s.
 لم أرسل طلبك: تعذّر إخفاء رقم أو كلمة سر فيه قبل خروجه من هاتفك. احذفه من رسالتك ثم أعد الإرسال.	Your request was not sent: a number or password in it could not be hidden before leaving your phone. Remove it from your message and send again.	Votre demande n’a pas été envoyée : un numéro ou un mot de passe n’a pas pu être masqué avant de quitter votre téléphone. Retirez-le du message puis renvoyez.
 محادثاتك ومشاريعك كلها	All your chats and projects	Toutes vos discussions et tous vos projets
@@ -1132,6 +1226,10 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 هذا الملف تطبيق آخر، وليس إيجل. لا تثبّته على أنه تحديث.	This file is another app, not Eagle. Do not install it as an update.	Ce fichier est une autre application, pas Eagle. Ne l'installez pas comme mise à jour.
 هذا الملف يحمل اسم إيجل، لكن توقيعه مختلف. لا تثبّته.	This file carries Eagle's name, but its signature is different. Do not install it.	Ce fichier porte le nom d'Eagle, mais sa signature est différente. Ne l'installez pas.
 هذا الملف تالف أو تغيّر بعد توقيعه، أو ليس تطبيقاً. لا تثبّته.	This file is damaged, was changed after it was signed, or is not an app. Do not install it.	Ce fichier est endommagé, a été modifié après sa signature, ou n'est pas une application. Ne l'installez pas.
+طلب ربط حساب أو فصله أو قراءة حالته	A request to link an account, unlink it or read its state	Une demande pour relier un compte, le dissocier ou lire son état
+كل المصادر من موقع واحد	All the sources are from one site	Toutes les sources viennent d'un seul site
+المواقع تنقل النص نفسه، فهي مصدر واحد	The sites carry the same text, so they are one source	Les sites reprennent le même texte : c'est une seule source
+فيه أيضاً معلومات خاصة بك، من ذاكرتك أو هاتفك أو تطبيقاتك، لا من مصادر منشورة	It also holds private information of yours, from your memory, phone or apps, not from published sources	Elle contient aussi des informations privées, de votre mémoire, de votre téléphone ou de vos applications, et non de sources publiées
 ابحث فيما يتذكره	Search what it remembers	Rechercher dans ses souvenirs
 لا شيء بهذه الكلمات.	Nothing with these words.	Rien avec ces mots.
 عرض المزيد (بقي %s)	Show more (%s left)	Afficher plus (%s restants)

@@ -41,7 +41,7 @@ internal object AnswerVerification {
                 sources.keys.firstOrNull { reasonOrNull(it, expand(it, quote)) == null }
 
             override fun expand(sourceId: String, quote: String): String {
-                if (checker.checkLiteralQuote(sourceId, quote, sources).reason != "quote_too_short") return quote
+                if (checker.checkLiteralQuote(sourceId, quote, sources).reason !in setOf("quote_too_short", "quote_cut")) return quote
                 val page = sources[sourceId] ?: return quote
                 if (quote.isBlank()) return quote
                 val candidates = page.lineSequence().filter { it.contains(quote) }.flatMap { line ->

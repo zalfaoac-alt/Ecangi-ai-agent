@@ -42,7 +42,7 @@ fun OutputFilesRow(context: Context, export: (File) -> Unit, onError: (String) -
 
 /** Only authored outputs may receive an external URI, never the imported documents. */
 internal fun canExport(source: File?, filesDir: File): Boolean {
-    if (source == null || !source.isFile) return false
+    if (source == null || !source.isFile || source.name.startsWith(".")) return false   // a dot: not finished yet
     return when (source.canonicalFile.parentFile) {
         File(filesDir, "agent_outputs").canonicalFile -> true
         DocumentFiles.directory(filesDir).canonicalFile -> DocumentFormat.from(source.extension) != null

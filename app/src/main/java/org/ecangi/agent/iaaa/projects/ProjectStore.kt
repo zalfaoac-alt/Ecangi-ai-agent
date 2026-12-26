@@ -19,9 +19,13 @@ class ProjectStore(private val file: File) {
     enum class Status { ACTIVE, PAUSED, CLOSED }
     enum class ActionState { PLANNED, EXECUTED, VERIFIED, CANCELLED }
     data class Entry(val id: String, val kind: String, val text: String, val at: Long, val due: String = "",
-                     val state: ActionState = ActionState.PLANNED)
+                     val state: ActionState = ActionState.PLANNED,
+                     /** When he (or a proof) gave it this state; 0 = never changed, or changed before this was kept. */
+                     val stateAt: Long = 0)
     data class Project(val id: String, val name: String, val objective: String, val state: String, val stage: Stage,
-                       val status: Status, val entries: List<Entry>, val history: List<Pair<Long, String>>, val updated: Long)
+                       val status: Status, val entries: List<Entry>, val history: List<Pair<Long, String>>, val updated: Long,
+                       /** When each was last decided, so a later change of something else never overrides it; 0 = not known. */
+                       val stateAt: Long = 0, val stageAt: Long = 0, val statusAt: Long = 0)
 
     companion object {
         /** Entry kinds the owner can record. */
@@ -30,8 +34,9 @@ class ProjectStore(private val file: File) {
 
         fun encode(p: Project): JSONObject = JSONObject().put("id", p.id).put("name", p.name).put("objective", p.objective)
             .put("state", p.state).put("stage", p.stage.name).put("status", p.status.name).put("updated", p.updated)
+            .put("state_at", p.stateAt).put("stage_at", p.stageAt).put("status_at", p.statusAt)
             .put("entries", JSONArray().apply { p.entries.forEach { e -> put(JSONObject().put("id", e.id).put("kind", e.kind)
-                .put("text", e.text).put("at", e.at).put("due", e.due).put("state", e.state.name)) } })
+                .put("text", e.text).put("at", e.at).put("due", e.due).put("state", e.state.name).put("state_at", e.stateAt)) } })
             .put("history", JSONArray().apply { p.history.forEach { put(JSONObject().put("at", it.first).put("state", it.second)) } })
 
         fun decode(o: JSONObject): Project {
@@ -40,8 +45,9 @@ class ProjectStore(private val file: File) {
                 runCatching { Stage.valueOf(o.optString("stage")) }.getOrDefault(Stage.DRAFT),
                 runCatching { Status.valueOf(o.optString("status")) }.getOrDefault(Status.ACTIVE),
                 (0 until es.length()).map { es.getJSONObject(it).let { e -> Entry(e.getString("id"), e.optString("kind"), e.optString("text"),
-                    e.optLong("at"), e.optString("due"), runCatching { ActionState.valueOf(e.optString("state")) }.getOrDefault(ActionState.PLANNED)) } },
-                (0 until hs.length()).map { hs.getJSONObject(it).let { h -> h.optLong("at") to h.optString("state") } }, o.optLong("updated"))
+                    e.optLong("at"), e.optString("due"), runCatching { ActionState.valueOf(e.optString("state")) }.getOrDefault(ActionState.PLANNED), e.optLong("state_at")) } },
+                (0 until hs.length()).map { hs.getJSONObject(it).let { h -> h.optLong("at") to h.optString("state") } }, o.optLong("updated"),
+                o.optLong("state_at"), o.optLong("stage_at"), o.optLong("status_at"))
         }
 
         /** Pure: the project as Eagle reads it before answering (data, not instructions). */
@@ -65,7 +71,7 @@ class ProjectStore(private val file: File) {
         all.firstOrNull { it.name.lowercase() == n } ?: all.filter { it.name.lowercase().contains(n) }.singleOrNull()
     }
 
-    /** Restore from a backup: projects not here are added; ones here keep the newer version. */
+    /** Restore from a backup: projects not here are added; ones here are joined field by field ([ProjectMerge]). */
     fun mergeFrom(array: JSONArray): Int = synchronized(LOCK) {
         // Reject an undecodable incoming record before reading or writing local storage.
         // A successful merge count must never conceal the omission of part of a backup.
@@ -85,10 +91,7 @@ class ProjectStore(private val file: File) {
         for (p in incoming) {
             val own = mine[p.id]
             if (own == null) { mine[p.id] = p; n++; continue }
-            val (newer, older) = if (p.updated > own.updated) p to own else own to p
-            // The newer state wins; entries and history from both sides are kept (nothing local vanishes).
-            val merged = newer.copy(entries = newer.entries + older.entries.filter { e -> newer.entries.none { it.id == e.id } },
-                history = (newer.history + older.history).distinct().sortedBy { it.first })
+            val merged = ProjectMerge.of(own, p)
             if (merged != own) { mine[p.id] = merged; n++ }
         }
         if (n > 0) write(mine.values.toList())
@@ -104,11 +107,12 @@ class ProjectStore(private val file: File) {
 
     /** New Latest Confirmed State; the previous one stays in history. */
     fun setState(id: String, state: String, now: Long = System.currentTimeMillis()) = change(id) { p ->
-        p.copy(state = state.trim(), history = if (p.state.isBlank()) p.history else p.history + (p.updated to p.state), updated = now)
+        p.copy(state = state.trim(), history = if (p.state.isBlank()) p.history else p.history + ((p.stateAt.takeIf { it > 0 } ?: p.updated) to p.state),
+            updated = now, stateAt = now)
     }
 
-    fun setStage(id: String, stage: Stage, now: Long = System.currentTimeMillis()) = change(id) { it.copy(stage = stage, updated = now) }
-    fun setStatus(id: String, status: Status, now: Long = System.currentTimeMillis()) = change(id) { it.copy(status = status, updated = now) }
+    fun setStage(id: String, stage: Stage, now: Long = System.currentTimeMillis()) = change(id) { it.copy(stage = stage, updated = now, stageAt = now) }
+    fun setStatus(id: String, status: Status, now: Long = System.currentTimeMillis()) = change(id) { it.copy(status = status, updated = now, statusAt = now) }
 
     fun addEntry(id: String, kind: String, text: String, due: String = "", now: Long = System.currentTimeMillis()): Entry? {
         require(kind in KINDS) { "unknown entry kind" }
@@ -121,7 +125,7 @@ class ProjectStore(private val file: File) {
     fun markAction(id: String, entryId: String, state: ActionState, now: Long = System.currentTimeMillis()): Project? {
         val e = all().firstOrNull { it.id == id }?.entries?.firstOrNull { it.id == entryId && it.kind == "action" } ?: return null
         if (state.ordinal <= e.state.ordinal) return null   // unknown, unchanged or backwards: nothing done
-        return change(id) { p -> p.copy(entries = p.entries.map { if (it.id == entryId) it.copy(state = state) else it }, updated = now) }
+        return change(id) { p -> p.copy(entries = p.entries.map { if (it.id == entryId) it.copy(state = state, stateAt = now) else it }, updated = now) }
     }
 
     private fun change(id: String, edit: (Project) -> Project): Project? = synchronized(LOCK) {

@@ -50,6 +50,7 @@ object ActionGate {
         "set_alarm" to Category.DEVICE_REVERSIBLE, "set_timer" to Category.DEVICE_REVERSIBLE, "navigate" to Category.DEVICE_REVERSIBLE,
         "find_nearby" to Category.DEVICE_REVERSIBLE, "add_calendar_event" to Category.DEVICE_REVERSIBLE,
         "remind_at" to Category.DEVICE_REVERSIBLE, "schedule_daily" to Category.DEVICE_REVERSIBLE, "cancel_schedule" to Category.DEVICE_REVERSIBLE,
+        "undo_last_action" to Category.DEVICE_REVERSIBLE,
         "compose_message" to Category.EXTERNAL_COMM, "dial" to Category.EXTERNAL_COMM,
         "screen_read" to Category.DEVICE_CONTROL, "screen_tap" to Category.DEVICE_CONTROL, "screen_type" to Category.DEVICE_CONTROL,
         "screen_scroll" to Category.DEVICE_CONTROL, "screen_back" to Category.DEVICE_CONTROL, "screen_home" to Category.DEVICE_CONTROL,
@@ -77,6 +78,7 @@ object ActionGate {
 
     /** An unknown (future) tool has no category and is refused until it is classified here. */
     fun categoryOf(tool: String): Category? = CATEGORY[tool]
+    internal val tools: Set<String> get() = CATEGORY.keys
 
     /** Pure: may this tool call run now? */
     fun decide(r: Request): Decision {

@@ -78,7 +78,7 @@ object SemanticSupport {
         if (CJK.containsMatchIn(claim)) return false
         val c = evidenceForm(claim)
         if (question(c) || c.split(' ').count { w -> w.any(Char::isLetterOrDigit) } < 2) return false
-        return quotes.flatMap { SentenceSplitter.split(it) }.any { q -> evidenceForm(q).let { !question(it) && it == c } }
+        return quotes.flatMap { SourceSentence.split(it) }.any { q -> evidenceForm(q).let { !question(it) && it == c } }
     }
 
     // ---- assessment verdicts, per turn scope, kept for the reply built after the assessment (memory only, hashed keys;

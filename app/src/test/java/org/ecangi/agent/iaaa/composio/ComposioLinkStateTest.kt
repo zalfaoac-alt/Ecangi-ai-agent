@@ -1,0 +1,38 @@
+package org.ecangi.agent.iaaa.composio
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ComposioLinkStateTest {
+    private fun app(account: String?, enabled: Boolean = true, noAuth: Boolean = false) = ComposioLinkState.of(
+        JSONObject("""{"enabled":$enabled,"is_no_auth":$noAuth${account?.let { ""","connected_account":$it""" }.orEmpty()}}"""))
+    private fun linked(status: String, disabled: Boolean = false) = app("""{"status":"$status","is_disabled":$disabled}""")
+
+    @Test fun `every state the provider can report has one meaning`() {
+        assertEquals("connected", linked("ACTIVE"))
+        assertEquals("expired", linked("EXPIRED"))
+        assertEquals("revoked", linked("REVOKED"))
+        assertEquals("pending", linked("INITIATED"))
+        assertEquals("not_connected", linked("FAILED"))
+        assertEquals("not_connected", linked("ACTIVE", disabled = true))
+        assertEquals("not_connected", app("null"))
+        assertEquals("not_required", app(null, noAuth = true))
+        assertEquals("unavailable", app(null, enabled = false))
+    }
+
+    @Test fun `what is not recognised is unknown and never connected`() {
+        assertEquals("unknown", linked("SOMETHING_NEW"))
+        assertEquals("unknown", app("{}"))
+        assertEquals("unknown", app(null))
+    }
+
+    @Test fun `only an ended link carries a hint to renew it`() {
+        assertNotNull(ComposioLinkState.hint(ComposioError.CONNECTION_EXPIRED))
+        assertNotNull(ComposioLinkState.hint(ComposioError.CONNECTION_REVOKED))
+        (ComposioError.entries - ComposioError.CONNECTION_EXPIRED - ComposioError.CONNECTION_REVOKED)
+            .forEach { assertNull(ComposioLinkState.hint(it)) }
+    }
+}

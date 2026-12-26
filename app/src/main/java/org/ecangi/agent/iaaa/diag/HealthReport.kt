@@ -56,7 +56,8 @@ object HealthReport {
         return when {
             open.any { it.severity == Incident.Severity.P0 } -> Overall.CRITICAL
             open.any { it.severity <= Incident.Severity.P2 } -> Overall.ATTENTION
-            lastCheck == null || now - lastCheck > STALE_MS || !exitCoverage -> Overall.UNKNOWN
+            // A check dated later than now (the phone's clock went back) proves nothing about now.
+            lastCheck == null || now - lastCheck !in 0..STALE_MS || !exitCoverage -> Overall.UNKNOWN
             else -> Overall.HEALTHY
         }
     }
@@ -68,7 +69,8 @@ object HealthReport {
 
     fun coverage(exitCoverage: Boolean) = listOf(
         "Covered: crashes in this app's code, Android's record of why the process ended" + (if (exitCoverage) "" else " (unavailable below Android 11)") +
-            ", task/goal/approval consistency, repeated tool or provider failures, the daily check itself.",
+            ", failed background work, task/goal/approval consistency, repeated tool or provider failures, the services Eagle uses, " +
+            "the databases, free space, speed and screen stops, battery and network use, the daily check itself.",
         "Not covered: crashes before the app starts, a Force Stop (nothing runs after it), problems inside other apps, " +
             "wrong answers that look consistent. Eagle cannot detect every error.")
 
@@ -95,12 +97,24 @@ object HealthReport {
                 if (i.expected.isNotBlank()) appendLine("- expected: ${i.expected}")
                 if (i.observed.isNotBlank()) appendLine("- observed: ${i.observed}")
                 i.evidence.forEach { appendLine("  - `${Sanitize.text(it, 200)}`") }
+                if (i.returns > 0) appendLine("- REGRESSION: it came back ${i.returns}× after it had been proven gone")
+                story(i)?.let { appendLine("- history: $it") }
                 appendLine("- look first at: ${Incident.FILES[i.component] ?: "unknown component"}")
             }
         }
-        val closed = incidents.count { !it.open }
-        if (closed > 0) { appendLine(); appendLine("Resolved and verified: $closed") }
+        val closed = incidents.filter { !it.open }.sortedByDescending { it.history.lastOrNull()?.at ?: it.lastSeen }
+        if (closed.isNotEmpty()) {
+            appendLine(); appendLine("## Resolved and verified: ${closed.size}")
+            closed.take(CLOSED_SHOWN).forEach { appendLine("- ${it.title} · rule: ${it.rule} · seen ${it.count}×" + (story(it)?.let { s -> " · $s" } ?: "")) }
+            if (closed.size > CLOSED_SHOWN) appendLine("- and ${closed.size - CLOSED_SHOWN} older ones")
+        }
     }.trim().lines().joinToString("\n") { line -> if (line.isBlank()) line else line.takeWhile { it == ' ' } + Sanitize.text(line, 2_000) }
+
+    private const val CLOSED_SHOWN = 30
+
+    /** What became of an incident, oldest first; null for one recorded before histories were kept. */
+    fun story(i: Incident): String? = i.history.takeIf { it.isNotEmpty() }
+        ?.joinToString("; ") { "${it.status} ${Stamp.full(it.at)} on ${ToolFailureHistory.safeBuild(it.build)}" }
 
     fun json(incidents: List<Incident>, overall: Overall, build: String, lastCheck: Long?): String = JSONObject()
         .put("build", build).put("overall", overall.name).put("lastCheck", lastCheck)
@@ -114,5 +128,7 @@ object HealthReport {
             .put("severity", i.severity.name).put("component", i.component).put("rule", i.rule).put("title", Sanitize.text(i.title))
             .put("status", i.status.name).put("cause", i.cause.name).put("count", i.count).put("firstSeen", i.firstSeen)
             .put("lastSeen", i.lastSeen).put("builds", JSONArray(i.builds)).put("expected", Sanitize.text(i.expected))
-            .put("observed", Sanitize.text(i.observed)).put("evidence", JSONArray(i.evidence.map { Sanitize.text(it, 200) }))) } }).toString(2)
+            .put("observed", Sanitize.text(i.observed)).put("evidence", JSONArray(i.evidence.map { Sanitize.text(it, 200) }))
+            .put("came_back", i.returns).put("history", JSONArray(i.history.map { JSONObject().put("status", it.status.name)
+                .put("at", it.at).put("build", ToolFailureHistory.safeBuild(it.build)) }))) } }).toString(2)
 }

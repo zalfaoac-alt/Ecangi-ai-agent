@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Diagnostics never break the app: every call here is fenced, and a failure inside becomes, at most, an incident.
  */
 object Diagnostics {
+    private const val CAUSES = 20
     private val installed = AtomicBoolean(false)
     @Volatile private var app: Context? = null
 
@@ -56,11 +57,26 @@ object Diagnostics {
     }
 
     internal fun crashIncident(threadName: String, e: Throwable): Incident {
-        val frames = Sanitize.frames(e); val root = generateSequence(e) { it.cause }.last()
+        val root = generateSequence(e) { it.cause }.take(CAUSES).last()
+        // An error wrapped in another one: the place where it began says more than where it was wrapped.
+        val frames = Sanitize.frames(root).ifEmpty { Sanitize.frames(e) }
         return Incident(Incident.fingerprint("crash", "uncaught", root.javaClass.name, frames), "crash", "uncaught", Incident.Severity.P1,
             "The app crashed: ${root.javaClass.simpleName}", "no uncaught exception", Sanitize.text(root.message, 200),
             listOf("thread=${Sanitize.text(threadName, 40)}", "exception=${root.javaClass.name}") + frames.map { "at $it" },
             if (frames.isNotEmpty()) Incident.Cause.PROBABLE else Incident.Cause.INSUFFICIENT_EVIDENCE)
+    }
+
+    /** A background worker that throws does not stop the app: WorkManager swallows it, so it is written down here. */
+    internal fun workerIncident(worker: String, e: Throwable): Incident = crashIncident("worker", e).let { crash ->
+        val name = Sanitize.text(worker.substringAfterLast('.'), 60)
+        crash.copy(fingerprint = Incident.fingerprint("background", "worker-failed", crash.fingerprint, code = name),
+            component = "background", rule = "worker-failed", severity = Incident.Severity.P2,
+            title = "Background work failed: $name", expected = "background work ends without an exception",
+            evidence = listOf("worker=$name") + crash.evidence.drop(1))
+    }
+
+    internal fun workerFailed(c: Context, worker: String, e: Throwable) {
+        if (e !is kotlinx.coroutines.CancellationException) runCatching { store(c).record(workerIncident(worker, e), build) }
     }
 
     private fun crash(c: Context, thread: String, e: Throwable) { store(c).record(crashIncident(thread, e), build) }
@@ -88,11 +104,12 @@ object Diagnostics {
         val installedAt = prefs(c).getLong("installedAt", 0).takeIf { it > 0 }
         val (ran, found) = IntegrityRules.run(IntegrityRules.Input(tasks, goals, failures, System.currentTimeMillis(), last, installedAt))
         val store = store(c)
-        val sizes = if (daily) Resources.largeStores(Resources.storeFiles(c)) else emptyList()
-        (found + sizes).forEach { store.record(it, build) }
-        store.recheck(ran + if (daily) setOf("store-size") else emptySet(), (found + sizes).map { it.fingerprint }.toSet(), build,
-            subjects = (tasks.map { it.id } + goals.map { it.id }).toSet(), lineage = BuildLineage.load(c))
-        if (daily) prefs(c).edit().putString("resources", Resources.sample(c).joinToString("\n") { Resources.line(it) }).apply()
+        val more = Findings.of(c, daily)
+        val all = found + more.incidents
+        all.forEach { store.record(it, build) }
+        store.recheck(ran + more.ran, all.map { it.fingerprint }.toSet(), build,
+            subjects = (tasks.map { it.id } + goals.map { it.id }).toSet(), lineage = BuildLineage.load(c), proven = more.proven)
+        if (daily) prefs(c).edit().putString("resources", (Resources.sample(c).map(Resources::line) + more.lines).joinToString("\n")).apply()
         if (daily || last == null) prefs(c).edit().putLong("lastCheck", System.currentTimeMillis()).apply()
     }.onFailure { e -> runCatching { store(c).record(Incident(Incident.fingerprint("diagnostics", "check-failed", e.javaClass.name),
         "diagnostics", "check-failed", Incident.Severity.P3, "The self-check could not run", "the check runs",

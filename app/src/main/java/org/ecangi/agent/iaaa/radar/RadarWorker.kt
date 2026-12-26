@@ -3,7 +3,6 @@ package org.ecangi.agent.iaaa.radar
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -12,6 +11,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.perf.QuietWork
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 
 class RadarWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
@@ -22,7 +22,7 @@ class RadarWorker(context: Context, parameters: WorkerParameters) : CoroutineWor
 
         internal fun schedule(context: Context, generation: Long, policy: ExistingPeriodicWorkPolicy) {
             val request = PeriodicWorkRequestBuilder<RadarWorker>(PERIOD_HOURS, TimeUnit.HOURS)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(QuietWork.online())
                 .setInputData(workDataOf(RadarRuntime.GENERATION to generation)).addTag(RadarRuntime.TAG).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, policy, request)
         }

@@ -58,4 +58,36 @@ class IncidentStoreTest {
         val all = s.all(); assertEquals(IncidentStore.MAX, all.size)
         assertEquals(3, all.count { it.severity == Severity.P0 })                   // the cap never drops a P0 first
     }
+
+    /** DIA-13, 14, 15: each step with its time and version survives, and a return is told as a return. */
+    @Test fun theHistoryOfAnIncidentIsKeptAcrossVersions() {
+        store().record(inc("a"), "v@aaaaaaa#1"); clock += 10
+        store().recheck(emptySet(), emptySet(), "v@bbbbbbb#2", lineage = L); clock += 10
+        store().recheck(setOf("a"), emptySet(), "v@bbbbbbb#2", lineage = L); clock += 10
+        store().recheck(setOf("a"), emptySet(), "v@bbbbbbb#2", lineage = L); clock += 10
+        store().record(inc("a"), "v@ccccccc#3")
+        val kept = store().all().single()
+        assertEquals(listOf(Status.DETECTED to 1_000L, Status.VERIFICATION_PENDING to 1_010L, Status.VERIFIED_RESOLVED to 1_020L,
+            Status.REOPENED to 1_040L), kept.history.map { it.status to it.at })
+        assertEquals("v@bbbbbbb#2", kept.history[2].build)
+        assertEquals(1, kept.returns)
+        val report = HealthReport.markdown(listOf(kept), HealthReport.Overall.ATTENTION, "v@ccccccc#3", 1L, true)
+        assertTrue(report, "REGRESSION: it came back 1×" in report && "VERIFIED_RESOLVED" in report)
+    }
+
+    @Test fun aLongHistoryIsBoundedAndKeepsTheNewest() {
+        var i = inc("a")
+        repeat(50) { i = i.moved(if (it % 2 == 0) Status.VERIFIED_RESOLVED else Status.REOPENED, it.toLong(), "b") }
+        assertEquals(Incident.MOST_STEPS, i.history.size); assertEquals(49L, i.history.last().at)
+    }
+
+    /** A measurement proves the end of a state outside the code without an update; it never closes a fault in the code. */
+    @Test fun aMeasuredStateEndsOnTheSameVersion_aCodeFaultDoesNot() {
+        val s = store(); s.record(inc("room"), "v@aaaaaaa#1"); s.record(inc("code"), "v@aaaaaaa#1")
+        s.recheck(setOf("code"), emptySet(), "v@aaaaaaa#1", lineage = L, proven = setOf(inc("room").fingerprint))
+        assertEquals(mapOf("room" to false, "code" to true), s.all().associate { it.rule to it.open })
+        s.record(inc("room"), "v@aaaaaaa#1")
+        s.recheck(emptySet(), setOf(inc("room").fingerprint), "v@aaaaaaa#1", lineage = L, proven = setOf(inc("room").fingerprint))
+        assertTrue("still found is never proven gone", s.all().single { it.rule == "room" }.open)
+    }
 }

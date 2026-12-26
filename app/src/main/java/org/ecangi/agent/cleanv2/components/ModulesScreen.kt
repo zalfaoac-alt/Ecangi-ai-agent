@@ -135,11 +135,14 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (showAudit) tr("سجل إجراءات الوحدات") else tr("الوحدات")) },
+        title = { Text(if (showAudit) tr("سجل الأفعال") else tr("الوحدات")) },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 480.dp)
                 .verticalScroll(rememberScrollState())) {
                 if (showAudit) {
+                    actionLogView()
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    Text(tr("سجل إجراءات الوحدات"), style = MaterialTheme.typography.titleSmall)
                     val entries = registry.audit.read()
                     if (entries.isEmpty()) Text(tr("لا توجد إجراءات مسجّلة"))
                     entries.forEach { entry ->
@@ -151,7 +154,7 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                         }
                         val module = rows.firstOrNull { it.id == entry.module }
                             ?.let { moduleName(it.id, it.name) } ?: if (entry.module == "all") tr("كل الوحدات") else entry.module
-                        Text("${entry.time} · $module · $action · $result",
+                        Text("${org.ecangi.agent.iaaa.diag.Stamp.full(entry.time)} · $module · $action · $result",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 } else {

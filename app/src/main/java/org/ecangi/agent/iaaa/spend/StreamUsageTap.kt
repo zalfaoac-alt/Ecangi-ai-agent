@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.spend
 
 import okhttp3.MediaType
+import okhttp3.Response
 import okhttp3.ResponseBody
 import okio.Buffer
 import okio.BufferedSource
@@ -19,6 +20,10 @@ internal class StreamUsageTap(
 ) : ResponseBody() {
     companion object {
         const val TAIL_BYTES = 8_192L
+
+        fun isStream(response: Response): Boolean =
+            response.header("Content-Type").orEmpty().contains("text/event-stream", ignoreCase = true) ||
+                response.body?.contentType()?.subtype.equals("event-stream", ignoreCase = true)
 
         /** Pure: the last usage-carrying data payload in [tail]. */
         fun usageLine(tail: String): String? = tail.lineSequence()

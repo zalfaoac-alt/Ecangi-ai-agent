@@ -29,6 +29,8 @@ object ApprovalPolicy {
         "overnight_add",
         // Nor may it call off the work he queued for the night.
         "overnight_cancel",
+        // What he asked for is not taken back because a page says so.
+        "undo_last_action",
         // A message or file that was read can never close or change a commitment by itself.
         "commitment_decide"
     )
@@ -100,6 +102,9 @@ object ApprovalPolicy {
         Tier.FINANCIAL -> true
         null -> false
     }
+
+    /** It opened or moved something and left nothing behind. */
+    fun opensOnly(tool: String): Boolean = tool in FREE_OPEN
 
     /** Financial actions are switched off entirely for now. */
     fun refused(tool: String): Boolean = tierOf(tool) == Tier.FINANCIAL

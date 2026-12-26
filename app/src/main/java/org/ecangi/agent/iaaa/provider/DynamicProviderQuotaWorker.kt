@@ -4,13 +4,13 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import java.util.concurrent.TimeUnit
+import org.ecangi.agent.iaaa.perf.QuietWork
 
 /** Uses the existing Doze-compatible scheduler; only approved free quota metadata is read. */
 internal class DynamicProviderQuotaWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context,
@@ -41,10 +41,9 @@ internal class DynamicProviderQuotaWorker(context: Context, params: WorkerParame
         internal const val HOURS = 1L
 
         fun schedule(context: Context) = runCatching {
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP,
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE,
                 PeriodicWorkRequestBuilder<DynamicProviderQuotaWorker>(HOURS, TimeUnit.HOURS)
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(
-                        ))
+                    .setConstraints(QuietWork.online()).build())
         }
     }
 }

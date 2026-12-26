@@ -39,6 +39,31 @@ internal class ComposioKey(context: Context) {
         return client.also { active = identity to it }
     }
 
+    private fun accounts() = ComposioAccounts({ runCatching { credentials.read() }.getOrDefault("") })
+
+    /** The accounts as Composio has them now; null when there is no Composio key, so there is nothing to ask. */
+    fun linked(): List<ComposioAccounts.Row>? =
+        if (runCatching { credentials.read() }.getOrDefault("").isBlank()) null else accounts().list()
+
+    /**
+     * Ends one link by his own press. What Eagle knows of the account is dropped only when it is gone.
+     * [alreadyGone]: the provider no longer has it, so only the line here is removed.
+     */
+    fun disconnect(id: String, alreadyGone: Boolean = false): ComposioAccounts.End {
+        val end = when {
+            AccountRulesText.direct(id) -> {
+                direct.remove()
+                if (direct.read() == null) ComposioAccounts.End.GONE_APP_NOT_CONFIRMED else ComposioAccounts.End.STILL_LINKED
+            }
+            alreadyGone -> ComposioAccounts.End.GONE
+            else -> accounts().disconnect(id)
+        }
+        if (end == ComposioAccounts.End.GONE || end == ComposioAccounts.End.GONE_APP_NOT_CONFIRMED) AccountRules.forget(id)
+        // Also when it is not certain: the next message asks again instead of trusting what was known before.
+        afterCredentialWrite()
+        return end
+    }
+
     companion object {
         internal fun afterCredentialWrite(
             registry: org.ecangi.agent.iaaa.modules.ModuleRegistry? =

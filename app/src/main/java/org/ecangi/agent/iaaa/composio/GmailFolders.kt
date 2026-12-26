@@ -16,6 +16,7 @@ import javax.mail.Session
 import javax.mail.Store
 import javax.mail.URLName
 import javax.mail.search.SearchTerm
+import org.ecangi.agent.iaaa.diag.ServiceWatch
 
 /** One read-only visit to the mailbox, always closed again, and how messages are found in it. */
 internal class GmailFolders(private val store: () -> Store, private val connect: (Store) -> Unit) {
@@ -23,7 +24,9 @@ internal class GmailFolders(private val store: () -> Store, private val connect:
         { GmailSSLStore(session, URLName("gimaps", IMAP_HOST, IMAP_PORT, null, account.address, null)) },
         { it.connect(IMAP_HOST, IMAP_PORT, account.address, account.password) })
 
-    fun <T> open(work: (IMAPFolder) -> T): T {
+    fun <T> open(work: (IMAPFolder) -> T): T = ServiceWatch.mailbox { opened(work) }
+
+    private fun <T> opened(work: (IMAPFolder) -> T): T {
         val store = store()
         return try {
             connect(store)

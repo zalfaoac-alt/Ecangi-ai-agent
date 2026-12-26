@@ -84,10 +84,12 @@ object ImprovementProposals {
 
     /** The owner's decisions, kept on the phone. */
     class Decisions(private val file: File) {
+        private val lock = StorageRecovery.lockOf(file)
+
         /** For the screens: what cannot be read is shown as none. */
-        @Synchronized
-        fun all(): Map<String, Status> =
+        fun all(): Map<String, Status> = synchronized(lock) {
             try { readable() } catch (_: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { emptyMap() }
+        }
 
         /** Throws when they are there but can neither be read nor set aside, so nothing is written over them. */
         private fun readable(): Map<String, Status> {
@@ -105,20 +107,18 @@ object ImprovementProposals {
             }
         }
 
-        @Synchronized
-        fun set(id: String, status: Status) {
+        fun set(id: String, status: Status): Unit = synchronized(lock) {
             val o = JSONObject()
             (readable() + (id to status)).forEach { (k, v) -> o.put(k, v.name) }
             save(JSONObject().put("v", 1).put("decisions", o).toString())
         }
 
         /** For the backup: like [all], but a record that cannot be opened right now throws instead of reading as none. */
-        @Synchronized
-        fun strict(): Map<String, Status> {
+        fun strict(): Map<String, Status> = synchronized(lock) {
             val vault = org.ecangi.agent.iaaa.deepmemory.SecureJson
             if (vault.storedBytes(file) == null) return readable()
             val o = JSONObject(vault.text(file) ?: return emptyMap()).getJSONObject("decisions")
-            return o.keys().asSequence().associateWith { Status.valueOf(o.getString(it)) }
+            o.keys().asSequence().associateWith { Status.valueOf(o.getString(it)) }
         }
 
         private fun save(text: String) {
@@ -127,15 +127,14 @@ object ImprovementProposals {
         }
 
         /** EAG-014 restore: adds decisions this phone has not made; a decision already here always wins. */
-        @Synchronized
-        fun mergeFrom(incoming: Map<String, Status>): Int {
+        fun mergeFrom(incoming: Map<String, Status>): Int = synchronized(lock) {
             val mine = readable()
             val add = incoming.filterKeys { it !in mine }
-            if (add.isEmpty()) return 0
+            if (add.isEmpty()) return@synchronized 0
             val o = JSONObject()
             (mine + add).forEach { (k, v) -> o.put(k, v.name) }
             save(JSONObject().put("v", 1).put("decisions", o).toString())
-            return add.size
+            add.size
         }
 
         /** Proposals the owner has not rejected, with their current status. */

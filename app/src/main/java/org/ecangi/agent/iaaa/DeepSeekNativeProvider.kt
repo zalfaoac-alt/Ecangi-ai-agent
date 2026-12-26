@@ -26,6 +26,7 @@ import okhttp3.RequestBody
 import okio.BufferedSink
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -198,36 +199,43 @@ class DeepSeekNativeProvider(
                     }
                     live?.let { return@awaitCancellable DeepSeekStreamRead.read(response, it) }
                     val raw = response.body?.string() ?: throw IOException("Empty HTTP body")
-                    val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
-                    val message = choice.getJSONObject("message")
-                    val finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
-                    org.ecangi.agent.iaaa.provider.badEnding(finishReason, message)?.let { throw it }
-                    // A truncated tool-call payload is not safe to execute.
-                    val calls = if (finishReason == "length") JSONArray()
-                        else message.optJSONArray("tool_calls") ?: JSONArray()
-                    val parsed = (0 until calls.length()).map { index ->
-                        val call = calls.getJSONObject(index)
-                        require(call.getString("type") == "function")
-                        val function = call.getJSONObject("function")
-                        NativeToolCall(call.getString("id"), function.getString("name"),
-                            function.getString("arguments"))
-                    }
-                    ModelTurn(
-                        content = if (message.isNull("content")) null else message.optString("content", ""),
-                        toolCalls = parsed,
-                        reasoningContent = if (message.isNull("reasoning_content")) null
-                            else message.optString("reasoning_content", ""),
-                        finishReason = finishReason
-                    )
+                    try { turnOf(raw) } catch (e: JSONException) { throw MalformedReply(e) }
                 }.also { promise?.requireActive?.invoke() }
             } catch (e: IOException) {
                 promise?.requireActive?.invoke()
                 // Link only this actual failed transport's propagated exception; successful HTTP
                 // followed by parsing failure has no failed transport event to associate.
-                traceTransport?.propagated(e)
+                if (e !is MalformedReply) traceTransport?.propagated(e)
                 throw e
             }
         }
+
+    /** A complete HTTP answer that is not a usable reply (cut or garbled on the way): tried again like a lost one. */
+    private class MalformedReply(cause: Throwable) : IOException("DeepSeek reply cannot be read", cause)
+
+    private fun turnOf(raw: String): ModelTurn {
+        val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
+        val message = choice.getJSONObject("message")
+        val finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
+        org.ecangi.agent.iaaa.provider.badEnding(finishReason, message)?.let { throw it }
+        // A truncated tool-call payload is not safe to execute.
+        val calls = if (finishReason == "length") JSONArray()
+            else message.optJSONArray("tool_calls") ?: JSONArray()
+        val parsed = (0 until calls.length()).map { index ->
+            val call = calls.getJSONObject(index)
+            require(call.getString("type") == "function")
+            val function = call.getJSONObject("function")
+            NativeToolCall(call.getString("id"), function.getString("name"),
+                function.getString("arguments"))
+        }
+        return ModelTurn(
+            content = if (message.isNull("content")) null else message.optString("content", ""),
+            toolCalls = parsed,
+            reasoningContent = if (message.isNull("reasoning_content")) null
+                else message.optString("reasoning_content", ""),
+            finishReason = finishReason
+        )
+    }
 
     private fun OkHttpClient.Builder.requirePromiseAuthority(scope: PromiseGmailRun) {
         val checkAuthority = Interceptor { chain ->
@@ -270,6 +278,9 @@ internal suspend fun <T> OkHttpClient.awaitCancellable(
                 if (continuation.isActive) continuation.resume(value)
             } catch (e: Exception) {
                 if (continuation.isActive) continuation.resumeWithException(e)
+            } catch (e: OutOfMemoryError) {
+                // Unanswered it would leave the request waiting for ever and stop the app; it is one failed reply.
+                if (continuation.isActive) continuation.resumeWithException(IOException("The reply is too large for the memory", e))
             }
         }
     })

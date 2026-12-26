@@ -104,4 +104,14 @@ class ChatPromptsTest {
         assertTrue(ChatPrompts.formatRetry("bad_mode").contains("\"confidence\""))
         assertTrue(ChatPrompts.truncatedRetry().contains("\"confidence\""))
     }
+
+    /** COM-11, COM-12, COM-17, SRC-11, SRC-14. What a real model does with these rules is not shown here. */
+    @Test fun termsContradictionsOriginAndAuthorsRightsHaveTheirOwnRules() {
+        val p = ChatPrompts.system("CAPS", "2026-12-26", "Asia/Beirut")
+        assertTrue(p.contains("Use the correct professional term"))
+        assertTrue(p.contains("explain it in a few plain words the first time it appears"))
+        assertTrue(p.contains("disagrees with something he said earlier in this conversation"))
+        assertTrue(p.contains("Do not reproduce or translate whole articles"))
+        assertTrue(p.contains("never present his private information as a published fact"))
+    }
 }

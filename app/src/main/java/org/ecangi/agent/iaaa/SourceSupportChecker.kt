@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa
 
+import org.ecangi.agent.iaaa.cite.SourceSentence
 import java.text.Normalizer
 import java.util.Locale
 
@@ -15,7 +16,10 @@ class SourceSupportChecker {
         val quote: String?
     )
 
-    /** A normalized match returns the actual source excerpt, not rewritten text. */
+    /**
+     * A normalized match returns the actual source excerpt, not rewritten text. The excerpt is whole words and whole
+     * numbers: "1000" is not a quote of "10000", of "1000.5" or of "-1000" ("quote_cut").
+     */
     fun checkLiteralQuote(
         sourceId: String,
         quote: String,
@@ -29,16 +33,47 @@ class SourceSupportChecker {
         val source = sourceTextsById[sourceId]
             ?: return Result("UNSUPPORTED", "unknown_source", null, null)
         val normalized = normalize(source)
-        val at = normalized.text.indexOf(target)
-        if (at < 0) return Result("UNSUPPORTED", "no_matching_quote", null, null)
+        val at = wholeMatch(normalized.text, target)
+        if (at < 0) return Result("UNSUPPORTED", if (target in normalized.text) "quote_cut" else "no_matching_quote", null, null)
         val original = source.substring(normalized.starts[at], normalized.ends[at + target.length - 1])
         return Result("SUPPORTED", null, sourceId, original)
+    }
+
+    /** The whole sentences of the source that [quote] was taken from; null when it is not there as a whole quote. */
+    internal fun sentencesOf(source: String, quote: String): String? {
+        val target = normalize(quote).text.ifEmpty { return null }
+        val normalized = normalize(source)
+        val at = wholeMatch(normalized.text, target)
+        return if (at < 0) null
+            else SourceSentence.around(source, normalized.starts[at], normalized.ends[at + target.length - 1])
+    }
+
+    /** Where [target] stands in [text] without cutting a word or a number, or -1. */
+    private fun wholeMatch(text: String, target: String): Int {
+        var at = text.indexOf(target)
+        while (at >= 0 && cut(text, at, at + target.length)) at = text.indexOf(target, at + 1)
+        return at
+    }
+
+    private fun cut(text: String, start: Int, end: Int): Boolean {
+        val before = text.getOrNull(start - 1); val after = text.getOrNull(end)
+        fun joins(c: Char?) = c?.isLetterOrDigit() == true
+        if (text[start].isLetterOrDigit() && joins(before) || text[end - 1].isLetterOrDigit() && joins(after)) return true
+        fun digit(at: Int) = text.getOrNull(at)?.isDigit() == true
+        // A decimal or thousands part left out, on either side, or a sign.
+        return digit(end - 1) && after in SEPARATORS && digit(end + 1) ||
+            digit(start) && (before in SEPARATORS && digit(start - 2) || before in SIGNS && !joins(text.getOrNull(start - 2)))
     }
 
     /** The same existing normalization applies to claim text and citation. */
     fun textContainsQuote(text: String, quote: String): Boolean {
         val needle = normalize(quote).text
         return needle.isNotEmpty() && normalize(text).text.contains(needle)
+    }
+
+    private companion object {
+        val SEPARATORS = setOf('.', ',', '\u066B', '\u066C')
+        val SIGNS = setOf('-', '\u2212')
     }
 
     private data class Normalized(

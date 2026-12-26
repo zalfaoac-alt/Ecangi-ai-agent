@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import org.ecangi.agent.iaaa.perf.PhoneRoom
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -19,7 +20,13 @@ internal class PhonePlace(private val dir: File) : MemoryBackupSlots.Place {
     override fun write(name: String, bytes: ByteArray) {
         check(dir.isDirectory || dir.mkdirs()) { "cannot create the backup directory" }
         val part = File(dir, "$name.part")
-        FileOutputStream(part).use { it.write(bytes); it.fd.sync() }
+        PhoneRoom.require(dir, bytes.size.toLong())
+        try {
+            FileOutputStream(part).use { it.write(bytes); it.fd.sync() }
+        } catch (e: java.io.IOException) {
+            part.delete()   // half a copy only fills the phone further; the last good one stays
+            throw e
+        }
         // "Newest" goes by these times, so a clock that was set back must not make this copy look older.
         val latest = newest()?.lastModified() ?: 0
         if (part.lastModified() <= latest) part.setLastModified(latest + CLOCK_STEP_MS)

@@ -29,6 +29,7 @@ internal object OutboundRoutes {
         Route("ExaPages", { "Exa" }, { tr("كلمات البحث") }, Guard.CLEANED),
         Route("SafePublicPageFetcher", { tr("موقع الصفحة") }, { tr("عنوان الصفحة فقط") }, Guard.APPROVED),
         Route("ComposioClient", { "Composio" }, { tr("ما تطلب تنفيذه في تطبيقاتك المرتبطة") }, Guard.APPROVED),
+        Route("ComposioAccounts", { "Composio" }, { tr("طلب ربط حساب أو فصله أو قراءة حالته") }, Guard.NOTHING_OF_HIS),
         Route("ComposioAttachmentTransport", { "Composio" }, { tr("الملف الذي توافق على إرساله، بلا مكان الصورة ووقتها") }, Guard.APPROVED),
         Route("McpTransport", { tr("خوادم الأدوات التي أضفتها") }, { tr("ما تراه على بطاقة الموافقة") }, Guard.APPROVED),
         Route("WhatsAppGateway", { "WhatsApp" }, { tr("الرسالة التي توافق على إرسالها") }, Guard.APPROVED),

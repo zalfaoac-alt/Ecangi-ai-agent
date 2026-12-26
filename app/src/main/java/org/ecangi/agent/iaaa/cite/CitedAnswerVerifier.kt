@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.cite
 
+import org.ecangi.agent.iaaa.SourceSupportChecker
+
 /**
  * Industry pattern (Claude, ChatGPT, Perplexity): prose answer with [n] markers plus a separate
  * citation list. Ignacio is stricter: a cited sentence is SUPPORTED only when every retained quote is
@@ -30,7 +32,9 @@ object CitedAnswerVerifier {
          *  holds the first source of a marker with only that source's quotes. Empty for results saved before C5. */
         val bound: Map<Int, List<Citation>> = emptyMap(),
         /** Source classification from a successful current-turn native memory receipt, not a citation verdict. */
-        val memorySourceLanguage: String? = null
+        val memorySourceLanguage: String? = null,
+        /** SRC-11: a research answer that also drew on the owner's private material (his memory, phone or apps). */
+        val usedPrivate: Boolean = false
     ) {
         val supportedCount: Int get() = segments.count { it.status == Status.SUPPORTED }
         val unverifiedCount: Int get() = segments.count { it.status == Status.UNVERIFIED }
@@ -143,11 +147,14 @@ object CitedAnswerVerifier {
                     id.isEmpty() -> "missing_source_id"
                     else -> quoteCheck.reasonOrNull(id, expanded)
                 }
+                // SRC-R01: judged and shown with the whole sentence it was cut from, as the page has it.
+                fun whole(source: String, q: String) = quoteCheck.pageText(source).takeIf { it.isNotEmpty() }
+                    ?.let { SourceSupportChecker().sentencesOf(it, q) }?.takeIf { it.length > q.length } ?: q
                 val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
                     else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(it, quote)) == null }
                 when {
-                    reason == null -> accepted.add(c.copy(quote = if (expanded == quote) c.quote else expanded))
-                    resolved != null -> accepted.add(c.copy(sourceId = resolved, quote = quoteCheck.expand(resolved, quote)))
+                    reason == null -> whole(id, expanded).let { q -> accepted.add(c.copy(quote = if (q == quote) c.quote else q)) }
+                    resolved != null -> accepted.add(c.copy(sourceId = resolved, quote = whole(resolved, quoteCheck.expand(resolved, quote))))
                     else -> if (firstReason == null) firstReason = reason
                 }
             }

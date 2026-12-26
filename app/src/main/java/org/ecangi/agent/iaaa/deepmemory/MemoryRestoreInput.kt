@@ -141,10 +141,10 @@ internal object Strict {
         listOf("name", "objective", "state").forEach { r.optText(it, "project $it") }
         r.opt("stage") { named(it, org.ecangi.agent.iaaa.projects.ProjectStore.Stage.values(), "project stage") }
         r.opt("status") { named(it, org.ecangi.agent.iaaa.projects.ProjectStore.Status.values(), "project status") }
-        r.opt("updated") { integral(it, "project updated time") }
+        listOf("updated", "state_at", "stage_at", "status_at").forEach { k -> r.opt(k) { integral(it, "project $k time") } }
         r.opt("entries") { objects(arr(it, "project entries"), "project entry").forEach { e ->
             text(e.opt("id"), "project entry id"); listOf("kind", "text", "due").forEach { k -> e.optText(k, "project entry $k") }
-            e.opt("at") { a -> integral(a, "project entry time") }
+            listOf("at", "state_at").forEach { k -> e.opt(k) { a -> integral(a, "project entry $k time") } }
             e.opt("state") { s -> named(s, org.ecangi.agent.iaaa.projects.ProjectStore.ActionState.values(), "project entry state") } } }
         r.opt("history") { objects(arr(it, "project history"), "project history row").forEach { h ->
             h.opt("at") { a -> integral(a, "project history time") }; h.optText("state", "project history state") } }

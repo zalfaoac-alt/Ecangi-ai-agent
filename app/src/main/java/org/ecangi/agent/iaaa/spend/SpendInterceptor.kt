@@ -41,7 +41,7 @@ class SpendInterceptor(
             try {
                 val response = proceed(chain, bound)
                 wireError = wireError(response.code)
-                streaming = response.isSuccessful && isStream(response)
+                streaming = response.isSuccessful && StreamUsageTap.isStream(response)
                 if (streaming) return tapped(response, bound, arrived)
                 if (response.isSuccessful) actual = settle(response, bound)
                 else if (response.code >= SERVER_ERROR) unknown(clock(), bound?.micros)
@@ -100,10 +100,6 @@ class SpendInterceptor(
             else -> false
         }
     }
-
-    private fun isStream(response: Response) =
-        response.header("Content-Type").orEmpty().contains("text/event-stream", ignoreCase = true) ||
-            response.body?.contentType()?.subtype.equals("event-stream", ignoreCase = true)
 
     /** A streamed reply is metered when its stream ends (or is cut), never by buffering it first. */
     private fun tapped(response: Response, bound: SpendBound?, arrived: () -> Unit): Response {

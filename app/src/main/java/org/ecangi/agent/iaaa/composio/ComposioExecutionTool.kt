@@ -11,6 +11,7 @@ import kotlinx.coroutines.runInterruptible
 import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
+import org.ecangi.agent.iaaa.actions.ActionTrail
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.mcp.EffectProof
 import org.ecangi.agent.iaaa.phone.PhoneIntents
@@ -125,6 +126,7 @@ internal class ComposioExecutionTool(
                 ?: return refused("DENIED_OR_TIMED_OUT")
             val account = ComposioGate.chooseAccount(accounts, pinned ?: selected?.account)
                 ?: return refused("ACCOUNT_REQUIRED")
+            ctx[ActionTrail]?.used(review.accounts.first { it.id == account }.label)
             if (radarRead?.bind(account, client.grantScope()) == false) return refused("RADAR_ACCOUNT_CHANGED")
             val response = stoppableExchange {
                 // Recheck the catalog, live owner key, chosen account and session after any wait for consent.
@@ -195,10 +197,7 @@ internal class ComposioExecutionTool(
                 } finally {
                     if (permit != null) paid.afterDispatch(permit, measured)
                 }
-                result?.charge?.let { c -> spend?.record(org.ecangi.agent.iaaa.spend.SpendMeter.COMPOSIO,
-                    java.time.Instant.now(),
-                    org.ecangi.agent.iaaa.spend.SpendMeter.reportedMicros(c.optString("amount", ""),
-                        c.optString("currency", ""))) }
+                result?.charge?.let { c -> spend?.record(SpendMeter.COMPOSIO, java.time.Instant.now(), chargeMicros(c)) }
                 if (radarRead != null && result?.charge != null) turn.markUnresolved()
                 val receipt = JSONObject().put("slug", slug).put("toolkit", review.toolkit)
                     .put("success", true).put("result_type", result?.resultType ?: "completed").put("instant_charge",
@@ -261,7 +260,7 @@ internal class ComposioExecutionTool(
             val known = if (!phase.sent && e.code == ComposioError.NOT_FOUND) turn.discovered() else emptyList()
             SignInEnded.guide(JSONObject(refused(e.code.name)).put("slug", slug).put("toolkit", app)
                 .put("result_type", status).put("instant_charge", e.charge)
-                .put("retry_after_seconds", e.retryAfterSeconds)
+                .put("retry_after_seconds", e.retryAfterSeconds).put("provider_status", e.outcome)
                 .put(EffectProof.FIELD, phase.proof(e.charge != null, turn.unresolved)), e, phase.sent, known).toString()
         } catch (_: Exception) {
             if (phase.sent) turn.markUnresolved()

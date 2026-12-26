@@ -32,7 +32,7 @@ internal open class ComposioClient(
                         val silent: Boolean = false)   // he was not asked: a work account is then refused
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).authenticator(Authenticator.NONE)
-        .proxyAuthenticator(Authenticator.NONE).cache(null)
+        .proxyAuthenticator(Authenticator.NONE).cache(null).addInterceptor(org.ecangi.agent.iaaa.diag.ServiceWatch.composio)
         .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
         .callTimeout(25, java.util.concurrent.TimeUnit.SECONDS).build()
     private val api = "https://backend.composio.dev/api/v3.1".toHttpUrl()
@@ -82,17 +82,7 @@ internal open class ComposioClient(
             val slug = row.optString("slug").takeIf(::id) ?: return@mapNotNull null
             val enabled = row.opt("enabled") == true
             val noAuth = row.opt("is_no_auth") == true
-            val account = row.optJSONObject("connected_account")
-            val connection = when {
-                !enabled -> "unavailable"
-                noAuth -> "not_required"
-                account?.opt("is_disabled") == true -> "not_connected"
-                account?.opt("status") == "ACTIVE" -> "connected"
-                account?.opt("status") in setOf("INITIATED", "INITIALIZING") -> "pending"
-                account?.opt("status") in setOf("FAILED", "EXPIRED", "INACTIVE", "REVOKED") -> "not_connected"
-                row.has("connected_account") && row.isNull("connected_account") -> "not_connected"
-                else -> "unknown"
-            }
+            val connection = ComposioLinkState.of(row)
             Toolkit(slug, enabled, noAuth, connection == "connected", connection)
         }
     }
@@ -156,7 +146,10 @@ internal open class ComposioClient(
         }
         val choices = AccountRules.visible(toolkit, listed)
         if (choices.isEmpty() || choices.map { it.id }.distinct().size != choices.size)
-            throw ComposioFailure.noAccount(toolkit, excluded = listed.size > choices.size)
+            throw ComposioFailure.noAccount(toolkit, excluded = listed.size > choices.size) {
+                ComposioLinkState.ended(lookup("connected_accounts", query = mapOf("toolkit_slugs" to toolkit,
+                    "user_ids" to "owner", "limit" to "25")), toolkit)
+            }
         var session = heldSession ?: createSession()
         val config = try { call(session, null, null) } catch (e: ComposioFailure) {
             if (e.code != ComposioError.NOT_FOUND || !allowSessionChanges) throw e

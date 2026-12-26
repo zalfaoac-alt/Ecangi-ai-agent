@@ -46,7 +46,7 @@ class OpenAiCompatibleProvider(
     private val catalogFree get() = billing.catalogFree
 
     private val http = client.newBuilder().followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false)
+        .retryOnConnectionFailure(false).addInterceptor(org.ecangi.agent.iaaa.diag.ServiceWatch.model(model.name))
         .connectTimeout(CONNECT_SECONDS, TimeUnit.SECONDS).readTimeout(READ_SECONDS, TimeUnit.SECONDS)
         .callTimeout(CALL_SECONDS, TimeUnit.SECONDS)
         // Last network interceptor: after connection and existing authorization guards, just before the wire.

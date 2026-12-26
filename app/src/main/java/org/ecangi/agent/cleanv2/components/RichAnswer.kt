@@ -212,6 +212,16 @@ private fun TableView(table: MarkdownLite.Table, text: (List<MarkdownLite.Inline
     }
 }
 
+/** SRC-05 and SRC-11: what the owner should know about where the answer comes from; nothing when there is nothing to say. */
+internal fun sourceNotes(support: SourceGroups.Support, usedPrivate: Boolean): List<String> = listOfNotNull(
+    when (support) {
+        SourceGroups.Support.ONE_SITE -> tr("كل المصادر من موقع واحد")
+        SourceGroups.Support.SAME_TEXT -> tr("المواقع تنقل النص نفسه، فهي مصدر واحد")
+        else -> null
+    },
+    if (usedPrivate) tr("فيه أيضاً معلومات خاصة بك، من ذاكرتك أو هاتفك أو تطبيقاتك، لا من مصادر منشورة") else null
+)
+
 /** A verified envelope answer: rich text, inline [n] and flags, coverage line, grouped sources and quotes. */
 @Composable
 internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String, String>) {
@@ -241,6 +251,7 @@ internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String
         else {
             if (cited.factualCount > 0) Text(stringResource(R.string.source_coverage, cited.supportedCount, cited.factualCount),
                 color = muted, style = label)
+            sourceNotes(SourceGroups.support(cited, urls), cited.usedPrivate).forEach { Text(it, color = muted, style = label) }
             if (groups.isNotEmpty()) {
                 Text(stringResource(R.string.sources_title), style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(top = 8.dp).asHeading())

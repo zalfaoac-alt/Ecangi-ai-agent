@@ -145,6 +145,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                 }) { Text(stringResource(R.string.health_audit_share)) }
             }
             details?.let { visible ->
+                item { healthServices(visible.services) }
                 item {
                     Text(stringResource(R.string.health_local_spend), style = MaterialTheme.typography.titleSmall)
                     if (visible.spend == null) Text(stringResource(R.string.health_spend_unavailable))
@@ -174,9 +175,11 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                         Text("${i.severity} · ${i.title}", style = MaterialTheme.typography.titleSmall)
                         Text(tr("%s · %s · السبب: %s · %s×", i.component, i.status, i.cause, i.count), style = MaterialTheme.typography.bodySmall)
                         if (i.observed.isNotBlank()) Text(i.observed, style = MaterialTheme.typography.bodySmall)
+                        incidentNotes(i)
                     }
                 }
             }
+            item { solvedIncidents(incidents) }
         }
     }, confirmButton = { TextButton(onClick = onClose) { Text(tr("إغلاق")) } })
 }

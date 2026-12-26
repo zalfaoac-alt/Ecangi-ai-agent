@@ -28,11 +28,8 @@ internal data class DocumentSource(
         }
 
         private fun write(target: File, source: DocumentSource) {
-            target.parentFile?.mkdirs()
-            val staging = File(target.path + ".tmp")
-            staging.writeText(source.arguments().put("version", source.version)
-                .put("previous", source.previous).toString())
-            check(staging.renameTo(target)) { "تعذّر حفظ مصدر المستند" }
+            org.ecangi.agent.iaaa.StorageRecovery.writeAtomically(target,
+                source.arguments().put("version", source.version).put("previous", source.previous).toString())
         }
 
         /** Null for a file he attached, or one made before sources were kept: only its words can be changed then. */

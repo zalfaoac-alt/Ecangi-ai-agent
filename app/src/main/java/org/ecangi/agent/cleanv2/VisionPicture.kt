@@ -2,6 +2,7 @@ package org.ecangi.agent.cleanv2
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import org.ecangi.agent.iaaa.perf.MemoryRoom
 import org.ecangi.agent.iaaa.photos.PhotoEdit
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -77,7 +78,7 @@ internal object VisionPicture {
     private fun upright(open: () -> InputStream): Bitmap {
         val bounds = bounds(open)
         val options = BitmapFactory.Options()
-            .apply { inSampleSize = PhotoEdit.sampleSize(bounds.outWidth, bounds.outHeight, PIXELS) }
+            .apply { inSampleSize = PhotoEdit.sampleSize(bounds.outWidth, bounds.outHeight, MemoryRoom.pixels(PIXELS)) }
         val raw = requireNotNull(open().use { BitmapFactory.decodeStream(it, null, options) }) { "Could not decode image" }
         val turned = PhotoEdit.orient(raw, PhotoEdit.orientation(open, bounds.outMimeType))
         if (turned !== raw) raw.recycle()

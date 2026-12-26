@@ -208,7 +208,7 @@ object ChatTurn {
         }
         val outcome = assemble(text, records, sources)
         return if (outcome is ChatAnswerAssembler.Outcome.Verified)
-            RevisionRound.request(outcome.result)?.plus(pagesRead(records)) else null
+            ReviewFindings.of(outcome.result, records, sources)?.plus(pagesRead(records)) else null
     }
 
     internal fun recoverAnswer(raw: String): String? {
@@ -243,7 +243,7 @@ object ChatTurn {
               question: String = "", ensureRunning: () -> Unit = {}): Reply {
         val guarded = ActionHonesty.attach(replyRaw(response, sourceFlow, failedText, question, ensureRunning),
             response.toolResults, question)
-        val labelled = MemoryAnswerLabel.attach(guarded, response.toolResults, question)
+        val labelled = SourceNotice.attach(MemoryAnswerLabel.attach(guarded, response.toolResults, question), response.toolResults, question)
         val rendered = labelled.copy(message = labelled.message.copy(achievedLevel = response.achievedLevel))
         val notice = CouncilReceipt.notice(response)
         if (notice.isBlank()) return rendered

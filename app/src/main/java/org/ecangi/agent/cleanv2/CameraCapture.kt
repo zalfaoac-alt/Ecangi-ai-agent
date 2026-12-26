@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
+import org.ecangi.agent.iaaa.StorageRecovery
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -58,8 +59,10 @@ object CameraCapture {
             return null
         }
         val name = uniqueName(capture.name) { File(docs, it).exists() }
-        val moved = runCatching { capture.copyTo(File(docs, name), overwrite = false) }.isSuccess
-        capture.delete()
+        val moved = runCatching {
+            StorageRecovery.land(File(docs, name)) { capture.copyTo(it, overwrite = true) }
+        }.isSuccess
+        if (moved) capture.delete()   // a photo that could not be moved (a full phone) stays in the camera folder
         return name.takeIf { moved }
     }
 

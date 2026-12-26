@@ -22,7 +22,7 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         /** Pure: tasks this run should try now. */
         fun due(tasks: List<ExecutionStore.Task>, now: Long) = TaskOrder.order(tasks.filter {
             it.state == State.QUEUED || it.state == State.VERIFYING ||
-                (it.state == State.RETRYING && (it.retryAt ?: 0) <= now)
+                (it.state == State.RETRYING && TaskRunner.retryDue(it, now))
         }, tasks)   // T7: only tasks whose dependencies are done; higher priority and nearer deadline first
     }
 
@@ -30,6 +30,10 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
         if (SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext, inputData.getString(SelfCheckBoundary.AUDIT_ID)))
             return Result.failure(androidx.work.workDataOf("code" to SelfCheckBoundary.BLOCKED))
         val ctx = applicationContext
+        if (inputData.getBoolean(ExecutionTasks.ONLY_LOOK, false)) {
+            ExecutionTasks.run(ctx)
+            return Result.success()
+        }
         ScreenPolicy.attach(ctx); org.ecangi.agent.iaaa.diag.Diagnostics.install(ctx)   // the owner's saved Stop is loaded before anything runs (fresh process after a restart)
         // Off: nothing runs and nothing is planned; switching the module on again plans the waiting tasks.
         val permit = runCatching { ModulePermit.take(ModuleRegistry.forApp(ctx), ExecutionModule.ID) }.getOrNull()

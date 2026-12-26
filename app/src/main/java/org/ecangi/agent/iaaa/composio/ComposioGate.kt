@@ -34,16 +34,16 @@ internal object ComposioGate {
         }
     }
 
-    /** Catalog metadata cannot downgrade a mail mutation into an unapproved read.
-     * The exact read operation identifiers are a protocol contract, not natural-language routing.
+    /**
+     * A catalog label alone cannot turn a change into an unapproved read: in GitHub and in every mail app the operation
+     * must also be one [ReadContract] knows to read. The identifiers are a protocol contract, not natural language.
      */
     fun effectiveTier(toolkit: String, slug: String, catalog: Tier): Tier = when {
         catalog == Tier.HUMAN_ONLY -> catalog
-        toolkit.equals("github", true) && catalog != Tier.READ_ONLY -> Tier.HUMAN_ONLY
+        toolkit.equals("github", true) && (catalog != Tier.READ_ONLY || !ReadContract.holds(toolkit, slug)) -> Tier.HUMAN_ONLY
         // Any mail app: a send, reply, delete or move is irreversible, so it asks every time and is never remembered.
+        isMail(toolkit) && !ReadContract.holds(toolkit, slug) -> Tier.STRICT
         toolkit.lowercase() in MAIL_TOOLKITS && catalog != Tier.READ_ONLY -> Tier.STRICT
-        toolkit.equals("gmail", true) && slug !in setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG,
-            GmailReadSummary.THREAD_SLUG) -> Tier.STRICT
         else -> catalog
     }
 

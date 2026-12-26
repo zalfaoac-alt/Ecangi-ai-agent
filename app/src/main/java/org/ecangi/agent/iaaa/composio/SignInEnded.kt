@@ -53,7 +53,7 @@ internal enum class SignInEnded(private val hint: String) {
             val ended = of(failure)
             val missing = !sent && failure.code == ComposioError.NOT_FOUND
             return when {
-                ended != null -> receipt.put(FIELD, ended.name).put("hint", ended.hint).apply {
+                ended != null -> receipt.put(FIELD, ended.name).put("hint", ComposioLinkState.hint(failure.code) ?: ended.hint).apply {
                     failure.app?.let { put("toolkit", it) }
                 }
                 // Live exam, Dec 11 2026: the model named tools that do not exist and then gave up.

@@ -31,8 +31,13 @@ class CommitmentWorker(context: Context, parameters: WorkerParameters) : Corouti
         ModuleRegistry.forApp(app)   // the owner's switches and Stop, restored
         val arrived = inputData.getBoolean(ARRIVED, false)
         CommitmentRuntime.get(app).round(arrived)
-        if (!online(app)) arrival(app, 0, RETRY, ExistingWorkPolicy.APPEND_OR_REPLACE)
-        return Result.success()
+        // One look waits for the network, however many rounds pass without it: days offline leave no queue behind them.
+        val waiting = inputData.getBoolean(WAITED, false)
+        return when {
+            online(app) -> Result.success()
+            waiting -> Result.retry()
+            else -> Result.success().also { arrival(app, 0, RETRY, ExistingWorkPolicy.KEEP) }
+        }
     }
 
     private fun online(context: Context): Boolean =
@@ -41,8 +46,9 @@ class CommitmentWorker(context: Context, parameters: WorkerParameters) : Corouti
     companion object {
         private const val WORK = "eagle-commitments"
         private const val NEWS = "eagle-commitments-news"
-        private const val RETRY = "eagle-commitments-online"
+        internal const val RETRY = "eagle-commitments-online"
         private const val ARRIVED = "arrived"
+        private const val WAITED = "waited_for_network"
         private const val FIRST_DELAY_MINUTES = 15L
         private const val NEWS_DELAY_MINUTES = 5L
 
@@ -65,7 +71,7 @@ class CommitmentWorker(context: Context, parameters: WorkerParameters) : Corouti
         private fun arrival(context: Context, delay: Long, name: String, policy: ExistingWorkPolicy) {
             val request = OneTimeWorkRequestBuilder<CommitmentWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .setInputData(workDataOf(ARRIVED to true)).setInitialDelay(delay, TimeUnit.MINUTES)
+                .setInputData(workDataOf(ARRIVED to true, WAITED to (name == RETRY))).setInitialDelay(delay, TimeUnit.MINUTES)
                 .addTag(CommitmentModule.TAG).build()
             WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request)
         }

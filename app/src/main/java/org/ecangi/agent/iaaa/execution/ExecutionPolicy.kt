@@ -49,7 +49,10 @@ object ExecutionPolicy {
     fun needsApproval(task: ExecutionStore.Task, step: ExecutionStore.Step, now: Long = System.currentTimeMillis()): Boolean = when (levelOf(step.tool)) {
         Level.READ -> false
         Level.REVERSIBLE -> task.approvedAt == null || task.approvedPlan != planHash(task)
-        Level.PER_OPERATION -> step.approvedAt == null || step.approvedHash != stepHash(step) || now - step.approvedAt > PER_OPERATION_VALID_MS
+        Level.PER_OPERATION -> step.approvedAt == null || step.approvedHash != stepHash(step) ||
+            // Both clocks must agree: the date (never one still to come), and the time since then no one can set.
+            now - step.approvedAt !in 0..PER_OPERATION_VALID_MS ||
+            (SteadyClock.since(step.approvedSteady) ?: 0) > PER_OPERATION_VALID_MS
         null -> true
     }
 

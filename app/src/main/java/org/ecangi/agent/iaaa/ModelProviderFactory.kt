@@ -3,6 +3,8 @@ package org.ecangi.agent.iaaa
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.iaaa.diag.Service
+import org.ecangi.agent.iaaa.diag.ServiceWatch
 import org.ecangi.agent.iaaa.provider.BackupMind
 import org.ecangi.agent.iaaa.provider.BackupRoute
 import org.ecangi.agent.iaaa.provider.FreeProviderPolicy
@@ -26,6 +28,7 @@ object ModelProviderFactory {
         .addInterceptor(ProviderMode.paidGuard(context.applicationContext))
         .addInterceptor(UsageLedger(java.io.File(context.applicationContext.filesDir, "usage.json")))
         .addInterceptor(spendInterceptor(context.applicationContext))
+        .addInterceptor(ServiceWatch.on(Service.Kind.DEEPSEEK))
         .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS).readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
         .callTimeout(120, java.util.concurrent.TimeUnit.SECONDS).build().also { metered = it }
 

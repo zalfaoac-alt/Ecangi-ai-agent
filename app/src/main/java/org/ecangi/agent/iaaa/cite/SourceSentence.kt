@@ -1,0 +1,79 @@
+package org.ecangi.agent.iaaa.cite
+
+/**
+ * SRC-R01: a quote is evidence only together with the sentence it was cut from. "approved" cut out of "approved only
+ * after a review" says something the page does not. This finds, in the page itself, the whole sentences a quote touches;
+ * nothing is added that the page does not say there, and nothing is judged by the words it contains.
+ */
+internal object SourceSentence {
+    private const val ENDS = ".!?؟。！？"
+    private const val CLOSERS = ".!?؟。！？\"'”’)»*_"
+    /** A page without sentence ends (a menu, a long table line) is shown up to this far on each side of the quote. */
+    private const val REACH = 400
+    /** The least length of a line that was folded because the page was full, not because the words ended. */
+    private const val LINE = 40
+
+    /** The page's own text around [at] until [end] (exclusive), widened to whole sentences. */
+    fun around(page: String, at: Int, end: Int): String {
+        var from = at
+        while (from > 0 && at - from < REACH && !startsHere(page, from)) from--
+        while (from > 0 && from < at && !startsHere(page, from) && !page[from - 1].isWhitespace()) from++
+        var to = end
+        while (to < page.length && to - end < REACH && !endsHere(page, to)) to++
+        while (to > end && to < page.length && !endsHere(page, to) && !page[to].isWhitespace()) to--
+        return page.substring(from, to).trim()
+    }
+
+    /** Does a sentence of [page] end just before [i]? */
+    private fun endsHere(page: String, i: Int): Boolean {
+        if (page[i] == '\n' || page[i] == '\r') return !goesOn(page, i, newLine = true)
+        if (page[i] in CLOSERS) return false
+        var last = i - 1
+        while (last >= 0 && page[last] in CLOSERS && page[last] !in ENDS) last--
+        val ended = last >= 0 && page[last] in ENDS
+        return ended && (page[i].isWhitespace() || page[last] in "。！？") && !goesOn(page, i, newLine = false)
+    }
+
+    private fun startsHere(page: String, i: Int): Boolean {
+        if (page[i].isWhitespace()) return false
+        var gap = i
+        while (gap > 0 && page[gap - 1].isWhitespace()) gap--
+        if (gap == 0) return true
+        if (gap == i) return page[i - 1] in "。！？"
+        // The break is where the text before it stops, or at a new line between the two.
+        return (gap..<i).any { endsHere(page, it) }
+    }
+
+    /**
+     * The text after a break belongs to the sentence before it when it begins with a small letter ("the U.S. only after…",
+     * a line folded in the middle of a sentence). An empty line always ends it.
+     */
+    private fun goesOn(page: String, i: Int, newLine: Boolean): Boolean {
+        var next = i; var lines = 0
+        while (next < page.length && page[next].isWhitespace()) { if (page[next] == '\n') lines++; next++ }
+        if (next >= page.length || lines > 1) return false
+        if (newLine) {
+            var last = i - 1
+            while (last >= 0 && page[last].isWhitespace()) last--
+            if (last < 0 || (!page[last].isLetterOrDigit() && page[last] !in ",،;؛-")) return false
+            if (folded(page[next], last - page.lastIndexOf('\n', last))) return true
+        }
+        return page[next].isLowerCase()
+    }
+
+    /** Arabic has no small letters: there a full-width line that stops without a stop goes on in the next one. */
+    private fun folded(next: Char, length: Int) = length >= LINE && next.isLetter() && !next.isUpperCase() && !next.isLowerCase()
+
+    /** The parts of [quote] that are sentences, by the same rule: a part that begins with a small letter goes on. */
+    fun split(quote: String): List<String> {
+        val out = mutableListOf<String>()
+        val flat = quote.replace(Regex("\\s+"), " ")
+        for (part in SentenceSplitter.split(quote)) {
+            val first = part.firstOrNull { it.isLetterOrDigit() }
+            val joined = out.lastOrNull()?.let { "$it $part" }
+            val on = first != null && (first.isLowerCase() || out.isNotEmpty() && out.last().last() !in CLOSERS && folded(first, out.last().length))
+            if (joined != null && on && joined.replace(Regex("\\s+"), " ") in flat) out[out.lastIndex] = joined else out += part
+        }
+        return out
+    }
+}

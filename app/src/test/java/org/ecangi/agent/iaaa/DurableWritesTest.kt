@@ -1,0 +1,57 @@
+package org.ecangi.agent.iaaa
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * REL-12: a file that must survive is written whole or not at all. Every place that writes bytes straight to a file is
+ * named here with the reason it may; a new one fails this test until it uses StorageRecovery or gives its reason.
+ */
+class DurableWritesTest {
+    private val direct = Regex("""\.(?:writeText|writeBytes|appendText|appendBytes)\(|\.outputStream\(\)|FileOutputStream\(|\.copyTo\(""")
+
+    /** File to how many such places it holds, and why each is safe. */
+    private val known = mapOf(
+        // Write a temporary file, force it to the disk, then rename it over the old one.
+        "StorageRecovery.kt" to 2, "CommitGate.kt" to 1, "SourceLedger.kt" to 1, "BackgroundTaskStore.kt" to 1,
+        "ModuleStateFile.kt" to 1, "CouncilBrake.kt" to 1, "SealedKeyVault.kt" to 1, "BackupPlaces.kt" to 1,
+        "MemoryRestoreVerification.kt" to 1, "MemoryRestoreJournal.kt" to 1, "VaultInstaller.kt" to 1,
+        "LostKeyJournal.kt" to 1, "ArchiveFiles.kt" to 1,
+        // Fill the hidden file of StorageRecovery.land, DocumentFiles.save or ChatExport.save, never a final name.
+        "SaveToFileNativeTool.kt" to 1, "FileIntake.kt" to 1, "CameraCapture.kt" to 1, "DocumentFiles.kt" to 1,
+        "OoxmlDocuments.kt" to 1, "DocumentPdfWriter.kt" to 1, "PdfText.kt" to 1, "PictureCopy.kt" to 1,
+        "FileWords.kt" to 2, "ChatExport.kt" to 1,
+        // A mark that counts by being there; its text is never read.
+        "DeviceKey.kt" to 2, "DeepMemoryRecall.kt" to 2, "OwnerStopDecision.kt" to 1,
+        // Scratch copies in the cache, read once and removed.
+        "ArchiveFormatAdapter.kt" to 1, "GmailAttachmentFiles.kt" to 1, "CommitmentPhone.kt" to 2,
+        "ReadDocumentNativeTool.kt" to 1, "AuditFileFixture.kt" to 2,
+        "UpdateCheck.kt" to 1,
+        // A copy kept of a file that is already damaged; the damaged one itself stays.
+        "FactBackend.kt" to 1,
+        // Written to a place he chose outside Eagle, or to the printer; checked there.
+        "ExportLauncher.kt" to 1, "PrintFile.kt" to 1, "PhotoTools.kt" to 1,
+        // Memory only, or a method of another kind with this name.
+        "StreamUsageTap.kt" to 1, "PdfFormatAdapter.kt" to 3
+    )
+
+    private val sources = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
+
+    private fun places(file: File) = file.readLines().filterNot { it.trimStart().let { l -> l.startsWith("*") || l.startsWith("//") } }
+        .sumOf { direct.findAll(it).count() }
+
+    @Test fun everyDirectWriteIsKnownAndHasItsReason() {
+        val found = sources.walkTopDown().filter { it.extension == "kt" }.map { it.name to places(it) }.filter { it.second > 0 }
+            .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
+        assertTrue("the scan must see the sources", found.size > 20)
+        assertEquals(known.toSortedMap().toString(), found.toSortedMap().toString())
+    }
+
+    @Test fun theScanSeesADirectWrite() {
+        val sample = File.createTempFile("sample", ".kt").apply { deleteOnExit() }
+        sample.writeText("fun save(f: File) {\n    f.writeText(\"x\")\n    // f.writeText(\"y\")\n}\n")
+        assertEquals(1, places(sample))
+    }
+}

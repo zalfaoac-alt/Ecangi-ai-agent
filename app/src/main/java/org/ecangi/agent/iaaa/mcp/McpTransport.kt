@@ -11,6 +11,8 @@ import java.net.InetAddress
 import java.net.URI
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import org.ecangi.agent.iaaa.diag.Service
+import org.ecangi.agent.iaaa.diag.ServiceWatch
 
 /** The failure kinds a caller can tell apart; the message never carries a secret. */
 internal class McpFailure(
@@ -27,7 +29,8 @@ internal class McpFailure(
  * bounded responses.
  */
 internal class McpTransport(
-    private val client: OkHttpClient = defaultClient(),
+    private val client: OkHttpClient = defaultClient().newBuilder()
+        .addInterceptor(ServiceWatch.on { Service(Service.Kind.MCP, it) }).build(),
     private val maxBytes: Int = MAX_RESPONSE_BYTES
 ) {
     class Session(val url: String, var id: String? = null, var protocol: String? = null)

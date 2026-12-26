@@ -81,4 +81,28 @@ class AnswerEnvelopeParserTest {
         assertTrue(ok("""{"mode":"chat","answer":"Hello"}""").confidence.isEmpty())
         assertTrue(ok("""{"mode":"chat","answer":"Hello","confidence":[1]}""").confidence.isEmpty())
     }
+
+    /** COM-R01: nothing is turned into something else, and nothing is passed over in silence. */
+    @Test fun everyFieldMustBeOfItsOwnType() {
+        fun cited(row: String) = reason("""{"mode":"research","answer":"A [1].","citations":[$row]}""")
+        for (answer in listOf("""{"a":1}""", "[1]", "5", "true"))
+            assertEquals(answer, "bad_answer", reason("""{"mode":"chat","answer":$answer}"""))
+        for (n in listOf("1.9", "1.0", "\"1\"", "0", "100", "-1", "4294967297", "null", "true"))
+            assertEquals(n, "bad_citation_number", cited("""{"n":$n,"sourceId":"x","quote":"q"}"""))
+        assertEquals("bad_citation_number", cited("""{"sourceId":"x","quote":"q"}"""))
+        assertEquals("bad_citation", cited("""{"n":1,"sourceId":{"id":"x"},"quote":"q"}"""))
+        assertEquals("bad_citation", cited("""{"n":1,"sourceId":"x","quote":["q"]}"""))
+        assertEquals("bad_mode", reason("""{"mode":["chat"],"answer":"x"}"""))
+    }
+
+    @Test fun nothingMayFollowTheOneObject() {
+        val one = """{"mode":"chat","answer":"Hi","citations":[],"claimed_actions":[]}"""
+        for (after in listOf(one, "Hope this helps", "}", ",")) {
+            assertEquals(after, "json_parse_failed", reason("$one $after"))
+            assertNull(after, AnswerEnvelopeParser.actionClaims("$one $after"))
+        }
+        assertEquals("json_parse_failed", reason("```json\n$one\n``` and more"))
+        assertEquals("Hi", ok("```json\n$one\n```\n").answer)
+        assertEquals("Hi", ok("  $one \n").answer)
+    }
 }

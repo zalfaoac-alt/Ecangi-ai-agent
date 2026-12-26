@@ -22,7 +22,9 @@ object AppLock {
 
     /** Pure: lock now? Only when on, the phone has a lock, and Eagle was away longer than the grace time (or just opened). */
     fun shouldLock(on: Boolean, phoneSecure: Boolean, awaySince: Long?, now: Long): Boolean =
-        on && phoneSecure && (awaySince == null || awaySince == PROMPTING || now - awaySince >= GRACE_MS)
+        on && phoneSecure && (awaySince == null || awaySince == PROMPTING ||
+            // After an unlock the mark lies up to one grace time ahead; further ahead, the date was moved back.
+            now - awaySince !in -GRACE_MS until GRACE_MS)
 
     /** The unlock prompt is open: rotating meanwhile does not open a second one (see [CleanChatActivity]). */
     const val PROMPTING = Long.MAX_VALUE / 2

@@ -19,7 +19,15 @@ class ModuleAuditLog(private val file: File, private val maxBytes: Int = 262_144
             .put("action", action).put("result", result.name.lowercase()).toString() + "\n"
         val bytes = line.toByteArray(StandardCharsets.UTF_8)
         if (bytes.size > maxBytes) return
-        file.appendBytes(bytes)
+        // A line cut by a crash or a full phone must not swallow the next one: it ends here and is skipped when read.
+        java.io.RandomAccessFile(file, "rw").use { log ->
+            val end = log.length()
+            log.seek(maxOf(0, end - 1))
+            val cut = end > 0 && log.read() != '\n'.code
+            log.seek(end)
+            log.write(if (cut) byteArrayOf('\n'.code.toByte()) + bytes else bytes)
+            log.fd.sync()
+        }
         if (file.length() > maxBytes) trimOldest()
     }
 
@@ -44,8 +52,6 @@ class ModuleAuditLog(private val file: File, private val maxBytes: Int = 262_144
             kept += line
             total += size
         }
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(kept.asReversed().joinToString("") { it + "\n" })
-        check(tmp.renameTo(file)) { "Cannot rotate module audit log" }
+        org.ecangi.agent.iaaa.StorageRecovery.writeAtomically(file, kept.asReversed().joinToString("") { it + "\n" })
     }
 }

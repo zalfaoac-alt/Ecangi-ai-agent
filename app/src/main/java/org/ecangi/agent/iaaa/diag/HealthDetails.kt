@@ -6,7 +6,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** The read-only additions to Health; a failed read is never shown as a clean report or zero spend. */
-internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?, val spend: Map<Provider, SpendMeter.Status>?) {
+internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?, val spend: Map<Provider, SpendMeter.Status>?,
+                                  val services: List<ServiceState>? = null) {
     enum class Provider(val key: String, val title: String) {
         DEEPSEEK(SpendMeter.DEEPSEEK, "DeepSeek"), COMPOSIO(SpendMeter.COMPOSIO, "Composio")
     }
@@ -18,7 +19,7 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
                 val store = SpendMeter.Store(context)
                 Provider.entries.associateWith { store.status(it.key) }
             }.getOrNull()
-            return HealthDetails(groups, spend)
+            return HealthDetails(groups, spend, runCatching { ServiceList.read(context) }.getOrNull())
         }
     }
 
@@ -49,6 +50,13 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
             failures.isEmpty() -> appendLine("- No failures recorded in the retained history.")
             else -> failures.forEach { appendLine("- ${line(it)}") }
         }
+        appendLine("## Services Eagle depends on")
+        appendLine("Learned from Eagle's own requests; nothing is sent only to test a service.")
+        when {
+            services == null -> appendLine("- The record of the services is unavailable.")
+            services.isEmpty() -> appendLine("- No service is set up.")
+            else -> services.forEach { appendLine("- ${ServiceList.line(it)}") }
+        }
         appendLine("## Local provider spend (not a bill)")
         if (spend == null) appendLine("- Local usage totals are unavailable.")
         else spend.forEach { (key, value) -> appendLine("- ${spendLine(key, value)}") }
@@ -61,6 +69,9 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
                 .put("reason", it.code.reason).put("build", ToolFailureHistory.safeBuild(it.build)).put("count", it.count)
                 .put("first", Stamp.full(it.first)).put("last", Stamp.full(it.last)) })
         } ?: JSONObject.NULL)
+        .put("services", services?.let { all -> JSONArray(all.map { JSONObject().put("service", it.service.label)
+            .put("failing", ServiceRules.failing(it)).put("failures_in_a_row", it.failures).put("fault", it.fault?.name ?: JSONObject.NULL)
+            .put("last_worked", if (it.worked > 0) Stamp.full(it.worked) else JSONObject.NULL) }) } ?: JSONObject.NULL)
         .put("local_provider_spend", spend?.let { rows -> JSONObject().apply {
             rows.forEach { (provider, data) -> put(provider.key, JSONObject()
                 .put("today_usd", SpendMeter.usd(data.day)).put("month_usd", SpendMeter.usd(data.month))

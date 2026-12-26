@@ -7,6 +7,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import java.io.File
@@ -14,7 +15,12 @@ import java.util.concurrent.TimeUnit
 
 /** The app side of long tasks: where they are stored, when the worker runs next, and what the owner is told. */
 object ExecutionTasks {
-    const val WORK = "eagle-execution"
+    /** The run itself: at once, one after the other. */
+    const val WORK = "eagle-execution-run"
+    /** The one next look at the tasks. A newer look takes the place of the older one, so waiting looks never pile up. */
+    const val LOOK = "eagle-execution-look"
+    /** Input of a request that only looks whether it is time to run. */
+    internal const val ONLY_LOOK = "only_look"
     const val RESOURCE_WAIT = 15 * 60_000L
     private const val GOAL_SHOWN = 60
 
@@ -24,7 +30,7 @@ object ExecutionTasks {
     }
 
     fun store(context: Context): ExecutionStore {
-        DeviceKey.init(context)
+        DeviceKey.init(context); SteadyClock.init(context)
         return ExecutionStore(File(context.filesDir, "execution/tasks.json").also { it.parentFile?.mkdirs() })
     }
 
@@ -32,7 +38,7 @@ object ExecutionTasks {
     data class Wake(val delayMillis: Long, val network: Boolean)
     fun nextWake(tasks: List<ExecutionStore.Task>, now: Long): Wake? {
         // A step left RUNNING is looked at again once its lease is stale (the worker or app died mid-step).
-        val stale = tasks.filter { it.state == State.RUNNING }.map { ((it.leaseAt ?: 0) + TaskRunner.STALE_LEASE - now).coerceAtLeast(0) }.minOrNull()
+        val stale = tasks.filter { it.state == State.RUNNING }.map { ((it.leaseAt ?: 0) + TaskRunner.STALE_LEASE - now).coerceIn(0, 2 * TaskRunner.STALE_LEASE) }.minOrNull()
         // Audit T7-006: a task waiting for an earlier one does not wake the worker; the earlier one's progress or his
         // approval/confirmation does. A deadline wakes it once to tell him (T7-005).
         val live = tasks.filter { (it.state == State.QUEUED || it.state == State.RETRYING || it.state == State.WAITING_FOR_RESOURCE ||
@@ -58,12 +64,21 @@ object ExecutionTasks {
     }
 
     private fun enqueue(context: Context, wake: Wake) {
+        if (wake.delayMillis <= 0 && !wake.network) return run(context)
         val request = OneTimeWorkRequestBuilder<ExecutionWorker>().addTag(ExecutionModule.TAG)
-            .setInitialDelay(wake.delayMillis, TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf(ONLY_LOOK to true)).setInitialDelay(wake.delayMillis, TimeUnit.MILLISECONDS)
             .apply { if (wake.network) setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()) }
             .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(LOOK, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** After the run that may be going on, never beside it. */
+    internal fun run(context: Context) {
+        val request = OneTimeWorkRequestBuilder<ExecutionWorker>().addTag(ExecutionModule.TAG).build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
+
+    private fun because(t: ExecutionStore.Task) = TaskBlocker.of(t)?.let { " " + tr("السبب: %s", it.words()) }.orEmpty()
 
     /** Pure: the line he sees for a task that needs him or has finished (null = nothing to tell). */
     fun message(t: ExecutionStore.Task): String? {
@@ -74,10 +89,11 @@ object ExecutionTasks {
             State.COMPLETED -> if (StepVerifier.allVerified(t)) tr("انتهت مهمة «%s» وتم التحقق من كل خطواتها.", goal)
                 else tr("انتهت مهمة «%s»؛ بعض خطواتها تمّت دون تحقق مستقل (التفاصيل في التطبيق).", goal)
             State.FAILED -> tr("توقفت مهمة «%s»: %s من %s خطوات تمّت. افتح إيجل لترى السبب.", goal, t.steps.count {
-                it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }, t.steps.size)
+                it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }, t.steps.size) + because(t)
             State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) null
                 else tr("مهمة «%s» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف.", goal)
-            State.PAUSED -> tr("مهمة «%s» متوقفة (Stop).", goal)
+            State.PAUSED -> TaskBlocker.of(t)?.let { tr("مهمة «%s» تنتظرك: %s بعدها اضغط «استئناف».", goal, it.words()) }
+                ?: tr("مهمة «%s» متوقفة (Stop).", goal)
             State.OUTCOME_UNKNOWN ->
                 tr("مهمة «%s»: انقطعت خطوة «%s» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت.", goal, step)
             else -> null

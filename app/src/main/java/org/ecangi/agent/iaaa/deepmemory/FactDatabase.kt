@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import android.content.Context
+import org.ecangi.agent.iaaa.StorageRecovery
 import java.io.File
 import javax.crypto.SecretKey
 import net.zetetic.database.sqlcipher.SQLiteDatabase
@@ -77,7 +78,7 @@ class SqlFactTable(private val sql: SqlPort) : FactTable {
 /** Sets the "rows are the truth" flag before the import is committed, so an interrupted start never falls back. */
 class FlaggedFactTable(private val inner: FactTable, private val flag: File) : FactTable by inner {
     override fun write(upserts: List<FactRow>, removed: Collection<String>, markMigrated: Boolean) {
-        if (markMigrated) flag.writeText("1")
+        if (markMigrated) StorageRecovery.writeAtomically(flag, "1")
         inner.write(upserts, removed, markMigrated)
     }
 }
@@ -112,7 +113,14 @@ object FactDatabase {
     /** Opens (or creates) the database in [dir] under [key]. */
     internal fun open(dir: File, key: SecretKey): FactTable = SqlFactTable(openPort(dir, key))
 
-    @Synchronized internal fun openPort(dir: File, key: SecretKey): SqlPort {
+    /** Reads the whole facts database through on a connection of its own. */
+    internal fun integrity(dir: File, key: SecretKey): List<String> = database(dir, key).let { db ->
+        try { CipherPort(db).integrity() } finally { db.close() }
+    }
+
+    internal fun openPort(dir: File, key: SecretKey): SqlPort = CipherPort(database(dir, key))
+
+    @Synchronized private fun database(dir: File, key: SecretKey): SQLiteDatabase {
         if (!loaded) { System.loadLibrary("sqlcipher"); loaded = true }
         val database = File(dir, DATABASE)
         val existing = databaseEvidence(dir)
@@ -127,6 +135,6 @@ object FactDatabase {
         } finally {
             if (!ready) db.close()
         }
-        return CipherPort(db)
+        return db
     }
 }

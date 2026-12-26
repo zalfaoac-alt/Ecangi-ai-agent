@@ -5,6 +5,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -47,14 +48,22 @@ object StorageRecovery {
         return out
     }
 
+    private val locks = ConcurrentHashMap<String, Any>()
+
+    /** One lock per file for all of Eagle, so two objects over the same file never lose each other's change. */
+    fun lockOf(file: File): Any =
+        locks.computeIfAbsent(runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)) { Any() }
+
     /** Complete-or-nothing write: temporary file, flush to disk, then atomic rename. */
-    fun writeAtomically(file: File, text: String) {
+    fun writeAtomically(file: File, text: String) = writeAtomically(file, text.toByteArray(Charsets.UTF_8))
+
+    fun writeAtomically(file: File, bytes: ByteArray) {
         val dir = file.absoluteFile.parentFile ?: throw IllegalStateException("No directory for $file")
         check(dir.isDirectory || dir.mkdirs()) { "Directory unavailable" }
         val temp = File.createTempFile(file.name + "-", ".tmp", dir)
         try {
             FileOutputStream(temp).use { out ->
-                out.write(text.toByteArray(Charsets.UTF_8))
+                out.write(bytes)
                 out.fd.sync()
             }
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -62,4 +71,31 @@ object StorageRecovery {
             temp.delete()
         }
     }
+
+    /**
+     * A new file under a name that must be free: [write] fills a hidden file beside it, which takes the name only when
+     * it is complete and on the disk. Whatever stops it (an error, a full phone, a crash) leaves no half file there.
+     */
+    fun <T> land(target: File, write: (File) -> T): T {
+        val dir = target.absoluteFile.parentFile ?: throw IllegalStateException("No directory for $target")
+        check(dir.isDirectory || dir.mkdirs()) { "Directory unavailable" }
+        val staging = File.createTempFile(UNFINISHED, ".tmp", dir)
+        try {
+            val made = write(staging)
+            FileOutputStream(staging, true).use { it.fd.sync() }
+            synchronized(lockOf(target)) { Files.move(staging.toPath(), target.toPath()) }
+            return made
+        } finally {
+            staging.delete()
+        }
+    }
+
+    /** Removes what a crash left unfinished in [dirs]: only hidden files of [land] and its likes, started before [before]. */
+    fun sweepUnfinished(dirs: List<File>, before: Long): Int = dirs.sumOf { dir ->
+        dir.listFiles().orEmpty().count {
+            it.isFile && it.name.startsWith(UNFINISHED) && it.name.endsWith(".tmp") && it.lastModified() < before && it.delete()
+        }
+    }
+
+    private const val UNFINISHED = ".pending-"
 }

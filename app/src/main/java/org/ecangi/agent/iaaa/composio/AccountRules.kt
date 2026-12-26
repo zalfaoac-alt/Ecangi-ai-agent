@@ -152,6 +152,11 @@ internal object AccountRules {
         return !unsaved
     }
 
+    /** The account is no longer linked. The limits of every other account stay as they are. */
+    @Synchronized fun forget(accountId: String) {
+        if (accountId in all()) save(all() - accountId)
+    }
+
     private fun save(rules: Map<String, Rule>) {
         cache = rules
         persistence.write(AccountRulesText.encode(rules))

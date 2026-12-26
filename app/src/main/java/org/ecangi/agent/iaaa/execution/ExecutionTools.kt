@@ -6,10 +6,13 @@ import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ReadFileNativeTool
+import org.ecangi.agent.iaaa.ReturnedToolResult
 import org.ecangi.agent.iaaa.SaveToFileNativeTool
 import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.WebSearchNativeTool
+import org.ecangi.agent.iaaa.actions.ActionTrail
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.tools.ClockNativeTool
@@ -45,7 +48,10 @@ object ExecutionTools {
         else {
             val owner = PhoneIntents.Owner(task.ownerText)
             val ctx = if (attended) owner else owner + PhoneIntents.Unattended
-            true to withContext(ctx) { tool.execute(args) }
+            val call = NativeToolCall(task.id, name, args.toString())
+            true to withContext(ctx) {
+                ActionTrail.follow(call, null, task = true) { ReturnedToolResult.record(call, tool.execute(args)) }.output
+            }
         }
     }
 }

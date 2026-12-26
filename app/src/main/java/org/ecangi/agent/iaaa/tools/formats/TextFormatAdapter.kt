@@ -51,10 +51,15 @@ class TextFormatAdapter : FileFormatAdapter {
          * plain letters.
          */
         private fun windows(bytes: ByteArray): String {
-            fun high(at: Int) = bytes.getOrNull(at)?.let { it < 0 } == true
-            val high = bytes.indices.filter(::high)
-            val together = high.count { high(it - 1) || high(it + 1) }
-            return String(bytes, Charset.forName(if (together * 2 > high.size) "windows-1256" else "windows-1252"))
+            fun high(at: Int) = at in bytes.indices && bytes[at] < 0
+            // Counted in place: a list of the positions would take twenty times the file from a phone's memory.
+            var all = 0
+            var together = 0
+            for (at in bytes.indices) if (high(at)) {
+                all++
+                if (high(at - 1) || high(at + 1)) together++
+            }
+            return String(bytes, Charset.forName(if (together * 2 > all) "windows-1256" else "windows-1252"))
         }
     }
 }

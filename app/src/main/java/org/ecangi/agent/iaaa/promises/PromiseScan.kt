@@ -15,6 +15,7 @@ import org.ecangi.agent.iaaa.composio.AccountRulesText
 import org.ecangi.agent.iaaa.composio.ComposioClient
 import org.ecangi.agent.iaaa.composio.ComposioExecutionTool
 import org.ecangi.agent.iaaa.composio.ComposioKey
+import org.ecangi.agent.iaaa.composio.ComposioLinkState
 import org.ecangi.agent.iaaa.composio.ComposioRun
 import org.ecangi.agent.iaaa.composio.GmailTools
 import org.ecangi.agent.iaaa.composio.PromiseGmailRun
@@ -148,7 +149,7 @@ internal object PromiseScan {
         }
         coroutineContext.ensureActive()
         scan.requireActive()
-        if (toolkit?.connectionStatus in setOf("not_connected", "pending") || toolkit?.enabled == false) {
+        if (toolkit?.connectionStatus in ComposioLinkState.LINKABLE + "pending" || toolkit?.enabled == false) {
             throw NotConnected()
         }
         check(toolkit?.connected == true) { "GMAIL_CONNECTION_UNVERIFIED" }

@@ -163,6 +163,11 @@ class SqliteVault private constructor(override val root: File, private val db: a
         }
     }
 
+    /** SQLite's own check of the whole file: "ok", or what is wrong. */
+    internal fun integrity(): List<String> = db.rawQuery("PRAGMA quick_check(8)", null).use { c ->
+        buildList { while (c.moveToNext()) add(c.getString(0)) }
+    }
+
     /**
      * Owner's phone, Dec 11 2026: «Row too big to fit into CursorWindow» once a conversation grew past Android's 2 MB
      * cursor limit, so the whole stored file became unreadable. Blobs are now read in slices well under that limit.

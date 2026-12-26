@@ -24,11 +24,16 @@ internal object FileIntake {
     enum class Problem { TOO_BIG, NOT_WHAT_IT_SAYS, NO_SPACE, UNREADABLE, STOPPED, EMPTY, DAMAGED, LOCKED, OLD_OFFICE, UNSUPPORTED }
     class Refused(val problem: Problem) : IOException(problem.name)
 
-    /** Writes [from] to [to]; on any problem nothing stays behind and the reason is thrown as [Refused]. */
-    fun receive(from: InputStream, to: File, active: () -> Boolean = { true }, onBytes: (Long) -> Unit = {}): Long {
+    /**
+     * Writes [from] to [to]; whatever ends it early (a refusal, a lost permission, a cancellation) nothing stays behind.
+     * Reading problems are thrown as [Refused]; a cancellation goes on as it is.
+     */
+    fun receive(from: InputStream, to: File, active: () -> Boolean = { true }, name: String = to.name,
+                onBytes: (Long) -> Unit = {}): Long {
         val room = to.absoluteFile.parentFile?.usableSpace ?: 0L
         val head = ArrayList<Byte>()
         var total = 0L
+        var whole = false
         try {
             to.outputStream().use { out ->
                 val buffer = ByteArray(BUFFER)
@@ -40,21 +45,25 @@ internal object FileIntake {
                     onBytes(total)
                 }
             }
-            refuse(verdict(to, total, head.toByteArray()))
+            refuse(verdict(to, name, total, head.toByteArray()))
             refuse(Problem.STOPPED.takeIf { !active() })   // Stop during the last piece or the check still counts
+            whole = true
             return total
         } catch (e: IOException) {
-            to.delete()
             throw e as? Refused ?: Refused(if (total >= room / 2) Problem.NO_SPACE else Problem.UNREADABLE)
+        } catch (_: SecurityException) {   // the other app withdrew its permission while the file was coming
+            throw Refused(Problem.UNREADABLE)
+        } finally {
+            if (!whole) to.delete()
         }
     }
 
-    private fun verdict(file: File, size: Long, head: ByteArray): Problem? {
-        val kind = AttachmentKinds.ending(file.name)
+    private fun verdict(file: File, name: String, size: Long, head: ByteArray): Problem? {
+        val kind = AttachmentKinds.ending(name)
         return when {
             size == 0L -> Problem.EMPTY
             kind in OfficePackage.KINDS && begins(head, OLE) -> Problem.LOCKED
-            !matches(file.name, head) -> Problem.NOT_WHAT_IT_SAYS
+            !matches(name, head) -> Problem.NOT_WHAT_IT_SAYS
             !opens(file, kind) -> Problem.DAMAGED
             else -> null
         }

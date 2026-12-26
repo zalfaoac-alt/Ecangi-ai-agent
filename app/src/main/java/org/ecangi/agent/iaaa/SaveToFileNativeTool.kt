@@ -29,13 +29,8 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
         val target = File(directory, filename).canonicalFile
         require(target.parentFile == directory && target == File(directory, filename)) { "Path outside sandbox" }
         require(!target.exists()) { "File already exists; overwrite forbidden" }
-        val created = target.createNewFile()
-        check(created) { "File creation failed" }
-        try {
-            if (filename.endsWith(".pdf")) PdfText.write(content, target) else target.writeText(content, Charsets.UTF_8)
-        } catch (e: Exception) {
-            target.delete()
-            throw e
+        StorageRecovery.land(target) { staging ->
+            if (filename.endsWith(".pdf")) PdfText.write(content, staging) else staging.writeText(content, Charsets.UTF_8)
         }
         val bytes = target.length()
         val pdf = filename.endsWith(".pdf")

@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.deepmemory
 import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.perf.PhoneRoom
 import java.time.LocalDate
 
 /** Writes one snapshot to every place the owner chose. A place that fails never stops or harms the others. */
@@ -22,8 +23,8 @@ internal object BackupRun {
         block()
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
-        refuse(ledger, BackupProblem.MEMORY_UNREADABLE)
+    } catch (e: Exception) {
+        refuse(ledger, if (PhoneRoom.isFull(e)) BackupProblem.PHONE_FULL else BackupProblem.MEMORY_UNREADABLE)
     }
 
     /** For a snapshot with nothing left behind it. */
@@ -38,11 +39,12 @@ internal object BackupRun {
         val sealed = sealed(ledger, ring, json) ?: return false
         val now = System.currentTimeMillis()
         val chosen = automatic.filter { ledger.status(it).chosen }.associateWith(ledger::choice)
+        var full = false   // said to him by its name: a copy "failed" alone does not tell him to free some space
         val results = chosen.filterKeys { everywhere || !recentCloud(it, ledger, now) }.mapValues { (t, choice) ->
-            runCatching { copy(ledger, t, choice, ring, sealed) }.getOrDefault(false)
+            runCatching { copy(ledger, t, choice, ring, sealed) }.onFailure { full = full || PhoneRoom.isFull(it) }.getOrDefault(false)
         }
         val reported = complete {
-            ledger.problem = null
+            ledger.problem = BackupProblem.PHONE_FULL.takeIf { full }
             results.forEach { (t, ok) -> ledger.record(t, ok, now, chosen[t]) }
         }
         val outside = automatic.filter { it != BackupTarget.PHONE && ledger.status(it).chosen }
