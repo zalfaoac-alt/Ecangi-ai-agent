@@ -36,7 +36,7 @@ internal object ChatFind {
         if (wanted.isEmpty()) return emptyList()
         return messages.indices.filter { at ->
             val message = messages[at]
-            (listOfNotNull(message.attachment) + message.outputs + message.content)
+            (message.attachments + message.outputs + message.content)
                 .any { TextIndex.normalize(it).contains(wanted) }
         }
     }

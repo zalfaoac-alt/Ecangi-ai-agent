@@ -23,7 +23,9 @@ internal class DocumentFiles(
         try {
             checkActive()
             val pages = when (request.format) {
-                DocumentFormat.DOCX, DocumentFormat.XLSX -> { OoxmlDocuments.write(request, staging); null }
+                DocumentFormat.DOCX, DocumentFormat.XLSX, DocumentFormat.PPTX -> {
+                    OoxmlDocuments.write(request, staging); null
+                }
                 DocumentFormat.PDF -> pdfWriter(staging, request, checkActive)
                 else -> { staging.writeText(TextDocuments.content(request)); null }
             }

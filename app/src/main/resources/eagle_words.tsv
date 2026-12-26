@@ -454,3 +454,5 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 مشروع	Project	Projet
 تصدير	Export	Exporter
 تعذّر تصدير المحادثة	The chat could not be exported	Export impossible
+تعذّر استلام الملف	The file could not be received	Fichier non reçu
+استُلم %s من %s ملفات (الحد 10 ملفات و20 ميغابايت للملف)	%s of %s files received (limit: 10 files, 20 MB each)	%s fichiers reçus sur %s (10 fichiers maximum, 20 Mo chacun)

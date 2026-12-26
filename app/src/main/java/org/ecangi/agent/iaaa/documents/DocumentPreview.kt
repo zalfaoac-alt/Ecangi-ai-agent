@@ -12,9 +12,14 @@ internal object DocumentPreview {
                 (if (request.sheets.size > 1) sheet.name + "\n" else "") + rows(sheet)
             }
             DocumentFormat.JSON -> request.content.toString(2)
+            DocumentFormat.PPTX -> SlidePlan.of(request).mapIndexed(::slide).joinToString("\n\n")
             else -> request.blocks.joinToString("\n", transform = ::block)
         }
     }
+
+    private fun slide(index: Int, slide: Slide): String = "${index + 1}. ${slide.title}" +
+        slide.lines.joinToString("") { "\n" + (if (it.bullet) "• " else "") + it.text } +
+        slide.table?.let { "\n" + rows(it) }.orEmpty()
 
     private fun block(block: DocumentBlock): String = when (block) {
         is DocumentBlock.Heading -> "\n" + block.text

@@ -28,10 +28,14 @@ object SendPlan {
     data class Plan(val prompt: String, val attachment: String?, val user: ChatMessage,
                     val previous: List<ChatMessage>, val messages: List<ChatMessage>)
 
-    fun fresh(messages: List<ChatMessage>, input: String, attachment: String?): Plan? {
+    fun fresh(messages: List<ChatMessage>, input: String, attachment: String?): Plan? =
+        fresh(messages, input, listOfNotNull(attachment))
+
+    fun fresh(messages: List<ChatMessage>, input: String, files: List<String>): Plan? {
+        val attachment = files.firstOrNull()
         // An attachment alone is enough to send: the message then says what to do with it.
         val prompt = input.trim().ifEmpty { attachment?.let { defaultPrompt(it) } ?: return null }
-        val user = ChatMessage("user", prompt, attachment = attachment)
+        val user = ChatMessage("user", prompt, attachment = attachment, moreAttachments = files.drop(1))
         return Plan(prompt, attachment, user, ChatFiles.recent(messages), messages + user)
     }
 

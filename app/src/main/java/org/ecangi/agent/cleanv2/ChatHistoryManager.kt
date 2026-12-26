@@ -61,6 +61,7 @@ object ChatHistoryManager {
                             msg.rawReply?.let { put("rawReply", it) }
                             msg.unverifiedLabel?.let { put("unverifiedLabel", it) }
                             msg.attachment?.let { put("attachment", it) }
+                            if (msg.moreAttachments.isNotEmpty()) put("moreAttachments", JSONArray(msg.moreAttachments))
                             if (msg.outputs.isNotEmpty()) put("outputs", JSONArray(msg.outputs))
                             if (msg.localConnectorResult) put("localConnectorResult", true)
                             msg.achievedLevel?.let { put("achievedLevel", it) }
@@ -75,6 +76,9 @@ object ChatHistoryManager {
         }
     }.toString()
 
+    private fun names(message: JSONObject, key: String): List<String> =
+        message.optJSONArray(key)?.let { all -> (0 until all.length()).map { all.getString(it) } }.orEmpty()
+
     internal fun deserialize(raw: String): List<ChatSession> {
         val arr = JSONArray(raw)
         return (0 until arr.length()).map { index ->
@@ -88,9 +92,10 @@ object ChatHistoryManager {
                     if (msg.isNull("rawReply")) null else msg.getString("rawReply"),
                     if (msg.isNull("unverifiedLabel")) null else msg.getString("unverifiedLabel"),
                     if (msg.isNull("attachment")) null else msg.getString("attachment"),
-                    msg.optJSONArray("outputs")?.let { o -> (0 until o.length()).map { o.getString(it) } }.orEmpty(),
+                    names(msg, "outputs"),
                     msg.optBoolean("localConnectorResult"),
-                    msg.optString("achievedLevel").takeIf { it in setOf("fast", "deep", "fallback-model") })
+                    msg.optString("achievedLevel").takeIf { it in setOf("fast", "deep", "fallback-model") },
+                    names(msg, "moreAttachments"))
             }.filter { it.role == "user" || it.role == "assistant" }
             ChatSession(row.getString("id"), row.getString("title"),
                 messages, row.optLong("updatedAt", System.currentTimeMillis()), row.optBoolean("trashed"),

@@ -16,7 +16,7 @@ internal object ChatFiles {
 
     /** The names of the files that travelled with a message, then its words: long words are cut later, names never. */
     fun text(message: ChatMessage): String {
-        val attached = listOfNotNull(message.attachment)
+        val attached = message.attachments
         if (attached.isEmpty() && message.outputs.isEmpty()) return message.content
         val note = JSONObject()
         if (attached.isNotEmpty()) note.put("attached_by_owner", JSONArray(attached))
@@ -31,7 +31,7 @@ internal object ChatFiles {
     /** What the model is reminded of: the latest messages, and before them the older ones that brought a file. */
     fun recent(messages: List<ChatMessage>): List<ChatMessage> {
         val latest = messages.takeLast(RECENT)
-        val older = messages.dropLast(RECENT).filter { it.attachment != null || it.outputs.isNotEmpty() }
+        val older = messages.dropLast(RECENT).filter { it.attachments.isNotEmpty() || it.outputs.isNotEmpty() }
         return older.takeLast(OLDER) + latest
     }
 }

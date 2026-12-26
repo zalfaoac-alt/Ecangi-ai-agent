@@ -1,6 +1,8 @@
 package org.ecangi.agent.cleanv2.components
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
@@ -29,15 +31,18 @@ fun ChatInputBar(
     onStop: () -> Unit,
     onAttach: () -> Unit,
     onBackgroundTask: () -> Unit = {},
-    attachment: String? = null,
-    onRemoveAttachment: () -> Unit = {},
+    attachments: List<String> = emptyList(),
+    onRemoveAttachment: (String) -> Unit = {},
     onCamera: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(8.dp).navigationBarsPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        attachment?.let { Box(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 6.dp)) { AttachmentThumb(it, 64, onRemoveAttachment) } }
+        if (attachments.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            .padding(start = 48.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            attachments.forEach { name -> AttachmentThumb(name, 64, { onRemoveAttachment(name) }) }
+        }
         val voiceNote by org.ecangi.agent.cleanv2.voice.VoiceControls.message.collectAsState()
         if (voiceNote.isNotBlank()) Text(voiceNote, style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 4.dp))
@@ -75,7 +80,7 @@ fun ChatInputBar(
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface
                 )
             )
-            if (!busy && attachment == null) {
+            if (!busy && attachments.isEmpty()) {
                 org.ecangi.agent.cleanv2.voice.voiceMicButton(input, onInputChange, true)
             }
             Spacer(Modifier.width(8.dp))
@@ -88,7 +93,7 @@ fun ChatInputBar(
                     )
                 ) { Icon(Icons.Default.Stop, contentDescription = tr("إيقاف الرد")) }
             } else {
-                if (input.isNotBlank() || attachment != null) PressIconButton(
+                if (input.isNotBlank() || attachments.isNotEmpty()) PressIconButton(
                     onClick = onSend,
                     enabled = !busy,
                     modifier = Modifier.padding(bottom = 4.dp),

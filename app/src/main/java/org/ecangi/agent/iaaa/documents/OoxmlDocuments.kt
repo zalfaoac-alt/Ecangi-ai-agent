@@ -21,6 +21,7 @@ internal object OoxmlDocuments {
         val parts = when (request.format) {
             DocumentFormat.DOCX -> wordParts(request)
             DocumentFormat.XLSX -> SheetParts.of(request.sheets)
+            DocumentFormat.PPTX -> SlideParts.of(SlidePlan.of(request))
             else -> error("Not an Office format")
         }
         return parts.mapValues { (_, body) -> "<?xml version=\"1.0\" encoding=\"UTF-8\"?>$body" }

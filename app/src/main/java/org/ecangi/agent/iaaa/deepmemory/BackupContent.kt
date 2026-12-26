@@ -18,7 +18,8 @@ internal object BackupContent {
             m.copy(content = BackupSecretValues.text(m.content), rawReply = m.rawReply?.let(BackupSecretValues::text),
                 verification = m.verification?.let(BackupSecretValues::verification),
                 unverifiedLabel = m.unverifiedLabel?.let(BackupSecretValues::text),
-                attachment = null) // a phone-local URI or file path cannot be restored on another installation
+                // A phone-local file cannot be restored on another installation.
+                attachment = null, moreAttachments = emptyList())
         })
     }
 

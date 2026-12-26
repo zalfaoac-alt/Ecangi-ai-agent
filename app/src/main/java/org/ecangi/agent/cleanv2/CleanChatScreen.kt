@@ -81,7 +81,7 @@ fun CleanChatScreen() {
         ?.also { currentSessionId = it.id } }
     var messages by remember(context) { mutableStateOf(startup?.messages ?: emptyList<ChatMessage>()) }
     var input by rememberSaveable { mutableStateOf("") }
-    var selectedAttachment by remember { mutableStateOf<String?>(null) }; var newlyAttached by remember { mutableStateOf(false) }
+    var attached by remember { mutableStateOf(emptyList<String>()) }; var newlyAttached by remember { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
     var busy by remember { mutableStateOf(false) }; var draftText by remember { mutableStateOf("") }
     var runningJob by remember { mutableStateOf<Job?>(null) }
@@ -111,7 +111,7 @@ fun CleanChatScreen() {
     var followUps by remember { mutableStateOf(emptyList<String>()) }
     fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
         stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; sourceLines.clear(); citedAnswers.clear()
-        input = ""; selectedAttachment = null; failedSend = SendPlan.interrupted(msgs); error = failedSend?.let { SendPlan.interruptedNotice(it.message.content) }.orEmpty(); followUps = emptyList()
+        input = ""; attached = emptyList(); failedSend = SendPlan.interrupted(msgs); error = failedSend?.let { SendPlan.interruptedNotice(it.message.content) }.orEmpty(); followUps = emptyList()
     }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
@@ -126,27 +126,28 @@ fun CleanChatScreen() {
     LaunchedEffect(Unit) { IncomingShare.shares.collect { share ->  // "Share → Eagle" from another app
         share ?: return@collect; IncomingShare.taken()
         share.text?.let { input = if (input.isBlank()) it else input.trimEnd() + " " + it }
-        share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) { selectedAttachment = it; newlyAttached = true } else error = "تعذّر استلام الملف" } } } } }
+        share.file?.let { uri -> val target = currentSessionId; if (!TemporaryChat.saved(target, temporaryId)) { error = TemporaryChat.ATTACHMENTS_UNAVAILABLE; return@collect }; withContext(Dispatchers.IO) { FilePickerHelper.copyUriToDocuments(context, uri) }.let { if (target == currentSessionId) { if (it != null) { attached = AttachedFiles.add(attached, listOf(it)); newlyAttached = true } else error = tr("تعذّر استلام الملف") } } } } }
     val startCamera = rememberCameraStarter(allowed = { TemporaryChat.saved(currentSessionId, temporaryId) },
-        onPhoto = { selectedAttachment = it; newlyAttached = true }, onError = { error = it })
+        onPhoto = { attached = AttachedFiles.add(attached, listOf(it)); newlyAttached = true }, onError = { error = it })
     val fileLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null && TemporaryChat.saved(currentSessionId, temporaryId)) scope.launch {
-            val target = currentSessionId; val name = withContext(Dispatchers.IO) {
-                FilePickerHelper.copyUriToDocuments(context, uri)
+        ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        if (uris.isNotEmpty() && TemporaryChat.saved(currentSessionId, temporaryId)) scope.launch {
+            val target = currentSessionId; val names = withContext(Dispatchers.IO) {
+                uris.take(AttachedFiles.MAX).mapNotNull { FilePickerHelper.copyUriToDocuments(context, it) }
             }
-            if (target != currentSessionId) return@launch else if (name != null) { selectedAttachment = name; newlyAttached = true }
-            else error = "File import failed"
+            if (target != currentSessionId) return@launch
+            if (names.isNotEmpty()) { attached = AttachedFiles.add(attached, names); newlyAttached = true }
+            if (names.size < uris.size) error = tr("استُلم %s من %s ملفات (الحد 10 ملفات و20 ميغابايت للملف)", names.size, uris.size)
         }
     }
     fun sendMessage(retry: SendPlan.Failed? = null) {
         if (busy) return
         val plan = if (retry != null) SendPlan.retry(messages, retry)
-            else SendPlan.fresh(messages, input, selectedAttachment) ?: return
+            else SendPlan.fresh(messages, input, attached) ?: return
         val prompt = plan.prompt; val previous = plan.previous
         val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
-        if (retry == null) { selectedAttachment = null; input = "" }
+        if (retry == null) { attached = emptyList(); input = "" }
         failedSend = null; error = ""; followUps = emptyList()
         busy = true
         val sessionId = currentSessionId; val temporary = !TemporaryChat.saved(sessionId, temporaryId)
@@ -162,7 +163,7 @@ fun CleanChatScreen() {
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt))?.let { ChatMessage("assistant", it) } ?: run {
                 val reply = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned run..reply
                 val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.stream.ReplyStream(sink = { draftText = it }) + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
-                    ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else FilePickerHelper.preparePrompt(context, prompt, attachment, attachedThisSend) }
+                    ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else AttachedFiles.prompt(prompt, plan.user.attachments) { file -> FilePickerHelper.preparePrompt(context, prompt, file, attachedThisSend) } }
                 }
                 withContext(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }
                 check(currentSessionId == sessionId) { "Session changed during request" }
@@ -224,7 +225,7 @@ fun CleanChatScreen() {
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); sendMessage() }, onNormalStop = { stopController.stopAll() },
-                    onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachment = selectedAttachment, onRemoveAttachment = { selectedAttachment = null }, onCamera = startCamera,
+                    onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachments = attached, onRemoveAttachment = { gone -> attached = attached - gone }, onCamera = startCamera,
                     onError = { error = it }, approvalDialogOpen = pending != null, showLongTaskEntry = false)
             }
         }
@@ -251,7 +252,7 @@ fun CleanChatScreen() {
                     cited = if (msg.role == "assistant") citedAnswers[msg] else null,
                     onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } }, retryStatus = failedSend?.takeIf { it.message == msg && it.interrupted }?.let { SendPlan.interruptedLabel(msg.content) },
                     onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
-                    onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment; newlyAttached = false } } else null, temporary = temporaryId == currentSessionId)
+                    onEdit = if (msg.role == "user" && !busy) { { input = msg.content; attached = msg.attachments; newlyAttached = false } } else null, temporary = temporaryId == currentSessionId)
             } }
         }
     } }

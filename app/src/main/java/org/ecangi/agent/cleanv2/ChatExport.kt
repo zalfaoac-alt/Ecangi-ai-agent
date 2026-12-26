@@ -34,7 +34,7 @@ internal object ChatExport {
         else VisualBlock.inWords(BackupSecretValues.text(message.content))
             .filterNot { it == MarkdownLite.FLAG_UNVERIFIED || it == MarkdownLite.FLAG_DERIVED }.trim()
 
-    private fun files(message: ChatMessage) = listOfNotNull(message.attachment) + message.outputs
+    private fun files(message: ChatMessage) = message.attachments + message.outputs
 
     private fun moment(at: Long) = SimpleDateFormat("yyyy-MM-dd h:mm a", Locale.ENGLISH).format(Date(at))
 

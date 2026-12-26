@@ -21,6 +21,7 @@ internal object DocumentChecks {
                 listOf("UTF-8 text read back")
             }
             DocumentFormat.DOCX, DocumentFormat.XLSX -> OfficeContentVerifier.verify(request, file)
+            DocumentFormat.PPTX -> SlideContentVerifier.verify(request, file)
             DocumentFormat.PDF -> {
                 val header = ByteArray(4).also { bytes ->
                     DataInputStream(file.inputStream()).use { it.readFully(bytes) }

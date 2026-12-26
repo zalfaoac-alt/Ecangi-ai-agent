@@ -11,6 +11,7 @@ internal enum class DocumentFormat(val extension: String, val mime: String) {
     HTML("html", "text/html"),
     DOCX("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
     XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    PPTX("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
     PDF("pdf", "application/pdf");
 
     companion object {
@@ -56,7 +57,9 @@ internal data class DocumentRequest(
                 block(it)
             }
             require(blocks.isNotEmpty()) { "محتوى المستند فارغ" }
-            return DocumentRequest(format, title, blocks, null, content)
+            return DocumentRequest(format, title, blocks, null, content).also {
+                if (format == DocumentFormat.PPTX) SlidePlan.of(it)   // refused before anything is written
+            }
         }
 
         private fun block(input: JSONObject) = when (input.optString("type")) {

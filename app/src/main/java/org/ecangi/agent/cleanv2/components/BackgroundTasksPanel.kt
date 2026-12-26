@@ -61,8 +61,8 @@ fun BackgroundTaskInputs(
     onNormalStop: () -> Unit,
     onAttach: () -> Unit,
     onError: (String) -> Unit,
-    attachment: String? = null,
-    onRemoveAttachment: () -> Unit = {},
+    attachments: List<String> = emptyList(),
+    onRemoveAttachment: (String) -> Unit = {},
     taskAccessory: @Composable () -> Unit = {},
     approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true,
     tasksRequest: Int = 0, longTasksRequest: Int = 0,   // side-menu entries open these; the chat screen shows no links
@@ -121,7 +121,7 @@ fun BackgroundTaskInputs(
         ChatInputBar(input, onInputChange, conversationBusy(busy, tasks),
             onSend = onSend, onStop = { stopNormalConversation(onNormalStop) },
             onAttach = onAttach,
-            onBackgroundTask = { create() }, attachment = attachment, onRemoveAttachment = onRemoveAttachment,
+            onBackgroundTask = { create() }, attachments = attachments, onRemoveAttachment = onRemoveAttachment,
             onCamera = onCamera)
     }
     if (longTasksOpen) LongTasksDialog(onClose = { longTasksOpen = false })

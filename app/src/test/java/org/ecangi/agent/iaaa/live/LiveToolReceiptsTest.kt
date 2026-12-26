@@ -64,6 +64,15 @@ class LiveToolReceiptsTest {
             .put("checks", JSONArray(listOf("Office ZIP opened", "Office: 4 XML parts parsed")))
         assertEquals(LivePhase.OBSERVED, parsed(LiveTool.CREATE_DOCUMENT, office, LiveReceiptTarget(format = "xlsx")).phase)
         assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.CREATE_DOCUMENT, office, LiveReceiptTarget(format = "md")).phase)
+        // The exact words the writer returns today, for Word, Excel and PowerPoint.
+        mapOf("docx" to "Office: 3 XML parts independently verified",
+            "xlsx" to "Office: 6 XML parts independently verified",
+            "pptx" to "PowerPoint: 12 slides independently verified").forEach { (format, words) ->
+            val made = create.put("file", "created/report.$format")
+                .put("checks", JSONArray(listOf("Office ZIP opened", words)))
+            val seen = parsed(LiveTool.CREATE_DOCUMENT, made, LiveReceiptTarget(format = format))
+            assertEquals(format, LivePhase.OBSERVED, seen.phase)
+        }
     }
 
     @Test fun writtenResultWithoutAuthorizedTargetNeverBecomesVerified() {

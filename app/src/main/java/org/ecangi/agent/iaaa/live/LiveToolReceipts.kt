@@ -11,7 +11,9 @@ internal data class LiveReceiptTarget(val name: String? = null, val format: Stri
 
 internal object LiveToolReceipts {
     private val safeLeaf = Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} ._-]{0,84}")
-    private val formats = setOf("csv", "json", "md", "html", "docx", "xlsx", "pdf")
+    private val OFFICE_READ_BACK = Regex("Office: [1-9][0-9]{0,3} XML parts (?:parsed|independently verified)|" +
+        "PowerPoint: [1-9][0-9]? slides independently verified")
+    private val formats = setOf("csv", "json", "md", "html", "docx", "xlsx", "pptx", "pdf")
     private val uuid = Regex("[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}")
     private val dnsLabel = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
     private val maximumDocumentBytes = 20L * 1024 * 1024
@@ -112,8 +114,8 @@ internal object LiveToolReceipts {
             "csv" -> if (checks.length() == 1 && first.matches(Regex("CSV: [0-9]{1,7} rows")))
                 LiveEvidenceKind.DOCUMENT_STRUCTURE else return missing()
             "json" -> if (checks.length() == 1 && first == "JSON parsed") LiveEvidenceKind.DOCUMENT_STRUCTURE else return missing()
-            "docx", "xlsx" -> if (checks.length() == 2 && first == "Office ZIP opened" &&
-                (checks.opt(1) as? String)?.matches(Regex("Office: [1-9][0-9]{0,3} XML parts parsed")) == true)
+            "docx", "xlsx", "pptx" -> if (checks.length() == 2 && first == "Office ZIP opened" &&
+                (checks.opt(1) as? String)?.matches(OFFICE_READ_BACK) == true)
                 LiveEvidenceKind.DOCUMENT_STRUCTURE else return missing()
             else -> return missing()
         }

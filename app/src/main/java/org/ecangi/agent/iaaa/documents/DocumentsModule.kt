@@ -40,9 +40,11 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
                 "Allowed: cells, ranges, + - * / %, comparisons, SUM, AVERAGE, MIN, MAX, COUNT, ABS, ROUND, IF. " +
                 "For the other formats, content has blocks: heading (text, optional level 1–6), " +
                 "paragraph (text), bullets (items of text), or table (rows and optional header). " +
+                "pptx is a presentation: every heading of level 1 or 2 starts a new slide; " +
+                "prefer up to 6 short bullets each. " +
                 "Report saved, readBack and content_verified separately. PDF content is not independently verified by page count.",
             JSONObject("""{"type":"object","properties":{
-                "format":{"type":"string","enum":["csv","json","md","html","docx","xlsx","pdf"]},
+                "format":{"type":"string","enum":["csv","json","md","html","docx","xlsx","pptx","pdf"]},
                 "title":{"type":"string"},"content":{"type":"object"}},"required":["format","title","content"]}""")
         )
 

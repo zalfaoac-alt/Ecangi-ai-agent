@@ -48,7 +48,12 @@ data class ChatMessage(val role: String, val content: String, val timestamp: Lon
                        /** The file the owner attached to this message (shown as a picture or a file chip). */
                        val attachment: String? = null,
                        /** Files Eagle saved while making this reply, shown as cards inside it (owner's choice, Dec 10 2026). */
-                       val outputs: List<String> = emptyList(), val localConnectorResult: Boolean = false, val achievedLevel: String? = null)
+                       val outputs: List<String> = emptyList(), val localConnectorResult: Boolean = false,
+                       val achievedLevel: String? = null,
+                       /** The second file of this message and those after it; the first one stays in [attachment]. */
+                       val moreAttachments: List<String> = emptyList()) {
+    val attachments: List<String> get() = listOfNotNull(attachment) + moreAttachments
+}
 
 internal fun isUserMessage(message: ChatMessage): Boolean = message.role == "user"
 
@@ -132,7 +137,10 @@ fun ChatMessageItem(message: ChatMessage,
                 .clip(RoundedCornerShape(20.dp, 20.dp, 4.dp, 20.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp)) {
                 Column {
-                message.attachment?.let { AttachmentThumb(it, 160); Spacer(Modifier.height(8.dp)) }
+                message.attachments.forEach {
+                    AttachmentThumb(it, if (message.moreAttachments.isEmpty()) 160 else 96)
+                    Spacer(Modifier.height(8.dp))
+                }
                 SelectionContainer {
                     Text(message.content, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
