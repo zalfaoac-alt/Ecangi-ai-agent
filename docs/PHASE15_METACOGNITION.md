@@ -47,7 +47,8 @@ how the rules behave, not how good a real model becomes.
 Six cases failed and are corrected: answers that differ only in a sign were taken as one; a check that ended after Stop
 still proved and taught; a reply that did not follow the form counted as a vote; a refuted answer took its opposite with
 it; one variable could have two values in a conditional probability; a different statement could borrow the reasons of an
-earlier claim. One test of mine changed its meaning with this: an answer that arrives after Stop is no longer counted.
+earlier claim. One test of mine changed its meaning with this: an answer that arrives after Stop is no longer counted. In the second round a leading "!" and text after the final object were corrected: every sign now counts
+unless it is known to be mere style, and nothing may follow the object.
 
 ## NOT VERIFIED
 

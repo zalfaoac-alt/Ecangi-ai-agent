@@ -9,12 +9,11 @@ import java.math.BigDecimal
  */
 object AnswerKey {
     private val BARE_NUMBER = Regex("\\s*[-−]?[\\p{Nd}.,٫٬]+\\s*%?\\s*\\p{L}*\\s*[.!]?\\s*")
-    private const val NUMBER = "\\p{Nd}+(?:[.,:٫٬]\\p{Nd}+)*"
-    private const val WORD = "[\\p{L}\\p{M}\\p{N}]+"
-    /** Signs that change the meaning. A hyphen inside a word and an exclamation mark after one do not. */
-    private const val SIGN = "[\\p{S}*/%&()\\[\\]{}]|!(?==)|(?<=\\p{Nd})!|(?<!\\p{L})[-−]|[-−](?!\\p{L})"
-    private val TOKEN = Regex("$NUMBER|$WORD|$SIGN")
+    private val TOKEN = Regex("\\p{Nd}+(?:[.,:٫٬]\\p{Nd}+)*|[\\p{L}\\p{M}\\p{N}]+|\\S")
+    private val DASH = Regex("[\\p{Pd}−]")
     private val BRACKETS = setOf("(", ")", "[", "]", "{", "}")
+    private const val QUOTES = "\"“”«»„"
+    private const val PAUSES = ".,;:!?،؛؟…"
 
     /** Null when there is nothing to compare. */
     fun of(answer: String): String? {
@@ -25,13 +24,29 @@ object AnswerKey {
         } else words(answer.lowercase())
     }
 
+    /** Every sign counts unless it is known to be mere style; a sign nobody thought of keeps two answers apart. */
     private fun words(text: String): String? {
-        val all = TOKEN.findAll(text).map { it.value.replace('−', '-') }.toList()
+        val all = TOKEN.findAll(text).filterNot { isStyle(text, it.range.first) }
+            .map { DASH.replace(it.value, "-") }.toList()
         val hasSigns = all.any { it !in BRACKETS && it.none(Char::isLetterOrDigit) }
         // Brackets matter in a formula and are only style in a sentence.
         val kept = if (hasSigns) all else all - BRACKETS
         return kept.takeIf { list -> list.any { it.any(Char::isLetterOrDigit) } }
             ?.joinToString(" ") { token -> token.map(::digit).joinToString("") }
+    }
+
+    private fun isStyle(text: String, at: Int): Boolean {
+        val before = text.take(at)
+        val after = text.drop(at + 1)
+        return when (val c = text[at]) {
+            in QUOTES -> true
+            // Punctuation after something and before a space, more punctuation or the end. "!true" and "5!" stay.
+            in PAUSES -> (after.isEmpty() || after[0].isWhitespace() || after[0] in PAUSES || after[0] in QUOTES) &&
+                !(c == '!' && before.lastOrNull()?.isDigit() == true) && before.isNotBlank()
+            // The hyphen of a compound word; in "x-y" it is a minus.
+            else -> DASH.matches(c.toString()) && before.takeLast(2).length == 2 && after.take(2).length == 2 &&
+                (before.takeLast(2) + after.take(2)).all { it.isLetter() }
+        }
     }
 
     private fun digit(c: Char): Char = if (c.isDigit()) '0' + c.digitToInt() else c

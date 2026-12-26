@@ -28,7 +28,9 @@ class AnswerKeyTest {
     @Test fun `signs that change the meaning keep answers apart`() {
         val answers = listOf("2 < 3", "2 > 3", "2 = 3", "2 != 3", "8 + 4", "8 - 4", "8 / 4", "8 * 4",
             "(8 + 4) * 2", "8 + (4 * 2)", "x1 = -5", "x1 = 5", "ratio 3:2", "ratio 3 2",
-            "about 1.5 kg", "about 15 kg", "5! ways", "5 ways")
+            "about 1.5 kg", "about 15 kg", "5! ways", "5 ways", "!true", "true",
+            "¬ready", "ready", "–5 m high", "5 m high", "x-y", "x y", "f'(x) = 2", "f(x) = 2", "a \\ b", "a b",
+            "not ready", "3‰ of all", "3 of all")
         val keys = answers.map(AnswerKey::of)
         assertEquals(keys.size, keys.toSet().size)
     }
@@ -37,5 +39,11 @@ class AnswerKeyTest {
         assertEquals(AnswerKey.of("well-known (fact)"), AnswerKey.of("Well known fact!"))
         assertEquals(AnswerKey.of("خلال ٣ أيام"), AnswerKey.of("خلال 3 أيام"))
         assertEquals(AnswerKey.of("8 − 4"), AnswerKey.of("8 - 4"))
+    }
+
+    @Test fun `ordinary punctuation is no difference`() {
+        val same = listOf("yes, it is ready", "Yes: it is ready!", "\"yes\" it is ready...", "«Yes» it is ready?")
+        assertEquals(1, same.map(AnswerKey::of).toSet().size)
+        assertEquals(AnswerKey.of("نعم، جاهز"), AnswerKey.of("نعم جاهز."))
     }
 }
