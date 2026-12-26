@@ -27,7 +27,7 @@ internal object PrivateValues {
         "رمز یکبار مصرف|密码|密碼|口令|验证码|驗證碼|비밀번호|暗証番号|パスワード|पासवर्ड)"
     private val LABELLED = listOf(
         Regex("(?iu)$LABEL\\s*[:=：]\\s*(\\S+)"),
-        Regex("(?iu)$LABEL\\s*[،,]?\\s*(?:\\p{L}{1,6}\\s+){0,2}((?=\\S*[0-9])[^\\s:=：]\\S{3,})"))
+        Regex("(?iu)$LABEL\\s*(?:[،,]\\s*|(?:\\p{L}{1,6}\\s+){0,2})((?=\\S*[0-9])[^\\s:=：]\\S{3,})"))
 
     private val GIVEN = LABELLED + BackupSecretValues.credentialValue
 

@@ -12,12 +12,17 @@ internal object BackupSecretValues {
     private val credential = Regex("(?iu)\\b(?:api[ _-]?key|access[ _-]?token|refresh[ _-]?token|authorization)\\s*[:=]\\s*(?:bearer\\s+)?[^\\s&,;]+")
     private val queryCredential = Regex("(?iu)([?&](?:password|api_key|access_token|refresh_token|token|sig|signature)=)[^&\\s#]+")
 
+    /** "Bearer …", "token: …", "secret: …" when what follows looks like a key, so that "token: what is it" stays. */
+    private val bareToken = Regex("(?iu)\\b(?:bearer\\s+|(?:secret|token)[\"']?\\s*[:=]\\s*[\"']?)" +
+        "(?=\\S*[0-9])(?=\\S*\\p{L})[^\\s&,;\"'{}\\[\\]]{12,}")
+
     fun text(value: String): String = SecretFilter.mask(value)
         .let { credential.replace(it, "•••") }
         .let { queryCredential.replace(it) { m -> m.groupValues[1] + "REDACTED" } }
 
-    /** A public service gets neither a named credential nor one that stands in an address. */
-    fun withoutCredentials(value: String): String = queryCredential.replace(credential.replace(credentialValue.replace(value, ""), ""), "")
+    /** Where a named credential stands, or one inside an address: a public service gets none of them. */
+    fun credentialSpans(value: String): List<IntRange> = listOf(credentialValue, credential, queryCredential, bareToken)
+        .flatMap { p -> p.findAll(value).map { it.range }.toList() }
 
     fun objectCopy(value: JSONObject): JSONObject = JSONObject().apply {
         value.keys().forEach { key -> put(key, if (key in identityFields) value.get(key) else copy(value.get(key))) }
