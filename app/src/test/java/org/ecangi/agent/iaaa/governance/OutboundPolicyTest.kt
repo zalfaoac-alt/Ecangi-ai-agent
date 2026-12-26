@@ -78,4 +78,17 @@ class OutboundPolicyTest {
         assertNull(OutboundPolicy.forGemini(chat, null))   // no known owner words: nothing is guessed
         assertNull(OutboundPolicy.forGemini(JSONArray().put(m("system", "Any task")).put(m("user", "x")), "x"))
     }
+
+    /** SEC-17: one rule for every public service; ordinary questions about such words still go out whole. */
+    @Test fun searchLosesTheCredentialAndKeepsTheQuestion() {
+        for ((said, sent) in mapOf("weather Beirut access_token: fixture-opaque-5831" to "weather Beirut",
+            "why does {\"refresh_token\": \"fixture-opaque-5831\"} fail" to "5831",
+            "open https://a.example/x?sig=abc123def&b=2 page" to "abc123def",
+            "Authorization: Bearer fixture-opaque-5831 rejected" to "5831")) {
+            val out = OutboundPolicy.forSearch(said)
+            if (sent.startsWith("weather")) assertEquals(sent, out) else assertFalse(out, sent in out)
+        }
+        for (plain in listOf("how to reset a password safely", "best access token practices for OAuth", "ما هي كلمة المرور القوية",
+            "price of 2500 kg cement 2026")) assertEquals(plain, OutboundPolicy.forSearch(plain))
+    }
 }

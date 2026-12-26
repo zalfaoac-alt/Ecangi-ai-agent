@@ -33,6 +33,9 @@ class ReplyStream(
         companion object Key : CoroutineContext.Key<Round>
     }
 
+    /** The names given to his private values in the running request; the screen shows the values. */
+    @Volatile internal var names: org.ecangi.agent.iaaa.governance.Pseudonyms? = null
+
     private var lastText = ""
     private var lastAt = 0L
     private var raw = ""
@@ -42,18 +45,18 @@ class ReplyStream(
     /** Offers the raw reply so far; the visible part is derived and sent at most every [MIN_GAP_MILLIS]. */
     @Synchronized fun offer(raw: String) {
         if (closed) return
-        this.raw = raw
+        this.raw = names?.written(raw) ?: raw
         val now = clock()
         if (now - lastAt < MIN_GAP_MILLIS) return
-        val text = PartialAnswer.visible(raw)
+        val text = PartialAnswer.visible(this.raw)
         if (text != lastText) push(text, now)
     }
 
     /** Sends the latest text even when it is inside the gap, so the last words are never held back. */
     @Synchronized fun flush(raw: String) {
         if (closed) return
-        this.raw = raw
-        val text = PartialAnswer.visible(raw)
+        this.raw = names?.back(raw) ?: raw
+        val text = PartialAnswer.visible(this.raw)
         if (text != lastText) push(text, clock())
     }
 

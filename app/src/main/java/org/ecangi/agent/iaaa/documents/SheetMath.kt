@@ -25,11 +25,15 @@ internal class SheetMath(private val rows: List<List<Any>>) {
         }
     }
 
+    /** What is written into the file: the fifteen digits a spreadsheet keeps, however small the number is. */
+    fun result(column: Int, row: Int): BigDecimal = cell(column, row).round(WRITTEN).stripTrailingZeros()
+
     private fun compute(formula: SheetFormula, at: Pair<Int, Int>): BigDecimal {
         require(open.size < MAX_DEPTH && open.add(at)) { "المعادلات تدور في حلقة" }
         try {
-            return Reader(formula.text).all().setScale(SCALE, RoundingMode.HALF_UP).stripTrailingZeros()
-                .also { done[at] = it }
+            val found = Reader(formula.text).all()
+            require(found.signum() == 0 || found.precision() - found.scale() in -LARGEST..LARGEST) { "نتيجة المعادلة رقم أكبر أو أصغر مما تحمله الجداول" }
+            return found.also { done[at] = it }
         } finally {
             open.remove(at)
         }
@@ -51,6 +55,8 @@ internal class SheetMath(private val rows: List<List<Any>>) {
             require(found.joinToString("") == source.filterNot { it.isWhitespace() }) { UNSUPPORTED }
         }
         private var at = 0
+        /** Reading the side of an IF that was not chosen: its writing must be right, its numbers do not matter. */
+        private var unused = 0
 
         fun all(): BigDecimal = comparison().also { require(at == tokens.size) { UNSUPPORTED } }
 
@@ -74,10 +80,17 @@ internal class SheetMath(private val rows: List<List<Any>>) {
         private fun sum(): BigDecimal {
             var total = product()
             while (true) total = when (take("+", "-")) {
-                "+" -> total.add(product())
-                "-" -> total.subtract(product())
+                "+" -> sum(total, product())
+                "-" -> sum(total, product().negate())
                 else -> return total
             }
+        }
+
+        /** 1-1/3*3 is zero: what only the cut-off digits of a division leave behind is not a number. */
+        private fun sum(a: BigDecimal, b: BigDecimal): BigDecimal {
+            val total = a.add(b)
+            val cut = maxOf(a.precision(), b.precision()) >= MathContext.DECIMAL128.precision
+            return if (cut && total.abs() < a.abs().movePointLeft(CUT)) BigDecimal.ZERO else total
         }
 
         private fun product(): BigDecimal {
@@ -85,7 +98,7 @@ internal class SheetMath(private val rows: List<List<Any>>) {
             while (true) total = when (take("*", "/")) {
                 "*" -> total.multiply(signed(), MathContext.DECIMAL128)
                 "/" -> {
-                    val by = signed()
+                    val by = signed().let { if (unused > 0) BigDecimal.ONE else it }
                     require(by.signum() != 0) { "المعادلة تقسم على صفر" }
                     total.divide(by, MathContext.DECIMAL128)
                 }
@@ -105,7 +118,7 @@ internal class SheetMath(private val rows: List<List<Any>>) {
                 token == "(" -> comparison().also { close() }
                 token[0].isDigit() || token[0] == '.' -> BigDecimal(token)
                 tokens.getOrNull(at) == "(" -> function(token.uppercase(Locale.ROOT))
-                else -> address(token).let { (c, r) -> cell(c, r) }
+                else -> address(token).let { (c, r) -> if (unused > 0) BigDecimal.ZERO else cell(c, r) }
             }
         }
 
@@ -115,8 +128,11 @@ internal class SheetMath(private val rows: List<List<Any>>) {
             at++
             if (name == "IF") return choice()
             val given = ArrayList<BigDecimal>()
-            do given += argument() while (take(",", ";") != null)
+            var count = 0
+            do { given += argument(); count++ } while (take(",", ";") != null)
             close()
+            require(SheetFunctions.accepts(name, count)) { UNSUPPORTED }
+            if (unused > 0) return BigDecimal.ZERO
             return SheetFunctions.apply(name, given) ?: throw IllegalArgumentException(UNSUPPORTED)
         }
 
@@ -124,34 +140,31 @@ internal class SheetMath(private val rows: List<List<Any>>) {
         private fun choice(): BigDecimal {
             val holds = comparison().signum() != 0
             require(take(",", ";") != null) { UNSUPPORTED }
-            val first = if (holds) comparison() else skip()
+            val first = if (holds) comparison() else checked()
             require(take(",", ";") != null) { UNSUPPORTED }
-            val second = if (holds) skip() else comparison()
+            val second = if (holds) checked() else comparison()
             close()
             return if (holds) first else second
         }
 
-        private fun skip(): BigDecimal {
-            var depth = 0
-            while (at < tokens.size) {
-                val token = tokens[at]
-                if (depth == 0 && token in setOf(",", ";", ")")) return BigDecimal.ZERO
-                if (token == "(") depth++ else if (token == ")") depth--
-                at++
-            }
-            throw IllegalArgumentException(UNSUPPORTED)
+        private fun checked(): BigDecimal {
+            unused++
+            return try { comparison() } finally { unused-- }
         }
 
         private fun argument(): List<BigDecimal> {
             if (tokens.getOrNull(at + 1) != ":") return listOf(comparison())
             val from = address(tokens[at])
             at += 2
-            return range(from, address(tokens.getOrNull(at++).orEmpty()))
+            val to = address(tokens.getOrNull(at++).orEmpty())
+            return if (unused > 0) listOf(BigDecimal.ZERO) else range(from, to)
         }
     }
 
     companion object {
-        private const val SCALE = 12
+        private val WRITTEN = MathContext(15)
+        private const val LARGEST = 307
+        private const val CUT = 30
         private const val MAX_DEPTH = 64
         private const val LETTERS = 26
         private const val OUTSIDE = "المعادلة تشير إلى خلية خارج الجدول"
@@ -172,6 +185,10 @@ internal class SheetMath(private val rows: List<List<Any>>) {
 
 internal object SheetFunctions {
     private const val MAX_DECIMALS = 10
+    private val ANY = setOf("SUM", "COUNT", "MIN", "MAX", "AVERAGE")
+
+    /** The name is known and has as many parts as it needs. */
+    fun accepts(name: String, count: Int): Boolean = name in ANY && count > 0 || name == "ABS" && count == 1 || name == "ROUND" && count == 2
 
     fun apply(name: String, given: List<BigDecimal>): BigDecimal? = when (name) {
         "SUM" -> total(given)

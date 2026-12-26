@@ -56,7 +56,8 @@ object HealthReport {
         return when {
             open.any { it.severity == Incident.Severity.P0 } -> Overall.CRITICAL
             open.any { it.severity <= Incident.Severity.P2 } -> Overall.ATTENTION
-            lastCheck == null || now - lastCheck > STALE_MS || !exitCoverage -> Overall.UNKNOWN
+            // A check dated later than now (the phone's clock went back) proves nothing about now.
+            lastCheck == null || now - lastCheck !in 0..STALE_MS || !exitCoverage -> Overall.UNKNOWN
             else -> Overall.HEALTHY
         }
     }

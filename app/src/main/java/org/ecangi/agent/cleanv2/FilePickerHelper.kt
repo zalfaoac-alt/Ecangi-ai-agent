@@ -7,6 +7,7 @@ import org.ecangi.agent.iaaa.StorageRecovery
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.iaaa.governance.StrictLocal
 import org.json.JSONArray
 import org.json.JSONObject
 import android.net.Uri
@@ -157,7 +158,7 @@ object FilePickerHelper {
         context: Context, question: String, names: List<String>, attachedNow: Boolean
     ): String? =
         withContext(Dispatchers.IO) {
-            if (!attachedNow || !org.ecangi.agent.iaaa.tools.PdfVisionConsent.attended()) return@withContext null
+            if (StrictLocal.on() || !attachedNow || !org.ecangi.agent.iaaa.tools.PdfVisionConsent.attended()) return@withContext null
             val docs = File(context.filesDir, "documents").canonicalFile
             val files = names.map { File(docs, it).canonicalFile }
             require(names.all { safeFileName(it) == it } && files.all { it.parentFile == docs && it.isFile }) {
@@ -177,6 +178,8 @@ object FilePickerHelper {
             val docs = File(context.filesDir, "documents").canonicalFile
             val file = File(docs, selected).canonicalFile
             require(file.parentFile == docs && file.isFile) { "Attachment unavailable" }
+            if (StrictLocal.on() && (AudioTranscriber.isAudio(selected) || isImage(selected)))
+                return@withContext question + "\n" + StrictLocal.kept(selected)
             if (AudioTranscriber.isAudio(selected)) {
                 if (!attachedThisSend || !org.ecangi.agent.iaaa.tools.PdfVisionConsent.attended())   // ATT-24
                     return@withContext "$question\nRecording $selected was not sent for transcription again. If this " +
@@ -186,8 +189,8 @@ object FilePickerHelper {
             if (isImage(selected)) {
                 if (!attachedThisSend || !org.ecangi.agent.iaaa.tools.PdfVisionConsent.attended())
                     return@withContext "$question\nImage not sent for OCR. Attach it in this message to analyze it."
-                val description = BackupSight.orElse(context, VisionPicture.whole(file), question) {
-                    VisionReading.of(context, listOf(VisionReading.Shot(selected, VisionPicture.jpegs(file))), question)
+                val description = BackupSight.orElse(context, VisionPicture.jpegs(file), question) { pieces ->
+                    VisionReading.of(context, listOf(VisionReading.Shot(selected, pieces)), question)
                 }
                 return@withContext "User question: $question\n" +
                     "Image file: $selected\n" +

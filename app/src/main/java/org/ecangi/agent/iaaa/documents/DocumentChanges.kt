@@ -40,8 +40,10 @@ internal class DocumentChanges(private val files: DocumentFiles) {
         .filter { it.isFile && !it.name.startsWith(".") }.sortedByDescending { it.lastModified() }.take(LISTED)
         .map { file ->
             val source = source(file)
-            JSONObject().put("file", file.name).put("version", source?.version ?: 1)
-                .put("previous", source?.previous.orEmpty()).put("draft", source?.draft == true)
+            JSONObject().put("file", file.name).also { row ->
+                if (source == null) row.put("version_and_draft", "unknown")
+                else row.put("version", source.version).put("previous", source.previous).put("draft", source.draft)
+            }
         }
 
     fun create(request: DocumentRequest, checkActive: () -> Unit): DocumentFiles.Receipt = saved(DocumentSource(
@@ -87,8 +89,8 @@ internal class DocumentChanges(private val files: DocumentFiles) {
     private fun saved(source: DocumentSource, checkActive: () -> Unit): DocumentFiles.Receipt {
         val receipt = files.create(DocumentRequest.parse(source.arguments()), checkActive)
         // The document itself is saved and proven; without its source only its words can be changed later.
-        runCatching { DocumentSource.save(files.authored(), receipt.file.substringAfterLast('/'), source) }
-        return receipt
+        val kept = runCatching { DocumentSource.save(files.authored(), receipt.file.substringAfterLast('/'), source) }.isSuccess
+        return receipt.copy(sourceKept = kept)
     }
 
     private fun source(file: File): DocumentSource? =

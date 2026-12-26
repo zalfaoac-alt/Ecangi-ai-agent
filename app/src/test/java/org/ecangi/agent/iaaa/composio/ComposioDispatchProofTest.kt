@@ -88,6 +88,18 @@ class ComposioDispatchProofTest {
         assertFalse(receipt.has(EffectProof.FIELD)); assertTrue(turn.unresolved)
     }
 
+    /** TLS-R02: an uncharged refusal after a write was sent is the provider's word, not proof; it stays open. */
+    @Test fun aStatedFailureAfterAWriteWasSentStaysOpen() {
+        listOf("failed", "blocked", "input_required").forEach { word ->
+            reply = """{"result_type":"$word","error":"no","data":{}}"""; val before = dispatched
+            val (receipt, turn) = run()
+            assertEquals(before + 1, dispatched)
+            assertEquals(word, "OUTCOME_UNKNOWN", receipt.getString("result_type"))
+            assertEquals("its own word is kept beside it", word, receipt.getString("provider_status"))
+            assertFalse(receipt.has(EffectProof.FIELD)); assertTrue(turn.unresolved)
+        }
+    }
+
     @Test fun aFailureBeforeSendingIsProvenHarmless() {
         lookup = 429
         val (receipt, turn) = run()

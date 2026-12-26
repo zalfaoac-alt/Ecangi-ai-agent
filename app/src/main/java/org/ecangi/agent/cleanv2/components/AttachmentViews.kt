@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,12 +34,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.FilePickerHelper
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.iaaa.photos.PhotoEdit
 
 /** Largest power of two that keeps the decoded picture at least [target] pixels on its long side. */
 internal fun thumbSampleSize(width: Int, height: Int, target: Int): Int {
@@ -46,9 +51,6 @@ internal fun thumbSampleSize(width: Int, height: Int, target: Int): Int {
     while (long / (sample * 2) >= target) sample *= 2
     return sample
 }
-
-/** EXIF orientation code → clockwise degrees (6 = 90, 3 = 180, 8 = 270). */
-internal fun exifDegrees(orientation: Int): Int = when (orientation) { 6 -> 90; 3 -> 180; 8 -> 270; else -> 0 }
 
 internal fun attachmentFile(filesDir: File, name: String): File = File(File(filesDir, "documents"), File(name).name)
 
@@ -64,12 +66,8 @@ internal fun uprightPicture(file: File, target: Int): Bitmap? = runCatching {
     val bitmap = BitmapFactory.decodeFile(file.absolutePath,
         BitmapFactory.Options().apply { inSampleSize = thumbSampleSize(bounds.outWidth, bounds.outHeight, target) })
         ?: return null
-    // Phone photos are often stored sideways with a rotation note (EXIF): show them upright.
-    val degrees = runCatching {
-        exifDegrees(android.media.ExifInterface(file.absolutePath).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1))
-    }.getOrDefault(0)
-    if (degrees == 0) bitmap
-    else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }, true)
+    // Phone photos are often stored sideways or mirrored with a note (EXIF): shown as the model gets them too.
+    runCatching { PhotoEdit.orient(bitmap, PhotoEdit.orientation({ file.inputStream() }, bounds.outMimeType)) }.getOrDefault(bitmap)
 }.getOrNull()
 
 /**
@@ -99,13 +97,34 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
         return
     }
     var thumb by remember(name) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(name) { thumb = withContext(Dispatchers.IO) { uprightPicture(file, sizeDp * 3) } }
+    var broken by remember(name) { mutableStateOf(false) }
+    LaunchedEffect(name) {
+        thumb = withContext(Dispatchers.IO) { uprightPicture(file, sizeDp * 3) }
+        broken = thumb == null
+    }
     Box {
         val image = thumb
         if (image != null) Image(image.asImageBitmap(), contentDescription = tr("الصورة المرفقة") + ": " + name,
             modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).clickable { full = true },
             contentScale = ContentScale.Crop)
+        else if (broken) brokenPicture(name, sizeDp) { full = true }
         else Box(Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
     }
     if (full) fileViewer(file, onOutside = null) { full = false }
 }
+
+/** PRV-15: a sent picture that is gone or damaged says so in its place; a tap opens the viewer with the exact reason. */
+@Composable
+private fun brokenPicture(name: String, sizeDp: Int, onOpen: () -> Unit) {
+    Column(Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.errorContainer)
+        .clickable(onClickLabel = tr("اعرف السبب"), onClick = onOpen).padding(6.dp).testTag("eagle-broken-picture"),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Default.BrokenImage, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+        Text(tr("تعذّر عرض الصورة"), color = MaterialTheme.colorScheme.onErrorContainer, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall, maxLines = 3)
+        if (sizeDp >= NAME_FITS) Text(name, color = MaterialTheme.colorScheme.onErrorContainer, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+private const val NAME_FITS = 120

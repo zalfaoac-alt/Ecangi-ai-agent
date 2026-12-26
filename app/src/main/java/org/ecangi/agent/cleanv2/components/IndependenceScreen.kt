@@ -99,10 +99,11 @@ internal fun settingField(value: String, @StringRes label: Int, secret: Boolean 
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
 
 @Composable
-internal fun settingChoice(on: Boolean, enabled: Boolean, @StringRes label: Int, onChange: (Boolean) -> Unit) =
+internal fun settingChoice(on: Boolean, whyNot: String?, @StringRes label: Int, onChange: (Boolean) -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Switch(checked = on, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.named(stringResource(label)))
+        Switch(checked = on, onCheckedChange = onChange, enabled = whyNot == null,
+            modifier = Modifier.named(stringResource(label)).why(whyNot))
     }
 
 private suspend fun connectMail(store: DirectGmailAccount.Store, account: DirectGmailAccount): Int? =

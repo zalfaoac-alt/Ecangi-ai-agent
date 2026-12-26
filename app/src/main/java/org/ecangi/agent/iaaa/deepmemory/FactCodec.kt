@@ -32,3 +32,8 @@ internal object FactCodec {
             o.optBoolean("sensitive"), o.optString("project"), o.optString("contradicts"), o.optString("slot"), o.optString("origin"))
     }
 }
+
+/** Deleted for good: an id without words. */
+internal val FactStore.Fact.erased: Boolean get() = trashed && text.isEmpty()
+
+internal fun FactStore.Fact.asErased(now: Long) = FactStore.Fact(id, "", kind, created, now, trashed = true, source = "owner")

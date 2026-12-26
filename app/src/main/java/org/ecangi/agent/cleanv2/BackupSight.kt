@@ -26,7 +26,6 @@ internal object BackupSight {
     private const val LEFT = 40f
     private const val BASELINE = 100f
     private const val QUALITY = 100
-    private const val QUESTION_CHARS = 2000
     private const val SMALLEST = 10_000
     private const val LARGEST = 99_999
 
@@ -45,10 +44,11 @@ internal object BackupSight {
         return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, QUALITY, it) }.toByteArray()
     }
 
-    suspend fun orElse(context: Context, jpeg: ByteArray, question: String, gemini: suspend () -> String): String =
-        first(gemini) {
+    suspend fun orElse(context: Context, pieces: List<ByteArray>, question: String,
+                       gemini: suspend (List<ByteArray>) -> String): String =
+        first({ gemini(pieces) }) {
             BackupMind.of(context)?.takeIf { it.model.shareAll && it.model.sees }?.let { mind ->
-                look(mind.provider(context), mind.model.name, Base64.encodeToString(jpeg, Base64.NO_WRAP), question)
+                look(mind.provider(context), mind.model.name, pieces.map { Base64.encodeToString(it, Base64.NO_WRAP) }, question)
             }
         }
 
@@ -60,11 +60,12 @@ internal object BackupSight {
         return if (final) outcome.getOrThrow() else backup() ?: outcome.getOrThrow()
     }
 
-    internal suspend fun look(provider: LLMProvider, name: String, jpeg: String, question: String): String? {
+    internal suspend fun look(provider: LLMProvider, name: String, pieces: List<String>, question: String): String? {
         val ask = "Examine this image carefully. Describe visible objects, layout and readable text. Do not invent " +
-            "details; mark uncertainty. User question: " + question.take(QUESTION_CHARS)
+            "details; mark uncertainty. " + (if (pieces.size == 1) "" else "It is one long picture in ${pieces.size} parts that follow " +
+            "each other; the edge of each part repeats, so read a repeated line once. ") + VisionReading.READING_RULE + "User question: " + question
         val message = JSONObject().put("role", "user")
-            .put("content", ModelExam.parts(ask, listOf("data:image/jpeg;base64,$jpeg")))
+            .put("content", ModelExam.parts(ask, pieces.map { "data:image/jpeg;base64,$it" }))
         val reply = runCatching { provider.complete(JSONArray().put(message), JSONArray(), "none").content }
         (reply.exceptionOrNull() as? CancellationException)?.let { throw it }
         (reply.exceptionOrNull() as? ProviderFailure.Unavailable)?.let { throw it }

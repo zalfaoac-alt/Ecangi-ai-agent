@@ -112,7 +112,7 @@ internal object MemoryRestoreVerification {
                             .containsAll(f.history.filterNot { SecretFilter.isSecret(it.text) }.map { it.text })) restored++ else miss("facts")
                     // C4: a kept record's governance and timestamped history are unchanged too (pre-C4 checkpoints: as before).
                     else -> if (final != null && factContent(final) == before.substringBeforeLast(':') &&
-                        (TextIndex.normalize(final.text).trim() == TextIndex.normalize(f.text).trim() || final.history.any { it.text == f.text }) &&
+                        (final.erased || TextIndex.normalize(final.text).trim() == TextIndex.normalize(f.text).trim() || final.history.any { it.text == f.text }) &&
                         b.get("factMeta", f.id)?.split(',')?.let { m -> m[0] == governed(final) && versions(final).containsAll(m.drop(1)) } != false)
                         preserved++ else miss("facts")
                 }

@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * Owner's strict-local mode. Definition: while it is on, no tool that reaches an outside service runs (web search and
- * pages, Composio apps, MCP servers, the council, tool discovery, photo description, YouTube, creative insight). What
+ * pages, Composio apps, MCP servers, the council, tool discovery, reading of pictures, recordings and scanned pages, YouTube, creative insight). What
  * stays: everything on the phone (files, photos, calendar, alarms, screen control, memory). The chat itself still goes
  * to the model provider, because the model is not on the phone; this mode says so instead of hiding it.
  */
@@ -34,6 +34,15 @@ object StrictLocal {
 
     /** Pure: is [tool] refused under [localOnly]? */
     fun refuses(tool: String, localOnly: Boolean) = localOnly && tool in OUTSIDE
+
+    class Refused : IllegalStateException(CODE)
+
+    /** Asked right before something other than the chat itself leaves: a picture, a recording, a scanned page. */
+    fun requireOutside() { if (enabled) throw Refused() }
+
+    /** For the model, when he attached [name] and it stays on the phone. */
+    fun kept(name: String) = "$name was not sent and not read: the owner's strict local mode is on. Say so, and that he can " +
+        "switch it off in Settings, under privacy, and attach it again."
 
     fun blocks(tool: String) = refuses(tool, enabled)
 

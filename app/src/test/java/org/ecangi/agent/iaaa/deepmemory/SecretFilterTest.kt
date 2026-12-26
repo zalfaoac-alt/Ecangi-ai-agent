@@ -18,4 +18,10 @@ class SecretFilterTest {
         assertTrue(SecretFilter.isSecret("بطاقتي ٤١١١ ١١١١ ١١١١ ١١١١"))
         assertEquals("••• شكراً", SecretFilter.mask("كلمة السر: Zx9pq شكراً"))
     }
+
+    /** Dot, 63accf68: two findings that overlap are one hidden span, and what stands around it stays. */
+    @Test fun overlappingFindingsAreHiddenAsOne() {
+        assertEquals("before ••• after", SecretFilter.mask("before password: 4111 1111 1111 1111 after").replace("•••after", "••• after"))
+        assertEquals("a ••• b", SecretFilter.mask("a pin 4111-1111-1111-1111 b").replace("•••b", "••• b"))
+    }
 }

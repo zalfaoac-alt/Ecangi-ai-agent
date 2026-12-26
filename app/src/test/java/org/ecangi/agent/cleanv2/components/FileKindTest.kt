@@ -9,6 +9,6 @@ class FileKindTest {
             "e.jpg" to FileKind.PICTURE, "f.mp3" to FileKind.AUDIO, "g.zip" to FileKind.ARCHIVE, "h.py" to FileKind.CODE,
             "i.txt" to FileKind.TEXT, "j.bin" to FileKind.OTHER, "k" to FileKind.OTHER)
             .forEach { (name, kind) -> assertEquals(name, kind, FileKind.of(name)) }
-        assertEquals(FileKind.entries.size - 1, FileKind.entries.map { it.icon.name }.distinct().size) // Word and text share a sheet
+        assertEquals("no two kinds look alike", FileKind.entries.size, FileKind.entries.map { it.icon.name }.distinct().size)
     }
 }

@@ -2,10 +2,10 @@ package org.ecangi.agent.cleanv2.components
 
 import org.ecangi.agent.iaaa.cite.WesternDigits
 import org.ecangi.agent.iaaa.documents.SheetFormula
+import org.ecangi.agent.iaaa.documents.ShownNumber
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
-import java.math.RoundingMode
 
 /**
  * A small calculator inside an answer: a fenced block named "calculator" holding {"title":…,
@@ -24,7 +24,8 @@ internal data class CalculatorSpec(val title: String, val inputs: List<Input>, v
             val cells = numbers.filterNotNull() + SheetFormula.of(result.formula, result.percent)
             (SheetFormula.computed(listOf(cells)).single().last() as SheetFormula).let {
                 if (it.percent) it.shown
-                else it.value.setScale(DECIMALS, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+                else ShownNumber.text(it.value, DECIMALS).let { words -> if ('^' in words) words
+                    else BigDecimal(words).stripTrailingZeros().toPlainString() }
             }
         }.getOrNull() }
     }

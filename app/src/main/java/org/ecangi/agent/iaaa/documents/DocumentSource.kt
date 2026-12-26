@@ -17,19 +17,26 @@ internal data class DocumentSource(
     companion object {
         const val DRAFT = "draft"
         const val FINAL = "final"
-        private const val FOLDER = ".source"
+        /** The second place is used when the first cannot be written, so a draft is never listed as final. */
+        private val FOLDERS = listOf(".source", ".source-spare")
 
-        private fun file(authored: File, name: String) = File(File(authored, FOLDER), "$name.json")
+        private fun file(authored: File, name: String, folder: String) = File(File(authored, folder), "$name.json")
 
         fun save(authored: File, name: String, source: DocumentSource) {
-            val target = file(authored, name)
+            val failed = FOLDERS.map { folder -> runCatching { write(file(authored, name, folder), source) }.exceptionOrNull() ?: return }
+            throw checkNotNull(failed.first())
+        }
+
+        private fun write(target: File, source: DocumentSource) {
             org.ecangi.agent.iaaa.StorageRecovery.writeAtomically(target,
                 source.arguments().put("version", source.version).put("previous", source.previous).toString())
         }
 
         /** Null for a file he attached, or one made before sources were kept: only its words can be changed then. */
-        fun read(authored: File, name: String): DocumentSource? = runCatching {
-            val saved = JSONObject(file(authored, name).readText())
+        fun read(authored: File, name: String): DocumentSource? = FOLDERS.firstNotNullOfOrNull { folder -> read(file(authored, name, folder)) }
+
+        private fun read(file: File): DocumentSource? = runCatching {
+            val saved = JSONObject(file.readText())
             DocumentSource(saved.getString("format"), saved.getString("title"), saved.getJSONObject("content"),
                 saved.optInt("version", 1), saved.optString("previous"), saved.optString("status") == DRAFT)
         }.getOrNull()

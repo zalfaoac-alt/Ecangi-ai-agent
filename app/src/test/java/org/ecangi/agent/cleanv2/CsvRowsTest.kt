@@ -13,5 +13,21 @@ class CsvRowsTest {
         assertEquals(',', CsvRows.separator("one"))
     }
 
+    /** Dot, PRV-05: commas inside quotes are his words, not columns. */
+    @Test fun delimiterMustIgnoreQuotedPunctuation() {
+        assertEquals(listOf(listOf("A", "red, green, blue"), listOf("B", "one, two, three")),
+            CsvRows.of("A;\"red, green, blue\"\nB;\"one, two, three\"", 9))
+        assertEquals(listOf(listOf("A", "x, \"y\", z, w\nq, r"), listOf("B", "")), CsvRows.of("A;\"x, \"\"y\"\", z, w\nq, r\"\r\nB;", 9))
+        assertEquals(';', CsvRows.separator("a;\"1,2,3\"\n b ; \"4,5,6\" "))
+    }
+
+    /** Dot, PRV-05: what stands between quotes is shown as it is, spaces too; empty cells and rows of them stay. */
+    @Test fun quotedWhitespaceIsDataNotFormatting() {
+        assertEquals(listOf(listOf(" exact ", "b")), CsvRows.of("\" exact \", b ", 9))
+        assertEquals(listOf(listOf("a", "", ""), listOf("", "", ""), listOf("  ")), CsvRows.of("a,,\n,,\n\n\"  \"\n", 9))
+    }
+
+    @Test fun aQuoteInsideAWordIsALetter() = assertEquals(listOf(listOf("5\" pipe", "2")), CsvRows.of("5\" pipe,2", 9))
+
     @Test fun readingStopsAtTheLimit() = assertEquals(2, CsvRows.of("a\nb\nc\nd", 2).size)
 }

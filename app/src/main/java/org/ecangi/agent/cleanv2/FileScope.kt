@@ -29,12 +29,24 @@ internal object FileScope {
         return if (holders.isEmpty() || holders.any { ChatProject.same(it.project, project) }) null else holders.first().project
     }
 
-    /** Pure: his message holds the whole file name, with its ending, and not as a part of a longer name. */
-    fun named(message: String, file: String): Boolean {
+    /** Pure: his message holds the whole file name, with its ending, and not as a part of a longer name, also one of [known]. */
+    fun named(message: String, file: String, known: Collection<String> = emptyList()): Boolean {
         val name = leaf(file)
         if (name.isBlank()) return false
-        return generateSequence(message.indexOf(name, ignoreCase = true)) { message.indexOf(name, it + 1, ignoreCase = true) }
-            .takeWhile { it >= 0 }.any { at -> !joins(message.getOrNull(at - 1)) && message.getOrNull(at + name.length)?.isLetterOrDigit() != true }
+        val longer = known.map(::leaf).filter { it.length > name.length && it.contains(name, ignoreCase = true) }
+            .flatMap { places(message, it) }
+        return places(message, name).any { at -> !joins(message.getOrNull(at.first - 1)) && ends(message, at.last + 1) &&
+            longer.none { at.first in it && at.last in it } }
+    }
+
+    private fun places(message: String, name: String): List<IntRange> =
+        generateSequence(message.indexOf(name, ignoreCase = true)) { message.indexOf(name, it + 1, ignoreCase = true) }
+            .takeWhile { it >= 0 }.map { it until it + name.length }.toList()
+
+    /** "plan.pdf." ends a sentence; "plan.pdf.bak", "plan.pdf-old" and "plan.pdf~" are other files. */
+    private fun ends(message: String, at: Int): Boolean {
+        val rest = message.drop(at).takeWhile { it.isLetterOrDigit() || it in "._-~" }
+        return '~' !in rest && rest.none(Char::isLetterOrDigit)
     }
 
     suspend fun permits(context: Context, file: String): Boolean = permits(file) { ChatHistoryManager.loadSessions(context) }
@@ -42,10 +54,12 @@ internal object FileScope {
     /** No chat in this work (background): as before, since nothing there belongs to another chat. */
     internal suspend fun permits(file: String, sessions: () -> List<ChatSession>): Boolean {
         val project = coroutineContext[ChatProject]?.name ?: return true
-        val from = foreign(sessions(), file, project) ?: return true
+        val chats = sessions()
+        val from = foreign(chats, file, project) ?: return true
         val owner = coroutineContext[PhoneIntents.Owner]?.text.orEmpty()
         if (coroutineContext[PhoneIntents.UnattendedKey] != null) return false
-        return named(owner, file) || coroutineContext[OtherProjectConsent]?.approve(leaf(file), from) == true
+        val known = chats.flatMapTo(HashSet()) { chat -> chat.everyMessage.flatMap { it.attachments + it.outputs } }
+        return named(owner, file, known) || coroutineContext[OtherProjectConsent]?.approve(leaf(file), from) == true
     }
 
     private fun leaf(file: String) = file.substringAfterLast('/').trim()
@@ -56,10 +70,16 @@ internal object FileScope {
 internal class OtherProjectConsent(private val authorization: ToolAuthorization) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<OtherProjectConsent> {
         const val TOOL = "approve_file_of_other_project"
+        const val ALL = "approve_search_of_all_projects"
         fun words(arguments: JSONObject): String = arguments.getString("project").let { project ->
             if (project.isBlank()) tr("من محادثة خارج المشاريع") else tr("من مشروع: %s", project)
         }
     }
+
+    /** His other projects and chats, for one search of his memory in this turn. */
+    suspend fun approveAll(): Boolean = ALL in agreed || JSONObject().let { arguments ->
+        authorization.approved(NativeToolCall(UUID.randomUUID().toString(), ALL, arguments.toString()), arguments)
+            .also { if (it) agreed += ALL } }
 
     private val agreed = ConcurrentHashMap.newKeySet<String>()
 
