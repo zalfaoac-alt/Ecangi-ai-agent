@@ -12,7 +12,8 @@ class ScenariosTest {
         "profit" to Equation(0.0, mapOf("sales" to 4.0, "ads" to -1.0))))
 
     @Test fun `a decision replaces the usual cause and flows on`() {
-        assertEquals(mapOf("price" to 12.0, "ads" to 0.0, "sales" to 80.0, "profit" to 320.0), shop.values(mapOf("price" to 12.0)))
+        val expected = mapOf("price" to 12.0, "ads" to 0.0, "sales" to 80.0, "profit" to 320.0)
+        assertEquals(expected, shop.values(mapOf("price" to 12.0)))
     }
 
     @Test fun `what would have been keeps what was particular about the real case`() {
@@ -28,7 +29,8 @@ class ScenariosTest {
     }
 
     @Test fun `ranks scenarios and finds the weight that would change the choice`() {
-        val c = shop.compare("profit", mapOf("cheap" to mapOf("price" to 8.0), "ads" to mapOf("ads" to 20.0), "same" to emptyMap()))
+        val options = mapOf("cheap" to mapOf("price" to 8.0), "ads" to mapOf("ads" to 20.0), "same" to emptyMap())
+        val c = shop.compare("profit", options)
         assertEquals(listOf("cheap", "ads", "same"), c.ranked.map { it.name })
         val p = c.tippingPoints.first { it.cause == "ads" && it.effect == "sales" }
         assertEquals(1.25, p.flipsAt, 1e-9)
@@ -39,7 +41,8 @@ class ScenariosTest {
             val r = Random(seed)
             val names = listOf("a", "b", "c", "d", "e")
             val eq = names.withIndex().associate { (i, n) ->
-                n to Equation(r.nextDouble(-3.0, 3.0), names.take(i).filter { r.nextInt(3) > 0 }.associateWith { r.nextDouble(-2.0, 2.0) })
+                val causes = names.take(i).filter { r.nextInt(3) > 0 }
+                n to Equation(r.nextDouble(-3.0, 3.0), causes.associateWith { r.nextDouble(-2.0, 2.0) })
             }
             val s = mapOf("one" to mapOf("a" to 1.0), "two" to mapOf("b" to -1.0))
             ScenarioModel(eq).compare("e", s).tippingPoints.forEach { t ->
@@ -55,7 +58,9 @@ class ScenariosTest {
         assertThrows(IllegalArgumentException::class.java) {
             ScenarioModel(mapOf("a" to Equation(0.0, mapOf("b" to 1.0)), "b" to Equation(0.0, mapOf("a" to 1.0))))
         }
-        assertThrows(IllegalArgumentException::class.java) { ScenarioModel(mapOf("a" to Equation(0.0, mapOf("b" to 1.0)))) }
+        assertThrows(IllegalArgumentException::class.java) {
+            ScenarioModel(mapOf("a" to Equation(0.0, mapOf("b" to 1.0))))
+        }
         assertThrows(IllegalArgumentException::class.java) { shop.values(mapOf("weather" to 1.0)) }
         assertTrue(shop.compare("profit", mapOf("only" to emptyMap())).tippingPoints.isEmpty())
     }

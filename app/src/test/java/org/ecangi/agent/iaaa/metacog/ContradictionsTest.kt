@@ -16,8 +16,9 @@ class ContradictionsTest {
     }
 
     @Test fun `different units or subjects are never compared`() {
-        assertTrue(Contradictions.find(listOf(Quantity("a", "rent", "USD", 1.0, 1.0), Quantity("b", "rent", "EUR", 2.0, 2.0),
-            Quantity("c", "fee", "USD", 3.0, 3.0))).isEmpty())
+        val all = listOf(Quantity("a", "rent", "USD", 1.0, 1.0), Quantity("b", "rent", "EUR", 2.0, 2.0),
+            Quantity("c", "fee", "USD", 3.0, 3.0))
+        assertTrue(Contradictions.find(all).isEmpty())
     }
 
     @Test fun `yes and no about one thing contradict`() {

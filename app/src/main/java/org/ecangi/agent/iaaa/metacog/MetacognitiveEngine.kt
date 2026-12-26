@@ -125,7 +125,7 @@ class MetacognitiveEngine(
         }
     }
 
-    /** One outside step, bounded in time. A failure is a missing answer, never a wrong one. Cancelling still cancels. */
+    /** One outside step, bounded in time. A failure is a missing answer, not a wrong one. Cancelling still cancels. */
     private suspend fun <T : Any> guarded(block: suspend () -> T?): T? = try {
         withTimeoutOrNull(pathTimeoutMs) { block() }
     } catch (e: CancellationException) {

@@ -46,7 +46,8 @@ class BeliefLedgerTest {
 
     @Test fun `claims that only support each other are not supported`() {
         val l = ledger {
-            assume("start", "start"); infer("a", "a", setOf("start")); infer("b", "b", setOf("a")); infer("a", "a", setOf("b"))
+            assume("start", "start"); infer("a", "a", setOf("start"))
+            infer("b", "b", setOf("a")); infer("a", "a", setOf("b"))
         }
         l.withdraw("start")
         assertEquals(Standing.UNSUPPORTED, l.standing("a"))
@@ -99,38 +100,56 @@ class BeliefLedgerTest {
     /** Against a brute-force definition: which subsets of roots derive the claim. */
     @Test fun `standing equals the exhaustive definition on random ledgers`() {
         repeat(400) { seed ->
-            val r = Random(seed)
-            val l = BeliefLedger()
-            val roots = (0 until 5).map { "r$it" }
-            val observed = roots.filter { r.nextBoolean() }.toSet()
-            roots.forEach { if (it in observed) l.observe(it, it, "s") else l.assume(it, it) }
-            val rules = ArrayList<Pair<String, Set<String>>>()
-            val known = roots.toMutableList()
+            val c = RandomCase(Random(seed))
+            c.known.forEach { assertEquals("seed $seed claim $it", c.expected(it), c.ledger.standing(it)) }
+        }
+    }
+
+    private class RandomCase(r: Random) {
+        val ledger = BeliefLedger()
+        private val roots = List(5) { "r$it" }
+        private val observed = roots.filter { r.nextBoolean() }.toSet()
+        private val rules = ArrayList<Pair<String, Set<String>>>()
+        val known = roots.toMutableList()
+        private val clashes: List<Set<String>>
+        private val subsets = List(32) { bits -> roots.filterIndexed { i, _ -> bits shr i and 1 == 1 }.toSet() }
+
+        init {
+            roots.forEach { if (it in observed) ledger.observe(it, it, "s") else ledger.assume(it, it) }
             repeat(6) { i ->
-                val premises = known.shuffled(r).take(1 + r.nextInt(2)).toSet()
                 val id = if (i > 2 && r.nextBoolean()) "c0" else "c$i"
-                if (id !in premises) { l.infer(id, id, premises); rules += id to premises; if (id !in known) known += id }
+                rule(id, known.shuffled(r).take(1 + r.nextInt(2)))
             }
-            val clashes = List(2) { known.shuffled(r).take(2).toSet() }.onEach { l.contradict(it) }
-            fun closure(of: Set<String>): Set<String> {
-                val out = of.toMutableSet()
-                while (rules.any { (c, p) -> c !in out && out.containsAll(p) && out.add(c) }) Unit
-                return out
-            }
-            fun impossible(of: Set<String>) = closure(of).let { all -> clashes.any { all.containsAll(it) } }
-            val subsets = (0 until 32).map { bits -> roots.filterIndexed { i, _ -> bits shr i and 1 == 1 }.toSet() }
-            fun minimal(sets: List<Set<String>>) = sets.filter { s -> sets.none { it != s && s.containsAll(it) } }
-            val nogoods = minimal(subsets.filter(::impossible))
-            known.forEach { id ->
-                val ways = minimal(subsets.filter { id in closure(it) })
-                val good = ways.filter { w -> nogoods.none { n -> n.any { it in w } && observed.containsAll(n - w) } }
-                val expected = when {
-                    ways.isEmpty() -> Standing.UNSUPPORTED
-                    good.any { observed.containsAll(it) } -> Standing.ESTABLISHED
-                    good.isNotEmpty() -> Standing.CONDITIONAL
-                    else -> Standing.DISPUTED
-                }
-                assertEquals("seed $seed claim $id", expected, l.standing(id))
+            clashes = List(2) { known.shuffled(r).take(2).toSet() }.onEach { ledger.contradict(it) }
+        }
+
+        private fun rule(id: String, from: List<String>) {
+            if (id in from) return
+            ledger.infer(id, id, from.toSet())
+            rules += id to from.toSet()
+            if (id !in known) known += id
+        }
+
+        private fun closure(of: Set<String>): Set<String> {
+            val out = of.toMutableSet()
+            while (rules.any { (c, p) -> c !in out && out.containsAll(p) && out.add(c) }) Unit
+            return out
+        }
+
+        private fun minimal(all: List<Set<String>>) = all.filter { s -> all.none { it != s && s.containsAll(it) } }
+
+        private fun opposed(way: Set<String>) =
+            minimal(subsets.filter { s -> closure(s).let { all -> clashes.any { all.containsAll(it) } } })
+                .any { n -> n.any { it in way } && observed.containsAll(n - way) }
+
+        fun expected(id: String): Standing {
+            val ways = minimal(subsets.filter { id in closure(it) })
+            val good = ways.filterNot(::opposed)
+            return when {
+                ways.isEmpty() -> Standing.UNSUPPORTED
+                good.any { observed.containsAll(it) } -> Standing.ESTABLISHED
+                good.isNotEmpty() -> Standing.CONDITIONAL
+                else -> Standing.DISPUTED
             }
         }
     }

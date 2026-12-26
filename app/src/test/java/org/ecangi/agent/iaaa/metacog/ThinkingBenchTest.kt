@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.metacog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 import kotlin.random.Random
 
 /**
@@ -34,10 +35,11 @@ class ThinkingBenchTest {
         }
         val wrongWhenSure get() = sureWrong.toDouble() / sure.coerceAtLeast(1)
         override fun toString() = "%-34s right %.3f | says sure %.3f | wrong when sure %.3f | calls %.2f"
-            .format(java.util.Locale.ROOT, name, right.toDouble() / n, sure.toDouble() / n, wrongWhenSure, calls.toDouble() / n)
+            .format(Locale.ROOT, name, right.toDouble() / n, sure.toDouble() / n, wrongWhenSure, calls.toDouble() / n)
     }
 
-    private fun counts(answers: List<String>) = answers.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+    private fun counts(answers: List<String>) =
+        answers.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
 
     private fun fixedVote(q: Question, seed: Int, paths: Int, s: Score) {
         val draw = Random(seed)
@@ -67,8 +69,8 @@ class ThinkingBenchTest {
     }
 
     @Test fun `simulated comparison with fixed and adaptive voting`() {
-        val s = listOf("one answer", "vote of 5", "vote of 8", "Adaptive-Consistency, max 8", "engine without checks, max 8",
-            "engine, half can be checked, max 8").map(::Score)
+        val s = listOf("one answer", "vote of 5", "vote of 8", "Adaptive-Consistency, max 8",
+            "engine without checks, max 8", "engine, half can be checked, max 8").map(::Score)
         repeat(20_000) { i ->
             val q = Question(i)
             val seed = 1_000_000 + i

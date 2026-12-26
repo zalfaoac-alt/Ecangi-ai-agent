@@ -11,7 +11,8 @@ import org.junit.Test
 
 class ModelPathsTest {
     @Test fun `reads the final object after free reasoning`() {
-        val a = ModelPaths.parse("Set {x} first.\n```json\n{\"answer\": 42, \"assumptions\": [\"flat rate\", \"\"]}\n```", "m")
+        val json = "{\"answer\": 42, \"assumptions\": [\"flat rate\", \"\"]}"
+        val a = ModelPaths.parse("Set {x} first.\n```json\n$json\n```", "m")
         assertEquals(PathAnswer("42", "m", listOf("flat rate")), a)
     }
 

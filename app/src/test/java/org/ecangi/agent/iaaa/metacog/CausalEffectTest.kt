@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class CausalEffectTest {
     /** Published kidney-stone data (Charig et al., 1986): treatment A is better although it looks worse overall. */
@@ -38,7 +39,7 @@ class CausalEffectTest {
         assertThrows(IllegalArgumentException::class.java) { ObservedTable(listOf("x"), mapOf(listOf(1) to 0.0)) }
     }
 
-    @Test fun `finds the true effect on the CLadder models where the data allow it, and says so where they do not`() {
+    @Test fun `finds the true effect on CLadder where the data allow it and says so where they do not`() {
         val score = CladderBench.run(checkNotNull(javaClass.getResource("/metacog/cladder_models.txt")).readText())
         println(score.table())
         assertEquals(0, score.engineWrong)
@@ -47,7 +48,9 @@ class CausalEffectTest {
         assertTrue(score.seeingRight == 360)
     }
 
-    @Test fun `direction ignores rounding noise`() { assertEquals(listOf(-1, 0, 1), listOf(-0.2, 1e-12, 0.2).map(::direction)) }
+    @Test fun `direction ignores rounding noise`() {
+        assertEquals(listOf(-1, 0, 1), listOf(-0.2, 1e-12, 0.2).map(::direction))
+    }
 }
 
 /**
@@ -70,38 +73,48 @@ internal object CladderBench {
         text.lines().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { one(it, s) }
     }
 
-    private fun one(line: String, s: Score) {
-        val (_, name, arrows, params, truthText) = line.split("|", limit = 3).let { a ->
-            val rest = a[2]; val first = rest.substringBefore("|"); val tail = rest.substringAfter("|")
-            listOf(a[0], a[1], first, tail.substringBeforeLast("|"), tail.substringAfterLast("|"))
+    private val HIDDEN = mapOf("frontdoor" to setOf("V1"), "IV" to setOf("V1"), "arrowhead" to setOf("V2"))
+
+    /** Chance that a variable is 1, for each combination of its parents. */
+    private class Mechanism(text: String) {
+        private val head = text.substringBefore("=")
+        private val chances = text.substringAfter("=").split(",").map { it.toDouble() }
+        private val parents = head.substringAfter("|", "").split(",").filter { it.isNotEmpty() }
+        val name = head.substringBefore("|")
+        fun chance(v: Map<String, Int>): Double {
+            val p = chances[parents.fold(0) { i, parent -> i * 2 + v.getValue(parent) }]
+            return if (v.getValue(name) == 1) p else 1 - p
         }
-        val truth = truthText.toDouble()
-        val hidden = mapOf("frontdoor" to setOf("V1"), "IV" to setOf("V1"), "arrowhead" to setOf("V2"))[name].orEmpty()
-        val graph = CausalGraph(arrows.split(",").map { it.substringBefore("->") to it.substringAfter("->") }, hidden = hidden)
-        val tables = params.split(";").associate { p ->
-            val head = p.substringBefore("="); val values = p.substringAfter("=").split(",").map { it.toDouble() }
-            head.substringBefore("|") to (head.substringAfter("|", "").split(",").filter { it.isNotEmpty() } to values)
-        }
-        val seen = (graph.variables - hidden).sorted()
+    }
+
+    private fun observed(mechanisms: List<Mechanism>, seen: List<String>): ObservedTable {
         val rows = HashMap<List<Int>, Double>()
-        val all = graph.variables.toList()
-        for (bits in 0 until (1 shl all.size)) {
-            val v = all.withIndex().associate { (i, n) -> n to (bits shr i and 1) }
-            val weight = tables.entries.fold(1.0) { w, (n, t) ->
-                val p = t.second[t.first.fold(0) { i, parent -> i * 2 + v.getValue(parent) }]
-                w * if (v.getValue(n) == 1) p else 1 - p
-            }
-            rows.merge(seen.map { v.getValue(it) }, weight, Double::plus)
+        for (bits in 0 until (1 shl mechanisms.size)) {
+            val v = mechanisms.withIndex().associate { (i, m) -> m.name to (bits shr i and 1) }
+            rows.merge(seen.map { v.getValue(it) }, mechanisms.fold(1.0) { w, m -> w * m.chance(v) }, Double::plus)
         }
-        val table = ObservedTable(seen, rows)
-        val count = s.byGraph.getOrPut(name) { IntArray(4) }
+        return ObservedTable(seen, rows)
+    }
+
+    private fun one(line: String, s: Score) {
+        val fields = line.split("|", limit = 4)
+        val hidden = HIDDEN[fields[1]].orEmpty()
+        val arrows = fields[2].split(",").map { it.substringBefore("->") to it.substringAfter("->") }
+        val truth = line.substringAfterLast("|").toDouble()
+        val graph = CausalGraph(arrows, hidden = hidden)
+        val mechanisms = fields[3].substringBeforeLast("|").split(";").map(::Mechanism)
+        val table = observed(mechanisms, (graph.variables - hidden).sorted())
+        val count = s.byGraph.getOrPut(fields[1]) { IntArray(4) }
         count[0]++
-        when (val a = CausalEffect(graph, table).of("X", "Y")) {
-            is EffectAnswer.Unknown -> { s.engineUnknown++; count[2]++ }
-            is EffectAnswer.Known -> if (kotlin.math.abs(a.effect - truth) < TOLERANCE) { s.engineRight++; count[1]++ } else s.engineWrong++
+        val answer = CausalEffect(graph, table).of("X", "Y")
+        when {
+            answer !is EffectAnswer.Known -> { s.engineUnknown++; count[2]++ }
+            abs(answer.effect - truth) < TOLERANCE -> { s.engineRight++; count[1]++ }
+            else -> s.engineWrong++
         }
-        val apparent = table.probability(mapOf("Y" to 1), mapOf("X" to 1))!! - table.probability(mapOf("Y" to 1), mapOf("X" to 0))!!
-        if (kotlin.math.abs(apparent - truth) < TOLERANCE) { s.seeingRight++; count[3]++ } else s.seeingWrong++
+        val y = mapOf("Y" to 1)
+        val apparent = table.probability(y, mapOf("X" to 1))!! - table.probability(y, mapOf("X" to 0))!!
+        if (abs(apparent - truth) < TOLERANCE) { s.seeingRight++; count[3]++ } else s.seeingWrong++
         if (direction(apparent) != direction(truth)) s.seeingWrongDirection++
     }
 }

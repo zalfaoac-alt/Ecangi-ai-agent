@@ -16,7 +16,8 @@ class CausalGraphTest {
             .filter { it.isNotBlank() && !it.startsWith("#") }
         var backdoor = 0
         rows.forEach { row ->
-            val (arrows, question, separated, valid) = row.split("|")
+            val (arrows, question, separated) = row.split("|")
+            val valid = row.substringAfterLast("|")
             val (x, y, given) = question.split(" ")
             val set = given.split(",").filter { it != "-" }.toSet()
             val g = CausalGraph(arrows.split(" ").map { it.take(1) to it.drop(1) }, set + x + y)

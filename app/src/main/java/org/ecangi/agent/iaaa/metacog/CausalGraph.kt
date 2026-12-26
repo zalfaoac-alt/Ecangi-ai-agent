@@ -22,8 +22,6 @@ class CausalGraph(arrows: Collection<Pair<String, String>>, isolated: Set<String
 
     fun descendants(v: String): Set<String> = reach(children[v].orEmpty(), children)
 
-    private fun ancestorsAndSelf(of: Set<String>): Set<String> = reach(of, parents)
-
     private fun reach(from: Set<String>, next: Map<String, Set<String>>): Set<String> {
         val seen = LinkedHashSet(from)
         val queue = ArrayDeque(from)
@@ -39,7 +37,7 @@ class CausalGraph(arrows: Collection<Pair<String, String>>, isolated: Set<String
     fun separated(a: Set<String>, b: Set<String>, given: Set<String>): Boolean {
         val all = a + b + given
         all.forEach { require(it in variables) { "Unknown variable: $it" } }
-        val relevant = ancestorsAndSelf(all)
+        val relevant = reach(all, parents)
         val links = HashMap<String, MutableSet<String>>()
         fun link(x: String, y: String) {
             links.getOrPut(x) { HashSet() }.add(y)

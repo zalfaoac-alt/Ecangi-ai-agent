@@ -96,7 +96,9 @@ class MetacognitiveEngineTest {
     }
 
     @Test fun `cancelling is never swallowed`() {
-        assertThrows(CancellationException::class.java) { solve(PathRunner { _, _ -> throw CancellationException("stop") }) }
+        assertThrows(CancellationException::class.java) {
+            solve(PathRunner { _, _ -> throw CancellationException("stop") })
+        }
     }
 
     @Test fun `stop makes no further call and does not claim agreement`() = runBlocking {

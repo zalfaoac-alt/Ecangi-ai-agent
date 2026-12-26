@@ -18,7 +18,7 @@ Papers were read as abstracts and search extracts, not in full, unless stated. R
 
 | Topic | Source | Reason |
 | --- | --- | --- |
-| Monte Carlo tree search | AB-MCTS, arXiv 2503.04412; TreeQuest 0.3.3 (Apache-2.0, verified) | the authors say it depends on a score evaluator and gains mostly at larger budgets. Eagle has 3 to 8 calls and no general scorer. Worth another look where a decisive check exists |
+| Monte Carlo tree search | AB-MCTS, arXiv 2503.04412; TreeQuest 0.3.3 (Apache-2.0, verified) | the authors say it depends on a score evaluator and gains mostly at larger budgets. Eagle has 3 to 8 calls and no general scorer. Worth another look where a decisive check exists. Dot also tested mctreesearch4j 0.0.4 (Kotlin, MIT): it runs one iteration more than asked and has no seed |
 | Test-time compute, adaptive inference | optimal stopping 2510.01394, bandit allocation 2506.12721, ReASC 2601.02970 | they need reward scores or token confidences that Eagle's providers do not supply uniformly |
 | Sequential test for agreement | ConSol, arXiv 2503.17587, PyPI 0.3.0 | the package states no licence; same purpose as the rule taken |
 | Self-reported confidence | arXiv 2604.19809, 2605.24299 | current results argue against relying on a model's own estimate; Eagle uses outside checks instead |
