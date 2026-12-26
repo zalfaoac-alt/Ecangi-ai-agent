@@ -99,6 +99,26 @@ class ScheduleDeliveryAndroidTest {
         assertFalse("the old instant was replaced, not left beside it: $after", before in after)
     }
 
+    /** Dot, NTF-06: the morning note too is aimed again at eight in the new zone, as Android's queue itself holds it. */
+    @Test fun aTimeZoneChangeAimsTheMorningNoteAtEightInTheNewZone() {
+        val works = WorkManager.getInstance(ctx)
+        fun aim(): Long? = works.getWorkInfosForUniqueWork("eagle-morning-note").get()
+            .firstOrNull { it.state == androidx.work.WorkInfo.State.ENQUEUED }?.nextScheduleTimeMillis
+        listOf("Asia/Tokyo", "America/New_York").forEach { name ->
+            TimeZone.setDefault(TimeZone.getTimeZone(name))
+            ScheduledWorker.Alarm().onReceive(ctx, Intent(Intent.ACTION_TIMEZONE_CHANGED))
+            val now = LocalDateTime.now()
+            val eight = now.toLocalDate().atTime(8, 0).let { if (it.isAfter(now)) it else it.plusDays(1) }
+            val wanted = millis(eight, ZoneId.of(name))
+            val end = System.currentTimeMillis() + 10_000
+            fun near() = aim()?.let { kotlin.math.abs(it - wanted) <= 120_000 } == true
+            while (!near() && System.currentTimeMillis() < end) Thread.sleep(200)
+            assertTrue("$name: wanted $wanted, was ${aim()}", near())
+        }
+        TimeZone.setDefault(zone)
+        org.ecangi.agent.iaaa.cognitive.Proactive.schedule(ctx)
+    }
+
     @Test fun aReminderIsDeliveredByAndroidWhileThePhoneIsInDoze() {
         shell("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
         val at = LocalDateTime.now().plusMinutes(1).withSecond(0).withNano(0).let { if (it.isBefore(LocalDateTime.now().plusSeconds(20))) it.plusMinutes(1) else it }
