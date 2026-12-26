@@ -89,13 +89,7 @@ class DeepSeekNativeProvider(
         // missing key falls back to the normal fast path, so depth never costs the owner his answer.
         val route = kotlin.coroutines.coroutineContext[DeepThinking]
         if (route?.deep == true) {
-            for (model in DeepThinking.MODELS) {
-                try { return completeWith(model, messages, tools, toolChoice, deep = true).also { route.completed(DeepThinking.DEEP) } }
-                catch (e: DeepSeekKeyMissing) { route.abandonDeep(); throw e }
-                catch (e: ProviderFailure.Unavailable) { route.abandonDeep(); throw e }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { }
-            }
+            completeDeep(route, messages, tools, toolChoice)?.let { return it }
             route.abandonDeep()
         }
         val start = startIndex(preferred, fellBackAt, System.currentTimeMillis()).coerceIn(0, models.lastIndex)
@@ -112,6 +106,21 @@ class DeepSeekNativeProvider(
             }
         }
         throw lastError ?: IOException("DeepSeek model unavailable")
+    }
+
+    /** Null when no deep answer came, or when it ran out of length again: then the fast route answers. */
+    private suspend fun completeDeep(route: DeepThinking, messages: JSONArray, tools: JSONArray,
+                                     toolChoice: String): ModelTurn? {
+        for (model in DeepThinking.MODELS) {
+            try {
+                return completeWith(model, messages, tools, toolChoice, deep = true).takeIf(route::accepts)
+            }
+            catch (e: DeepSeekKeyMissing) { route.abandonDeep(); throw e }
+            catch (e: ProviderFailure.Unavailable) { route.abandonDeep(); throw e }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { }
+        }
+        return null
     }
 
     private class UnknownModelException(message: String) : IOException(message)

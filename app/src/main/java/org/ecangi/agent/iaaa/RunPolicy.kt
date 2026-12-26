@@ -33,9 +33,11 @@ class RunPolicy(prompt: String) {
     private val servers = HashSet<String>()
     /** Descriptions from a tool search were read: they never decide unseen what goes to another server. */
     private var found = false
+    private val read = HashSet<String>()
     fun observe(name: String, record: ToolExecutionRecord) {
         // A tool may expose private/untrusted data even if it reports a failed or partial operation.
         if (!record.transportSuccess) return
+        read += name
         if (name in ActionPolicy.UNTRUSTED_TOOLS || name in setOf("composio_search", "composio_connect",
             "composio_execute", "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover",
             "tool_find")) untrusted = true
@@ -76,7 +78,8 @@ class RunPolicy(prompt: String) {
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.refused(name) ->
             org.ecangi.agent.iaaa.governance.ApprovalPolicy.refusalCode(name)
         org.ecangi.agent.iaaa.governance.ApprovalPolicy.tierOf(name) != null ->
-            if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name, outside, unattended)) ASK else null
+            if (org.ecangi.agent.iaaa.governance.ApprovalPolicy.asksFirst(name,
+                outside || org.ecangi.agent.iaaa.governance.ApprovalPolicy.othersWordsMatter(name, read), unattended)) ASK else null
         // an unclassified tool keeps its declared permission
         declaredApproval && !autoApproves(name, arguments) -> ASK
         else -> null

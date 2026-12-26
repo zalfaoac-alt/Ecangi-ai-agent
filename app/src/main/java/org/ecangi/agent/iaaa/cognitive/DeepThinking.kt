@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.cognitive
 
+import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.json.JSONArray
@@ -20,6 +21,7 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
         private set
     @Volatile internal var achieved: String? = null
         private set
+    private var cutReplies = 0
     @Volatile internal var routeFailed = false
         private set
 
@@ -28,6 +30,17 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
     }
     internal fun abandonDeep() { routeFailed = true; deep = false }
     internal fun completed(level: String) { achieved = level }
+
+    /**
+     * Thinking counts against the length limit, so a long thought can leave no room for the answer. Such a reply is
+     * no completed deep answer. The first one goes back to the caller, who asks for a shorter answer; false from the
+     * second one on.
+     */
+    @Synchronized internal fun accepts(turn: ModelTurn): Boolean {
+        val cut = turn.finishReason == "length"
+        if (cut) cutReplies++ else completed(DEEP)
+        return !cut || cutReplies < 2
+    }
 
     internal fun fastMessages(messages: JSONArray): JSONArray {
         if (!routeFailed) return messages
