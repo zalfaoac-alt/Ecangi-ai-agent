@@ -26,18 +26,23 @@ causes. This saves money and leaves out the chance differences between two separ
 Both methods read an answer in the same way ("Yes." is a yes), so a difference in wording is neither gain nor loss.
 
 **What decides**
-0. Enough: all 300 have a row, at least 285 were completed, and at least 27 of the 30 of every type. Otherwise the report
-   says INCOMPLETE and claims neither gain, harm nor good reading.
+0. Enough: all 300 have a row, at least 285 were completed, and at least 27 of the 30 of every type. Otherwise the
+   report says INCOMPLETE and claims neither gain, harm nor good reading. Even then a claim about all 300 must hold when
+   every lost question went the other way. Only a first deep answer that did arrive limits this: where deep was wrong,
+   the engine cannot have lost, and where it was right, it cannot have won. The numbers for the compared questions alone
+   are shown as such.
 1. Gain: the engine is right on more questions than deep, exact two-sided sign test p below 0.05. Otherwise: not proven.
-2. Reading: where the calculator gives an answer, at least 95 % are right. How often it gives none is shown next to it.
+2. Reading: where the calculator gives an answer, at least 95 % are right; a question whose reading is not known because
+   of a lost call counts as wrong here. How often it gives none is shown next to it.
 3. Harm: the engine is right on fewer questions than deep with p below 0.05.
 All other numbers, also those by type, are reported and decide nothing. "Not proven" is not the same as "no gain": if the
 true gain is 3 points or less, 300 questions often cannot show it.
 
-**How it is reported.** One row for each question, with the model's own words. A call that fails for any reason (network, time limit, unreadable
-reply) is repeated once as a new booking. If it is lost again the question is shown as failed, by type, and compared for
-neither method; a deep answer that did arrive is still counted for deep alone. A deep call that the provider answered with
-its fast model is counted and shown. Cost for the form calls and the deep calls separately.
+**How it is reported.** One row for each question, with the model's own words. A call that fails for any reason
+(network, unreadable reply) is repeated once as a new booking. If it is lost again, or the time limit ends the call or
+the pause before the repeat, the question is shown as failed, by type, and compared for neither method; a deep answer
+that did arrive is still counted for deep alone. A deep call that the provider answered with its fast model is counted
+and shown. Cost for the form calls and the deep calls separately.
 
 **Changed since the accepted module 5bd90b14**, before any paid call: the instruction to the reader now names the exact
 keys of every kind and shows two examples, and one code fence around the whole reply is taken off. The strict reading, the

@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.metacog
 
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -39,8 +40,8 @@ class LiveCausalExamTest {
         .put("truth", "no").put("text", ModelCausalReader.EXAMPLES[0].first))
     private val form = ModelCausalReader.EXAMPLES[0].second
     private fun says(answer: String) = JSONObject().put("answer", answer).put("assumptions", JSONArray()).toString()
-    private fun row(form: List<Any?>, vararg deep: Any?, waitMs: Long = 5_000) =
-        runBlocking { LiveCausalExam(Script(form), Script(deep.toList()), 0, waitMs).ask(question) }
+    private fun row(form: List<Any?>, vararg deep: Any?, waitMs: Long = 5_000, pauseMs: Long = 0) =
+        runBlocking { LiveCausalExam(Script(form), Script(deep.toList()), pauseMs, waitMs).ask(question) }
     private fun seen(row: JSONObject, vararg names: String) =
         names.map { row.get(it).takeIf { v -> v != JSONObject.NULL } }
 
@@ -98,6 +99,19 @@ class LiveCausalExamTest {
         assertEquals(listOf("failed", "failed"), seen(row(listOf(form), HANG, waitMs = 300), "state", "baseline"))
     }
 
+    @Test fun aTimeLimitInThePauseBeforeTheRepeatIsAFailureToo() {
+        val gone = IOException("gone")
+        val reader = row(listOf(gone, form), says("no"), waitMs = 300, pauseMs = 60_000)
+        assertEquals(listOf("failed", 1), listOf(reader.get("state"), reader.getJSONArray("troubles").length()))
+        val first = row(listOf(form), gone, says("no"), waitMs = 300, pauseMs = 60_000)
+        assertEquals(listOf("failed", "failed", null), seen(first, "state", "baseline", "deep"))
+        val second = row(listOf(form), says("yes"), gone, says("no"), waitMs = 300, pauseMs = 60_000)
+        assertEquals(listOf("failed", "completed", "yes"), seen(second, "state", "baseline", "deep"))
+        val heard = Heard(Script(listOf(gone, form)), 60_000)
+        runBlocking { assertEquals(null, withTimeoutOrNull(50) { heard.complete(JSONArray(), JSONArray(), "none") }) }
+        assertEquals(1, heard.lost)
+    }
+
     private fun fake(type: String, state: String, deep: String, engine: String) = JSONObject().put("type", type)
         .put("truth", "yes").put("state", state).put("baseline", state).put("deep", deep).put("engine", engine)
         .put("calculated", engine).put("verdict", "AGREED").put("disagreement", deep != engine)
@@ -111,7 +125,6 @@ class LiveCausalExamTest {
 
     @Test fun noClaimIsMadeFromAnIncompleteRun() {
         assertTrue("GAIN PROVEN" in CausalReport.of(exam(0, 6)))
-        assertTrue("GAIN PROVEN" in CausalReport.of(exam(15, 6)))
         for (rows in listOf(exam(294, 6), exam(16, 6), exam(4, 6, inOneType = true), exam(0, 6).drop(1))) {
             val text = CausalReport.of(rows)
             assertFalse(text, "PROVEN" in text || "READS WELL" in text)
@@ -119,11 +132,34 @@ class LiveCausalExamTest {
         }
     }
 
+    @Test fun lostQuestionsCountAgainstEveryClaim() {
+        // 6 against 0 looks sure, but the 15 lost ones could all have gone the other way.
+        val open = CausalReport.of(exam(15, 6))
+        assertTrue(open, "285 compared questions only: better 6, worse 0, p 0.0313" in open)
+        assertTrue(open, "GAIN NOT PROVEN" in open)
+        assertTrue("GAIN PROVEN" in CausalReport.of(exam(15, 40)))
+        // A lost question whose first deep answer was wrong cannot have been a loss for the engine.
+        val known = exam(15, 6).onEach { r ->
+            if (r.get("state") == "failed") r.put("baseline", "completed").put("deep", "no")
+        }
+        assertTrue("GAIN PROVEN" in CausalReport.of(known))
+        assertTrue("GAIN NOT PROVEN" in CausalReport.of(known.onEach { r ->
+            if (r.get("state") == "failed") r.put("deep", "yes")
+        }))
+        assertEquals("GAIN NOT PROVEN", CausalReport.verdict(0, 6, 15, 15))
+        assertEquals("HARM", CausalReport.verdict(0, 6, 15, 0))
+        val silent = exam(15, 6).onEach { if (it.get("state") == "failed") it.put("calculated", JSONObject.NULL) }
+        assertTrue("(counted as wrong): READS WELL" in CausalReport.of(silent))
+        silent.last().put("calculated", "no")
+        assertTrue("NOT PROVEN TO READ WELL" in CausalReport.of(silent))
+    }
+
     @Test fun theSignTestAndTheVerdictFollowThePlan() {
         assertEquals(0.0625, CausalReport.twoSided(0, 5), 1e-12)
         assertEquals(1.0, CausalReport.twoSided(3, 6), 1e-12)
         assertEquals(listOf("GAIN PROVEN", "GAIN NOT PROVEN", "HARM"),
-            listOf(CausalReport.verdict(9, 1), CausalReport.verdict(5, 0), CausalReport.verdict(1, 9)))
+            listOf(CausalReport.verdict(9, 1, 0, 0), CausalReport.verdict(5, 0, 0, 0),
+                CausalReport.verdict(1, 9, 0, 0)))
     }
 
     /** Answers every request on this computer with the next reply; the last one is used again. */

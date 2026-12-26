@@ -51,23 +51,22 @@ internal class Heard(private val inner: LLMProvider, private val pauseMs: Long) 
         private set
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-        val first = runCatching { once(messages, tools, toolChoice) }
-        val turn = first.getOrElse { error ->
-            if (error is CancellationException) throw error.also { lost++ }
-            delay(pauseMs)
-            runCatching { once(messages, tools, toolChoice) }.getOrElse { throw it.also { lost++ } }
-        }
+        // Whatever ends this without a reply is a lost call, also a time limit that falls into the pause.
+        val turn = runCatching {
+            once(messages, tools, toolChoice).getOrElse { error ->
+                if (error is CancellationException) throw error
+                delay(pauseMs)
+                once(messages, tools, toolChoice).getOrThrow()
+            }
+        }.onFailure { lost++ }.getOrThrow()
         replies += turn.content
         if (turn.finishReason == "length") troubles += "cut off"
         return turn
     }
 
-    private suspend fun once(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = try {
-        inner.complete(messages, tools, toolChoice)
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        troubles += e.javaClass.simpleName + ": " + e.message.orEmpty().take(160)
-        throw e
-    }
+    private suspend fun once(messages: JSONArray, tools: JSONArray, toolChoice: String): Result<ModelTurn> =
+        runCatching { inner.complete(messages, tools, toolChoice) }
+            .onFailure { troubles += it.javaClass.simpleName + ": " + it.message.orEmpty().take(160) }
 }
 
 /**
@@ -216,7 +215,12 @@ internal object CausalReport {
         val types = rows.groupBy { it.getString("type") }.toSortedMap()
         val better = whole.count { right(it, "engine") && !right(it, "deep") }
         val worse = whole.count { !right(it, "engine") && right(it, "deep") }
-        val calculated = whole.filter { it.get("calculated") is String }
+        val lost = rows.filter { it !in whole }
+        // A lost question may have gone either way. Only a first deep answer that did arrive rules one way out.
+        val couldBeWorse = lost.count { it.getString("baseline") != "completed" || right(it, "deep") }
+        val couldBeBetter = lost.count { it.getString("baseline") != "completed" || !right(it, "deep") }
+        val calculated = rows.filter { it.get("calculated") is String }
+        val unread = lost.count { it !in calculated }
         val good = calculated.count { right(it, "calculated") }
         val quiet = whole.filter { it.getString("verdict") == "AGREED" && !it.getBoolean("disagreement") }
         val split = whole.filter { it.getBoolean("disagreement") }
@@ -225,8 +229,8 @@ internal object CausalReport {
             r.getJSONArray("levels").let { l -> (0 until l.length()).any { l.get(it) != "deep" } }
         }
         val enough = enough(rows)
-        val reads = if (!enough) "INCOMPLETE, NO CLAIM" else if (reads(good, calculated.size)) "READS WELL"
-            else "DOES NOT READ WELL"
+        val reads = if (!enough) "INCOMPLETE, NO CLAIM" else if (reads(good, calculated.size + unread)) "READS WELL"
+            else "NOT PROVEN TO READ WELL"
         return (listOf("planned ${rows.size}, compared ${whole.size}, failed ${rows.size - whole.size}, " +
             "fell back to the fast model $shallow",
             "deep thinking alone, also where only a later call failed: right ${base.count { right(it, "deep") }} " +
@@ -234,10 +238,13 @@ internal object CausalReport {
             line("all", whole)) + types.map { (name, all) ->
                 line(name, all.filter { it in whole }) + ", failed ${all.count { it !in whole }}"
             } + listOf(
-            "engine against deep: better $better, worse $worse, p %.4f: ".format(Locale.ROOT,
-                twoSided(minOf(better, worse), better + worse)) +
-                if (enough) verdict(better, worse) else "INCOMPLETE, NO CLAIM",
-            "calculator gave an answer to ${calculated.size}, right $good: $reads",
+            "engine against deep on the ${whole.size} compared questions only: better $better, worse $worse, p %.4f"
+                .format(Locale.ROOT, twoSided(minOf(better, worse), better + worse)),
+            "all $PLANNED, lost questions counted against each claim (up to $couldBeWorse worse, $couldBeBetter " +
+                "better): " +
+                if (enough) verdict(better, worse, couldBeWorse, couldBeBetter) else "INCOMPLETE, NO CLAIM",
+            "calculator gave an answer to ${calculated.size}, right $good, not known because of a lost call $unread " +
+                "(counted as wrong): $reads",
             "agreed at once ${quiet.size}, right ${quiet.count { right(it, "engine") }}; disagreed ${split.size}, " +
                 "right ${split.count { right(it, "engine") }}")).joinToString("\n")
     }
@@ -260,11 +267,14 @@ internal object CausalReport {
         "wrong ${rows.count { it.get("calculated") is String && !right(it, "calculated") }}, " +
         "no answer ${rows.count { it.get("calculated") !is String }}"
 
-    fun verdict(better: Int, worse: Int): String = when {
-        twoSided(minOf(better, worse), better + worse) >= SURE -> "GAIN NOT PROVEN"
-        better > worse -> "GAIN PROVEN"
-        else -> "HARM"
+    /** A claim must still hold when every lost question went the other way. */
+    fun verdict(better: Int, worse: Int, couldBeWorse: Int, couldBeBetter: Int): String = when {
+        sure(better, worse + couldBeWorse) -> "GAIN PROVEN"
+        sure(worse, better + couldBeBetter) -> "HARM"
+        else -> "GAIN NOT PROVEN"
     }
+
+    private fun sure(many: Int, few: Int) = many > few && twoSided(few, many + few) < SURE
 
     fun twoSided(few: Int, n: Int): Double {
         var term = Math.pow(0.5, n.toDouble())
