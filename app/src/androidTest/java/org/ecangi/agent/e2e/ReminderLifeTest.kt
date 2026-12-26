@@ -5,6 +5,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.ListenableWorker
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
+import kotlinx.coroutines.runBlocking
+import org.ecangi.agent.iaaa.notice.NoticeLedger
+import org.ecangi.agent.iaaa.notice.NoticeState
+import org.ecangi.agent.iaaa.notice.Notices
 import org.ecangi.agent.iaaa.projects.ProjectStore
 import org.ecangi.agent.iaaa.projects.ProjectTools
 import org.ecangi.agent.iaaa.schedule.DailyCatchUp
@@ -33,7 +40,7 @@ class ReminderLifeTest : InstrumentationBase() {
     @After fun clean() {
         store.all().filter { it.id !in before }.forEach { e ->
             store.update(e.id) { it.copy(enabled = false, missed = false) }?.let { ScheduledWorker.plan(app, it) }
-            manager.cancel(ReminderActions.noticeId(e.id))
+            Notices.withdraw(app, ReminderActions.key(e.id), ReminderActions.noticeId(e.id))
         }
     }
 
@@ -117,5 +124,85 @@ class ReminderLifeTest : InstrumentationBase() {
         val after = store.get(e.id)!!
         assertEquals(DailyCatchUp.LOST, after.lastStatus)
         assertTrue(after.missed && after.enabled)
+    }
+
+    private fun row(e: ScheduleStore.Entry) = NoticeLedger.of(app).row(ReminderActions.key(e.id))
+    private fun late(e: ScheduleStore.Entry) = TestListenableWorkerBuilder<ScheduledWorker>(app).setInputData(
+        workDataOf("schedule_id" to e.id, "schedule_occasion" to e.occasion)).build()
+
+    /** Dot, NTF-R1(a): the same alarm again, by each of the ways it can come. */
+    @Test fun aLateDuplicateDoesNotRingTomorrowsOccasionToday() = runBlocking<Unit> {
+        val e = store.add(false, now.toString(), "Synthetic medicine", tie = ScheduleStore.Tie("FREQ=DAILY"))
+        ring(e)
+        waitFor { shown(e) != null }
+        val first = row(e)!!.token
+        ScheduledWorker.remind(app, e)   // the entry as it was before it moved on
+        ring(e)
+        ScheduledWorker.Alarm().onReceive(app, Intent(app, ScheduledWorker.Alarm::class.java)
+            .putExtra("schedule_id", e.id).putExtra("schedule_occasion", e.occasion))
+        assertEquals(ListenableWorker.Result.success(), late(e).doWork())
+        assertEquals("said once", first, row(e)!!.token)
+        val after = store.get(e.id)!!
+        assertTrue(after.enabled)
+        assertEquals(now.plusDays(1).toString(), after.time)
+        assertEquals("exact", after.alarmRegistration)
+    }
+
+    @Test fun aLateAlarmOfAChangedOrCancelledReminderIsSilent() = runBlocking<Unit> {
+        val moved = store.add(false, now.toString(), "Synthetic moved")
+        ReminderActions.postpone(app, moved.id, 60)
+        ScheduledWorker.remind(app, moved)
+        assertEquals(ListenableWorker.Result.success(), late(moved).doWork())
+        val off = store.add(false, now.toString(), "Synthetic off")
+        ReminderActions.turn(app, off.id, false)
+        ScheduledWorker.remind(app, off)
+        assertTrue(row(moved) == null && row(off) == null && shown(moved) == null && shown(off) == null)
+        assertTrue("it still waits for its new hour", store.get(moved.id)!!.enabled)
+    }
+
+    /** Dot, NTF-R1(b): the same button twice, and a button left from an older notice. */
+    @Test fun aButtonPostponesItsOwnOccasionOnceAndNoOther() {
+        val e = store.add(false, now.minusDays(1).toString(), "Synthetic", tie = ScheduleStore.Tie("FREQ=DAILY"))
+        fun added() = store.all().filter { it.id !in before && it.id != e.id }
+        ring(e)
+        waitFor { shown(e) != null }
+        val old = shown(e)!!.notification.actions[0].actionIntent
+        store.update(e.id) { it.copy(time = now.toString()) }   // its next hour has come
+        ring(e)
+        waitFor { row(e)?.occasion == now.toString() && shown(e) != null }
+        old.send()
+        Thread.sleep(1_500)
+        assertTrue(added().isEmpty())
+        assertEquals(NoticeState.POSTED, row(e)!!.state)
+        val button = shown(e)!!.notification.actions[0].actionIntent
+        button.send()
+        waitFor { shown(e) == null && added().size == 1 }
+        button.send()
+        Thread.sleep(1_500)
+        assertEquals(1, added().size)
+    }
+
+    /** Dot, NTF-R3: it rang once, the phone went off, and what it is about was done before the notice came back. */
+    @Test fun aRestartDoesNotBringBackAReminderWhoseSubjectIsDone() {
+        val projects = ProjectTools.store(app)
+        val project = projects.create("Synthetic ${System.nanoTime() % 1000}", "Synthetic objective")
+        val action = projects.addEntry(project.id, "action", "Synthetic call")!!
+        val e = store.add(false, now.toString(), "Synthetic call",
+            tie = ScheduleStore.Tie(about = "action:${action.id}"))
+        ring(e)
+        waitFor { shown(e) != null }
+        assertFalse(store.get(e.id)!!.enabled)
+        manager.cancel(ReminderActions.noticeId(e.id))   // what a restart does
+        waitFor { shown(e) == null }
+        ScheduledWorker.Alarm().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        waitFor { shown(e) != null }   // still to be done: it comes back
+        manager.cancel(ReminderActions.noticeId(e.id))
+        waitFor { shown(e) == null }
+        projects.markAction(project.id, action.id, ProjectStore.ActionState.EXECUTED)
+        ScheduledWorker.Alarm().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(NoticeState.WITHDRAWN, row(e)!!.state)
+        Thread.sleep(1_500)
+        assertTrue(shown(e) == null)
+        projects.setStatus(project.id, ProjectStore.Status.CLOSED)
     }
 }

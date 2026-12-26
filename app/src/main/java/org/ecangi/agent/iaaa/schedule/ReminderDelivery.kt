@@ -31,14 +31,20 @@ internal object ReminderDelivery {
         val (path, receivedAt) = arrival
         // Preserve the received stage before asking Android to post, so an interrupted attempt is distinguishable.
         val accepted = store.update(e.id) { current ->
-            if (!rings(current)) current else current.copy(
+            if (!rings(current, e.occasion)) current else current.copy(
                 alarmReceivedAt = received(current, receivedAt),
                 deliveryPath = path, lastStatus = "notification_pending")
         }
-        if (accepted == null || !rings(accepted)) return
+        if (accepted == null) return
+        if (!rings(accepted, e.occasion)) {
+            // Meant for an occasion that is over or was moved: nothing is said, and the next one keeps its alarm.
+            ScheduledWorker.trace(e.id, "alarm_ignored", "stale_occasion")
+            if (accepted.runnable) ScheduledWorker.plan(context, accepted)
+            return
+        }
         // Recheck under the lock after recording the stage: cancellation still wins.
         val after = store.update(e.id) { current ->
-            if (!rings(current)) current else settled(current, post(context, current), LocalDateTime.now())
+            if (!rings(current, e.occasion)) current else settled(current, post(context, current), LocalDateTime.now())
         }
         if (after != null && after.runnable) ScheduledWorker.plan(context, after)
     }
@@ -47,14 +53,15 @@ internal object ReminderDelivery {
     private fun received(e: ScheduleStore.Entry, at: String) =
         if (e.repeat.isEmpty()) e.alarmReceivedAt.ifBlank { at } else at
 
-    private fun rings(e: ScheduleStore.Entry) = e.runnable && !e.daily
+    private fun rings(e: ScheduleStore.Entry, occasion: String) =
+        !e.daily && Occasions.rings(e, occasion, LocalDateTime.now(), ZoneId.systemDefault())
 
     private fun post(context: Context, e: ScheduleStore.Entry): String {
         val outcome = try {
             val due = due(e)
             val said = Notices.post(context, Notice(NoticeKind.REMINDER, ReminderActions.key(e.id),
                 title(due, LocalDateTime.now()), e.text, NoticePlace.REMINDER, e.id, ReminderActions.noticeId(e.id),
-                e.time, due?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0))
+                e.occasion, due?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0))
             when {
                 said.delivered -> POSTED
                 said.outcome == NoticeOutcome.BLOCKED -> said.reason
@@ -84,7 +91,8 @@ internal object ReminderDelivery {
         val posted = outcome == POSTED
         val next = if (e.repeat.isEmpty()) null
             else runCatching { Recurrence.next(e.repeat, LocalDateTime.parse(e.anchor), now) }.getOrNull()
-        return e.copy(enabled = next != null, time = next?.toString() ?: e.time,
+        return e.copy(enabled = next != null, offer = if (posted) e.occasion else e.offer,
+            time = next?.toString() ?: e.time,
             lastRun = now.truncatedTo(ChronoUnit.MINUTES).toString(), missed = !posted, lastResult = outcome,
             lastStatus = when {
                 outcome.startsWith(FAILED) -> "notification_failed"

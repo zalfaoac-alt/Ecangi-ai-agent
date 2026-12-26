@@ -45,9 +45,9 @@ import java.time.ZoneId
 /** Eagle was opened from a commitment alert or a notice: its place waits for the unlocked screen, and it is written down as opened. */
 internal fun openedFrom(context: Context, intent: Intent?) {
     CommitmentOpen.accept(intent)
-    val key = NoticeOpen.accept(intent) ?: return
+    val tap = NoticeOpen.accept(intent) ?: return
     val app = context.applicationContext
-    Thread { Notices.closed(app, key, NoticeState.OPENED) }.start()
+    Thread { Notices.closed(app, tap, NoticeState.OPENED) }.start()
 }
 
 /** NTF-07: opens the very thing the tapped notice speaks of. Composed only while the app lock is open. */
@@ -112,12 +112,12 @@ private fun reminderDialog(id: String, onClose: () -> Unit) {
                         Text(entry.text)
                         Text(UpcomingReminders.line(entry), style = MaterialTheme.typography.bodySmall)
                         if (entry.daily && entry.lastResult.isNotBlank()) Text(entry.lastResult)
-                        if (!entry.daily) FlowRow {
+                        if (entry.offer.isNotEmpty()) FlowRow {
                             ReminderActions.CHOICES.forEach { minutes ->
                                 TextButton(onClick = {
                                     scope.launch {
                                         withContext(Dispatchers.IO) {
-                                            runCatching { ReminderActions.snooze(app, id, minutes) }
+                                            runCatching { ReminderActions.snooze(app, id, entry.offer, minutes) }
                                         }
                                         onClose()
                                     }

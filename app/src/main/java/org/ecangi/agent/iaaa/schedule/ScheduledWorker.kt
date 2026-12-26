@@ -20,6 +20,7 @@ import org.ecangi.agent.iaaa.DenyAllAuthorizations
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.cognitive.Proactive
 import org.ecangi.agent.iaaa.notice.Notice
+import org.ecangi.agent.iaaa.notice.NoticeHolds
 import org.ecangi.agent.iaaa.notice.NoticeKind
 import org.ecangi.agent.iaaa.notice.NoticeOutcome
 import org.ecangi.agent.iaaa.notice.NoticePlace
@@ -41,29 +42,36 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             if (intent.action in RENEWALS) {
                 planAll(context)
                 Proactive.schedule(context)   // the morning note too stays at its local hour
-                Notices.restore(context)      // what Android dropped at a restart comes back
+                NoticeHolds.restore(context)  // what Android dropped at a restart comes back
                 return
             }
             val id = intent.getStringExtra(ID) ?: return
             val receivedAt = Instant.now().toString()
             trace(id, "alarm_received", receivedAt)
+            val meant = Meant(id, intent.getStringExtra(OCCASION).orEmpty())
             // Storage failures must be visible and recoverable, not swallowed.
             val e = runCatching { store(context).get(id) }
-                .getOrElse { return recovery(context, id, receivedAt, "storage_read_failed:" + it.javaClass.simpleName) }
+                .getOrElse {
+                    return recovery(context, meant, receivedAt, "storage_read_failed:" + it.javaClass.simpleName)
+                }
             if (e == null || !e.runnable) {
                 trace(id, "alarm_ignored", if (e == null) "entry_missing" else "disabled")
                 return
             }
+            if (stale(context, e, meant.occasion)) return
             if (!e.daily) {
                 runCatching { remind(context, e, "alarm", receivedAt) }.onFailure {
-                    recovery(context, id, receivedAt, "delivery_state_failed:" + it.javaClass.simpleName)
+                    recovery(context, meant, receivedAt, "delivery_state_failed:" + it.javaClass.simpleName)
                 }
                 return
             }
-            run(context, id)
+            run(context, id, meant.occasion)
         }
     }
+    /** An alarm or a recovery is for one occasion of one entry. */
+    private data class Meant(val id: String, val occasion: String)
     companion object {
+        private const val OCCASION = "schedule_occasion"
         private const val ID = "schedule_id"
         /** A restart, an update, a new time zone or clock, or his permission for exact alarms given back. */
         private val RENEWALS = setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
@@ -81,12 +89,21 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         internal fun trace(id: String, stage: String, detail: String) {
             android.util.Log.i("EagleReminder", "id=$id stage=$stage detail=$detail")
         }
-        private fun recovery(context: Context, id: String, receivedAt: String, reason: String) {
+        /** Left over from an occasion that is over, moved or not yet due: nothing is said, the right alarm is set. */
+        private fun stale(context: Context, e: ScheduleStore.Entry, occasion: String): Boolean {
+            if (Occasions.rings(e, occasion, LocalDateTime.now(), ZoneId.systemDefault())) return false
+            trace(e.id, "alarm_ignored", "stale_occasion")
+            runCatching { plan(context, e) }.onFailure { trace(e.id, "replan_failed", it.javaClass.simpleName) }
+            return true
+        }
+        private fun recovery(context: Context, meant: Meant, receivedAt: String, reason: String) {
+            val id = meant.id
             trace(id, "recovery_requested", reason)
             runCatching {
                 WorkManager.getInstance(context).enqueueUniqueWork("eagle-schedule-run-$id",
                     ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ScheduledWorker>()
-                        .setInputData(workDataOf(ID to id, RECEIVED_AT to receivedAt)).build())
+                        .setInputData(workDataOf(ID to id, RECEIVED_AT to receivedAt,
+                            OCCASION to meant.occasion)).build())
             }.onFailure { trace(id, "recovery_enqueue_failed", it.javaClass.simpleName) }
         }
         fun store(context: Context) = ScheduleStore(File(context.filesDir, "schedules.json")).also { org.ecangi.agent.iaaa.deepmemory.DeviceKey.init(context) }
@@ -115,14 +132,22 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }
         /** Pure: a stable alarm number per entry (its 8-hex id), so two entries never replace each other's alarm. */
         fun requestCode(id: String): Int = runCatching { id.toLong(SCHEDULE_ID_RADIX).toInt() }.getOrElse { id.hashCode() }
-        private fun pending(context: Context, id: String) = PendingIntent.getBroadcast(context, requestCode(id),
-            Intent(context, Alarm::class.java).putExtra(ID, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        private fun pending(context: Context, id: String, occasion: String) =
+            PendingIntent.getBroadcast(context, requestCode(id),
+                Intent(context, Alarm::class.java).putExtra(ID, id).putExtra(OCCASION, occasion),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+        /** A run that has already begun ends with its cancelled entry; what it still brings is not taken either. */
+        private fun ended(context: Context, e: ScheduleStore.Entry): AlarmRegistration {
+            if (!e.runnable) WorkManager.getInstance(context).cancelUniqueWork("eagle-schedule-run-" + e.id)
+            return AlarmRegistration.CANCELLED
+        }
 
         fun plan(context: Context, e: ScheduleStore.Entry, now: LocalDateTime = LocalDateTime.now()): AlarmRegistration {
             val alarms = checkNotNull(context.getSystemService(AlarmManager::class.java)) { "AlarmManager unavailable" }
-            val operation = pending(context, e.id)
+            val operation = pending(context, e.id, Occasions.next(e, now))
             val at = alarmInstant(e, now, ZoneId.systemDefault())
-                ?: run { alarms.cancel(operation); return AlarmRegistration.CANCELLED }
+                ?: run { alarms.cancel(operation); return ended(context, e) }
             val millis = at.toEpochMilli()
             val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
             var detail = if (exact) "exact" else "EXACT_ALARM_ACCESS_UNAVAILABLE"
@@ -188,8 +213,9 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 ReminderActions.noticeId(e.id), occasion)).outcome != NoticeOutcome.BLOCKED
 
         /** Puts today's run in the queue once, however many times it is asked for. */
-        internal fun run(context: Context, id: String) {
-            val work = OneTimeWorkRequestBuilder<ScheduledWorker>().setInputData(workDataOf(ID to id))
+        internal fun run(context: Context, id: String, occasion: String) {
+            val work = OneTimeWorkRequestBuilder<ScheduledWorker>()
+                .setInputData(workDataOf(ID to id, OCCASION to occasion))
                 .addTag(ScheduleModule.TAG)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
                 work.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -212,6 +238,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             trace(id, "worker_storage_retry", failure.javaClass.simpleName)
             return Result.retry()
         }?.takeIf { it.runnable } ?: return Result.success()
+        if (stale(ctx, e, inputData.getString(OCCASION).orEmpty())) return Result.success()
         val stamp = LocalDateTime.now().toString().take(MINUTE_STAMP_LENGTH)
         if (!e.daily) {
             return try {
@@ -235,7 +262,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val answer = try {
                 val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
                 org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned from run through reply
-                    val reply = DailyWork.whileOn(permit) {
+                    val reply = DailyWork.whileOn(permit, { DailyWork.wanted(s, e) }) {
                         org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList(), turn)
                     }
                     org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { tr("تعذّر الرد (%s)", it) }, question = e.text).message.content
@@ -246,10 +273,12 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             } catch (t: Throwable) { failed = true; tr("تعذّر تنفيذ المهمة: ") + t.javaClass.simpleName }
             if (permit?.holds() != true) return Result.success()  // switched off or stopped meanwhile: nothing is shown
             val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
-            val shown = if (retry) true else answer(ctx, e, answer, stamp)
-            s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(DAILY_RESULT_LIMIT), missed = it.missed || !shown,
+            DailyWork.publish(s, e) {
+                val shown = retry || answer(ctx, e, answer, stamp)
+                it.copy(lastRun = stamp, lastResult = answer.take(DAILY_RESULT_LIMIT), missed = it.missed || !shown,
                 lastStatus = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" },
-                retryAt = if (retry) LocalDateTime.now().plusMinutes(DAILY_RETRY_MINUTES).toString().take(MINUTE_STAMP_LENGTH) else "") }
+                retryAt = if (retry) LocalDateTime.now().plusMinutes(DAILY_RETRY_MINUTES).toString().take(MINUTE_STAMP_LENGTH) else "")
+            }
         } finally {
             runCatching { s.get(e.id) }.getOrNull()?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today
         }

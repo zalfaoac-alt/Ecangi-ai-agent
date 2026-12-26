@@ -9,11 +9,14 @@ import android.service.notification.StatusBarNotification
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.iaaa.QuietHours
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.notice.DeliveryHealth
 import org.ecangi.agent.iaaa.notice.Notice
+import org.ecangi.agent.iaaa.notice.NoticeGap
 import org.ecangi.agent.iaaa.notice.NoticeKind
 import org.ecangi.agent.iaaa.notice.NoticeLedger
 import org.ecangi.agent.iaaa.notice.NoticeLevel
+import org.ecangi.agent.iaaa.notice.NoticeOpen
 import org.ecangi.agent.iaaa.notice.NoticeOutcome
 import org.ecangi.agent.iaaa.notice.NoticePlace
 import org.ecangi.agent.iaaa.notice.NoticePrivacy
@@ -63,6 +66,8 @@ class NoticeDeliveryTest : InstrumentationBase() {
     }
 
     private fun shown(): StatusBarNotification? = manager.activeNotifications.firstOrNull { it.id == notice.id }
+    private fun tap(key: String) = NoticeOpen.Tap(key, NoticeLedger.of(app).row(key)!!.token)
+    private fun reboot() = ScheduledWorker.Alarm().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
     private fun words(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
 
     /** NTF-01, NTF-11. */
@@ -83,7 +88,7 @@ class NoticeDeliveryTest : InstrumentationBase() {
         val first = shown()!!.postTime
         assertEquals(NoticeOutcome.REPEATED, Notices.post(app, notice).outcome)
         assertEquals(first, shown()!!.postTime)
-        Notices.closed(app, key, NoticeState.OPENED)
+        Notices.closed(app, tap(key), NoticeState.OPENED)
         manager.cancel(notice.id)
         waitFor { shown() == null }
         assertEquals(NoticeOutcome.REPEATED, Notices.post(app, notice).outcome)
@@ -149,10 +154,10 @@ class NoticeDeliveryTest : InstrumentationBase() {
         val seen = notice.copy(key = "test:seen", id = notice.id + 1)
         Notices.post(app, seen)
         waitFor { manager.activeNotifications.size >= 2 }
-        Notices.closed(app, seen.key, NoticeState.OPENED)
+        Notices.closed(app, tap(seen.key), NoticeState.OPENED)
         manager.cancelAll()   // what a restart does: no delete intent is sent
         waitFor { manager.activeNotifications.isEmpty() }
-        ScheduledWorker.Alarm().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        reboot()
         waitFor { shown() != null }
         val back = shown()!!.notification
         assertEquals("Synthetic words", words(back))
@@ -195,5 +200,110 @@ class NoticeDeliveryTest : InstrumentationBase() {
         } finally {
             manager.deleteNotificationChannel("eagle_overnight")
         }
+    }
+
+    /** Everything Android holds of a notice: its words, the locked screen's version and what it carries along. */
+    private fun everything(n: Notification): String = listOf(n, n.publicVersion).joinToString {
+        val extras = it.extras
+        extras.keySet().joinToString { name -> name + "=" + extras.get(name) } + it.tickerText + it.actions.orEmpty()
+            .joinToString { action -> action.title }
+    }
+
+    /** Dot, NTF-R2: the choice alone, with nothing posted after it. */
+    @Test fun aStricterPrivacyChoiceHoldsAtOnceForWhatIsAlreadyShown() {
+        Notices.post(app, notice)
+        val progress = Notice(NoticeKind.PROGRESS, "test:progress", "Synthetic step", "Synthetic step",
+            NoticePlace.BACKGROUND)
+        Notices.post(app, progress) { it.addAction(Notification.Action.Builder(null, "Stop", null).build()) }
+        waitFor { manager.activeNotifications.size >= 2 }
+        assertTrue(everything(shown()!!.notification).contains("Synthetic"))
+        NoticeSettings.set(app, NoticePrivacy.WORDLESS)
+        waitFor { manager.activeNotifications.none { everything(it.notification).contains("Synthetic") } }
+        waitFor { shown() != null }
+        assertFalse(everything(shown()!!.notification).contains("Synthetic"))
+        assertEquals("it comes back without a sound", "eagle_long_tasks_quiet", shown()!!.notification.channelId)
+        NoticeSettings.set(app, NoticePrivacy.UNSEEN)
+        waitFor { shown()?.notification?.visibility == Notification.VISIBILITY_SECRET }
+        shown()!!.notification.deleteIntent.send()
+        waitFor { NoticeLedger.of(app).row(key)?.state == NoticeState.DISMISSED }
+        // A kind that adds something of its own cannot say more than he allowed.
+        NoticeSettings.set(app, NoticePrivacy.WORDLESS)
+        Notices.post(app, progress) { it.setContentTitle("Synthetic").setContentText("Synthetic") }
+        waitFor { manager.activeNotifications.any { it.id == progress.id } }
+        assertFalse(everything(manager.activeNotifications.first { it.id == progress.id }.notification)
+            .contains("Synthetic"))
+    }
+
+    /** Dot, NTF-R2. */
+    @Test fun switchingAKindOffTakesAwayWhatItIsShowing() {
+        Notices.post(app, notice)
+        val other = notice.copy(kind = NoticeKind.NEEDS_YOU, key = "test:other", id = notice.id + 1)
+        Notices.post(app, other)
+        waitFor { manager.activeNotifications.size >= 2 }
+        NoticeSettings.set(app, NoticeKind.TASKS, NoticeSound.OFF)
+        waitFor { shown() == null }
+        val row = NoticeLedger.of(app).row(key)!!
+        assertEquals(NoticeState.WITHDRAWN to Notices.OWNER_OFF, row.state to row.reason)
+        assertTrue("another kind stays", manager.activeNotifications.any { it.id == other.id })
+        reboot()
+        assertNull(shown())
+    }
+
+    /** Dot, NTF-R1(b): the old notice's own sweep, sent after a newer one took its place. */
+    @Test fun aLateSweepOfAnOlderNoticeLeavesTheNewerOneAlone() {
+        Notices.post(app, notice)
+        waitFor { shown() != null }
+        val old = shown()!!.notification.deleteIntent
+        Notices.post(app, notice.copy(body = "Newer words"))
+        waitFor { shown()?.let { words(it.notification) } == "Newer words" }
+        old.send()
+        Thread.sleep(1_500)
+        val row = NoticeLedger.of(app).row(key)!!
+        assertEquals(NoticeState.POSTED to "Newer words", row.state to row.body)
+        shown()!!.notification.deleteIntent.send()
+        waitFor { NoticeLedger.of(app).row(key)?.state == NoticeState.DISMISSED }
+    }
+
+    /** Dot, NTF-R3: near its end it gets only what is left; past it, it does not come back and its words go. */
+    @Test fun aNoticeShownAgainAfterARestartDoesNotLiveLonger() {
+        val tasks = ScheduledWorker.store(app)
+        val task = tasks.add(true, "09:00", "Synthetic daily")
+        val news = notice.copy(kind = NoticeKind.DAILY, place = NoticePlace.REMINDER, about = task.id)
+        val ledger = NoticeLedger.of(app)
+        val now = System.currentTimeMillis()
+        fun lost(age: Long) = ledger.put(NoticeLedger.Row(key, news.kind, news.id, "m", NoticeState.POSTED, now - age,
+            title = news.title, body = news.body, place = news.place, about = news.about, token = "synthetic"))
+        lost(news.kind.life - 120_000)
+        reboot()
+        waitFor { shown() != null }
+        assertTrue(shown()!!.notification.timeoutAfter in 1..120_000)
+        manager.cancelAll()
+        waitFor { shown() == null }
+        lost(news.kind.life + 1)
+        reboot()
+        assertNull(shown())
+        val row = ledger.row(key)!!
+        assertEquals(NoticeState.WITHDRAWN to Notices.EXPIRED, row.state to row.reason)
+        assertEquals("", row.title + row.body)
+        tasks.update(task.id) { it.copy(enabled = false, missed = false) }?.let { ScheduledWorker.plan(app, it) }
+    }
+
+    /** Dot, NTF-R4: shown by Android, but the phone's key does not answer: said as it is, then made good. */
+    @Test fun aRecordThatCannotBeWrittenIsToldAndRepaired() {
+        val real = DeviceKey.get()
+        DeviceKey.override = { null }
+        try {
+            val said = Notices.post(app, notice)
+            assertEquals(NoticeOutcome.POSTED to false, said.outcome to said.recorded)
+            assertTrue(NoticeGap.since(app) > 0)
+            assertEquals("not said twice meanwhile", NoticeOutcome.REPEATED,
+                waitFor { shown() != null }.let { Notices.post(app, notice).outcome })
+        } finally {
+            DeviceKey.override = null
+        }
+        assertNotNull(real)
+        assertTrue(Notices.settle(app))
+        assertEquals(0L, NoticeGap.since(app))
+        assertEquals(NoticeState.POSTED, NoticeLedger.of(app).all().single { it.key == key }.state)
     }
 }

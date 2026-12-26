@@ -53,6 +53,6 @@ internal object TaskNotices {
         val rows = NoticeLedger.of(context).all()
             .filter { it.place == NoticePlace.TASK && it.state == NoticeState.POSTED }
         if (rows.isNotEmpty()) old(rows, ExecutionTasks.store(context).all(), ExecutionTasks.goals(context).all())
-            .forEach { Notices.withdraw(context, it.key, it.id) }
+            .forEach { row -> Notices.withdraw(context, row.key, row.id) { it.token == row.token } }
     }
 }

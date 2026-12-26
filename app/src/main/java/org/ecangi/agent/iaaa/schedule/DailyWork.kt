@@ -21,9 +21,25 @@ internal object DailyWork {
     fun permit(context: Context): ModulePermit? =
         runCatching { ModulePermit.take(ModuleRegistry.forApp(context), ScheduleModule.ID) }.getOrNull()
 
+    /** Pure: is [now] still the task this run began with: not cancelled since, also if it was switched on again? */
+    fun same(begun: ScheduleStore.Entry, now: ScheduleStore.Entry?): Boolean =
+        now != null && now.runnable && now.turn == begun.turn
+
+    /** Asked before every request. A store that cannot be read stops the run: nothing is spent on a doubt. */
+    fun wanted(store: ScheduleStore, begun: ScheduleStore.Entry): Boolean =
+        runCatching { same(begun, store.get(begun.id)) }.getOrDefault(false)
+
+    /**
+     * What the run brought is said and written in one step under the store's lock: after a cancellation nothing is
+     * shown, and the results of earlier days stay as they are.
+     */
+    fun publish(
+        store: ScheduleStore, begun: ScheduleStore.Entry, say: (ScheduleStore.Entry) -> ScheduleStore.Entry
+    ): ScheduleStore.Entry? = store.update(begun.id) { if (same(begun, it)) say(it) else it }
+
     /** The permit goes with the run to every request it makes; he may also have switched it off before the first. */
-    suspend fun <T> whileOn(permit: ModulePermit?, run: suspend () -> T): T =
-        withContext(PhoneIntents.Unattended + WorkLease { permit?.holds() == true }) {
+    suspend fun <T> whileOn(permit: ModulePermit?, still: () -> Boolean = { true }, run: suspend () -> T): T =
+        withContext(PhoneIntents.Unattended + WorkLease { permit?.holds() == true && still() }) {
             WorkLease.require()
             run()
         }

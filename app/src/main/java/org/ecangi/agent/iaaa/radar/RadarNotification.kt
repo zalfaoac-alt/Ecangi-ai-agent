@@ -19,7 +19,7 @@ internal object RadarNotification {
     internal fun allowed(sdk: Int, permission: Boolean, enabled: Boolean, channelEnabled: Boolean): Boolean =
         (sdk < NOTIFICATION_PERMISSION_SDK || permission) && enabled && channelEnabled
 
-    fun cancel(context: Context) = Notices.withdraw(context, KEY, ID)
+    fun cancel(context: Context) { Notices.withdraw(context, KEY, ID) }
 
     fun post(context: Context): AlertDelivery = try {
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))

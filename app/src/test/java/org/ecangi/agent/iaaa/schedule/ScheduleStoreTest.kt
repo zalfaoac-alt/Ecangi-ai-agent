@@ -56,4 +56,17 @@ class ScheduleStoreTest {
         s.update(e.id) { it.copy(missed = false) }                              // acknowledge
         assertFalse(s.all().single().missed)
     }
+
+    /** Dot, NTF-R1: one occasion is postponed once, whatever button is pressed again. */
+    @Test fun anOccasionIsTakenOnceAndAnOlderOneNotAtAll() {
+        val store = ScheduleStore(File(tmp.root, "again.json"))
+        val e = store.add(false, "2027-01-05T09:00", "x", tie = ScheduleStore.Tie("FREQ=DAILY"))
+        assertEquals(null, store.again(e.id, "", "2027-01-04T09:10", ""))
+        store.update(e.id) { it.copy(offer = "2027-01-04T09:00") }
+        assertEquals(null, store.again(e.id, "2027-01-03T09:00", "2027-01-04T09:10", ""))
+        val later = store.again(e.id, "2027-01-04T09:00", "2027-01-04T09:10", "task:t1")
+        assertEquals("2027-01-04T09:10" to "task:t1", later?.time to later?.about)
+        assertEquals(null, store.again(e.id, "2027-01-04T09:00", "2027-01-04T09:10", ""))
+        assertEquals(listOf(e, later), store.all())
+    }
 }

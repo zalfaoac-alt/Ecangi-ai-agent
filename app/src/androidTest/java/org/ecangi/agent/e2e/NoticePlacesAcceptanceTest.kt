@@ -10,14 +10,17 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.cleanv2.CleanChatActivity
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.notice.Notice
 import org.ecangi.agent.iaaa.notice.NoticeKind
 import org.ecangi.agent.iaaa.notice.NoticeLedger
+import org.ecangi.agent.iaaa.notice.NoticeOpen
 import org.ecangi.agent.iaaa.notice.NoticePlace
 import org.ecangi.agent.iaaa.notice.NoticeSettings
 import org.ecangi.agent.iaaa.notice.NoticeSound
 import org.ecangi.agent.iaaa.notice.NoticeState
 import org.ecangi.agent.iaaa.notice.Notices
+import org.ecangi.agent.iaaa.predictive.PredictiveReviewRequest
 import org.ecangi.agent.iaaa.schedule.ScheduledWorker
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -82,5 +85,51 @@ class NoticePlacesAcceptanceTest : InstrumentationBase() {
         } finally {
             NoticeSettings.set(app, NoticeKind.TASKS, NoticeSound.SOUND)
         }
+    }
+
+    private fun says(words: String) = compose.waitUntil(10_000) {
+        compose.onAllNodes(hasText(words)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** Dot, NTF-07: each of the other places, opened by a real tap. */
+    @Test fun aBackgroundNoticeOpensItsPanel() {
+        tap(Notice(NoticeKind.TASKS, "test:background", "t", "b", NoticePlace.BACKGROUND, "none"))
+        says(tr("المهام الخلفية"))
+    }
+
+    @Test fun aPromiseNoticeOpensThePromises() {
+        tap(Notice(NoticeKind.TASKS, "test:promises", "t", "b", NoticePlace.PROMISES))
+        appears("promises-screen")
+    }
+
+    @Test fun aRadarNoticeOpensTheRadar() {
+        tap(Notice(NoticeKind.TASKS, "test:radar", "t", "b", NoticePlace.RADAR))
+        says(tr("رادار الفرص"))
+    }
+
+    @Test fun aNightNoticeOpensItsResults() {
+        tap(Notice(NoticeKind.TASKS, "test:night", "t", "b", NoticePlace.OVERNIGHT))
+        appears("eagle-notice-text")
+        says(tr("نتائج عمل الليل"))
+    }
+
+    @Test fun aBackupNoticeOpensTheRecoveryScreen() {
+        tap(Notice(NoticeKind.TASKS, "test:backup", "t", "b", NoticePlace.BACKUP))
+        appears("recovery-screen")
+    }
+
+    /** Dot, NTF-07: tapped while Eagle's own lock is closed, nothing shows until it is opened; then the place does. */
+    @Test fun behindEaglesLockATapWaitsAndOpensItsPlaceAfterwards() {
+        fun lock(closed: Boolean) = compose.activityRule.scenario.onActivity { activity ->
+            val field = CleanChatActivity::class.java.getDeclaredField("predictiveReview").apply { isAccessible = true }
+            (field.get(activity) as PredictiveReviewRequest).lockChanged(closed)
+        }
+        lock(true)
+        tap(Notice(NoticeKind.TASKS, "test:locked", "t", "b", NoticePlace.OVERNIGHT))
+        compose.waitUntil(10_000) { NoticeOpen.target.value?.place == NoticePlace.OVERNIGHT }
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodes(hasTestTag("eagle-notice-text")).fetchSemanticsNodes().size)
+        lock(false)
+        appears("eagle-notice-text")
     }
 }
