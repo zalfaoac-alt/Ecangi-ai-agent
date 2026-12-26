@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.governance
 import org.ecangi.agent.iaaa.IAAAPrompts
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.ecangi.agent.iaaa.cite.EvidenceScope
+import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
 import org.ecangi.agent.iaaa.research.DeepResearchPrompts
@@ -31,7 +32,7 @@ object OutboundPolicy {
         "attachment, his mail or his notes, say in one sentence that they are not available in this backup answer."
     const val HIDDEN_ANSWER = "(Eagle's earlier answer is hidden in this backup answer.)"
 
-    fun clean(text: String): String = SecretFilter.mask(text)
+    fun clean(text: String): String = Pseudonyms.without(SecretFilter.mask(text), "•••")
 
     /** Pure: an undeclared task is private, whatever role its content is written under. */
     fun mayReachGemini(messages: JSONArray): Boolean {
@@ -103,7 +104,10 @@ object OutboundPolicy {
 
     /** Pure: a search query as it may leave the phone ("" = nothing left worth searching: do not send it). */
     fun forSearch(query: String): String {
-        val masked = SEARCH_SECRETS.fold(query) { t, p -> p.replace(t, "") }.replace(Regex("\\s{2,}"), " ").trim()
+        val shaped = SEARCH_SECRETS.fold(BackupSecretValues.withoutCredentials(query)) { t, p -> p.replace(t, "") }
+        val known = PrivateValues.find(shaped).filter { it.kind !in Pseudonyms.REACHABLE }
+            .foldRight(shaped) { found, text -> text.removeRange(found.range) }
+        val masked = Pseudonyms.without(known, "").replace(Regex("\\s{2,}"), " ").trim()
         return if (masked.count { it.isLetter() } < 2) "" else masked
     }
 }

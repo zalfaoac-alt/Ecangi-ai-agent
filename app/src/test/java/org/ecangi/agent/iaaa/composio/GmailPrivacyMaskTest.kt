@@ -23,4 +23,17 @@ class GmailPrivacyMaskTest {
         assertTrue(masked.contains("Meeting tomorrow."))
         assertEquals(masked, GmailPrivacyMask.mask(masked))
     }
+
+    /** Dot, 63accf68: the same secret in Arabic, Persian or Indian digits; hours, dates and amounts stay. */
+    @Test fun digitsOfEveryScriptAreHiddenAlike() {
+        for (zero in listOf('٠', '۰', '०')) {
+            fun digits(text: String) = text.map { if (it in '0'..'9') zero + (it - '0') else it }.joinToString("")
+            val code = digits("123456"); val card = digits("4111 1111 1111 1111")
+            assertFalse(GmailPrivacyMask.mask("رمز التحقق: $code").contains(code))
+            assertFalse(GmailPrivacyMask.mask("$code is your verification code").contains(code))
+            assertEquals("بطاقة [card number hidden] .", GmailPrivacyMask.mask("بطاقة $card ."))
+            val plain = digits("الموعد 18:30 يوم 12/2026 والمبلغ 2500")
+            assertEquals(plain, GmailPrivacyMask.mask(plain))
+        }
+    }
 }

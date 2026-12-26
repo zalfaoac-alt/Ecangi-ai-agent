@@ -6,6 +6,7 @@ import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.tools.formats.FileFormatAdapter
 import org.ecangi.agent.iaaa.tools.formats.TextFormatAdapter
 import org.json.JSONArray
+import org.ecangi.agent.iaaa.governance.StrictLocal
 import org.json.JSONObject
 import java.io.File
 import org.ecangi.agent.iaaa.tools.formats.PdfFormatAdapter
@@ -93,7 +94,7 @@ class ReadDocumentNativeTool(
                 if (pdf != null) {
                     put("coverage", pdf.coverage())
                     if (pdf.visionStatus == "approval_required_or_denied")
-                        put("reason", "The scanned pages could not be read without approval to send them to Google Gemini OCR. No pages were sent.")
+                        put("reason", if (StrictLocal.on()) StrictLocal.kept("The scanned pages") else "The scanned pages could not be read without approval to send them to Google Gemini OCR. No pages were sent.")
                 }
             }.toString()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -107,6 +108,7 @@ class ReadDocumentNativeTool(
     private suspend fun inspectPdf(adapter: PdfFormatAdapter, file: File, name: String, direct: File): PdfFormatAdapter.Reading {
         val vision = pdfVision ?: return adapter.inspect(file, null)
         val budget = coroutineContext[PdfOcrRequest.Budget] ?: return adapter.inspect(file, null)
+        if (StrictLocal.on()) return adapter.inspect(file) { _, _ -> throw PdfVisionConsent.Withheld() }
         if (!PdfVisionConsent.attended()) return adapter.inspect(file, null)
         val attachedNow = selectedAttachment == name && file == direct
         val approval = coroutineContext[PdfVisionConsent]

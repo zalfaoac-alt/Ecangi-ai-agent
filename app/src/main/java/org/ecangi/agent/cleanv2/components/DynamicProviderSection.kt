@@ -102,9 +102,10 @@ internal fun dynamicState(profile: DynamicProviderRegistry.Profile): Int = when 
 }
 
 @Composable
-internal fun dynamicToggle(value: Boolean, enabled: Boolean, label: Int, tag: String, change: (Boolean) -> Unit) {
+internal fun dynamicToggle(value: Boolean, whyNot: String?, label: Int, tag: String, change: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Switch(value, change, modifier = Modifier.testTag("dynamic-$tag").named(stringResource(label)), enabled = enabled)
+        Switch(value, change, modifier = Modifier.testTag("dynamic-$tag").named(stringResource(label)).why(whyNot),
+            enabled = whyNot == null)
     }
 }

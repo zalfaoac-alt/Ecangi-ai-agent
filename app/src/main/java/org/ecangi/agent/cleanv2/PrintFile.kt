@@ -12,18 +12,22 @@ import android.print.PrintManager
 import android.util.Base64
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** PRV-12: a file on paper. A PDF goes to the printer as it is; other files as the pages he sees, with their tables. */
 internal object PrintFile {
-    private const val PICTURE_KIND = "image/png"
+    private const val PICTURE_KIND = "image/jpeg"
+    private const val QUALITY = 92
 
     /** Pure: the pages as one printable document. Every letter from the file is escaped; nothing in it can run. */
-    fun html(name: String, pages: List<FilePage>, picture: String? = null): String = buildString {
+    fun html(name: String, pages: List<FilePage>, pictures: List<String> = emptyList(), partly: Boolean = false): String = buildString {
         append("<html><head><meta charset=\"utf-8\"><style>body{font-family:sans-serif;font-size:12pt;line-height:1.5}")
-        append("h1{font-size:16pt}h2{font-size:14pt}pre{white-space:pre-wrap;font-family:inherit}img{max-width:100%}")
+        append("h1{font-size:16pt}h2{font-size:14pt}pre{white-space:pre-wrap;font-family:inherit}img{max-width:100%;max-height:240mm;display:block;margin:0 auto;page-break-inside:avoid}")
         append("table{border-collapse:collapse;margin:8pt 0}td{border:1px solid #888;padding:3pt 6pt}tr{page-break-inside:avoid}")
         append("</style></head><body dir=\"auto\"><h1 dir=\"auto\">").append(safe(name)).append("</h1>")
-        if (picture != null) append("<img src=\"").append(picture).append("\">")
+        if (partly) append("<p dir=\"auto\"><b>").append(safe(FilePages.partlyWords())).append("</b></p>")
+        pictures.forEach { append("<img src=\"").append(it).append("\">") }
         pages.forEach { append(page(it)) }
         append("</body></html>")
     }
@@ -47,12 +51,19 @@ internal object PrintFile {
         "<tr>" + row.joinToString("") { "<td dir=\"auto\">${safe(it)}</td>" } + "</tr>"
     } + "</table>"
 
-    /** Opens the phone's print screen. Needs the window's context, on the main thread. */
-    fun print(context: Context, file: File, pages: FilePages) {
+    /** The whole file as one printable document: every page, and every piece of a long picture, or an error. */
+    fun whole(name: String, pages: FilePages): String {
+        val numbers = 0 until pages.count
+        if (!pages.drawn) return html(name, numbers.map(pages::page), partly = pages.partly)
+        return html(name, emptyList(), numbers.map { number ->
+            embedded(pages.onPaper(number) ?: throw IOException("piece $number of the picture could not be read"))
+        })
+    }
+
+    /** Opens the phone's print screen. Needs the window's context, called on the main thread. */
+    suspend fun print(context: Context, file: File, pages: FilePages) {
         if (AttachmentKinds.ending(file.name) != "pdf") {
-            val picture = if (pages.drawn) pages.picture(0)?.let(::embedded) else null
-            val shown = if (pages.drawn) emptyList() else (0 until pages.count).map(pages::page)
-            PrintAnswer.printPage(context, file.name, html(file.name, shown, picture))
+            PrintAnswer.printPage(context, file.name, withContext(Dispatchers.IO) { whole(file.name, pages) })
             return
         }
         val manager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: throw IOException("no print service")
@@ -60,7 +71,7 @@ internal object PrintFile {
     }
 
     private fun embedded(picture: android.graphics.Bitmap): String = java.io.ByteArrayOutputStream().use { out ->
-        picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        picture.compress(android.graphics.Bitmap.CompressFormat.JPEG, QUALITY, out)
         "data:$PICTURE_KIND;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 

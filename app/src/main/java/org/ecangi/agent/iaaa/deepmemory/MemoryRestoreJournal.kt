@@ -30,8 +30,21 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
 
     private fun absent(candidate: File) = Files.notExists(candidate.toPath(), LinkOption.NOFOLLOW_LINKS)
 
-    // A lone staging file cannot prove that no previous restore modified a store.
+    // A lone staging file that is not the first record of a restore cannot prove that no store was modified.
     fun pending(): Boolean = !absent(file) || !absent(staged)
+
+    /**
+     * The phone stopped while the very first record was being written: every store is changed only after that record is
+     * in place, so nothing was changed yet, and the same backup starts from the beginning. The record, or the part of
+     * it that reached the disk, must be exactly the one [backup] writes; anything else stays refused.
+     */
+    fun neverStarted(backup: ByteArray): Boolean {
+        val first = absent(file) && Files.isRegularFile(staged.toPath(), LinkOption.NOFOLLOW_LINKS) && staged.length() < 128
+        if (!first) return false
+        val written = staged.readText(Charsets.US_ASCII)
+        val id = fingerprint(backup)
+        return (1..stageCount - 3).flatMap { listOf("EAGLE-RESTORE-$it", "EAGLE-RESTORE-${it}B") }.any { "$it $id 0".startsWith(written) }
+    }
 
     private fun fingerprint(backup: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(backup).joinToString("") { "%02x".format(it) }
@@ -51,10 +64,9 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
 
     /** Validates an in-progress restore before the caller touches any live store or key. */
     fun nextStage(backup: ByteArray): Int {
-        if (!pending()) return 0
-        if (absent(file)) throw SecureJson.Damaged(
-            "Only an uncommitted restore checkpoint was found. No stores were changed by this attempt."
-        )
+        if (!pending() || neverStarted(backup)) return 0
+        if (absent(file)) throw SecureJson.Damaged("An earlier restore stopped before it began. Select the same backup " +
+            "file to continue. No stores were changed by this attempt.")
         val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < 128) syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
         if (record == null) throw SecureJson.Damaged("The restore checkpoint cannot be read. No stores were changed by this attempt.")
         if (record.groupValues[3] != fingerprint(backup))
@@ -80,7 +92,7 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
         val resuming = pending()
         val next = nextStage(backup)
         val id = fingerprint(backup)
-        if (!resuming) checkpoint(id, 0)
+        if (absent(file)) checkpoint(id, 0)
         for (index in next until stageCount) {
             stages[index]()
             checkpoint(id, index + 1)

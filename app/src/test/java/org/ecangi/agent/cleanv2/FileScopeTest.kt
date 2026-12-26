@@ -62,4 +62,15 @@ class FileScopeTest {
         assertTrue("he wrote its name", opens("summarise plan.pdf"))
         assertFalse("nobody is there to ask", opens("summarise plan.pdf", PhoneIntents.Unattended))
     }
+
+    /** Dot, 63accf68: a sentence may end after the name; a longer name is another file. */
+    @Test fun aLongerNameIsAnotherFile() {
+        listOf("open plan.pdf.", "open plan.pdf, please", "plan.pdf?", "plan.pdf...", "plan.pdf - the old one", "(plan.pdf)")
+            .forEach { assertTrue(it, FileScope.named(it, "plan.pdf")) }
+        listOf("plan.pdf.bak", "plan.pdf-old", "plan.pdf_copy", "plan.pdf~", "plan.pdf..zip").forEach { assertFalse(it, FileScope.named("open $it", "plan.pdf")) }
+        val known = listOf("plan.pdf", "my plan.pdf")
+        assertFalse(FileScope.named("open my plan.pdf", "plan.pdf", known))
+        assertTrue(FileScope.named("open my plan.pdf", "my plan.pdf", known))
+        assertTrue(FileScope.named("open my plan.pdf and plan.pdf", "plan.pdf", known))
+    }
 }

@@ -8,11 +8,21 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import okhttp3.Interceptor
 import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.overnight.OvernightAuthorization
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONObject
 import java.time.Instant
+
+/** Counts one provider's cost: [before] throws when the owner's budget is reached, [after] records a reply. */
+interface ModelMeter {
+    suspend fun <T> admit(block: suspend () -> T): T = block()
+    fun before()
+    /** The most the request that is about to leave can cost; throws when it does not fit in the budget. */
+    fun reserve(atMost: Long) {}
+    fun after(micros: Long?)
+}
 
 /** The owner's own model once it passed its exam, with its key, its identity and its meter. */
 class BackupMind internal constructor(val model: BackupModel, private val key: String) {
@@ -69,6 +79,12 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
                 if (now.budget != null && (now.unknownMonth || now.unknownToday))
                     throw SpendMeter.BudgetReached(account, unknownText())
                 if (now.reached) throw SpendMeter.BudgetReached(account, reachedText(now))
+            }
+            /** The admission above lets one request at a time through, so nothing else is on its way here. */
+            override fun reserve(atMost: Long) {
+                val now = store.status(account)
+                if (now.budget != null && now.month + (now.atMost ?: 0L) + atMost > now.budget)
+                    throw SpendMeter.BudgetReached(account, reachedText(now) + "\n" + tr("الباقي من الميزانية لا يكفي لهذا الطلب: قد يكلّف حتى %s.", SpendMeter.usd(atMost)))
             }
             override fun after(micros: Long?) = store.record(account, Instant.now(), micros)
         }

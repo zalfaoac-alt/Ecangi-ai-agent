@@ -14,6 +14,7 @@ import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.awaitCancellable
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.ecangi.agent.iaaa.composio.PromiseGmailRun
+import org.ecangi.agent.iaaa.governance.OutboundGuard
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.ecangi.agent.iaaa.stream.DeepSeekStreamRead
@@ -23,17 +24,9 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-private const val HTTP_BAD_REQUEST = 400
 private const val MICRODOLLAR_SCALE = 6
 private const val REDIRECT_FIRST = 300
 private const val REDIRECT_LAST = 399
-
-/** Counts one provider's cost: [before] throws when the owner's budget is reached, [after] records a reply. */
-interface ModelMeter {
-    suspend fun <T> admit(block: suspend () -> T): T = block()
-    fun before()
-    fun after(micros: Long?)
-}
 
 /**
  * The full tool-calling chat format most services share. It never follows a redirect, so the key stays with its host,
@@ -47,9 +40,7 @@ class OpenAiCompatibleProvider(
     private val billing: BillingGuard = BillingGuard(),
     private val requireCurrent: () -> Unit = {}
 ) : LLMProvider {
-    data class BillingGuard(val freeOnly: Boolean = false, val strictDynamic: Boolean = false,
-                            val catalogFree: Boolean = false)
-
+    data class BillingGuard(val freeOnly: Boolean = false, val strictDynamic: Boolean = false, val catalogFree: Boolean = false)
     private val freeOnly get() = billing.freeOnly
     private val strictDynamic get() = billing.strictDynamic
     private val catalogFree get() = billing.catalogFree
@@ -65,6 +56,9 @@ class OpenAiCompatibleProvider(
         }.build()
 
     override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+        OutboundGuard.through(messages) { answer(it, tools, toolChoice) }
+
+    private suspend fun answer(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
         withContext(Dispatchers.IO) {
             // A self-check may spend only through the meter it reserved, which counts DeepSeek alone.
             if (coroutineContext[SelfCheckBoundary.Key] != null)
@@ -141,6 +135,7 @@ class OpenAiCompatibleProvider(
         currentCoroutineContext()[PromiseGmailRun]?.requireActive?.invoke()
         requireCurrent()
         meter.before()
+        meter.reserve(model.mostMicros(body))
         ensureCatalogProof()
         org.ecangi.agent.iaaa.modules.WorkLease.require()
         val accounting = DispatchAccounting(meter, DeepSeekStreamRead.streamFor(currentCoroutineContext()))
@@ -172,7 +167,6 @@ class OpenAiCompatibleProvider(
     }
 
     private val decoder = ResponseDecoder()
-
     private inner class ResponseDecoder {
         fun handleResponse(response: okhttp3.Response, body: JSONObject, accounting: DispatchAccounting): ModelTurn? {
             // Successful but unreadable bodies have unknown cost.
@@ -288,7 +282,7 @@ class OpenAiCompatibleProvider(
         private fun checkTerminal(finish: String?, message: JSONObject) {
             if (finish == "content_filter" || (!message.isNull("refusal") && message.optString("refusal").isNotBlank()))
                 throw CompatibleRefusal()
-            if (finish == "error") throw CompatibleHttpError(HTTP_BAD_REQUEST)
+            if (finish == "error") throw CompatibleHttpError(BAD_REQUEST)
         }
 
         private fun call(raw: JSONObject, index: Int): NativeToolCall {

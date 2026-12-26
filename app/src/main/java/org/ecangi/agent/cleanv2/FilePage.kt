@@ -10,7 +10,7 @@ internal sealed interface FilePage {
     data class Markdown(override val text: String) : FilePage
 
     /** One sheet of a workbook, or a CSV file. */
-    data class Grid(val name: String, val rows: List<List<String>>, val cut: Boolean = false) : FilePage {
+    data class Grid(val name: String, val rows: List<List<String>>) : FilePage {
         override val text: String get() = rows.joinToString("\n") { it.joinToString(" | ") }
     }
 

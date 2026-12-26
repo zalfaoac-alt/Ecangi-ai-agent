@@ -87,13 +87,15 @@ class ProviderCatalog(client: OkHttpClient = ProviderWire.client {}) {
                     it.length in 1..MAX_MODEL_ID_LENGTH && it.none(Char::isISOControl) && it.isNotBlank()
                 } ?: return@mapNotNull null
                 val context = listOf("context_length", "context_window").firstNotNullOfOrNull {
-                    entry.optInt(it, 0).takeIf { n -> n > 0 }
+                    entry.optString(it).toBigDecimalOrNull()?.let { n -> runCatching { n.intValueExact() }.getOrNull() }?.takeIf { n -> n > 0 }
                 }
                 val parameters = entry.optJSONArray("supported_parameters")
                 val tools = parameters?.let { a -> (0 until a.length()).any { a.optString(it) == "tools" } }
                 val pricing = entry.optJSONObject("pricing").takeIf { perTokenPricing }
-                fun price(field: String) = pricing?.optString(field)?.toDoubleOrNull()?.times(MICRODOLLARS_PER_DOLLAR)
-                    ?.takeIf { it.isFinite() && it >= 0 }
+                fun price(field: String) = pricing?.optString(field)?.toBigDecimalOrNull()?.takeIf { it.signum() >= 0 }?.let { exact ->
+                    // A price too small for a Double is not "free": only a written zero is zero.
+                    (exact.toDouble() * MICRODOLLARS_PER_DOLLAR).takeIf { it.isFinite() && (it == 0.0) == (exact.signum() == 0) }
+                }
                 DiscoveredModel(id, context, tools, price("prompt"), price("completion"))
             }.distinctBy { it.id }
         }

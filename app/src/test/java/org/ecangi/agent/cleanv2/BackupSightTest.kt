@@ -34,8 +34,8 @@ class BackupSightTest {
 
     @Test fun theOwnerSeesWhichModelReadThePicture() = runBlocking {
         assertEquals("[Read by One, not by Gemini]\na cat",
-            BackupSight.look(model { ModelTurn("a cat") }, "One", "QQ==", "?"))
-        assertNull(BackupSight.look(model { throw IOException("x") }, "One", "QQ==", "?"))
+            BackupSight.look(model { ModelTurn("a cat") }, "One", listOf("QQ=="), "?"))
+        assertNull(BackupSight.look(model { throw IOException("x") }, "One", listOf("QQ=="), "?"))
     }
 
     @Test fun aReachedGeminiBudgetIsNotSpentElsewhere() = runBlocking {
@@ -46,5 +46,15 @@ class BackupSightTest {
         } }.exceptionOrNull()
         assertEquals("reached", e?.message)
         assertTrue(!asked)
+    }
+
+    /** IMG-01, 07: the second reader gets every piece of a long picture and the whole question. */
+    @Test fun theSecondReaderGetsAllPiecesAndTheWholeQuestion() = runBlocking {
+        val asked = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = ModelTurn(messages.toString())
+        }
+        val sent = BackupSight.look(asked, "One", listOf("QQ==", "Qg=="), "x".repeat(3000) + " the end")!!
+        assertEquals(2, Regex("image_url\"").findAll(sent).count() / 2)
+        assertTrue("the end" in sent && "2 parts" in sent)
     }
 }

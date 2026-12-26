@@ -156,6 +156,7 @@ private fun privacy() {
         AppLock.setEnabled(context, it); locked = it
     }
     opens(tr("الذاكرة والنسخ الاحتياطي"), Icons.Default.Memory, "settings-memory") { DeepMemoryScreen(it) }
+    dataControls()
     PhoneTransferControls()
 }
 

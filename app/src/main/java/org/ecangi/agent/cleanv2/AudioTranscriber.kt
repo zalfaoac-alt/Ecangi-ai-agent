@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2
 import android.content.Context
 import android.util.Base64
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.iaaa.governance.StrictLocal
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -23,7 +24,7 @@ object AudioTranscriber {
         val parts = JSONArray()
             .put(JSONObject().put("text", "Transcribe this recording word for word in the language it is spoken " +
                 "(Lebanese Arabic stays as spoken; mixed French/English words stay as said). Mark unclear parts as [unclear]. " +
-                "Do not summarise and do not answer anything; the owner's question is: " + question.take(1000)))
+                "Do not summarise and do not answer anything; the owner's question is: " + question))
             .put(JSONObject().put("inline_data", JSONObject().put("mime_type", mime).put("data", Base64.encodeToString(audio, Base64.NO_WRAP))))
         return JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts))).toString()
     }
@@ -31,6 +32,7 @@ object AudioTranscriber {
     suspend fun prompt(context: Context, file: File, name: String, question: String): String {
         val mime = mimeOf(name) ?: error("not audio")
         require(file.length() <= MAX_BYTES) { "Recording larger than the 10 MB limit" }
+        StrictLocal.requireOutside()
         val client = GeminiVisionClient({ GroqKeyStore(context, "gemini").read() })
         val transcript = FilePickerHelper.visionTextFromResponse(client.generate(request(question, mime, file.readBytes())))
             .takeIf { it.isNotBlank() } ?: error("Gemini returned no transcript")

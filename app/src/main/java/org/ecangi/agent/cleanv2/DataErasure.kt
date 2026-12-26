@@ -1,0 +1,67 @@
+package org.ecangi.agent.cleanv2
+
+import android.content.Context
+import org.ecangi.agent.iaaa.MemoryProvider
+import org.ecangi.agent.iaaa.SourceLedger
+import org.ecangi.agent.iaaa.deepmemory.DeepMemory
+import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
+import org.ecangi.agent.iaaa.deepmemory.erased
+import java.io.File
+
+/**
+ * PRC-15: he deletes one kind of his data at a time, for good, after he was told what goes and how much. There is no
+ * button for everything at once. Each deletion is read back; "deleted" is said only when nothing of it is left.
+ */
+internal object DataErasure {
+    enum class Area { CHATS, MEMORY, PAGES, FILES }
+
+    fun name(area: Area): String = when (area) {
+        Area.CHATS -> tr("كل المحادثات")
+        Area.MEMORY -> tr("كل ما يتذكره Eagle عنك")
+        Area.PAGES -> tr("قائمة الصفحات التي قرأها")
+        Area.FILES -> tr("الملفات المحفوظة داخل Eagle")
+    }
+
+    /** How many things would go; null when it cannot be read now, and then nothing may be deleted. */
+    suspend fun count(context: Context, area: Area): Int? = runCatching {
+        when (area) {
+            Area.CHATS -> ChatHistoryManager.loadSessions(context).size.takeUnless { ChatHistoryManager.unreadable }
+            Area.MEMORY -> facts(context)?.let { it.size + notes(context).run { recallAll().size + trashed().size } }
+            Area.PAGES -> SourceLedger(context.filesDir).list().size
+            Area.FILES -> files(context.filesDir).size
+        }
+    }.getOrNull()
+
+    /** True only when nothing of [area] is left. Not on the main thread. */
+    suspend fun erase(context: Context, area: Area): Boolean {
+        if (count(context, area) == null) return false
+        runCatching {
+            when (area) {
+                Area.CHATS -> chats(context)
+                Area.MEMORY -> MemoryBackup.changeMemory(context, Unit) {
+                    DeepMemory.facts(context).erase(facts(context).orEmpty().map { it.id })
+                    notes(context).run { clear(); emptyTrash() }
+                }
+                Area.PAGES -> SourceLedger(context.filesDir).run { list().forEach { delete(it.sourceId) } }
+                Area.FILES -> files(context.filesDir).forEach { it.delete() }
+            }
+        }
+        // His automatic copy is written again without them; a copy that fails is said by the backup's own notice.
+        if (area == Area.MEMORY) runCatching { MemoryBackup.autoBackup(context) }
+        return count(context, area) == 0
+    }
+
+    private suspend fun chats(context: Context) {
+        val binned = ChatHistoryManager.loadSessions(context).mapNotNull { if (it.trashed) it else ChatHistoryManager.setTrashed(context, it, true) }
+        ChatDeletion.forGood(context, binned)
+    }
+
+    private fun facts(context: Context) = DeepMemory.facts(context).run {
+        if (healthy()) all(includeTrashed = true).filterNot { it.erased } else null }
+
+    private fun notes(context: Context) = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
+
+    /** The files he attached and those Eagle made; nothing else of Eagle lies in these two folders. */
+    internal fun files(root: File): List<File> = listOf("documents", "agent_outputs")
+        .flatMap { File(root, it).walkTopDown().filter(File::isFile).toList() }
+}

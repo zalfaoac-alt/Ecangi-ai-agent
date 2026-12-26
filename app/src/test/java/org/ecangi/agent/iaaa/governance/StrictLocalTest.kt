@@ -32,4 +32,14 @@ class StrictLocalTest {
         }
         assertEquals("Strict local mode: off", StrictLocal.title("en", false))
     }
+
+    /** Dot, 63accf68: a picture, a recording or a scanned page is stopped where it would leave, not only by a tool's name. */
+    @Test fun nothingHeAttachedLeavesInStrictMode() {
+        val gates = mapOf("cleanv2/VisionReading.kt" to "GeminiVisionClient(", "cleanv2/AudioTranscriber.kt" to "GeminiVisionClient(")
+        gates.forEach { (name, sending) ->
+            val text = java.io.File("src/main/java/org/ecangi/agent/$name").readText()
+            assertTrue(name, text.indexOf("StrictLocal.requireOutside()") in 0 until text.indexOf(sending))
+        }
+        assertTrue(StrictLocal.kept("a.jpg").startsWith("a.jpg was not sent"))
+    }
 }

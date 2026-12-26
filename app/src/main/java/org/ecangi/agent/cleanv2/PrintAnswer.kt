@@ -31,7 +31,8 @@ object PrintAnswer {
     fun print(context: Context, title: String, text: String) = printPage(context, title, page(title, text))
 
     internal fun printPage(context: Context, title: String, html: String) {
-        val manager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
+        val manager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+            ?: throw java.io.IOException("no print service")
         val view = WebView(context)
         view.settings.javaScriptEnabled = false
         view.webViewClient = object : WebViewClient() {
