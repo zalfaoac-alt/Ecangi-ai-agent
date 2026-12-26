@@ -14,7 +14,7 @@ internal object BackupContent {
 
     /** Passwords, codes and card numbers typed in a chat never leave the app in the backup. */
     fun masked(sessions: List<ChatSession>): List<ChatSession> = sessions.map { s ->
-        s.copy(title = BackupSecretValues.text(s.title), messages = s.messages.map { m ->
+        s.copy(title = BackupSecretValues.text(s.title), project = BackupSecretValues.text(s.project), messages = s.messages.map { m ->
             m.copy(content = BackupSecretValues.text(m.content), rawReply = m.rawReply?.let(BackupSecretValues::text),
                 verification = m.verification?.let(BackupSecretValues::verification),
                 unverifiedLabel = m.unverifiedLabel?.let(BackupSecretValues::text),

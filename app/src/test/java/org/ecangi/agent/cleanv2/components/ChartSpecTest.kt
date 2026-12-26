@@ -43,6 +43,17 @@ class ChartSpecTest {
         assertEquals(listOf(0f), ChartSpec(false, "", listOf("a"), listOf(0.0)).fractions())
     }
 
+    @Test fun aPieShowsPartsOfOneWholeAndRefusesWhatIsNotOne() {
+        val pie = ChartSpec.parse("""{"type":"pie","title":"T","labels":["a","b"],"values":[3,1]}""")!!
+        assertTrue(pie.pie)
+        assertEquals(listOf(0.75f, 0.25f), pie.shares())
+        assertEquals("T. a: 3 (75.0%). b: 1 (25.0%)", pie.spoken())
+        assertNull(ChartSpec.parse("""{"type":"pie","labels":["a","b"],"values":[3,-1]}"""))
+        assertNull(ChartSpec.parse("""{"type":"pie","labels":["a"],"values":[0]}"""))
+        val nine = (1..9).joinToString(",")
+        assertNull(ChartSpec.parse("""{"type":"pie","labels":[$nine],"values":[$nine]}"""))
+    }
+
     @Test fun valuesAreShownWithoutNeedlessDecimals() {
         assertEquals("3", ChartSpec.shown(3.0))
         assertEquals("2.50", ChartSpec.shown(2.5))

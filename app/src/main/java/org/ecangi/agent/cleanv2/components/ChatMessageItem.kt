@@ -102,7 +102,7 @@ fun ChatMessageItem(message: ChatMessage,
     val shown = cited ?: saved
     val verificationLost = !isUser && shown == null && message.verification != null
     val visibleContent = if (isUser) message.content else
-        sourceLines?.let(::visibleEvidence) ?: MarkdownLite.plain(message.content)
+        sourceLines?.let(::visibleEvidence) ?: MarkdownLite.plain(VisualBlock.inWords(message.content))
     var selectedQuote by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
     var selectedAnalysis by remember(message) { mutableStateOf<AnswerSourceFlow.Line?>(null) }
     // Owner's rule (Dec 12 2026): times always in English ("11:05 PM"), whatever the phone's language.
@@ -210,7 +210,7 @@ fun ChatMessageItem(message: ChatMessage,
                 IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
                 }
-                org.ecangi.agent.cleanv2.voice.readAloudButton(message.timestamp.toString(), message.content)
+                org.ecangi.agent.cleanv2.voice.readAloudButton(message.timestamp.toString(), VisualBlock.inWords(message.content))
                 if (hasSources(shown, sourceLines)) TextButton(onClick = copyEvidence) { Text(tr("نسخ مع المصادر")) }
                 IconButton(onClick = { shareText(context, visibleContent) }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.Share, tr("مشاركة"), Modifier.size(18.dp))

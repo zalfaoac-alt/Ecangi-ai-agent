@@ -19,8 +19,9 @@ class ChatHistoryManagerMoreTest {
     }
 
     @Test fun aBlankFirstMessageGivesTheDefaultTitleAndSpacesAreTrimmed() {
-        assertEquals("محادثة جديدة", ChatHistoryManager.titleFor(listOf(ChatMessage("user", "   "))))
-        assertEquals("محادثة جديدة", ChatHistoryManager.titleFor(listOf(ChatMessage("assistant", "only a reply"))))
+        assertEquals("محادثة جديدة", speaking("ar") { ChatHistoryManager.titleFor(listOf(ChatMessage("user", "   "))) })
+        assertEquals("New chat", speaking("en") {
+            ChatHistoryManager.titleFor(listOf(ChatMessage("assistant", "only a reply"))) })
         assertEquals("hello", ChatHistoryManager.titleFor(listOf(ChatMessage("user", "  hello \n"))))
     }
 

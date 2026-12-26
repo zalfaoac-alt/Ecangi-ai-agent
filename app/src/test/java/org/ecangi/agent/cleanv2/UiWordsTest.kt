@@ -69,8 +69,9 @@ class UiWordsTest {
     private companion object {
         val CONVERTED = listOf("DeepMemoryScreen", "ModulesScreen", "LongTasksPanel", "Dialogs", "BackgroundTasksPanel",
             "ProposalsScreen", "McpToolsScreen", "ChatMessageItem", "HealthDialog", "HistoryDialog",
-            "MissedRemindersDialog", "ChatInputBar", "UsageCard", "OutputFileCard", "AttachmentViews", "ChatTopBar")
+            "MissedRemindersDialog", "ChatInputBar", "UsageCard", "OutputFileCard", "AttachmentViews", "ChatTopBar", "ThemeChoice",
+            "VisualBlocks", "PictureZoom", "ChatFind", "ChatProjects")
             .map { "components/$it.kt" } + listOf("ExportLauncher.kt", "McpReceipt.kt", "CouncilReceipt.kt",
-            "TemporaryChat.kt", "AppLock.kt", "../iaaa/UsageLedger.kt")
+            "TemporaryChat.kt", "AppLock.kt", "ChatExport.kt", "../iaaa/UsageLedger.kt")
     }
 }

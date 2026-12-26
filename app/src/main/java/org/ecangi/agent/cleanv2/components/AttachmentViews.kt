@@ -90,12 +90,9 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
     }
     if (full) {
         var large by remember(name) { mutableStateOf<Bitmap?>(null) }
-        LaunchedEffect(name) { large = withContext(Dispatchers.IO) { decode(file, 1440) } }
+        LaunchedEffect(name) { large = withContext(Dispatchers.IO) { decode(file, 2048) } }
         Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).clickable { full = false },
-                contentAlignment = Alignment.Center) {
-                large?.let { Image(it.asImageBitmap(), contentDescription = tr("الصورة المرفقة"), Modifier.fillMaxWidth(), contentScale = ContentScale.Fit) }
-            }
+            zoomablePicture(large) { full = false }
         }
     }
 }

@@ -60,11 +60,11 @@ internal tailrec fun Context.componentActivity(): ComponentActivity? = when (thi
     else -> null
 }
 
-private val photoSurface = Color(0xFFF3F9FF)
-private val photoCard = Color(0xFFFFFFFF)
-private val photoText = Color(0xFF0F2A44)
-private val photoAction = Color(0xFF0369A1)
-private val photoOutline = Color(0xFFC7DDF0)
+private val photoSurface get() = EaglePalette.Background
+private val photoCard get() = EaglePalette.Panel
+private val photoText get() = EaglePalette.Ink
+private val photoAction get() = EaglePalette.Cyan
+private val photoOutline get() = EaglePalette.Outline
 
 /** A separate, read-only workspace for exactly the photos the owner chooses from the platform picker. */
 @Composable

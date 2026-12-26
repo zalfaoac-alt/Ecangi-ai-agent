@@ -47,7 +47,7 @@ class ChatHistoryManagerTest {
     }
 
     @Test fun titleUsesFirstUserMessageAndHandlesEmptyHistory() {
-        assertEquals("محادثة جديدة", ChatHistoryManager.titleFor(emptyList()))
+        assertEquals("محادثة جديدة", speaking("ar") { ChatHistoryManager.titleFor(emptyList()) })
         assertEquals("مرحبا", ChatHistoryManager.titleFor(
             listOf(ChatMessage("assistant", "AI"), ChatMessage("user", "مرحبا"))
         ))

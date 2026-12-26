@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.cleanv2.speaking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,7 +8,8 @@ import org.junit.Test
 class RadarNotificationTest {
     @Test fun postedDoesNotClaimObservedDelivery() {
         val state = RadarState(delivery = AlertDelivery.POSTED)
-        assertTrue(deliveryLabel(state, false).contains("réception non vérifiée"))
+        assertTrue(speaking("fr") { deliveryLabel(state, false) }.contains("réception non vérifiée"))
+        assertTrue(speaking("en") { deliveryLabel(state, false) }.contains("its arrival is not proved"))
         assertTrue(deliveryLabel(state, true).contains("وصوله غير مثبت"))
     }
 

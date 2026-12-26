@@ -1,0 +1,53 @@
+package org.ecangi.agent.cleanv2
+
+import android.content.Context
+import org.ecangi.agent.cleanv2.components.ChatMessage
+import org.ecangi.agent.cleanv2.components.VisualBlock
+import org.ecangi.agent.iaaa.cite.MarkdownLite
+import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
+import org.ecangi.agent.iaaa.documents.DocumentFiles
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** One whole conversation as a readable file he can keep or send: who said what, when, and the names of its files. */
+internal object ChatExport {
+    private const val MAX_NAME = 40
+
+    fun markdown(session: ChatSession): String = buildString {
+        appendLine("# " + session.title.trim())
+        session.messages.forEach { message ->
+            appendLine()
+            appendLine("## " + speaker(message) + " · " + moment(message.timestamp))
+            appendLine()
+            appendLine(words(message))
+            files(message).forEach { appendLine("- 📎 $it") }
+        }
+    }
+
+    private fun speaker(message: ChatMessage) = if (message.role == "user") tr("أنت") else "Eagle"
+
+    /** His words as typed; Eagle's keep tables and lists, without the app's inner marks. Passwords stay out. */
+    private fun words(message: ChatMessage): String =
+        if (message.role == "user") BackupSecretValues.text(message.content).trim()
+        else VisualBlock.inWords(BackupSecretValues.text(message.content)).replace(MarkdownLite.FLAG_UNVERIFIED, "")
+            .replace(MarkdownLite.FLAG_DERIVED, "").trim()
+
+    private fun files(message: ChatMessage) = listOfNotNull(message.attachment) + message.outputs
+
+    private fun moment(at: Long) = SimpleDateFormat("yyyy-MM-dd h:mm a", Locale.ENGLISH).format(Date(at))
+
+    fun fileName(title: String, day: String): String {
+        val safe = title.replace(Regex("[^\\p{L}\\p{N}_-]+"), " ").trim().take(MAX_NAME).trim()
+        return safe.ifEmpty { "Eagle" } + " " + day + ".md"
+    }
+
+    /** Writes the conversation among the files Eagle made (replacing the same day's copy) and returns it. */
+    fun write(context: Context, session: ChatSession): File {
+        val folder = DocumentFiles.directory(context.filesDir)
+        check(folder.isDirectory || folder.mkdirs()) { "no folder" }
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).format(Date())
+        return File(folder, fileName(session.title, day)).also { it.writeText(markdown(session), Charsets.UTF_8) }
+    }
+}

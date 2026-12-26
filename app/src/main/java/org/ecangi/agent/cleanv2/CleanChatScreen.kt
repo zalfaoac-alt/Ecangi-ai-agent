@@ -54,11 +54,6 @@ class CleanChatActivity : ComponentActivity() {
         Thread { org.ecangi.agent.iaaa.schedule.ScheduledWorker.planAll(applicationContext) }.start()  // reminders re-planned on every open
         if (savedInstanceState == null) { IncomingShare.accept(intent); CommitmentOpen.accept(intent) }
         predictiveReview.launched(savedInstanceState?.getBoolean(PredictiveReviewRequest.STATE_KEY), intent.action)
-        window.statusBarColor = android.graphics.Color.rgb(230, 244, 254)   // owner's sky-blue light theme
-        window.navigationBarColor = android.graphics.Color.WHITE
-        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true
-        }
         setContent { EagleVisualTheme {
             CleanChatScreen()
             // Keep the notification review in the existing locked host; no separate unlocked activity.
@@ -250,14 +245,14 @@ fun CleanChatScreen() {
                     }
                     if (busy && draftText.isNotBlank()) liveDraft(draftText)
                 }
-            ) { msg ->
+            ) { msg -> CompositionLocalProvider(LocalMessageBox provides { words -> input = words }) {
                 ChatMessageItem(msg,
                     sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
                     cited = if (msg.role == "assistant") citedAnswers[msg] else null,
                     onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } }, retryStatus = failedSend?.takeIf { it.message == msg && it.interrupted }?.let { SendPlan.interruptedLabel(msg.content) },
                     onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == messages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
                     onEdit = if (msg.role == "user" && !busy) { { input = msg.content; selectedAttachment = msg.attachment; newlyAttached = false } } else null, temporary = temporaryId == currentSessionId)
-            }
+            } }
         }
     } }
     if (showHistory) HistoryDialog(

@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -7,12 +8,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.QuestionAnswer
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -33,6 +36,7 @@ import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.components.EaglePalette
+import org.ecangi.agent.cleanv2.components.chatFindBar
 
 internal data class ChatQuestionAnchor(val index: Int, val number: Int, val preview: String)
 private val whiteSpace = Regex("\\s+")
@@ -97,6 +101,8 @@ internal fun ChatThreadNavigation(
     var bottomRequest by remember { mutableIntStateOf(0) }
     var manualScroll by remember { mutableStateOf(false) }
     var ladderOpen by remember { mutableStateOf(false) }
+    var finding by remember { mutableStateOf(false) }
+    var found by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(approvalDialogOpen) { if (approvalDialogOpen) ladderOpen = false }
 
     val gestures = remember(scroll) {
@@ -152,18 +158,21 @@ internal fun ChatThreadNavigation(
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     if (!hasThread) emptyContent()
-                    else LazyColumn(
+                    else Column {
+                    if (finding) chatFindBar(messages, { found = it; it?.let(::jumpTo) }) { finding = false }
+                    LazyColumn(
                         modifier = Modifier.fillMaxSize().nestedScroll(gestures).testTag("eagle-chat-thread"),
                         state = scroll,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         itemsIndexed(messages, key = { index, _ -> messageKeys[index] }) { index, bubble ->
-                            Box(Modifier.testTag("eagle-chat-message-$index")) { message(bubble) }
+                            Box(Modifier.testTag("eagle-chat-message-$index").then(if (index != found) Modifier else
+                                Modifier.border(2.dp, EaglePalette.Amber, RoundedCornerShape(12.dp)))) { message(bubble) }
                         }
                         item(key = "footer") { footer() }
                         item(key = "tail") { Spacer(Modifier.height(1.dp)) }
-                    }
+                    } }
                 }
                 Column(
                     Modifier.width(48.dp).fillMaxHeight().verticalScroll(rememberScrollState())
@@ -184,6 +193,10 @@ internal fun ChatThreadNavigation(
                     IconButton(onClick = { anchors.lastOrNull()?.let { jumpTo(it.index) } },
                         enabled = anchors.isNotEmpty(), modifier = Modifier.testTag("eagle-chat-latest-question"), colors = navColors) {
                         Icon(Icons.Default.QuestionAnswer, stringResource(R.string.chat_nav_latest_question))
+                    }
+                    IconButton(onClick = { finding = true }, enabled = messages.isNotEmpty(),
+                        modifier = Modifier.testTag("eagle-chat-search"), colors = navColors) {
+                        Icon(Icons.Default.Search, tr("ابحث في هذه المحادثة"))
                     }
                     IconButton(onClick = {
                         manualScroll = false

@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.speaking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -42,13 +43,20 @@ class ChatMessageItemTest {
                 org.ecangi.agent.iaaa.AnswerSourceFlow.Status.UNVERIFIED,
                 reason = "number_not_in_basis", type = "analysis")
         )
-        val exported = buildEvidenceExport(lines, "fallback", mapOf(id to "https://example.org/page"))
+        val exported = speaking("ar") { buildEvidenceExport(lines, "fallback", mapOf(id to "https://example.org/page")) }
         org.junit.Assert.assertTrue(exported.contains("https://example.org/page"))
         org.junit.Assert.assertTrue(exported.contains("basis (0-based): 0, 1"))
         org.junit.Assert.assertTrue(exported.contains("الاقتباس: The data"))
         org.junit.Assert.assertTrue(exported.contains("النوع: calc"))
         org.junit.Assert.assertTrue(exported.contains("number_not_in_basis"))
         org.junit.Assert.assertTrue(exported.contains("العملية: 2 * 3"))
+    }
+
+    @Test fun copyWithSourcesIsOfferedOnlyWhereThereAreSources() {
+        val fact = org.ecangi.agent.iaaa.AnswerSourceFlow.Line("a", org.ecangi.agent.iaaa.AnswerSourceFlow.Status.SUPPORTED, "id", "a")
+        org.junit.Assert.assertTrue(hasSources(null, listOf(fact)))
+        org.junit.Assert.assertFalse(hasSources(null, listOf(fact.copy(sourceId = null))))
+        org.junit.Assert.assertFalse(hasSources(null, null))
     }
 
     @Test fun onlyAnalysisAndFactsAppearInVisibleMessage() {

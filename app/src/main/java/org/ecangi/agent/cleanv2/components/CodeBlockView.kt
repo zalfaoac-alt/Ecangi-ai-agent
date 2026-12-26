@@ -53,7 +53,7 @@ internal fun codeBlockView(code: String, language: String) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val lang = remember { AppLanguage.current(context) }
-    val styled = remember(code) {
+    val styled = remember(code, EaglePalette.dark) {
         buildAnnotatedString {
             append(code)
             CodeHighlight.spans(code).forEach {

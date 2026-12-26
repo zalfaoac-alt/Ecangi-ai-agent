@@ -21,7 +21,9 @@ data class ChatSession(
     /** Kept at the top of the list. */
     val pinned: Boolean = false,
     /** Out of the main list but not in the trash; still searchable and restorable. */
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    /** The project he put this chat in; empty means none. */
+    val project: String = ""
 )
 
 object ChatHistoryManager {
@@ -68,7 +70,8 @@ object ChatHistoryManager {
             put(JSONObject().put("id", session.id).put("title", session.title)
                 .put("messages", messages).put("updatedAt", session.updatedAt).put("trashed", session.trashed)
                 .put("trashRevision", session.trashRevision)
-                .put("pinned", session.pinned).put("archived", session.archived))
+                .put("pinned", session.pinned).put("archived", session.archived)
+                .put("project", session.project))
         }
     }.toString()
 
@@ -92,7 +95,7 @@ object ChatHistoryManager {
             ChatSession(row.getString("id"), row.getString("title"),
                 messages, row.optLong("updatedAt", System.currentTimeMillis()), row.optBoolean("trashed"),
                 row.optLong("trashRevision", 0).coerceAtLeast(0),
-                row.optBoolean("pinned"), row.optBoolean("archived"))
+                row.optBoolean("pinned"), row.optBoolean("archived"), row.optString("project").trim())
         }.sortedByDescending { it.updatedAt }
     }
 

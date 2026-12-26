@@ -120,6 +120,7 @@ internal object Strict {
 
     private fun session(r: JSONObject) {
         text(r.opt("id"), "conversation id"); text(r.opt("title"), "conversation title")
+        r.optText("project", "conversation project")
         r.opt("updatedAt") { integral(it, "conversation time") }; r.opt("trashed") { flag(it, "conversation trashed") }
         r.opt("trashRevision") { integral(it, "conversation trash revision") }
         objects(arr(r.opt("messages"), "conversation messages"), "message").forEach { m ->

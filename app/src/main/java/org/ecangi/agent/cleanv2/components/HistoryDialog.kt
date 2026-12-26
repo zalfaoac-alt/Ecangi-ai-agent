@@ -15,7 +15,8 @@ import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.TextIndex
 
-internal fun historySubtitle(session: ChatSession): String = tr("عدد الرسائل: %s", session.messages.size)
+internal fun historySubtitle(session: ChatSession): String = tr("عدد الرسائل: %s", session.messages.size) +
+    if (session.project.isBlank()) "" else " · 📁 " + session.project
 
 /** A word typed in the search box matches a chat's title or any of its messages (Arabic letters normalised). */
 internal fun historyMatches(session: ChatSession, query: String): Boolean {
@@ -47,7 +48,32 @@ private fun pinArchiveButtons(
     }
 }
 
-/** Past chats: search, rename, move to the chat trash and restore. Nothing here deletes a chat. */
+/** Rename, project, export, pin, archive and trash of one chat; the buttons wrap on a narrow screen. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun chatActions(
+    session: ChatSession, known: List<String>, onRename: () -> Unit, onTrash: (() -> Unit)?,
+    change: (String, (ChatSession) -> ChatSession) -> Unit
+) {
+    val context = LocalContext.current
+    val trash = session.trashed
+    var placing by remember { mutableStateOf(false) }
+    FlowRow {
+        if (!trash) {
+            TextButton(onClick = onRename) { Text(tr("إعادة تسمية")) }
+            TextButton(onClick = { placing = true }) { Text(tr("مشروع")) }
+            TextButton(onClick = { exportChat(context, session) }) { Text(tr("تصدير")) }
+            pinArchiveButtons(session, lang(), change)
+        }
+        TextButton(enabled = onTrash != null, onClick = { onTrash?.invoke() }) {
+            Text(if (trash) tr("استرجاع") else tr("إلى السلة"))
+        }
+    }
+    if (placing) projectDialog(session, known,
+        { name -> change(session.id) { it.copy(project = name) } }) { placing = false }
+}
+
+/** Past chats: search, rename, group by project, move to the chat trash and restore. Nothing here deletes a chat. */
 @Composable
 fun HistoryDialog(
     sessions: List<ChatSession>,
@@ -60,6 +86,7 @@ fun HistoryDialog(
     var query by remember { mutableStateOf("") }
     var trash by remember { mutableStateOf(false) }
     var archive by remember { mutableStateOf(false) }
+    var project by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var newTitle by remember { mutableStateOf("") }
     var saveError by remember { mutableStateOf(false) }
@@ -75,7 +102,8 @@ fun HistoryDialog(
         runCatching { ChatHistoryManager.update(context) { saved -> saved.map { if (it.id == id) edit(it) else it } } }
         onChanged(sessions.map { if (it.id == id) edit(it) else it })
     }
-    val shown = visibleSessions(sessions, query, trash, archive)
+    val projects = ChatProjects.names(sessions)
+    val shown = visibleSessions(ChatProjects.of(sessions, project.takeIf { it in projects }), query, trash, archive)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(HistoryText.title(lang(), trash, archive)) },
@@ -84,6 +112,7 @@ fun HistoryDialog(
                 if (saveError) Text(tr("تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى."), color = MaterialTheme.colorScheme.error)
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(tr("ابحث في المحادثات")) })
+                if (!trash) projectFilter(projects, project) { project = it }
                 if (!trash) TextButton(onClick = { archive = !archive }) {
                     Text(HistoryText.archiveSwitch(lang(), archive))
                 }
@@ -104,13 +133,9 @@ fun HistoryDialog(
                                 } else {
                                     Text(HistoryText.titled(session), style = MaterialTheme.typography.titleMedium)
                                     Text(historySubtitle(session), style = MaterialTheme.typography.bodySmall)
-                                    Row {
-                                        if (!trash) TextButton(onClick = { renaming = session.id; newTitle = session.title }) { Text(tr("إعادة تسمية")) }
-                                        if (!trash) pinArchiveButtons(session, lang(), ::change)
-                                        TextButton(enabled = session.id != activeRequest, onClick = { moveToTrash(session, !trash) }) {
-                                            Text(if (trash) tr("استرجاع") else tr("إلى السلة"))
-                                        }
-                                    }
+                                    chatActions(session, projects, onRename = { renaming = session.id; newTitle = session.title },
+                                        onTrash = { moveToTrash(session, !trash) }.takeIf { session.id != activeRequest },
+                                        change = ::change)
                                 }
                             }
                         }

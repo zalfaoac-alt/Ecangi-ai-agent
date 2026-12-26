@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.speaking
 import org.ecangi.agent.iaaa.execution.ExecutionStore
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.junit.Assert.*
@@ -23,10 +24,11 @@ class LongTasksPanelTest {
     @Test fun theApprovalLineSaysWhatHeAllows() {
         fun task(tool: String) = ExecutionStore.Task("t", "g", "o", State.WAITING_FOR_APPROVAL,
             listOf(ExecutionStore.Step("s", "احفظ التقرير", tool, "{}", "c")))
-        assertTrue(approvalLine(task("save_to_file")).contains("موافقة واحدة لكل الخطوات"))
-        assertTrue(approvalLine(task("dial")).contains("لهذه العملية فقط"))
-        assertTrue(approvalLine(task("find_contact")).contains("وجودك"))
-        assertTrue(approvalLine(task("dial")).contains("التفاصيل كاملة: {}"))     // he sees all of what will actually run
+        fun allowed(tool: String) = speaking("ar") { approvalLine(task(tool)) }
+        assertTrue(allowed("save_to_file").contains("موافقة واحدة لكل الخطوات"))
+        assertTrue(allowed("dial").contains("لهذه العملية فقط"))
+        assertTrue(allowed("find_contact").contains("وجودك"))
+        assertTrue(allowed("dial").contains("التفاصيل كاملة: {}"))     // he sees all of what will actually run
     }
     @Test fun theCompactStatusUsesOnlyDurableStateAndNeverCountsDuplicates() {
         fun task(id: String, state: State) = ExecutionStore.Task(id, "g", "o", state, emptyList())

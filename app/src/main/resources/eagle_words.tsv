@@ -437,3 +437,20 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 أُرسل وأبلغ الخادم عن خطأ.	Sent; the server reported an error.	Envoyé ; le serveur a signalé une erreur.
 النتيجة مجهولة: قد يكون نُفّذ وقد لا يكون. لن يُكرَّر؛ تحقّق من الطرف الآخر.	Result UNKNOWN: it may or may not have happened. It will not be repeated; check at the other end.	Résultat INCONNU : l’action a peut-être eu lieu. Elle ne sera pas répétée ; vérifiez de l’autre côté.
 لم يُرسل أو رُفض (%s).	Not sent or refused (%s).	Non envoyé ou refusé (%s).
+المظهر: %s	Look: %s	Apparence : %s
+مثل الهاتف	like the phone	comme le téléphone
+فاتح	light	clair
+داكن	dark	sombre
+نعم	Yes	Oui
+ضعها في خانة الرسالة	Put it in the message box	Mettre dans la zone de message
+التكبير %s×	Zoom %s×	Zoom %s×
+ابحث في هذه المحادثة	Search in this chat	Rechercher dans cette conversation
+النتيجة السابقة	Previous match	Résultat précédent
+النتيجة التالية	Next match	Résultat suivant
+أنت	You	Vous
+ضع المحادثة في مشروع	Put the chat in a project	Ranger dans un projet
+اسم المشروع	Project name	Nom du projet
+إخراج من المشروع	Take out of the project	Retirer du projet
+مشروع	Project	Projet
+تصدير	Export	Exporter
+تعذّر تصدير المحادثة	The chat could not be exported	Export impossible
