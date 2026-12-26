@@ -54,7 +54,7 @@ internal class CausalForm private constructor(
         fun parse(raw: String, requirePrecision: Boolean = false): CausalForm? = try {
             val text = raw.trim()
             require(text.length in 2..LIMIT && text.first() == '{' && text.last() == '}')
-            require(ModelPaths.closing(text, 0) == text.lastIndex)
+            require(CausalFormSyntax.accepts(text))
             val json = JSONObject(text)
             val fields = setOf("variables", "arrows", "hidden", "probabilities", "query")
             require(json.keys().asSequence().toSet() == fields)
