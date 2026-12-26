@@ -125,7 +125,7 @@ private fun viewerSearch(
 @Composable
 private fun pageSteps(page: Int, count: Int, onPage: (Int) -> Unit) {
     if (count > MANY_PAGES) Slider(page.toFloat(), { onPage(it.roundToInt().coerceIn(0, count - 1)) },
-        Modifier.padding(horizontal = 16.dp).testTag("eagle-page-slider"), valueRange = 0f..(count - 1).toFloat())
+        Modifier.padding(horizontal = 16.dp).testTag("eagle-page-slider").named(tr("صفحة %s من %s", page + 1, count)), valueRange = 0f..(count - 1).toFloat())
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onPage(page - 1) }, enabled = page > 0, modifier = Modifier.why(WhyNot.first((page <= 0) to tr("هذه أول صفحة.")))) {
             Icon(Icons.Default.KeyboardArrowUp, tr("الصفحة السابقة")) }

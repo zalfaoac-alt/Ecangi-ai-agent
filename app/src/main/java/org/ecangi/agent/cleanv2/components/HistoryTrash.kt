@@ -46,7 +46,7 @@ internal fun deleteChatsDialog(
                     if (gone.isNullOrEmpty()) onFailed() else onGone(gone)
                     onClose()
                 }
-            }) { Text(tr("احذف نهائيًا"), color = MaterialTheme.colorScheme.error) }
+            }) { Text(tr("احذف نهائيًا"), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
         },
         dismissButton = { TextButton(enabled = !working, modifier = Modifier.why(WhyNot.working(working)), onClick = onClose) { Text(tr("إلغاء")) } })
 }

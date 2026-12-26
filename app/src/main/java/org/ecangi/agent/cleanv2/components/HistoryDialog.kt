@@ -124,10 +124,10 @@ fun HistoryDialog(
         title = { Text(HistoryText.title(lang(), trash, archive)) },
         text = {
             Column {
-                if (saveError) Text(tr("تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى."), color = MaterialTheme.colorScheme.error)
+                if (saveError) Text(tr("تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى."), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 if (leftovers > 0) Text(tr("حُذفت المحادثة، لكن ملخصها أو ما بقي منها في البحث لم يُمحَ بعد. سيعيد Eagle المحاولة وحده."),
-                    Modifier.testTag("eagle-chat-leftovers"), color = MaterialTheme.colorScheme.error)
-                if (editError) Text(tr("تعذّر حفظ هذا التغيير على الهاتف، فلم يتغيّر شيء. حاول مرة أخرى."), color = MaterialTheme.colorScheme.error)
+                    Modifier.testTag("eagle-chat-leftovers").announced(), color = MaterialTheme.colorScheme.error)
+                if (editError) Text(tr("تعذّر حفظ هذا التغيير على الهاتف، فلم يتغيّر شيء. حاول مرة أخرى."), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(tr("ابحث في المحادثات")) })
                 if (!trash) projectFilter(projects, project) { project = it }

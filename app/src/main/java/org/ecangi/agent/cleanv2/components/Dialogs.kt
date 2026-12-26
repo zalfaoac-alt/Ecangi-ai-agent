@@ -58,7 +58,7 @@ fun ToolApprovalDialog(
                 approvalPreviewText(request, arabic)
                 connector?.accounts?.forEach { (id, label) ->
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        RadioButton(selected = account == id, onClick = { account = id })
+                        RadioButton(selected = account == id, onClick = { account = id }, modifier = Modifier.named(accountName(label, id)))
                         Text(accountName(label, id))
                     }
                 }
@@ -66,7 +66,8 @@ fun ToolApprovalDialog(
                     OutlinedTextField(typed, { typed = it }, singleLine = true,
                         label = { Text(tr("اكتب CONFIRM للتأكيد")) })
                 if (connector?.allowRemember == true) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Checkbox(checked = allowAlways, onCheckedChange = { allowAlways = it })
+                    Checkbox(checked = allowAlways, onCheckedChange = { allowAlways = it },
+                        modifier = Modifier.named(tr("اسمح دائمًا بهذه الأداة لهذا الحساب")))
                     Text(tr("اسمح دائمًا بهذه الأداة لهذا الحساب"))
                 }
             }

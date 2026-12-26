@@ -217,14 +217,17 @@ internal fun LiveWorkspacePanel(
 
 internal const val LIVE_LINE_LINGER_MS = 4_000L
 
+/** Moves while Eagle works. When he turned animations off on his phone, it stays full and still (ACC-09). */
+@Composable
+internal fun pulse(on: Boolean): Float = if (!on) 1f else
+    androidx.compose.animation.core.rememberInfiniteTransition(label = "pulse").animateFloat(0.3f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700),
+            androidx.compose.animation.core.RepeatMode.Reverse), label = "alpha").value
+
 /** A small dot that breathes while Eagle is working and stays still once the step is over. */
 @Composable
 private fun PulseDot(color: Color, pulsing: Boolean) {
-    val alpha = if (pulsing) {
-        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "pulse")
-        t.animateFloat(0.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "alpha").value
-    } else 1f
+    val alpha = pulse(pulsing)
     androidx.compose.foundation.layout.Box(Modifier.padding(4.dp).size(10.dp).alpha(alpha).clip(CircleShape).background(color))
 }
 

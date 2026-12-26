@@ -147,7 +147,7 @@ internal fun ServiceStoppedBar() {
     val stopSaved by ScreenPolicy.ownerStopDurable.collectAsState()
     if (!stopSaved) {
         Text(stringResource(R.string.drawer_stop_storage_failed),
-            modifier = Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error)
+            modifier = Modifier.padding(horizontal = 12.dp).announced(), color = MaterialTheme.colorScheme.error)
         Button(onClick = { ScreenPolicy.stopAll(byOwner = true) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
             Text(stringResource(R.string.drawer_stop_retry))
@@ -155,7 +155,7 @@ internal fun ServiceStoppedBar() {
     }
     val finishing by org.ecangi.agent.iaaa.learning.LearningPermit.unresolved.collectAsState()
     if (finishing) Text(stringResource(R.string.drawer_stop_finishing),
-        modifier = Modifier.padding(horizontal = 12.dp).testTag("eagle-stop-finishing"),
+        modifier = Modifier.padding(horizontal = 12.dp).testTag("eagle-stop-finishing").announced(),
         color = MaterialTheme.colorScheme.error)
     Button(onClick = { ScreenPolicy.resume(byOwner = true) },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("eagle-enable-service")) {

@@ -37,7 +37,7 @@ internal fun accountsDialog(language: String, onClose: () -> Unit) {
         confirmButton = { TextButton(onClick = onClose) { Text(AccountsText.close(language)) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("accounts-dialog")) {
-                if (unsaved) Text(AccountsText.notSaved(language), color = MaterialTheme.colorScheme.error)
+                if (unsaved) Text(AccountsText.notSaved(language), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 if (rules.isEmpty()) Text(AccountsText.empty(language))
                 if (AccountRulesText.twoRoutes(rules)) Text(AccountsText.twoRoutes(language),
                     style = MaterialTheme.typography.bodySmall)
@@ -69,7 +69,7 @@ private fun accountRow(
         modifier = Modifier.testTag("account-kind-$id")) { Text(AccountsText.kind(language, rule.kind)) }
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Switch(checked = !rule.excluded, onCheckedChange = { on -> change { it.copy(excluded = !on) } },
-            modifier = Modifier.testTag("account-use-$id"))
+            modifier = Modifier.testTag("account-use-$id").named(AccountsText.excluded(language, rule.excluded)))
         Text(AccountsText.excluded(language, rule.excluded), Modifier.padding(start = 8.dp))
     }
 }

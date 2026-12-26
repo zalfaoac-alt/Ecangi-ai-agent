@@ -112,7 +112,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
             item {
                 Text(tr("الحالة الإجمالية للسجل: ") + tr(HealthReport.label(overall)), style = MaterialTheme.typography.titleSmall)
                 Text(tr("الإصدار: %s", Diagnostics.build), style = MaterialTheme.typography.bodySmall)
-                problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                problem?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
                 HealthReport.coverage(Diagnostics.exitCoverage()).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text(Diagnostics.resources(app), style = MaterialTheme.typography.bodySmall)
                 // Stacked, not in a Row: narrow screens hid the third button before.

@@ -73,7 +73,7 @@ internal fun learningScreen(onDismiss: () -> Unit) {
         title = { Text(text.title) },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = MAX_HEIGHT.dp).verticalScroll(rememberScrollState())) {
-                if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.error)
+                if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 view?.let { learningBody(it, text, !busy, { confirmClear = true }) { block -> act(block) } }
             }
         },

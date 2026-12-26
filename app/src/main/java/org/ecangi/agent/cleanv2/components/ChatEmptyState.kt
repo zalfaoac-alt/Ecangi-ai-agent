@@ -50,7 +50,7 @@ internal fun ChatEmptyState(
         ApprovedAvatarPortrait(Modifier.align(Alignment.Center), listening = false)
         }
         Text(stringResource(R.string.eagle_visual_idle),
-            color = EaglePalette.Subtle,
+            color = EaglePalette.Subtle, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             style = MaterialTheme.typography.titleMedium)
         val fontScale = LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.fillMaxWidth()) {

@@ -154,7 +154,7 @@ private fun choice(label: Int, on: Boolean, tag: String, change: (Boolean) -> Un
 private fun row(label: String, on: Boolean, tag: String, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Switch(checked = on, onCheckedChange = change, modifier = Modifier.testTag(tag))
+        Switch(checked = on, onCheckedChange = change, modifier = Modifier.testTag(tag).named(label))
     }
 }
 

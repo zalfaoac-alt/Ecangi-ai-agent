@@ -109,7 +109,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
         val partners = authority.partners(f).filter { it.id != f.id }
         if (partners.isNotEmpty()) {
             Text("⚠️ " + (if (f.id in authority.possible) tr("قد يتعارض مع: ") else tr("يتعارض مع: ")) +
-                partners.joinToString(" / ") { "«${it.text}»" }, color = MaterialTheme.colorScheme.error)
+                partners.joinToString(" / ") { "«${it.text}»" }, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
             // Only his choice settles it: the others are kept as superseded history pointing to this record.
             TextButton(onClick = { factWriteApplied(store.settle(f.id, partners.map { it.id }) != null) }) {
                 Text(tr("هذا هو الصحيح")) }
@@ -133,7 +133,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                     tr("لم يُحفظ التغيير"),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
-                )
+                , modifier = Modifier.announced())
             }
         },
         text = {
@@ -163,26 +163,26 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 if (restorePending) Text(
                     tr("الاستعادة غير مكتملة. أوقفنا النسخ التلقائي مؤقتًا؛ اختر ملف النسخة نفسه للمتابعة."),
                     color = MaterialTheme.colorScheme.error
-                ) else Text(backupStatus(folder, hasPass))
+                , modifier = Modifier.announced()) else Text(backupStatus(folder, hasPass))
                 if (org.ecangi.agent.iaaa.deepmemory.MemoryWriteHealth.problems().isNotEmpty())
                     Text("⚠️ " + androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.recovery_w_facts),
-                        color = MaterialTheme.colorScheme.error)
+                        color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 TextButton(onClick = { recovery = true }) {
                     Text("🛟 " + androidx.compose.ui.res.stringResource(org.ecangi.agent.R.string.recovery_title)) }
-                (store.damaged ?: if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable || org.ecangi.agent.cleanv2.ChatHistoryManager.unwritable || org.ecangi.agent.iaaa.deepmemory.DeviceKey.lost) "x" else null)?.let { Text(tr("⚠️ تعذّر فتح ملف الذاكرة؛ حُفظت نسخته جانباً. استعد من النسخة الاحتياطية."), color = MaterialTheme.colorScheme.error) }
+                (store.damaged ?: if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable || org.ecangi.agent.cleanv2.ChatHistoryManager.unwritable || org.ecangi.agent.iaaa.deepmemory.DeviceKey.lost) "x" else null)?.let { Text(tr("⚠️ تعذّر فتح ملف الذاكرة؛ حُفظت نسخته جانباً. استعد من النسخة الاحتياطية."), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
                 // Phase 1 (storage authority): a lost or unavailable memory is said plainly, never shown as empty.
                 if (org.ecangi.agent.iaaa.deepmemory.VaultInstaller.health == org.ecangi.agent.iaaa.deepmemory.VaultInstaller.Health.UNAVAILABLE)
                     Text(tr("⚠️ قاعدة الذاكرة لا تفتح الآن، ولم يُستعمل أي بديل عنها. أعد تشغيل الهاتف، وإن بقيت المشكلة استعد من النسخة الاحتياطية."),
-                        color = MaterialTheme.colorScheme.error)
+                        color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 val awaiting = remember(version) { org.ecangi.agent.iaaa.deepmemory.SecureJson.recordsAwaitingOwner() }
                 if (org.ecangi.agent.iaaa.deepmemory.SecureJson.vaultDamaged || awaiting.isNotEmpty()) {
                     Text(tr("⚠️ جزء من الذاكرة تلف فحُفظ جانباً كما هو. استعد من النسخة الاحتياطية، أو ابدأ هذا الجزء من جديد."),
-                        color = MaterialTheme.colorScheme.error)
+                        color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                     TextButton(onClick = { org.ecangi.agent.iaaa.deepmemory.VaultInstaller.acceptFreshStart(); refresh() }) {
                         Text(tr("ابدأ من جديد (يبقى التالف محفوظاً)")) }
                 }
                 org.ecangi.agent.iaaa.deepmemory.SecureJson.setAside?.let { Text(tr("⚠️ الملف (%s) كان تالفاً فحُفظ جانباً وبدأ من جديد. إن كان فيه ما يهمك فاستعد من النسخة الاحتياطية.", it),
-                    color = MaterialTheme.colorScheme.error) }
+                    color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
                 // C2 (11): what was kept aside, for the owner to merge into his memory or delete for good.
                 val kept = remember(version) { runCatching { org.ecangi.agent.iaaa.deepmemory.VaultQuarantine.list() }.getOrDefault(emptyList()) }
                 var deleting by remember { mutableStateOf<org.ecangi.agent.iaaa.deepmemory.VaultQuarantine.Item?>(null) }
@@ -221,7 +221,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 }) { Text(if (hasPass) tr("تغيير كلمة السر") else tr("حفظ كلمة السر")) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(tr("استخراج أذكى عبر DeepSeek (يُرسل رسالتك)"), Modifier.weight(1f))
-                    Switch(checked = cloud, onCheckedChange = { DeepMemory.setCloudExtraction(context, it); cloud = it })
+                    Switch(checked = cloud, onCheckedChange = { DeepMemory.setCloudExtraction(context, it); cloud = it },
+                        modifier = Modifier.named(tr("استخراج أذكى عبر DeepSeek (يُرسل رسالتك)")))
                 }
                 TextButton(onClick = { pickFolder.launch(null) }) { Text(tr("اختيار المجلد")) }
                 if (folder != null) TextButton(onClick = {

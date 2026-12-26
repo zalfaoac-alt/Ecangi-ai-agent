@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.cleanv2.components.announced
 import org.ecangi.agent.cleanv2.components.WhyNot
+import org.ecangi.agent.cleanv2.components.named
 import org.ecangi.agent.cleanv2.components.why
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.ModelProviderFactory
@@ -112,7 +114,7 @@ internal fun radarScreen(onClose: () -> Unit) {
                     }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error)
+                if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { run({ runtime.snapshot() }) }) {
                     Text(radarText(arabic, "تحديث الحالة", "Actualiser"))
                 }
@@ -135,7 +137,7 @@ private fun radarSourceLabels(state: RadarState, ar: Boolean) {
 
 @Composable
 internal fun radarCheck(label: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
-    Row { Checkbox(checked = checked, onCheckedChange = change, enabled = enabled, modifier = Modifier.why(WhyNot.working(!enabled))); Text(label) }
+    Row { Checkbox(checked = checked, onCheckedChange = change, enabled = enabled, modifier = Modifier.named(label).why(WhyNot.working(!enabled))); Text(label) }
 }
 
 internal fun radarScanLabel(state: RadarState, ar: Boolean): String {

@@ -70,7 +70,7 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
         title = { Text(memoryTitle(view, entries.size, trashed.size)) },
         text = {
             Column(Modifier.fillMaxWidth()) {
-                notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                notice?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
                 Row {
                     TextButton(onClick = { view = MemoryView.ENTRIES }) { Text(tr("المحفوظ")) }
                     TextButton(onClick = { view = MemoryView.TRASH }) { Text(tr("السلة")) }
@@ -131,7 +131,7 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
         title = { Text(tr("الصفحات التي قرأها")) },
         text = {
             Column(Modifier.fillMaxWidth()) {
-                if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
+                if (error != null) Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 if (loading) Text(tr("جارٍ التحميل…"))
                 else if (entries.isEmpty()) Text(tr("لم يقرأ Eagle صفحة من الإنترنت بعد. ما يقرؤه يظهر هنا."))
                 else LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

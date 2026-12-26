@@ -67,7 +67,7 @@ internal fun freeToggle(checked: Boolean, enabled: Boolean, text: String, tag: S
     Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Switch(checked, change, modifier = if (tag == null) Modifier else Modifier.testTag(tag), enabled = enabled)
+        Switch(checked, change, modifier = (if (tag == null) Modifier else Modifier.testTag(tag)).named(text), enabled = enabled)
     }
 }
 

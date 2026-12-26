@@ -249,7 +249,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
     AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-long-task-dialog"), title = { Text(tr("المهام الطويلة")) },
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+                problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) } }
                 if (readIssue) item {
                     Text(tr("تعذّر فتح مخزن المهام. لا قرارات قبل إعادة القراءة بنجاح."))
                     TextButton(onClick = { scope.launch { refresh() } }) { Text(tr("أعد فتح المخزن")) }

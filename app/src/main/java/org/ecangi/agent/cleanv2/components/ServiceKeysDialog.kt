@@ -81,7 +81,7 @@ private fun keyField(service: ServiceKey, onSaved: () -> Unit) {
         Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         Text(service.use, style = MaterialTheme.typography.bodySmall)
         Text(KeyStatusText.line(name, present, arabic, closed),
-            color = if (closed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            color = if (closed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.announced())
         OutlinedTextField(value = draft, onValueChange = { draft = it; status = "" },
             modifier = Modifier.fillMaxWidth().testTag("key-${name.lowercase()}"),
             label = { Text(KeyStatusText.field(name, arabic)) },

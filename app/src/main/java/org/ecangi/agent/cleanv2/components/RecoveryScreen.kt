@@ -82,10 +82,10 @@ internal fun recoveryScreen(onDismiss: () -> Unit) {
 private fun statusSection(v: RecoveryView) {
     val ready = v.missing.isEmpty()
     Text(stringResource(if (ready) R.string.recovery_active else R.string.recovery_partial),
-        Modifier.testTag(if (ready) "recovery-active" else "recovery-partial"),
+        Modifier.testTag(if (ready) "recovery-active" else "recovery-partial").announced(),
         color = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
     v.missing.forEach { Text("• " + stringResource(RecoveryText.of(it))) }
-    v.problem?.let { Text("⚠️ " + stringResource(RecoveryText.of(it)), color = MaterialTheme.colorScheme.error) }
+    v.problem?.let { Text("⚠️ " + stringResource(RecoveryText.of(it)), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
 }
 
 @Composable
@@ -196,7 +196,7 @@ private fun cloudChoice(state: RecoveryState) {
 @Composable
 private fun lostSection(state: RecoveryState) {
     val pick = rememberLauncherForActivityResult(OpenDocument()) { uri -> uri?.let(state::prepare) }
-    Text(stringResource(R.string.recovery_lost), color = MaterialTheme.colorScheme.error)
+    Text(stringResource(R.string.recovery_lost), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
     secretField(state)
     Row {
         val ready = !state.busy && state.typed.isNotEmpty()

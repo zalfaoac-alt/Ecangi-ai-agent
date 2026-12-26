@@ -102,7 +102,7 @@ internal fun settingField(value: String, @StringRes label: Int, secret: Boolean 
 internal fun settingChoice(on: Boolean, enabled: Boolean, @StringRes label: Int, onChange: (Boolean) -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Switch(checked = on, onCheckedChange = onChange, enabled = enabled)
+        Switch(checked = on, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.named(stringResource(label)))
     }
 
 private suspend fun connectMail(store: DirectGmailAccount.Store, account: DirectGmailAccount): Int? =

@@ -103,7 +103,7 @@ private fun health() {
     if (limits?.isEmpty() == true)
         Text(tr("لا شيء في إعدادات هاتفك يمنعها الآن."), style = MaterialTheme.typography.bodyMedium)
     limits.orEmpty().forEach { limit ->
-        Text(limit.text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        Text(limit.text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.announced())
         TextButton(onClick = { openPage(context, limit) }) { Text(tr("افتح الإعداد")) }
     }
 }

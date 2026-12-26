@@ -62,12 +62,12 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                     Text(s.name, style = MaterialTheme.typography.titleSmall)
                     Text(McpLabels.summary(colors[McpColor.GREEN] ?: 0, colors[McpColor.YELLOW] ?: 0,
                         colors[McpColor.RED] ?: 0, lang))
-                    McpLabels.error(s.lastError, lang)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    McpLabels.error(s.lastError, lang)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("القراءة التلقائية"), Modifier.weight(1f))
                         Switch(checked = s.ownerAutoRead, onCheckedChange = { on ->
                             scope.launch { withContext(Dispatchers.IO) { store.update(s.id) { it.copy(ownerAutoRead = on) } }; reload() }
-                        })
+                        }, modifier = Modifier.named(tr("القراءة التلقائية")))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("الكلفة"), Modifier.weight(1f))
@@ -95,7 +95,7 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(name, { name = it }, label = { Text(tr("الاسم")) }, singleLine = true)
                 OutlinedTextField(url, { url = it }, label = { Text("https://…") }, singleLine = true)
-                if (message.isNotBlank()) Text(message, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                if (message.isNotBlank()) Text(message, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, modifier = Modifier.announced())
                 TextButton(enabled = !busy && url.isNotBlank(), modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, url.isBlank() to tr("اكتب العنوان أولاً."))), onClick = {
                     val n = name; val u = url.trim()
                     run {
@@ -122,7 +122,7 @@ private fun McpTestForm(server: McpServer, onAdd: (String, String, String, McpMa
     OutlinedTextField(expect, { expect = it }, label = { Text(tr("نص يجب أن يظهر في الجواب")) }, singleLine = true)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(tr("الجواب يطابق النص تمامًا"), Modifier.weight(1f))
-        Switch(checked = exact, onCheckedChange = { exact = it })
+        Switch(checked = exact, onCheckedChange = { exact = it }, modifier = Modifier.named(tr("الجواب يطابق النص تمامًا")))
     }
     TextButton(enabled = tool.isNotBlank() && expect.isNotBlank(), modifier = Modifier.why(WhyNot.first((tool.isBlank() || expect.isBlank()) to tr("املأ الخانات أولاً."))), onClick = {
         onAdd(tool.trim(), args, expect, if (exact) McpMatch.EXACT else McpMatch.CONTAINS)

@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.cleanv2.components.announced
 import org.ecangi.agent.cleanv2.components.WhyNot
 import org.ecangi.agent.cleanv2.components.why
 import org.ecangi.agent.cleanv2.tr
@@ -124,7 +125,7 @@ internal fun radarGmailScreen(ar: Boolean, onImported: () -> Unit, close: () -> 
                 gmailList(view, ar)
                 view.lead?.let { candidate -> gmailLead(view, candidate, ar, onImported) }
                 if (view.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (view.message.isNotEmpty()) Text(view.message, color = MaterialTheme.colorScheme.error)
+                if (view.message.isNotEmpty()) Text(view.message, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
             }
         }, confirmButton = { TextButton(onClick = close) { Text(radarText(ar, "إغلاق", "Fermer")) } })
     pending?.let { request ->
