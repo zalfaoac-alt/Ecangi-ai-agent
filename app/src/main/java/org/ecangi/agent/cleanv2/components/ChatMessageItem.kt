@@ -87,6 +87,7 @@ internal fun buildEvidenceExport(
 internal fun hasSources(cited: CitedAnswerVerifier.Result?, lines: List<AnswerSourceFlow.Line>?): Boolean =
     cited?.validCitations?.isNotEmpty() == true || lines.orEmpty().any { it.sourceId != null }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatMessageItem(message: ChatMessage,
                     sourceLines: List<AnswerSourceFlow.Line>? = null,
