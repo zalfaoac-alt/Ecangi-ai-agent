@@ -100,7 +100,7 @@ class NativeToolOrchestrator(
                     .put("content", if (envelopeMode) ChatPrompts.truncatedRetry() else IAAAPrompts.truncatedReply()))
                 val revision = try { provider.complete(shorter, JSONArray(), "none") }
                     catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { if (e is ProviderFailure.Unavailable) throw e; return ProviderFailure.gone(prompt, round, observations) }
+                    catch (e: Exception) { if (ProviderFailure.ends(e)) throw e; return ProviderFailure.gone(prompt, round, observations) }
                 val revised = revision.content?.trim().orEmpty()
                 val safe = if (revision.finishReason == "length" || revision.toolCalls.isNotEmpty() ||
                     revised.isEmpty()) AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER else revised
@@ -153,7 +153,7 @@ class NativeToolOrchestrator(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        throw if (e is ProviderFailure.Unavailable) e else ProviderFailure.Exception()
+                        throw if (ProviderFailure.ends(e)) e else ProviderFailure.Exception()
                     }
                     if (revision.finishReason == "length") AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER
                     else if (revision.toolCalls.isNotEmpty()) "" else revision.content?.trim().orEmpty()
