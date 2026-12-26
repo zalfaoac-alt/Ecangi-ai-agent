@@ -16,12 +16,15 @@ internal object PhoneUseReader {
         val received = TrafficStats.getUidRxBytes(uid)
         val sent = TrafficStats.getUidTxBytes(uid)
         PhoneUse(
-            cpuMs = count(stats, UidHealthStats.MEASUREMENT_USER_CPU_TIME_MS) +
-                count(stats, UidHealthStats.MEASUREMENT_SYSTEM_CPU_TIME_MS),
+            cpuMs = cpu(count(stats, UidHealthStats.MEASUREMENT_USER_CPU_TIME_MS) +
+                count(stats, UidHealthStats.MEASUREMENT_SYSTEM_CPU_TIME_MS), Process.getElapsedCpuTime()),
             awakeMs = timers(stats, UidHealthStats.TIMERS_WAKELOCKS_PARTIAL) { it.time },
             jobs = timers(stats, UidHealthStats.TIMERS_JOBS) { it.count.toLong() },
             received = known(received), sent = known(sent))
     }.getOrNull()
+
+    /** Some phones answer 0 for an app that is running this very line; then Eagle's own process is what is known. */
+    fun cpu(ofPhone: Long, ofProcess: Long): Long = if (ofPhone > 0) ofPhone else ofProcess
 
     /** The phone answers -1 when it does not count the network of an app. */
     fun known(bytes: Long): Long = bytes.coerceAtLeast(0)

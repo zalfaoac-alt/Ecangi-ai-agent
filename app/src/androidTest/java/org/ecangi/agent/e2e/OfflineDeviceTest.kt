@@ -97,7 +97,7 @@ class OfflineDeviceTest : InstrumentationBase() {
 
     @Test fun memoryRemindersAndFilesWorkWithoutANetwork() {
         val facts = DeepMemory.facts(app)
-        val fact = requireNotNull(facts.add("The spare key is with the neighbour ${System.nanoTime()}", FactStore.Kind.entries.first()))
+        val fact = requireNotNull(facts.add("The spare key is with the neighbour, note ${System.nanoTime() % 10_000}", FactStore.Kind.entries.first()))
         assertEquals(fact.text, DeepMemory.facts(app).get(fact.id)?.text)
         assertTrue(facts.trash(fact.id))
 
@@ -110,11 +110,13 @@ class OfflineDeviceTest : InstrumentationBase() {
 
         val tool = DocumentsModule(app).tools.single { it.definition.name == DocumentsModule.TOOL }
         listOf("pdf", "docx", "xlsx").forEach { format ->
+            val table = JSONObject().put("header", JSONArray(listOf("Item", "Sum")))
+                .put("rows", JSONArray().put(JSONArray(listOf("Bread", 3))))
+            // A workbook is the table itself; the other two are blocks of text and tables.
+            val content = if (format == "xlsx") table else JSONObject().put("blocks", JSONArray()
+                .put(JSONObject().put("type", "paragraph").put("text", "Made without a network")).put(table.put("type", "table")))
             val receipt = JSONObject(runBlocking { tool.execute(JSONObject().put("format", format)
-                .put("title", "EAGLE-OFFLINE-${System.nanoTime()}").put("content", JSONObject().put("blocks", JSONArray()
-                    .put(JSONObject().put("type", "paragraph").put("text", "Made without a network"))
-                    .put(JSONObject().put("type", "table").put("header", JSONArray(listOf("Item", "Sum")))
-                        .put("rows", JSONArray().put(JSONArray(listOf("Bread", 3)))))))) })
+                .put("title", "EAGLE-OFFLINE-${System.nanoTime() % 100_000}").put("content", content)) })
             assertTrue("$format: $receipt", receipt.optBoolean("saved"))
             made += File(app.filesDir, "documents/" + receipt.getString("file")).also { assertTrue(it.length() > 0) }
         }
