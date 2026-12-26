@@ -60,27 +60,31 @@ class PrivacyDeviceTest {
             .forEach { app.deleteSharedPreferences(it.nameWithoutExtension) }
     }
 
+    /** A chat deleted for good never returns while Eagle is open, so no two of these tests may share an id. */
+    private val a = "a-$name"
+    private val b = "b-$name"
+
     private suspend fun chat(id: String, words: String = "words $id") = assertTrue(ChatHistoryManager.saveSessions(own,
         ChatHistoryManager.loadSessions(own) + ChatSession(id, "chat $id", listOf(ChatMessage("user", words, 5L)), 5L)))
 
     private suspend fun ids() = ChatHistoryManager.loadSessions(own).map { it.id }.toSet()
 
     @Test fun theTrashIsEmptiedAfterTheTimeHeChoseAndNotBefore() = runBlocking {
-        chat("a"); chat("b")
-        ChatHistoryManager.setTrashed(own, ChatHistoryManager.loadSessions(own).first { it.id == "a" }, true)
+        chat(a); chat(b)
+        ChatHistoryManager.setTrashed(own, ChatHistoryManager.loadSessions(own).first { it.id == a }, true)
         val now = System.currentTimeMillis()
         Retention.run(own, now)
         Retention.run(own, now + 999 * day)
-        assertEquals("he chose no time", setOf("a", "b"), ids())
+        assertEquals("he chose no time", setOf(a, b), ids())
         Retention.set(own, 30)
         Retention.run(own, now + 29 * day)
-        assertEquals(setOf("a", "b"), ids())
+        assertEquals(setOf(a, b), ids())
         Retention.run(own, now + 30 * day)
-        assertEquals(setOf("b"), ids())
+        assertEquals(setOf(b), ids())
     }
 
     @Test fun theReadableCopyHoldsWhatIsInEagle() = runBlocking {
-        chat("a", "عندي سؤال عن العقد")
+        chat(a, "عندي سؤال عن العقد")
         DeepMemory.facts(own).add("يحب القهوة", FactStore.Kind.FACT)
         val out = ByteArrayOutputStream().also { ReadableCopy.write(ReadableCopy.gather(own), it) }
         val words = java.util.zip.ZipInputStream(out.toByteArray().inputStream()).use { zip ->
@@ -90,7 +94,7 @@ class PrivacyDeviceTest {
     }
 
     @Test fun eachKindOfDataGoesAloneAndForGood() = runBlocking {
-        chat("a"); chat("b")
+        chat(a); chat(b)
         DeepMemory.facts(own).add("يحب القهوة", FactStore.Kind.FACT)
         SourceLedger(own.filesDir).mergeFrom(listOf(SourceLedger.Entry("a".repeat(64), "https://example.com/", 5L, 200, "b".repeat(64), 4)))
         assertEquals(1, DataErasure.count(own, DataErasure.Area.PAGES))
