@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,9 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.ecangi.agent.cleanv2.ChatExport
 import org.ecangi.agent.cleanv2.ChatSession
-import org.ecangi.agent.cleanv2.shareOutput
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.projects.ProjectTools
 
@@ -82,10 +78,4 @@ internal fun projectDialog(session: ChatSession, known: List<String>, onChoose: 
             if (session.project.isBlank()) TextButton(onClick = onClose) { Text(tr("إلغاء")) }
             else TextButton(onClick = { onChoose(""); onClose() }) { Text(tr("إخراج من المشروع")) }
         })
-}
-
-/** Writes the chat as a file and opens the phone's share sheet for it. */
-internal fun exportChat(context: Context, session: ChatSession) {
-    runCatching { shareOutput(context, ChatExport.write(context, session)) }
-        .onFailure { Toast.makeText(context, tr("تعذّر تصدير المحادثة"), Toast.LENGTH_SHORT).show() }
 }

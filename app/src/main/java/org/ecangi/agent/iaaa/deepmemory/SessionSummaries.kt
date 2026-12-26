@@ -40,6 +40,14 @@ class SessionSummaries(private val file: File) {
         write(all)
     }
 
+    /** A chat was deleted or went another way: what was summed up from it is dropped. */
+    @Synchronized fun remove(keys: Set<String>) {
+        val all = read()
+        val held = keys.filter(all::has)
+        held.forEach(all::remove)
+        if (held.isNotEmpty()) write(all)
+    }
+
     @Synchronized fun toJson(): JSONObject = read()
 
     /** Keeps, for each conversation, the summary that covers more messages. */

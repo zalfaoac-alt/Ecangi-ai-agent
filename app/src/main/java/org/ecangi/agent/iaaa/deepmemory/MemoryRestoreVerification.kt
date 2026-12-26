@@ -54,7 +54,7 @@ internal object MemoryRestoreVerification {
                 put("summaries", a.summaries.keys().asSequence().map { k -> val s = a.summaries.getJSONObject(k)
                     k to (s.optInt("covered").toString() + ":" + h(s.optString("text"))) })
                 put("sessions", a.sessions.asSequence().map { it.id to h(it.title) })
-                put("messages", a.sessions.asSequence().flatMap { s -> s.messages.asSequence().map { messageKey(s.id, it.timestamp, it.role, it.content) to "1" } })
+                put("messages", a.sessions.asSequence().flatMap { s -> s.everyMessage.asSequence().map { messageKey(s.id, it.timestamp, it.role, it.content) to "1" } })
                 put("projects", a.projects.asSequence().map { it.id to (projectContent(it) + ":" + it.updated) })
                 put("entries", a.projects.asSequence().flatMap { p -> p.entries.asSequence().map { h(p.id, it.id) to entryContent(it) } })
                 a.notes?.let { n -> put("notes", (n.active.map { it to "a" } + n.trash.map { it to "t" }).asSequence().map { (e, w) -> e.id to (w + noteContent(e)) }) }
@@ -133,12 +133,12 @@ internal object MemoryRestoreVerification {
         }
         section("conversations") {
             val here = a.sessions.associateBy { it.id }
-            val keys = a.sessions.flatMapTo(HashSet()) { s -> s.messages.map { messageKey(s.id, it.timestamp, it.role, it.content) } }
+            val keys = a.sessions.flatMapTo(HashSet()) { s -> s.everyMessage.map { messageKey(s.id, it.timestamp, it.role, it.content) } }
             input.sessions.forEach { s ->
                 val own = here[s.id]
                 if (own == null) { miss("conversations"); return@forEach }
                 if (!b.has("sessions", s.id) && own.title != s.title) miss("conversations")
-                s.messages.forEach { m ->
+                s.everyMessage.forEach { m ->
                     val k = messageKey(s.id, m.timestamp, m.role, m.content)
                     if (k !in keys) miss("conversation messages") else if (b.has("messages", k)) preserved++ else restored++
                 }

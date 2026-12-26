@@ -13,7 +13,6 @@ object ArchiveSearch {
     private const val KEEP_RATIO = 0.5
     private const val MIN_SCORE = 1.0
 
-    private fun sessionOf(ref: String): String = ref.removePrefix("chat:").substringBeforeLast(':')
     private fun timeOf(ref: String): Long = ref.substringAfterLast(':').toLongOrNull() ?: Long.MIN_VALUE
 
     /** Indexes what is new (at most one batch per call). True when the index is now complete for these sessions. */
@@ -45,8 +44,10 @@ object ArchiveSearch {
 
     private fun answer(sessions: List<ChatSession>, question: String, current: Set<Long>, index: ArchiveIndex,
                        match: String): List<String> {
-        val live = sessions.filterNot { it.trashed }.mapTo(HashSet()) { it.id }
-        val found = index.search(match, CANDIDATES).filter { sessionOf(it.ref) in live && timeOf(it.ref) !in current }
+        // Only what the chats hold now: a row of a deleted chat, or of a message he edited, is not quoted.
+        val live = sessions.filterNot { it.trashed }
+            .flatMapTo(HashSet()) { s -> s.messages.filter { it.role == "user" }.map { "chat:${s.id}:${it.timestamp}" } }
+        val found = index.search(match, CANDIDATES).filter { it.ref in live && timeOf(it.ref) !in current }
         val rows = found.map { it.text }
         val ranked = TextIndex.rank(question, rows, DeepMemory.PAST_SNIPPETS, index.count(),
             index.docFrequency(ArchiveQuery.words(question)))

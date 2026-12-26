@@ -47,12 +47,12 @@ internal object ChatFind {
 
 /** "Search in this chat": the words, how many messages hold them, and up / down between them. */
 @Composable
-internal fun chatFindBar(messages: List<ChatMessage>, onShow: (Int?) -> Unit, onClose: () -> Unit) {
-    var query by remember { mutableStateOf("") }
+internal fun chatFindBar(messages: List<ChatMessage>, onShow: (Int?) -> Unit, start: String = "", onClose: () -> Unit) {
+    var query by remember { mutableStateOf(start) }
     val places = remember(messages, query) { ChatFind.places(messages, query) }
     var at by remember(query) { mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (start.isEmpty()) focus.requestFocus() }   // found from the list: no keyboard over it
     LaunchedEffect(places, at) { onShow(places.getOrNull(at)) }
     Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("eagle-chat-find"),

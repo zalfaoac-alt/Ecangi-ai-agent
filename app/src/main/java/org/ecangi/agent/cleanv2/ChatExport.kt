@@ -16,14 +16,20 @@ import java.util.Locale
 internal object ChatExport {
     private const val MAX_NAME = 40
 
-    fun markdown(session: ChatSession): String = buildString {
-        appendLine("# " + session.title.trim())
+    /** What a shared copy holds: messages, messages with something hidden, and names of files. */
+    data class Summary(val messages: Int, val hidden: Int, val files: Int)
+
+    fun summary(session: ChatSession) = Summary(session.messages.size,
+        session.messages.count { BackupSecretValues.text(it.content) != it.content }, session.messages.sumOf { files(it).size })
+
+    fun markdown(session: ChatSession, withFileNames: Boolean = true): String = buildString {
+        appendLine("# " + BackupSecretValues.text(session.title).trim())
         session.messages.forEach { message ->
             appendLine()
             appendLine("## " + speaker(message) + " · " + moment(message.timestamp))
             appendLine()
             appendLine(words(message))
-            files(message).forEach { appendLine("- 📎 $it") }
+            if (withFileNames) files(message).forEach { appendLine("- 📎 $it") }
         }
     }
 
@@ -46,10 +52,10 @@ internal object ChatExport {
     }
 
     /** Writes the conversation among the files Eagle made (replacing the same day's copy) and returns it. */
-    fun write(context: Context, session: ChatSession): File {
+    fun write(context: Context, session: ChatSession, withFileNames: Boolean = true): File {
         val folder = DocumentFiles.directory(context.filesDir)
         check(folder.isDirectory || folder.mkdirs()) { "no folder" }
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).format(Date())
-        return File(folder, fileName(session.title, day)).also { it.writeText(markdown(session), Charsets.UTF_8) }
+        return File(folder, fileName(BackupSecretValues.text(session.title), day)).also { it.writeText(markdown(session, withFileNames), Charsets.UTF_8) }
     }
 }

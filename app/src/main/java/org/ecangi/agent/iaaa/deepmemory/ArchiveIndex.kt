@@ -19,6 +19,9 @@ interface ArchiveIndex {
 
     fun count(): Long
 
+    /** Everything indexed of one conversation; it is indexed again from what the conversation holds then. */
+    fun remove(session: String)
+
     /** In how many indexed rows each word occurs (for ranking with the real corpus statistics). */
     fun docFrequency(words: List<String>): Map<String, Long>
 }

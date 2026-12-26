@@ -452,7 +452,6 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 اسم المشروع	Project name	Nom du projet
 إخراج من المشروع	Take out of the project	Retirer du projet
 مشروع	Project	Projet
-تصدير	Export	Exporter
 تعذّر تصدير المحادثة	The chat could not be exported	Export impossible
 تعذّر استلام الملف	The file could not be received	Fichier non reçu
 اسمح بالإشعارات ليظهر تذكيرك	Allow notifications so your reminder appears	Autorisez les notifications pour voir votre rappel
@@ -746,3 +745,21 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 التاريخ: %s	Date: %s	Date : %s
 كما هو في كل شاشة	as on each screen	selon chaque écran
 الأرقام: %s	Numbers: %s	Nombres : %s
+حُفظ الملف: %s	File saved: %s	Fichier enregistré : %s
+تعذّر حفظ الملف (%s)	The file could not be saved (%s)	Impossible d'enregistrer le fichier (%s)
+ستُحذف المحادثة «%s» وكل رسائلها (%s).	The chat “%s” and all its messages (%s) will be deleted.	La discussion « %s » et tous ses messages (%s) seront supprimés.
+ستُحذف كل المحادثات الموجودة في السلة (%s).	All chats in the trash (%s) will be deleted.	Toutes les discussions de la corbeille (%s) seront supprimées.
+لا يمكن التراجع عن ذلك. يُحذف أيضًا ملخصها وما بقي منها في البحث. تبقى الملفات التي أنشأها Eagle والأشياء التي طلبت منه تذكّرها. وتبقى المحادثة في أي نسخة احتياطية قديمة تحتفظ بها.	This cannot be undone. Their summary and what search kept of them are deleted too. Files Eagle made and things you asked it to remember stay. Any older backup you keep still holds the chat.	Cette action est définitive. Leur résumé et leurs traces dans la recherche sont aussi supprimés. Les fichiers créés par Eagle et ce que vous lui avez demandé de retenir restent. Toute ancienne sauvegarde que vous gardez contient encore la discussion.
+احذف نهائيًا	Delete for good	Supprimer définitivement
+تعدّل رسالة سابقة. يبدأ الحديث من جديد من عندها، وتبقى النسخة القديمة محفوظة.	You are editing an earlier message. The chat starts again from there, and the old version is kept.	Vous modifiez un ancien message. La discussion reprend à partir de là, et l'ancienne version est conservée.
+ستخرج نسخة مكتوبة من هذه المحادثة: %s رسالة. من يستلمها يستطيع قراءتها كلها ونقلها إلى غيره.	A written copy of this chat goes out: %s messages. Whoever receives it can read all of it and pass it on.	Une copie écrite de cette discussion sera partagée : %s messages. Toute personne qui la reçoit peut la lire en entier et la transmettre.
+أُخفيت كلمات سر أو أرقام حساسة في %s رسالة.	Passwords or sensitive numbers are hidden in %s messages.	Des mots de passe ou numéros sensibles sont masqués dans %s messages.
+الملفات نفسها لا تُرسل، بل أسماؤها فقط (%s).	The files themselves are not sent, only their names (%s).	Les fichiers eux-mêmes ne sont pas envoyés, seulement leurs noms (%s).
+مشاركة المحادثة	Share this chat	Partager la discussion
+اذكر أسماء الملفات	Include file names	Inclure les noms des fichiers
+حفظ على الهاتف	Save to phone	Enregistrer sur le téléphone
+النسخة السابقة	Previous version	Version précédente
+النسخة التالية	Next version	Version suivante
+مؤرشفة	Archived	Archivée
+محادثة جديدة في هذا المشروع	New chat in this project	Nouvelle discussion dans ce projet
+إفراغ السلة (%s)	Empty trash (%s)	Vider la corbeille (%s)

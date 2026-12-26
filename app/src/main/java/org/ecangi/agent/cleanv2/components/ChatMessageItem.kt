@@ -163,7 +163,8 @@ fun ChatMessageItem(message: ChatMessage,
                 IconButton(onClick = copy, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
                 }
-                // Edit: the text (and its file) go back into the message box; the earlier exchange stays.
+                answerVersionSwitch()
+                // Edit: the text (and its file) go back into the message box; the earlier exchange stays as a version.
                 if (onEdit != null) IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Edit, tr("تعديل وإعادة إرسال"), Modifier.size(16.dp))
                 }

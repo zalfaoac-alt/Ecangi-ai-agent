@@ -82,8 +82,8 @@ fun rememberExport(context: Context, onResult: (String) -> Unit): (File) -> Unit
             check(canExport(source, context.filesDir)) { "not an agent output" }
             context.contentResolver.openOutputStream(uri)?.use { out -> source!!.inputStream().use { it.copyTo(out) } }
                 ?: error("cannot write")
-            "Exported " + source!!.name
-        } catch (e: Exception) { "Export failed: " + e.javaClass.simpleName })
+            tr("حُفظ الملف: %s", source!!.name)
+        } catch (e: Exception) { tr("تعذّر حفظ الملف (%s)", e.javaClass.simpleName) })
     }
     val contract = remember { object : ActivityResultContract<File, Uri?>() {
         override fun createIntent(context: Context, input: File): Intent =

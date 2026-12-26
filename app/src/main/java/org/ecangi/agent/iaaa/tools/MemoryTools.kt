@@ -72,6 +72,8 @@ class RecallNativeTool(
             put("properties", JSONObject().apply {
                 put("key", JSONObject().put("type", "string").put("description", "Optional label to filter by"))
                 put("query", JSONObject().put("type", "string").put("description", "Optional words to search every kind of memory"))
+                put("all_projects", JSONObject().put("type", "boolean").put("description", "A chat inside a project searches only " +
+                    "that project's chats. True only when the owner himself asks about another project or about all his chats"))
             })
         }
     )
@@ -81,7 +83,8 @@ class RecallNativeTool(
         val query = arguments.optString("query", "").trim().ifBlank { key }
         // C3-AUD-03: every mode (query, key only, everything) passes the same fence and gets a typed outcome first;
         // nothing is read from the notes directly while memory is unavailable or a restore is unfinished.
-        val retrieval = retrieve?.invoke(query)
+        val retrieval = if (!arguments.optBoolean("all_projects")) retrieve?.invoke(query)
+            else kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.deepmemory.ChatProject(null)) { retrieve?.invoke(query) }
         val blocked = retrieval?.outcome in setOf(KnowledgeAuthority.Outcome.RESTORE_PENDING, KnowledgeAuthority.Outcome.UNAVAILABLE)
         if (blocked) return JSONObject().put("status", "unavailable").put("outcome", retrieval!!.outcome.name)
             .put("count", 0).put("entries", JSONArray()).put("related_count", 0)

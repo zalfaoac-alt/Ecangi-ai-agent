@@ -123,6 +123,12 @@ internal object Strict {
         r.optText("project", "conversation project")
         r.opt("updatedAt") { integral(it, "conversation time") }; r.opt("trashed") { flag(it, "conversation trashed") }
         r.opt("trashRevision") { integral(it, "conversation trash revision") }
+        messages(r)
+        r.opt("branches") { all -> objects(arr(all, "conversation versions"), "conversation version").forEach { b ->
+            integral(b.opt("after"), "conversation version place"); messages(b) } }
+    }
+
+    private fun messages(r: JSONObject) {
         objects(arr(r.opt("messages"), "conversation messages"), "message").forEach { m ->
             text(m.opt("role"), "message role"); text(m.opt("content"), "message text")
             m.opt("timestamp") { integral(it, "message time") }
@@ -182,9 +188,9 @@ internal fun missingRestoreSections(input: MemoryRestoreInput, a: MemoryRestoreV
     check("conversations") {
         val mine = a.sessions.associateBy { it.id }
         input.sessions.sumOf { s ->
-            val own = mine[s.id] ?: return@sumOf 1 + s.messages.size
-            val keys = own.messages.mapTo(HashSet()) { Triple(it.timestamp, it.role, it.content) }
-            s.messages.count { Triple(it.timestamp, it.role, it.content) !in keys }
+            val own = mine[s.id] ?: return@sumOf 1 + s.everyMessage.size
+            val keys = own.everyMessage.mapTo(HashSet()) { Triple(it.timestamp, it.role, it.content) }
+            s.everyMessage.count { Triple(it.timestamp, it.role, it.content) !in keys }
         }
     }
     check("projects") {

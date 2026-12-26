@@ -14,7 +14,7 @@ data class ChatSession(
     val title: String,
     val messages: List<ChatMessage>,
     val updatedAt: Long,
-    /** In the owner's chat trash: hidden from the list, never deleted, restorable. */
+    /** In the owner's chat trash: hidden from the list, restorable until he deletes it for good. */
     val trashed: Boolean = false,
     /** Monotonic revision of the last committed owner decision, independent of message time. */
     val trashRevision: Long = 0,
@@ -23,8 +23,13 @@ data class ChatSession(
     /** Out of the main list but not in the trash; still searchable and restorable. */
     val archived: Boolean = false,
     /** The project he put this chat in; empty means none. */
-    val project: String = ""
-)
+    val project: String = "",
+    /** Earlier versions of messages he edited, with the answers they had. */
+    val branches: List<ChatBranch> = emptyList()
+) {
+    /** What is on screen and every version he left behind. */
+    val everyMessage: List<ChatMessage> get() = messages + branches.flatMap { it.messages }
+}
 
 object ChatHistoryManager {
     private const val FILE_NAME = "chat_sessions.json"
@@ -42,9 +47,8 @@ object ChatHistoryManager {
         else sessions.firstOrNull { it.id == savedId && !it.trashed } ?: startupSession(sessions)
 
     internal fun titleFor(messages: List<ChatMessage>): String {
-        val first = messages.firstOrNull { it.role == "user" }?.content?.trim().orEmpty()
-        if (first.isEmpty()) return tr("محادثة جديدة")
-        return first.take(30) + if (first.length > 30) "..." else ""
+        val first = messages.firstOrNull { it.role == "user" }
+        return ChatTitle.of(first?.content.orEmpty(), first?.attachment).ifEmpty { tr("محادثة جديدة") }
     }
 
     internal fun upsert(sessions: List<ChatSession>, session: ChatSession): List<ChatSession> =
@@ -52,29 +56,35 @@ object ChatHistoryManager {
 
     internal fun serialize(sessions: List<ChatSession>): String = JSONArray().apply {
         sessions.forEach { session ->
-            val messages = JSONArray().apply {
-                session.messages.forEach { msg ->
-                    put(JSONObject().put("role", msg.role).put("content", msg.content)
-                        .put("timestamp", msg.timestamp)
-                        .apply {
-                            msg.verification?.let { put("verification", it) }
-                            msg.rawReply?.let { put("rawReply", it) }
-                            msg.unverifiedLabel?.let { put("unverifiedLabel", it) }
-                            msg.attachment?.let { put("attachment", it) }
-                            if (msg.moreAttachments.isNotEmpty()) put("moreAttachments", JSONArray(msg.moreAttachments))
-                            if (msg.outputs.isNotEmpty()) put("outputs", JSONArray(msg.outputs))
-                            if (msg.localConnectorResult) put("localConnectorResult", true)
-                            msg.achievedLevel?.let { put("achievedLevel", it) }
-                        })
-                }
-            }
             put(JSONObject().put("id", session.id).put("title", session.title)
-                .put("messages", messages).put("updatedAt", session.updatedAt).put("trashed", session.trashed)
+                .put("messages", written(session.messages)).put("updatedAt", session.updatedAt).put("trashed", session.trashed)
                 .put("trashRevision", session.trashRevision)
                 .put("pinned", session.pinned).put("archived", session.archived)
-                .put("project", session.project))
+                .put("project", session.project)
+                .apply { if (session.branches.isNotEmpty()) put("branches", branches(session.branches)) })
         }
     }.toString()
+
+    private fun branches(all: List<ChatBranch>) = JSONArray().apply {
+        all.forEach { put(JSONObject().put("after", it.after).put("messages", written(it.messages))) }
+    }
+
+    private fun written(messages: List<ChatMessage>) = JSONArray().apply {
+        messages.forEach { msg ->
+            put(JSONObject().put("role", msg.role).put("content", msg.content)
+                .put("timestamp", msg.timestamp)
+                .apply {
+                    msg.verification?.let { put("verification", it) }
+                    msg.rawReply?.let { put("rawReply", it) }
+                    msg.unverifiedLabel?.let { put("unverifiedLabel", it) }
+                    msg.attachment?.let { put("attachment", it) }
+                    if (msg.moreAttachments.isNotEmpty()) put("moreAttachments", JSONArray(msg.moreAttachments))
+                    if (msg.outputs.isNotEmpty()) put("outputs", JSONArray(msg.outputs))
+                    if (msg.localConnectorResult) put("localConnectorResult", true)
+                    msg.achievedLevel?.let { put("achievedLevel", it) }
+                })
+        }
+    }
 
     private fun names(message: JSONObject, key: String): List<String> =
         message.optJSONArray(key)?.let { all -> (0 until all.length()).map { all.getString(it) } }.orEmpty()
@@ -83,26 +93,28 @@ object ChatHistoryManager {
         val arr = JSONArray(raw)
         return (0 until arr.length()).map { index ->
             val row = arr.getJSONObject(index)
-            val items = row.getJSONArray("messages")
-            val messages = (0 until items.length()).map { i ->
-                val msg = items.getJSONObject(i)
-                ChatMessage(msg.getString("role"), msg.getString("content"),
-                    msg.optLong("timestamp", System.currentTimeMillis()),
-                    if (msg.isNull("verification")) null else msg.getString("verification"),
-                    if (msg.isNull("rawReply")) null else msg.getString("rawReply"),
-                    if (msg.isNull("unverifiedLabel")) null else msg.getString("unverifiedLabel"),
-                    if (msg.isNull("attachment")) null else msg.getString("attachment"),
-                    names(msg, "outputs"),
-                    msg.optBoolean("localConnectorResult"),
-                    msg.optString("achievedLevel").takeIf { it in setOf("fast", "deep", "fallback-model") },
-                    names(msg, "moreAttachments"))
-            }.filter { it.role == "user" || it.role == "assistant" }
             ChatSession(row.getString("id"), row.getString("title"),
-                messages, row.optLong("updatedAt", System.currentTimeMillis()), row.optBoolean("trashed"),
+                read(row.getJSONArray("messages")), row.optLong("updatedAt", System.currentTimeMillis()), row.optBoolean("trashed"),
                 row.optLong("trashRevision", 0).coerceAtLeast(0),
-                row.optBoolean("pinned"), row.optBoolean("archived"), row.optString("project").trim())
+                row.optBoolean("pinned"), row.optBoolean("archived"), row.optString("project").trim(),
+                row.optJSONArray("branches")?.let { all -> (0 until all.length()).map { all.getJSONObject(it) }
+                    .map { ChatBranch(it.optLong("after"), read(it.getJSONArray("messages"))) } }.orEmpty())
         }.sortedByDescending { it.updatedAt }
     }
+
+    private fun read(items: JSONArray): List<ChatMessage> = (0 until items.length()).map { i ->
+        val msg = items.getJSONObject(i)
+        ChatMessage(msg.getString("role"), msg.getString("content"),
+            msg.optLong("timestamp", System.currentTimeMillis()),
+            if (msg.isNull("verification")) null else msg.getString("verification"),
+            if (msg.isNull("rawReply")) null else msg.getString("rawReply"),
+            if (msg.isNull("unverifiedLabel")) null else msg.getString("unverifiedLabel"),
+            if (msg.isNull("attachment")) null else msg.getString("attachment"),
+            names(msg, "outputs"),
+            msg.optBoolean("localConnectorResult"),
+            msg.optString("achievedLevel").takeIf { it in setOf("fast", "deep", "fallback-model") },
+            names(msg, "moreAttachments"))
+    }.filter { it.role == "user" || it.role == "assistant" }
 
     /** Reads the prior single-chat storage (removed only after it is saved sealed, see loadLocked). */
     private fun migrateLegacy(context: Context): List<ChatSession> {
@@ -176,13 +188,25 @@ object ChatHistoryManager {
 
     /** Writes the screen's sessions; any session saved meanwhile by someone else (voice commands) is kept, never dropped. */
     fun saveSessions(context: Context, sessions: List<ChatSession>) = synchronized(fileLock) {
-        saveLocked(context, merge(sessions, loadLocked(context)))
+        saveLocked(context, merge(sessions, loadLocked(context), deleted))
     }.also { saved -> if (saved) runCatching { org.ecangi.agent.iaaa.promises.CommitmentWorker.news(context) } }
 
-    /** Ordinary screen saves may update messages, never change an existing stored trash decision. */
-    fun merge(mine: List<ChatSession>, onDisk: List<ChatSession>): List<ChatSession> {
+    /** Deleted for good since Eagle opened: an older copy still on some screen never writes them back. */
+    private val deleted: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Removes chats that are in the trash; see [ChatDeletion], which also removes what was made out of them. */
+    internal fun deleteForGood(context: Context, shown: List<ChatSession>): List<ChatSession>? = synchronized(fileLock) {
+        ChatDeletion.commit(shown, { loadLocked(context) }, { saveLocked(context, it) })?.takeUnless { unreadable }
+            ?.onEach { deleted += it.id }
+    }
+
+    /**
+     * Ordinary screen saves may update messages, never change an existing stored trash decision. A chat in [gone] that
+     * is no longer stored was deleted for good and stays out.
+     */
+    fun merge(mine: List<ChatSession>, onDisk: List<ChatSession>, gone: Set<String> = emptySet()): List<ChatSession> {
         val disk = onDisk.associateBy { it.id }
-        val kept = mine.map { m ->
+        val kept = mine.filterNot { it.id in gone && it.id !in disk }.map { m ->
             val stored = disk[m.id]
             when {
                 stored == null -> m

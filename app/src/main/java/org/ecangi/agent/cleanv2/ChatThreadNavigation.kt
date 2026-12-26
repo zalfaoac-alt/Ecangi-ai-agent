@@ -84,8 +84,10 @@ internal fun ChatThreadNavigation(
     footer: @Composable () -> Unit,
     accessory: @Composable () -> Unit = {},
     approvalDialogOpen: Boolean = false,
+    /** Words the chat was found by in the list: it opens at them, with the search bar ready. */
+    find: String = "",
     message: @Composable (ChatMessage) -> Unit
-) = key(sessionId) {
+) = key(sessionId, find) {
     val direction = LocalLayoutDirection.current
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -97,11 +99,11 @@ internal fun ChatThreadNavigation(
     val hasThread = messages.isNotEmpty() || busy
     val tailIndex = messages.size + 1 // Footer then an explicit last item, even after a screen-tall answer.
     val currentCount by rememberUpdatedState(messages.size)
-    var following by remember { mutableStateOf(true) }
+    var following by remember { mutableStateOf(find.isBlank()) }
     var bottomRequest by remember { mutableIntStateOf(0) }
     var manualScroll by remember { mutableStateOf(false) }
     var ladderOpen by remember { mutableStateOf(false) }
-    var finding by remember { mutableStateOf(false) }
+    var finding by remember { mutableStateOf(find.isNotBlank()) }
     var found by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(approvalDialogOpen) { if (approvalDialogOpen) ladderOpen = false }
 
@@ -159,7 +161,7 @@ internal fun ChatThreadNavigation(
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     if (!hasThread) emptyContent()
                     else Column {
-                    if (finding) chatFindBar(messages, { found = it; it?.let(::jumpTo) }) { finding = false }
+                    if (finding) chatFindBar(messages, { found = it; it?.let(::jumpTo) }, find) { finding = false }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().nestedScroll(gestures).testTag("eagle-chat-thread"),
                         state = scroll,

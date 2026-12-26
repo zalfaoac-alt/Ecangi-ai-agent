@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,6 +54,19 @@ class SqlArchiveTest {
         val rows = SqlArchive(port).search("\"a\" OR \"b\"", 300)
         assertEquals(listOf("chat:1:2" to "hello"), rows.map { it.ref to it.text })
         assertEquals(listOf("\"a\" OR \"b\"", "300"), port.asked.single().second)
+    }
+
+    @Test fun removingAChatClearsItsWordsRowsAndMarkInOneTransaction() {
+        val port = Port()
+        SqlArchive(port).remove("s1")
+        assertEquals(1, port.inTransaction)
+        assertEquals(listOf("DELETE FROM fts", "DELETE FROM items", "DELETE FROM marks"),
+            port.executed.map { it.first.split(" ").take(3).joinToString(" ") })
+        assertEquals(listOf("chat:s1:", "chat:s1;"), port.executed[0].second)
+        assertEquals(port.executed[0].second, port.executed[1].second)
+        assertEquals(listOf("s1"), port.executed[2].second)
+        assertTrue("chat:s1:99" >= "chat:s1:" && "chat:s1:99" < "chat:s1;")
+        assertFalse("chat:s11:99" >= "chat:s1:" && "chat:s11:99" < "chat:s1;")
     }
 
     @Test fun countReadsTheFirstCellAndDefaultsToZero() {

@@ -44,6 +44,16 @@ class SqlArchive(private val sql: SqlPort) : ArchiveIndex {
             "WHERE fts MATCH ? ORDER BY bm25(fts) LIMIT ?", arrayOf(match, limit.toString()))
             .map { ArchiveIndex.Row(it[0] as String, it[1] as String) }
 
+    @Synchronized override fun remove(session: String) {
+        // Every reference is "chat:<session>:<time>"; ';' is the character after ':', so this is exactly its range.
+        val range = arrayOf<Any?>("chat:$session:", "chat:$session;")
+        sql.transaction {
+            sql.exec("DELETE FROM fts WHERE rowid IN (SELECT id FROM items WHERE ref >= ? AND ref < ?)", range)
+            sql.exec("DELETE FROM items WHERE ref >= ? AND ref < ?", range)
+            sql.exec("DELETE FROM marks WHERE session = ?", arrayOf(session))
+        }
+    }
+
     @Synchronized override fun count(): Long =
         sql.query("SELECT COUNT(*) FROM items", none).firstOrNull()?.get(0) as? Long ?: 0L
 

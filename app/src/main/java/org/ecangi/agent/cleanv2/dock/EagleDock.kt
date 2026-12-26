@@ -173,7 +173,7 @@ class EagleDock(private val context: Context) {
         val journal = LiveExecutionJournal(UUID.randomUUID().toString())
         val failed = { code: String -> context.getString(R.string.answer_failed, code) }
         return AssessmentTurns.owned { turn ->
-            val response = withContext(Dispatchers.IO + journal) {
+            val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.deepmemory.ChatProject("")) {
                 ChatTurn.run(context, memory, approvals, prompt, previous, turn)
             }
             withContext(Dispatchers.Default) {

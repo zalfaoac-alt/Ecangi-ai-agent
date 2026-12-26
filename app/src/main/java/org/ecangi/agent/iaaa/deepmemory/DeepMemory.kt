@@ -129,6 +129,7 @@ object DeepMemory {
 
     suspend fun add(context: Context, memory: SovereignMemory, prompt: String, previous: List<ChatMessage>, system: JSONArray): JSONArray {
         if (!enabled()) return system
+        val chatProject = kotlin.coroutines.coroutineContext[ChatProject]?.name   // projects do not mix (CHT-20)
         // C3: every turn gets a memory status. An unfinished or running restore, an unreadable store or a failure is
         // said, never turned into "no memory".
         fun with(text: String) = JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", text))
@@ -154,8 +155,8 @@ object DeepMemory {
                 val summaries = summaries(context)
                 val summary = if (conversation.size > RECENT) summaries.get(key(conversation))?.text else null
                 if (summaries.damaged) unreadable += "conversation summaries"
-                val past = pastConversations(sessions, question, previous, ArchiveHolder.get(context))
-                val project = try { relevantProject(context, question, previous) }
+                val past = pastConversations(ChatProject.reminded(sessions, chatProject), question, previous, ArchiveHolder.get(context))
+                val project = try { relevantProject(context, question, previous, chatProject) }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { unreadable += "projects"; null }
                 // Step 4: notes saved with "remember" are searched every turn, not only once at their first migration.
                 // C3 provenance: a note is ranked on its own words and shown with its record id and date.
@@ -257,10 +258,13 @@ object DeepMemory {
 
     /** The one project this conversation is about (its name or objective matches), as a brief; else null. */
     /** C3-AUD-04: a project store that cannot be read throws (reported as unreadable), never "no project". */
-    private fun relevantProject(context: Context, question: String, previous: List<ChatMessage>): String? {
+    private fun relevantProject(context: Context, question: String, previous: List<ChatMessage>, chatProject: String?): String? {
         val projects = org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
             .filter { it.status != org.ecangi.agent.iaaa.projects.ProjectStore.Status.CLOSED }
         if (projects.isEmpty()) return null
+        // A chat he put in a project is about that project; no other project's record is brought into it.
+        if (!chatProject.isNullOrEmpty()) return projects.firstOrNull { ChatProject.same(it.name, chatProject) }
+            ?.let { org.ecangi.agent.iaaa.projects.ProjectStore.brief(it) + " [project:${it.id}]" }
         val recent = (previous.takeLast(4).filter { it.role == "user" }.map { it.content } + question).joinToString(" ")
         return HybridRetriever.rank(recent, projects.map { it.name + " " + it.objective }, 1).firstOrNull()
             ?.let { projects[it].let { p -> org.ecangi.agent.iaaa.projects.ProjectStore.brief(p) + " [project:${p.id}]" } }

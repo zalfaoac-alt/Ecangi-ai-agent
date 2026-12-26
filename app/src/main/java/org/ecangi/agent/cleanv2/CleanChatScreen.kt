@@ -83,6 +83,8 @@ fun CleanChatScreen() {
     val startup = remember(context) { ChatHistoryManager.resumeSession(initialSessions, currentSessionId, temporaryId)
         ?.also { currentSessionId = it.id } }
     var messages by remember(context) { mutableStateOf(startup?.messages ?: emptyList<ChatMessage>()) }
+    var branches by remember(context) { mutableStateOf(startup?.branches.orEmpty()) }; var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var newProject by rememberSaveable { mutableStateOf("") }; var findWords by remember { mutableStateOf("") }
     val versions = remember { mutableStateMapOf<Long, Int>() }; val shownMessages = AnswerVersions.shown(messages, versions)
     val drafts = remember(context) { ChatDrafts(context) }; var input by rememberSaveable { mutableStateOf(drafts.of(currentSessionId)) }
     var attached by remember { mutableStateOf(emptyList<String>()) }; var newlyAttached by remember { mutableStateOf(false) }
@@ -114,18 +116,28 @@ fun CleanChatScreen() {
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(input, currentSessionId) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) withContext(Dispatchers.IO) { drafts.keep(currentSessionId, input) } }
-    fun openChat(id: String, msgs: List<ChatMessage>) {  // new chat, temporary chat or one from the history
+    fun openChat(id: String, msgs: List<ChatMessage>, aside: List<ChatBranch> = emptyList(), project: String = "", words: String = "") {  // new chat, temporary chat or one from the history
         if (TemporaryChat.saved(currentSessionId, temporaryId)) drafts.keep(currentSessionId, input)
         stopController.stopAll(); TemporaryChat.clear(context); currentSessionId = id; messages = msgs; versions.clear(); sourceLines.clear(); citedAnswers.clear()
+        branches = aside; editing = null; newProject = project; findWords = words
         input = drafts.of(id); attached = emptyList(); failedSend = SendPlan.interrupted(msgs); error = failedSend?.let { SendPlan.interruptedNotice(it.message.content) }.orEmpty(); followUps = emptyList()
     }
     fun upsertMessages(next: List<ChatMessage>): List<ChatSession> {
         messages = next
         if (!TemporaryChat.saved(currentSessionId, temporaryId)) return sessions  // never written to the history
-        val session = sessions.firstOrNull { it.id == currentSessionId }?.copy(messages = next, updatedAt = System.currentTimeMillis())
-            ?: ChatSession(currentSessionId, ChatHistoryManager.titleFor(next), next, System.currentTimeMillis())
+        val session = sessions.firstOrNull { it.id == currentSessionId }?.copy(messages = next, branches = branches, updatedAt = System.currentTimeMillis())
+            ?: ChatSession(currentSessionId, ChatHistoryManager.titleFor(next), next, System.currentTimeMillis(), project = newProject, branches = branches)
         sessions = ChatHistoryManager.upsert(sessions, session)
         return sessions
+    }
+    fun project() = sessions.firstOrNull { it.id == currentSessionId }?.project ?: newProject
+    fun showVersion(key: Long, number: Int) {  // another version of a message he edited, with the answers it had
+        if (busy) return
+        val now = ChatBranches.show(ChatBranches.Thread(messages, branches), key, number)
+        branches = now.branches; versions.clear(); followUps = emptyList(); failedSend = SendPlan.interrupted(now.messages); editing = null
+        val all = upsertMessages(now.messages)
+        if (TemporaryChat.saved(currentSessionId, temporaryId)) { val chat = all.first { it.id == currentSessionId }
+            scope.launch(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, all); ChatDeletion.forgetDerived(context, chat) } }
     }
     val export = rememberExport(context) { error = it }
     org.ecangi.agent.cleanv2.components.MissedRemindersDialog()   // kept until he says he has seen them
@@ -148,9 +160,13 @@ fun CleanChatScreen() {
     }
     fun sendMessage(retry: SendPlan.Failed? = null) {
         if (busy) return
+        val from = ChatBranches.indexOf(messages, editing.takeIf { retry == null })   // the message he edited, if any
+        val before = if (from == null) messages else messages.take(from)
         val plan = if (retry != null) SendPlan.retry(messages, retry)
-            else SendPlan.fresh(messages, input, attached) ?: return
-        val prompt = plan.prompt; val previous = if (retry != null) plan.previous else ChatFiles.recent(AnswerVersions.context(messages, versions))
+            else SendPlan.fresh(before, input, attached) ?: return
+        val prompt = plan.prompt; val previous = if (retry != null) plan.previous else ChatFiles.recent(AnswerVersions.context(before, versions))
+        if (from != null) { branches = ChatBranches.edited(ChatBranches.Thread(messages, branches), from, plan.user).branches; versions.clear() }
+        editing = null; findWords = ""
         if (retry != null) versions.clear()
         val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
         if (retry == null) { attached = emptyList(); input = "" }
@@ -166,11 +182,12 @@ fun CleanChatScreen() {
                 val firstSnapshot = upsertMessages(plan.messages)
                 withContext(Dispatchers.IO) {
                     org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(context); if (!temporary) ChatHistoryManager.saveSessions(context, firstSnapshot)
+                    if (from != null && !temporary) ChatDeletion.forgetDerived(context, firstSnapshot.first { it.id == sessionId })
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt))?.let { ChatMessage("assistant", it) } ?: run {
                 val reply = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned run..reply
-                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.stream.ReplyStream(sink = { draftText = it }) + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = withContext(Dispatchers.IO + journal + org.ecangi.agent.iaaa.stream.ReplyStream(sink = { draftText = it }) + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + org.ecangi.agent.iaaa.deepmemory.ChatProject(project()) + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else AttachedFiles.prompt(prompt, plan.user.attachments, { FilePickerHelper.preparePictures(context, prompt, it, attachedThisSend) }) { file -> FilePickerHelper.preparePrompt(context, prompt, file, attachedThisSend) } }
                 }
                 withContext(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }
@@ -230,6 +247,8 @@ fun CleanChatScreen() {
                     modifier = Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
                 ServiceStoppedBar(); notificationBar(busy); intakeBar(intake)
                 if (temporaryId == currentSessionId) Text(TemporaryChat.BANNER, Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.tertiary)
+                else projectBar(project())
+                editingBar(editing != null) { editing = null; input = ""; attached = emptyList() }
                 BackgroundTaskInputs(tasksRequest = tasksRequest, longTasksRequest = longTasksRequest,
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); sendMessage() }, onNormalStop = { stopController.stopAll() },
@@ -243,7 +262,7 @@ fun CleanChatScreen() {
                 val events by journal.events.collectAsState(Dispatchers.Main.immediate)
                 LiveWorkspacePanel(events, approvalDialogOpen = pending != null)
             }
-            ChatThreadNavigation(currentSessionId, shownMessages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null,
+            ChatThreadNavigation(currentSessionId, shownMessages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null, find = findWords,
                 accessory = { if (!showHome) ApprovedAvatarPortrait(listening = false, portraitSize = 42.dp, canSwitch = false) },
                 emptyContent = { ChatEmptyState({ input = it }, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
                     PhotoWorkspacePanel(tile, approvalDialogOpen = pending != null, asTile = true)
@@ -255,20 +274,23 @@ fun CleanChatScreen() {
                     if (busy && draftText.isNotBlank()) liveDraft(draftText)
                 }
             ) { msg -> CompositionLocalProvider(LocalMessageBox provides { words -> input = words },
-                LocalVersionSteps provides AnswerVersions.place(messages, msg)?.let { place -> VersionSteps(place) { versions[place.first] = it } }) {
+                LocalVersionSteps provides AnswerVersions.place(messages, msg)?.let { place -> VersionSteps(place) { versions[place.first] = it } }
+                    ?: ChatBranches.place(ChatBranches.Thread(messages, branches), msg)?.takeIf { !busy }?.let { place -> VersionSteps(place, edits = true) { showVersion(place.first, it) } }) {
                 ChatMessageItem(msg,
                     sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
                     cited = if (msg.role == "assistant") citedAnswers[msg] else null,
                     onRetry = failedSend?.takeIf { it.message == msg && !busy }?.let { f -> { sendMessage(f) } }, retryStatus = failedSend?.takeIf { it.message == msg && it.interrupted }?.let { SendPlan.interruptedLabel(msg.content) },
                     onRegenerate = SendPlan.regenerate(messages)?.takeIf { msg == shownMessages.lastOrNull() && !busy }?.let { f -> { sendMessage(f) } },
-                    onEdit = if (msg.role == "user" && !busy) { { input = msg.content; attached = msg.attachments; newlyAttached = false } } else null, temporary = temporaryId == currentSessionId)
+                    onEdit = if (msg.role == "user" && !busy) { { editing = msg.timestamp; input = msg.content; attached = msg.attachments; newlyAttached = false } } else null, temporary = temporaryId == currentSessionId)
             } }
         }
     } }
     if (showHistory) HistoryDialog(
-        sessions = sessions, activeRequest = currentSessionId.takeIf { busy }, onChanged = { sessions = it; if (it.any { chat -> chat.id == currentSessionId && chat.trashed }) openChat(UUID.randomUUID().toString(), emptyList()) },
-        onSelect = { chosen ->
-            if (!busy) { openChat(chosen.id, chosen.messages); showHistory = false }
+        sessions = sessions, activeRequest = currentSessionId.takeIf { busy }, onChanged = { (sessions - it.toSet()).filter { old -> it.none { chat -> chat.id == old.id } }.forEach { old -> drafts.keep(old.id, "") }
+            sessions = it; if (it.any { chat -> chat.id == currentSessionId && chat.trashed }) openChat(UUID.randomUUID().toString(), emptyList()) },
+        onNewInProject = { name -> if (!busy) { openChat(UUID.randomUUID().toString(), emptyList(), project = name); showHistory = false } },
+        onSelect = { chosen, words ->
+            if (!busy) { openChat(chosen.id, chosen.messages, chosen.branches, words = words); showHistory = false }
         },
         onDismiss = { showHistory = false }
     )

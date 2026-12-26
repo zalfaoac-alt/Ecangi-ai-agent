@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.AppLanguage
@@ -16,7 +17,8 @@ import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.TextIndex
 
 internal fun historySubtitle(session: ChatSession): String = tr("عدد الرسائل: %s", session.messages.size) +
-    if (session.project.isBlank()) "" else " · 📁 " + session.project
+    (if (session.project.isBlank()) "" else " · 📁 " + session.project) +
+    if (session.archived) " · " + tr("مؤرشفة") else ""
 
 /** A word typed in the search box matches a chat's title or any of its messages (Arabic letters normalised). */
 internal fun historyMatches(session: ChatSession, query: String): Boolean {
@@ -25,11 +27,14 @@ internal fun historyMatches(session: ChatSession, query: String): Boolean {
     return TextIndex.normalize(session.title).contains(q) || session.messages.any { TextIndex.normalize(it.content).contains(q) }
 }
 
-/** The main list, the archive or the trash; pinned chats come first and keep their own order. */
+/**
+ * The main list, the archive or the trash; pinned chats come first and keep their own order. Words he searches for are
+ * looked up in the main list and the archive together, so an archived chat is never "not found".
+ */
 internal fun visibleSessions(
     sessions: List<ChatSession>, query: String, trash: Boolean, archived: Boolean = false
 ): List<ChatSession> =
-    sessions.filter { it.trashed == trash && (trash || it.archived == archived) && historyMatches(it, query) }
+    sessions.filter { it.trashed == trash && (trash || query.isNotBlank() || it.archived == archived) && historyMatches(it, query) }
         .sortedByDescending { it.pinned }
 
 @Composable
@@ -52,35 +57,39 @@ private fun pinArchiveButtons(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun chatActions(
-    session: ChatSession, known: List<String>, onRename: () -> Unit, onTrash: (() -> Unit)?,
+    session: ChatSession, known: List<String>, onRename: () -> Unit, onTrash: (() -> Unit)?, onDelete: () -> Unit,
     change: (String, (ChatSession) -> ChatSession) -> Unit
 ) {
-    val context = LocalContext.current
     val trash = session.trashed
     var placing by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     FlowRow {
         if (!trash) {
             TextButton(onClick = onRename) { Text(tr("إعادة تسمية")) }
             TextButton(onClick = { placing = true }) { Text(tr("مشروع")) }
-            TextButton(onClick = { exportChat(context, session) }) { Text(tr("تصدير")) }
+            TextButton(onClick = { sharing = true }) { Text(tr("مشاركة")) }
             pinArchiveButtons(session, lang(), change)
         }
         TextButton(enabled = onTrash != null, onClick = { onTrash?.invoke() }) {
             Text(if (trash) tr("استرجاع") else tr("إلى السلة"))
         }
+        if (trash) TextButton(onClick = onDelete) { Text(tr("حذف نهائي"), color = MaterialTheme.colorScheme.error) }
     }
+    if (sharing) shareChatDialog(session) { sharing = false }
     if (placing) projectDialog(session, known,
         { name -> change(session.id) { it.copy(project = name) } }) { placing = false }
 }
 
-/** Past chats: search, rename, group by project, move to the chat trash and restore. Nothing here deletes a chat. */
+/** Past chats: search, rename, group by project, share, move to the chat trash, restore, and delete from there for good. */
 @Composable
 fun HistoryDialog(
     sessions: List<ChatSession>,
-    onSelect: (ChatSession) -> Unit,
+    /** The chat he opened and the words he was searching for, if any. */
+    onSelect: (ChatSession, String) -> Unit,
     onDismiss: () -> Unit,
     onChanged: (List<ChatSession>) -> Unit = {},
-    activeRequest: String? = null
+    activeRequest: String? = null,
+    onNewInProject: (String) -> Unit = {}
 ) {
     val context = LocalContext.current.applicationContext
     var query by remember { mutableStateOf("") }
@@ -90,6 +99,7 @@ fun HistoryDialog(
     var renaming by remember { mutableStateOf<String?>(null) }
     var newTitle by remember { mutableStateOf("") }
     var saveError by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(emptyList<ChatSession>()) }
     fun moveToTrash(shown: ChatSession, toTrash: Boolean) {
         val saved = runCatching { ChatHistoryManager.setTrashed(context, shown, toTrash) }.getOrNull()
         saveError = saved == null
@@ -113,13 +123,20 @@ fun HistoryDialog(
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(tr("ابحث في المحادثات")) })
                 if (!trash) projectFilter(projects, project) { project = it }
+                project.takeIf { !trash && activeRequest == null && it in projects }?.let { name ->
+                    TextButton(onClick = { onNewInProject(name) }) { Text(tr("محادثة جديدة في هذا المشروع")) }
+                }
+                val binned = sessions.filter { it.trashed }
+                if (trash && binned.isNotEmpty()) TextButton(onClick = { deleting = binned }) {
+                    Text(tr("إفراغ السلة (%s)", binned.size), color = MaterialTheme.colorScheme.error)
+                }
                 if (!trash) TextButton(onClick = { archive = !archive }) {
                     Text(HistoryText.archiveSwitch(lang(), archive))
                 }
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
                     if (shown.isEmpty()) item { Text(if (trash) tr("السلة فارغة.") else tr("لا توجد محادثات.")) }
                     items(shown, key = { it.id }) { session ->
-                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(enabled = !trash) { onSelect(session) }) {
+                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(enabled = !trash) { onSelect(session, query.trim()) }) {
                             Column(Modifier.padding(12.dp)) {
                                 if (renaming == session.id) {
                                     OutlinedTextField(newTitle, { newTitle = it }, Modifier.fillMaxWidth(), singleLine = true)
@@ -133,8 +150,11 @@ fun HistoryDialog(
                                 } else {
                                     Text(HistoryText.titled(session), style = MaterialTheme.typography.titleMedium)
                                     Text(historySubtitle(session), style = MaterialTheme.typography.bodySmall)
+                                    HistorySearch.snippet(session, query)?.let { Text(it, Modifier.testTag("eagle-history-snippet"),
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                                     chatActions(session, projects, onRename = { renaming = session.id; newTitle = session.title },
                                         onTrash = { moveToTrash(session, !trash) }.takeIf { session.id != activeRequest },
+                                        onDelete = { deleting = listOf(session) },
                                         change = ::change)
                                 }
                             }
@@ -146,4 +166,7 @@ fun HistoryDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("إغلاق")) } },
         dismissButton = { TextButton(onClick = { trash = !trash }) { Text(if (trash) tr("المحادثات") else tr("السلة")) } }
     )
+    if (deleting.isNotEmpty()) deleteChatsDialog(deleting,
+        onGone = { gone -> saveError = false; onChanged(sessions.filterNot { chat -> gone.any { it.id == chat.id } }) },
+        onFailed = { saveError = true }) { deleting = emptyList() }
 }

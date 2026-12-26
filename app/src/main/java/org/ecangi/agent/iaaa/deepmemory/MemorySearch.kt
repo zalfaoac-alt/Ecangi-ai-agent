@@ -104,6 +104,7 @@ object MemorySearch {
     }
 
     private suspend fun gather(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory, query: String = ""): Corpus {
+        val chatProject = kotlin.coroutines.coroutineContext[ChatProject]?.name   // a chat in a project searches that project (CHT-20)
         val items = ArrayList<Item>()
         val unreadable = ArrayList<String>()
         if (MemoryBackup.restorePending(context)) return Corpus(emptyList(), unreadable, true, emptyList(), KnowledgeAuthority.Health(restorePending = true))
@@ -134,17 +135,19 @@ object MemorySearch {
                     }
                 }.onFailure { unreadable += "facts" }
                 runCatching {
-                    val sessions = org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context)
+                    val sessions = ChatProject.searched(org.ecangi.agent.cleanv2.ChatHistoryManager.loadSessions(context), chatProject)
                     if (org.ecangi.agent.cleanv2.ChatHistoryManager.unreadable) unreadable += "conversations"
                     val summaries = DeepMemory.summaries(context)
                     items += summaryItems(summaries.toJson(), sessions)
                     if (summaries.damaged) unreadable += "conversation summaries"
                     // C3-AUD-05: a conversation excerpt is referenced by its conversation id and message time.
-                    DeepMemory.conversationRefs(sessions, emptySet()).forEach { (ref, row) -> items += Item(Kind.CONVERSATION, row, ref) }
+                    sessions.forEach { chat -> DeepMemory.conversationRefs(listOf(chat), emptySet()).forEach { (ref, row) ->
+                        items += Item(Kind.CONVERSATION, ChatProject.labelled(row, chat.project), ref) } }
                 }.onFailure { unreadable += "conversations" }
             }
             runCatching {
                 org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
+                    .filter { chatProject.isNullOrEmpty() || ChatProject.same(it.name, chatProject) }
                     .forEach { items += Item(Kind.PROJECT, org.ecangi.agent.iaaa.projects.ProjectStore.brief(it), "project:${it.id}") }
             }.onFailure { unreadable += "projects" }
             runCatching {

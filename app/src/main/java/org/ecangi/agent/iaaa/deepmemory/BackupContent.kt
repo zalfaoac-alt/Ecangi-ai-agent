@@ -1,7 +1,9 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import org.ecangi.agent.cleanv2.ChatBranches
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
+import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -14,14 +16,16 @@ internal object BackupContent {
 
     /** Passwords, codes and card numbers typed in a chat never leave the app in the backup. */
     fun masked(sessions: List<ChatSession>): List<ChatSession> = sessions.map { s ->
-        s.copy(title = BackupSecretValues.text(s.title), project = BackupSecretValues.text(s.project), messages = s.messages.map { m ->
-            m.copy(content = BackupSecretValues.text(m.content), rawReply = m.rawReply?.let(BackupSecretValues::text),
-                verification = m.verification?.let(BackupSecretValues::verification),
-                unverifiedLabel = m.unverifiedLabel?.let(BackupSecretValues::text),
-                // A phone-local file cannot be restored on another installation.
-                attachment = null, moreAttachments = emptyList())
-        })
+        s.copy(title = BackupSecretValues.text(s.title), project = BackupSecretValues.text(s.project), messages = s.messages.map(::maskedMessage),
+            branches = s.branches.map { it.copy(messages = it.messages.map(::maskedMessage)) })
     }
+
+    private fun maskedMessage(m: ChatMessage): ChatMessage =
+        m.copy(content = BackupSecretValues.text(m.content), rawReply = m.rawReply?.let(BackupSecretValues::text),
+            verification = m.verification?.let(BackupSecretValues::verification),
+            unverifiedLabel = m.unverifiedLabel?.let(BackupSecretValues::text),
+            // A phone-local file cannot be restored on another installation.
+            attachment = null, moreAttachments = emptyList())
 
     fun markdown(facts: List<FactStore.Fact>, sessions: List<ChatSession>): String = buildString {
         appendLine("# Eagle — الذاكرة / Memory\n")
@@ -38,14 +42,19 @@ internal object BackupContent {
         }
     }
 
+    private fun identity(m: ChatMessage) = Triple(m.timestamp, m.role, m.content)
+
     /** Joins two histories: no conversation and no message is dropped from either side. */
     fun mergeSessions(mine: List<ChatSession>, incoming: List<ChatSession>): List<ChatSession> {
         val byId = mine.associateBy { it.id }.toMutableMap()
         incoming.forEach { other ->
             val own = byId[other.id]
             byId[other.id] = if (own == null) other else {
-                val messages = (own.messages + other.messages).distinctBy { Triple(it.timestamp, it.role, it.content) }.sortedBy { it.timestamp }
-                own.copy(messages = messages, updatedAt = maxOf(own.updatedAt, other.updatedAt))
+                // What he left behind by editing stays a version of its own; it never slips back between the messages.
+                val aside = own.branches.flatMapTo(HashSet()) { b -> b.messages.map(::identity) }
+                val messages = (own.messages + other.messages.filterNot { identity(it) in aside })
+                    .distinctBy(::identity).sortedBy { it.timestamp }
+                own.copy(messages = messages, branches = ChatBranches.join(messages, own.branches, other.branches), updatedAt = maxOf(own.updatedAt, other.updatedAt))
             }
         }
         return byId.values.sortedByDescending { it.updatedAt }

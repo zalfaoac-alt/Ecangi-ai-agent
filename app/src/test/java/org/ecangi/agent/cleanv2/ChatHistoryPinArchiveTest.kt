@@ -34,10 +34,13 @@ class ChatHistoryPinArchiveTest {
         assertEquals(listOf("shelved"), visibleSessions(all, "", trash = false, archived = true).map { it.id })
     }
 
-    @Test fun searchStillFindsAnArchivedChatInTheArchiveView() {
+    /** CHT-05: a search looks everywhere but the trash; before, an archived chat was "not found" from the main list. */
+    @Test fun aSearchFindsAnArchivedChatFromAnywhere() {
         val all = listOf(chat("a", 1, archived = true), chat("b", 2))
         assertEquals(listOf("a"), visibleSessions(all, "hello a", trash = false, archived = true).map { it.id })
-        assertTrue(visibleSessions(all, "hello a", trash = false).isEmpty())
+        assertEquals(listOf("a"), visibleSessions(all, "hello a", trash = false).map { it.id })
+        assertEquals(listOf("a", "b"), visibleSessions(all, "hello", trash = false).map { it.id }.sorted())
+        assertEquals(listOf("b"), visibleSessions(all, "  ", trash = false).map { it.id })
     }
 
     @Test fun aTrashedChatShowsOnlyInTheTrashWhateverItsFlags() {
