@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The reply while the model is still writing it. It is a draft: the checked answer replaces it when the turn ends,
- * and it is never saved to the history.
+ * and only an interrupted one stays in the conversation, marked as unfinished (InterruptedAnswer).
  */
 internal object LiveDraft {
     const val MAX_CHARS = 6_000

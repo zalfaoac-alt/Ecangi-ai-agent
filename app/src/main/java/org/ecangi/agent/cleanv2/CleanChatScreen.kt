@@ -157,6 +157,8 @@ fun CleanChatScreen() {
         val journal = LiveExecutionJournal(UUID.randomUUID().toString()); liveJournal = journal
         runningJob = scope.launch(start = CoroutineStart.LAZY) {
             var answered = false
+            fun keepUnfinished() = InterruptedAnswer.of(draftText, prompt)?.let { part ->   // what was written stays (STR-07)
+                val all = upsertMessages(messages + part); if (!temporary) scope.launch(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, all) } }
             try {
                 val firstSnapshot = upsertMessages(plan.messages)
                 withContext(Dispatchers.IO) {
@@ -181,10 +183,10 @@ fun CleanChatScreen() {
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {
-                if (currentSessionId == sessionId) { if (!answered) failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true)
+                if (currentSessionId == sessionId) { if (!answered) { failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); keepUnfinished() }
                     error = StopNotice.forStop(org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get(), prompt) }
             } catch (e: Exception) {
-                if (currentSessionId == sessionId) { if (!answered) failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); error = ChatErrorText.forError(e, prompt) }
+                if (currentSessionId == sessionId) { if (!answered) { failedSend = SendPlan.Failed(plan.user, attachment, interrupted = true); keepUnfinished() }; error = ChatErrorText.forError(e, prompt) }
             } finally {
                 try { journal.endObservation() } finally { stopController.remove("chat"); runningJob = null; busy = false; draftText = "" }
             }

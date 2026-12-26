@@ -42,6 +42,10 @@ internal fun exifDegrees(orientation: Int): Int = when (orientation) { 6 -> 90; 
 
 internal fun attachmentFile(filesDir: File, name: String): File = File(File(filesDir, "documents"), File(name).name)
 
+/** ATT-15: the kind of the file and its size, «PDF · 1.4 MB»; a file that is gone shows its kind only. */
+internal fun attachmentNote(kind: String, bytes: Long): String =
+    if (bytes <= 0) kind else kind + " · " + OutputFiles.size(bytes)
+
 private fun decode(file: File, target: Int): Bitmap? = runCatching {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
@@ -71,9 +75,14 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
         Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
             .clickable(enabled = shows) { full = true }.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Description, contentDescription = null)
+            val kind = remember(name) { OutputFiles.kind(name) }
+            Icon(Icons.Default.Description, contentDescription = null, tint = kind.color)
             Spacer(Modifier.width(6.dp))
-            Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(attachmentNote(kind.label, file.length()), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
             if (onRemove != null) IconButton(onClick = onRemove, Modifier.size(28.dp)) { Icon(Icons.Default.Close, tr("إزالة المرفق")) }
         }
         if (full) fileViewer(file, onOutside = null) { full = false }

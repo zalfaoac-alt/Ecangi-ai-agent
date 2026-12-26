@@ -38,7 +38,9 @@ import org.ecangi.agent.R
 import androidx.compose.ui.res.stringResource
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.cite.CitedExport
+import org.ecangi.agent.iaaa.cite.MarkdownHtml
 import org.ecangi.agent.iaaa.cite.MarkdownLite
+import org.ecangi.agent.iaaa.cite.NumberDirection
 import org.ecangi.agent.iaaa.cite.VerificationCodec
 
 /** verification: the encoded check result of a research answer (VerificationCodec); kept with the message. */
@@ -122,7 +124,10 @@ fun ChatMessageItem(message: ChatMessage,
         }.getOrDefault(emptyMap())
     }
     val copy: () -> Unit = {
-        clipboard.setText(AnnotatedString(visibleContent))
+        if (isUser || sourceLines != null) clipboard.setText(AnnotatedString(visibleContent))
+        else context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(
+            android.content.ClipData.newHtmlText("Eagle", visibleContent,
+                MarkdownHtml.of(VisualBlock.inWords(message.content), isRightToLeft(message.content))))
         Toast.makeText(context, tr("تم النسخ"), Toast.LENGTH_SHORT).show()
     }
     val copyEvidence: () -> Unit = {
@@ -142,7 +147,7 @@ fun ChatMessageItem(message: ChatMessage,
                     Spacer(Modifier.height(8.dp))
                 }
                 SelectionContainer {
-                    Text(message.content, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(NumberDirection.keep(message.content), color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
                 }
                 }

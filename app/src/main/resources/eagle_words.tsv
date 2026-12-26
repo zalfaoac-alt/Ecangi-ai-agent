@@ -488,3 +488,12 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 صف جديد: %s	New row: %s	Nouvelle ligne : %s
 الجواب السابق	Previous answer	Réponse précédente
 الجواب التالي	Next answer	Réponse suivante
+الاتصال بهذا الموقع غير مشفّر، فلا تكتب فيه كلمة سر أو رقماً خاصاً.	The connection to this site is not encrypted: do not type a password or a private number there.	La connexion à ce site n’est pas chiffrée : n’y saisissez ni mot de passe ni numéro privé.
+يحمل العنوان اسماً قبل اسم الموقع الحقيقي، وهذه حيلة معروفة.	The address carries a name before the real site name, a known trick.	L’adresse place un nom avant le vrai nom du site, une ruse connue.
+في العنوان أحرف قد تشبه أحرف موقع معروف.	The address has letters that may imitate a known site.	L’adresse contient des lettres qui peuvent imiter un site connu.
+العنوان أرقام بلا اسم موقع.	The address is numbers, without a site name.	L’adresse est faite de chiffres, sans nom de site.
+ينزّل هذا الرابط تطبيقاً على هاتفك.	This link downloads an app to your phone.	Ce lien télécharge une application sur votre téléphone.
+تعذّر التعرّف إلى الموقع الذي يقود إليه هذا العنوان.	The site behind this address could not be recognised.	Le site derrière cette adresse n’a pas pu être reconnu.
+هل تفتح هذا الرابط؟	Open this link?	Ouvrir ce lien ?
+افتحه	Open it	L’ouvrir
+لا تفتحه	Do not open	Ne pas l’ouvrir

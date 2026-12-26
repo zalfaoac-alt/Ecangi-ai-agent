@@ -47,7 +47,7 @@ internal object RichExtras {
             is MarkdownLite.Strike -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.STRIKE) }
             is MarkdownLite.Underline -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.UNDERLINE) }
             is MarkdownLite.Link -> {
-                sb.append(node.label)
+                sb.append(LinkCare.label(node.label, node.url))
                 runs += InlineRun(start, sb.length, RunKind.LINK, url = node.url)
             }
             is MarkdownLite.Math -> {

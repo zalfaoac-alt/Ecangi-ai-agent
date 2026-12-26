@@ -33,6 +33,7 @@ import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.cite.AnswerAnnotator
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
 import org.ecangi.agent.iaaa.cite.MarkdownLite
+import org.ecangi.agent.iaaa.cite.NumberDirection
 import org.ecangi.agent.iaaa.cite.SourceGroups
 
 // pure:start
@@ -46,7 +47,8 @@ internal fun layoutInlines(
     inlines: List<MarkdownLite.Inline>,
     unverifiedLabel: String,
     derivedLabel: String,
-    glyphOnly: Boolean = false
+    glyphOnly: Boolean = false,
+    numbers: (String) -> String = { it }
 ): LaidText {
     val sb = StringBuilder()
     val runs = mutableListOf<InlineRun>()
@@ -54,7 +56,7 @@ internal fun layoutInlines(
         nodes.forEach { node ->
             val start = sb.length
             when (node) {
-                is MarkdownLite.Text -> sb.append(node.text)
+                is MarkdownLite.Text -> sb.append(numbers(node.text))
                 is MarkdownLite.Bold -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.BOLD) }
                 is MarkdownLite.Italic -> { walk(node.children); runs += InlineRun(start, sb.length, RunKind.ITALIC) }
                 is MarkdownLite.Code -> { sb.append(node.text); runs += InlineRun(start, sb.length, RunKind.CODE) }
@@ -141,13 +143,14 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
     val unverified = stringResource(R.string.label_not_verified)
     val derived = stringResource(R.string.label_derived)
     val blocks = remember(markdown) { MarkdownLite.parse(markdown) }
-    val text: (List<MarkdownLite.Inline>) -> AnnotatedString = { annotated(layoutInlines(it, unverified, derived, glyphOnly = true), colors, clickable, onCite) }
+    val text: (List<MarkdownLite.Inline>) -> AnnotatedString = {
+        annotated(layoutInlines(it, unverified, derived, glyphOnly = true, NumberDirection::keep), colors, clickable, onCite) }
     val body = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface)
     // Arabic answers read right to left: alignment, list bullets and table columns follow.
     val rtl = remember(markdown) { isRightToLeft(markdown) }
     val dir: (AnnotatedString) -> TextDirection = { directionOf(it.text, rtl) }
     CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-    SelectionContainer {
+    carefulLinks { SelectionContainer {
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             blocks.forEach { block ->
                 when (block) {
@@ -166,7 +169,7 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
             val noteStyle = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content)
             FlagNote.lines(markdown, unverified, derived).forEach { Text(it, color = scheme.onSurfaceVariant, style = noteStyle) }
         }
-    }
+    } }
     }
 }
 

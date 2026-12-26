@@ -72,7 +72,7 @@ class UiWordsTest {
             "MissedRemindersDialog", "ChatInputBar", "UsageCard", "OutputFileCard", "AttachmentViews", "ChatTopBar", "ThemeChoice",
             "VisualBlocks", "PictureZoom", "ChatFind", "ChatProjects", "MemorySwitchRow",
             "NotificationBar", "DrawerChoices", "IntakeState", "IntakeBar", "FileViewer",
-            "AnswerVersionSwitch")
+            "AnswerVersionSwitch", "LinkCare")
             .map { "components/$it.kt" } + listOf("ExportLauncher.kt", "McpReceipt.kt", "CouncilReceipt.kt",
             "TemporaryChat.kt", "AppLock.kt", "ChatExport.kt", "FileIntake.kt", "../iaaa/UsageLedger.kt")
     }
