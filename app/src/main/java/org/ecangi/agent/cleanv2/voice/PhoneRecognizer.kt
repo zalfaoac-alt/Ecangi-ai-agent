@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -33,7 +35,14 @@ internal class PhoneRecognizer(private val context: Context, private val onPhone
 
     override fun finish() { runCatching { recognizer.stopListening() } }
 
-    override fun close() { runCatching { recognizer.cancel() }; runCatching { recognizer.destroy() } }
+    /**
+     * The service is told to stop first and is let go a moment later. Letting go in the same moment can end the service
+     * before it reads the message (seen on Android 15), and then it is never told that the microphone must close.
+     */
+    override fun close() {
+        runCatching { recognizer.cancel() }
+        Handler(Looper.getMainLooper()).postDelayed({ runCatching { recognizer.destroy() } }, LET_GO_MS)
+    }
 
     private fun listener(tell: (Heard) -> Unit) = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) = tell(Heard.Ready)
@@ -56,6 +65,7 @@ internal class PhoneRecognizer(private val context: Context, private val onPhone
         fun sure(scores: FloatArray?): Float? = scores?.firstOrNull()?.takeIf { it > 0f }
 
         private const val PATIENCE_MS = 3_000L
+        private const val LET_GO_MS = 300L
 
         fun exists(context: Context): Boolean =
             VoiceSources.recognizer != null || SpeechRecognizer.isRecognitionAvailable(context)
