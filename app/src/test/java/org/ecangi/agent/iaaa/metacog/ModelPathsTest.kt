@@ -17,7 +17,10 @@ class ModelPathsTest {
     }
 
     @Test fun `anything else is no vote`() {
-        listOf(null, "", "The answer is 42", "{\"answer\": \"\"}", "{\"answer\": null}", "{\"other\": 1}", "{broken")
+        listOf(null, "", "The answer is 42", "{\"answer\": \"\"}", "{\"answer\": null}", "{\"other\": 1}", "{broken",
+            "{\"answer\": {\"value\": \"yes\"}}", "{\"answer\": [1]}",
+            "{\"answer\": \"yes\", \"assumptions\": \"none\"}",
+            "{\"answer\": \"yes\", \"assumptions\": [1]}")
             .forEach { assertNull("$it", ModelPaths.parse(it, "m")) }
     }
 

@@ -28,10 +28,21 @@ class ModelPaths(private val provider: LLMProvider, private val question: String
         fun parse(reply: String?, family: String): PathAnswer? {
             val text = reply.orEmpty()
             val json = text.indices.filter { text[it] == '{' }.firstNotNullOfOrNull { read(text.substring(it)) }
-            val answer = json?.opt("answer")?.takeIf { it != JSONObject.NULL }?.toString()?.trim().orEmpty()
-            val list = json?.optJSONArray("assumptions") ?: JSONArray()
-            val assumptions = (0 until list.length()).map { list.optString(it).trim() }.filter { it.isNotEmpty() }
-            return if (answer.isEmpty()) null else PathAnswer(answer, family, assumptions)
+            val answer = when (val raw = json?.opt("answer")) {
+                is String -> raw.trim()
+                is Number, is Boolean -> raw.toString()
+                else -> ""
+            }
+            val assumptions = json?.let(::assumptions)
+            return if (answer.isEmpty() || assumptions == null) null else PathAnswer(answer, family, assumptions)
+        }
+
+        /** Null when the field is there but is not a list of texts: then the reply did not follow the form. */
+        private fun assumptions(json: JSONObject): List<String>? {
+            val list = json.optJSONArray("assumptions") ?: return if (json.has("assumptions")) null else emptyList()
+            val items = (0 until list.length()).map { list.opt(it) }
+            val texts = items.filterIsInstance<String>()
+            return if (texts.size == items.size) texts.map { it.trim() }.filter { it.isNotEmpty() } else null
         }
 
         private fun read(text: String): JSONObject? = runCatching {

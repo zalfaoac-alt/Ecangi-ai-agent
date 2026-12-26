@@ -21,7 +21,8 @@ class ObservedTable(val variables: List<String>, rows: Map<List<Int>, Double>) {
     /** Null when the condition was never observed: nothing can be said, and nothing is made up. */
     fun probability(event: Map<String, Int>, given: Map<String, Int>): Double? {
         val base = probability(given)
-        return if (base > 0) probability(given + event) / base else null
+        val impossible = event.any { (k, v) -> given[k]?.let { it != v } ?: false }
+        return if (base <= 0) null else if (impossible) 0.0 else probability(given + event) / base
     }
 
     /** Every combination of values of [names] that occurs in the data. */

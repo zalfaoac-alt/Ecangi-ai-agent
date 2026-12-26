@@ -25,6 +25,12 @@ class BeliefLedgerTest {
         assertThrows(IllegalArgumentException::class.java) { BeliefLedger().observe("x", "x", " ") }
     }
 
+    @Test fun `a different statement cannot borrow the reasons of an earlier one`() {
+        val l = ledger { assume("a", "a"); observe("b", "b", "s"); infer("c", "open", setOf("a")) }
+        assertThrows(IllegalArgumentException::class.java) { l.infer("c", "closed", setOf("b")) }
+        assertEquals(Standing.CONDITIONAL, l.standing("c"))
+    }
+
     @Test fun `withdrawing a source changes everything that rested on it and nothing else`() {
         val l = ledger {
             observe("a", "a", "s1"); observe("b", "b", "s2")

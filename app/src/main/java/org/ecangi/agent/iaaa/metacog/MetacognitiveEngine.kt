@@ -75,17 +75,26 @@ class MetacognitiveEngine(
         suspend fun step(strategy: Strategy, attempt: Int) {
             val reply = guarded { runner.run(strategy, attempt) }
             val key = reply?.let { AnswerKey.of(it.answer) }
-            if (reply == null || key == null) {
-                paths.add(PathRecord(strategy, null, reply?.family, "no usable answer"))
-            } else {
-                val fresh = key !in clusters
-                val cluster = clusters.getOrPut(key) { Cluster(key, reply) }
-                cluster.families.merge(reply.family, 1, Int::plus)
-                cluster.strategies.add(strategy)
-                cluster.assumptions.addAll(reply.assumptions)
-                paths.add(PathRecord(strategy, key, reply.family, "answered"))
-                if (fresh && !stopped()) cluster.check = guarded { checker.check(reply.answer) }
-                cluster.check?.takeIf { it.decisive }?.let { book.record(task.kind, strategy, it.passed) }
+            when {
+                stopped() -> paths.add(PathRecord(strategy, null, reply?.family, "arrived after stop"))
+                reply == null || key == null ->
+                    paths.add(PathRecord(strategy, null, reply?.family, "no usable answer"))
+                else -> add(strategy, key, reply)
+            }
+        }
+
+        /** Whatever arrives after Stop, an answer or a check, changes no verdict and teaches nothing. */
+        private suspend fun add(strategy: Strategy, key: String, reply: PathAnswer) {
+            val fresh = key !in clusters
+            val cluster = clusters.getOrPut(key) { Cluster(key, reply) }
+            cluster.families.merge(reply.family, 1, Int::plus)
+            cluster.strategies.add(strategy)
+            cluster.assumptions.addAll(reply.assumptions)
+            paths.add(PathRecord(strategy, key, reply.family, "answered"))
+            val check = if (fresh) guarded { checker.check(reply.answer) } else cluster.check
+            if (!stopped()) {
+                cluster.check = check
+                check?.takeIf { it.decisive }?.let { book.record(task.kind, strategy, it.passed) }
             }
         }
 

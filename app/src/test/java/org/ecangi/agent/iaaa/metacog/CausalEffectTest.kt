@@ -33,6 +33,12 @@ class CausalEffectTest {
         assertTrue(CausalEffect(g, data).of("x", "y") is EffectAnswer.Unknown)
     }
 
+    @Test fun `one variable cannot have two values at once`() {
+        val table = ObservedTable(listOf("x"), mapOf(listOf(0) to 1.0, listOf(1) to 3.0))
+        assertEquals(0.0, table.probability(mapOf("x" to 1), mapOf("x" to 0))!!, 0.0)
+        assertEquals(1.0, table.probability(mapOf("x" to 1), mapOf("x" to 1))!!, 0.0)
+    }
+
     @Test fun `bad data is refused`() {
         assertThrows(IllegalArgumentException::class.java) { ObservedTable(listOf("x"), mapOf(listOf(1) to -1.0)) }
         assertThrows(IllegalArgumentException::class.java) { ObservedTable(listOf("x"), mapOf(listOf(1, 2) to 1.0)) }

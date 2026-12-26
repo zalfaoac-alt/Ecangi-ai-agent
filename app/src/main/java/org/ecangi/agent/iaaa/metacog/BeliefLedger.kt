@@ -50,7 +50,9 @@ class BeliefLedger(private val maxSupports: Int = DEFAULT_MAX_SUPPORTS) {
         require(premises.isNotEmpty()) { "A conclusion without premises is an assumption." }
         require(id !in premises) { "A claim cannot be its own reason." }
         premises.forEach { require(it in claims) { "Unknown premise: $it" } }
-        if (claims[id]?.basis != Basis.INFERRED) put(Claim(id, statement, Basis.INFERRED))
+        val known = claims[id]
+        if (known?.basis != Basis.INFERRED) put(Claim(id, statement, Basis.INFERRED))
+        else require(known.statement == statement) { "$id already says something else; its reasons cannot be shared." }
         rules.add(Rule(id, premises))
         cache = null
     }

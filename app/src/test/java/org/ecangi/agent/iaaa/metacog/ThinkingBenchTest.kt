@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
+import java.util.SplittableRandom
 import kotlin.random.Random
 
 /**
@@ -14,7 +15,7 @@ import kotlin.random.Random
  */
 class ThinkingBenchTest {
     private class Question(seed: Int) {
-        private val r = Random(seed)
+        private val r = separate(seed)
         val trap = r.nextDouble() < 0.2
         val checkable = r.nextDouble() < 0.5
         private val escapes = Strategy.entries.associateWith { it != Strategy.DIRECT && r.nextDouble() < 0.3 }
@@ -42,13 +43,13 @@ class ThinkingBenchTest {
         answers.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
 
     private fun fixedVote(q: Question, seed: Int, paths: Int, s: Score) {
-        val draw = Random(seed)
+        val draw = separate(seed)
         s.add(counts(List(paths) { q.answer(Strategy.DIRECT, draw) }).first().key, true, paths)
     }
 
     /** The published rule: confidence 0.95, at most [max] samples of one prompt. */
     private fun adaptive(q: Question, seed: Int, max: Int, s: Score) {
-        val draw = Random(seed)
+        val draw = separate(seed)
         val got = ArrayList<String>()
         var p = 0.0
         while (got.size < max && p < 0.95) {
@@ -60,7 +61,7 @@ class ThinkingBenchTest {
     }
 
     private fun eagle(q: Question, seed: Int, checks: Boolean, s: Score) = runBlocking {
-        val draw = Random(seed)
+        val draw = separate(seed)
         var used = 0
         val engine = MetacognitiveEngine({ strategy, _ -> used++; PathAnswer(q.answer(strategy, draw), "model") },
             { if (checks && q.checkable) Check(it == TRUTH, true, "recalculated") else null })
@@ -82,5 +83,10 @@ class ThinkingBenchTest {
         assertTrue(s[5].wrongWhenSure < s[3].wrongWhenSure)
     }
 
-    private companion object { const val TRUTH = "truth" }
+    private companion object {
+        const val TRUTH = "truth"
+
+        /** Neighbouring seeds of Kotlin's Random are related; mixed ones are not. */
+        fun separate(seed: Int) = Random(SplittableRandom(seed.toLong()).nextLong())
+    }
 }

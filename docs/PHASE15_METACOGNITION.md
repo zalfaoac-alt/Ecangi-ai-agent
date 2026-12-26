@@ -32,14 +32,22 @@ exact value is used for all.
 
 | Rule | Right | Says sure | Wrong when sure | Calls |
 | --- | ---: | ---: | ---: | ---: |
-| one answer | 61.7 % | 100 % | 38.4 % | 1.00 |
-| vote of 8 | 79.3 % | 100 % | 20.7 % | 8.00 |
-| Adaptive-Consistency, max 8 | 79.3 % | 55.0 % | 21.4 % | 6.83 |
-| engine, no checks | 83.6 % | 10.2 % | 6.8 % | 7.80 |
-| engine, half of the questions can be checked | 90.9 % | 54.1 % | 0.6 % | 4.77 |
+| one answer | 58.6 % | 100 % | 41.4 % | 1.00 |
+| vote of 8 | 78.6 % | 100 % | 21.4 % | 8.00 |
+| Adaptive-Consistency, max 8 | 78.6 % | 54.2 % | 22.8 % | 6.85 |
+| engine, no checks | 83.1 % | 10.1 % | 7.5 % | 7.80 |
+| engine, half of the questions can be checked | 90.8 % | 54.1 % | 0.7 % | 4.79 |
 
+The first published values (engine 90.9 %, one answer 61.7 %) came from related random seeds and are replaced.
 Part of the gain comes from the assumption that a different method sometimes escapes a shared mistake. The simulation shows
 how the rules behave, not how good a real model becomes.
+
+## Corrected after GPT's independent audit of 27cd548c
+
+Six cases failed and are corrected: answers that differ only in a sign were taken as one; a check that ended after Stop
+still proved and taught; a reply that did not follow the form counted as a vote; a refuted answer took its opposite with
+it; one variable could have two values in a conditional probability; a different statement could borrow the reasons of an
+earlier claim. One test of mine changed its meaning with this: an answer that arrives after Stop is no longer counted.
 
 ## NOT VERIFIED
 

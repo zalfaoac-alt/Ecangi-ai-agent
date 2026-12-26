@@ -102,9 +102,9 @@ class MetacognitiveEngineTest {
     }
 
     @Test fun `stop makes no further call and does not claim agreement`() = runBlocking {
-        val engine = MetacognitiveEngine(replies("7"), stopped = { calls >= 1 })
+        val engine = MetacognitiveEngine(replies("7"), stopped = { calls >= 2 })
         val f = engine.solve(logic)
-        assertEquals(1, calls)
+        assertEquals(2, calls)
         assertEquals(Verdict.STOPPED, f.verdict)
     }
 
@@ -120,5 +120,29 @@ class MetacognitiveEngineTest {
         assertTrue(book.snapshot().isEmpty())
         solve(replies("7"), checker = { Check(true, true, "ok") }, book = book)
         assertNotNull(book.snapshot()[TaskKind.LOGIC to Strategy.FORMAL])
+    }
+
+    @Test fun `a check that ends after stop proves and teaches nothing`() = runBlocking {
+        var stop = false
+        val book = StrategyBook()
+        val checker = AnswerChecker { stop = true; Check(true, true, "late") }
+        val f = MetacognitiveEngine(replies("7"), checker, book, stopped = { stop }).solve(logic)
+        assertEquals(Verdict.STOPPED, f.verdict)
+        assertNull(f.evidence)
+        assertTrue(book.snapshot().isEmpty())
+    }
+
+    @Test fun `an answer that arrives after stop is left out`() = runBlocking {
+        var stop = false
+        val engine = MetacognitiveEngine({ _, _ -> stop = true; PathAnswer("7", "m") }, stopped = { stop })
+        val f = engine.solve(logic)
+        assertEquals(Verdict.STOPPED, f.verdict)
+        assertNull(f.answer)
+    }
+
+    @Test fun `an opposite answer survives when the first one is refuted`() {
+        val f = solve(replies("2 > 3", "2 < 3"), checker = { Check(it == "2 < 3", true, "compared") })
+        assertEquals("2 < 3", f.answer)
+        assertEquals(Verdict.VERIFIED, f.verdict)
     }
 }
