@@ -73,7 +73,7 @@ internal fun learningScreen(onDismiss: () -> Unit) {
         title = { Text(text.title) },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = MAX_HEIGHT.dp).verticalScroll(rememberScrollState())) {
-                if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.error)
+                if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 view?.let { learningBody(it, text, !busy, { confirmClear = true }) { block -> act(block) } }
             }
         },
@@ -116,10 +116,10 @@ private fun learningBody(view: LearningReview.View, text: LearningText, enabled:
     view.suggestions.forEach { s ->
         Text(text.suggestion(s), Modifier.testTag("learning-${s.id}"))
         Row {
-            TextButton({ act { review, _ -> review.approve(s.id) } }, Modifier.testTag("approve-${s.id}"), enabled) {
+            TextButton({ act { review, _ -> review.approve(s.id) } }, Modifier.testTag("approve-${s.id}").why(WhyNot.working(!enabled)), enabled) {
                 Text(text.approve)
             }
-            TextButton({ act { review, _ -> review.reject(s.id) } }, Modifier.testTag("reject-${s.id}"), enabled) {
+            TextButton({ act { review, _ -> review.reject(s.id) } }, Modifier.testTag("reject-${s.id}").why(WhyNot.working(!enabled)), enabled) {
                 Text(text.reject)
             }
         }
@@ -128,24 +128,24 @@ private fun learningBody(view: LearningReview.View, text: LearningText, enabled:
     view.guesses.forEach { g ->
         Text(g.text)
         Row {
-            TextButton({ act { review, _ -> review.confirm(g.key) } }, enabled = enabled) { Text(text.confirm) }
-            TextButton({ act { review, _ -> review.drop(g.key) } }, enabled = enabled) { Text(text.drop) }
+            TextButton({ act { review, _ -> review.confirm(g.key) } }, enabled = enabled, modifier = Modifier.why(WhyNot.working(!enabled))) { Text(text.confirm) }
+            TextButton({ act { review, _ -> review.drop(g.key) } }, enabled = enabled, modifier = Modifier.why(WhyNot.working(!enabled))) { Text(text.drop) }
         }
     }
     heading(text.rules)
     if (view.rules.isEmpty()) Text(text.noRules, style = MaterialTheme.typography.bodySmall)
     view.rules.forEach { r ->
         Text(text.rule(r.origin, r.text))
-        TextButton({ act { review, _ -> review.drop(r.key) } }, Modifier.testTag("drop-${r.key}"), enabled) {
+        TextButton({ act { review, _ -> review.drop(r.key) } }, Modifier.testTag("drop-${r.key}").why(WhyNot.working(!enabled)), enabled) {
             Text(text.drop)
         }
     }
     HorizontalDivider()
     Text(text.safety, style = MaterialTheme.typography.bodySmall)
-    if (view.refused > 0) TextButton({ act { _, store -> store.reopenRejected() > 0 } }, enabled = enabled) {
+    if (view.refused > 0) TextButton({ act { _, store -> store.reopenRejected() > 0 } }, enabled = enabled, modifier = Modifier.why(WhyNot.working(!enabled))) {
         Text(text.refused(view.refused))
     }
-    if (view.requests > 0) TextButton(onClear, enabled = enabled) { Text(text.clear) }
+    if (view.requests > 0) TextButton(onClear, enabled = enabled, modifier = Modifier.why(WhyNot.working(!enabled))) { Text(text.clear) }
 }
 
 @Composable

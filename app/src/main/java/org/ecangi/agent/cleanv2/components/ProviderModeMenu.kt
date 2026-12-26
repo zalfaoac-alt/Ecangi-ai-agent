@@ -44,7 +44,7 @@ internal fun providerModeButton(enabled: Boolean) {
     val mode = remember(changes) { policy.mode }
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.testTag("provider-mode")) {
+        TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.testTag("provider-mode").why(WhyNot.answering(!enabled))) {
             Text(stringResource(ModeText.of(mode)?.label ?: R.string.provider_mode_title), maxLines = 1,
                 style = MaterialTheme.typography.labelMedium)
         }

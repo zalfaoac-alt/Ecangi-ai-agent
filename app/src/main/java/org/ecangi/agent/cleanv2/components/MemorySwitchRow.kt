@@ -26,6 +26,6 @@ internal fun memorySwitch(context: Context) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(memorySwitchText(on), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = on, onCheckedChange = { MemorySwitch.set(context, off = !it); on = it },
-            modifier = Modifier.testTag("eagle-memory-switch"))
+            modifier = Modifier.testTag("eagle-memory-switch").named(memorySwitchText(on)))
     }
 }

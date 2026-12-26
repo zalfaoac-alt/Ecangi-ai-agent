@@ -191,10 +191,10 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                                 if (checked && needsModuleConfirmation(row.risk)) confirmId = row.id
                                 else if (!registry.setEnabled(row.id, checked))
                                     feedback = tr("تعذّر تغيير حالة الوحدة")
-                            })
+                            }, modifier = Modifier.named(moduleName(row.id, row.name)))
                         }
                     }
-                    if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error)
+                    if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                     TextButton(onClick = {
                         if (!registry.stopAll()) feedback = tr("توقّفت الوحدات، لكن فشل تنظيف بعض الموارد")
                     }) { Text(tr("إيقاف كل الوحدات")) }

@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -72,6 +73,11 @@ class CleanChatActivity : ComponentActivity() {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) PaceWatch.touched(SystemClock.uptimeMillis() - event.eventTime)
         return super.dispatchTouchEvent(event)
+    }
+    /** Turning the phone, night mode or another font size redraws the screen in place: a running answer goes on (UI-08, 14). */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        TextSize.apply(this)
     }
     override fun onNewIntent(intent: Intent) {
         // The review request is saved separately; keep the original launch intent identity.

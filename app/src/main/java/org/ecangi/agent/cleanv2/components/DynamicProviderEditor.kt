@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.provider.get
 
 import androidx.compose.foundation.layout.Column
@@ -163,7 +164,7 @@ internal fun dynamicProviderEditor(registry: DynamicProviderRegistry, startingId
                 draft.status?.let { Text(stringResource(it)) }
             }
         },
-        confirmButton = { TextButton(enabled = !draft.busy, onClick = close) { Text(stringResource(R.string
+        confirmButton = { TextButton(enabled = !draft.busy, modifier = Modifier.why(WhyNot.working(draft.busy)), onClick = close) { Text(stringResource(R.string
             .action_close)) } }
     )
     editorRemove(draft, actions, changed, close)
@@ -182,7 +183,7 @@ private fun editorCatalog(draft: DynamicEditorDraft, actions: DynamicEditorActio
     }
     dynamicToggle(catalogConsent, !busy, R.string.dynamic_provider_catalog_consent, "catalog-consent") {
         catalogConsent = it }
-    TextButton(enabled = dynamicCanDiscover(url, credential(actions.saved), catalogConsent, busy), onClick = { actions
+    TextButton(enabled = dynamicCanDiscover(url, credential(actions.saved), catalogConsent, busy), modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, !dynamicCanDiscover(url, credential(actions.saved), catalogConsent, busy) to tr("اكتب العنوان والمفتاح وأعطِ الموافقة أولاً."))), onClick = { actions
         .discover() }) { Text(stringResource(R.string.independence_discover)) }
     DropdownMenu(expanded = selecting, onDismissRequest = { selecting = false }) {
         models.forEach { picked ->
@@ -209,7 +210,7 @@ private fun editorConfiguration(draft: DynamicEditorDraft): Unit = with(draft) {
 }
 @Composable
 private fun editorSave(draft: DynamicEditorDraft, actions: DynamicEditorActions): Unit = with(draft) {
-    TextButton(enabled = !busy, modifier = Modifier.testTag("dynamic-save"), onClick = {
+    TextButton(enabled = !busy, modifier = Modifier.testTag("dynamic-save").why(WhyNot.working(busy)), onClick = {
         val profile = runCatching { saveDraft(actions.registry, actions.saved) }.getOrNull()
         if (profile == null) status = R.string.independence_invalid
         else { actions.update(profile); status = R.string.dynamic_provider_saved }
@@ -222,15 +223,15 @@ private fun editorSaved(draft: DynamicEditorDraft, actions: DynamicEditorActions
         dynamicProviderHealthText(profile)
         dynamicToggle(share, !busy, R.string.free_first_private_consent, "share") { share = it }
         TextButton(enabled = !busy && !dirty && (profile.canExamine || profile.canVerifyFree) && share,
-            modifier = Modifier.testTag("dynamic-qualify"), onClick = { actions.qualify(profile) }) { Text(
+            modifier = Modifier.testTag("dynamic-qualify").why(WhyNot.first(busy to WhyNot.WORKING, dirty to tr("احفظ التغييرات أولاً."), !share to tr("أعطِ الموافقة المكتوبة أعلاه أولاً."), true to tr("لا فحص متاح لهذه الخدمة الآن.")).takeUnless { !busy && !dirty && (profile.canExamine || profile.canVerifyFree) && share }), onClick = { actions.qualify(profile) }) { Text(
                 stringResource(R.string.free_first_save_test)) }
-        TextButton(enabled = !busy && !dirty, modifier = Modifier.testTag("dynamic-toggle"), onClick = {
+        TextButton(enabled = !busy && !dirty, modifier = Modifier.testTag("dynamic-toggle").why(WhyNot.first(busy to WhyNot.WORKING, dirty to tr("احفظ التغييرات أولاً."))), onClick = {
             val updated = runCatching { actions.registry.setEnabled(profile.id, !profile.enabled) }.getOrNull()
             if (updated == null) status = R.string.dynamic_provider_storage_error
             else { actions.update(updated); paid = false; share = false; status = R.string.dynamic_provider_saved }
         }) { Text(stringResource(if (profile.enabled) R.string.dynamic_provider_disable else R.string
             .dynamic_provider_enable)) }
-        TextButton(enabled = !busy, modifier = Modifier.testTag("dynamic-remove"), onClick = { askRemove = true }) {
+        TextButton(enabled = !busy, modifier = Modifier.testTag("dynamic-remove").why(WhyNot.working(busy)), onClick = { askRemove = true }) {
             Text(stringResource(R.string.independence_remove))
         }
     }
@@ -251,7 +252,7 @@ private fun editorRemove(draft: DynamicEditorDraft, actions: DynamicEditorAction
 @Composable
 private fun dynamicField(value: String, field: Pair<Int, String>, enabled: Boolean,
                          secret: Boolean = false, change: (String) -> Unit) {
-    OutlinedTextField(value, change, modifier = Modifier.testTag("dynamic-${field.second}"), enabled = enabled,
+    OutlinedTextField(value, change, modifier = Modifier.testTag("dynamic-${field.second}").why(WhyNot.working(!enabled)), enabled = enabled,
         singleLine = true,
         label = { Text(stringResource(field.first)) },
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)

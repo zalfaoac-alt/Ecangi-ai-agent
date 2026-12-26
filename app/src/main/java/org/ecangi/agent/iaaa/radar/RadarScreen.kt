@@ -1,5 +1,10 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.cleanv2.components.announced
+import org.ecangi.agent.cleanv2.components.WhyNot
+import org.ecangi.agent.cleanv2.components.named
+import org.ecangi.agent.cleanv2.components.why
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,13 +89,13 @@ internal fun radarScreen(onClose: () -> Unit) {
                     radarSettings(state!!.config, busy, arabic, profile, providerId) { config ->
                         run({ runtime.configure(config) })
                     }
-                    TextButton(enabled = !busy && state?.config?.approved == true, onClick = {
+                    TextButton(enabled = !busy && state?.config?.approved == true, modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, (state?.config?.approved != true) to tr("وافق على الإعدادات أولاً."))), onClick = {
                         run({ runtime.scan(null, recurring = false) })
                     }) { Text(radarText(arabic, "مسح المصدر الآن", "Analyser la source")) }
-                    TextButton(enabled = !busy, onClick = { run({ runtime.stop(); runtime.snapshot() }) }) {
+                    TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { run({ runtime.stop(); runtime.snapshot() }) }) {
                         Text(radarText(arabic, "إيقاف الرصد", "Arrêter la surveillance"))
                     }
-                    TextButton(enabled = !busy, onClick = { gmail = true }) {
+                    TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { gmail = true }) {
                         Text(radarText(arabic, "قراءة تنبيهات Gmail", "Lire les alertes Gmail"))
                     }
                     radarManualImport(arabic, busy) { record ->
@@ -109,8 +114,8 @@ internal fun radarScreen(onClose: () -> Unit) {
                     }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error)
-                TextButton(enabled = !busy, onClick = { run({ runtime.snapshot() }) }) {
+                if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
+                TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { run({ runtime.snapshot() }) }) {
                     Text(radarText(arabic, "تحديث الحالة", "Actualiser"))
                 }
             }
@@ -132,7 +137,7 @@ private fun radarSourceLabels(state: RadarState, ar: Boolean) {
 
 @Composable
 internal fun radarCheck(label: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
-    Row { Checkbox(checked = checked, onCheckedChange = change, enabled = enabled); Text(label) }
+    Row { Checkbox(checked = checked, onCheckedChange = change, enabled = enabled, modifier = Modifier.named(label).why(WhyNot.working(!enabled))); Text(label) }
 }
 
 internal fun radarScanLabel(state: RadarState, ar: Boolean): String {
@@ -213,13 +218,13 @@ private fun radarRecordActions(record: OpportunityRecord, ar: Boolean, busy: Boo
         OwnerDecision.APPLIED -> radarText(ar, "أبلغت بالتقديم", "Candidature déclarée")
     }
     Text(current)
-    TextButton(enabled = !busy, onClick = { onDecide(OwnerDecision.SAVED) }) { Text(radarText(ar, "حفظ", "Garder")) }
-    TextButton(enabled = !busy, onClick = { onDecide(OwnerDecision.REJECTED) }) { Text(radarText(ar, "رفض",
+    TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { onDecide(OwnerDecision.SAVED) }) { Text(radarText(ar, "حفظ", "Garder")) }
+    TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { onDecide(OwnerDecision.REJECTED) }) { Text(radarText(ar, "رفض",
         "Écarter")) }
-    TextButton(enabled = !busy, onClick = { onDecide(OwnerDecision.APPLIED) }) {
+    TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { onDecide(OwnerDecision.APPLIED) }) {
         Text(radarText(ar, "أبلغ بأنني تقدّمت", "Déclarer ma candidature"))
     }
-    TextButton(enabled = !busy && record.verification == Verification.CONFIRMED, onClick = onDraft) {
+    TextButton(enabled = !busy && record.verification == Verification.CONFIRMED, modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, (record.verification != Verification.CONFIRMED) to tr("لم يتأكد Eagle من هذه الفرصة بعد."))), onClick = onDraft) {
         Text(radarText(ar, "مسودة محلية فقط", "Brouillon local uniquement"))
     }
 }

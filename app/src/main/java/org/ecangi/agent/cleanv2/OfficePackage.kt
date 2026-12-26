@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import org.xml.sax.Attributes
 import org.xml.sax.InputSource
 import org.xml.sax.SAXException
 import org.xml.sax.helpers.DefaultHandler
@@ -8,17 +9,20 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.StringReader
 import java.util.zip.CRC32
-import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import javax.xml.parsers.SAXParserFactory
 
 /** ATT-19, ATT-21: whether a zip arrived whole, and whether an Office file is really the kind its name says. */
 internal object OfficePackage {
-    /** For each kind: how its main part is called (Word online writes document2.xml) and the element it consists of. */
-    private val MAIN = mapOf("docx" to (Regex("word/document\\d*\\.xml") to "document"),
-        "xlsx" to (Regex("xl/workbook\\d*\\.xml") to "workbook"),
-        "pptx" to (Regex("ppt/presentation\\d*\\.xml") to "presentation"))
+    /** For each kind: the element its main part consists of, that element's language, and the main part's declared type. */
+    private class Main(val element: String, language: String) {
+        val spaces = setOf("http://schemas.openxmlformats.org/${language}ml/2006/main", "http://purl.oclc.org/ooxml/${language}ml/main")
+        val type = Regex("application/vnd\\.openxmlformats-officedocument\\.${language}ml\\.(document|sheet|presentation|slideshow|template)\\.main\\+xml")
+    }
+    private val MAIN = mapOf("docx" to Main("document", "wordprocessing"), "xlsx" to Main("workbook", "spreadsheet"),
+        "pptx" to Main("presentation", "presentation"))
     val KINDS: Set<String> get() = MAIN.keys
+    private const val TYPES_SPACE = "http://schemas.openxmlformats.org/package/2006/content-types"
     private const val TYPES = "[Content_Types].xml"
     /** Beyond this the contents are left to the reader, which has limits of its own against files that swell. */
     private const val CHECKED = 200L * 1024 * 1024
@@ -40,30 +44,51 @@ internal object OfficePackage {
         }
     }
 
-    /** The list of its parts and its main part are there, and both are well-formed documents of the right kind. */
+    /**
+     * The package's own list of parts names a main part of this [kind]; that part is there, is well-formed, and really is
+     * such a document. (Word online calls its main part document2.xml, so the name comes from the list.)
+     */
     fun holds(file: File, kind: String): Boolean = opened(file) { zip ->
-        val (name, element) = MAIN.getValue(kind)
-        val main = zip.entries().asSequence().firstOrNull { name.matches(it.name) }
-        main != null && root(zip, main) == element && zip.getEntry(TYPES)?.let { root(zip, it) } == "Types"
+        val main = MAIN.getValue(kind)
+        val parts = zip.getEntry(TYPES)?.let { zip.getInputStream(it).use(::typesOf) }.orEmpty()
+        val entry = parts.filterValues { main.type.matches(it) }.keys.firstNotNullOfOrNull { zip.getEntry(it.removePrefix("/")) }
+        val root = entry?.let { zip.getInputStream(it).use(::rootOf) }
+        root != null && root.name == main.element && root.space in main.spaces
     }
 
     private fun opened(file: File, check: (ZipFile) -> Boolean): Boolean =
         try { ZipFile(file).use(check) } catch (_: IOException) { false }
 
-    private fun root(zip: ZipFile, entry: ZipEntry): String? = zip.getInputStream(entry).use(::rootOf)
+    internal data class Root(val space: String, val name: String)
 
-    /** The outermost element of a well-formed XML text without its prefix, or null. Nothing outside it is ever opened. */
-    internal fun rootOf(from: InputStream): String? {
-        var root: String? = null
+    /** The outermost element of a well-formed XML text, or null. Nothing outside the text is ever opened. */
+    internal fun rootOf(from: InputStream): Root? {
+        var root: Root? = null
+        val whole = read(from) { at, _ -> if (root == null) root = at }
+        return root.takeIf { whole }
+    }
+
+    /** Part name to declared type, or null when it is not a package's list of parts. */
+    private fun typesOf(from: InputStream): Map<String, String>? {
+        var root: Root? = null
+        val parts = LinkedHashMap<String, String>()
+        val whole = read(from) { at, attributes ->
+            if (root == null) root = at
+            if (at == Root(TYPES_SPACE, "Override")) parts[attributes.getValue("PartName").orEmpty()] = attributes.getValue("ContentType").orEmpty()
+        }
+        return parts.takeIf { whole && root == Root(TYPES_SPACE, "Types") }
+    }
+
+    /** False when the text is not well-formed. */
+    private fun read(from: InputStream, onElement: (Root, Attributes) -> Unit): Boolean {
         val reader = object : DefaultHandler() {
-            override fun startElement(uri: String?, local: String?, name: String, attributes: org.xml.sax.Attributes?) {
-                if (root == null) root = name.substringAfterLast(':')
-            }
+            override fun startElement(uri: String?, local: String?, name: String, attributes: Attributes) =
+                onElement(Root(uri.orEmpty(), name.substringAfterLast(':')), attributes)
             override fun resolveEntity(publicId: String?, systemId: String?) = InputSource(StringReader(""))
         }
         return try {
-            SAXParserFactory.newInstance().newSAXParser().parse(from, reader)
-            root
-        } catch (_: SAXException) { null }
+            SAXParserFactory.newInstance().apply { isNamespaceAware = true }.newSAXParser().parse(from, reader)
+            true
+        } catch (_: SAXException) { false }
     }
 }

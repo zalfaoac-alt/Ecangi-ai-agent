@@ -212,6 +212,71 @@ class DictationSessionTest {
             MicPhase.WRITING, MicPhase.OFF), phases)
     }
 
+    @Test fun aRecognizerThatOnlySendsLoudnessCannotKeepTheMicrophoneOpen() {
+        session.start()
+        tell(Heard.Ready)
+        repeat(59) { tell(Heard.Level(-1f + it % 2)) }
+        assertFalse(session.active)
+        assertTrue(engines.all { it.closed })
+        assertEquals(listOf<VoiceText.Key?>(VoiceText.Key.NOTHING_HEARD), ends)
+        pass(DictationSession.LONGEST_MS)
+        assertEquals("nothing opens again", 1, rounds())
+    }
+
+    @Test fun silenceIsCountedFromTheLastWordsAlsoWhenNothingFollowsThem() {
+        session.start()
+        tell(Heard.Ready)
+        words("كلام", false, null)
+        pass(DictationSession.SILENCE_MS - DictationSession.LAST_WORDS_MS - 1)
+        assertFalse(engines.last().finished)
+        assertTrue(session.active)
+        pass(DictationSession.LAST_WORDS_MS + 1)
+        assertFalse(session.active)
+        assertTrue(engines.last().closed)
+        assertEquals(listOf<VoiceText.Key?>(null), ends)
+    }
+
+    private fun broken(open: (Attempt) -> Recognizer) =
+        DictationSession(DictationPlan.attempts("ar-LB", false), open,
+            VoiceClock({ time }) { wait, work -> waiting += time + wait to work }, out)
+
+    @Test fun aServiceThatCannotBeCreatedEndsOnceAndLeavesTyping() {
+        var asked = 0
+        val dead = broken { asked++; error("no service") }
+        dead.start()
+        assertFalse(dead.active)
+        assertEquals(MicPhase.OFF, phases.last())
+        assertEquals(listOf<VoiceText.Key?>(VoiceText.Key.NO_DICTATION), ends)
+        assertEquals("each way once", DictationPlan.attempts("ar-LB", false).size, asked)
+        pass(DictationSession.LONGEST_MS)
+        assertEquals(1, ends.size)
+        assertEquals(DictationPlan.attempts("ar-LB", false).size, asked)
+    }
+
+    @Test fun aServiceThatThrowsWhileOpeningOrClosingIsLetGo() {
+        var closed = 0
+        val dead = broken {
+            object : Recognizer {
+                override fun listen(attempt: Attempt, tell: (Heard) -> Unit) = error("listen")
+                override fun finish() = error("finish")
+                override fun close() { closed++; error("close") }
+            }
+        }
+        dead.start()
+        assertFalse(dead.active)
+        assertEquals(DictationPlan.attempts("ar-LB", false).size, closed)
+        assertEquals(listOf<VoiceText.Key?>(VoiceText.Key.NO_DICTATION), ends)
+    }
+
+    @Test fun whenOnlyOneWayCannotOpenTheNextOneListens() {
+        var asked = 0
+        val half = broken { if (asked++ == 0) error("not on this phone") else Fake().also(engines::add) }
+        half.start()
+        engines.last().tell(Heard.Ready)
+        assertEquals(MicPhase.LISTENING, phases.last())
+        assertTrue(ends.isEmpty())
+    }
+
     private companion object {
         const val NETWORK = 2
         const val SPEECH_TIMEOUT = 6

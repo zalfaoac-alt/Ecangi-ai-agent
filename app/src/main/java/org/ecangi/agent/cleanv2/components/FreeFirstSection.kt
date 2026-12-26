@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.tr
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -24,6 +25,10 @@ import org.ecangi.agent.iaaa.provider.FreeProviderSlot
 /** Shared UI admission rule: an owner checkbox cannot override the provider billing guard. */
 internal fun freeProfileCanQualify(slot: FreeProviderSlot, confirmedFree: Boolean, busy: Boolean): Boolean =
     !busy && confirmedFree && slot.zeroPriceRequestSupported
+
+internal fun freeProfileWhyNot(slot: FreeProviderSlot, confirmedFree: Boolean, busy: Boolean): String? =
+    WhyNot.first(busy to WhyNot.WORKING, !confirmedFree to tr("أكّد أولاً أن الحساب مجاني."),
+        !slot.zeroPriceRequestSupported to tr("لا فحص متاح لهذه الخدمة الآن."))
 
 @Composable
 internal fun freeFirstSection() {
@@ -62,7 +67,7 @@ internal fun freeToggle(checked: Boolean, enabled: Boolean, text: String, tag: S
     Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Switch(checked, change, modifier = if (tag == null) Modifier else Modifier.testTag(tag), enabled = enabled)
+        Switch(checked, change, modifier = (if (tag == null) Modifier else Modifier.testTag(tag)).named(text), enabled = enabled)
     }
 }
 

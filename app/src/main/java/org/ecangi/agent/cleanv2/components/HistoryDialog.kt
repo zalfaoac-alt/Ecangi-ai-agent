@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.ChatLeftovers
 import org.ecangi.agent.cleanv2.HistoryEdit
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -46,10 +47,10 @@ private fun lang(): String = AppLanguage.current(LocalContext.current)
 private fun pinArchiveButtons(
     session: ChatSession, lang: String, change: (String, (ChatSession) -> ChatSession) -> Unit
 ) {
-    TextButton(onClick = { change(session.id) { it.copy(pinned = !it.pinned) } }) {
+    TextButton(onClick = { change(session.id) { it.copy(pinned = !session.pinned) } }) {
         Text(HistoryText.pin(lang, session.pinned))
     }
-    TextButton(onClick = { change(session.id) { it.copy(archived = !it.archived, pinned = false) } }) {
+    TextButton(onClick = { change(session.id) { it.copy(archived = !session.archived, pinned = false) } }) {
         Text(HistoryText.archive(lang, session.archived))
     }
 }
@@ -71,7 +72,7 @@ private fun chatActions(
             TextButton(onClick = { sharing = true }) { Text(tr("مشاركة")) }
             pinArchiveButtons(session, lang(), change)
         }
-        TextButton(enabled = onTrash != null, onClick = { onTrash?.invoke() }) {
+        TextButton(enabled = onTrash != null, modifier = Modifier.why(WhyNot.answering(onTrash == null)), onClick = { onTrash?.invoke() }) {
             Text(if (trash) tr("استرجاع") else tr("إلى السلة"))
         }
         if (trash) TextButton(onClick = onDelete) { Text(tr("حذف نهائي"), color = MaterialTheme.colorScheme.error) }
@@ -101,6 +102,7 @@ fun HistoryDialog(
     var newTitle by remember { mutableStateOf("") }
     var saveError by remember { mutableStateOf(false) }
     var editError by remember { mutableStateOf(false) }
+    var leftovers by remember { mutableStateOf(ChatLeftovers(context).waiting()) }
     var deleting by remember { mutableStateOf(emptyList<ChatSession>()) }
     fun moveToTrash(shown: ChatSession, toTrash: Boolean) {
         val saved = runCatching { ChatHistoryManager.setTrashed(context, shown, toTrash) }.getOrNull()
@@ -122,8 +124,10 @@ fun HistoryDialog(
         title = { Text(HistoryText.title(lang(), trash, archive)) },
         text = {
             Column {
-                if (saveError) Text(tr("تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى."), color = MaterialTheme.colorScheme.error)
-                if (editError) Text(tr("تعذّر حفظ هذا التغيير على الهاتف، فلم يتغيّر شيء. حاول مرة أخرى."), color = MaterialTheme.colorScheme.error)
+                if (saveError) Text(tr("تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى."), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
+                if (leftovers > 0) Text(tr("حُذفت المحادثة، لكن ملخصها أو ما بقي منها في البحث لم يُمحَ بعد. سيعيد Eagle المحاولة وحده."),
+                    Modifier.testTag("eagle-chat-leftovers").announced(), color = MaterialTheme.colorScheme.error)
+                if (editError) Text(tr("تعذّر حفظ هذا التغيير على الهاتف، فلم يتغيّر شيء. حاول مرة أخرى."), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(tr("ابحث في المحادثات")) })
                 if (!trash) projectFilter(projects, project) { project = it }
@@ -171,6 +175,6 @@ fun HistoryDialog(
         dismissButton = { TextButton(onClick = { trash = !trash }) { Text(if (trash) tr("المحادثات") else tr("السلة")) } }
     )
     if (deleting.isNotEmpty()) deleteChatsDialog(deleting,
-        onGone = { gone -> saveError = false; onChanged(sessions.filterNot { chat -> gone.any { it.id == chat.id } }) },
+        onGone = { gone -> saveError = false; leftovers = ChatLeftovers(context).waiting(); onChanged(sessions.filterNot { chat -> gone.any { it.id == chat.id } }) },
         onFailed = { saveError = true }) { deleting = emptyList() }
 }

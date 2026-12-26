@@ -13,7 +13,9 @@ import java.util.zip.ZipOutputStream
 
 class OfficePackageTest {
     @get:Rule val folder = TemporaryFolder()
-    private val types = "[Content_Types].xml" to "<Types xmlns=\"t\"/>"
+    private val base = "application/vnd.openxmlformats-officedocument"
+    private fun types(part: String, type: String, space: String = "http://schemas.openxmlformats.org/package/2006/content-types") =
+        "[Content_Types].xml" to "<Types xmlns=\"$space\"><Override PartName=\"/$part\" ContentType=\"$type\"/></Types>"
 
     private fun pack(vararg parts: Pair<String, String>, method: Int = ZipEntry.DEFLATED): File =
         folder.newFile().also { file ->
@@ -29,32 +31,54 @@ class OfficePackageTest {
             }
         }
 
-    private val main = mapOf("docx" to ("word/document.xml" to "<w:document xmlns:w=\"w\"><w:body/></w:document>"),
-        "xlsx" to ("xl/workbook.xml" to "<workbook/>"), "pptx" to ("ppt/presentation.xml" to "<p:presentation xmlns:p=\"p\"/>"))
+    private class Kind(val part: String, val type: String, val body: String)
+    private val main = mapOf(
+        "docx" to Kind("word/document.xml", "$base.wordprocessingml.document.main+xml",
+            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body/></w:document>"),
+        "xlsx" to Kind("xl/workbook.xml", "$base.spreadsheetml.sheet.main+xml",
+            "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>"),
+        "pptx" to Kind("ppt/presentation.xml", "$base.presentationml.presentation.main+xml",
+            "<p:presentation xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"/>"))
 
     @Test fun eachKindIsRecognisedByWhatIsInside() {
-        main.forEach { (kind, part) ->
-            val file = pack(types, part)
+        main.forEach { (kind, m) ->
+            val file = pack(types(m.part, m.type), m.part to m.body)
             assertTrue(kind, OfficePackage.whole(file) && OfficePackage.holds(file, kind))
             (OfficePackage.KINDS - kind).forEach { assertFalse("$kind is not $it", OfficePackage.holds(file, it)) }
         }
-        assertTrue(OfficePackage.holds(pack(types, "word/document2.xml" to main.getValue("docx").second), "docx"))
+        val word = main.getValue("docx")
+        assertTrue("Word online", OfficePackage.holds(pack(types("word/document2.xml", word.type), "word/document2.xml" to word.body), "docx"))
+        val strict = word.body.replace("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "http://purl.oclc.org/ooxml/wordprocessingml/main")
+        assertTrue("strict", OfficePackage.holds(pack(types(word.part, word.type), word.part to strict), "docx"))
     }
 
     /** ATT-19, 21: a package that only looks like an Office file is refused, for all three kinds. */
     @Test fun aHollowOrWrongPackageIsRefused() {
-        main.forEach { (kind, part) ->
-            assertFalse("$kind without its list of parts", OfficePackage.holds(pack(part), kind))
-            assertFalse("$kind with rubbish", OfficePackage.holds(pack(types, part.first to "not xml"), kind))
-            assertFalse("$kind cut inside", OfficePackage.holds(pack(types, part.first to part.second.dropLast(4)), kind))
-            assertFalse("$kind of another element", OfficePackage.holds(pack(types, part.first to "<html/>"), kind))
-            assertFalse("$kind with a neighbour's name",
-                OfficePackage.holds(pack(types, part.first.replace(".xml", "-old.xml") to part.second), kind))
+        main.forEach { (kind, m) ->
+            val good = types(m.part, m.type)
+            val wrong = mapOf(
+                "without its list of parts" to pack(m.part to m.body),
+                "with a list of another language" to pack(types(m.part, m.type, "urn:not-office"), m.part to m.body),
+                "whose list names no main part" to pack(types(m.part, "application/xml"), m.part to m.body),
+                "whose main part is missing" to pack(good, "other.xml" to m.body),
+                "with rubbish" to pack(good, m.part to "not xml"),
+                "cut inside" to pack(good, m.part to m.body.dropLast(4)),
+                "of another element" to pack(good, m.part to "<html/>"),
+                "of another language" to pack(good, m.part to m.body.replace(Regex("http[^\"]*"), "urn:not-word")))
+            wrong.forEach { (why, file) -> assertFalse("$kind $why", OfficePackage.holds(file, kind)) }
+        }
+    }
+
+    /** What Eagle itself makes must pass its own check. */
+    @Test fun eaglesOwnListOfPartsIsAccepted() {
+        main.forEach { (kind, m) ->
+            val list = "[Content_Types].xml" to org.ecangi.agent.iaaa.documents.OoxmlDocuments.types(listOf("/${m.part}" to m.type))
+            assertTrue(kind, OfficePackage.holds(pack(list, m.part to m.body), kind))
         }
     }
 
     @Test fun oneChangedByteInsideIsNoticed() {
-        val file = pack(types, "a.txt" to "hello inside", method = ZipEntry.STORED)
+        val file = pack("b.txt" to "x", "a.txt" to "hello inside", method = ZipEntry.STORED)
         assertTrue(OfficePackage.whole(file))
         val bytes = file.readBytes()
         val at = String(bytes, Charsets.ISO_8859_1).indexOf("hello")
@@ -66,7 +90,7 @@ class OfficePackageTest {
     @Test fun nothingOutsideTheTextIsEverOpened() {
         val secret = folder.newFile().apply { writeText("secret") }
         val trap = "<!DOCTYPE a [<!ENTITY x SYSTEM \"${secret.toURI()}\">]><a>&x;</a>"
-        assertEquals("a", OfficePackage.rootOf(trap.byteInputStream()))
+        assertEquals(OfficePackage.Root("", "a"), OfficePackage.rootOf(trap.byteInputStream()))
         assertNull(OfficePackage.rootOf("".byteInputStream()))
     }
 }

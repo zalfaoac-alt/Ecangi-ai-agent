@@ -73,7 +73,7 @@ internal fun upcomingReminders() {
         }
     }
     LaunchedEffect(Unit) { read() }
-    if (failed) Text(tr("تعذّر فتح التذكيرات الآن"), color = MaterialTheme.colorScheme.error)
+    if (failed) Text(tr("تعذّر فتح التذكيرات الآن"), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
     if (!failed && rows?.isEmpty() == true) Text(tr("لا تذكيرات قادمة."), style = MaterialTheme.typography.bodyMedium)
     rows.orEmpty().forEach { e ->
         val postpone = { minutes: Int -> act { ReminderActions.postpone(it, e.id, minutes) } }

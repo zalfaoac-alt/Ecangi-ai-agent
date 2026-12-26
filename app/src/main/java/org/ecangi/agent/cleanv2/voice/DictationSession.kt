@@ -38,16 +38,48 @@ internal interface DictationOut {
 }
 
 /**
+ * Counts the silence itself, whatever the recognizer says: one that only sends loudness and never ends would keep a
+ * forgotten microphone open.
+ */
+private class SilenceWatch(private val clock: VoiceClock, private val limit: Long, private val over: () -> Unit) {
+    private var last = 0L
+
+    fun start() { heard(); check() }
+    fun heard() { last = clock.now() }
+    private fun check() {
+        val left = last + limit - clock.now()
+        if (left > 0) clock.later(left) { check() } else over()
+    }
+}
+
+/** The one recognizer in use. A phone service may throw at any step; that never reaches the screen. */
+private class OpenRecognizer(private val open: (Attempt) -> Recognizer) {
+    private var current: Recognizer? = null
+
+    /** False when it threw instead of opening. */
+    fun listen(attempt: Attempt, tell: (Heard) -> Unit): Boolean = runCatching {
+        (current ?: open(attempt).also { current = it }).listen(attempt, tell)
+    }.isSuccess
+
+    fun finish() { runCatching { current?.finish() } }
+    fun close() { runCatching { current?.close() }; current = null }
+}
+
+/**
  * One dictation, from his tap until he stops it. The phone's recognizer ends after every sentence and after a few
  * seconds of silence; this keeps listening through pauses, so a pause never cuts him off (VOI-07). It ends when he
  * taps, after a long silence, or at the time limit, so a forgotten microphone closes by itself (VOI-06, VOI-18).
  * Main thread only. Answers from an earlier round, or after the end, are ignored.
  */
 internal class DictationSession(
-    private val attempts: List<Attempt>, private val open: (Attempt) -> Recognizer,
+    private val attempts: List<Attempt>, open: (Attempt) -> Recognizer,
     private val clock: VoiceClock, private val out: DictationOut
 ) {
-    private var recognizer: Recognizer? = null
+    private val recognizer = OpenRecognizer(open)
+    /** Closed at the latest [SILENCE_MS] after the last words, the wait for late ones included. */
+    private val silence = SilenceWatch(clock, SILENCE_MS - LAST_WORDS_MS) {
+        if (active && phase != MicPhase.WRITING) { forgotten = true; stop() }
+    }
     private var phase = MicPhase.OFF
         set(next) {
             if (next == field) return
@@ -58,19 +90,19 @@ internal class DictationSession(
     private var way = 0
     private var failures = 0
     private var roundStart = 0L
-    private var lastWords = 0L
     private var answered = false
     private var heardAny = false
     private var unclear = false
+    private var forgotten = false
     private var meter = SoundMeter()
 
     val active: Boolean get() = phase != MicPhase.OFF
 
     fun start() {
         if (active) return
-        lastWords = clock.now()
         phase = MicPhase.OPENING
         clock.later(LONGEST_MS) { stop() }
+        silence.start()
         listen()
     }
 
@@ -79,22 +111,26 @@ internal class DictationSession(
         if (!active || phase == MicPhase.WRITING) return
         if (phase == MicPhase.OPENING) { end(null); return }
         phase = MicPhase.WRITING
-        recognizer?.finish()
+        recognizer.finish()
         val mine = round
         clock.later(LAST_WORDS_MS) { if (mine == round) end(null) }
     }
 
     /** Leaving the screen, a sent message, Stop: closed at once, nothing more is written. */
-    fun cancel() { unclear = false; end(null) }
+    fun cancel() { unclear = false; forgotten = false; end(null) }
 
     private fun listen() {
         val mine = ++round
         roundStart = clock.now()
         answered = false
         out.newSentence()
-        val attempt = attempts[way]
-        val now = recognizer ?: open(attempt).also { recognizer = it }
-        now.listen(attempt) { heard -> if (active && mine == round) on(heard) }
+        val tell = { heard: Heard -> if (active && mine == round) on(heard) }
+        while (!recognizer.listen(attempts[way], tell)) {  // it cannot open here: each other way is tried once
+            if (mine != round) return
+            recognizer.close()
+            if (way == attempts.lastIndex) { end(VoiceText.Key.NO_DICTATION); return }
+            way++
+        }
         // A recognizer that never answers would leave a dead microphone button on the screen.
         clock.later(NO_ANSWER_MS) { if (active && mine == round && !answered) again(null) }
     }
@@ -112,7 +148,7 @@ internal class DictationSession(
 
     private fun words(heard: Heard.Words) {
         if (heard.text.isNotBlank()) {
-            lastWords = clock.now(); heardAny = true; failures = 0
+            silence.heard(); heardAny = true; failures = 0
             if (heard.confidence != null && heard.confidence < SURE) unclear = true
             out.worked(attempts[way])
             if (phase != MicPhase.WRITING) phase = MicPhase.HEARING
@@ -139,12 +175,8 @@ internal class DictationSession(
 
     /** A pause. Silence that comes back at once is not a pause but a recognizer that did not listen. */
     private fun quiet() {
-        val now = clock.now()
-        when {
-            now - roundStart < REAL_ROUND_MS -> again(null)
-            now - lastWords >= SILENCE_MS -> end(if (heardAny) null else meter.verdict())
-            else -> { failures = 0; phase = MicPhase.LISTENING; listen() }
-        }
+        if (clock.now() - roundStart < REAL_ROUND_MS) again(null)
+        else { failures = 0; phase = MicPhase.LISTENING; listen() }
     }
 
     /** A new recognizer, and the next way if there is one; after [TRIES] failures in a row it says why it stops. */
@@ -153,7 +185,7 @@ internal class DictationSession(
             end(code?.let(VoiceInput::errorKey) ?: VoiceText.Key.TRY_AGAIN)
             return
         }
-        recognizer?.close(); recognizer = null
+        recognizer.close()
         if (way < attempts.lastIndex) way++
         if (phase != MicPhase.OPENING) phase = MicPhase.LISTENING
         val mine = ++round
@@ -163,9 +195,10 @@ internal class DictationSession(
     private fun end(problem: VoiceText.Key?) {
         if (!active) return
         round++
-        recognizer?.close(); recognizer = null
+        recognizer.close()
         phase = MicPhase.OFF
-        out.ended(problem ?: VoiceText.Key.UNCLEAR.takeIf { unclear })
+        val silent = if (forgotten && !heardAny) meter.verdict() else null
+        out.ended(problem ?: silent ?: VoiceText.Key.UNCLEAR.takeIf { unclear })
     }
 
     companion object {

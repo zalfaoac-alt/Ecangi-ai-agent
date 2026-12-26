@@ -1,27 +1,72 @@
 package org.ecangi.agent.cleanv2
 
 import android.content.Context
+import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.ToolAuthorization
 import org.ecangi.agent.iaaa.deepmemory.ChatProject
+import org.ecangi.agent.iaaa.phone.PhoneIntents
+import org.json.JSONObject
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 
 /**
- * ATT-25: which files a chat may open again. Projects do not mix: a chat inside a project opens the files of that
- * project's chats, and a file that no chat holds. A chat outside projects finds everything he has, as its search does.
+ * ATT-25: which files a chat may open again. A chat opens the files of its own project (a chat outside projects: those of
+ * the chats outside projects) and a file that no chat holds. A file of another place opens only on his own word: he
+ * wrote its name in this message, or he says yes on the card that names the file and where it belongs.
  */
 internal object FileScope {
-    const val REFUSED = "This file belongs to a chat of another project, so it was not opened here. Tell the owner; " +
-        "he can attach it to this chat or ask in the chat that has it."
+    const val REFUSED = "This file belongs to a chat of another project and the owner has not agreed to open it here. Tell him; " +
+        "he can write the file's full name, attach it to this chat or ask in the chat that has it."
 
-    /** Pure: [project] null or empty = a chat outside projects, or work without a chat. */
-    fun permits(sessions: List<ChatSession>, file: String, project: String?): Boolean {
-        if (project.isNullOrEmpty()) return true
-        val name = file.substringAfterLast('/')
+    /** Pure: the project the file belongs to when this chat may not open it by itself; empty = chats outside projects. */
+    fun foreign(sessions: List<ChatSession>, file: String, project: String?): String? {
+        if (project == null) return null
+        val name = leaf(file)
         val holders = sessions.filter { chat -> chat.everyMessage.any { name in it.attachments || name in it.outputs } }
-        return holders.isEmpty() || holders.any { ChatProject.same(it.project, project) }
+        return if (holders.isEmpty() || holders.any { ChatProject.same(it.project, project) }) null else holders.first().project
     }
 
-    suspend fun permits(context: Context, file: String): Boolean {
-        val project = coroutineContext[ChatProject]?.name
-        return project.isNullOrEmpty() || permits(ChatHistoryManager.loadSessions(context), file, project)
+    /** Pure: his message holds the whole file name, with its ending, and not as a part of a longer name. */
+    fun named(message: String, file: String): Boolean {
+        val name = leaf(file)
+        if (name.isBlank()) return false
+        return generateSequence(message.indexOf(name, ignoreCase = true)) { message.indexOf(name, it + 1, ignoreCase = true) }
+            .takeWhile { it >= 0 }.any { at -> !joins(message.getOrNull(at - 1)) && message.getOrNull(at + name.length)?.isLetterOrDigit() != true }
+    }
+
+    suspend fun permits(context: Context, file: String): Boolean = permits(file) { ChatHistoryManager.loadSessions(context) }
+
+    /** No chat in this work (background): as before, since nothing there belongs to another chat. */
+    internal suspend fun permits(file: String, sessions: () -> List<ChatSession>): Boolean {
+        val project = coroutineContext[ChatProject]?.name ?: return true
+        val from = foreign(sessions(), file, project) ?: return true
+        val owner = coroutineContext[PhoneIntents.Owner]?.text.orEmpty()
+        if (coroutineContext[PhoneIntents.UnattendedKey] != null) return false
+        return named(owner, file) || coroutineContext[OtherProjectConsent]?.approve(leaf(file), from) == true
+    }
+
+    private fun leaf(file: String) = file.substringAfterLast('/').trim()
+    private fun joins(before: Char?) = before != null && (before.isLetterOrDigit() || before in "._-")
+}
+
+/** Given only to a turn that has its own approval card. A yes holds for that file in that turn. */
+internal class OtherProjectConsent(private val authorization: ToolAuthorization) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<OtherProjectConsent> {
+        const val TOOL = "approve_file_of_other_project"
+        fun words(arguments: JSONObject): String = arguments.getString("project").let { project ->
+            if (project.isBlank()) tr("من محادثة خارج المشاريع") else tr("من مشروع: %s", project)
+        }
+    }
+
+    private val agreed = ConcurrentHashMap.newKeySet<String>()
+
+    suspend fun approve(file: String, project: String): Boolean {
+        if (file in agreed) return true
+        val arguments = JSONObject().put("file", file).put("project", project)
+        return authorization.approved(NativeToolCall(UUID.randomUUID().toString(), TOOL, arguments.toString()), arguments)
+            .also { if (it) agreed += file }
     }
 }

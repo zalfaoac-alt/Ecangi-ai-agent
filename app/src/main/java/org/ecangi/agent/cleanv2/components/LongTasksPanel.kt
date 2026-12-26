@@ -154,7 +154,7 @@ internal fun LongTaskStatusButton(enabled: Boolean, showRows: Boolean = false, o
     val label = if (unavailable) tr("المهام الطويلة · غير متاحة")
         else if (summary != null) tr("المهام الطويلة · %s", summary) else tr("المهام الطويلة")
     val entry: @Composable () -> Unit = {
-        TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("eagle-long-task-status")) {
+        TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("eagle-long-task-status").why(WhyNot.approval(!enabled))) {
             Text(label)
         }
     }
@@ -249,7 +249,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
     AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-long-task-dialog"), title = { Text(tr("المهام الطويلة")) },
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+                problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) } }
                 if (readIssue) item {
                     Text(tr("تعذّر فتح مخزن المهام. لا قرارات قبل إعادة القراءة بنجاح."))
                     TextButton(onClick = { scope.launch { refresh() } }) { Text(tr("أعد فتح المخزن")) }
@@ -260,7 +260,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
                     Column(Modifier.padding(bottom = 14.dp)) {
                         goals[t.goalId]?.let { g -> Text(tr("🎯 %s — %s · خطة %s", g.text.take(80), goalLabel(g.status), g.version) +
                             (if (t.planVersion != g.version) tr(" (خطة قديمة)") else ""), style = MaterialTheme.typography.labelMedium)
-                            if (g.status == org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW) TextButton(enabled = !busy && !readIssue, onClick = { scope.launch {
+                            if (g.status == org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW) TextButton(enabled = !busy && !readIssue, modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, readIssue to tr("تعذّرت قراءة المهام المحفوظة، فلا يتغيّر شيء منها الآن."))), onClick = { scope.launch {
                                 withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).confirm(g.id, g.version, ExecutionTasks.store(context).all()) } }
                                 refresh() } }) { Text(tr("نعم، تحقّق الهدف")) } }
                         Text(t.goal + priorityMark(t.priority), style = MaterialTheme.typography.titleSmall)
@@ -285,7 +285,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
                             }
                         }
                         t.audit.lastOrNull()?.detail?.takeIf { it.isNotBlank() }?.let { Text(tr("آخر حدث: %s", it), style = MaterialTheme.typography.bodySmall) }
-                        Row { longTaskActions(t.state, t.state == State.COMPLETED && !StepVerifier.allVerified(t) && !t.resultConfirmed).forEach { a -> TextButton(enabled = !busy && !readIssue, onClick = { act(t, a) }) { Text(a.label) } } }
+                        Row { longTaskActions(t.state, t.state == State.COMPLETED && !StepVerifier.allVerified(t) && !t.resultConfirmed).forEach { a -> TextButton(enabled = !busy && !readIssue, modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, readIssue to tr("تعذّرت قراءة المهام المحفوظة، فلا يتغيّر شيء منها الآن."))), onClick = { act(t, a) }) { Text(a.label) } } }
                     }
                 }
             }

@@ -55,6 +55,7 @@ object StoreCatalog {
             "commitment follow-up choices and search progress; sources and folders are allowed again on a new phone"),
         Entry("schedules.json", Class.BACKED_UP, "reminder records, held until owner activation on destination"),
         Entry("chat_drafts.json", Class.EXCLUDED, "unsent words of this phone; the chats themselves are backed up"),
+        Entry("eagle_chat_leftovers", Class.EXCLUDED, "ids of deleted chats whose summary is still to be dropped on this phone"),
         Entry("eagle_stop", Class.EXCLUDED, "stop state must never be restored"),
         Entry("eagle_voice", Class.EXCLUDED, "voice, speed, dictation language and draft choice of this phone; no spoken words"),
         Entry("eagle_stop_guard.created", Class.EXCLUDED, "device-local Stop guard; never restored"),

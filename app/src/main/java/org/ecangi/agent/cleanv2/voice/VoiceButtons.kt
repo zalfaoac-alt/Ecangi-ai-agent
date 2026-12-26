@@ -37,6 +37,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import org.ecangi.agent.cleanv2.components.WhyNot
+import org.ecangi.agent.cleanv2.components.why
 import org.ecangi.agent.cleanv2.AppLanguage
 
 /** Pure: the words a screen reader says for the state of the microphone (VOI-12). */
@@ -71,7 +73,9 @@ internal fun voiceMicButton(input: String, onInput: (String) -> Unit, enabled: B
         screen.lifecycle.addObserver(away)
         onDispose { screen.lifecycle.removeObserver(away); voice.cancel(); VoiceControls.typed() }
     }
-    fun begin() = voice.start(lang, VoiceTarget({ latest[0] }) { text -> latest[0] = text; write(text) })
+    fun begin() = voice.start(lang, VoiceTarget({ latest[0] }, DictatedWords.current) { text ->
+        latest[0] = text; write(text)
+    })
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         refused = !granted
         if (granted) begin() else VoiceControls.fail(VoiceText.Key.NO_PERMISSION, lang)
@@ -82,7 +86,7 @@ internal fun voiceMicButton(input: String, onInput: (String) -> Unit, enabled: B
     val colours = if (!open) IconButtonDefaults.iconButtonColors() else IconButtonDefaults.filledIconButtonColors(
         containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
     IconButton(enabled = enabled, colors = colours,
-        modifier = Modifier.testTag("eagle-mic").semantics { stateDescription = state },
+        modifier = Modifier.testTag("eagle-mic").why(WhyNot.answering(!enabled)).semantics { stateDescription = state },
         onClick = {
             when {
                 voice.listening -> voice.stop()

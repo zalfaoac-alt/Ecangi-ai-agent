@@ -112,31 +112,31 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
             item {
                 Text(tr("الحالة الإجمالية للسجل: ") + tr(HealthReport.label(overall)), style = MaterialTheme.typography.titleSmall)
                 Text(tr("الإصدار: %s", Diagnostics.build), style = MaterialTheme.typography.bodySmall)
-                problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                problem?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
                 HealthReport.coverage(Diagnostics.exitCoverage()).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text(Diagnostics.resources(app), style = MaterialTheme.typography.bodySmall)
                 // Stacked, not in a Row: narrow screens hid the third button before.
-                TextButton(enabled = !busy, onClick = { scope.launch { busy = true
+                TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { scope.launch { busy = true
                     withContext(Dispatchers.IO) { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text(tr("افحص الآن")) }
-                TextButton(enabled = details != null, onClick = {
+                TextButton(enabled = details != null, modifier = Modifier.why(WhyNot.first((details == null) to WhyNot.LOADING)), onClick = {
                     val clip = ClipData.newPlainText("Eagle health summary", details?.clipboard(overall, Diagnostics.build, last,
                         incidents.count { it.open }).orEmpty())
                     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     if (clipboard != null) { clipboard.setPrimaryClip(clip); copied = true }
                 }) { Text(stringResource(if (copied) R.string.health_copy_done else R.string.health_copy_safe)) }
-                TextButton(enabled = details != null, onClick = { share(true) }) { Text(tr("مشاركة التقرير (لـ ChatGPT / Claude / Codex)")) }
-                TextButton(enabled = details != null, onClick = { share(false) }) { Text(tr("مشاركة بصيغة JSON")) }
+                TextButton(enabled = details != null, modifier = Modifier.why(WhyNot.first((details == null) to WhyNot.LOADING)), onClick = { share(true) }) { Text(tr("مشاركة التقرير (لـ ChatGPT / Claude / Codex)")) }
+                TextButton(enabled = details != null, modifier = Modifier.why(WhyNot.first((details == null) to WhyNot.LOADING)), onClick = { share(false) }) { Text(tr("مشاركة بصيغة JSON")) }
                 Text(stringResource(R.string.health_audit_heading), style = MaterialTheme.typography.titleSmall)
                 SelfCheckControls(app.noBackupFilesDir, onSuiteStarted) { result -> currentCheck = result; auditCopied = false }
                 if (exportable == null) Text(stringResource(R.string.health_audit_unavailable), style = MaterialTheme.typography.bodySmall)
-                TextButton(enabled = exportable != null, onClick = {
+                TextButton(enabled = exportable != null, modifier = Modifier.why(WhyNot.first((exportable == null) to tr("شغّل الفحص الذاتي أولاً."))), onClick = {
                     val summary = exportable?.executive ?: return@TextButton
                     val clip = ClipData.newPlainText("Eagle Self-Audit", summary)
                     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
                     context.getSystemService(ClipboardManager::class.java)?.let { it.setPrimaryClip(clip); auditCopied = true }
                 }) { Text(stringResource(if (auditCopied) R.string.health_audit_copied else R.string.health_audit_copy)) }
-                TextButton(enabled = exportable != null && pendingAuditExport == null, onClick = {
+                TextButton(enabled = exportable != null && pendingAuditExport == null, modifier = Modifier.why(WhyNot.first((exportable == null) to tr("شغّل الفحص الذاتي أولاً."), (pendingAuditExport != null) to WhyNot.WORKING)), onClick = {
                     pendingAuditExport = exportable?.technical ?: return@TextButton
                     saveAudit.launch("Eagle-Self-Audit.txt")
                 }) { Text(stringResource(R.string.health_audit_share)) }
@@ -198,7 +198,7 @@ private fun SelfCheckControls(
         AuditRunPolicy.Mode.LIVE -> R.string.health_suite_live
     }
     Box {
-        TextButton(enabled = job == null, onClick = { modeMenu = true }) {
+        TextButton(enabled = job == null, modifier = Modifier.why(WhyNot.working(job != null)), onClick = { modeMenu = true }) {
             Text(stringResource(R.string.health_suite_mode, stringResource(modeName(mode))))
         }
         DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
@@ -217,7 +217,7 @@ private fun SelfCheckControls(
         AuditRunPolicy.Mode.LIVE -> R.string.health_suite_unavailable
     }),
         style = MaterialTheme.typography.bodySmall)
-    TextButton(enabled = job != null || mode != AuditRunPolicy.Mode.LIVE, onClick = {
+    TextButton(enabled = job != null || mode != AuditRunPolicy.Mode.LIVE, modifier = Modifier.why(WhyNot.first((job == null && mode == AuditRunPolicy.Mode.LIVE) to stringResource(R.string.health_suite_unavailable))), onClick = {
         val active = job
         if (active != null) {
             ended = AuditSuiteRunner.End.STOPPED

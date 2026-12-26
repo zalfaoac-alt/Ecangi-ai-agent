@@ -75,12 +75,18 @@ class AttachmentIntakeDeviceTest : InstrumentationBase() {
         Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).compress(format, 90, it)
     }.toByteArray()
 
-    private val types = "[Content_Types].xml" to "<Types/>"
-    private val word = zip(types, "word/document.xml" to "<w:document xmlns:w=\"w\"><w:p><w:r><w:t>Signed agreement</w:t></w:r></w:p></w:document>")
-    private val excel = zip(types, "xl/workbook.xml" to "<workbook xmlns:r=\"r\"><sheets><sheet name=\"Rent\" r:id=\"rId1\"/></sheets></workbook>",
+    private fun types(part: String, type: String) = "[Content_Types].xml" to
+        "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Override PartName=\"/$part\" " +
+        "ContentType=\"application/vnd.openxmlformats-officedocument.$type.main+xml\"/></Types>"
+    private fun space(kind: String) = "http://schemas.openxmlformats.org/${kind}ml/2006/main"
+    private val word = zip(types("word/document.xml", "wordprocessingml.document"),
+        "word/document.xml" to "<w:document xmlns:w=\"${space("wordprocessing")}\"><w:p><w:r><w:t>Signed agreement</w:t></w:r></w:p></w:document>")
+    private val excel = zip(types("xl/workbook.xml", "spreadsheetml.sheet"),
+        "xl/workbook.xml" to "<workbook xmlns=\"${space("spreadsheet")}\" xmlns:r=\"r\"><sheets><sheet name=\"Rent\" r:id=\"rId1\"/></sheets></workbook>",
         "xl/_rels/workbook.xml.rels" to "<Relationships><Relationship Id=\"rId1\" Target=\"worksheets/sheet1.xml\"/></Relationships>",
         "xl/worksheets/sheet1.xml" to "<worksheet><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>January</t></is></c><c r=\"B1\"><v>450</v></c></row></worksheet>")
-    private val slides = zip(types, "ppt/presentation.xml" to "<p:presentation xmlns:p=\"p\"/>",
+    private val slides = zip(types("ppt/presentation.xml", "presentationml.presentation"),
+        "ppt/presentation.xml" to "<p:presentation xmlns:p=\"${space("presentation")}\"/>",
         "ppt/slides/slide1.xml" to "<p:sld><a:p><a:r><a:t>Opening slide</a:t></a:r></a:p></p:sld>")
 
     /** ATT-01, 05 to 11, 14: every kind arrives through another app and its words are really read. */

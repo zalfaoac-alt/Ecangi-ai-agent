@@ -1,5 +1,8 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.tr
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhoneAndroid
 import android.app.Activity
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -109,17 +112,17 @@ internal fun PhoneTransferControls(firstLaunch: Boolean = false) {
         if (reload) (context as? Activity)?.recreate()
     }
     val label = if (firstLaunch) R.string.restore_eagle_phone else R.string.move_eagle_phone
-    TextButton(onClick = { restore = firstLaunch; open = true; status = 0 }) { Text(stringResource(label)) }
+    settingRow(stringResource(label), Icons.Default.PhoneAndroid, "drawer-phone-transfer") { restore = firstLaunch; open = true; status = 0 }
     if (!open) return
     AlertDialog(onDismissRequest = ::close, title = { Text(stringResource(label)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            if (!firstLaunch) TextButton(enabled = !busy, onClick = { restore = !restore; status = 0 }) {
+            if (!firstLaunch) TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { restore = !restore; status = 0 }) {
                 Text(stringResource(if (restore) R.string.move_eagle_phone else R.string.restore_eagle_phone))
             }
-            OutlinedTextField(password, { password = it }, enabled = !busy, singleLine = true,
+            OutlinedTextField(password, { password = it }, enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), label = {
                     Text(stringResource(if (restore) R.string.recovery_type else R.string.transfer_pass)) })
-            if (!restore) OutlinedTextField(repeat, { repeat = it }, enabled = !busy, singleLine = true,
+            if (!restore) OutlinedTextField(repeat, { repeat = it }, enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), label = { Text(stringResource(R.string.transfer_repeat)) })
             if (status == R.string.transfer_size_exceeded || status == R.string.transfer_size_read_limit) {
                 Text(stringResource(status, reportedBytes))
@@ -133,7 +136,7 @@ internal fun PhoneTransferControls(firstLaunch: Boolean = false) {
             if (pending.isNotEmpty()) {
                 Text(stringResource(R.string.transfer_held))
                 pending.values.forEach { Text(it) }
-                TextButton(enabled = !busy, onClick = {
+                TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = {
                     busy = true
                     val ids = pending.keys.toSet()
                     scope.launch {
@@ -151,8 +154,8 @@ internal fun PhoneTransferControls(firstLaunch: Boolean = false) {
             }
         }
     }, confirmButton = {
-        TextButton(enabled = transferActionEnabled(restore, busy, password, repeat), onClick = {
+        TextButton(enabled = transferActionEnabled(restore, busy, password, repeat), modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, (password.length < 8) to tr("كلمة السر 8 أحرف على الأقل."), (!restore && repeat != password) to tr("كلمتا السر غير متطابقتين."))), onClick = {
             if (restore) load.launch(arrayOf("*/*")) else save.launch("Eagle-memory-transfer.eagle")
         }) { Text(stringResource(if (restore) R.string.transfer_open else R.string.transfer_save)) }
-    }, dismissButton = { TextButton(enabled = !busy, onClick = ::close) { Text(stringResource(android.R.string.cancel)) } })
+    }, dismissButton = { TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = ::close) { Text(stringResource(android.R.string.cancel)) } })
 }

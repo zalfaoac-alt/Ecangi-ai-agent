@@ -79,13 +79,18 @@ class PromisesAcceptanceTest : InstrumentationBase() {
             }
             compose.onNodeWithTag("promises-scan").performClick()
             val refusal = compose.activity.getString(R.string.promises_module_unavailable)
-            compose.onNodeWithTag("promises-notice").assertTextContains(refusal)
+            awaitNotice().assertTextContains(refusal)
             compose.onNodeWithTag("promises-close").performClick()
             openPromises()
-            compose.onNodeWithTag("promises-notice").assertTextContains(refusal)
+            awaitNotice().assertTextContains(refusal)
         } finally {
             if (wasEnabled) registry.setEnabled(ComposioModule.ID, true, confirmed = true, byOwner = false)
         }
+    }
+
+    /** The search runs off the main thread: its answer is waited for, not expected in the same frame. */
+    private fun awaitNotice() = compose.onNodeWithTag("promises-notice").also { notice ->
+        compose.waitUntil(8_000) { runCatching { notice.fetchSemanticsNode() }.isSuccess }
     }
 
     private fun openPromises() {

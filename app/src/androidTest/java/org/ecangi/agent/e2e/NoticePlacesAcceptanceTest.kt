@@ -67,9 +67,10 @@ class NoticePlacesAcceptanceTest : InstrumentationBase() {
         appears("eagle-notice-text")
     }
 
-    @Test fun theSettingsAreInTheSideMenuAndAChoiceIsKept() {
+    @Test fun theSettingsAreInTheSettingsScreenAndAChoiceIsKept() {
         NoticeSettings.set(app, NoticeKind.TASKS, NoticeSound.SOUND)
         compose.onNodeWithTag("eagle-menu").performClick()
+        compose.onNodeWithTag("drawer-settings").performScrollTo().performClick()
         compose.onNodeWithTag("drawer-notices").performScrollTo().performClick()
         appears("eagle-notice-settings")
         EmulatorEvidence.capture("notice_settings")

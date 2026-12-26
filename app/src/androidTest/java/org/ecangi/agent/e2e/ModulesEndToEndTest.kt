@@ -58,7 +58,7 @@ class ModulesEndToEndTest : InstrumentationBase() {
     private fun openModules() {
         compose.onNodeWithTag("eagle-menu").performClick(); compose.onNodeWithTag("drawer-settings").performClick()
         EmulatorEvidence.capture("01_settings_open")
-        compose.onNodeWithText(tr("الوحدات")).performClick()
+        compose.onNodeWithTag("settings-modules").performScrollTo().performClick()
         awaitText(tr("إيقاف كل الوحدات"))
         EmulatorEvidence.capture("02_modules_open")
     }

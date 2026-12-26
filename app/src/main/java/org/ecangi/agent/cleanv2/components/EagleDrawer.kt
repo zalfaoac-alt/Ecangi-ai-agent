@@ -8,10 +8,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.QuestionAnswer
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WorkOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -20,27 +21,21 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.TextFields
-import org.ecangi.agent.cleanv2.TextSize
-import org.ecangi.agent.iaaa.QuietHours
-import org.ecangi.agent.iaaa.governance.StrictLocal
-import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.ChatHistoryManager
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.platform.LocalContext
-import org.ecangi.agent.iaaa.screen.FloatingButtons
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,8 +46,8 @@ import androidx.compose.ui.unit.dp
 import org.ecangi.agent.R
 
 /**
- * Owner's choice (Dec 10 2026): as few buttons as possible on the chat screen (menu, title, new chat); everything
- * else lives in this side menu, in the order he is most likely to need it.
+ * Owner's choice (Dec 10 2026): as few buttons as possible on the chat screen (menu, title, new chat). This side menu
+ * holds what he opens every day; every choice about how Eagle looks and works is in [settingsScreen] (UI-11, UI-13).
  */
 internal enum class DrawerEntry(val label: Int, val tag: String) {
     CHATS(R.string.drawer_chats, "drawer-chats"),
@@ -73,9 +68,9 @@ internal enum class DrawerEntry(val label: Int, val tag: String) {
 
 private fun icon(entry: DrawerEntry): ImageVector = when (entry) {
     DrawerEntry.CHATS -> Icons.Default.QuestionAnswer
-    DrawerEntry.TEMPORARY -> Icons.Default.Description
-    DrawerEntry.MEMORY -> Icons.Default.Info
-    DrawerEntry.PROMISES -> Icons.Default.Checklist
+    DrawerEntry.TEMPORARY -> Icons.Default.VisibilityOff
+    DrawerEntry.MEMORY -> Icons.Default.Psychology
+    DrawerEntry.PROMISES -> Icons.Default.Handshake
     DrawerEntry.BACKGROUND_TASKS -> Icons.Default.WorkOutline
     DrawerEntry.LONG_TASKS -> Icons.Default.Checklist
     DrawerEntry.SETTINGS -> Icons.Default.Settings
@@ -91,7 +86,7 @@ internal fun EagleDrawerContent(
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             Text("Eagle", Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary)
-            if (!inTemporaryChat) PhoneTransferControls()
+            if (!inTemporaryChat) newPhoneEntry()
             DrawerEntry.shown(inTemporaryChat).forEach { entry ->
                 NavigationDrawerItem(
                     label = { Text(stringResource(entry.label)) },
@@ -112,6 +107,16 @@ internal fun EagleDrawerContent(
     }
 }
 
+/** On a phone without any chat yet, bringing Eagle over from the old phone comes first; later it is in the settings. */
+@Composable
+private fun newPhoneEntry() {
+    val context = LocalContext.current.applicationContext
+    val fresh by produceState(false) {
+        value = withContext(Dispatchers.IO) { ChatHistoryManager.loadSessions(context).isEmpty() && !ChatHistoryManager.unreadable }
+    }
+    if (fresh) PhoneTransferControls(firstLaunch = true)
+}
+
 /** The owner's Stop state, following every change (his Stop, his «فعّل الخدمة», the menu). */
 @Composable
 internal fun rememberServiceStopped(): Boolean {
@@ -124,60 +129,15 @@ internal fun rememberServiceStopped(): Boolean {
     return stopped
 }
 
-/** Stop / enable the service from inside Eagle, and the optional floating buttons (off by default). */
+/** Stop / enable the service from inside Eagle: always one tap away, never inside the settings. */
 @Composable
 private fun ServiceControls() {
-    val context = LocalContext.current
     val stopped = rememberServiceStopped()
-    var floating by remember { mutableStateOf(FloatingButtons.shown(context)) }
     NavigationDrawerItem(
         label = { Text(stringResource(if (stopped) R.string.drawer_service_enable else R.string.drawer_service_stop)) },
         icon = { Icon(if (stopped) Icons.Default.PlayArrow else Icons.Default.Stop, contentDescription = null) },
         selected = false, modifier = Modifier.testTag("drawer-service"),
         onClick = { if (stopped) ScreenPolicy.resume(byOwner = true) else ScreenPolicy.stopAll(byOwner = true) })
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_floating_buttons)) },
-        icon = { Icon(Icons.Default.TouchApp, contentDescription = null) },
-        badge = { Switch(checked = floating, onCheckedChange = null) },
-        selected = false, modifier = Modifier.testTag("drawer-floating"),
-        onClick = { floating = !floating; FloatingButtons.set(context, floating) })
-    var language by remember { mutableStateOf(org.ecangi.agent.cleanv2.AppLanguage.current(context)) }
-    var quiet by remember { mutableStateOf(QuietHours.preset(context)) }
-    NavigationDrawerItem(
-        label = { Text(QuietHours.title(language, quiet)) },
-        icon = { Icon(Icons.Default.NotificationsOff, contentDescription = null) },
-        selected = false, modifier = Modifier.testTag("drawer-quiet-hours"),
-        onClick = { quiet = QuietHours.next(quiet); QuietHours.set(context, quiet) })
-    noticeEntry()
-    var local by remember { mutableStateOf(StrictLocal.on()) }
-    NavigationDrawerItem(
-        label = { Text(StrictLocal.title(language, local)) },
-        icon = { Icon(Icons.Default.Language, contentDescription = null) },
-        badge = { Switch(checked = local, onCheckedChange = null) },
-        selected = false, modifier = Modifier.testTag("drawer-strict-local"),
-        onClick = { local = !local; StrictLocal.set(context, local) })
-    var accountsOpen by remember { mutableStateOf(false) }
-    NavigationDrawerItem(
-        label = { Text(AccountsText.title(language)) },
-        icon = { Icon(Icons.Default.ManageAccounts, contentDescription = null) },
-        selected = false, modifier = Modifier.testTag("drawer-accounts"),
-        onClick = { accountsOpen = true })
-    if (accountsOpen) accountsDialog(language) { accountsOpen = false }
-    dataPlacesEntry()
-    NavigationDrawerItem(
-        label = { Text(TextSize.title(language, TextSize.scale)) },
-        icon = { Icon(Icons.Default.TextFields, contentDescription = null) },
-        selected = false, modifier = Modifier.testTag("drawer-text-size"),
-        onClick = { TextSize.set(context, TextSize.next(TextSize.scale)) })
-    formatEntries()
-    voiceEntry()
-    themeEntry()
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.drawer_language) + ": " + org.ecangi.agent.cleanv2.AppLanguage.label(language)) },
-        icon = { Icon(Icons.Default.Language, contentDescription = null) },
-        selected = false, modifier = Modifier.testTag("drawer-language"),
-        onClick = { val next = org.ecangi.agent.cleanv2.AppLanguage.next(language)
-            if (org.ecangi.agent.cleanv2.AppLanguage.set(context, next)) language = next })
 }
 
 /** Shown above the message box only while the service is stopped: one tap enables it again. */
@@ -187,7 +147,7 @@ internal fun ServiceStoppedBar() {
     val stopSaved by ScreenPolicy.ownerStopDurable.collectAsState()
     if (!stopSaved) {
         Text(stringResource(R.string.drawer_stop_storage_failed),
-            modifier = Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error)
+            modifier = Modifier.padding(horizontal = 12.dp).announced(), color = MaterialTheme.colorScheme.error)
         Button(onClick = { ScreenPolicy.stopAll(byOwner = true) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
             Text(stringResource(R.string.drawer_stop_retry))
@@ -195,7 +155,7 @@ internal fun ServiceStoppedBar() {
     }
     val finishing by org.ecangi.agent.iaaa.learning.LearningPermit.unresolved.collectAsState()
     if (finishing) Text(stringResource(R.string.drawer_stop_finishing),
-        modifier = Modifier.padding(horizontal = 12.dp).testTag("eagle-stop-finishing"),
+        modifier = Modifier.padding(horizontal = 12.dp).testTag("eagle-stop-finishing").announced(),
         color = MaterialTheme.colorScheme.error)
     Button(onClick = { ScreenPolicy.resume(byOwner = true) },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("eagle-enable-service")) {

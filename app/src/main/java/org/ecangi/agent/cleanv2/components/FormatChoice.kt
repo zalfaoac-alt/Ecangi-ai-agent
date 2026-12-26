@@ -2,6 +2,8 @@ package org.ecangi.agent.cleanv2.components
 
 import android.content.Context
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Pin
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationDrawerItem
@@ -70,14 +72,8 @@ internal fun formatEntries() {
     val context = LocalContext.current
     val now = FormatChoice.style
     listOf(
-        Triple("drawer-clock", FormatChoice.clockTitle(now), FormatChoice.nextClock(now)),
-        Triple("drawer-dates", FormatChoice.datesTitle(now), FormatChoice.nextDates(now)),
-        Triple("drawer-numbers", FormatChoice.numbersTitle(now), FormatChoice.nextNumbers(now))
-    ).forEach { (tag, title, next) ->
-        NavigationDrawerItem(
-            label = { Text(title) },
-            icon = { Icon(Icons.Default.Schedule, contentDescription = null) },
-            selected = false, modifier = Modifier.testTag(tag),
-            onClick = { FormatChoice.set(context, next) })
-    }
+        Triple("drawer-clock" to Icons.Default.Schedule, FormatChoice.clockTitle(now), FormatChoice.nextClock(now)),
+        Triple("drawer-dates" to Icons.Default.CalendarToday, FormatChoice.datesTitle(now), FormatChoice.nextDates(now)),
+        Triple("drawer-numbers" to Icons.Default.Pin, FormatChoice.numbersTitle(now), FormatChoice.nextNumbers(now))
+    ).forEach { (row, title, next) -> settingRow(title, row.second, row.first) { FormatChoice.set(context, next) } }
 }

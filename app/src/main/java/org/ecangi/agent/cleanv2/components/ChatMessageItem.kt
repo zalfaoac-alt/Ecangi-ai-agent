@@ -1,11 +1,13 @@
 package org.ecangi.agent.cleanv2.components
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import org.ecangi.agent.iaaa.Formats
 import org.ecangi.agent.cleanv2.SendPlan
 
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -159,26 +161,28 @@ fun ChatMessageItem(message: ChatMessage,
                 }
                 plainCopy { SelectionContainer {
                     Text(NumberDirection.keep(message.content), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
+                        style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+                        // His question is a heading for the screen reader: it jumps from question to question.
+                        modifier = Modifier.semantics { heading(); stateDescription = tr("سؤالك") })
                 } }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onRetry != null) {
                     Text(retryStatus ?: SendPlan.notSentLabel(message.content), color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelSmall)
+                        style = MaterialTheme.typography.labelSmall, modifier = Modifier.announced())
                     TextButton(onClick = onRetry) { Text(SendPlan.retryLabel(message.content)) }
                 }
                 if (shouldShowTimestamp(showTimestamp)) Text(time, maxLines = 1, softWrap = false,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconButton(onClick = copy, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
+                    Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(18.dp))
                 }
                 answerVersionSwitch()
                 // Edit: the text (and its file) go back into the message box; the earlier exchange stays as a version.
                 if (onEdit != null) IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Edit, tr("تعديل وإعادة إرسال"), Modifier.size(16.dp))
+                    Icon(Icons.Default.Edit, tr("تعديل وإعادة إرسال"), Modifier.size(18.dp))
                 }
             }
         }
@@ -202,7 +206,7 @@ fun ChatMessageItem(message: ChatMessage,
                 sourceLines.filter { it.type != "calc" }.forEach { line ->
                     when {
                         line.type == "analysis" && line.status == AnswerSourceFlow.Status.SUPPORTED -> {
-                            Column(Modifier.clickable { selectedAnalysis = line }.padding(vertical = 6.dp)) {
+                            Column(Modifier.opensOnTouch(tr("عرض المصدر")) { selectedAnalysis = line }.padding(vertical = 6.dp)) {
                                 Surface(color = MaterialTheme.colorScheme.tertiaryContainer,
                                     shape = RoundedCornerShape(6.dp)) {
                                     Text(tr("تحليل"), modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -215,7 +219,7 @@ fun ChatMessageItem(message: ChatMessage,
                         line.type == "fact" && line.status == AnswerSourceFlow.Status.SUPPORTED ->
                             Text(line.text, color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.clickable { selectedQuote = line }
+                                modifier = Modifier.opensOnTouch(tr("عرض المصدر")) { selectedQuote = line }
                                     .padding(vertical = 6.dp))
                         else -> Column(Modifier.padding(vertical = 6.dp)) {
                             SelectionContainer {
@@ -227,14 +231,14 @@ fun ChatMessageItem(message: ChatMessage,
                     }
                 }
                 if (SourceNote.unverified(sourceLines) > 0) Text("⚠ " + stringResource(R.string.label_not_verified),
-                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, modifier = Modifier.announced())
             }
             message.outputs.forEach { OutputFileCard(it) }
             // Wraps on a narrow screen: the time was pushed off the edge (owner's phone, Dec 26 2026).
             FlowRow(verticalArrangement = Arrangement.Center) {
                 answerVersionSwitch()
                 IconButton(onClick = copy, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
+                    Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(18.dp))
                 }
                 org.ecangi.agent.cleanv2.voice.readAloudButton(message.timestamp.toString(), VisualBlock.inWords(message.content))
                 if (hasSources(shown, sourceLines)) TextButton(onClick = copyEvidence) { Text(tr("نسخ مع المصادر")) }
@@ -247,7 +251,7 @@ fun ChatMessageItem(message: ChatMessage,
                     Icon(Icons.Default.Refresh, tr("أجب من جديد"), Modifier.size(18.dp))
                 }
                 if (shouldShowTimestamp(showTimestamp)) Text(time, maxLines = 1, softWrap = false,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

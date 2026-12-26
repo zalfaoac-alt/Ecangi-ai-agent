@@ -50,7 +50,7 @@ fun ChatInputBar(
             PressIconButton(
                 onClick = onAttach,
                 enabled = !busy,
-                modifier = Modifier.padding(bottom = 4.dp),
+                modifier = Modifier.padding(bottom = 4.dp).why(WhyNot.answering(busy)),
                 colors = IconButtonDefaults.iconButtonColors(
                     contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
                 )
@@ -58,7 +58,7 @@ fun ChatInputBar(
             PressIconButton(
                 onClick = onCamera,
                 enabled = !busy,
-                modifier = Modifier.padding(bottom = 4.dp),
+                modifier = Modifier.padding(bottom = 4.dp).why(WhyNot.answering(busy)),
                 colors = IconButtonDefaults.iconButtonColors(
                     contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
                 )
@@ -94,7 +94,7 @@ fun ChatInputBar(
                 if (input.isNotBlank() || attachments.isNotEmpty()) PressIconButton(
                     onClick = { VoiceInput.closeAll(); onSend() },
                     enabled = !busy,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    modifier = Modifier.padding(bottom = 4.dp).why(WhyNot.answering(busy)),
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary

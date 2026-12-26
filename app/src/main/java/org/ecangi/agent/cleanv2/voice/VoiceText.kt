@@ -9,7 +9,8 @@ object VoiceText {
         LISTENING, NO_PERMISSION, NO_RECOGNIZER, NOTHING_HEARD, NETWORK, BUSY, TRY_AGAIN,
         NO_VOICE, SPEED, READ, STOP_READING, MIC, STOP_MIC,
         OPENING, HEARING, WRITING, NO_LANGUAGE, NOT_ON_PHONE, IN_CALL, NO_SOUND, NOISY, UNCLEAR,
-        PREPARING, READING, NO_SPEAKER, READ_FAILED, VOLUME_OFF, MIC_OPEN, MIC_CLOSED, MIC_BLOCKED
+        PREPARING, READING, NO_SPEAKER, READ_FAILED, VOLUME_OFF, MIC_OPEN, MIC_CLOSED, MIC_BLOCKED,
+        NO_DICTATION
     }
 
     /** These have their English and French in the one dictionary of screen texts. */
@@ -30,7 +31,8 @@ object VoiceText {
         Key.VOLUME_OFF to "صوت الوسائط مغلق في هاتفك. ارفعه لتسمع القراءة.",
         Key.MIC_OPEN to "الميكروفون مفتوح",
         Key.MIC_CLOSED to "الميكروفون مغلق",
-        Key.MIC_BLOCKED to "الميكروفون غير مسموح"
+        Key.MIC_BLOCKED to "الميكروفون غير مسموح",
+        Key.NO_DICTATION to "لم تعمل خدمة الكلام في هاتفك. اكتب رسالتك، أو راجع الخدمة من الإعدادات."
     )
 
     private val ar = mapOf(
