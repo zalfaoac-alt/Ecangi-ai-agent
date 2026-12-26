@@ -105,7 +105,7 @@ object DeepMemory {
     private fun unchecked(o: KnowledgeAuthority.Outcome) = Confirmed(emptyList(), KnowledgeAuthority.resolve(emptyList()), o)
 
     /** Confirmed, non-sensitive facts for the turn brief (contradiction check); none when memory is off. */
-    fun confirmed(context: Context): List<FactStore.Fact> {
+    fun confirmed(context: Context, project: String? = null): List<FactStore.Fact> {
         if (!enabled() || MemorySwitch.off(context)) return emptyList()
         if (MemoryBackup.restorePending(context)) return unchecked(KnowledgeAuthority.Outcome.RESTORE_PENDING)
         return MemoryBackup.stableLocalMemory(context, unchecked(KnowledgeAuthority.Outcome.RESTORE_PENDING)) {
@@ -113,7 +113,7 @@ object DeepMemory {
                 // Health first: an unavailable or damaged memory exposes nothing, not even records still in a cache.
                 if (VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE) return@stableLocalMemory unchecked(KnowledgeAuthority.Outcome.UNAVAILABLE)
                 val store = facts(context)
-                val all = store.working("")
+                val all = ChatProject.knownIn(store.working(""), project)
                 if (store.damaged != null || SecureJson.vaultDamaged) return@stableLocalMemory unchecked(KnowledgeAuthority.Outcome.CORRUPTED)
                 val notes = runCatching { kotlinx.coroutines.runBlocking {
                     org.ecangi.agent.iaaa.MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll() } }
@@ -123,8 +123,6 @@ object DeepMemory {
             } catch (_: Exception) { unchecked(KnowledgeAuthority.Outcome.UNAVAILABLE) }
         }
     }
-
-    /** The memory block for this question, added to the system messages. */
 
     suspend fun add(context: Context, memory: SovereignMemory, prompt: String, previous: List<ChatMessage>, system: JSONArray): JSONArray {
         if (!enabled()) return system
@@ -141,7 +139,7 @@ object DeepMemory {
                 val question = ActionPolicy.userQuestion(prompt)
                 val unreadable = mutableListOf<String>()
                 val store = facts(context)
-                val all = store.working(question)
+                val all = ChatProject.knownIn(store.working(question), chatProject)
                 val health = KnowledgeAuthority.Health(
                     unavailable = VaultInstaller.health == VaultInstaller.Health.UNAVAILABLE,
                     corrupted = store.damaged != null || SecureJson.vaultDamaged,
@@ -272,12 +270,12 @@ object DeepMemory {
     internal fun key(previous: List<ChatMessage>) = previous.first().timestamp.toString()
 
     /** Runs after an answer: extract facts, update the summary, rewrite the backup. Never blocks the reply. */
-    fun afterTurn(context: Context, prompt: String, previous: List<ChatMessage>, answer: AgentAnswer) {
+    fun afterTurn(context: Context, prompt: String, previous: List<ChatMessage>, answer: AgentAnswer, project: String? = null) {
         if (!enabled()) return
         val app = context.applicationContext
         val question = ActionPolicy.userQuestion(prompt)
         val reply = runCatching { JSONObject(answer.text).optString("answer") }.getOrNull()?.takeIf { it.isNotBlank() } ?: answer.text
-        scope.launch {
+        scope.launch(ChatProject(project)) {
             lock.withLock {
                 if (ScreenPolicy.stopped.get()) return@withLock
                 val learns = !MemorySwitch.off(app)   // his switch; chats are still backed up below

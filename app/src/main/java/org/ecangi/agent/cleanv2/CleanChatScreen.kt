@@ -66,7 +66,7 @@ fun CleanChatScreen() {
     val pending by approvals.pending.collectAsState(Dispatchers.Main.immediate)   // set by workers, drawn here
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(input, currentSessionId) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) withContext(Dispatchers.IO) { drafts.keep(currentSessionId, input) } }
+    LaunchedEffect(input, currentSessionId) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) if (!withContext(Dispatchers.IO) { drafts.keep(currentSessionId, input) }) error = tr("لم تُحفظ كلماتك غير المرسلة على الهاتف. لا تغلق Eagle قبل إرسالها أو نسخها.") }
     val intake = remember { IntakeState() }
     fun letGo(names: List<String>) { val chats = sessions; if (names.isNotEmpty()) scope.launch(Dispatchers.IO) { names.forEach { IntakeState.discard(context, it, chats) } } }
     fun openChat(id: String, msgs: List<ChatMessage>, aside: List<ChatBranch> = emptyList(), project: String = "", words: String = "") {  // new chat, temporary chat or one from the history

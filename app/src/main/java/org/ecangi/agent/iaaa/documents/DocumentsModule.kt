@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.documents
 
+import org.ecangi.agent.cleanv2.FileScope
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -19,9 +20,12 @@ import org.json.JSONObject
 import java.io.File
 
 /** Creates a document only through the registry's owner gate and existing approval flow. */
-class DocumentsModule internal constructor(private val files: DocumentFiles) : AgentModule {
+class DocumentsModule internal constructor(
+    private val files: DocumentFiles, private val permitted: suspend (String) -> Boolean = { true }
+) : AgentModule {
     constructor(context: Context) : this(DocumentFiles(File(context.filesDir, "documents"),
-        DocumentPdfWriter::write, DocumentPdfWriter::pageCount, PdfWords::read))
+        DocumentPdfWriter::write, DocumentPdfWriter::pageCount, PdfWords::read),
+        { name -> FileScope.permits(context, name) })
 
     override val id = ID
     override val name = "المستندات / Documents"
@@ -53,6 +57,9 @@ class DocumentsModule internal constructor(private val files: DocumentFiles) : A
 
         override suspend fun execute(arguments: JSONObject): String = withContext(Dispatchers.IO) {
             val callContext = currentCoroutineContext()
+            val file = arguments.optString("file")
+            if (file.isNotBlank() && !permitted(file)) return@withContext JSONObject().put("status", "error")
+                .put("saved", false).put("verified", false).put("checks", JSONArray().put(FileScope.REFUSED)).toString()
             try {
                 run(arguments) {
                     callContext.ensureActive()

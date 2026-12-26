@@ -3,7 +3,6 @@ package org.ecangi.agent.cleanv2
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.util.zip.ZipFile
 import org.ecangi.agent.iaaa.tools.formats.TextFormatAdapter
 
 /** Receives one file from outside: counts real bytes, can be stopped, checks that the content fits the name. */
@@ -21,9 +20,6 @@ internal object FileIntake {
     /** Recordings that may begin in several ways. */
     private val WITHOUT_BEGINNING = setOf("mp3", "m4a", "aac", "aiff")
     private const val BOX_NAME = 4
-    /** How the part without which an Office file has nothing to read begins (Word online calls it document2.xml). */
-    private val OFFICE_PARTS = mapOf("docx" to "word/document", "xlsx" to "xl/workbook",
-        "pptx" to "ppt/presentation")
 
     enum class Problem { TOO_BIG, NOT_WHAT_IT_SAYS, NO_SPACE, UNREADABLE, STOPPED, EMPTY, DAMAGED, LOCKED, OLD_OFFICE, UNSUPPORTED }
     class Refused(val problem: Problem) : IOException(problem.name)
@@ -45,6 +41,7 @@ internal object FileIntake {
                 }
             }
             refuse(verdict(to, total, head.toByteArray()))
+            refuse(Problem.STOPPED.takeIf { !active() })   // Stop during the last piece or the check still counts
             return total
         } catch (e: IOException) {
             to.delete()
@@ -56,7 +53,7 @@ internal object FileIntake {
         val kind = AttachmentKinds.ending(file.name)
         return when {
             size == 0L -> Problem.EMPTY
-            kind in OFFICE_PARTS && begins(head, OLE) -> Problem.LOCKED
+            kind in OfficePackage.KINDS && begins(head, OLE) -> Problem.LOCKED
             !matches(file.name, head) -> Problem.NOT_WHAT_IT_SAYS
             !opens(file, kind) -> Problem.DAMAGED
             else -> null
@@ -65,13 +62,8 @@ internal object FileIntake {
 
     /** A zip or an Office file cut on its way still begins correctly; only opening it shows that it is broken. */
     private fun opens(file: File, kind: String): Boolean {
-        if (kind != "zip" && kind !in OFFICE_PARTS) return true
-        return try {
-            ZipFile(file).use { zip ->
-                val part = OFFICE_PARTS[kind]
-                part == null || zip.entries().asSequence().any { it.name.startsWith(part) && it.name.endsWith(".xml") }
-            }
-        } catch (_: IOException) { false }
+        if (kind != "zip" && kind !in OfficePackage.KINDS) return true
+        return OfficePackage.whole(file) && (kind == "zip" || OfficePackage.holds(file, kind))
     }
 
     /** Before anything is read: the reason a file cannot be taken, from its name and announced size. */

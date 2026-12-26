@@ -20,6 +20,20 @@ class ChatProject(val name: String?) : AbstractCoroutineContextElement(ChatProje
         fun searched(sessions: List<ChatSession>, project: String?): List<ChatSession> =
             if (project.isNullOrEmpty()) sessions else reminded(sessions, project)
 
+        /**
+         * Facts follow the same rule (CHT-20): in a chat, a fact learned inside a project is only for that project; what
+         * is about him (his profile, his home, his work) and what he ordered to remember belong to no project.
+         */
+        fun knownIn(facts: List<FactStore.Fact>, project: String?): List<FactStore.Fact> =
+            if (project == null) facts else facts.filter { it.project.isEmpty() || same(it.project, project) }
+
+        /** The facts a search he asked for reaches: from a chat outside projects, all of them. */
+        fun foundIn(facts: List<FactStore.Fact>, project: String?): List<FactStore.Fact> = knownIn(facts, project?.ifEmpty { null })
+
+        /** The project a newly learned fact belongs to; empty = to him, wherever he speaks. */
+        fun ofFact(kind: FactStore.Kind, slot: String?, project: String?): String =
+            if (kind == FactStore.Kind.PROFILE || !slot.isNullOrEmpty()) "" else project.orEmpty()
+
         /** The same project, however the spaces and letters were typed. */
         fun same(name: String, project: String): Boolean = clean(name).equals(clean(project), ignoreCase = true)
 

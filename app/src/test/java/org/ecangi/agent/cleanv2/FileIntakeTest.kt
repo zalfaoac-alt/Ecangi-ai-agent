@@ -47,18 +47,22 @@ class FileIntakeTest {
             speaking("ar") { FileIntake.words(FileIntake.Problem.NOT_WHAT_IT_SAYS, "a.pdf") })
     }
 
-    private fun office(vararg parts: String) = java.io.ByteArrayOutputStream().also { out ->
+    private fun office(vararg parts: Pair<String, String>) = java.io.ByteArrayOutputStream().also { out ->
         java.util.zip.ZipOutputStream(out).use { zip ->
-            parts.forEach { zip.putNextEntry(java.util.zip.ZipEntry(it)); zip.write(ByteArray(3000) { b -> b.toByte() }); zip.closeEntry() }
+            parts.forEach { (name, words) ->
+                zip.putNextEntry(java.util.zip.ZipEntry(name)); zip.write(words.toByteArray()); zip.closeEntry()
+            }
         }
     }.toByteArray()
 
     @Test fun aBrokenEmptyOrLockedFileIsRefusedForWhatItIs() {
         fun of(name: String, body: ByteArray) = refused(name, ByteArrayInputStream(body))
-        val good = office("[Content_Types].xml", "word/document.xml")
+        val good = office("[Content_Types].xml" to "<Types/>", "word/document.xml" to "<document/>",
+            "word/media/a.txt" to "x".repeat(3000))
         assertEquals(good.size.toLong(), FileIntake.receive(ByteArrayInputStream(good), File(folder.root, "ok.docx")))
         assertEquals(FileIntake.Problem.DAMAGED, of("cut.docx", good.copyOf(good.size / 2)))
         assertEquals(FileIntake.Problem.DAMAGED, of("table.xlsx", good))
+        assertEquals(FileIntake.Problem.DAMAGED, of("hollow.docx", office("word/document.xml" to "rubbish")))
         assertEquals(FileIntake.Problem.DAMAGED, of("cut.zip", good.copyOf(good.size / 2)))
         assertEquals(FileIntake.Problem.EMPTY, of("none.txt", ByteArray(0)))
         val locked = byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte(), 1, 2)
@@ -97,5 +101,16 @@ class FileIntakeTest {
         assertFalse(FileIntake.matches("x.csv", bytes(0x7F, 'E'.code, 'L'.code, 'F'.code)))
         assertFalse(FileIntake.matches("x.txt", "PK\u0003\u0004".toByteArray()))
         assertFalse(FileIntake.matches("x.xlsx", "<html>".toByteArray()))
+    }
+
+    /** ATT-17: Stop pressed while the very last piece is taken still counts, and nothing stays. */
+    @Test fun stopDuringTheLastPieceIsStillAStop() {
+        var stopped = false
+        val file = File(folder.root, "last.txt")
+        val problem = assertThrows(FileIntake.Refused::class.java) {
+            FileIntake.receive(ByteArrayInputStream("words".toByteArray()), file, { !stopped }) { stopped = true }
+        }.problem
+        assertEquals(FileIntake.Problem.STOPPED, problem)
+        assertFalse(file.exists())
     }
 }

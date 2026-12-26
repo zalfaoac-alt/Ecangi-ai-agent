@@ -5,6 +5,7 @@ import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.ActionPolicy
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
+import kotlinx.coroutines.currentCoroutineContext
 import org.json.JSONArray
 import java.io.File
 
@@ -20,20 +21,22 @@ fun DeepMemory.learnLocally(context: Context, question: String): Int =
  * something else was reading. What could not be saved is reported; his words stay in the conversation itself.
  */
 internal suspend fun DeepMemory.rememberWords(context: Context, question: String) {
+    val project = currentCoroutineContext()[ChatProject]?.name
     MemoryWriteHealth.track(MemoryWriteHealth.Kind.FACTS) {
         val learned = MemoryBackup.changeMemory(context, null) {
             val store = facts(context)
-            learnWords(store, question).also { check(store.healthy() && !store.refused) { "facts not saved" } }
+            learnWords(store, question, project).also { check(store.healthy() && !store.refused) { "facts not saved" } }
         }
         checkNotNull(learned) { "an unfinished restore needs the owner first" }
     }
 }
 
-private fun learnWords(store: FactStore, question: String): Int {
+internal fun learnWords(store: FactStore, question: String, project: String? = null): Int {
     // C4-AUD-04: only his own words become confirmed facts; quoted text (a forwarded message) is someone else's.
     // C4-AUD-07: an order to remember is saved (or refused) by the memory tool, never learned here as well.
     return LocalExtractor.extract(ActionPolicy.unquoted(question), rememberOrders = false).count { item ->
-        (if (item.slot != null) store.upsertSlot(item.slot, item.text, item.kind) else store.add(item.text, item.kind, source = "owner", status = FactStore.Status.CONFIRMED)) != null
+        (if (item.slot != null) store.upsertSlot(item.slot, item.text, item.kind) else store.add(item.text, item.kind, source = "owner",
+            status = FactStore.Status.CONFIRMED, project = ChatProject.ofFact(item.kind, item.slot, project))) != null
     }
 }
 
@@ -41,13 +44,14 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
     // C4-AUD-07: a question, or words he quoted, is not a statement to learn from.
     val asked = ActionPolicy.unquoted(question).trim()
     if (asked.endsWith("?") || asked.endsWith("؟")) return
+    val project = currentCoroutineContext()[ChatProject]?.name
     val store = facts(context)
     // C4-AUD-08: the provider receives only what this question may disclose, after the secrets are removed; if the
     // notes cannot be read, the deleted-knowledge check cannot run, so nothing is sent.
     val notes = try {
         MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }.recallAll().mapTo(HashSet()) { it.id }
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return }
-    val related = extractionRelated(store.working(asked).filterNot { it.trashed }, asked, notes)
+    val related = extractionRelated(ChatProject.knownIn(store.working(asked), project).filterNot { it.trashed }, asked, notes)
     val messages = FactExtractor.messages(BackupSecretValues.text(asked), related, java.time.LocalDate.now().toString())
     val seen = related.associate { it.id to it.updated }
     // The network call holds no memory lock; the result is applied afterwards inside the restore fence, against the
@@ -55,7 +59,7 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
     val out = ModelProviderFactory.create(context).complete(messages, JSONArray(), "none").content
     MemoryBackup.changeMemory(context, Unit) {
         val current = facts(context)
-        FactExtractor.apply(current, FactExtractor.parse(out, seen.keys), seen)
+        FactExtractor.apply(current, FactExtractor.parse(out, seen.keys), seen, project)
         if (current.refused) MemoryWriteHealth.failed(MemoryWriteHealth.Kind.FACTS)
     }
 }

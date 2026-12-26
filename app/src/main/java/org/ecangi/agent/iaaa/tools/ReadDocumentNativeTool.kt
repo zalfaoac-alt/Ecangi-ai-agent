@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.tools
 
+import org.ecangi.agent.cleanv2.FileScope
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.tools.formats.FileFormatAdapter
@@ -20,6 +21,8 @@ class ReadDocumentNativeTool(
     ).let { it + org.ecangi.agent.iaaa.tools.formats.ArchiveFormatAdapter(it) },
     private val selectedAttachment: String? = null,
     private val visionCache: File? = null,
+    /** Whether the chat that asks may open this file (projects do not mix). */
+    private val permitted: suspend (String) -> Boolean = { true },
     private val pdfVision: (suspend (File, Int) -> String)? = null
 ) : NativeTool {
 
@@ -75,6 +78,7 @@ class ReadDocumentNativeTool(
             if (matches.size > 1) return errorJson("AMBIGUOUS_FILENAME",
                 "More than one document matches $filename; specify ./, created/ or agent_outputs/ explicitly.")
             val file = matches.single()
+            if (!permitted(file.name)) return errorJson("FILE_OF_ANOTHER_PROJECT", FileScope.REFUSED)
             val adapter = adapters.firstOrNull { it.supports(file) }
                 ?: return errorJson("UNSUPPORTED_FORMAT", "unsupported format: .${file.extension}")
             val pdf = (adapter as? PdfFormatAdapter)?.let { inspectPdf(it, file, filename, direct) }
