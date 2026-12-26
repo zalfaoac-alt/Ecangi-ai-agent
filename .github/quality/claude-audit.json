@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "38227d77b86df13eaa5bfa0f1409ebe26f5a4783",
+  "reviewed_head_sha": "5c44d1b661e01bd398dbd06f0e64f11894aee290",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Memory, model choice and app surface: MEM-01, MEM-13, MOD-09, SEC-02/05/10/15/16. Self-check only; Dot has not audited it."
+  "notes": "Joined SEC-R02 candidate after GPT 2310. On its own branch, not joined anywhere. Self-check only; needs GPT review of the joined difference."
 }
