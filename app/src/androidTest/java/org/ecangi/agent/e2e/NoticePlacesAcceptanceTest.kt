@@ -104,7 +104,7 @@ class NoticePlacesAcceptanceTest : InstrumentationBase() {
 
     @Test fun aRadarNoticeOpensTheRadar() {
         tap(Notice(NoticeKind.TASKS, "test:radar", "t", "b", NoticePlace.RADAR))
-        says("Radar des opportunités")
+        says(tr("رادار الفرص"))
     }
 
     @Test fun aNightNoticeOpensItsResults() {
