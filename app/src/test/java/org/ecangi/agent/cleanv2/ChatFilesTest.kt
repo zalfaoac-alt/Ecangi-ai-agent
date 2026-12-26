@@ -24,12 +24,34 @@ class ChatFilesTest {
     }
 
     @Test fun aFileFromMuchEarlierIsNotForgotten() {
-        val chat = listOf(pdf) + (1..30).map { ChatMessage(if (it % 2 == 0) "assistant" else "user", "m$it") }
+        val chat = listOf(pdf) + (1..30).map { ChatMessage(if (it % 2 == 0) "assistant" else "user", "m$it".padStart(3_000)) }
         val kept = ChatFiles.recent(chat)
         assertEquals(pdf, kept.first())
         assertEquals(11, kept.size)
         assertTrue(kept.size <= ChatFiles.KEPT)
-        assertEquals("m30", kept.last().content)
+        assertEquals("m30", kept.last().content.trim())
+    }
+
+    @Test fun shortMessagesGoFartherBackThanTenAndLongOnesDoNot() {
+        fun chat(n: Int, size: Int) = (1..n).map { ChatMessage(if (it % 2 == 0) "assistant" else "user", "m$it".padEnd(size)) }
+        assertEquals("m1", ChatFiles.recent(chat(30, 20)).first().content.trim())
+        assertEquals("never more than forty", 40, ChatFiles.recent(chat(90, 20)).size)
+        assertEquals("ten at least, whatever their length", 10, ChatFiles.recent(chat(30, 9_000)).size)
+        assertEquals(20, ChatFiles.recent(chat(30, 800)).size)
+    }
+
+    @Test fun aLongEarlierMessageIsNeverCutInSilence() {
+        val text = "البداية " + "x".repeat(30_000) + " والنهاية"
+        val sent = ChatFiles.reminded(listOf("user" to text, "assistant" to "ok", "user" to "a", "assistant" to "b", "user" to text))
+        val old = sent.first().second; val near = sent.last().second
+        for (words in listOf(old, near)) {
+            assertTrue(words.startsWith("البداية") && words.endsWith("والنهاية"))
+            assertTrue("the model is told what is missing", "characters of this message are not shown" in words)
+        }
+        assertTrue("the last exchanges keep more", near.length > 16_000 && old.length in 4_000..4_400)
+        val kept = near.substringBefore("\n[…").length + near.substringAfter("…]\n").length
+        assertTrue("the number is true", near.contains("[… ${text.length - kept} characters"))
+        assertEquals("a whole message is untouched", "ok", sent[1].second)
     }
 
     @Test fun savedFilesAndPicturesAreNamedAndPlainWordsAreUntouched() {

@@ -63,9 +63,9 @@ class NativeToolOrchestrator(
         val messages = JSONArray(systemMessages.toString())
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
-        context.takeLast(org.ecangi.agent.cleanv2.ChatFiles.KEPT).forEach { (role, content) ->
+        org.ecangi.agent.cleanv2.ChatFiles.reminded(context).forEach { (role, content) ->
             require(role == "user" || role == "assistant")
-            messages.put(JSONObject().put("role", role).put("content", ReceiptMarks.strip(content).take(4000)))
+            messages.put(JSONObject().put("role", role).put("content", content))
         }
         val deviceTime = java.time.ZonedDateTime.now(deviceClock ?: java.time.Clock.systemDefaultZone())
             .truncatedTo(java.time.temporal.ChronoUnit.MINUTES)

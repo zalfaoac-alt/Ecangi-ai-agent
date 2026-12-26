@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.notice
 
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.iaaa.diag.Stamp
 import org.ecangi.agent.iaaa.schedule.DailyCatchUp
 import org.ecangi.agent.iaaa.schedule.DailyWork
 import org.ecangi.agent.iaaa.schedule.ReminderDelivery
@@ -12,6 +13,7 @@ internal object NoticeWords {
         "REMINDER_CHANNEL_DISABLED", "CHANNEL_DISABLED" -> tr("هذا النوع مقفل في إعدادات الهاتف")
         "NOTIFICATION_SERVICE_UNAVAILABLE" -> tr("خدمة الإشعارات في الهاتف لم تستجب")
         Notices.OWNER_OFF -> tr("أوقفت هذا النوع في إيجل")
+        Notices.EXPIRED -> tr("مضى وقته")
         DailyCatchUp.LOST -> tr("كان الهاتف مطفأً أو إيجل موقوفاً في موعدها")
         ReminderDelivery.SUBJECT_DONE -> tr("انتهى موضوعه قبل موعده")
         DailyWork.SKIPPED_STOPPED -> tr("كان إيجل موقوفاً بأمرك")
@@ -24,8 +26,14 @@ internal object NoticeWords {
         NoticeState.OFF -> tr("لم يُرسل: %s", reason(Notices.OWNER_OFF))
         NoticeState.OPENED -> tr("فتحته")
         NoticeState.DISMISSED -> tr("أزحته")
-        NoticeState.WITHDRAWN -> tr("سُحب لأن موضوعه انتهى أو تغيّر")
+        NoticeState.WITHDRAWN -> if (row.reason.isEmpty()) tr("سُحب لأن موضوعه انتهى أو تغيّر")
+            else tr("سُحب: %s", reason(row.reason))
     }
+
+    /** The record is not whole, and he is told so instead of being shown it as complete. */
+    fun gap(since: Long): String? = if (since == 0L) null
+        else tr("السجل ناقص منذ %s: تعذّر حفظ إشعار أو أكثر، فقد يتكرر أو لا يعود بعد إعادة التشغيل.",
+            Stamp.full(since))
 
     fun sound(sound: NoticeSound): String = when (sound) {
         NoticeSound.SOUND -> tr("بصوت")

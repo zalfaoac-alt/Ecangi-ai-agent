@@ -950,6 +950,10 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 السؤال: %s	Question: %s	Question : %s
 تعذّر حفظ هذا التغيير على الهاتف، فلم يتغيّر شيء. حاول مرة أخرى.	This change could not be saved on the phone, so nothing changed. Try again.	Ce changement n’a pas pu être enregistré sur le téléphone, donc rien n’a changé. Réessayez.
 لم تُحفظ كلماتك غير المرسلة على الهاتف. لا تغلق Eagle قبل إرسالها أو نسخها.	Your unsent words were not saved on the phone. Send or copy them before you close Eagle.	Vos mots non envoyés n’ont pas été enregistrés sur le téléphone. Envoyez-les ou copiez-les avant de fermer Eagle.
+سُحب: %s	Taken back: %s	Retiré : %s
+مضى وقته	its time has passed	son heure est passée
+السجل ناقص منذ %s: تعذّر حفظ إشعار أو أكثر، فقد يتكرر أو لا يعود بعد إعادة التشغيل.	The record is incomplete since %s: one or more notices could not be saved, so they may repeat or not come back after a restart.	L’historique est incomplet depuis le %s : une ou plusieurs notifications n’ont pas pu être enregistrées ; elles peuvent se répéter ou ne pas revenir après un redémarrage.
+تغيّر بعضها منذ هذا التنبيه. افتح إيجل لترى ما ينتظرك الآن.	Some of them changed since this alert. Open Eagle to see what waits for you now.	Certaines ont changé depuis cette alerte. Ouvrez Eagle pour voir ce qui vous attend maintenant.
 المظهر واللغة	Look and language	Apparence et langue
 الصوت والإشعارات	Voice and notifications	Voix et notifications
 الخصوصية والأمان	Privacy and security	Confidentialité et sécurité
@@ -1226,3 +1230,6 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 كل المصادر من موقع واحد	All the sources are from one site	Toutes les sources viennent d'un seul site
 المواقع تنقل النص نفسه، فهي مصدر واحد	The sites carry the same text, so they are one source	Les sites reprennent le même texte : c'est une seule source
 فيه أيضاً معلومات خاصة بك، من ذاكرتك أو هاتفك أو تطبيقاتك، لا من مصادر منشورة	It also holds private information of yours, from your memory, phone or apps, not from published sources	Elle contient aussi des informations privées, de votre mémoire, de votre téléphone ou de vos applications, et non de sources publiées
+ابحث فيما يتذكره	Search what it remembers	Rechercher dans ses souvenirs
+لا شيء بهذه الكلمات.	Nothing with these words.	Rien avec ces mots.
+عرض المزيد (بقي %s)	Show more (%s left)	Afficher plus (%s restants)

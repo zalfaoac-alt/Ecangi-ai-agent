@@ -16,6 +16,11 @@ internal object BackupAlert {
     fun faults(problem: BackupProblem?, since: Long, targets: Collection<TargetStatus>): List<Long> =
         targets.map { it.failingSince } + if (problem == null || problem == BackupProblem.NO_CREDENTIAL) 0L else since
 
+    /** Is any copy failing now? */
+    fun failing(context: Context): Boolean = BackupLedger(context).let { ledger ->
+        faults(ledger.problem, ledger.problemSince, BackupTarget.entries.map(ledger::status)).any { it > 0 }
+    }
+
     fun postIfDue(context: Context, ledger: BackupLedger, now: Long = System.currentTimeMillis()) {
         val faults = faults(ledger.problem, ledger.problemSince, BackupTarget.entries.map(ledger::status))
         if (!RecoveryReadiness.shouldAlert(faults, ledger.alertedAt, now)) return

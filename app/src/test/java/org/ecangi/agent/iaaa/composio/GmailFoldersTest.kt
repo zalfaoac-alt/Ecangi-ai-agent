@@ -149,7 +149,9 @@ class GmailFoldersTest {
         val unknown = assertThrows(ComposioFailure::class.java) { mailbox().message("18c0000000000001") }
         assertEquals(ComposioError.NOT_FOUND, unknown.code)
         password = "another"
-        assertEquals(ComposioError.AUTH, assertThrows(ComposioFailure::class.java) { mailbox().check() }.code)
+        val refused = assertThrows(ComposioFailure::class.java) { mailbox().check() }
+        assertEquals(ComposioError.AUTH, refused.code)
+        assertEquals("the app password, not the Composio key", SignInEnded.MAIL_PASSWORD, SignInEnded.of(refused))
     }
 
     private val firstId = java.lang.Long.toHexString(1278455344230334865)

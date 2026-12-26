@@ -38,7 +38,16 @@ internal class McpClient(
         return version
     }
 
-    @Synchronized fun listTools(): List<McpToolDescriptor> {
+    /** Reading the list changes nothing, so a session the server has ended is opened again once for it. */
+    @Synchronized fun listTools(): List<McpToolDescriptor> = try { readTools() } catch (e: McpFailure) {
+        if (e.code != ENDED) throw e
+        session.id = null
+        session.protocol = null
+        initialize()
+        readTools()
+    }
+
+    private fun readTools(): List<McpToolDescriptor> {
         check(ready) { "initialize first" }
         val tools = linkedMapOf<String, McpToolDescriptor>()
         var cursor: String? = null
@@ -101,8 +110,13 @@ internal class McpClient(
 
     private fun rpc(method: String, params: JSONObject?, required: Boolean = false): JSONObject {
         val id = next++
-        val body = transport.post(session, McpJsonRpc.request(id, method, params), token(), replyTo = id)
-            ?: throw McpFailure("NO_REPLY", sent = true)
+        val held = session.id != null
+        val body = try {
+            transport.post(session, McpJsonRpc.request(id, method, params), token(), replyTo = id)
+        } catch (e: McpFailure) {
+            // The protocol's own sign that a session is over: 404 to a request that carried its number.
+            throw if (held && e.code == "HTTP_404") McpFailure(ENDED, sent = true) else e
+        } ?: throw McpFailure("NO_REPLY", sent = true)
         val reply = McpJsonRpc.reply(body, id) ?: throw McpFailure("NO_REPLY", sent = true)
         if (reply.failed) throw McpFailure("SERVER_ERROR_${reply.errorCode}", sent = true)
         return reply.result ?: if (required) throw McpFailure("NO_REPLY", sent = true) else JSONObject()
@@ -110,6 +124,7 @@ internal class McpClient(
 
     companion object {
         val SUPPORTED = listOf("2025-11-25", "2025-06-18", "2025-03-26")
+        const val ENDED = "SESSION_ENDED"
         private val UNKNOWN_AFTER_SEND = setOf("NETWORK", "NO_REPLY", "EMPTY", "TOO_LARGE", "CANCELLED", "MALFORMED")
         const val MAX_PAGES = 20
         const val MAX_TOOLS = 500

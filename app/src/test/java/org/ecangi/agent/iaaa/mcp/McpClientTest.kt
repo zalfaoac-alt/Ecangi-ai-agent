@@ -61,6 +61,31 @@ class McpClientTest {
         assertTrue(fake.authHeaders.all { it == "Bearer secret" })
     }
 
+    @Test fun aSessionTheServerEndedIsOpenedAgainOnceToReadTheList() {
+        val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("a"))).apply { forgetBefore = "tools/list" }
+        val c = client(fake); c.initialize()
+        assertEquals(1, c.listTools().size)
+        assertEquals(2, fake.methods.count { it == "initialize" })
+        assertEquals("the ended number is not sent again", null,
+            fake.sessionHeaders[fake.methods.lastIndexOf("initialize")])
+    }
+
+    @Test fun aServerThatKeepsEndingTheSessionIsAskedOnlyTwice() {
+        val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("a")))
+        val c = client(fake); c.initialize()
+        fake.status = 404
+        assertEquals("HTTP_404", code { c.listTools() })
+        assertEquals(1, fake.methods.count { it == "tools/list" })
+        assertEquals(2, fake.methods.count { it == "initialize" })
+    }
+
+    @Test fun aCallWhoseSessionEndedIsNamedAndNeverRepeated() {
+        val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("a"))).apply { forgetBefore = "tools/call" }
+        val c = client(fake); c.initialize()
+        assertEquals("SESSION_ENDED", code { c.callTool("a", JSONObject()) })
+        assertEquals(1, fake.methods.count { it == "tools/call" })
+    }
+
     @Test fun aResultWithoutContentIsAnUnknownOutcomeNeverASuccess() {
         val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("a"))).apply { emptyCallResult = true }
         val c = client(fake); c.initialize()

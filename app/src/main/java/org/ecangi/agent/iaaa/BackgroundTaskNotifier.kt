@@ -58,7 +58,7 @@ class BackgroundTaskNotifier(private val context: Context) {
     }
 
     /** The task went on, was stopped or removed: what was said of its end no longer holds. */
-    fun clearEnd(taskId: String) = Notices.withdraw(context, "background-end:$taskId")
+    fun clearEnd(taskId: String) { Notices.withdraw(context, "background-end:$taskId") }
 
     fun clear(taskId: String) { manager.cancel(identifier(taskId)) }
 }

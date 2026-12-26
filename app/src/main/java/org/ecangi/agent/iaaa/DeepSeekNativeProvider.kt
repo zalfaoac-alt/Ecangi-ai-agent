@@ -181,6 +181,8 @@ class DeepSeekNativeProvider(
                         // The error body never contains the key; a short excerpt makes failures understandable.
                         val detail = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
                             .replace(Regex("\\s+"), " ").take(160)
+                        if (org.ecangi.agent.iaaa.provider.ContextFit.saysTooLong(response.code, detail))
+                            throw org.ecangi.agent.iaaa.provider.RequestTooLarge()
                         if (isUnknownModel(response.code, detail))
                             throw UnknownModelException("DeepSeek HTTP ${response.code} (model $model): $detail")
                         throw IOException("DeepSeek HTTP ${response.code}" + if (detail.isBlank()) "" else ": $detail")
@@ -205,6 +207,7 @@ class DeepSeekNativeProvider(
         val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
         val message = choice.getJSONObject("message")
         val finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
+        org.ecangi.agent.iaaa.provider.badEnding(finishReason, message)?.let { throw it }
         // A truncated tool-call payload is not safe to execute.
         val calls = if (finishReason == "length") JSONArray()
             else message.optJSONArray("tool_calls") ?: JSONArray()

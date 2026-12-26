@@ -37,6 +37,13 @@ internal object HandoffExecution {
     suspend fun complete(provider: LLMProvider, request: Request, records: List<ToolExecutionRecord>,
                          permissionFor: (String) -> ToolPermission): ModelTurn {
         val (messages, definitions, choice) = request
+        val words = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text.orEmpty()
+        return ContextFit.complete(messages, words) { send(provider, Request(it, definitions, choice), records, permissionFor) }
+    }
+
+    private suspend fun send(provider: LLMProvider, request: Request, records: List<ToolExecutionRecord>,
+                             permissionFor: (String) -> ToolPermission): ModelTurn {
+        val (messages, definitions, choice) = request
         val grant = scope(messages, definitions, records, permissionFor)
         return if (grant == null) ModelTransportRetry.complete(provider, messages, definitions, choice)
         else withContext(grant) { ModelTransportRetry.complete(provider, messages, definitions, choice) }

@@ -6,7 +6,6 @@ import org.json.JSONObject
 import java.io.IOException
 
 private const val DATA_PREFIX_LENGTH = 5
-private const val HTTP_BAD_REQUEST = 400
 
 /** Accumulate one OpenAI SSE turn. Nothing is final or executable before a terminal complete event. */
 internal object ProviderStream {
@@ -84,7 +83,7 @@ internal object ProviderStream {
             val choice = singleChoice(json.optJSONArray("choices")) ?: return
             val delta = choice.optJSONObject("delta") ?: JSONObject()
             val reason = choice.optString("finish_reason").takeUnless { it.isBlank() || it == "null" }
-            guardRefusal(reason, delta)
+            badEnding(reason, delta)?.let { throw it }
             val ended = finish != null
             if (choice.optInt("index", 0) != 0 || ended && !empty(reason, delta))
                 throw IOException("Unexpected provider stream choice")
@@ -112,12 +111,6 @@ internal object ProviderStream {
             if (choices == null) return null
             if (choices.length() > 1) throw IOException("Unexpected multiple provider choices")
             return choices.optJSONObject(0)
-        }
-
-        private fun guardRefusal(reason: String?, delta: JSONObject) {
-            if (reason == "content_filter" || (!delta.isNull("refusal") && delta.optString("refusal").isNotBlank()))
-                throw CompatibleRefusal()
-            if (reason == "error") throw CompatibleHttpError(HTTP_BAD_REQUEST)
         }
 
         fun complete(): JSONObject {

@@ -106,5 +106,5 @@ internal object PredictiveNotification {
         Notices.post(context, Notice(NoticeKind.PREDICTIVE, KEY, title, text, NoticePlace.PREDICTIVE, id = ID))
     }
 
-    fun cancel(context: Context) = Notices.withdraw(context, KEY, ID)
+    fun cancel(context: Context) { Notices.withdraw(context, KEY, ID) }
 }

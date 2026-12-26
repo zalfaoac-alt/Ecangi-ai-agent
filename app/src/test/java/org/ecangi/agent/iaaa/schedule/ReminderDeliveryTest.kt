@@ -24,6 +24,7 @@ class ReminderDeliveryTest {
         val next = ReminderDelivery.settled(daily, ReminderDelivery.POSTED, now)
         assertTrue(next.enabled)
         assertEquals("2027-01-05T09:00", next.time)
+        assertEquals("what rang can be postponed", daily.time, next.offer)
         assertEquals("the series keeps its first hour", daily.anchor, next.anchor)
         assertEquals("notification_post_requested", next.lastStatus)
     }

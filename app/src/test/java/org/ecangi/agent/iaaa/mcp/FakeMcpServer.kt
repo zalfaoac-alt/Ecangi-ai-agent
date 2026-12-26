@@ -29,6 +29,8 @@ internal class FakeMcpServer(
     /** The server acts, then answers the call with this JSON-RPC error. */
     var callError: Int? = null
     var emptyCallResult = false
+    /** The server forgets the open session just before its next [forgetBefore] request, once. */
+    var forgetBefore: String? = null
 
     fun client(): OkHttpClient = OkHttpClient.Builder().addInterceptor(this).followRedirects(false).build()
 
@@ -43,6 +45,7 @@ internal class FakeMcpServer(
         protocolHeaders += request.header("MCP-Protocol-Version")
         if (method == "tools/call" && callStatus != null) return respond(request, callStatus!!, "")
         if (status != 200) return respond(request, status, "")
+        if (method == forgetBefore) { forgetBefore = null; return respond(request, 404, "") }
         if (!message.has("id")) return respond(request, 202, "")
         val id = message.getLong("id")
         val params = message.optJSONObject("params") ?: JSONObject()

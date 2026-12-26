@@ -146,7 +146,7 @@ internal open class ComposioClient(
         }
         val choices = AccountRules.visible(toolkit, listed)
         if (choices.isEmpty() || choices.map { it.id }.distinct().size != choices.size)
-            throw ComposioFailure.noAccount(excluded = listed.size > choices.size) {
+            throw ComposioFailure.noAccount(toolkit, excluded = listed.size > choices.size) {
                 ComposioLinkState.ended(lookup("connected_accounts", query = mapOf("toolkit_slugs" to toolkit,
                     "user_ids" to "owner", "limit" to "25")), toolkit)
             }

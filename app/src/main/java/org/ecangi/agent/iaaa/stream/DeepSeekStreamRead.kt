@@ -32,6 +32,7 @@ internal object DeepSeekStreamRead {
             .takeWhile { take(it, accumulator, stream) }
             .count()
         val turn = accumulator.turn()
+        org.ecangi.agent.iaaa.provider.badEnding(turn.finishReason, null)?.let { stream.withdraw(); throw it }
         // A round that ends in tool calls is not the answer; its draft is withdrawn.
         if (turn.toolCalls.isEmpty()) stream.flush(accumulator.content.toString()) else stream.withdraw()
         return turn

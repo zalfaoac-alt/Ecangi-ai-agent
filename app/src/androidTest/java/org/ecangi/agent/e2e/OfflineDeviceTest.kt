@@ -73,9 +73,16 @@ class OfflineDeviceTest : InstrumentationBase() {
         connect()
     }
 
+    /** A switch-on that arrives while Android is still switching off is dropped, so it is said again until it is heard. */
     private fun connect() {
-        shell("svc wifi enable"); shell("svc data enable")
-        until("the network did not come back") { network.activeNetwork != null }
+        var asked = 0L
+        until("the network did not come back") {
+            if (network.activeNetwork == null && SystemClock.elapsedRealtime() - asked > 5_000) {
+                shell("svc data enable"); shell("svc wifi enable")
+                asked = SystemClock.elapsedRealtime()
+            }
+            network.activeNetwork != null
+        }
     }
 
     private fun SemanticsNodeInteraction.press() = performSemanticsAction(SemanticsActions.OnClick) { check(it()) }

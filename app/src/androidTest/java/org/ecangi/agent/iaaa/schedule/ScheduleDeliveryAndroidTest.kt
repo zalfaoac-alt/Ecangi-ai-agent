@@ -99,6 +99,26 @@ class ScheduleDeliveryAndroidTest {
         assertFalse("the old instant was replaced, not left beside it: $after", before in after)
     }
 
+    /** Dot, NTF-06: the morning note too is aimed again at eight in the new zone, as Android's queue itself holds it. */
+    @Test fun aTimeZoneChangeAimsTheMorningNoteAtEightInTheNewZone() {
+        val works = WorkManager.getInstance(ctx)
+        fun aim(): Long? = works.getWorkInfosForUniqueWork("eagle-morning-note").get()
+            .firstOrNull { it.state == androidx.work.WorkInfo.State.ENQUEUED }?.nextScheduleTimeMillis
+        listOf("Asia/Tokyo", "America/New_York").forEach { name ->
+            TimeZone.setDefault(TimeZone.getTimeZone(name))
+            ScheduledWorker.Alarm().onReceive(ctx, Intent(Intent.ACTION_TIMEZONE_CHANGED))
+            val now = LocalDateTime.now()
+            val eight = now.toLocalDate().atTime(8, 0).let { if (it.isAfter(now)) it else it.plusDays(1) }
+            val wanted = millis(eight, ZoneId.of(name))
+            val end = System.currentTimeMillis() + 10_000
+            fun near() = aim()?.let { kotlin.math.abs(it - wanted) <= 120_000 } == true
+            while (!near() && System.currentTimeMillis() < end) Thread.sleep(200)
+            assertTrue("$name: wanted $wanted, was ${aim()}", near())
+        }
+        TimeZone.setDefault(zone)
+        org.ecangi.agent.iaaa.cognitive.Proactive.schedule(ctx)
+    }
+
     @Test fun aReminderIsDeliveredByAndroidWhileThePhoneIsInDoze() {
         shell("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
         val at = LocalDateTime.now().plusMinutes(1).withSecond(0).withNano(0).let { if (it.isBefore(LocalDateTime.now().plusSeconds(20))) it.plusMinutes(1) else it }
@@ -216,5 +236,59 @@ class ScheduleDeliveryAndroidTest {
             org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = null
             registry.setEnabled(ScheduleModule.ID, was)
         }
+    }
+
+    /** Dot, THIRD-02: cancelled during the first answer; also when it is switched on again before the answer comes. */
+    @Test fun aDailyTaskCancelledWhileItRunsAsksNoMoreAndShowsNothing() = runBlocking<Unit> {
+        val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry.forApp(ctx)
+        val was = registry.isEnabled(ScheduleModule.ID)
+        org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = true)
+        assertTrue(registry.setEnabled(ScheduleModule.ID, true))
+        val store = ScheduledWorker.store(ctx)
+        try {
+            for (again in listOf(false, true)) {
+                val daily = entry(LocalDateTime.now().plusHours(2), daily = true)
+                store.update(daily.id) { it.copy(lastResult = "yesterday") }
+                var asked = 0
+                org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = { object : org.ecangi.agent.iaaa.LLMProvider {
+                    override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray,
+                        toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
+                        org.ecangi.agent.iaaa.modules.WorkLease.require()   // as each real provider does before it sends
+                        asked++
+                        ReminderActions.turn(ctx, daily.id, false)
+                        if (again) ReminderActions.turn(ctx, daily.id, true)
+                        return org.ecangi.agent.iaaa.ModelTurn("synthetic late answer")
+                    }
+                } }
+                val worker = TestListenableWorkerBuilder<ScheduledWorker>(ctx)
+                    .setInputData(workDataOf("schedule_id" to daily.id)).build()
+                assertEquals(ListenableWorker.Result.success(), worker.doWork())
+                assertEquals("nothing is asked after the cancellation", 1, asked)
+                val after = store.get(daily.id)!!
+                assertEquals(again, after.enabled)
+                assertEquals(listOf("yesterday", ""), listOf(after.lastResult, after.lastRun))
+                assertFalse(ctx.getSystemService(NotificationManager::class.java).activeNotifications.any {
+                    it.id == ReminderActions.noticeId(daily.id)
+                })
+            }
+        } finally {
+            org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = null
+            registry.setEnabled(ScheduleModule.ID, was)
+        }
+    }
+
+    /** Dot, THIRD-02: the run that waits or works in Android's queue goes with the task. */
+    @Test fun cancellingATaskCancelsItsQueuedRun() {
+        val daily = entry(LocalDateTime.now().plusHours(2), daily = true)
+        val name = "eagle-schedule-run-${daily.id}"
+        val works = WorkManager.getInstance(ctx)
+        works.enqueueUniqueWork(name, androidx.work.ExistingWorkPolicy.KEEP,
+            androidx.work.OneTimeWorkRequestBuilder<ScheduledWorker>().setInitialDelay(1, java.util.concurrent.TimeUnit.HOURS)
+                .setInputData(workDataOf("schedule_id" to daily.id)).build()).result.get()
+        ReminderActions.turn(ctx, daily.id, false)
+        val end = System.currentTimeMillis() + 10_000
+        fun state() = works.getWorkInfosForUniqueWork(name).get().single().state
+        while (state() != androidx.work.WorkInfo.State.CANCELLED && System.currentTimeMillis() < end) Thread.sleep(100)
+        assertEquals(androidx.work.WorkInfo.State.CANCELLED, state())
     }
 }

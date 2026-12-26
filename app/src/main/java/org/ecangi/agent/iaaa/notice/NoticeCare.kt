@@ -21,6 +21,11 @@ internal object NoticeCare {
     private val changes = MutableStateFlow(0L)
     val revision: StateFlow<Long> = changes
 
+    private val hidden = MutableStateFlow(emptySet<String>())
+
+    /** These notices left the screen because he changed how much notices say: they come back in the new dress. */
+    fun hidden(tokens: Set<String>) = hidden.update { it + tokens }
+
     /** Said by the promise, goal and project stores after a write; it carries nothing of what was written. */
     fun changed() = changes.update { it + 1 }
 
@@ -31,6 +36,15 @@ internal object NoticeCare {
                 delay(REST_MS)   // several writes in a row are looked at once
                 TaskNotices.sweep(app)
                 ReminderLinks.sweep(app)
+                Notices.settle(app)
+            }
+        }
+        scope.launch {
+            hidden.collectLatest { tokens ->
+                if (tokens.isEmpty()) return@collectLatest
+                delay(REST_MS)   // he may still be tapping through the choices
+                NoticeHolds.restore(app, tokens)
+                hidden.update { it - tokens }
             }
         }
     }

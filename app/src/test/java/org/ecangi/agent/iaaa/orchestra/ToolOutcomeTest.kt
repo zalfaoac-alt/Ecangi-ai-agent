@@ -36,6 +36,9 @@ class ToolOutcomeTest {
     @Test fun aMissingKeyOrConnectionIsNotTheToolsFault() {
         listOf("AUTH", "NETWORK").forEach { assertNull(it, composio(it, proof).good) }
         assertEquals(false, composio("PROVIDER", proof).good)
+        val expired = composio("NOT_FOUND", proof + ""","sign_in_ended":"APP_ACCOUNT"""")
+        assertNull("an expired account does not blacken the tool", expired.good)
+        assertEquals(Verdict.REPLACEABLE, expired.verdict)
     }
 
     @Test fun theOwnersDecisionIsFinalWhateverTheReceiptClaims() {

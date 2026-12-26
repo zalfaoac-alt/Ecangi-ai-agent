@@ -37,7 +37,7 @@ internal class GmailFolders(private val store: () -> Store, private val connect:
             folder.open(Folder.READ_ONLY)
             work(folder)
         } catch (e: MessagingException) {
-            throw ComposioFailure(GmailImapMailbox.code(e)).also { it.initCause(e) }
+            throw GmailImapMailbox.failure(e)
         } catch (e: IOException) {
             throw e as? ComposioFailure ?: ComposioFailure(ComposioError.NETWORK).also { it.initCause(e) }
         } finally {
