@@ -1,0 +1,62 @@
+# Phases 15-17 on their own branches: tests, coverage and static analysis. Builds no APK and calls no paid service.
+name: Cognition gates (no APK)
+on:
+  push:
+    branches: ["cognition-**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Set Android SDK path
+        run: echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Unit tests, coverage and static analysis
+        run: gradle --no-daemon --init-script .github/scripts/quality-ratchet.init.gradle :app:testDebugUnitTest :app:koverXmlReportDebug :app:detekt --continue --stacktrace
+      - name: Require complete JUnit evidence
+        run: python3 .github/scripts/check_junit_evidence.py unit app/build/test-results/testDebugUnitTest
+      - name: Compare with the reviewed floor (the binding ratchet runs on the audited candidate)
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, sys, xml.etree.ElementTree as ET
+          sys.path.insert(0, ".github/scripts")
+          import quality_ratchet as q
+          after = q.read_reports(q.DETEKT, q.KOVER)
+          before = json.loads(pathlib.Path(q.BASELINE).read_text())
+          print("Detekt total", sum(after["detekt"].values()), "coverage", after["coverage"])
+          for f in ET.parse(q.DETEKT).getroot().findall("./file"):
+              if any(p in f.get("name") for p in ("/metacog/", "/improve/", "/discovery/")):
+                  for e in f.findall("error"):
+                      print(f.get("name").rsplit("/", 1)[-1], e.get("line"), e.get("source"), e.get("message"))
+          failures = q.compare(before, after)
+          sys.exit("\n".join(failures) if failures else 0)
+          PY
+      - name: File rules - a test for every new file, at most 300 lines
+        if: always()
+        run: |
+          bad=0
+          for f in $(find app/src/main -path '*iaaa/metacog/*.kt' -o -path '*iaaa/improve/*.kt' -o -path '*iaaa/discovery/*.kt'); do
+            n=$(basename "$f" .kt)
+            find app/src/test -name "${n}Test.kt" | grep -q . || { echo "MISSING TEST: $f"; bad=1; }
+            [ "$(wc -l < "$f")" -le 300 ] || { echo "TOO LARGE: $f"; bad=1; }
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cognition-evidence
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/detekt/detekt.xml
+            app/build/reports/kover/reportDebug.xml
+          retention-days: 30
