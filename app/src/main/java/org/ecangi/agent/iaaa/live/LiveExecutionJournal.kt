@@ -80,6 +80,16 @@ class LiveExecutionJournal(
     private val mutableEvents = MutableStateFlow<List<LiveExecutionEvent>>(emptyList())
     val events: StateFlow<List<LiveExecutionEvent>> = mutableEvents.asStateFlow()
 
+    /** Every tool that is executing now, tracked in the workspace or not; the latest one is what Eagle is doing. */
+    private val running = linkedMapOf<String, String>()
+    private val mutableActivity = MutableStateFlow<String?>(null)
+    val activity: StateFlow<String?> = mutableActivity.asStateFlow()
+
+    private fun running(callId: String, toolName: String?) {
+        if (toolName == null) running.remove(callId) else running[callId] = toolName
+        mutableActivity.value = running.values.lastOrNull()
+    }
+
     /** Historical transitions are bounded and local to this in-memory turn. */
     @Synchronized fun recentTransitions(): List<LiveExecutionEvent> = transitions.toList()
 
@@ -90,6 +100,7 @@ class LiveExecutionJournal(
     }
 
     @Synchronized fun started(callId: String, toolName: String, arguments: JSONObject? = null) {
+        running(callId, toolName)
         val tool = tracked(callId, toolName) ?: return
         val current = rows[callId]?.event?.phase
         if (current != null && current != LivePhase.WAITING_APPROVAL) return
@@ -98,6 +109,7 @@ class LiveExecutionJournal(
 
     @Synchronized fun finished(callId: String, toolName: String, transportSuccess: Boolean, output: String,
                                actionStatus: org.ecangi.agent.iaaa.execution.StepVerifier.Status? = null) {
+        running(callId, null)
         val tool = tracked(callId, toolName) ?: return
         val old = rows[callId]
         if (old != null && old.event.phase !in setOf(LivePhase.RUNNING, LivePhase.WAITING_APPROVAL)) return
@@ -129,6 +141,7 @@ class LiveExecutionJournal(
     }
 
     @Synchronized fun cancelled(callId: String, toolName: String) {
+        running(callId, null)
         val tool = tracked(callId, toolName) ?: return
         val current = rows[callId]?.event?.phase ?: return
         when {
@@ -142,6 +155,8 @@ class LiveExecutionJournal(
     /** Screen teardown can close any in-flight observation; it does not cancel or replay a tool. */
     @Synchronized fun endObservation() {
         rows.toList().forEach { (id, row) -> cancelled(id, row.event.tool.key) }
+        running.clear()
+        mutableActivity.value = null
     }
 
     private fun tracked(callId: String, key: String): LiveTool? {

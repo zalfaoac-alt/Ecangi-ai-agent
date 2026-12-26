@@ -8,7 +8,7 @@ import java.io.IOException
 private const val DATA_PREFIX_LENGTH = 5
 private const val HTTP_BAD_REQUEST = 400
 
-/** Accumulate one OpenAI SSE turn. Nothing is published or executable before a terminal complete event. */
+/** Accumulate one OpenAI SSE turn. Nothing is final or executable before a terminal complete event. */
 internal object ProviderStream {
     private const val MAX_LINE = 512L * 1024
     private const val MAX_TOTAL = 8L * 1024 * 1024
@@ -71,7 +71,7 @@ internal object ProviderStream {
         }
     }
 
-    private class TurnState {
+    private class TurnState(private val onText: (String) -> Unit) {
         val text = StringBuilder()
         val calls = Calls()
         var usage: JSONObject? = null
@@ -89,7 +89,10 @@ internal object ProviderStream {
             if (choice.optInt("index", 0) != 0 || ended && !empty(reason, delta))
                 throw IOException("Unexpected provider stream choice")
             if (ended) return
-            if (!delta.isNull("content")) text.append(delta.optString("content"))
+            if (!delta.isNull("content")) delta.optString("content").takeIf { it.isNotEmpty() }?.let {
+                text.append(it)
+                onText(text.toString())
+            }
             calls.append(delta.optJSONArray("tool_calls") ?: JSONArray())
             finish = reason
         }
@@ -127,8 +130,9 @@ internal object ProviderStream {
         }
     }
 
-    fun read(source: BufferedSource): JSONObject {
-        val state = TurnState()
+    /** [onText] sees the text as far as it has arrived; it is a draft, and tool calls are never part of it. */
+    fun read(source: BufferedSource, onText: (String) -> Unit = {}): JSONObject {
+        val state = TurnState(onText)
         val event = StringBuilder()
         var total = 0L
         while (!source.exhausted()) {

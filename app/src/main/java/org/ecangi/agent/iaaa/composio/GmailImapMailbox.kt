@@ -128,6 +128,7 @@ internal class GmailImapMailbox(private val account: DirectGmailAccount, visits:
         fun properties() = Properties().apply {
             listOf("mail.gimaps", "mail.smtps").forEach {
                 put("$it.ssl.checkserveridentity", "true")
+                put("$it.ssl.socketFactory", StoppableSockets())
                 put("$it.connectiontimeout", CONNECT_MS)
                 put("$it.timeout", READ_MS)
                 put("$it.writetimeout", READ_MS)

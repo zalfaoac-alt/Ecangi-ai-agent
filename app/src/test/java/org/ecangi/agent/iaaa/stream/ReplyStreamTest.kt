@@ -45,4 +45,42 @@ class ReplyStreamTest {
         }
         ReplyStream.round { assertNull(ReplyStream.activeIn(kotlin.coroutines.coroutineContext)) }
     }
+
+    /** STR-07, STR-13: a retry that breaks sooner than the first try does not lose what the first one wrote. */
+    @Test fun theLongestUnfinishedTextSurvivesARetry() {
+        stream.offer("The first try wrote this much")
+        stream.reset()
+        assertEquals("The first try wrote this much", stream.unfinished())
+        stream.offer("The sec")
+        assertEquals("The first try wrote this much", stream.unfinished())
+        stream.offer("The second try wrote even more than that")
+        assertEquals("The second try wrote even more than that", stream.unfinished())
+    }
+
+    @Test fun wordsInsideTheGapAreNotLostWhenTheConnectionBreaks() {
+        stream.offer("a")
+        stream.offer("a few more words")
+        assertEquals(listOf("a"), seen)
+        assertEquals("a few more words", stream.unfinished())
+    }
+
+    @Test fun aWithdrawnDraftIsNotAnUnfinishedAnswer() {
+        stream.offer("I will look that up")
+        stream.withdraw()
+        assertEquals("", seen.last())
+        assertEquals("", stream.unfinished())
+    }
+
+    /** STR-09: what arrives after Stop never reaches the screen. */
+    @Test fun lateTextAfterTheEndIsDropped() {
+        stream.offer("kept")
+        stream.close()
+        now += ReplyStream.MIN_GAP_MILLIS
+        stream.offer("kept and late")
+        stream.flush("kept and late")
+        stream.reset()
+        stream.withdraw()
+        assertEquals(listOf("kept"), seen)
+        assertEquals("kept", stream.unfinished())
+    }
 }

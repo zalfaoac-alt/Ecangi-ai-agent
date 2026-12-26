@@ -26,4 +26,15 @@ class PartialAnswerTest {
         assertEquals("\t\r\b\u000C/", PartialAnswer.visible("{\"answer\":\"\\t\\r\\b\\f\\/"))
 
     @Test fun anEmptyReplyShowsNothing() = assertEquals("", PartialAnswer.visible("  "))
+
+    @Test fun anOldFormatListIsNeverShownRaw() {
+        assertEquals("", PartialAnswer.visible("["))
+        assertEquals("", PartialAnswer.visible("[{\"text\":\"a\""))
+        assertEquals("[1] is the first source", PartialAnswer.visible("[1] is the first source"))
+    }
+
+    @Test fun anAnswerThatBeginsWithCodeKeepsItsFence() {
+        assertEquals("", PartialAnswer.visible("```"))
+        assertEquals("```kotlin\nval a", PartialAnswer.visible("```kotlin\nval a"))
+    }
 }
