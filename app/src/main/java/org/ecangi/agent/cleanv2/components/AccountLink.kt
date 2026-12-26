@@ -61,7 +61,7 @@ internal fun accountLink(entry: AccountList.Entry, onChanged: (String) -> Unit) 
         scope.launch { try { onChanged(job()) } finally { busy = false } }
     }
     AccountLinkWords.state(entry.state)?.let {
-        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Text(it, Modifier.announced(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
     Row {
         if (entry.ended) TextButton(enabled = !busy, onClick = { work { renew(context, entry.rule.toolkit) } },

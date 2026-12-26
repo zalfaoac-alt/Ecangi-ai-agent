@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -58,8 +61,9 @@ internal object ActionLogWords {
 @Composable
 internal fun actionLogView(log: ActionLog? = ActionLog.current) {
     val language = AppLanguage.current(androidx.compose.ui.platform.LocalContext.current)
-    val read by produceState<Result<List<ActionEntry>>?>(null, log) {
-        value = withContext(Dispatchers.IO) { runCatching { log?.all().orEmpty() } }
+    var read by remember(log) { mutableStateOf<Result<List<ActionEntry>>?>(null) }
+    LaunchedEffect(log) {
+        read = withContext(Dispatchers.IO) { runCatching { log?.all().orEmpty() } }
     }
     val entries = read ?: return
     Column(Modifier.testTag("action-log")) {
@@ -70,6 +74,6 @@ internal fun actionLogView(log: ActionLog? = ActionLog.current) {
                     style = MaterialTheme.typography.bodyMedium)
                 Text(ActionLogWords.details(e), style = MaterialTheme.typography.bodySmall)
             }
-        }, { Text(tr("تعذّرت قراءة سجل الأفعال الآن."), color = MaterialTheme.colorScheme.error) })
+        }, { Text(tr("تعذّرت قراءة سجل الأفعال الآن."), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) })
     }
 }
