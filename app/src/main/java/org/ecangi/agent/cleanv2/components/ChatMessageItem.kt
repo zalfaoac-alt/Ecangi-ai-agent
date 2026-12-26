@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.SourceLedger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import androidx.compose.ui.res.stringResource
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
@@ -92,6 +95,15 @@ internal fun buildEvidenceExport(
 internal fun hasSources(cited: CitedAnswerVerifier.Result?, lines: List<AnswerSourceFlow.Line>?): Boolean =
     cited?.validCitations?.isNotEmpty() == true || lines.orEmpty().any { it.sourceId != null }
 
+/** The links of the sources, opened away from the screen's thread: the record grows with every page read. */
+private suspend fun sourceUrls(app: android.content.Context, temporary: Boolean): Map<String, String> =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val ledger = if (temporary) org.ecangi.agent.cleanv2.TemporaryChat.ledger(app) else SourceLedger(app.filesDir)
+            ledger.list().associate { it.sourceId to it.url }
+        }.getOrDefault(emptyMap())
+    }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatMessageItem(message: ChatMessage,
@@ -115,13 +127,10 @@ fun ChatMessageItem(message: ChatMessage,
         .format(java.time.Instant.ofEpochMilli(message.timestamp).atZone(java.time.ZoneId.systemDefault()))
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    val urls = remember(context, sourceLines, shown, temporary) {
-        if (sourceLines == null && shown == null) emptyMap() else runCatching {
-            val ledger = if (temporary) org.ecangi.agent.cleanv2.TemporaryChat.ledger(context.applicationContext)
-                else SourceLedger(context.applicationContext.filesDir)
-            ledger.list().associate { it.sourceId to it.url }
-        }.getOrDefault(emptyMap())
+    val urls by produceState(emptyMap<String, String>(), context, sourceLines, shown, temporary) {
+        value = if (sourceLines == null && shown == null) emptyMap() else sourceUrls(context.applicationContext, temporary)
     }
+    val scope = rememberCoroutineScope()
     val copy: () -> Unit = {
         if (isUser || sourceLines != null) clipboard.setText(AnnotatedString(visibleContent))
         else context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(
@@ -130,9 +139,12 @@ fun ChatMessageItem(message: ChatMessage,
         Toast.makeText(context, tr("تم النسخ"), Toast.LENGTH_SHORT).show()
     }
     val copyEvidence: () -> Unit = {
-        clipboard.setText(AnnotatedString(if (shown != null) CitedExport.build(shown, urls)
-            else buildEvidenceExport(sourceLines, visibleContent, urls)))
-        Toast.makeText(context, tr("تم النسخ مع المصادر"), Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val links = urls.ifEmpty { sourceUrls(context.applicationContext, temporary) }
+            clipboard.setText(AnnotatedString(if (shown != null) CitedExport.build(shown, links)
+                else buildEvidenceExport(sourceLines, visibleContent, links)))
+            Toast.makeText(context, tr("تم النسخ مع المصادر"), Toast.LENGTH_SHORT).show()
+        }
     }
 
     if (isUser) {

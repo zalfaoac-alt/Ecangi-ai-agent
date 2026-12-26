@@ -7,6 +7,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import java.io.File
@@ -14,7 +15,12 @@ import java.util.concurrent.TimeUnit
 
 /** The app side of long tasks: where they are stored, when the worker runs next, and what the owner is told. */
 object ExecutionTasks {
-    const val WORK = "eagle-execution"
+    /** The run itself: at once, one after the other. */
+    const val WORK = "eagle-execution-run"
+    /** The one next look at the tasks. A newer look takes the place of the older one, so waiting looks never pile up. */
+    const val LOOK = "eagle-execution-look"
+    /** Input of a request that only looks whether it is time to run. */
+    internal const val ONLY_LOOK = "only_look"
     const val RESOURCE_WAIT = 15 * 60_000L
     private const val GOAL_SHOWN = 60
 
@@ -58,10 +64,17 @@ object ExecutionTasks {
     }
 
     private fun enqueue(context: Context, wake: Wake) {
+        if (wake.delayMillis <= 0 && !wake.network) return run(context)
         val request = OneTimeWorkRequestBuilder<ExecutionWorker>().addTag(ExecutionModule.TAG)
-            .setInitialDelay(wake.delayMillis, TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf(ONLY_LOOK to true)).setInitialDelay(wake.delayMillis, TimeUnit.MILLISECONDS)
             .apply { if (wake.network) setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()) }
             .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(LOOK, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** After the run that may be going on, never beside it. */
+    internal fun run(context: Context) {
+        val request = OneTimeWorkRequestBuilder<ExecutionWorker>().addTag(ExecutionModule.TAG).build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
