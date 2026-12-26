@@ -32,14 +32,14 @@ internal val LocalVersionSteps = compositionLocalOf<VersionSteps?> { null }
 internal fun answerVersionSwitch() {
     val steps = LocalVersionSteps.current ?: return
     Row(Modifier.testTag("eagle-answer-versions"), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { steps.go(-1) }, enabled = steps.can(-1), modifier = Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, if (steps.edits) tr("النسخة السابقة") else tr("الجواب السابق"), Modifier.size(20.dp))
+        IconButton(onClick = { steps.go(-1) }, enabled = steps.can(-1), modifier = Modifier.size(48.dp).why(WhyNot.first(!steps.can(-1) to tr("هذه أول نسخة.")))) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, if (steps.edits) tr("النسخة السابقة") else tr("الجواب السابق"), Modifier.size(18.dp))
         }
         Text(steps.shown, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         IconButton(onClick = { steps.go(1) }, enabled = steps.can(1),
-            modifier = Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, if (steps.edits) tr("النسخة التالية") else tr("الجواب التالي"), Modifier.size(20.dp))
+            modifier = Modifier.size(48.dp).why(WhyNot.first(!steps.can(1) to tr("هذه آخر نسخة.")))) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, if (steps.edits) tr("النسخة التالية") else tr("الجواب التالي"), Modifier.size(18.dp))
         }
     }
 }

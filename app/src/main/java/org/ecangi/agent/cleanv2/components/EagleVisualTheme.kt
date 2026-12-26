@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -19,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.TextSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -45,29 +49,37 @@ internal object EaglePalette {
     val Ink get() = pick(0xFF0F2A44, 0xFFE6F0FA)            // main text
     val Subtle get() = pick(0xFF4E6A85, 0xFFA9BED3)         // secondary text
     val Cyan get() = pick(0xFF0369A1, 0xFF7CC8F5)           // sky blue, primary actions
-    val Violet get() = pick(0xFF6366F1, 0xFFA5A8FF)
-    val Amber get() = pick(0xFFB45309, 0xFFFBBF6B)          // warnings, readable on the panel
+    val Violet get() = pick(0xFF4F46E5, 0xFFA5A8FF)
+    val Amber get() = pick(0xFFA34A06, 0xFFFBBF6B)          // warnings, readable on the panel
     val Green get() = pick(0xFF047857, 0xFF5EDDB0)
     val Red get() = pick(0xFFB91C1C, 0xFFFF9B93)
     val Sky get() = pick(0xFFD7EEFC, 0xFF1B4664)
-    val Outline get() = pick(0xFFC7DDF0, 0xFF3A536C)
+    val Outline get() = pick(0xFFC7DDF0, 0xFF3A536C)         // quiet lines that only separate
+    val Edge get() = pick(0xFF6B87A1, 0xFF7E9AB4)            // the border that shows where a field or a button is
     val Background get() = pick(0xFFF3F9FF, 0xFF0A1420)
 }
 
-private fun eagleColors(dark: Boolean) = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+/** Every colour Material asks for is Eagle's own, by day and by night: nothing falls back to its default purple. */
+internal fun eagleColors(dark: Boolean) = (if (dark) darkColorScheme() else lightColorScheme()).copy(
     primary = EaglePalette.Cyan, onPrimary = EaglePalette.Abyss,
     primaryContainer = EaglePalette.Sky, onPrimaryContainer = EaglePalette.Ink,
-    secondary = EaglePalette.Violet, tertiary = EaglePalette.Amber,
+    inversePrimary = EaglePalette.Sky, surfaceTint = EaglePalette.Cyan,
+    secondary = EaglePalette.Violet, onSecondary = EaglePalette.Abyss,
+    secondaryContainer = EaglePalette.Sky, onSecondaryContainer = EaglePalette.Ink,
+    tertiary = EaglePalette.Amber, onTertiary = EaglePalette.Abyss,
+    tertiaryContainer = EaglePalette.Raised, onTertiaryContainer = EaglePalette.Ink,
+    error = EaglePalette.Red, onError = EaglePalette.Abyss,
+    errorContainer = EaglePalette.Raised, onErrorContainer = EaglePalette.Red,
     background = EaglePalette.Background, onBackground = EaglePalette.Ink,
     surface = EaglePalette.Panel, onSurface = EaglePalette.Ink,
     surfaceVariant = EaglePalette.Raised, onSurfaceVariant = EaglePalette.Subtle,
-    outline = EaglePalette.Outline, surfaceContainer = EaglePalette.Panel,
-    surfaceContainerHigh = EaglePalette.Raised
-).let {
-    if (!dark) it else it.copy(surfaceContainerLowest = EaglePalette.Background, surfaceContainerLow = EaglePalette.Panel,
-        surfaceContainerHighest = EaglePalette.Raised, secondaryContainer = EaglePalette.Sky,
-        onSecondaryContainer = EaglePalette.Ink, outlineVariant = EaglePalette.Outline, error = EaglePalette.Red)
-}
+    outline = EaglePalette.Edge, outlineVariant = EaglePalette.Outline,
+    inverseSurface = EaglePalette.Ink, inverseOnSurface = EaglePalette.Panel,
+    surfaceBright = EaglePalette.Panel, surfaceDim = EaglePalette.Raised,
+    surfaceContainerLowest = EaglePalette.Background, surfaceContainerLow = EaglePalette.Panel,
+    surfaceContainer = EaglePalette.Panel, surfaceContainerHigh = EaglePalette.Panel,
+    surfaceContainerHighest = EaglePalette.Raised
+)
 
 /** The bars of the phone follow the colours of the screen between them. */
 private fun paintBars(activity: Activity, dark: Boolean) {
@@ -78,6 +90,11 @@ private fun paintBars(activity: Activity, dark: Boolean) {
     }
 }
 
+private const val CHAT_WIDTH = 840
+
+/** UI-08: on a tablet or a phone on its side a line stays short enough to read; the column stands in the middle. */
+internal fun Modifier.readable(): Modifier = fillMaxWidth().wrapContentWidth().widthIn(max = CHAT_WIDTH.dp).fillMaxWidth()
+
 @Composable
 internal fun EagleVisualTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -86,7 +103,7 @@ internal fun EagleVisualTheme(content: @Composable () -> Unit) {
     if (EaglePalette.dark != dark) EaglePalette.dark = dark
     SideEffect { (context as? Activity)?.let { paintBars(it, dark) } }
     val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * TextSize.scale)) {
+    CompositionLocalProvider(LocalDensity provides Density(density.density, TextSize.phoneScale(context) * TextSize.scale)) {
         MaterialTheme(colorScheme = eagleColors(dark)) {
             Box(Modifier.fillMaxSize().testTag("eagle-navy-gradient")
                 .background(Brush.verticalGradient(listOf(EaglePalette.Navy, EaglePalette.WorkspaceGlow,

@@ -33,6 +33,8 @@ class OccasionsTest {
         assertTrue(rings(once, once.occasion, now.plusDays(3)))
         assertFalse(rings(once.copy(enabled = false), once.occasion))
         val moved = ReminderRequest.moved(once, now.plusHours(1), "")
+        assertFalse("Dot, THIRD-03: the old alarm must not use up the postponed one", rings(moved, once.occasion))
+        assertFalse(rings(moved, ""))
         assertFalse(rings(moved, once.occasion, now.plusHours(2)))
         assertTrue(rings(moved, moved.occasion, now.plusHours(2)))
     }

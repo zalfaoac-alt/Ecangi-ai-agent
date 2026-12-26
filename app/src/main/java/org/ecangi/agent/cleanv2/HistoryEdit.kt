@@ -10,10 +10,15 @@ internal object HistoryEdit {
         shown: List<ChatSession>, id: String, edit: (ChatSession) -> ChatSession,
         write: ((List<ChatSession>) -> List<ChatSession>) -> Unit
     ): List<ChatSession>? {
-        var found = false
+        var kept: ChatSession? = null
         val wrote = runCatching {
-            write { saved -> saved.map { if (it.id == id) edit(it).also { found = true } else it } }
+            write { saved -> saved.map { if (it.id == id) edit(it).also { done -> kept = done } else it } }
         }.isSuccess
-        return if (wrote && found) shown.map { if (it.id == id) edit(it) else it } else null
+        val now = kept?.takeIf { wrote } ?: return null
+        // What the phone holds is shown, never the change worked out a second time on an older copy.
+        return shown.map {
+            if (it.id != id) it else it.copy(title = now.title, pinned = now.pinned, archived = now.archived,
+                project = now.project, trashed = now.trashed, trashRevision = now.trashRevision)
+        }
     }
 }

@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.radar
 
+import org.ecangi.agent.cleanv2.components.WhyNot
+import org.ecangi.agent.cleanv2.components.why
+import org.ecangi.agent.cleanv2.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -27,9 +30,9 @@ internal fun radarSettings(config: RadarConfig?, busy: Boolean, ar: Boolean, pro
     var notifications by remember(config) { mutableStateOf(config?.notifications == true) }
     Text(radarText(ar, "المصدر: ReliefWeb. تُرسل الدولة المختارة والمعرّف المعتمد فقط.",
         "Source : ReliefWeb. Seuls le pays choisi et l’identifiant approuvé sont transmis."))
-    OutlinedTextField(country, { country = it }, enabled = !busy, singleLine = true,
+    OutlinedTextField(country, { country = it }, enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), singleLine = true,
         label = { Text(radarText(ar, "الدولة", "Pays")) })
-    OutlinedTextField(appName, { appName = it; approved = false }, enabled = !busy, singleLine = true,
+    OutlinedTextField(appName, { appName = it; approved = false }, enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         label = { Text(radarText(ar, "معرّف التطبيق المعتمد", "Identifiant d’application approuvé")) })
     radarCheck(radarText(ar, "أؤكد اعتماد هذا المعرّف من المصدر", "Je confirme l’approbation par la source"),
@@ -44,12 +47,12 @@ internal fun radarSettings(config: RadarConfig?, busy: Boolean, ar: Boolean, pro
         })
     }
     var editConsent by remember { mutableStateOf(false) }
-    TextButton(enabled = !busy && approved && profile != null, onClick = { editConsent = true }) {
+    TextButton(enabled = !busy && approved && profile != null, modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, !approved to tr("وافق على الإعدادات أولاً."), (profile == null) to WhyNot.LOADING)), onClick = { editConsent = true }) {
         Text(radarText(ar, "إذن تقييم الملاءمة المهنية", "Autorisation d’adéquation professionnelle"))
     }
     if (semanticConsent != null) {
         Text(radarText(ar, "المزوّد المأذون: ", "Fournisseur autorisé : ") + providerId)
-        TextButton(enabled = !busy, onClick = { semanticConsent = null }) {
+        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { semanticConsent = null }) {
             Text(radarText(ar, "إلغاء إذن التقييم", "Révoquer l’autorisation"))
         }
     }
@@ -57,13 +60,13 @@ internal fun radarSettings(config: RadarConfig?, busy: Boolean, ar: Boolean, pro
         { semanticConsent = it; editConsent = false }, { editConsent = false })
     var editWeights by remember { mutableStateOf(false) }
     var weights by remember(config) { mutableStateOf(config?.weights ?: MatchWeights()) }
-    TextButton(enabled = !busy, onClick = { editWeights = true }) {
+    TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { editWeights = true }) {
         Text(radarText(ar, "أوزان التوافق", "Poids d’adéquation"))
     }
     if (editWeights) radarWeightsDialog(weights, ar, { weights = it; editWeights = false }) { editWeights = false }
     val next = RadarConfig(country, appName, recurring && approved, notifications && approved, approved, weights,
         semanticConsent.takeIf { approved })
-    TextButton(enabled = !busy && (!approved || ReliefWebAdapter.request(next) != null),
+    TextButton(enabled = !busy && (!approved || ReliefWebAdapter.request(next) != null), modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, (approved && ReliefWebAdapter.request(next) == null) to tr("أكمل الإعدادات أعلاه أولاً."))),
         onClick = { save(next) }) { Text(radarText(ar, "حفظ الإعدادات", "Enregistrer")) }
 }
 
@@ -88,7 +91,7 @@ private fun radarWeightsDialog(weights: MatchWeights, ar: Boolean, save: (MatchW
                         singleLine = true, label = { Text(criterionLabel(criterion, ar)) })
                 }
             }
-        }, confirmButton = { TextButton(enabled = result != null, onClick = { result?.let(save) }) {
+        }, confirmButton = { TextButton(enabled = result != null, modifier = Modifier.why(WhyNot.first((result == null) to tr("املأ الخانات أولاً."))), onClick = { result?.let(save) }) {
             Text(radarText(ar, "حفظ", "Enregistrer"))
         } }, dismissButton = { TextButton(onClick = close) { Text(radarText(ar, "إلغاء", "Annuler")) } })
 }
@@ -126,7 +129,7 @@ private fun radarSemanticConsentDialog(profile: ConfirmedProfile, providerId: St
         },
         confirmButton = {
             TextButton(enabled = chosen.isNotEmpty() && chosen.size <= RadarSemanticMatcher.MAX_FACTS &&
-                chosen.all { id -> eligible.any { it.id == id } }, onClick = {
+                chosen.all { id -> eligible.any { it.id == id } }, modifier = Modifier.why(WhyNot.first(chosen.isEmpty() to tr("اختر شيئاً واحداً على الأقل."), (chosen.size > RadarSemanticMatcher.MAX_FACTS || chosen.any { id -> eligible.none { it.id == id } }) to tr("خفّف الاختيار أولاً."))), onClick = {
                 save(RadarSemanticConsent(providerId, profile.revision, chosen, scheduled))
             }) { Text(radarText(ar, "أوافق على المزوّد والحقائق", "Autoriser le fournisseur et les faits")) }
         }, dismissButton = { TextButton(onClick = close) { Text(radarText(ar, "إلغاء", "Annuler")) } })

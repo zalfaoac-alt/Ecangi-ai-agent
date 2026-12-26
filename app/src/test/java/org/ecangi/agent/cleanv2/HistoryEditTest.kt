@@ -24,4 +24,11 @@ class HistoryEditTest {
         edits.forEach { assertNull(HistoryEdit.apply(listOf(one, two), "1", it) { error("disk full") }) }
         assertNull("a chat that is no longer on the phone", HistoryEdit.apply(listOf(one), "1", { it }) { it(emptyList()) })
     }
+
+    /** Dot, 64a0d3c2: the screen held an older copy; it shows what was written, not the change made twice. */
+    @Test fun anOlderScreenShowsWhatWasReallyWritten() {
+        var disk = listOf(one.copy(pinned = true, title = "renamed elsewhere"))
+        val shown = HistoryEdit.apply(listOf(one), "1", { it.copy(pinned = !it.pinned) }) { disk = it(disk) }!!
+        assertEquals(disk.single().pinned to disk.single().title, shown.single().pinned to shown.single().title)
+    }
 }

@@ -137,11 +137,17 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 Intent(context, Alarm::class.java).putExtra(ID, id).putExtra(OCCASION, occasion),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+        /** A run that has already begun ends with its cancelled entry; what it still brings is not taken either. */
+        private fun ended(context: Context, e: ScheduleStore.Entry): AlarmRegistration {
+            if (!e.runnable) WorkManager.getInstance(context).cancelUniqueWork("eagle-schedule-run-" + e.id)
+            return AlarmRegistration.CANCELLED
+        }
+
         fun plan(context: Context, e: ScheduleStore.Entry, now: LocalDateTime = LocalDateTime.now()): AlarmRegistration {
             val alarms = checkNotNull(context.getSystemService(AlarmManager::class.java)) { "AlarmManager unavailable" }
             val operation = pending(context, e.id, Occasions.next(e, now))
             val at = alarmInstant(e, now, ZoneId.systemDefault())
-                ?: run { alarms.cancel(operation); return AlarmRegistration.CANCELLED }
+                ?: run { alarms.cancel(operation); return ended(context, e) }
             val millis = at.toEpochMilli()
             val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
             var detail = if (exact) "exact" else "EXACT_ALARM_ACCESS_UNAVAILABLE"
@@ -256,7 +262,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val answer = try {
                 val memory = MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
                 org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned from run through reply
-                    val reply = DailyWork.whileOn(permit) {
+                    val reply = DailyWork.whileOn(permit, { DailyWork.wanted(s, e) }) {
                         org.ecangi.agent.cleanv2.ChatTurn.run(ctx, memory, DenyAllAuthorizations(), e.text, emptyList(), turn)
                     }
                     org.ecangi.agent.cleanv2.ChatTurn.reply(reply, AnswerSourceFlow(), { tr("تعذّر الرد (%s)", it) }, question = e.text).message.content
@@ -267,10 +273,12 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             } catch (t: Throwable) { failed = true; tr("تعذّر تنفيذ المهمة: ") + t.javaClass.simpleName }
             if (permit?.holds() != true) return Result.success()  // switched off or stopped meanwhile: nothing is shown
             val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
-            val shown = if (retry) true else answer(ctx, e, answer, stamp)
-            s.update(e.id) { it.copy(lastRun = stamp, lastResult = answer.take(DAILY_RESULT_LIMIT), missed = it.missed || !shown,
+            DailyWork.publish(s, e) {
+                val shown = retry || answer(ctx, e, answer, stamp)
+                it.copy(lastRun = stamp, lastResult = answer.take(DAILY_RESULT_LIMIT), missed = it.missed || !shown,
                 lastStatus = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" },
-                retryAt = if (retry) LocalDateTime.now().plusMinutes(DAILY_RETRY_MINUTES).toString().take(MINUTE_STAMP_LENGTH) else "") }
+                retryAt = if (retry) LocalDateTime.now().plusMinutes(DAILY_RETRY_MINUTES).toString().take(MINUTE_STAMP_LENGTH) else "")
+            }
         } finally {
             runCatching { s.get(e.id) }.getOrNull()?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today
         }

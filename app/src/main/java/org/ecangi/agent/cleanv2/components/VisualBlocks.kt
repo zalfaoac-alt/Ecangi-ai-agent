@@ -164,7 +164,7 @@ internal fun formView(spec: FormSpec) = card(spec.title, "eagle-form") {
         }
     }
     if (messageBox != null) Button(onClick = { messageBox(spec.message(answers)) },
-        enabled = answers.any { it.isNotBlank() }) { Text(tr("ضعها في خانة الرسالة")) }
+        enabled = answers.any { it.isNotBlank() }, modifier = Modifier.why(WhyNot.first(answers.none { it.isNotBlank() } to tr("املأ خانة واحدة على الأقل.")))) { Text(tr("ضعها في خانة الرسالة")) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

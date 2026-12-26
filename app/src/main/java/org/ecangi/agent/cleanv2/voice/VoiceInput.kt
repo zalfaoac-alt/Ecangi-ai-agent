@@ -15,8 +15,10 @@ import androidx.core.content.ContextCompat
 import org.ecangi.agent.iaaa.governance.StrictLocal
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 
-/** The message box a dictation writes in. */
-class VoiceTarget(val current: () -> String, val write: (String) -> Unit)
+/** The message box a dictation writes in; [dictated] remembers which of its words were spoken. */
+internal class VoiceTarget(
+    val current: () -> String, val dictated: DictatedWords = DictatedWords(), val write: (String) -> Unit
+)
 
 /**
  * Tap-to-talk dictation with Android's own recognizer. The microphone opens only from his tap, only one at a time in
@@ -31,13 +33,13 @@ class VoiceInput(private val context: Context) {
     val listening: Boolean get() = session?.active == true
 
     /** [lang] is the language of the notices; the dictation language is his own choice. */
-    fun start(lang: String, box: VoiceTarget) {
+    internal fun start(lang: String, box: VoiceTarget) {
         holder?.cancel()
         VoiceOutput.stop()  // he speaks now, and Eagle's own voice must not be written as his words
         val refusal = VoiceGate.refusal(gate())
         if (refusal != null) { VoiceControls.fail(refusal, lang); return }
         val text = DictationText(box.current())
-        DictatedWords.current.begin(box.current())
+        box.dictated.begin(box.current())
         val tag = SpeechLanguages.pick(VoiceText.recognitionTag(VoiceSettings.language(context)), SpeechLanguages.known)
         val created = DictationSession(DictationPlan.attempts(tag, StrictLocal.on(), lastWay),
             { way -> PhoneRecognizer(context, way.onPhoneOnly) }, clock(),
@@ -59,12 +61,11 @@ class VoiceInput(private val context: Context) {
         override fun level(db: Float) = VoiceControls.heardLevel(SoundMeter.bar(db))
         override fun worked(attempt: Attempt) { lastWay = attempt }
 
-        override fun newSentence() { text.settle(); DictatedWords.current.settle() }
+        override fun newSentence() = text.settle()
 
         override fun words(text: String, final: Boolean) {
-            val merged = this.text.next(box.current(), text, final)
-            DictatedWords.current.heard(this.text.added, final)
-            box.write(merged)
+            box.dictated.heard(text)  // before the box shows them, so no draft can be written without this knowledge
+            box.write(this.text.next(box.current(), text, final))
         }
 
         override fun ended(problem: VoiceText.Key?) {

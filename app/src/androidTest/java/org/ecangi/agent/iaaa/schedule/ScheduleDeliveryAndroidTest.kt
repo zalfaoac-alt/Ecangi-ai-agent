@@ -217,4 +217,57 @@ class ScheduleDeliveryAndroidTest {
             registry.setEnabled(ScheduleModule.ID, was)
         }
     }
+
+    /** Dot, THIRD-02: cancelled during the first answer; also when it is switched on again before the answer comes. */
+    @Test fun aDailyTaskCancelledWhileItRunsAsksNoMoreAndShowsNothing() = runBlocking<Unit> {
+        val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry.forApp(ctx)
+        val was = registry.isEnabled(ScheduleModule.ID)
+        org.ecangi.agent.iaaa.screen.ScreenPolicy.resume(byOwner = true)
+        assertTrue(registry.setEnabled(ScheduleModule.ID, true))
+        val store = ScheduledWorker.store(ctx)
+        try {
+            for (again in listOf(false, true)) {
+                val daily = entry(LocalDateTime.now().plusHours(2), daily = true)
+                store.update(daily.id) { it.copy(lastResult = "yesterday") }
+                var asked = 0
+                org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = { object : org.ecangi.agent.iaaa.LLMProvider {
+                    override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray,
+                        toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
+                        asked++
+                        ReminderActions.turn(ctx, daily.id, false)
+                        if (again) ReminderActions.turn(ctx, daily.id, true)
+                        return org.ecangi.agent.iaaa.ModelTurn("synthetic late answer")
+                    }
+                } }
+                val worker = TestListenableWorkerBuilder<ScheduledWorker>(ctx)
+                    .setInputData(workDataOf("schedule_id" to daily.id)).build()
+                assertEquals(ListenableWorker.Result.success(), worker.doWork())
+                assertEquals("nothing is asked after the cancellation", 1, asked)
+                val after = store.get(daily.id)!!
+                assertEquals(again, after.enabled)
+                assertEquals(listOf("yesterday", ""), listOf(after.lastResult, after.lastRun))
+                assertFalse(ctx.getSystemService(NotificationManager::class.java).activeNotifications.any {
+                    it.id == ReminderActions.noticeId(daily.id)
+                })
+            }
+        } finally {
+            org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = null
+            registry.setEnabled(ScheduleModule.ID, was)
+        }
+    }
+
+    /** Dot, THIRD-02: the run that waits or works in Android's queue goes with the task. */
+    @Test fun cancellingATaskCancelsItsQueuedRun() {
+        val daily = entry(LocalDateTime.now().plusHours(2), daily = true)
+        val name = "eagle-schedule-run-${daily.id}"
+        val works = WorkManager.getInstance(ctx)
+        works.enqueueUniqueWork(name, androidx.work.ExistingWorkPolicy.KEEP,
+            androidx.work.OneTimeWorkRequestBuilder<ScheduledWorker>().setInitialDelay(1, java.util.concurrent.TimeUnit.HOURS)
+                .setInputData(workDataOf("schedule_id" to daily.id)).build()).result.get()
+        ReminderActions.turn(ctx, daily.id, false)
+        val end = System.currentTimeMillis() + 10_000
+        fun state() = works.getWorkInfosForUniqueWork(name).get().single().state
+        while (state() != androidx.work.WorkInfo.State.CANCELLED && System.currentTimeMillis() < end) Thread.sleep(100)
+        assertEquals(androidx.work.WorkInfo.State.CANCELLED, state())
+    }
 }

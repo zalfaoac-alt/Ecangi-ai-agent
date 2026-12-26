@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.voice
 
+import org.ecangi.agent.cleanv2.components.announced
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -127,7 +128,7 @@ private fun dictationChoices(context: Context) {
         }
     }
     VoiceDialog.unknown(language ?: AppLanguage.current(context), known)
-        ?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        ?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced()) }
     title(tr("خصوصية الإملاء"))
     Row(Modifier.fillMaxWidth().testTag("voice-keep").toggleable(keep, role = Role.Switch) {
         keep = it

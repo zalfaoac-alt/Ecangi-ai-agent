@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2
 
+import org.ecangi.agent.cleanv2.components.WhyNot
+import org.ecangi.agent.cleanv2.components.why
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -175,6 +177,18 @@ internal fun ChatThreadNavigation(
         }
     }
 
+    // UI-16: when the keyboard opens (or his own words need more lines), the last message stays in sight.
+    val end by rememberUpdatedState(if (hasThread && !busy) tailIndex else -1)
+    LaunchedEffect(scroll) {
+        var before = 0
+        snapshotFlow { scroll.layoutInfo.viewportSize.height }.collect { now ->
+            if (now in 1 until before && following && end >= 0) withContext(Dispatchers.Main) {
+                scroll.scrollToConversationEnd(end, currentCount - 1)
+            }
+            before = now
+        }
+    }
+
     fun jumpTo(index: Int) {
         manualScroll = false
         following = false
@@ -215,25 +229,25 @@ internal fun ChatThreadNavigation(
                         contentColor = EaglePalette.Subtle, disabledContentColor = EaglePalette.Subtle.copy(alpha = .38f)
                     )
                     IconButton(onClick = { jumpTo(0) }, enabled = messages.isNotEmpty(),
-                        modifier = Modifier.testTag("eagle-chat-top"), colors = navColors) {
+                        modifier = Modifier.testTag("eagle-chat-top").why(WhyNot.first(messages.isEmpty() to tr("المحادثة فارغة بعد."))), colors = navColors) {
                         Icon(Icons.Default.ArrowUpward, stringResource(R.string.chat_nav_top))
                     }
-                    IconButton(onClick = { ladderOpen = true }, enabled = !approvalDialogOpen, modifier = Modifier.testTag("eagle-chat-questions"), colors = navColors) {
+                    IconButton(onClick = { ladderOpen = true }, enabled = !approvalDialogOpen, modifier = Modifier.testTag("eagle-chat-questions").why(WhyNot.approval(approvalDialogOpen)), colors = navColors) {
                         Icon(Icons.Default.FormatListNumbered, stringResource(R.string.chat_nav_questions))
                     }
                     IconButton(onClick = { anchors.lastOrNull()?.let { jumpTo(it.index) } },
-                        enabled = anchors.isNotEmpty(), modifier = Modifier.testTag("eagle-chat-latest-question"), colors = navColors) {
+                        enabled = anchors.isNotEmpty(), modifier = Modifier.testTag("eagle-chat-latest-question").why(WhyNot.first(anchors.isEmpty() to tr("لا أسئلة في هذه المحادثة بعد."))), colors = navColors) {
                         Icon(Icons.Default.QuestionAnswer, stringResource(R.string.chat_nav_latest_question))
                     }
                     IconButton(onClick = { finding = true }, enabled = messages.isNotEmpty(),
-                        modifier = Modifier.testTag("eagle-chat-search"), colors = navColors) {
+                        modifier = Modifier.testTag("eagle-chat-search").why(WhyNot.first(messages.isEmpty() to tr("المحادثة فارغة بعد."))), colors = navColors) {
                         Icon(Icons.Default.Search, tr("ابحث في هذه المحادثة"))
                     }
                     IconButton(onClick = {
                         manualScroll = false
                         following = true
                         bottomRequest++
-                    }, enabled = hasThread, modifier = Modifier.testTag("eagle-chat-bottom"), colors = navColors) {
+                    }, enabled = hasThread, modifier = Modifier.testTag("eagle-chat-bottom").why(WhyNot.first(!hasThread to tr("المحادثة فارغة بعد."))), colors = navColors) {
                         Icon(Icons.Default.ArrowDownward, stringResource(R.string.chat_nav_bottom))
                     }
                 }

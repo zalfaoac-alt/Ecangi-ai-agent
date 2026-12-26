@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.tr
+import androidx.compose.ui.Modifier
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +59,7 @@ private fun catalogFailure(error: Exception): Int = when (error) {
 private fun providerPresets(enabled: Boolean, choose: (ProviderPreset) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(enabled = enabled, onClick = { open = true }) { Text(stringResource(R.string.independence_presets)) }
+        TextButton(enabled = enabled, modifier = Modifier.why(WhyNot.working(!enabled)), onClick = { open = true }) { Text(stringResource(R.string.independence_presets)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             ProviderPreset.entries.forEach { preset ->
                 DropdownMenuItem(text = { Text(if (preset == ProviderPreset.PRIVATE) stringResource(R.string
@@ -74,7 +76,7 @@ private fun providerModelChoices(models: List<DiscoveredModel>, search: String, 
     val visible = models.filter { search.isBlank() || it.id.contains(search, ignoreCase = true) }.take(
         MAX_VISIBLE_MODELS)
     Box {
-        TextButton(enabled = enabled && visible.isNotEmpty(), onClick = { open = true }) {
+        TextButton(enabled = enabled && visible.isNotEmpty(), modifier = Modifier.why(WhyNot.first(!enabled to WhyNot.WORKING, visible.isEmpty() to tr("لا نماذج تطابق البحث."))), onClick = { open = true }) {
             Text(stringResource(R.string.independence_choose, visible.size, models.size))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -211,14 +213,14 @@ private fun backupForm(draft: BackupProviderDraft): Unit = with(draft) {
 }
 @Composable
 private fun backupCatalog(draft: BackupProviderDraft, actions: BackupActions): Unit = with(draft) {
-    TextButton(enabled = !busy, onClick = { actions.discover() }) { Text(stringResource(R.string
+    TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { actions.discover() }) { Text(stringResource(R.string
         .independence_discover)) }
     catalogStatus?.let { Text(stringResource(it)) }
     if (discovered.isNotEmpty()) providerModelChoices(discovered, model, !busy) { picked ->
         model = picked.id; contextLimit = picked.context?.takeIf { it >= MIN_CONTEXT_TOKENS }?.toString().orEmpty()
         input = ""; output = ""
     }
-    TextButton(enabled = !busy, onClick = { actions.save() }) { Text(stringResource(R.string.independence_save_test)) }
+    TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { actions.save() }) { Text(stringResource(R.string.independence_save_test)) }
 }
 @Composable
 private fun backupSaved(draft: BackupProviderDraft, actions: BackupActions): Unit = with(draft) {
@@ -234,7 +236,7 @@ private fun backupSaved(draft: BackupProviderDraft, actions: BackupActions): Uni
             .independence_first) { on ->
             actions.change { it.copy(first = on) }
         }
-        TextButton(enabled = !busy, onClick = {
+        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = {
             actions.store.remove(); saved = null; status = null; name = ""; url = ""; model = ""; input = ""; output =
                 ""; key = ""; draftAddress = ""; stream = false; contextLimit = ""; discovered = emptyList();
                 catalogStatus = null

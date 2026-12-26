@@ -46,7 +46,9 @@ class ScheduleStore(private val file: File) {
                      /** The minute a daily task was planned for: a run lost to a phone that was off is known. */
                      val plannedFor: String = "",
                      /** The occasion that rang and can still be postponed; empty once postponed, cancelled or moved. */
-                     val offer: String = "") {
+                     val offer: String = "",
+                     /** Grows each time it is switched off: work begun before that is not its work any more. */
+                     val turn: Int = 0) {
         init {
             require(pinnedInstant == null || !daily) { "Only one-time reminders can pin an instant" }
             require(repeat.isEmpty() || !daily && anchor.isNotEmpty()) {
@@ -106,7 +108,7 @@ class ScheduleStore(private val file: File) {
             .put("registrationDetail", e.registrationDetail).put("alarmReceivedAt", e.alarmReceivedAt)
             .put("deliveryPath", e.deliveryPath).put("notificationStateAtRegistration", e.notificationStateAtRegistration)
             .put("repeat", e.repeat).put("anchor", e.anchor).put("about", e.about).put("created", e.created)
-            .put("plannedFor", e.plannedFor).put("offer", e.offer).apply {
+            .put("plannedFor", e.plannedFor).put("offer", e.offer).put("turn", e.turn).apply {
                 e.pinnedInstant?.let { put("pinnedInstant", it.toString()) }
             }
 
@@ -143,7 +145,7 @@ class ScheduleStore(private val file: File) {
             // An unreadable rule must not keep the other reminders from him: this one then rings once.
             o.optString("repeat").takeIf { o.optString("anchor").isNotEmpty() && !o.optBoolean("daily") }.orEmpty(),
             o.optString("anchor"), o.optString("about"), o.optLong("created"), o.optString("plannedFor"),
-            o.optString("offer"))
+            o.optString("offer"), o.optInt("turn"))
 
         internal fun readPinnedInstant(raw: Any): Instant {
             require(raw is String) { "Invalid pinned reminder instant" }
@@ -182,7 +184,8 @@ class ScheduleStore(private val file: File) {
     fun update(id: String, change: (Entry) -> Entry): Entry? = synchronized(LOCK) {
         val list = read()
         val e = list.firstOrNull { it.id == id } ?: return@synchronized null
-        val n = change(e)
+        val changed = change(e)
+        val n = if (e.enabled && !changed.enabled) changed.copy(turn = e.turn + 1) else changed
         save(file, list.map { if (it.id == id) n else it })
         n
     }

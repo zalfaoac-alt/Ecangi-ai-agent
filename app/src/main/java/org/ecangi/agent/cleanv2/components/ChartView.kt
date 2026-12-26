@@ -1,5 +1,11 @@
 package org.ecangi.agent.cleanv2.components
 
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -58,16 +64,17 @@ private fun barsOrLines(spec: ChartSpec) {
     val axis = MaterialTheme.colorScheme.outline
     val room = LocalConfiguration.current.screenWidthDp - SIDES
     val wide = (spec.labels.size * NARROWEST_SLOT).coerceAtLeast(room)
-    if (spec.more.isNotEmpty()) spec.series.forEachIndexed { at, row -> legend(colors[at], row.name) }
+    if (spec.more.isNotEmpty()) spec.series.forEachIndexed { at, row -> legend(colors[at], at, row.name) }
+    val number = sliceNumbers()
     Column(Modifier.horizontalScroll(rememberScrollState()).width(wide.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(160.dp).padding(vertical = 8.dp)) { chart(spec, colors, axis) }
+        Canvas(Modifier.fillMaxWidth().height(160.dp).padding(vertical = 8.dp)) { chart(spec, colors, axis, number) }
         chartRow(spec.labels)
         spec.series.forEach { row -> chartRow(row.values.map(ChartSpec::shown)) }
     }
 }
 
 /** The drawing starts on the side where the words start, so every bar stands over its own label. */
-private fun DrawScope.chart(spec: ChartSpec, colors: List<Color>, axis: Color) {
+private fun DrawScope.chart(spec: ChartSpec, colors: List<Color>, axis: Color, number: SliceNumbers) {
     val slot = size.width / spec.labels.size
     val zeroY = size.height * (1f - spec.baseline())
     fun place(x: Float) = if (layoutDirection == LayoutDirection.Rtl) size.width - x else x
@@ -79,9 +86,11 @@ private fun DrawScope.chart(spec: ChartSpec, colors: List<Color>, axis: Color) {
             val points = tops.mapIndexed { i, y -> Offset(place(slot * (i + CENTER)), y) }
             points.zipWithNext().forEach { (a, b) -> drawLine(colors[row], a, b, strokeWidth = LINE_WIDTH) }
             points.forEach { drawCircle(colors[row], POINT_RADIUS, it) }
+            if (spec.more.isNotEmpty()) points.lastOrNull()?.let { with(number) { draw(row, it, colors[row]) } }
         } else tops.forEachIndexed { i, y ->
             val middle = place(slot * (i + CENTER) + bar * (row - (spec.series.size - 1) * CENTER))
             drawRect(colors[row], Offset(middle - bar / 2, minOf(y, zeroY)), Size(bar, Math.abs(zeroY - y)))
+            if (spec.more.isNotEmpty()) with(number) { draw(row, Offset(middle, zeroY), colors[row]) }
         }
     }
 }
@@ -97,15 +106,35 @@ private fun chartRow(cells: List<String>) {
 }
 
 @Composable
-private fun legend(color: Color, words: String) {
+private fun legend(color: Color, at: Int, words: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).background(color))
+        Box(Modifier.background(color).padding(horizontal = 5.dp)) {
+            Text("${at + 1}", color = MaterialTheme.colorScheme.surface, style = MaterialTheme.typography.labelSmall)
+        }
         Text(words, Modifier.padding(start = 6.dp),
             style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Content))
     }
 }
 
+/** ACC-04: the number of a slice or a row, written on its colour here and in the list, so colour is never the only sign. */
+private class SliceNumbers(private val measurer: TextMeasurer, private val style: TextStyle) {
+    fun DrawScope.draw(at: Int, middle: Offset, ground: Color) {
+        val words = measurer.measure("${at + 1}", style)
+        val corner = middle - Offset(words.size.width / 2f, words.size.height / 2f)
+        val left = corner.x.coerceIn(0f, maxOf(0f, size.width - words.size.width))
+        val top = corner.y.coerceIn(0f, maxOf(0f, size.height - words.size.height))
+        drawRect(ground, Offset(left, top), Size(words.size.width.toFloat(), words.size.height.toFloat()))
+        drawText(words, topLeft = Offset(left, top))
+    }
+}
+
+@Composable
+private fun sliceNumbers() = SliceNumbers(rememberTextMeasurer(),
+    MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.surface))
+
 private const val FULL_CIRCLE = 360f
+private const val NUMBER_AT = 0.7f
+private const val NARROW_SLICE = 0.05f
 private const val TOP = -90f
 
 /** The colours of the slices, in order; each is also named by its square in the list beside the circle. */
@@ -116,17 +145,23 @@ private fun sliceColors(): List<Color> = listOf(EaglePalette.Cyan, EaglePalette.
 @Composable
 private fun pieView(spec: ChartSpec) {
     val colors = sliceColors()
+    val number = sliceNumbers()
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(132.dp)) {
             var start = TOP
             spec.shares().forEachIndexed { index, share ->
                 drawArc(colors[index], start, share * FULL_CIRCLE, useCenter = true)
+                val angle = Math.toRadians((start + share * FULL_CIRCLE / 2).toDouble())
+                val reach = size.minDimension / 2 * NUMBER_AT
+                if (share >= NARROW_SLICE) with(number) {
+                    draw(index, center + Offset((reach * cos(angle)).toFloat(), (reach * sin(angle)).toFloat()), colors[index])
+                }
                 start += share * FULL_CIRCLE
             }
         }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             spec.labels.forEachIndexed { index, label ->
-                legend(colors[index], label + ": " + spec.note(index))
+                legend(colors[index], index, label + ": " + spec.note(index))
             }
         }
     }

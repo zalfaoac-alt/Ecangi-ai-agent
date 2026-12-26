@@ -57,7 +57,9 @@ class FileIntakeTest {
 
     @Test fun aBrokenEmptyOrLockedFileIsRefusedForWhatItIs() {
         fun of(name: String, body: ByteArray) = refused(name, ByteArrayInputStream(body))
-        val good = office("[Content_Types].xml" to "<Types/>", "word/document.xml" to "<document/>",
+        val good = office("[Content_Types].xml" to "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+            "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>",
+            "word/document.xml" to "<document xmlns=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"/>",
             "word/media/a.txt" to "x".repeat(3000))
         assertEquals(good.size.toLong(), FileIntake.receive(ByteArrayInputStream(good), File(folder.root, "ok.docx")))
         assertEquals(FileIntake.Problem.DAMAGED, of("cut.docx", good.copyOf(good.size / 2)))

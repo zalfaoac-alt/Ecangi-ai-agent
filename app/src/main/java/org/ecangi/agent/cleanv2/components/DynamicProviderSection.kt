@@ -45,7 +45,7 @@ internal fun dynamicProviderSection() {
     Text(stringResource(R.string.dynamic_provider_title), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.dynamic_provider_help), style = MaterialTheme.typography.bodySmall)
     if (profiles == null) Text(stringResource(R.string.dynamic_provider_storage_error))
-    TextButton(enabled = profiles != null, modifier = Modifier.testTag("dynamic-add"), onClick = {
+    TextButton(enabled = profiles != null, modifier = Modifier.testTag("dynamic-add").why(WhyNot.first((profiles == null) to WhyNot.LOADING)), onClick = {
         selected = null; editor = true
     }) { Text(stringResource(R.string.dynamic_provider_add)) }
     profiles.orEmpty().forEach { profile ->
@@ -105,6 +105,6 @@ internal fun dynamicState(profile: DynamicProviderRegistry.Profile): Int = when 
 internal fun dynamicToggle(value: Boolean, enabled: Boolean, label: Int, tag: String, change: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-        Switch(value, change, modifier = Modifier.testTag("dynamic-$tag"), enabled = enabled)
+        Switch(value, change, modifier = Modifier.testTag("dynamic-$tag").named(stringResource(label)), enabled = enabled)
     }
 }

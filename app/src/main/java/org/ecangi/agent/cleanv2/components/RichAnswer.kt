@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.Formats
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -242,11 +243,11 @@ internal fun CitedAnswerView(cited: CitedAnswerVerifier.Result, urls: Map<String
                 color = muted, style = label)
             if (groups.isNotEmpty()) {
                 Text(stringResource(R.string.sources_title), style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(top = 8.dp))
+                    modifier = Modifier.padding(top = 8.dp).asHeading())
                 groups.forEach { g ->
                     Text(sourceLineText(g), style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { open = listOf(g) }.padding(vertical = 4.dp))
+                        modifier = Modifier.opensOnTouch(tr("عرض المصدر")) { open = listOf(g) })
                 }
             }
         }

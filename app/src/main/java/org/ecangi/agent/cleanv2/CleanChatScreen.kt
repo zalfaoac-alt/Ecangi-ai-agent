@@ -13,7 +13,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
-import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.cleanv2.voice.DictatedWords
+import org.ecangi.agent.cleanv2.voice.VoiceSettings
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.promises.CommitmentOpen
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
@@ -37,7 +38,7 @@ fun CleanChatScreen() {
     var branches by remember(context) { mutableStateOf(startup?.branches.orEmpty()) }; var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var newProject by rememberSaveable { mutableStateOf("") }; var findWords by remember { mutableStateOf("") }
     val versions = remember { mutableStateMapOf<Long, Int>() }; val shownMessages = AnswerVersions.shown(messages, versions)
-    val drafts = remember(context) { ChatDrafts(context) }; var input by rememberSaveable { mutableStateOf(drafts.of(currentSessionId)) }
+    val drafts = remember(context) { ChatDrafts(context) }; var input by rememberSaveable(stateSaver = DictatedWords.box()) { mutableStateOf(drafts.of(currentSessionId)) }
     var attached by rememberSaveable { mutableStateOf(emptyList<String>()) }; var newlyAttached by rememberSaveable { mutableStateOf(false) }
     var failedSend by remember { mutableStateOf(SendPlan.interrupted(messages)) }
     var busy by remember { mutableStateOf(false) }; var draftText by remember { mutableStateOf("") }
@@ -49,14 +50,11 @@ fun CleanChatScreen() {
     val citedAnswers = remember { mutableStateMapOf<ChatMessage, CitedAnswerVerifier.Result>() }
     // A damaged data file found while loading is reported once, never hidden.
     var error by remember { mutableStateOf((StorageRecovery.takeNotes() + listOfNotNull(failedSend?.let { SendPlan.interruptedNotice(it.message.content) })).joinToString(" ")) }
-    var showSettings by remember { mutableStateOf(false) }; var showWhatsApp by remember { mutableStateOf(false) }
-    var showMemory by remember { mutableStateOf(false) }; var showHistory by remember { mutableStateOf(false) }
-    var showPromises by remember { mutableStateOf(false) }; val promisesState = rememberSaveableStateHolder()
+    var showSettings by rememberSaveable { mutableStateOf(false) }; var showWhatsApp by remember { mutableStateOf(false) }
+    var showMemory by rememberSaveable { mutableStateOf(false) }; var showHistory by rememberSaveable { mutableStateOf(false) }
+    var showPromises by rememberSaveable { mutableStateOf(false) }; val promisesState = rememberSaveableStateHolder()
     LaunchedEffect(Unit) {
         CommitmentOpen.requests.collect { if (it) { CommitmentOpen.taken(); showPromises = true } } }
-    var keyDraft by remember { mutableStateOf("") }; var keyPresent by remember { mutableStateOf(false) }
-    var settingsError by remember { mutableStateOf("") }
-    val keyStore = remember(context) { GroqKeyStore(context, "deepseek") }
     val memory = remember(context) { MemoryProvider.getOrInit {
         File(context.filesDir, "sovereign_memory.json") } }
     val approvals = remember { SessionToolApproval({
@@ -66,7 +64,7 @@ fun CleanChatScreen() {
     val pending by approvals.pending.collectAsState(Dispatchers.Main.immediate)   // set by workers, drawn here
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(input, currentSessionId) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) if (!withContext(Dispatchers.IO) { drafts.keep(currentSessionId, input) }) error = tr("لم تُحفظ كلماتك غير المرسلة على الهاتف. لا تغلق Eagle قبل إرسالها أو نسخها.") }
+    LaunchedEffect(input, currentSessionId, VoiceSettings.draftRule) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) if (!withContext(Dispatchers.IO) { drafts.keep(currentSessionId, input) }) error = tr("لم تُحفظ كلماتك غير المرسلة على الهاتف. لا تغلق Eagle قبل إرسالها أو نسخها.") }
     val intake = remember { IntakeState() }
     fun letGo(names: List<String>) { val chats = sessions; if (names.isNotEmpty()) scope.launch(Dispatchers.IO) { names.forEach { IntakeState.discard(context, it, chats) } } }
     fun openChat(id: String, msgs: List<ChatMessage>, aside: List<ChatBranch> = emptyList(), project: String = "", words: String = "") {  // new chat, temporary chat or one from the history
@@ -127,7 +125,7 @@ fun CleanChatScreen() {
         editing = null; findWords = ""
         if (retry != null) versions.clear()
         val attachment = plan.attachment; val attachedThisSend = retry == null && newlyAttached && attachment != null
-        if (retry == null) { attached = emptyList(); input = "" }
+        if (retry == null) { attached = emptyList(); input = ""; DictatedWords.current.forget() }
         failedSend = null; error = ""; followUps = emptyList()
         busy = true
         val sessionId = currentSessionId; val temporary = !TemporaryChat.saved(sessionId, temporaryId)
@@ -173,33 +171,32 @@ fun CleanChatScreen() {
         stopController.register("chat") { runningJob?.cancel() }; runningJob?.start()
     }
     val showHome = messages.isEmpty() && !busy
+    /** False, after saying why, when what he touched has to wait. */
+    fun free(saved: Boolean = false): Boolean = WhyNot.first(busy to WhyNot.ANSWERING, (pending != null) to WhyNot.APPROVAL,
+        (saved && temporaryId == currentSessionId) to tr("غير متاح في المحادثة المؤقتة. افتح محادثة عادية أولاً."))
+        ?.also { WhyNot.say(context, it) } == null
     val drawer = rememberDrawerState(DrawerValue.Closed); var tasksRequest by remember { mutableIntStateOf(0) }; var longTasksRequest by remember { mutableIntStateOf(0) }
-    val openSettings = { settingsError = if (keyStore.unavailable) KeyStatusText.CLOSED else ""; keyDraft = ""
-        keyPresent = try { keyStore.read().isNotBlank() } catch (_: Exception) { settingsError = KeyStatusText.CLOSED; false }
-        showSettings = true }
     ModalNavigationDrawer(drawerState = drawer, drawerContent = {
         EagleDrawerContent(temporaryId == currentSessionId, onEntry = { entry -> scope.launch { drawer.close() }; when (entry) {
-            DrawerEntry.CHATS -> if (!busy) showHistory = true
-            DrawerEntry.TEMPORARY -> if (!busy) UUID.randomUUID().toString().let { temporaryId = it; openChat(it, emptyList()) }
+            DrawerEntry.CHATS -> if (free()) showHistory = true
+            DrawerEntry.TEMPORARY -> if (free()) UUID.randomUUID().toString().let { temporaryId = it; openChat(it, emptyList()) }
             DrawerEntry.MEMORY -> showMemory = true
-            DrawerEntry.PROMISES -> if (!busy && temporaryId != currentSessionId) showPromises = true
+            DrawerEntry.PROMISES -> if (free(saved = true)) showPromises = true
             DrawerEntry.BACKGROUND_TASKS -> tasksRequest++
             DrawerEntry.LONG_TASKS -> longTasksRequest++
-            DrawerEntry.SETTINGS -> openSettings()
+            DrawerEntry.SETTINGS -> showSettings = true
         }; Unit }) {
             OutputFilesRow(context, export) { error = it }
             PhotoWorkspacePanel(approvalDialogOpen = pending != null, entryTag = "eagle-photo-workspace-drawer")
-            if (!busy && temporaryId != currentSessionId && pending == null) {
-                androidx.compose.material3.TextButton(onClick = { scope.launch { drawer.close() }; showWhatsApp = true }) {
-                    Text(androidx.compose.ui.res.stringResource(R.string.wa_title))
-                }
+            androidx.compose.material3.TextButton(onClick = { scope.launch { drawer.close() }; if (free(saved = true)) showWhatsApp = true }) {
+                Text(androidx.compose.ui.res.stringResource(R.string.wa_title))
             }
         }
     }) {
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = { ChatTopBar(onOpenMenu = { scope.launch { drawer.open() } }, onNewChat = { if (!busy) openChat(UUID.randomUUID().toString(), emptyList()) }, busy = busy) },
         bottomBar = {
-            Column {
+            Column(Modifier.readable()) {
                 if (busy) turnActivity(liveJournal, writing = draftText.isNotBlank())
                 if (error.isNotBlank()) Text(error,
                     color = MaterialTheme.colorScheme.error,
@@ -221,7 +218,7 @@ fun CleanChatScreen() {
                 val events by journal.events.collectAsState(Dispatchers.Main.immediate)
                 LiveWorkspacePanel(events, approvalDialogOpen = pending != null)
             }
-            ChatThreadNavigation(currentSessionId, shownMessages, busy, modifier = Modifier.weight(1f), approvalDialogOpen = pending != null, find = findWords,
+            ChatThreadNavigation(currentSessionId, shownMessages, busy, modifier = Modifier.weight(1f).readable(), approvalDialogOpen = pending != null, find = findWords,
                 draft = draftText.takeIf { busy },
                 accessory = { if (!showHome) ApprovedAvatarPortrait(listening = false, portraitSize = 42.dp, canSwitch = false) },
                 emptyContent = { ChatEmptyState({ input = it }, pending != null, showSavedTasks = TemporaryChat.saved(currentSessionId, temporaryId)) { tile ->
@@ -247,9 +244,9 @@ fun CleanChatScreen() {
     if (showHistory) HistoryDialog(
         sessions = sessions, activeRequest = currentSessionId.takeIf { busy }, onChanged = { (sessions - it.toSet()).filter { old -> it.none { chat -> chat.id == old.id } }.forEach { old -> drafts.keep(old.id, "") }
             sessions = it; if (it.any { chat -> chat.id == currentSessionId && chat.trashed }) openChat(UUID.randomUUID().toString(), emptyList()) },
-        onNewInProject = { name -> if (!busy) { openChat(UUID.randomUUID().toString(), emptyList(), project = name); showHistory = false } },
+        onNewInProject = { name -> if (free()) { openChat(UUID.randomUUID().toString(), emptyList(), project = name); showHistory = false } },
         onSelect = { chosen, words ->
-            if (!busy) { openChat(chosen.id, chosen.messages, chosen.branches, words = words); showHistory = false }
+            if (free()) { openChat(chosen.id, chosen.messages, chosen.branches, words = words); showHistory = false }
         },
         onDismiss = { showHistory = false }
     )
@@ -264,23 +261,5 @@ fun CleanChatScreen() {
             onStop = { stopController.stopAll() })
     } }
     if (showMemory) MemoryDialog(memory, SourceLedger(context.filesDir), onDismiss = { showMemory = false })
-    if (showSettings) ChatSettingsDialog(
-        keyPresent = keyPresent,
-        keyDraft = keyDraft,
-        settingsError = settingsError,
-        onDraftChange = { keyDraft = it },
-        onSave = {
-            if (keyDraft.isBlank()) settingsError = tr("أدخل المفتاح أولاً")
-            else try {
-                val value = keyDraft.trim()
-                keyStore.save(value)
-                check(keyStore.read() == value)
-                keyDraft = ""
-                showSettings = false
-            } catch (e: Exception) {
-                settingsError = tr("لم يُحفظ المفتاح: %s", e.javaClass.simpleName)
-            }
-        },
-        onDismiss = { showSettings = false }
-    )
+    if (showSettings) settingsScreen { showSettings = false }
 }
