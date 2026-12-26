@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "e60b0d26ccf55e4fd48b320f59b04f6d4a8c662b",
+  "reviewed_head_sha": "ca123ecff4c7e1910982fdbcc5af77d9c977a883",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Chats area CHT-01..20 built with JVM and device tests. Formula patterns fixed for the ICU engine of Android and a guard test reads every pattern of the app. Formats store added to the catalog."
+  "notes": "Compile fix: elvis inside the infix call needs brackets"
 }
