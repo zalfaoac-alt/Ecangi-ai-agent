@@ -274,8 +274,8 @@ fun CleanChatScreen() {
                     if (busy && draftText.isNotBlank()) liveDraft(draftText)
                 }
             ) { msg -> CompositionLocalProvider(LocalMessageBox provides { words -> input = words },
-                LocalVersionSteps provides AnswerVersions.place(messages, msg)?.let { place -> VersionSteps(place) { versions[place.first] = it } }
-                    ?: ChatBranches.place(ChatBranches.Thread(messages, branches), msg)?.takeIf { !busy }?.let { place -> VersionSteps(place, edits = true) { showVersion(place.first, it) } }) {
+                LocalVersionSteps provides (AnswerVersions.place(messages, msg)?.let { place -> VersionSteps(place) { versions[place.first] = it } }
+                    ?: ChatBranches.place(ChatBranches.Thread(messages, branches), msg)?.takeIf { !busy }?.let { place -> VersionSteps(place, edits = true) { showVersion(place.first, it) } })) {
                 ChatMessageItem(msg,
                     sourceLines = if (msg.role == "assistant") sourceLines[msg] else null,
                     cited = if (msg.role == "assistant") citedAnswers[msg] else null,
