@@ -1117,3 +1117,13 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 لم أستطع التأكد من التراجع. راجع الأمر بنفسك.	I could not confirm the undo. Please check it yourself.	Je n’ai pas pu confirmer l’annulation. Vérifiez vous-même.
 لا يستطيع Eagle التراجع عن هذا الفعل.	Eagle cannot undo this action.	Eagle ne peut pas annuler cette action.
 لا فعل يمكن التراجع عنه.	There is no action to undo.	Aucune action à annuler.
+انتهى ربط الحساب المطلوب. جدّده من «حساباتي».	The connection of the needed account has ended. Renew it in “My accounts”.	Le lien du compte nécessaire a pris fin. Renouvelez-le dans « Mes comptes ».
+الخدمة ترفض مفتاحها. تحقّق من المفتاح في الإعدادات.	The service refuses its key. Check the key in Settings.	Le service refuse sa clé. Vérifiez la clé dans les réglages.
+نفد رصيد الخدمة أو بلغت حدّ الصرف الذي وضعته.	The service’s balance is used up, or the spending limit you set was reached.	Le solde du service est épuisé, ou la limite de dépense que vous avez fixée est atteinte.
+الأداة المطلوبة مطفأة في «الوحدات».	The tool it needs is switched off in “Modules”.	L’outil nécessaire est désactivé dans « Modules ».
+التحكم بالشاشة مطفأ في إعدادات الهاتف.	Screen control is off in the phone’s settings.	Le contrôle de l’écran est désactivé dans les réglages du téléphone.
+ذاكرة الهاتف ممتلئة.	The phone’s storage is full.	Le stockage du téléphone est plein.
+لا يوجد اتصال بالإنترنت.	There is no internet connection.	Il n’y a pas de connexion Internet.
+الموقع يطلب تسجيل دخول أو يرفض القراءة.	The site asks for a sign-in or refuses to be read.	Le site demande une connexion ou refuse la lecture.
+الخدمة لا تستجيب الآن.	The service is not responding now.	Le service ne répond pas pour le moment.
+مهمة «%s» تنتظرك: %s بعدها اضغط «استئناف».	Task “%s” is waiting for you: %s Then press “Resume”.	La tâche « %s » vous attend : %s Appuyez ensuite sur « Reprendre ».

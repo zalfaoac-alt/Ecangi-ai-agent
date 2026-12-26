@@ -45,7 +45,7 @@ object TaskRunner {
             return store.apply(id, Event.NEEDS_APPROVAL, "${step.tool}: runs only while you are using the phone")?.let { Outcome.WAITING_APPROVAL } ?: Outcome.NOTHING
 
         val started = store.apply(id, Event.START, step.title, guard = { it == task }) { t ->
-            t.copy(lease = workerId, leaseAt = env.now, steps = t.steps.mapIndexed { i, s -> if (i == t.next) s.copy(state = StepState.RUNNING, attempts = s.attempts + 1, startedAt = env.now) else s })
+            t.copy(lease = workerId, leaseAt = env.now, steps = t.steps.mapIndexed { i, s -> if (i == t.next) s.copy(state = StepState.RUNNING, attempts = s.attempts + 1, startedAt = env.now, output = "") else s })
         } ?: return Outcome.NOTHING
         val attempts = started.current!!.attempts
 
@@ -89,7 +89,9 @@ object TaskRunner {
             return if (last) finish(store, id) else Outcome.STEP_DONE
         }
 
-        val kind = RetryPolicy.classify(output)
+        // For a step that changes something, a refusal is its end: a pause would have to call it "may have happened".
+        val kind = if (ExecutionPolicy.consequential(step.tool)) RetryPolicy.classify(output)
+            else RetryPolicy.classify(step.tool, output)
         // A step that changes something and failed for a reason other than the safety gate may still have acted
         // (a timeout after the server did it): never retried on its own — he is asked.
         if (ExecutionPolicy.consequential(step.tool) && kind != RetryPolicy.Kind.DENIED && kind != RetryPolicy.Kind.STOPPED &&
@@ -102,7 +104,7 @@ object TaskRunner {
             t.copy(lease = null, retryAt = if (event == Event.TRANSIENT_ERROR) env.now + RetryPolicy.delayMillis(attempts, env.jitter) else null,
                 steps = t.steps.mapIndexed { i, s -> if (i != t.next) s else if (failed)
                     s.copy(state = StepState.FAILED, verified = false, output = ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT))
-                    else s.copy(state = StepState.PENDING, output = if (kind == RetryPolicy.Kind.RESOURCE)
+                    else s.copy(state = StepState.PENDING, output = if (kind == RetryPolicy.Kind.RESOURCE || kind == RetryPolicy.Kind.BLOCKED)
                         ExecutionStore.clean(output, ExecutionStore.MAX_OUTPUT) else s.output) })   // what it waits for
         } ?: return Outcome.NOTHING
         if (settled.state == State.OUTCOME_UNKNOWN) return Outcome.UNKNOWN

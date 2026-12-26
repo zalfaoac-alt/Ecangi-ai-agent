@@ -6,7 +6,8 @@ package org.ecangi.agent.iaaa.execution
  * tries; refusals and permanent errors stop at once and are reported, never retried in a loop.
  */
 object RetryPolicy {
-    enum class Kind { TRANSIENT, RESOURCE, PERMANENT, DENIED, STOPPED }
+    enum class Kind { TRANSIENT, RESOURCE, PERMANENT, DENIED, STOPPED,
+        /** Only he can lift it (TaskBlocker.his): the task waits for him, whole, and is not tried again by itself. */ BLOCKED }
 
     const val MAX_ATTEMPTS = 4
     const val BASE_MILLIS = 30_000L
@@ -36,6 +37,11 @@ object RetryPolicy {
         else -> Kind.PERMANENT
     }
 
+    /** The same, knowing the tool: what only he can lift is neither retried nor the end of the task. */
+    fun classify(tool: String, output: String): Kind = classify(output).let { kind ->
+        if (kind != Kind.STOPPED && kind != Kind.DENIED && TaskBlocker.of(tool, output)?.his == true) Kind.BLOCKED else kind
+    }
+
     /** Wait before try number [attempt] (1 = the first retry); [jitter] in 0..1 spreads retries apart. */
     fun delayMillis(attempt: Int, jitter: Double = 0.0): Long {
         val base = BASE_MILLIS shl (attempt - 1).coerceIn(0, 10)
@@ -44,7 +50,7 @@ object RetryPolicy {
 
     /** The event a failure leads to, given how many tries the step already used. */
     fun eventFor(kind: Kind, attempts: Int): TaskMachine.Event = when (kind) {
-        Kind.STOPPED -> TaskMachine.Event.PAUSE
+        Kind.STOPPED, Kind.BLOCKED -> TaskMachine.Event.PAUSE
         Kind.DENIED -> TaskMachine.Event.NEEDS_APPROVAL
         Kind.RESOURCE -> TaskMachine.Event.RESOURCE_MISSING
         Kind.TRANSIENT -> if (attempts < MAX_ATTEMPTS) TaskMachine.Event.TRANSIENT_ERROR else TaskMachine.Event.GIVE_UP

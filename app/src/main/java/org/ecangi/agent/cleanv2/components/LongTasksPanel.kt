@@ -23,6 +23,7 @@ import org.ecangi.agent.iaaa.execution.ExecutionStore
 import org.ecangi.agent.iaaa.execution.ExecutionTasks
 import org.ecangi.agent.iaaa.execution.ExecutionTools
 import org.ecangi.agent.iaaa.execution.StepVerifier
+import org.ecangi.agent.iaaa.execution.TaskBlocker
 import org.ecangi.agent.iaaa.execution.TaskMachine.Event
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.ecangi.agent.iaaa.execution.TaskOrder
@@ -266,6 +267,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
                         Text(t.goal + priorityMark(t.priority), style = MaterialTheme.typography.titleSmall)
                         if (!t.state.terminal && !TaskOrder.ready(t, tasks)) Text(tr("تنتظر مهمة قبلها (أو تأكيدك لنتيجتها)"), style = MaterialTheme.typography.bodySmall)
                         Text(longTaskStateLabel(t.state), color = MaterialTheme.colorScheme.primary)
+                        TaskBlocker.of(t)?.let { Text(it.words(), Modifier.announced().testTag("eagle-long-task-blocker")) }
                         if (t.state == State.WAITING_FOR_APPROVAL) Text(approvalLine(t))
                         if (t.state == State.OUTCOME_UNKNOWN) t.current?.let { step ->
                             Text(tr("%s (%s)\nالتفاصيل: %s", step.title, step.tool, step.args))

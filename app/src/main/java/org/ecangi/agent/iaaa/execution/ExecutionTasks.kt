@@ -78,6 +78,8 @@ object ExecutionTasks {
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
+    private fun because(t: ExecutionStore.Task) = TaskBlocker.of(t)?.let { " " + tr("السبب: %s", it.words()) }.orEmpty()
+
     /** Pure: the line he sees for a task that needs him or has finished (null = nothing to tell). */
     fun message(t: ExecutionStore.Task): String? {
         val goal = t.goal.take(GOAL_SHOWN)
@@ -87,10 +89,11 @@ object ExecutionTasks {
             State.COMPLETED -> if (StepVerifier.allVerified(t)) tr("انتهت مهمة «%s» وتم التحقق من كل خطواتها.", goal)
                 else tr("انتهت مهمة «%s»؛ بعض خطواتها تمّت دون تحقق مستقل (التفاصيل في التطبيق).", goal)
             State.FAILED -> tr("توقفت مهمة «%s»: %s من %s خطوات تمّت. افتح إيجل لترى السبب.", goal, t.steps.count {
-                it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }, t.steps.size)
+                it.state == ExecutionStore.StepState.DONE || it.state == ExecutionStore.StepState.EXECUTED }, t.steps.size) + because(t)
             State.CANCELLED -> if (t.goalId.isBlank() || t.dependsOn.isEmpty()) null
                 else tr("مهمة «%s» لم تبدأ لأن مهمة قبلها في الهدف نفسه لم تكتمل. اطلب من إيجل خطة جديدة للهدف.", goal)
-            State.PAUSED -> tr("مهمة «%s» متوقفة (Stop).", goal)
+            State.PAUSED -> TaskBlocker.of(t)?.let { tr("مهمة «%s» تنتظرك: %s بعدها اضغط «استئناف».", goal, it.words()) }
+                ?: tr("مهمة «%s» متوقفة (Stop).", goal)
             State.OUTCOME_UNKNOWN ->
                 tr("مهمة «%s»: انقطعت خطوة «%s» أثناء تنفيذها. لن أعيدها وحدي — افتح إيجل وقل لي إن حصلت.", goal, step)
             else -> null
