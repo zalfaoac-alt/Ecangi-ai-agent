@@ -1,0 +1,1350 @@
+# edges | x y z(comma or -) | separated(networkx 3.7) | valid back-door set(pgmpy 1.1.2; - = not asked)
+BA DA|C A B|true|-
+AF AE BD BC BE DC DE|A F C|false|true
+AB|D B A|true|-
+BC DA EC|D B -|true|true
+CD CE BD BE DE DA|D A -|false|true
+GF GC ED EF EC DF DA FB FA CB|D E F|false|-
+BD CA|A C -|false|false
+CB CA CD AE ED|A D E|false|-
+CA AD EF BD|E C -|true|true
+CA|B A C|true|-
+AD AC AB CB|C B A|false|true
+DB DC BA|B A -|false|true
+AC BG GE FD|C B E|true|true
+BE DA EC CF|A G C|true|-
+AC CE CB|D B -|true|-
+AC AD ED EB|D C -|false|false
+AB AC BC|A C B|false|-
+CB DA|A B -|true|true
+DC EC AF AB FB|C B A|true|true
+BA|B C A|true|-
+BC BD BF CA AD AF|F D A,B,E|true|-
+AB CB|B A C|false|false
+CA|B A C|true|-
+CA AB|A D -|true|-
+BC|B C -|false|true
+DE DG DB FA FB CA CG AE EG EB|B E D,F|false|false
+BA BC|C B A|false|false
+FE FA FC FG CG CB CD GD|A C F|true|true
+DF DB FA BA BE|B F E|false|-
+BF BC BD FC FA EA CD CA DA|E A D,F|false|true
+BD BF CF DG FG|D F G|false|-
+DC DA CE AB FE|B F D|true|true
+DB CA CE|A B C,E|true|true
+DF DA FA GA GB CB|A D B|false|false
+BD BG FA CE CA|F E B,C|true|true
+CB|C A B|true|-
+GA EA DC|D C A,E,G|false|true
+EA EC DB DA AC|B C -|false|false
+DE DB CA AB|A C D|false|false
+GB BC AC|G F E|true|-
+EF EA EG DA DG FA FB AC CB|G C B,D|false|false
+AC AB|B A C|false|false
+AC AB|B A -|false|false
+AD DB DE|B C A,E|true|-
+BE EC ED EA DA|C B A,D|false|false
+DG DA DC DF DE GC GB AF AE AB CE CB FE|C B D,F,G|false|true
+BC BA|C A D|false|-
+CA CB AB|C B -|false|true
+AB AE CD CE DB DE BE|A B D|false|true
+EF EB EA EC FB FA FG FC FD BA BG BC BD AC AD GC GD CD|C A D,E|false|-
+FE BE AD ED|G B A,D|true|-
+BA BD AD|E A B,D|true|-
+DC AB CB|D F -|true|-
+CA CE|B A D|true|-
+FB FA FC FE BE AE CE|D B A|true|-
+BA BC|A B C|false|false
+AB|B A C|false|-
+BC CA|A B -|false|false
+BC BD CE AE ED|A D B|false|true
+AC AG AB AF DC DB CB CF GE EB|F C D|false|false
+AD|D E B,C|true|-
+DA DE DF AE AF AB GB FB CB|D C G|true|true
+EA EC|D B A|true|-
+CB|A C -|true|-
+FC FD CD BD BA DA|E F D|true|-
+AE AB CD CB FB GE EB|B G A,D|false|false
+DB DA BA|A B -|false|false
+AB AG AE BC GF GE CD CF DF|F A C,E,G|true|true
+CA|D C -|true|-
+FA FD FE AB BD BC|E C A,F|true|true
+AB DB DC BC|C A -|false|false
+EA BA|C B -|true|-
+BA EF EA FD FA DA|E B D|true|-
+AE|B A E|true|-
+FC FE FB FG AG AD CB CD EB EG ED BG BD|G A B,C|false|false
+CB CA BD|D B -|false|false
+BA|C B -|true|-
+EF EG ED EB FC FB AB GB CB|G B A,F|false|false
+CB AB AD BD|A D -|false|true
+AB|A B C|false|-
+CD CA|A D -|false|false
+BE BC AD DE|C B A|false|false
+AD AE AB DC CE CB|C E -|false|false
+EF BC FC|C D E|true|-
+DC DA AB|B A D|false|false
+BA|B C -|true|-
+FB FC FE FA BC BE|C D A|true|-
+DB AC AB FC BE|B F A|true|true
+DB|A E D|true|-
+AC AG AF AB AE AD CE GB GE GD FB FE FD BE BD ED|C G D,F|false|-
+CE FD|D G A,E|true|-
+DC DA EC CB|B A E|false|false
+DC CB|C D E|false|-
+GB GA FB BA|D E -|true|-
+CB|A B -|true|-
+CA AB|B C A|true|true
+BC BA|A B -|false|false
+BD EC AG DG|C D -|true|true
+CB CA|D C -|true|-
+DA DC DB EC CB|C B D,E|false|true
+DB|A C D|true|-
+AB AG AF AC DB DG DE BG BC GF EF EC|D G B|false|-
+AG AF AE AC AB AD GC FE FC FB ED|G B C|false|-
+BE FD AE CD|D B E|true|true
+BE BC DE CA|D C A,B,E|true|-
+CA|D B -|true|-
+CA BA|B C -|true|true
+BA|C D -|true|-
+CD CB CE FB FE EA|F D -|true|true
+BA BC AC|A C -|false|false
+BC BA|A B -|false|false
+AC BC|B C A|false|true
+GC GF BF EC EA DF CF|D E G|true|true
+BD BA BC|C A D|false|false
+BD|E C B,D|true|-
+AC AB CD CB|A D B|false|-
+AC AB CB EB|A F E|true|-
+EC EB AD CD|D B A|false|false
+BC DC|D A -|true|-
+DF DA DE FE|C F B|true|-
+AD AF CF|B A E,F|true|-
+CA AE|A E -|false|true
+BD|C E D|true|-
+DA BA BC AC|A B C,D|false|-
+AC CE|B E -|true|-
+DB DA DG DE FB FA FG FC BA GC GE|G C D|false|false
+GD GF GE DF DC DA DB FA FE FB CE CB AE AB|C A B,D,E,F|false|-
+AB AC BE BF DC|F E -|false|false
+EG ED BD GA|B G F|true|-
+AC|A C B|false|-
+FB FC FE AD AE BC BD|D E -|false|false
+CD CG ED DG DB DA GF GA BA|G C A,D,E|false|-
+ED|D B C|true|-
+BA DA|A D B|false|false
+AC AB DC|A C B,D|false|-
+EF FC AD AB|D E A|true|true
+AB AD DC|A C -|false|true
+DF DC FB EB BA|D C A|false|-
+AD|A B -|true|-
+DB DA|A D -|false|false
+CB|A B D|true|-
+BC BA|C B D|false|-
+GE GF GA EC|E A B,C|false|-
+DC DF CE CB EF FA GA GB|B C D,G|false|false
+AC|C A -|false|false
+GA GE AF AB AC AD FB FD CE ED|G A -|false|true
+AC CB DB|A D B|false|-
+EC EA EF EB CF AD DF|B D C,E|true|true
+EB EC DB DC BA|A D -|false|false
+BC|C A -|true|-
+CA DA|D C E|true|-
+AB|A C -|true|-
+AC|A B -|true|-
+AB|C B -|true|-
+EC|D A B|true|-
+EB DC AC AB|A E -|true|true
+DE CE FA|B F E|true|-
+AE AC AD AG BC BD EF CD FD DG|B G C,E|false|-
+AC AB CB|C B -|false|false
+DE EC|A E C|true|-
+DF DB DG FE FG FC BG EA GA AC|C B -|false|false
+BA DA|C B A|true|-
+DB DC EB EA EC AC|D B -|false|true
+CE CD ED EA|F C E,G|true|-
+BC BD FG AG|G E A|true|-
+GA GC GD GE FA FC FD FB CB EB|G E B|false|-
+AD AC AE DC DB CE|E D A|false|false
+BG BA BD FE GE GA GD EA EC|D A C|false|false
+EC CB FB|C E D|false|-
+BA BD BC AD AC ED|C B D|false|false
+FA FD AE DC CB CE BE|C F B,D,G|true|-
+BA ED|E D C|false|-
+EB DG DC DB GF CB|B E A,D,F|false|-
+CA CE DA|C B A|true|-
+AG AC EB|G A D,F|false|-
+GD GE GA GB DC DB CF CB FB EA AB|F G C,D|true|true
+BE ED EA EF GC GD GA GF CA DA|A B G|false|false
+GE GF GC GB GA EF EC EB ED FC FB FA CB CA BA|E G C|false|-
+EC EB EA CB CD CA BD BA BF DA|E D A,F|false|-
+BA BC|B A -|false|true
+DC AB AC EB BC|C B A,D,E|false|false
+AC BC BD CD|C D -|false|false
+FC CB CA CD BE BD AE AD|E F A,C|true|true
+BE BC FE ED GA DC DA|D B C|false|-
+GF GD GA GC BF BD BC FE DA DE DC AE|D G B|false|false
+BA|B D -|true|-
+AD FD DC|C F A,D|true|true
+AC|C B -|true|-
+EC CB CA DB|B A C,E|true|true
+DF CB|D C B,E,G|true|-
+BD|B C A,D|true|-
+EB EF EG EC DC BG AG|B G C,E|false|true
+FB FC FE BA CE DE|C B A|false|false
+DA DC DE AC AE CE|A E -|false|false
+AC AB|B C A|true|true
+CA BA ED EA DA|B A D|false|true
+BC BD CD FE|B A C,E|true|-
+AD DC|B A C,D|true|-
+CB CA CE BE DE|E C D|false|false
+AC CD CB|C B -|false|true
+CA CB|D C A,B|true|-
+DA DB EC AF AB AC FB BC|E C A,B,D|false|true
+BA DC|C D B|false|false
+ED EF EC AC BC FC|A B F|true|true
+CE CD BD|C D A|false|-
+AF AD EC ED EB FC CD GD|C E F,G|false|false
+BD BC|F E A,B|true|-
+EC ED EB AC AD AB DB|D C -|false|false
+AC AD CE BG BD GE|D A G|false|false
+CF CA DF BF|D C F|false|-
+CB CD|E D -|true|-
+AB AC|B C -|false|false
+DA DB AC BC|A B C|false|-
+DA EB|E B A,C|false|-
+BA|B A -|false|true
+AD DF|E D A,B|true|-
+CA CB|A B C|true|true
+BD GF GE CF DF|A B D|true|-
+CA CD AD|B D C,E|true|-
+AE AD EB DC DB FB|B E A,C,D|false|false
+EF EA BA|D C A,B,F|true|-
+BA|A B -|false|false
+CF CG CE DF BA FG FA FE|D E C,G|false|-
+AB AD|C B -|true|-
+CD AF BD BF DF|F A B|false|false
+CE CD ED EB AD|B D A,C|false|false
+DC DB DE DG DA DF CE CA CF BG BA BF EA EF GA AF|D F A,C,E,G|false|-
+AF FB|C E A,F|true|-
+FE CD EB DB|D E B|false|-
+DA AB AC|B D -|false|false
+AC ED CB CD|E B C|true|true
+DA CB BA AE|B E A,C|true|-
+ED EB EC FB FC DG DC GA GC AB BC|G D B,C,E|false|-
+DA BC BF BA BE FA FE|C A B,D,E,F|true|true
+BA CA CD|C B -|true|true
+AC AB AE CB BE|B C A,E|false|-
+AC|C B -|true|-
+FC FD CE|E C B|false|-
+CF CG CE CA CD FG FA FD GE BD|B D E|false|true
+DB DC BC BG BA CF GA FE|B A F,G|false|-
+BC BA CF AE EF|D C -|true|-
+AC AE DE|B C E|true|-
+CA|B A -|true|-
+AC|C B A|true|-
+EB ED EC BD BC BA DC CA|B C E|false|true
+BD BE BC BA DE DF EC EA CF CA FA|D A C,E|false|-
+AC|C A -|false|false
+DC|A D B|true|-
+EB|D A E|true|-
+AC AB|D C A,B|true|-
+EC CA CB CD AB BD|B C D|false|-
+DE|B D E|true|-
+BC|B C -|false|true
+AC AD CB EB|B C D|false|false
+CB CD CA BA GD GA|G D E|false|-
+BA BD CA CD AD|D A B|false|false
+GA FD|C D -|true|-
+BA DA DC AC|A C B|false|false
+CA CG AE AG BD|A C B,G|false|-
+ED BA BD BC AD DC|E C D|false|-
+DF BA BF BE AE FE|F E -|false|false
+GB CE CA CB EB ED FB|A E B,D,F|false|false
+FE FB FC EC AD|B E D,F|true|true
+GF AC AD CD|G E A,B,F|true|-
+FD FE BC BE DC DE CA|B F A,D|true|-
+CD CA CB CG CF ED EA EB EF DF AB BG GF|F A G|false|false
+CA DA DE AE|C E B,F|false|-
+EB EF EG DG|A G E|true|-
+GA GF DE DF EC FB|D A B,E,G|true|-
+AD CD|C B -|true|-
+DB BA BC|C D A,B|true|true
+CA CB|C A B|false|-
+EF DF|C A -|true|-
+CE CA CB CD|A D B|false|false
+CE CB CA CD EB EA ED BD AD|A D -|false|false
+ED EB DC CF FA|C F B|false|true
+BA BE AC AD AF CD CE CF DF|C A B|false|false
+BC DA DE|D B -|true|true
+FD EA EB AB AC AD CD|C B F|false|false
+EC ED EB AC AD AB CD CB|B C A|false|false
+CA CB DA DB|A B -|false|false
+EC ED CF BD DA|E B D|false|-
+GC GF EA CB AF BD|F B C,D,E,G|true|true
+DC BA AE|A B -|false|false
+CA|B A -|true|-
+CE CD AF AD EF ED FD|F D A,B,C,E|false|-
+BD CD CA DA|A D -|false|false
+AD DC|D A C|false|-
+EC EG CG CB CA CD GF BA BD FD AD|C A D,E,G|false|-
+DF DA DE BA BC FC|B E -|true|true
+BE BA ED EA DC CA|E D -|false|true
+AE AD BG FD CE CD ED|B A D,E,G|true|-
+BA BD AF AC FD CD CG|C G D|false|-
+GA GD GE GB CD CB CF AE EF|F C A,B,E,G|false|false
+CE BE BD BA ED EA|E A C|false|false
+BA BD EC DC|D C B|false|true
+AG AB FG|D F C,G|true|-
+AB CD|B D -|true|true
+DC DB DE DF AE CB CE BF|A D -|true|true
+EF EC EA FB FD BC BG GA|A C -|false|false
+BD BC|A C -|true|-
+FB AB CE DE|A G -|true|-
+BC BA DA|D A -|false|true
+BD BE BF BA DG DF GA EA AC|F E B|true|true
+BC FC|G A D,F|true|-
+DG DB DC FB EC AC|C E A,D,F,G|false|false
+BC EA|C B E|false|false
+AB AE AD BD|D A B|false|false
+CA|A C -|false|false
+DB CG CB CE GB GE FE BE|D F B,G|true|-
+AB AD EF BG GD FD|A D -|false|true
+BC BE DE DA CE CA|D B C,E|false|-
+CB CE CD FE FA BD BA|F A C|false|true
+BC|C B -|false|false
+EA EC AB AF CB BF|B F -|false|false
+CA CD|D C -|false|false
+AC AD AB CB|B C D|false|false
+BA|B A -|false|true
+EB EA ED EF BC BD BF CA CF AF|F D A|false|false
+AD AB AF AC DB DF DE BF FE CG GE|F E C,D|false|true
+AF DC EC|A B -|true|-
+BC|C A -|true|-
+CA CB AF AB AD FD FG EB EG BD BG|G D -|false|false
+CA CF DB DE AG GB GF|D E F|false|true
+GE GC GA GD EB EF ED BF BC BA BD FC FA FD|A E C,G|false|false
+FD FC BE BA|B A -|false|true
+BC|C A B|true|-
+DA DB AB BC|A D B|false|-
+BA|C A -|true|-
+AC|A C B|false|-
+DA BA BC|C D -|true|true
+CD AD AB DB EB|E C B|false|-
+AD AE AF AB AC GE GC DF DB FB FC BC|A G D|true|-
+FE AG AC GC|F E A,B,D,G|false|-
+BC BD BA CE FA DA|D E F|false|false
+AB AE AF CB BE BD GF EF|D C A,B,E|true|true
+BC|A C -|true|-
+CA|A C -|false|false
+EF CA CF AF DG DF GF|C F A,D|false|-
+BD BE DA EA EC|C E B,D|false|false
+EB EA ED|A B C|false|-
+CA CB|B A -|false|false
+GF EC EF EA DA FA|G C B|true|-
+ED AD|B A C,E|true|-
+CB AB|B A -|false|false
+AC DC|B D A|true|-
+AD AB CB CF DB BF|A F B,C,D,E|true|-
+DA DB CA CB|B C D|false|false
+AD AC DB|B A C|false|false
+DA BC|D A -|false|true
+AB AD CB CD|D C -|false|false
+CB|C A B|true|-
+BC|E A -|true|-
+AD DG DC BG BF CE|F A E,G|false|false
+AB BC|C A -|false|false
+BE AE DC|B C -|true|true
+AD AF BC BE BF CD DF EF|C E F|false|-
+BE BC DE DA EA AC|C E A,B|true|true
+DA|D B C|true|-
+BF BA FG FA FD AE CD|A D C|false|false
+AC AB CF BD|D A C|false|false
+BA BE AD AE|E B C|false|-
+FD AD DC|B D A,C|true|-
+CA AD|A D -|false|true
+AB BC|C B -|false|false
+BA BC EC|B C -|false|true
+CF CB CD FD AB AD EB ED|D F -|false|false
+EA EB AC CD CB|A B C|false|-
+GA GB GC GF EA ED EF BC DF|G D -|true|true
+CA CD CE AB AE FE|B A C,F|false|false
+AC AE BD|B F C|true|-
+CB|B C -|false|false
+BD BC DE|D E -|false|true
+AE|C E D|true|-
+CA FA FE FD FB FG AD AB ED BG|C G A,B,F|true|-
+EG EC EF GA GF CF BD FD|B A -|true|true
+BC|C D -|true|-
+AC AB CB|A B -|false|true
+BA AC|B C D|false|-
+BA BE DE|A C E|true|-
+AB DC|C D -|false|false
+ED EA FB CD CA|C E F|true|true
+EC EA EF BA BF BD AD FD|C D -|false|false
+BA|A C -|true|-
+AC CB|B C -|false|false
+AB CB|C A B|false|-
+AB|B A C|false|-
+AD AB AE CD CE DB DE|B D C|false|false
+CB CE AB AF BD EF ED FD|A F B,D|false|-
+AE DB|E A D|false|false
+DC BA BC AC|B A C,D|false|-
+EB CD CB DA DB AB|B C A,D,E|false|false
+AB AE AC BE|D B E|true|-
+AB CB|B D -|true|-
+CB ED EG EB DF AF AG|G A C,D,F|false|false
+AD CB|A C -|true|true
+AE CF CD FB|A F -|true|true
+DB|C A -|true|-
+CE CG EF EA ED BG BD GF GD FA AD|G A B,D,E,F|false|-
+FA FE FB AC AD BD|A C D|false|-
+AB|C B A,E|true|-
+EB GF GD FD|C F B,G|true|-
+BD|A B -|true|-
+CB BA|B A -|false|true
+ED EB DA|A B D,E|true|true
+CB FE FB ED EB DA DB|B A C,E,F|false|false
+CA BA|A B -|false|false
+EC EF CB CD CA CF BA BF DA|B D E|false|false
+FE FG EC EG ED CG GB AD|F E C,D|false|-
+AB AC BC CD|D B -|false|false
+AE|A F B,D|true|-
+FA FD FE BD BE DE|D F B,E|false|-
+BC BA|C D A|true|-
+EF ED EC AF AB AG FB DC DG BG|B C D,G|false|-
+AB DF CF|C B -|true|true
+BA CE FD|D E -|true|true
+DC DA FC|B E F|true|-
+DB EC|A D C,E|true|-
+EG EA EB FC FG CA GA|D F A,B,G|true|-
+GF GB GE FD FA DB BC EA|D G A,F|true|true
+BF BA CD DA FA EA|C E -|true|true
+CE CF AE AG BE BD BF EF DG DF GF|F B -|false|false
+CF EF BG BA BF|D G C,E,F|true|-
+DG DA FB FG CB BE BA EA|G C B|false|false
+DC DB CE|B D A|false|-
+CD|A C B|true|-
+AC AB|B C A|true|true
+AB CB|C B -|false|true
+DA FB AB BC BG CG|D C E,F,G|false|-
+DB CA GE FB|E G A,D|false|false
+CA CD BD|D A -|false|false
+FB|F C -|true|-
+BC|B D A,C|true|-
+FB FD BE BG BD BC EG ED EC GC AC|G F D|false|false
+FB GD EA BC|F E A|true|true
+FA FG FE FD AG AB AD GC EB BD|A G C,D,E|false|-
+FE FD FB FC DA DB BC|F D A,B,C,E|false|-
+CA|A C -|false|false
+CB CE BE BD|E C -|false|false
+DC|C A D|true|-
+EG ED FB FA FG FD BA CA AG AD|G A C,D,E|false|false
+CB CA|A C -|false|false
+CF GA GB BE|F E B,G|true|true
+DC DB|A C D|true|-
+GA GC GF GB GE AC AE DC DF DE CB FE|F E -|false|false
+BC DG DC EG EC GC GA CA|F B A,D,G|true|-
+EC EA|A C -|false|false
+FG FA DA DB CE CA CB GE GA GB AB|E G B,D|false|false
+DB DA DG EC BF BG|G D C|false|false
+AF AD AC FE BD BG BE DG GC|A E C,F|false|-
+DC DB CA|B A -|false|false
+FB DB BE BC BA|A C B,E,F|true|true
+BD BC|B A -|true|-
+DA DC AC|A D C|false|-
+BE BC BD CA|E C B|true|true
+CA AB AE DB BE|B E A|false|true
+AD AC BC DE|C E D|true|true
+AC BC|A B -|true|true
+AE FD EC ED DB|F C E|true|true
+FC EA DB|A D F|true|true
+DA AB|A D C|false|-
+FC CD CA CE DB DA DE|E B A|false|false
+ED AC|A D -|true|true
+EC DB DG CG BG|A E C,F,G|true|-
+EB EA|C B -|true|-
+DF DC FE FC FB CA|B D A|false|false
+DB EA EB BC|B E D|false|false
+CA CD DB DE BF|B C -|false|false
+BA CD|B A C,D|false|true
+AG AC AE AF AB GE GF GB DE CE FB|G C A|true|true
+CA|D B -|true|-
+AD DC BC|A D -|false|true
+EA AC BF BD|C F A,B,D|true|true
+BA|A B C|false|-
+AC AD CD EB DB|D E A,B,C|false|-
+CF CA BD DA|F D -|true|true
+FA FB AD GB|C D -|true|-
+EA ED GB GA|B F A|true|-
+DA DB AC|C B E|false|-
+EC FC DC|A D B,E|true|-
+AB AD DE|D B G|false|-
+CA AB|C D A|true|-
+CF CE CB DF DE DB DA FA EA BA|F A B,D|false|false
+DC BA|C A B|true|true
+AE GB FD BD DC|C D A,B,E|false|false
+DA|A C D|true|-
+EC EB EF ED AG AC GC GB GD CB BF FD|F C B,D,G|false|-
+CA|C A -|false|true
+AD CB|A B -|true|true
+EF EB AC DF DC|A D B,C|false|-
+GF DF FC|A G B,C,E,F|true|-
+EA EC ED EB AD AF CD CB BF|E D A,B|false|-
+EA EB AB|D E A,B,C|true|-
+CB CA BA|C A B|false|-
+BG BC BD AF AE AD GC FC FE FD CE CD ED|E D -|false|false
+ED EC EA DF DC DA FC GC|E B C,D,F,G|true|-
+AB EB BC|E D A|true|-
+BA|D C -|true|-
+AD AE AC AB FD DE DB|D A B,C,F|false|-
+AB AC BC|C A B,D|false|-
+CF DF FB FE|C B E,F|true|-
+AG AD ED EC BC DC|G A B,C,F|false|-
+FD FA FC DG DA DC GA GB GE AB AE BC|E B F|false|false
+CA CB CD BD|B C A|false|false
+BF FA FD|A D C,F|true|-
+AE|E C -|true|-
+FB DE CA CB|C F B,D|false|-
+BA BD BC AC ED DC|C D -|false|false
+DA EC EF EB CB FB|C E -|false|false
+CG DA AG AF AE FB|A F D,E|false|-
+BA|A E C|true|-
+CB|A B -|true|-
+AC|A C -|false|true
+BD BE CD|C D B|false|true
+EA FC DB|F C -|false|true
+BA|A C B|true|-
+CD FE|A B E|true|-
+CE CB FE FB FD AB AD EB BD|E B F|false|false
+AD AC AE BD BE DC|E A C,D|false|false
+AC AD BD|B A C|true|true
+AD CB CD BD|D B -|false|false
+CD|A D B|true|-
+AB CB|A C -|true|true
+AD CD|C B D|true|-
+AE AB EC BD CD|E B -|false|false
+FB FG FA FD BA BD GA GD GC AC|B G C,F|false|-
+DC DE DG FB FA FC BA BG AE AG|C A -|false|false
+CB CA DA|E A D|true|-
+GB AD DC FC|B A G|true|true
+BD|C A B|true|-
+AE AB AF DE DB|A D B|false|-
+AB DB DC|C B -|false|false
+AB FD BC BE CE ED|A F E|true|-
+EA EB AC|F A -|true|-
+AG EF ED|E G -|true|true
+ED EC DC CB CA|A E B,C|true|true
+EC BC CA AD|C A D|false|-
+AD AC AB|C D -|false|false
+CA DA|A D -|false|false
+DA CA|D C -|true|true
+DC DB CB CA|A D -|false|false
+BD ED|A D B,E|true|-
+CB CE DF DA FE FA EA|A E B,C|false|false
+DC DE DA DB CE EA EB AB|A C -|false|false
+CD CE DB DE|C B D,E|true|-
+CD DA|C A -|false|true
+AC|C B -|true|-
+CA|B D -|true|-
+DA|D B A|true|-
+BA AD AC DC|B D A|true|-
+CE EB EA BA|D E -|true|-
+DA DB DE AB AE BC BE CE|E C A|false|false
+AE AD BD EC|A C -|false|true
+AC|B A -|true|-
+CD CA DB DE|A B D,E|true|true
+DE GF GE|C F A,D,G|true|-
+EC CG FD AG GD DB|F D B|false|-
+EC EA ED CD FA AD|D A F|false|false
+FC CE CD EA EB AD|F E B|false|-
+BC|A C B|true|-
+CE AE FD FB DB|C D -|true|true
+DB DA DG DF DC BC AC GE|A E D,F|true|true
+CE CF EF FA|B F D,E|true|-
+CB|B C A|false|-
+ED FA DB DC|D E A|false|false
+FA FE ED|C A D|true|-
+FD FA BE BC CA GA|C B D|false|false
+CA CD|B C -|true|-
+AC AB CB BE BF|D A -|true|-
+AD AE DE CE|B D E|true|-
+DB DE DA BA EA|A D C,E|false|-
+BA|B C -|true|-
+DC DA BC BA|B A C|false|-
+CD DE|A B -|true|-
+EF EC EA BF BC BG BD FG CD AD|A E C,D,F,G|false|-
+EB EC DB BC|D E A|true|-
+CD CA BA BF BG AF AE EG|C F E,G|false|-
+EC ED EB CB CA DB|C D B|false|-
+CD FE|A C D|true|-
+AB|B A C|false|-
+AC BC BF BE DC DF CF CE FE|E D A|false|false
+DB DC DE DA BA CE|C D A|false|false
+AF DG DC CF|D A B,E|true|-
+CB|B A C|true|-
+AB|A C B|true|-
+DB DA CA|A B C|false|false
+DA CA|A C D|false|false
+EA EF AG DC DG DB CG CF GB GF|B C F|false|false
+CA CE AE|E A B|false|-
+BC EC|A E -|true|-
+EA|A D C,E|true|-
+AB AC BD DC|C B D|false|false
+AC AB GC CE EB DB|G D A,B|false|-
+BD BC DC|A E -|true|-
+AG AC GC GD BC BE BD CF ED|D E B|false|false
+CB CA CE BA BE AD|A C -|false|false
+GD GE CE FB FA BA AE|G A C,E|false|-
+EF GC AF AC|A G E|true|true
+AC AB|A B -|false|true
+AB CB|B C -|false|false
+BC|B A -|true|-
+DC CB CA BA|D B A|false|-
+DB|B D -|false|false
+CA|A C -|false|false
+EB EA BC BD AC|B E D|false|-
+BA DA|C B -|true|-
+BD BC DC CA|D C B|false|true
+FE AC AG EC DG|B A G|true|-
+DC EB BA BF GA GF GC AC FC|F G A,B,E|false|false
+GB GA BA BE AF AE FC FE CE CD|B E A,F|false|-
+ED EA BC BA DF CA CF|A C -|false|false
+DF DE DB DC FA FB FC EB EC AC|E B -|false|false
+CB|A B -|true|-
+ED EC CB CA BF|D F E|true|true
+DF BA CA CF|A E -|true|-
+BC|B A C|true|-
+AD|D C A|true|-
+EB EF BF BC DF CA|F E A|false|false
+CG BG AF FD|G E -|true|-
+AB|B C A|true|-
+BE BD BA EA FC|A E C,D,F|false|false
+BC BF EG EF CG CA CF GD GF|G D A,F|false|-
+AC AG CD CE GD GF DB DE EF|D F C,E|false|-
+CD CA DE|B E A,C|true|-
+CA AB|B C -|false|false
+DC DB DA GE GC GB EC EB BA BF AF|B C D,E,F|false|-
+GE AF AB FE EC|D A -|true|-
+AB AC DE DB DC BC|E A -|true|true
+DC AE AG AB AF EC EF|A F B|false|-
+GF GC DE DF EA EB EC AC|F B D|true|true
+AC DB|B D -|false|false
+CB FD FA FE BD DE|E D C|false|false
+AE DB|A C D,E|true|-
+AC AD EC FC FD BC BD|F A -|true|true
+BC|A C E|true|-
+CB DA EA EB AB|C D B|false|-
+BA|C B D|true|-
+CE CB CA DE DA EB EA|E B A,D|false|-
+BE BD|D B -|false|false
+BC BA BD CD AD|C D B|false|true
+ED AD BD DC|D B A,F|false|-
+CA CB AB|A C B|false|-
+FE|F D E|true|-
+CB CD BA|D A B,C|true|true
+DC DA CB BA|A B C,D|false|false
+BC|B A -|true|-
+BC ED|E C D|true|-
+BA BD CA ED|C D A|false|-
+EB EC AC BC|E D B|true|-
+AB AC BC|A C -|false|true
+DB CA|C D E|true|-
+EB EC ED AF AB AC FC FD BD|F A B,D|false|-
+AC CB|A B C|true|-
+GD GB DC DB CB|G A -|true|-
+FE FA CB CA BE BA|D A B,E|true|-
+CA CB CG EB ED EG EF AB AD BD BG BF GF|C D -|false|true
+AB|C A -|true|-
+AC AD|B A D|true|-
+CD CE FB FA FE BA DE|C F D,E|false|-
+AB BC|A B -|false|true
+DB DA BA|B D C|false|-
+DG FB AC AG CE GE|D B A,C|true|true
+FB FD FA BA BE DA CE|D C -|true|true
+CA CB CD AB AD BE DE|C E D|false|-
+CB CD BD EF|C E -|true|true
+BA|D B A|true|-
+AB CB|C A B|false|-
+DB AE|B E C,F|true|-
+AB AC AD BC BD CD|D A -|false|false
+AD AF DE DB EC|E C A,B,F|false|true
+CB DE DA|E B D|true|true
+DC DF CE CA|B C -|true|-
+EA EG EB ED EF AG AB AD AF CG CB CD CF GB BF|B C A,G|false|false
+DC DB DA DE CE BE FE|A E B,C,G|false|-
+DA DB DC AB AC AF BC BE CF CE FE|B A E,F|false|-
+CD BF AD GD|B F -|false|true
+CD BE BD ED|A F -|true|-
+AB|A C -|true|-
+ED EF EA EB DF DB AB|F C D,E|true|-
+BC CA|A D -|true|-
+CA CE CB AB DB|E B C|true|true
+BC|C A B|true|-
+CB|B D C|true|-
+EA EF AC AB FB FG FD CB CD BD|G E A,B,D|false|false
+AD|D B A|true|-
+CA|A D -|true|-
+FA FC CE BE|B E A,D|false|-
+CE EB ED BD|E B A|false|-
+BE BC EA|E D A,B,C|true|-
+CA|A C -|false|false
+DA DE GF GC GE BA BE AE CE|D A -|false|true
+CB|B D -|true|-
+BA|C B A|true|-
+CE CB CA GD GF GA EF EA DA BA|G B A,D,E|false|-
+CF CD CB CG FB FE FG BE BG EA EG AG|B C A,D|false|-
+DB DA CE CB|D A -|false|true
+BC|A B C|true|-
+AB CB|C A -|true|true
+GD FE FB AC|B C -|true|true
+AE AC|C D A,E|true|-
+DA|B C -|true|-
+AE AD AG EB DC CG FG|D A B|false|false
+FC EC EA|A B C|true|-
+FB FA BE CA DA|B F -|false|false
+DC|B D -|true|-
+BC CA EA|F B C|true|-
+FD FA DC AE|D A C|false|-
+BC DA DC AC AE|A C D|false|true
+FG CD CE DE|E C A,B,F|false|-
+ED FA FB FD AB CB CD BD|D B A,E|false|false
+ED|D E B|false|-
+DC DE AB AE BC|E D -|false|false
+BC|B A -|true|-
+AC AE DE|C D B,E|false|-
+BF CF CG FD FA FG DA DG AG AE GE|D C A,F,G|false|-
+EA CA BA|F C B|true|-
+BA AC|A B C|false|-
+EC EB EA CD CA DA|E D C|true|-
+ED EB AF DF BF|D F A,B,E|false|true
+CE BD BF AF DE|D E B,C,F|false|true
+AD|A B D|true|-
+BC BF BD AC AF AG CE|E F A,B|true|true
+DC DB AC AB|D B A|false|true
+AE AB AD EC|A C D|false|-
+AF AC DF FC BC EC|B C -|false|true
+BC|A C -|true|-
+EF DB BF FC|D B E,F|false|-
+CA CD AD|A C -|false|false
+AF AB AE AC BC EC|A E D,F|false|-
+AE CB|C A B,D|true|-
+CB AB|A C B|false|-
+DB AB AE BF BE BC GC|B G A|true|true
+DB DC BA BC EA AC|B C A|false|-
+CB|D C -|true|-
+DC BA|B D E|true|-
+CA DB DA DE AE|B C -|true|true
+EB ED EA BF BC BA BG DA FA FG CG|B E A|false|-
+CB CA CE CD BA BE BD|A D C|false|false
+BE BA EC EA ED|C D F|false|-
+FB FD FC BD BC BA DA DE|D A F|false|false
+CD CF CA CE CB DE FA FB AB|C F B,D,E|false|-
+AD DC DB|D A B,C|false|-
+AB DB|B C -|true|-
+CD|B D E,F|true|-
+AF EB BF|A E C,D|true|-
+BG BF BD AE GD EF|B A D|true|-
+CF AD DE|A D F|false|true
+CA DA BA|C A -|false|true
+DG CF CG EA FG|G D B,E,F|false|-
+EB ED EA EG BD BF DC DG FC CA CG|A G B,F|false|false
+BA|C A -|true|-
+BA|A D -|true|-
+BC|A C -|true|-
+CD|A D C|true|-
+BA BD BE CA CD AE|E B -|false|false
+BD DC CA|D B -|false|false
+GC AC CF CD FB|D E F|true|-
+GD EF AF AD CF CD FD|F D C|false|false
+CE CF CD EF EA EB FA FB AB DB|D A B,E|false|-
+BD BC BE DC|A C -|true|-
+AC AD EC|A C D|false|-
+BA CA|B C -|true|true
+BC EC DA|B D A,C|true|-
+AC|C A -|false|false
+BC CA|B A -|false|true
+BE BD AF EF ED|C E -|true|-
+ED CF CD FA AB|D A E|false|false
+BA|A C D,E,F|true|-
+DB DE DC BA BE BC EC|A D C|false|false
+AB AC|C B A|true|true
+DA BA|C B -|true|-
+FC CD BE|B C A,D,E|true|-
+ED EA CA BA DA|D A -|false|false
+ED EF DC DA DB CA CB FA AB|C F A,G|false|-
+AD DC|B A C|true|-
+DB CE|A C E,F|true|-
+CD CB DB DA|A C -|false|false
+EG EC GA AD FC|E F B,C,D,G|false|-
+BA|A B C|false|-
+BD BF BE BA DF DC DA FC FA EA|F A B,E|false|false
+AE AB DB|E B C|false|-
+FC FE CA CE AE|D A B,C,E|true|-
+AB AC|A C B|false|-
+AC CE CD BE ED|B E C|false|true
+FE FG EG EB ED EC GB BC DC CA|D C E|false|true
+CD|D A -|true|-
+CA|B A -|true|-
+CA EB AB|D A F|true|-
+DF DC AG AF AB AE GF GB GC FC FE BE|F B C,E,G|false|-
+DF DC DA FB FC FE BC CE EA|C F -|false|false
+AD AE AF DF CB EB EF|E D A,F|false|-
+CB|B A -|true|-
+DB DA DC BA BC BE AC AE CE|B C A|false|-
+CE AB|D C E|true|-
+FC FD FE GC GE AD AE DE|A B C|true|-
+BC|C A -|true|-
+DA DC DE BA BC BE FA FE AC CE|E C A,D|false|false
+BF BD AC FE FD FC ED|D A F|true|true
+EB EF FC|G F D,E|true|-
+AE AB AC AD EC EF ED BC BD CD CG|F E -|false|false
+CA BA|B D C|true|-
+AD ED EC DF DC FC BC|C B A|false|false
+EA AC AB CD CB DB|A E B,D|false|-
+DC AF EB EF BC CF|B F C,D|false|-
+DB DA FA FE CA AE|A E -|false|false
+BD BA CD CA DE|A D E|false|false
+AB BC|C A B|true|true
+AC CE DB BE|E D -|false|false
+ED BC CD|B A C|true|-
+BA AD|C E A,B|true|-
+BE BA BC DA|D E A|false|-
+BD CD|D B A|false|-
+GA BE BF AE AC ED EC FC|E C G|false|false
+BC BA CD CA CE DA AE|A C B,E|false|-
+EC EB EF EA CB CA BF FD FA DA|B E A,C,F|false|-
+DC DB CB|C D -|false|false
+FA FB EC AC AB CB|D B A|true|-
+BA|B C D|true|-
+BD BF AD DC GF GC GE FC CE|A F D,E|false|-
+BA BC AC|C B -|false|false
+EA EG EB FA AB GC|F G B|false|-
+BA|A B C|false|-
+CB CD FG FE FB GE GA EA BD DA|G D A,B,E,F|false|-
+BE BF BA ED EF CA DA FA|E B A,D|false|-
+DC DB CA|A D B|false|false
+AB CB|A C -|true|true
+CB CF CA CE BF BA BE|C E D|false|-
+AB|B D -|true|-
+AB AC DC|B D C|false|false
+DB CA AE AB|B E -|false|false
+CA EA ED BD|D E A|false|false
+FD FC|E D F|true|-
+DB BC AC EC|A C D|false|true
+DC DF BF BE|E A B,C,D,F|true|-
+DC DB DA CB CA BA|A D -|false|false
+BC|D A -|true|-
+EA AD DC|A E -|false|false
+CE CD FD BG BD|E D C,G|true|true
+CB|A B -|true|-
+AE AB AF AC EF EC FC CD CG|A B F|false|-
+FD AE AD|B E C,F|true|-
+BC EC DA DC AC|D E A|true|-
+EA ED EC EF EG BC BG AC AF AG DG|E A C,D,F|false|-
+CF|D F C|true|-
+AC BC|B C A|false|true
+BD FA FE FC|C E B,F|true|true
+CD AD|D B -|true|-
+AE AB|C D -|true|-
+DF DE BG BC BE BA GA FC|D B E,G|false|-
+EA EB AB|E D B,C|true|-
+FA FC|F A B|false|-
+AC|C B -|true|-
+CG DB DF EB BG BA|E D F,G|false|-
+CB|C D -|true|-
+DG|B A -|true|-
+AE CD EB DB|C E B|false|-
+BA BD BE FA FE AD CD CE DE|C F A,D|false|-
+CA CB|C B -|false|true
+DC FE FB AE EB CB|F E B|false|-
+AF BC|B F -|true|true
+BA BD BE BC DC GE GC|C F B|true|-
+CD BD BF DF EF AF|B E A,F|false|-
+EC EF ED BA CD AD|F D B,E|true|true
+CB CA BA|A B C|false|false
+FD FC DB DC DA BC CA|E D -|true|-
+BC BD|D E A,B|true|-
+AB AC AG AE FE DC DG|F A D|true|true
+CA|B C A|true|-
+DC BA|D C A|false|true
+CE AD|A E -|true|true
+DC BE BC EC|B E D|false|true
+CE DE DB|C B A|true|-
+BC CA DA|C A -|false|true
+CE BE BD EF|E B C,D|false|false
+CB|A B C|true|-
+CA AB|A C -|false|false
+DG DA DE GC AC AB EC EB|G D -|false|false
+DB BC EA|A B C,D|true|true
+CD CE CA DE EA|D A C|false|true
+BD CD|A B -|true|-
+CA DB DA|B C A|false|false
+BA|C A B|true|-
+BE AC AD EC|B E C|false|-
+DC CE|B C -|true|-
+BD AC CE CD ED|A B C|true|-
+BA BD|A D C|false|-
+ED DC|E D B,C|false|-
+DB DA|C A -|true|-
+DC|C D -|false|false
+FC FD BC BE BD BA CE CD ED EA|D C -|false|false
+BA|A B C|false|-
+EG GD|B C G|true|-
+DA DC BA BC|D A C|false|-
+EB EA DC DA|D A -|false|true
+FC FB FD EB ED CA BA BD|F D C,E|false|-
+ED EC EB FD FA FB CA AB|C A B|false|-
+EF ED FD FA DA DB AB|C E B,D,F|true|-
+BG BF BA BE CG DG DE AE|B A C|false|true
+AC AE BC CD DE|A D C|true|-
+BD BC BE DC DE AF CE FE|E F B,D|false|false
+BF BA BC GF GD GA EF ED FA DC AC|G B A,C,D|false|-
+BA|A B -|false|false
+CB AB BD|C F A|true|-
+CA ED EA DA|E A B|false|-
+AB AC|B C A|true|true
+AD AB AF GB DC CE CF|A E B,C,D|true|-
+BA|B A -|false|true
+DF DA DB DC FA BC BE|B C -|false|false
+AG EC EF EG ED BF BD CF CD FG FD|F C E|false|false
+EC BD AD AC|A D B|false|true
+GA GC FD|E D C,G|true|-
+EC EB CB CD|C A -|true|-
+AB|B C -|true|-
+AF AE EB DB|A B D,E|true|-
+EB EC EA CD CA|A C -|false|false
+DC DA DB DE CA CE FA|E D B|false|false
+BF BA|D B A,F|true|-
+BA BD AD|E B C|true|-
+FB FG FC BD BG AE AG EC DG|C A D,E,F|true|true
+FC FD|C E -|true|-
+CE CD CB CF CG ED EF EG DB DG AF AG BF BG|F G A,B,E|false|false
+DG CB CA|G F A|true|-
+DB|D B C|false|-
+FC FA FD EA EG AB DB|A E -|false|false
+CA CF EA EF DA DB GA GB AB|A F C,D,E,G|true|true
+DB DA|E D C,F|true|-
+FB FA FE CA CE DB DA DE BE AE|A D B,E|false|-
+GA GB DE DB DF AC AB CB CF BF|B F D|false|false
+BA BC AC|C B A|false|false
+AD AC AB EC EB|D E A|true|true
+ED EA EF EC DG DB DA GA GC BA BC AF AC|A C D,G|false|false
+AF BC|A F E|false|-
+EA ED AD AC DC|B D A|true|-
+ED BC AG GC GF|D F C,G|true|true
+DA DB CA|D C -|true|true
+DB|B C -|true|-
+EB ED|B D C|false|-
+FE FA CE DE DA|B F A,C|true|-
+CE CG CB CD CA EG ED GB AF|E A C,D,F|true|-
+EA EB DA CF BF|B D A,E,F|true|-
+FC BC BE|C B F|false|false
+CA AD BD|B A C|true|true
+DA|A C D|true|-
+CD|D C -|false|false
+CB BA|A C -|false|false
+BE BA EA DA|E C B,D|true|-
+AE AC AB AD EB CB CD BD|C E A,B|false|-
+DB DC EA EC BC AF AC FC|B E A|true|true
+AC ED|A E C,D|true|-
+AC AD AF AB DE|F A -|false|false
+DE FE FB EA|D F B|true|true
+BE BF BD BC EF DA|E A D,F|true|-
+DB CB CA BA|C A -|false|true
+CE CA CB CD CF EA EB ED EF AB AF BD BF DF|E F D|false|-
+AD AE DC DE CE|C B D|true|-
+BD EA CA AD|E C D|false|-
+DC DE DB CE EB|B A D|true|-
+GB GF AE AB DF EB EC EF BC BF|A E C|false|-
+FB AD AC BE BC DC EC|C B -|false|false
+EC CF DG BF FG|F D C,E,G|false|-
+CA|A D B|true|-
+BC CD AD ED|B C -|false|true
+EB ED CF BD|A E B,C,D,F|true|-
+CA|B D -|true|-
+BE EF ED EA DA|F G A,B,C,E|true|-
+FE FB FC EB BD|F B E|false|-
+AB AD BC FD FE DC|F E B,C,D|false|-
+BA|A D C|true|-
+EB EC DA DF AB AC|C D -|false|false
+CF CD CA CE FE DA DG BE AG|D G A,C|false|-
+AB|B C A|true|-
+CD CA DA DB AE|E C -|false|false
+CB|B C -|false|false
+FB FG EC BC BD AG AD CG|D F C|false|false
+DF DB AE FB FE|F A B|true|-
+EC AD CB DB|D C E,F|true|-
+CB FD FB DA BA GA|D B C,E,F|true|-
+AB FD DC|A F C,D,E|true|-
+EA ED AD DB|B D E|false|false
+CA|C A -|false|true
+EB BA|B D C|true|-
+DA|B A C|true|-
+CD BA AD|B D -|false|true
+CA CB DA AB|B D A,C|true|true
+BC AC|A B C|false|-
+AE BC EF|F A C|false|false
+CE|B A C,D|true|-
+AB AE AD BE BD EC|D B C|false|false
+CB CE AE BE|D A -|true|-
+DB CB EB|D B A|false|-
+GB FE BC CD|D E B,G|true|true
+CD CG CF BD BE BG BF AD AG DF|B D G|false|-
+AD GC GB GE GF CE CF|B E C,D|false|false
+AC AF CE CG BG EG|B C E,G|false|-
+BA BC AC CD|C A -|false|false
+AE BD BC DE|A D B,C,E|false|-
+FC DA CA CB AB AG BG|E A -|true|-
+CA ED|C E A,D|true|-
+BC BA|C B -|false|false
+AC AD CE EB|A D B|false|-
+BG EG CD|E F A,G|true|-
+GF GC DC DA FA FE BC BA BE|B E A|false|-
+BC|D B A|true|-
+DG DC DB GC GB GE GF CE CA BA FA|F G A,D|false|-
+AC|C B -|true|-
+AC AB AD CB CD CE|B D -|false|false
+AE AD FC FE CE CB EB|F D A,C|true|-
+AC|C A -|false|false
+BE BC ED AC|A C B,D,E|false|true
+FB FC AB AE BE BD CD|C E B,F|true|true
+AD ED|A B E|true|-
+FE FC FD BA BE BC AC AD EG EC ED GC CD|G D A,C|false|-
+DB DE BC BF AE|E F B,C,D|true|true
+BC DA|E B C|true|-
+CD DA|B D A|true|-
+BA FA CD CA|C D F,G|false|-
+EB DB DC BC|A B C,D,E|true|-
+FB FC DC EA BA|E D A,F|true|-
+BE EA ED AF FD|B E C|false|-
+FG FD GC GE DC DA CB AB|E B D|false|false
+BC CA|A C -|false|false
+EF FG DA|F A C,D,E,G|true|-
+BF CF EF|C A E|true|-
+AB AE AC BD BC EC DC|E C -|false|false
+BD BA BC DA|C B -|false|false
+BD BA BE BF DC AE EC|D A B,C|false|-
+AC AF CD CF CB DF DE FB BE|E B C|false|false
+CB|A C -|true|-
+BC|A B -|true|-
+DB|D E B|true|-
+FD CB CD BD BA ED DA|A F B,C,E|false|false
+FA FB FG CD CB CE AD AE AG DB DE DG BE|D C A,B,E,F,G|false|-
+CD CE BA AE|D A B,E|false|false
+BA BF|B C -|true|-
+BD AC|D A -|true|true
+AE AC EB EC EF BD BF CD DF|E C B,F|false|-
+CB CD EG|G B E,F|true|-
+BC|C A B|true|-
+CF FD FE FA DB DA EB EA|A C B,D|false|false
+EA ED BC AC|D E B|false|false
+AB|B A -|false|false
+CD CA CE DF DA FA FE AE|C F A,E|false|-
+AB|A C B|true|-
+BF EF EG AC FC|F D A,B,C,E|true|-
+BD BE BA DE DC EC AC|F E -|true|-
+CA CE AD EB|A D -|false|true
+EC ED EB EG EF CD CB CA CF DB BF GF|C E B,F|false|-
+BD CA CD|D A B|false|false
+AC|A C B|false|-
+EF EC AB|D C B|true|-
+DA AB CB|B A -|false|false
+BC|B A C|true|-
+DC|D C A,B|false|-
+CB BD EA|B D A|false|true
+CB BA|C A -|false|true
+CE DE BF FA|B G E,F|true|-
+AC AB|B A C|false|false
+CA|B A -|true|-
+DB BA|A B D|false|false
+CA CD AB|B D -|false|false
+FC FD FE FA CB CE BE BA DE|F A B,E|false|-
+CA|B A -|true|-
+BC DA|A B -|true|true
+CE CB CD CF|C A B|true|-
+AD AC DB FB FE CB|E C B|false|false
+AD AC AB|B C A|true|true
+CD|B D A,C|true|-
+AB AC AD EB ED CD|C D E|false|false
+DC AB|A C B|true|-
+AD ED|E C -|true|-
+AF EB EC BC DC FC|D C A,B,E,F|false|true
+CB|C A -|true|-
+EB EC BA BD BF DG|D C G|false|-
+DF CE FA|A F D,E|false|false
+BA ED EF CD CA DF|C D B|false|true
+BA EC|E A C|true|-
+AC AB CB|A B -|false|true
+BA BG CF FD DE DG|G A D,E,F|false|false
+AC AD CD CB|D B -|false|false
+BA BC|C A B|true|true
+AC AB CB|B C -|false|false
+BA BE AC CD ED|B A C,D|false|-
+CF CD CA FA FB DA DB DE AB|E F B,C|false|false
+BC AC|B A -|true|true
+AB AD AC|B D -|false|false
+FB FD FC AB AD AC BG BC BE DC DE GC CE|C F -|false|false
+EF ED FB FA BC AC|D B E|true|true
+CB CA AD|G F A,B,C,E|true|-
+AB|C B A|true|-
+AC|B A -|true|-
+CD CE DE|D E -|false|false
+CB BD DA|B A D|true|-
+BC DA|B A D|true|true
+AE ED BD|C E -|true|-
+DB DC BE BC|C B -|false|false
+DA AC|A B -|true|-
+CD CB DB BA|A B D|false|false
+GE GF GB GA EF EB EA EC FB FA FC DB|E F D|false|false
+AB BC|A B C|false|-
+AC CB|C B -|false|true
+AD|D A C|false|-
+CB EA BD|A E -|false|false
+AB AD CE CB CD BD|D C B,E|false|false
+EC CF BF FA AD|A D C|false|true
+DB DF EC BF|C A D|true|-
+ED EF EA CB DB BA FA|B C A|false|-
+GF GA FB FE BE BC ED DA|D C -|false|false
+EA DA GA AC FC|D B F|true|-
+ED DA|B E A,C|true|-
+FG FC FE GC GB CB CA EA ED BD AD|C E B,D|false|-
+BG BC GF GA FD FC FA DC CA AE|D C E|false|-
+CA|A C B|false|-
+BC|A B -|true|-
+AE CF CD CE BF BD BE|D E B,C,F|true|true
+EC ED EF BF|C F B,D|false|false
+AC AE AB AF CF CD EG ED BD GD FD|G E A,B,D|false|-
+EA EC|E A B|false|-
+CE CB|B D -|true|-
+EA EF EG AF AB AG FC DB DC|G D A,B,C,F|true|true
+GD DC DB EC FB FA CB|F D -|true|true
+FB FC BD CE CD CA EA DA|D E F|false|false
+AB|A B -|false|true
+CF CA CG CD BF BE BG BD FE FD EA AG|E D A,B|false|-
+FA FE FC DA DC BA BE BC|F C -|false|true
+AC|A C B|false|-
+DA DF DB DC AF AB FG BG|G E A,B|true|-
+AB CB|B A C|false|false
+DB DA CB CE|D B A|false|-
+AB AC|D E -|true|-
+AF AD EF EC FC|B C A,D,E,F|true|-
+FA FC AB AD BE DE|D G -|true|-
+FE GA GD GE AE DB BC|A F B|true|true
+DE DA DC EC EB AF AC FB CB|D A E,F|false|-
+EF AF|F C A|true|-
+AF BD FD DC DE CE|F D B,E|false|-
+BA AC|A B C|false|-
+AB DC DB CB|B D -|false|false
+CD BA BD AD|A C -|true|true
+BA|B C -|true|-
+FD GE GB DE DB DC DA EB EC EA BC BA CA|F B E,G|false|-
+EF EB EA FB FC BC BA BD CA AD|D B F|false|false
+BC BA BD BG FC FA FE FD CD AE AG DG|F C B|false|true
+FE BC ED|D E F|false|false
+DF DB DG FB FC FE FG BC BE CE EG|F C D,E|false|-
+BC EG|G C B,D,F|true|-
+CA BE|A B D,E,F|true|-
+AC CB|B C -|false|false
+DE GC CB|B F A,G|true|-
+CB|A C -|true|-
+AC|A B C|true|-
+BF BC BE BA FC FE FA FD CE ED|D F -|false|false
+BD BA DF DC AC CE|B A C|false|-
+EC BC DC DA|D B E|true|true
+CB CD FB FD FE BE BA DE DA EA|A E C|false|false
+CF CD AE AD EF EB|F A B,D,E|false|false
+FE FG ED EB GD GB DA DB AB CB|E D F,G|false|true
+FC CE|B F A,C|true|-
+CF CD CA CE GD GA GB FD FA FB AB AE|F D A,C|false|-
+DB|D B A|false|-
+DE DC EC BC|C D B|false|false
+CF DB DE BA AF|C B -|true|true
+CE CD AD DB|E B -|false|false
+DC DE DF CF EA EF BA|F E A,C,D|false|false
+BC BD BF CA EA DF|D A E|false|false
+EF EA EC DB DF DC GB GF GC BA BC AC|G E B,C|false|-
+ED AC DB CB|A C E|false|true
+EC ED EA CA BD BA DA|C A B|false|false
+CD DB AB|C D -|false|true
+DB BF FA EC EA|B A E|false|true
+DA DC AB|C B -|false|false
+BA BD AD AE CE|C B D|true|true
+AD AC DB|D C B|false|-
+EB DC|E D -|true|true
+CD ED|A D B,E|true|-
+EG FC|D C E,G|true|-
+DG AB CB GE GF BE BF|A C E|false|-
+GD GC GA DF DE FB FC FE BE CE EA|G A B,E,F|false|-
+GC GF AE AD EC EB DF FB|B G A,D,E,F|true|true
+CB CG AF BF DF|B F C,G|false|true
+CB CA BA|B C A|false|-
+CD FB|A C B|true|-
+GE FB|E A B,G|true|-
+DA|D B -|true|-
+AB AC BC DC|D A -|true|true
+FB FC AD|F D -|true|true
+AB|C A B,D|true|-
+CB CA CD BA BD AD|D B A,C|false|false
+CB CA BA|B C -|false|false
+EF EG ED FD FA FC GB GD GA BD DA|D G A,E|false|-
+BC DA|C D -|true|true
+GF GD GB GA FD FB FA DC DA BC CA CE|F C A,D|false|-
+FA AB AD|C D B|true|-
+ED CF BF DF|D F A,G|false|-
+FA ED DB GC AB|D E A,B,C,F|false|-
+BD BE DC EA AF CF|C E -|false|false
+BC BF BD BA CF CD FD ED EA DA|C D A,E|false|-
+EB EC AD AF DB FC|E F D|true|true
+BA BE BD CD|C E A|true|true
+DE|E F C|true|-
+EC BG BA GF GC DA DF AF FC|B G C,E,F|false|-
+CA CB|B C A,D|false|-
+BA DF|C A E|true|-
+FA FB FD FC GD AC BE DC CE|C D B,F|false|false
+AB|F C D,E|true|-
+EC EB EA CD CB|E D A,B,C|true|-
+DA DG DB DC AE AG AB AF GF CF|B G D,E|false|false
+AB CE CB EB|E D -|true|-
+DC CG CB CE AG AE GB GE BE|C D B|false|-
+CB|A C B|true|-
+CA CB CD AD|C B A,D|false|-
+AD CG GF EB BF|A E -|true|true
+BE CD|B E -|false|true
+DB BC|D B A|false|-
+EB BA|A C D,E|true|-
+BE EA ED|D C -|true|-
+FG FD BA GE GD CE AE|C A D,E,F,G|false|-
+DE DF DB AB CF CB FB|E B -|false|false
+DB AC EB EC|A D E|true|true
+AD AC EB EC DB DC|E C A,D|false|true
+AC AF AD CG CB CF CD CE GF GE BD BE FE DE|A D C,E|false|-
+DG DA CF CA BG|E D A,B,C,G|true|-
+CF CE BA FE|D C A|true|-
+DA BC|C D -|true|true
+DB AC|D C B,E|true|-
+AB BC BD CD|C A B|true|true
+AC AB FE CG|B D A|true|-
+DA EC CB CA BA|D E A,C|true|-
+EA|C B E|true|-
+CA|C B A|true|-
+BA CD|D B E|true|-
+CD CA BA|D A C|true|true
+AC CD|B C -|true|-
+BE BD AE EC|A E C,D|false|-
+BC BD|D A B,C|true|-
+DE DA EC EA BA|C E D|false|false
+DC|C B A|true|-
+CE AE|A B D,E|true|-
+EA BA BC AC DC|C F A|true|-
+EA EF CA CD CB AB AF DB BF FG|F A B,C,G|false|-
+EC EA|A E D|false|-
+AE DE DC DB EC CB|A E -|false|true
+BA BF BC AF AC AE|D A E|true|-
+CA|B A C|true|-
+CA AB|A B -|false|true
+EC EB|C B E|true|true
+AB CE CD CB ED EB DB|C D B|false|-
+BA BD BE CA AD DE|B A D|false|-
+DE|B D A,C|true|-
+AB FC DG DC|E B C|true|-
+AF AD AC FE FD FC ED EC CB|F D E|false|-
+EB EA EG CA CG CD FA BA GD|G B C|false|false
+BA AC|B A -|false|true
+CD CA DA|B E -|true|-
+CB|D C -|true|-
+BE AG AC ED|D G -|true|true
+BA DC GE GF|C E D|true|true
+BC|A B -|true|-
+AB AD CD BE|B E A,D|false|true
+EC ED CD CA BA|D B -|true|true
+BC|A B -|true|-
+FE FG ED EA EC DB DA DC BG|B C G|false|-
+CA|A C D|false|-
+EF ED EC FD FG|E F A,G|false|-
+GD AC|D E C,F|true|-
+DC DB DE AE|C F A,D|true|-
+BC BA|B D -|true|-
+CB CD BA|D C A,B|false|false
+DC BA CA CE|B A -|false|true
+AE FE FB|E B -|false|false
+EC|B C -|true|-
+AB CF CD FD DB EB|B A C|false|false
+AC DC BC|D B -|true|true
+AC BC|C B -|false|false
+CD CA DE DA BE FA EA|C A B,E,F|false|-
+FC FB AB AD AE CB CE BE|D B C,F|false|false
+CA|B C A|true|-
+EB BF CD FG|F C D,G|true|-
+DC BC BA CA|D C B|false|true
+BA BC|C B A|false|false
+BD CA|C G D|true|-
+FC FG FE AG AD AB CG CB GE GB ED|E D F|false|false
+EC CA CB CD BD|B C A,D|false|-
+CD CE CB DA DF AE AB EF EG BG|A G B,C,D,E|true|-
+CA|A B -|true|-
+BA BC AC|A B C|false|-
+EA EC EB AC AD AB CF FB DB|C E D|false|false
+BD CD|A B D|true|-
+AC|C B -|true|-
+AB AC BC|C A -|false|false
+FC FB FD FE FA CB CD EA|E C A,B,D|false|-
+CE CD ED AB|C D E|false|-
+DE EB FB CA AB|F C B,D|false|-
+EG|D G B|true|-
+DE DB AB|E A -|true|true
+FE BD|F D A,B,E|true|-
+AF|D A -|true|-
+DC DA BA|E C B|true|-
+BA|F A D|true|-
+AC DB|E A -|true|-
+BE DF DE FE FC|F E C|false|-
+DC DB CB|B C D|false|false
+CB CA DB|C A -|false|true
+BD EA ED|C A -|true|-
+CB|C B -|false|true
+AC CB|A C B|false|-
+AE CE DB BE|B C D|true|true
+BA|B C -|true|-
+GB GF DB DF DC AE EF EC FC|B D A|false|false
+EB ED BG CG AD FG|G B A,C|false|false
+CB|C A -|true|-
+EA EF EB CD DF AF|E F B,C,D|false|-
+DC DB CB|C D -|false|false
+AB|B C -|true|-
+AE BF EF CD|F E B,C|false|false
+AE BE BC EC|B A -|true|true
+EC EA|G F B|true|-
+FD FE FC FB EC EB CB|D E -|false|false
+AB|B D A,C|true|-
+ED EC DC DA DB AB|A D -|false|false
+EA AB AC DB DF DC BF BC FC|E A C|false|-
+AC AB EC ED CB BD|C A B,E|false|-
+DE CF CB CA FA BA|F A B|false|false
+BE DA EA AC|A E B,C|false|-
+FC FE FA CE CD CA ED EB EA EG DB DG BA|G D B|false|false
+CA|C B A|true|-
+CD AE AF AB AD ED|B F A,D|true|true
+CD DE|C B A,D|true|-
+AE FE BE|A F E,G|false|-
+FB FD FC ED EC BC DC|D B A,E,F|true|-
+BC|B A -|true|-
+CD CB|D C A|false|-
+BD|C A -|true|-
+FD FA EC EA EB CB|F B C,D|true|-
+BA BC AC|C B A|false|false
+EB ED BD|F E -|true|-
+AB BC|A B C|false|-
+DB DC DA BC CA|A B D|false|false
+EB DC DG DB CG CB GF GA FA|D C A,E,F,G|false|-
+CB CF GB DE DF EB AB AF BF|C B F,G|false|-
+DA DG BF BG AC FE CE|A B D,E,F|true|-
+CD CE AF FB|F E A|true|true
+AE AC AG AD EB EC EF EG BC BG BD CG FD|B A E,F,G|false|-
+CA|B C A|true|-
+AD DB BE|A B D|true|-
+AC|E C D|true|-
+DB DE AC|D A B,E|true|-
+DA DF EA EB EC AC FB FC|C E -|false|false
+BE BD BC AC|E B A|false|false
+BE CA DA EA|E A -|false|true
