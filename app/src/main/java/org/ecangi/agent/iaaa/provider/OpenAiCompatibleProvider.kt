@@ -215,6 +215,7 @@ class OpenAiCompatibleProvider(
             if (error is CompatibleRefusal) throw error
             // Only an unsupported output field gets the existing compatibility attempt.
             if (response.code == BAD_REQUEST && body.has("max_tokens") && "max_completion_tokens" in raw) return null
+            if (ContextFit.saysTooLong(response.code, raw)) throw RequestTooLarge()
             throw if (freeOnly && error is CompatibleHttpError && error.definiteQuotaRejection)
                 CompatibleHttpError(error.code, true,
                     FreeQuotaEvidence.directDaily(model.host, raw, response.header("x-ratelimit-remaining-requests")))

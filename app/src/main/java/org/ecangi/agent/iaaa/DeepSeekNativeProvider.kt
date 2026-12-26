@@ -180,6 +180,8 @@ class DeepSeekNativeProvider(
                         // The error body never contains the key; a short excerpt makes failures understandable.
                         val detail = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
                             .replace(Regex("\\s+"), " ").take(160)
+                        if (org.ecangi.agent.iaaa.provider.ContextFit.saysTooLong(response.code, detail))
+                            throw org.ecangi.agent.iaaa.provider.RequestTooLarge()
                         if (isUnknownModel(response.code, detail))
                             throw UnknownModelException("DeepSeek HTTP ${response.code} (model $model): $detail")
                         throw IOException("DeepSeek HTTP ${response.code}" + if (detail.isBlank()) "" else ": $detail")
