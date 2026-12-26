@@ -8,7 +8,7 @@ import org.json.JSONObject
 
 /** Source label describes an observed successful memory read, not verification of every claim. */
 internal object MemoryAnswerLabel {
-    private fun hasMemoryReceipt(record: ToolExecutionRecord): Boolean {
+    fun hasMemoryReceipt(record: ToolExecutionRecord): Boolean {
         if (record.name != "recall" || !record.success) return false
         val output = runCatching { JSONObject(record.output) }.getOrNull() ?: return false
         if (output.optString("status") != "ok") return false

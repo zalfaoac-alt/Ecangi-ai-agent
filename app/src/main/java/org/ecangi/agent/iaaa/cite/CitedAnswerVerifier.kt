@@ -32,7 +32,9 @@ object CitedAnswerVerifier {
          *  holds the first source of a marker with only that source's quotes. Empty for results saved before C5. */
         val bound: Map<Int, List<Citation>> = emptyMap(),
         /** Source classification from a successful current-turn native memory receipt, not a citation verdict. */
-        val memorySourceLanguage: String? = null
+        val memorySourceLanguage: String? = null,
+        /** SRC-11: a research answer that also drew on the owner's private material (his memory, phone or apps). */
+        val usedPrivate: Boolean = false
     ) {
         val supportedCount: Int get() = segments.count { it.status == Status.SUPPORTED }
         val unverifiedCount: Int get() = segments.count { it.status == Status.UNVERIFIED }

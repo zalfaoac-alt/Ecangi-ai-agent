@@ -1223,3 +1223,6 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 هذا الملف يحمل اسم إيجل، لكن توقيعه مختلف. لا تثبّته.	This file carries Eagle's name, but its signature is different. Do not install it.	Ce fichier porte le nom d'Eagle, mais sa signature est différente. Ne l'installez pas.
 هذا الملف تالف أو تغيّر بعد توقيعه، أو ليس تطبيقاً. لا تثبّته.	This file is damaged, was changed after it was signed, or is not an app. Do not install it.	Ce fichier est endommagé, a été modifié après sa signature, ou n'est pas une application. Ne l'installez pas.
 طلب ربط حساب أو فصله أو قراءة حالته	A request to link an account, unlink it or read its state	Une demande pour relier un compte, le dissocier ou lire son état
+كل المصادر من موقع واحد	All the sources are from one site	Toutes les sources viennent d'un seul site
+المواقع تنقل النص نفسه، فهي مصدر واحد	The sites carry the same text, so they are one source	Les sites reprennent le même texte : c'est une seule source
+فيه أيضاً معلومات خاصة بك، من ذاكرتك أو هاتفك أو تطبيقاتك، لا من مصادر منشورة	It also holds private information of yours, from your memory, phone or apps, not from published sources	Elle contient aussi des informations privées, de votre mémoire, de votre téléphone ou de vos applications, et non de sources publiées
