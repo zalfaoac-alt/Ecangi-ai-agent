@@ -83,7 +83,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(attachmentNote(kind.label, file.length()), style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
-            if (onRemove != null) IconButton(onClick = onRemove, Modifier.size(28.dp)) { Icon(Icons.Default.Close, tr("إزالة المرفق")) }
+            if (onRemove != null) IconButton(onClick = onRemove, Modifier.size(48.dp)) { Icon(Icons.Default.Close, tr("إزالة المرفق")) }
         }
         if (full) fileViewer(file, onOutside = null) { full = false }
         return

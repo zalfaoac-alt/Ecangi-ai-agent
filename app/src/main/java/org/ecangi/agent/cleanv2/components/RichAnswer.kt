@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
@@ -154,7 +156,7 @@ internal fun RichMarkdown(markdown: String, clickable: Set<Int> = emptySet(), on
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             blocks.forEach { block ->
                 when (block) {
-                    is MarkdownLite.Heading -> text(block.inlines).let { t -> Text(t, style = (if (block.level <= 2)
+                    is MarkdownLite.Heading -> text(block.inlines).let { t -> Text(t, Modifier.semantics { heading() }, style = (if (block.level <= 2)
                         MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
                         .copy(fontWeight = FontWeight.Bold, color = scheme.onSurface, textDirection = dir(t))) }
                     is MarkdownLite.Paragraph -> text(block.inlines).let { t -> Text(t, style = body.copy(textDirection = dir(t))) }

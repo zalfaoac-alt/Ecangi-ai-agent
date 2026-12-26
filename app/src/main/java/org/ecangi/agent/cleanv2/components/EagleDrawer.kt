@@ -162,6 +162,7 @@ private fun ServiceControls() {
         selected = false, modifier = Modifier.testTag("drawer-accounts"),
         onClick = { accountsOpen = true })
     if (accountsOpen) accountsDialog(language) { accountsOpen = false }
+    dataPlacesEntry()
     NavigationDrawerItem(
         label = { Text(TextSize.title(language, TextSize.scale)) },
         icon = { Icon(Icons.Default.TextFields, contentDescription = null) },

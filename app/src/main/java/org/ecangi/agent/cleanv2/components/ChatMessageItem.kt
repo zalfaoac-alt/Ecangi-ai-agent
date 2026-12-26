@@ -161,11 +161,11 @@ fun ChatMessageItem(message: ChatMessage,
                 if (shouldShowTimestamp(showTimestamp)) Text(time, maxLines = 1, softWrap = false,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = copy, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
                 }
                 // Edit: the text (and its file) go back into the message box; the earlier exchange stays.
-                if (onEdit != null) IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+                if (onEdit != null) IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Edit, tr("تعديل وإعادة إرسال"), Modifier.size(16.dp))
                 }
             }
@@ -221,17 +221,17 @@ fun ChatMessageItem(message: ChatMessage,
             // Wraps on a narrow screen: the time was pushed off the edge (owner's phone, Dec 26 2026).
             FlowRow(verticalArrangement = Arrangement.Center) {
                 answerVersionSwitch()
-                IconButton(onClick = copy, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = copy, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.ContentCopy, tr("نسخ"), Modifier.size(16.dp))
                 }
                 org.ecangi.agent.cleanv2.voice.readAloudButton(message.timestamp.toString(), VisualBlock.inWords(message.content))
                 if (hasSources(shown, sourceLines)) TextButton(onClick = copyEvidence) { Text(tr("نسخ مع المصادر")) }
-                IconButton(onClick = { shareText(context, visibleContent) }, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { shareText(context, visibleContent) }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Share, tr("مشاركة"), Modifier.size(18.dp))
                 }
                 IconButton(onClick = { org.ecangi.agent.cleanv2.PrintAnswer.print(context, "Eagle", visibleContent) },
                     modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Print, tr("طباعة"), Modifier.size(18.dp)) }
-                if (onRegenerate != null) IconButton(onClick = onRegenerate, modifier = Modifier.size(36.dp)) {
+                if (onRegenerate != null) IconButton(onClick = onRegenerate, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Refresh, tr("أجب من جديد"), Modifier.size(18.dp))
                 }
                 if (shouldShowTimestamp(showTimestamp)) Text(time, maxLines = 1, softWrap = false,

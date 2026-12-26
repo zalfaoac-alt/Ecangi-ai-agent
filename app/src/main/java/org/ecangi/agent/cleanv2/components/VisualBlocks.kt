@@ -1,5 +1,9 @@
 package org.ecangi.agent.cleanv2.components
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,6 +24,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -27,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.iaaa.cite.NumberDirection
 
 /** Puts words in the message box for him to read and send; set by the chat screen, absent anywhere else. */
 internal val LocalMessageBox = compositionLocalOf<((String) -> Unit)?> { null }
@@ -47,6 +55,8 @@ internal fun fencedBlockView(text: String, language: String) {
         is TimelineSpec -> timelineView(block)
         is CalculatorSpec -> calculatorView(block)
         is FormSpec -> formView(block)
+        is CardsSpec -> cardsView(block)
+        is PlacesSpec -> placesView(block)
         else -> codeBlockView(text, language)
     }
 }
@@ -59,6 +69,8 @@ internal object VisualBlock {
         "timeline" -> TimelineSpec.parse(text)
         "calculator" -> CalculatorSpec.parse(text)
         "form" -> FormSpec.parse(text)
+        "cards" -> CardsSpec.parse(text)
+        "places" -> PlacesSpec.parse(text)
         else -> null
     }
 
@@ -76,6 +88,8 @@ internal object VisualBlock {
         is CalculatorSpec -> lines(block.title, block.inputs.map { it.label + ": " + it.value } + block.results
             .zip(block.compute(block.inputs.map { it.value })) { row, value -> row.label + ": " + (value ?: "—") })
         is FormSpec -> lines(block.title, block.fields.map { it.label + ": ……" })
+        is CardsSpec -> lines(block.title, block.cards.map { it.inWords() })
+        is PlacesSpec -> lines(block.title, block.places.map { it.search })
         else -> ""
     }
 
@@ -151,4 +165,43 @@ internal fun formView(spec: FormSpec) = card(spec.title, "eagle-form") {
     }
     if (messageBox != null) Button(onClick = { messageBox(spec.message(answers)) },
         enabled = answers.any { it.isNotBlank() }) { Text(tr("ضعها في خانة الرسالة")) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun cardsView(spec: CardsSpec) = card(spec.title, "eagle-cards") {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        spec.cards.forEach { item ->
+            Column(Modifier.widthIn(min = 120.dp).semantics(mergeDescendants = true) {}
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                Text(item.label, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Content))
+                Text(NumberDirection.keep(item.value), fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content))
+                if (item.note.isNotEmpty()) Text(item.note, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun placesView(spec: PlacesSpec) = card(spec.title, "eagle-places") {
+    val context = LocalContext.current
+    spec.places.forEach { place ->
+        Column(Modifier.fillMaxWidth()) {
+            Text(place.name, fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content))
+            if (place.address.isNotEmpty()) Text(place.address,
+                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content))
+            TextButton(onClick = { openOnMap(context, place.search) }) { Text(tr("افتح على الخريطة")) }
+        }
+    }
+}
+
+private fun openOnMap(context: Context, search: String) {
+    val map = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(search)))
+    runCatching { context.startActivity(map) }.onFailure {
+        Toast.makeText(context, tr("لا يوجد تطبيق خرائط على هاتفك."), Toast.LENGTH_LONG).show()
+    }
 }

@@ -152,11 +152,16 @@ object FilePickerHelper {
         }.joinToString("\n").trim()
     }
 
+    /** IMG-04, 05, 10, 11: tables stay tables, chart numbers are printed or called estimates, and gaps are named. */
+    internal const val READING_RULE = "Write a table row by row with its column names. For a chart give its axes and " +
+        "units and the printed values; call a value read from the drawing an estimate. Where words or numbers cannot be " +
+        "read, write [unreadable] and say where in the picture; never fill them from guesswork. "
+
     private suspend fun describeJpegs(context: Context, jpegs: List<ByteArray>, question: String): String {
         val client = GeminiVisionClient({ GroqKeyStore(context, "gemini").read() })
         val textPart = JSONObject().put("text", "Examine " + (if (jpegs.size == 1) "this image" else
             "these ${jpegs.size} document pages, in order,") + " carefully. Describe visible " +
-            "objects, layout and readable text. Do not invent details; mark uncertainty. " +
+            "objects, layout and readable text. Do not invent details; mark uncertainty. " + READING_RULE +
             "User question: " + question.take(2000))
         val parts = JSONArray().put(textPart)
         jpegs.forEach { jpeg -> parts.put(JSONObject().put("inline_data", JSONObject()

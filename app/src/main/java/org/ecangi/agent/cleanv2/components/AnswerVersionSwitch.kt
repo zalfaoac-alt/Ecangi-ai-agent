@@ -29,7 +29,7 @@ internal fun answerVersionSwitch() {
     val steps = LocalVersionSteps.current ?: return
     val place = steps.place
     Row(Modifier.testTag("eagle-answer-versions"), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { steps.show(place.number - 1) }, enabled = place.number > 1, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = { steps.show(place.number - 1) }, enabled = place.number > 1, modifier = Modifier.size(48.dp)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("الجواب السابق"), Modifier.size(20.dp))
         }
         Text("${place.number}/${place.count}", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium,

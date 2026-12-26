@@ -65,7 +65,7 @@ internal fun codeBlockView(code: String, language: String) {
         Column {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(language, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                IconButton(modifier = Modifier.size(32.dp), onClick = {
+                IconButton(modifier = Modifier.size(48.dp), onClick = {
                     clipboard.setText(AnnotatedString(code))
                     Toast.makeText(context, CodeBlockView.copied(lang), Toast.LENGTH_SHORT).show()
                 }) { Icon(Icons.Default.ContentCopy, CodeBlockView.copy(lang), Modifier.size(16.dp)) }

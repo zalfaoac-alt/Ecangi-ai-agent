@@ -497,3 +497,17 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 هل تفتح هذا الرابط؟	Open this link?	Ouvrir ce lien ?
 افتحه	Open it	L’ouvrir
 لا تفتحه	Do not open	Ne pas l’ouvrir
+افتح على الخريطة	Open on the map	Ouvrir sur la carte
+لا يوجد تطبيق خرائط على هاتفك.	There is no map app on your phone.	Aucune application de cartes sur votre téléphone.
+أين بياناتك؟	Where is your data?	Où sont vos données ?
+أين تُحفظ	Where it is kept	Où elles sont conservées
+أين تُعالَج	Where it is processed	Où elles sont traitées
+المحادثات والذاكرة والمفاتيح: على هذا الهاتف، مشفّرة.	Chats, memory and keys: on this phone, encrypted.	Conversations, mémoire et clés : sur ce téléphone, chiffrées.
+النسخة الاحتياطية: في المجلد الذي تختاره أنت، مشفّرة.	Backup: in the folder you choose, encrypted.	Sauvegarde : dans le dossier que vous choisissez, chiffrée.
+رسالتك وما يلزم للجواب عنها: عند الخدمات المجانية في إعداداتك فقط.	Your message and what its answer needs: at the free services in your settings only.	Votre message et ce que demande la réponse : chez les services gratuits de vos réglages uniquement.
+رسالتك وما يلزم للجواب عنها: عند %s فقط.	Your message and what its answer needs: at %s only.	Votre message et ce que demande la réponse : chez %s uniquement.
+رسالتك وما يلزم للجواب عنها: عند %s، وإن تعطّل فعند خدمة بديلة من إعداداتك.	Your message and what its answer needs: at %s; if it fails, at another service from your settings.	Votre message et ce que demande la réponse : chez %s ; en cas de panne, chez un autre service de vos réglages.
+الصور والتسجيلات والصفحات الممسوحة ضوئياً: عند Google Gemini أو خدمة الصور البديلة في إعداداتك، عندما ترفقها أو توافق.	Pictures, recordings and scanned pages: at Google Gemini or the other picture service in your settings, when you attach them or agree.	Images, enregistrements et pages numérisées : chez Google Gemini ou l’autre service d’images de vos réglages, quand vous les joignez ou acceptez.
+كلامك في الميكروفون: عند خدمة التعرّف على الكلام المثبّتة في هاتفك.	What you say to the microphone: at the speech service installed on your phone.	Ce que vous dites au micro : au service vocal installé sur votre téléphone.
+البحث والتطبيقات المرتبطة: متوقفة، لأن الوضع المحلي الصارم مفعّل.	Search and linked apps: off, because strict local mode is on.	Recherche et applications liées : arrêtées, car le mode local strict est activé.
+البحث والتطبيقات المرتبطة: عند الخدمة التي يستعملها الطلب.	Search and linked apps: at the service each request uses.	Recherche et applications liées : chez le service utilisé par chaque demande.
