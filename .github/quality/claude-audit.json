@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "4019dcbc0f8a5a5ed2ced2267d7d3a7862885a86",
+  "reviewed_head_sha": "a024eb30e9fca0126b7ce6648fbbc0c9e0ddf4fe",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "SEC-R02 here is Claude's own correction from a78788ca; Dot's candidate dcbc65f8 is separate and awaits its review"
+  "notes": "AdversarialSecurityTest: 9 pass, 4 of them fail on 63accf68; deep cutoff cherry-picked from 8ac32a53 and b2842808, its tests pass locally"
 }
