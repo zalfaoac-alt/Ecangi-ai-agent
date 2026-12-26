@@ -15,49 +15,75 @@ internal interface SpeechEvents {
 }
 
 /**
- * The phone's one speaking engine. It is opened at the first use; until it is ready only the newest wish waits, so
- * quick taps never pile up and a cancelled one is never spoken (VOI-10).
+ * One engine at a time, opened at the first use. Answers and the time limit belong to the opening they were made for:
+ * those of an engine already let go must never end the next one, or a reading would be lost without a sound.
  */
-internal class SpeakingEngine(private val events: SpeechEvents) : Speaker {
-    private val main by lazy { Handler(Looper.getMainLooper()) }
-    private var engine: TextToSpeech? = null
+internal class OneEngine<T : Any>(
+    private val later: (Long, () -> Unit) -> Unit, private val prepare: (T) -> Unit, private val shut: (T) -> Unit
+) {
+    var engine: T? = null
+        private set
     private var ready = false
-    private var wish: ((TextToSpeech?) -> Unit)? = null
+    private var opening = 0
+    private var wish: ((T?) -> Unit)? = null
 
-    /** [use] gets null when the phone has no working engine. */
-    fun with(context: Context, use: (TextToSpeech?) -> Unit) {
+    /** [create] starts an engine and tells once if it works; [use] gets null when it does not. */
+    fun with(create: (tell: (Boolean) -> Unit) -> T, use: (T?) -> Unit) {
         if (ready) { use(engine); return }
         wish = use
         if (engine != null) return
-        val app = context.applicationContext
-        val opened = TextToSpeech.OnInitListener { status -> main.post { opened(status == TextToSpeech.SUCCESS) } }
-        engine = TextToSpeech(app, opened, VoiceSources.speaker)
-        main.postDelayed({ if (!ready && engine != null) opened(false) }, NO_ANSWER_MS)
+        val mine = ++opening
+        // The answer waits its turn, because a phone may give it before the engine is even kept here.
+        engine = create { ok -> later(0) { opened(mine, ok) } }
+        later(NO_ANSWER_MS) { opened(mine, false) }
     }
 
-    private fun opened(ok: Boolean) {
-        if (ready || engine == null) return
+    private fun opened(which: Int, ok: Boolean) {
+        val now = engine
+        if (which != opening || ready || now == null) return
         ready = ok
-        if (ok) {
-            engine?.setAudioAttributes(VoiceSound.SPEECH)
-            engine?.setOnUtteranceProgressListener(progress())
-        } else { engine?.shutdown(); engine = null }  // the next tap tries again
+        if (ok) prepare(now) else { shut(now); engine = null }  // the next tap tries again
         val waiting = wish
         wish = null
         waiting?.invoke(engine)
     }
 
-    /** Lets go of the engine, so the next use opens it again. */
-    fun close() { wish = null; engine?.shutdown(); engine = null; ready = false }
+    /** The one who waits no longer wants it; the engine goes on opening for the next. */
+    fun forgetWish() { wish = null }
 
-    fun rate(value: Float) { engine?.setSpeechRate(value) }
+    fun close() { wish = null; opening++; engine?.let(shut); engine = null; ready = false }
+
+    companion object { const val NO_ANSWER_MS = 10_000L }
+}
+
+/**
+ * The phone's one speaking engine. It is opened at the first use; until it is ready only the newest wish waits, so
+ * quick taps never pile up and a cancelled one is never spoken (VOI-10).
+ */
+internal class SpeakingEngine(private val events: SpeechEvents) : Speaker {
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private val one = OneEngine<TextToSpeech>({ wait, work -> main.postDelayed(work, wait) }, {
+        it.setAudioAttributes(VoiceSound.SPEECH)
+        it.setOnUtteranceProgressListener(progress())
+    }, { it.shutdown() })
+
+    /** [use] gets null when the phone has no working engine. */
+    fun with(context: Context, use: (TextToSpeech?) -> Unit) = one.with({ tell ->
+        val opened = TextToSpeech.OnInitListener { status -> tell(status == TextToSpeech.SUCCESS) }
+        TextToSpeech(context.applicationContext, opened, VoiceSources.speaker)
+    }, use)
+
+    /** Lets go of the engine, so the next use opens it again. */
+    fun close() = one.close()
+
+    fun rate(value: Float) { one.engine?.setSpeechRate(value) }
 
     override fun say(text: String, utterance: String, flush: Boolean): Boolean {
         val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        return engine?.speak(text, mode, null, utterance) == TextToSpeech.SUCCESS
+        return one.engine?.speak(text, mode, null, utterance) == TextToSpeech.SUCCESS
     }
 
-    override fun silence() { wish = null; engine?.stop() }
+    override fun silence() { one.forgetWish(); one.engine?.stop() }
 
     private fun progress() = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) = tell(utteranceId) { events.started(it) }
@@ -71,6 +97,4 @@ internal class SpeakingEngine(private val events: SpeechEvents) : Speaker {
     private fun tell(utterance: String?, what: (String) -> Unit) {
         if (utterance != null) main.post { what(utterance) }
     }
-
-    private companion object { const val NO_ANSWER_MS = 10_000L }
 }

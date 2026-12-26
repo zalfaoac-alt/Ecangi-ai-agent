@@ -71,14 +71,15 @@ object VoiceOutput {
         }
     }
 
-    private class Wish(val id: String, val messageId: String, val text: String, val language: String)
+    private class Wish(val id: String, val messageId: String, val text: String, val language: String,
+        val exact: Boolean = false)
 
     private fun begin(context: Context, wish: Wish, onProblem: (VoiceText.Key) -> Unit) {
         engine.with(context) { tts ->
             val problem = when {
                 state.activeId != wish.id -> return@with  // stopped before the engine was ready: never spoken
                 tts == null -> VoiceText.Key.NO_SPEAKER
-                !VoiceChoice.use(context, tts, wish.language) -> VoiceText.Key.NO_VOICE
+                !VoiceChoice.use(context, tts, wish.language, wish.exact) -> VoiceText.Key.NO_VOICE
                 !hold(context) -> VoiceText.Key.IN_CALL
                 else -> null
             }
@@ -101,7 +102,7 @@ object VoiceOutput {
         stop()
         val id = state.begin()
         show(ReadingNow("sample", false))
-        begin(context, Wish(id, "sample", words, lang)) { VoiceControls.fail(it, screen) }
+        begin(context, Wish(id, "sample", words, lang, exact = true)) { VoiceControls.fail(it, screen) }
     }
 
     fun stop() {

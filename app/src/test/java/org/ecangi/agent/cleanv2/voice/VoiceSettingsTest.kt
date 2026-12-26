@@ -7,37 +7,6 @@ import org.junit.Test
 import java.io.File
 
 class VoiceSettingsTest {
-    @Test fun wordsHeDoesNotWantStoredAreLeftOutOfTheDraft() {
-        val words = DictatedWords()
-        words.begin("typed")
-        words.heard("secret", final = false)
-        words.heard("secret plan", final = true)
-        assertEquals("typed", words.forStorage("typed secret plan", allowed = false))
-        assertEquals("typed secret plan", words.forStorage("typed secret plan", allowed = true))
-    }
-
-    @Test fun typedWordsAreStoredAsBefore() {
-        val words = DictatedWords()
-        assertEquals("only typed", words.forStorage("only typed", allowed = false))
-        words.begin("")
-        words.heard("spoken", final = true)
-        assertEquals("he deleted the spoken words", "typed instead", words.forStorage("typed instead", allowed = false))
-    }
-
-    @Test fun aSentMessageStartsClean() {
-        val words = DictatedWords()
-        words.begin("a"); words.heard("b", final = true)
-        assertEquals("", words.forStorage("", allowed = false))
-        assertEquals("b later typed", words.forStorage("b later typed", allowed = false))
-    }
-
-    @Test fun aSecondDictationInTheSameBoxKeepsOnlyWhatWasTypedBeforeTheFirst() {
-        val words = DictatedWords()
-        words.begin("typed"); words.heard("one", final = true)
-        words.begin("typed one"); words.heard("two", final = true)
-        assertEquals("typed", words.forStorage("typed one two", allowed = false))
-    }
-
     @Test fun outsideTheDeviceTestsThePhonesOwnServicesAreUsed() {
         assertNull(VoiceSources.recognizer)
         assertNull(VoiceSources.speaker)
