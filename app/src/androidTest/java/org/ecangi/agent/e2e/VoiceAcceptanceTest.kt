@@ -72,7 +72,7 @@ class VoiceAcceptanceTest : InstrumentationBase() {
     private fun await(what: String, condition: () -> Boolean) = try {
         compose.waitUntil(WAIT_MS, condition)
     } catch (e: Throwable) {
-        throw AssertionError("$what; phase=${VoiceControls.phase.value} note=${VoiceControls.message.value} log=${log()}", e)
+        throw AssertionError("$what; phase=${VoiceControls.phase.value} note=${VoiceControls.message.value} problems=$problems log=${log()}", e)
     }
     private fun box() = compose.onNode(hasSetTextAction())
     private fun phase(wanted: MicPhase) = await("phase $wanted") { VoiceControls.phase.value == wanted }
