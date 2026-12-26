@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.offMain
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,8 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.composio.AccountList
 import org.ecangi.agent.iaaa.composio.AccountRules
 import org.ecangi.agent.iaaa.composio.AccountRulesText
@@ -48,7 +47,7 @@ internal fun accountsDialog(language: String, onClose: () -> Unit) {
     val context = LocalContext.current.applicationContext
     LaunchedEffect(round) {
         // In the strict local mode nothing is asked of an outside service just to show a list.
-        live = if (StrictLocal.on()) null else withContext(Dispatchers.IO) {
+        live = if (StrictLocal.on()) null else offMain {
             try { ComposioKey(context).linked() } catch (_: ComposioFailure) { null }
         }
         rules = AccountRules.all()

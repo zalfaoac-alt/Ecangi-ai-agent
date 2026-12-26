@@ -18,8 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.offMain
 
 internal enum class ApprovedPortrait(val asset: String, val display: String) {
     MISHKA("approved-appearance/mishka.webp", "Mishka"),
@@ -48,7 +47,7 @@ internal fun ApprovedAvatarPortrait(modifier: Modifier = Modifier, listening: Bo
     }
     var avatars by remember(context) { mutableStateOf(emptyMap<ApprovedPortrait, Bitmap>()) }
     LaunchedEffect(context) {
-        avatars = withContext(Dispatchers.IO) {
+        avatars = offMain {
             ApprovedPortrait.entries.mapNotNull { choice -> loadPortrait(context, choice)?.let { choice to it } }.toMap()
         }
     }

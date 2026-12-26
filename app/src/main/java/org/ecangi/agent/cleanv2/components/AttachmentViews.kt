@@ -38,9 +38,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.FilePickerHelper
+import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.photos.PhotoEdit
 
@@ -99,7 +98,7 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
     var thumb by remember(name) { mutableStateOf<Bitmap?>(null) }
     var broken by remember(name) { mutableStateOf(false) }
     LaunchedEffect(name) {
-        thumb = withContext(Dispatchers.IO) { uprightPicture(file, sizeDp * 3) }
+        thumb = offMain { uprightPicture(file, sizeDp * 3) }
         broken = thumb == null
     }
     Box {

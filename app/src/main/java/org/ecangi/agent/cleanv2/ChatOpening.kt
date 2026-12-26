@@ -18,8 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.perf.PaceWatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
@@ -65,7 +63,7 @@ fun CleanChatScreen() {
         LaunchedEffect(Unit) { withFrameNanos { }; (context as? Activity)?.let(PaceWatch::usable) }
         return
     }
-    LaunchedEffect(opening) { chats = withContext(Dispatchers.IO) { opening.wait() } }
+    LaunchedEffect(opening) { chats = offMain { opening.wait() } }
     Surface(Modifier.fillMaxSize().testTag(ChatOpening.TAG)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(tr("أفتح محادثاتك…"), style = MaterialTheme.typography.bodyLarge)

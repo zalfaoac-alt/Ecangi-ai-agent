@@ -21,8 +21,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.perf.PhoneRoom
 
 /** A phone with no free space: said before something is lost, and named as the reason when a save failed. */
@@ -47,7 +45,7 @@ internal object PhoneFull {
 internal fun phoneFullBar(busy: Boolean) {
     val context = LocalContext.current
     var low by remember { mutableStateOf(false) }
-    LaunchedEffect(busy) { low = withContext(Dispatchers.IO) { PhoneRoom.low(context.filesDir) } }
+    LaunchedEffect(busy) { low = offMain { PhoneRoom.low(context.filesDir) } }
     if (low) Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(PhoneFull.bar(), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

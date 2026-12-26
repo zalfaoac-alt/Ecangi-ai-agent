@@ -29,6 +29,8 @@ import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.ecangi.agent.iaaa.execution.TaskOrder
 import org.ecangi.agent.iaaa.execution.TaskRunner
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 /** What the owner may press for a task in each state (pure, tested). */
 enum class LongTaskAction(val label: String) {
@@ -132,7 +134,7 @@ internal fun LongTaskStatusButton(enabled: Boolean, showRows: Boolean = false, o
         if (started) {
             ExecutionStore.revision.collectLatest {
                 try {
-                    tasks = withContext(Dispatchers.IO) { ExecutionTasks.store(app).all() }
+                    tasks = offMain { ExecutionTasks.store(app).all() }
                     unavailable = false
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -172,7 +174,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
     val context = local.applicationContext
     val lifecycle = local.componentActivity()?.lifecycle
     val started = rememberTaskSurfaceStarted(lifecycle)
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var tasks by remember { mutableStateOf(emptyList<ExecutionStore.Task>()) }
     var goals by remember { mutableStateOf(emptyMap<String, org.ecangi.agent.iaaa.execution.GoalStore.Goal>()) }
     var busy by remember { mutableStateOf(false) }
@@ -181,7 +183,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
     suspend fun refresh() {
         try {
-            val storedTasks = withContext(Dispatchers.IO) { ExecutionTasks.store(context).all().reversed() }
+            val storedTasks = offMain { ExecutionTasks.store(context).all().reversed() }
             // Collection may resume on a different dispatcher. Publish a single UI snapshot.
             withContext(Dispatchers.Main.immediate) {
                 Snapshot.withMutableSnapshot {
@@ -195,7 +197,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
         } catch (_: Exception) {
             withContext(Dispatchers.Main.immediate) { readIssue = true }
         }
-        val storedGoals = withContext(Dispatchers.IO) {
+        val storedGoals = offMain {
             runCatching { ExecutionTasks.goals(context).all().associateBy { it.id } }.getOrNull()
         }
         if (storedGoals != null) withContext(Dispatchers.Main.immediate) { goals = storedGoals }
@@ -211,7 +213,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
     fun act(task: ExecutionStore.Task, a: LongTaskAction) = scope.launch {
         busy = true
         // The background block returns its message; the screen's state is written back on the screen's own thread.
-        val outcome = runCatching { withContext(Dispatchers.IO) {
+        val outcome = runCatching { offMain {
             var note: String? = null
             val store = ExecutionTasks.store(context)
             when (a) {
@@ -262,7 +264,7 @@ fun LongTasksDialog(focus: String = "", onClose: () -> Unit) {
                         goals[t.goalId]?.let { g -> Text(tr("🎯 %s — %s · خطة %s", g.text.take(80), goalLabel(g.status), g.version) +
                             (if (t.planVersion != g.version) tr(" (خطة قديمة)") else ""), style = MaterialTheme.typography.labelMedium)
                             if (g.status == org.ecangi.agent.iaaa.execution.GoalStore.Status.REVIEW) TextButton(enabled = !busy && !readIssue, modifier = Modifier.why(WhyNot.first(busy to WhyNot.WORKING, readIssue to tr("تعذّرت قراءة المهام المحفوظة، فلا يتغيّر شيء منها الآن."))), onClick = { scope.launch {
-                                withContext(Dispatchers.IO) { runCatching { ExecutionTasks.goals(context).confirm(g.id, g.version, ExecutionTasks.store(context).all()) } }
+                                offMain { runCatching { ExecutionTasks.goals(context).confirm(g.id, g.version, ExecutionTasks.store(context).all()) } }
                                 refresh() } }) { Text(tr("نعم، تحقّق الهدف")) } }
                         Text(t.goal + priorityMark(t.priority), style = MaterialTheme.typography.titleSmall)
                         if (!t.state.terminal && !TaskOrder.ready(t, tasks)) Text(tr("تنتظر مهمة قبلها (أو تأكيدك لنتيجتها)"), style = MaterialTheme.typography.bodySmall)

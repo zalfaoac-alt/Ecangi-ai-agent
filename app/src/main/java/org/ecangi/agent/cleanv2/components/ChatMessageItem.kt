@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.rememberMainScope
+import org.ecangi.agent.cleanv2.offMain
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -34,9 +36,7 @@ import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.SourceLedger
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import androidx.compose.ui.res.stringResource
 import org.ecangi.agent.iaaa.cite.CitedAnswerVerifier
@@ -99,7 +99,7 @@ internal fun hasSources(cited: CitedAnswerVerifier.Result?, lines: List<AnswerSo
 
 /** The links of the sources, opened away from the screen's thread: the record grows with every page read. */
 private suspend fun sourceUrls(app: android.content.Context, temporary: Boolean): Map<String, String> =
-    withContext(Dispatchers.IO) {
+    offMain {
         runCatching {
             val ledger = if (temporary) org.ecangi.agent.cleanv2.TemporaryChat.ledger(app) else SourceLedger(app.filesDir)
             ledger.list().associate { it.sourceId to it.url }
@@ -132,7 +132,7 @@ fun ChatMessageItem(message: ChatMessage,
     val urls by produceState(emptyMap<String, String>(), context, sourceLines, shown, temporary) {
         value = if (sourceLines == null && shown == null) emptyMap() else sourceUrls(context.applicationContext, temporary)
     }
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     val copy: () -> Unit = {
         if (isUser || sourceLines != null) clipboard.setText(AnnotatedString(visibleContent))
         else context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(

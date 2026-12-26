@@ -28,9 +28,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.diag.Stamp
 import org.ecangi.agent.iaaa.notice.DeliveryHealth
@@ -97,7 +96,7 @@ private fun health() {
     var limits by remember { mutableStateOf<List<DeliveryHealth.Limit>?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
-            limits = withContext(Dispatchers.IO) { DeliveryHealth.limits(DeliveryHealth.read(context)) }
+            limits = offMain { DeliveryHealth.limits(DeliveryHealth.read(context)) }
             delay(LOOK_MS)
         }
     }
@@ -143,7 +142,7 @@ private fun recent() {
     val app = LocalContext.current.applicationContext
     var lines by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(Unit) {
-        lines = withContext(Dispatchers.IO) {
+        lines = offMain {
             runCatching { recentNotices(NoticeLedger.of(app).all()) }.getOrElse { listOf(tr("تعذّر فتح السجل الآن")) }
         }
     }

@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.provider.get
 
@@ -18,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -148,7 +148,7 @@ internal class DynamicEditorActions(
 internal fun dynamicProviderEditor(registry: DynamicProviderRegistry, startingId: String?, changed: () -> Unit,
                                    close: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     val saved = remember(startingId) { mutableStateOf(startingId?.let { registry.get(it) }) }
     val draft = remember { DynamicEditorDraft(saved.value) }
     val actions = DynamicEditorActions(registry, saved, draft, context, scope, changed)

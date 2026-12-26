@@ -22,14 +22,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.SessionToolApproval
@@ -39,6 +37,8 @@ import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import java.time.Instant
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 internal class RadarGmailScreen(private val context: Context, private val coroutine: CoroutineScope,
     private val ar: Boolean) {
@@ -81,7 +81,7 @@ internal class RadarGmailScreen(private val context: Context, private val corout
     fun list() = perform {
         alerts = null
         lead = null
-        val generation = withContext(Dispatchers.IO) { runtime.snapshot().generation }
+        val generation = offMain { runtime.snapshot().generation }
         val next = RadarGmailSession(approval, generation, query) { runtime.canImport(generation) }
         session = next
         alerts = withContext(next.boundary + next.connector +
@@ -105,7 +105,7 @@ internal class RadarGmailScreen(private val context: Context, private val corout
         val generation = session?.generation ?: return
         val candidate = lead ?: return
         perform {
-            val written = withContext(Dispatchers.IO) { runtime.importLead(generation, candidate) }
+            val written = offMain { runtime.importLead(generation, candidate) }
             if (written != null) onImported() else message = radarText(ar, "تغيّرت صلاحية الجلسة",
                 "Session devenue invalide")
         }
@@ -115,7 +115,7 @@ internal class RadarGmailScreen(private val context: Context, private val corout
 @Composable
 internal fun radarGmailScreen(ar: Boolean, onImported: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val coroutine = rememberCoroutineScope()
+    val coroutine = rememberMainScope()
     val view = remember(context, ar) { RadarGmailScreen(context, coroutine, ar) }
     val pending by view.approval.pending.collectAsState()
     AlertDialog(onDismissRequest = close,

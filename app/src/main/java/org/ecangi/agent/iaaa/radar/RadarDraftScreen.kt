@@ -18,26 +18,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.Instant
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 @Composable
 internal fun radarDraftDialog(record: OpportunityRecord, ar: Boolean, close: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var profile by remember { mutableStateOf<ConfirmedProfile?>(null) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var output by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     LaunchedEffect(record) {
-        profile = withContext(Dispatchers.IO) { RadarProfile.read(context) }
+        profile = offMain { RadarProfile.read(context) }
         loading = false
     }
     AlertDialog(onDismissRequest = close, title = { Text(radarText(ar, "اختيار الحقائق للمسودة",
@@ -64,7 +63,7 @@ internal fun radarDraftDialog(record: OpportunityRecord, ar: Boolean, close: () 
                 loading = true
                 scope.launch {
                     try {
-                        val result = withContext(Dispatchers.IO) {
+                        val result = offMain {
                             val fresh = RadarProfile.read(context)
                             val snapshot = RadarRuntime.get(context).snapshot()
                             val current = RadarRanker.rank(snapshot, fresh,

@@ -8,14 +8,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.StorageRecovery
 import java.io.File
 import java.time.Instant
@@ -83,13 +80,13 @@ object CameraCapture {
 @Composable
 fun rememberCameraStarter(allowed: () -> Boolean, onPhoto: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var path by rememberSaveable { mutableStateOf<String?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         val capture = path?.let(::File)
         path = null
         if (capture != null) scope.launch {
-            val name = withContext(Dispatchers.IO) {
+            val name = offMain {
                 if (taken) CameraCapture.adopt(context, capture) else null.also { capture.delete() }
             }
             if (name != null) onPhoto(name)

@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.rememberMainScope
+import org.ecangi.agent.cleanv2.offMain
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -10,16 +12,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.AppLanguage
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.ActionTitles
@@ -78,12 +77,12 @@ internal fun actionLogView(log: ActionLog? = ActionLog.current) {
     val context = LocalContext.current
     val language = AppLanguage.current(context)
     val undo = remember(log) { UndoWays.forApp(context) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var changes by remember { mutableStateOf(0) }
     var said by remember { mutableStateOf<Pair<ActionEntry, ActionUndo.Outcome>?>(null) }
     var read by remember(log) { mutableStateOf<Result<List<ActionEntry>>?>(null) }
     LaunchedEffect(log, changes) {
-        read = withContext(Dispatchers.IO) { runCatching { log?.all().orEmpty() } }
+        read = offMain { runCatching { log?.all().orEmpty() } }
     }
     val entries = read ?: return
     Column(Modifier.testTag("action-log")) {
@@ -95,7 +94,7 @@ internal fun actionLogView(log: ActionLog? = ActionLog.current) {
                 Text(ActionLogWords.details(e), style = MaterialTheme.typography.bodySmall)
                 if (undo.possible(e)) TextButton({
                     scope.launch {
-                        said = e to withContext(Dispatchers.IO) { runCatching { undo.undo(e) }.getOrDefault(ActionUndo.Outcome.FAILED) }
+                        said = e to offMain { runCatching { undo.undo(e) }.getOrDefault(ActionUndo.Outcome.FAILED) }
                         changes++
                     }
                 }, Modifier.testTag("action-undo")) { Text(tr("تراجع عن هذا الفعل")) }

@@ -12,14 +12,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.erased
 import org.ecangi.agent.iaaa.deepmemory.FactStore
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 /** One fact as the owner reads it, with its earlier wordings. */
 internal fun factLine(f: FactStore.Fact): String =
@@ -45,7 +45,7 @@ internal fun backupStatus(folder: String?): String =
 fun DeepMemoryScreen(onDismiss: () -> Unit) {
     val activity = LocalContext.current as? Activity
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     val store = remember(context) { DeepMemory.facts(context) }
     var version by remember { mutableStateOf(0) }
     val facts = remember(version) { store.all(includeTrashed = true).filterNot { it.erased } }
@@ -77,13 +77,13 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) runCatching { MemoryBackup.setFolder(context, uri); folder = uri.toString() }
-            .onSuccess { scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { MemoryBackup.autoBackup(context) }.getOrDefault(false) }
+            .onSuccess { scope.launch { val ok = offMain { runCatching { MemoryBackup.autoBackup(context) }.getOrDefault(false) }
                 toast(if (ok) tr("تم الحفظ") else tr("اختير المجلد؛ ضع كلمة سر للنسخة")) } }
             .onFailure { toast(tr("تعذّر اختيار المجلد")) }
     }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { MemoryBackup.restore(context, uri, pass.toCharArray().takeIf { it.isNotEmpty() }) } }
+            val result = offMain { runCatching { MemoryBackup.restore(context, uri, pass.toCharArray().takeIf { it.isNotEmpty() }) } }
             restorePending = MemoryBackup.restorePending(context)
             result.onSuccess {
                 if (it == "No memory records to restore.") toast(tr("الملف لا يحتوي على بيانات للاستعادة"))
@@ -196,7 +196,7 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                         Text("• ${item.name} — ${org.ecangi.agent.iaaa.diag.Stamp.full(item.at)} — ${item.reason}")
                         Row {
                             TextButton(onClick = { scope.launch {
-                                val r = withContext(Dispatchers.IO) { runCatching { MemoryBackup.importKept(context, item) } }
+                                val r = offMain { runCatching { MemoryBackup.importKept(context, item) } }
                                 r.onSuccess { toast(tr("دُمج في الذاكرة دون استبدال شيء (%s)", it)); refresh() }
                                     .onFailure { e -> toast(tr("لم يُدمج: %s", e.message.orEmpty())) }
                             } }) { Text(tr("دمج")) }
@@ -219,8 +219,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 OutlinedTextField(pass2, { pass2 = it }, Modifier.fillMaxWidth(), label = { Text(tr("أعد كتابتها")) },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), singleLine = true)
                 TextButton(enabled = pass.length >= 8 && pass == pass2, modifier = Modifier.why(WhyNot.first((pass.length < 8) to tr("كلمة السر 8 أحرف على الأقل."), (pass != pass2) to tr("كلمتا السر غير متطابقتين."))), onClick = {
-                    scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { MemoryBackup.setPassphrase(context, pass.toCharArray()) }.getOrDefault(false) }
-                        if (ok) { hasPass = true; withContext(Dispatchers.IO) { runCatching { MemoryBackup.autoBackup(context) } } }
+                    scope.launch { val ok = offMain { runCatching { MemoryBackup.setPassphrase(context, pass.toCharArray()) }.getOrDefault(false) }
+                        if (ok) { hasPass = true; offMain { runCatching { MemoryBackup.autoBackup(context) } } }
                         toast(if (ok) tr("تم حفظ كلمة السر") else tr("تعذّر")) }
                 }) { Text(if (hasPass) tr("تغيير كلمة السر") else tr("حفظ كلمة السر")) }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -230,12 +230,12 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
                 }
                 TextButton(onClick = { pickFolder.launch(null) }) { Text(tr("اختيار المجلد")) }
                 if (folder != null) TextButton(onClick = {
-                    scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { MemoryBackup.autoBackup(context) }.getOrDefault(false) }
+                    scope.launch { val ok = offMain { runCatching { MemoryBackup.autoBackup(context) }.getOrDefault(false) }
                         toast(if (ok) tr("تم الحفظ") else tr("تعذّر الحفظ")) }
                 }) { Text(tr("احفظ الآن")) }
                 if (folder != null && hasPass) TextButton(onClick = {
                     if (!deleteArmed) { deleteArmed = true; toast(tr("اضغط مرة ثانية لحذف النسخ القديمة المقروءة")) }
-                    else scope.launch { val n = withContext(Dispatchers.IO) { runCatching { MemoryBackup.deleteReadable(context) }.getOrDefault(0) }
+                    else scope.launch { val n = offMain { runCatching { MemoryBackup.deleteReadable(context) }.getOrDefault(0) }
                         deleteArmed = false; toast(tr("عدد الملفات المحذوفة: %s", n)) }
                 }) { Text(tr("حذف النسخ القديمة المقروءة (.json/.md)")) }
                 TextButton(onClick = { pickFile.launch(arrayOf("application/octet-stream", "application/json", "*/*")) }) {

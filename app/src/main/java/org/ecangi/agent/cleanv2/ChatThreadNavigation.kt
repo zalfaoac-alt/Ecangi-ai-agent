@@ -107,7 +107,7 @@ internal fun ChatThreadNavigation(
     voiceStaysWithChat(sessionId)
     val direction = LocalLayoutDirection.current
     val scroll = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     val anchors = remember(messages) { chatQuestionAnchors(messages) }
     val writing = !draft.isNullOrBlank()
     val drafted = remember { mutableSetOf<String>() }

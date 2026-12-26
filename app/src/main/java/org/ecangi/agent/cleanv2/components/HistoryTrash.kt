@@ -8,16 +8,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.ChatDeletion
 import org.ecangi.agent.cleanv2.ChatSession
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 
 /** What he is asked before anything is deleted: how much, that it cannot be undone, and what stays. */
@@ -33,7 +32,7 @@ internal fun deleteChatsDialog(
     chats: List<ChatSession>, onGone: (List<ChatSession>) -> Unit, onFailed: () -> Unit, onClose: () -> Unit
 ) {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var working by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = { if (!working) onClose() },
         title = { Text(tr("حذف نهائي")) },
@@ -42,7 +41,7 @@ internal fun deleteChatsDialog(
             TextButton(enabled = !working, modifier = Modifier.testTag("eagle-chat-delete-confirm").why(WhyNot.working(working)), onClick = {
                 working = true
                 scope.launch {
-                    val gone = withContext(Dispatchers.IO) { runCatching { ChatDeletion.forGood(context, chats) }.getOrNull() }
+                    val gone = offMain { runCatching { ChatDeletion.forGood(context, chats) }.getOrNull() }
                     if (gone.isNullOrEmpty()) onFailed() else onGone(gone)
                     onClose()
                 }

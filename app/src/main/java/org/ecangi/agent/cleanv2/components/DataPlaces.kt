@@ -25,8 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.governance.OutboundRoutes
@@ -110,7 +109,7 @@ internal fun dataPlacesEntry() {
 private fun dataPlacesDialog(onClose: () -> Unit) {
     val context = LocalContext.current
     val worked by produceState(emptyList<String>()) {
-        value = withContext(Dispatchers.IO) {
+        value = offMain {
             DataPlaces.worked(FreeProviderPolicy(context).mode, ModelProviderFactory.mind(context), StrictLocal.on())
         }
     }

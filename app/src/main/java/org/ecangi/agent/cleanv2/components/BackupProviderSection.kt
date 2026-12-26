@@ -1,7 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.cleanv2.tr
-import androidx.compose.ui.Modifier
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,25 +12,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.BackupSight
-import org.ecangi.agent.iaaa.provider.BackupModel
+import org.ecangi.agent.cleanv2.rememberMainScope
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.provider.BackupMind
+import org.ecangi.agent.iaaa.provider.BackupModel
+import org.ecangi.agent.iaaa.provider.CompatibleHttpError
+import org.ecangi.agent.iaaa.provider.CompatibleRefusal
+import org.ecangi.agent.iaaa.provider.DiscoveredModel
 import org.ecangi.agent.iaaa.provider.ModelExam
 import org.ecangi.agent.iaaa.provider.OpenAiCompatibleProvider
 import org.ecangi.agent.iaaa.provider.ProviderCatalog
 import org.ecangi.agent.iaaa.provider.ProviderPreset
-import org.ecangi.agent.iaaa.provider.DiscoveredModel
-import org.ecangi.agent.iaaa.provider.CompatibleHttpError
-import org.ecangi.agent.iaaa.provider.CompatibleRefusal
-import kotlinx.coroutines.CancellationException
 
 private const val HTTP_UNAUTHORIZED = 401
 private const val MAX_VISIBLE_MODELS = 30
@@ -164,7 +164,7 @@ internal class BackupActions(val store: BackupModel.Store, private val draft: Ba
 internal fun backupSection() {
     val context = LocalContext.current.applicationContext
     val store = remember(context) { BackupModel.Store(context) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     val draft = remember {
         val saved = store.read()
         BackupProviderDraft(saved, saved?.let {

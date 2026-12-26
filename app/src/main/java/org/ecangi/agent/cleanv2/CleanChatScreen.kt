@@ -27,7 +27,7 @@ import java.util.UUID
 @Composable
 internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
     val uiContext = LocalContext.current; val context = uiContext.applicationContext
-    val scope = rememberCoroutineScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val scope = rememberMainScope(); val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var sessions by remember(context) { mutableStateOf(initialSessions) }
     var currentSessionId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var temporaryId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -63,7 +63,7 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
     val pending by approvals.pending.collectAsState(Dispatchers.Main.immediate)   // set by workers, drawn here
     DisposableEffect(Unit) { onDispose { stopController.stopAll(); TemporaryChat.clear(context) } }
     var followUps by remember { mutableStateOf(emptyList<String>()) }
-    LaunchedEffect(input, currentSessionId, VoiceSettings.draftRule) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) if (!withContext(Dispatchers.IO) { drafts.keep(currentSessionId, input) }) error = tr("لم تُحفظ كلماتك غير المرسلة على الهاتف. لا تغلق Eagle قبل إرسالها أو نسخها.") }
+    LaunchedEffect(input, currentSessionId, VoiceSettings.draftRule) { delay(ChatDrafts.REST_MS); if (TemporaryChat.saved(currentSessionId, temporaryId)) if (!offMain { drafts.keep(currentSessionId, input) }) error = tr("لم تُحفظ كلماتك غير المرسلة على الهاتف. لا تغلق Eagle قبل إرسالها أو نسخها.") }
     val intake = remember { IntakeState() }
     fun letGo(names: List<String>) { val chats = sessions; if (names.isNotEmpty()) scope.launch(Dispatchers.IO) { names.forEach { IntakeState.discard(context, it, chats) } } }
     fun openChat(id: String, msgs: List<ChatMessage>, aside: List<ChatBranch> = emptyList(), project: String = "", words: String = "") {  // new chat, temporary chat or one from the history
@@ -135,17 +135,17 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
                 val all = upsertMessages(messages + part); if (!temporary) scope.launch(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, all) } }
             try {
                 val firstSnapshot = upsertMessages(plan.messages)
-                withContext(Dispatchers.IO) {
+                offMain {
                     org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(context); if (!temporary && !ChatHistoryManager.saveSessions(context, firstSnapshot)) error = PhoneFull.notSaved(context)
                     if (from != null && !temporary) ChatDeletion.forgetDerived(context, firstSnapshot.first { it.id == sessionId })
                 }
                 // «فعّل الخدمة» is answered by Eagle itself: only the owner's direct order lifts Stop.
                 val assistant = (if (temporary) null else org.ecangi.agent.iaaa.screen.EnableService.reply(prompt))?.let { ChatMessage("assistant", it) } ?: run {
                 val reply = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { turn ->   // C5: verdicts owned run..reply
-                val response = withContext(Dispatchers.IO + journal + stream + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + org.ecangi.agent.iaaa.deepmemory.ChatProject(project()) + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
+                val response = offMain(Dispatchers.IO + journal + stream + org.ecangi.agent.iaaa.tools.PdfOcrRequest.Budget() + org.ecangi.agent.iaaa.deepmemory.ChatProject(project()) + if (temporary) TemporaryChat else kotlin.coroutines.EmptyCoroutineContext) {
                     ChatTurn.run(context, memory, approvals, prompt, previous, turn) { if (temporary) prompt else AttachedFiles.prompt(prompt, plan.user.attachments, { FilePickerHelper.preparePictures(context, prompt, it, attachedThisSend) }) { file -> FilePickerHelper.preparePrompt(context, prompt, file, attachedThisSend) } }
                 }
-                withContext(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }
+                offMain(Dispatchers.Default) { ChatTurn.reply(response, sourceFlow, { code -> context.getString(R.string.answer_failed, code) }, question = prompt) { coroutineContext.ensureActive() } } }
                 check(currentSessionId == sessionId) { "Session changed during request" }
                 reply.lines?.let { sourceLines[reply.message] = it }
                 reply.cited?.let { citedAnswers[reply.message] = it }
@@ -154,8 +154,8 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
                 check(assistant.content.isNotBlank() || assistant.outputs.isNotEmpty()) { "Empty response" }
                 stream.close(); draftText = ""   // never the draft and the answer together (STR-08)
                 val finalSnapshot = upsertMessages(messages + assistant); answered = true
-                if (!temporary && !withContext(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, finalSnapshot) }) error = withContext(Dispatchers.IO) { PhoneFull.notSaved(context) }
-                if (!temporary) scope.launch { withContext(Dispatchers.IO) { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
+                if (!temporary && !offMain { ChatHistoryManager.saveSessions(context, finalSnapshot) }) error = offMain { PhoneFull.notSaved(context) }
+                if (!temporary) scope.launch { offMain { org.ecangi.agent.iaaa.screen.ScreenPolicy.stoppable { ChatSuggestions.suggest(ModelProviderFactory.create(context), prompt, assistant.content) } }
                     .let { if (currentSessionId == sessionId && messages.lastOrNull() == assistant && !busy) followUps = it } }
                     .also { job -> stopController.register("suggest") { job.cancel() } }
             } catch (e: CancellationException) {

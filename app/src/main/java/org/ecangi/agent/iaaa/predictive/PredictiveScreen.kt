@@ -25,7 +25,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,6 +37,7 @@ import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.components.rememberServiceStopped
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 private typealias ReviewAction = suspend PredictiveReviewState.() -> Unit
 
@@ -64,7 +64,7 @@ internal fun predictiveScreen(registry: ModuleRegistry, onClose: () -> Unit) {
     val consent by runtime.consent.collectAsState()
     val rows by registry.rows.collectAsState()
     // As in HealthDialog: what is shown changes on the main thread only.
-    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
+    val scope = rememberMainScope()
     // rows is intentionally a refresh key: disabling/re-enabling any selected source invalidates the previous result.
     LaunchedEffect(consent, rows) { withContext(Dispatchers.Main.immediate) { state.reload(consent) } }
     val shown = state.visible()

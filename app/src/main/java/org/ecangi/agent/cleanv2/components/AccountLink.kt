@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2.components
 
+import org.ecangi.agent.cleanv2.rememberMainScope
+import org.ecangi.agent.cleanv2.offMain
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -12,14 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.composio.AccountList
 import org.ecangi.agent.iaaa.composio.ComposioAccounts
@@ -53,7 +52,7 @@ internal object AccountLinkWords {
 @Composable
 internal fun accountLink(entry: AccountList.Entry, onChanged: (String) -> Unit) {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var asking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     fun work(job: suspend () -> String) {
@@ -83,7 +82,7 @@ internal fun accountLink(entry: AccountList.Entry, onChanged: (String) -> Unit) 
         dismissButton = { TextButton(onClick = { asking = false }) { Text(tr("إلغاء")) } })
 }
 
-private suspend fun finish(context: Context, entry: AccountList.Entry): String = withContext(Dispatchers.IO) {
+private suspend fun finish(context: Context, entry: AccountList.Entry): String = offMain {
     try {
         AccountLinkWords.ended(entry.direct, ComposioKey(context).disconnect(entry.id, entry.state == AccountList.GONE))
     } catch (_: ComposioFailure) {
@@ -92,7 +91,7 @@ private suspend fun finish(context: Context, entry: AccountList.Entry): String =
 }
 
 private suspend fun renew(context: Context, toolkit: String): String {
-    val url = withContext(Dispatchers.IO) {
+    val url = offMain {
         try { ComposioKey(context).client().link(toolkit) } catch (_: ComposioFailure) { null }
     } ?: return tr("تعذّر تجهيز رابط التجديد الآن. حاول من جديد.")
     val opened = runCatching {

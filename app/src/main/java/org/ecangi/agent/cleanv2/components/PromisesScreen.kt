@@ -31,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -53,6 +52,7 @@ import org.ecangi.agent.iaaa.promises.PromisePublication
 import org.ecangi.agent.iaaa.promises.PromiseRecord
 import org.ecangi.agent.iaaa.promises.PromiseStatus
 import org.ecangi.agent.iaaa.promises.PromiseStore
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -61,7 +61,7 @@ internal fun promisesScreen(
 ) {
     val context = LocalContext.current
     // What is shown changes on the main thread only.
-    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
+    val scope = rememberMainScope()
     val registry = ModuleRegistry.activeOrNull()
     val picker = remember(context) { PromisesReminder(context) }
     DisposableEffect(picker) {
