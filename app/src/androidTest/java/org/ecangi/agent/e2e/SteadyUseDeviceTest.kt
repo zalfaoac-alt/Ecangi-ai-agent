@@ -3,9 +3,14 @@ package org.ecangi.agent.e2e
 import android.os.Debug
 import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -39,6 +44,19 @@ class SteadyUseDeviceTest : InstrumentationBase() {
     private fun stored() = ChatHistoryManager.loadSessions(app)
     private fun write(text: String) = compose.onNode(hasSetTextAction()).performTextReplacement(text)
 
+    /** The same wait; when it ends in vain it says what the screen, the store and the workers were doing. */
+    private fun until(what: String, done: () -> Boolean) = try { compose.waitUntil(45_000, done) } catch (e: ComposeTimeoutException) {
+        val kept = stored().joinToString { s -> "${s.messages.size}:" + s.messages.takeLast(2).map { it.role + "=" + it.content.take(60) } }
+        val seen = compose.onAllNodes(isRoot()).fetchSemanticsNodes().flatMap(::words).takeLast(14)
+        val busy = Thread.getAllStackTraces().values.map { stack -> stack.filter { "org.ecangi" in it.className }.take(4) }
+            .filter { it.isNotEmpty() }.map { frames -> frames.joinToString("<") { it.fileName + ":" + it.lineNumber } }
+        throw AssertionError("$what; stored $kept; screen $seen; working $busy", e)
+    }
+
+    private fun words(node: SemanticsNode): List<String> = (node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+        .map { it.text.take(60) } + node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()) +
+        node.children.flatMap(::words)
+
     private fun memory(): Long {
         repeat(3) { Runtime.getRuntime().gc(); System.runFinalization(); SystemClock.sleep(80) }
         return Runtime.getRuntime().run { totalMemory() - freeMemory() } + Debug.getNativeHeapAllocatedSize()
@@ -55,8 +73,8 @@ class SteadyUseDeviceTest : InstrumentationBase() {
             val from = SystemClock.elapsedRealtime()
             write("Question number $turn")
             press("Send")
-            compose.waitUntil(45_000) { stored().firstOrNull()?.messages?.size == turn * 2 }
-            compose.waitUntil(45_000) { !has("Stop response") }
+            until("turn $turn was not kept") { stored().firstOrNull()?.messages?.size == turn * 2 }
+            until("turn $turn did not end") { !has("Stop response") }
             took += SystemClock.elapsedRealtime() - from
             if (turn == WARM) early = memory()
         }

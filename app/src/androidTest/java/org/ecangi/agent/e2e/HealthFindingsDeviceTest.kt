@@ -82,27 +82,36 @@ class HealthFindingsDeviceTest {
 
     /** Positive control: bytes inside a real database file are overwritten, as a failing phone storage would do. */
     @Test fun aDatabaseDamagedInsideIsFoundAndNotTouched() {
+        val first = "damage-source.db"
         val name = "damage-test.db"
-        app.deleteDatabase(name)
         val root = File(app.cacheDir, "damage-test").apply { mkdirs() }
+        fun files(of: String) = app.getDatabasePath(of).parentFile!!.listFiles().orEmpty().filter { it.name.startsWith(of) }
+        (files(first) + files(name)).forEach { it.delete() }
         try {
-            SqliteVault.open(app, name, root).apply { repeat(60) { store("record-$it", ByteArray(9_000) { b -> b.toByte() }) } }
-            val file = app.getDatabasePath(name)
+            SqliteVault.open(app, first, root).apply { repeat(60) { store("record-$it", ByteArray(9_000) { b -> b.toByte() }) } }
+            // A copy that nobody holds open: what is broken in it cannot be read again from another connection's pages.
+            files(first).forEach { it.copyTo(app.getDatabasePath(name + it.name.removePrefix(first)), overwrite = true) }
             app.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use {
-                it.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { c -> c.moveToFirst() } }
+                it.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { c -> c.moveToFirst() }
+                it.rawQuery("SELECT count(*) FROM docs", null).use { c -> c.moveToFirst(); assertEquals(60, c.getInt(0)) }
+            }
+            val file = app.getDatabasePath(name)
+            val size = file.length()
+            assertTrue("the copy is whole before it is damaged: $size", size > 60 * 9_000)
             RandomAccessFile(file, "rw").use { raw ->
                 for (page in 2 until raw.length() / PAGE step 3) { raw.seek(page * PAGE); raw.write(ByteArray(64) { 0x5A }) }
             }
-            val size = file.length()
+            SqliteVault.consumeReplacedDamaged()
             val again = SqliteVault.open(app, name, root)
+            val replaced = SqliteVault.consumeReplacedDamaged()   // found already while opening, and moved aside
             val result = DatabaseCheck.run(listOf(DatabaseCheck.Source("test") { again.integrity() })).single()
-            assertFalse("$result", result.state == DatabaseCheck.State.OK)
-            assertEquals(Incident.Severity.P1.takeIf { result.state == DatabaseCheck.State.DAMAGED } ?: Incident.Severity.P2,
+            val left = files(name).map { it.name + ":" + it.length() }
+            assertTrue("$result, $left", replaced || result.state != DatabaseCheck.State.OK)
+            if (!replaced) assertEquals(Incident.Severity.P1.takeIf { result.state == DatabaseCheck.State.DAMAGED } ?: Incident.Severity.P2,
                 DatabaseCheck.incidents(listOf(result)).single().severity)
-            val left = file.parentFile!!.listFiles().orEmpty().filter { it.name.startsWith(name) && it.length() >= size }
-            assertTrue("the damaged file must still be there", left.isNotEmpty())
+            assertTrue("the damaged file must still be there: $left", files(name).any { it.length() >= size })
         } finally {
-            app.getDatabasePath(name).parentFile!!.listFiles().orEmpty().filter { it.name.startsWith(name) }.forEach { it.delete() }
+            (files(first) + files(name)).forEach { it.delete() }
             root.deleteRecursively()
         }
     }

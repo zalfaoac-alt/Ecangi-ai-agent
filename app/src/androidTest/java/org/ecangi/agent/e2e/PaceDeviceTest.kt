@@ -72,6 +72,9 @@ class PaceDeviceTest : InstrumentationBase() {
         val words = "A long answer about the apartments near the campus. ".repeat(12)
         val chats = (1..150).map { chat -> ChatSession("c$chat", "Chat $chat", (1..20).map {
             ChatMessage(if (it % 2 == 1) "user" else "assistant", "$it $words", chat * 1_000L + it) }, chat * 1_000L) }
+        // The opening is measured once he can write; a window closed before that is not a measure of speed.
+        compose.waitUntil(20_000, ::writable)
+        compose.waitForIdle()
         assertTrue(ChatHistoryManager.saveSessions(app, chats))
         compose.activityRule.scenario.recreate()
         val from = SystemClock.elapsedRealtime()
@@ -126,7 +129,7 @@ class PaceDeviceTest : InstrumentationBase() {
         while (SystemClock.elapsedRealtime() < until) spent += 1
         assertTrue(spent > 0)
         val later = requireNotNull(PhoneUseReader.read(app)).since(first)
-        assertTrue("$later", later != PhoneUse() || first.cpuMs > 0)
+        assertTrue("$first then $later", first.cpuMs > 0 && later.cpuMs > 0)
     }
 
     private companion object { const val HOLD = 2_000L }
