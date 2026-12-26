@@ -9,7 +9,7 @@ import java.io.File
 // DeepMemory's conversation recall, note derivation and saved-note ranking (split from DeepMemory.kt, same behaviour).
 
 /**
- * The whole saved conversation [previous] belongs to, up to its last message. The chat passes only its last 10
+ * The whole saved conversation [previous] belongs to, up to its last message. The chat passes only its latest
  * messages: summarising that window gave every turn a new key (a new 2-message summary each time, never
  * accumulated). With the whole conversation the key is its first message and the summary grows step by step.
  * Falls back to [previous] when the conversation is not saved or is in the trash.
@@ -22,7 +22,13 @@ fun DeepMemory.conversationOf(sessions: List<ChatSession>, previous: List<ChatMe
     val end = session.messages.indexOfLast { it.timestamp == last }
     // Same messages, matched by their time (on-screen copies may carry fields saved differently).
     val upTo = if (end >= 0) session.messages.subList(0, end + 1) else return previous
-    return if (upTo.takeLast(previous.size).map { it.timestamp } == previous.map { it.timestamp }) upTo else previous
+    // The window is the end of the chat, after a few older messages that brought a file: those stand before it, in order.
+    val times = upTo.map { it.timestamp }
+    val window = previous.map { it.timestamp }
+    val near = window.indices.first { times.takeLast(window.size - it) == window.drop(it) }
+    val older = window.take(near)
+    val trusted = window.size - near >= minOf(DeepMemory.RECENT, window.size) && times.filter { it in older.toSet() } == older
+    return if (trusted) upTo else previous
 }
 
 internal fun DeepMemory.pastConversations(sessions: List<ChatSession>, question: String, previous: List<ChatMessage>,

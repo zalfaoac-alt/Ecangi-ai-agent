@@ -18,6 +18,16 @@ class DeepMemoryTest {
         }
     }
 
+    @Test fun anOlderMessageThatBroughtAFileDoesNotHideTheRestOfTheConversation() {
+        val all = (0 until 25).map(::msg)
+        val session = org.ecangi.agent.cleanv2.ChatSession("s", "s", all, 2_000)
+        val window = listOf(all[0], all[3]) + all.takeLast(10)
+        assertEquals(all, DeepMemory.conversationOf(listOf(session), window))
+        assertEquals("in another order it is another chat", window.reversed(), DeepMemory.conversationOf(listOf(session), window.reversed()))
+        val strange = listOf(msg(500)) + all.takeLast(10)
+        assertEquals("a message the saved chat does not have", strange, DeepMemory.conversationOf(listOf(session.copy(messages = strange.drop(1))), strange))
+    }
+
     @Test fun aGrowingConversationIsSummarisedUnderOneKeyAndTheSummaryAccumulates() {
         val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         DeviceKey.override = { key }
