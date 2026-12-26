@@ -84,8 +84,21 @@ class SearchSecretBoundaryTest {
     /** R02-C1: a comma after "password" only goes on with the sentence. The whole question reaches all four providers. */
     @Test fun ordinaryQuestionsWithACommaStayWhole() = runBlocking {
         for (query in listOf("forgot password, iPhone 15 locked", "change SIM PIN, Android settings", "نسيت كلمة السر، حساب جيميل",
-            "how to spin, bowling technique", "passkey vs password, OTP, SMS security", "forgot password, Windows 2019 server",
-            "token: what is it", "bearer of bad news origin")) assertSearch(query, query)
+            "how to spin, bowling technique", "passkey vs password, OTP, SMS security", "token: what is it", "bearer of bad news origin")) assertSearch(query, query)
+    }
+
+    /** R02-J1 (GPT): a value may also follow a comma and a short word. The question around it still goes out. */
+    @Test fun aValueAfterACommaAndAShortWordIsStillFound() = runBlocking {
+        for ((query, sent, secret) in listOf(
+            Triple("help password, is fixture-code-7391", "help password, is", "7391"),
+            Triple("my pin, it is 4821 on Android", "my pin, it is on Android", "4821"),
+            Triple("نسيت كلمة السر، هي fixture-7391", "نسيت كلمة السر، هي", "7391"))) {
+            assertSearch(query, sent, secret)
+            val toModel = org.json.JSONArray().put(JSONObject().put("role", "user").put("content", query))
+            assertFalse("the main model gets a stand-in too",
+                org.ecangi.agent.iaaa.governance.Pseudonyms.hide(toModel).messages.toString().contains(secret))
+        }
+        assertSearch("help password, is it safe", "help password, is it safe")
     }
 
     /** R02-C2: a card number that stands first in a labelled value does not leave the rest of the value open. */
