@@ -14,6 +14,7 @@ private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_UNPROCESSABLE = 422
 private const val REDIRECT_FIRST = 300
 private const val REDIRECT_LAST = 399
+private const val HTTP_UNAVAILABLE = 503
 private const val SERVER_ERROR_FIRST = 500
 private const val SERVER_ERROR_LAST = 599
 
@@ -63,6 +64,18 @@ private fun structuredErrors(json: JSONObject): List<Any> = buildList {
         val choice = choices.optJSONObject(i) ?: continue
         if (!choice.isNull("error")) choice.opt("error")?.let(::add)
     }
+}
+
+/**
+ * MOD-15: how a reply ended, read the same way for every service. A filtered or interrupted reply is half an answer
+ * and must never be shown as a whole one. Null = it ended properly, or was cut at the length limit (handled apart).
+ */
+internal fun badEnding(finish: String?, message: JSONObject?): IOException? = when {
+    finish == "content_filter" ||
+        message != null && !message.isNull("refusal") && message.optString("refusal").isNotBlank() -> CompatibleRefusal()
+    finish == "error" -> CompatibleHttpError(HTTP_BAD_REQUEST)
+    finish == "insufficient_system_resource" -> CompatibleHttpError(HTTP_UNAVAILABLE)
+    else -> null
 }
 
 private val policyHttpCodes = setOf(HTTP_FORBIDDEN, HTTP_LEGAL_RESTRICTION)

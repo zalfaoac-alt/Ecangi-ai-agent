@@ -189,6 +189,7 @@ class DeepSeekNativeProvider(
                     val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
                     val message = choice.getJSONObject("message")
                     val finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
+                    org.ecangi.agent.iaaa.provider.badEnding(finishReason, message)?.let { throw it }
                     // A truncated tool-call payload is not safe to execute.
                     val calls = if (finishReason == "length") JSONArray()
                         else message.optJSONArray("tool_calls") ?: JSONArray()

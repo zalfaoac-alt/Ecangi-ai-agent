@@ -273,16 +273,10 @@ class OpenAiCompatibleProvider(
             val choice = json.getJSONArray("choices").getJSONObject(0)
             val message = choice.getJSONObject("message")
             val finish = choice.optString("finish_reason").takeIf { it.isNotBlank() && it != "null" }
-            checkTerminal(finish, message)
+            badEnding(finish, message)?.let { throw it }
             val calls = message.optJSONArray("tool_calls").takeIf { finish != "length" } ?: JSONArray()
             return ModelTurn(if (message.isNull("content")) null else message.optString("content"),
                 (0 until calls.length()).map { call(calls.getJSONObject(it), it) }, finishReason = finish)
-        }
-
-        private fun checkTerminal(finish: String?, message: JSONObject) {
-            if (finish == "content_filter" || (!message.isNull("refusal") && message.optString("refusal").isNotBlank()))
-                throw CompatibleRefusal()
-            if (finish == "error") throw CompatibleHttpError(BAD_REQUEST)
         }
 
         private fun call(raw: JSONObject, index: Int): NativeToolCall {
