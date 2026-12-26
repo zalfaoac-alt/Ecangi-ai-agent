@@ -1,7 +1,17 @@
 package org.ecangi.agent.iaaa.composio
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import okhttp3.Call
+import okhttp3.Response
 import org.ecangi.agent.iaaa.mcp.McpFailure
+import java.io.Closeable
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -10,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal class ComposioDiscovery(private val live: () -> Boolean) {
     private val calls: MutableSet<Call> = ConcurrentHashMap.newKeySet()
+    private val connections: MutableSet<Closeable> = ConcurrentHashMap.newKeySet()
     @Volatile private var ended = false
 
     fun isLive(): Boolean = !ended && live()
@@ -20,12 +31,22 @@ internal class ComposioDiscovery(private val live: () -> Boolean) {
     fun <T> track(call: Call, block: () -> T): T {
         calls += call
         open += this
+        if (ended) call.cancel()
         return try { block() } finally { calls -= call; if (calls.isEmpty()) open -= this }
     }
+
+    /** A connection that is no HTTP call (mail); it is closed with the others. */
+    fun opened(connection: Closeable) {
+        connections += connection
+        if (ended) close(connection)
+    }
+
+    private fun close(connection: Closeable) { runCatching { connection.close() } }
 
     fun cancel() {
         ended = true
         calls.forEach { it.cancel() }
+        connections.forEach(::close)
     }
 
     companion object {
@@ -33,5 +54,42 @@ internal class ComposioDiscovery(private val live: () -> Boolean) {
 
         /** The owner's Stop, or Composio switched off: every search in flight ends now. */
         fun cancelAll() { open.toList().forEach { it.cancel() } }
+    }
+}
+
+/** The calls of the blocking connector work on this thread, so that Stop can end them. */
+internal object ComposioCalls {
+    private val current = ThreadLocal<ComposioDiscovery>()
+
+    fun <T> within(calls: ComposioDiscovery, block: () -> T): T {
+        val previous = current.get()
+        current.set(calls)
+        return try { block() } finally { if (previous == null) current.remove() else current.set(previous) }
+    }
+
+    fun opened(connection: Closeable) { current.get()?.opened(connection) }
+
+    fun <T> exchange(call: Call, read: (Response) -> T): T {
+        val calls = current.get() ?: return call.execute().use(read)
+        return calls.track(call) { call.execute().use(read) }
+    }
+}
+
+/**
+ * STR-06: blocking connector work that ends with the request. An interrupted thread does not leave a socket read, so
+ * the open connection itself is cancelled; the caller then sees his cancellation, never a made-up network failure.
+ */
+internal suspend fun <T> stoppableExchange(block: () -> T): T = coroutineScope {
+    val calls = ComposioDiscovery { true }
+    val watch = launch(start = CoroutineStart.UNDISPATCHED) {
+        try { awaitCancellation() } finally { calls.cancel() }
+    }
+    try {
+        runInterruptible(Dispatchers.IO) { ComposioCalls.within(calls, block) }
+    } catch (e: IOException) {
+        ensureActive()
+        throw e
+    } finally {
+        watch.cancel()
     }
 }

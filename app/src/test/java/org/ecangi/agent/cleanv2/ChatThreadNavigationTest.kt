@@ -32,4 +32,17 @@ class ChatThreadNavigationTest {
         assertEquals(prefix + "…", preview)
         assertTrue(chatQuestionAnchors(emptyList()).isEmpty())
     }
+
+    /** STR-10: the finished answer stands where its draft stood, so the list keeps his line. */
+    @Test fun theAnswerTakesThePlaceOfItsDraftAndNothingElseDoes() {
+        val rows = listOf(ChatMessage("user", "q1", 1), ChatMessage("assistant", "a1", 2),
+            ChatMessage("user", "q2", 3), ChatMessage("assistant", "a2", 4), ChatMessage("assistant", "a3", 5))
+        val keys = chatTimelineKeys(rows)
+        val placed = answerInDraftPlace(rows, keys, setOf(keys[2]))
+        assertEquals(keys.take(3), placed.take(3))
+        assertEquals("draft:" + keys[2], placed[3])
+        assertEquals(keys[4], placed[4])
+        assertEquals(rows.size, placed.toSet().size)
+        assertEquals(keys, answerInDraftPlace(rows, keys, emptySet()))
+    }
 }

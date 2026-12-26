@@ -9,6 +9,9 @@ import kotlin.coroutines.coroutineContext
  * Receiver of the reply text while the model is still writing it. The text comes from the provider's real incoming
  * data (server-sent events); nothing here animates a finished reply. The screen shows it as a draft only: the
  * checked, final answer always replaces it.
+ *
+ * What was written before the connection broke is remembered ([unfinished]), and after [close] nothing more reaches
+ * the screen, however late it arrives.
  */
 class ReplyStream(
     private val sink: (String) -> Unit,
@@ -32,23 +35,53 @@ class ReplyStream(
 
     private var lastText = ""
     private var lastAt = 0L
+    private var raw = ""
+    private var earlier = ""
+    private var closed = false
 
     /** Offers the raw reply so far; the visible part is derived and sent at most every [MIN_GAP_MILLIS]. */
-    fun offer(raw: String) {
-        val text = PartialAnswer.visible(raw)
+    @Synchronized fun offer(raw: String) {
+        if (closed) return
+        this.raw = raw
         val now = clock()
-        if (text == lastText || now - lastAt < MIN_GAP_MILLIS) return
-        push(text, now)
+        if (now - lastAt < MIN_GAP_MILLIS) return
+        val text = PartialAnswer.visible(raw)
+        if (text != lastText) push(text, now)
     }
 
     /** Sends the latest text even when it is inside the gap, so the last words are never held back. */
-    fun flush(raw: String) {
+    @Synchronized fun flush(raw: String) {
+        if (closed) return
+        this.raw = raw
         val text = PartialAnswer.visible(raw)
         if (text != lastText) push(text, clock())
     }
 
-    /** A new request starts (a retry, or a tool round): the earlier draft is withdrawn. */
-    fun reset() {
+    /** A new request starts (a retry, or a correction): the earlier draft leaves the screen, but is not forgotten. */
+    @Synchronized fun reset() {
+        if (closed) return
+        earlier = unfinished()
+        clear()
+    }
+
+    /** The draft was not an answer (the model asked for a tool, or refused): nothing of it is kept. */
+    @Synchronized fun withdraw() {
+        if (closed) return
+        earlier = ""
+        clear()
+    }
+
+    /** The turn has ended or was stopped: text that arrives later is dropped. */
+    @Synchronized fun close() {
+        closed = true
+    }
+
+    /** The most that was written and never completed; when a retry broke sooner than the first try, the first one. */
+    @Synchronized fun unfinished(): String =
+        PartialAnswer.visible(raw).let { if (it.trim().length >= earlier.trim().length) it else earlier }
+
+    private fun clear() {
+        raw = ""
         lastText = ""
         lastAt = 0L
         sink("")

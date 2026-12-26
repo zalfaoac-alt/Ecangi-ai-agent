@@ -196,7 +196,7 @@ class DeepResearchEngine(
         val id = observationId(ids.incrementAndGet().toString())
         val name = t.definition.name
         val call = NativeToolCall(id, name, args.toString())
-        val journal = coroutineContext[LiveExecutionJournal].takeIf { name == "read_web_page" }
+        val journal = coroutineContext[LiveExecutionJournal]
         if (dispatch == null) journal?.started(id, name)
         val record = try { dispatch?.invoke(call) ?: ReturnedToolResult.record(call, t.execute(args)) }
         catch (e: CancellationException) {

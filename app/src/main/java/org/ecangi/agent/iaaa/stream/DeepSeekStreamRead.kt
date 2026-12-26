@@ -10,7 +10,7 @@ import org.json.JSONObject
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 
-/** Live reading of a DeepSeek chat stream: the text goes to the screen while it arrives. */
+/** Live reading of a DeepSeek chat stream ([streamFor] also serves the other services): the text goes to the screen while it arrives. */
 internal object DeepSeekStreamRead {
     /** Only the owner's own answer round streams; audits, traces, promise runs and mail reads stay whole-reply. */
     fun streamFor(context: CoroutineContext): ReplyStream? {
@@ -33,7 +33,7 @@ internal object DeepSeekStreamRead {
             .count()
         val turn = accumulator.turn()
         // A round that ends in tool calls is not the answer; its draft is withdrawn.
-        if (turn.toolCalls.isEmpty()) stream.flush(accumulator.content.toString()) else stream.reset()
+        if (turn.toolCalls.isEmpty()) stream.flush(accumulator.content.toString()) else stream.withdraw()
         return turn
     }
 

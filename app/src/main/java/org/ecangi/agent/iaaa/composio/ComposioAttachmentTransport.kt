@@ -59,7 +59,7 @@ internal object ComposioAttachmentTransport {
             ?: attachmentFail("ATTACHMENT_UPLOAD_URL_UNAVAILABLE")
         val request = Request.Builder().url(signedStorageUrl(rawUrl))
             .put(file.bytes.toRequestBody(file.mime.toMediaType())).build()
-        http.newCall(request).execute().use {
+        ComposioCalls.exchange(http.newCall(request)) {
             if (!it.isSuccessful) attachmentFail("ATTACHMENT_UPLOAD_FAILED")
         }
         return JSONObject().put("name", file.name).put("mimetype", file.mime).put("s3key", key)
@@ -76,7 +76,7 @@ internal object ComposioAttachmentTransport {
         val rawUrl = (file.opt("s3url") as? String) ?: (file.opt("download_url") as? String)
             ?: (file.opt("downloadUrl") as? String) ?: attachmentFail("ATTACHMENT_DOWNLOAD_URL_UNAVAILABLE")
         val request = Request.Builder().url(signedStorageUrl(rawUrl)).get().build()
-        return http.newCall(request).execute().use { response ->
+        return ComposioCalls.exchange(http.newCall(request)) { response ->
             if (!response.isSuccessful) attachmentFail("ATTACHMENT_DOWNLOAD_FAILED")
             readBounded(response.body ?: attachmentFail("ATTACHMENT_DATA_UNAVAILABLE"), part)
         }
