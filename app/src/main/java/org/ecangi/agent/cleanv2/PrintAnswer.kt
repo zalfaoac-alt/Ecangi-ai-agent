@@ -28,7 +28,9 @@ object PrintAnswer {
     }
 
     /** Opens the print dialog. Needs an Activity context, called on the main thread. */
-    fun print(context: Context, title: String, text: String) {
+    fun print(context: Context, title: String, text: String) = printPage(context, title, page(title, text))
+
+    internal fun printPage(context: Context, title: String, html: String) {
         val manager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
         val view = WebView(context)
         view.settings.javaScriptEnabled = false
@@ -37,6 +39,6 @@ object PrintAnswer {
                 manager.print(title, page.createPrintDocumentAdapter(title), PrintAttributes.Builder().build())
             }
         }
-        view.loadDataWithBaseURL(null, page(title, text), "text/html", "utf-8", null)
+        view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
     }
 }

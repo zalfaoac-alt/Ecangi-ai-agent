@@ -40,6 +40,14 @@ class PdfFormatAdapter : FileFormatAdapter {
             }
     }
 
+    /** The words of each page in reading order, for searching inside a shown PDF; a scanned page is empty. */
+    internal suspend fun pageTexts(file: File, max: Int): List<String> = PDDocument.load(file).use { document ->
+        (0 until minOf(document.numberOfPages, max)).map { index ->
+            currentCoroutineContext().ensureActive()
+            PageText().also { SinglePageText(document.getPage(index)).writeText(document, it) }.text.toString()
+        }
+    }
+
     internal suspend fun inspect(file: File, ocr: (suspend (Int, Int) -> String?)?): Reading {
         require(file.isFile) { "file not found: ${file.name}" }
         require(file.length() <= MAX_BYTES) { "file too large (max 20MB): ${file.length()} bytes" }

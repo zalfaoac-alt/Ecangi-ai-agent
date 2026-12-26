@@ -69,6 +69,11 @@ class OfficeFormatAdapter : FileFormatAdapter {
 
         /** Each value stays in its own column: a cell Excel left out of the file is an empty place, not a shift. */
         fun sheetRows(xml: String, shared: List<String>, dates: SheetDates = SheetDates.NONE): List<String> =
+            sheetCells(xml, shared, dates).map(::rowText)
+
+        private fun rowText(row: List<String>): String = row.joinToString(" | ").trimEnd(' ', '|')
+
+        fun sheetCells(xml: String, shared: List<String>, dates: SheetDates): List<List<String>> =
             pieces(xml, "<row", "</row>").map { row ->
                 val line = ArrayList<String>()
                 cells(row).forEach { (attrs, body) ->
@@ -76,8 +81,8 @@ class OfficeFormatAdapter : FileFormatAdapter {
                     while (line.size < minOf(column, MAX_COLUMNS)) line += ""
                     line += value(attrs, body, shared, dates)
                 }
-                line.joinToString(" | ").trimEnd(' ', '|')
-            }.filter { it.isNotBlank() }
+                line.dropLastWhile { it.isBlank() }
+            }.filter { it.isNotEmpty() }
 
         private fun value(attrs: String, body: String, shared: List<String>, dates: SheetDates): String {
             val v = V.find(body)?.groupValues?.get(1)
@@ -140,43 +145,69 @@ class OfficeFormatAdapter : FileFormatAdapter {
 
     override fun supports(file: File): Boolean = file.extension.lowercase() in setOf("docx", "xlsx", "pptx")
 
-    override suspend fun extractText(file: File): String = ZipFile(file).use { zip ->
-        var budget = TOTAL_LIMIT
+    /** One sheet: its name and its cells, each in its own column. */
+    data class Sheet(val name: String, val rows: List<List<String>>)
+
+    /** The parts of one Office file, read once with one limit for all of them. */
+    private class Parts(private val zip: ZipFile) {
+        private var budget = TOTAL_LIMIT
         fun read(name: String): String? = zip.getEntry(name)?.let { e ->
             val bytes = zip.getInputStream(e).use { readCapped(it, minOf(PART_LIMIT, budget)) }
             budget -= bytes.size
             // Some programs write every Excel element with the prefix x: ; it means the same.
             String(bytes, Charsets.UTF_8).let { if (name.startsWith("xl/")) it.replace("<x:", "<").replace("</x:", "</") else it }
         }
-        fun numbered(prefix: String) = zip.entries().toList().map { it.name }
+        fun numbered(prefix: String): List<String> = names()
             .mapNotNull { n -> Regex("^${Regex.escape(prefix)}(\\d+)\\.xml$").find(n)?.let { it.groupValues[1].toInt() to n } }
             .sortedBy { it.first }.map { it.second }
+        fun names(): List<String> = zip.entries().toList().map { it.name }
+    }
+
+    /** The text part of a Word file; Word online calls it document2.xml. */
+    fun wordXml(file: File): String = ZipFile(file).use { wordXml(Parts(it)) }
+
+    private fun wordXml(parts: Parts): String = parts.read("word/document.xml")
+        ?: parts.names().firstOrNull { WORD_PART.matches(it) }?.let(parts::read) ?: error("not a Word document")
+
+    /** The sheets of a workbook in his order; reading stops when [room] characters are gathered. */
+    fun workbook(file: File, room: Int = TEXT_LIMIT): List<Sheet> = ZipFile(file).use { workbook(Parts(it), room) }
+
+    private fun workbook(parts: Parts, room: Int): List<Sheet> {
+        val shared = parts.read("xl/sharedStrings.xml")?.let(::sharedStrings).orEmpty()
+        val map = parts.read("xl/_rels/workbook.xml.rels")?.let { rels(it, "xl/") }.orEmpty()
+        val book = parts.read("xl/workbook.xml")
+        val dates = SheetDates.of(parts.read("xl/styles.xml"), book)
+        val named = book?.let(::sheets).orEmpty().mapNotNull { (name, id) -> map[id]?.let { name to it } }
+        val list = named.ifEmpty { parts.numbered("xl/worksheets/sheet").mapIndexed { i, n -> "${i + 1}" to n } }
+        var left = room
+        return list.takeWhile { left > 0 }.map { (name, part) ->
+            Sheet(name, sheetCells(parts.read(part).orEmpty(), shared, dates))
+                .also { sheet -> left -= sheet.rows.sumOf { row -> row.sumOf { it.length + 1 } } }
+        }
+    }
+
+    private fun slides(parts: Parts): List<String> {
+        val map = parts.read("ppt/_rels/presentation.xml.rels")?.let { rels(it, "ppt/") }.orEmpty()
+        val ordered = parts.read("ppt/presentation.xml")?.let(::slideIds)?.mapNotNull { map[it] }.orEmpty()
+        return ordered.ifEmpty { parts.numbered("ppt/slides/slide") }
+    }
+
+    override suspend fun extractText(file: File): String = ZipFile(file).use { zip ->
+        val parts = Parts(zip)
         val out = StringBuilder()
         fun add(s: String) { if (out.length < TEXT_LIMIT) out.append(s.take(TEXT_LIMIT - out.length)) }
         when (file.extension.lowercase()) {
             "docx" -> {
-                val main = "word/document.xml".takeIf { zip.getEntry(it) != null }
-                    ?: zip.entries().asSequence().map { it.name }.firstOrNull { WORD_PART.matches(it) }
-                add(docxText(main?.let(::read) ?: error("not a Word document")))
-                val notes = read("word/footnotes.xml")?.let(::docxText).orEmpty()
+                add(docxText(wordXml(parts)))
+                val notes = parts.read("word/footnotes.xml")?.let(::docxText).orEmpty()
                 if (notes.isNotBlank()) add("\n\nFootnotes:\n" + notes)
             }
-            "pptx" -> {
-                val map = read("ppt/_rels/presentation.xml.rels")?.let { rels(it, "ppt/") }.orEmpty()
-                val ordered = read("ppt/presentation.xml")?.let(::slideIds)?.mapNotNull { map[it] }.orEmpty()
-                    .ifEmpty { numbered("ppt/slides/slide") }
-                ordered.forEachIndexed { i, n -> if (out.length < TEXT_LIMIT) add((if (i > 0) "\n\n" else "") + "Slide ${i + 1}:\n" + slideText(read(n).orEmpty())) }
+            "pptx" -> slides(parts).forEachIndexed { i, n ->
+                if (out.length < TEXT_LIMIT)
+                    add((if (i > 0) "\n\n" else "") + "Slide ${i + 1}:\n" + slideText(parts.read(n).orEmpty()))
             }
-            else -> {
-                val shared = read("xl/sharedStrings.xml")?.let(::sharedStrings).orEmpty()
-                val map = read("xl/_rels/workbook.xml.rels")?.let { rels(it, "xl/") }.orEmpty()
-                val workbook = read("xl/workbook.xml")
-                val dates = SheetDates.of(read("xl/styles.xml"), workbook)
-                val named = workbook?.let(::sheets).orEmpty().mapNotNull { (name, id) -> map[id]?.let { name to it } }
-                val list = named.ifEmpty { numbered("xl/worksheets/sheet").mapIndexed { i, n -> "${i + 1}" to n } }
-                list.forEachIndexed { i, (name, n) ->
-                    if (out.length < TEXT_LIMIT) add((if (i > 0) "\n\n" else "") + "Sheet: $name\n" + sheetRows(read(n).orEmpty(), shared, dates).joinToString("\n"))
-                }
+            else -> workbook(parts, TEXT_LIMIT).forEachIndexed { i, sheet ->
+                add((if (i > 0) "\n\n" else "") + "Sheet: ${sheet.name}\n" + sheet.rows.joinToString("\n", transform = ::rowText))
             }
         }
         out.toString()

@@ -803,3 +803,15 @@ Eagle متوقف — اضغط مطولاً على ▶ أو اكتب له «فع�
 يكتب الجواب…	Writing the answer…	Écrit la réponse…
 أدخل المفتاح أولاً	Enter a key first	Saisissez d’abord une clé
 لم يُحفظ المفتاح: %s	The key was not saved: %s	La clé n’a pas été enregistrée : %s
+الملف محمي بكلمة سر، فلا أستطيع عرضه	The file is locked with a password, so I can't show it	Le fichier est protégé par un mot de passe, je ne peux pas l'afficher
+الملف فارغ	The file is empty	Le fichier est vide
+الملف أكبر من أن يُعرض هنا	The file is too large to show here	Le fichier est trop volumineux pour être affiché ici
+الملف تالف، فلا أستطيع عرضه	The file is damaged, so I can't show it	Le fichier est endommagé, je ne peux pas l'afficher
+لا يمكن عرض هذا النوع من الملفات هنا	This kind of file can't be shown here	Ce type de fichier ne peut pas être affiché ici
+أنشأه Eagle · %s	Made by Eagle · %s	Créé par Eagle · %s
+أرفقته أنت · %s	Attached by you · %s	Joint par vous · %s
+تعذّر عرض هذه الصفحة	This page couldn't be shown	Impossible d'afficher cette page
+الورقة: %s	Sheet: %s	Feuille : %s
+تظهر هنا أول %s صف فقط	Only the first %s rows are shown here	Seules les %s premières lignes sont affichées ici
+تعذّرت الطباعة	Printing didn't work	L'impression a échoué
+لا نتائج	No results	Aucun résultat
