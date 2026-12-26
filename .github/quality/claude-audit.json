@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "f60ef0109df8605cbd7ea338719db4cb630f52db",
+  "reviewed_head_sha": "95609a29a914f0b4a0075abacc021365c0dc74c3",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "TXT area: parser forms, maths, heading sizes, link kinds, print button size; new device test AnswerTextAcceptanceTest covers what is drawn, pressed and copied. Pure tests run before the push; device run pending."
+  "notes": "LNG area: dictionary rows for every approval, notice and module, Formats and FormatChoice, direction marks for addresses and clock times removed on copy, device test AnswerLanguageAcceptanceTest. Pure tests run before the push; full JVM and device runs pending."
 }
