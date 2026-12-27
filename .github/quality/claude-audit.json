@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "64bebe62936aa390af13c17c8846aab752a92de1",
+  "reviewed_head_sha": "ec6cbaa11aafe91b42f4468b0a9adf5542821973",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Scratch copies (PDF, archive, attachment, picked folder) in one private folder emptied first at process start, killed-process witness; late keyboard no longer covers the awaited question; recovery code shown only with working buttons. Root cause of the API 35 ChatManagement failure not found; the test now reports the screen."
+  "notes": "Dot FD-01 and FD-02 only, on top of f58539e9; both witnesses are permanent tests, red on f58539e9. SEC-R02 is not in it."
 }
