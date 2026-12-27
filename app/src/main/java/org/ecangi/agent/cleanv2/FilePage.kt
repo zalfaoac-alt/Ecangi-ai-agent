@@ -1,5 +1,7 @@
 package org.ecangi.agent.cleanv2
 
+import org.ecangi.agent.iaaa.documents.PhonePdf
+
 /** One page of a file as it is shown. [text] is what the search reads and what a screen reader says. */
 internal sealed interface FilePage {
     val text: String
@@ -33,7 +35,7 @@ internal sealed interface WordBlock {
 
 /** Why a file cannot be shown, said exactly. */
 internal enum class ViewProblem {
-    GONE, LOCKED, EMPTY, TOO_LARGE, DAMAGED, UNSUPPORTED;
+    GONE, LOCKED, EMPTY, TOO_LARGE, DAMAGED, UNSUPPORTED, RESTART;
 
     fun words(): String = when (this) {
         GONE -> tr("الملف لم يعد موجوداً")
@@ -42,10 +44,12 @@ internal enum class ViewProblem {
         TOO_LARGE -> tr("الملف أكبر من أن يُعرض هنا")
         DAMAGED -> tr("الملف تالف، فلا أستطيع عرضه")
         UNSUPPORTED -> tr("لا يمكن عرض هذا النوع من الملفات هنا")
+        RESTART -> tr("توقف قارئ PDF في الهاتف. أغلق Eagle وافتحه من جديد لعرض هذا الملف")
     }
 
     companion object {
         fun of(problem: Throwable): ViewProblem = when {
+            problem is PhonePdf.Spent -> RESTART
             problem is SecurityException || problem.javaClass.simpleName == "InvalidPasswordException" -> LOCKED
             problem is OutOfMemoryError || problem.message.orEmpty().contains("too large") -> TOO_LARGE
             else -> DAMAGED

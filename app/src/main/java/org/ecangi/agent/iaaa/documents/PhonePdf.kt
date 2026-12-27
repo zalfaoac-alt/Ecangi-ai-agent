@@ -1,54 +1,64 @@
 package org.ecangi.agent.iaaa.documents
 
-import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import com.tom_roush.pdfbox.pdmodel.PDDocument
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
 
 /**
  * The phone's own PDF reader, opened in one place.
  *
- * Before Android 9 a file that it refuses (damaged, or with a password) leaves a half-made reader behind, and when
- * the phone clears that away it signs one more file off the PDF engine than was signed on. The engine is then shut
- * down too early: every sound PDF is "corrupted", or Eagle crashes. So there one empty page stays open for each file
- * that was refused, and one more, and the count always holds.
+ * Before Android 9 the phone never forgets an error of its PDF engine. One file that it refuses (damaged, or with a
+ * password) makes it refuse every sound one afterwards, close each of them twice, and crash Eagle. So there a file is
+ * first read by the reader inside Eagle, and the phone gets only what that one could open.
  */
 object PhonePdf {
-    private val kept = ArrayList<PdfRenderer>()
+    /** The phone refused a file after all: until Eagle starts again it can open no PDF, and is not asked to. */
+    class Spent : IOException("the phone's PDF reader works again after a restart")
 
-    /** Android 9 looks whether the half-made reader ever had a file. */
-    internal fun miscounts(version: Int) = version < Build.VERSION_CODES.P
+    /** Files already read by Eagle's own reader, as they were then. */
+    private val sound = HashSet<Triple<String, Long, Long>>()
+    private var spent = false
 
-    /** The caller closes what it gets. Throws when [file] is not a PDF the phone can read. */
-    fun open(file: File): PdfRenderer = if (miscounts(Build.VERSION.SDK_INT)) counted(file) else read(file).first
+    internal fun remembersErrors(version: Int) = version < Build.VERSION_CODES.P
 
-    @Synchronized private fun counted(file: File): PdfRenderer {
-        if (kept.isEmpty()) keepOne()
-        return runCatching { read(file).first }.getOrElse { keepOne(); throw it }
-    }
+    /** The caller closes what it gets. Throws when [file] is not a PDF that can be read. */
+    fun open(file: File): PdfRenderer =
+        if (remembersErrors(Build.VERSION.SDK_INT)) checked(file, ::read) else read(file)
 
-    private fun keepOne() {
-        runCatching { emptyPage() }.onSuccess { kept += it }
-    }
-
-    private fun emptyPage(): PdfRenderer {
-        val file = File.createTempFile("eagle", ".pdf")
-        val made = PdfDocument()
-        try {
-            made.finishPage(made.startPage(PdfDocument.PageInfo.Builder(1, 1, 1).create()))
-            file.outputStream().use(made::writeTo)
-            // Nothing is ever read from it again, so it holds no file open.
-            return read(file).let { (reader, descriptor) -> reader.also { descriptor.close() } }
-        } finally {
-            made.close()
-            file.delete()
+    @Synchronized internal fun <T> checked(file: File, phone: (File) -> T): T {
+        if (spent) throw Spent()
+        val now = Triple(file.path, file.length(), file.lastModified())
+        if (now !in sound) {
+            requireReadable(file)
+            sound += now
+        }
+        return runCatching { phone(file) }.getOrElse {
+            spent = it !is FileNotFoundException && it !is Error
+            throw it
         }
     }
 
-    private fun read(file: File): Pair<PdfRenderer, ParcelFileDescriptor> {
+    /** Says what the phone would say: [SecurityException] for a password, [IOException] for damage. */
+    private fun requireReadable(file: File) {
+        val pages = runCatching { PDDocument.load(file).use { it.numberOfPages } }.getOrElse {
+            throw when {
+                it is Error -> it
+                it.javaClass.simpleName == "InvalidPasswordException" -> SecurityException(it)
+                else -> IOException(it)
+            }
+        }
+        if (pages < 1) throw IOException("a PDF without pages")
+    }
+
+    internal fun startAgain() { spent = false; sound.clear() }
+
+    private fun read(file: File): PdfRenderer {
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         // The reader owns the descriptor once it is made.
-        return runCatching { PdfRenderer(descriptor) to descriptor }.getOrElse { descriptor.close(); throw it }
+        return runCatching { PdfRenderer(descriptor) }.getOrElse { descriptor.close(); throw it }
     }
 }

@@ -15,6 +15,7 @@ class FilePageTest {
         assertEquals(ViewProblem.LOCKED, ViewProblem.of(SecurityException()))
         assertEquals(ViewProblem.TOO_LARGE, ViewProblem.of(IllegalStateException("entry too large")))
         assertEquals(ViewProblem.TOO_LARGE, ViewProblem.of(OutOfMemoryError()))
+        assertEquals(ViewProblem.RESTART, ViewProblem.of(org.ecangi.agent.iaaa.documents.PhonePdf.Spent()))
         assertEquals(ViewProblem.DAMAGED, ViewProblem.of(IOException("bad zip")))
         assertEquals(ViewProblem.entries.size, ViewProblem.entries.map { it.words() }.distinct().size)
     }

@@ -27,7 +27,7 @@ class DurableWritesTest {
         "DeviceKey.kt" to 2, "DeepMemoryRecall.kt" to 2, "OwnerStopDecision.kt" to 1,
         // Scratch copies in the cache, read once and removed.
         "ArchiveFormatAdapter.kt" to 1, "GmailAttachmentFiles.kt" to 1, "CommitmentPhone.kt" to 2,
-        "ReadDocumentNativeTool.kt" to 1, "AuditFileFixture.kt" to 2, "PhonePdf.kt" to 1,
+        "ReadDocumentNativeTool.kt" to 1, "AuditFileFixture.kt" to 2,
         "UpdateCheck.kt" to 1,
         // A copy kept of a file that is already damaged; the damaged one itself stays.
         "FactBackend.kt" to 1,

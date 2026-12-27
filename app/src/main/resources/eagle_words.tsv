@@ -1374,3 +1374,4 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 لا يشمل الفحص: انهياراً قبل بدء Eagle، والإيقاف الإجباري (لا يعمل شيء بعده)، ومشكلات داخل تطبيقات أخرى، وأجوبة خاطئة تبدو متسقة. لا يستطيع Eagle كشف كل خطأ.	Not covered: crashes before the app starts, a Force Stop (nothing runs after it), problems inside other apps, wrong answers that look consistent. Eagle cannot detect every error.	Non couvert : les plantages avant le démarrage, un arrêt forcé (rien ne tourne après), les problèmes dans d’autres applications, les réponses fausses mais cohérentes. Eagle ne peut pas détecter toutes les erreurs.
 زمن البدء	start	démarrage
 الاطلاع على التقويم	Read calendar	Lire l’agenda
+توقف قارئ PDF في الهاتف. أغلق Eagle وافتحه من جديد لعرض هذا الملف	The phone's PDF reader stopped. Close Eagle and open it again to see this file	Le lecteur PDF du téléphone s'est arrêté. Fermez Eagle et rouvrez-le pour voir ce fichier

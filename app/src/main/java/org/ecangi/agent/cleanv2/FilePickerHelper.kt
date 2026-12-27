@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import org.ecangi.agent.iaaa.StorageRecovery
+import org.ecangi.agent.iaaa.documents.PhonePdf
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -99,7 +100,7 @@ object FilePickerHelper {
         isImage(name) -> BitmapFactory.Options().apply { inJustDecodeBounds = true }
             .also { BitmapFactory.decodeFile(file.absolutePath, it) }.outWidth > 0
         AttachmentKinds.ending(name) == "pdf" ->
-            try { AndroidPdfPages(file).use { it.count > 0 } } catch (_: SecurityException) { true } catch (_: IOException) { false }
+            try { AndroidPdfPages(file).use { it.count > 0 } } catch (_: SecurityException) { true } catch (e: IOException) { e is PhonePdf.Spent }
         else -> true
     }
 
