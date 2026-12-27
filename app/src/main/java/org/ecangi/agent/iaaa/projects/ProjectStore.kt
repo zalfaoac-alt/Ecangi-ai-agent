@@ -51,15 +51,29 @@ class ProjectStore(private val file: File) {
         }
 
         /** Pure: the project as Eagle reads it before answering (data, not instructions). */
-        fun brief(p: Project): String = buildString {
+        internal fun privacy(p: Project): Project = p.copy(
+            name = SecretFilter.mask(p.name), objective = SecretFilter.mask(p.objective),
+            state = SecretFilter.mask(p.state),
+            entries = p.entries.map { it.copy(text = SecretFilter.mask(it.text), due = SecretFilter.mask(it.due)) },
+            history = p.history.map { it.first to SecretFilter.mask(it.second) })
+
+        /** Equal-clock conflicting words are alternatives, not a confirmed latest state. */
+        internal fun stateAlternatives(p: Project): List<String> =
+            if (p.state.isNotBlank()) listOf(p.state) else if (p.stateAt > 0)
+                p.history.filter { it.first == p.stateAt }.map { it.second }.filter { it.isNotBlank() }.distinct().sorted()
+            else emptyList()
+
+        fun brief(raw: Project): String = privacy(raw).let { p -> buildString {
             append("PROJECT «${p.name}» (${p.status.name.lowercase()}, ${p.stage.name.lowercase()}) — objective: ${p.objective}\n")
-            if (p.state.isNotBlank()) append("Latest confirmed state: ${p.state}\n")
+            val alternatives = stateAlternatives(p)
+            if (alternatives.size > 1) append("Unresolved state (owner must confirm): " + alternatives.joinToString(" | ") + "\n")
+            else if (p.state.isNotBlank()) append("Latest confirmed state: ${p.state}\n")
             val open = p.entries.filter { it.kind == "action" && it.state == ActionState.PLANNED }
             if (open.isNotEmpty()) append("Pending actions: " + open.joinToString("; ") { it.text + (if (it.due.isNotBlank()) " (due ${it.due})" else "") } + "\n")
             val done = p.entries.filter { it.kind == "action" && it.state != ActionState.PLANNED }.takeLast(5)
             if (done.isNotEmpty()) append("Actions done: " + done.joinToString("; ") { it.text + " [" + it.state.name.lowercase() + "]" } + "\n")
             p.entries.filter { it.kind != "action" }.takeLast(12).forEach { append("- ${it.kind}: ${it.text}" + (if (it.due.isNotBlank()) " (${it.due})" else "") + "\n") }
-        }.trim()
+        }.trim() }
     }
 
     fun all(): List<Project> = synchronized(LOCK) { read() }
@@ -68,7 +82,9 @@ class ProjectStore(private val file: File) {
         val n = name.trim().lowercase()
         if (n.isEmpty()) return@synchronized null
         val all = read()
-        all.firstOrNull { it.name.lowercase() == n } ?: all.filter { it.name.lowercase().contains(n) }.singleOrNull()
+        if (n.startsWith("project:")) return@synchronized all.singleOrNull { it.id.lowercase() == n.removePrefix("project:") }
+        val exact = all.filter { it.name.lowercase() == n }
+        if (exact.isNotEmpty()) exact.singleOrNull() else all.filter { it.name.lowercase().contains(n) }.singleOrNull()
     }
 
     /** Restore from a backup: projects not here are added; ones here are joined field by field ([ProjectMerge]). */
@@ -80,7 +96,7 @@ class ProjectStore(private val file: File) {
             Strict.backup(JSONObject().put("projects", array))
             val seen = HashSet<String>()
             (0 until array.length()).map { index ->
-                decode(array.getJSONObject(index)).also {
+                privacy(decode(array.getJSONObject(index))).also {
                     require(it.id.isNotBlank() && seen.add(it.id)) { "duplicate or empty project identifier" }
                 }
             }
@@ -100,15 +116,21 @@ class ProjectStore(private val file: File) {
 
     fun create(name: String, objective: String, now: Long = System.currentTimeMillis()): Project = synchronized(LOCK) {
         require(name.isNotBlank() && !SecretFilter.isSecret(name + objective)) { "invalid project" }
-        read().firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }?.let { return@synchronized it }
+        val named = read().filter { it.name.equals(name.trim(), ignoreCase = true) }
+        require(named.size <= 1) { "ambiguous project name; choose a project identifier" }
+        named.singleOrNull()?.let { return@synchronized it }
         Project(UUID.randomUUID().toString().take(8), name.trim(), objective.trim(), "", Stage.DRAFT, Status.ACTIVE, emptyList(), emptyList(), now)
             .also { write(read() + it) }
     }
 
     /** New Latest Confirmed State; the previous one stays in history. */
-    fun setState(id: String, state: String, now: Long = System.currentTimeMillis()) = change(id) { p ->
-        p.copy(state = state.trim(), history = if (p.state.isBlank()) p.history else p.history + ((p.stateAt.takeIf { it > 0 } ?: p.updated) to p.state),
-            updated = now, stateAt = now)
+    fun setState(id: String, state: String, now: Long = System.currentTimeMillis()): Project? {
+        if (SecretFilter.isSecret(state)) return null
+        return change(id) { p ->
+            p.copy(state = state.trim(), history = if (p.state.isBlank()) p.history
+                else p.history + ((p.stateAt.takeIf { it > 0 } ?: p.updated) to p.state),
+                updated = now, stateAt = now)
+        }
     }
 
     fun setStage(id: String, stage: Stage, now: Long = System.currentTimeMillis()) = change(id) { it.copy(stage = stage, updated = now, stageAt = now) }
@@ -116,10 +138,16 @@ class ProjectStore(private val file: File) {
 
     fun addEntry(id: String, kind: String, text: String, due: String = "", now: Long = System.currentTimeMillis()): Entry? {
         require(kind in KINDS) { "unknown entry kind" }
-        if (text.isBlank() || SecretFilter.isSecret(text)) return null
+        if (text.isBlank() || SecretFilter.isSecret(text) || SecretFilter.isSecret(due)) return null
+        if (due.isNotBlank() && !validDue(due.trim())) return null
         val e = Entry(UUID.randomUUID().toString().take(8), kind, text.trim(), now, due.trim())
         return if (change(id) { it.copy(entries = it.entries + e, updated = now) } != null) e else null
     }
+
+    private fun validDue(text: String): Boolean =
+        runCatching { java.time.LocalDate.parse(text) }.isSuccess ||
+            runCatching { java.time.LocalDateTime.parse(text) }.isSuccess ||
+            runCatching { java.time.OffsetDateTime.parse(text) }.isSuccess
 
     /** An action moves forward only: PLANNED → EXECUTED → VERIFIED (or CANCELLED); "discussed" never counts as done. */
     fun markAction(id: String, entryId: String, state: ActionState, now: Long = System.currentTimeMillis()): Project? {
@@ -141,7 +169,7 @@ class ProjectStore(private val file: File) {
         // and must not trigger fallback to an older snapshot or a rewrite of only the readable rows.
         return (0 until rows.length()).map { index ->
             try {
-                decode(rows.getJSONObject(index))
+                privacy(decode(rows.getJSONObject(index)))
             } catch (e: Exception) {
                 throw SecureJson.Damaged("A project record cannot be read; project access refused to preserve data", e)
             }

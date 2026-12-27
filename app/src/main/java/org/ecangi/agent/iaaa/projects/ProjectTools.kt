@@ -26,19 +26,19 @@ class ProjectTools(private val context: Context) {
 
     val all: List<NativeTool> = listOf(
         tool("project_list", "List the owner's projects (name, status, stage, objective).", """{"type":"object","properties":{}}""") { _ ->
-            JSONObject().put("projects", JSONArray().apply { store.all().forEach { p -> put(JSONObject().put("name", p.name)
+            JSONObject().put("projects", JSONArray().apply { store.all().forEach { p -> put(JSONObject().put("id", "project:${p.id}").put("name", p.name)
                 .put("status", p.status.name).put("stage", p.stage.name).put("objective", p.objective)) } }).toString()
         },
         tool("project_brief", "Everything known about one project: objective, latest confirmed state, pending and done actions, " +
             "decisions, risks, people, documents, deadlines. Read it before continuing work on a project.",
             """{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}""") { a ->
-            val p = store.find(a.optString("name")) ?: return@tool err("NOT_FOUND", "no project with that name; use project_list")
+            val p = store.find(a.optString("name")) ?: return@tool err("NOT_FOUND", "Project name is absent or ambiguous; use project_list and choose its exact project:id.")
             JSONObject().put("brief", ProjectStore.brief(p)).put("actions", JSONArray().apply {
                 p.entries.filter { it.kind == "action" }.forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("state", it.state.name)) } }).toString()
         },
         tool("project_update", "Record what the owner states about a project. op: create (name, objective) · state (new latest " +
             "confirmed state) · record (kind: decision|action|milestone|risk|party|document|deadline|dependency|evidence|note, text, " +
-            "optional due) · action (action_id, to: executed|verified|cancelled) · stage (draft|approved|final) · status (active|paused|closed).",
+            "optional due as ISO date or date-time) · action (action_id, to: executed|verified|cancelled) · stage (draft|approved|final) · status (active|paused|closed).",
             """{"type":"object","properties":{"op":{"type":"string"},"name":{"type":"string"},"objective":{"type":"string"},"state":{"type":"string"},
                "kind":{"type":"string"},"text":{"type":"string"},"due":{"type":"string"},"action_id":{"type":"string"},"to":{"type":"string"}},
                "required":["op","name"]}""") { a ->
@@ -46,7 +46,7 @@ class ProjectTools(private val context: Context) {
                 return@tool err("PERMISSION_DENIED", "temporary chat: nothing is saved")
             val op = a.optString("op").lowercase()
             if (op == "create") return@tool JSONObject().put("created", store.create(a.optString("name"), a.optString("objective")).name).toString()
-            val p = store.find(a.optString("name")) ?: return@tool err("NOT_FOUND", "no project with that name; create it first")
+            val p = store.find(a.optString("name")) ?: return@tool err("NOT_FOUND", "Project name is absent or ambiguous; use project_list and choose its exact project:id.")
             val done: Any? = when (op) {
                 "state" -> store.setState(p.id, a.optString("state"))
                 "record" -> store.addEntry(p.id, a.optString("kind").lowercase(), a.optString("text"), a.optString("due"))

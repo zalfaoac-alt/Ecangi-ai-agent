@@ -13,27 +13,43 @@ import org.ecangi.agent.iaaa.projects.ProjectStore.Status
  */
 internal object ProjectMerge {
     fun of(a: Project, b: Project): Project {
-        val (newer, older) = if (b.updated > a.updated) b to a else a to b
-        val words = later(newer, older, ::said)
-        val other = if (words === newer) older else newer
-        // The words that gave way are kept with the date they were said, where both dates are known.
-        val left = other.takeIf { it.state.isNotBlank() && it.state != words.state && it.stateAt > 0 && words.stateAt > 0 }
-            ?.let { it.stateAt to it.state }
+        // For equal general timestamps choose a stable base for non-state fields; no operand ordering decides state.
+        val baseOrder = compareBy<Project>({ it.updated }, { it.name }, { it.objective })
+        val (newer, older) = if (baseOrder.compare(a, b) >= 0) a to b else b to a
+        val saidA = said(a); val saidB = said(b)
+        val selected = when {
+            saidA > saidB -> ProjectStore.stateAlternatives(a)
+            saidB > saidA -> ProjectStore.stateAlternatives(b)
+            else -> (ProjectStore.stateAlternatives(a) + ProjectStore.stateAlternatives(b)).distinct().sorted()
+        }
+        val stateAt = when {
+            saidA > saidB -> a.stateAt
+            saidB > saidA -> b.stateAt
+            selected.size > 1 -> maxOf(a.stateAt, b.stateAt, saidA)
+            else -> maxOf(a.stateAt, b.stateAt)
+        }
+        val previous = listOf(a, b).flatMap { p ->
+            val date = p.stateAt.takeIf { it > 0 } ?: p.updated
+            ProjectStore.stateAlternatives(p).filter { it !in selected || selected.size > 1 }.map { date to it }
+        }
         return newer.copy(
-            state = words.state, stateAt = words.stateAt,
-            stage = later(newer, older, Project::stageAt).stage, stageAt = maxOf(a.stageAt, b.stageAt),
+            state = selected.singleOrNull().orEmpty(), stateAt = stateAt,
+            stage = when {
+                a.stageAt > b.stageAt -> a.stage
+                b.stageAt > a.stageAt -> b.stage
+                else -> maxOf(a.stage, b.stage)
+            }, stageAt = maxOf(a.stageAt, b.stageAt),
             status = status(a, b), statusAt = maxOf(a.statusAt, b.statusAt),
-            entries = newer.entries.map { e -> older.entries.firstOrNull { it.id == e.id }?.let { entry(e, it) } ?: e } +
-                older.entries.filter { e -> newer.entries.none { it.id == e.id } },
-            history = (newer.history + older.history + listOfNotNull(left)).distinct().sortedBy { it.first },
-            updated = newer.updated)
+            entries = (newer.entries.map { e -> older.entries.firstOrNull { it.id == e.id }?.let { entry(e, it) } ?: e } +
+                older.entries.filter { e -> newer.entries.none { it.id == e.id } }).sortedWith(compareBy<Entry> { it.at }.thenBy { it.id }),
+            history = (a.history + b.history + previous).distinct().sortedWith(compareBy<Pair<Long, String>> { it.first }.thenBy { it.second }),
+            updated = maxOf(a.updated, b.updated)
+        )
     }
 
-    /** When its words were said; for a record that does not tell, when it last changed. Nothing said never wins. */
-    private fun said(p: Project): Long = if (p.state.isBlank()) -1 else p.stateAt.takeIf { it > 0 } ?: p.updated
-
-    /** The side that decided it last; when neither says when, the one changed last. */
-    private fun later(newer: Project, older: Project, at: (Project) -> Long) = if (at(older) > at(newer)) older else newer
+    /** When its words were said; a stored equal-time conflict has the same decision time as its alternatives. */
+    private fun said(p: Project): Long =
+        if (ProjectStore.stateAlternatives(p).isEmpty()) -1 else p.stateAt.takeIf { it > 0 } ?: p.updated
 
     /** His last decision. When the date of neither is known, the one that stops work: reopening is one word from him. */
     private fun status(a: Project, b: Project): Status = when {
@@ -48,7 +64,8 @@ internal object ProjectMerge {
             e.stateAt != o.stateAt -> if (e.stateAt > o.stateAt) e else o
             else -> if (e.state >= o.state) e else o
         }
-        return e.copy(state = from.state, stateAt = from.stateAt)
+        val content = maxOf(e, o, compareBy<Entry>({ it.at }, { it.kind }, { it.text }, { it.due }))
+        return content.copy(state = from.state, stateAt = from.stateAt)
     }
 
     fun rank(state: ActionState): Int = when (state) {

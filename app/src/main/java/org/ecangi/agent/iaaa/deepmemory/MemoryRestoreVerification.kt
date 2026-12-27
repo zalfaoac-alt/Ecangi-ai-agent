@@ -133,7 +133,7 @@ internal object MemoryRestoreVerification {
         section("projects") {
             val here = a.projects.associateBy { it.id }
             for (i in 0 until input.projects.length()) {
-                val p = ProjectStore.decode(input.projects.getJSONObject(i))
+                val p = ProjectStore.privacy(ProjectStore.decode(input.projects.getJSONObject(i)))
                 val fin = here[p.id] ?: run { miss("projects"); null } ?: continue
                 val before = b.get("projects", p.id)
                 val newer = before == null || p.updated > before.substringAfterLast(':').toLong()
@@ -143,9 +143,16 @@ internal object MemoryRestoreVerification {
                     // A baseline written by an earlier version: the backup is in it, or it is as it was.
                     sides == null -> ProjectMerge.of(fin, p) == fin
                     else -> ProjectMerge.of(fin, p) == fin && fin.updated == maxOf(p.updated, before.substringAfterLast(':').toLong()) &&
-                        projectFields(fin).zip(projectFields(p)).withIndex().all { (n, v) -> v.first == v.second || v.first == sides[n] } &&
+                        projectFields(fin).zip(projectFields(p)).withIndex().all { (n, v) ->
+                            v.first == v.second || v.first == sides[n] || n == 2 &&
+                                ProjectStore.stateAlternatives(fin).let { alternatives ->
+                                    alternatives.size > 1 && h(p.state) in alternatives.map { h(it) } &&
+                                        sides[n] in alternatives.map { h(it) }
+                                }
+                        } &&
                         // Each decision is his latest one: a date that went back is a decision that was lost.
-                        projectDates(fin)[2] >= sides[7].toLong() && projectDates(fin)[1] >= sides[6].toLong()
+                        projectDates(fin)[2] >= sides[7].toLong() && projectDates(fin)[1] >= sides[6].toLong() &&
+                        projectDates(fin)[0] >= sides[5].toLong()
                 }
                 if (!whole) miss("projects") else if (newer) restored++ else preserved++
                 p.entries.forEach { e ->
