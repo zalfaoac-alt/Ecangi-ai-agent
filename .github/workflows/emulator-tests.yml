@@ -3,6 +3,10 @@ on:
   push:
     branches: ["phase7/modules", "phase8/work", "phase-health-report-dot", "phase-morning-2", "phase-morning-3", "mcp-audit-fixes", "insight-completion", "radar-completion", "promises-tracker", "phase13-whatsapp-business", "eagle-final-premerge", "advanced-predictive-intelligence", "provider-flexibility", "provider-free-first"]
   workflow_dispatch:
+    inputs:
+      apis:
+        description: "Android API levels; Eagle installs from 26. The gate is [34,35]."
+        default: "[34,35]"
 permissions:
   contents: read
 jobs:
@@ -11,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON('[34,35]') }}
+        api: ${{ fromJSON(inputs.apis || '[34,35]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
