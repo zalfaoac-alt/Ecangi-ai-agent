@@ -192,11 +192,11 @@ class ReminderLifeTest : InstrumentationBase() {
         ring(e)
         waitFor { shown(e) != null }
         assertFalse(store.get(e.id)!!.enabled)
-        manager.cancel(ReminderActions.noticeId(e.id))   // what a restart does
+        manager.cancel(org.ecangi.agent.iaaa.notice.NoticeIdentity.tag(ReminderActions.key(e.id)), ReminderActions.noticeId(e.id))   // what a restart does
         waitFor { shown(e) == null }
         ScheduledWorker.Alarm().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
         waitFor { shown(e) != null }   // still to be done: it comes back
-        manager.cancel(ReminderActions.noticeId(e.id))
+        manager.cancel(org.ecangi.agent.iaaa.notice.NoticeIdentity.tag(ReminderActions.key(e.id)), ReminderActions.noticeId(e.id))
         waitFor { shown(e) == null }
         projects.markAction(project.id, action.id, ProjectStore.ActionState.EXECUTED)
         ScheduledWorker.Alarm().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))

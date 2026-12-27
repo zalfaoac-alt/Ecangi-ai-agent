@@ -31,7 +31,7 @@ internal object NoticeGap {
      */
     fun next(saved: Long, recorded: Boolean, here: Boolean, now: Long): Long = when {
         !recorded -> if (saved == 0L) now else saved
-        saved != 0L && !here && now - saved in 0 until WEEK -> saved
+        saved != 0L && !here && (now < saved || now - saved < WEEK) -> saved
         else -> 0
     }
 }

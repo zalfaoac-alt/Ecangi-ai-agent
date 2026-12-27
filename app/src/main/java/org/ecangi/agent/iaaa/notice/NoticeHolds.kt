@@ -20,6 +20,7 @@ internal object NoticeHolds {
      * the rest of its life (NTF-14). [only] = these postings and no others.
      */
     fun restore(context: Context, only: Set<String>? = null) {
+        if (only == null) Notices.removeLegacy(context)
         val rows = runCatching { NoticeLedger.of(context).all() }.getOrDefault(emptyList())
             .filter { it.state == NoticeState.POSTED && (only == null || it.token in only) }
         val now = System.currentTimeMillis()
@@ -41,7 +42,7 @@ internal object NoticeHolds {
     private fun again(context: Context, row: NoticeLedger.Row) = synchronized(Notices) {
         val latest = NoticeLedger.of(context).row(row.key)
         val waits = latest?.token == row.token && latest.state == NoticeState.POSTED &&
-            row.id !in Notices.showing(context)
+            NoticeIdentity.of(row.key, row.id) !in Notices.showing(context)
         if (waits && Notices.blocked(context, row.kind) == null) Notices.show(context,
             Notice(row.kind, row.key, row.title, row.body, row.place, row.about, row.id, row.occasion, row.at),
             Notices.Look(QuietHours.silent(context, Notices.channel(context, row.kind)), row.token,

@@ -7,8 +7,8 @@ import org.json.JSONObject
 internal data class DocumentChange(val op: String, val given: JSONObject) {
     val find: String get() = given.optString("find")
     val with: String get() = given.optString("with")
-    val all: Boolean get() = given.optBoolean("all")
-    val part: Int get() = given.optInt("part", -1)
+    val all: Boolean get() = (given.opt("all") as? Boolean) ?: false
+    val part: Int get() = (given.opt("part") as? Int) ?: -1
     val sheet: String get() = given.optString("sheet")
     val cell: String get() = given.optString("cell").uppercase()
 
@@ -31,6 +31,8 @@ internal data class DocumentChange(val op: String, val given: JSONObject) {
             require(list.size <= MAX) { "عدد التعديلات كبير (حتى $MAX)" }
             list.forEach {
                 require(it.op in OPS) { "نوع التعديل غير معروف: ${it.op}" }
+                require(!it.given.has("all") || it.given.opt("all") is Boolean) { "all must be boolean" }
+                require(!it.given.has("part") || it.given.opt("part") is Int) { "part must be an integer" }
                 require(it.op != REPLACE_TEXT || it.find.isNotEmpty()) { "حدّد النص المطلوب تغييره" }
             }
             return list
@@ -53,8 +55,8 @@ internal object DocumentEdit {
     private class Slot(var part: JSONObject?, val after: MutableList<JSONObject> = mutableListOf())
 
     fun apply(source: DocumentSource, changes: List<DocumentChange>): Edited {
-        val content = JSONObject(source.content.toString())
-        val before = parts(source.content).map { it.toString() }
+        val content = SheetRequest.canonicalContent(JSONObject(source.content.toString()))
+        val before = parts(content).map { it.toString() }
         val (words, structure) = changes.partition { it.op == DocumentChange.REPLACE_TEXT }
         val title = words.fold(source.title) { title, change -> replaceWords(title, content, change) }
         if (content.has("blocks")) blocks(content, structure) else SheetEdit.apply(content, structure)
@@ -63,7 +65,7 @@ internal object DocumentEdit {
     }
 
     /** What the model sees before it edits: every part with its number, or every sheet with its cells. */
-    fun outline(source: DocumentSource): JSONArray = JSONArray(parts(source.content).mapIndexed { index, part ->
+    fun outline(source: DocumentSource): JSONArray = JSONArray(parts(SheetRequest.canonicalContent(JSONObject(source.content.toString()))).mapIndexed { index, part ->
         JSONObject().put("part", index + 1).put("is", part)
     })
 

@@ -117,7 +117,10 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
          * ([acknowledge]) — never cleared just because they were put on screen once.
          */
         fun missed(context: Context): List<ScheduleStore.Entry> = runCatching { store(context).all().filter { it.missed } }.getOrDefault(emptyList())
-        fun acknowledge(context: Context, ids: List<String>) = runCatching { store(context).let { s -> ids.forEach { id -> s.update(id) { it.copy(missed = false) } } } }
+        fun acknowledge(context: Context, snapshots: List<ScheduleStore.Entry>) = runCatching {
+            val s = store(context)
+            snapshots.forEach { seen -> s.update(seen.id) { if (it.acknowledges(seen)) it.clearMiss() else it } }
+        }
         /** Pure: when an entry should run next (null = switched off or unreadable). */
         fun nextRun(e: ScheduleStore.Entry, now: LocalDateTime): LocalDateTime? = when {
             !e.runnable -> null
@@ -275,8 +278,10 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val retry = failed && e.lastStatus != "retrying"  // one retry in 15 minutes (network back, model back)
             DailyWork.publish(s, e) {
                 val shown = retry || answer(ctx, e, answer, stamp)
-                it.copy(lastRun = stamp, lastResult = answer.take(DAILY_RESULT_LIMIT), missed = it.missed || !shown,
-                lastStatus = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" },
+                val status = when { retry -> "retrying"; failed -> "failed"; !shown -> "not_shown"; else -> "ok" }
+                val outcome = answer.take(DAILY_RESULT_LIMIT)
+                val retained = if (shown) it.preserveMiss() else it.recordMiss(stamp, outcome, status)
+                retained.copy(lastRun = stamp, lastResult = outcome, lastStatus = status,
                 retryAt = if (retry) LocalDateTime.now().plusMinutes(DAILY_RETRY_MINUTES).toString().take(MINUTE_STAMP_LENGTH) else "")
             }
         } finally {

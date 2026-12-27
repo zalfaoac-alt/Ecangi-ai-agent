@@ -12,22 +12,27 @@ internal object NoticeRedress {
      */
     fun privacy(context: Context) = synchronized(Notices) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return@synchronized
-        val shown = runCatching { manager.activeNotifications.filter { it.tag == null } }.getOrDefault(emptyList())
+        val shown = runCatching { manager.activeNotifications.toList() }.getOrDefault(emptyList())
         val rows = NoticeLedger.of(context).let { runCatching { it.all() }.getOrDefault(emptyList()) }
         manager.cancelAll()
-        NoticeCare.hidden(waiting(rows, shown.map { it.id }.toSet()))
+        val identities = shown.mapNotNull { n -> n.tag?.takeIf(NoticeIdentity::owned)?.let { NoticeIdentity(it, n.id) } }.toSet()
+        // Untagged records from previous versions cannot distinguish colliding keys: replay all still-waiting candidates.
+        val legacy = shown.filter { it.tag == null }.map { it.id }.toSet()
+        NoticeCare.hidden(waiting(rows, identities) + rows.filter {
+            it.state == NoticeState.POSTED && it.id in legacy
+        }.map { it.token })
     }
 
     /** Pure: the postings that were on the screen, by token. */
-    fun waiting(rows: List<NoticeLedger.Row>, shown: Set<Int>): Set<String> =
-        rows.filter { it.state == NoticeState.POSTED && it.id in shown }.map { it.token }.toSet()
+    fun waiting(rows: List<NoticeLedger.Row>, shown: Set<NoticeIdentity>): Set<String> =
+        rows.filter { it.state == NoticeState.POSTED && NoticeIdentity.of(it.key, it.id) in shown }.map { it.token }.toSet()
 
     /** He switched this kind off: what it is showing goes, and the record says why. */
     fun off(context: Context, kind: NoticeKind) = synchronized(Notices) {
         val manager = context.getSystemService(NotificationManager::class.java)
         val channels = setOf(kind.channel, QuietHours.twin(kind.channel))
-        runCatching { manager.activeNotifications.filter { it.notification.channelId in channels && it.tag == null } }
-            .getOrDefault(emptyList()).forEach { manager.cancel(it.id) }
+        runCatching { manager.activeNotifications.filter { it.notification.channelId in channels && (it.tag == null || NoticeIdentity.owned(it.tag)) } }
+            .getOrDefault(emptyList()).forEach { manager.cancel(it.tag, it.id) }
         runCatching { NoticeLedger.of(context).all() }.getOrDefault(emptyList())
             .filter { it.kind == kind && it.state == NoticeState.POSTED }
             .forEach { row -> Notices.withdraw(context, row.key, row.id, Notices.OWNER_OFF) }

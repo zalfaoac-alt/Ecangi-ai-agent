@@ -34,15 +34,30 @@ internal class OneEngine<T : Any>(
         if (engine != null) return
         val mine = ++opening
         // The answer waits its turn, because a phone may give it before the engine is even kept here.
-        engine = create { ok -> later(0) { opened(mine, ok) } }
+        try {
+            engine = create { ok -> later(0) { opened(mine, ok) } }
+        } catch (_: RuntimeException) {
+            opening++
+            val waiting = wish
+            wish = null
+            waiting?.invoke(null)
+            return
+        }
         later(NO_ANSWER_MS) { opened(mine, false) }
     }
 
     private fun opened(which: Int, ok: Boolean) {
         val now = engine
         if (which != opening || ready || now == null) return
-        ready = ok
-        if (ok) prepare(now) else { shut(now); engine = null }  // the next tap tries again
+        ready = if (ok) try {
+            prepare(now)
+            true
+        } catch (_: RuntimeException) { false } else false
+        if (!ready) {
+            engine = null  // clear state before releasing a failed instance
+            opening++
+            try { shut(now) } catch (_: RuntimeException) { /* not reusable */ }
+        }
         val waiting = wish
         wish = null
         waiting?.invoke(engine)

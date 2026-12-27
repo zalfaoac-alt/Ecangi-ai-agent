@@ -20,12 +20,12 @@ import org.ecangi.agent.iaaa.schedule.ScheduledWorker
 
 /** Pure: the dialog text for reminders that could not be shown. */
 fun missedText(entries: List<ScheduleStore.Entry>) =
-    entries.partition { it.lastStatus == DailyCatchUp.LOST }.let { (late, blocked) ->
+    entries.map { it.missedView() }.partition { it.lastStatus == DailyCatchUp.LOST }.let { (late, blocked) ->
         listOf(tr("تذكيرات لم تظهر لأن إشعارات Eagle مغلقة أو محجوبة:\n") to blocked,
             tr("مهام يومية لم تُنفّذ لأن الهاتف كان مطفأً أو إيجل موقوفاً في موعدها:\n") to late)
             .filter { it.second.isNotEmpty() }
             .joinToString("\n\n") { (head, list) ->
-                head + list.joinToString("\n") { ScheduledWorker.missedLine(plain(it)) }
+                head + list.joinToString("\n") { ScheduledWorker.missedLine(plain(it)) + if (it.missedCount > 1) "\n" + tr("عدد المرات التي فاتتك: %s", it.missedCount) else "" }
             }
     }
 
@@ -49,8 +49,8 @@ fun MissedRemindersDialog() {
         title = { Text(tr("تذكيرات فاتتك")) },
         text = { Text(missedText(entries), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = {
-            val ids = entries.map { it.id }; entries = emptyList()
-            scope.launch(Dispatchers.IO) { ScheduledWorker.acknowledge(context, ids) }
+            val seen = entries; entries = emptyList()
+            scope.launch(Dispatchers.IO) { ScheduledWorker.acknowledge(context, seen) }
         }) { Text(tr("اطّلعت عليها")) } },
         dismissButton = { TextButton(onClick = { hidden = true }) { Text(tr("لاحقاً")) } })
 }

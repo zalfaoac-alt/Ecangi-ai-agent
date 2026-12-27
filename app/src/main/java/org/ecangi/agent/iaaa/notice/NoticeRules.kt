@@ -49,8 +49,8 @@ internal object NoticeRules {
         if (kind.life == 0L) 0 else (at + kind.life - now).coerceIn(1, kind.life)
 
     /** What a restart took away before he dealt with it, and still holds. */
-    fun lost(rows: List<NoticeLedger.Row>, showing: Set<Int>, now: Long): List<NoticeLedger.Row> = rows.filter {
+    fun lost(rows: List<NoticeLedger.Row>, showing: Set<NoticeIdentity>, now: Long): List<NoticeLedger.Row> = rows.filter {
         it.state == NoticeState.POSTED && it.kind.level != NoticeLevel.PROGRESS && it.body.isNotEmpty() &&
-            it.id !in showing && !expired(it.kind, it.at, now)
+            NoticeIdentity.of(it.key, it.id) !in showing && !expired(it.kind, it.at, now)
     }
 }

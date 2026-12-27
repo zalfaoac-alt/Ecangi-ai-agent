@@ -29,7 +29,10 @@ internal class NoticeLedger(private val file: File) {
         private const val MOST = 120
         private val LOCK = Any()
         /** Changes that could not be written yet, by file: kept in order and written with the next one that can be. */
-        private val OWED = mutableMapOf<String, MutableList<(List<Row>) -> List<Row>>>()
+        private data class Pending(val key: String, val replacing: Boolean, val apply: (List<Row>) -> List<Row>)
+        private val OWED = mutableMapOf<String, MutableList<Pending>>()
+        // If dissimilar operations exceed the memory bound, do not ever certify this run's history as complete.
+        private val LOST = mutableSetOf<String>()
 
         fun of(context: Context): NoticeLedger {
             DeviceKey.init(context)
@@ -61,7 +64,7 @@ internal class NoticeLedger(private val file: File) {
     }
 
     /** One row for each notice, the latest last. False = it is not on the phone's storage yet. */
-    fun put(row: Row): Boolean = change { rows -> (rows.filterNot { it.key == row.key } + row).takeLast(MOST) }
+    fun put(row: Row): Boolean = change(row.key, replacing = true) { rows -> (rows.filterNot { it.key == row.key } + row).takeLast(MOST) }
 
     /**
      * He opened it or swept it away, or it no longer holds. Its words are let go. With a [token] only that very posting
@@ -70,7 +73,7 @@ internal class NoticeLedger(private val file: File) {
     fun close(
         key: String, state: NoticeState, token: String? = null, reason: String = "",
         now: Long = System.currentTimeMillis()
-    ): Boolean = change { rows ->
+    ): Boolean = change(key, replacing = false) { rows ->
         rows.map {
             val same = it.key == key && (token == null || it.token == token)
             if (same && it.state == NoticeState.POSTED)
@@ -81,25 +84,31 @@ internal class NoticeLedger(private val file: File) {
 
     /** Writes what is still owed; true when nothing is. */
     fun settle(): Boolean = synchronized(LOCK) {
-        val owed = OWED[file.path] ?: return@synchronized true
+        val owed = OWED[file.path] ?: return@synchronized file.path !in LOST
         val done = runCatching {
             val rows = withOwed(read())
             write(rows)
             check(read() == rows) { "The record could not be read back" }
         }.isSuccess
-        if (done) OWED.remove(file.path) else while (owed.size > MOST) owed.removeAt(0)
-        done
+        if (done) OWED.remove(file.path)
+        else while (owed.size > MOST) { owed.removeAt(0); LOST += file.path }
+        done && file.path !in LOST
     }
 
-    private fun change(step: (List<Row>) -> List<Row>): Boolean = synchronized(LOCK) {
+    private fun change(key: String, replacing: Boolean, step: (List<Row>) -> List<Row>): Boolean = synchronized(LOCK) {
         val now = runCatching { all() }.getOrNull()
         if (now != null && step(now) == now) return@synchronized settle()
-        OWED.getOrPut(file.path) { mutableListOf() } += step
+        val queue = OWED.getOrPut(file.path) { mutableListOf() }
+        // Adjacent replacements of the identical key have the same final effect, including row eviction.
+        // Keep earlier unrelated dismissals; never coalesce a conditional close across a distinct operation.
+        if (replacing && queue.lastOrNull()?.let { it.replacing && it.key == key } == true)
+            queue.removeAt(queue.lastIndex)
+        queue += Pending(key, replacing, step)
         settle()
     }
 
     private fun withOwed(rows: List<Row>): List<Row> =
-        OWED[file.path].orEmpty().fold(rows) { known, step -> step(known) }
+        OWED[file.path].orEmpty().fold(rows) { known, step -> step.apply(known) }
 
     private fun read(): List<Row> {
         val array = JSONArray(SecureJson.text(file) ?: return emptyList())

@@ -78,7 +78,7 @@ internal object Notices {
             val result = when {
                 sound == NoticeSound.OFF -> NoticeResult(NoticeOutcome.OFF, OWNER_OFF)
                 refusal != null -> NoticeResult(NoticeOutcome.BLOCKED, refusal)
-                NoticeRules.repeated(notice.kind, mark, earlier, notice.id in showing(context), now) ->
+                NoticeRules.repeated(notice.kind, mark, earlier, NoticeIdentity.of(notice.key, notice.id) in showing(context), now) ->
                     NoticeResult(NoticeOutcome.REPEATED)
                 else -> show(context, notice, Look(
                     if (sound == NoticeSound.SILENT) QuietHours.silent(context, base) else base,
@@ -127,9 +127,10 @@ internal object Notices {
             .setStyle(Notification.BigTextStyle().bigText(text.take(LONGEST)))
             .setVisibility(visibility(notice.kind, privacy)).setPublicVersion(covered)
             .setContentIntent(PendingIntent.getActivity(context, code,
-                NoticeOpen.intent(context, tap, notice.place, notice.about), FLAGS))
-            .setDeleteIntent(PendingIntent.getBroadcast(context, code, NoticeSwept.intent(context, tap), FLAGS))
-        context.getSystemService(NotificationManager::class.java).notify(notice.id, builder.build())
+                NoticeOpen.intent(context, tap, notice.place, notice.about)
+                    .setData(android.net.Uri.parse("eagle-notice:${look.token}")), FLAGS))
+            .setDeleteIntent(PendingIntent.getBroadcast(context, code, NoticeSwept.intent(context, tap).setData(android.net.Uri.parse("eagle-notice:${look.token}")), FLAGS))
+        context.getSystemService(NotificationManager::class.java).notify(NoticeIdentity.tag(notice.key), notice.id, builder.build())
         return NoticeResult(NoticeOutcome.POSTED)
     }
 
@@ -144,7 +145,7 @@ internal object Notices {
         val ledger = NoticeLedger.of(context)
         val row = ledger.row(key)
         if (row != null && !only(row)) return@synchronized true
-        context.getSystemService(NotificationManager::class.java)?.cancel(id)
+        context.getSystemService(NotificationManager::class.java)?.cancel(NoticeIdentity.tag(key), id)
         NoticeGap.note(context, ledger.close(key, NoticeState.WITHDRAWN, reason = reason))
     }
 
@@ -155,9 +156,20 @@ internal object Notices {
     /** Tries again to write what the record still owes. */
     fun settle(context: Context): Boolean = NoticeGap.note(context, NoticeLedger.of(context).settle())
 
-    fun showing(context: Context): Set<Int> = runCatching {
-        context.getSystemService(NotificationManager::class.java).activeNotifications.map { it.id }.toSet()
+    fun showing(context: Context): Set<NoticeIdentity> = runCatching {
+        context.getSystemService(NotificationManager::class.java).activeNotifications
+            .mapNotNull { n -> n.tag?.takeIf(NoticeIdentity::owned)?.let { NoticeIdentity(it, n.id) } }.toSet()
     }.getOrDefault(emptySet())
+
+    /** Old untagged notifications cannot establish an identity. Retire them before replaying the durable rows. */
+    fun removeLegacy(context: Context) = synchronized(this) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return@synchronized
+        val channels = NoticeKind.entries.flatMap { listOf(it.channel, QuietHours.twin(it.channel)) }.toSet()
+        runCatching {
+            manager.activeNotifications.filter { it.tag == null && it.notification.channelId in channels }
+                .forEach { manager.cancel(it.id) }
+        }
+    }
 
     /** The kind's channel, in Eagle's language, under "needs you" or "to know". */
     fun channel(context: Context, kind: NoticeKind): String {

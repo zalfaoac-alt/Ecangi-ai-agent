@@ -89,13 +89,30 @@ class NoticeDeliveryTest : InstrumentationBase() {
         assertEquals(NoticeOutcome.REPEATED, Notices.post(app, notice).outcome)
         assertEquals(first, shown()!!.postTime)
         Notices.closed(app, tap(key), NoticeState.OPENED)
-        manager.cancel(notice.id)
+        manager.cancel(org.ecangi.agent.iaaa.notice.NoticeIdentity.tag(notice.key), notice.id)
         waitFor { shown() == null }
         assertEquals(NoticeOutcome.REPEATED, Notices.post(app, notice).outcome)
         assertNull(shown())
         assertEquals("news about the same thing replaces it", NoticeOutcome.POSTED,
             Notices.post(app, notice.copy(body = "Other words")).outcome)
         waitFor { shown()?.let { words(it.notification) } == "Other words" }
+    }
+
+    @Test fun collidingIntegerIdsKeepDistinctAndroidNotifications() {
+        val a = notice.copy(key = "test:Aa", id = "test:Aa".hashCode() and Int.MAX_VALUE)
+        val b = notice.copy(key = "test:BB", id = "test:BB".hashCode() and Int.MAX_VALUE)
+        assertEquals(a.id, b.id)
+        assertEquals(NoticeOutcome.POSTED, Notices.post(app, a).outcome)
+        assertEquals(NoticeOutcome.POSTED, Notices.post(app, b).outcome)
+        val ai = org.ecangi.agent.iaaa.notice.NoticeIdentity.of(a.key, a.id)
+        val bi = org.ecangi.agent.iaaa.notice.NoticeIdentity.of(b.key, b.id)
+        waitFor { ai in Notices.showing(app) && bi in Notices.showing(app) }
+        manager.cancel(ai.tag, ai.id)
+        waitFor { ai !in Notices.showing(app) && bi in Notices.showing(app) }
+        assertEquals(NoticeOutcome.POSTED, Notices.post(app, a).outcome)
+        waitFor { ai in Notices.showing(app) && bi in Notices.showing(app) }
+        Notices.withdraw(app, a.key, a.id)
+        waitFor { ai !in Notices.showing(app) && bi in Notices.showing(app) }
     }
 
     /** NTF-02. */

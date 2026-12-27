@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import org.ecangi.agent.iaaa.notice.Notice
 import org.ecangi.agent.iaaa.notice.NoticeKind
+import org.ecangi.agent.iaaa.notice.NoticeIdentity
 import org.ecangi.agent.iaaa.notice.NoticeOutcome
 import org.ecangi.agent.iaaa.notice.NoticePlace
 import org.ecangi.agent.iaaa.notice.Notices
@@ -30,7 +31,8 @@ class BackgroundTaskNotifier(private val context: Context) {
     fun show(taskId: String, step: Int, total: Int): Boolean {
         val stop = PendingIntent.getBroadcast(context, identifier(taskId),
             Intent(context, BackgroundTaskStopReceiver::class.java)
-                .setAction(STOP_ACTION).putExtra(EXTRA_TASK_ID, taskId),
+                .setAction(STOP_ACTION).setData(android.net.Uri.parse("eagle-background:${NoticeIdentity.tag(taskId)}"))
+                .putExtra(EXTRA_TASK_ID, taskId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notices.post(context, Notice(
             NoticeKind.PROGRESS, "background:$taskId", "Eagle — " + tr("المهمة الخلفية"),
@@ -42,7 +44,7 @@ class BackgroundTaskNotifier(private val context: Context) {
 
     /** Separate ID prevents a late Worker's clear() from erasing the stop confirmation. */
     fun showStopped(taskId: String): Boolean {
-        manager.cancel(identifier(taskId))
+        manager.cancel(NoticeIdentity.tag("background:$taskId"), identifier(taskId))
         return Notices.post(context, Notice(NoticeKind.PROGRESS, "background-stopped:$taskId", "Eagle",
             tr("تم إيقاف المهمة الخلفية"), NoticePlace.BACKGROUND, taskId, stoppedIdentifier(taskId))) {
             it.setTimeoutAfter(STOPPED_TIMEOUT_MILLIS)
@@ -60,5 +62,5 @@ class BackgroundTaskNotifier(private val context: Context) {
     /** The task went on, was stopped or removed: what was said of its end no longer holds. */
     fun clearEnd(taskId: String) { Notices.withdraw(context, "background-end:$taskId") }
 
-    fun clear(taskId: String) { manager.cancel(identifier(taskId)) }
+    fun clear(taskId: String) { manager.cancel(NoticeIdentity.tag("background:$taskId"), identifier(taskId)) }
 }

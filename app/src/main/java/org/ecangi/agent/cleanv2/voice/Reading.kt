@@ -27,6 +27,8 @@ internal class Reading(
     private var pass = 0
     private var word: IntRange? = null
     private var over = false
+    private var lastStarted = -1
+    private var lastEnded = -1
 
     fun start() = give(0, flush = true)
 
@@ -38,11 +40,15 @@ internal class Reading(
         from += word?.first ?: 0
         word = null
         pass++
+        lastStarted = at - 1
+        lastEnded = at - 1
         give(at, flush = true)
     }
 
     fun started(utterance: String) {
         val index = mine(utterance) ?: return
+        if (index < at || index <= lastStarted || index <= lastEnded) return
+        lastStarted = index
         if (index != at) { at = index; from = 0 }
         word = null
         publish()
@@ -51,14 +57,23 @@ internal class Reading(
 
     /** The engine is about to say these letters of the piece it was given. */
     fun range(utterance: String, start: Int, end: Int) {
-        if (mine(utterance) != at || start >= end) return
+        if (mine(utterance) != at || lastStarted != at || start < 0 || start >= end ||
+            end > sentences[at].length - from) return
         word = start until end
         publish()
     }
 
     fun ended(utterance: String, spoken: Boolean) {
         val index = mine(utterance) ?: return
-        if (!spoken) fail() else if (index == sentences.lastIndex) { over = true; show(null) }
+        if (index < at || index <= lastEnded) return
+        if (!spoken) { fail(); return }
+        lastEnded = index
+        if (index == sentences.lastIndex) { over = true; show(null); return }
+        // A terminal callback may arrive without start; continue exactly once, never replay the ended piece.
+        at = index + 1
+        from = 0
+        word = null
+        if (given <= index) give(index + 1, flush = false)
     }
 
     private fun give(index: Int, flush: Boolean) {
@@ -79,7 +94,7 @@ internal class Reading(
     private fun mine(utterance: String): Int? {
         val parts = utterance.split('#')
         val current = !over && parts.size == PARTS && parts[0] == id && parts[1] == pass.toString()
-        return if (current) parts[2].toIntOrNull() else null
+        return if (current) parts[2].toIntOrNull()?.takeIf { it in 0..given && it in sentences.indices } else null
     }
 
     companion object {

@@ -39,7 +39,7 @@ internal class DocumentChanges(private val files: DocumentFiles) {
     private fun list(): List<JSONObject> = files.authored().listFiles().orEmpty()
         .filter { it.isFile && !it.name.startsWith(".") }.sortedByDescending { it.lastModified() }.take(LISTED)
         .map { file ->
-            val source = source(file)
+            val source = runCatching { source(file) }.getOrNull()
             JSONObject().put("file", file.name).also { row ->
                 if (source == null) row.put("version_and_draft", "unknown")
                 else row.put("version", source.version).put("previous", source.previous).put("draft", source.draft)
@@ -89,12 +89,14 @@ internal class DocumentChanges(private val files: DocumentFiles) {
     private fun saved(source: DocumentSource, checkActive: () -> Unit): DocumentFiles.Receipt {
         val receipt = files.create(DocumentRequest.parse(source.arguments()), checkActive)
         // The document itself is saved and proven; without its source only its words can be changed later.
-        val kept = runCatching { DocumentSource.save(files.authored(), receipt.file.substringAfterLast('/'), source) }.isSuccess
+        val kept = receipt.readBack && runCatching {
+            DocumentSource.save(files.authored(), receipt.file.substringAfterLast('/'), source, receipt.sha256)
+        }.isSuccess
         return receipt.copy(sourceKept = kept)
     }
 
     private fun source(file: File): DocumentSource? =
-        if (files.isAuthored(file)) DocumentSource.read(files.authored(), file.name) else null
+        if (files.isAuthored(file)) DocumentSource.proven(files.authored(), file.name) else null
 
     private fun found(name: String): File =
         requireNotNull(files.find(name)) { "لم أجد ملفًا بهذا الاسم: ${name.take(DocumentChange.SAID)}" }

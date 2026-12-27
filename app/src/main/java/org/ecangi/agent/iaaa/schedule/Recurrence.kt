@@ -19,7 +19,6 @@ internal object Recurrence {
     private val until = Regex("UNTIL=(\\d{8})(T\\d{6})?(Z)?")
     private val stamp = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss")
     private const val SHORTEST_MONTH = 28
-    private const val MOST_STEPS = 20_000
 
     /** The rule as it is kept, or null when it is not one: every hour at most, its end in local time. */
     fun normal(text: String, zone: ZoneId = ZoneId.systemDefault()): String? = runCatching {
@@ -30,16 +29,18 @@ internal object Recurrence {
             val here = if (utc.isEmpty()) at else at.toInstant(ZoneOffset.UTC).atZone(zone).toLocalDateTime()
             "UNTIL=" + here.format(stamp)
         }
+        val components = local.split(';').associate { it.substringBefore('=') to it.substringAfter('=') }
+        // At most one minute and second within each generated hour; BYHOUR may still select several hours.
+        require(listOf("BYMINUTE", "BYSECOND").all { key -> components[key]?.split(',')?.distinct()?.size ?: 0 <= 1 })
         RecurrenceRule(local, RecurrenceRule.RfcMode.RFC5545_STRICT).takeIf { it.freq in allowed }?.let { local }
     }.getOrNull()
 
     /** The first occasion strictly after [after]; null when the rule has ended. */
     fun next(rule: String, first: LocalDateTime, after: LocalDateTime): LocalDateTime? {
         val occasions = RecurrenceRule(whole(rule, first), RecurrenceRule.RfcMode.RFC2445_LAX).iterator(date(first))
-        // A rule that counts its occasions must be counted from the first one.
-        if ("COUNT=" !in rule && after.isAfter(first)) occasions.fastForward(date(after))
-        var steps = 0
-        while (occasions.hasNext() && steps++ < MOST_STEPS) {
+        // The library fast-forwards the original iterator, including its count limiter.
+        if (after.isAfter(first)) occasions.fastForward(date(after))
+        while (occasions.hasNext()) {
             val at = local(occasions.nextMillis())
             if (at.isAfter(after)) return at
         }

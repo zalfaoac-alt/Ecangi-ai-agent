@@ -91,13 +91,14 @@ internal object ReminderDelivery {
         val posted = outcome == POSTED
         val next = if (e.repeat.isEmpty()) null
             else runCatching { Recurrence.next(e.repeat, LocalDateTime.parse(e.anchor), now) }.getOrNull()
-        return e.copy(enabled = next != null, offer = if (posted) e.occasion else e.offer,
-            time = next?.toString() ?: e.time,
-            lastRun = now.truncatedTo(ChronoUnit.MINUTES).toString(), missed = !posted, lastResult = outcome,
-            lastStatus = when {
-                outcome.startsWith(FAILED) -> "notification_failed"
-                posted -> "notification_post_requested"
-                else -> "not_shown"
-            })
+        val stamp = now.truncatedTo(ChronoUnit.MINUTES).toString()
+        val status = when {
+            outcome.startsWith(FAILED) -> "notification_failed"
+            posted -> "notification_post_requested"
+            else -> "not_shown"
+        }
+        val retained = if (posted) e.preserveMiss() else e.recordMiss(stamp, outcome, status)
+        return retained.copy(enabled = next != null, offer = if (posted) e.occasion else e.offer,
+            time = next?.toString() ?: e.time, lastRun = stamp, lastResult = outcome, lastStatus = status)
     }
 }

@@ -8,13 +8,24 @@ internal object SheetRequest {
     private const val MAX_NAME = 31
     private val FORBIDDEN = Regex("[\\[\\]:*?/\\\\\\p{Cntrl}]")
 
-    fun sheets(content: JSONObject, table: (JSONObject) -> DocumentTable): List<DocumentTable> {
-        val given = content.optJSONArray("sheets") ?: return listOf(withChart(computed(table(content)), content))
+    /** The exact names the workbook writer uses; keep the editable source in the same identity space. */
+    fun canonicalContent(content: JSONObject): JSONObject {
+        val given = content.optJSONArray("sheets") ?: return content
         require(given.length() in 1..MAX_SHEETS) { "عدد الأوراق بين 1 و$MAX_SHEETS" }
         val names = HashSet<String>()
-        return (0 until given.length()).map { index ->
+        for (index in 0 until given.length()) {
             val sheet = requireNotNull(given.optJSONObject(index)) { "كل ورقة يجب أن تكون كائنًا فيه rows" }
-            withChart(computed(table(sheet)).copy(name = unique(sheet.optString("name"), index, names)), sheet)
+            sheet.put("name", unique(sheet.optString("name"), index, names))
+        }
+        return content
+    }
+
+    fun sheets(content: JSONObject, table: (JSONObject) -> DocumentTable): List<DocumentTable> {
+        val canonical = canonicalContent(JSONObject(content.toString()))
+        val given = canonical.optJSONArray("sheets") ?: return listOf(withChart(computed(table(canonical)), canonical))
+        return (0 until given.length()).map { index ->
+            val sheet = given.getJSONObject(index)
+            withChart(computed(table(sheet)).copy(name = sheet.getString("name")), sheet)
         }
     }
 

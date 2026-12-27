@@ -48,7 +48,10 @@ class ScheduleStore(private val file: File) {
                      /** The occasion that rang and can still be postponed; empty once postponed, cancelled or moved. */
                      val offer: String = "",
                      /** Grows each time it is switched off: work begun before that is not its work any more. */
-                     val turn: Int = 0) {
+                     val turn: Int = 0,
+                     /** Last unacknowledged missed occurrence, separate from the latest delivery. */
+                     val missedAt: String = "", val missedResult: String = "", val missedStatus: String = "",
+                     val missedCount: Int = 0) {
         init {
             require(pinnedInstant == null || !daily) { "Only one-time reminders can pin an instant" }
             require(repeat.isEmpty() || !daily && anchor.isNotEmpty()) {
@@ -56,6 +59,23 @@ class ScheduleStore(private val file: File) {
             }
         }
         val runnable get() = enabled && !awaitingActivation
+        /** Legacy rows become explicit before a later successful delivery can overwrite their evidence. */
+        fun preserveMiss(): Entry = if (missed && missedCount == 0) copy(
+            missedAt = lastRun, missedResult = lastResult, missedStatus = lastStatus, missedCount = 1) else this
+        fun recordMiss(at: String, result: String, status: String): Entry {
+            val previous = preserveMiss()
+            return previous.copy(missed = true, missedAt = at, missedResult = result, missedStatus = status,
+                missedCount = (previous.missedCount.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        }
+        fun missedView(): Entry = preserveMiss().let {
+            if (!it.missed) it else it.copy(lastRun = it.missedAt, lastResult = it.missedResult, lastStatus = it.missedStatus)
+        }
+        fun clearMiss(): Entry = copy(missed = false, missedAt = "", missedResult = "", missedStatus = "", missedCount = 0)
+        fun acknowledges(snapshot: Entry): Boolean = preserveMiss().let { current ->
+            val seen = snapshot.preserveMiss()
+            current.missed && current.missedAt == seen.missedAt && current.missedCount == seen.missedCount &&
+                current.missedResult == seen.missedResult && current.missedStatus == seen.missedStatus
+        }
         /** The very occasion a reminder waits for: an alarm meant for another one does not ring it. */
         val occasion: String get() = pinnedInstant?.toString() ?: time
     }
@@ -108,7 +128,9 @@ class ScheduleStore(private val file: File) {
             .put("registrationDetail", e.registrationDetail).put("alarmReceivedAt", e.alarmReceivedAt)
             .put("deliveryPath", e.deliveryPath).put("notificationStateAtRegistration", e.notificationStateAtRegistration)
             .put("repeat", e.repeat).put("anchor", e.anchor).put("about", e.about).put("created", e.created)
-            .put("plannedFor", e.plannedFor).put("offer", e.offer).put("turn", e.turn).apply {
+            .put("plannedFor", e.plannedFor).put("offer", e.offer).put("turn", e.turn)
+            .put("missedAt", e.missedAt).put("missedResult", e.missedResult).put("missedStatus", e.missedStatus)
+            .put("missedCount", e.missedCount).apply {
                 e.pinnedInstant?.let { put("pinnedInstant", it.toString()) }
             }
 
@@ -145,7 +167,8 @@ class ScheduleStore(private val file: File) {
             // An unreadable rule must not keep the other reminders from him: this one then rings once.
             o.optString("repeat").takeIf { o.optString("anchor").isNotEmpty() && !o.optBoolean("daily") }.orEmpty(),
             o.optString("anchor"), o.optString("about"), o.optLong("created"), o.optString("plannedFor"),
-            o.optString("offer"), o.optInt("turn"))
+            o.optString("offer"), o.optInt("turn"), o.optString("missedAt"), o.optString("missedResult"),
+            o.optString("missedStatus"), o.optInt("missedCount").coerceAtLeast(0))
 
         internal fun readPinnedInstant(raw: Any): Instant {
             require(raw is String) { "Invalid pinned reminder instant" }
