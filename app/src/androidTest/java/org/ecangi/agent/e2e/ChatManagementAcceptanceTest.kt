@@ -1,6 +1,8 @@
 package org.ecangi.agent.e2e
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -47,6 +49,15 @@ class ChatManagementAcceptanceTest : InstrumentationBase() {
     private fun card(title: String) = compose.onNode(hasText(title) and hasClickAction())
     private fun icon(name: String) = compose.onNode(hasContentDescription(name) and hasClickAction())
     private fun wait(until: () -> Boolean) = compose.waitUntil(20_000, until)
+    /** What the screen holds when a wait fails: every text and button name on it, and what is saved. */
+    private fun whatStands(): String {
+        val nodes = compose.onAllNodes(SemanticsMatcher("anything") { true }).fetchSemanticsNodes()
+        val words = nodes.flatMap { node ->
+            node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } +
+                node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }
+        }
+        return "on screen $words, saved ${stored().map { chat -> chat.messages.map { it.role + ": " + it.content } }}"
+    }
     private fun shown(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun chat(id: String, title: String, text: String, at: Long) = ChatSession(id, title,
@@ -168,7 +179,9 @@ class ChatManagementAcceptanceTest : InstrumentationBase() {
         // "Answer again" keeps the first answer as a version of the answer.
         compose.onNodeWithTag("eagle-chat-bottom").press()
         // The chat moves to its end on Android's own main thread, which the test clock does not wait for.
-        wait { compose.onAllNodes(hasContentDescription(tr("أجب من جديد")) and hasClickAction()).fetchSemanticsNodes().size == 1 }
+        val again = hasContentDescription(tr("أجب من جديد")) and hasClickAction()
+        runCatching { wait { compose.onAllNodes(again).fetchSemanticsNodes().size == 1 } }
+            .onFailure { throw AssertionError("no single \"answer again\"; ${whatStands()}", it) }
         icon(tr("أجب من جديد")).press()
         wait { stored("e").messages.size == 5 }
         wait { compose.onAllNodesWithContentDescription(tr("الجواب السابق")).fetchSemanticsNodes().isNotEmpty() }

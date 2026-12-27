@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.tools
 
 import org.ecangi.agent.cleanv2.FileScope
 import org.ecangi.agent.iaaa.NativeTool
+import org.ecangi.agent.iaaa.ScratchCopies
 import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.tools.formats.FileFormatAdapter
 import org.ecangi.agent.iaaa.tools.formats.TextFormatAdapter
@@ -21,7 +22,6 @@ class ReadDocumentNativeTool(
         org.ecangi.agent.iaaa.tools.formats.OfficeFormatAdapter()
     ).let { it + org.ecangi.agent.iaaa.tools.formats.ArchiveFormatAdapter(it) },
     private val selectedAttachment: String? = null,
-    private val visionCache: File? = null,
     /** Whether the chat that asks may open this file (projects do not mix). */
     private val permitted: suspend (String) -> Boolean = { true },
     private val pdfVision: (suspend (File, Int) -> String)? = null
@@ -115,7 +115,7 @@ class ReadDocumentNativeTool(
         if (!attachedNow && approval == null) return adapter.inspect(file) { _, _ -> throw PdfVisionConsent.Withheld() }
         require(file.length() <= PdfVisionConsent.MAX_BYTES) { "PDF is too large" }
         // Parse and render the same private snapshot, so replacing a saved PDF cannot reuse its approval.
-        val snapshot = File.createTempFile("pdf-vision-", ".pdf", visionCache)
+        val snapshot = ScratchCopies.create("pdf-vision-", ".pdf")
         try {
             file.inputStream().use { from ->
                 snapshot.outputStream().use { to ->

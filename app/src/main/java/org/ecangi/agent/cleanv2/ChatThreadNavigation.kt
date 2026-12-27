@@ -177,14 +177,20 @@ internal fun ChatThreadNavigation(
         }
     }
 
-    // UI-16: when the keyboard opens (or his own words need more lines), the last message stays in sight.
-    val end by rememberUpdatedState(if (hasThread && !busy) tailIndex else -1)
+    // UI-16: when the keyboard opens (or his own words need more lines), the last message stays in sight. Also while an
+    // answer is awaited: a slow phone opens the keyboard after he has sent, and it covered the question he just asked.
+    val stayAtEnd by rememberUpdatedState<suspend () -> Unit> {
+        when {
+            !hasThread -> Unit
+            writing -> scroll.scrollToItem(tailIndex)
+            busy && messages.lastOrNull()?.role == "user" -> scroll.scrollToItem(messages.lastIndex)
+            else -> scroll.scrollToConversationEnd(tailIndex, messages.lastIndex)
+        }
+    }
     LaunchedEffect(scroll) {
         var before = 0
         snapshotFlow { scroll.layoutInfo.viewportSize.height }.collect { now ->
-            if (now in 1 until before && following && end >= 0) withContext(Dispatchers.Main) {
-                scroll.scrollToConversationEnd(end, currentCount - 1)
-            }
+            if (now in 1 until before && following) withContext(Dispatchers.Main) { stayAtEnd() }
             before = now
         }
     }

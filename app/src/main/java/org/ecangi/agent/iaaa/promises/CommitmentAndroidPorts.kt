@@ -54,7 +54,7 @@ internal class CommitmentAndroidPorts(
         return if (reason != null) CommitmentPorts.Texts(emptyList(), SourceReport(reason, now()), state)
         else CommitmentFiles(PickedFolders(context), { file ->
             readers.firstOrNull { it.supports(file) }?.extractText(file)
-        }, context.cacheDir, granted).read(state, now())
+        }, org.ecangi.agent.iaaa.ScratchCopies.folder(context.cacheDir), granted).read(state, now())
     }
 
     override suspend fun calendar(): List<CalendarSlot>? =

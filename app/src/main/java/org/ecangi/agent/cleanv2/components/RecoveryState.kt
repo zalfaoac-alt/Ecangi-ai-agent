@@ -27,8 +27,11 @@ internal class RecoveryState(private val context: Context, private val scope: Co
     fun text(id: Int, value: String = "") = say(id, value)
     fun secret() = typed.toCharArray().also { typed = "" }
 
-    /** Runs one action off the main thread; [block] returns the sentence to show ("" = none). */
-    fun run(onError: Int = R.string.recovery_failed, block: suspend () -> String) {
+    /**
+     * Runs one action off the main thread; [block] returns the sentence to show ("" = none). [shown] is the code to show
+     * when the action is over: a code that is visible while the buttons still sleep invites a tap that does nothing.
+     */
+    fun run(onError: Int = R.string.recovery_failed, shown: () -> String = { code }, block: suspend () -> String) {
         if (busy) return
         busy = true
         scope.launch {
@@ -40,15 +43,22 @@ internal class RecoveryState(private val context: Context, private val scope: Co
                 text(onError)
             }
             view = withContext(Dispatchers.IO) { RecoveryActions.view(context) }
+            code = shown()
             busy = false
         }
     }
 
-    fun newCode(c: Credential) = run { code = RecoveryActions.newCode(context, c); "" }
-    fun check() = secret().let { s ->
-        run(R.string.recovery_check_bad) {
+    fun newCode(c: Credential) {
+        var next = code
+        run(shown = { next }) { next = RecoveryActions.newCode(context, c); "" }
+    }
+
+    fun check() {
+        val s = secret()
+        var next = code
+        run(R.string.recovery_check_bad, { next }) {
             val opened = MemoryBackup.checkCredential(context, s)
-            code = ""
+            next = ""
             text(R.string.recovery_check_ok, text(RecoveryText.of(opened)))
         }
     }

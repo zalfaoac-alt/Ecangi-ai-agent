@@ -21,6 +21,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -44,13 +45,15 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ScreenLayoutAcceptanceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private val chat = (0 until 300).map { ChatMessage(if (it % 2 == 0) "user" else "assistant", "row $it", 100L + it) }
+    private var chat by mutableStateOf((0 until 300).map { ChatMessage(if (it % 2 == 0) "user" else "assistant", "row $it", 100L + it) })
+    private var draft by mutableStateOf<String?>(null)
+    private var busy by mutableStateOf(false)
     private var tall by mutableStateOf(600)
     private val drawn = HashSet<String>()
 
     private fun showChat() {
         compose.setContent { EagleVisualTheme { Box(Modifier.height(tall.dp)) {
-            ChatThreadNavigation("s", chat, false, emptyContent = {}, footer = {}) { drawn += it.content; Text(it.content) }
+            ChatThreadNavigation("s", chat, busy, draft = draft, emptyContent = {}, footer = {}) { drawn += it.content; Text(it.content) }
         } } }
         compose.waitUntil(8_000) { last() }
     }
@@ -63,6 +66,23 @@ class ScreenLayoutAcceptanceTest {
         compose.waitForIdle()
         compose.waitUntil(8_000) { last() }
         EmulatorEvidence.capture("chat_keyboard_open")
+    }
+
+    /** A slow phone opens the keyboard after he has sent: what he asked, or the end of what is written, stays in sight. */
+    @Test fun aLateKeyboardDoesNotCoverTheQuestionThatWaitsForItsAnswer() {
+        fun question() = compose.onNodeWithTag("eagle-chat-message-300", useUnmergedTree = true).isDisplayed()
+        fun lastWords() = compose.onNodeWithText("Paragraph 60").isDisplayed()
+        showChat()
+        compose.runOnUiThread { chat = chat + ChatMessage("user", "just asked", 900L); busy = true }
+        compose.waitUntil(8_000) { question() }
+        compose.runOnUiThread { tall = 260 }
+        compose.waitForIdle()
+        compose.waitUntil(8_000) { question() }
+        compose.runOnUiThread { tall = 600; draft = (1..60).joinToString("\n\n") { "Paragraph $it" } }
+        compose.waitUntil(8_000) { lastWords() }
+        compose.runOnUiThread { tall = 260 }
+        compose.waitForIdle()
+        compose.waitUntil(8_000) { lastWords() }
     }
 
     @Test fun whoReadsOlderMessagesIsNotMovedByTheKeyboard() {

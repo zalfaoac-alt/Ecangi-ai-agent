@@ -4,6 +4,7 @@ import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import org.ecangi.agent.iaaa.ScratchCopies
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -33,11 +34,12 @@ object PhonePdf {
 
     /**
      * [phone] gets a copy that nobody else can change, holding exactly the bytes that were read. Its name is removed
-     * as soon as the phone has it open, so no second copy of his file stays behind.
+     * as soon as the phone has it open, so no second copy of his file stays behind;
+     * [ScratchCopies] removes the one that a killed process could not.
      */
     @Synchronized internal fun <T> checked(file: File, phone: (File) -> T): T {
         if (spent) throw Spent()
-        val copy = File.createTempFile("eagle", ".pdf")
+        val copy = ScratchCopies.create("eagle", ".pdf")
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             DigestInputStream(file.inputStream(), digest).use { from -> copy.outputStream().use(from::copyTo) }

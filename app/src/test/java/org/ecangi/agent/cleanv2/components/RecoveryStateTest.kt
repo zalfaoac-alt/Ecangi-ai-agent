@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2.components
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.deepmemory.Credential
 import org.ecangi.agent.iaaa.deepmemory.FakePhone
@@ -39,6 +40,20 @@ class RecoveryStateTest {
         assertEquals("", s.code)
         assertNotNull(s.view?.credentials?.get(Credential.CODE_ONE))
         assertFalse(s.busy)
+    }
+
+    /** The screen showed the code while its buttons still slept, so a quick tap on Check was lost without a word. */
+    @Test fun theCodeIsShownOnlyWhenTheScreenTakesTheNextTap() = runBlocking {
+        lateinit var s: RecoveryState
+        val early = mutableListOf<String>()
+        coroutineScope {
+            // What the screen could draw: every moment between two steps of the main thread while the action runs.
+            s = state(this)
+            s.newCode(Credential.CODE_ONE)
+            while (s.busy) { if (s.busy && s.code.isNotEmpty()) early += s.code; yield() }
+        }
+        assertEquals("a code beside sleeping buttons", emptyList<String>(), early.distinct())
+        assertNotNull(RecoveryCode.normalize(s.code.toCharArray()))
     }
 
     @Test fun aFailureIsSaidAndASecondTapWhileBusyDoesNothing() = runBlocking {

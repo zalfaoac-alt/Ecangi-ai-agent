@@ -13,6 +13,7 @@ class IgnacioApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        org.ecangi.agent.iaaa.ScratchCopies.clear(cacheDir)   // before anything can make a new copy
         PaceWatch.install(this)
         PDFBoxResourceLoader.init(this)
         org.ecangi.agent.iaaa.screen.ScreenPolicy.attach(this)

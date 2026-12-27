@@ -89,7 +89,7 @@ internal class GmailAttachmentFiles(
         fun forApp(context: Context): GmailAttachmentFiles {
             val app = context.applicationContext
             return GmailAttachmentFiles(File(app.filesDir, "documents"), File(app.filesDir, "agent_outputs"),
-                app.cacheDir, { dir, filename ->
+                org.ecangi.agent.iaaa.ScratchCopies.folder(app.cacheDir), { dir, filename ->
                     // Do not pass selectedAttachment: Gmail approval cannot authorize Gemini OCR.
                     FilePickerHelper.documentTool(app, baseDir = dir).execute(JSONObject().put("filename", filename))
                 }, { name, mime, bytes, active -> saveDownload(app, name, mime, bytes, active) })

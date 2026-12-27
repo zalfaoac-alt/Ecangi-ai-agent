@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.tools.formats
 
 import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.ScratchCopies
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -43,7 +44,7 @@ class ArchiveFormatAdapter(private val readers: List<FileFormatAdapter>) : FileF
     private suspend fun read(
         zip: ZipFile, entry: ZipEntry, reader: FileFormatAdapter, budget: Long
     ): Pair<String, Long> {
-        val scratch = File.createTempFile("archive-", "." + extension(entry.name))
+        val scratch = ScratchCopies.create("archive-", "." + extension(entry.name))
         return runCatching {
             val bytes = zip.getInputStream(entry).use {
                 OfficeFormatAdapter.readCapped(it, minOf(OfficeFormatAdapter.PART_LIMIT, budget))
