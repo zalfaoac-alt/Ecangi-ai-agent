@@ -19,7 +19,7 @@ import java.security.MessageDigest
  * first read by the reader inside Eagle, and the phone gets only what that one could open.
  */
 object PhonePdf {
-    /** The phone refused a file after all: until Eagle starts again it can open no PDF, and is not asked to. */
+    /** A sound file, but the phone refused one before: until Eagle starts again it opens no PDF, and is not asked to. */
     class Spent : IOException("the phone's PDF reader works again after a restart")
 
     /** What Eagle's own reader could open, by the fingerprint of its bytes: a name, size or date can stay the same. */
@@ -38,7 +38,6 @@ object PhonePdf {
      * [ScratchCopies] removes the one that a killed process could not.
      */
     @Synchronized internal fun <T> checked(file: File, phone: (File) -> T): T {
-        if (spent) throw Spent()
         val copy = ScratchCopies.create("eagle", ".pdf")
         try {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -48,6 +47,7 @@ object PhonePdf {
                 requireReadable(copy)
                 sound += print
             }
+            if (spent) throw Spent()   // said only of a sound file: damage or a password is still named as such
             return runCatching { phone(copy) }.getOrElse {
                 spent = it !is FileNotFoundException && it !is Error
                 throw it

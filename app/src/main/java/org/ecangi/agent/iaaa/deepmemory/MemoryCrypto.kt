@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.deepmemory
 
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
+import java.security.ProviderException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
@@ -46,7 +47,8 @@ object MemoryCrypto {
         for (start in from until data.size step PIECE)
             cipher.update(data, start, minOf(PIECE, data.size - start))?.let(out::write)
         out.write(cipher.doFinal())
-        check(out.size() == expected) { "the key store gave ${out.size()} bytes for $expected" }
+        // Its seal was right (doFinal says so when it is not), so the fault is the key store's and not the record's.
+        if (out.size() != expected) throw ProviderException("the key store gave ${out.size()} bytes for $expected")
         return out.toByteArray()
     }
 

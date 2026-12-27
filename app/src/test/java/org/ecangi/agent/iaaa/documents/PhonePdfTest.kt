@@ -82,6 +82,19 @@ class PhonePdfTest {
         assertEquals(1, asked)
     }
 
+    /** Dot's witness FD-01: the phone's reader is out of work, and a damaged, empty or locked file is still named as one. */
+    @Test fun afterARefusalEveryFileIsStillReadByEagleItself() {
+        val broken = File(folder.root, "broken.pdf").apply { writeText("%PDF-1.4\nnot a valid pdf\n") }
+        assertThrows(IOException::class.java) { PhonePdf.checked(pdf("sound.pdf")) { throw IOException("refused") } }
+        listOf(broken, pdf("empty.pdf", pages = 0), File(folder.root, "gone.pdf")).forEach { file ->
+            val said = runCatching { PhonePdf.checked(file, phone) }.exceptionOrNull()
+            assertTrue("${file.name}: $said", said is IOException && said !is PhonePdf.Spent)
+        }
+        assertThrows(SecurityException::class.java) { PhonePdf.checked(pdf("locked.pdf", lock = true), phone) }
+        assertThrows(PhonePdf.Spent::class.java) { PhonePdf.checked(pdf("another.pdf", pages = 2), phone) }
+        assertEquals(0, asked)
+    }
+
     /** One place that opens the phone's reader without this check would spoil it for all the others. */
     @Test fun noOtherPlaceOpensThePhonesReader() {
         val opens = File("src/main/java").walkTopDown().filter { it.extension == "kt" }

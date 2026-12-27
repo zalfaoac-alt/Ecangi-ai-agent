@@ -4,6 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.security.AlgorithmParameters
 import java.security.Key
+import java.security.ProviderException
 import java.security.SecureRandom
 import java.security.spec.AlgorithmParameterSpec
 import javax.crypto.Cipher
@@ -65,7 +66,7 @@ class MemoryCryptoTest {
         assertTrue("the old phone does drop it", oldPhone().doFinal(long).size < long.size)
         assertArrayEquals(long, MemoryCrypto.whole(oldPhone(), long, 0, long.size))
         assertArrayEquals(long.copyOfRange(17, long.size), MemoryCrypto.whole(oldPhone(), long, 17, long.size - 17))
-        assertThrows(IllegalStateException::class.java) { MemoryCrypto.whole(oldPhone(), long, 0, long.size + 16) }
+        assertThrows(ProviderException::class.java) { MemoryCrypto.whole(oldPhone(), long, 0, long.size + 16) }
     }
 
     @Test fun everyLengthComesBackWhole() = listOf(0, 1, 32_767, 32_768, 32_769, 131_073, 2_000_001).forEach { size ->
