@@ -14,10 +14,12 @@ internal enum class ComposioError { AUTH, NOT_FOUND, RATE_LIMIT, PROVIDER, NETWO
 
 internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: Long? = null,
                                val charge: JSONObject? = null, val outcome: String? = null,
-                               val httpStatus: Int? = null, val diagnostic: String? = null,
-                               /** The app whose account is missing, known before any review exists. */
-                               val app: String? = null) :
+                               val httpStatus: Int? = null, val diagnostic: String? = null) :
     IOException("Composio: " + code.name) {
+    /** The app whose account is missing, known before any review exists. */
+    var app: String? = null
+        private set
+
     /** True when the network call ended because it timed out, not because the owner cancelled it. */
     var timedOut: Boolean = false
         private set
@@ -35,7 +37,7 @@ internal class ComposioFailure(val code: ComposioError, val retryAfterSeconds: L
         /** [ended] asks why no usable account is left; when that cannot be answered, nothing is claimed about it. */
         fun noAccount(app: String, excluded: Boolean, ended: () -> ComposioError?): ComposioFailure = if (excluded) excluded()
             else ComposioFailure(try { ended() } catch (_: ComposioFailure) { null } ?: ComposioError.NOT_FOUND,
-                diagnostic = SignInEnded.APP_ACCOUNT.name, app = app)
+                diagnostic = SignInEnded.APP_ACCOUNT.name).also { it.app = app }
 
         fun network(timedOut: Boolean): ComposioFailure =
             ComposioFailure(ComposioError.NETWORK).also { it.timedOut = timedOut }

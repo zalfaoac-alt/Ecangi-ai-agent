@@ -111,8 +111,6 @@ internal object SlideParts {
         append("</a:bodyPr><a:lstStyle/>$paragraphs</p:txBody></p:sp>")
     }
 
-    private fun paint(color: String) = "<a:solidFill><a:schemeClr val='$color'/></a:solidFill>"
-
     private fun paragraph(line: Slide.Line, size: Int, color: String, right: Boolean = false) = buildString {
         val rtl = OoxmlDocuments.containsArabic(line.text)
         val side = if (rtl) " algn='r' rtl='1'" else if (right) " algn='r' rtl='0'" else " algn='l' rtl='0'"
@@ -158,3 +156,5 @@ internal object SlideParts {
         append("</a:tbl></a:graphicData></a:graphic></p:graphicFrame>")
     }
 }
+
+private fun paint(color: String) = "<a:solidFill><a:schemeClr val='$color'/></a:solidFill>"

@@ -80,11 +80,6 @@ private fun rowTitle(row: ModuleRegistry.Row): String =
     if (row.id == PredictiveModule.ID) stringResource(R.string.predictive_title) else moduleName(row.id, row.name)
 
 @Composable
-private fun rowDescription(row: ModuleRegistry.Row): String =
-    if (row.id == PredictiveModule.ID) stringResource(R.string.predictive_description)
-    else moduleDescription(row.id, row.description)
-
-@Composable
 fun ModulesScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val registry = remember(context) { ModuleRegistry.forApp(context) }
@@ -164,7 +159,8 @@ internal fun ModulesScreenContent(registry: ModuleRegistry, onDismiss: () -> Uni
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(rowTitle(row), style = MaterialTheme.typography.titleMedium)
-                                Text(rowDescription(row))
+                                Text(if (row.id == PredictiveModule.ID) stringResource(R.string.predictive_description)
+                                    else moduleDescription(row.id, row.description))
                                 Text(tr("مستوى الخطر: ") + riskLabel(row.risk))
                                 if (row.permissions.isNotEmpty())
                                     Text(tr("أذونات أندرويد: ") +

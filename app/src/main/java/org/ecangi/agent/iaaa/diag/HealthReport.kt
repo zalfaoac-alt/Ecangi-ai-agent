@@ -19,9 +19,6 @@ object HealthReport {
         UNKNOWN("unknown", "Unknown build", "إصدار غير محدد")
     }
 
-    private fun knownBuild(build: String): Boolean =
-        BuildLineage.shaOf(build).isNotBlank() && Incident.buildNumber(build) > 0
-
     fun scopeOf(incident: Incident, build: String): BuildScope = when {
         // ApplicationExitInfo identifies the time and reason of a historical process death, not its APK build.
         // The stored builds remain intact as observation history; do not infer the originating build.
@@ -132,3 +129,6 @@ object HealthReport {
             .put("came_back", i.returns).put("history", JSONArray(i.history.map { JSONObject().put("status", it.status.name)
                 .put("at", it.at).put("build", ToolFailureHistory.safeBuild(it.build)) }))) } }).toString(2)
 }
+
+private fun knownBuild(build: String): Boolean =
+    BuildLineage.shaOf(build).isNotBlank() && Incident.buildNumber(build) > 0

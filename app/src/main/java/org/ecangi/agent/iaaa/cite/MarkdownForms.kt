@@ -29,18 +29,19 @@ internal object MarkdownForms {
             '!' -> PICTURE.matchAt(text, i)?.let {
                 MarkdownLite.Link(it.groupValues[1].ifBlank { it.groupValues[2] }, it.groupValues[2]) to it.range.last + 1
             }
-            '[' -> LINK.matchAt(text, i)?.let {
-                MarkdownLite.Link(it.groupValues[1], it.groupValues[2]) to it.range.last + 1
-            } ?: MADE_UP.matchAt(text, i)?.let { MarkdownLite.Text(it.groupValues[1]) to it.range.last + 1 }
-            '<' -> ADDRESS.matchAt(text, i)?.let {
-                MarkdownLite.Link(it.groupValues[1], it.groupValues[1]) to it.range.last + 1
-            } ?: BREAK.matchAt(text, i)?.let { MarkdownLite.Text("\n") to it.range.last + 1 }
+            '[' -> link(text, i)
+            '<' -> angled(text, i)
             '*', '_' -> boldItalic(text, i, parse)
             else -> null
         }
 
-    private fun math(form: Regex, text: String, i: Int): Pair<MarkdownLite.Inline, Int>? =
-        form.matchAt(text, i)?.let { MarkdownLite.Math(it.groupValues[1].trim()) to it.range.last + 1 }
+    private fun link(text: String, i: Int): Pair<MarkdownLite.Inline, Int>? =
+        LINK.matchAt(text, i)?.let { MarkdownLite.Link(it.groupValues[1], it.groupValues[2]) to it.range.last + 1 }
+            ?: MADE_UP.matchAt(text, i)?.let { MarkdownLite.Text(it.groupValues[1]) to it.range.last + 1 }
+
+    private fun angled(text: String, i: Int): Pair<MarkdownLite.Inline, Int>? =
+        ADDRESS.matchAt(text, i)?.let { MarkdownLite.Link(it.groupValues[1], it.groupValues[1]) to it.range.last + 1 }
+            ?: BREAK.matchAt(text, i)?.let { MarkdownLite.Text("\n") to it.range.last + 1 }
 
     private fun escaped(text: String, i: Int): Pair<MarkdownLite.Inline, Int>? =
         text.getOrNull(i + 1)?.takeIf { it in SIGNS }?.let { MarkdownLite.Text(it.toString()) to i + 2 }
@@ -84,7 +85,8 @@ internal object MarkdownForms {
         var code = false
         for (i in 1 until out.size) {
             if (out[i - 1].trimStart().startsWith("```")) code = !code
-            if (code || !SEPARATOR.matches(out[i]) || !out[i - 1].contains('|') || out[i - 1].trimStart().startsWith("|")) continue
+            val bare = SEPARATOR.matches(out[i]) && '|' in out[i - 1] && !out[i - 1].trimStart().startsWith("|")
+            if (code || !bare) continue
             var row = i - 1
             while (row < out.size && out[row].contains('|') && !out[row].trimStart().startsWith("|")) {
                 out[row] = "| " + out[row].trim() + " |"
@@ -123,3 +125,6 @@ internal object MarkdownForms {
 
     private const val THREE = 3
 }
+
+private fun math(form: Regex, text: String, i: Int): Pair<MarkdownLite.Inline, Int>? =
+    form.matchAt(text, i)?.let { MarkdownLite.Math(it.groupValues[1].trim()) to it.range.last + 1 }

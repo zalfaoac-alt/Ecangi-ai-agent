@@ -22,9 +22,9 @@ internal class DocumentChanges(private val files: DocumentFiles) {
         if (name.isBlank()) return JSONObject().put("documents", JSONArray(list()))
         val file = found(name)
         val answer = JSONObject().put("file", file.name)
-        if (FilePickerHelper.isImage(file.name)) return answer.put("editable", "picture").put("pixels",
+        return if (FilePickerHelper.isImage(file.name)) answer.put("editable", "picture").put("pixels",
             VisionPicture.size { file.inputStream() }.let { "${it.first}x${it.second}" })
-        return source(file)?.let { source ->
+        else source(file)?.let { source ->
             answer.put("title", source.title).put("version", source.version)
                 .put("previous", source.previous).put("draft", source.draft).put("parts", DocumentEdit.outline(source))
         } ?: words(file, answer)

@@ -55,9 +55,13 @@ internal object FileScope {
     internal suspend fun permits(file: String, sessions: () -> List<ChatSession>): Boolean {
         val project = coroutineContext[ChatProject]?.name ?: return true
         val chats = sessions()
-        val from = foreign(chats, file, project) ?: return true
+        val from = foreign(chats, file, project)
+        return from == null || coroutineContext[PhoneIntents.UnattendedKey] == null && agreed(file, from, chats)
+    }
+
+    /** A file of another project: only when his own words name it, or he says yes to it now. */
+    private suspend fun agreed(file: String, from: String, chats: List<ChatSession>): Boolean {
         val owner = coroutineContext[PhoneIntents.Owner]?.text.orEmpty()
-        if (coroutineContext[PhoneIntents.UnattendedKey] != null) return false
         val known = chats.flatMapTo(HashSet()) { chat -> chat.everyMessage.flatMap { it.attachments + it.outputs } }
         return named(owner, file, known) || coroutineContext[OtherProjectConsent]?.approve(leaf(file), from) == true
     }

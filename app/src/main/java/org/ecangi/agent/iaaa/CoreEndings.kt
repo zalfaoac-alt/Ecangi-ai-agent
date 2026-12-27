@@ -27,8 +27,10 @@ internal object CoreEndings {
         val kept = try { EnvelopeReplyGuard.finalize(provider, messages, ActionPolicy.userQuestion(prompt), text,
             failClosed = true) }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (ProviderFailure.ends(e)) throw e; return ProviderFailure.answer(prompt,
-                rounds + 1, observations = observations) }
+            catch (e: Exception) {
+                if (ProviderFailure.ends(e)) throw e
+                return ProviderFailure.answer(prompt, rounds + 1, observations = observations)
+            }
         return AgentAnswer(kept.text, observations.toList(), rounds + kept.extraRounds)
     }
 
@@ -40,7 +42,10 @@ internal object CoreEndings {
             .put("content", ToolLimitEnding.FINAL_INSTRUCTION))
         val reply = try { provider.ask(finalMessages) }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (ProviderFailure.ends(e)) throw e; null }
+            catch (e: Exception) {
+                if (ProviderFailure.ends(e)) throw e
+                null
+            }
         val text = reply?.content?.trim().orEmpty()
         if (requiredSatisfied && reply != null && reply.finishReason != "length" &&
             reply.toolCalls.isEmpty() && text.isNotEmpty()) {

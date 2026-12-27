@@ -17,31 +17,33 @@ internal object SourceSentence {
     fun around(page: String, at: Int, end: Int): String {
         var from = at
         while (from > 0 && at - from < REACH && !startsHere(page, from)) from--
-        while (from > 0 && from < at && !startsHere(page, from) && !page[from - 1].isWhitespace()) from++
+        while (from in 1..<at && !startsHere(page, from) && !page[from - 1].isWhitespace()) from++
         var to = end
         while (to < page.length && to - end < REACH && !endsHere(page, to)) to++
-        while (to > end && to < page.length && !endsHere(page, to) && !page[to].isWhitespace()) to--
+        while (to in end + 1..<page.length && !endsHere(page, to) && !page[to].isWhitespace()) to--
         return page.substring(from, to).trim()
     }
 
     /** Does a sentence of [page] end just before [i]? */
     private fun endsHere(page: String, i: Int): Boolean {
         if (page[i] == '\n' || page[i] == '\r') return !goesOn(page, i, newLine = true)
-        if (page[i] in CLOSERS) return false
         var last = i - 1
         while (last >= 0 && page[last] in CLOSERS && page[last] !in ENDS) last--
         val ended = last >= 0 && page[last] in ENDS
-        return ended && (page[i].isWhitespace() || page[last] in "。！？") && !goesOn(page, i, newLine = false)
+        val apart = ended && page[i] !in CLOSERS && (page[i].isWhitespace() || page[last] in "。！？")
+        return apart && !goesOn(page, i, newLine = false)
     }
 
     private fun startsHere(page: String, i: Int): Boolean {
         if (page[i].isWhitespace()) return false
         var gap = i
         while (gap > 0 && page[gap - 1].isWhitespace()) gap--
-        if (gap == 0) return true
-        if (gap == i) return page[i - 1] in "。！？"
-        // The break is where the text before it stops, or at a new line between the two.
-        return (gap..<i).any { endsHere(page, it) }
+        return when (gap) {
+            0 -> true
+            i -> page[i - 1] in "。！？"
+            // The break is where the text before it stops, or at a new line between the two.
+            else -> (gap..<i).any { endsHere(page, it) }
+        }
     }
 
     /**
@@ -49,16 +51,22 @@ internal object SourceSentence {
      * a line folded in the middle of a sentence). An empty line always ends it.
      */
     private fun goesOn(page: String, i: Int, newLine: Boolean): Boolean {
-        var next = i; var lines = 0
-        while (next < page.length && page[next].isWhitespace()) { if (page[next] == '\n') lines++; next++ }
-        if (next >= page.length || lines > 1) return false
-        if (newLine) {
-            var last = i - 1
-            while (last >= 0 && page[last].isWhitespace()) last--
-            if (last < 0 || (!page[last].isLetterOrDigit() && page[last] !in ",،;؛-")) return false
-            if (folded(page[next], last - page.lastIndexOf('\n', last))) return true
+        var next = i
+        var lines = 0
+        while (next < page.length && page[next].isWhitespace()) {
+            if (page[next] == '\n') lines++
+            next++
         }
-        return page[next].isLowerCase()
+        return next < page.length && lines <= 1 &&
+            if (newLine) overTheLine(page, i, next) else page[next].isLowerCase()
+    }
+
+    /** Is the line that ends at [i] still open, and does the text at [next] go on with it? */
+    private fun overTheLine(page: String, i: Int, next: Int): Boolean {
+        var last = i - 1
+        while (last >= 0 && page[last].isWhitespace()) last--
+        val open = last >= 0 && (page[last].isLetterOrDigit() || page[last] in ",،;؛-")
+        return open && (folded(page[next], last - page.lastIndexOf('\n', last)) || page[next].isLowerCase())
     }
 
     /** Arabic has no small letters: there a full-width line that stops without a stop goes on in the next one. */

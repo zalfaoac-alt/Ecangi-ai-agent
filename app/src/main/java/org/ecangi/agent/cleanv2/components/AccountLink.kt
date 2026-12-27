@@ -26,28 +26,6 @@ import org.ecangi.agent.iaaa.composio.ComposioFailure
 import org.ecangi.agent.iaaa.composio.ComposioKey
 import org.ecangi.agent.iaaa.composio.ComposioLinkState
 
-/** The words about one link: what state it is in, and how ending it went. */
-internal object AccountLinkWords {
-    /** null = working, or not known: then nothing is said. */
-    fun state(state: String?): String? = when (state) {
-        ComposioLinkState.EXPIRED -> tr("انتهت صلاحية الربط. لا يستطيع Eagle استعماله حتى تجدده.")
-        ComposioLinkState.REVOKED -> tr("سُحب الإذن من التطبيق. لا يستطيع Eagle استعماله.")
-        AccountList.GONE -> tr("لم يعد مرتبطاً.")
-        "pending" -> tr("الربط لم يكتمل بعد.")
-        "not_connected" -> tr("غير متصل الآن.")
-        else -> null
-    }
-
-    fun ended(direct: Boolean, end: ComposioAccounts.End): String = when (end) {
-        ComposioAccounts.End.GONE -> tr("فُصل الحساب، وسحب التطبيق الإذن.")
-        ComposioAccounts.End.GONE_APP_NOT_CONFIRMED ->
-            if (direct) tr("حُذفت بيانات الدخول من الهاتف. لإبطال كلمة مرور التطبيق نفسها، احذفها من حساب Google.")
-            else tr("فُصل الحساب عن Eagle. لم يؤكد التطبيق سحب الإذن عنده؛ راجع التطبيقات المسموح لها في إعدادات حسابك.")
-        ComposioAccounts.End.UNKNOWN -> tr("لم أستطع التأكد من فصل الحساب. تحقق من الإنترنت وافتح هذه الشاشة من جديد.")
-        ComposioAccounts.End.STILL_LINKED -> tr("لم يُفصل الحساب، وما زال مرتبطاً. حاول من جديد.")
-    }
-}
-
 /** Under one account: the state of its link, renewing it when it ended, and ending it after a second press. */
 @Composable
 internal fun accountLink(entry: AccountList.Entry, onChanged: (String) -> Unit) {
@@ -80,6 +58,28 @@ internal fun accountLink(entry: AccountList.Entry, onChanged: (String) -> Unit) 
             work { finish(context, entry) }
         }) { Text(tr("افصل")) } },
         dismissButton = { TextButton(onClick = { asking = false }) { Text(tr("إلغاء")) } })
+}
+
+/** The words about one link: what state it is in, and how ending it went. */
+internal object AccountLinkWords {
+    /** null = working, or not known: then nothing is said. */
+    fun state(state: String?): String? = when (state) {
+        ComposioLinkState.EXPIRED -> tr("انتهت صلاحية الربط. لا يستطيع Eagle استعماله حتى تجدده.")
+        ComposioLinkState.REVOKED -> tr("سُحب الإذن من التطبيق. لا يستطيع Eagle استعماله.")
+        AccountList.GONE -> tr("لم يعد مرتبطاً.")
+        "pending" -> tr("الربط لم يكتمل بعد.")
+        "not_connected" -> tr("غير متصل الآن.")
+        else -> null
+    }
+
+    fun ended(direct: Boolean, end: ComposioAccounts.End): String = when (end) {
+        ComposioAccounts.End.GONE -> tr("فُصل الحساب، وسحب التطبيق الإذن.")
+        ComposioAccounts.End.GONE_APP_NOT_CONFIRMED ->
+            if (direct) tr("حُذفت بيانات الدخول من الهاتف. لإبطال كلمة مرور التطبيق نفسها، احذفها من حساب Google.")
+            else tr("فُصل الحساب عن Eagle. لم يؤكد التطبيق سحب الإذن عنده؛ راجع التطبيقات المسموح لها في إعدادات حسابك.")
+        ComposioAccounts.End.UNKNOWN -> tr("لم أستطع التأكد من فصل الحساب. تحقق من الإنترنت وافتح هذه الشاشة من جديد.")
+        ComposioAccounts.End.STILL_LINKED -> tr("لم يُفصل الحساب، وما زال مرتبطاً. حاول من جديد.")
+    }
 }
 
 private suspend fun finish(context: Context, entry: AccountList.Entry): String = offMain {

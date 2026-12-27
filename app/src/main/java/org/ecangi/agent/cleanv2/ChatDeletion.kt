@@ -17,8 +17,7 @@ internal object ChatDeletion {
         val gone = before.filter { old ->
             old.trashed && shown.any { it.id == old.id && it.trashed && it.trashRevision == old.trashRevision }
         }
-        if (gone.isEmpty()) return emptyList()
-        if (!write(before - gone.toSet())) return null
+        if (gone.isEmpty() || !write(before - gone.toSet())) return gone.takeIf { it.isEmpty() }
         val left = read().mapTo(HashSet()) { it.id }
         return gone.takeIf { all -> all.none { it.id in left } }
     }

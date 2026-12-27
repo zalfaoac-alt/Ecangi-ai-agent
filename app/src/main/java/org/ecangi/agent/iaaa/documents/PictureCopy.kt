@@ -33,8 +33,8 @@ internal object PictureCopy {
 
     /** The changes in his words, for the approval window. */
     fun words(arguments: JSONObject): String {
-        val asked = arguments.optJSONObject("picture") ?: return ""
-        val plan = runCatching { PhotoEdit.parse(asked) }.getOrNull() ?: return ""
+        val asked = arguments.optJSONObject("picture") ?: JSONObject()
+        val plan = asked.takeIf { it.length() > 0 }?.let { runCatching { PhotoEdit.parse(it) }.getOrNull() } ?: return ""
         return listOfNotNull(
             plan.cover.size.takeIf { it > 0 }?.let { tr("إخفاء %s من أجزاء الصورة بمربّع أسود", it) },
             plan.crop?.let { tr("قصّ الصورة") },

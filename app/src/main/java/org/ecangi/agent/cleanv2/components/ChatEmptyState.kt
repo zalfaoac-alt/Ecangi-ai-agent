@@ -58,11 +58,11 @@ internal fun ChatEmptyState(
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                 maxItemsInEachRow = homeTileColumnCount(maxWidth.value, fontScale)) {
                 photo(Modifier.weight(1f))
-                EagleActionTile(R.string.eagle_action_search, Icons.Default.Search, EaglePalette.Violet,
+                EagleActionTile(R.string.eagle_action_search, TileLook(Icons.Default.Search, EaglePalette.Violet),
                     Modifier.weight(1f), enabled = !approvalOpen) { onDraft(search) }
-                EagleActionTile(R.string.eagle_action_jobs, Icons.Default.WorkOutline, EaglePalette.Amber,
+                EagleActionTile(R.string.eagle_action_jobs, TileLook(Icons.Default.WorkOutline, EaglePalette.Amber),
                     Modifier.weight(1f), enabled = !approvalOpen) { onDraft(jobs) }
-                EagleActionTile(R.string.eagle_action_quiz, Icons.Default.Checklist, EaglePalette.Cyan,
+                EagleActionTile(R.string.eagle_action_quiz, TileLook(Icons.Default.Checklist, EaglePalette.Cyan),
                     Modifier.weight(1f), enabled = !approvalOpen) { onDraft(quiz) }
             }
         }
@@ -75,8 +75,11 @@ internal fun ChatEmptyState(
 }
 
 
+/** The drawing on a tile, and its colour. */
+internal class TileLook(val icon: ImageVector, val tint: androidx.compose.ui.graphics.Color)
+
 @Composable
-internal fun EagleActionTile(label: Int, icon: ImageVector, tint: androidx.compose.ui.graphics.Color,
+internal fun EagleActionTile(label: Int, look: TileLook,
     modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     OutlinedButton(onClick = onClick, enabled = enabled,
@@ -85,7 +88,7 @@ internal fun EagleActionTile(label: Int, icon: ImageVector, tint: androidx.compo
         shape = shape, border = androidx.compose.foundation.BorderStroke(1.dp, EaglePalette.Outline),
         contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+            Icon(look.icon, null, tint = look.tint, modifier = Modifier.size(22.dp))
             Text(stringResource(label), color = EaglePalette.Ink, style = MaterialTheme.typography.labelMedium, maxLines = 2)
         }
     }

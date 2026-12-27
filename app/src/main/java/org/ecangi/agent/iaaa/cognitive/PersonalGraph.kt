@@ -122,6 +122,22 @@ object PersonalGraph {
         private fun unavailable(status: String) = JSONObject().put("status", status).put("note",
             "Local memory cannot be used now. Do not describe this as an empty memory.").toString()
 
+        /** What he confirmed, as this chat may see it; null when the facts cannot be read whole. */
+        private fun facts(chat: String?, notes: Set<String>): List<Record>? {
+            val store = DeepMemory.facts(context)
+            val all = ChatProject.foundIn(store.all(), chat)
+            if (store.damaged != null || SecureJson.vaultDamaged) return null
+            val res = KnowledgeAuthority.resolve(DeepMemory.withoutOrphans(all, notes))
+            return res.current.filter { !it.sensitive && it.status == FactStore.Status.CONFIRMED }.map {
+                val status = when (it.id) {
+                    in res.conflictIds -> "conflict"
+                    in res.possible -> "possible conflict"
+                    else -> KnowledgeAuthority.label(it)
+                }
+                Record(SecretFilter.mask(it.text), it.source, it.updated, status, "fact:${it.id}", true)
+            }
+        }
+
         override suspend fun execute(arguments: JSONObject): String {
             val names = arguments.optJSONArray("names")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
             if (names.none { it.isNotBlank() }) return JSONObject().put("status", "error").put("reason", "no names").toString()
@@ -133,20 +149,8 @@ object PersonalGraph {
                     val saved = memory.recallAll()
                     val notes = saved.filterNot { SovereignMemory.holdsSecret(it) }.map { Record(SecretFilter.mask(it.key + ": " + it.value), "note", it.timestamp,
                         "saved by owner", "note:${it.id}", true) }
-                    val facts = if (!DeepMemory.enabled()) emptyList() else {
-                        val store = DeepMemory.facts(context)
-                        val all = ChatProject.foundIn(store.all(), chat)
-                        if (store.damaged != null || SecureJson.vaultDamaged) return@stableLocalMemory unavailable("UNAVAILABLE")
-                        val res = KnowledgeAuthority.resolve(DeepMemory.withoutOrphans(all, saved.mapTo(HashSet()) { it.id }))
-                        res.current.filter { !it.sensitive && it.status == FactStore.Status.CONFIRMED }.map {
-                            val status = when (it.id) {
-                                in res.conflictIds -> "conflict"
-                                in res.possible -> "possible conflict"
-                                else -> KnowledgeAuthority.label(it)
-                            }
-                            Record(SecretFilter.mask(it.text), it.source, it.updated, status, "fact:${it.id}", true)
-                        }
-                    }
+                    val facts = if (!DeepMemory.enabled()) emptyList() else facts(chat, saved.mapTo(HashSet()) { it.id })
+                        ?: return@stableLocalMemory unavailable("UNAVAILABLE")
                     val projects = ProjectTools.store(context).all().filter { chat == null || ChatProject.same(it.name, chat) }.map {
                         Record(SecretFilter.mask(ProjectStore.brief(it)), "project", it.updated, it.stage.name,
                             "project:${it.id}", it.stage != ProjectStore.Stage.DRAFT)

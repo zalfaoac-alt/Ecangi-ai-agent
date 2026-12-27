@@ -258,7 +258,6 @@ object DeepMemory {
     private fun relevantProject(context: Context, question: String, previous: List<ChatMessage>, chatProject: String?): String? {
         val projects = org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
             .filter { it.status != org.ecangi.agent.iaaa.projects.ProjectStore.Status.CLOSED }
-        if (projects.isEmpty()) return null
         // A chat he put in a project is about that project; no other project's record is brought into it.
         if (!chatProject.isNullOrEmpty()) return projects.firstOrNull { ChatProject.same(it.name, chatProject) }
             ?.let { org.ecangi.agent.iaaa.projects.ProjectStore.brief(it) + " [project:${it.id}]" }

@@ -57,21 +57,6 @@ import org.ecangi.agent.iaaa.QuietHours
 import org.ecangi.agent.iaaa.governance.StrictLocal
 import org.ecangi.agent.iaaa.screen.FloatingButtons
 
-/** The parts of the settings, in the order he reads them; every setting of Eagle is in exactly one of them (UI-13). */
-internal enum class SettingsPart(val tag: String) {
-    LOOK("settings-look"), VOICE("settings-voice"), PRIVACY("settings-privacy"),
-    SERVICES("settings-services"), TOOLS("settings-tools"), USE("settings-use");
-
-    val title: String get() = when (this) {
-        LOOK -> tr("المظهر واللغة")
-        VOICE -> tr("الصوت والإشعارات")
-        PRIVACY -> tr("الخصوصية والأمان")
-        SERVICES -> tr("الخدمات والحسابات")
-        TOOLS -> tr("الأدوات والوحدات")
-        USE -> tr("الاستخدام والصحة")
-    }
-}
-
 /** On a wide screen the lines stay as short as on a phone (UI-08). */
 internal const val READABLE_WIDTH = 640
 
@@ -102,6 +87,21 @@ internal fun settingsScreen(onClose: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** The parts of the settings, in the order he reads them; every setting of Eagle is in exactly one of them (UI-13). */
+internal enum class SettingsPart(val tag: String) {
+    LOOK("settings-look"), VOICE("settings-voice"), PRIVACY("settings-privacy"),
+    SERVICES("settings-services"), TOOLS("settings-tools"), USE("settings-use");
+
+    val title: String get() = when (this) {
+        LOOK -> tr("المظهر واللغة")
+        VOICE -> tr("الصوت والإشعارات")
+        PRIVACY -> tr("الخصوصية والأمان")
+        SERVICES -> tr("الخدمات والحسابات")
+        TOOLS -> tr("الأدوات والوحدات")
+        USE -> tr("الاستخدام والصحة")
     }
 }
 

@@ -17,8 +17,8 @@ internal class ToolInput private constructor(val arguments: JSONObject?, val ref
             val arguments = try { JSONObject(text) } catch (_: JSONException) {
                 return ToolInput(null, "INVALID_ARGUMENT_JSON")
             }
-            val wrong = violation(schema, arguments) ?: return ToolInput(arguments, "")
-            return ToolInput(null, "INVALID_ARGUMENT: $wrong")
+            val wrong = violation(schema, arguments)
+            return if (wrong == null) ToolInput(arguments, "") else ToolInput(null, "INVALID_ARGUMENT: $wrong")
         }
 
         /** null = nothing wrong here. Names come from the tool's contract only, never from the model's own words. */
@@ -27,7 +27,7 @@ internal class ToolInput private constructor(val arguments: JSONObject?, val ref
             val missing = (0 until required.length()).map { required.optString(it) }
                 .firstOrNull { !arguments.has(it) || arguments.isNull(it) }
             if (missing != null) return "\"$missing\" is required"
-            val properties = schema.optJSONObject("properties") ?: return null
+            val properties = schema.optJSONObject("properties") ?: JSONObject()
             return properties.keys().asSequence().firstNotNullOfOrNull { name ->
                 mismatch(properties.optJSONObject(name)?.opt("type") as? String, arguments.opt(name))
                     ?.let { "\"$name\" must be $it" }

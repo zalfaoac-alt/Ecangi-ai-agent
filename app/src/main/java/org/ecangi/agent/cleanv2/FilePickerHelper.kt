@@ -62,28 +62,28 @@ object FilePickerHelper {
     internal fun receive(
         context: Context, uri: Uri, intake: Intake = Intake(), onBytes: (String, Long, Long?) -> Unit = { _, _, _ -> }
     ): String {
-        fun refuse(): Nothing = throw FileIntake.Refused(FileIntake.Problem.UNREADABLE)
+        fun refuse(problem: FileIntake.Problem = FileIntake.Problem.UNREADABLE): Nothing = throw FileIntake.Refused(problem)
         if (!importable(uri.scheme, uri.authority, context.packageName)) refuse()
         val folder = File(context.filesDir, "documents").canonicalFile
         val (shown, size) = about(context, uri)
         val asked = safeFileName(shown) ?: refuse()
         folder.mkdirs()
-        FileIntake.refusedBefore(asked, size, folder.usableSpace)?.let { throw FileIntake.Refused(it) }
+        FileIntake.refusedBefore(asked, size, folder.usableSpace)?.let(::refuse)
         val name = synchronized(arriving) {
             freeName(asked) { it in arriving || File(folder, it).exists() }.also(arriving::add)
         }
         try {
             val destination = File(folder, name).canonicalFile
             if (!folder.isDirectory || destination.parentFile != folder) refuse()
-            val stopped = FileIntake.Refused(FileIntake.Problem.STOPPED)
-            val input = runCatching { intake.open(context, uri) }.getOrNull() ?: if (intake.active) refuse() else throw stopped
+            val input = runCatching { intake.open(context, uri) }.getOrNull() ?:
+                refuse(if (intake.active) FileIntake.Problem.UNREADABLE else FileIntake.Problem.STOPPED)
             // The file takes its name only when it is whole and checked: a crash never leaves half of it in his folder.
             StorageRecovery.land(destination) { staging ->
                 input.use { stream ->
                     FileIntake.receive(stream, staging, intake::active, name) { onBytes(name, it, size) }
                 }
-                if (!decodes(staging, name)) throw FileIntake.Refused(FileIntake.Problem.DAMAGED)
-                if (!intake.active) throw stopped
+                if (!decodes(staging, name)) refuse(FileIntake.Problem.DAMAGED)
+                if (!intake.active) refuse(FileIntake.Problem.STOPPED)
             }
             return name
         } finally {

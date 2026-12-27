@@ -50,7 +50,7 @@ class PdfFormatAdapter : FileFormatAdapter {
 
     /** PRV-08: every page from [from] on, handed over as it is read; null for a page whose words cannot be read whole. */
     internal suspend fun pageWords(file: File, from: Int, each: (Int, String?) -> Unit) = PDDocument.load(file).use { document ->
-        (from until document.numberOfPages).forEach { index ->
+        for (index in from until document.numberOfPages) {
             currentCoroutineContext().ensureActive()
             val page = PageText()
             val read = runCatching { SinglePageText(document.getPage(index)).writeText(document, page) }.isSuccess

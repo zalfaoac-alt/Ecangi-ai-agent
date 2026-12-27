@@ -34,14 +34,17 @@ internal class WordShapes(private val office: OfficeContentVerifier) {
         return mapOf("[Content_Types].xml" to office.contentTypes(types),
             "_rels/.rels" to office.relationship(listOf("officeDocument" to "word/document.xml")),
             "word/_rels/document.xml.rels" to office.relationship(links), "word/styles.xml" to styles(),
-            "word/numbering.xml" to numbering(), "word/document.xml" to w("document", w("body", *body.toTypedArray())))
+            "word/numbering.xml" to numbering(), "word/document.xml" to w("document", w("body", body)))
     }
 
     private fun value(text: String) = mapOf("val" to text)
 
     private fun w(name: String, vararg children: Shape, a: Map<String, String> = emptyMap(), text: String? = null) =
+        w(name, children.toList(), a, text)
+
+    private fun w(name: String, children: List<Shape>, a: Map<String, String> = emptyMap(), text: String? = null) =
         Shape(WORD, name, office.attrs(WORD, a) +
-            (if (text != null) mapOf((OfficeContentVerifier.XML to "space") to "preserve") else emptyMap()), children.toList(), text)
+            (if (text != null) mapOf((OfficeContentVerifier.XML to "space") to "preserve") else emptyMap()), children, text)
 
     private fun paragraph(words: String, size: Int? = null, first: List<Shape> = emptyList(), turned: Boolean = false): Shape {
         val rtl = office.arabic(words)
@@ -49,14 +52,14 @@ internal class WordShapes(private val office: OfficeContentVerifier) {
         if (size != null) look += bold(size)
         if (rtl) look += w("rtl")
         val run = ArrayList<Shape>()
-        if (look.isNotEmpty()) run += w("rPr", *look.toTypedArray())
+        if (look.isNotEmpty()) run += w("rPr", look)
         words.replace("\r\n", "\n").replace('\r', '\n').split('\n').forEachIndexed { i, line ->
             if (i != 0) run += w("br")
             run += w("t", text = line)
         }
         val place = if (rtl || turned && !words.any(Char::isLetter)) first + w("bidi") else first
-        val body = if (place.isEmpty()) emptyList() else listOf(w("pPr", *place.toTypedArray()))
-        return w("p", *body.toTypedArray(), w("r", *run.toTypedArray()))
+        val body = if (place.isEmpty()) emptyList() else listOf(w("pPr", place))
+        return w("p", body + w("r", run))
     }
 
     private fun bold(size: Int) = listOf(w("b"), w("bCs"), w("sz", a = value("$size")), w("szCs", a = value("$size")))
@@ -67,13 +70,12 @@ internal class WordShapes(private val office: OfficeContentVerifier) {
         val rows = table.allRows.mapIndexed { i, row ->
             val header = i == 0 && table.header.isNotEmpty()
             val cells = row.map { w("tc", paragraph(it.toString(), if (header) 22 else null, turned = arabic)) }
-            w("tr", *((if (header) listOf(w("trPr", w("tblHeader"))) else emptyList()) + cells).toTypedArray())
+            w("tr", (if (header) listOf(w("trPr", w("tblHeader"))) else emptyList()) + cells)
         }
         val turned = if (arabic) listOf(w("bidiVisual")) else emptyList()
         val looks = listOf(w("tblStyle", a = value("TableGrid"))) + turned + w("tblW", a = mapOf("w" to "$across", "type" to "dxa"))
-        return w("tbl", w("tblPr", *looks.toTypedArray()),
-            w("tblGrid", *List(count) { w("gridCol", a = mapOf("w" to (across / count).toString())) }.toTypedArray()),
-            *rows.toTypedArray())
+        return w("tbl", listOf(w("tblPr", looks),
+            w("tblGrid", List(count) { w("gridCol", a = mapOf("w" to (across / count).toString())) })) + rows)
     }
 
     private fun drawing(number: Int, chart: ChartSpec, across: Int): Shape {
@@ -101,7 +103,7 @@ internal class WordShapes(private val office: OfficeContentVerifier) {
                 a = mapOf("type" to type, "styleId" to id) + if (default) mapOf("default" to "1") else emptyMap())
         fun title(id: String, name: String, size: Int, vararg place: Shape) = named("paragraph", id, name,
             w("basedOn", a = value("Normal")), w("next", a = value("Normal")), w("qFormat"),
-            w("pPr", *place), w("rPr", *bold(size).toTypedArray()))
+            w("pPr", *place), w("rPr", bold(size)))
         val headings = (1..6).map { level -> title("Heading$level", "heading $level", 36 - level * 2, w("keepNext"),
             w("spacing", a = mapOf("before" to "240", "after" to "80")), w("outlineLvl", a = value("${level - 1}"))) }
         val lines = listOf("top", "left", "bottom", "right", "insideH", "insideV").map {
@@ -114,10 +116,10 @@ internal class WordShapes(private val office: OfficeContentVerifier) {
             named("paragraph", "Normal", "Normal", w("qFormat"), default = true),
             title("Title", "Title", TITLE, w("spacing", a = mapOf("after" to "240"))), *headings.toTypedArray(),
             named("paragraph", "ListBullet", "List Bullet", w("basedOn", a = value("Normal"))),
-            named("table", "TableNormal", "Normal Table", w("tblPr", w("tblCellMar", *sides.toTypedArray())), default = true),
+            named("table", "TableNormal", "Normal Table", w("tblPr", w("tblCellMar", sides)), default = true),
             named("table", "TableGrid", "Table Grid", w("basedOn", a = value("TableNormal")),
                 w("pPr", w("spacing", a = mapOf("after" to "0", "line" to "240", "lineRule" to "auto"))),
-                w("tblPr", w("tblBorders", *lines.toTypedArray()))))
+                w("tblPr", w("tblBorders", lines))))
     }
 
     private companion object {

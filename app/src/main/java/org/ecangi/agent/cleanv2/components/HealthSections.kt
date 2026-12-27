@@ -15,6 +15,16 @@ import org.ecangi.agent.iaaa.diag.ServiceRules
 import org.ecangi.agent.iaaa.diag.ServiceState
 import org.ecangi.agent.iaaa.diag.Stamp
 
+@Composable
+internal fun healthServices(services: List<ServiceState>?) = Column {
+    Text(tr("الخدمات التي يعتمد عليها Eagle"), style = MaterialTheme.typography.titleSmall)
+    when {
+        services == null -> Text(tr("تعذّرت قراءة سجل الخدمات الآن."), style = MaterialTheme.typography.bodySmall)
+        services.isEmpty() -> Text(tr("لا خدمة مضافة بعد."), style = MaterialTheme.typography.bodySmall)
+        else -> services.forEach { Text(HealthWords.service(it), style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
 /** The words of the health screen that are about him: which service works, what to do, what happened to a problem. */
 internal object HealthWords {
     fun service(s: ServiceState): String {
@@ -46,16 +56,6 @@ internal object HealthWords {
             Incident.Status.INSUFFICIENT_EVIDENCE -> tr("لا يمكن التأكد من انتهائه")
             else -> tr("سُجّل")
         } + " · " + Stamp.full(step.at)
-    }
-}
-
-@Composable
-internal fun healthServices(services: List<ServiceState>?) = Column {
-    Text(tr("الخدمات التي يعتمد عليها Eagle"), style = MaterialTheme.typography.titleSmall)
-    when {
-        services == null -> Text(tr("تعذّرت قراءة سجل الخدمات الآن."), style = MaterialTheme.typography.bodySmall)
-        services.isEmpty() -> Text(tr("لا خدمة مضافة بعد."), style = MaterialTheme.typography.bodySmall)
-        else -> services.forEach { Text(HealthWords.service(it), style = MaterialTheme.typography.bodySmall) }
     }
 }
 

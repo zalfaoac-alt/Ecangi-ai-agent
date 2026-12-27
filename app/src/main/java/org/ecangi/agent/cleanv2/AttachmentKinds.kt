@@ -51,7 +51,10 @@ internal object AttachmentKinds {
         val shown = raw.orEmpty().filter { Character.getType(it) != Character.FORMAT.toInt() }.trim()
         val add = endingFor(mime)
         if (shown.isEmpty()) return add?.let { "file.$it" }
-        val full = if (readable(shown) || oldOffice(shown) || add == null) shown else "$shown.$add"
+        return shortened(if (readable(shown) || oldOffice(shown) || add == null) shown else "$shown.$add")
+    }
+
+    private fun shortened(full: String): String {
         if (full.length <= MAX_NAME) return full
         val tail = ending(full).takeIf { it.length in 1..LONGEST_ENDING }?.let { "." + full.takeLast(it.length) }.orEmpty()
         return full.dropLast(tail.length).take(MAX_NAME - tail.length).trimEnd() + tail

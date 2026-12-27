@@ -17,6 +17,8 @@ internal object FileIntake {
 
     /** How Office stores a document locked with a password, and every document older than 2007. */
     private val OLE = intArrayOf(0xD0, 0xCF, 0x11, 0xE0)
+    private val PNG = intArrayOf(0x89, 'P'.code, 'N'.code, 'G'.code)
+    private val JPEG = intArrayOf(0xFF, 0xD8)
     /** Recordings that may begin in several ways. */
     private val WITHOUT_BEGINNING = setOf("mp3", "m4a", "aac", "aiff")
     private const val BOX_NAME = 4
@@ -91,27 +93,32 @@ internal object FileIntake {
 
     /** Pure: the first bytes against the name. A kind without a known beginning (plain text) must not be a program. */
     fun matches(name: String, head: ByteArray): Boolean {
-        fun starts(vararg bytes: Int, at: Int = 0) = begins(head, bytes, at)
-        fun says(word: String, at: Int = 0) = begins(head, IntArray(word.length) { word[it].code }, at)
-        val zip = says("PK")
+        val zip = says(head, "PK")
         val program = PROGRAMS.any { begins(head, it) }
         val kind = AttachmentKinds.ending(name)
         return when (kind) {
             "pdf" -> String(head, Charsets.ISO_8859_1).contains("%PDF")
             "docx", "xlsx", "pptx", "zip" -> zip
-            "png" -> starts(0x89, 'P'.code, 'N'.code, 'G'.code)
-            "jpg", "jpeg" -> starts(0xFF, 0xD8)
-            "webp" -> says("RIFF") && says("WEBP", at = RIFF_NAME)
-            "gif" -> says("GIF8")
-            "bmp" -> says("BM")
-            "heic", "heif" -> says("ftyp", at = BOX_NAME)
-            "ogg", "oga", "opus" -> says("OggS")
-            "wav" -> says("RIFF") && says("WAVE", at = RIFF_NAME)
-            "flac" -> says("fLaC") || says("ID3")
+            "ogg", "oga", "opus" -> says(head, "OggS")
+            "wav" -> says(head, "RIFF") && says(head, "WAVE", at = RIFF_NAME)
+            "flac" -> says(head, "fLaC") || says(head, "ID3")
             in WITHOUT_BEGINNING -> !zip && !program
             in TextFormatAdapter.EXTENSIONS -> !zip && !program && TextFormatAdapter.looksLikeText(head)
-            else -> true
+            else -> picture(kind, head)
         }
+    }
+
+    private fun says(head: ByteArray, word: String, at: Int = 0) = begins(head, IntArray(word.length) { word[it].code }, at)
+
+    /** The beginning of a picture; any other kind has none that is known, so nothing speaks against it. */
+    private fun picture(kind: String, head: ByteArray): Boolean = when (kind) {
+        "png" -> begins(head, PNG)
+        "jpg", "jpeg" -> begins(head, JPEG)
+        "webp" -> says(head, "RIFF") && says(head, "WEBP", at = RIFF_NAME)
+        "gif" -> says(head, "GIF8")
+        "bmp" -> says(head, "BM")
+        "heic", "heif" -> says(head, "ftyp", at = BOX_NAME)
+        else -> true
     }
 
     fun words(problem: Problem, name: String): String = when (problem) {

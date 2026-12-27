@@ -26,8 +26,7 @@ internal object SteadyClock {
 
     /** Milliseconds since [stamp] was made, or null when it cannot be known (another start, an older record). */
     fun since(stamp: String): Long? {
-        val (starts, at) = stamp.split(':').takeIf { it.size == 2 }?.map { it.toLongOrNull() ?: return null } ?: return null
-        val now = read()?.takeIf { it.first.toLong() == starts } ?: return null
-        return (now.second - at).takeIf { it >= 0 }
+        val (starts, at) = stamp.split(':').mapNotNull { it.toLongOrNull() }.takeIf { it.size == 2 } ?: return null
+        return read()?.takeIf { it.first.toLong() == starts }?.let { it.second - at }?.takeIf { it >= 0 }
     }
 }

@@ -50,8 +50,8 @@ internal class ActionTrail(private val attended: Boolean, private val task: Bool
             val began = System.nanoTime()
             val at = System.currentTimeMillis()
             fun note(record: ToolExecutionRecord) = ActionLog.current?.add(ActionEntry.of(record,
-                ActionEntry.json(call.arguments), permission, trail, at,
-                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began)))
+                ActionEntry.json(call.arguments), permission, trail,
+                ActionEntry.Companion.Time(at, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began))))
             return try {
                 withContext(trail) { work() }.also { note(it) }
             } catch (e: CancellationException) {

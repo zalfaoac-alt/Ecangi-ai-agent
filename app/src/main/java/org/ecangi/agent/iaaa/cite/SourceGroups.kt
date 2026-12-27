@@ -23,9 +23,6 @@ object SourceGroups {
     fun fromResult(result: CitedAnswerVerifier.Result, urlsBySourceId: Map<String, String>): List<Group> =
         buildBound(result.bound.ifEmpty { result.validCitations.mapValues { listOf(it.value) } }, urlsBySourceId)
 
-    private fun urlOf(citation: CitedAnswerVerifier.Citation, urlsBySourceId: Map<String, String>): String =
-        citation.sourceId?.let { urlsBySourceId[it] } ?: citation.sourceId.orEmpty()
-
     /** An inline marker can refer to several pages; expose each of them, limited to that marker. */
     fun groupsForMarker(groups: List<Group>, n: Int): List<Group> =
         groups.filter { n in it.numbers }.map { it.copy(numbers = listOf(n)) }
@@ -48,11 +45,17 @@ object SourceGroups {
     fun support(result: CitedAnswerVerifier.Result, urlsBySourceId: Map<String, String>): Support {
         val said = pairs(result).map { (_, c) -> site(urlOf(c, urlsBySourceId)) to c.quote.orEmpty().filter(Char::isLetterOrDigit).lowercase() }
             .filter { it.first.isNotEmpty() }
-        if (said.isEmpty()) return Support.NONE
-        if (said.distinctBy { it.first }.size == 1) return Support.ONE_SITE
-        return if (said.distinctBy { it.second }.size == 1) Support.SAME_TEXT else Support.SEVERAL
+        return when {
+            said.isEmpty() -> Support.NONE
+            said.distinctBy { it.first }.size == 1 -> Support.ONE_SITE
+            said.distinctBy { it.second }.size == 1 -> Support.SAME_TEXT
+            else -> Support.SEVERAL
+        }
     }
 
     fun display(url: String): String =
         url.removePrefix("https://").removePrefix("http://").removePrefix("www.").trimEnd('/')
 }
+
+private fun urlOf(citation: CitedAnswerVerifier.Citation, urlsBySourceId: Map<String, String>): String =
+    citation.sourceId?.let { urlsBySourceId[it] } ?: citation.sourceId.orEmpty()

@@ -60,16 +60,21 @@ internal object PrivateValues {
         SecretFilter.recoveryCodes(ascii).forEach { all += Found(it, Kind.KEY) }
         GIVEN.forEach { p -> p.findAll(ascii).mapNotNull { it.groups[1] }.filterNot { Pseudonyms.hasToken(it.value) }
             .forEach { all += Found(it.range, Kind.SECRET) } }
-        val links = LINK.findAll(ascii).map { it.range }.toList()
-        GROUPED.findAll(ascii).filter { luhn(it.value) }.forEach { all += Found(it.range, Kind.CARD) }
-        LONG.findAll(ascii).filter { m -> links.none { m.range.first in it } }.forEach { long(it, ascii)?.let { kind -> all += Found(it.range, kind) } }
-        NAMED_ACCOUNT.findAll(ascii).mapNotNull { it.groups[1] }.forEach { all += Found(it.range, Kind.ACCOUNT) }
-        IBAN.findAll(ascii).forEach { m -> iban(m)?.let { all += Found(it, Kind.IBAN) } }
+        all += accounts(ascii)
         PHONE.findAll(ascii).forEach { all += Found(it.range, Kind.PHONE) }
         EMAIL.findAll(ascii).filterNot { Pseudonyms.hasToken(it.value) }.forEach { all += Found(it.range, Kind.EMAIL) }
         var end = -1
         return all.sortedWith(compareBy({ it.range.first }, { -it.range.last }, { it.kind }))
             .filter { found -> (found.range.first > end).also { if (it) end = found.range.last } }
+    }
+
+    /** The numbers of his money: cards, named or long accounts, and IBANs. */
+    private fun accounts(ascii: String): List<Found> = buildList {
+        val links = LINK.findAll(ascii).map { it.range }.toList()
+        GROUPED.findAll(ascii).filter { luhn(it.value) }.forEach { add(Found(it.range, Kind.CARD)) }
+        LONG.findAll(ascii).filter { m -> links.none { m.range.first in it } }.forEach { m -> long(m, ascii)?.let { add(Found(m.range, it)) } }
+        NAMED_ACCOUNT.findAll(ascii).mapNotNull { it.groups[1] }.forEach { add(Found(it.range, Kind.ACCOUNT)) }
+        IBAN.findAll(ascii).forEach { m -> iban(m)?.let { add(Found(it, Kind.IBAN)) } }
     }
 
     private val ASKED = Regex("(?iu)$LABEL|passphrase|\\bapi key\\b|رمز سري|مفتاح سري|\\bcard number\\b|رقم (?:ال)?بطاقة|num[ée]ro de carte")

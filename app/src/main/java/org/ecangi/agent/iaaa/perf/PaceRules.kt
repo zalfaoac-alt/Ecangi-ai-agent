@@ -8,10 +8,11 @@ import java.time.LocalDate
  * answer 5 s, awake in the background 2 h a day). Few measurements prove nothing, so each rule says how many it needs.
  */
 internal object PaceRules {
+    private const val MEGABYTE = 1024L * 1024
     const val COLD_LIMIT_MS = 5_000L
     const val NO_ANSWER_MS = 5_000L
     const val AWAKE_LIMIT_MS = 2 * 3_600_000L
-    const val NETWORK_LIMIT = 200L * 1024 * 1024
+    const val NETWORK_LIMIT = 200L * MEGABYTE
     const val LATE_TOUCH_MS = 100L
     const val SLOW_FRAME_MS = 50L
     val IDS = setOf("slow-start", "ui-freeze", "late-touch", "background-use", "low-memory", "slower-than-before")
@@ -33,12 +34,12 @@ internal object PaceRules {
     private const val WORSE = 1.5
 
     private val measures = listOf(
-        Measure("start", "ms", 300.0) { all ->
+        Measure("start", "ms", noise = 300.0) { all ->
             all.flatMap { it.cold }.takeIf { it.size >= TREND_STARTS }?.let { median(it).toDouble() } },
-        Measure("frozen or slow frames", "%", 3.0) { all ->
+        Measure("frozen or slow frames", "%", noise = 3.0) { all ->
             share(all.sumOf { it.slow + it.frozen }, all.sumOf { it.frames }, TREND_FRAMES) },
-        Measure("late touches", "%", 3.0) { all -> share(all.sumOf { it.late }, all.sumOf { it.touches }, TOUCHES) },
-        Measure("processor time a day", "ms", 60_000.0) { all ->
+        Measure("late touches", "%", noise = 3.0) { all -> share(all.sumOf { it.late }, all.sumOf { it.touches }, TOUCHES) },
+        Measure("processor time a day", "ms", noise = 60_000.0) { all ->
             all.filter { it.use.cpuMs > 0 }.takeIf { it.size >= TREND_DAYS }?.map { it.use.cpuMs }?.average() }
     )
 
@@ -76,28 +77,29 @@ internal object PaceRules {
     private fun over(recent: Map<LocalDate, PaceDay>): List<Incident> = buildList {
         val starts = recent.values.flatMap { it.cold }
         if (starts.size >= STARTS && median(starts) > COLD_LIMIT_MS) add(incident("slow-start", Incident.Severity.P2,
-            "Eagle opens slowly", "ready within $COLD_LIMIT_MS ms", "half of the starts take ${median(starts)} ms or more",
-            listOf("starts=${starts.size}", "slowest=${starts.max()} ms")))
+            "Eagle opens slowly", Proof("ready within $COLD_LIMIT_MS ms", "half of the starts take ${median(starts)} ms or more",
+            listOf("starts=${starts.size}", "slowest=${starts.max()} ms"))))
         val worst = recent.values.mapNotNull { it.worst }.maxByOrNull { it.ms }
         val freezes = recent.values.sumOf { it.freezes }
         if (worst != null && (worst.ms >= NO_ANSWER_MS || freezes >= FREEZES)) add(incident("ui-freeze",
             if (worst.ms >= NO_ANSWER_MS) Incident.Severity.P2 else Incident.Severity.P3, "The screen stopped answering",
-            "no stop of ${FreezeWatch.FREEZE_MS} ms or more", "$freezes stops, the longest ${worst.ms} ms",
-            worst.where.map { "at $it" }, if (worst.where.isEmpty()) Incident.Cause.UNKNOWN else Incident.Cause.PROBABLE))
+            Proof("no stop of ${FreezeWatch.FREEZE_MS} ms or more", "$freezes stops, the longest ${worst.ms} ms",
+                worst.where.map { "at $it" }, if (worst.where.isEmpty()) Incident.Cause.UNKNOWN else Incident.Cause.PROBABLE)))
         val touches = recent.values.sumOf { it.touches }
         val late = share(recent.values.sumOf { it.late }, touches, TOUCHES)
         if (late != null && late > LATE_PERCENT) add(incident("late-touch", Incident.Severity.P3, "Touches are answered late",
-            "taken within $LATE_TOUCH_MS ms", "${late.toInt()}% later than that",
-            listOf("touches=$touches", "worst=${recent.values.maxOf { it.worstTouch }} ms")))
+            Proof("taken within $LATE_TOUCH_MS ms", "${late.toInt()}% later than that",
+                listOf("touches=$touches", "worst=${recent.values.maxOf { it.worstTouch }} ms"))))
         val heavy = recent.entries.firstOrNull { (_, d) ->
             d.use.awakeMs > AWAKE_LIMIT_MS || d.use.received + d.use.sent > NETWORK_LIMIT }
         if (heavy != null) heavy.value.use.let { u -> add(incident("background-use", Incident.Severity.P3,
-            "Eagle used a lot of battery or network in one day", "awake under 2 h and under ${mb(NETWORK_LIMIT)} MB a day",
-            "awake ${u.awakeMs / MINUTE_MS} min, ${mb(u.received + u.sent)} MB",
-            listOf("day=${heavy.key}", "jobs=${u.jobs}", "processor=${u.cpuMs} ms"))) }
+            "Eagle used a lot of battery or network in one day",
+            Proof("awake under 2 h and under ${mb(NETWORK_LIMIT)} MB a day",
+                "awake ${u.awakeMs / MINUTE_MS} min, ${mb(u.received + u.sent)} MB",
+                listOf("day=${heavy.key}", "jobs=${u.jobs}", "processor=${u.cpuMs} ms")))) }
         val short = recent.values.sumOf { it.lowMemory }
         if (short >= SHORTAGES) add(incident("low-memory", Incident.Severity.P3, "The phone ran short of memory while Eagle was open",
-            "rarely", "$short times in $RECENT_DAYS days", emptyList(), Incident.Cause.PROBABLE))
+            Proof("rarely", "$short times in $RECENT_DAYS days", emptyList(), Incident.Cause.PROBABLE)))
     }
 
     /** The recent days against the ones before them; both sides need enough measurements. */
@@ -107,17 +109,20 @@ internal object PaceRules {
             val new = m.of(now) ?: return@mapNotNull null
             if (new < then * WORSE || new - then < m.noise) return@mapNotNull null
             incident("slower-than-before", Incident.Severity.P3, "Eagle became slower: ${m.name}",
-                "about ${then.toLong()} ${m.unit}, as in the ${before.size} days before",
-                "${new.toLong()} ${m.unit} in the last $RECENT_DAYS days", listOf("measure=${m.name}"),
-                Incident.Cause.PROBABLE, m.name)
+                Proof("about ${then.toLong()} ${m.unit}, as in the ${before.size} days before",
+                    "${new.toLong()} ${m.unit} in the last $RECENT_DAYS days", listOf("measure=${m.name}"),
+                    Incident.Cause.PROBABLE), m.name)
         }
 
-    private fun incident(rule: String, severity: Incident.Severity, title: String, expected: String, observed: String,
-                         evidence: List<String>, cause: Incident.Cause = Incident.Cause.CONFIRMED, key: String = "") =
-        Incident(Incident.fingerprint(COMPONENT, rule, code = key), COMPONENT, rule, severity, title, expected, observed,
-            evidence, cause)
+    /** What should have been, what was measured instead, and what shows it. */
+    private class Proof(val expected: String, val observed: String, val evidence: List<String>,
+                        val cause: Incident.Cause = Incident.Cause.CONFIRMED)
 
-    private fun mb(bytes: Long) = bytes / (1024 * 1024)
+    private fun incident(rule: String, severity: Incident.Severity, title: String, proof: Proof, key: String = "") =
+        Incident(Incident.fingerprint(COMPONENT, rule, code = key), COMPONENT, rule, severity, title, proof.expected,
+            proof.observed, proof.evidence, proof.cause)
+
+    private fun mb(bytes: Long) = bytes / MEGABYTE
     private const val MINUTE_MS = 60_000L
     const val COMPONENT = "performance"
 }

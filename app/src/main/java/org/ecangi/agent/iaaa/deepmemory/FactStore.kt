@@ -69,7 +69,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
             // C4 third audit: the same words from stronger evidence raise authority, never a repetition of inference:
             // his confirming an inference confirms it; his own words make a note-derived fact independent of the note.
             val old = known(clean, project)
-            if (old != null) strengthen(old, status, source, origin, now, project) else {
+            if (old != null) strengthen(old, Said(status, source, origin, now, project)) else {
                 val fact = Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = source, status = status,
                     sensitive = Sensitivity.isSensitive(clean), project = project, origin = origin)
                 fact.takeIf { put(listOf(it)) }
@@ -81,13 +81,16 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
     private fun known(text: String, project: String): Fact? = backend.withNorm(norm(text)).filter { !it.trashed }.let { all ->
         all.firstOrNull { it.project.isEmpty() } ?: all.firstOrNull { project.isEmpty() || ChatProject.same(it.project, project) } }
 
-    private fun strengthen(old: Fact, status: Status, source: String, origin: String, now: Long, project: String): Fact? {
-        val wider = old.project.isNotEmpty() && project.isEmpty()   // he said it outside projects too: his in general
-        val stronger = status == Status.CONFIRMED && old.status == Status.PROVISIONAL
-        val independent = status == Status.CONFIRMED && origin.isEmpty() && old.origin.isNotEmpty()
+    /** The same words said again: how sure, from where, when, and in which project. */
+    private class Said(val status: Status, val source: String, val origin: String, val now: Long, val project: String)
+
+    private fun strengthen(old: Fact, said: Said): Fact? {
+        val wider = old.project.isNotEmpty() && said.project.isEmpty()   // he said it outside projects too: his in general
+        val stronger = said.status == Status.CONFIRMED && old.status == Status.PROVISIONAL
+        val independent = said.status == Status.CONFIRMED && said.origin.isEmpty() && old.origin.isNotEmpty()
         if (!stronger && !independent && !wider) return old
-        val next = old.copy(updated = now, project = if (wider) "" else old.project, status = if (stronger) Status.CONFIRMED else old.status,
-            source = if (stronger) source else old.source, origin = if (stronger || independent) origin else old.origin)
+        val next = old.copy(updated = said.now, project = if (wider) "" else old.project, status = if (stronger) Status.CONFIRMED else old.status,
+            source = if (stronger) said.source else old.source, origin = if (stronger || independent) said.origin else old.origin)
         return next.takeIf { put(listOf(it)) }
     }
 

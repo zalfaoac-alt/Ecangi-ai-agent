@@ -15,14 +15,6 @@ internal object TextDocuments {
         else -> error("Not a text format")
     }
 
-    private fun csvCell(value: Any): String {
-        val text = value.toString()
-        // Excel can execute formulas inside quoted CSV cells. Preserve ordinary numbers as numbers.
-        val safe = if (value is String && text.trimStart().firstOrNull() in listOf('=', '+', '-', '@') &&
-            text.trim().toBigDecimalOrNull() == null) "'$text" else text
-        return if (safe.any { it in ",\"\r\n" }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
-    }
-
     private fun markdown(request: DocumentRequest): String = buildString {
         appendLine("# ${md(request.title)}")
         request.blocks.forEach { block ->
@@ -55,12 +47,6 @@ internal object TextDocuments {
     private fun mdRow(row: List<Any>) = row.joinToString(" | ", "| ", " |") {
         md(it.toString()).replace(Regex("\r\n|\r|\n"), "<br>")
     }
-
-    private fun md(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        .fold(StringBuilder()) { out, ch ->
-            if (ch == 0x60.toChar() || ch in "\\*_{}[]()#!|~+") out.append('\\')
-            out.append(ch)
-        }.toString()
 
     private fun html(request: DocumentRequest): String = buildString {
         appendLine("<!doctype html><html><head><meta charset=\"utf-8\"><title>${xml(request.title)}</title></head>")
@@ -97,3 +83,17 @@ internal object TextDocuments {
     fun xml(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;").replace("'", "&apos;")
 }
+
+private fun csvCell(value: Any): String {
+    val text = value.toString()
+    // Excel can execute formulas inside quoted CSV cells. Preserve ordinary numbers as numbers.
+    val safe = if (value is String && text.trimStart().firstOrNull() in listOf('=', '+', '-', '@') &&
+        text.trim().toBigDecimalOrNull() == null) "'$text" else text
+    return if (safe.any { it in ",\"\r\n" }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
+}
+
+private fun md(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    .fold(StringBuilder()) { out, ch ->
+        if (ch == 0x60.toChar() || ch in "\\*_{}[]()#!|~+") out.append('\\')
+        out.append(ch)
+    }.toString()

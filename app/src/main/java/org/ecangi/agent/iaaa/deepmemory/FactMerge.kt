@@ -22,8 +22,16 @@ internal class PendingFacts {
 internal object FactMerge {
     /** Stages what changes; the number of facts that did. */
     fun merged(incoming: Fact, pending: PendingFacts, backend: FactBackend): Int {
-        val mine = pending.facts[incoming.id] ?: backend.byId(incoming.id) ?: return joined(incoming, pending, backend)
-        if (mine.erased && incoming.updated <= mine.updated) return 0   // deleted for good; an older copy does not bring it back
+        val mine = pending.facts[incoming.id] ?: backend.byId(incoming.id)
+        return when {
+            mine == null -> joined(incoming, pending, backend)
+            mine.erased && incoming.updated <= mine.updated -> 0   // deleted for good; an older copy does not bring it back
+            else -> together(incoming, mine, pending, backend)
+        }
+    }
+
+    /** Two versions of one fact: the newer words, unless they were only inferred against his own. */
+    private fun together(incoming: Fact, mine: Fact, pending: PendingFacts, backend: FactBackend): Int {
         val (newer, older) = if (incoming.updated > mine.updated) incoming to mine else mine to incoming
         val overruled = inferred(newer) && !newer.trashed && !older.erased && older.status == Status.CONFIRMED
         val base = if (overruled) older.copy(kind = newer.kind) else newer
@@ -33,7 +41,8 @@ internal object FactMerge {
             .distinct().sortedBy { it.at }
         val merged = base.copy(history = history, sensitive = base.sensitive || other.sensitive && !base.erased)
         val doubt = if (overruled && differs && !merged.trashed) beside(merged, other, pending, backend) else null
-        listOfNotNull(merged.takeIf { it != mine }, doubt).also { it.forEach(pending::add) }.let { return if (it.isEmpty()) 0 else 1 }
+        val changes = listOfNotNull(merged.takeIf { it != mine }, doubt).onEach(pending::add)
+        return if (changes.isEmpty()) 0 else 1
     }
 
     /** A fact this phone does not have under its id: new, a repetition, or his own word for what was only inferred here. */
@@ -43,21 +52,24 @@ internal object FactMerge {
         if (alike.any { it.trashed }) return 0
         val here = alike.filter { ChatProject.same(it.project, incoming.project) }
         val settled = here.firstOrNull { it.status == Status.CONFIRMED }
-        val raised = if (!sure) null else when {
-            settled != null -> settled.takeIf { it.origin.isNotEmpty() && incoming.origin.isEmpty() }
-            else -> here.firstOrNull { it.status == Status.PROVISIONAL }
-        }
+        val raised = if (sure) raised(settled, here, incoming) else null
         // The same words said in general cover a project, except when only he confirmed them there.
         val known = settled != null || alike.any { it.project.isEmpty() && (!sure || it.status == Status.CONFIRMED) } || !sure && here.isNotEmpty()
-        when {
-            raised != null -> pending.add(raised.copy(status = Status.CONFIRMED, source = incoming.source, origin = incoming.origin,
+        val next = when {
+            raised != null -> raised.copy(status = Status.CONFIRMED, source = incoming.source, origin = incoming.origin,
                 updated = maxOf(raised.updated, incoming.updated), sensitive = raised.sensitive || incoming.sensitive,
-                slot = raised.slot.ifEmpty { incoming.slot }, history = (raised.history + incoming.history).distinct().sortedBy { it.at }))
-            known -> return 0
-            else -> pending.add(incoming)
+                slot = raised.slot.ifEmpty { incoming.slot }, history = (raised.history + incoming.history).distinct().sortedBy { it.at })
+            known -> null
+            else -> incoming
         }
-        return 1
+        next?.let(pending::add)
+        return if (next == null) 0 else 1
     }
+
+    /** The fact of this phone that his own confirmed word makes stronger, if any. */
+    private fun raised(settled: Fact?, here: List<Fact>, incoming: Fact): Fact? =
+        if (settled != null) settled.takeIf { it.origin.isNotEmpty() && incoming.origin.isEmpty() }
+        else here.firstOrNull { it.status == Status.PROVISIONAL }
 
     /** The inferred wording waits beside his own, once, for him to decide. */
     private fun beside(fact: Fact, inferred: Fact, pending: PendingFacts, backend: FactBackend): Fact? {

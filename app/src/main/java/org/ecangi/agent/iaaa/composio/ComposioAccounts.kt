@@ -44,8 +44,8 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
         val listing = parsed(body)
         // A list cut short would make a linked account look gone.
         if (!listing.isNull("next_cursor") && listing.optString("next_cursor").isNotEmpty())
-            throw ComposioFailure(ComposioError.PROVIDER)
-        val items = listing.optJSONArray("items") ?: throw ComposioFailure(ComposioError.PROVIDER)
+            stop()
+        val items = listing.optJSONArray("items") ?: stop()
         return (0 until items.length()).mapNotNull { items.optJSONObject(it) }.mapNotNull { row ->
             val id = row.optString("id").takeIf(::owned)
             val toolkit = row.optJSONObject("toolkit")?.optString("slug")?.takeIf(ComposioClient::id)
@@ -60,7 +60,7 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
      * then the list is read again. Throws only when nothing was sent.
      */
     fun disconnect(id: String): End {
-        if (!owned(id)) throw ComposioFailure(ComposioError.NOT_FOUND)
+        if (!owned(id)) stop(ComposioError.NOT_FOUND)
         val one = accounts.newBuilder().addPathSegment(id).build()
         val withdrawn = try {
             val (code, body) = send(Request.Builder().url(one.newBuilder().addPathSegment("revoke").build())
@@ -81,6 +81,8 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
         }
     }
 
+    private fun stop(why: ComposioError = ComposioError.PROVIDER): Nothing = throw ComposioFailure(why)
+
     private fun refused(code: Int) = ComposioFailure(when (code) {
         UNAUTHORIZED -> ComposioError.AUTH
         TOO_MANY -> ComposioError.RATE_LIMIT
@@ -94,11 +96,11 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
     private fun send(request: Request.Builder): Pair<Int, String> {
         val key = credential()
         if (key.isBlank() || key.length > MOST_KEY || key.any { it.code !in PRINTABLE })
-            throw ComposioFailure(ComposioError.AUTH)
+            stop(ComposioError.AUTH)
         return try {
             ComposioCalls.exchange(http.newCall(request.header("x-api-key", key).build())) { response ->
                 val raw = response.peekBody(MOST_BYTES + 1).bytes()
-                if (raw.size > MOST_BYTES) throw ComposioFailure(ComposioError.PROVIDER)
+                if (raw.size > MOST_BYTES) stop()
                 response.code to raw.toString(Charsets.UTF_8)
             }
         } catch (e: ComposioFailure) {

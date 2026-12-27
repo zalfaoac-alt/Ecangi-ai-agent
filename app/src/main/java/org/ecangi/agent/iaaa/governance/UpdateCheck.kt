@@ -25,19 +25,22 @@ object UpdateCheck {
     data class Seal(val app: String, val signers: Set<String>, val version: Long, val lineage: BuildLineage?)
 
     /** Order matters: nothing the file says about its age is worth reading before its signature is Eagle's. */
-    fun judge(mine: Seal, file: Seal?): Verdict {
-        if (file == null || file.signers.isEmpty()) return Verdict.UNREADABLE
-        if (file.app != mine.app) return Verdict.OTHER_APP
-        if (mine.signers.isEmpty() || !file.signers.containsAll(mine.signers)) return Verdict.OTHER_SIGNER
-        if (file.version != mine.version) return if (file.version > mine.version) Verdict.NEWER else Verdict.OLDER
-        val here = mine.lineage?.shas.orEmpty(); val there = file.lineage?.shas.orEmpty()
-        if (here.isEmpty() || there.isEmpty()) return Verdict.UNKNOWN_LINE
-        return when {
-            here.first() == there.first() -> Verdict.SAME
-            here.first() in there -> Verdict.NEWER
-            there.first() in here -> Verdict.OLDER
-            else -> Verdict.UNKNOWN_LINE
-        }
+    fun judge(mine: Seal, file: Seal?): Verdict = when {
+        file == null || file.signers.isEmpty() -> Verdict.UNREADABLE
+        file.app != mine.app -> Verdict.OTHER_APP
+        mine.signers.isEmpty() || !file.signers.containsAll(mine.signers) -> Verdict.OTHER_SIGNER
+        file.version > mine.version -> Verdict.NEWER
+        file.version < mine.version -> Verdict.OLDER
+        else -> byHistory(mine.lineage?.shas.orEmpty(), file.lineage?.shas.orEmpty())
+    }
+
+    /** The same version number on both: the history each was built from decides. */
+    private fun byHistory(here: Set<String>, there: Set<String>): Verdict = when {
+        here.isEmpty() || there.isEmpty() -> Verdict.UNKNOWN_LINE
+        here.first() == there.first() -> Verdict.SAME
+        here.first() in there -> Verdict.NEWER
+        there.first() in here -> Verdict.OLDER
+        else -> Verdict.UNKNOWN_LINE
     }
 
     /** What changed under Eagle since it last started; null when it is the same version or a proper update. */
@@ -48,9 +51,6 @@ object UpdateCheck {
             "An older Eagle was installed over a newer one", "each version is newer than the one before")
         else -> null
     }
-
-    private fun incident(rule: String, severity: Incident.Severity, title: String, expected: String) =
-        Incident(Incident.fingerprint("update", rule), "update", rule, severity, title, expected, title, emptyList(), Incident.Cause.CONFIRMED)
 
     /** The installed Eagle, from the phone's own record. */
     fun installed(c: Context): Seal {
@@ -84,14 +84,9 @@ object UpdateCheck {
         }
     } catch (_: IOException) { null }
 
-    private fun InputStream.readNBytesUpTo(limit: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        limited(this, out, limit.toLong())
-        return out.toByteArray()
-    }
-
     internal fun limited(from: InputStream, to: java.io.OutputStream, limit: Long) {
-        val buffer = ByteArray(64 * 1024); var total = 0L
+        val buffer = ByteArray(PIECE)
+        var total = 0L
         while (true) {
             val n = from.read(buffer)
             if (n < 0) return
@@ -99,20 +94,6 @@ object UpdateCheck {
             if (total > limit) throw IOException("larger than an Eagle file can be")
             to.write(buffer, 0, n)
         }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun flags() = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-
-    @Suppress("DEPRECATION")
-    private fun version(info: PackageInfo) = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-
-    @Suppress("DEPRECATION")
-    private fun signers(info: PackageInfo): Set<String> {
-        val found = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.let {
-            if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory ?: it.apkContentsSigners
-        } else info.signatures
-        return found.orEmpty().map { print(it.toByteArray()) }.toSet()
     }
 
     internal fun print(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -130,5 +111,29 @@ object UpdateCheck {
     }
 
     private const val MAX_BYTES = 400L * 1024 * 1024
-    private const val MAX_LINEAGE = 64 * 1024
+    private const val PIECE = 64 * 1024
+    private const val MAX_LINEAGE = PIECE
 }
+
+private fun InputStream.readNBytesUpTo(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    UpdateCheck.limited(this, out, limit.toLong())
+    return out.toByteArray()
+}
+
+@Suppress("DEPRECATION")
+private fun flags() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+
+@Suppress("DEPRECATION")
+private fun version(info: PackageInfo) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+
+@Suppress("DEPRECATION")
+private fun signers(info: PackageInfo): Set<String> {
+    val found = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.signingInfo?.let {
+        if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory ?: it.apkContentsSigners
+    } else info.signatures
+    return found.orEmpty().map { UpdateCheck.print(it.toByteArray()) }.toSet()
+}
+
+private fun incident(rule: String, severity: Incident.Severity, title: String, expected: String) =
+    Incident(Incident.fingerprint("update", rule), "update", rule, severity, title, expected, title, emptyList(), Incident.Cause.CONFIRMED)

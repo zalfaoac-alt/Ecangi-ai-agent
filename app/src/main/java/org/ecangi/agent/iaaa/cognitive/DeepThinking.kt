@@ -48,7 +48,10 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
     }
 
     /** True once, for the call that follows the second cut reply: the only extra one, whatever becomes of it. */
-    @Synchronized internal fun takeLastTry(): Boolean = lastTry.also { if (it) lastCallUsed = true; lastTry = false }
+    @Synchronized internal fun takeLastTry(): Boolean = lastTry.also {
+        lastCallUsed = lastCallUsed || it
+        lastTry = false
+    }
 
     internal fun fastMessages(messages: JSONArray): JSONArray {
         if (!routeFailed) return messages

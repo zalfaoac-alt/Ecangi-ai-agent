@@ -77,7 +77,7 @@ object StorageRecovery {
      * it is complete and on the disk. Whatever stops it (an error, a full phone, a crash) leaves no half file there.
      */
     fun <T> land(target: File, write: (File) -> T): T {
-        val dir = target.absoluteFile.parentFile ?: throw IllegalStateException("No directory for $target")
+        val dir = checkNotNull(target.absoluteFile.parentFile) { "No directory for $target" }
         check(dir.isDirectory || dir.mkdirs()) { "Directory unavailable" }
         val staging = File.createTempFile(UNFINISHED, ".tmp", dir)
         try {

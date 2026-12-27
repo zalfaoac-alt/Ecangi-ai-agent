@@ -58,7 +58,9 @@ class SourceSupportChecker {
     private fun cut(text: String, start: Int, end: Int): Boolean {
         val before = text.getOrNull(start - 1); val after = text.getOrNull(end)
         fun joins(c: Char?) = c?.isLetterOrDigit() == true
-        if (text[start].isLetterOrDigit() && joins(before) || text[end - 1].isLetterOrDigit() && joins(after)) return true
+        val cutBefore = text[start].isLetterOrDigit() && joins(before)
+        val cutAfter = text[end - 1].isLetterOrDigit() && joins(after)
+        if (cutBefore || cutAfter) return true
         fun digit(at: Int) = text.getOrNull(at)?.isDigit() == true
         // A decimal or thousands part left out, on either side, or a sign.
         return digit(end - 1) && after in SEPARATORS && digit(end + 1) ||

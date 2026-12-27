@@ -97,14 +97,13 @@ internal class SheetMath(private val rows: List<List<Any>>) {
             var total = signed()
             while (true) total = when (take("*", "/")) {
                 "*" -> total.multiply(signed(), MathContext.DECIMAL128)
-                "/" -> {
-                    val by = signed().let { if (unused > 0) BigDecimal.ONE else it }
-                    require(by.signum() != 0) { "المعادلة تقسم على صفر" }
-                    total.divide(by, MathContext.DECIMAL128)
-                }
+                "/" -> total.divide(divisor(), MathContext.DECIMAL128)
                 else -> return total
             }
         }
+
+        private fun divisor(): BigDecimal = signed().let { if (unused > 0) BigDecimal.ONE else it }
+            .also { require(it.signum() != 0) { "المعادلة تقسم على صفر" } }
 
         private fun signed(): BigDecimal = when (take("-", "+")) {
             "-" -> signed().negate()
@@ -132,8 +131,7 @@ internal class SheetMath(private val rows: List<List<Any>>) {
             do { given += argument(); count++ } while (take(",", ";") != null)
             close()
             require(SheetFunctions.accepts(name, count)) { UNSUPPORTED }
-            if (unused > 0) return BigDecimal.ZERO
-            return SheetFunctions.apply(name, given) ?: throw IllegalArgumentException(UNSUPPORTED)
+            return if (unused > 0) BigDecimal.ZERO else SheetFunctions.apply(name, given) ?: throw IllegalArgumentException(UNSUPPORTED)
         }
 
         /** Only the chosen side is computed, so IF(B2=0,0,C2/B2) works on an empty row. */

@@ -41,7 +41,7 @@ internal class PageWords(val count: Int, private val read: suspend (from: Int, e
         } catch (_: Exception) {
             // The pages are still shown; the search says below that it does not reach them.
         }
-        (next until count).forEach { unreadable[it] = true }
+        for (page in next until count) unreadable[page] = true
         searched = count
         finished = true
     }

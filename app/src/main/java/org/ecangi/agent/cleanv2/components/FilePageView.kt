@@ -54,6 +54,22 @@ import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.cite.NumberDirection
 import org.ecangi.agent.iaaa.deepmemory.TextIndex
 
+/** One page: a real page or picture with zoom, a sheet as a table, a document with its headings, or words. */
+@Composable
+internal fun filePageView(pages: FilePages, number: Int, found: String) {
+    when (val page = pages.page(number)) {
+        is FilePage.Drawn -> drawnPage(pages, number, page.text)
+        is FilePage.Grid -> gridPage(page, found)
+        is FilePage.Document -> documentPage(page.blocks, found)
+        is FilePage.Markdown -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)) { RichMarkdown(page.text) }
+        is FilePage.Words -> SelectionContainer {
+            pageText(page.text, found, MaterialTheme.typography.bodyMedium,
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp))
+        }
+    }
+}
+
 /** Pure parts of showing a page: where the searched words stand, and how wide the columns of a sheet are. */
 internal object PageLook {
     private const val NARROWEST = 56
@@ -84,22 +100,6 @@ internal object PageLook {
         return (0 until (rows.maxOfOrNull { it.size } ?: 0)).map { column ->
             val longest = sample.maxOfOrNull { row -> row.getOrNull(column).orEmpty().lines().maxOf { it.length } } ?: 0
             (longest * LETTER + EDGES).coerceIn(NARROWEST, WIDEST)
-        }
-    }
-}
-
-/** One page: a real page or picture with zoom, a sheet as a table, a document with its headings, or words. */
-@Composable
-internal fun filePageView(pages: FilePages, number: Int, found: String) {
-    when (val page = pages.page(number)) {
-        is FilePage.Drawn -> drawnPage(pages, number, page.text)
-        is FilePage.Grid -> gridPage(page, found)
-        is FilePage.Document -> documentPage(page.blocks, found)
-        is FilePage.Markdown -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)) { RichMarkdown(page.text) }
-        is FilePage.Words -> SelectionContainer {
-            pageText(page.text, found, MaterialTheme.typography.bodyMedium,
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp))
         }
     }
 }

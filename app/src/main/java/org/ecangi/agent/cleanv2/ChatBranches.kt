@@ -34,9 +34,9 @@ internal object ChatBranches {
         val index = thread.messages.indexOf(message)
         if (index < 0 || message.role != "user") return null
         val key = keyAt(thread.messages, index)
-        val all = versions(thread, key, thread.messages.drop(index))
-        if (all.size < 2) return null
-        return AnswerVersions.Place(key, all.indexOfFirst { it.messages == thread.messages.drop(index) } + 1, all.size)
+        val live = thread.messages.drop(index)
+        return versions(thread, key, live).takeIf { it.size > 1 }
+            ?.let { all -> AnswerVersions.Place(key, all.indexOfFirst { it.messages == live } + 1, all.size) }
     }
 
     /** Puts version [number] at this place on screen, and keeps the one that was there. */

@@ -7,7 +7,11 @@ import java.util.Locale
 internal data class PageSetup(val paper: Paper = Paper.A4, val landscape: Boolean = false) {
     /** [excel] is the number Excel knows the paper by. */
     enum class Paper(val short: Int, val long: Int, val excel: Int) {
-        A4(595, 842, 9), A3(842, 1191, 8), A5(420, 595, 11), LETTER(612, 792, 1), LEGAL(612, 1008, 5)
+        A4(short = 595, long = 842, excel = 9),
+        A3(short = 842, long = 1191, excel = 8),
+        A5(short = 420, long = 595, excel = 11),
+        LETTER(short = 612, long = 792, excel = 1),
+        LEGAL(short = 612, long = 1008, excel = 5)
     }
 
     val width: Int get() = if (landscape) paper.long else paper.short

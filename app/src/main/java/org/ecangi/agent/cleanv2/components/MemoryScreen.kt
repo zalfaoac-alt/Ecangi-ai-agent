@@ -53,13 +53,13 @@ fun MemoryDialog(memory: SovereignMemory, ledger: SourceLedger, onDismiss: () ->
             StorageRecovery.takeNotes().takeIf { it.isNotEmpty() }?.let { notice = it.joinToString(" ") }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             notice = tr("تعذّرت قراءة الذاكرة. أغلق هذه الشاشة وافتحها من جديد.")
         }
     }
     fun act(block: suspend () -> Unit) {
         scope.launch {
-            try { block(); reload() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            try { block(); reload() } catch (e: CancellationException) { throw e } catch (_: Exception) {
                 notice = tr("لم يتم التغيير. حاول مرة أخرى.")
             }
         }
@@ -119,7 +119,7 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
             entries = offMain { ledger.list() }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             error = tr("تعذّرت قراءة قائمة الصفحات. حاول مرة أخرى.")
         } finally {
             loading = false
@@ -162,7 +162,7 @@ private fun SourceLedgerDialog(ledger: SourceLedger, onDismiss: () -> Unit) {
                             reload()
                         } catch (e: CancellationException) {
                             throw e
-                        } catch (e: Exception) {
+                        } catch (_: Exception) {
                             error = tr("لم يتم الحذف. حاول مرة أخرى.")
                         }
                     }

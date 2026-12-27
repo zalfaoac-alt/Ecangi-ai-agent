@@ -117,8 +117,8 @@ internal object WordParts {
         append("<w:spacing w:after=\"120\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>")
         append("<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>")
         append(style("Title", "Title", "<w:pPr><w:spacing w:after=\"240\"/></w:pPr>", TITLE_SIZE))
-        (1..6).forEach { level -> append(style("Heading$level", "heading $level", "<w:pPr><w:keepNext/>" +
-            "<w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"${level - 1}\"/></w:pPr>", HEADING_SIZE - (level - 1) * 2)) }
+        for (level in 1..6) append(style("Heading$level", "heading $level", "<w:pPr><w:keepNext/>" +
+            "<w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"${level - 1}\"/></w:pPr>", HEADING_SIZE - (level - 1) * 2))
         append("<w:style w:type=\"paragraph\" w:styleId=\"ListBullet\"><w:name w:val=\"List Bullet\"/><w:basedOn w:val=\"Normal\"/></w:style>")
         append("<w:style w:type=\"table\" w:default=\"1\" w:styleId=\"TableNormal\"><w:name w:val=\"Normal Table\"/><w:tblPr>")
         append("<w:tblCellMar><w:left w:w=\"108\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr></w:style>")

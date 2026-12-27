@@ -33,21 +33,6 @@ import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.composio.ComposioExecutionTool
 import org.ecangi.agent.iaaa.composio.ComposioModule
 
-/** The services Eagle has a key for, each with what it is for and what leaves the phone once its key is saved. */
-internal enum class ServiceKey(val provider: String) {
-    DEEPSEEK("DeepSeek"), GEMINI("Gemini"), TAVILY("Tavily"), EXA("Exa"), COMPOSIO("Composio");
-
-    val use: String get() = when (this) {
-        DEEPSEEK -> tr("النموذج الذي يفكّر ويجيب. تُرسَل إليه رسائلك.")
-        GEMINI -> tr("يحلّل Gemini الصور، ثم تُرسَل أوصافها إلى DeepSeek.")
-        TAVILY -> tr("بحث الويب عبر Tavily (اختياري، وتوجد خطة مجانية).") + " " +
-            tr("بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Tavily.")
-        EXA -> tr("بحث معمّق عبر Exa (اختياري، ويوجد رصيد مجاني شهري).") + " " +
-            tr("بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Exa.")
-        COMPOSIO -> tr("يربط إيجل بتطبيقاتك مثل البريد والتقويم (اختياري).")
-    }
-}
-
 /** Every key in one list; each is saved on its own, read back before Eagle says it is saved, and never shown. */
 @Composable
 internal fun serviceKeysDialog(onClose: () -> Unit) {
@@ -63,6 +48,21 @@ internal fun serviceKeysDialog(onClose: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(tr("إغلاق")) } })
+}
+
+/** The services Eagle has a key for, each with what it is for and what leaves the phone once its key is saved. */
+internal enum class ServiceKey(val provider: String) {
+    DEEPSEEK("DeepSeek"), GEMINI("Gemini"), TAVILY("Tavily"), EXA("Exa"), COMPOSIO("Composio");
+
+    val use: String get() = when (this) {
+        DEEPSEEK -> tr("النموذج الذي يفكّر ويجيب. تُرسَل إليه رسائلك.")
+        GEMINI -> tr("يحلّل Gemini الصور، ثم تُرسَل أوصافها إلى DeepSeek.")
+        TAVILY -> tr("بحث الويب عبر Tavily (اختياري، وتوجد خطة مجانية).") + " " +
+            tr("بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Tavily.")
+        EXA -> tr("بحث معمّق عبر Exa (اختياري، ويوجد رصيد مجاني شهري).") + " " +
+            tr("بعد حفظ هذا المفتاح، تُرسَل عبارات البحث إلى Exa.")
+        COMPOSIO -> tr("يربط إيجل بتطبيقاتك مثل البريد والتقويم (اختياري).")
+    }
 }
 
 @Composable

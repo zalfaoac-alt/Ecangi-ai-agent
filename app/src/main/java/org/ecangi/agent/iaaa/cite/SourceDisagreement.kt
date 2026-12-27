@@ -36,29 +36,30 @@ internal object SourceDisagreement {
             SentenceSplitter.split(pages.getValue(id)).filter { it.length <= LONGEST && it.any(Char::isDigit) }.map(::Line)
                 .filter { it.figures.isNotEmpty() && it.words.size >= LEAST_WORDS }
         }
-        val out = ArrayList<Other>()
-        for (segment in result.segments) {
-            if (segment.status != CitedAnswerVerifier.Status.SUPPORTED) continue
-            val stated = NumberTokens.extract(CitedAnswerVerifier.stripMarkers(segment.text))
-            for (c in segment.markers.flatMap { result.bound[it].orEmpty() }) {
-                val source = c.sourceId ?: continue
-                val mine = Line(c.quote.orEmpty())
-                if (mine.words.size < LEAST_WORDS || mine.figures.none { it in stated }) continue
-                for (id in pages.keys) {
-                    if (id == source || SourceGroups.site(urls[id].orEmpty()) == SourceGroups.site(urls[source].orEmpty())) continue
-                    linesOf(id).firstOrNull { disagrees(mine, it) && it.figures.none { f -> f in told } }
-                        ?.let { out += Other(segment.text, c.quote.orEmpty(), id, it.text) }
-                }
+        return quotes(result).flatMap { said ->
+            val site = SourceGroups.site(urls[said.sourceId].orEmpty())
+            pages.keys.filter { it != said.sourceId && SourceGroups.site(urls[it].orEmpty()) != site }.mapNotNull { id ->
+                linesOf(id).firstOrNull { disagrees(said.line, it) && it.figures.none { f -> f in told } }
+                    ?.let { Other(said.claim, said.line.text, id, it.text) }
             }
-        }
-        return out.distinctBy { it.sourceId to it.sentence }.take(MOST)
+        }.distinctBy { it.sourceId to it.sentence }.take(MOST)
     }
+
+    /** A quotation under a supported sentence of the answer, with a figure that the sentence repeats. */
+    private class Said(val claim: String, val sourceId: String, val line: Line)
+
+    private fun quotes(result: CitedAnswerVerifier.Result): List<Said> =
+        result.segments.filter { it.status == CitedAnswerVerifier.Status.SUPPORTED }.flatMap { segment ->
+            val stated = NumberTokens.extract(CitedAnswerVerifier.stripMarkers(segment.text))
+            segment.markers.flatMap { result.bound[it].orEmpty() }
+                .mapNotNull { c -> c.sourceId?.let { Said(segment.text, it, Line(c.quote.orEmpty())) } }
+                .filter { said -> said.line.words.size >= LEAST_WORDS && said.line.figures.any { it in stated } }
+        }
 
     /** Almost the same words, no figure in common, and no two different years that would explain it. */
     private fun disagrees(a: Line, b: Line): Boolean {
-        if (a.figures.any { it in b.figures }) return false
-        if (a.years.isNotEmpty() && b.years.isNotEmpty() && a.years.none { it in b.years }) return false
-        return a.words.count { it in b.words } >= ALIKE * maxOf(a.words.size, b.words.size)
+        val explained = a.years.isNotEmpty() && b.years.isNotEmpty() && a.years.none { it in b.years }
+        return !explained && a.figures.none { it in b.figures } && a.words.count { it in b.words } >= ALIKE * maxOf(a.words.size, b.words.size)
     }
 
     fun request(found: List<Other>): String? = if (found.isEmpty()) null else buildString {

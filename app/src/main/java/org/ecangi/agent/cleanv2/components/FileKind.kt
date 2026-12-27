@@ -43,10 +43,10 @@ import org.ecangi.agent.iaaa.tools.formats.TextFormatAdapter
 
 /** PRV-01: every kind of file has its own colour and its own drawing, so he knows it before reading its name. */
 internal enum class FileKind(val label: String, val color: Color) {
-    PDF("PDF", Color(0xFFDC2626)), WORD("Word", Color(0xFF2563EB)), EXCEL("Excel", Color(0xFF16A34A)),
-    POWERPOINT("PowerPoint", Color(0xFFEA580C)), TEXT("Text", Color(0xFF0369A1)), PICTURE("Image", Color(0xFF7C3AED)),
-    AUDIO("Audio", Color(0xFFBE185D)), ARCHIVE("ZIP", Color(0xFF92400E)), CODE("Code", Color(0xFF334155)),
-    OTHER("", Color(0xFF0369A1));
+    PDF("PDF", color = Color(color = 0xFFDC2626)), WORD("Word", color = Color(color = 0xFF2563EB)), EXCEL("Excel", color = Color(color = 0xFF16A34A)),
+    POWERPOINT("PowerPoint", color = Color(color = 0xFFEA580C)), TEXT("Text", color = Color(color = 0xFF0369A1)), PICTURE("Image", color = Color(color = 0xFF7C3AED)),
+    AUDIO("Audio", color = Color(color = 0xFFBE185D)), ARCHIVE("ZIP", color = Color(color = 0xFF92400E)), CODE("Code", color = Color(color = 0xFF334155)),
+    OTHER("", color = Color(color = 0xFF0369A1));
 
     val icon: ImageVector get() = when (this) {
         PDF -> Icons.Default.PictureAsPdf

@@ -114,6 +114,18 @@ internal open class ComposioClient(
     private fun dataFailed(data: JSONObject?): Boolean =
         data?.opt("successful") == false || data?.opt("success") == false || data?.isNull("error") == false
 
+    /** An account of his, linked and switched on, of this app. */
+    private fun usable(row: JSONObject, toolkit: String): Account? {
+        if (row.opt("user_id") != "owner" || row.opt("status") != "ACTIVE" ||
+            row.opt("is_disabled") != false || row.optJSONObject("toolkit")?.opt("slug") != toolkit) return null
+        // The server account list returns ca_ IDs as well as documented coup_ IDs.
+        val account = row.optString("id").takeIf {
+            id(it) && ((it.startsWith("ca_") && it.length > 3) || (it.startsWith("coup_") && it.length > 5))
+        } ?: return null
+        val label = row.optString("alias").filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }.take(80)
+        return Account(account, label.ifBlank { account })
+    }
+
     @Synchronized open fun review(slug: String, allowSessionChanges: Boolean = true): Reviewed {
         val heldSession = sessions.read()?.takeIf(::id)
         if (!allowSessionChanges && heldSession == null) throw ComposioFailure(ComposioError.NOT_FOUND)
@@ -133,17 +145,7 @@ internal open class ComposioClient(
             throw ComposioFailure(ComposioError.PROVIDER)
         val items = accounts.optJSONArray("items") ?: throw ComposioFailure(ComposioError.PROVIDER)
         if (items.length() > 25) throw ComposioFailure(ComposioError.PROVIDER)
-        val listed = (0 until items.length()).mapNotNull { i ->
-            val row = items.optJSONObject(i) ?: return@mapNotNull null
-            if (row.opt("user_id") != "owner" || row.opt("status") != "ACTIVE" ||
-                row.opt("is_disabled") != false || row.optJSONObject("toolkit")?.opt("slug") != toolkit) return@mapNotNull null
-            // The server account list returns ca_ IDs as well as documented coup_ IDs.
-            val account = row.optString("id").takeIf {
-                id(it) && ((it.startsWith("ca_") && it.length > 3) || (it.startsWith("coup_") && it.length > 5))
-            } ?: return@mapNotNull null
-            val label = row.optString("alias").filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }.take(80)
-            Account(account, label.ifBlank { account })
-        }
+        val listed = (0 until items.length()).mapNotNull { i -> items.optJSONObject(i)?.let { usable(it, toolkit) } }
         val choices = AccountRules.visible(toolkit, listed)
         if (choices.isEmpty() || choices.map { it.id }.distinct().size != choices.size)
             throw ComposioFailure.noAccount(toolkit, excluded = listed.size > choices.size) {

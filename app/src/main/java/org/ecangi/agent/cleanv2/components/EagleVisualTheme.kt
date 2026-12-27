@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.TextSize
 import androidx.compose.ui.Modifier
@@ -41,22 +42,22 @@ internal object EaglePalette {
 
     private fun pick(day: Long, night: Long) = Color(if (dark) night else day)
 
-    val Abyss get() = pick(0xFFFFFFFF, 0xFF06202F)          // text and icons on a filled sky-blue or green button
-    val Navy get() = pick(0xFFE6F4FE, 0xFF0C1826)           // soft wash at the top of the screen
-    val WorkspaceGlow get() = pick(0xFFF4FAFF, 0xFF0B1623)
-    val Panel get() = pick(0xFFFFFFFF, 0xFF132234)          // cards and dialogs
-    val Raised get() = pick(0xFFE8F3FD, 0xFF1D3147)         // tiles and raised chips
-    val Ink get() = pick(0xFF0F2A44, 0xFFE6F0FA)            // main text
-    val Subtle get() = pick(0xFF4E6A85, 0xFFA9BED3)         // secondary text
-    val Cyan get() = pick(0xFF0369A1, 0xFF7CC8F5)           // sky blue, primary actions
-    val Violet get() = pick(0xFF4F46E5, 0xFFA5A8FF)
-    val Amber get() = pick(0xFFA34A06, 0xFFFBBF6B)          // warnings, readable on the panel
-    val Green get() = pick(0xFF047857, 0xFF5EDDB0)
-    val Red get() = pick(0xFFB91C1C, 0xFFFF9B93)
-    val Sky get() = pick(0xFFD7EEFC, 0xFF1B4664)
-    val Outline get() = pick(0xFFC7DDF0, 0xFF3A536C)         // quiet lines that only separate
-    val Edge get() = pick(0xFF6B87A1, 0xFF7E9AB4)            // the border that shows where a field or a button is
-    val Background get() = pick(0xFFF3F9FF, 0xFF0A1420)
+    val Abyss get() = pick(day = 0xFFFFFFFF, night = 0xFF06202F)          // text and icons on a filled sky-blue or green button
+    val Navy get() = pick(day = 0xFFE6F4FE, night = 0xFF0C1826)           // soft wash at the top of the screen
+    val WorkspaceGlow get() = pick(day = 0xFFF4FAFF, night = 0xFF0B1623)
+    val Panel get() = pick(day = 0xFFFFFFFF, night = 0xFF132234)          // cards and dialogs
+    val Raised get() = pick(day = 0xFFE8F3FD, night = 0xFF1D3147)         // tiles and raised chips
+    val Ink get() = pick(day = 0xFF0F2A44, night = 0xFFE6F0FA)            // main text
+    val Subtle get() = pick(day = 0xFF4E6A85, night = 0xFFA9BED3)         // secondary text
+    val Cyan get() = pick(day = 0xFF0369A1, night = 0xFF7CC8F5)           // sky blue, primary actions
+    val Violet get() = pick(day = 0xFF4F46E5, night = 0xFFA5A8FF)
+    val Amber get() = pick(day = 0xFFA34A06, night = 0xFFFBBF6B)          // warnings, readable on the panel
+    val Green get() = pick(day = 0xFF047857, night = 0xFF5EDDB0)
+    val Red get() = pick(day = 0xFFB91C1C, night = 0xFFFF9B93)
+    val Sky get() = pick(day = 0xFFD7EEFC, night = 0xFF1B4664)
+    val Outline get() = pick(day = 0xFFC7DDF0, night = 0xFF3A536C)         // quiet lines that only separate
+    val Edge get() = pick(day = 0xFF6B87A1, night = 0xFF7E9AB4)            // the border that shows where a field or a button is
+    val Background get() = pick(day = 0xFFF3F9FF, night = 0xFF0A1420)
 }
 
 /** Every colour Material asks for is Eagle's own, by day and by night: nothing falls back to its default purple. */
@@ -113,3 +114,10 @@ internal fun EagleVisualTheme(content: @Composable () -> Unit) {
         }
     }
 }
+
+/** Moves while Eagle works. When he turned animations off on his phone, it stays full and still (ACC-09). */
+@Composable
+internal fun pulse(on: Boolean): Float = if (!on) 1f else
+    androidx.compose.animation.core.rememberInfiniteTransition(label = "pulse").animateFloat(0.3f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700),
+            androidx.compose.animation.core.RepeatMode.Reverse), label = "alpha").value

@@ -132,15 +132,6 @@ internal object AccountRules {
     /** Whether Eagle must not touch [accountId] at this moment. */
     @Synchronized fun excluded(accountId: String): Boolean = (all()[accountId] ?: unknown).excluded
 
-    /**
-     * Asked again at the last step before every request: his choice may have changed since the review or his approval.
-     * [approved]: he confirmed this action on its card, so a work account may go on. Throws; nothing was sent.
-     */
-    fun recheck(accountId: String, approved: Boolean = true) {
-        if (excluded(accountId) || !approved && needsApproval(accountId))
-            throw ComposioFailure.excluded(ComposioError.PROVIDER)
-    }
-
     /** false = his last choice holds now but could not be written to disk; he has to be told. */
     @Synchronized fun update(accountId: String, change: (Rule) -> Rule): Boolean {
         val current = all()[accountId] ?: return !unsaved
@@ -182,4 +173,13 @@ internal class AccountRulesStore(private val first: SharedPreferences, private v
     }
     override fun keepLost(text: String) = listOf(first, second).forEach { it.edit().putString(LOST, text).apply() }
     override fun lost(): Boolean = first.contains(LOST) || second.contains(LOST)
+}
+
+/**
+ * Asked again at the last step before every request: his choice may have changed since the review or his approval.
+ * [approved]: he confirmed this action on its card, so a work account may go on. Throws; nothing was sent.
+ */
+internal fun AccountRules.recheck(accountId: String, approved: Boolean = true) {
+    if (excluded(accountId) || !approved && needsApproval(accountId))
+        throw ComposioFailure.excluded(ComposioError.PROVIDER)
 }

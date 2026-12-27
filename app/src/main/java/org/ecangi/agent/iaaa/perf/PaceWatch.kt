@@ -109,14 +109,15 @@ internal object PaceWatch {
         PhoneUseReader.read(context)?.let { log.used(LocalDate.now(), it) }
     }
 
-    /** Eagle's own lines first; without one, the top of the stack still says what the thread waits for. */
-    private fun mainPlace(): List<String> {
-        val stack = Looper.getMainLooper().thread.stackTrace
-        val mine = Sanitize.frames(Throwable().apply { stackTrace = stack })
-        return mine.ifEmpty { stack.take(TOP).map { "${it.className.substringAfterLast('.')}.${it.methodName}" } }
-    }
-
     private const val NANOS = 1_000_000L
     private const val EVERY_MS = 500L
-    private const val TOP = 4
 }
+
+/** Eagle's own lines first; without one, the top of the stack still says what the thread waits for. */
+private fun mainPlace(): List<String> {
+    val stack = Looper.getMainLooper().thread.stackTrace
+    val mine = Sanitize.frames(Throwable("the main thread now").apply { stackTrace = stack })
+    return mine.ifEmpty { stack.take(TOP).map { "${it.className.substringAfterLast('.')}.${it.methodName}" } }
+}
+
+private const val TOP = 4

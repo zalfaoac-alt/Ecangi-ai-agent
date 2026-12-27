@@ -10,8 +10,8 @@ import java.time.format.DateTimeFormatter
 class SheetDates private constructor(private val dateStyles: Set<Int>, private val from1904: Boolean) {
     /** The value as he sees it: a date where the cell is one, otherwise the stored number itself. */
     fun shown(stored: String, style: Int?): String {
-        val days = stored.toDoubleOrNull()
-        if (days == null || style == null || style !in dateStyles || days < 0 || days > LAST) return stored
+        val days = stored.toDoubleOrNull()?.takeIf { it in 0.0..LAST }
+        if (days == null || style == null || style !in dateStyles) return stored
         // Excel counts a 29 February 1900 that never was, so days after it are one too many.
         val start = if (from1904) START_1904 else if (days < FALSE_LEAP_DAY) START_1900.plusDays(1) else START_1900
         val at = start.plusSeconds(Math.round(days * SECONDS))

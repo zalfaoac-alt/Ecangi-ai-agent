@@ -186,6 +186,16 @@ object ActionHonesty {
             content = listOf(said, notice).filter { it.isNotBlank() }.joinToString("\n\n")), lines = null)
     }
 
+    private fun openedMail(reply: ChatTurn.Reply, opened: org.json.JSONObject, question: String): ChatTurn.Reply {
+        val source = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) { "ar" -> "من Gmail"; "fr" -> "Depuis Gmail"; else -> "From Gmail" }
+        // Flagged as connector content: kept out of memory learning; the model can open the message again if asked.
+        val content = if (reply.message.content.startsWith(source)) reply.message.content else source + "\n\n" + reply.message.content
+        return reply.copy(message = reply.message.copy(content = content, verification = null,
+            unverifiedLabel = null,
+            rawReply = org.ecangi.agent.iaaa.composio.GmailReadSummary.openedHistory(opened),
+            localConnectorResult = true), lines = null, cited = null)
+    }
+
     private fun connectorReply(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>,
         question: String): ChatTurn.Reply {
         for (record in records.asReversed()) {
@@ -199,15 +209,7 @@ object ActionHonesty {
         }
         // Message/thread summary and hidden header/identifier context; do not retain the mail body in history.
         val opened = records.asReversed().firstNotNullOfOrNull(org.ecangi.agent.iaaa.composio.GmailReadSummary::openedReceipt)
-        if (opened != null) {
-            val source = when (org.ecangi.agent.iaaa.ToolLimitEnding.languageOf(question)) { "ar" -> "من Gmail"; "fr" -> "Depuis Gmail"; else -> "From Gmail" }
-            // Flagged as connector content: kept out of memory learning; the model can open the message again if asked.
-            val content = if (reply.message.content.startsWith(source)) reply.message.content else source + "\n\n" + reply.message.content
-            return reply.copy(message = reply.message.copy(content = content, verification = null,
-                unverifiedLabel = null,
-                rawReply = org.ecangi.agent.iaaa.composio.GmailReadSummary.openedHistory(opened),
-                localConnectorResult = true), lines = null, cited = null)
-        }
+        if (opened != null) return openedMail(reply, opened, question)
         // Other providers retain their existing native display path.
         val reads = ExecutionOutcomeGuard.assess(records)
             .filter { it.record.name == "composio_execute" && it.status == Status.EXECUTED }

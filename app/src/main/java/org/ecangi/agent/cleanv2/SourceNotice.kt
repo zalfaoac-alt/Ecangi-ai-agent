@@ -16,13 +16,14 @@ import org.ecangi.agent.iaaa.governance.ResultPrivacy
  */
 internal object SourceNotice {
     fun attach(reply: ChatTurn.Reply, records: List<ToolExecutionRecord>, question: String): ChatTurn.Reply {
-        val cited = reply.cited ?: return reply
-        if (reply.message.unverifiedLabel != null) return reply
+        val cited = reply.cited?.takeIf { reply.message.unverifiedLabel == null } ?: return reply
         val copied = CopiedText.find(cited.plainText, AnswerSourceFlow().sessionSources(records))
         val own = cited.mode == CitedAnswerVerifier.Mode.RESEARCH && records.any(::heldPrivate)
-        if (copied.isEmpty() && !own) return reply
-        val note = if (copied.isEmpty()) "" else "\n\n" + words(copied, SourceDisagreement.addresses(records),
-            ToolLimitEnding.languageOf(question.ifBlank { reply.message.content }))
+        return if (copied.isEmpty() && !own) reply else noted(reply, cited, own, if (copied.isEmpty()) "" else "\n\n" +
+            words(copied, SourceDisagreement.addresses(records), ToolLimitEnding.languageOf(question.ifBlank { reply.message.content })))
+    }
+
+    private fun noted(reply: ChatTurn.Reply, cited: CitedAnswerVerifier.Result, own: Boolean, note: String): ChatTurn.Reply {
         val result = cited.copy(answer = if (note.isEmpty()) cited.answer else cited.answer.ifBlank { cited.plainText } + note, usedPrivate = own)
         return reply.copy(cited = result, message = reply.message.copy(content = reply.message.content + note,
             verification = VerificationCodec.encode(result)))

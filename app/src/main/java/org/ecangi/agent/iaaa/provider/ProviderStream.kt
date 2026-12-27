@@ -78,12 +78,12 @@ internal object ProviderStream {
 
         fun event(raw: String) {
             val json = parseEvent(raw)
-            compatibleEnvelopeFailure(json)?.let { throw it }
+            refuse(compatibleEnvelopeFailure(json))
             json.optJSONObject("usage")?.let { usage = it }
             val choice = singleChoice(json.optJSONArray("choices")) ?: return
             val delta = choice.optJSONObject("delta") ?: JSONObject()
             val reason = choice.optString("finish_reason").takeUnless { it.isBlank() || it == "null" }
-            badEnding(reason, delta)?.let { throw it }
+            refuse(badEnding(reason, delta))
             val ended = finish != null
             if (choice.optInt("index", 0) != 0 || ended && !empty(reason, delta))
                 throw IOException("Unexpected provider stream choice")
@@ -95,6 +95,8 @@ internal object ProviderStream {
             calls.append(delta.optJSONArray("tool_calls") ?: JSONArray())
             finish = reason
         }
+
+        private fun refuse(problem: IOException?) { if (problem != null) throw problem }
 
         /** Some services close with a chunk for their accounts: the same ending again, or none, and nothing said. */
         private fun empty(reason: String?, delta: JSONObject): Boolean =

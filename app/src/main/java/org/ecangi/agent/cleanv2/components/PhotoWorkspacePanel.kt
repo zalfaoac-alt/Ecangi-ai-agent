@@ -118,7 +118,7 @@ internal fun PhotoWorkspacePanel(
 
     val tag = modifier.testTag(entryTag)
     val enabled = photoWorkspaceCanOpen(approvalDialogOpen, pickerPending)
-    if (asTile) EagleActionTile(R.string.eagle_action_photos, Icons.Default.Image, EaglePalette.Cyan, tag, enabled) { open = true }
+    if (asTile) EagleActionTile(R.string.eagle_action_photos, TileLook(Icons.Default.Image, EaglePalette.Cyan), tag, enabled) { open = true }
     else TextButton(onClick = { open = true }, enabled = enabled,
         modifier = tag.why(WhyNot.first(approvalDialogOpen to WhyNot.APPROVAL, !enabled to WhyNot.WORKING))) {
         Text(stringResource(R.string.photo_workspace_title))

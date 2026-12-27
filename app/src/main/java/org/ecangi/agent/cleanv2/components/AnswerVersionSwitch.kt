@@ -18,13 +18,6 @@ import androidx.compose.ui.unit.dp
 import org.ecangi.agent.cleanv2.AnswerVersions
 import org.ecangi.agent.cleanv2.tr
 
-/** The versions of the answer, or of his edited message, being drawn, and what a step to another one does. */
-internal class VersionSteps(val place: AnswerVersions.Place, val edits: Boolean = false, val show: (Int) -> Unit) {
-    fun can(step: Int): Boolean = place.number + step in 1..place.count
-    fun go(step: Int) { if (can(step)) show(place.number + step) }
-    val shown: String get() = "${place.number}/${place.count}"
-}
-
 internal val LocalVersionSteps = compositionLocalOf<VersionSteps?> { null }
 
 /** "‹ 2/3 ›" under an answer that was given more than once. */
@@ -42,4 +35,11 @@ internal fun answerVersionSwitch() {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, if (steps.edits) tr("النسخة التالية") else tr("الجواب التالي"), Modifier.size(18.dp))
         }
     }
+}
+
+/** The versions of the answer, or of his edited message, being drawn, and what a step to another one does. */
+internal class VersionSteps(val place: AnswerVersions.Place, val edits: Boolean = false, val show: (Int) -> Unit) {
+    fun can(step: Int): Boolean = place.number + step in 1..place.count
+    fun go(step: Int) { if (can(step)) show(place.number + step) }
+    val shown: String get() = "${place.number}/${place.count}"
 }

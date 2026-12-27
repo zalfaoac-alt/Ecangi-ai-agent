@@ -22,7 +22,12 @@ internal object HistorySearch {
         val length = wanted.split(space).size
         val at = words.indices.firstOrNull { start ->
             TextIndex.normalize(words.subList(start, minOf(start + length, words.size)).joinToString(" ")).contains(wanted)
-        } ?: return words.take(BEFORE + AFTER).joinToString(" ")
+        }
+        return if (at == null) words.take(BEFORE + AFTER).joinToString(" ") else cut(words, at, length)
+    }
+
+    /** The words at [at], with a few before and after them. */
+    private fun cut(words: List<String>, at: Int, length: Int): String {
         val from = maxOf(0, at - BEFORE)
         val to = minOf(words.size, at + length + AFTER)
         return (if (from > 0) "… " else "") + words.subList(from, to).joinToString(" ") + (if (to < words.size) " …" else "")

@@ -78,9 +78,7 @@ internal data class ChartSpec(
         /** Null when the numbers cannot be drawn truthfully: missing, too many, not finite, or a circle of no whole. */
         fun of(json: JSONObject): ChartSpec? {
             val labels = json.getJSONArray("labels")
-            val rows = json.optJSONArray("series")?.let { list -> (0 until list.length()).map { at ->
-                list.getJSONObject(at).let { Series(it.optString("name").take(MAX_LABEL), numbers(it.getJSONArray("values"))) } }
-            } ?: listOf(Series("", numbers(json.getJSONArray("values"))))
+            val rows = series(json)
             val type = json.optString("type").ifBlank { "bar" }
             val pie = type == "pie"
             val sound = type in TYPES && labels.length() in 1..MAX_POINTS && rows.size in 1..MAX_SERIES &&
@@ -92,6 +90,11 @@ internal data class ChartSpec(
                 rows.first().values, pie, rows.first().name, rows.drop(1),
                 json.optString("unit").take(MAX_LABEL), json.optString("source").take(MAX_SOURCE))
         }
+
+        private fun series(json: JSONObject): List<Series> =
+            json.optJSONArray("series")?.let { list -> (0 until list.length()).map { at ->
+                list.getJSONObject(at).let { Series(it.optString("name").take(MAX_LABEL), numbers(it.getJSONArray("values"))) } }
+            } ?: listOf(Series("", numbers(json.getJSONArray("values"))))
 
         private fun numbers(array: JSONArray) = (0 until array.length()).map { array.getDouble(it) }
 

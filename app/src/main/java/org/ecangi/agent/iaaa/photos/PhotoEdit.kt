@@ -17,7 +17,9 @@ import androidx.exifinterface.media.ExifInterface
 object PhotoEdit {
     data class Plan(val rotate: Int = 0, val flip: Boolean = false, val crop: List<Double>? = null, val maxSide: Int? = null,
                     val grey: Boolean = false, val format: String = "jpeg", val quality: Int = 90,
-                    val brightness: Int = 0, val contrast: Int = 0, val cover: List<List<Double>> = emptyList())
+                    val brightness: Int = 0, val contrast: Int = 0, val cover: List<List<Double>> = emptyList()) {
+        val mime: String get() = "image/$format"
+    }
 
     const val WORDS = "rotate 90/180/270, flip, crop [left,top,right,bottom %], cover [[left,top,right,bottom %]] (black " +
         "boxes that hide a face or a number for good), brightness and contrast -100 to 100, max_side (resize), grey, " +
@@ -40,12 +42,6 @@ object PhotoEdit {
             o.optInt("brightness").coerceIn(-100, 100), o.optInt("contrast").coerceIn(-100, 100), cover)
     }
 
-    private fun box(a: org.json.JSONArray, name: String): List<Double> {
-        val b = (0 until a.length()).map { a.getDouble(it) }
-        require(b.size == 4 && b.all { it in 0.0..100.0 } && b[0] < b[2] && b[1] < b[3]) { "$name is [left,top,right,bottom] in percent" }
-        return b
-    }
-
     /** Pure: the four corners of a box in pixels, always holding the whole box. */
     internal fun pixels(box: List<Double>, w: Int, h: Int): List<Int> = listOf(
         kotlin.math.floor(w * box[0] / 100).toInt(), kotlin.math.floor(h * box[1] / 100).toInt(),
@@ -59,7 +55,6 @@ object PhotoEdit {
     }
 
     fun extension(p: Plan) = if (p.format == "jpeg") "jpg" else p.format
-    fun mime(p: Plan) = "image/" + p.format
 
     /** Pure: the new size for [maxSide] keeping the shape. */
     fun fit(w: Int, h: Int, maxSide: Int?): Pair<Int, Int> {
@@ -132,8 +127,11 @@ object PhotoEdit {
             // Crop coordinates and user rotations are relative to the displayed source, not raw sensor rows.
             replace(orient(b, orientation))
             if (p.cover.isNotEmpty()) replace(b.copy(Bitmap.Config.ARGB_8888, true).also { c ->
-                p.cover.map { pixels(it, c.width, c.height) }.forEach { (l, t, r, bottom) ->
-                    Canvas(c).drawRect(l.toFloat(), t.toFloat(), r.toFloat(), bottom.toFloat(), Paint()) }
+                p.cover.map { pixels(it, c.width, c.height) }.forEach { corners ->
+                    val (left, top) = corners
+                    val (right, bottom) = corners.drop(2)
+                    Canvas(c).drawRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(), Paint())
+                }
             })
             p.crop?.let { c ->
                 val x = (b.width * c[0] / 100).toInt(); val y = (b.height * c[1] / 100).toInt()
@@ -145,7 +143,10 @@ object PhotoEdit {
             if (w != b.width || h != b.height) replace(Bitmap.createScaledBitmap(b, w, h, true))
             if (p.grey || p.brightness != 0 || p.contrast != 0)
                 replace(Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { g ->
-                    val colours = ColorMatrix().apply { if (p.grey) setSaturation(0f); postConcat(ColorMatrix(light(p))) }
+                    val colours = ColorMatrix().apply {
+            if (p.grey) setSaturation(0f)
+            postConcat(ColorMatrix(light(p)))
+        }
                     Canvas(g).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(colours) }) })
             val fmt = when (p.format) { "png" -> Bitmap.CompressFormat.PNG; "webp" -> Bitmap.CompressFormat.valueOf("WEBP"); else -> Bitmap.CompressFormat.JPEG }
             active()
@@ -154,4 +155,10 @@ object PhotoEdit {
             return Output(b.width, b.height, sample)
         } finally { b.recycle() }
     }
+}
+
+private fun box(a: org.json.JSONArray, name: String): List<Double> {
+    val b = (0 until a.length()).map { a.getDouble(it) }
+    require(b.size == 4 && b.all { it in 0.0..100.0 } && b[0] < b[2] && b[1] < b[3]) { "$name is [left,top,right,bottom] in percent" }
+    return b
 }

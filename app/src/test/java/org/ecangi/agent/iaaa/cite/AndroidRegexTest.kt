@@ -17,13 +17,11 @@ class AndroidRegexTest {
     /** The pattern text of the string literals joined by "+" that start at [at]. */
     private fun patternAt(source: String, at: Int): String {
         val out = StringBuilder()
-        var from = at
-        while (true) {
-            val next = quoted.matchAt(source, from) ?: break
+        var next = quoted.matchAt(source, at)
+        while (next != null) {
             out.append(next.groupValues[1].ifEmpty { next.groupValues[2].replace(Regex("\\\\(.)"), "$1") })
-            from = next.range.last + 1
-            val plus = Regex("\\s*\\+\\s*").matchAt(source, from) ?: break
-            from = plus.range.last + 1
+            val plus = Regex("\\s*\\+\\s*").matchAt(source, next.range.last + 1)
+            next = plus?.let { quoted.matchAt(source, it.range.last + 1) }
         }
         return inserted.replace(out, "X")
     }

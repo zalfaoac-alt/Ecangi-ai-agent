@@ -71,9 +71,8 @@ internal object OutboundGuard {
         if (hidden.counts.isEmpty()) return body to hidden
         val safe = (0 until hidden.messages.length()).map { hidden.messages.getJSONObject(it) }
             .filter { it.getString("role") == "user" }.map { it.getString("content") }.iterator()
-        if (root == null) return safe.next() to hidden
-        texts(root) { safe.next() }
-        return root.toString() to hidden
+        val sent = if (root == null) safe.next() else root.also { texts(it) { safe.next() } }.toString()
+        return sent to hidden
     }
 
     private fun texts(node: Any?, change: (String) -> String) {

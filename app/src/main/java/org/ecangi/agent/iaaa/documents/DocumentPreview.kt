@@ -42,9 +42,6 @@ internal object DocumentPreview {
                 }
             }
 
-    private fun cell(value: Any?): String =
-        if (value is JSONObject) value.optString("formula") else value?.toString().orEmpty()
-
     private fun piece(given: JSONObject): String {
         val blocks = org.json.JSONArray().put(given.optJSONObject("block") ?: JSONObject())
         val content = JSONObject().put("blocks", blocks)
@@ -70,3 +67,6 @@ internal object DocumentPreview {
         row.joinToString("  |  ") { if (it is SheetFormula) "${it.shown} (=${it.text})" else it.toString() }
     }
 }
+
+private fun cell(value: Any?): String =
+    if (value is JSONObject) value.optString("formula") else value?.toString().orEmpty()

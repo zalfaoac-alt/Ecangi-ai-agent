@@ -30,7 +30,8 @@ internal class ServiceLog(private val file: File) {
     fun note(service: Service, fault: Fault?, at: Long): Boolean = synchronized(lock) {
         val before = runCatching { read() }.getOrNull() ?: return@synchronized false
         val old = before.firstOrNull { it.service == service } ?: ServiceState(service)
-        if (fault == null && old.failures == 0 && old.worked > 0 && at - old.worked in 0 until QUIET_MS) return@synchronized true
+        val steady = fault == null && old.failures == 0 && old.worked > 0
+        if (steady && at - old.worked in 0 until QUIET_MS) return@synchronized true
         val new = if (fault == null) old.worked(at) else old.failed(at, fault)
         val kept = (before.filter { it.service != service } + new).sortedByDescending { maxOf(it.worked, it.failed) }.take(MOST)
         runCatching { SecureJson.write(file, JSONObject().put("services", JSONArray(kept.map(::encode))).toString()) }.isSuccess

@@ -215,11 +215,13 @@ class OpenAiCompatibleProvider(
             if (error is CompatibleRefusal) throw error
             // Only an unsupported output field gets the existing compatibility attempt.
             if (response.code == BAD_REQUEST && body.has("max_tokens") && "max_completion_tokens" in raw) return null
-            if (ContextFit.saysTooLong(response.code, raw)) throw RequestTooLarge()
-            throw if (freeOnly && error is CompatibleHttpError && error.definiteQuotaRejection)
-                CompatibleHttpError(error.code, true,
-                    FreeQuotaEvidence.directDaily(model.host, raw, response.header("x-ratelimit-remaining-requests")))
-            else error
+            throw when {
+                ContextFit.saysTooLong(response.code, raw) -> RequestTooLarge()
+                freeOnly && error is CompatibleHttpError && error.definiteQuotaRejection ->
+                    CompatibleHttpError(error.code, true, FreeQuotaEvidence.directDaily(model.host, raw,
+                        response.header("x-ratelimit-remaining-requests")))
+                else -> error
+            }
         }
 
         /** Free cost is reported by the provider, never inferred from the locally entered zero tariff. */

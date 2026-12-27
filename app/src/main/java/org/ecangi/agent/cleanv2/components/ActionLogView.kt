@@ -28,6 +28,41 @@ import org.ecangi.agent.iaaa.actions.ActionUndo
 import org.ecangi.agent.iaaa.actions.UndoWays
 import org.ecangi.agent.iaaa.diag.Stamp
 
+@Composable
+internal fun actionLogView(log: ActionLog? = ActionLog.current) {
+    val context = LocalContext.current
+    val language = AppLanguage.current(context)
+    val undo = remember(log) { UndoWays.forApp(context) }
+    val scope = rememberMainScope()
+    var changes by remember { mutableStateOf(0) }
+    var said by remember { mutableStateOf<Pair<ActionEntry, ActionUndo.Outcome>?>(null) }
+    var read by remember(log) { mutableStateOf<Result<List<ActionEntry>>?>(null) }
+    LaunchedEffect(log, changes) {
+        read = offMain { runCatching { log?.all().orEmpty() } }
+    }
+    val entries = read ?: return
+    Column(Modifier.testTag("action-log")) {
+        entries.fold({ list ->
+            if (list.isEmpty()) Text(tr("لا أفعال مسجّلة بعد."))
+            list.forEach { e ->
+                Text(ActionLogWords.title(e, language), Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium)
+                Text(ActionLogWords.details(e), style = MaterialTheme.typography.bodySmall)
+                if (undo.possible(e)) TextButton({
+                    scope.launch {
+                        said = e to offMain { runCatching { undo.undo(e) }.getOrDefault(ActionUndo.Outcome.FAILED) }
+                        changes++
+                    }
+                }, Modifier.testTag("action-undo")) { Text(tr("تراجع عن هذا الفعل")) }
+                said?.takeIf { it.first.same(e) && it.second != ActionUndo.Outcome.UNDONE }?.let { (_, outcome) ->
+                    Text(ActionLogWords.undo(outcome), Modifier.announced(), color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }, { Text(tr("تعذّرت قراءة سجل الأفعال الآن."), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) })
+    }
+}
+
 /** The words of the record of actions: what, where, on whose word, and how it ended. */
 internal object ActionLogWords {
     fun title(e: ActionEntry, language: String): String {
@@ -70,39 +105,4 @@ internal object ActionLogWords {
     fun details(e: ActionEntry): String = listOfNotNull(Stamp.full(e.at), source(e.source), end(e.end), took(e.millis),
         e.undone.takeIf { it > 0 }?.let { undo(ActionUndo.Outcome.UNDONE) + " " + Stamp.full(it) })
         .joinToString(" · ")
-}
-
-@Composable
-internal fun actionLogView(log: ActionLog? = ActionLog.current) {
-    val context = LocalContext.current
-    val language = AppLanguage.current(context)
-    val undo = remember(log) { UndoWays.forApp(context) }
-    val scope = rememberMainScope()
-    var changes by remember { mutableStateOf(0) }
-    var said by remember { mutableStateOf<Pair<ActionEntry, ActionUndo.Outcome>?>(null) }
-    var read by remember(log) { mutableStateOf<Result<List<ActionEntry>>?>(null) }
-    LaunchedEffect(log, changes) {
-        read = offMain { runCatching { log?.all().orEmpty() } }
-    }
-    val entries = read ?: return
-    Column(Modifier.testTag("action-log")) {
-        entries.fold({ list ->
-            if (list.isEmpty()) Text(tr("لا أفعال مسجّلة بعد."))
-            list.forEach { e ->
-                Text(ActionLogWords.title(e, language), Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.bodyMedium)
-                Text(ActionLogWords.details(e), style = MaterialTheme.typography.bodySmall)
-                if (undo.possible(e)) TextButton({
-                    scope.launch {
-                        said = e to offMain { runCatching { undo.undo(e) }.getOrDefault(ActionUndo.Outcome.FAILED) }
-                        changes++
-                    }
-                }, Modifier.testTag("action-undo")) { Text(tr("تراجع عن هذا الفعل")) }
-                said?.takeIf { it.first.same(e) && it.second != ActionUndo.Outcome.UNDONE }?.let { (_, outcome) ->
-                    Text(ActionLogWords.undo(outcome), Modifier.announced(), color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }, { Text(tr("تعذّرت قراءة سجل الأفعال الآن."), color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) })
-    }
 }

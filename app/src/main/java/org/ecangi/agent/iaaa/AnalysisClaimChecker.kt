@@ -73,15 +73,20 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
         }
         if (reason != null) return Verdict("fact", text, false, reason)
         val result = sourceChecker.checkLiteralQuote(id!!, quote!!, sources)
-        // The words are there, but the page's sentence says more than was quoted: a condition may have been left out.
-        val whole = sources[id]?.let { sourceChecker.sentencesOf(it, quote) }
+        val there = result.status == "SUPPORTED"
+        return when {
+            there && clipped(quote, sources[id]) -> Verdict("fact", text, false, "quote_clipped")
+            there -> Verdict("fact", text, true, quote = result.quote, sourceId = result.sourceId)
+            else -> Verdict("fact", text, false, result.reason)
+        }
+    }
+
+    /** The words are there, but the page's sentence says more than was quoted: a condition may have been left out. */
+    private fun clipped(quote: String, page: String?): Boolean {
+        val whole = page?.let { sourceChecker.sentencesOf(it, quote) } ?: return false
         fun quoted(all: String) = sourceChecker.textContainsQuote(quote, all.trimEnd('.', ' '))
         // A label before the words ("Report: …") changes nothing in them.
-        if (result.status == "SUPPORTED" && whole != null && !quoted(whole) && !quoted(whole.substringAfter(": ")))
-            return Verdict("fact", text, false, "quote_clipped")
-        return if (result.status == "SUPPORTED") Verdict("fact", text, true,
-            quote = result.quote, sourceId = result.sourceId)
-        else Verdict("fact", text, false, result.reason)
+        return !quoted(whole) && !quoted(whole.substringAfter(": "))
     }
 
     private fun calc(obj: JSONObject, available: List<Verdict>): Verdict {

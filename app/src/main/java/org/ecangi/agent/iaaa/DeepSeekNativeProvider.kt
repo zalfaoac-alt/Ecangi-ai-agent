@@ -112,7 +112,7 @@ class DeepSeekNativeProvider(
     /** One request on the wire: no second model name, no repeat after a broken connection, no other service. */
     private suspend fun lastTry(route: DeepThinking, model: String, messages: JSONArray, tools: JSONArray,
                                 toolChoice: String): ModelTurn = try {
-        completeWith(model, route.fastMessages(messages), tools, toolChoice, once = true)
+        completeWith(model, route.fastMessages(messages), tools, toolChoice, Way.ONCE)
             .also { route.completed(DeepThinking.FAST) }
     } catch (e: ProviderFailure.Unavailable) { throw e
     } catch (e: DeepSeekKeyMissing) { throw e
@@ -123,7 +123,7 @@ class DeepSeekNativeProvider(
                                      toolChoice: String): ModelTurn? {
         for (model in DeepThinking.MODELS) {
             try {
-                return completeWith(model, messages, tools, toolChoice, deep = true).takeIf(route::accepts)
+                return completeWith(model, messages, tools, toolChoice, Way.DEEP).takeIf(route::accepts)
             }
             catch (e: DeepSeekKeyMissing) { route.abandonDeep(); throw e }
             catch (e: ProviderFailure.Unavailable) { route.abandonDeep(); throw e }
@@ -135,8 +135,11 @@ class DeepSeekNativeProvider(
 
     private class UnknownModelException(message: String) : IOException(message)
 
+    /** FAST may be sent again after a broken connection, DEEP also thinks, and ONCE goes out a single time. */
+    private enum class Way { FAST, DEEP, ONCE }
+
     private suspend fun completeWith(model: String, messages: JSONArray, tools: JSONArray,
-                                     toolChoice: String, deep: Boolean = false, once: Boolean = false): ModelTurn =
+                                     toolChoice: String, way: Way = Way.FAST): ModelTurn =
         withContext(Dispatchers.IO) {
             require(toolChoice in setOf("auto", "none", "required"))
             val key = apiKey().trim()
@@ -144,14 +147,14 @@ class DeepSeekNativeProvider(
             val body = JSONObject().put("model", model).put("messages", messages)
                 .put("max_tokens", 8192)
             // Legacy names never think; the current name thinks by default, so it is switched off unless depth was asked.
-            if (!deep && model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
+            if (way != Way.DEEP && model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
             if (tools.length() > 0) {
                 body.put("tools", tools)
                 body.put("tool_choice", toolChoice)
             } else {
                 require(toolChoice != "required") { "Cannot require tools when none are registered" }
             }
-            if (deep) org.ecangi.agent.iaaa.cognitive.DeepThinking.decorate(body)
+            if (way == Way.DEEP) org.ecangi.agent.iaaa.cognitive.DeepThinking.decorate(body)
             val audit = kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key]
             val paid = audit?.let {
                 if (client.interceptors.none { interceptor -> interceptor is SpendInterceptor })
@@ -162,7 +165,7 @@ class DeepSeekNativeProvider(
             if (live != null) DeepSeekStreamRead.decorate(body)
             val payload = body.toString().toRequestBody("application/json".toMediaType())
             val promise = kotlin.coroutines.coroutineContext[PromiseGmailRun]
-            val oneShot = once || paid != null || kotlin.coroutines.coroutineContext[PromiseMailRead.Key] != null
+            val oneShot = way == Way.ONCE || paid != null || kotlin.coroutines.coroutineContext[PromiseMailRead.Key] != null
             val outbound = if (!oneShot) payload else object : RequestBody() {
                 override fun contentType() = payload.contentType()
                 override fun contentLength() = payload.contentLength()

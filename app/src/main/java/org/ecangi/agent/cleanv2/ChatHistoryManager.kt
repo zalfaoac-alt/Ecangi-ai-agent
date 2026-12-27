@@ -255,7 +255,7 @@ object ChatHistoryManager {
         unwritable = false
         try {
             if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storeSealed(File(context.filesDir, FILE_NAME), payload)) return true   // unified vault
-        } catch (e: Exception) { unwritable = true; return false }   // refused, or a full phone: the stored chats stay as they were
+        } catch (_: Exception) { unwritable = true; return false }   // refused, or a full phone: the stored chats stay as they were
         var output: java.io.FileOutputStream? = null
         try {
             output = store.startWrite()

@@ -8,14 +8,12 @@ import java.io.ByteArrayOutputStream
  * The file on his phone stays as it is. Anything that is not a whole JPEG, PNG or WebP is returned unchanged.
  */
 internal object PictureDetails {
-    private const val MARK = 0xFF
     private const val START_OF_SCAN = 0xDA
     private const val APP1 = 0xE1
     private const val COLOUR = 0xE2
     private const val ADOBE = 0xEE
     private const val APP_LAST = 0xEF
     private const val COMMENT = 0xFE
-    private const val BYTE = 8
     private const val PNG_HEAD = 8
     private const val CHUNK_FRAME = 12
     private const val WEBP_HEAD = 12
@@ -42,18 +40,22 @@ internal object PictureDetails {
         out.write(bytes, 0, 2)
         turned(bytes)?.let { out.write(it) }
         var at = 2
-        while (true) {
-            require(bytes.at(at) == MARK)
-            val kind = bytes.at(at + 1)
-            if (kind == MARK) { at++; continue }   // filling
-            if (kind == START_OF_SCAN) break
-            val end = at + 2 + bytes.big(at + 2, 2)
+        var kind = kindAt(bytes, at)
+        while (kind != START_OF_SCAN) {
+            // A mark after a mark is only filling: one step, nothing written.
+            val end = if (kind == MARK) at + 1 else at + 2 + bytes.big(at + 2, 2)
             require(end <= bytes.size)
-            if (!detail(kind)) out.write(bytes, at, end - at)
+            if (kind != MARK && !detail(kind)) out.write(bytes, at, end - at)
             at = end
+            kind = kindAt(bytes, at)
         }
         out.write(bytes, at, bytes.size - at)
         return out.toByteArray()
+    }
+
+    private fun kindAt(bytes: ByteArray, at: Int): Int {
+        require(bytes.at(at) == MARK)
+        return bytes.at(at + 1)
     }
 
     /** Colours need APP2 and Adobe's APP14, and APP0 is the plain JFIF head; the others only tell about the photo. */
@@ -121,10 +123,13 @@ internal object PictureDetails {
         repeat(4) { all[4 + it] = ((all.size - BYTE) shr (BYTE * it)).toByte() }
         return all
     }
-
-    private fun ByteArray.at(i: Int) = this[i].toInt() and MARK
-    private fun ByteArray.big(from: Int, size: Int) = (0 until size).fold(0) { sum, i -> (sum shl BYTE) or at(from + i) }
-    private fun ByteArray.little(from: Int, size: Int) = (size - 1 downTo 0).fold(0) { sum, i -> (sum shl BYTE) or at(from + i) }
-    private fun ByteArray.text(from: Int) = if (size < from + 4) "" else String(this, from, 4, Charsets.ISO_8859_1)
-    private fun ByteArray.startsWith(head: ByteArray) = size >= head.size && copyOf(head.size).contentEquals(head)
 }
+
+private const val MARK = 0xFF
+private const val BYTE = 8
+
+private fun ByteArray.at(i: Int) = this[i].toInt() and MARK
+private fun ByteArray.big(from: Int, size: Int) = (0 until size).fold(0) { sum, i -> (sum shl BYTE) or at(from + i) }
+private fun ByteArray.little(from: Int, size: Int) = (size - 1 downTo 0).fold(0) { sum, i -> (sum shl BYTE) or at(from + i) }
+private fun ByteArray.text(from: Int) = if (size < from + 4) "" else String(this, from, 4, Charsets.ISO_8859_1)
+private fun ByteArray.startsWith(head: ByteArray) = size >= head.size && copyOf(head.size).contentEquals(head)

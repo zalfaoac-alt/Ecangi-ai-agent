@@ -44,14 +44,19 @@ internal object WordBlocks {
             "<w:numPr" -> listed = true
             "<w:tab" -> { words.append('\t'); Unit }
             "<w:br" -> { words.append('\n'); Unit }
-            "<w:tbl" -> { if (depth++ == 0) rows = ArrayList(); Unit }
-            "<w:tr" -> if (depth == 1) { rows += ArrayList<String>(); Unit } else Unit
-            "<w:tc" -> if (depth == 1) words.setLength(0) else Unit
-            "</w:tc>" -> if (depth == 1) { rows.lastOrNull()?.add(spoken()); Unit } else Unit
+            "<w:tbl" -> {
+                if (depth++ == 0) rows = ArrayList()
+                Unit
+            }
+            "<w:tr" -> inTable { rows += ArrayList<String>() }
+            "<w:tc" -> inTable { words.setLength(0) }
+            "</w:tc>" -> inTable { rows.lastOrNull()?.add(spoken()) }
             "</w:tbl>" -> closeTable()
             "</w:p>" -> closeParagraph()
             else -> Unit
         }
+
+        private fun inTable(step: () -> Unit) { if (depth == 1) step() }
 
         private fun closeTable() {
             depth = maxOf(0, depth - 1)

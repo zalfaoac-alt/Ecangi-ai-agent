@@ -30,8 +30,6 @@ internal object FormatChoice {
     fun nextDates(s: Formats.Style) = s.copy(dates = after(s.dates, Formats.Dates.entries))
     fun nextNumbers(s: Formats.Style) = s.copy(numbers = after(s.numbers, Formats.Numbers.entries))
 
-    private fun <E : Enum<E>> after(now: E, all: List<E>): E = all[(now.ordinal + 1) % all.size]
-
     /** Only known choices are accepted from storage. */
     fun valid(clock: String?, dates: String?, numbers: String?) = Formats.Style(
         Formats.Clock.entries.firstOrNull { it.name == clock } ?: Formats.Clock.TWELVE,
@@ -77,3 +75,5 @@ internal fun formatEntries() {
         Triple("drawer-numbers" to Icons.Default.Pin, FormatChoice.numbersTitle(now), FormatChoice.nextNumbers(now))
     ).forEach { (row, title, next) -> settingRow(title, row.second, row.first) { FormatChoice.set(context, next) } }
 }
+
+private fun <E : Enum<E>> after(now: E, all: List<E>): E = all[(now.ordinal + 1) % all.size]

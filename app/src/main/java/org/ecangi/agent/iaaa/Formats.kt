@@ -22,6 +22,8 @@ object Formats {
     private const val QUOTE = "(?m)^[ \\t]*>.*$"
     private const val TIME = "(?<![\\d:])(1[0-2]|0?[1-9]):([0-5]\\d)[ \u00A0]?([AaPp])[Mm]\\b"
     private const val NUMBER = "(?<![\\p{L}\\d.,:/])(?:\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+\\.\\d+)(?![\\d:/]|[.,]\\d)"
+    /** Where [NUMBER] stands among the groups of [PARTS]. */
+    private const val NUMBER_GROUP = 4
     private val PARTS = Regex("$CODE|$ADDRESS|$QUOTE|$TIME|($NUMBER)")
 
     /** The same screen pattern with his clock and his order of the date. */
@@ -38,7 +40,8 @@ object Formats {
     fun show(text: String, chosen: Style = style): String {
         if (chosen.clock == Clock.TWELVE && chosen.numbers == Numbers.POINT) return text
         return PARTS.replace(text) { found ->
-            val (hour, minute, half, number) = found.destructured
+            val (hour, minute, half) = found.destructured
+            val number = found.groupValues[NUMBER_GROUP]
             when {
                 hour.isNotEmpty() && chosen.clock == Clock.TWENTY_FOUR ->
                     "%02d:%s".format(Locale.ROOT, hour.toInt() % NOON + if (half.lowercase() == "p") NOON else 0, minute)

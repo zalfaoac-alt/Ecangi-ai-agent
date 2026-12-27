@@ -51,13 +51,16 @@ internal data class ActionEntry(
 
         private val PRIVATE = setOf(ActionGate.Category.PRIVATE_READ, ActionGate.Category.OWNER_CONNECTOR)
 
+        /** When it began, and how long it took. */
+        class Time(val at: Long, val millis: Long)
+
         fun of(record: ToolExecutionRecord, arguments: JSONObject?, permission: ToolPermission?, trail: ActionTrail,
-               at: Long, millis: Long): ActionEntry {
+               time: Time): ActionEntry {
             val receipt = json(record.output)
             val code = code(record, receipt)
             val reads = receipt?.opt("read_only") == true || !ExecutionOutcomeGuard.isAction(record.name, permission)
-            return ActionEntry(at, record.name, target(receipt, arguments), trail.account.take(MOST_NAME), reads,
-                trail.source(), end(record, code, reads, arguments), code, millis,
+            return ActionEntry(time.at, record.name, target(receipt, arguments), trail.account.take(MOST_NAME), reads,
+                trail.source(), end(record, code, reads, arguments), code, time.millis,
                 if (reads) emptyList() else ActionUndo.reference(record, arguments))
         }
 

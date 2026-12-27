@@ -98,7 +98,7 @@ private fun openedFile(pages: FilePages, modifier: Modifier) {
     if (pages.partly) Text(FilePages.partlyWords(), Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         style = MaterialTheme.typography.labelMedium)
     if (pages.words != null || (0 until pages.count).any { pages.text(it).isNotBlank() })
-        viewerSearch(words, places, page, pages.words?.finished != false, { words = it }) { page = it }
+        viewerSearch(words, Found(places, page, pages.words?.finished != false), { words = it }) { page = it }
     if (words.isNotBlank()) pages.gap()?.let {
         Text(it, Modifier.padding(horizontal = 16.dp).testTag("eagle-search-gap"), style = MaterialTheme.typography.labelMedium)
     }
@@ -138,14 +138,17 @@ private fun viewerTitle(file: File, pages: FilePages?, onOutside: (() -> Unit)?,
     }
 }
 
+/** The pages that hold the words, the page on screen, and whether every page was already searched. */
+private class Found(val places: List<Int>, val page: Int, val finished: Boolean)
+
 @Composable
-private fun viewerSearch(
-    words: String, places: List<Int>, page: Int, finished: Boolean, onWords: (String) -> Unit, onPage: (Int) -> Unit
-) {
+private fun viewerSearch(words: String, found: Found, onWords: (String) -> Unit, onPage: (Int) -> Unit) {
+    val places = found.places
+    val page = found.page
     fun step(by: Int) = onPage(places[ChatFind.step(places.indexOf(page), by, places.size)])
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(words, onWords, Modifier.weight(1f), singleLine = true, label = { Text(tr("ابحث في الملف")) })
-        if (words.isNotBlank()) Text(if (places.isEmpty()) (if (finished) tr("لا نتائج") else tr("لا نتائج بعد")) else "${places.indexOf(page) + 1}/${places.size}",
+        if (words.isNotBlank()) Text(if (places.isEmpty()) (if (found.finished) tr("لا نتائج") else tr("لا نتائج بعد")) else "${places.indexOf(page) + 1}/${places.size}",
             Modifier.padding(start = 8.dp))
         IconButton(enabled = places.size > 1, modifier = Modifier.why(WhyNot.first((places.size <= 1) to tr("لا موضع آخر."))), onClick = { step(-1) }) {
             Icon(Icons.Default.KeyboardArrowUp, tr("النتيجة السابقة"))

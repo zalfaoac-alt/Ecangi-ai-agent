@@ -55,27 +55,30 @@ private fun pinArchiveButtons(
     }
 }
 
+/** What the buttons of one chat do; [trash] is null while Eagle still answers in it. */
+private class ChatSteps(val rename: () -> Unit, val trash: (() -> Unit)?, val delete: () -> Unit)
+
 /** Rename, project, export, pin, archive and trash of one chat; the buttons wrap on a narrow screen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun chatActions(
-    session: ChatSession, known: List<String>, onRename: () -> Unit, onTrash: (() -> Unit)?, onDelete: () -> Unit,
-    change: (String, (ChatSession) -> ChatSession) -> Unit
+    session: ChatSession, known: List<String>, steps: ChatSteps, change: (String, (ChatSession) -> ChatSession) -> Unit
 ) {
     val trash = session.trashed
     var placing by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
     FlowRow {
         if (!trash) {
-            TextButton(onClick = onRename) { Text(tr("إعادة تسمية")) }
+            TextButton(onClick = steps.rename) { Text(tr("إعادة تسمية")) }
             TextButton(onClick = { placing = true }) { Text(tr("مشروع")) }
             TextButton(onClick = { sharing = true }) { Text(tr("مشاركة")) }
             pinArchiveButtons(session, lang(), change)
         }
-        TextButton(enabled = onTrash != null, modifier = Modifier.why(WhyNot.answering(onTrash == null)), onClick = { onTrash?.invoke() }) {
+        TextButton(enabled = steps.trash != null, modifier = Modifier.why(WhyNot.answering(steps.trash == null)),
+            onClick = { steps.trash?.invoke() }) {
             Text(if (trash) tr("استرجاع") else tr("إلى السلة"))
         }
-        if (trash) TextButton(onClick = onDelete) { Text(tr("حذف نهائي"), color = MaterialTheme.colorScheme.error) }
+        if (trash) TextButton(onClick = steps.delete) { Text(tr("حذف نهائي"), color = MaterialTheme.colorScheme.error) }
     }
     if (sharing) shareChatDialog(session) { sharing = false }
     if (placing) projectDialog(session, known,
@@ -160,10 +163,10 @@ fun HistoryDialog(
                                     Text(historySubtitle(session), style = MaterialTheme.typography.bodySmall)
                                     HistorySearch.snippet(session, query)?.let { Text(it, Modifier.testTag("eagle-history-snippet"),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                                    chatActions(session, projects, onRename = { renaming = session.id; newTitle = session.title },
-                                        onTrash = { moveToTrash(session, !trash) }.takeIf { session.id != activeRequest },
-                                        onDelete = { deleting = listOf(session) },
-                                        change = ::change)
+                                    chatActions(session, projects, ChatSteps(
+                                        rename = { renaming = session.id; newTitle = session.title },
+                                        trash = { moveToTrash(session, !trash) }.takeIf { session.id != activeRequest },
+                                        delete = { deleting = listOf(session) }), change = ::change)
                                 }
                             }
                         }

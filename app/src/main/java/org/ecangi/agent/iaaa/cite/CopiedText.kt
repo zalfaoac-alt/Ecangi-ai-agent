@@ -49,8 +49,7 @@ internal object CopiedText {
             if (run > longest) { longest = run; from = i }
             i += run
         }
-        if (longest <= PASSAGE && total <= PER_PAGE) return null
-        return Copy(id, total, longest, said.subList(from, from + SHORTEST).joinToString(" "))
+        return if (longest <= PASSAGE && total <= PER_PAGE) null else Copy(id, total, longest, said.subList(from, from + SHORTEST).joinToString(" "))
     }
 
     private fun same(a: List<String>, i: Int, b: List<String>, j: Int): Int {
