@@ -115,8 +115,8 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                 Text(tr("الحالة الإجمالية للسجل: ") + tr(HealthReport.label(overall)), style = MaterialTheme.typography.titleSmall)
                 Text(tr("الإصدار: %s", Diagnostics.build), style = MaterialTheme.typography.bodySmall)
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
-                HealthReport.coverage(Diagnostics.exitCoverage()).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-                Text(Diagnostics.resources(app), style = MaterialTheme.typography.bodySmall)
+                HealthReport.coverage(Diagnostics.exitCoverage()).forEach { Text(ReportWords.of(it), style = MaterialTheme.typography.bodySmall) }
+                Text(Diagnostics.resources(app).lines().joinToString("\n", transform = ReportWords::of), style = MaterialTheme.typography.bodySmall)
                 // Stacked, not in a Row: narrow screens hid the third button before.
                 TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { scope.launch { busy = true
                     offMain { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text(tr("افحص الآن")) }
@@ -149,7 +149,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                 item {
                     Text(stringResource(R.string.health_local_spend), style = MaterialTheme.typography.titleSmall)
                     if (visible.spend == null) Text(stringResource(R.string.health_spend_unavailable))
-                    else visible.spend.forEach { (provider, status) -> Text(visible.spendLine(provider, status), style = MaterialTheme.typography.bodySmall) }
+                    else visible.spend.forEach { (provider, status) -> Text(ReportWords.of(visible.spendLine(provider, status)), style = MaterialTheme.typography.bodySmall) }
                     Text(stringResource(R.string.health_tool_failures), modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
                     Text(stringResource(R.string.health_failure_coverage), style = MaterialTheme.typography.bodySmall)
                     when {
@@ -157,7 +157,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                         visible.failures.isEmpty() -> Text(stringResource(R.string.health_failure_empty))
                     }
                 }
-                items(visible.failures.orEmpty()) { group -> Text(visible.line(group, stringResource(R.string.health_blocked_by_eagle)), modifier = Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall) }
+                items(visible.failures.orEmpty()) { group -> Text(HealthWords.failure(group, stringResource(R.string.health_blocked_by_eagle)), modifier = Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall) }
             }
             val groups = HealthReport.openGroups(incidents, Diagnostics.build)
             if (groups.values.all { it.isEmpty() }) item { Text(tr("لا حوادث مفتوحة.")) }
@@ -172,9 +172,9 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                 }
                 items(rows, key = { it.fingerprint }) { i ->
                     Column(Modifier.padding(top = 10.dp)) {
-                        Text("${i.severity} · ${i.title}", style = MaterialTheme.typography.titleSmall)
-                        Text(tr("%s · %s · السبب: %s · %s×", i.component, i.status, i.cause, i.count), style = MaterialTheme.typography.bodySmall)
-                        if (i.observed.isNotBlank()) Text(i.observed, style = MaterialTheme.typography.bodySmall)
+                        Text(HealthWords.title(i), style = MaterialTheme.typography.titleSmall)
+                        Text(HealthWords.state(i), style = MaterialTheme.typography.bodySmall)
+                        if (i.observed.isNotBlank()) Text(HealthWords.technical(i), style = MaterialTheme.typography.bodySmall)
                         incidentNotes(i)
                     }
                 }

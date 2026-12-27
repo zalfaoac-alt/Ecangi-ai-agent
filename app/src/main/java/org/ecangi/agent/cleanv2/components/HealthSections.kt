@@ -14,6 +14,7 @@ import org.ecangi.agent.iaaa.diag.Incident
 import org.ecangi.agent.iaaa.diag.ServiceRules
 import org.ecangi.agent.iaaa.diag.ServiceState
 import org.ecangi.agent.iaaa.diag.Stamp
+import org.ecangi.agent.iaaa.diag.ToolFailureHistory
 
 @Composable
 internal fun healthServices(services: List<ServiceState>?) = Column {
@@ -47,15 +48,40 @@ internal object HealthWords {
         null -> ""
     }
 
+    private fun status(now: Incident.Status): String = when (now) {
+        Incident.Status.VERIFIED_RESOLVED -> tr("ثبت أنه انتهى")
+        Incident.Status.REOPENED -> tr("عاد بعد إصلاحه")
+        Incident.Status.VERIFICATION_PENDING -> tr("إصدار جديد، بانتظار التأكد")
+        Incident.Status.INSUFFICIENT_EVIDENCE -> tr("لا يمكن التأكد من انتهائه")
+        else -> tr("سُجّل")
+    }
+
+    fun title(i: Incident): String = ReportWords.of(i.title) + " · " + when (i.severity) {
+        Incident.Severity.P0 -> tr("خطورة حرجة")
+        Incident.Severity.P1 -> tr("خطورة عالية")
+        Incident.Severity.P2 -> tr("خطورة متوسطة")
+        Incident.Severity.P3 -> tr("خطورة خفيفة")
+        Incident.Severity.P4 -> tr("للعلم فقط")
+    }
+
+    fun state(i: Incident): String = tr("%s · السبب: %s · تكررت %s×", status(i.status), when (i.cause) {
+        Incident.Cause.CONFIRMED -> tr("مؤكد")
+        Incident.Cause.PROBABLE -> tr("مرجّح")
+        else -> tr("غير معروف")
+    }, i.count)
+
+    /** For whoever repairs Eagle; it keeps the words of the report. */
+    fun technical(i: Incident): String =
+        tr("تفاصيل للمصلّح: %s", "${i.severity} · ${i.component} · ${i.rule} · ${i.observed}")
+
+    fun failure(group: ToolFailureHistory.Group, blocked: String): String =
+        listOf(ReportWords.of(group.action.title), blocked.takeIf { group.code.blocked }, group.code.name, ReportWords.of(group.code.reason),
+            ToolFailureHistory.safeBuild(group.build), "${group.count}×",
+            tr("من %s إلى %s", Stamp.full(group.first), Stamp.full(group.last))).filterNotNull().joinToString(" · ")
+
     /** One line for each thing that happened to the problem, newest last. */
     fun story(i: Incident): List<String> = i.history.map { step ->
-        when (step.status) {
-            Incident.Status.VERIFIED_RESOLVED -> tr("ثبت أنه انتهى")
-            Incident.Status.REOPENED -> tr("عاد بعد إصلاحه")
-            Incident.Status.VERIFICATION_PENDING -> tr("إصدار جديد، بانتظار التأكد")
-            Incident.Status.INSUFFICIENT_EVIDENCE -> tr("لا يمكن التأكد من انتهائه")
-            else -> tr("سُجّل")
-        } + " · " + Stamp.full(step.at)
+        status(step.status) + " · " + Stamp.full(step.at)
     }
 }
 
@@ -74,7 +100,7 @@ internal fun solvedIncidents(all: List<Incident>) = Column(Modifier.padding(top 
     val solved = all.filter { !it.open }.sortedByDescending { it.history.lastOrNull()?.at ?: it.lastSeen }
     if (solved.isNotEmpty()) Text(tr("مشكلات انتهت (%s)", solved.size), style = MaterialTheme.typography.titleSmall)
     solved.take(SOLVED_SHOWN).forEach { i ->
-        Text(i.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall)
+        Text(ReportWords.of(i.title), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall)
         incidentNotes(i)
     }
 }

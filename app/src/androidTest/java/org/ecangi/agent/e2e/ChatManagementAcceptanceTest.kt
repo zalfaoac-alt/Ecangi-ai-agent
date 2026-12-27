@@ -167,6 +167,8 @@ class ChatManagementAcceptanceTest : InstrumentationBase() {
         wait { stored("e").messages[2].content == "Second question" }
         // "Answer again" keeps the first answer as a version of the answer.
         compose.onNodeWithTag("eagle-chat-bottom").press()
+        // The chat moves to its end on Android's own main thread, which the test clock does not wait for.
+        wait { compose.onAllNodes(hasContentDescription(tr("أجب من جديد")) and hasClickAction()).fetchSemanticsNodes().size == 1 }
         icon(tr("أجب من جديد")).press()
         wait { stored("e").messages.size == 5 }
         wait { compose.onAllNodesWithContentDescription(tr("الجواب السابق")).fetchSemanticsNodes().isNotEmpty() }

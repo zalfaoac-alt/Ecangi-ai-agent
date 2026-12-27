@@ -2,13 +2,9 @@ package org.ecangi.agent.e2e
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -25,7 +21,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.TextSize
 import org.ecangi.agent.cleanv2.components.*
-import org.ecangi.agent.cleanv2.voice.voiceDialog
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,38 +41,7 @@ class ScreenReaderAcceptanceTest {
 
     private val question = ChatMessage("user", "ما الفرق بين العقدين؟", 1L)
     private val answer = ChatMessage("assistant", "# الفرق\n\nالأول **سنوي** والثاني شهري.\n\n- الثمن\n- المدة\n\n| أ | ب |\n|---|---|\n| 1 | 2 |", 2L)
-    private val pie = ChartSpec.parse("""{"title":"Budget","type":"pie","labels":["Rent","Food"],"values":[60,40]}""")
-
-    private val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
-        "home" to { ChatEmptyState({}, false, showSavedTasks = false) { } },
-        "messages" to { Column { ChatMessageItem(question, onEdit = {}); ChatMessageItem(answer, onRegenerate = {}) } },
-        "input" to { ChatInputBar("نص", {}, false, {}, {}, {}, {}) },
-        "input while answering" to { ChatInputBar("", {}, true, {}, {}, {}, {}) },
-        "top bar" to { ChatTopBar({}, {}) },
-        "drawer" to { EagleDrawerContent(false, {}) { } },
-        "settings" to { settingsScreen { } },
-        "keys" to { serviceKeysDialog { } },
-        "history" to { HistoryDialog(listOf(ChatSession("a", "عقد", listOf(question, answer), 2L)), { _, _ -> }, {}) },
-        "share" to { shareChatDialog(ChatSession("a", "عقد", listOf(question, answer), 2L)) { } },
-        "find" to { chatFindBar(listOf(question, answer), {}) { } },
-        "notices" to { noticeSettingsDialog { } },
-        "voice" to { voiceDialog { } },
-        "accounts" to { accountsDialog("ar") { } },
-        "recovery" to { recoveryScreen { } },
-        "deep memory" to { DeepMemoryScreen { } },
-        "learning" to { learningScreen { } },
-        "proposals" to { ProposalsScreen { } },
-        "tools" to { McpToolsScreen { } },
-        "modules" to { ModulesScreen { } },
-        "tasks" to { LongTasksDialog { } },
-        "health" to { HealthDialog { } },
-        "files" to { FilePageHolder() },
-        "chart" to { pie?.let { chartView(it) } }
-    )
-
-    @Composable private fun FilePageHolder() = Column(Modifier.verticalScroll(rememberScrollState())) {
-        AttachmentThumb("report.pdf", 64, {}); OutputFileCard("missing.docx")
-    }
+    private val screens = EveryScreen.of("ar", ChatSession("a", "عقد", listOf(question, answer), 2L), "نص")
 
     private val touchable = SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)
 

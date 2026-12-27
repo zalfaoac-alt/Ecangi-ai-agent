@@ -275,7 +275,6 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 مشاركة بصيغة JSON	Share as JSON	Partager en JSON
 لا حوادث مفتوحة.	No open incidents.	Aucun incident ouvert.
 التقسيم بحسب الإصدار الذي سُجلت فيه الحادثة، لا إثباتاً لإصدار حدوثها. الحوادث السابقة لا تُعدّ محلولة تلقائياً.	Grouped by the version that recorded the incident, which does not prove when it began. Earlier incidents are not counted as solved by themselves.	Classé par version ayant enregistré l’incident, sans prouver son origine. Les anciens incidents ne sont pas considérés comme résolus.
-%s · %s · السبب: %s · %s×	%s · %s · reason: %s · %s×	%s · %s · raison : %s · %s×
 عدد الرسائل: %s	Messages: %s	Messages : %s
 تعذّر تأكيد حفظ قرار السلة. افتح السجل مجددًا وحاول مرة أخرى.	Could not confirm that the trash decision was saved. Open the history again and retry.	Décision de corbeille non confirmée. Rouvrez l’historique et réessayez.
 ابحث في المحادثات	Search the chats	Rechercher dans les conversations
@@ -1235,3 +1234,140 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 عرض المزيد (بقي %s)	Show more (%s left)	Afficher plus (%s restants)
 لا خوادم بعد. أضف أول خادم من هنا.	No servers yet. Add the first one here.	Aucun serveur. Ajoutez le premier ici.
 لا شيء بعد. قل لإيجل ما تريد أن يتذكره.	Nothing yet. Tell Eagle what you want it to remember.	Rien pour l’instant. Dites à Eagle ce qu’il doit retenir.
+تقدير	estimate	estimation
+%s ميغابايت	%s MB	%s Mo
+مؤكد	confirmed	confirmée
+مرجّح	likely	probable
+من %s إلى %s	%s to %s	du %s au %s
+خطورة حرجة	critical severity	gravité critique
+خطورة عالية	high severity	gravité élevée
+خطورة متوسطة	medium severity	gravité moyenne
+خطورة خفيفة	low severity	gravité faible
+%s · السبب: %s · تكررت %s×	%s · cause: %s · %s×	%s · cause : %s · %s×
+تفاصيل للمصلّح: %s	Details for whoever repairs it: %s	Détails pour la réparation : %s
+لم يُقَس بعد (بعد أول فحص يومي).	Not measured yet (after the first daily check).	Pas encore mesuré (après la première vérification quotidienne).
+لم يُقَس	not measured	non mesuré
+فتح Eagle في آخر 7 أيام: نصف المرات خلال %s ملّي ثانية (%s مرات)	opening, last 7 days: half within %s ms (%s starts)	ouverture, 7 derniers jours : la moitié en moins de %s ms (%s démarrages)
+فتح Eagle في آخر 7 أيام: %s	opening, last 7 days: %s	ouverture, 7 derniers jours : %s
+بطء الحركة أو تجمّدها في آخر 7 أيام: %s% من %s	slow or frozen frames, last 7 days: %s% of %s	images lentes ou figées, 7 derniers jours : %s% sur %s
+بطء الحركة أو تجمّدها في آخر 7 أيام: %s	slow or frozen frames, last 7 days: %s	images lentes ou figées, 7 derniers jours : %s
+لمسات تأخرت الاستجابة لها في آخر 7 أيام: %s% من %s	late touches, last 7 days: %s% of %s	touches prises en compte en retard, 7 derniers jours : %s% sur %s
+لمسات تأخرت الاستجابة لها في آخر 7 أيام: %s	late touches, last 7 days: %s	touches prises en compte en retard, 7 derniers jours : %s
+توقف الشاشة 0.7 ثانية أو أكثر في آخر 7 أيام: %s، أطولها %s ملّي ثانية	screen stops of 0.7 s or more, last 7 days: %s, the longest %s ms	arrêts de l’écran de 0,7 s ou plus, 7 derniers jours : %s, le plus long %s ms
+توقف الشاشة 0.7 ثانية أو أكثر في آخر 7 أيام: %s	screen stops of 0.7 s or more, last 7 days: %s	arrêts de l’écran de 0,7 s ou plus, 7 derniers jours : %s
+استهلاك Eagle في آخر 7 أيام (بحسب Android): المعالج %s ثانية، اليقظة في الخلفية %s ثانية، %s مهمة في الخلفية، استقبال %s كيلوبايت، إرسال %s كيلوبايت	used by Eagle, last 7 days (counted by Android): processor %s s, awake in the background %s s, %s background jobs, received %s KB, sent %s KB	utilisé par Eagle, 7 derniers jours (compté par Android) : processeur %s s, éveil en arrière-plan %s s, %s tâches en arrière-plan, reçu %s Ko, envoyé %s Ko
+قاعدة بيانات %s: سليمة	database of %s: OK	base de données (%s) : saine
+قاعدة بيانات %s: تالفة%s	database of %s: DAMAGED%s	base de données (%s) : endommagée%s
+قاعدة بيانات %s: تعذّر فحصها%s	database of %s: UNAVAILABLE%s	base de données (%s) : vérification impossible%s
+الذاكرة والمحادثات	memory and chats	mémoire et discussions
+الحقائق	facts	faits
+فهرس البحث	search index	index de recherche
+%s: اليوم %s · هذا الشهر %s · الميزانية الشهرية %s (بُلغت بحسب المصروف المسجّل)	%s: today %s · this month %s · monthly budget %s (reached based on recorded charges)	%s : aujourd’hui %s · ce mois-ci %s · budget mensuel %s (atteint selon les dépenses enregistrées)
+%s: اليوم %s · هذا الشهر %s · الميزانية الشهرية %s	%s: today %s · this month %s · monthly budget %s	%s : aujourd’hui %s · ce mois-ci %s · budget mensuel %s
+%s + استعمال غير مسعّر	%s + unpriced usage	%s + utilisation sans prix connu
+غير محددة	not set	non défini
+طلبات النموذج اليوم (DeepSeek)	model calls today (DeepSeek)	appels du modèle aujourd’hui (DeepSeek)
+وحدات النص المرسلة اليوم	input tokens today	unités de texte envoyées aujourd’hui
+وحدات النص المستلمة اليوم	output tokens today	unités de texte reçues aujourd’hui
+وحدات النص المرسلة بسعر مخفّض اليوم	cached input tokens today	unités de texte envoyées à prix réduit aujourd’hui
+استهلاك Eagle للشبكة منذ تشغيل الهاتف	network since boot (this app)	réseau depuis l’allumage du téléphone (cette application)
+الذاكرة المستعملة الآن	memory (PSS)	mémoire vive utilisée
+زمن عمل المعالج منذ فتح Eagle	CPU time of this process	temps de processeur depuis l’ouverture
+مستوى البطارية	battery level	niveau de la batterie
+البطارية التي استهلكها Eagle	battery used by Eagle	batterie utilisée par Eagle
+مساحة بيانات Eagle	app storage	stockage de l’application
+%s لا تعمل الآن	%s does not work now	%s ne fonctionne pas en ce moment
+قاعدة بيانات %s تالفة	The database of %s is damaged	La base de données (%s) est endommagée
+تعذّر فحص قاعدة بيانات %s	The database of %s could not be checked	La base de données (%s) n’a pas pu être vérifiée
+ملف بيانات كبير: %s	A data file is large: %s	Un fichier de données est volumineux : %s
+صار Eagle أبطأ: %s	Eagle became slower: %s	Eagle est devenu plus lent : %s
+حركة بطيئة أو متجمّدة	frozen or slow frames	images figées ou lentes
+لمسات متأخرة	late touches	touches en retard
+زمن المعالج في اليوم	processor time a day	temps de processeur par jour
+انهار Eagle: %s	The app crashed: %s	L’application a planté : %s
+فشل عمل في الخلفية: %s	Background work failed: %s	Un travail en arrière-plan a échoué : %s
+انتهى تشغيل Eagle: %s	The app's process ended: %s	Le processus de l’application s’est arrêté : %s
+انهيار في الكود	crash (Java/Kotlin)	plantage (Java/Kotlin)
+انهيار في مكتبة أصلية	native crash	plantage natif
+توقف عن الاستجابة	not responding (ANR)	ne répondait plus (ANR)
+فشل في البدء	failed to start	échec du démarrage
+أوقفه Android لاستهلاكه موارد كثيرة	stopped by Android for using too many resources	arrêté par Android pour consommation excessive
+أوقفه Android لقلة الذاكرة	stopped by Android for low memory	arrêté par Android par manque de mémoire
+أنهته إشارة من النظام	killed by a signal	arrêté par un signal du système
+توقف برنامج يعتمد عليه	a process it depends on died	un processus dont il dépend s’est arrêté
+فشلت قاعدة الفحص %s	Diagnostic rule %s failed	La règle de vérification %s a échoué
+تكرر العطل نفسه %s مرات اليوم	The same failure repeated %s times today	La même erreur s’est répétée %s fois aujourd’hui
+دليل الموافقة على عمل ما: %s	An action's approval evidence is %s	Preuve d’accord d’une action : %s
+غير كافٍ	insufficient	insuffisante
+لا يطابق العمل	mismatch	ne correspond pas à l’action
+جاء بعد البدء	approved-after-start	donnée après le début
+منتهي الصلاحية	expired	expirée
+الخطة مفقودة	missing-plan	plan manquant
+لا يطابق الخطة	plan-mismatch	ne correspond pas au plan
+خطوة من مهمة عالقة في التنفيذ	A task step is stuck in RUNNING	Une étape de tâche est bloquée en cours d’exécution
+مهمة مكتملة وفيها خطوات لم تنتهِ	A task is COMPLETED although not every step is done	Une tâche est terminée alors que toutes ses étapes ne le sont pas
+خطوة منتهية بلا دليل	A step is marked DONE without proof	Une étape est marquée faite sans preuve
+بدأت مهمة قبل اكتمال المهمة التي تعتمد عليها وثبوتها	A task ran before the task it depends on was completed and proven	Une tâche a démarré avant que celle dont elle dépend soit terminée et prouvée
+مهمة تعيد المحاولة مراراً	A task keeps retrying	Une tâche réessaie sans cesse
+نتيجة خطوة غير معروفة منذ أكثر من يوم	A step's outcome has been unknown for over a day	Le résultat d’une étape est inconnu depuis plus d’un jour
+سجل هدف متأخر عن مهامه	A goal record is behind its tasks	La fiche d’un objectif est en retard sur ses tâches
+هدف يشير إلى خطة لا مهام لها	A goal names a plan version that has no tasks	Un objectif cite une version du plan sans tâches
+هدف منتهٍ وخطته الحالية لم تكتمل	A goal is DONE while its current plan is unfinished	Un objectif est terminé alors que son plan actuel ne l’est pas
+لم يُجرَ الفحص الذاتي اليومي	The daily self-check did not run	La vérification quotidienne n’a pas eu lieu
+لم يكتمل الفحص الذاتي الأول	The first self-check never completed	La première vérification ne s’est jamais terminée
+تعذّر جزء من الفحص الذاتي	A part of the self-check could not run	Une partie de la vérification n’a pas pu se faire
+تعذّر الفحص الذاتي	The self-check could not run	La vérification n’a pas pu se faire
+الهاتف ممتلئ تقريباً	The phone is almost full	Le téléphone est presque plein
+Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
+توقفت الشاشة عن الاستجابة	The screen stopped answering	L’écran ne répondait plus
+الاستجابة للمس متأخرة	Touches are answered late	Les touches sont prises en compte en retard
+استهلك Eagle كثيراً من البطارية أو الشبكة في يوم واحد	Eagle used a lot of battery or network in one day	Eagle a beaucoup utilisé la batterie ou le réseau en un jour
+قلّت ذاكرة الهاتف أثناء فتح Eagle	The phone ran short of memory while Eagle was open	Le téléphone a manqué de mémoire pendant qu’Eagle était ouvert
+تغيّر توقيع Eagle منذ آخر تشغيل	Eagle's signature changed since the last start	La signature d’Eagle a changé depuis le dernier démarrage
+ثُبّتت نسخة أقدم من Eagle فوق نسخة أحدث	An older Eagle was installed over a newer one	Un Eagle plus ancien a été installé sur un plus récent
+البحث في الويب	Search the web	Chercher sur le Web
+قراءة صفحة من الويب	Read a web page	Lire une page Web
+قراءة ملف محفوظ	Read a saved file	Lire un fichier enregistré
+قراءة مستند	Read a document	Lire un document
+حفظ ملف	Save a file	Enregistrer un fichier
+إنشاء مستند	Create a document	Créer un document
+الحساب	Calculate	Calculer
+عرض رسائل Gmail	List Gmail messages	Lister les messages Gmail
+فتح رسالة Gmail	Open a Gmail message	Ouvrir un message Gmail
+تنفيذ عمل في تطبيق مربوط	Run a connected app action	Exécuter une action dans une application reliée
+البحث عن جهة اتصال	Find a contact	Trouver un contact
+تحضير رسالة	Prepare a message	Préparer un message
+فتح تطبيق	Open an app	Ouvrir une application
+فتح لوحة الاتصال	Open the dialer	Ouvrir le clavier d’appel
+استعمال الشاشة	Use the screen	Utiliser l’écran
+استعمال الصور	Use photos	Utiliser les photos
+استعمال التذكيرات أو المنبّهات	Use reminders or alarms	Utiliser les rappels ou les alarmes
+استعمال الذاكرة المحفوظة	Use saved memory	Utiliser la mémoire enregistrée
+استعمال المشاريع	Use projects	Utiliser les projets
+تشغيل أداة	Run a tool	Utiliser un outil
+لم تستجب الأداة في الوقت المناسب.	The tool did not respond in time.	L’outil n’a pas répondu à temps.
+لم تستطع الأداة الوصول إلى خدمتها.	The tool could not reach its service.	L’outil n’a pas pu joindre son service.
+حدّت الخدمة من الطلبات مؤقتاً.	The service temporarily limited requests.	Le service a limité les demandes pour un moment.
+لم تستطع الخدمة المربوطة التحقق من بيانات الدخول.	The connected service could not verify its credentials.	Le service relié n’a pas pu vérifier ses identifiants.
+العمل يتعارض مع الوضع الحالي.	The operation conflicts with the current state.	L’opération est en conflit avec l’état actuel.
+الأداة لا تدعم هذا العمل.	The tool does not support this operation.	L’outil ne permet pas cette opération.
+رفض الموقع الوصول.	The website refused access.	Le site a refusé l’accès.
+أعادت الخدمة خطأً من خادمها.	The service returned a server error.	Le service a renvoyé une erreur de serveur.
+لم يُعثر على العنصر المطلوب.	The requested item could not be found.	L’élément demandé est introuvable.
+رفض Android إذناً تحتاجه الأداة.	Android refused a permission needed by the tool.	Android a refusé une autorisation nécessaire à l’outil.
+رفضت الأداة معلومة أو أكثر مما أُدخل إليها.	The tool rejected one or more inputs.	L’outil a refusé une ou plusieurs données.
+لم تستطع الأداة قراءة البيانات على الهاتف أو كتابتها.	The tool could not read or write local data.	L’outil n’a pas pu lire ou écrire les données locales.
+لم يسجّل Android المنبّه.	Android did not register the alarm.	Android n’a pas enregistré l’alarme.
+واتساب غير متاح على هذا الهاتف.	WhatsApp is not available on this phone.	WhatsApp n’est pas disponible sur ce téléphone.
+رفض Eagle الأداة بحسب قواعد الإذن عنده.	Eagle refused the tool under its authorization policy.	Eagle a refusé l’outil selon ses règles d’autorisation.
+الأداة المطلوبة غير مسجّلة.	The requested tool is not registered.	L’outil demandé n’est pas enregistré.
+لم تعد الأداة متاحة من وحدتها.	The tool is no longer available from its module.	L’outil n’est plus fourni par son module.
+لم يستطع Eagle قبول إيصال نتيجة الأداة.	Eagle could not accept the tool's result receipt.	Eagle n’a pas pu accepter le reçu de l’outil.
+رفض Eagle الطلب بحسب قاعدة حماية في التنفيذ.	Eagle refused the request under an execution safeguard.	Eagle a refusé la demande à cause d’une protection.
+ربما نفّذت الأداة العمل، لكن النتيجة لم تتأكد.	The tool may have acted, but its outcome was not established.	L’outil a peut-être agi, mais son résultat n’est pas établi.
+أبلغت الأداة عن فشل.	The dispatched tool reported a failure.	L’outil a signalé un échec.
+يشمل الفحص: انهيار كود Eagle، وما يسجّله Android عن سبب توقفه، وفشل العمل في الخلفية، وتوافق المهام والأهداف والموافقات، وتكرار أعطال الأدوات أو الخدمات، والخدمات التي يستعملها Eagle، وقواعد البيانات، والمساحة الفارغة، والسرعة وتوقف الشاشة، واستهلاك البطارية والشبكة، والفحص اليومي نفسه.	Covered: crashes in this app's code, Android's record of why the process ended, failed background work, task/goal/approval consistency, repeated tool or provider failures, the services Eagle uses, the databases, free space, speed and screen stops, battery and network use, the daily check itself.	Couvert : les plantages du code de l’application, la raison d’arrêt notée par Android, les échecs en arrière-plan, la cohérence des tâches, objectifs et accords, les échecs répétés d’outils ou de services, les services utilisés par Eagle, les bases de données, l’espace libre, la vitesse et les arrêts de l’écran, la batterie et le réseau, la vérification quotidienne elle-même.
+يشمل الفحص: انهيار كود Eagle، وفشل العمل في الخلفية، وتوافق المهام والأهداف والموافقات، وتكرار أعطال الأدوات أو الخدمات، والخدمات التي يستعملها Eagle، وقواعد البيانات، والمساحة الفارغة، والسرعة وتوقف الشاشة، واستهلاك البطارية والشبكة، والفحص اليومي نفسه. ما يسجّله Android عن سبب التوقف غير متاح قبل Android 11.	Covered: crashes in this app's code, Android's record of why the process ended (unavailable below Android 11), failed background work, task/goal/approval consistency, repeated tool or provider failures, the services Eagle uses, the databases, free space, speed and screen stops, battery and network use, the daily check itself.	Couvert : les plantages du code de l’application, les échecs en arrière-plan, la cohérence des tâches, objectifs et accords, les échecs répétés d’outils ou de services, les services utilisés par Eagle, les bases de données, l’espace libre, la vitesse et les arrêts de l’écran, la batterie et le réseau, la vérification quotidienne elle-même. La raison d’arrêt notée par Android n’est pas disponible avant Android 11.
+لا يشمل الفحص: انهياراً قبل بدء Eagle، والإيقاف الإجباري (لا يعمل شيء بعده)، ومشكلات داخل تطبيقات أخرى، وأجوبة خاطئة تبدو متسقة. لا يستطيع Eagle كشف كل خطأ.	Not covered: crashes before the app starts, a Force Stop (nothing runs after it), problems inside other apps, wrong answers that look consistent. Eagle cannot detect every error.	Non couvert : les plantages avant le démarrage, un arrêt forcé (rien ne tourne après), les problèmes dans d’autres applications, les réponses fausses mais cohérentes. Eagle ne peut pas détecter toutes les erreurs.
+زمن البدء	start	démarrage
+الاطلاع على التقويم	Read calendar	Lire l’agenda
