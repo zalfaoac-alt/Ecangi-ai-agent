@@ -1,6 +1,6 @@
 {
   "decision": "APPROVED",
-  "reviewed_head_sha": "979dc06edabb82681e54720cfac2faa01c598b79",
+  "reviewed_head_sha": "1b9a38a6cf162b75e01d439310e38fd2c6b1e53f",
   "date": "2026-12-25",
   "reviewer": "Claude (head engineer, author of the changes; owner order of 2026-12-24 to finish memory recovery and prepare it for integration)",
   "evidence": {
@@ -10,5 +10,5 @@
     "RAT-04": ".github/scripts/quality_ratchet.py:53",
     "RAT-05": ".github/quality/ratchet-baseline.json:54"
   },
-  "notes": "Root cause in AOSP 8.0 PdfUtils: FPDF_GetLastError is never reset, so one refused PDF fails every later open and double-closes it. PhonePdf reads the file first below API 28."
+  "notes": "PDF-PREFLIGHT-01: checked() hashes and copies the bytes, verifies that copy and opens it. KeyRefused no longer retries. ScreenLanguage runs in OwnFolder; ChatNavigation says what stands on the screen."
 }
