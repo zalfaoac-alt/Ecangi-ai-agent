@@ -2,6 +2,8 @@ package org.ecangi.agent.iaaa.deepmemory
 
 import org.ecangi.agent.cleanv2.ChatSession
 import org.json.JSONObject
+import org.json.JSONArray
+import org.ecangi.agent.cleanv2.components.ChatMessage
 import java.security.MessageDigest
 
 /** Check both sides of the restore without using the merge implementation as its own oracle. */
@@ -13,9 +15,21 @@ internal object ConversationRestoreProof {
     private fun metadata(s: ChatSession) = h(s.title, s.project, s.trashed, s.trashRevision, s.pinned, s.archived)
     private fun keys(s: ChatSession) = s.everyMessage.map { h(s.id, it.timestamp, it.role, it.content) }
 
+    private fun messageDetails(m: ChatMessage): String = JSONArray().apply {
+        listOf(m.timestamp, m.role, m.content, m.verification, m.rawReply, m.unverifiedLabel,
+            m.attachment, JSONArray(m.moreAttachments), JSONArray(m.outputs), m.localConnectorResult, m.achievedLevel)
+            .forEach { put(it ?: JSONObject.NULL) }
+    }.toString()
+    private fun detailKeys(s: ChatSession): List<String> =
+        s.messages.map { h(s.id, "live", messageDetails(it)) } +
+            s.branches.flatMap { branch -> branch.messages.map { h(s.id, "branch", branch.after, messageDetails(it)) } }
+
     fun capture(o: JSONObject, sessions: List<ChatSession>) {
         o.put("sessions", JSONObject().apply { sessions.forEach { put(it.id, h(it.title)) } })
         o.put("sessionMeta", JSONObject().apply { sessions.forEach { put(it.id, metadata(it)) } })
+        o.put("messageDetails", JSONObject().apply {
+            sessions.flatMap(::detailKeys).groupingBy { it }.eachCount().forEach { (k, count) -> put(k, count) }
+        })
         o.put("messages", JSONObject().apply {
             sessions.flatMap(::keys).groupingBy { it }.eachCount().forEach { (k, count) -> put(k, count.toString()) }
         })
@@ -54,6 +68,19 @@ internal object ConversationRestoreProof {
             preserved += matchedBefore
             restored += (minOf(wanted, actual) - matchedBefore).coerceAtLeast(0)
         }
-        return Counts(restored, preserved, badSessions, missing)
+        val localDetails = baseline.optJSONObject("messageDetails")
+        val actualDetails = final.flatMap(::detailKeys).groupingBy { it }.eachCount()
+        val beforeCount = oldMessages.keys().asSequence().sumOf { oldMessages.optString(it).toIntOrNull()?.coerceAtLeast(1) ?: 1 }
+        val detailCount = localDetails?.keys()?.asSequence()?.sumOf { k ->
+            (localDetails.opt(k) as? Int)?.coerceAtLeast(0) ?: 0
+        }
+        val localDetailMissing = if (localDetails == null || detailCount != beforeCount) if (beforeCount == 0) 0 else beforeCount
+        else localDetails.keys().asSequence().sumOf { k ->
+            val n = localDetails.opt(k)
+            if (n !is Int || n <= 0) 1 else (n - (actualDetails[k] ?: 0)).coerceAtLeast(0)
+        }
+        val newDetailMissing = incoming.filter { !oldSessions.has(it.id) }.flatMap(::detailKeys)
+            .groupingBy { it }.eachCount().entries.sumOf { (k, count) -> (count - (actualDetails[k] ?: 0)).coerceAtLeast(0) }
+        return Counts(restored, preserved, badSessions, maxOf(missing, localDetailMissing + newDetailMissing))
     }
 }

@@ -103,6 +103,7 @@ object SpendMeter {
             // SharedPreferences may publish its in-process change even when commit fails. Remember only failed
             // transactions, by actual preference-store identity, until a later verified successful save.
             val failedBudgets = java.util.IdentityHashMap<SharedPreferences, MutableMap<String, Long?>>()
+            val failedAccounting = java.util.IdentityHashMap<SharedPreferences, MutableSet<String>>()
         }
 
         /** [micros] null: unknown; [atMost] then says what it can have cost at the most, if anybody can say it. */
@@ -129,7 +130,10 @@ object SpendMeter {
                         .putLong("$provider:atmost:${month(day)}", -1)
                 }
             }
-            edit.apply()
+            // A result cannot be called accounted for before its storage write is durable. If storage fails,
+            // keep this process fail-closed; later successful records must not erase the already unknown amount.
+            if (!runCatching { edit.commit() }.getOrDefault(false))
+                failedAccounting.getOrPut(prefs) { mutableSetOf() }.add(provider)
         }
 
         fun status(provider: String, today: LocalDate = LocalDate.now(zone)) = synchronized(LOCK) {
@@ -138,7 +142,7 @@ object SpendMeter {
             val budget = if (blocked) failed?.get(provider) else prefs.getLong("$provider:budget", -1).takeIf { it >= 0 }
             val day = prefs.getLong("$provider:day:$today", 0)
             val monthTotal = prefs.getLong("$provider:month:${month(today)}", 0)
-            val corrupt = day < 0 || monthTotal < 0
+            val corrupt = day < 0 || monthTotal < 0 || failedAccounting[prefs]?.contains(provider) == true
             Status(day.coerceAtLeast(0), monthTotal.coerceAtLeast(0),
                 corrupt || prefs.getBoolean("$provider:unknown:$today", false), budget,
                 corrupt || prefs.getBoolean("$provider:unknown:${month(today)}", false),

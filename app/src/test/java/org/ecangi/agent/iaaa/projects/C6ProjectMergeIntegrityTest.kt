@@ -61,7 +61,7 @@ class C6ProjectMergeIntegrityTest {
         val merged = ProjectStore(file).all().single()
         assertEquals("Incoming state", merged.state)
         assertEquals(setOf("Local decision", "Incoming decision"), merged.entries.map { it.text }.toSet())
-        assertEquals(setOf("Local earlier state", "Incoming earlier state"), merged.history.map { it.second }.toSet())
+        assertEquals(setOf("Local earlier state", "Incoming earlier state", "Local confirmed state"), merged.history.map { it.second }.toSet())
         val bytes = file.readBytes()
         assertEquals(0, store.mergeFrom(rows))
         assertArrayEquals(bytes, file.readBytes())

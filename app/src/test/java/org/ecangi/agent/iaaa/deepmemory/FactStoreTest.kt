@@ -49,7 +49,7 @@ class FactStoreTest {
 
     @Test fun restoringABackupLosesNothingOnEitherSide() {
         val phoneA = store("a.json")
-        val shared = phoneA.add("هاتفه Realme C67", FactStore.Kind.FACT, now = 1)!!
+        val shared = phoneA.add("هاتفه Realme C67", FactStore.Kind.FACT, now = 1, status = FactStore.Status.CONFIRMED)!!
         phoneA.add("يحب القهوة", FactStore.Kind.FACT, now = 1)
         val backup = phoneA.toJson()
         phoneA.update(shared.id, "هاتفه الجديد 12 غيغابايت", now = 5)

@@ -34,6 +34,8 @@ internal object OutboundRoutes {
         Route("McpTransport", { tr("خوادم الأدوات التي أضفتها") }, { tr("ما تراه على بطاقة الموافقة") }, Guard.APPROVED),
         Route("WhatsAppGateway", { "WhatsApp" }, { tr("الرسالة التي توافق على إرسالها") }, Guard.APPROVED),
         Route("McpRegistrySource", { "registry.modelcontextprotocol.io" }, { tr("وصف الأداة التي تبحث عنها") }, Guard.CLEANED),
+        Route("ServiceCredentialCheck", { "DeepSeek / Gemini / Tavily / Composio" },
+            { tr("مفتاح الخدمة في طلب تحقق تأذن به، دون محادثاتك") }, Guard.APPROVED),
         Route("UsageLedger", { "DeepSeek" }, { tr("سؤال عن رصيدك فقط") }, Guard.NOTHING_OF_HIS),
         Route("ProviderCatalog", { tr("مواقع النماذج") }, { tr("طلب قائمة النماذج") }, Guard.NOTHING_OF_HIS),
         Route("TrustedFreeContract", { "OpenRouter" }, { tr("سؤال عن حدود المفتاح") }, Guard.NOTHING_OF_HIS),

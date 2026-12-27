@@ -39,8 +39,13 @@ class SessionSummaries(private val file: File) {
 
     @Synchronized fun needsUpdate(key: String, olderCount: Int): Boolean = olderCount - (get(key)?.covered ?: 0) >= STEP
 
-    @Synchronized fun put(key: String, covered: Int, text: String, prefix: String? = null) {
+    @Synchronized fun put(key: String, covered: Int, text: String, prefix: String? = null,
+                          messages: List<ChatMessage>? = null) {
         val all = read()
+        val previous = all.optJSONObject(key)
+        if (prefix != null && previous?.opt("prefix") is String &&
+            previous.optInt("covered") >= covered &&
+            (messages == null || ConversationIdentity.verified(previous, messages))) return
         // C4-AUD-02: a summary is written by the model from the conversation; a secret in it is never kept.
         all.put(key, JSONObject().put("covered", covered).put("text", BackupSecretValues.text(text.trim()).take(MAX_CHARS))
             .apply { if (prefix != null) put("prefix", prefix) })

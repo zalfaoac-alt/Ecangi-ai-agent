@@ -49,9 +49,9 @@ class DeepMemoryTest {
                     it.second }).trim())
                 keys += plan.key; updates++; covered = plan.covered
             }
-            assertEquals("one key for the whole conversation", setOf(all.first().timestamp.toString()), keys)
+            assertEquals("one key for the whole conversation", setOf(ConversationIdentity.windowKey(all)), keys)
             assertTrue("updated every few turns, not never: $updates", updates >= 5)
-            val text = store.get(all.first().timestamp.toString())!!.text
+            val text = store.get(ConversationIdentity.windowKey(all))!!.text
             assertTrue("the summary accumulated from the start: $text", text.startsWith("m0") && "m20" in text)
             // The old behaviour, for the record: the bare window never reached an update.
             val oldWindow = all.subList(20, 30)

@@ -1395,3 +1395,4 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 ورد رد HTTP؛ قبول المفتاح غير مثبت.	An HTTP response was received; key acceptance is unverified.	Une réponse HTTP a été reçue ; acceptation de la clé non vérifiée.
 رد بحث متحقق من بنيته	Structurally verified search response	Réponse de recherche vérifiée structurellement
 تعذّر حفظ نتيجة التحقق.	Could not save the check result.	Impossible d’enregistrer le résultat du contrôle.
+مفتاح الخدمة في طلب تحقق تأذن به، دون محادثاتك	Service key in a check you authorize, without your conversations	Clé du service dans une vérification autorisée, sans vos conversations

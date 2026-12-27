@@ -19,10 +19,13 @@ internal object AccountRulesText {
         val json = JSONObject(text)
         json.keys().asSequence().associateWith { id ->
             json.optJSONObject(id)?.let { o ->
-                Rule(o.optString("t"), o.optString("l"), o.optString("a"),
-                    Kind.values().firstOrNull { it.name == o.opt("k") } ?: Kind.WORK, o.opt("x") != false,
-                    o.opt("o") == true)
-            } ?: AccountRules.CLOSED
+                val toolkit = o.opt("t") as? String
+                val directRoute = direct(id)
+                val damagedDirect = directRoute && toolkit != GMAIL
+                Rule(if (directRoute) GMAIL else toolkit.orEmpty(), o.optString("l"), o.optString("a"),
+                    if (damagedDirect) Kind.WORK else Kind.values().firstOrNull { it.name == o.opt("k") } ?: Kind.WORK,
+                    damagedDirect || o.opt("x") != false, !damagedDirect && o.opt("o") == true)
+            } ?: AccountRules.CLOSED.copy(toolkit = if (direct(id)) GMAIL else "")
         }
     }.getOrNull()
 

@@ -101,7 +101,7 @@ private fun keyField(service: ServiceKey, onSaved: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall)
             }
             if (ServiceCredentialCheck.supported(provider)) {
-                TextButton(enabled = !checking, modifier = Modifier.testTag("key-check-$provider"), onClick = {
+                TextButton(enabled = !checking, modifier = Modifier.testTag("key-check-$provider").why(WhyNot.working(checking)), onClick = {
                     checking = true
                     scope.launch {
                         try {
@@ -122,7 +122,7 @@ private fun keyField(service: ServiceKey, onSaved: () -> Unit) {
             modifier = Modifier.fillMaxWidth().testTag("key-${name.lowercase()}"),
             label = { Text(KeyStatusText.field(name, arabic)) },
             visualTransformation = PasswordVisualTransformation(), singleLine = true)
-        TextButton(enabled = !checking, modifier = Modifier.testTag("key-save-${name.lowercase()}"), onClick = {
+        TextButton(enabled = !checking, modifier = Modifier.testTag("key-save-${name.lowercase()}").why(WhyNot.working(checking)), onClick = {
             val saved = runCatching { saveKey(draft, store::save, store::read) }
             failed = saved.isFailure
             status = saved.fold({ KeyStatusText.saved(name, arabic) },

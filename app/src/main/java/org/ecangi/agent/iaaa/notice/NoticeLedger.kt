@@ -166,7 +166,9 @@ internal class NoticeLedger(private val file: File) {
         }
         val gap = if (info == null) 0L else time(GAP_FIELD)
         val latest = if (info?.has(GAP_LATEST) == true) time(GAP_LATEST).also { require(it >= gap) } else gap
-        return Record(entries.mapNotNull(::decode), gap, latest)
+        val rows = entries.mapNotNull(::decode)
+        require(rows.map { it.key }.distinct().size == rows.size) { "Duplicate notification identity" }
+        return Record(rows, gap, latest)
     }
 
     private fun write(record: Record) =

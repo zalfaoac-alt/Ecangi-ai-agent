@@ -34,6 +34,7 @@ class SpendMeterStoreConcurrencyTest {
                         when (edit.name) {
                             "putLong", "putBoolean" -> { writes[values[0] as String] = values[1]; proxy }
                             "apply" -> { stored.putAll(writes); null }
+                            "commit" -> { stored.putAll(writes); true }
                             else -> error("unexpected editor method")
                         }
                     }

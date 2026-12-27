@@ -5,6 +5,8 @@ import org.junit.Test
 import java.nio.file.Files
 import java.io.File
 class IndependentCancelRound03 {
+    @org.junit.Before fun installSyntheticKey(){org.ecangi.agent.iaaa.deepmemory.DeviceKey.override={javax.crypto.spec.SecretKeySpec(ByteArray(32){7},"AES")}}
+    @org.junit.After fun releaseSyntheticKey(){org.ecangi.agent.iaaa.deepmemory.DeviceKey.override=null}
     private val now=10000L
     private fun store():Pair<File,ExecutionStore> { val f=File(Files.createTempDirectory("r03").toFile(),"tasks.json");return f to ExecutionStore(f){now} }
     private fun ready(s:ExecutionStore, goalId:String=""):ExecutionStore.Task {

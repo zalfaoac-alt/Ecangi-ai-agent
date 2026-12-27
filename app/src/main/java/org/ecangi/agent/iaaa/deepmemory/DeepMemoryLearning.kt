@@ -88,5 +88,5 @@ internal suspend fun DeepMemory.summarize(context: Context, previous: List<ChatM
             .ask(outboundSummary(plan.before, plan.newer)).content
         else LocalSummary.summarize(plan.before, plan.newer)   // on the phone: the owner's own sentences, nothing invented
     }
-    if (!out.isNullOrBlank()) store.put(plan.key, plan.covered, out, plan.prefix)
+    if (!out.isNullOrBlank()) store.put(plan.key, plan.covered, out, plan.prefix, previous)
 }

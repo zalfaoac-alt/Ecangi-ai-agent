@@ -12,8 +12,8 @@ import java.io.FileOutputStream
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Deterministic interruption simulation at the real write's last key lookup, after the previous
- * snapshot is rotated or the damaged primary is quarantined. A truncated staging file models
+ * Deterministic interruption simulation at the actual final commit gate, before the previous
+ * snapshot rotates or a damaged primary is quarantined. A truncated staging file models
  * bytes left by a process stop before atomic publication. No production hook or actual process kill.
  */
 class C6InterruptedFileRecoveryTest {
@@ -39,35 +39,32 @@ class C6InterruptedFileRecoveryTest {
     private fun stopBeforePublication(ready: () -> Boolean): ByteArray {
         val partial = seal(requested).copyOf(20)
         var reached = false
-        DeviceKey.override = {
-            if (ready()) {
+        assertThrows(SimulatedStop::class.java) {
+            SecureJson.writeWhen(file, requested, CommitGate {
+                assertTrue("the old confirmed generation must be intact until the final commit", ready())
                 reached = true
-                FileOutputStream(staging).use { out -> out.write(partial); out.fd.sync() }
                 throw SimulatedStop()
-            }
-            key
+            })
         }
-        try {
-            assertThrows(SimulatedStop::class.java) { SecureJson.write(file, requested) }
-        } finally {
-            DeviceKey.override = { key }
-        }
-        assertTrue("the write must reach the specified pre-publication state", reached)
+        assertTrue("the real write must reach the final gate", reached)
+        // Model bytes a killed process could leave behind; the normal caught exception cleaned its own staging.
+        assertFalse(staging.exists())
+        FileOutputStream(staging).use { out -> out.write(partial); out.fd.sync() }
         assertArrayEquals(partial, staging.readBytes())
-        resetNotices() // model a fresh process reading the surviving on-disk state
+        resetNotices()
         return partial
     }
 
     @Test fun interruptedPrimaryPublicationKeepsLastConfirmedValue() {
         val primary = seal(current); val previous = seal(older)
         file.writeBytes(primary); prev.writeBytes(previous)
-        val partial = stopBeforePublication { prev.exists() && prev.readBytes().contentEquals(primary) }
+        val partial = stopBeforePublication { file.readBytes().contentEquals(primary) && prev.readBytes().contentEquals(previous) }
         assertArrayEquals(primary, file.readBytes())
-        assertArrayEquals(primary, prev.readBytes()) // normal rotation completed before interruption
+        assertArrayEquals(previous, prev.readBytes()) // rotation is now inside the final commit
         assertEquals(2, readVersion())
         assertNull(SecureJson.recovered)
         assertArrayEquals(primary, file.readBytes())
-        assertArrayEquals(primary, prev.readBytes())
+        assertArrayEquals(previous, prev.readBytes())
         assertArrayEquals(partial, staging.readBytes())
         SecureJson.write(file, requested) // a later explicit retry can complete
         assertEquals(3, readVersion())
@@ -82,19 +79,19 @@ class C6InterruptedFileRecoveryTest {
         assertEquals(file.path, SecureJson.recovered)
         assertArrayEquals(damaged, file.readBytes())
         assertArrayEquals(previous, prev.readBytes())
-        val partial = stopBeforePublication { !file.exists() }
-        assertFalse("no new primary may be published before commit", file.exists())
-        val quarantined = tmp.root.listFiles()!!.single { it.name.startsWith(file.name + ".damaged-") }
-        assertArrayEquals(damaged, quarantined.readBytes())
+        val partial = stopBeforePublication { file.readBytes().contentEquals(damaged) && prev.readBytes().contentEquals(previous) }
+        assertArrayEquals("no new primary may be published before commit", damaged, file.readBytes())
+        assertFalse(tmp.root.listFiles()!!.any { it.name.startsWith(file.name + ".damaged-") })
         assertArrayEquals(previous, prev.readBytes())
         assertEquals(1, readVersion())
         assertEquals(file.path, SecureJson.recovered)
-        assertArrayEquals(damaged, quarantined.readBytes())
+        assertArrayEquals(damaged, file.readBytes())
         assertArrayEquals(previous, prev.readBytes())
         assertArrayEquals(partial, staging.readBytes())
         SecureJson.write(file, requested)
         assertEquals(3, readVersion())
         assertArrayEquals(previous, prev.readBytes())
+        val quarantined = tmp.root.listFiles()!!.single { it.name.startsWith(file.name + ".damaged-") }
         assertArrayEquals(damaged, quarantined.readBytes())
         assertFalse(staging.exists())
     }

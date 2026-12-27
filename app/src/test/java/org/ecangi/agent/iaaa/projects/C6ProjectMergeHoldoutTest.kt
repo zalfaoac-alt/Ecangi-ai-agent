@@ -76,7 +76,7 @@ class C6ProjectMergeHoldoutTest {
         val merged = ProjectStore(file).all().single()
         assertEquals("Count approved", merged.state)
         assertEquals(30L, merged.updated)
-        assertEquals(listOf(12L to "Remote count", 20L to "Count recorded"), merged.history)
+        assertEquals(listOf(12L to "Remote count", 15L to "Older snapshot", 20L to "Count recorded"), merged.history)
         assertEquals("Retain signed manifest", merged.entries.single().text)
         val primary = file.readBytes()
         val previous = prev.readBytes()
