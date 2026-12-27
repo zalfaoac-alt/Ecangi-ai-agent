@@ -41,7 +41,7 @@ internal object FactRestoreProof {
     private fun retained(f: Fact, b: JSONObject): Boolean {
         val before = lookup(b, "facts", f.id) ?: return false
         return content(f) == before.substringBeforeLast(':') &&
-            lookup(b, "factScope", f.id)?.let { it == scope(f) } != false &&
+            lookup(b, "factScope", f.id) == scope(f) && lookup(b, "factState", f.id) != null &&
             lookup(b, "factMeta", f.id)?.split(',')?.let {
                 it.first() == governed(f) && versions(f).containsAll(it.drop(1))
             } != false
@@ -89,6 +89,8 @@ internal object FactRestoreProof {
             considered += i.id
             val final = byId[i.id]
             if (before != null) {
+                if (lookup(baseline, "factScope", i.id).isNullOrBlank() ||
+                    lookup(baseline, "factState", i.id).isNullOrBlank()) { missing++; continue }
                 val oldConfirmed = lookup(baseline, "factState", i.id) == "CONFIRMED:false"
                 val newer = i.updated > before.substringAfterLast(':').toLong()
                 val kept = final != null && retained(final, baseline) &&

@@ -24,9 +24,13 @@ internal object ServiceCredentialCheck {
         fun encode(): String = JSONObject().put("status", status.name).put("at", at).put("basis", basis.name).toString()
         companion object {
             fun decode(raw: String): Evidence? = runCatching {
-                val o = JSONObject(raw)
-                Evidence(Status.valueOf(o.getString("status")), o.getLong("at"), Basis.valueOf(o.getString("basis")))
-                    .takeIf { it.at > 0 }
+                val reader = JSONTokener(raw)
+                val o = reader.nextValue() as? JSONObject ?: return@runCatching null
+                if (reader.nextClean() != '\u0000') return@runCatching null
+                val at = when (val value = o.opt("at")) { is Int -> value.toLong(); is Long -> value; else -> return@runCatching null }
+                val status = o.opt("status") as? String ?: return@runCatching null
+                val basis = o.opt("basis") as? String ?: return@runCatching null
+                Evidence(Status.valueOf(status), at, Basis.valueOf(basis)).takeIf { it.at > 0 }
             }.getOrNull()
         }
     }

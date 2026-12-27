@@ -54,7 +54,7 @@ internal class DocumentChanges(private val files: DocumentFiles) {
         val file = found(arguments.optString("file"))
         if (FilePickerHelper.isImage(file.name)) return picture(file, arguments, checkActive)
         val changes = DocumentChange.parse(arguments.optJSONArray("edits"))
-        val status = arguments.optString("status")
+        val status = DocumentRequest.requestedStatus(arguments).orEmpty()
         require(changes.isNotEmpty() || status.isNotBlank()) { "لا يوجد أي تعديل" }
         val source = source(file)
         val answer = if (source != null) {

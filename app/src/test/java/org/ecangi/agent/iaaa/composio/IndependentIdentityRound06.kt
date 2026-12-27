@@ -1,11 +1,18 @@
 package org.ecangi.agent.iaaa.composio
-import android.content.Context
+import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.iaaa.deepmemory.FakePhone
+import org.ecangi.agent.iaaa.deepmemory.FakePreferences
+import org.junit.Before
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import java.nio.file.Files
 class IndependentIdentityRound06 {
  private val fake="abcdefghijklmnop" // fictional, not connected
- private fun ctx()=Context(Files.createTempDirectory("r06").toFile())
+ private val sealed = mutableMapOf<String, FakePreferences>()
+ @Before fun useSyntheticStorage(){GroqKeyStore.testStorage = { name -> sealed.getOrPut(name) { FakePreferences() } }}
+ @After fun stopSyntheticStorage(){GroqKeyStore.testStorage = null}
+ private fun ctx()=FakePhone(Files.createTempDirectory("r06").toFile())
  @Test fun staleDirectDisconnectMustNotRemoveDifferentCurrentAccount(){
    val c=ctx();val store=DirectGmailAccount.Store(c)
    val a=DirectGmailAccount.of("first@example.invalid",fake)!!

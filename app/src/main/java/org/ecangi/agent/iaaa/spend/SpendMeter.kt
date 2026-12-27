@@ -86,8 +86,9 @@ object SpendMeter {
 
     /** [atMost]: the most this month's replies of unknown cost can have cost; null when some of them has no bound. */
     data class Status(val day: Long, val month: Long, val unknownToday: Boolean, val budget: Long?,
-                      val unknownMonth: Boolean = false, val atMost: Long? = null, val budgetSaveFailed: Boolean = false) {
-        val reached: Boolean get() = budgetSaveFailed || budget != null && (month >= budget || (atMost ?: 0L) >= budget - month)
+                      val unknownMonth: Boolean = false, val atMost: Long? = null, val budgetSaveFailed: Boolean = false,
+                      val accountingInvalid: Boolean = false) {
+        val reached: Boolean get() = accountingInvalid || day < 0 || month < 0 || budgetSaveFailed || budget != null && (month >= budget || (atMost ?: 0L) >= budget - month)
         /** A budget cannot be kept over a cost that nobody can bound. */
         val beyondCounting: Boolean get() = budget != null && (unknownMonth || unknownToday) && atMost == null
     }
@@ -106,6 +107,8 @@ object SpendMeter {
 
         /** [micros] null: unknown; [atMost] then says what it can have cost at the most, if anybody can say it. */
         fun record(provider: String, at: Instant, micros: Long?, atMost: Long? = null) = synchronized(LOCK) {
+            require(micros == null || micros >= 0) { "Negative usage is not a charge" }
+            require(atMost == null || atMost >= 0) { "Negative cost bound" }
             val day = at.atZone(zone).toLocalDate()
             val edit = prefs.edit()
             if (micros == null) {
@@ -113,10 +116,18 @@ object SpendMeter {
                 val most = if (prefs.getBoolean("$provider:unknown:$month", false)) bound(provider, month) else 0L
                 edit.putBoolean("$provider:unknown:$day", true).putBoolean("$provider:unknown:$month", true)
                 // Once one reply has no bound the month has none; an earlier version recorded none.
-                edit.putLong("$provider:atmost:$month", if (atMost == null || most == null) -1L else most + atMost)
+                edit.putLong("$provider:atmost:$month", if (atMost == null || most == null || Long.MAX_VALUE - most < atMost) -1L else most + atMost)
             } else {
-                edit.putLong("$provider:day:$day", prefs.getLong("$provider:day:$day", 0) + micros)
-                edit.putLong("$provider:month:${month(day)}", prefs.getLong("$provider:month:${month(day)}", 0) + micros)
+                val previousDay = prefs.getLong("$provider:day:$day", 0)
+                val previousMonth = prefs.getLong("$provider:month:${month(day)}", 0)
+                fun unsafe(sum: Long) = sum < 0 || Long.MAX_VALUE - sum < micros
+                fun add(sum: Long) = if (unsafe(sum)) Long.MAX_VALUE else sum + micros
+                edit.putLong("$provider:day:$day", add(previousDay))
+                edit.putLong("$provider:month:${month(day)}", add(previousMonth))
+                if (unsafe(previousDay) || unsafe(previousMonth)) {
+                    edit.putBoolean("$provider:unknown:$day", true).putBoolean("$provider:unknown:${month(day)}", true)
+                        .putLong("$provider:atmost:${month(day)}", -1)
+                }
             }
             edit.apply()
         }
@@ -125,10 +136,13 @@ object SpendMeter {
             val failed = failedBudgets[prefs]
             val blocked = failed?.containsKey(provider) == true
             val budget = if (blocked) failed?.get(provider) else prefs.getLong("$provider:budget", -1).takeIf { it >= 0 }
-            Status(
-                prefs.getLong("$provider:day:$today", 0), prefs.getLong("$provider:month:${month(today)}", 0),
-                prefs.getBoolean("$provider:unknown:$today", false), budget,
-                prefs.getBoolean("$provider:unknown:${month(today)}", false), bound(provider, month(today)), blocked)
+            val day = prefs.getLong("$provider:day:$today", 0)
+            val monthTotal = prefs.getLong("$provider:month:${month(today)}", 0)
+            val corrupt = day < 0 || monthTotal < 0
+            Status(day.coerceAtLeast(0), monthTotal.coerceAtLeast(0),
+                corrupt || prefs.getBoolean("$provider:unknown:$today", false), budget,
+                corrupt || prefs.getBoolean("$provider:unknown:${month(today)}", false),
+                if (corrupt) null else bound(provider, month(today)), blocked, corrupt)
         }
 
         private fun bound(provider: String, month: String): Long? =
@@ -136,8 +150,9 @@ object SpendMeter {
 
         /** Only the owner calls this (settings); null removes the budget. Saved at once so a restart keeps it. */
         fun setBudget(provider: String, usd: Double?) = synchronized(LOCK) {
+            require(usd == null || usd.isFinite() && usd >= 0) { "Invalid monthly budget" }
             val before = status(provider).budget
-            val wanted = if (usd == null || usd < 0) null else Math.round(usd * MICROS)
+            val wanted = if (usd == null) null else Math.round(usd * MICROS)
             val saved = runCatching {
                 val edit = prefs.edit()
                 if (wanted == null) edit.remove("$provider:budget") else edit.putLong("$provider:budget", wanted)

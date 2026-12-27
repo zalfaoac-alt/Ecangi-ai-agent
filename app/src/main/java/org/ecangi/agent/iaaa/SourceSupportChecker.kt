@@ -108,24 +108,12 @@ class SourceSupportChecker {
             if (source.isBlank()) continue
 
             val normalized = normalize(source)
-            var position = normalized.text.indexOf(target)
-            while (position >= 0) {
-                val after = position + target.length
-                // A quote must not be merely a substring inside a longer word.
-                val leftOk = !target.first().isLetterOrDigit() ||
-                    position == 0 || !normalized.text[position - 1].isLetterOrDigit()
-                val rightOk = !target.last().isLetterOrDigit() ||
-                    after == normalized.text.length ||
-                    !normalized.text[after].isLetterOrDigit()
-                if (leftOk && rightOk) {
-                    val originalStart = normalized.starts[position]
-                    val originalEnd = normalized.ends[after - 1]
-                    return Result(
-                        "SUPPORTED", null, citedId,
-                        source.substring(originalStart, originalEnd)
-                    )
-                }
-                position = normalized.text.indexOf(target, position + 1)
+            // Legacy source tags must obey the same whole-word and whole-number boundaries.
+            val position = wholeMatch(normalized.text, target)
+            if (position >= 0) {
+                val originalStart = normalized.starts[position]
+                val originalEnd = normalized.ends[position + target.length - 1]
+                return Result("SUPPORTED", null, citedId, source.substring(originalStart, originalEnd))
             }
         }
         return unsupported

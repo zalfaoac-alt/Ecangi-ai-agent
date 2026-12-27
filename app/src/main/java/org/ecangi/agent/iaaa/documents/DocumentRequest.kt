@@ -48,8 +48,15 @@ internal data class DocumentRequest(
 ) {
     companion object {
         fun parse(args: JSONObject): DocumentRequest =
-            read(args).copy(draft = args.optString("status") == DocumentSource.DRAFT,
+            read(args).copy(draft = requestedStatus(args) == DocumentSource.DRAFT,
                 page = PageSetup.of(args.getJSONObject("content")))
+
+        internal fun requestedStatus(args: JSONObject): String? {
+            if (!args.has("status")) return null
+            val status = args.opt("status")
+            require(status == DocumentSource.DRAFT || status == DocumentSource.FINAL) { "حالة المستند غير صالحة" }
+            return status as String
+        }
 
         private fun read(args: JSONObject): DocumentRequest {
             val format = requireNotNull(DocumentFormat.from(args.optString("format"))) { "صيغة المستند غير مدعومة" }
@@ -74,7 +81,8 @@ internal data class DocumentRequest(
 
         private fun block(input: JSONObject) = when (input.optString("type")) {
             "heading" -> {
-                val level = input.optInt("level", 2)
+                val level = if (!input.has("level")) 2 else
+                    requireNotNull(input.opt("level") as? Int) { "مستوى العنوان يجب أن يكون عدداً صحيحاً" }
                 require(level in 1..6) { "مستوى العنوان بين 1 و6" }
                 DocumentBlock.Heading(text(input.get("text")), level)
             }

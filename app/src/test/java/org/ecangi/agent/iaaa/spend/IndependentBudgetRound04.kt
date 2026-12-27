@@ -40,18 +40,28 @@ class IndependentBudgetRound04 {
     }
     @Test fun failedPersistentBudgetCommitCannotBeSilentlyReportedAsSaved() {
         val disk=mutableMapOf<String,Any>();val process=mutableMapOf<String,Any>();var commitAttempts=0
-        class P(private val state:MutableMap<String,Any>):SharedPreferences {
-            override fun getLong(k:String,d:Long)=state[k] as? Long?:d
-            override fun getBoolean(k:String,d:Boolean)=state[k] as? Boolean?:d
-            override fun edit():SharedPreferences.Editor=object:SharedPreferences.Editor {
-                val changes=mutableMapOf<String,Any?>()
-                override fun putLong(k:String,v:Long)=apply{changes[k]=v}
-                override fun putBoolean(k:String,v:Boolean)=apply{changes[k]=v}
-                override fun remove(k:String)=apply{changes[k]=null}
-                override fun apply(){changes.forEach{(k,v)->if(v==null)state.remove(k) else state[k]=v}}
-                override fun commit():Boolean {commitAttempts++;apply();return false} // memory updated, disk failure
-            }
-        }
+        fun P(state:MutableMap<String,Any>):SharedPreferences =
+            java.lang.reflect.Proxy.newProxyInstance(SharedPreferences::class.java.classLoader,
+                arrayOf(SharedPreferences::class.java)) { _, method, args ->
+                when (method.name) {
+                    "getLong", "getBoolean" -> state[args[0] as String] ?: args[1]
+                    "edit" -> {
+                        val changes=mutableMapOf<String,Any?>()
+                        fun applyChanges() { changes.forEach { (k,v) -> if(v==null)state.remove(k) else state[k]=v } }
+                        java.lang.reflect.Proxy.newProxyInstance(SharedPreferences.Editor::class.java.classLoader,
+                            arrayOf(SharedPreferences.Editor::class.java)) { proxy, edit, values ->
+                            when (edit.name) {
+                                "putLong", "putBoolean" -> { changes[values[0] as String]=values[1]; proxy }
+                                "remove" -> { changes[values[0] as String]=null; proxy }
+                                "apply" -> { applyChanges(); null }
+                                "commit" -> { commitAttempts++; applyChanges(); false } // memory updated, disk failure
+                                else -> error("unexpected editor method")
+                            }
+                        }
+                    }
+                    else -> error("unexpected preferences method")
+                }
+            } as SharedPreferences
         val prefs=P(process)
         val meter=SpendMeter.Store(prefs,ZoneOffset.UTC)
         val result=runCatching { meter.setBudget("deepseek",0.01) }

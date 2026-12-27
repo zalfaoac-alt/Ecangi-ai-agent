@@ -30,6 +30,7 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
     fun spendLine(provider: Provider, status: SpendMeter.Status): String {
         val day = SpendMeter.usd(status.day) + if (status.unknownToday) " + unpriced usage" else ""
         val month = SpendMeter.usd(status.month) + if (status.unknownMonth) " + unpriced usage" else ""
+        if (status.accountingInvalid) return "${provider.title}: local usage accounting is invalid; paid requests are blocked."
         return "${provider.title}: today $day · this month $month · monthly budget " + (status.budget?.let(SpendMeter::usd) ?: "not set") +
             if (status.reached) " (reached based on recorded charges)" else ""
     }
@@ -90,6 +91,7 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
                 .put("today_usd", SpendMeter.usd(data.day)).put("month_usd", SpendMeter.usd(data.month))
                 .put("unknown_today", data.unknownToday).put("unknown_month", data.unknownMonth)
                 .put("configured_monthly_budget_usd", data.budget?.let(SpendMeter::usd) ?: JSONObject.NULL)
-                .put("budget_reached_on_recorded_charges", data.reached)) }
+                .put("budget_reached_on_recorded_charges", data.reached)
+                .put("accounting_invalid", data.accountingInvalid)) }
         } } ?: JSONObject.NULL)
 }

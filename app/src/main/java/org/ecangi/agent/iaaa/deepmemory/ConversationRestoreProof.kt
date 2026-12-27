@@ -34,7 +34,7 @@ internal object ConversationRestoreProof {
             when {
                 out == null -> true
                 oldSessions.has(id) -> h(out.title) != oldSessions.optString(id) ||
-                    (oldMeta.has(id) && metadata(out) != oldMeta.optString(id))
+                    (!oldMeta.has(id) || metadata(out) != oldMeta.optString(id))
                 else -> wanted == null || metadata(out) != metadata(wanted)
             }
         } + (final.size - here.size)
