@@ -29,6 +29,24 @@ internal object AccountRulesText {
     private const val GMAIL = "gmail"
     fun direct(id: String) = id.startsWith(DirectGmailAccount.PREFIX)
 
+    /** Merge legacy domain-case aliases only when the old hashed identity matches the actual saved label.
+     *  Conservatively keep the stricter limits; the caller retains both original snapshots before writing. */
+    fun canonicalDirect(rules: Map<String, Rule>): Map<String, Rule> {
+        val result = linkedMapOf<String, Rule>()
+        for ((id, rule) in rules) {
+            val canonical = if (direct(id) && rule.toolkit == GMAIL &&
+                id == DirectGmailAccount.legacyIdForLabel(rule.label)) DirectGmailAccount.idForLabel(rule.label) ?: id else id
+            val previous = result[canonical]
+            if (previous == null) result[canonical] = rule
+            else {
+                val name = if (id == canonical) rule else previous
+                result[canonical] = name.copy(kind = maxOf(previous.kind, rule.kind),
+                    excluded = previous.excluded || rule.excluded, lifted = previous.lifted && rule.lifted)
+            }
+        }
+        return result
+    }
+
     /**
      * Gmail accounts linked the other way (through Composio, or directly) than [id]. Composio gives no address, so
      * Eagle cannot know whether two entries are one mailbox; it takes them for one.

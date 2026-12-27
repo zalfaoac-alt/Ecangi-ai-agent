@@ -13,7 +13,10 @@ internal class ComposioKey(context: Context) {
     private val credentials = GroqKeyStore(context.applicationContext, "composio")
     private val direct = DirectGmailAccount.Store(context)
 
-    init { AccountRules.install(context) }
+    init {
+        AccountRules.install(context)
+        direct.read()?.let { AccountRules.visible("gmail", listOf(ComposioClient.Account(it.id, it.address))) }
+    }
 
     /** A direct Gmail login alone is enough for mail to work, with no Composio account at all. */
     fun present(): Boolean = direct.read() != null ||
@@ -43,7 +46,12 @@ internal class ComposioKey(context: Context) {
 
     /** The accounts as Composio has them now; null when there is no Composio key, so there is nothing to ask. */
     fun linked(): List<ComposioAccounts.Row>? =
-        if (runCatching { credentials.read() }.getOrDefault("").isBlank()) null else accounts().list()
+        if (runCatching { credentials.read() }.getOrDefault("").isBlank()) null else accounts().list().also { live ->
+            // The provider has already validated the owner and IDs; register these accounts before showing controls.
+            live.groupBy { it.toolkit }.forEach { (toolkit, rows) ->
+                AccountRules.visible(toolkit, rows.map { ComposioClient.Account(it.id, it.label) })
+            }
+        }
 
     /**
      * Ends one link by his own press. What Eagle knows of the account is dropped only when it is gone.
@@ -52,8 +60,8 @@ internal class ComposioKey(context: Context) {
     fun disconnect(id: String, alreadyGone: Boolean = false): ComposioAccounts.End {
         val end = when {
             AccountRulesText.direct(id) -> {
-                direct.remove()
-                if (direct.read() == null) ComposioAccounts.End.GONE_APP_NOT_CONFIRMED else ComposioAccounts.End.STILL_LINKED
+                if (direct.removeIf(id)) ComposioAccounts.End.GONE_APP_NOT_CONFIRMED
+                else ComposioAccounts.End.STILL_LINKED
             }
             alreadyGone -> ComposioAccounts.End.GONE
             else -> accounts().disconnect(id)

@@ -150,7 +150,13 @@ private fun mailSection() {
         }
     }) { Text(stringResource(R.string.independence_save_test)) }
     status?.let { Text(stringResource(it)) }
-    if (saved != null) TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { store.remove(); saved = null; address = "" }) {
+    if (saved != null) TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = {
+        val selected = saved?.let { DirectGmailAccount.idForLabel(it) }
+        val removed = selected != null && store.removeIf(selected)
+        saved = store.read()?.address
+        address = saved.orEmpty()
+        if (!removed) status = R.string.independence_mail_failed
+    }) {
         Text(stringResource(R.string.independence_remove))
     }
 }

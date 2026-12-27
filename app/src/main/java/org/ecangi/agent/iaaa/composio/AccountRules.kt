@@ -87,7 +87,7 @@ internal object AccountRules {
         val readable = kept.mapNotNull { it?.let(AccountRulesText::parse) }
         val joined = readable.reduceOrNull(AccountRulesText::stricter)
             ?.let { AccountRulesText.confirmLifts(it, readable, kept.size) }
-        val good = joined?.let(AccountRulesText::settled)
+        val good = joined?.let(AccountRulesText::canonicalDirect)?.let(AccountRulesText::settled)
         if (good != null) {
             if (kept.distinct().size > 1 || good != joined) {
                 persistence.keepDiffering()
@@ -134,7 +134,7 @@ internal object AccountRules {
 
     /** false = his last choice holds now but could not be written to disk; he has to be told. */
     @Synchronized fun update(accountId: String, change: (Rule) -> Rule): Boolean {
-        val current = all()[accountId] ?: return !unsaved
+        val current = all()[accountId] ?: return false
         val edited = change(current)
         val next = edited.copy(alias = edited.alias.filterNot(Char::isISOControl).trim().take(MAX_ALIAS))
         if (next != current) save(AccountRulesText.changed(all(), accountId, next))
