@@ -30,6 +30,7 @@ object StepVerifier {
             return when {
                 receipt?.opt("result_type") == "OUTCOME_UNKNOWN" -> Verdict(Status.UNCONFIRMED, "External effect unknown; do not retry")
                 success && receipt?.opt("result_type") == "completed" && receipt.opt("success") == true &&
+                    !contradictsSuccess(receipt) &&
                     receipt.opt("toolkit") is String && receipt.opt("slug") is String &&
                     (arguments == null || receipt.opt("slug") == arguments.opt("tool_slug")) ->
                     Verdict(Status.EXECUTED, "External app reported completion, not independently verified")
@@ -45,10 +46,10 @@ object StepVerifier {
             json?.opt("receipt") == org.ecangi.agent.iaaa.phone.PhoneLaunchReceipt.SCHEMA)
             return org.ecangi.agent.iaaa.phone.PhoneLaunchReceipt.verdict(tool, json)
         return when (tool) {
-            "web_search" -> if ((json?.optJSONArray("results")?.length() ?: 0) > 0) ok("results found") else Verdict(false, "no search results")
-            "read_web_page" -> if (json == null || json.isNull("sourceId") || json.optString("sourceId").isBlank()) Verdict(false, "page not read") else ok("page read")
-            // Audit T5-003: the number must be the tool's own "result" field, not any digit in the text.
-            "arithmetic" -> if (json != null && !json.has("error") && json.opt("result").let { it is Number || it?.toString()?.toDoubleOrNull() != null })
+            "web_search" -> if (validSearch(json)) ok("results found") else Verdict(false, "no verified search results")
+            "read_web_page" -> if (validPage(json)) ok("page read") else Verdict(false, "page not read")
+            // A result must be the tool's own finite number, never a textual or overflowed non-number.
+            "arithmetic" -> if (json != null && !contradictsSuccess(json) && finiteNumber(json.opt("result")))
                 ok("computed") else Verdict(false, "no computed result")
             "save_to_file" -> savedFile(json, arguments)
             "remind_at", "schedule_daily", "cancel_schedule" -> when {
@@ -60,8 +61,9 @@ object StepVerifier {
             }
             // The memory store returns the new entry id only after writing it; its refusals carry status "error".
             "remember" -> when {
-                json?.optString("status") == "saved" && json.optString("id").isNotBlank() -> ok("memory entry stored")
-                json?.optString("status") == "error" -> Verdict(false, "memory not saved: " + json.optString("reason").take(80))
+                json != null && contradictsSuccess(json) -> Verdict(false, "memory not saved")
+                json?.opt("status") == "saved" && nonblankString(json.opt("id")) -> ok("memory entry stored")
+                json?.opt("status") == "error" -> Verdict(false, "memory not saved: " + json.optString("reason").take(80))
                 else -> Verdict(Status.EXECUTED, "ran without an error; no stored entry id")
             }
             "photos_move" -> photoMove(json, arguments)
@@ -79,9 +81,48 @@ object StepVerifier {
         }
     }
 
+    private fun contradictsSuccess(receipt: JSONObject): Boolean =
+        !receipt.isNull("error") || receipt.has("ok") && receipt.opt("ok") != true ||
+            receipt.has("success") && receipt.opt("success") != true || receipt.opt("status") == "error"
+
+    private fun nonblankString(value: Any?): Boolean =
+        value is String && value.isNotBlank() && value != "null"
+
+    private fun wholeNumber(value: Any?): Long? = when (value) {
+        is Int -> value.toLong()
+        is Long -> value
+        else -> null
+    }
+
+    private fun finiteNumber(value: Any?): Boolean = when (value) {
+        is Number -> value.toDouble().isFinite()
+        is String -> value.toDoubleOrNull()?.isFinite() == true
+        else -> false
+    }
+
+    private fun webUrl(value: Any?): Boolean = if (value !is String) false else runCatching {
+        val url = java.net.URI(value)
+        url.scheme?.lowercase(java.util.Locale.ROOT) in setOf("http", "https") &&
+            !url.rawAuthority.isNullOrBlank() && url.rawUserInfo == null
+    }.getOrDefault(false)
+
+    private fun validSearch(json: JSONObject?): Boolean {
+        if (json == null || contradictsSuccess(json)) return false
+        val rows = json.optJSONArray("results") ?: return false
+        return rows.length() > 0 && (0 until rows.length()).all { n ->
+            val row = rows.optJSONObject(n)
+            row != null && !contradictsSuccess(row) && webUrl(row.opt("url"))
+        }
+    }
+
+    private fun validPage(json: JSONObject?): Boolean = json != null && !contradictsSuccess(json) &&
+        nonblankString(json.opt("sourceId")) && nonblankString(json.opt("text")) &&
+        (!json.has("httpCode") || wholeNumber(json.opt("httpCode")) in 200L..299L) &&
+        (!json.has("url") || webUrl(json.opt("url")))
+
     private fun savedFile(receipt: JSONObject?, arguments: JSONObject?): Verdict {
-        if (receipt == null || receipt.has("error") || receipt.opt("ok") == false || receipt.opt("saved") != true ||
-            receipt.opt("readBack") != true || (receipt.opt("bytes") as? Number)?.toLong()?.let { it > 0 } != true)
+        if (receipt == null || contradictsSuccess(receipt) || receipt.opt("saved") != true ||
+            receipt.opt("readBack") != true || wholeNumber(receipt.opt("bytes"))?.let { it > 0 } != true)
             return Verdict(false, "no confirmation that the file was saved and read back")
         val name = receipt.opt("filename") as? String
         if (arguments != null) {
@@ -90,7 +131,7 @@ object StepVerifier {
                 return Verdict(Status.UNCONFIRMED, "read-back does not match the requested filename")
             if (name.endsWith(".txt")) {
                 val content = (arguments.opt("content") as? String)?.toByteArray(Charsets.UTF_8)
-                if (content == null || receipt.optLong("bytes") != content.size.toLong() ||
+                if (content == null || wholeNumber(receipt.opt("bytes")) != content.size.toLong() ||
                     receipt.opt("content_sha256") != org.ecangi.agent.iaaa.FileWriteProof.digest(content))
                     return Verdict(Status.UNCONFIRMED, "read-back does not match the requested file contents")
                 return ok("requested file name and contents matched")
