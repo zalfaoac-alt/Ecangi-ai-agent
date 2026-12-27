@@ -129,9 +129,13 @@ class AnswerSourceFlowTest {
 
     @Test fun structuredExactQuoteIsSupported() {
         val quote = "Temperature rose throughout the last decade."
-        val json = """[{"text":"Updated fact: $quote","quote":"$quote","sourceId":"$first"}]"""
+        val decorated = """[{"text":"Updated fact: $quote","quote":"$quote","sourceId":"$first"}]"""
+        val rejected = flow.verifyClaims(decorated, mapOf(first to "Report: " + quote))
+        assertNull("Uncited additions must not obtain supported status", rejected.lines)
+        assertTrue(rejected.displayText.contains("text_not_quote"))
+        val json = """[{"text":"$quote","quote":"$quote","sourceId":"$first"}]"""
         val result = flow.verifyClaims(json, mapOf(first to "Report: " + quote))
-        assertEquals("Updated fact: $quote", result.displayText)
+        assertEquals(quote, result.displayText)
         assertEquals(AnswerSourceFlow.Status.SUPPORTED, result.lines!!.single().status)
         assertEquals(quote, result.lines!!.single().quote)
     }
@@ -234,8 +238,14 @@ class AnswerSourceFlowTest {
     @Test fun structuredArabicQuoteNormalizesBeforeTextAndSourceMatching() {
         val quote = "إِنَّ الإنسان يؤثّر على المناخ بدرجة كبيرة."
         val original = "ان الانسان يؤثر علي المناخ بدرجة كبيرة."
-        val json = org.json.JSONArray().put(org.json.JSONObject()
+        val decorated = org.json.JSONArray().put(org.json.JSONObject()
             .put("text", "يقول البحث: " + original).put("quote", quote)
+            .put("sourceId", first)).toString()
+        val rejected = flow.verifyClaims(decorated, mapOf(first to "المصدر: " + original))
+        assertNull("A legacy prefix is not part of the verified quote", rejected.lines)
+        assertTrue(rejected.displayText.contains("text_not_quote"))
+        val json = org.json.JSONArray().put(org.json.JSONObject()
+            .put("text", original).put("quote", quote)
             .put("sourceId", first)).toString()
         val result = flow.verifyClaims(json, mapOf(first to "المصدر: " + original))
         assertEquals(AnswerSourceFlow.Status.SUPPORTED, result.lines!!.single().status)

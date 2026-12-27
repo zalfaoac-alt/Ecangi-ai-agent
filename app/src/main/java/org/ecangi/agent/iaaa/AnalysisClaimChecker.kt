@@ -65,9 +65,10 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
             !AnswerSourceFlow.UUID_PATTERN.matches(id) || !sources.containsKey(id) -> "unknown_source"
             // Explicitly typed facts obey the new byte-for-byte contract.
             obj.has("type") && text != quote -> "text_not_quote"
-            // Older untyped facts retain the legacy normalized-containing-quote behavior.
-            !sourceChecker.textContainsQuote(text, quote) &&
-                !sourceChecker.textContainsQuote(text.replace('ة', 'ه'), quote.replace('ة', 'ه')) ->
+            // Legacy normalization is permitted, but no additional claim may acquire the quote's authority.
+            !(sourceChecker.textContainsQuote(text, quote) && sourceChecker.textContainsQuote(quote, text)) &&
+                !(sourceChecker.textContainsQuote(text.replace('ة', 'ه'), quote.replace('ة', 'ه')) &&
+                    sourceChecker.textContainsQuote(quote.replace('ة', 'ه'), text.replace('ة', 'ه'))) ->
                     "text_not_quote"
             else -> null
         }
@@ -98,8 +99,14 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
         val result = numeric.toDouble()
         val arithmetic = Arithmetic(expression)
         val recomputed = try { arithmetic.calculate() } catch (_: Exception) { null }
-        val matches = result.isFinite() && recomputed != null &&
-            kotlin.math.abs(recomputed - result) <= 1e-9 * maxOf(1.0, kotlin.math.abs(recomputed))
+        val claimed = numeric.toString().toBigDecimalOrNull()
+        // A relative tolerance on a large total can silently certify a large absolute error.
+        // Integer results require exact equality, and nonintegers use only the stated absolute tolerance.
+        // The published numeric representation must retain the supplied decimal rather than round it silently.
+        val matches = result.isFinite() && recomputed != null && claimed != null &&
+            BigDecimal.valueOf(result).compareTo(claimed) == 0 &&
+            if (recomputed.stripTrailingZeros().scale() <= 0) claimed.compareTo(recomputed) == 0
+            else claimed.subtract(recomputed).abs() <= BigDecimal("0.000000001")
         val approved = available.filter { it.supported }.flatMap { row ->
             when (row.type) {
                 "fact" -> numbersInQuote(row.quote.orEmpty())
@@ -214,13 +221,13 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
             if (position < source.length && source[position] == c) { position++; return true }
             return false
         }
-        fun calculate(): Double {
+        fun calculate(): BigDecimal {
             val value = sum()
             skip()
-            require(position == source.length && value.isFinite())
+            require(position == source.length && value.toDouble().isFinite())
             return value
         }
-        private fun sum(): Double {
+        private fun sum(): BigDecimal {
             var value = term()
             while (true) value = when {
                 consume('+') -> operate("add", value, term())
@@ -228,7 +235,7 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
                 else -> return value
             }
         }
-        private fun term(): Double {
+        private fun term(): BigDecimal {
             var value = factor()
             while (true) value = when {
                 consume('*') || consume('×') -> operate("multiply", value, factor())
@@ -236,7 +243,7 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
                 else -> return value
             }
         }
-        private fun factor(): Double {
+        private fun factor(): BigDecimal {
             skip()
             var sign = 1
             while (true) {
@@ -246,7 +253,7 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
                     else -> break
                 }
             }
-            if (consume('(')) { val value = sum(); require(consume(')')); return sign * value }
+            if (consume('(')) { val value = sum(); require(consume(')')); return if (sign < 0) value.negate() else value }
             skip()
             val start = position
             while (position < source.length && (source[position].isDigit() ||
@@ -255,18 +262,17 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
             val token = (if (sign < 0) "-" else "") + source.substring(start, position)
             val normalized = canonicalNumber(token) ?: error("Invalid number")
             operands += normalized
-            return normalized.toDouble().also { require(it.isFinite()) }
+            return BigDecimal(normalized).also { require(it.toDouble().isFinite()) }
         }
-        private fun operate(op: String, a: Double, b: Double): Double {
-            require(a.isFinite() && b.isFinite())
+        private fun operate(op: String, a: BigDecimal, b: BigDecimal): BigDecimal {
             val result = when (op) {
-                "add" -> a + b
-                "subtract" -> a - b
-                "multiply" -> a * b
-                "divide" -> { require(b != 0.0); a / b }
+                "add" -> a.add(b)
+                "subtract" -> a.subtract(b)
+                "multiply" -> a.multiply(b)
+                "divide" -> { require(b.signum() != 0); a.divide(b, MathContext.DECIMAL128) }
                 else -> error("Unsupported operation")
             }
-            require(result.isFinite())
+            require(result.toDouble().isFinite())
             return result
         }
     }

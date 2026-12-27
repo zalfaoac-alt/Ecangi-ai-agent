@@ -43,11 +43,23 @@ class GeminiMeter internal constructor(
             val json = runCatching { JSONObject(body) }.getOrNull()
             val usage = json?.optJSONObject("usageMetadata")
             val used = json?.optString("modelVersion").orEmpty().ifBlank { model }
-            val input = usage?.optLong("promptTokenCount", -1) ?: -1
+            if (used !in PRICED || usage == null) return null
+            fun count(name: String, optional: Boolean = false): Long? = when (val raw = usage.opt(name)) {
+                is Int -> raw.toLong().takeIf { it >= 0 }
+                is Long -> raw.takeIf { it >= 0 }
+                null -> if (optional) 0L else null
+                else -> null
+            }
+            val input = count("promptTokenCount") ?: return null
             // Google leaves a zero count out of the reply, and bills thinking as output.
-            val output = (usage?.optLong("candidatesTokenCount") ?: 0) + (usage?.optLong("thoughtsTokenCount") ?: 0)
-            return if (used !in PRICED || input < 0 || output < 0) null
-                else Math.round(input * INPUT + output * OUTPUT)
+            val candidates = count("candidatesTokenCount", true) ?: return null
+            val thoughts = count("thoughtsTokenCount", true) ?: return null
+            return runCatching {
+                val output = Math.addExact(candidates, thoughts)
+                java.math.BigDecimal.valueOf(input).multiply(java.math.BigDecimal.valueOf(INPUT))
+                    .add(java.math.BigDecimal.valueOf(output).multiply(java.math.BigDecimal.valueOf(OUTPUT)))
+                    .setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
+            }.getOrNull()
         }
     }
 }

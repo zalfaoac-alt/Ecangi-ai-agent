@@ -10,9 +10,15 @@ import java.util.Locale
 /** Independently checks fact authority, scope and baseline retention; it never calls FactMerge. */
 internal object FactRestoreProof {
     data class Counts(val restored: Int, val preserved: Int, val excluded: Int, val missing: Int)
-    private fun h(vararg parts: Any?): String = MessageDigest.getInstance("SHA-256")
-        .digest(parts.joinToString("\u0001") { it.toString() }.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
+    private fun h(vararg parts: Any?): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        parts.forEach { part ->
+            val bytes = part.toString().toByteArray(Charsets.UTF_8)
+            digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.size).array())
+            digest.update(bytes)
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
     private fun content(f: Fact) = h(f.text, f.kind, f.updated, f.trashed, f.status)
     private fun governed(f: Fact) = h(f.source, f.origin, f.sensitive, f.slot, f.contradicts)
     private fun versions(f: Fact) = f.history.map { h(it.text, it.at) }

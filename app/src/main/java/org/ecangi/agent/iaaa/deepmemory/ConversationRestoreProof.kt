@@ -9,9 +9,15 @@ import java.security.MessageDigest
 /** Check both sides of the restore without using the merge implementation as its own oracle. */
 internal object ConversationRestoreProof {
     data class Counts(val restored: Int, val preserved: Int, val sessionsMissing: Int, val messagesMissing: Int)
-    private fun h(vararg parts: Any?): String = MessageDigest.getInstance("SHA-256")
-        .digest(parts.joinToString("\u0001") { it.toString() }.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
+    private fun h(vararg parts: Any?): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        parts.forEach { part ->
+            val bytes = part.toString().toByteArray(Charsets.UTF_8)
+            digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.size).array())
+            digest.update(bytes)
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
     private fun metadata(s: ChatSession) = h(s.title, s.project, s.trashed, s.trashRevision, s.pinned, s.archived)
     private fun keys(s: ChatSession) = s.everyMessage.map { h(s.id, it.timestamp, it.role, it.content) }
 
