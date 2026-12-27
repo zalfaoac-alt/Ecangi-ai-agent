@@ -51,9 +51,19 @@ internal object BackupContent {
             val own = byId[other.id]
             byId[other.id] = if (own == null) other else {
                 // What he left behind by editing stays a version of its own; it never slips back between the messages.
-                val aside = own.branches.flatMapTo(HashSet()) { b -> b.messages.map(::identity) }
-                val messages = (own.messages + other.messages.filterNot { identity(it) in aside })
-                    .distinctBy(::identity).sortedBy { it.timestamp }
+                val aside = own.branches.flatMap { b -> b.messages.map(::identity) }.groupingBy { it }.eachCount().toMutableMap()
+                val existing = own.messages.groupingBy(::identity).eachCount().toMutableMap()
+                val additions = other.messages.filter { message ->
+                    val key = identity(message)
+                    val saved = existing[key] ?: 0
+                    val archived = aside[key] ?: 0
+                    when {
+                        saved > 0 -> { existing[key] = saved - 1; false }
+                        archived > 0 -> { aside[key] = archived - 1; false }
+                        else -> true
+                    }
+                }
+                val messages = (own.messages + additions).sortedBy { it.timestamp }
                 own.copy(messages = messages, branches = ChatBranches.join(messages, own.branches, other.branches), updatedAt = maxOf(own.updatedAt, other.updatedAt))
             }
         }

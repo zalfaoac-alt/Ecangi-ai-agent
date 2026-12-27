@@ -54,8 +54,12 @@ internal object ChatBranches {
      * that shares his question but goes on differently is a version of its own.
      */
     fun join(messages: List<ChatMessage>, mine: List<ChatBranch>, other: List<ChatBranch>): List<ChatBranch> =
-        (mine + other.filterNot { branch -> branch.messages.all { said -> messages.any { same(it, said) } } })
-            .distinctBy { branch -> branch.after to branch.messages.map { Triple(it.timestamp, it.role, it.content) } }
+        (mine + other.filterNot { branch -> whollyOnScreen(branch.messages, messages) })
+            .distinctBy { branch -> branch.after to branch.messages.map(::identity) }
 
-    private fun same(a: ChatMessage, b: ChatMessage) = a.timestamp == b.timestamp && a.role == b.role && a.content == b.content
+    private fun identity(m: ChatMessage) = Triple(m.timestamp, m.role, m.content)
+    private fun whollyOnScreen(branch: List<ChatMessage>, live: List<ChatMessage>): Boolean {
+        val present = live.groupingBy(::identity).eachCount()
+        return branch.groupingBy(::identity).eachCount().all { (key, count) -> (present[key] ?: 0) >= count }
+    }
 }

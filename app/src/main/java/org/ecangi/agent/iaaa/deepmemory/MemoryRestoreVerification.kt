@@ -29,7 +29,6 @@ internal object MemoryRestoreVerification {
     private fun projectDates(p: ProjectStore.Project) = listOf(p.stateAt, p.stageAt, p.statusAt)
     private fun entryContent(e: ProjectStore.Entry) = h(e.kind, e.text, e.at, e.due, e.state)
     private fun noteContent(e: SovereignMemory.Entry) = h(e.key, e.value, e.timestamp)
-    private fun messageKey(sid: String, ts: Long, role: String, content: String) = h(sid, ts, role, content)
     private fun eventKey(e: FailureLog.Event) = h(e.time, e.kind, e.key, e.example)
     private fun cleanEvent(e: FailureLog.Event) = e.copy(key = e.key.take(80),
         example = e.example.replace(Regex("\\s+"), " ").trim().take(FailureLog.MAX_EXAMPLE))
@@ -53,8 +52,7 @@ internal object MemoryRestoreVerification {
                 FactRestoreProof.capture(o, facts)
                 put("summaries", a.summaries.keys().asSequence().map { k -> val s = a.summaries.getJSONObject(k)
                     k to (s.optInt("covered").toString() + ":" + h(s.optString("text"))) })
-                put("sessions", a.sessions.asSequence().map { it.id to h(it.title) })
-                put("messages", a.sessions.asSequence().flatMap { s -> s.everyMessage.asSequence().map { messageKey(s.id, it.timestamp, it.role, it.content) to "1" } })
+                ConversationRestoreProof.capture(o, a.sessions)
                 put("projects", a.projects.asSequence().map { it.id to (projectContent(it) + ":" + it.updated) })
                 put("projectFields", a.projects.asSequence().map { it.id to (projectFields(it) + projectDates(it)).joinToString(",") })
                 put("entryStates", a.projects.asSequence().flatMap { p -> p.entries.asSequence().map { h(p.id, it.id) to it.state.name } })
@@ -119,17 +117,11 @@ internal object MemoryRestoreVerification {
             }
         }
         section("conversations") {
-            val here = a.sessions.associateBy { it.id }
-            val keys = a.sessions.flatMapTo(HashSet()) { s -> s.everyMessage.map { messageKey(s.id, it.timestamp, it.role, it.content) } }
-            input.sessions.forEach { s ->
-                val own = here[s.id]
-                if (own == null) { miss("conversations"); return@forEach }
-                if (!b.has("sessions", s.id) && own.title != s.title) miss("conversations")
-                s.everyMessage.forEach { m ->
-                    val k = messageKey(s.id, m.timestamp, m.role, m.content)
-                    if (k !in keys) miss("conversation messages") else if (b.has("messages", k)) preserved++ else restored++
-                }
-            }
+            val proof = ConversationRestoreProof.check(input.sessions, a.sessions, b.o)
+            restored += proof.restored
+            preserved += proof.preserved
+            if (proof.sessionsMissing > 0) missing["conversations"] = proof.sessionsMissing
+            if (proof.messagesMissing > 0) missing["conversation messages"] = proof.messagesMissing
         }
         section("projects") {
             val here = a.projects.associateBy { it.id }
