@@ -7,24 +7,29 @@ import android.os.ParcelFileDescriptor
 import java.io.File
 
 /**
- * The phone's own PDF reader, opened in one place. Android 8 shuts its PDF engine down when the last open file is
- * closed and does not start it properly again: from then on every sound PDF is "corrupted" until Eagle is restarted.
- * There one empty page stays open for as long as Eagle runs, so the engine is never shut down.
+ * The phone's own PDF reader, opened in one place.
+ *
+ * Before Android 9 a file that it refuses (damaged, or with a password) leaves a half-made reader behind, and when
+ * the phone clears that away it signs one more file off the PDF engine than was signed on. The engine is then shut
+ * down too early: every sound PDF is "corrupted", or Eagle crashes. So there one empty page stays open for each file
+ * that was refused, and one more, and the count always holds.
  */
 object PhonePdf {
-    private var kept: PdfRenderer? = null
+    private val kept = ArrayList<PdfRenderer>()
 
-    /** Seen on Android 8, right on 11 and later. The versions between were not tried and the empty page does no harm. */
-    internal fun losesItsEngine(version: Int) = version < Build.VERSION_CODES.R
+    /** Android 9 looks whether the half-made reader ever had a file. */
+    internal fun miscounts(version: Int) = version < Build.VERSION_CODES.P
 
     /** The caller closes what it gets. Throws when [file] is not a PDF the phone can read. */
-    fun open(file: File): PdfRenderer {
-        if (losesItsEngine(Build.VERSION.SDK_INT)) keepAwake()
-        return read(file)
+    fun open(file: File): PdfRenderer = if (miscounts(Build.VERSION.SDK_INT)) counted(file) else read(file).first
+
+    @Synchronized private fun counted(file: File): PdfRenderer {
+        if (kept.isEmpty()) keepOne()
+        return runCatching { read(file).first }.getOrElse { keepOne(); throw it }
     }
 
-    @Synchronized private fun keepAwake() {
-        if (kept == null) kept = runCatching { emptyPage() }.getOrNull()
+    private fun keepOne() {
+        runCatching { emptyPage() }.onSuccess { kept += it }
     }
 
     private fun emptyPage(): PdfRenderer {
@@ -33,16 +38,17 @@ object PhonePdf {
         try {
             made.finishPage(made.startPage(PdfDocument.PageInfo.Builder(1, 1, 1).create()))
             file.outputStream().use(made::writeTo)
-            return read(file)
+            // Nothing is ever read from it again, so it holds no file open.
+            return read(file).let { (reader, descriptor) -> reader.also { descriptor.close() } }
         } finally {
             made.close()
-            file.delete()   // the open reader still holds it
+            file.delete()
         }
     }
 
-    private fun read(file: File): PdfRenderer {
+    private fun read(file: File): Pair<PdfRenderer, ParcelFileDescriptor> {
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         // The reader owns the descriptor once it is made.
-        return runCatching { PdfRenderer(descriptor) }.getOrElse { descriptor.close(); throw it }
+        return runCatching { PdfRenderer(descriptor) to descriptor }.getOrElse { descriptor.close(); throw it }
     }
 }

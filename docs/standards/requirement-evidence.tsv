@@ -458,7 +458,7 @@ QA-13	State-recovery testing	DeviceRestartContractsTest MemoryRecoveryDeviceTest
 QA-14	Data-loss testing	LostKeyRecoveryTest DurableWritesTest AccountRulesDamageTest VaultMigrationTest HealthFindingsDeviceTest.aDatabaseDamagedInsideIsFoundAndNotTouched	
 QA-15	Regression testing	LayerOneRegressionTest LayerTwoRegressionTest AuditRegressionRegistryTest	
 QA-16	Physical-device testing		A real phone is needed: NOT VERIFIED. Phone trials wait until the list is complete and audited.
-QA-17	Supported Android-version testing		The two emulator jobs run API 34 and 35. Eagle installs from API 26: 26 to 33 NOT VERIFIED.
+QA-17	Supported Android-version testing		The gate runs API 34 and 35. API 30 and API 26 were looked at separately (docs/standards/old-android.md); 27 to 29 and 31 to 33 NOT VERIFIED.
 QA-18	Usability testing		A person using it is needed: NOT VERIFIED.
 QA-19	Independent audit		The audit itself, by an agent that did not write the code: open.
 QA-20	Evidence-based acceptance	RequirementEvidenceTest	Acceptance rests on original runs of one frozen commit and the audit of them: open.

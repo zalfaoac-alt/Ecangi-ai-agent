@@ -2,7 +2,9 @@ package org.ecangi.agent.e2e
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.FactDatabase
+import org.ecangi.agent.iaaa.deepmemory.MemoryCrypto
 import org.ecangi.agent.iaaa.deepmemory.SqlPort
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,6 +31,15 @@ class MemoryKeyAndCrashDeviceTest {
     private fun key(): SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
 
     private fun SqlPort.probe(name: String) = query("SELECT v FROM meta WHERE k = ?", arrayOf(name)).firstOrNull()?.get(0)?.toString()
+
+    /** The phone's own key store, not a key in memory: Android 8 and 9 dropped the middle of a long record. */
+    @Test fun aLongRecordComesBackWholeFromThePhonesKeyStore() {
+        val phone = requireNotNull(DeviceKey.apply { init(dir.parentFile!!.parentFile!!.resolve("files")) }.get())
+        listOf(1, 65_536, 65_537, 131_073, 200_000, 3_000_001).forEach { size ->
+            val plain = ByteArray(size) { (it % 251).toByte() }
+            assertTrue("$size bytes", plain.contentEquals(MemoryCrypto.open(phone, MemoryCrypto.seal(phone, plain))))
+        }
+    }
 
     @Test fun aReplacedKeyLeavesTheDatabaseUntouchedAndKeepsTheOldSealedPassphraseForRecovery() {
         val a = key(); val b = key()

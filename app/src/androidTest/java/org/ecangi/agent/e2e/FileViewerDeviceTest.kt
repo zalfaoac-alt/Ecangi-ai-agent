@@ -38,6 +38,7 @@ import org.ecangi.agent.cleanv2.tr
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -165,11 +166,19 @@ class FileViewerDeviceTest {
         await(tr("صفحات بلا نص مكتوب (صور أو فارغة): %s من %s. البحث لا يشملها.", 1, 1))
     }
 
-    /** Again and again: Android 8 reads one PDF, and calls every later one corrupted once the first is closed. */
-    @Test fun everyPdfWrittenByThePhoneIsReadByThePhone() = repeat(3) { time ->
-        val made = pdf(time + 1)
-        val read = runCatching { AndroidPdfPages(made).use { it.count to it.renderJpeg(0, 200).size } }
-        assertEquals("time ${time + 1}: ${read.exceptionOrNull()}", time + 1, read.getOrNull()?.first)
+    /** A refused file must not harm the next ones: before Android 9 it shut the phone's PDF engine down. */
+    @Test fun damagedPdfsDoNotStopTheSoundOnes() {
+        val damaged = file("broken.pdf").apply { writeText("not a pdf") }
+        AndroidPdfPages(pdf(2).copyTo(file("open.pdf"), true)).use { open ->
+            repeat(4) { time ->
+                assertNotNull("time $time", runCatching { AndroidPdfPages(damaged) }.exceptionOrNull())
+                Runtime.getRuntime().gc()
+                System.runFinalization()
+                val read = runCatching { AndroidPdfPages(pdf(time + 1)).use { it.count to it.renderJpeg(0, 200).size } }
+                assertEquals("time $time: ${read.exceptionOrNull()}", time + 1, read.getOrNull()?.first)
+            }
+            assertTrue(open.renderJpeg(1, 200).isNotEmpty())
+        }
     }
 
     @Test fun aDamagedFileSaysExactlyWhy() {

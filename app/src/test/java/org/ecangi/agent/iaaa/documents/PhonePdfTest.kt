@@ -7,8 +7,8 @@ import java.io.File
 
 /** What it does on a phone is in FileViewerDeviceTest and DocumentsAndroidTest. */
 class PhonePdfTest {
-    @Test fun theEngineIsKeptOnlyWhereItIsLost() {
-        assertEquals((26..29).toSet(), (26..36).filter(PhonePdf::losesItsEngine).toSet())
+    @Test fun theCountIsKeptOnlyWhereThePhoneMiscounts() {
+        assertEquals(setOf(26, 27), (26..36).filter(PhonePdf::miscounts).toSet())
     }
 
     /** One reader opened elsewhere and closed would shut the engine down for all of them on Android 8. */

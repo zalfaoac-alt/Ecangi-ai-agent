@@ -16,9 +16,6 @@ import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.CleanChatActivity
-import org.ecangi.agent.iaaa.deepmemory.DeviceKey
-import org.ecangi.agent.iaaa.deepmemory.MemoryCrypto
-import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.perf.FreezeWatch
 import org.ecangi.agent.iaaa.perf.PaceDay
 import org.ecangi.agent.iaaa.perf.PaceLog
@@ -79,9 +76,6 @@ class PaceDeviceTest : InstrumentationBase() {
         compose.waitUntil(20_000, ::writable)
         compose.waitForIdle()
         assertTrue(ChatHistoryManager.saveSessions(app, chats))
-        val sealed = requireNotNull(SecureJson.storedBytes(File(app.filesDir, "chat_sessions.json")))
-        val opened = runCatching { MemoryCrypto.open(requireNotNull(DeviceKey.get()), sealed).size }
-        assertTrue("${sealed.size} bytes: " + generateSequence(opened.exceptionOrNull()) { it.cause }.joinToString(" < "), opened.isSuccess)
         compose.activityRule.scenario.recreate()
         val from = SystemClock.elapsedRealtime()
         compose.waitUntil(30_000, ::writable)

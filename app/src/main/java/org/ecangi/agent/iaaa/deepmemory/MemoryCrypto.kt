@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.deepmemory
 
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -22,6 +23,8 @@ object MemoryCrypto {
     private val BACKUP = "EGB1".toByteArray()
     const val ITERATIONS = 120_000
     private const val TAG_BITS = 128
+    private const val TAG_BYTES = 16
+    private const val PIECE = 32 * 1024
 
     fun isSealed(b: ByteArray) = b.size > 5 && b.copyOf(4).contentEquals(DEVICE)
     private val singleKey = { b: ByteArray -> b.size > 40 && b.copyOf(4).contentEquals(BACKUP) }
@@ -31,17 +34,30 @@ object MemoryCrypto {
     fun seal(key: SecretKey, plain: ByteArray): ByteArray = KeyRefused.asking {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
         val iv = c.iv
-        DEVICE + byteArrayOf(iv.size.toByte()) + iv + c.doFinal(plain)
+        DEVICE + byteArrayOf(iv.size.toByte()) + iv + whole(c, plain, 0, plain.size + TAG_BYTES)
+    }
+
+    /**
+     * All of [data] after [from], in pieces. Given more than 128 KB at once, the key store of Android 8 and 9 returned
+     * the first and the last part and silently dropped what lay between, so a long chat history was sealed cut short.
+     */
+    internal fun whole(cipher: Cipher, data: ByteArray, from: Int, expected: Int): ByteArray {
+        val out = ByteArrayOutputStream(expected)
+        for (start in from until data.size step PIECE)
+            cipher.update(data, start, minOf(PIECE, data.size - start))?.let(out::write)
+        out.write(cipher.doFinal())
+        check(out.size() == expected) { "the key store gave ${out.size()} bytes for $expected" }
+        return out.toByteArray()
     }
 
     fun open(key: SecretKey, data: ByteArray): ByteArray {
         require(isSealed(data)) { "not sealed" }
         val n = data[4].toInt()
-        require(n > 0 && data.size >= 5 + n + TAG_BITS / Byte.SIZE_BITS) { "cut short" }
+        require(n > 0 && data.size >= 5 + n + TAG_BYTES) { "cut short" }
         return KeyRefused.asking {
             val c = Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, data, 5, n))
-            c.doFinal(data, 5 + n, data.size - 5 - n)
+            whole(c, data, 5 + n, data.size - 5 - n - TAG_BYTES)
         }
     }
 
