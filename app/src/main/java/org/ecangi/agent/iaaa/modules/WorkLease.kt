@@ -11,6 +11,12 @@ import kotlin.coroutines.coroutineContext
  */
 internal class WorkLease(private val holds: () -> Boolean) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<WorkLease> {
+        /** A narrower attempt may add a condition without discarding the enclosing module's permit. */
+        suspend fun joined(holds: () -> Boolean): WorkLease {
+            val outer = coroutineContext[Key]
+            return WorkLease { outer?.holds?.invoke() != false && holds() }
+        }
+
         /** Does nothing for work without a lease, such as his own chat. */
         suspend fun require() {
             if (coroutineContext[Key]?.holds?.invoke() == false)

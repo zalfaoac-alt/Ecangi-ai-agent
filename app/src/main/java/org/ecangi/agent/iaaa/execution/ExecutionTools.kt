@@ -14,6 +14,7 @@ import org.ecangi.agent.iaaa.SourceLedger
 import org.ecangi.agent.iaaa.WebSearchNativeTool
 import org.ecangi.agent.iaaa.actions.ActionTrail
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.modules.WorkLease
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.tools.ClockNativeTool
 import org.ecangi.agent.iaaa.tools.ReadDocumentNativeTool
@@ -50,7 +51,10 @@ object ExecutionTools {
             val ctx = if (attended) owner else owner + PhoneIntents.Unattended
             val call = NativeToolCall(task.id, name, args.toString())
             true to withContext(ctx) {
-                ActionTrail.follow(call, null, task = true) { ReturnedToolResult.record(call, tool.execute(args)) }.output
+                ActionTrail.follow(call, null, task = true) {
+                    WorkLease.require()
+                    ReturnedToolResult.record(call, tool.execute(args))
+                }.output
             }
         }
     }

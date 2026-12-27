@@ -6,6 +6,8 @@ import org.ecangi.agent.iaaa.execution.TaskMachine.State
 import org.json.JSONObject
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import org.ecangi.agent.iaaa.modules.WorkLease
 
 /** Runs one tool: (succeeded, output). Exceptions are caught by TaskRunner. */
 typealias StepExecutor = suspend (tool: String, args: JSONObject) -> Pair<Boolean, String>
@@ -63,7 +65,14 @@ object TaskRunner {
         val (success, output) = try {
             currentCoroutineContext().ensureActive()
             if (env.isStopped()) return pauseForStop(store, id, started)
-            executor(step.tool, arguments)
+            // A cancellation can occur after the durable claim or during a Stop callback.
+            // Distinguish stale attempts and carry the lease into actual native/provider calls.
+            if (!store.dispatchCurrent(started) { sameAttempt(it, started) })
+                return if (store.get(id)?.state == State.OUTCOME_UNKNOWN) Outcome.UNKNOWN else Outcome.NOTHING
+            withContext(WorkLease.joined { !env.isStopped() && store.dispatchCurrent(started) { sameAttempt(it, started) } }) {
+                WorkLease.require()
+                executor(step.tool, arguments)
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             // Stopped mid-step: a reading step is simply taken again; a step that changes something may already have
             // acted, so it is marked "outcome unknown" and never repeated on its own (he checks and decides).

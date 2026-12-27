@@ -21,15 +21,24 @@ internal data class SpendBound(val micros: Long) {
 /** Requests on their way: together they do not pass a budget that each of them alone would still find open. */
 internal class SpendInFlight {
     private var micros = 0L
+    private var unbounded = 0
 
-    /** [refused] sees what is on its way and throws when no further request may leave. */
-    @Synchronized fun enter(bound: SpendBound?, refused: (Long) -> Unit): () -> Unit {
-        refused(micros)
+    /** The old caller observes known totals. Admission must also consider outstanding unknown bounds. */
+    @Synchronized fun enter(bound: SpendBound?, refused: (Long) -> Unit): () -> Unit =
+        enterChecked(bound) { known, _ -> refused(known) }
+
+    @Synchronized fun enterChecked(bound: SpendBound?, refused: (Long, Boolean) -> Unit): () -> Unit {
+        refused(micros, unbounded > 0)
         val mine = bound?.micros ?: 0L
-        micros += mine
+        require(mine >= 0)
+        micros = Math.addExact(micros, mine)
+        if (bound == null) unbounded++
         val open = java.util.concurrent.atomic.AtomicBoolean(true)
-        return { if (open.compareAndSet(true, false)) leave(mine) }
+        return { if (open.compareAndSet(true, false)) leave(mine, bound == null) }
     }
 
-    @Synchronized private fun leave(mine: Long) { micros -= mine }
+    @Synchronized private fun leave(mine: Long, unknown: Boolean) {
+        micros -= mine
+        if (unknown) unbounded--
+    }
 }

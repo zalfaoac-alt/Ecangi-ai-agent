@@ -83,7 +83,7 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
             /** The admission above lets one request at a time through, so nothing else is on its way here. */
             override fun reserve(atMost: Long) {
                 val now = store.status(account)
-                if (now.budget != null && now.month + (now.atMost ?: 0L) + atMost > now.budget)
+                if (now.budgetSaveFailed || now.budget != null && now.month + (now.atMost ?: 0L) + atMost > now.budget)
                     throw SpendMeter.BudgetReached(account, reachedText(now) + "\n" + tr("الباقي من الميزانية لا يكفي لهذا الطلب: قد يكلّف حتى %s.", SpendMeter.usd(atMost)))
             }
             override fun after(micros: Long?) = store.record(account, Instant.now(), micros)

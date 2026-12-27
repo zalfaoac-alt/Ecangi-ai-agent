@@ -75,9 +75,16 @@ private fun budgetRow(store: org.ecangi.agent.iaaa.spend.SpendMeter.Store, id: S
     TextButton(onClick = {
         scope.launch {
             val (valid, usd) = org.ecangi.agent.iaaa.spend.SpendMeter.parseBudget(draft)
-            if (valid) { status = offMain { store.setBudget(id, usd); store.status(id) }; draft = "" }
-            note = context.getString(if (valid) org.ecangi.agent.R.string.spend_budget_saved
-                else org.ecangi.agent.R.string.spend_budget_invalid)
+            if (!valid) {
+                note = context.getString(org.ecangi.agent.R.string.spend_budget_invalid)
+            } else try {
+                status = offMain { store.setBudget(id, usd); store.status(id) }
+                draft = ""
+                note = context.getString(org.ecangi.agent.R.string.spend_budget_saved)
+            } catch (_: org.ecangi.agent.iaaa.spend.SpendMeter.BudgetSaveFailed) {
+                status = offMain { store.status(id) }
+                note = context.getString(org.ecangi.agent.R.string.spend_budget_save_failed)
+            }
         }
     }) { Text(context.getString(org.ecangi.agent.R.string.spend_budget_save)) }
     if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall)

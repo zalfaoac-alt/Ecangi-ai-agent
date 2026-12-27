@@ -77,15 +77,17 @@ object SpendMeter {
 
     /** Cents; an amount below one cent is shown with four decimals, so a real cost never looks like nothing. */
     fun usd(micros: Long): String = "$" + String.format(java.util.Locale.ROOT,
-        if (micros in 1 until MICROS.toLong() / CENTS) "%.4f" else "%.2f", micros / MICROS)
+        when { micros in 1..99 -> "%.6f"; micros in 100 until MICROS.toLong() / CENTS -> "%.4f"; else -> "%.2f" }, micros / MICROS)
 
+    /** A failed durable write must not be presented as a saved budget. */
+    class BudgetSaveFailed : java.io.IOException("Budget could not be saved")
     /** Thrown before a paid call once the owner's budget for [provider] is reached; [text] is shown to him. */
     class BudgetReached(val provider: String, text: String) : org.ecangi.agent.iaaa.ProviderFailure.Unavailable(text)
 
     /** [atMost]: the most this month's replies of unknown cost can have cost; null when some of them has no bound. */
     data class Status(val day: Long, val month: Long, val unknownToday: Boolean, val budget: Long?,
-                      val unknownMonth: Boolean = false, val atMost: Long? = null) {
-        val reached: Boolean get() = budget != null && month + (atMost ?: 0L) >= budget
+                      val unknownMonth: Boolean = false, val atMost: Long? = null, val budgetSaveFailed: Boolean = false) {
+        val reached: Boolean get() = budgetSaveFailed || budget != null && (month >= budget || (atMost ?: 0L) >= budget - month)
         /** A budget cannot be kept over a cost that nobody can bound. */
         val beyondCounting: Boolean get() = budget != null && (unknownMonth || unknownToday) && atMost == null
     }
@@ -95,7 +97,12 @@ object SpendMeter {
             this(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE), zone)
 
         // All store instances in the app process share the same preferences and read-modify-write totals.
-        private companion object { val LOCK = Any() }
+        private companion object {
+            val LOCK = Any()
+            // SharedPreferences may publish its in-process change even when commit fails. Remember only failed
+            // transactions, by actual preference-store identity, until a later verified successful save.
+            val failedBudgets = java.util.IdentityHashMap<SharedPreferences, MutableMap<String, Long?>>()
+        }
 
         /** [micros] null: unknown; [atMost] then says what it can have cost at the most, if anybody can say it. */
         fun record(provider: String, at: Instant, micros: Long?, atMost: Long? = null) = synchronized(LOCK) {
@@ -115,11 +122,13 @@ object SpendMeter {
         }
 
         fun status(provider: String, today: LocalDate = LocalDate.now(zone)) = synchronized(LOCK) {
+            val failed = failedBudgets[prefs]
+            val blocked = failed?.containsKey(provider) == true
+            val budget = if (blocked) failed?.get(provider) else prefs.getLong("$provider:budget", -1).takeIf { it >= 0 }
             Status(
                 prefs.getLong("$provider:day:$today", 0), prefs.getLong("$provider:month:${month(today)}", 0),
-                prefs.getBoolean("$provider:unknown:$today", false),
-                prefs.getLong("$provider:budget", -1).takeIf { it >= 0 },
-                prefs.getBoolean("$provider:unknown:${month(today)}", false), bound(provider, month(today)))
+                prefs.getBoolean("$provider:unknown:$today", false), budget,
+                prefs.getBoolean("$provider:unknown:${month(today)}", false), bound(provider, month(today)), blocked)
         }
 
         private fun bound(provider: String, month: String): Long? =
@@ -127,9 +136,18 @@ object SpendMeter {
 
         /** Only the owner calls this (settings); null removes the budget. Saved at once so a restart keeps it. */
         fun setBudget(provider: String, usd: Double?) = synchronized(LOCK) {
-            val edit = prefs.edit()
-            if (usd == null || usd < 0) edit.remove("$provider:budget") else edit.putLong("$provider:budget", Math.round(usd * MICROS))
-            edit.commit()
+            val before = status(provider).budget
+            val wanted = if (usd == null || usd < 0) null else Math.round(usd * MICROS)
+            val saved = runCatching {
+                val edit = prefs.edit()
+                if (wanted == null) edit.remove("$provider:budget") else edit.putLong("$provider:budget", wanted)
+                edit.commit() && prefs.getLong("$provider:budget", -1).takeIf { it >= 0 } == wanted
+            }.getOrDefault(false)
+            if (!saved) {
+                failedBudgets.getOrPut(prefs) { mutableMapOf() }[provider] = before
+                throw BudgetSaveFailed()
+            }
+            failedBudgets[prefs]?.let { pending -> pending.remove(provider); if (pending.isEmpty()) failedBudgets.remove(prefs) }
             Unit
         }
 

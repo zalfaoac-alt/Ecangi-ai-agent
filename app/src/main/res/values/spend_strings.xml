@@ -9,4 +9,5 @@
     <string name="spend_budget_save">Save budget</string>
     <string name="spend_budget_saved">Budget saved.</string>
     <string name="spend_budget_invalid">Not a valid amount. Type a number such as 5 or 2.50; leave it empty for no limit.</string>
+    <string name="spend_budget_save_failed">Budget could not be saved. Paid requests are blocked until you save it successfully.</string>
 </resources>

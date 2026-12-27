@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.execution
 
+import org.json.JSONObject
+import org.json.JSONTokener
+
 /**
  * Part 2 §2 (recovery): what a failed step means and when to try again. Passing failures are retried with a
  * growing wait (30 s, 1, 2, 4 min… at most 30 min, a few tries); a missing resource waits without using up
@@ -13,10 +16,10 @@ object RetryPolicy {
     const val BASE_MILLIS = 30_000L
     const val CAP_MILLIS = 30 * 60_000L
 
-    private val STOPPED = Regex("(?i)STOPPED_BY_OWNER")
-    private val DENIED = Regex("PERMISSION_DENIED|APPROVAL_DENIED")   // the app's own refusals only (a website's "access denied" is not his refusal)
+    private val STOPPED = Regex("(?i)^STOPPED_BY_OWNER\\b")
+    private val DENIED = Regex("^(?:PERMISSION_DENIED|APPROVAL_DENIED)\\b")   // the app's own refusals only (a website's "access denied" is not his refusal)
     private val RESOURCE = Regex("(?i)NO_NETWORK|UnknownHost|Unable to resolve host|network is unreachable|ENETUNREACH|" +
-        "airplane|battery saver|SERVICE_OFF|accessibility service is off|storage full|ENOSPC|No space left")
+        "airplane|battery saver|BATTERY_SAVER|SERVICE_OFF|accessibility service is off|storage full|ENOSPC|No space left")
     private val TRANSIENT = Regex("(?i)timeout|timed out|SocketTimeout|connection reset|ECONNRESET|\\b429\\b|rate limit|" +
         "\\b50[0234]\\b|temporarily|try again|unavailable|interrupted")
 
@@ -27,14 +30,37 @@ object RetryPolicy {
     /** Audit P8-007: a task waiting for the network resumes only when the network is back; one waiting for something
      *  else is not woken by the network, it is simply tried again after [RECHECK_MILLIS] (waits never use up tries). */
     fun resourceBack(lastError: String, networkUp: Boolean, waitedMillis: Long): Boolean =
-        if (NETWORK.containsMatchIn(lastError)) networkUp else waitedMillis >= RECHECK_MILLIS
+        if (NETWORK.containsMatchIn(failureSignal(lastError))) networkUp else waitedMillis >= RECHECK_MILLIS
 
-    fun classify(error: String): Kind = when {
-        STOPPED.containsMatchIn(error) -> Kind.STOPPED
-        DENIED.containsMatchIn(error) -> Kind.DENIED
-        RESOURCE.containsMatchIn(error) -> Kind.RESOURCE
-        TRANSIENT.containsMatchIn(error) -> Kind.TRANSIENT
-        else -> Kind.PERMANENT
+    /** Structured receipts carry codes and numeric status; their descriptions are untrusted text. */
+    internal fun failureSignal(error: String): String {
+        val plain = error.trimStart()
+        if (!plain.startsWith("{")) return plain
+        return runCatching {
+            val parser = JSONTokener(plain)
+            val root = parser.nextValue() as? JSONObject ?: return ""
+            if (parser.nextClean() != '\u0000') return ""
+            val nested = root.optJSONObject("error")
+            val rawCode = root.opt("code") as? String ?: nested?.opt("code") as? String
+            val code = rawCode?.takeIf { it.matches(Regex("[A-Za-z][A-Za-z0-9_]{0,63}")) }
+            val rawStatus = root.opt("status") ?: root.opt("httpCode") ?: nested?.opt("status")
+            val status = when (rawStatus) {
+                is Int -> rawStatus.takeIf { it in 100..599 }
+                is Long -> rawStatus.takeIf { it in 100..599 }?.toInt()
+                else -> null
+            }
+            listOfNotNull(code, status?.let { "HTTP $it" }).joinToString(" ")
+        }.getOrDefault("")
+    }
+
+    fun classify(error: String): Kind = failureSignal(error).let { signal ->
+        when {
+            STOPPED.containsMatchIn(signal) -> Kind.STOPPED
+            DENIED.containsMatchIn(signal) -> Kind.DENIED
+            RESOURCE.containsMatchIn(signal) -> Kind.RESOURCE
+            TRANSIENT.containsMatchIn(signal) -> Kind.TRANSIENT
+            else -> Kind.PERMANENT
+        }
     }
 
     /** The same, knowing the tool: what only he can lift is neither retried nor the end of the task. */

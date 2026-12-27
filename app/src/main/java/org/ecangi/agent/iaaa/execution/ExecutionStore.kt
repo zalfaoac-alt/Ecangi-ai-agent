@@ -127,13 +127,15 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         if (event == Event.START && !TaskOrder.ready(list[i], list)) return@synchronized null
         val current = list[i]
         if (!guard(current)) return@synchronized null   // e.g. the step is no longer this worker's (lease)
-        // Once the lease is saved the operation might already have acted. Pause is not proof that it stopped.
-        val pauseDuringPossibleEffect = event == Event.PAUSE && current.state == State.RUNNING &&
+        // Once the lease is saved the operation might already have acted. Neither Pause nor Cancel proves that it stopped.
+        val stopDuringPossibleEffect = event in setOf(Event.PAUSE, Event.CANCEL) && current.state == State.RUNNING &&
             current.current?.let { ExecutionPolicy.consequential(it.tool) } == true
+        // Cancelling the remaining plan cannot erase unresolved evidence of a possible external effect.
+        val cancelAlreadyUncertain = event == Event.CANCEL && current.state == State.OUTCOME_UNKNOWN
         val resumeLegacyPause = event == Event.RESUME && current.state == State.PAUSED &&
             current.current?.let { ExecutionPolicy.consequential(it.tool) &&
                 (it.state == StepState.RUNNING || current.lease != null) } == true
-        val uncertain = pauseDuringPossibleEffect || resumeLegacyPause
+        val uncertain = stopDuringPossibleEffect || resumeLegacyPause || cancelAlreadyUncertain
         val changed = if (uncertain) retainUnknownEffect(current) else edit(current)
         val effective = if (uncertain) Event.UNCERTAIN else event
         val moved = move(changed, effective, detail, from = current.state) ?: return@synchronized null
@@ -164,6 +166,11 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         if (!ExecutionPolicy.consequential(step.tool)) return@synchronized DispatchClaim.ALLOW
         val ledger = TaskDispatchFence(File(file.path + ".dispatch"))
         if (runCatching { ledger.spend(task, step) }.getOrDefault(false)) DispatchClaim.ALLOW else DispatchClaim.HELD
+    }
+
+    /** Called again at the actual executor boundary, after any Stop callback and while holding the store lock. */
+    internal fun dispatchCurrent(started: Task, matches: (Task) -> Boolean): Boolean = synchronized(LOCK) {
+        read().firstOrNull { it.id == started.id }?.let(matches) == true
     }
 
     /** Changes a task without a state change (a step's output, approval of one step), with an audit line. */

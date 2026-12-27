@@ -30,7 +30,7 @@ class SpendInterceptor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val bound = chain.request().tag(SpendBound::class.java)
-        val arrived = inFlight.enter(bound) { requireBudget(it, bound) }
+        val arrived = inFlight.enterChecked(bound) { known, unknown -> requireBudget(known, unknown, bound) }
         var streaming = false
         try {
             val audit = chain.request().tag(AuditPaidCalls::class.java)
@@ -56,12 +56,16 @@ class SpendInterceptor(
     }
 
     /** Under a budget a request leaves only when the most it can cost still fits, beside everything before it. */
-    private fun requireBudget(onTheWay: Long, mine: SpendBound?) {
+    private fun requireBudget(onTheWay: Long, unknownInFlight: Boolean, mine: SpendBound?) {
         // A request without a bound is told like a month without one: nobody can say whether it fits.
-        val now = status().let { if (mine == null) it.copy(unknownMonth = true, atMost = null) else it }
-        val left = (now.budget ?: return) - now.month - (now.atMost ?: 0L) - onTheWay
+        val now = status().let { if (mine == null || unknownInFlight) it.copy(unknownMonth = true, atMost = null) else it }
+        if (now.budgetSaveFailed)
+            throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Budget was not saved; paid requests are blocked until it is saved.")
+        val budget = now.budget ?: return
         val needed = maxOf(mine?.micros ?: 1L, 1L)
-        if (now.beyondCounting || left < needed)
+        val total = listOf(now.month, now.atMost ?: 0L, onTheWay, needed)
+            .fold(java.math.BigInteger.ZERO) { sum, value -> sum + java.math.BigInteger.valueOf(value) }
+        if (now.beyondCounting || total > java.math.BigInteger.valueOf(budget))
             throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, reachedText(now))
     }
 

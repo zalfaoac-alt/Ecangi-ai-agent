@@ -14,6 +14,7 @@ internal enum class TaskBlocker(val his: Boolean) {
     /** The part of Eagle that has this tool is switched off. */ MODULE_OFF(true),
     /** Android's screen control is off. */ SCREEN_CONTROL(false),
     STORAGE(false),
+    BATTERY(false),
     NETWORK(false),
     /** The page asks for a sign-in or refuses visitors like Eagle. */ SITE(false),
     /** The service answers with errors, too slowly, or asks to slow down. */ SERVICE(false);
@@ -25,32 +26,37 @@ internal enum class TaskBlocker(val his: Boolean) {
         MODULE_OFF -> tr("الأداة المطلوبة مطفأة في «الوحدات».")
         SCREEN_CONTROL -> tr("التحكم بالشاشة مطفأ في إعدادات الهاتف.")
         STORAGE -> tr("ذاكرة الهاتف ممتلئة.")
+        BATTERY -> tr("وضع توفير البطارية يمنع التنفيذ الآن.")
         NETWORK -> tr("لا يوجد اتصال بالإنترنت.")
         SITE -> tr("الموقع يطلب تسجيل دخول أو يرفض القراءة.")
         SERVICE -> tr("الخدمة لا تستجيب الآن.")
     }
 
     companion object {
-        private val ACCOUNT_ENDED = Regex("\\b(?:CONNECTION_EXPIRED|CONNECTION_REVOKED|NO_ACCOUNT)\\b")
-        private val NO_CREDIT = Regex("\\b(?:BUDGET_REACHED|BudgetReached|INSUFFICIENT_BALANCE)\\b|\\bHTTP 402\\b")
-        private val OFF = Regex("^(?:UNKNOWN_TOOL|MODULE_DISABLED)\\b|\"code\":\"MODULE_DISABLED\"")
+        private val ACCOUNT_ENDED = Regex("^(?:CONNECTION_EXPIRED|CONNECTION_REVOKED|NO_ACCOUNT)\\b")
+        private val NO_CREDIT = Regex("^(?:TOOL_FAILED:)?(?:BUDGET_REACHED|BudgetReached|INSUFFICIENT_BALANCE)\\b|\\bHTTP 402\\b")
+        private val OFF = Regex("^(?:UNKNOWN_TOOL|MODULE_DISABLED)\\b")
         private val REFUSED = Regex("\\bHTTP (?:401|403)\\b")
         private val NO_SCREEN = Regex("(?i)SERVICE_OFF|accessibility service is off")
         private val FULL = Regex("(?i)storage full|ENOSPC|No space left")
+        private val BATTERY_SAVER = Regex("(?i)battery saver|BATTERY_SAVER")
 
         /** null = nothing outside the task is known to be the reason. */
-        fun of(tool: String, output: String): TaskBlocker? = when {
-            OFF.containsMatchIn(output) -> MODULE_OFF
-            ACCOUNT_ENDED.containsMatchIn(output) -> ACCOUNT
-            NO_CREDIT.containsMatchIn(output) -> CREDIT
-            // A page that refuses is the site's choice; anything else that refuses was given a key.
-            REFUSED.containsMatchIn(output) -> if (tool == "read_web_page") SITE else KEY
-            NO_SCREEN.containsMatchIn(output) -> SCREEN_CONTROL
-            FULL.containsMatchIn(output) -> STORAGE
-            else -> when (RetryPolicy.classify(output)) {
-                RetryPolicy.Kind.RESOURCE -> NETWORK
-                RetryPolicy.Kind.TRANSIENT -> SERVICE
-                else -> null
+        fun of(tool: String, output: String): TaskBlocker? = RetryPolicy.failureSignal(output).let { signal ->
+            when {
+                OFF.containsMatchIn(signal) -> MODULE_OFF
+                ACCOUNT_ENDED.containsMatchIn(signal) -> ACCOUNT
+                NO_CREDIT.containsMatchIn(signal) -> CREDIT
+                // A page that refuses is the site's choice; anything else that refuses was given a key.
+                REFUSED.containsMatchIn(signal) -> if (tool == "read_web_page") SITE else KEY
+                NO_SCREEN.containsMatchIn(signal) -> SCREEN_CONTROL
+                FULL.containsMatchIn(signal) -> STORAGE
+                BATTERY_SAVER.containsMatchIn(signal) -> BATTERY
+                else -> when (RetryPolicy.classify(output)) {
+                    RetryPolicy.Kind.RESOURCE -> NETWORK
+                    RetryPolicy.Kind.TRANSIENT -> SERVICE
+                    else -> null
+                }
             }
         }
 
