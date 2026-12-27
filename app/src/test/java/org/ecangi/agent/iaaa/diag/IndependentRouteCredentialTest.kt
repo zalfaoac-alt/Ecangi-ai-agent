@@ -6,6 +6,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.ecangi.agent.GroqKeyStore
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.FakePhone
 import org.ecangi.agent.iaaa.deepmemory.FakePreferences
 import org.junit.Assert.*
@@ -21,6 +22,9 @@ class IndependentRouteCredentialTest {
         val field = ServiceWatch::class.java.getDeclaredField("credentialStart").apply { isAccessible = true }
         val oldBinding = field.get(null)
         GroqKeyStore.testStorage = { prefs }
+        val oldKeyOverride = DeviceKey.override
+        DeviceKey.resetForTests()
+        DeviceKey.override = { javax.crypto.spec.SecretKeySpec(ByteArray(32) { 17 }, "AES") }
         try {
             val store = GroqKeyStore(app, "exa"); store.save("synthetic-audit-key")
             ServiceWatch.install(app)
@@ -47,6 +51,9 @@ class IndependentRouteCredentialTest {
             field.set(null, oldBinding)
             ServiceWatch.note = oldNote
             ServiceWatch.online = oldOnline
+            DeviceKey.resetForTests()
+            DeviceKey.override = oldKeyOverride
         }
+        assertFalse("The synthetic handset must not leave a device initialized for later JVM tests", DeviceKey.onPhone)
     }
 }

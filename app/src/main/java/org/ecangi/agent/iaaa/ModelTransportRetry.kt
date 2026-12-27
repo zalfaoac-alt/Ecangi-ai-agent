@@ -20,7 +20,9 @@ object ModelTransportRetry {
 
     /** True for failures caused by the network or a busy server, not by the request itself. */
     fun isNetwork(e: Throwable): Boolean = e is UnknownHostException || e is ConnectException ||
-        e is SocketTimeoutException || SERVER_ERROR.containsMatchIn(e.message.orEmpty())
+        e is SocketTimeoutException ||
+        (e !is org.ecangi.agent.iaaa.provider.CompatibleHttpError || !e.embedded) &&
+            SERVER_ERROR.containsMatchIn(e.message.orEmpty())
 
     /**
      * Retry transient transport errors; cancellation (Stop) and request errors are not retried.

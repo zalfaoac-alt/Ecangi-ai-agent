@@ -73,8 +73,8 @@ private fun structuredErrors(json: JSONObject): List<Any> = buildList {
 internal fun badEnding(finish: String?, message: JSONObject?): IOException? = when {
     finish == "content_filter" ||
         message != null && !message.isNull("refusal") && message.optString("refusal").isNotBlank() -> CompatibleRefusal()
-    finish == "error" -> CompatibleHttpError(HTTP_BAD_REQUEST)
-    finish == "insufficient_system_resource" -> CompatibleHttpError(HTTP_UNAVAILABLE)
+    finish == "error" -> CompatibleHttpError(HTTP_BAD_REQUEST, embedded = true)
+    finish == "insufficient_system_resource" -> CompatibleHttpError(HTTP_UNAVAILABLE, embedded = true)
     else -> null
 }
 

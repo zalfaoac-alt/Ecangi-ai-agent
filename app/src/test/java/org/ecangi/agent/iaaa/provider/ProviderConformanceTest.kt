@@ -40,7 +40,7 @@ class ProviderConformanceTest {
         val received = mutableListOf<JSONObject>()
         val http: OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
             received += JSONObject(Buffer().apply { chain.request().body!!.writeTo(this) }.readUtf8())
-            val reply = replies[received.size - 1]
+            val reply = replies.getOrNull(received.size - 1) ?: throw java.io.IOException("Unexpected additional synthetic request")
             val text = if (stream && reply.code == 200) reply.pieces() else reply.whole()
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(reply.code).message("x")
                 .header("Content-Type", if (stream) "text/event-stream" else "application/json")
@@ -102,6 +102,8 @@ class ProviderConformanceTest {
             allowModules = false)
         val answer = runBlocking {
             runCatching { loop.run(question, listOf("user" to "I live in Beirut", "assistant" to "Noted.")) } }
+        assertTrue("${adapter.name}: ${service.received.size} requests exceeded ${replies.size} scripted responses",
+            service.received.size <= replies.size)
         return Seen(answer, ran, asked, service.received)
     }
 
@@ -164,18 +166,21 @@ class ProviderConformanceTest {
             "half of a forbidden" in it.answer.getOrNull()?.text.orEmpty() }
         assertFalse(shown)
         // The service broke off in the middle: half an answer is not an answer either.
-        assertFalse(alike({ List(3) { says("the road is", finish = "insufficient_system_resource") } }) {
-            "the road is" in it.answer.getOrNull()?.text.orEmpty() })
+        val interrupted = alike({ List(3) { says("the road is", finish = "insufficient_system_resource") } }) {
+            ("the road is" in it.answer.getOrNull()?.text.orEmpty()) to it.received.size }
+        assertEquals(false to 3, interrupted)
     }
 
     @Test fun anEmptyReplyAndAServiceThatIsDownNeverLookLikeAnAnswer() {
         // he is told, in words
         assertTrue(alike({ listOf(says("")) }) { it.answer.getOrNull()?.text.orEmpty().length > 10 })
         for (code in listOf(401, 500)) {
-            val leaked = alike({ List(3) { Reply(JSONObject(), "stop", code) } }) { s ->
-                (s.answer.getOrNull()?.text ?: s.answer.exceptionOrNull().toString()).let {
-                    "Bearer" in it || "55 km" in it } to s.ran }
-            assertEquals("$code", false to emptyList<String>(), leaked)
+            // Genuine HTTP server errors use the existing four-attempt network policy; a rejected key does not.
+            val expected = if (code == 500) 4 else 1
+            val leaked = alike({ List(expected) { Reply(JSONObject(), "stop", code) } }) { s ->
+                Triple((s.answer.getOrNull()?.text ?: s.answer.exceptionOrNull().toString()).let {
+                    "Bearer" in it || "55 km" in it }, s.ran, s.received.size) }
+            assertEquals("$code", Triple(false, emptyList<String>(), expected), leaked)
         }
     }
 
