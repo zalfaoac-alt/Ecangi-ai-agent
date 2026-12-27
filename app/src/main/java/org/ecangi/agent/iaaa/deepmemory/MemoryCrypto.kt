@@ -28,18 +28,21 @@ object MemoryCrypto {
     /** Either encrypted backup format. */
     fun isBackup(b: ByteArray) = singleKey(b) || BackupEnvelope.isEnvelope(b)
 
-    fun seal(key: SecretKey, plain: ByteArray): ByteArray {
+    fun seal(key: SecretKey, plain: ByteArray): ByteArray = KeyRefused.asking {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
         val iv = c.iv
-        return DEVICE + byteArrayOf(iv.size.toByte()) + iv + c.doFinal(plain)
+        DEVICE + byteArrayOf(iv.size.toByte()) + iv + c.doFinal(plain)
     }
 
     fun open(key: SecretKey, data: ByteArray): ByteArray {
         require(isSealed(data)) { "not sealed" }
         val n = data[4].toInt()
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, data, 5, n))
-        return c.doFinal(data, 5 + n, data.size - 5 - n)
+        require(n > 0 && data.size >= 5 + n + TAG_BITS / Byte.SIZE_BITS) { "cut short" }
+        return KeyRefused.asking {
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, data, 5, n))
+            c.doFinal(data, 5 + n, data.size - 5 - n)
+        }
     }
 
     fun newSalt(): ByteArray = ByteArray(16).also { SecureRandom().nextBytes(it) }

@@ -9,13 +9,13 @@ import java.io.File
  * (key fine) are set aside, never deleted, and the owner is told.
  */
 object SecureJson {
-    class Damaged(message: String, cause: Throwable? = null) : Exception(message, cause)
+    open class Damaged(message: String, cause: Throwable? = null) : Exception(message, cause)
 
     /** Pure-ish: the text inside [bytes] (sealed or legacy plain). */
     fun decode(bytes: ByteArray): String {
         if (!MemoryCrypto.isSealed(bytes)) return String(bytes, Charsets.UTF_8)
         val key = DeviceKey.get() ?: throw Damaged("memory is encrypted but this phone's key is unavailable")
-        return try { String(MemoryCrypto.open(key, bytes), Charsets.UTF_8) } catch (e: Exception) { throw Damaged("cannot open memory file", e) }
+        return try { String(MemoryCrypto.open(key, bytes), Charsets.UTF_8) } catch (e: Exception) { throw e as? KeyRefused ?: Damaged("cannot open memory file", e) }
     }
 
     /**
@@ -47,9 +47,9 @@ object SecureJson {
         val prev = File(file.path + ".prev")
         if (!file.exists() && !prev.exists()) return
         val first = runCatching { parse(decode(file.readBytes())) }
-        if (first.isSuccess) return
+        if (first.opened()) return
         val second = if (prev.exists()) runCatching { parse(decode(prev.readBytes())) } else Result.failure(first.exceptionOrNull()!!)
-        if (second.isSuccess) { recovered = file.path; return }
+        if (second.opened()) { recovered = file.path; return }
         // Key missing right now: keep everything untouched and try again later.
         if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("memory file ${file.name} cannot be read", first.exceptionOrNull())
         // Key fine, bytes broken in both copies: keep them aside (never deleted) and start this store afresh,
@@ -86,7 +86,7 @@ object SecureJson {
         if (file.exists()) {
             val old = file.readBytes()
             // Decryption alone is insufficient: malformed JSON must never become the last good previous copy.
-            if (!runCatching { VaultMigration.wellFormed(decode(old)) }.getOrDefault(false)) {
+            if (!runCatching { VaultMigration.wellFormed(decode(old)) }.run { opened() && getOrThrow() }) {
                 if (DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable ${file.name}")
                 moveAside(file, ".damaged-" + System.currentTimeMillis())
                 setAside = file.name  // report the damage; preserve the existing .prev instead of rotating the broken body
@@ -239,9 +239,9 @@ object SecureJson {
 
     private fun readRow(name: String, row: EagleVault.Row, parse: (String) -> Unit) {
         val first = runCatching { parse(openRow(row.body)) }
-        if (first.isSuccess) return
+        if (first.opened()) return
         val second = row.prev?.let { p -> runCatching { parse(openRow(p)) } } ?: Result.failure(first.exceptionOrNull()!!)
-        if (second.isSuccess) { recovered = name; return }
+        if (second.opened()) { recovered = name; return }
         if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("memory record $name cannot be read", first.exceptionOrNull())
         vault?.setAside(name, "damaged"); setAside = name
         // Kept aside, never deleted; this read reports the loss instead of answering as if the store were empty.
@@ -262,7 +262,7 @@ object SecureJson {
             // previous version it was recovered, and the write goes on; otherwise it is kept aside and the write refused.
             // "Readable" means it opens AND is a whole JSON record (every memory record is one); garbage that happens to
             // decrypt is damage too.
-            val readable = { b: ByteArray -> runCatching { VaultMigration.wellFormed(openRow(b)) }.getOrDefault(false) }
+            val readable = { b: ByteArray -> runCatching { VaultMigration.wellFormed(openRow(b)) }.run { opened() && getOrThrow() } }
             if (!readable(row.body) && row.prev?.let(readable) != true) {
                 if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable $name")
                 v.setAside(name, "damaged"); setAside = name

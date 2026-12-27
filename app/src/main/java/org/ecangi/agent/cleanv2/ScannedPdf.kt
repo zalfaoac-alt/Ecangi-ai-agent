@@ -3,7 +3,7 @@ package org.ecangi.agent.cleanv2
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
+import org.ecangi.agent.iaaa.documents.PhonePdf
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -65,8 +65,7 @@ object ScannedPdf {
 
 /** Platform renderer: no dependency. White background because PdfRenderer leaves pages transparent. */
 class AndroidPdfPages(file: File) : PdfPages {
-    private val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-    private val renderer = try { PdfRenderer(descriptor) } catch (e: Exception) { descriptor.close(); throw e }
+    private val renderer = PhonePdf.open(file)
     override val count: Int get() = renderer.pageCount
 
     override fun renderJpeg(index: Int, maxPx: Int): ByteArray = renderer.openPage(index).use { page ->
@@ -86,8 +85,5 @@ class AndroidPdfPages(file: File) : PdfPages {
         }
     }
 
-    override fun close() {
-        // PdfRenderer takes ownership of the descriptor when construction succeeds.
-        renderer.close()
-    }
+    override fun close() = renderer.close()
 }

@@ -44,8 +44,6 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
     }
 
     /** Re-audit R-T5-03: the PDF is reopened by Android's own reader; a damaged file has no pages (0). */
-    private fun pdfPages(file: java.io.File): Int = runCatching {
-        android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-            android.graphics.pdf.PdfRenderer(fd).use { it.pageCount } }
-    }.getOrDefault(0)
+    private fun pdfPages(file: java.io.File): Int =
+        runCatching { org.ecangi.agent.iaaa.documents.PhonePdf.open(file).use { it.pageCount } }.getOrDefault(0)
 }

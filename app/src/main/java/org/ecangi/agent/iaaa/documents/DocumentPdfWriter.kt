@@ -5,8 +5,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
-import android.graphics.pdf.PdfRenderer
-import android.os.ParcelFileDescriptor
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
@@ -167,15 +165,5 @@ internal object DocumentPdfWriter {
         }
     }
 
-    fun pageCount(file: File): Int {
-        // PdfRenderer owns the descriptor after construction succeeds.
-        val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-        val renderer = try {
-            PdfRenderer(descriptor)
-        } catch (e: Exception) {
-            descriptor.close()
-            throw e
-        }
-        return renderer.use { it.pageCount }
-    }
+    fun pageCount(file: File): Int = PhonePdf.open(file).use { it.pageCount }
 }

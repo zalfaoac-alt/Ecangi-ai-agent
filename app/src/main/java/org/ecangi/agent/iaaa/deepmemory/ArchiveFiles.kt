@@ -62,8 +62,7 @@ object ArchiveFiles {
     @Synchronized fun passphrase(keyFile: File, key: SecretKey): String {
         if (keyFile.exists()) {
             val opened = runCatching { String(MemoryCrypto.open(key, keyFile.readBytes()), Charsets.UTF_8) }
-                .getOrNull()
-            if (opened != null) return opened
+            if (opened.opened()) return opened.getOrThrow()
             keyFile.renameTo(File(keyFile.path + ".unreadable-" + StorageRecovery.freeTime(keyFile, ".unreadable-")))
         }
         val bytes = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }

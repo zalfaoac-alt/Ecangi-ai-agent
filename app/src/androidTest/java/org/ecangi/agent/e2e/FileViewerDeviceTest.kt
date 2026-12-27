@@ -165,12 +165,11 @@ class FileViewerDeviceTest {
         await(tr("صفحات بلا نص مكتوب (صور أو فارغة): %s من %s. البحث لا يشملها.", 1, 1))
     }
 
-    /** The phone's own writer and its own reader of PDF agree; everything Eagle does with a PDF stands on this. */
-    @Test fun aPdfWrittenByThePhoneIsReadByThePhone() {
-        val made = pdf(2)
-        val read = runCatching { AndroidPdfPages(made).use { it.count to it.renderJpeg(1, 200).size } }
-        val head = made.readBytes().let { String(it, 0, minOf(it.size, 12), Charsets.ISO_8859_1) + "… " + it.size }
-        assertEquals("${read.exceptionOrNull()}; the file: $head", 2, read.getOrNull()?.first)
+    /** Again and again: Android 8 reads one PDF, and calls every later one corrupted once the first is closed. */
+    @Test fun everyPdfWrittenByThePhoneIsReadByThePhone() = repeat(3) { time ->
+        val made = pdf(time + 1)
+        val read = runCatching { AndroidPdfPages(made).use { it.count to it.renderJpeg(0, 200).size } }
+        assertEquals("time ${time + 1}: ${read.exceptionOrNull()}", time + 1, read.getOrNull()?.first)
     }
 
     @Test fun aDamagedFileSaysExactlyWhy() {

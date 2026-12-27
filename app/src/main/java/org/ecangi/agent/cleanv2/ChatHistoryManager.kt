@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.StorageRecovery
+import org.ecangi.agent.iaaa.deepmemory.KeyRefused
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -153,7 +154,7 @@ object ChatHistoryManager {
                 deserialize(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(sealed))
             } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
                 val key = org.ecangi.agent.iaaa.deepmemory.DeviceKey
-                if (!key.lost && key.get() != null) org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)
+                if (e !is KeyRefused && !key.lost && key.get() != null) org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file)
                 unreadable = true   // key missing (retry later) or kept aside for the owner: never an empty history
                 emptyList()
             } catch (e: Exception) {
@@ -169,7 +170,7 @@ object ChatHistoryManager {
                 deserialize(org.ecangi.agent.iaaa.deepmemory.SecureJson.decode(store.openRead().use { it.readBytes() })).also { unreadable = false }
             } catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) {
                 val key = org.ecangi.agent.iaaa.deepmemory.DeviceKey
-                if (key.lost || key.get() == null) unreadable = true   // key missing right now: keep the file as it is, retry later
+                if (e is KeyRefused || key.lost || key.get() == null) unreadable = true   // key missing right now: keep the file as it is, retry later
                 else if (StorageRecovery.moveAside(file, "The chat history file") == null) unreadable = true   // could not set aside: never overwrite
                 else org.ecangi.agent.iaaa.deepmemory.SecureJson.setAside = file.name
                 emptyList()
