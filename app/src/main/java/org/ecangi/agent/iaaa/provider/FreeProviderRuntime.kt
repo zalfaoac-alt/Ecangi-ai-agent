@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.provider
 import android.content.Context
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.awaitCancellable
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.R
@@ -129,8 +130,8 @@ internal object FreeProviderRuntime {
 
     private suspend fun finishExamination(probe: LLMProvider, receipt: String, draft: FreeProviderProfile,
                                           result: ModelExam.Result): Examination {
-        val french = probe.complete(JSONArray().put(JSONObject().put("role", "user")
-            .put("content", "Répondez uniquement : Bonjour, reçu $receipt")), JSONArray(), "none")
+        val french = probe.ask(JSONArray().put(JSONObject().put("role", "user")
+            .put("content", "Répondez uniquement : Bonjour, reçu $receipt")))
         return if (french.content?.trim() == "Bonjour, reçu $receipt" && french.toolCalls.isEmpty()) {
             currentCoroutineContext().ensureActive()
             Examination(result, draft.examined(result))

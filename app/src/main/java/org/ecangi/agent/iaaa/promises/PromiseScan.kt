@@ -10,6 +10,7 @@ import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.iaaa.GeminiFallbackProvider
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.composio.AccountRules
 import org.ecangi.agent.iaaa.composio.AccountRulesText
 import org.ecangi.agent.iaaa.composio.ComposioClient
@@ -107,7 +108,7 @@ internal object PromiseScan {
                 { thread -> gmail.thread.execute(JSONObject().put("thread_id", thread)) },
                 { prompt ->
                     val input = JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
-                    val turn = provider.complete(input, JSONArray(), "none")
+                    val turn = provider.ask(input)
                     if (turn.toolCalls.isNotEmpty() || turn.finishReason == "length") {
                         throw IncompleteRead()
                     }

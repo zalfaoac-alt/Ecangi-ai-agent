@@ -32,6 +32,7 @@ import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
 import org.ecangi.agent.iaaa.provider.DiscoveredModel
 import org.ecangi.agent.iaaa.provider.FreeModelSearch
@@ -156,8 +157,7 @@ internal class FreeDialogActions(private val slot: FreeProviderSlot, val profile
                         val provider = FreeProviderRuntime.provider(context, profile) {
                             if (!profiles.current(profile)) throw ProviderFailure.Unavailable("Provider changed")
                         }
-                        provider.complete(JSONArray().put(JSONObject().put("role", "user").put("content", text)),
-                            JSONArray(), "none").content.orEmpty()
+                        provider.ask(JSONArray().put(JSONObject().put("role", "user").put("content", text))).content.orEmpty()
                     } }
                     confirmedFree = false
                 } catch (e: CancellationException) { throw e }

@@ -4,6 +4,7 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.ask
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -41,12 +42,12 @@ object ModelExam {
             "Your final reply is only one JSON object: {\"answer\":\"...\"}."))
             .put(message("user", "Call $TOOL with a=$FIRST and b=$SECOND. Then tell me in Arabic what the sum is, " +
                 "and copy the receipt code exactly."))
-        val asked = provider.complete(messages, tools, "auto")
+        val asked = provider.ask(messages, tools, "auto")
         val call = asked.toolCalls.singleOrNull()?.takeIf(::exact)
         if (call == null) Result.NO_TOOLS else {
             messages.put(assistant(asked, call)).put(message("tool", JSONObject().put("sum", FIRST + SECOND)
                 .put("receipt", receipt).toString()).put("tool_call_id", call.id))
-            val reply = provider.complete(messages, tools, "auto").content
+            val reply = provider.ask(messages, tools, "auto").content
             if (good(reply, receipt)) Result.PASSED else Result.WRONG_ANSWER
         }
     } catch (_: CompatibleRefusal) {
@@ -70,8 +71,7 @@ object ModelExam {
     suspend fun sees(provider: LLMProvider, png: String, digits: String): Boolean = try {
         val content = parts("Which number is written in this picture? Reply with the digits only.",
             listOf("data:image/png;base64,$png"))
-        val reply = provider.complete(JSONArray().put(JSONObject().put("role", "user").put("content", content)),
-            JSONArray(), "none").content.orEmpty()
+        val reply = provider.ask(JSONArray().put(JSONObject().put("role", "user").put("content", content))).content.orEmpty()
         numbers(reply) == listOf(digits)
     } catch (_: IOException) { false } catch (_: JSONException) { false }
 

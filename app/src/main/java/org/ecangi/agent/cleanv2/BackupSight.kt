@@ -9,6 +9,7 @@ import android.util.Base64
 import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.provider.BackupMind
 import org.ecangi.agent.iaaa.provider.ModelExam
 import org.json.JSONArray
@@ -66,7 +67,7 @@ internal object BackupSight {
             "each other; the edge of each part repeats, so read a repeated line once. ") + VisionReading.READING_RULE + "User question: " + question
         val message = JSONObject().put("role", "user")
             .put("content", ModelExam.parts(ask, pieces.map { "data:image/jpeg;base64,$it" }))
-        val reply = runCatching { provider.complete(JSONArray().put(message), JSONArray(), "none").content }
+        val reply = runCatching { provider.ask(JSONArray().put(message)).content }
         (reply.exceptionOrNull() as? CancellationException)?.let { throw it }
         (reply.exceptionOrNull() as? ProviderFailure.Unavailable)?.let { throw it }
         return reply.getOrNull()?.takeIf { it.isNotBlank() }?.let { "[Read by $name, not by Gemini]\n$it" }

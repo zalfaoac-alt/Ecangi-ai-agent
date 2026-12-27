@@ -253,7 +253,6 @@ class ScheduleDeliveryAndroidTest {
                 org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = { object : org.ecangi.agent.iaaa.LLMProvider {
                     override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray,
                         toolChoice: String): org.ecangi.agent.iaaa.ModelTurn {
-                        org.ecangi.agent.iaaa.modules.WorkLease.require()   // as each real provider does before it sends
                         asked++
                         ReminderActions.turn(ctx, daily.id, false)
                         if (again) ReminderActions.turn(ctx, daily.id, true)

@@ -8,6 +8,7 @@ import org.ecangi.agent.cleanv2.GeminiVisionClient
 import org.ecangi.agent.iaaa.GeminiFallbackProvider
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.ask
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -40,7 +41,7 @@ internal class CouncilMember(val name: String, val ask: suspend (String) -> Repl
         fun deepSeek(provider: LLMProvider) = CouncilMember("DeepSeek") { q ->
             // The factory's provider falls back to Gemini on failure; the council needs DeepSeek's own voice.
             val own = (provider as? GeminiFallbackProvider)?.primary ?: provider
-            val turn = own.complete(messages(q), JSONArray(), "none")
+            val turn = own.ask(messages(q))
             Reply(turn.content.orEmpty(), turn.finishReason == "length")
         }
 

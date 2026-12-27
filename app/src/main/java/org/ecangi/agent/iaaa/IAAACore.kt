@@ -49,7 +49,7 @@ class NativeToolOrchestrator(
         val observations = mutableListOf<ToolExecutionRecord>()
         val route = org.ecangi.agent.iaaa.cognitive.DeepThinking()
         val result = kotlinx.coroutines.withContext(route +
-            org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn()) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved)
+            org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn()) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved, lastCallUsed = route.lastCallUsed)
         return CoreEndings.guarded(result, observations, ActionPolicy.userQuestion(prompt), envelopeMode, ::permissionFor)
     }
     private suspend fun runInternal(prompt: String, context: List<Pair<String, String>>,
@@ -99,7 +99,7 @@ class NativeToolOrchestrator(
                     throw IllegalStateException("Required tool was not executed: $requireTool")
                 val shorter = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
                     .put("content", if (envelopeMode) ChatPrompts.truncatedRetry() else IAAAPrompts.truncatedReply()))
-                val revision = try { provider.complete(shorter, JSONArray(), "none") }
+                val revision = try { provider.ask(shorter) }
                     catch (e: CancellationException) { throw e }
                     catch (e: Exception) { if (ProviderFailure.ends(e)) throw e; return ProviderFailure.gone(prompt, round, observations) }
                 val revised = revision.content?.trim().orEmpty()
@@ -150,7 +150,7 @@ class NativeToolOrchestrator(
                         IAAAPrompts.verificationRetry(reason)))
                     // Corrective retry is exactly one provider call: no tools, no transport retry.
                     val revision = try {
-                        provider.complete(corrected, JSONArray(), "none")
+                        provider.ask(corrected)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

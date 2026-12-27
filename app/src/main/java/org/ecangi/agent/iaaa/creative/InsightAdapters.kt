@@ -4,6 +4,7 @@ import org.ecangi.agent.cleanv2.FilePickerHelper
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.NativeTool
 import org.ecangi.agent.iaaa.NativeToolCall
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.composio.ComposioRun
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -28,7 +29,7 @@ class LlmCandidateProvider(
         val messages = JSONArray()
             .put(JSONObject().put("role", "system").put("content", prompt.system + " Write every text field in language code '${prompt.answerLanguage}'."))
             .put(JSONObject().put("role", "user").put("content", prompt.brief))
-        val reply = provider.complete(messages, JSONArray(), "none").plainTextOrNull() ?: return emptyList()
+        val reply = provider.ask(messages).plainTextOrNull() ?: return emptyList()
         return InsightParsing.candidates(reply)
     }
 }

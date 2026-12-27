@@ -6,7 +6,7 @@ import org.ecangi.agent.iaaa.ActionPolicy
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import kotlinx.coroutines.currentCoroutineContext
-import org.json.JSONArray
+import org.ecangi.agent.iaaa.ask
 import java.io.File
 
 // DeepMemory's learning after an answer (split from DeepMemory.kt; same behaviour): the owner's own words, the
@@ -57,7 +57,7 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
     // The network call holds no memory lock; the result is applied afterwards inside the restore fence, against the
     // memory as it is then (C4 third audit: a delayed result never reverses a deletion, restore or correction).
     val on = { !MemorySwitch.off(context) }
-    val out = MemorySwitch.whileOn(on) { ModelProviderFactory.create(context).complete(messages, JSONArray(), "none").content } ?: return
+    val out = MemorySwitch.whileOn(on) { ModelProviderFactory.create(context).ask(messages).content } ?: return
     MemoryBackup.changeMemory(context, Unit) {
         if (!on()) return@changeMemory   // he switched memory off while this was waiting for its turn
         val current = facts(context)
@@ -83,7 +83,7 @@ internal suspend fun DeepMemory.summarize(context: Context, previous: List<ChatM
     val plan = summaryPlan(previous, question, reply, store) ?: return
     val out = MemorySwitch.whileOn({ !MemorySwitch.off(context) }) {
         if (cloudExtraction(context)) ModelProviderFactory.create(context)
-            .complete(outboundSummary(plan.before, plan.newer), JSONArray(), "none").content
+            .ask(outboundSummary(plan.before, plan.newer)).content
         else LocalSummary.summarize(plan.before, plan.newer)   // on the phone: the owner's own sentences, nothing invented
     }
     if (!out.isNullOrBlank()) store.put(plan.key, plan.covered, out)

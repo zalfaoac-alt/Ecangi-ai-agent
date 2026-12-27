@@ -4,6 +4,7 @@ import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.GeminiFallbackProvider
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ToolExecutionRecord
+import org.ecangi.agent.iaaa.ask
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
@@ -137,7 +138,7 @@ object SemanticJudge {
             val messages = JSONArray().put(JSONObject().put("role", "system").put("content", SYSTEM))
                 .put(JSONObject().put("role", "user").put("content", prompt(batch)))
             calls++
-            val reply = try { primary.complete(messages, JSONArray(), "none").content }
+            val reply = try { primary.ask(messages).content }
                 catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: break
             // C: a provider that returns although the turn was cancelled publishes nothing.
             currentCoroutineContext().ensureActive()

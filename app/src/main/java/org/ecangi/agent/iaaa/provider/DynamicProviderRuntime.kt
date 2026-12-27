@@ -9,6 +9,7 @@ import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
@@ -84,8 +85,8 @@ internal object DynamicProviderRuntime {
         val receipt = "R" + java.util.UUID.randomUUID().toString().substringBefore('-')
         val result = ModelExam.run(provider, receipt)
         if (result != ModelExam.Result.PASSED) return result
-        val french = provider.complete(JSONArray().put(JSONObject().put("role", "user")
-            .put("content", "Répondez uniquement : Bonjour, reçu $receipt")), JSONArray(), "none")
+        val french = provider.ask(JSONArray().put(JSONObject().put("role", "user")
+            .put("content", "Répondez uniquement : Bonjour, reçu $receipt")))
         currentCoroutineContext().ensureActive()
         current()
         return if (french.content?.trim() == "Bonjour, reçu $receipt" && french.toolCalls.isEmpty())

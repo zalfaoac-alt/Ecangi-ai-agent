@@ -38,7 +38,7 @@ internal object CoreEndings {
         if (prompt.startsWith("User question: ")) return ProviderFailure.answer(prompt, rounds, ProviderFailure.Kind.INCOMPLETE)
         val finalMessages = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
             .put("content", ToolLimitEnding.FINAL_INSTRUCTION))
-        val reply = try { provider.complete(finalMessages, JSONArray(), "none") }
+        val reply = try { provider.ask(finalMessages) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (ProviderFailure.ends(e)) throw e; null }
         val text = reply?.content?.trim().orEmpty()

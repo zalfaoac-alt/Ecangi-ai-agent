@@ -98,6 +98,7 @@ class GeminiVisionClient(
         var busy = 0
         while (true) {
             val (code, raw) = try {
+                org.ecangi.agent.iaaa.modules.WorkLease.require()   // work he switched off sends nothing, repeats included
                 send(model, secret, body)
             } catch (e: CancellationException) {
                 throw e

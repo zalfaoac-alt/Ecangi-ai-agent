@@ -112,4 +112,29 @@ class DeepCutoffTest {
         assertEquals(ProviderFailure.message("en", ProviderFailure.Kind.CONNECTION), JSONObject(answer.text).getString("answer"))
         assertEquals(3, sent.size)
     }
+
+    /** Dot, DC-01-B: the chat's own mode, where a reply in the wrong form or language is normally sent back once. */
+    @Test fun afterTwoCutsTheThirdReplyIsTheLastWhateverItsForm() = runBlocking {
+        val german = """{"mode":"chat","language":"en","answer":"Die Hauptstadt von Frankreich ist Paris und liegt an der Seine.","citations":[]}"""
+        for (third in listOf("fixture plain answer", "{\"mode\":\"chat\",\"answer\"", german)) {
+            sent.clear()
+            val real = provider("length" to "", "length" to "", "stop" to third,
+                "stop" to """{"mode":"chat","answer":"a fourth call","citations":[]}""")
+            val answer = NativeToolOrchestrator(deepFrom(real), emptyList(), emptyMap())
+                .run("What is the capital of France?", envelopeMode = true)
+            assertEquals(third, 3, sent.size)
+            assertEquals(third, answer.text)
+            assertTrue("the check of its sentences costs no call either", answer.lastCallUsed)
+        }
+    }
+
+    @Test fun anAnswerWithoutTwoCutsIsStillRepaired() = runBlocking {
+        val good = """{"mode":"chat","answer":"Paris","citations":[]}"""
+        val real = provider("length" to "", "stop" to "plain words", "stop" to good)
+        val answer = NativeToolOrchestrator(deepFrom(real), emptyList(), emptyMap())
+            .run("What is the capital of France?", envelopeMode = true)
+        assertEquals(good, answer.text)
+        assertEquals(3, sent.size)
+        assertFalse(answer.lastCallUsed)
+    }
 }

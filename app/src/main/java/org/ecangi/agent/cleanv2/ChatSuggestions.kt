@@ -2,6 +2,7 @@ package org.ecangi.agent.cleanv2
 
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ToolLimitEnding
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.cite.TranslationRequest
 import org.ecangi.agent.iaaa.phone.PhoneIntents
 import org.ecangi.agent.iaaa.screen.PhoneCommand
@@ -40,6 +41,6 @@ object ChatSuggestions {
 
     suspend fun suggest(provider: LLMProvider, question: String, answer: String): List<String> =
         if (!wanted(question, answer)) emptyList()
-        else runCatching { parse(provider.complete(prompt(question, answer), JSONArray(), "none").content.orEmpty(), question) }
+        else runCatching { parse(provider.ask(prompt(question, answer)).content.orEmpty(), question) }
             .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; emptyList() }
 }

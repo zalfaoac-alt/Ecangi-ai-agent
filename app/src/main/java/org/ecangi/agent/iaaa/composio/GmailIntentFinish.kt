@@ -6,6 +6,7 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ToolLimitEnding
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.execution.StepVerifier
 import org.json.JSONArray
@@ -132,7 +133,7 @@ internal object GmailIntentFinish {
     private suspend fun summarize(end: GmailEnding, system: String, user: JSONObject): String? {
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system))
             .put(JSONObject().put("role", "user").put("content", user.toString()))
-        val summary = try { end.provider.complete(messages, JSONArray(), "none") }
+        val summary = try { end.provider.ask(messages) }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { null }
         return summary?.takeIf { it.toolCalls.isEmpty() && it.finishReason != "length" }

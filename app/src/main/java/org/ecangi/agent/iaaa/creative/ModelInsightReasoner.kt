@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.creative
 
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.ask
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,7 +20,7 @@ class ModelInsightReasoner(private val provider: LLMProvider) : InsightReasoner 
         val messages = JSONArray()
             .put(JSONObject().put("role", "system").put("content", system + RULES))
             .put(JSONObject().put("role", "user").put("content", user))
-        return provider.complete(messages, JSONArray(), "none").plainTextOrNull() ?: throw IllegalStateException("no plain reply")
+        return provider.ask(messages).plainTextOrNull() ?: throw IllegalStateException("no plain reply")
     }
 
     private fun data(label: String, text: String, limit: Int) = "<$label>\n${text.take(limit).replace("</$label>", "")}\n</$label>"

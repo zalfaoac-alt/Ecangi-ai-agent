@@ -23,6 +23,9 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
         private set
     private var cutReplies = 0
     private var lastTry = false
+    /** True from the extra call after two cut replies on: no further question may leave for this request. */
+    @Volatile internal var lastCallUsed = false
+        private set
     @Volatile internal var routeFailed = false
         private set
 
@@ -45,7 +48,7 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
     }
 
     /** True once, for the call that follows the second cut reply: the only extra one, whatever becomes of it. */
-    @Synchronized internal fun takeLastTry(): Boolean = lastTry.also { lastTry = false }
+    @Synchronized internal fun takeLastTry(): Boolean = lastTry.also { if (it) lastCallUsed = true; lastTry = false }
 
     internal fun fastMessages(messages: JSONArray): JSONArray {
         if (!routeFailed) return messages

@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.research
 
 import kotlinx.coroutines.CancellationException
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
 import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.EnvelopeReplyGuard
@@ -218,7 +219,7 @@ class DeepResearchEngine(
     /** A failed planning or extraction call only loses that branch; the report call decides the answer. */
     private suspend fun complete(messages: JSONArray): String? = try {
         modelCalls.incrementAndGet()
-        provider.complete(messages, JSONArray(), "none").content?.trim()?.takeIf { it.isNotEmpty() }
+        provider.ask(messages).content?.trim()?.takeIf { it.isNotEmpty() }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

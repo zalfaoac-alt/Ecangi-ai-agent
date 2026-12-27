@@ -8,6 +8,7 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.apps.ApprovalPreview
 import org.ecangi.agent.iaaa.apps.PendingPreview
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.composio.GmailPrivacyMask
 import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
@@ -122,7 +123,7 @@ internal object WhatsAppActions {
             "If partial or bodyTruncated is true, explicitly say coverage is limited."
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", prompt))
             .put(JSONObject().put("role", "user").put("content", input.toString()))
-        val result = model.complete(messages, JSONArray(), "none")
+        val result = model.ask(messages)
         currentCoroutineContext().ensureActive()
         check(result.toolCalls.isEmpty())
         return checkNotNull(result.content?.trim()?.takeIf { it.isNotEmpty() }).take(4096)

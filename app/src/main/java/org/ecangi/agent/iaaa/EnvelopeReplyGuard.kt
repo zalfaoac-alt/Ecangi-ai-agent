@@ -1,8 +1,6 @@
 package org.ecangi.agent.iaaa
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.cite.AnswerEnvelopeParser
 import org.ecangi.agent.iaaa.cite.ChatPrompts
 import org.json.JSONArray
@@ -15,13 +13,13 @@ object EnvelopeReplyGuard {
     suspend fun ensure(provider: LLMProvider, messages: JSONArray, text: String, failClosed: Boolean = false): Kept {
         val parsed = AnswerEnvelopeParser.parse(text)
         if (parsed is AnswerEnvelopeParser.Parsed.Ok) return Kept(text, 0)
+        if (!ModelGate.open()) return Kept(text, 0)   // no call is left: shown as it came
         val reason = (parsed as AnswerEnvelopeParser.Parsed.Invalid).reason
         val corrected = JSONArray(messages.toString())
             .put(JSONObject().put("role", "assistant").put("content", text))
             .put(JSONObject().put("role", "user").put("content", ChatPrompts.formatRetry(reason)))
-        currentCoroutineContext().ensureActive()   // stopped meanwhile: no corrective call goes out
         val revision = try {
-            provider.complete(corrected, JSONArray(), "none")
+            provider.ask(corrected)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -45,11 +43,11 @@ object EnvelopeReplyGuard {
         val declared = runCatching { JSONObject(kept.text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()).optString("language") }
             .getOrNull()?.takeIf { it.isNotBlank() }
         val instruction = AnswerLanguage.correctionFor(declared, parsed.envelope.answer, question) ?: return kept
+        if (!ModelGate.open()) return kept
         val corrected = JSONArray(messages.toString())
             .put(JSONObject().put("role", "assistant").put("content", kept.text))
             .put(JSONObject().put("role", "user").put("content", instruction))
-        currentCoroutineContext().ensureActive()
-        val reply = try { provider.complete(corrected, JSONArray(), "none") }
+        val reply = try { provider.ask(corrected) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (failClosed) throw e else null }
         if (reply == null || reply.finishReason == "length" || reply.toolCalls.isNotEmpty())

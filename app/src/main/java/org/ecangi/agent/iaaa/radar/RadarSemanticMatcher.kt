@@ -5,6 +5,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.GeminiFallbackProvider
 import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
 import org.json.JSONArray
 import org.json.JSONObject
@@ -92,7 +93,7 @@ internal object RadarSemanticMatcher {
             val primary = provider().let { (it as? GeminiFallbackProvider)?.primary ?: it }
             if (!active()) return records
             currentCoroutineContext().ensureActive()
-            primary.complete(messages, JSONArray(), "none")
+            primary.ask(messages)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

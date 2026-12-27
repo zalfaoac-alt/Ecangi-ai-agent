@@ -36,9 +36,9 @@ object ModelTransportRetry {
             if (attempt > 0) runtime?.trace?.retry()
             try {
                 return org.ecangi.agent.iaaa.stream.ReplyStream.round {
-                    if (request == null) provider.complete(messages, definitions, choice)
+                    if (request == null) provider.ask(messages, definitions, choice)
                     else withContext(TraceRuntime.RequestAttempt(request, attempt)) {
-                        provider.complete(messages, definitions, choice)
+                        provider.ask(messages, definitions, choice)
                     }
                 }
             } catch (e: CancellationException) {

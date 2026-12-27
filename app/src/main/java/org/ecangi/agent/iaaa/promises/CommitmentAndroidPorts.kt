@@ -4,6 +4,7 @@ import android.content.Context
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.governance.StrictLocal
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.personal.PersonalModule
@@ -64,7 +65,7 @@ internal class CommitmentAndroidPorts(
         val provider = PromiseScan.extractionProvider(ModelProviderFactory.create(context))
         val question = JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
         val turn = try {
-            provider.complete(question, JSONArray(), "none")
+            provider.ask(question)
         } catch (error: IOException) {
             throw if (refused(error.message.orEmpty())) IllegalArgumentException("text refused", error) else error
         }
