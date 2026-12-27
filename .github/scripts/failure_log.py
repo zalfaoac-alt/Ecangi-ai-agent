@@ -8,6 +8,8 @@ BEFORE = 40
 MOST = 25
 WIDTH = 220
 OWN = 8
+CRASH = 70
+CRASHED = re.compile(r" F DEBUG +: | F libc +: | E AndroidRuntime: ")
 FAILED = re.compile(r"TestRunner: failed: (\S+)")
 TELLING = re.compile(r" [EWF] |EAGLE|TestRunner|ActivityTaskManager|WindowManager")
 NOISE = re.compile(r"chatty|gralloc|OpenGLRenderer|EGL|goldfish|hwcomposer|netd|adbd|wifi|Bluetooth|audit", re.IGNORECASE)
@@ -21,6 +23,11 @@ def excerpts(lines):
         if TELLING.search(line) and not NOISE.search(line):
             kept.append(line[:WIDTH])
             del kept[:-BEFORE]
+
+
+def crashes(lines):
+    """A test that ended the whole program leaves no failure behind, only the phone's own account of the crash."""
+    return [line[:WIDTH] for line in lines if CRASHED.search(line)][:CRASH]
 
 
 def places(reports):
@@ -37,6 +44,10 @@ def main():
     for name, frames in places(Path(sys.argv[2])):
         print(f"failed: {name}\n  " + "\n  ".join(frames))
     lines = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines()
+    if crashes(lines):
+        print("::group::the phone's account of a crash")
+        print("\n".join(crashes(lines)))
+        print("::endgroup::")
     for count, (name, before) in enumerate(excerpts(lines)):
         if count == MOST:
             print("more failed tests; the rest is in the uploaded logcat")
