@@ -21,6 +21,19 @@ class HealthSectionsTest {
         assertEquals(6, Fault.entries.map { HealthWords.service(ServiceState(service, 0, 1, 6, 6, it)) }.toSet().size)
     }
 
+    /** Dot, QF-02: eight states, eight different words, in each of his languages. */
+    @Test fun `each state of a problem has its own words in every language`() {
+        val before = java.util.Locale.getDefault()
+        try {
+            listOf("ar", "en", "fr").forEach { language ->
+                java.util.Locale.setDefault(java.util.Locale.forLanguageTag(language))
+                val words = Incident.Status.entries.map(HealthWords::status)
+                assertEquals("$language: $words", Incident.Status.entries.size, words.toSet().size)
+                assertEquals("$language: $words", language != "ar", words.none { word -> word.any { it in 'ء'..'ي' } })
+            }
+        } finally { java.util.Locale.setDefault(before) }
+    }
+
     @Test fun `the story of a problem keeps its order and its return`() {
         val i = Incident("f", "c", "r", Incident.Severity.P2, "t").moved(Incident.Status.DETECTED, 1, "a")
             .moved(Incident.Status.VERIFIED_RESOLVED, 2, "b").moved(Incident.Status.REOPENED, 3, "c")

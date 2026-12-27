@@ -1,6 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +41,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.cleanv2.AppLanguage
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.e2e.phoneClipboard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -79,7 +79,7 @@ class AnswerTextAcceptanceTest {
     private fun noSigns(vararg signs: String) =
         signs.forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
 
-    private fun clip() = app.getSystemService(ClipboardManager::class.java)
+    private fun clip() = phoneClipboard(app)
 
     @Test fun headingsHaveTheirOwnSizesAndAreHeadingsForAScreenReader() {      // TXT-02
         show("# First\n\n## Second\n\n### Third\n\n#### Fourth\n\nplain body")

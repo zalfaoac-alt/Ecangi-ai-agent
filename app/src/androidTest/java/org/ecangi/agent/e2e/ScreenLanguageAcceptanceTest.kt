@@ -1,6 +1,9 @@
 package org.ecangi.agent.e2e
 
+import android.app.LocaleManager
 import android.content.res.Configuration
+import android.os.Build
+import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -32,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDate
@@ -40,7 +44,8 @@ import java.util.Locale
 /** QA-08, QA-09: every screen is opened in Arabic and in French, and shows no words of another of his languages. */
 @RunWith(AndroidJUnit4::class)
 class ScreenLanguageAcceptanceTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule(order = 0) val noChoice = PhoneLanguageOnly()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
     private val before = Configuration(app.resources.configuration)
     private val defaultBefore = Locale.getDefault()
@@ -126,5 +131,21 @@ class ScreenLanguageAcceptanceTest {
 
     private companion object {
         const val LEAST = 60
+    }
+}
+
+/** An earlier test may have left Eagle with a language of its own; the test speaks for his choice, so none is kept. */
+class PhoneLanguageOnly : ExternalResource() {
+    private val manager = if (Build.VERSION.SDK_INT < 33) null
+        else InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(LocaleManager::class.java)
+    private var before: LocaleList? = null
+
+    override fun before() {
+        if (Build.VERSION.SDK_INT >= 33) manager?.let { before = it.applicationLocales; it.applicationLocales = LocaleList.getEmptyLocaleList() }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    }
+
+    override fun after() {
+        if (Build.VERSION.SDK_INT >= 33) before?.let { manager?.applicationLocales = it }
     }
 }

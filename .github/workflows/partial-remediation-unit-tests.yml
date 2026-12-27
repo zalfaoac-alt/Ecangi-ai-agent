@@ -30,6 +30,8 @@ jobs:
           cat ~/.gradle/init.d/central-mirror.gradle
       - name: JVM unit tests only
         run: gradle --no-daemon :app:testDebugUnitTest --continue --stacktrace
+      - name: Every test the 462 requirements name ran and passed here
+        run: python3 .github/scripts/requirement_evidence.py unit app/build/test-results/testDebugUnitTest
       - name: Upload JUnit XML (no APK)
         if: always()
         uses: actions/upload-artifact@v4

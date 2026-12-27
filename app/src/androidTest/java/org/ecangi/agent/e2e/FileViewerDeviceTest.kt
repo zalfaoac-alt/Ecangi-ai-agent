@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,6 +19,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -68,9 +71,15 @@ class FileViewerDeviceTest {
 
     private fun show(file: File) = compose.setContent { MaterialTheme { fileViewer(file, onOutside = null) {} } }
 
-    private fun await(text: String) = compose.waitUntil(15_000) {
-        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun await(text: String) = try {
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    } catch (late: ComposeTimeoutException) {
+        throw AssertionError("'$text' is not there, but: ${shown()}", late)
     }
+
+    private fun shown(): List<String> = compose.onAllNodes(isRoot()).fetchSemanticsNodes().flatMap(::words)
+    private fun words(node: SemanticsNode): List<String> =
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.children.flatMap(::words)
 
     @Test fun aPdfHasPagesSearchStepsAndASlider() {
         show(pdf(12))
@@ -186,8 +195,8 @@ class FileViewerDeviceTest {
             }
             val sensor = Bitmap.createBitmap(upright, 0, 0, 60, 40, undo, true)
             stored.outputStream().use { sensor.compress(Bitmap.CompressFormat.JPEG, 100, it) }
-            android.media.ExifInterface(stored.path).apply {
-                setAttribute(android.media.ExifInterface.TAG_ORIENTATION, note.toString()); saveAttributes() }
+            androidx.exifinterface.media.ExifInterface(stored.path).apply {
+                setAttribute(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, note.toString()); saveAttributes() }
             for (shown in listOf(uprightPicture(stored, 60)!!, VisionPicture.piece(stored, 0))) {
                 assertEquals("$note", 60 to 40, shown.width to shown.height)
                 shown.getPixel(8, 8).let { assertEquals("red $note", true, Color.red(it) > 180 && Color.blue(it) < 90) }

@@ -7,6 +7,9 @@ on:
       apis:
         description: "Android API levels; Eagle installs from 26. The gate is [34,35]."
         default: "[34,35]"
+      only:
+        description: "Test classes (full names, comma) for a quick look at one failure. Never an acceptance."
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -62,6 +65,8 @@ jobs:
           emulator-boot-timeout: 900
           disk-size: 4096M
           script: bash .github/scripts/emulator-run.sh
+        env:
+          EAGLE_TEST_ONLY: ${{ inputs.only }}
       - name: Upload instrumented JUnit XML
         if: always()
         uses: actions/upload-artifact@v4

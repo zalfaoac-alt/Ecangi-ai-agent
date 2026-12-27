@@ -11,6 +11,10 @@ class PhotoToolsTest {
         assertTrue(f.to!! > f.from!!); assertFalse(f.trashed)
     }
 
+    @Test fun aNewPictureIsMadeFromAndroidTenOn() {
+        assertEquals(listOf(true, true, false, false), listOf(26, 28, 29, 35).map { PhotoTools.tooOldForNewPictures(it) })
+    }
+
     @Test fun photoIdsAreRequiredAndLimited() {
         assertEquals(listOf(5L, 7L), PhotoTools.ids(JSONObject("""{"ids":[5,7,5]}""")))
         assertTrue(runCatching { PhotoTools.ids(JSONObject("{}")) }.isFailure)

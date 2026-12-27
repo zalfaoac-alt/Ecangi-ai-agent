@@ -35,6 +35,8 @@ object EmulatorEvidence {
             if (shot != null) break
             Thread.sleep(500L)
         }
+        // Older Androids give no picture at all of a protected window (the recovery code); 33 and later give a black one.
+        if (shot == null && android.os.Build.VERSION.SDK_INT < 33) { android.util.Log.w("EAGLE_EVIDENCE", "no picture: $step"); return }
         capturePixels(step, requireNotNull(shot) { "Emulator screenshot capture failed after 3 attempts: $step" })
     }
 }

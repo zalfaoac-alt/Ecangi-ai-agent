@@ -4,7 +4,7 @@ object AnswerLanguage {
     private val french = "le la les des est une du et pour que dans sont au".split(" ").toSet()
     private val english = "the is and of to that for with are was it".split(" ").toSet()
     private fun latinLanguage(answer: String): String? {
-        val words = Regex("[\\p{IsLatin}]+").findAll(answer.lowercase(java.util.Locale.ROOT)).map { it.value }.toList()
+        val words = Regex("[\\p{sc=Latin}]+").findAll(answer.lowercase(java.util.Locale.ROOT)).map { it.value }.toList()
         if (words.size < 8) return null
         val fr = words.count { it in french }
         val en = words.count { it in english }

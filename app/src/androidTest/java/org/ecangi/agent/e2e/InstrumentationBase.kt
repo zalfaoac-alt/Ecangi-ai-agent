@@ -13,7 +13,7 @@ abstract class InstrumentationBase {
     @get:Rule val failureScreenshots = ScreenshotOnFailure()
     @get:Rule(order = 0) val resetAppState = ResetAppStateRule()
     @get:Rule(order = 1) val grantNotifications: GrantPermissionRule =
-        GrantPermissionRule.grant(android.Manifest.permission.POST_NOTIFICATIONS)
+        GrantPermissionRule.grant(*NOTICES)
 
     fun useFake(mode: FakeModelProvider.Mode) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
@@ -35,6 +35,10 @@ abstract class InstrumentationBase {
         }
     }
 }
+
+/** Before Android 13 a notice needs no permission, and asking for one the phone does not know is an error. */
+private val NOTICES: Array<String> =
+    if (android.os.Build.VERSION.SDK_INT >= 33) arrayOf(android.Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
 
 class ResetAppStateRule : org.junit.rules.ExternalResource() {
     override fun before() {

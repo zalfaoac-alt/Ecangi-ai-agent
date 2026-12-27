@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.graphics.Bitmap
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
@@ -13,7 +14,7 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class PhotoPublicationAndroidTest {
-    @Test fun originalAndStreamingCopyHaveIdenticalPublishedBytes() {
+    @SdkSuppress(minSdkVersion = 29) @Test fun originalAndStreamingCopyHaveIdenticalPublishedBytes() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val lib = PhotoLibrary(context)
         val album = "EagleTest-" + UUID.randomUUID().toString().take(12)
@@ -50,7 +51,17 @@ class PhotoPublicationAndroidTest {
         }
     }
 
-    @Test fun invalidImageIsNotPublished() {
+    /** Older phones: he is told so before anything is tried, and no picture appears. */
+    @SdkSuppress(maxSdkVersion = 28) @Test fun anOldAndroidIsToldThatNoNewPictureCanBeMade() = kotlinx.coroutines.runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val tools = PhotoTools(context).all.associateBy { it.definition.name }
+        listOf("photos_copy" to """{"ids":[1],"album":"EagleTest"}""", "photos_edit" to """{"id":1,"rotate":90}""").forEach { (name, given) ->
+            val answer = tools.getValue(name).execute(org.json.JSONObject(given))
+            assertTrue("$name: $answer", "UNSUPPORTED" in answer && "Android 10" in answer)
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 29) @Test fun invalidImageIsNotPublished() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val lib = PhotoLibrary(context)
         val album = "EagleTest-" + UUID.randomUUID().toString().take(12)
@@ -66,7 +77,7 @@ class PhotoPublicationAndroidTest {
         cursor.use { assertEquals(0, it.count) }
     }
 
-    @Test fun cancelledWriteLeavesNoPendingOrPublishedRow() {
+    @SdkSuppress(minSdkVersion = 29) @Test fun cancelledWriteLeavesNoPendingOrPublishedRow() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val lib = PhotoLibrary(context)
         val name = "cancelled-" + UUID.randomUUID().toString() + ".png"

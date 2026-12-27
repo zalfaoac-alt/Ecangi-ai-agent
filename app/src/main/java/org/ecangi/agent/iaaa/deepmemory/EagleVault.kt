@@ -120,11 +120,17 @@ class SqliteVault private constructor(override val root: File, private val db: a
             if (path.isFile && path.length() > 0 && !isSqlite(path)) setAside(path)
             return runCatching { SqliteVault(root, helper(app, database).writableDatabase) }.getOrElse { first ->
                 // Corruption found while opening: the handler has moved the file aside; open once more on a fresh file.
+                // Android 8 may find it while it sets the language and wraps it, and then asks no handler.
+                if (path.exists() && corrupt(first)) setAside(path)
                 if (path.exists()) throw first
                 SqliteVault(root, helper(app, database).writableDatabase)
             }
         }
 
+        internal fun corrupt(e: Throwable): Boolean =
+            generateSequence(e) { it.cause }.take(CAUSES).any { it is android.database.sqlite.SQLiteDatabaseCorruptException }
+
+        private const val CAUSES = 8
         private val HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
         private const val REPLACED_DAMAGED = "damaged body kept; replaced over the last good version"
 

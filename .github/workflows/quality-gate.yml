@@ -85,4 +85,6 @@ jobs:
         run: python3 .github/scripts/check-private-backup-policy.py
 
       - name: Check 5 — validate the JUnit evidence gate against synthetic failures
-        run: python3 .github/scripts/test_check_junit_evidence.py
+        run: |
+          python3 .github/scripts/test_check_junit_evidence.py
+          python3 .github/scripts/test_requirement_evidence.py

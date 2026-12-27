@@ -59,6 +59,14 @@ class SteadyClockTest {
         listOf("", "3", "x:y", "1:2:3").forEach { assertNull(it, SteadyClock.since(it)) }
     }
 
+    /** Dot, QF-01: a damaged stamp is no stamp, also when two good numbers are left in it. */
+    @Test fun aDamagedStampIsNeverReadAsAGoodOne() {
+        on = 200
+        assertEquals(100L, SteadyClock.since("3:100"))
+        listOf("3:invalid:100", "invalid:3:100", "3:100:invalid", "3::100", ":3:100", "3:100:", "3:", ":100", "3:100:5")
+            .forEach { assertNull(it, SteadyClock.since(it)) }
+    }
+
     @Test fun aClockMovedBackNeverStretchesAnApproval() {
         val at = 1_000 * minute
         val id = approvedAt(at)

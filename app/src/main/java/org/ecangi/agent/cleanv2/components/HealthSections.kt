@@ -48,12 +48,15 @@ internal object HealthWords {
         null -> ""
     }
 
-    private fun status(now: Incident.Status): String = when (now) {
+    internal fun status(now: Incident.Status): String = when (now) {
         Incident.Status.VERIFIED_RESOLVED -> tr("ثبت أنه انتهى")
         Incident.Status.REOPENED -> tr("عاد بعد إصلاحه")
         Incident.Status.VERIFICATION_PENDING -> tr("إصدار جديد، بانتظار التأكد")
         Incident.Status.INSUFFICIENT_EVIDENCE -> tr("لا يمكن التأكد من انتهائه")
-        else -> tr("سُجّل")
+        Incident.Status.DETECTED -> tr("سُجّل")
+        Incident.Status.TRIAGED -> tr("قيد الفحص")
+        Incident.Status.FIX_PROPOSED -> tr("اقتُرح إصلاح له")
+        Incident.Status.FIX_DEPLOYED -> tr("وصل إصلاح له في إصدار جديد")
     }
 
     fun title(i: Incident): String = ReportWords.of(i.title) + " · " + when (i.severity) {

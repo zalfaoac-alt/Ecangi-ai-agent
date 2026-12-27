@@ -2,7 +2,6 @@ package org.ecangi.agent.e2e
 
 import android.content.ClipData
 import android.content.ClipDescription
-import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
@@ -71,7 +70,7 @@ class HealthReportAcceptanceTest {
         }
         assertEquals(2, invocations)
         val copy = app.getString(R.string.health_copy_safe)
-        val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
+        val clipboard = phoneClipboard(app)
         val control = "Eagle synthetic clipboard control"
         try {
             // The clipboard control belongs to the foreground host. Establish it before opening the
@@ -152,7 +151,7 @@ class HealthReportAcceptanceTest {
         val fixture = java.io.File(fixtures, "${System.currentTimeMillis()}-${java.util.UUID.randomUUID()}.json")
         val privateMarker = "password: synthetic-audit-sensitive-marker"
         fixture.writeText(privateMarker)
-        val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
+        val clipboard = phoneClipboard(app)
         val copy = app.getString(R.string.health_audit_copy)
         try {
             compose.setContent { MaterialTheme { HealthDialog {} } }
@@ -177,7 +176,7 @@ class HealthReportAcceptanceTest {
     }
     @Test fun selfCheckRunsSyntheticFixturesAndCopiesTheActualPartialCoverage() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
-        val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
+        val clipboard = phoneClipboard(app)
         val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped
         val before = stopped.getAndSet(false)
         val suite = AtomicReference<Pair<Job, java.util.UUID>>()
@@ -208,7 +207,7 @@ class HealthReportAcceptanceTest {
     }
     @Test fun localSelfCheckCanBeSelectedAndCopiesOnlyLocalCoverage() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
-        val clipboard = requireNotNull(app.getSystemService(ClipboardManager::class.java))
+        val clipboard = phoneClipboard(app)
         val stopped = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped
         val before = stopped.getAndSet(false)
         val suite = AtomicReference<Pair<Job, java.util.UUID>>()
@@ -249,7 +248,8 @@ class HealthReportAcceptanceTest {
     private fun awaitLoaded(context: android.content.Context) {
         val last = hasText(context.getString(R.string.health_audit_copy)) and isEnabled()
         compose.waitUntil { compose.onAllNodes(last).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil {
+        if (android.os.Build.VERSION.SDK_INT < 29) compose.waitForIdle()   // older phones do not show their windows to a test
+        else compose.waitUntil {
             compose.runOnUiThread {
                 android.view.inspector.WindowInspector.getGlobalWindowViews()
                     .none { it.isDirty || it.isLayoutRequested }

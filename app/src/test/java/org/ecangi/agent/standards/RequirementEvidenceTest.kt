@@ -1,6 +1,7 @@
 package org.ecangi.agent.standards
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -20,19 +21,10 @@ class RequirementEvidenceTest {
         "IMG" to 15, "MEM" to 20, "SRC" to 15, "COM" to 20, "VOI" to 20, "TLS" to 20, "ACT" to 20, "AUT" to 15, "NTF" to 15, "SEC" to 25,
         "PRC" to 20, "MOD" to 15, "UI" to 20, "REL" to 20, "DIA" to 15, "ACC" to 12, "QA" to 20)
 
-    /** Class to its tests, from the sources of both kinds of test. */
+    /** Class to its tests, from the sources of both kinds of test. What really ran is checked after each run, by requirement_evidence.py. */
     private val written: Map<String, Set<String>> by lazy {
-        val heads = Regex("(?m)^(?:internal |abstract |open )*class (\\w+)")
-        val test = Regex("@Test[^\\n]*?(?:\\n\\s*(?:@[^\\n]*\\n\\s*)*)?\\s*fun `?(\\w[^(`]*)`?\\(")
-        listOf("test", "androidTest").flatMap { File(root, "app/src/$it").walkTopDown() }.filter { it.extension == "kt" }.flatMap { file ->
-            val text = file.readText()
-            val starts = heads.findAll(text).toList()
-            starts.mapIndexed { at, head ->
-                val end = starts.getOrNull(at + 1)?.range?.first ?: text.length
-                head.groupValues[1] to test.findAll(text.substring(head.range.first, end))
-                    .filterNot { "@Ignore" in it.value }.map { it.groupValues[1] }.toSet()
-            }
-        }.filter { it.second.isNotEmpty() }.toMap()
+        listOf("test", "androidTest").flatMap { File(root, "app/src/$it").walkTopDown() }.filter { it.extension == "kt" }
+            .flatMap { TestSource.testsIn(it.readText()).entries }.filter { it.value.isNotEmpty() }.associate { it.key to it.value }
     }
 
     private fun exists(name: String): Boolean {
@@ -56,9 +48,49 @@ class RequirementEvidenceTest {
         assertTrue(!exists("RequirementEvidenceTest.noSuchTest") && !exists("NoSuchTest"))
     }
 
+    /** Dot, QF-03: however a test is switched off, it is no evidence. */
+    @Test fun `a test that is switched off is not there`() {
+        fun tests(code: String) = TestSource.testsIn(code.replace("AT", "@"))["Sample"].orEmpty()
+        val on = "class Sample {\n    ATTest fun works() {}\n    ATTest(timeout = 5)\n    fun `in words`() {}\n    fun helper() {}\n}"
+        assertEquals(setOf("works", "in words"), tests(on))
+        listOf("ATIgnore ATTest fun works()", "ATTest ATIgnore fun works()", "ATIgnore\n    ATTest\n    fun works()", "ATTest\n    ATIgnore(\"later (soon)\")\n    fun works()",
+            "ATorg.junit.Ignore ATTest fun works()", "ATTest /* why */ ATorg.junit.Ignore(\"x\") // so\n    fun works()", "// ATTest\n    fun works()", "fun works()",
+            "ATTest fun other()").forEach { assertFalse(it, "works" in tests(on.replace("ATTest fun works()", it))) }
+        listOf("ATIgnore\n", "ATIgnore(\"later\") ", "ATorg.junit.Ignore\n", "ATRunWith(Any::class)\nATIgnore\ninternal ").forEach {
+            assertEquals(it, emptySet<String>(), tests(it + on)) }
+        assertEquals(emptySet<String>(), tests("import org.junit.Ignore as Later\n" + on.replace("ATTest", "ATLater ATTest")))
+        assertEquals("only its own class", setOf("works"), tests("ATIgnore class First { ATTest fun a() {} }\nclass Sample { ATTest fun works() {} }"))
+    }
+
     @Test fun `a requirement without a test says why`() {
         assertEquals(emptyList<String>(), register.filter { it.tests.isEmpty() && it.open.isBlank() }.map { it.id })
         val rules = listOf("ART-07", "IMG-12", "QA-16", "QA-18")   // nothing here may look finished before he or a phone has shown it
         assertEquals(emptyList<String>(), rules.filter { id -> register.single { it.id == id }.open.isBlank() })
+    }
+}
+
+/** Reads which tests a source file really switches on: strings and comments are no code, and annotations stand in any order. */
+internal object TestSource {
+    private val token = Regex("\"\"\".*?\"\"\"|\"(?:\\\\.|[^\"\\\\\n])*\"|'(?:\\\\[^']*|[^'\\\\])'|`[^`\n]*`|//[^\n]*|/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL)
+    private const val NOTES = "((?:@[\\w.:]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s*)*)"
+    private const val WORDS = "(?:(?:private|internal|public|protected|abstract|open|final|override|suspend|data|sealed)\\s+)*"
+    private val head = Regex("(?m)^" + NOTES + WORDS + "class (\\w+)")
+    private val function = Regex(NOTES + WORDS + "fun\\s+(`[^`\n]*`|\\w+)\\s*\\(")
+    private val note = Regex("@([\\w.:]+)")
+    private val renamed = Regex("import org\\.junit\\.Ignore as (\\w+)")
+
+    fun testsIn(source: String): Map<String, Set<String>> {
+        val code = token.replace(source) { found ->
+            when (found.value.first()) { '"' -> "\"\""; '\'' -> "' '"; '`' -> found.value; else -> " " }
+        }
+        val off = renamed.findAll(code).map { it.groupValues[1] }.toSet() + "Ignore"
+        fun notes(text: String) = note.findAll(text).map { it.groupValues[1].substringAfterLast('.').substringAfterLast(':') }.toSet()
+        val heads = head.findAll(code).toList()
+        return heads.mapIndexed { at, found ->
+            val body = code.substring(found.range.last + 1, heads.getOrNull(at + 1)?.range?.first ?: code.length)
+            val on = if (notes(found.groupValues[1]).any(off::contains)) emptySet() else function.findAll(body)
+                .filter { one -> notes(one.groupValues[1]).let { "Test" in it && it.none(off::contains) } }.map { it.groupValues[2].trim('`') }.toSet()
+            found.groupValues[2] to on
+        }.toMap()
     }
 }

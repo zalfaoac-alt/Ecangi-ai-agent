@@ -8,8 +8,8 @@ internal object PromiseOfferSurface {
     private const val MIXED_WORD_LIMIT = 2
     private const val MIN_LATIN_LETTERS = 2
     private val diacritics = Regex("""\p{M}+""")
-    private val initialInversion = Regex("""^[\p{IsLatin}&&\p{L}]{4,}[-‐‑][\p{IsLatin}&&\p{L}]{2,4}\s""")
-    private val shortArabicAddress = Regex("""^[\p{IsArabic}&&\p{L}]{1,3}ك[من]?\s""")
+    private val initialInversion = Regex("""^[\p{sc=Latin}&&\p{L}]{4,}[-‐‑][\p{sc=Latin}&&\p{L}]{2,4}\s""")
+    private val shortArabicAddress = Regex("""^[\p{sc=Arabic}&&\p{L}]{1,3}ك[من]?\s""")
     private val asciiAlphanumeric = Regex("[A-Za-z0-9]+")
 
     fun needsReview(evidence: String, sentAt: Instant?): Boolean {

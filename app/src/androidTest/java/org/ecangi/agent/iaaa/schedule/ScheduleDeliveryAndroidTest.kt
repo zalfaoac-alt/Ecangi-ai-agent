@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,6 +19,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDateTime
@@ -43,10 +45,10 @@ class ScheduleDeliveryAndroidTest {
 
     /**
      * The wake-up instants (epoch ms) of THIS app's alarms, read from the header line Android prints for each alarm:
-     * "Alarm{<id> type 0 origWhen <ms> whenElapsed <n> <package>}" (type 0 = RTC_WAKEUP).
+     * "Alarm{<id> type 0 origWhen <ms> whenElapsed <n> <package>}" (type 0 = RTC_WAKEUP). Before Android 12 the word is "when".
      */
     private fun ourAlarms(): Set<Long> {
-        val header = Regex("Alarm\\{\\S+ type 0 origWhen (\\d+) [^}]*\\b" + Regex.escape(ctx.packageName) + "\\}")
+        val header = Regex("Alarm\\{\\S+ type 0 (?:origWhen|when) (\\d+) [^}]*\\b" + Regex.escape(ctx.packageName) + "\\}")
         val dump = shell("dumpsys alarm")
         return header.findAll(dump).map { it.groupValues[1].toLong() }.toSet()
             .also { android.util.Log.i("EAGLE_ALARM_DUMP", "${ctx.packageName} RTC_WAKEUP origWhen=$it") }
@@ -74,7 +76,8 @@ class ScheduleDeliveryAndroidTest {
     }
 
     @Test fun exactAlarmsAreGrantedOnTheseAndroidVersionsAndTheEntryIsPlannedAtItsInstant() {
-        assertTrue("USE_EXACT_ALARM grants exact alarms on Android 13+", ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms())
+        if (Build.VERSION.SDK_INT >= 31)   // before Android 12 every app may set an exact alarm
+            assertTrue("USE_EXACT_ALARM grants exact alarms on Android 13+", ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms())
         val at = LocalDateTime.now().plusHours(3).withSecond(0).withNano(0)
         val e = entry(at)
         ScheduledWorker.plan(ctx, e)
@@ -120,7 +123,7 @@ class ScheduleDeliveryAndroidTest {
     }
 
     @Test fun aReminderIsDeliveredByAndroidWhileThePhoneIsInDoze() {
-        shell("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
+        if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
         val at = LocalDateTime.now().plusMinutes(1).withSecond(0).withNano(0).let { if (it.isBefore(LocalDateTime.now().plusSeconds(20))) it.plusMinutes(1) else it }
         val e = entry(at)
         ScheduledWorker.plan(ctx, e)
@@ -181,6 +184,7 @@ class ScheduleDeliveryAndroidTest {
     }
 
     @Test fun permissionBlockedDeliveryPersistsItsCauseAndDoesNotPost() {
+        assumeTrue("the permission exists since Android 13", Build.VERSION.SDK_INT >= 33)
         val e = entry(LocalDateTime.now().minusMinutes(1))
         val denied = object : ContextWrapper(ctx) {
             override fun checkSelfPermission(permission: String): Int =

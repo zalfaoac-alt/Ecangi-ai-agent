@@ -13,6 +13,12 @@ test_scope=()
 if [ "${GITHUB_REF_NAME:-}" = "phase-health-report-dot" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning" ] || [ "${GITHUB_REF_NAME:-}" = "phase-morning-2" ]; then
   test_scope+=("-Pandroid.testInstrumentationRunnerArguments.class=org.ecangi.agent.e2e.HealthReportAcceptanceTest")
 fi
+only="${EAGLE_TEST_ONLY:-}"
+if [ -n "$only" ]; then
+  [[ "$only" =~ ^[A-Za-z0-9_.,]+$ ]] || { echo 'EAGLE_TEST_ONLY takes class names only' >&2; exit 1; }
+  echo "A look at $only alone: this run accepts nothing."
+  test_scope+=("-Pandroid.testInstrumentationRunnerArguments.class=$only")
+fi
 stop_log=$(mktemp)
 export EAGLE_TEST_API="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 adb logcat -v threadtime > "$stop_log" &
@@ -24,7 +30,12 @@ wait "$stop_log_pid" 2>/dev/null || true
 python3 .github/scripts/collect-stop-evidence.py "$stop_log" \
   app/build/outputs/androidTest-results/connected/ emulator-evidence/stop-regression \
   || echo 'Stop evidence collection did not complete' >&2
+[ "$test_status" -eq 0 ] || python3 .github/scripts/failure_log.py "$stop_log" || true
 rm -f "$stop_log"
+# The two gate versions: every phone test that a requirement names must have run and passed here.
+if [ "$test_status" -eq 0 ] && [ -z "$only" ] && [ "$EAGLE_TEST_API" -ge 34 ]; then
+  python3 .github/scripts/requirement_evidence.py android app/build/outputs/androidTest-results/connected || test_status=1
+fi
 mkdir -p emulator-evidence/screenshots
 adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots emulator-evidence/screenshots/ || true
 adb logcat -d > emulator-evidence/logcat.txt || true

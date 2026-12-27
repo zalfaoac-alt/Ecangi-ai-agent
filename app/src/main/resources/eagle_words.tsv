@@ -1066,6 +1066,9 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 إصدار جديد، بانتظار التأكد	new version, waiting for proof	nouvelle version, en attente de vérification
 لا يمكن التأكد من انتهائه	cannot be proven to be over	impossible de vérifier que c’est terminé
 سُجّل	recorded	enregistré
+قيد الفحص	being looked into	en cours d'examen
+اقتُرح إصلاح له	a correction was proposed	correction proposée
+وصل إصلاح له في إصدار جديد	a correction came with a new version	correction arrivée avec une nouvelle version
 الخدمات التي يعتمد عليها Eagle	Services Eagle depends on	Services dont dépend Eagle
 تعذّرت قراءة سجل الخدمات الآن.	The record of the services cannot be read now.	Le registre des services est illisible pour le moment.
 لا خدمة مضافة بعد.	No service added yet.	Aucun service ajouté.

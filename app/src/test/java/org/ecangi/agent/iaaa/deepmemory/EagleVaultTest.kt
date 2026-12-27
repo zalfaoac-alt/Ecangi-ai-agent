@@ -207,4 +207,12 @@ class EagleVaultTest {
         s.zipWithNext().forEach { (a, b) -> assertEquals(a.first + a.second, b.first) }
         assertTrue(s.all { it.second <= EagleVault.SLICE })
     }
+
+    /** Android 8 wraps the damage it meets while opening; without this his memory stayed closed with no way to recover it. */
+    @Test fun damageIsKnownAlsoInsideAnotherError() {
+        val damage = android.database.sqlite.SQLiteDatabaseCorruptException("malformed")
+        assertTrue(SqliteVault.corrupt(damage))
+        assertTrue(SqliteVault.corrupt(IllegalStateException("Failed to change locale", RuntimeException(damage))))
+        assertFalse(SqliteVault.corrupt(IllegalStateException("disk full", java.io.IOException())))
+    }
 }

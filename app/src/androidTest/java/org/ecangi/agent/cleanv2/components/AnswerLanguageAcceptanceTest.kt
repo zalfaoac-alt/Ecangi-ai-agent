@@ -1,6 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,6 +21,7 @@ import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.ecangi.agent.iaaa.Formats
+import org.ecangi.agent.e2e.phoneClipboard
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -121,9 +121,10 @@ class AnswerLanguageAcceptanceTest {
             MaterialTheme { Column { RichMarkdown("+96170123456") } } } }
         node("96170123456").performTouchInput { longClick() }
         compose.waitUntil(5_000L) { copy != null }
+        val clipboard = phoneClipboard(app)
         compose.runOnIdle { copy?.invoke() }
         compose.waitUntil(5_000L) {
-            val said = app.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+            val said = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
             "96170123456" in said && said.none { it == '\u2066' || it == '\u2069' }
         }
     }

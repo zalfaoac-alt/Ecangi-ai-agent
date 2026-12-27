@@ -46,6 +46,10 @@ class PhotoTools(private val context: Context) {
         private fun day(s: String, end: Boolean): Long? = s.takeIf { it.isNotBlank() }?.let { LocalDate.parse(it.take(10)) }
             ?.let { (if (end) it.plusDays(1) else it).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - if (end) 1 else 0 }
 
+        /** Before Android 10 a new picture needs the right to write anywhere in his storage; Eagle does not ask for that. */
+        internal fun tooOldForNewPictures(version: Int = android.os.Build.VERSION.SDK_INT): Boolean = version < 29
+        private const val NEW_PICTURES = "saving a new picture beside his photos needs Android 10 or newer; nothing was made"
+
         /** Pure (tested): the filter from the model's arguments. */
         fun filter(a: JSONObject) = PhotoLogic.Filter(a.optString("text"), a.optString("album"), day(a.optString("from"), false), day(a.optString("to"), true),
             if (a.has("screenshots")) a.getBoolean("screenshots") else null,
@@ -178,6 +182,7 @@ class PhotoTools(private val context: Context) {
         },
         tool("photos_copy", "Copy photos into an album (new files; the originals stay where they are).",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->
+            if (tooOldForNewPictures()) return@tool err("UNSUPPORTED", NEW_PICTURES)
             val album = PhotoLogic.safeAlbum(a.optString("album")) ?: return@tool err("INVALID_ARGUMENT", "album name needed")
             val active = activeCheck()
             val byId = lib.all(active = active).associateBy { it.id }
@@ -208,6 +213,7 @@ class PhotoTools(private val context: Context) {
         tool("photos_edit", "Make an edited copy of one photo (the original is kept): " +
             PhotoEdit.WORDS + " Saved in Pictures/Eagle edits. A picture attached to the chat: edit_document.",
             """{"type":"object","properties":{"id":{"type":"integer"},${PhotoEdit.INPUT}},"required":["id"]}""") { a ->
+            if (tooOldForNewPictures()) return@tool err("UNSUPPORTED", NEW_PICTURES)
             val requestedId = exactId(a.opt("id")) ?: return@tool err("INVALID_ARGUMENT", "Photo ID must be a positive integer.")
             val id = known(listOf(requestedId)).single(); val plan = PhotoEdit.parse(a)
             val active = activeCheck()

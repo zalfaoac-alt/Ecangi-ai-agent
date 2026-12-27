@@ -58,6 +58,14 @@ class AndroidRegexTest {
         assertEquals(emptyList<String>(), bad)
     }
 
+    /** Android 8 knows no "IsHan": one such pattern stopped every check of an answer's sources there (27 Dec 2026). */
+    @Test fun aScriptIsNamedInTheWayEveryAndroidUnderstands() {
+        val old = File("src/main/java").walkTopDown().filter { it.extension == "kt" }
+            .filter { Regex("\\\\[pP]\\{Is").containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertEquals(emptyList<String>(), old)
+        assertTrue(Regex("^\\p{sc=Han}\\p{sc=Latin}\\p{sc=Arabic}$").matches("\u6F22a\u0628"))
+    }
+
     @Test fun theRuleItselfKnowsGoodFromBad() {
         listOf("a{2,}", "\\p{L}+", "[^{}]*", "\\{x\\}", "[}]").forEach { assertEquals(it, false, hasLooseBrace(it)) }
         listOf("\\{x}", "a}", "{x").forEach { assertEquals(it, true, hasLooseBrace(it)) }
