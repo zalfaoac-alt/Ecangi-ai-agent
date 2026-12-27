@@ -2,6 +2,7 @@ package org.ecangi.agent.e2e
 
 import android.view.View
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -65,7 +66,7 @@ class StopNoticeDeviceTest : InstrumentationBase() {
     @Test fun overOtherAppsTheNoticeOutlivesItsUsualTimeAndEndsWithTheSave() {
         lateinit var view: TextView
         lateinit var line: StopNoticeLine
-        val listener: (Boolean) -> Unit = { instrumentation.targetContext.mainExecutor.execute { line.say() } }
+        val listener: (Boolean) -> Unit = { ContextCompat.getMainExecutor(app).execute { line.say() } }
         ui { view = TextView(app); line = StopNoticeLine(view).also { it.start() } }
         ScreenPolicy.addStopListener(listener)
         try {
@@ -85,7 +86,7 @@ class StopNoticeDeviceTest : InstrumentationBase() {
     @Test fun resumingHidesItAndStoppingAgainSaysItAgain() {
         lateinit var view: TextView
         lateinit var line: StopNoticeLine
-        val listener: (Boolean) -> Unit = { instrumentation.targetContext.mainExecutor.execute { line.say() } }
+        val listener: (Boolean) -> Unit = { ContextCompat.getMainExecutor(app).execute { line.say() } }
         ui { view = TextView(app); line = StopNoticeLine(view).also { it.start() } }
         ScreenPolicy.addStopListener(listener)
         try {

@@ -13,6 +13,9 @@ import org.ecangi.agent.cleanv2.voice.voiceDialog
 internal object EveryScreen {
     private val pie = ChartSpec.parse("""{"title":"Budget","type":"pie","labels":["Rent","Food"],"values":[60,40]}""")
 
+    /** Screens that allow no picture of themselves. */
+    val SECRET = setOf("recovery")
+
     /** [chat] holds one question and its answer; [typed] stands in the message box. */
     fun of(language: String, chat: ChatSession, typed: String): List<Pair<String, @Composable () -> Unit>> = listOf(
         "home" to { ChatEmptyState({}, false, showSavedTasks = false) { } },

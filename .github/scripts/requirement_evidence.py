@@ -14,17 +14,41 @@ ALLOWED_SKIPS = {
     "android": {("org.ecangi.agent.iaaa.deepmemory.MemoryTransferDeviceTest", "encryptedTransferAcrossReinstall")},
 }
 PACKAGE = re.compile(r"(?m)^package ([\w.]+)")
-CLASS = re.compile(r"(?m)^(?:@.*\s)?(?:(?:internal|abstract|open|public)\s+)*class (\w+)")
+# Strings and comments are no code; a name in backticks is.
+TOKEN = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\[^\']*|[^\'\\])\'|(`[^`\n]*`)|//[^\n]*|/\*[\s\S]*?\*/')
+NOTES = r"((?:@[\w.:]+(?:\((?:[^()]|\([^()]*\))*\))?\s*)*)"
+WORDS = r"(?:(?:private|internal|public|protected|abstract|open|final|override|suspend|data|sealed)\s+)*"
+CLASS = re.compile("(?m)^" + NOTES + WORDS + r"class (\w+)")
+FUNCTION = re.compile(NOTES + WORDS + r"fun\s+(`[^`\n]*`|\w+)\s*\(")
+TEST = re.compile(r"@(?:[\w.]+\.)?Test\b")
+LIMIT = re.compile(r"@(?:[\w.]+\.)?SdkSuppress\([^)]*\b(min|max)SdkVersion\s*=\s*(\d+)")
 
 
-def classes(source):
-    """Simple class name to its full names."""
+def applies(notes, api):
+    """Whether Android runs it on this version; a test only for older or newer phones is not missing here."""
+    return api is None or all(api >= int(at) if side == "min" else api <= int(at) for side, at in LIMIT.findall(notes))
+
+
+def tests_in(source, api=None):
+    """Full class name to the tests it must run, those switched off included: they are missing evidence, not absent."""
+    code = TOKEN.sub(lambda found: found[1] or ('""' if found[0][0] == '"' else " "), source)
+    package = PACKAGE.search(code)
+    heads = list(CLASS.finditer(code))
+    found = {}
+    for at, head in enumerate(heads):
+        body = code[head.end():heads[at + 1].start() if at + 1 < len(heads) else len(code)]
+        full = f"{package[1]}.{head[2]}" if package else head[2]
+        found[full] = {one[2].strip("`") for one in FUNCTION.finditer(body)
+                       if TEST.search(one[1]) and applies(head[1], api) and applies(one[1], api)}
+    return found
+
+
+def classes(source, api=None):
+    """Simple class name to its full names, each with the tests it must run."""
     found = {}
     for path in sorted(source.rglob("*.kt")):
-        text = path.read_text(encoding="utf-8")
-        package = PACKAGE.search(text)
-        for name in CLASS.findall(text):
-            found.setdefault(name, set()).add(f"{package[1]}.{name}" if package else name)
+        for full, tests in tests_in(path.read_text(encoding="utf-8"), api).items():
+            found.setdefault(full.rsplit(".", 1)[-1], {})[full] = tests
     return found
 
 
@@ -49,14 +73,20 @@ def problems(tests, here, elsewhere, cases, allowed):
                 wrong.append(f"{name}: no such test class ({', '.join(requirements)})")
             continue
         checked += 1
-        for full in sorted(here[simple]):
-            ran = {key: outcome for key, outcome in cases.items()
-                   if key[0] == full and (not method or key[1].split("[")[0] == method)}
-            bad = [f"{key[1]} {outcome}" for key, outcome in sorted(ran.items())
-                   if outcome != "passed" and not (outcome == "skipped" and not method and key in allowed)]
-            if "passed" not in ran.values():
-                bad.append("did not run and pass")
-            wrong += [f"{name}: {one} ({', '.join(requirements)})" for one in bad]
+        for full, expected in sorted(here[simple].items()):
+            ran = {}
+            for (owner, test), outcome in cases.items():
+                if owner == full and (not method or test.split("[")[0] == method):
+                    ran.setdefault(test.split("[")[0], []).append(outcome)
+            # A class stands for every test in it: one that was left out of the run is as open as one that failed.
+            for test in sorted(set(ran) | ({method} if method else expected)):
+                if (full, test) in allowed and not method and set(ran.get(test, [])) == {"skipped"}:
+                    continue
+                if set(ran.get(test, [])) != {"passed"}:
+                    bad = ", ".join(sorted(set(ran.get(test, ["did not run"]))))
+                    wrong.append(f"{full}.{test}: {bad} ({name}: {', '.join(requirements)})")
+            if not method and not expected and not ran:
+                wrong.append(f"{name}: no test of it ran ({', '.join(requirements)})")
     return wrong, checked
 
 
@@ -64,11 +94,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("kind", choices=sorted(SOURCES))
     parser.add_argument("reports", type=Path)
+    parser.add_argument("--api", type=int, help="the Android version of the phone")
     args = parser.parse_args()
-    cases, _ = read_result(args.reports)
+    cases, unreadable = read_result(args.reports)
     other = "android" if args.kind == "unit" else "unit"
-    wrong, checked = problems(named(REGISTER), classes(SOURCES[args.kind]), classes(SOURCES[other]), cases,
+    wrong, checked = problems(named(REGISTER), classes(SOURCES[args.kind], args.api), classes(SOURCES[other]), cases,
                               ALLOWED_SKIPS[args.kind])
+    wrong += unreadable
     if not checked:
         wrong.append("the register names no test of this kind")
     for line in wrong:

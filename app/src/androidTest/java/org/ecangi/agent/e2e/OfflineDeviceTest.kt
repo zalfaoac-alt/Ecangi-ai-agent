@@ -1,6 +1,7 @@
 package org.ecangi.agent.e2e
 
 import android.net.ConnectivityManager
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -37,6 +38,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -64,11 +66,13 @@ class OfflineDeviceTest : InstrumentationBase() {
     }
 
     @Before fun leaveTheNetwork() {
+        assumeTrue("the Android 8 emulator has a cable that no command unplugs", Build.VERSION.SDK_INT >= 29)
         shell("svc wifi disable"); shell("svc data disable")
         until("the network did not go off") { network.activeNetwork == null }
     }
 
     @After fun returnToTheNetwork() {
+        if (Build.VERSION.SDK_INT < 29) return
         made.forEach { it.delete() }
         connect()
     }

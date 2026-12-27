@@ -76,7 +76,7 @@ class ScreenReaderAcceptanceTest {
                 else if (node.touchBoundsInRoot.width < least || node.touchBoundsInRoot.height < least)
                     faults += "$title: small [$said] ${node.size} touch ${node.touchBoundsInRoot.size}"
             }
-            EmulatorEvidence.capture("reader_" + title.replace(' ', '_'))
+            EmulatorEvidence.capture("reader_" + title.replace(' ', '_'), title in EveryScreen.SECRET)
         }
         assertTrue("walked $touched, not wholly seen: $hidden", touched > 100 && hidden.size < touched / 10)
         assertEquals(faults.joinToString("\n"), 0, faults.size)

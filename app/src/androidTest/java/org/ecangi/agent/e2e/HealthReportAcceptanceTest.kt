@@ -109,7 +109,7 @@ class HealthReportAcceptanceTest {
             assertFalse(summary.contains("PRIVATE-INPUT"))
             assertFalse(summary.contains("example.test"))
         } finally {
-            compose.runOnIdle { clipboard.clearPrimaryClip() }
+            compose.runOnIdle { clipboard.emptied() }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Read a web page · TIMEOUT", substring = true))
         EmulatorEvidence.capture("health-report-failure-group")

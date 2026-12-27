@@ -7,6 +7,8 @@ df -h / ; adb shell df -h /data || true
 # becomes idle and clicks land on a moving layout. No test needs the on-screen keyboard (text is entered through
 # Compose semantics), so every input method is disabled for the test run.
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" || true; done
+# Older Androids switch their last keyboard on again; the whole app is then switched off for this run.
+for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell pm disable-user --user 0 "${ime%%/*}" || true; done
 adb shell ime list -s || true
 bash .github/scripts/reset-emulator-launcher.sh || exit 1
 test_scope=()
@@ -30,11 +32,11 @@ wait "$stop_log_pid" 2>/dev/null || true
 python3 .github/scripts/collect-stop-evidence.py "$stop_log" \
   app/build/outputs/androidTest-results/connected/ emulator-evidence/stop-regression \
   || echo 'Stop evidence collection did not complete' >&2
-[ "$test_status" -eq 0 ] || python3 .github/scripts/failure_log.py "$stop_log" || true
+[ "$test_status" -eq 0 ] || python3 .github/scripts/failure_log.py "$stop_log" app/build/outputs/androidTest-results/connected || true
 rm -f "$stop_log"
 # The two gate versions: every phone test that a requirement names must have run and passed here.
 if [ "$test_status" -eq 0 ] && [ -z "$only" ] && [ "$EAGLE_TEST_API" -ge 34 ]; then
-  python3 .github/scripts/requirement_evidence.py android app/build/outputs/androidTest-results/connected || test_status=1
+  python3 .github/scripts/requirement_evidence.py android app/build/outputs/androidTest-results/connected --api "$EAGLE_TEST_API" || test_status=1
 fi
 mkdir -p emulator-evidence/screenshots
 adb pull /sdcard/Android/data/org.ignacio.aiagent/files/ignacio-ui-screenshots emulator-evidence/screenshots/ || true

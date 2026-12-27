@@ -91,7 +91,8 @@ class ScreenLanguageAcceptanceTest {
     @Suppress("DEPRECATION")
     private fun speak(config: Configuration, locale: Locale) {
         Locale.setDefault(locale)
-        app.resources.updateConfiguration(config, app.resources.displayMetrics)
+        // A dialog asks the screen it stands on, not the composition: the screen speaks the language too, as it does on a phone.
+        listOf(app.resources, compose.activity.resources).forEach { it.updateConfiguration(config, it.displayMetrics) }
     }
 
     /** For each language, the words of every screen with the name of the screen they stand on. */
@@ -117,7 +118,7 @@ class ScreenLanguageAcceptanceTest {
                 at.value = language to screen
                 compose.waitForIdle()
                 val title = screens[language][screen].first
-                EmulatorEvidence.capture(all[language].language + "_" + title.replace(' ', '_'))
+                EmulatorEvidence.capture(all[language].language + "_" + title.replace(' ', '_'), title in EveryScreen.SECRET)
                 compose.onAllNodes(isRoot()).fetchSemanticsNodes().flatMap(::words)
                     .filter { word -> names.none { it in word } }.map { title to it }
             }

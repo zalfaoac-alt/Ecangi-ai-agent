@@ -22,14 +22,17 @@ class RequirementEvidenceTest {
         "PRC" to 20, "MOD" to 15, "UI" to 20, "REL" to 20, "DIA" to 15, "ACC" to 12, "QA" to 20)
 
     /** Class to its tests, from the sources of both kinds of test. What really ran is checked after each run, by requirement_evidence.py. */
-    private val written: Map<String, Set<String>> by lazy {
-        listOf("test", "androidTest").flatMap { File(root, "app/src/$it").walkTopDown() }.filter { it.extension == "kt" }
-            .flatMap { TestSource.testsIn(it.readText()).entries }.filter { it.value.isNotEmpty() }.associate { it.key to it.value }
+    private val sources by lazy {
+        listOf("test", "androidTest").flatMap { File(root, "app/src/$it").walkTopDown() }.filter { it.extension == "kt" }.map { it.readText() }
     }
+    private val written by lazy { sources.flatMap { TestSource.testsIn(it).entries }.filter { it.value.isNotEmpty() }.associate { it.key to it.value } }
+    private val switchedOff by lazy { sources.flatMap { TestSource.testsIn(it, on = false).entries }.filter { it.value.isNotEmpty() }.associate { it.key to it.value } }
 
     private fun exists(name: String): Boolean {
-        val tests = written[name.substringBefore('.')] ?: return false
-        return '.' !in name || name.substringAfter('.') in tests
+        val owner = name.substringBefore('.')
+        val tests = written[owner] ?: return false
+        // A whole class is evidence only while every test in it is switched on.
+        return if ('.' in name) name.substringAfter('.') in tests else switchedOff[owner].isNullOrEmpty()
     }
 
     @Test fun `the register holds every requirement once`() {
@@ -59,6 +62,7 @@ class RequirementEvidenceTest {
         listOf("ATIgnore\n", "ATIgnore(\"later\") ", "ATorg.junit.Ignore\n", "ATRunWith(Any::class)\nATIgnore\ninternal ").forEach {
             assertEquals(it, emptySet<String>(), tests(it + on)) }
         assertEquals(emptySet<String>(), tests("import org.junit.Ignore as Later\n" + on.replace("ATTest", "ATLater ATTest")))
+        assertEquals(setOf("works"), TestSource.testsIn(on.replace("ATTest fun works()", "@org.junit.Ignore @Test fun works()").replace("AT", "@"), on = false)["Sample"])
         assertEquals("only its own class", setOf("works"), tests("ATIgnore class First { ATTest fun a() {} }\nclass Sample { ATTest fun works() {} }"))
     }
 
@@ -79,7 +83,8 @@ internal object TestSource {
     private val note = Regex("@([\\w.:]+)")
     private val renamed = Regex("import org\\.junit\\.Ignore as (\\w+)")
 
-    fun testsIn(source: String): Map<String, Set<String>> {
+    /** The tests that are switched on, or those that are not. */
+    fun testsIn(source: String, on: Boolean = true): Map<String, Set<String>> {
         val code = token.replace(source) { found ->
             when (found.value.first()) { '"' -> "\"\""; '\'' -> "' '"; '`' -> found.value; else -> " " }
         }
@@ -88,9 +93,9 @@ internal object TestSource {
         val heads = head.findAll(code).toList()
         return heads.mapIndexed { at, found ->
             val body = code.substring(found.range.last + 1, heads.getOrNull(at + 1)?.range?.first ?: code.length)
-            val on = if (notes(found.groupValues[1]).any(off::contains)) emptySet() else function.findAll(body)
-                .filter { one -> notes(one.groupValues[1]).let { "Test" in it && it.none(off::contains) } }.map { it.groupValues[2].trim('`') }.toSet()
-            found.groupValues[2] to on
+            val all = notes(found.groupValues[1]).none(off::contains)
+            found.groupValues[2] to function.findAll(body).map { notes(it.groupValues[1]) to it.groupValues[2].trim('`') }
+                .filter { (notes, _) -> "Test" in notes && (all && notes.none(off::contains)) == on }.map { it.second }.toSet()
         }.toMap()
     }
 }

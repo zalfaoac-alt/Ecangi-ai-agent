@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.ecangi.agent.cleanv2.AndroidPdfPages
 import org.ecangi.agent.cleanv2.FilePages
 import org.ecangi.agent.cleanv2.ViewProblem
 import org.ecangi.agent.cleanv2.components.AttachmentThumb
@@ -162,6 +163,14 @@ class FileViewerDeviceTest {
         await(tr("ابحث في الملف"))
         compose.onNode(hasSetTextAction()).performTextReplacement("x")
         await(tr("صفحات بلا نص مكتوب (صور أو فارغة): %s من %s. البحث لا يشملها.", 1, 1))
+    }
+
+    /** The phone's own writer and its own reader of PDF agree; everything Eagle does with a PDF stands on this. */
+    @Test fun aPdfWrittenByThePhoneIsReadByThePhone() {
+        val made = pdf(2)
+        val read = runCatching { AndroidPdfPages(made).use { it.count to it.renderJpeg(1, 200).size } }
+        val head = made.readBytes().let { String(it, 0, minOf(it.size, 12), Charsets.ISO_8859_1) + "… " + it.size }
+        assertEquals("${read.exceptionOrNull()}; the file: $head", 2, read.getOrNull()?.first)
     }
 
     @Test fun aDamagedFileSaysExactlyWhy() {

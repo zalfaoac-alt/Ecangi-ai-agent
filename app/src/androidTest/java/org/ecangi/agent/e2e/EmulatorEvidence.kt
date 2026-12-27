@@ -23,7 +23,8 @@ object EmulatorEvidence {
         } finally { bitmap.recycle() }
     }
 
-    fun capture(step: String) {
+    /** [secret]: the window forbids pictures of itself (the recovery code); before Android 13 there is then none at all. */
+    fun capture(step: String, secret: Boolean = false) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         var shot: Bitmap? = null
         for (attempt in 1..3) {
@@ -35,8 +36,7 @@ object EmulatorEvidence {
             if (shot != null) break
             Thread.sleep(500L)
         }
-        // Older Androids give no picture at all of a protected window (the recovery code); 33 and later give a black one.
-        if (shot == null && android.os.Build.VERSION.SDK_INT < 33) { android.util.Log.w("EAGLE_EVIDENCE", "no picture: $step"); return }
+        if (shot == null && secret && android.os.Build.VERSION.SDK_INT < 33) { android.util.Log.w("EAGLE_EVIDENCE", "no picture, the window is protected: $step"); return }
         capturePixels(step, requireNotNull(shot) { "Emulator screenshot capture failed after 3 attempts: $step" })
     }
 }

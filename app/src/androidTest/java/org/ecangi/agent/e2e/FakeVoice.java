@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.media.AudioFormat;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.RemoteException;
 import android.speech.RecognitionService;
@@ -68,7 +69,8 @@ public class FakeVoice extends ContentProvider {
             LOG.add("listen " + intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE) + " offline="
                 + intent.getBooleanExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false));
             // As Android asks of every recognizer: the microphone is used in the name of the app that asked for it.
-            createContext(new ContextParams.Builder()
+            // Before Android 12 there is no such naming.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) createContext(new ContextParams.Builder()
                 .setNextAttributionSource(callback.getCallingAttributionSource()).build());
             try {
                 callback.readyForSpeech(new Bundle());

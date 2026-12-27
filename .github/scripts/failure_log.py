@@ -2,10 +2,12 @@
 import re
 import sys
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 BEFORE = 40
 MOST = 25
 WIDTH = 220
+OWN = 8
 FAILED = re.compile(r"TestRunner: failed: (\S+)")
 TELLING = re.compile(r" [EWF] |EAGLE|TestRunner|ActivityTaskManager|WindowManager")
 NOISE = re.compile(r"chatty|gralloc|OpenGLRenderer|EGL|goldfish|hwcomposer|netd|adbd|wifi|Bluetooth|audit", re.IGNORECASE)
@@ -21,7 +23,19 @@ def excerpts(lines):
             del kept[:-BEFORE]
 
 
+def places(reports):
+    """Where in Eagle's own code or tests each failure stands; the log of the build prints only the first line of it."""
+    for path in sorted(reports.rglob("TEST-*.xml")):
+        for case in ET.parse(path).iter("testcase"):
+            for failure in case.findall("failure"):
+                lines = (failure.text or "").splitlines()
+                own = [line.strip() for line in lines if "org.ecangi" in line or line.startswith("Caused by")]
+                yield f"{case.get('classname')}.{case.get('name')}", [lines[0][:WIDTH] if lines else "no message", *own[:OWN]]
+
+
 def main():
+    for name, frames in places(Path(sys.argv[2])):
+        print(f"failed: {name}\n  " + "\n  ".join(frames))
     lines = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines()
     for count, (name, before) in enumerate(excerpts(lines)):
         if count == MOST:
