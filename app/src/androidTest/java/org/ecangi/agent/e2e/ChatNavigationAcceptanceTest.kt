@@ -54,10 +54,19 @@ class ChatNavigationAcceptanceTest : InstrumentationBase() {
     private fun press(tag: String) = compose.onNodeWithTag(tag)
         .performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
 
+    /** The messages laid out and where, the room of the thread, and whether the send button or the stop button is there. */
+    private fun whatStands(): String {
+        fun places(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        val messages = (0..20).mapNotNull { at -> places("eagle-chat-message-$at").firstOrNull()?.let { "$at:${it.top.toInt()}..${it.bottom.toInt()}" } }
+        return "thread ${places("eagle-chat-thread")}, messages $messages, busy ${places("eagle-turn-activity").isNotEmpty()}, " +
+            "window ${compose.activity.window.decorView.height}, focus ${compose.activity.hasWindowFocus()}"
+    }
+
     private fun visible(index: Int) {
         val target = compose.onNodeWithTag("eagle-chat-message-$index", useUnmergedTree = true)
         // Programmatic scroll may be posted to Android's main Looper before this frame.
-        compose.waitUntil(8_000) { target.isDisplayed() }
+        runCatching { compose.waitUntil(8_000) { target.isDisplayed() } }
+            .onFailure { throw AssertionError("message $index is not in sight; ${whatStands()}", it) }
         target.assertIsDisplayed()
     }
 

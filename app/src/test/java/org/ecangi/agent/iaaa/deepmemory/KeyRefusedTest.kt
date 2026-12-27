@@ -37,13 +37,13 @@ class KeyRefusedTest {
     @After fun cleanup() { reset(); DeviceKey.override = null }
     private fun reset() { SecureJson.vault = null; SecureJson.setAside = null; SecureJson.recovered = null; SecureJson.acknowledgedAt = 0 }
 
-    @Test fun aStoreThatRefusesOnceIsAskedAgain() {
+    @Test fun aRefusalIsSaidAtOnceAndAsOne() {
         var asked = 0
-        assertEquals("open", KeyRefused.asking { asked += 1; if (asked < 3) throw IllegalBlockSizeException() else "open" })
-        assertEquals(3, asked)
-        asked = 0
-        assertThrows(KeyRefused::class.java) { KeyRefused.asking { asked += 1; throw ProviderException("busy") } }
-        assertEquals(3, asked)
+        listOf(IllegalBlockSizeException(), ProviderException("busy")).forEach { cause ->
+            assertThrows(KeyRefused::class.java) { KeyRefused.asking { asked += 1; throw cause } }
+        }
+        assertEquals(2, asked)
+        assertEquals("open", KeyRefused.asking { "open" })
     }
 
     @Test fun damageIsReportedAtOnceAndIsNoRefusal() {

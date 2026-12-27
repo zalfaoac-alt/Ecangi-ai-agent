@@ -7,6 +7,8 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.security.DigestInputStream
+import java.security.MessageDigest
 
 /**
  * The phone's own PDF reader, opened in one place.
@@ -19,8 +21,8 @@ object PhonePdf {
     /** The phone refused a file after all: until Eagle starts again it can open no PDF, and is not asked to. */
     class Spent : IOException("the phone's PDF reader works again after a restart")
 
-    /** Files already read by Eagle's own reader, as they were then. */
-    private val sound = HashSet<Triple<String, Long, Long>>()
+    /** What Eagle's own reader could open, by the fingerprint of its bytes: a name, size or date can stay the same. */
+    private val sound = HashSet<String>()
     private var spent = false
 
     internal fun remembersErrors(version: Int) = version < Build.VERSION_CODES.P
@@ -29,16 +31,27 @@ object PhonePdf {
     fun open(file: File): PdfRenderer =
         if (remembersErrors(Build.VERSION.SDK_INT)) checked(file, ::read) else read(file)
 
+    /**
+     * [phone] gets a copy that nobody else can change, holding exactly the bytes that were read. Its name is removed
+     * as soon as the phone has it open, so no second copy of his file stays behind.
+     */
     @Synchronized internal fun <T> checked(file: File, phone: (File) -> T): T {
         if (spent) throw Spent()
-        val now = Triple(file.path, file.length(), file.lastModified())
-        if (now !in sound) {
-            requireReadable(file)
-            sound += now
-        }
-        return runCatching { phone(file) }.getOrElse {
-            spent = it !is FileNotFoundException && it !is Error
-            throw it
+        val copy = File.createTempFile("eagle", ".pdf")
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            DigestInputStream(file.inputStream(), digest).use { from -> copy.outputStream().use(from::copyTo) }
+            val print = digest.digest().joinToString("") { "%02x".format(it) }
+            if (print !in sound) {
+                requireReadable(copy)
+                sound += print
+            }
+            return runCatching { phone(copy) }.getOrElse {
+                spent = it !is FileNotFoundException && it !is Error
+                throw it
+            }
+        } finally {
+            copy.delete()
         }
     }
 

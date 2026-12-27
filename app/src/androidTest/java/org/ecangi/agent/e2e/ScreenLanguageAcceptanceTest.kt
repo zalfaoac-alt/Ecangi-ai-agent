@@ -37,7 +37,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
-import java.io.File
 import java.time.LocalDate
 import java.util.Locale
 
@@ -45,21 +44,21 @@ import java.util.Locale
 @RunWith(AndroidJUnit4::class)
 class ScreenLanguageAcceptanceTest {
     @get:Rule(order = 0) val noChoice = PhoneLanguageOnly()
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
+    /** What earlier tests kept (their facts, their modules) is content, not Eagle's own words. */
+    @get:Rule(order = 1) val folder = OwnFolder()
+    @get:Rule(order = 2) val compose = createAndroidComposeRule<ComponentActivity>()
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
     private val before = Configuration(app.resources.configuration)
     private val defaultBefore = Locale.getDefault()
 
-    @After fun asItWas() { speak(before, defaultBefore); incidents().forEach { it.delete() } }
-
-    private fun incidents() = File(app.filesDir, "diag").listFiles().orEmpty().filter { it.name.startsWith("incidents.json") }
+    @After fun asItWas() = speak(before, defaultBefore)
 
     /** A health screen with something to say: problems found by the real rules. */
     @Before fun problems() {
-        incidents().forEach { it.delete() }
+        val store = Diagnostics.store(folder.context)
         val slow = PaceDay(cold = listOf(8_000, 9_000, 9_500))
-        PaceRules.incidents(mapOf(LocalDate.now() to slow), LocalDate.now()).forEach { Diagnostics.store(app).record(it, Diagnostics.build) }
-        Diagnostics.store(app).record(ExitHistory.incident(ExitHistory.Exit(9, 0, 1L, "", 0), ExitHistory.meaning(9)), Diagnostics.build)
+        PaceRules.incidents(mapOf(LocalDate.now() to slow), LocalDate.now()).forEach { store.record(it, Diagnostics.build) }
+        store.record(ExitHistory.incident(ExitHistory.Exit(9, 0, 1L, "", 0), ExitHistory.meaning(9)), Diagnostics.build)
     }
 
     private val arabicLetter = Regex("[\\u0621-\\u064A]")
@@ -100,12 +99,13 @@ class ScreenLanguageAcceptanceTest {
         val at = mutableStateOf(0 to 0)
         val screens = all.map { EveryScreen.of(it.language, it.chat, it.typed) }
         val configs = all.map { one -> Configuration(before).apply { setLocale(Locale.forLanguageTag(one.language)) } }
+        val contexts = configs.map { folder.over(compose.activity.createConfigurationContext(it)) }
         speak(configs[0], Locale.forLanguageTag(all[0].language))
         compose.setContent {
             val (language, screen) = at.value
             val way = if (all[language].language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
             CompositionLocalProvider(LocalConfiguration provides configs[language], LocalLayoutDirection provides way,
-                LocalContext provides compose.activity.createConfigurationContext(configs[language]),
+                LocalContext provides contexts[language],
                 LocalActivityResultRegistryOwner provides compose.activity,
                 LocalOnBackPressedDispatcherOwner provides compose.activity) {
                 EagleVisualTheme { key(at.value) { screens[language][screen].second() } }

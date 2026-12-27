@@ -5,8 +5,11 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -18,7 +21,7 @@ import java.io.IOException
 class PhonePdfTest {
     @get:Rule val folder = TemporaryFolder()
     private var asked = 0
-    private val phone = { file: File -> asked += 1; file.name }
+    private val phone = { file: File -> asked += 1; file.readText(Charsets.ISO_8859_1).take(5) }
 
     @After fun clean() = PhonePdf.startAgain()
 
@@ -41,14 +44,39 @@ class PhonePdfTest {
         assertThrows(IOException::class.java) { PhonePdf.checked(pdf("empty.pdf", pages = 0), phone) }
         assertThrows(IOException::class.java) { PhonePdf.checked(File(folder.root, "gone.pdf"), phone) }
         assertEquals(0, asked)
-        assertEquals("sound.pdf", PhonePdf.checked(pdf("sound.pdf"), phone))
+        assertEquals("%PDF-", PhonePdf.checked(pdf("sound.pdf"), phone))
         assertEquals(1, asked)
+    }
+
+    /** Dot's witness PDF-PREFLIGHT-01: other bytes under the same name, size and date are another file. */
+    @Test fun changedBytesAreReadAgainAlsoWhenNothingElseChanged() {
+        val file = pdf("same.pdf")
+        val (size, date) = file.length() to file.lastModified()
+        PhonePdf.checked(file, phone)
+        file.writeBytes(ByteArray(size.toInt()) { 'x'.code.toByte() })
+        assertTrue(file.setLastModified(date) && file.length() == size && file.lastModified() == date)
+        assertThrows(IOException::class.java) { PhonePdf.checked(file, phone) }
+        assertEquals(1, asked)
+        PhonePdf.checked(pdf("same.pdf"), phone)
+        assertEquals(2, asked)
+    }
+
+    /** A file written over between the check and the opening does not reach the phone, and no copy is left. */
+    @Test fun thePhoneGetsTheBytesThatWereRead() {
+        val file = pdf("moving.pdf")
+        val bytes = file.readBytes()
+        val copy = PhonePdf.checked(file) { given ->
+            file.writeText("not a pdf")
+            assertArrayEquals(bytes, given.readBytes())
+            given
+        }
+        assertFalse(copy.exists())
     }
 
     @Test fun afterARefusalThePhoneIsNotAskedAgain() {
         val sound = pdf("sound.pdf")
         assertThrows(FileNotFoundException::class.java) { PhonePdf.checked(sound) { throw FileNotFoundException() } }
-        assertEquals("sound.pdf", PhonePdf.checked(sound, phone))
+        assertEquals("%PDF-", PhonePdf.checked(sound, phone))
         assertThrows(IOException::class.java) { PhonePdf.checked(sound) { throw IOException("corrupted") } }
         assertThrows(PhonePdf.Spent::class.java) { PhonePdf.checked(sound, phone) }
         assertEquals(1, asked)
