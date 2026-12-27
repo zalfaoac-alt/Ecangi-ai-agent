@@ -18,14 +18,16 @@ import org.junit.Test
 import java.io.File
 import java.nio.file.Files
 
-/** C4 (memory governance and privacy): exact authorization, secrets, derived knowledge, governed learning. Synthetic data. */
+/** C4 (memory governance and privacy): exact authorization, secrets, derived knowledge, governed learning. Synthetic
+ * data. */
 class C4GovernanceTest {
     private lateinit var dir: File
     @Before fun setUp() { dir = Files.createTempDirectory("c4").toFile() }
     @After fun tearDown() { dir.deleteRecursively() }
 
     private fun payload(key: String, value: String) = JSONObject().put("key", key).put("value", value)
-    private fun silent(question: String, key: String, value: String) = RunPolicy(question).autoApproves("remember", payload(key, value))
+    private fun silent(question: String, key: String, value: String) =
+        RunPolicy(question).autoApproves("remember", payload(key, value))
 
     // ---- C4-AUD-01: exact memory authorization -------------------------------------------------------------
 
@@ -40,20 +42,26 @@ class C4GovernanceTest {
     @Test fun anythingBeyondHisExactWordsGoesToTheDialog() {
         val q = "Remember that Sami is Ali's brother"
         assertFalse("relation swapped", silent(q, "family", "Ali is Sami's brother"))
-        assertFalse("unrelated content", silent("Remember my car is blue", "car", "my car is blue and my bank pin is safe"))
+        assertFalse("unrelated content", silent("Remember my car is blue", "car",
+            "my car is blue and my bank pin is safe"))
         assertFalse("unrelated key", silent("Remember my car is blue", "bank_account", "my car is blue"))
         assertFalse("digit changed", silent("Remember the meeting is at 15:00", "meeting", "the meeting is at 16:00"))
-        assertFalse("negation dropped", silent("Remember that I don't drink coffee", "coffee", "the owner drinks coffee"))
-        assertFalse("negation added", silent("Remember that I drink coffee", "coffee", "the owner doesn't drink coffee"))
-        assertFalse("extra field", RunPolicy("Remember my car is blue").autoApproves("remember", payload("car", "my car is blue").put("id", "x")))
+        assertFalse("negation dropped", silent("Remember that I don't drink coffee", "coffee",
+            "the owner drinks coffee"))
+        assertFalse("negation added", silent("Remember that I drink coffee", "coffee",
+            "the owner doesn't drink coffee"))
+        assertFalse("extra field", RunPolicy("Remember my car is blue").autoApproves("remember",
+            payload("car", "my car is blue").put("id", "x")))
         assertFalse("no payload", RunPolicy("Remember my car is blue").autoApproves("remember"))
         assertFalse("a near name is not his name", silent("Remember my friend is Sami", "friend", "my friend is Samir"))
     }
 
-    /** Independent review of C4-AUD-01: a changed number or a negation moved to another clause must go to the dialog. */
+    /** Independent review of C4-AUD-01: a changed number or a negation moved to another clause must go to the dialog.
+     * */
     @Test fun aNumberOrNegationThatMovedIsRefusedAgainstTheProductionPath() {
         assertTrue(silent("Remember my meeting is at 9", "meeting", "my meeting is at 9"))
-        assertFalse("single-digit value changed", silent("Remember my meeting is at 9", "meeting", "my meeting is at 7"))
+        assertFalse("single-digit value changed", silent("Remember my meeting is at 9", "meeting",
+            "my meeting is at 7"))
         assertFalse("negation moved to another clause",
             silent("Remember my car is not blue and my bike is red", "car", "my car is blue and my bike is not red"))
         assertTrue(silent("Remember my car is not blue and my bike is red", "car", "my car is not blue"))
@@ -63,13 +71,15 @@ class C4GovernanceTest {
 
     /** C4-AUD-02: masked spans never hide a clear secret beside them; a fully masked record is kept. */
     @Test fun aMixedMaskedAndClearSecretIsStillASecret() {
-        assertTrue(SovereignMemory.holdsSecret(SovereignMemory.Entry("b", "bank", "password: ••• and also password: Hunter2xyz", 1)))
+        assertTrue(SovereignMemory.holdsSecret(SovereignMemory.Entry("b", "bank",
+            "password: ••• and also password: Hunter2xyz", 1)))
         assertTrue(SovereignMemory.holdsSecret(SovereignMemory.Entry("k", "api key: sk-abcdefghijklmnop1234", "x", 1)))
         assertTrue(SovereignMemory.holdsSecret(SovereignMemory.Entry("t", "tokens", "access token: abc123", 1)))
         assertFalse(SovereignMemory.holdsSecret(SovereignMemory.Entry("b", "bank", "password: •••", 1)))
     }
 
-    /** C4-AUD-03: a note permanently deleted from the trash is not revived by an older backup; the owner's later deletion wins. */
+    /** C4-AUD-03: a note permanently deleted from the trash is not revived by an older backup; the owner's later
+     * deletion wins. */
     @Test fun aPermanentlyDeletedNoteIsNotRevivedByAnOlderBackup() = runBlocking {
         val memory = SovereignMemory(MemoryStore(File(dir, "notes.json")), MemoryStore(File(dir, "trash.json")))
         val note = memory.remember("city", "Beirut")
@@ -89,13 +99,16 @@ class C4GovernanceTest {
 
     private fun fact(id: String, text: String, slot: String = "", sensitive: Boolean = false,
                      status: FactStore.Status = FactStore.Status.CONFIRMED, origin: String = "") =
-        FactStore.Fact(id, text, FactStore.Kind.FACT, 1, 1, source = "owner", status = status, sensitive = sensitive, slot = slot, origin = origin)
+        FactStore.Fact(id, text, FactStore.Kind.FACT, 1, 1, source = "owner", status = status, sensitive = sensitive,
+        slot = slot, origin = origin)
 
-    /** C4-AUD-06: a restricted alternative of the same subject is never shown, and never makes the visible one authoritative. */
+    /** C4-AUD-06: a restricted alternative of the same subject is never shown, and never makes the visible one
+     * authoritative. */
     @Test fun aRestrictedAlternativeNeverMakesTheVisibleOneAuthoritative() {
         val eligible = fact("a", "city: Beirut", slot = "city")
         val restricted = fact("b", "city: Tripoli", slot = "city", sensitive = true)
-        val (outcome, text) = DeepMemory.compose("I live in Beirut", listOf(eligible, restricted), emptyList(), null, emptyList(), null, KnowledgeAuthority.Health())
+        val (outcome, text) = DeepMemory.compose("I live in Beirut", listOf(eligible, restricted), emptyList(), null,
+            emptyList(), null, KnowledgeAuthority.Health())
         assertTrue(text, text.contains("Beirut"))
         assertTrue("the visible alternative is marked as conflicting", text.contains("CONFLICT"))
         assertFalse(text, text.contains("Tripoli"))
@@ -106,7 +119,8 @@ class C4GovernanceTest {
     @Test fun aSupersededRecordWithARestrictedReplacementNamesNothing() {
         val old = fact("o", "city: Sidon", slot = "city", status = FactStore.Status.SUPERSEDED)
         val restricted = fact("r", "city: Tripoli", slot = "city", sensitive = true)
-        val (outcome, text) = DeepMemory.compose("Sidon", listOf(old, restricted), emptyList(), null, emptyList(), null, KnowledgeAuthority.Health())
+        val (outcome, text) = DeepMemory.compose("Sidon", listOf(old, restricted), emptyList(), null, emptyList(), null,
+            KnowledgeAuthority.Health())
         assertFalse(text, text.contains("Tripoli"))
         assertFalse(text, text.contains("Sidon"))
         assertEquals(KnowledgeAuthority.Outcome.PARTIAL, outcome)
@@ -130,24 +144,30 @@ class C4GovernanceTest {
         assertTrue(LocalExtractor.extract("Remember my car is blue", rememberOrders = false).isEmpty())
         assertEquals("my car is blue", LocalExtractor.rememberOrder("Remember my car is blue"))
         assertTrue(LocalExtractor.extract("Remember my car is blue").isNotEmpty())
-        assertEquals("Ali", LocalExtractor.extract("my name is Ali").single { it.slot == "name" }.text.removePrefix("Name: "))
+        assertEquals("Ali", LocalExtractor.extract("my name is Ali").single {
+            it.slot == "name" }.text.removePrefix("Name: "))
     }
 
-    /** C4-AUD-08: the provider is sent only what the question may disclose: no secret, trashed, superseded, orphaned or unrelated restricted record. */
+    /** C4-AUD-08: the provider is sent only what the question may disclose: no secret, trashed, superseded, orphaned
+     * or unrelated restricted record. */
     @Test fun theProviderSeesOnlyWhatThisQuestionMayDisclose() {
         val live = fact("e", "works as an engineer")
         val secretFact = fact("s", "password: Hunter2xyz")
         val restrictedUnrelated = fact("h", "has diabetes type 2", sensitive = true)
-        val trashed = FactStore.Fact("t", "works as a cook", FactStore.Kind.FACT, 1, 1, source = "owner", trashed = true)
+        val trashed = FactStore.Fact("t", "works as a cook", FactStore.Kind.FACT, 1, 1, source = "owner",
+            trashed = true)
         val superseded = fact("p", "works as a driver", status = FactStore.Status.SUPERSEDED)
         val orphan = fact("n", "works as a nurse", origin = "note:gone")
-        val related = extractionRelated(listOf(live, secretFact, restrictedUnrelated, trashed, superseded, orphan), "what is my job engineer", setOf("kept"))
+        val related = extractionRelated(listOf(live, secretFact, restrictedUnrelated, trashed, superseded, orphan),
+            "what is my job engineer", setOf("kept"))
         assertEquals(listOf("e"), related.map { it.id })
     }
 
-    /** C4-AUD-08: the summary input is masked before it leaves the phone; the provider never receives the clear secret. */
+    /** C4-AUD-08: the summary input is masked before it leaves the phone; the provider never receives the clear
+     * secret. */
     @Test fun aSummarySentToAProviderHasNoSecret() {
-        val out = outboundSummary("earlier password: Hunter2xyz", listOf("user" to "my password: Hunter2xyz", "assistant" to "ok")).toString()
+        val out = outboundSummary("earlier password: Hunter2xyz",
+            listOf("user" to "my password: Hunter2xyz", "assistant" to "ok")).toString()
         assertFalse(out, out.contains("Hunter2xyz"))
     }
 
@@ -198,7 +218,8 @@ class C4GovernanceTest {
             "Can you remember my car is blue?",
             "هل تتذكر أن سيارتي زرقاء؟",
             "Book a train ticket (تذكرة)"
-        ).forEach { q -> assertFalse(q, ActionPolicy.asksToRemember(q)); assertFalse(q, silent(q, "car", "my car is blue")) }
+        ).forEach { q -> assertFalse(q, ActionPolicy.asksToRemember(q));
+            assertFalse(q, silent(q, "car", "my car is blue")) }
     }
 
     @Test fun untrustedRetrievedAndModelContentNeverAuthorizeAWrite() {
@@ -248,46 +269,57 @@ class C4GovernanceTest {
         assertFalse(DeepMemory.conversationRefs(listOf(s), emptySet()).single().second.contains("Hunter2xyz"))
         // Facts: still refused at every write boundary.
         val facts = FactStore(File(dir, "facts.json"))
-        assertEquals(null, facts.add(secret, FactStore.Kind.FACT, source = "owner", status = FactStore.Status.CONFIRMED))
+        assertEquals(null, facts.add(secret, FactStore.Kind.FACT, source = "owner",
+            status = FactStore.Status.CONFIRMED))
     }
 
     @Test fun sensitiveFactsStayOutOfUnrelatedContexts() {
-        val health = FactStore.Fact("h1", "has diabetes type 2", FactStore.Kind.PROFILE, 1, 1, source = "owner", sensitive = true)
+        val health = FactStore.Fact("h1", "has diabetes type 2", FactStore.Kind.PROFILE, 1, 1, source = "owner",
+            sensitive = true)
         val name = FactStore.Fact("n1", "name is Ignacio", FactStore.Kind.PROFILE, 1, 1, source = "owner")
-        val (_, unrelated) = DeepMemory.compose("what's the weather tomorrow", listOf(health, name), emptyList(), null, emptyList(), null, KnowledgeAuthority.Health())
+        val (_, unrelated) = DeepMemory.compose("what's the weather tomorrow", listOf(health, name), emptyList(), null,
+            emptyList(), null, KnowledgeAuthority.Health())
         assertFalse(unrelated.contains("diabetes")); assertTrue(unrelated.contains("Ignacio"))
-        val (_, related) = DeepMemory.compose("what do you know about my diabetes", listOf(health, name), emptyList(), null, emptyList(), null, KnowledgeAuthority.Health())
+        val (_, related) = DeepMemory.compose("what do you know about my diabetes", listOf(health, name), emptyList(),
+            null, emptyList(), null, KnowledgeAuthority.Health())
         assertTrue(related.contains("diabetes"))
     }
 
     // ---- C4-AUD-03: deletion and derived knowledge -----------------------------------------------------------
 
     @Test fun aFactDerivedFromATrashedNoteIsNeverUsedAndComesBackWithTheNote() {
-        val derived = FactStore.Fact("d1", "city: Beirut", FactStore.Kind.FACT, 1, 1, source = "notes", origin = "note:n1")
+        val derived = FactStore.Fact("d1", "city: Beirut", FactStore.Kind.FACT, 1, 1, source = "notes",
+            origin = "note:n1")
         val independent = FactStore.Fact("i1", "works as an engineer", FactStore.Kind.FACT, 1, 1, source = "owner")
         val h = KnowledgeAuthority.Health()
-        assertTrue(DeepMemory.compose("city Beirut", DeepMemory.withoutOrphans(listOf(derived, independent), setOf("n1")), emptyList(), null, emptyList(), null, h).second.contains("Beirut"))
+        assertTrue(DeepMemory.compose("city Beirut", DeepMemory.withoutOrphans(listOf(derived, independent),
+            setOf("n1")), emptyList(), null, emptyList(), null, h).second.contains("Beirut"))
         // Note trashed: the derived fact is out of every read; the independent one stays.
         val kept = DeepMemory.withoutOrphans(listOf(derived, independent), emptySet())
         assertEquals(listOf("i1"), kept.map { it.id })
-        assertFalse(DeepMemory.compose("city Beirut", kept, emptyList(), null, emptyList(), null, h).second.contains("Beirut"))
+        assertFalse(DeepMemory.compose("city Beirut", kept, emptyList(), null, emptyList(), null,
+            h).second.contains("Beirut"))
         // Notes unreadable: derived facts are left out (never assumed alive).
         assertEquals(listOf("i1"), DeepMemory.withoutOrphans(listOf(derived, independent), null).map { it.id })
     }
 
     @Test fun originsArePreservedThroughStorageBackupAndLinking() {
-        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); DeviceKey.override = { key }
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey();
+            DeviceKey.override = { key }
         try {
             val store = FactStore(File(dir, "f.json"))
-            val f = store.add("city: Beirut", FactStore.Kind.FACT, source = "notes", status = FactStore.Status.CONFIRMED, origin = "note:n1")!!
+            val f = store.add("city: Beirut", FactStore.Kind.FACT, source = "notes",
+                status = FactStore.Status.CONFIRMED, origin = "note:n1")!!
             assertEquals("note:n1", FactStore(File(dir, "f.json")).all().single().origin)
             assertEquals("note:n1", FactStore.decode(FactStore.encode(f)).origin)
             // A backup carrying the field is valid; a wrong type is not.
             MemoryRestoreInput.parse("""{"format":"eagle-memory","version":1,"exported":1,"facts":[${FactStore.encode(f)}]}""")
             assertTrue(runCatching { MemoryRestoreInput.parse("""{"format":"eagle-memory","version":1,"exported":1,"facts":[${FactStore.encode(f).put("origin", 5)}]}""") }.isFailure)
             // Facts migrated before origins existed are linked once, and only migrated (notes) facts.
-            val old = store.add("pet: cat", FactStore.Kind.FACT, source = "notes", status = FactStore.Status.CONFIRMED)!!
-            val own = store.add("pet: dog", FactStore.Kind.FACT, source = "owner", status = FactStore.Status.CONFIRMED)!!
+            val old = store.add("pet: cat", FactStore.Kind.FACT, source = "notes",
+                status = FactStore.Status.CONFIRMED)!!
+            val own = store.add("pet: dog", FactStore.Kind.FACT, source = "owner",
+                status = FactStore.Status.CONFIRMED)!!
             assertEquals(1, store.linkOrigins(mapOf(old.id to "note:n2", own.id to "note:n3")))
             assertEquals("note:n2", store.all().first { it.id == old.id }.origin)
             assertEquals("", store.all().first { it.id == own.id }.origin)
@@ -307,18 +339,22 @@ class C4GovernanceTest {
 
     @Test fun onlyTheOwnersOwnUnquotedWordsBecomeConfirmedFacts() {
         assertTrue(LocalExtractor.extract(ActionPolicy.unquoted("أنا ساكن ببيروت")).isNotEmpty())
-        assertTrue(LocalExtractor.extract(ActionPolicy.unquoted("صديقي كتب: \"أنا ساكن بباريس\"")).none { it.text.contains("باريس") })
-        assertTrue(LocalExtractor.extract(ActionPolicy.unquoted("He wrote «I live in Paris»")).none { it.text.contains("Paris") })
+        assertTrue(LocalExtractor.extract(ActionPolicy.unquoted("صديقي كتب: \"أنا ساكن بباريس\"")).none {
+            it.text.contains("باريس") })
+        assertTrue(LocalExtractor.extract(ActionPolicy.unquoted("He wrote «I live in Paris»")).none {
+            it.text.contains("Paris") })
     }
 
     @Test fun modelExtractionNeverGainsOwnerConfirmedAuthority() {
-        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey(); DeviceKey.override = { key }
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey();
+            DeviceKey.override = { key }
         try {
             val store = FactStore(File(dir, "x.json"))
             FactExtractor.apply(store, FactExtractor.parse("""{"memory":[{"op":"add","text":"lives in Lyon","kind":"fact"}]}""", emptySet()))
             assertEquals(1, store.all().size)
             store.all().forEach { f ->
-                assertTrue("${f.status} ${f.source}", f.status != FactStore.Status.CONFIRMED || f.source !in setOf("owner", "owner-words", "notes"))
+                assertTrue("${f.status} ${f.source}", f.status != FactStore.Status.CONFIRMED ||
+                    f.source !in setOf("owner", "owner-words", "notes"))
                 assertFalse(KnowledgeAuthority.label(f).contains("confirmed by the owner"))
             }
         } finally { DeviceKey.override = null }

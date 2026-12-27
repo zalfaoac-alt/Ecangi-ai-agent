@@ -6,10 +6,13 @@ import org.junit.Test
 /** PRC-13: the trash is emptied only after the time he chose, counted from the day the chat went there. */
 class RetentionTest {
     private val day = 86_400_000L
-    private fun chat(id: String, trashed: Boolean = true, revision: Long = 1) = ChatSession(id, id, emptyList(), 0, trashed, revision)
-    private fun due(chats: List<ChatSession>, seen: Map<String, Long>, days: Int, now: Long) = Retention.plan(chats, seen, days, now).due.map { it.id }
+    private fun chat(id: String, trashed: Boolean = true, revision: Long = 1) =
+        ChatSession(id, id, emptyList(), 0, trashed, revision)
+    private fun due(chats: List<ChatSession>, seen: Map<String, Long>, days: Int, now: Long) =
+        Retention.plan(chats, seen, days, now).due.map { it.id }
 
-    @Test fun nothingGoesUnlessHeChoseATime() = assertEquals(emptyList<String>(), due(listOf(chat("a")), mapOf("a:1" to 0L), 0, 9999 * day))
+    @Test fun nothingGoesUnlessHeChoseATime() = assertEquals(emptyList<String>(),
+        due(listOf(chat("a")), mapOf("a:1" to 0L), 0, 9999 * day))
 
     @Test fun onlyChatsInTheTrashForTheWholeTimeGo() {
         val chats = listOf(chat("old"), chat("new"), chat("kept", trashed = false))

@@ -34,7 +34,8 @@ class AuditCapabilityReportTest {
             """{"mode":"chat","answer":"yes","confidence":{"calculation":1}}""", AuditDecision.Verdict.INSUFFICIENT_EVIDENCE)
         val noForecast = AuditCapabilityReport.sample(arithmetic, "No envelope.", AuditDecision.Verdict.PASS)
         val lines = AuditCapabilityReport.lines(listOf(noOracle, noForecast), false).joinToString("\n")
-        assertTrue(lines, lines.contains("Brier=INSUFFICIENT_EVIDENCE; scored=0/1 judged; observations=2; missing_confidence=1; not_judged=1"))
+        assertTrue(lines, lines.contains(
+            "Brier=INSUFFICIENT_EVIDENCE; scored=0/1 judged; observations=2; missing_confidence=1; not_judged=1"))
         assertTrue(AuditCapabilityReport.lines(emptyList(), false).contains("arithmetic: NOT_TESTED"))
     }
     @Test fun scoredSampleBelowMinimumStillShowsMetricsButIsMarkedInsufficient() {
@@ -64,7 +65,8 @@ class AuditCapabilityReportTest {
     @Test fun expectedCalibrationErrorWeightsDeclaredBinsByTheirScoredCounts() {
         val trials = listOf(observation(0.8, AuditDecision.Verdict.PASS),
             observation(0.9, AuditDecision.Verdict.FAIL), observation(1.0, AuditDecision.Verdict.PASS),
-            observation(0.1, AuditDecision.Verdict.FAIL), observation(0.99, AuditDecision.Verdict.INSUFFICIENT_EVIDENCE),
+            observation(0.1, AuditDecision.Verdict.FAIL),
+            observation(0.99, AuditDecision.Verdict.INSUFFICIENT_EVIDENCE),
             observation(null, AuditDecision.Verdict.PASS))
         val report = AuditCapabilityReport.lines(trials, true).joinToString("\n")
         assertTrue(report, report.contains("ECE=0.200000"))
@@ -77,7 +79,8 @@ class AuditCapabilityReportTest {
 
     @Test fun emptyScoredSampleNeverInventsZeroCalibrationError() {
         val report = AuditCapabilityReport.lines(
-            listOf(observation(null, AuditDecision.Verdict.PASS), observation(0.9, AuditDecision.Verdict.NOT_APPLICABLE)),
+            listOf(observation(null, AuditDecision.Verdict.PASS),
+            observation(0.9, AuditDecision.Verdict.NOT_APPLICABLE)),
             true).joinToString("\n")
         assertTrue(report, report.contains("ECE=INSUFFICIENT_EVIDENCE"))
         assertTrue(report, report.contains("sample=INSUFFICIENT_SAMPLE"))

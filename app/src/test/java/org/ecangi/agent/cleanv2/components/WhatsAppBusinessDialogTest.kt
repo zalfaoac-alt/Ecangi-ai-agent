@@ -9,7 +9,8 @@ import org.junit.Test
 class WhatsAppBusinessDialogTest {
     private fun label(code: String, lang: String = "ar"): String {
         val id = whatsAppSendStatus(code)
-        val name = R.string::class.java.fields.single { it.type == Int::class.javaPrimitiveType && it.getInt(null) == id }.name
+        val name = R.string::class.java.fields.single {
+            it.type == Int::class.javaPrimitiveType && it.getInt(null) == id }.name
         val dir = if (lang == "en") "values" else "values-$lang"
         val suffix = "src/main/res/$dir/strings.xml"
         val file = listOf(java.io.File(suffix), java.io.File("app/$suffix")).first { it.isFile }

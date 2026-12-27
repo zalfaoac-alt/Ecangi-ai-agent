@@ -148,7 +148,8 @@ class ComposioClientTest {
         assertEquals(5, f.calls.size)
     }
 
-    @Test fun nativeExecutionNeedsAnAttendedOwnerAndDispatchesOnlyAfterOneExactDecision() = kotlinx.coroutines.runBlocking {
+    @Test fun nativeExecutionNeedsAnAttendedOwnerAndDispatchesOnlyAfterOneExactDecision() =
+        kotlinx.coroutines.runBlocking {
         val f = Fake(); val c = client(f, Sessions("trs_current"))
         val root = java.nio.file.Files.createTempDirectory("composio-jvm").toFile()
         try {
@@ -364,7 +365,8 @@ class ComposioClientTest {
         assertEquals(ComposioError.CONNECTION_EXPIRED, reviewWithout("", account("EXPIRED")).code)
         assertEquals(ComposioError.CONNECTION_REVOKED, reviewWithout("", account("REVOKED")).code)
         assertEquals(ComposioError.NOT_FOUND, reviewWithout("", "").code)
-        assertEquals("another person's account", ComposioError.NOT_FOUND, reviewWithout("", account("EXPIRED", "other")).code)
+        assertEquals("another person's account", ComposioError.NOT_FOUND,
+            reviewWithout("", account("EXPIRED", "other")).code)
         assertEquals("another app", ComposioError.NOT_FOUND, reviewWithout("", account("EXPIRED", kit = "mail")).code)
         assertEquals(ComposioError.NOT_FOUND, reviewWithout("", "down").code)
     }

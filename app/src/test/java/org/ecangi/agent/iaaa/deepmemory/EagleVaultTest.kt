@@ -56,7 +56,8 @@ class InMemoryVault(override val root: File) : EagleVault {
     override fun remove(name: String) { docs.remove(name) }
 }
 
-/** Memory unification step 3: routed stores live in the vault, sealed; other files are untouched. Synthetic data, test key. */
+/** Memory unification step 3: routed stores live in the vault, sealed; other files are untouched. Synthetic data, test
+ * key. */
 class EagleVaultTest {
     private val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
     private lateinit var root: File
@@ -68,7 +69,10 @@ class EagleVaultTest {
         vault = InMemoryVault(root); SecureJson.vault = vault
     }
 
-    @After fun tearDown() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0; SecureJson.setAside = null; SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
+    @After fun tearDown() { SecureJson.vault = null; SecureJson.unavailableRoot = null;
+        SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false;
+        SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0; SecureJson.setAside = null;
+        SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
 
     @Test fun routingCoversOnlyTheListedMemoryFilesUnderTheAppDirectory() {
         assertEquals("deepmemory/facts.json", VaultRouting.nameOf(root, File(root, "deepmemory/facts.json")))
@@ -84,7 +88,8 @@ class EagleVaultTest {
         SecureJson.write(facts, """{"facts":[1]}""")
         MemoryStore(File(root, "sovereign_memory.json")).save(listOf(SovereignMemory.Entry("1", "name", "Rita", 5)))
         UsageLedger(File(root, "usage.json")).add(LocalDate.parse("2026-12-01"), UsageLedger.Day(1, 2, 3, 4))
-        ImprovementProposals.Decisions(File(root, "improvement_decisions.json")).set("p", ImprovementProposals.Status.APPROVED)
+        ImprovementProposals.Decisions(File(root, "improvement_decisions.json")).set("p",
+            ImprovementProposals.Status.APPROVED)
         FailureLog(File(root, "improvement_log.json")).record(FailureLog.Kind.TOOL_FAILURE, "k", "example")
         SourceLedger(root).mergeFrom(listOf(SourceLedger.Entry("s", "https://x.example", 1, 200, "d".repeat(64), 3)))
 
@@ -95,8 +100,10 @@ class EagleVaultTest {
         assertEquals("nothing written beside the vault", emptyList<String>(), files)
 
         assertEquals("Rita", MemoryStore(File(root, "sovereign_memory.json")).load().single().value)
-        assertEquals(UsageLedger.Day(1, 2, 3, 4), UsageLedger(File(root, "usage.json")).day(LocalDate.parse("2026-12-01")))
-        assertEquals(ImprovementProposals.Status.APPROVED, ImprovementProposals.Decisions(File(root, "improvement_decisions.json")).all()["p"])
+        assertEquals(UsageLedger.Day(1, 2, 3, 4), UsageLedger(File(root, "usage.json")).day(
+            LocalDate.parse("2026-12-01")))
+        assertEquals(ImprovementProposals.Status.APPROVED,
+            ImprovementProposals.Decisions(File(root, "improvement_decisions.json")).all()["p"])
         assertEquals("example", FailureLog(File(root, "improvement_log.json")).all().single().example)
         assertEquals("https://x.example", SourceLedger(root).list().single().url)
         assertEquals("""{"facts":[1]}""", SecureJson.text(facts))
@@ -133,7 +140,8 @@ class EagleVaultTest {
         // Phase 1: the read that finds the damage reports it, and the next reads too, until the owner decides.
         assertTrue(runCatching { SecureJson.read(facts) { JSONObject(it) } }.exceptionOrNull() is SecureJson.Damaged)
         assertNull(vault.load("deepmemory/facts.json")); assertNotNull(vault.lastAsideAt("deepmemory/facts.json"))
-        assertTrue("never answered as empty", runCatching { SecureJson.read(facts) { } }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue("never answered as empty", runCatching {
+            SecureJson.read(facts) { } }.exceptionOrNull() is SecureJson.Damaged)
         assertTrue(runCatching { MemoryStore(File(root, "sovereign_memory.json")).loadTrash() }.isSuccess)
     }
 
@@ -152,7 +160,8 @@ class EagleVaultTest {
         assertNull("no crash, no count", ledger.day(day))
         assertEquals(UsageLedger.Day(0, 0, 0, 0), ledger.month(day))
         assertFalse(ledger.measuredDay(day).complete)
-        assertTrue(runCatching { ledger.add(day, UsageLedger.Day(1, 1, 1, 1)) }.exceptionOrNull() is SecureJson.Damaged)   // refused
+        // refused
+        assertTrue(runCatching { ledger.add(day, UsageLedger.Day(1, 1, 1, 1)) }.exceptionOrNull() is SecureJson.Damaged)
         assertArrayEquals(before, vault.load("usage.json")!!.body)
         DeviceKey.override = { key }
         assertEquals(UsageLedger.Day(5, 5, 5, 5), ledger.day(day))
@@ -167,10 +176,13 @@ class EagleVaultTest {
         stores.decisions.set("p", ImprovementProposals.Status.LATER)
         assertEquals(1, BackupExtras.export(stores).getJSONObject("usage").length())
         DeviceKey.override = { null }
-        assertTrue("usage: throws, not an empty export", runCatching { stores.usage.exportDays() }.exceptionOrNull() is SecureJson.Damaged)
-        assertTrue("decisions: throws, not an empty export", runCatching { stores.decisions.strict() }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue("usage: throws, not an empty export",
+            runCatching { stores.usage.exportDays() }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue("decisions: throws, not an empty export",
+            runCatching { stores.decisions.strict() }.exceptionOrNull() is SecureJson.Damaged)
         assertTrue(runCatching { BackupExtras.export(stores) }.isFailure)
-        assertTrue("the screens still read safely", stores.decisions.all().isEmpty() && stores.usage.day(LocalDate.parse("2026-12-01")) == null)
+        assertTrue("the screens still read safely", stores.decisions.all().isEmpty() &&
+            stores.usage.day(LocalDate.parse("2026-12-01")) == null)
     }
 
     @Test fun aWriteRetiresTheOldFilesInsteadOfDeletingThem() {
@@ -183,7 +195,8 @@ class EagleVaultTest {
         assertEquals(1L, UsageLedger(usage).day(LocalDate.parse("2026-11-01"))!!.calls)
     }
 
-    /** Owner's phone, Dec 11 2026: a stored file over 2 MB could not be read back («Row too big to fit into CursorWindow»). */
+    /** Owner's phone, Dec 11 2026: a stored file over 2 MB could not be read back («Row too big to fit into
+     * CursorWindow»). */
     @Test fun largeRecordsAreReadInSlicesThatCoverEveryByteOnce() {
         assertEquals(emptyList<Pair<Long, Int>>(), EagleVault.slices(0))
         assertEquals(listOf(1L to 10), EagleVault.slices(10))

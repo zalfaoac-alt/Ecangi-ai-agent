@@ -113,6 +113,7 @@ class SignInEndedTest {
         assertTrue(said(receipt, "Read my mail", "gmail_list")!!.contains("Direct Gmail"))
         assertTrue(said(receipt, "اقرأ بريدي", "gmail_list")!!.contains("Gmail المباشر"))
         assertTrue(said(receipt, "Lis mes e-mails s'il te plaît", "gmail_send")!!.contains("Gmail direct"))
-        assertEquals(1, SignInEnded.notice(List(3) { rec("gmail_list", false, receipt.toString()) }, "Read")!!.lines().size)
+        assertEquals(1, SignInEnded.notice(List(3) { rec("gmail_list", false, receipt.toString()) },
+            "Read")!!.lines().size)
     }
 }

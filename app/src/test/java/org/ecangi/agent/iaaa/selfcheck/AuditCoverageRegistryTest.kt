@@ -19,7 +19,8 @@ class AuditCoverageRegistryTest {
 
     @Test fun registeredTestsAreNotRetrospectivelyClaimedAndOnlyTrialScopeIsObserved() = runBlocking {
         val trial = AuditScenarioCatalog.run("memory.latest-confirmed", Mode.FIXTURE) as Run.Observed
-        val output = AuditCoverageRegistry.render(setOf(trial.scenario.id)) + AuditRegressionRegistry.lines().joinToString("\n")
+        val output = AuditCoverageRegistry.render(setOf(trial.scenario.id)) +
+            AuditRegressionRegistry.lines().joinToString("\n")
         assertTrue(output.contains("memory.latest-confirmed: FIXTURE_OBSERVED"))
         assertTrue(output.contains("files.read-boundary: NOT_TESTED"))
         assertTrue(output.contains("mail.list-position: NOT_TESTED"))

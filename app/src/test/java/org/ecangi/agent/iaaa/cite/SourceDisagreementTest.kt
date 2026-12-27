@@ -10,9 +10,11 @@ class SourceDisagreementTest {
     private val mine = "The new harbour bridge carries 41,000 vehicles every working day."
     private val urls = mapOf("a" to "https://www.city.example/bridge", "b" to "https://paper.example/story")
 
-    private fun result(answer: String = "$mine [1]", quote: String = mine) = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
+    private fun result(answer: String = "$mine [1]", quote: String = mine) =
+        CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
         answer, listOf(CitedAnswerVerifier.Citation(1, "a", quote)), { _, _ -> null })
-    private fun find(other: String, answer: String = "$mine [1]", quote: String = mine, at: Map<String, String> = urls) =
+    private fun find(other: String, answer: String = "$mine [1]", quote: String = mine, at: Map<String,
+        String> = urls) =
         SourceDisagreement.find(result(answer, quote), mapOf("a" to quote, "b" to "Local news. $other More below."), at)
 
     @Test fun anotherSiteWithAnotherFigureIsReported() {
@@ -27,8 +29,10 @@ class SourceDisagreementTest {
         assertTrue(find("The new harbour bridge carries 41,000 vehicles every working day.").isEmpty())
         assertTrue(find("A ferry from the old quay takes 900 passengers on Sundays.").isEmpty())
         val dated = "In 2021 the new harbour bridge carried 41,000 vehicles every working day."
-        assertTrue(find("In 2024 the new harbour bridge carried 52,000 vehicles every working day.", "$dated [1]", dated).isEmpty())
-        assertEquals(1, find("In 2021 the new harbour bridge carried 52,000 vehicles every working day.", "$dated [1]", dated).size)
+        assertTrue(find("In 2024 the new harbour bridge carried 52,000 vehicles every working day.", "$dated [1]",
+            dated).isEmpty())
+        assertEquals(1, find("In 2021 the new harbour bridge carried 52,000 vehicles every working day.", "$dated [1]",
+            dated).size)
     }
 
     @Test fun anAnswerThatAlreadyGivesBothFiguresIsLeftAlone() {
@@ -39,7 +43,8 @@ class SourceDisagreementTest {
 
     @Test fun theSameSiteAndASinglePageAreNotASecondOpinion() {
         val other = "The new harbour bridge carries 28,500 vehicles every working day."
-        assertTrue(find(other, at = mapOf("a" to "https://www.city.example/x", "b" to "https://city.example/y")).isEmpty())
+        assertTrue(find(other, at = mapOf("a" to "https://www.city.example/x",
+            "b" to "https://city.example/y")).isEmpty())
         assertTrue(SourceDisagreement.find(result(), mapOf("a" to mine), urls).isEmpty())
     }
 

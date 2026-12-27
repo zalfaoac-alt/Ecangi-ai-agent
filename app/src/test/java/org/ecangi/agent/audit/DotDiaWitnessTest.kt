@@ -7,7 +7,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-/** Dot's witnesses on 63accf68 for fault detection (DIA-R01, DIA-R02 and SEC-R01 seen from a report). First three were red. */
+/** Dot's witnesses on 63accf68 for fault detection (DIA-R01, DIA-R02 and SEC-R01 seen from a report). First three were
+ * red. */
 class DotDiaWitnessTest {
     @Test fun diagnosticMustPreserveExplicitUnknownOutcomeFromDispatchedConnector() {
         val receipt = """{"success":false,"error":{"code":"PROVIDER"},"result_type":"OUTCOME_UNKNOWN"}"""

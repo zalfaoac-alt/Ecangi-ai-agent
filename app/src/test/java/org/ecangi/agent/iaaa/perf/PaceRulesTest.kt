@@ -22,7 +22,8 @@ class PaceRulesTest {
     @Test fun `slow opening needs three starts and most of them slow`() {
         assertEquals(emptyList<String>(), ids(0L to PaceDay(cold = listOf(9_000, 9_000))))
         assertEquals(emptyList<String>(), ids(0L to PaceDay(cold = listOf(9_000, 900, 900))))
-        assertEquals(listOf("slow-start"), ids(0L to PaceDay(cold = listOf(9_000, 6_000)), 1L to PaceDay(cold = listOf(900, 7_000))))
+        assertEquals(listOf("slow-start"), ids(0L to PaceDay(cold = listOf(9_000, 6_000)),
+            1L to PaceDay(cold = listOf(900, 7_000))))
         assertEquals("old days do not count", emptyList<String>(), ids(3L to PaceDay(cold = List(5) { 9_000 })))
     }
 
@@ -79,7 +80,8 @@ class PaceRulesTest {
     }
 
     @Test fun `every rule has its name in the list that rechecks use`() {
-        val all = rules(0L to PaceDay(cold = List(5) { 9_000 }, touches = 100, late = 90, freezes = 9, worst = Freeze(6_000, emptyList()),
+        val all = rules(0L to PaceDay(cold = List(5) { 9_000 }, touches = 100, late = 90, freezes = 9,
+            worst = Freeze(6_000, emptyList()),
             lowMemory = 5, use = PhoneUse(awakeMs = 9_000_000)), 6L to PaceDay(cold = List(5) { 1_000 }, touches = 100))
         assertEquals(PaceRules.IDS, all.map { it.rule }.toSet())
     }
@@ -95,7 +97,8 @@ class PaceRulesTest {
     }
 
     @Test fun `a rule without enough measurements proves nothing`() {
-        assertEquals(emptySet<String>(), judge(on(0, "old", PaceDay(cold = List(9) { 900 }, frames = 9_000, touches = 900))).measured)
+        assertEquals(emptySet<String>(), judge(on(0, "old",
+            PaceDay(cold = List(9) { 900 }, frames = 9_000, touches = 900))).measured)
         assertEquals(setOf("slow-start"), judge(on(0, "new", PaceDay(cold = List(3) { 900 }))).measured)
         val full = PaceDay(cold = List(5) { 900 }, frames = 900, touches = 90, use = PhoneUse(cpuMs = 9))
         val all = (0L..2L).map { on(it, "new", full) } + (3L..6L).map { on(it, "old", full) }

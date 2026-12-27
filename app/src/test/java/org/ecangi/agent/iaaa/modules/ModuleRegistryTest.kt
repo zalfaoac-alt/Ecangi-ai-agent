@@ -152,7 +152,8 @@ class ModuleRegistryTest {
         assertTrue(wasDisabledInsideStop)
     }
 
-    private fun reopen(dir: java.io.File, grants: (String) -> Boolean = { true }) = ModuleRegistry(java.io.File(dir, "states.json"),
+    private fun reopen(dir: java.io.File, grants: (String) ->
+        Boolean = { true }) = ModuleRegistry(java.io.File(dir, "states.json"),
         ModuleAuditLog(java.io.File(dir, "audit.jsonl")), permissionGranted = grants)
 
     @Test fun firstInstallTurnsLowRiskDefaultsOn() {

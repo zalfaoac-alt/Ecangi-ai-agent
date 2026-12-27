@@ -5,9 +5,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TaskOrderTest {
-    private fun t(id: String, state: State = State.QUEUED, priority: Int = TaskOrder.NORMAL, deps: List<String> = emptyList(),
+    private fun t(id: String, state: State = State.QUEUED, priority: Int = TaskOrder.NORMAL,
+        deps: List<String> = emptyList(),
                   deadline: Long? = null, created: Long = 0) =
-        ExecutionStore.Task(id, "g", "o", state, listOf(step(state)), created = created, priority = priority, dependsOn = deps, deadline = deadline)
+        ExecutionStore.Task(id, "g", "o", state, listOf(step(state)), created = created, priority = priority,
+        dependsOn = deps, deadline = deadline)
 
     private fun step(state: State) = ExecutionStore.Step("s", "compute", "arithmetic", "{}", "result",
         if (state == State.COMPLETED) ExecutionStore.StepState.DONE else ExecutionStore.StepState.PENDING,
@@ -36,7 +38,8 @@ class TaskOrderTest {
 
     @Test fun priorityThenDeadlineThenAge() {
         val low = t("low", priority = TaskOrder.LOW); val late = t("late", deadline = 900, created = 1)
-        val soon = t("soon", deadline = 100, created = 2); val old = t("old", created = 0); val high = t("high", priority = TaskOrder.HIGH, created = 9)
+        val soon = t("soon", deadline = 100, created = 2); val old = t("old", created = 0);
+            val high = t("high", priority = TaskOrder.HIGH, created = 9)
         val all = listOf(low, late, soon, old, high)
         assertEquals(listOf("high", "soon", "late", "old", "low"), TaskOrder.order(all, all).map { it.id })
     }

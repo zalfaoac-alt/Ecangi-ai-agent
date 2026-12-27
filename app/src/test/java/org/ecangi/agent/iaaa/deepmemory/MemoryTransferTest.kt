@@ -26,7 +26,8 @@ class MemoryTransferTest {
         val secondKey = newKey()
         try {
             DeviceKey.override = { firstKey }
-            val original = ScheduleStore(File(old, "schedules.json")).add(false, "2030-04-05T10:20", "Synthetic reminder")
+            val original = ScheduleStore(File(old, "schedules.json")).add(false, "2030-04-05T10:20",
+                "Synthetic reminder")
             val payload = BackupExtras.export(BackupExtras.Stores.of(old, settings)).toString()
             val pass = "fixture transfer".toCharArray()
             val salt = MemoryCrypto.newSalt()

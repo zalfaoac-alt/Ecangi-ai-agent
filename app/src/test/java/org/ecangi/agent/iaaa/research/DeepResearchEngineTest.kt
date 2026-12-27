@@ -24,18 +24,21 @@ class DeepResearchEngineTest {
     private class Tool(name: String, val handler: (JSONObject) -> String) : NativeTool {
         val calls = mutableListOf<JSONObject>()
         override val definition = ToolDefinition(name, name, JSONObject("""{"type":"object"}"""))
-        override suspend fun execute(arguments: JSONObject): String { synchronized(calls) { calls += arguments }; return handler(arguments) }
+        override suspend fun execute(arguments: JSONObject): String { synchronized(calls) { calls += arguments };
+            return handler(arguments) }
     }
 
     private fun readTool() = Tool("read_web_page") { args ->
         JSONObject().put("url", args.getString("url")).put("success", true)
-            .put("sourceId", UUID.nameUUIDFromBytes(args.getString("url").toByteArray()).toString()).put("text", pageText).toString()
+            .put("sourceId", UUID.nameUUIDFromBytes(args.getString("url").toByteArray()).toString()).put("text",
+                pageText).toString()
     }
 
     private fun searchTool() = Tool("web_search") { args ->
         val q = args.getString("query").replace(" ", "-")
         JSONObject().put("results", JSONArray()
-            .put(JSONObject().put("url", "https://example.org/$q/a")).put(JSONObject().put("url", "http://insecure.org/x"))).toString()
+            .put(JSONObject().put("url", "https://example.org/$q/a")).put(
+                JSONObject().put("url", "http://insecure.org/x"))).toString()
     }
 
     private class Script(val critic: Boolean = false) : LLMProvider {
@@ -72,8 +75,10 @@ class DeepResearchEngineTest {
         val envelope = JSONObject(answer.text)
         assertEquals("research", envelope.getString("mode"))
         assertTrue(answer.toolResults.any { it.name == "read_web_page" && it.success })
-        // EAG-002: deep research applies the same receipt rules; no failed or unrecognised result is recorded as success.
-        assertTrue(answer.toolResults.all { it.success == org.ecangi.agent.iaaa.ReturnedToolResult.record(it.id, it.name, it.output).success })
+        // EAG-002: deep research applies the same receipt rules; no failed or unrecognised result is recorded as
+        // success.
+        assertTrue(answer.toolResults.all { it.success == org.ecangi.agent.iaaa.ReturnedToolResult.record(it.id,
+            it.name, it.output).success })
         assertTrue(search.calls.size >= 3)
         assertTrue(read.calls.none { it.getString("url").startsWith("http://") })
         assertEquals(read.calls.size, read.calls.map { it.getString("url") }.toSet().size)
@@ -173,9 +178,11 @@ class DeepResearchEngineTest {
     }
 
     @Test fun lenientParsers() {
-        val q = DeepResearchPrompts.parseQueries("Sure! {\"queries\":[{\"query\":\"a b\",\"goal\":\"g\"},{\"query\":\"A B\"},{\"query\":\"c\"}]} done", 3)
+        val q = DeepResearchPrompts.parseQueries(
+            "Sure! {\"queries\":[{\"query\":\"a b\",\"goal\":\"g\"},{\"query\":\"A B\"},{\"query\":\"c\"}]} done", 3)
         assertEquals(listOf("a b" to "g"), q)
-        val (found, ups) = DeepResearchPrompts.parseExtract("{\"learnings\":[{\"text\":\"t\",\"sourceId\":\"s\",\"quote\":\"q\"},{\"text\":\"\"}],\"followUps\":[\"f\"]}")
+        val (found, ups) = DeepResearchPrompts.parseExtract(
+            "{\"learnings\":[{\"text\":\"t\",\"sourceId\":\"s\",\"quote\":\"q\"},{\"text\":\"\"}],\"followUps\":[\"f\"]}")
         assertEquals(1, found.size)
         assertEquals(listOf("f"), ups)
         assertTrue(DeepResearchPrompts.parseExtract("no json").first.isEmpty())
@@ -183,7 +190,8 @@ class DeepResearchEngineTest {
 
     private fun withCritic(keepOriginal: Boolean): String = runBlocking {
         DeepResearchEngine(Script(critic = true), searchTool(), readTool(), breadth = 1, depth = 1,
-            preferOriginal = { _, _, _ -> keepOriginal }, critic = true).run("Analyze solar power in Lebanon", JSONArray())!!.text
+            preferOriginal = { _, _, _ -> keepOriginal }, critic = true).run("Analyze solar power in Lebanon",
+            JSONArray())!!.text
     }
 
     @Test fun worseCriticRevisionIsDiscarded() =

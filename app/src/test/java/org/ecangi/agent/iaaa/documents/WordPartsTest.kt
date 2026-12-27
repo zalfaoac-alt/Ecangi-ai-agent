@@ -49,14 +49,16 @@ class WordPartsTest {
         assertEquals(1, Regex("<w:bidiVisual/>").findAll(xml).count())
         assertFalse("In Word, right means the end of an Arabic line", "w:jc" in xml)
         val turned = WordParts.of(request("docx", """{"page":{"size":"Letter","orientation":"landscape"},"blocks":[{"type":"paragraph","text":"x"}]}"""))
-        assertTrue("<w:pgSz w:w=\"15840\" w:h=\"12240\" w:orient=\"landscape\"/>" in turned.getValue("word/document.xml"))
+        assertTrue("<w:pgSz w:w=\"15840\" w:h=\"12240\" w:orient=\"landscape\"/>" in turned.getValue(
+            "word/document.xml"))
     }
 
     @Test fun aTextFileKeepsTheNumbersOfAChartAsATable() {
         val text = TextDocuments.content(request("md"))
         assertTrue(text, "| شباط | 180 | -20 |" in text && "الفواتير" in text)
         assertTrue("<td dir=\"auto\">-20</td>" in TextDocuments.content(request("html")))
-        assertTrue("شباط: 2025 180, 2026 -20" in DocumentPreview.text(JSONObject().put("format", "docx").put("title", "t")
+        assertTrue("شباط: 2025 180, 2026 -20" in DocumentPreview.text(
+            JSONObject().put("format", "docx").put("title", "t")
             .put("content", JSONObject(blocks))))
     }
 }

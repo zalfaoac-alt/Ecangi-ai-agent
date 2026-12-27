@@ -28,8 +28,10 @@ class SourceFollowUpOfflineExamTest {
         private fun envelope(answer: String): String = JSONObject().put("mode", "chat")
             .put("answer", answer).put("citations", JSONArray()).toString()
     }
-    // Owner's rule (Dec 12 2026): SI2 is answered by the model too (no canned reply), from the checker note it is given.
-    private val answers = mapOf("SI1" to "أي موعد بدّك تعدّل؟", "SI2" to "ما عندي دليل محفوظ يكفي لتأكيد موثوقية الجواب السابق.",
+    // Owner's rule (Dec 12 2026): SI2 is answered by the model too (no canned reply), from the checker note it is
+    // given.
+    private val answers = mapOf("SI1" to "أي موعد بدّك تعدّل؟",
+        "SI2" to "ما عندي دليل محفوظ يكفي لتأكيد موثوقية الجواب السابق.",
         "SI3" to "إيه، فيّي جاوبك باللبناني.")
 
     @Test fun approvedExamplesPassTheOfflineExamWithoutWebOrClaimsOfExecution() = runBlocking {
@@ -38,7 +40,8 @@ class SourceFollowUpOfflineExamTest {
             try {
                 val script = Script(answers[scenario.id] ?: errorIfInvoked())
                 val result = ExamHarness("unused", root) { script }.run(scenario)
-                assertEquals(scenario.id, emptyList<String>(), ExamRules.violations(scenario, result.turns, result.memoryValues))
+                assertEquals(scenario.id, emptyList<String>(),
+                    ExamRules.violations(scenario, result.turns, result.memoryValues))
                 assertEquals(scenario.id, listOf("auto"), script.choices)
                 assertTrue(scenario.id, result.turns.single().toolCalls.isEmpty())
             } finally { root.deleteRecursively() }
@@ -77,14 +80,17 @@ class SourceFollowUpOfflineExamTest {
     private val question = "ما موثوقيه الجواب الذي اعطيتني اياه"
     private val research = JSONObject().put("mode", "research")
         .put("answer", "The measured sample holds 500 units [1]. A second sample holds 900 units. The sample here is not named.")
-        .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", sourceId).put("quote", quote))).toString()
+        .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", sourceId).put("quote",
+            quote))).toString()
 
     @Test fun reliabilityReportsSavedMixedEvidenceWithoutInventingANewCitation() {
-        assessAllAsStated(research, listOf(page))   // C5 Batch 2: the assessment of a real turn (scripted: the model agrees)
+        // C5 Batch 2: the assessment of a real turn (scripted: the model agrees)
+        assessAllAsStated(research, listOf(page))
         val earlier = ChatTurn.reply(AgentAnswer(research, listOf(page), 1), AnswerSourceFlow(), { error(it) }).message
         // What the model is now told every turn about its previous answer (no canned reply is chosen by his words).
         val note = requireNotNull(org.ecangi.agent.iaaa.cite.ReplyFollowUp.evidenceNote(earlier.verification))
-        assertTrue(note, note.contains("1 segment(s) backed by saved quotes") && note.contains("1 unverified") && note.contains("1 not classified"))
+        assertTrue(note, note.contains("1 segment(s) backed by saved quotes") && note.contains("1 unverified") &&
+            note.contains("1 not classified"))
         val result = requireNotNull(ChatTurn.savedProvenance(question, listOf(earlier)))
         val answer = JSONObject(result.text).getString("answer")
         assertTrue(answer, answer.contains("1 مقطع مدعوم"))
@@ -114,15 +120,19 @@ class SourceFollowUpOfflineExamTest {
     }
 
     @Test fun telemetryKeepsWeakResearchAndDoesNotInferResearchFromModelFormatting() {
-        assessAllAsStated(research, listOf(page))   // C5 Batch 2: the assessment of a real turn (scripted: the model agrees)
-        assertEquals(0.5, requireNotNull(ChatTurn.observedResearchShare(AgentAnswer(research, listOf(page), 1), "What is the population today?")), 0.0)
+        // C5 Batch 2: the assessment of a real turn (scripted: the model agrees)
+        assessAllAsStated(research, listOf(page))
+        assertEquals(0.5, requireNotNull(ChatTurn.observedResearchShare(AgentAnswer(research, listOf(page), 1),
+            "What is the population today?")), 0.0)
         val attempts = listOf(ToolExecutionRecord("p2", "read_web_page", false, "TIMEOUT"))
-        assertEquals(0.0, requireNotNull(ChatTurn.observedResearchShare(AgentAnswer(research, attempts, 1), "What is the population today?")), 0.0)
+        assertEquals(0.0, requireNotNull(ChatTurn.observedResearchShare(AgentAnswer(research, attempts, 1),
+            "What is the population today?")), 0.0)
         val fabricated = AgentAnswer(research, emptyList(), 1)
         assertNull(ChatTurn.observedResearchShare(fabricated, "هل تستطيع الجواب اللهجه اللبنانيه"))
         assertNull(ChatTurn.observedResearchShare(fabricated, "What is the population today?", hasAttachment = true))
         val noSearch = AgentAnswer(envelope("The city has 900 residents."), emptyList(), 1)
-        // Spec change (owner protocol, health report Dec 11 2026): a word list no longer "expects" research; an answer that
+        // Spec change (owner protocol, health report Dec 11 2026): a word list no longer "expects" research; an answer
+        // that
         // did not research is not measured here (the owner sees it labelled «إجابة عامة» instead).
         assertNull(ChatTurn.observedResearchShare(noSearch, "What is the population today?"))
         assertNull(ChatTurn.observedResearchShare(noSearch, "من الآن فصاعداً، عندما أطلب ملخصاً، أعطني ثلاث نقاط فقط"))

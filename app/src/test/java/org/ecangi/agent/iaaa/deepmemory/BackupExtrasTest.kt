@@ -106,9 +106,11 @@ class BackupExtrasTest {
         a = Files.createTempDirectory("extras-a").toFile(); b = Files.createTempDirectory("extras-b").toFile()
     }
 
-    @After fun tearDown() { DeviceKey.override = null; SecureJson.setAside = null; SecureJson.recovered = null; a.deleteRecursively(); b.deleteRecursively() }
+    @After fun tearDown() { DeviceKey.override = null; SecureJson.setAside = null; SecureJson.recovered = null;
+        a.deleteRecursively(); b.deleteRecursively() }
 
-    private fun source(id: String, url: String, hash: String) = SourceLedger.Entry(id, url, 1_700_000_000, 200, hash, 1234)
+    private fun source(id: String, url: String, hash: String) =
+        SourceLedger.Entry(id, url, 1_700_000_000, 200, hash, 1234)
 
     private fun seededSource(settings: MapSettings): BackupExtras.Stores {
         val s = BackupExtras.Stores.of(a, settings)
@@ -138,7 +140,8 @@ class BackupExtrasTest {
         assertEquals("a day already here is kept", UsageLedger.Day(1, 1, 1, 1), dest.usage.day(day1))
         assertEquals(UsageLedger.Day(2, 40, 0, 20), dest.usage.day(day2))
         assertEquals(listOf("https://news.example/a"), dest.sources.list().map { it.url })
-        assertEquals(Status.REJECTED, dest.decisions.all()["p1"]); assertEquals(Status.LATER, dest.decisions.all()["p2"])
+        assertEquals(Status.REJECTED, dest.decisions.all()["p1"]);
+            assertEquals(Status.LATER, dest.decisions.all()["p2"])
         assertEquals("LEO", destSettings.map["eagle_approved_avatar_ui/selected"])
         assertNull(destSettings.map["eagle_beep/muted"])
         val examples = dest.events.strict().map { it.example }
@@ -199,7 +202,8 @@ class BackupExtrasTest {
 
     @Test fun aSourceAddressCarryingASecretIsLeftOutOfTheBackup() {
         val exported = BackupExtras.export(seededSource(MapSettings()))
-        val urls = (0 until exported.getJSONArray("sources").length()).map { exported.getJSONArray("sources").getJSONObject(it).getString("url") }
+        val urls = (0 until exported.getJSONArray("sources").length()).map {
+            exported.getJSONArray("sources").getJSONObject(it).getString("url") }
         assertEquals(listOf("https://news.example/a"), urls)
     }
 
@@ -208,17 +212,22 @@ class BackupExtrasTest {
         fun broken(edit: (JSONObject) -> Unit) = JSONObject(good.toString()).also(edit)
         val cases = mapOf(
             "version" to broken { it.put("v", 2) },
-            "usage day" to broken { it.getJSONObject("usage").put("yesterday", JSONObject().put("calls", 1).put("input", 1).put("cached", 1).put("output", 1)) },
+            "usage day" to broken { it.getJSONObject("usage").put("yesterday",
+            JSONObject().put("calls", 1).put("input", 1).put("cached", 1).put("output", 1)) },
             "usage count" to broken { it.getJSONObject("usage").getJSONObject(day1.toString()).put("calls", -5) },
             "hash" to broken { it.getJSONArray("sources").getJSONObject(0).put("contentHash", "xyz") },
             "scheme" to broken { it.getJSONArray("sources").getJSONObject(0).put("url", "file:///data/secret") },
-            "duplicate id" to broken { it.getJSONArray("sources").put(JSONObject(it.getJSONArray("sources").getJSONObject(0).toString())) },
+            "duplicate id" to broken {
+            it.getJSONArray("sources").put(JSONObject(it.getJSONArray("sources").getJSONObject(0).toString())) },
             "event kind" to broken { it.getJSONArray("events").getJSONObject(0).put("kind", "ANYTHING") },
             "decision" to broken { it.getJSONObject("decisions").put("p9", "MAYBE") },
-            "setting type" to broken { it.put("settings", JSONArray().put(JSONObject().put("store", "eagle_approved_avatar_ui").put("key", "selected").put("value", 5))) }
+            "setting type" to broken { it.put("settings",
+            JSONArray().put(JSONObject().put("store", "eagle_approved_avatar_ui").put("key", "selected").put("value",
+            5))) }
         )
         cases.forEach { (name, json) ->
-            assertTrue("$name must be rejected", runCatching { BackupExtras.parse(json) }.exceptionOrNull() is Exception)
+            assertTrue("$name must be rejected", runCatching {
+                BackupExtras.parse(json) }.exceptionOrNull() is Exception)
         }
         assertEquals("nothing was written by validation", emptyList<String>(), b.list()!!.toList())
     }

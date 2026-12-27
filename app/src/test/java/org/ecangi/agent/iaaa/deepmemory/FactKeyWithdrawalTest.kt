@@ -20,7 +20,8 @@ class FactKeyWithdrawalTest {
         store.add("lives in Beirut", FactStore.Kind.PROFILE, status = FactStore.Status.CONFIRMED)
         val written = table.writes
         key = false
-        assertNull("a write without the key must not be reported as stored", store.add("likes tea", FactStore.Kind.FACT))
+        assertNull("a write without the key must not be reported as stored",
+            store.add("likes tea", FactStore.Kind.FACT))
         assertEquals(written, table.writes)
         assertTrue(!backend.healthy())
         key = true

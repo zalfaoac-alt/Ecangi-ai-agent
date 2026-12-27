@@ -20,7 +20,8 @@ class GmailReadMappingTest {
     @Test fun aModelCannotInjectAnOpaqueProviderPageTokenOrAnUnobservedThread() {
         val history = listOf("assistant" to (GmailIntentLookup.HISTORY +
             """{"gmail_listed_messages":[{"n":1,"thread_id":"known_thread"}]}"""))
-        fun map(args: String) = GmailReadMapping.map(NativeToolCall("fixture", GmailIntentExecution.NAME, args), history)
+        fun map(args: String) = GmailReadMapping.map(NativeToolCall("fixture", GmailIntentExecution.NAME, args),
+            history)
         assertNull(map("""{"kind":"search","query":"fixture","page_token":"untrusted"}"""))
         assertNull(map("""{"kind":"awaiting","page_token":"untrusted"}"""))
         assertNull(map("""{"kind":"thread","thread_id":"unobserved_thread"}"""))

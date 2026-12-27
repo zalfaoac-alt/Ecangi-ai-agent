@@ -15,7 +15,8 @@ class TurnTraceTest {
         trace.corrected()
         val json = trace.finish("chat", false, "ar-lb", null, 90L)
         val s = json.toString()
-        for (unwanted in listOf("arbitrary_private_message", "private subject", "copied_private_content", "raw error detail"))
+        for (unwanted in listOf("arbitrary_private_message", "private subject", "copied_private_content",
+            "raw error detail"))
             assertFalse(s.contains(unwanted))
         val spans = json.getJSONArray("spans")
         val known = spans.getJSONObject(0)

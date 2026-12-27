@@ -38,7 +38,8 @@ class OwnerProtocolTest {
     /** Records which calls asked the owner; approves them all. */
     private class Recording : ToolAuthorization {
         val asked = mutableListOf<String>()
-        override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean { asked += call.name; return true }
+        override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean { asked += call.name;
+            return true }
     }
 
     private fun tool(name: String, output: String = """{"ok":true}""") = object : NativeTool {
@@ -51,7 +52,8 @@ class OwnerProtocolTest {
 
     private suspend fun run(question: String, calls: List<NativeToolCall>,
                             permissions: Map<String, ToolPermission>, auth: ToolAuthorization): AgentAnswer =
-        NativeToolOrchestrator(Script(calls), permissions.keys.map { tool(it) }, permissions, auth, allowModules = false)
+        NativeToolOrchestrator(Script(calls), permissions.keys.map { tool(it) }, permissions, auth,
+        allowModules = false)
             .run(question)
 
     @Test fun savingAFileRunsOnHisWordWithoutAnyApproval() = runBlocking {
@@ -64,7 +66,8 @@ class OwnerProtocolTest {
     }
 
     @Test fun memoryIsSavedWithoutApprovalWhateverWordsHeUses() = runBlocking {
-        for (question in listOf("سجّل عندي إنو لوني المفضل أزرق", "my car is parked at level 2", "note que mon plat préféré est le taboulé")) {
+        for (question in listOf("سجّل عندي إنو لوني المفضل أزرق", "my car is parked at level 2",
+            "note que mon plat préféré est le taboulé")) {
             val auth = Recording()
             run(question, listOf(call("remember", args = JSONObject().put("key", "fact").put("value", question))),
                 mapOf("remember" to ToolPermission.APPROVAL_REQUIRED), auth)
@@ -104,16 +107,20 @@ class OwnerProtocolTest {
     }
 
     @Test fun preparingAWhatsAppMessageIsAllowedWhateverTheVerb() {
-        for (text in listOf("جهّز رسالة واتساب نصها: مرحبا", "حضّرلي رسالة لسامي", "envoie un message à Sami", "text Sami hello")) {
+        for (text in listOf("جهّز رسالة واتساب نصها: مرحبا", "حضّرلي رسالة لسامي", "envoie un message à Sami",
+            "text Sami hello")) {
             val d = ActionGate.decide(ActionGate.Request("compose_message", text, "", attended = true, stopped = false))
             assertTrue(text, d.allowed)
         }
     }
 
     @Test fun aScheduledRunOrAStoppedAgentStillCannotAct() {
-        assertFalse(ActionGate.decide(ActionGate.Request("set_alarm", "نبهني 7", "", attended = false, stopped = false)).allowed)
-        assertFalse(ActionGate.decide(ActionGate.Request("set_alarm", "نبهني 7", "", attended = true, stopped = true)).allowed)
-        assertFalse(ActionGate.decide(ActionGate.Request("set_alarm", null, "", attended = true, stopped = false)).allowed)
+        assertFalse(ActionGate.decide(ActionGate.Request("set_alarm", "نبهني 7", "", attended = false,
+            stopped = false)).allowed)
+        assertFalse(ActionGate.decide(ActionGate.Request("set_alarm", "نبهني 7", "", attended = true,
+            stopped = true)).allowed)
+        assertFalse(ActionGate.decide(ActionGate.Request("set_alarm", null, "", attended = true,
+            stopped = false)).allowed)
     }
 
     @Test fun decliningReadsAsHisRefusalNotAFailure() = runBlocking {
@@ -135,11 +142,13 @@ class OwnerProtocolTest {
             run("كل يوم احفظ ملخص الطقس", listOf(
                 call("save_to_file", "f", JSONObject().put("filename", "w.txt").put("content", "x")),
                 call("remember", "m", JSONObject().put("key", "k").put("value", "v"))),
-                mapOf("save_to_file" to ToolPermission.APPROVAL_REQUIRED, "remember" to ToolPermission.APPROVAL_REQUIRED), auth)
+                mapOf("save_to_file" to ToolPermission.APPROVAL_REQUIRED,
+                "remember" to ToolPermission.APPROVAL_REQUIRED), auth)
         }
         assertEquals(listOf("save_to_file", "remember"), auth.asked)
         val denied = kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Unattended) {
-            run("كل يوم احفظ ملخص الطقس", listOf(call("remember", args = JSONObject().put("key", "k").put("value", "v"))),
+            run("كل يوم احفظ ملخص الطقس", listOf(call("remember",
+                args = JSONObject().put("key", "k").put("value", "v"))),
                 mapOf("remember" to ToolPermission.APPROVAL_REQUIRED), org.ecangi.agent.iaaa.DenyAllAuthorizations())
         }
         assertFalse(denied.toolResults.single().success)
@@ -155,7 +164,8 @@ class OwnerProtocolTest {
             override suspend fun execute(arguments: JSONObject): String { dialed++; return """{"opened":"dialer"}""" }
         }
         val watcher = launchWatcher(approval) { shown++ }
-        val answer = NativeToolOrchestrator(Script(listOf(call("dial", args = JSONObject().put("number", "+96170000000")))),
+        val answer = NativeToolOrchestrator(Script(listOf(
+            call("dial", args = JSONObject().put("number", "+96170000000")))),
             listOf(dial), mapOf("dial" to ToolPermission.READ_ONLY), approval, allowModules = false).run("اتصل بسامي")
         watcher.cancel()
         assertEquals(0, dialed)
@@ -171,13 +181,16 @@ class OwnerProtocolTest {
     // Audit: no action-capable module tool may run as FREE-by-default without a tier (photos_describe keeps its own
     // native approval; screen_read only reads the screen of the app he asked for).
     @Test fun everyActingModuleToolHasATier() {
-        val tools = listOf("set_alarm", "set_timer", "add_calendar_event", "compose_message", "dial", "navigate", "find_nearby",
+        val tools = listOf("set_alarm", "set_timer", "add_calendar_event", "compose_message", "dial", "navigate",
+            "find_nearby",
             "screen_tap", "screen_type", "screen_scroll", "screen_back", "screen_home", "open_app",
             "photos_move", "photos_copy", "photos_trash", "photos_restore", "photos_edit", "photos_share",
-            "project_update", "remind_at", "schedule_daily", "cancel_schedule", "create_document", "task_start", "goal_plan",
+            "project_update", "remind_at", "schedule_daily", "cancel_schedule", "create_document", "task_start",
+            "goal_plan",
             "save_to_file", "remember", "forget", "insight_feedback")
         for (t in tools) assertTrue(t, ApprovalPolicy.tierOf(t) != null)
-        val acting = setOf(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.Category.EXTERNAL_COMM, ActionGate.Category.DEVICE_CONTROL)
+        val acting = setOf(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.Category.EXTERNAL_COMM,
+            ActionGate.Category.DEVICE_CONTROL)
         for (t in tools) if (ActionGate.categoryOf(t) in acting) assertTrue(t, ApprovalPolicy.tierOf(t) != null)
     }
 

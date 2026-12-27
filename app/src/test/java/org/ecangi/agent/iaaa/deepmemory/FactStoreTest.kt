@@ -77,7 +77,8 @@ class FactStoreTest {
         s.add("يتقن الفرنسية", FactStore.Kind.FACT)
         val other = store("o.json")
         other.add("يتقن الفرنسية", FactStore.Kind.FACT)
-        val arr = other.toJson().put(org.json.JSONObject().put("id", "x").put("text", "كلمة السر: abc12345").put("kind", "FACT"))
+        val arr = other.toJson().put(org.json.JSONObject().put("id", "x").put("text", "كلمة السر: abc12345").put("kind",
+            "FACT"))
         assertEquals(0, s.mergeFrom(arr))
         assertEquals(1, s.all().size)
     }
@@ -99,7 +100,8 @@ class FactStoreTest {
         val doubt = s.upsertSlot("residence", "يسكن في زوق مصبح", FactStore.Kind.PROFILE, now = 2)!!
         assertEquals(FactStore.Status.CONTRADICTED, doubt.status)
         assertEquals("يسكن في بيروت", s.all().first { it.id == first.id }.text)       // not replaced by a rule
-        assertTrue(s.confirm(doubt.id, now = 3))                                          // he confirms on the memory screen
+        // he confirms on the memory screen
+        assertTrue(s.confirm(doubt.id, now = 3))
         val now = s.all().first { it.id == first.id }
         assertEquals("يسكن في زوق مصبح", now.text); assertEquals("يسكن في بيروت", now.history.single().text)
         assertEquals(FactStore.Status.SUPERSEDED, s.all().first { it.id == doubt.id }.status)

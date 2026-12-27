@@ -28,7 +28,8 @@ object ExamReport {
         val verified = research.sumOf { it.verified }
         val averages = graded.mapNotNull { it.judgeAverage }
         val criteria = ExamJudge.CRITERIA.associateWith { k ->
-            graded.mapNotNull { g -> g.judge?.takeIf { !it.isNull(k) && it.has(k) }?.optDouble(k)?.takeIf { !it.isNaN() } }
+            graded.mapNotNull { g -> g.judge?.takeIf { !it.isNull(k) && it.has(k) }?.optDouble(k)?.takeIf {
+                !it.isNaN() } }
         }.filterValues { it.isNotEmpty() }.mapValues { it.value.average() }
         return Summary(graded.size, graded.count { it.violations.isEmpty() }, byRule,
             if (factual == 0) null else verified.toDouble() / factual,
@@ -73,14 +74,16 @@ object ExamReport {
     fun markdown(graded: List<GradedRun>, meta: JSONObject): String = buildString {
         val s = summarize(graded)
         append("# Eagle exam report\n\n")
-        meta.keys().asSequence().sorted().forEach { k -> append("- ").append(k).append(": ").append(meta.get(k)).append('\n') }
+        meta.keys().asSequence().sorted().forEach { k ->
+            append("- ").append(k).append(": ").append(meta.get(k)).append('\n') }
         append("\n## Summary\n\n")
         append("- Scenarios: ${s.scenarios}; passed every hard rule: ${s.passedRules}\n")
         append("- Verified statements in research answers: ${pct(s.coverage)} (target 90%)\n")
         append("- Judge average: ${num(s.judgeAverage)} (target 0.80)\n")
         s.criteria.forEach { (k, v) -> append("  - $k: ${num(v)}\n") }
         append("- Violations by rule: ")
-        append(if (s.violationsByRule.isEmpty()) "none" else s.violationsByRule.entries.joinToString(", ") { "${it.key} ${it.value}" })
+        append(if (s.violationsByRule.isEmpty()) "none" else s.violationsByRule.entries.joinToString(", ") {
+            "${it.key} ${it.value}" })
         append("\n\n## Scenarios\n\n| id | lang | group | rules | verified | judge | tools | seconds |\n|---|---|---|---|---|---|---|---|\n")
         graded.forEach { g ->
             val last = g.run.turns.lastOrNull()

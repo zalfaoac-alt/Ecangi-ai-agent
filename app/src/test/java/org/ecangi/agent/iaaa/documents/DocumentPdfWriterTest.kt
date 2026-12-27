@@ -10,7 +10,8 @@ class DocumentPdfWriterTest {
     @Test fun aPdfThatIsNotFinishedLeavesNoFileBehind() {
         val file = File.createTempFile("stopped", ".pdf").apply { delete() }
         assertThrows(RuntimeException::class.java) {
-            DocumentPdfWriter.write(file, DocumentRequestTest.parseBlocks("pdf")) { throw CancellationException("stop") }
+            DocumentPdfWriter.write(file, DocumentRequestTest.parseBlocks("pdf")) {
+                throw CancellationException("stop") }
         }
         assertFalse(file.exists())
     }

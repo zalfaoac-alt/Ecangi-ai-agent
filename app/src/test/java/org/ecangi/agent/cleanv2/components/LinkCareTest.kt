@@ -30,6 +30,7 @@ class LinkCareTest {
     }
 
     @Test fun everyDoubtHasWords() = Doubt.entries.forEach { doubt ->
-        assertEquals(speaking("ar") { LinkCare.words(doubt) }.isNotBlank(), speaking("en") { LinkCare.words(doubt) }.isNotBlank())
+        assertEquals(speaking("ar") { LinkCare.words(doubt) }.isNotBlank(),
+            speaking("en") { LinkCare.words(doubt) }.isNotBlank())
     }
 }

@@ -8,15 +8,18 @@ import org.junit.Test
 /** Checks BidiVisual against the Unicode bidirectional algorithm itself: logical text -> visual page order -> back. */
 class BidiVisualStandardTest {
     private val arabic = listOf("مرحبا", "بالعالم", "الجديد", "الفاتورة", "رقم", "ملاحظاتي", "الشركة", "تقرير")
-    // Numbers beside Arabic words are left out: "A 2026 ARAB" and "A ARAB 2026" have the identical page, so no reader can tell them apart.
+    // Numbers beside Arabic words are left out: "A 2026 ARAB" and "A ARAB 2026" have the identical page, so no reader
+    // can tell them apart.
     private val other = listOf("Invoice", "PDF", "Eagle", "Report", "Total")
 
-    /** The page order of a logical line: runs reordered by the standard algorithm, glyphs of each right-to-left run reversed. */
+    /** The page order of a logical line: runs reordered by the standard algorithm, glyphs of each right-to-left run
+     * reversed. */
     private fun visual(logical: String, base: Int): List<String> {
         val bidi = Bidi(logical, base)
         val runs = bidi.runCount
         val levels = ByteArray(runs) { bidi.getRunLevel(it).toByte() }
-        val pieces = Array<Any>(runs) { (bidi.getRunLevel(it)) to logical.substring(bidi.getRunStart(it), bidi.getRunLimit(it)) }
+        val pieces = Array<Any>(runs) { (bidi.getRunLevel(it)) to logical.substring(bidi.getRunStart(it),
+            bidi.getRunLimit(it)) }
         Bidi.reorderVisually(levels, 0, pieces, 0, runs)
         val out = StringBuilder()
         for (item in pieces) {
@@ -34,8 +37,10 @@ class BidiVisualStandardTest {
             }
             if (words.none { w -> w in arabic }) return@repeat
             val logical = words.joinToString(" ")
-            // A page does not record its paragraph direction: the reader takes the side with more words (ties go to Arabic).
-            val base = if (words.count { it in arabic } >= words.count { it !in arabic }) Bidi.DIRECTION_RIGHT_TO_LEFT else Bidi.DIRECTION_LEFT_TO_RIGHT
+            // A page does not record its paragraph direction: the reader takes the side with more words (ties go to
+            // Arabic).
+            val base = if (words.count { it in arabic } >= words.count {
+                it !in arabic }) Bidi.DIRECTION_RIGHT_TO_LEFT else Bidi.DIRECTION_LEFT_TO_RIGHT
             val page = visual(logical, base)
             val restored = BidiVisual.line(page.map { word -> BidiVisual.word(word.map { it.toString() }) })
             assertEquals("page=$page", logical, restored)

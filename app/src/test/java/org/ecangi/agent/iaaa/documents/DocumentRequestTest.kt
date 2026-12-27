@@ -33,6 +33,7 @@ class DocumentRequestTest {
 
         internal fun parseTable(format: String, content: String =
             """{"header":["Item","Quantity"],"rows":[["قلم <& \"أزرق\"",2],["=1+1",false],[" A,\nB ",null]]}""") =
-            DocumentRequest.parse(JSONObject().put("format", format).put("title", "Stock").put("content", JSONObject(content)))
+            DocumentRequest.parse(JSONObject().put("format", format).put("title", "Stock").put("content",
+            JSONObject(content)))
     }
 }

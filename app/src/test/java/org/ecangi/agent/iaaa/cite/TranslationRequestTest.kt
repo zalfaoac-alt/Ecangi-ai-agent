@@ -10,7 +10,8 @@ class TranslationRequestTest {
     }
 
     @Test fun otherQuestionsAreNot() {
-        listOf("ما هي فرص العمل في لبنان؟", "open the camera").forEach { assertFalse(it, TranslationRequest.isRequest(it)) }
+        listOf("ما هي فرص العمل في لبنان؟", "open the camera").forEach {
+            assertFalse(it, TranslationRequest.isRequest(it)) }
     }
 
     @Test fun theTargetLanguageIsRead() {
@@ -23,7 +24,8 @@ class TranslationRequestTest {
     @Test fun anEchoedOriginalIsSentBackForTranslation() {
         val echoed = "إليك الترجمة: «نعتذر عن التأخير في تسليم الشحنة بسبب إضراب العمال في المرفأ»"
         assertNotNull(TranslationRequest.review("ترجم إلى الإنجليزية", echoed))
-        assertNull(TranslationRequest.review("ترجم إلى الإنجليزية", "إليك الترجمة: We apologise for the delay in delivering the shipment due to the dock workers' strike."))
+        assertNull(TranslationRequest.review("ترجم إلى الإنجليزية",
+            "إليك الترجمة: We apologise for the delay in delivering the shipment due to the dock workers' strike."))
         assertNull(TranslationRequest.review("translate this", "نص عربي"))
     }
 

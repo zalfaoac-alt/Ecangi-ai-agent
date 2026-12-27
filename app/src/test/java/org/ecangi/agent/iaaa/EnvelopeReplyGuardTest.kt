@@ -43,7 +43,8 @@ class EnvelopeReplyGuardTest {
     }
 
     @Test fun toolCallsOrBlankOrErrorKeepOriginalText() = runBlocking {
-        val tool = Scripted { ModelTurn(null, listOf(NativeToolCall("1", "web_search", "{}")), finishReason = "tool_calls") }
+        val tool = Scripted { ModelTurn(null, listOf(NativeToolCall("1", "web_search", "{}")),
+            finishReason = "tool_calls") }
         assertEquals("plain", EnvelopeReplyGuard.ensure(tool, base, "plain").text)
         val blank = Scripted { ModelTurn("   ", finishReason = "stop") }
         assertEquals("plain", EnvelopeReplyGuard.ensure(blank, base, "plain").text)

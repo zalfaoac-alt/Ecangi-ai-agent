@@ -42,7 +42,8 @@ import java.io.File
 import java.math.BigDecimal
 
 /**
- * The failures Dot found at 63accf68503f7915725bbbe3e7fabfbc01fbe766, one test each with his own values. The file uses only
+ * The failures Dot found at 63accf68503f7915725bbbe3e7fabfbc01fbe766, one test each with his own values. The file uses
+ * only
  * what that version has too, so it can be run there (every test fails) and here (every test passes).
  */
 class DotRound63accf68Test {
@@ -52,14 +53,17 @@ class DotRound63accf68Test {
     // SEC-R01, SEC-R02, PRC-R01
     @Test fun overlappingSecretsAreHiddenToTheEnd() = assertFalse("1111" in SecretFilter.mask("password: $card"))
 
-    @Test fun aNamedTokenDoesNotReachSearch() = assertFalse("5831" in OutboundPolicy.forSearch("weather access_token: fixture-opaque-auth-5831"))
+    @Test fun aNamedTokenDoesNotReachSearch() = assertFalse(
+        "5831" in OutboundPolicy.forSearch("weather access_token: fixture-opaque-auth-5831"))
 
     @Test fun aRecoveryCodeDoesNotReachSearch() = RecoveryCode.create().let { code ->
         assertFalse(code in OutboundPolicy.forSearch("Explain this recovery code $code")) }
 
-    @Test fun aPasswordInAnyLanguageDoesNotReachSearch() = assertFalse("9437" in OutboundPolicy.forSearch("weather 密码：fixture-secret-9437"))
+    @Test fun aPasswordInAnyLanguageDoesNotReachSearch() =
+        assertFalse("9437" in OutboundPolicy.forSearch("weather 密码：fixture-secret-9437"))
 
-    @Test fun aCardInArabicDigitsIsHiddenInMail() = assertFalse("٤١١١" in GmailPrivacyMask.mask("رقم البطاقة ٤١١١ ١١١١ ١١١١ ١١١١"))
+    @Test fun aCardInArabicDigitsIsHiddenInMail() =
+        assertFalse("٤١١١" in GmailPrivacyMask.mask("رقم البطاقة ٤١١١ ١١١١ ١١١١ ١١١١"))
 
     @Test fun aCodeInArabicDigitsIsHiddenInMail() = assertFalse("١٢٣٤٥٦" in GmailPrivacyMask.mask("رمز التحقق: ١٢٣٤٥٦"))
 
@@ -88,7 +92,8 @@ class DotRound63accf68Test {
     @Test fun whatHeConfirmedOnTheOtherPhoneStaysConfirmed() {
         val a = store("provisional"); val b = store("confirmed")
         a.add("Synthetic fixture prefers tea", FactStore.Kind.FACT, now = 1)
-        b.add("Synthetic fixture prefers tea", FactStore.Kind.FACT, status = FactStore.Status.CONFIRMED, source = "owner", now = 2)
+        b.add("Synthetic fixture prefers tea", FactStore.Kind.FACT, status = FactStore.Status.CONFIRMED,
+            source = "owner", now = 2)
         a.mergeFrom(b.toJson())
         assertEquals(listOf(FactStore.Status.CONFIRMED), a.all().map { it.status })
     }
@@ -96,12 +101,14 @@ class DotRound63accf68Test {
     // CHT-07, ATT-25
     @Test fun aListThatCannotBeReadIsNotWrittenOver() {
         var disk = "damaged"
-        assertFalse(ChatLeftovers({ disk }, { disk = it; true }).expect(listOf(ChatSession("a", "t", listOf(ChatMessage("user", "x", 7L)), 7L))))
+        assertFalse(ChatLeftovers({ disk }, { disk = it;
+            true }).expect(listOf(ChatSession("a", "t", listOf(ChatMessage("user", "x", 7L)), 7L))))
         assertEquals("damaged", disk)
     }
 
     @Test fun anotherFileNameIsNoPermission() = runBlocking {
-        val chats = listOf(ChatSession("b", "b", listOf(ChatMessage("user", "x", 1L, attachment = "plan.pdf")), 1L, project = "Work"))
+        val chats = listOf(ChatSession("b", "b", listOf(ChatMessage("user", "x", 1L, attachment = "plan.pdf")), 1L,
+            project = "Work"))
         for (said in listOf("Open plan.pdf.bak", "Open plan.pdf-old", "Open plan.pdf_copy")) assertFalse(said,
             withContext(ChatProject("") + PhoneIntents.Owner(said)) { FileScope.permits("plan.pdf") { chats } })
     }
@@ -134,7 +141,8 @@ class DotRound63accf68Test {
     // VIS-02, 04, 06, 12, 13, 16
     private fun chart(type: String, values: String) = ChartSpec.parse("""{"type":"$type","labels":["a","b"],"values":$values}""")
 
-    @Test fun veryLargePartsStillMakeAWhole() = assertEquals(listOf(0.5f, 0.5f), chart("pie", "[1e308,1e308]")!!.shares())
+    @Test fun veryLargePartsStillMakeAWhole() = assertEquals(listOf(0.5f, 0.5f),
+        chart("pie", "[1e308,1e308]")!!.shares())
 
     @Test fun aVeryWideScaleStaysANumber() = assertEquals(listOf(0f, 1f), chart("bar", "[-1e308,1e308]")!!.fractions())
 
@@ -150,14 +158,18 @@ class DotRound63accf68Test {
 
     // IMG-01, IMG-06
     @Test fun theEndOfALongQuestionIsSent() = assertTrue("compare only the two red totals" in VisionReading.body(
-        listOf(VisionReading.Shot("a.jpg", listOf(byteArrayOf(1)))), "x".repeat(2050) + " compare only the two red totals").toString())
+        listOf(VisionReading.Shot("a.jpg", listOf(byteArrayOf(1)))),
+        "x".repeat(2050) + " compare only the two red totals").toString())
 
     @Test fun thePiecesOfTwoPhotosAreTold() = runBlocking {
-        val yes = object : ToolAuthorization { override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = true }
-        fun photo(id: Long, vararg rest: Byte) = PhotoVisionApproval.Photo(id, "private$id.jpg", "", byteArrayOf(1), rest.map { byteArrayOf(it) })
+        val yes = object : ToolAuthorization { override suspend fun approved(call: NativeToolCall,
+            arguments: JSONObject) = true }
+        fun photo(id: Long, vararg rest: Byte) = PhotoVisionApproval.Photo(id, "private$id.jpg", "", byteArrayOf(1),
+            rest.map { byteArrayOf(it) })
         val body = PhotoVisionApproval(yes).send(listOf(photo(1, 2, 3), photo(2)), "Compare", { false }) { it }!!
         val parts = JSONObject(body).getJSONArray("contents").getJSONObject(0).getJSONArray("parts")
-        val told = (0 until parts.length()).map { parts.getJSONObject(it) }.map { if (it.has("text")) "T" else "P" }.joinToString("")
+        val told = (0 until parts.length()).map { parts.getJSONObject(it) }.map {
+            if (it.has("text")) "T" else "P" }.joinToString("")
         assertEquals("TTPPPTP", told)
         assertFalse("the names of his photos stay here", "private1" in body)
     }

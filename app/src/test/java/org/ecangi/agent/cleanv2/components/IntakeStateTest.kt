@@ -72,7 +72,8 @@ class IntakeStateTest {
         }
         assertTrue(waiting.await(10, TimeUnit.SECONDS))
         screen.cancelAndJoin(); answer.countDown()
-        assertEquals(setOf("a.txt", "b.txt"), setOf(thrown.poll(10, TimeUnit.SECONDS), thrown.poll(10, TimeUnit.SECONDS)))
+        assertEquals(setOf("a.txt", "b.txt"), setOf(thrown.poll(10, TimeUnit.SECONDS),
+            thrown.poll(10, TimeUnit.SECONDS)))
     }
 
     @Test fun progressTellsTheWholeSizeWhenItIsKnown() = speaking("en") {

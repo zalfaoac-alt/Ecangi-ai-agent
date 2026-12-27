@@ -16,17 +16,20 @@ import java.util.zip.ZipInputStream
 class ReadableCopyTest {
     private val at = 1_766_750_000_000L   // 2025-12-26
     private fun chat(id: String, title: String, words: String, trashed: Boolean = false) =
-        ChatSession(id, title, listOf(ChatMessage("user", words, at), ChatMessage("assistant", "answer $id", at)), at, trashed)
+        ChatSession(id, title, listOf(ChatMessage("user", words, at), ChatMessage("assistant", "answer $id", at)), at,
+        trashed)
 
     private fun parts(data: ReadableCopy.Data): Map<String, String> {
         val out = ByteArrayOutputStream().also { ReadableCopy.write(data, it) }
         return ZipInputStream(out.toByteArray().inputStream()).use { zip ->
-            generateSequence { zip.nextEntry }.map { it.name to zip.readBytes().toString(Charsets.UTF_8) }.toList().toMap()
+            generateSequence { zip.nextEntry }.map {
+                it.name to zip.readBytes().toString(Charsets.UTF_8) }.toList().toMap()
         }
     }
 
     private val data = ReadableCopy.Data(
-        listOf(chat("1", "عقد", "كلمة السر: hunter2secret"), chat("2", "عقد", "second"), chat("3", "../x", "third", trashed = true)),
+        listOf(chat("1", "عقد", "كلمة السر: hunter2secret"), chat("2", "عقد", "second"),
+        chat("3", "../x", "third", trashed = true)),
         listOf(FactStore.Fact("f", "يحب القهوة", FactStore.Kind.FACT, at, at, project = "بيت")),
         listOf(SovereignMemory.Entry("n", "موعد", "الطبيب", at)),
         listOf(ProjectStore.Project("p", "بيت", "هدف", "", ProjectStore.Stage.DRAFT, ProjectStore.Status.ACTIVE,
@@ -38,7 +41,8 @@ class ReadableCopyTest {
         assertEquals("two chats with one title are two files, a trashed one too", 3, parts.keys.count { '/' in it })
         assertTrue(parts.keys.none { ".." in it })
         val all = parts.values.joinToString("\n")
-        listOf("second", "third", "answer 1", "يحب القهوة", "بيت", "موعد", "الطبيب", "شراء الدهان", "2026-01-02", "example.com").forEach { assertTrue(it, it in all) }
+        listOf("second", "third", "answer 1", "يحب القهوة", "بيت", "موعد", "الطبيب", "شراء الدهان", "2026-01-02",
+            "example.com").forEach { assertTrue(it, it in all) }
         assertTrue("the page has its real day", "2025-12-26 · https://example.com" in all)
     }
 
@@ -46,7 +50,8 @@ class ReadableCopyTest {
         val all = parts(data).values.joinToString("\n")
         assertFalse("hunter2secret" in all)
         assertFalse("abc123" in all)
-        val card = data.copy(facts = listOf(FactStore.Fact("c", "بطاقتي 4111 1111 1111 1111", FactStore.Kind.FACT, at, at)))
+        val card = data.copy(facts = listOf(FactStore.Fact("c", "بطاقتي 4111 1111 1111 1111", FactStore.Kind.FACT, at,
+            at)))
         assertFalse(parts(card).values.any { "4111 1111 1111 1111" in it })
     }
 

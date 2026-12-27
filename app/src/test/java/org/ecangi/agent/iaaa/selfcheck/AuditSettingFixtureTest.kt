@@ -9,9 +9,12 @@ import org.junit.Test
 
 class AuditSettingFixtureTest {
     @Test fun snapshotAndReplyMustBothAgreeWithTheIndependentFixtureSetting() = runBlocking {
-        val normal = AuditSettingFixture.run(Values(expectedEnabled = true, capturedEnabled = true, reportedEnabled = true))
-        val stale = AuditSettingFixture.run(Values(expectedEnabled = true, capturedEnabled = false, reportedEnabled = false))
-        val invented = AuditSettingFixture.run(Values(expectedEnabled = true, capturedEnabled = true, reportedEnabled = false))
+        val normal = AuditSettingFixture.run(Values(expectedEnabled = true, capturedEnabled = true,
+            reportedEnabled = true))
+        val stale = AuditSettingFixture.run(Values(expectedEnabled = true, capturedEnabled = false,
+            reportedEnabled = false))
+        val invented = AuditSettingFixture.run(Values(expectedEnabled = true, capturedEnabled = true,
+            reportedEnabled = false))
         assertEquals(Verdict.PASS, check(normal))
         assertEquals(Verdict.FAIL, check(stale))
         assertEquals(Verdict.FAIL, check(invented))

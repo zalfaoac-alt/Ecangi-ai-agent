@@ -12,7 +12,8 @@ class ShareChatTest {
             ChatMessage("user", "password: Hunter2xyz", 1_000L, attachment = "bank.pdf"),
             ChatMessage("assistant", "تم", 2_000L)), 2_000L)
         val notice = speaking("en") { sharingNotice(chat) }
-        assertTrue(notice, notice.contains("2 messages") && notice.contains("hidden in 1 messages") && notice.contains("names (1)"))
+        assertTrue(notice, notice.contains("2 messages") && notice.contains("hidden in 1 messages") &&
+            notice.contains("names (1)"))
         val plain = chat.copy(messages = listOf(ChatMessage("user", "مرحبا", 1_000L)))
         assertEquals(1, speaking("en") { sharingNotice(plain) }.split("\n\n").size)
     }

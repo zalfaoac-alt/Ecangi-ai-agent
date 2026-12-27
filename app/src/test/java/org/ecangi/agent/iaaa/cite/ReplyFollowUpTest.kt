@@ -26,7 +26,8 @@ class ReplyFollowUpTest {
         val research = VerificationCodec.encode(CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "500 units [1].", listOf(CitedAnswerVerifier.Citation(1, id, quote)), check))
         assertNotNull(ReplyFollowUp.evidenceNote(research))
-        val chat = VerificationCodec.encode(CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.CHAT, false, "Hello!", emptyList(), check))
+        val chat = VerificationCodec.encode(CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.CHAT, false, "Hello!",
+            emptyList(), check))
         assertTrue(ReplyFollowUp.evidenceNote(chat)!!.contains("no saved quote evidence"))
         assertNull(ReplyFollowUp.evidenceNote(null))
         val system = org.json.JSONArray().put(org.json.JSONObject().put("role", "system").put("content", "x"))

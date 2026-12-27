@@ -23,7 +23,8 @@ class VaultMigrationTest {
         vault = InMemoryVault(root)
     }
 
-    @After fun tearDown() { SecureJson.vault = null; SecureJson.setAside = null; SecureJson.recovered = null; DeviceKey.override = null; root.deleteRecursively() }
+    @After fun tearDown() { SecureJson.vault = null; SecureJson.setAside = null; SecureJson.recovered = null;
+        DeviceKey.override = null; root.deleteRecursively() }
 
     /** Writes the stores the way the app did before the vault existed. */
     private fun legacyStores() {
@@ -31,19 +32,22 @@ class VaultMigrationTest {
         SecureJson.write(File(root, "deepmemory/facts.json"), """{"version":3,"facts":[]}""")
         SecureJson.write(File(root, "deepmemory/facts.json"), """{"version":3,"facts":[{"x":1}]}""")   // leaves a .prev
         File(root, "usage.json").writeText("""{"2026-12-01":{"calls":2,"input":3,"cached":0,"output":4}}""")   // plain, as before
-        File(root, "execution").mkdirs(); File(root, "execution/tasks.json").writeText("[]")                 // not routed
+        // not routed
+        File(root, "execution").mkdirs(); File(root, "execution/tasks.json").writeText("[]")
     }
 
     @Test fun everyReadableMemoryFileMovesInOneStepAndTheOldFilesAreRenamedNotDeleted() {
         legacyStores()
         val moved = VaultMigration.run(vault)
         assertEquals(setOf("sovereign_memory.json", "deepmemory/facts.json", "usage.json"), moved)
-        vault.docs.values.forEach { assertTrue("sealed, including the formerly plain usage ledger", MemoryCrypto.isSealed(it.body)) }
+        vault.docs.values.forEach { assertTrue("sealed, including the formerly plain usage ledger",
+            MemoryCrypto.isSealed(it.body)) }
 
         SecureJson.vault = vault
         assertEquals("Beirut", MemoryStore(File(root, "sovereign_memory.json")).load().single().value)
         assertEquals("""{"version":3,"facts":[{"x":1}]}""", SecureJson.text(File(root, "deepmemory/facts.json")))
-        assertFalse(File(root, "deepmemory/facts.json").exists()); assertFalse(File(root, "deepmemory/facts.json.prev").exists())
+        assertFalse(File(root, "deepmemory/facts.json").exists());
+            assertFalse(File(root, "deepmemory/facts.json.prev").exists())
         assertEquals(2, File(root, "deepmemory").listFiles()!!.count { ".migrated-" in it.name })
         assertTrue("unrouted task state is left alone", File(root, "execution/tasks.json").isFile)
         assertEquals("a second run moves nothing", emptySet<String>(), VaultMigration.run(vault))

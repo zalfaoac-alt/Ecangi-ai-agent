@@ -8,8 +8,10 @@ class ExitHistoryTest {
     private fun e(reason: Int, time: Long) = ExitHistory.Exit(reason, 0, time, "sk-abcdefghijklmnopqrstuvwx", 1234)
 
     @Test fun crashesAndAnrsAreFaults_hisStopIsNot() {
-        assertTrue(ExitHistory.meaning(4).fault); assertTrue(ExitHistory.meaning(6).fault); assertTrue(ExitHistory.meaning(3).fault)
-        assertFalse(ExitHistory.meaning(10).fault); assertFalse(ExitHistory.meaning(11).fault); assertFalse(ExitHistory.meaning(16).fault)
+        assertTrue(ExitHistory.meaning(4).fault); assertTrue(ExitHistory.meaning(6).fault);
+            assertTrue(ExitHistory.meaning(3).fault)
+        assertFalse(ExitHistory.meaning(10).fault); assertFalse(ExitHistory.meaning(11).fault);
+            assertFalse(ExitHistory.meaning(16).fault)
         assertFalse(ExitHistory.meaning(999).fault)
     }
 

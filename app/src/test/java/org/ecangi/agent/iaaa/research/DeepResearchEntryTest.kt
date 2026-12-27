@@ -43,7 +43,8 @@ class DeepResearchEntryTest {
 
     @Test fun modelRequestLaunchesRealSearchIncludingTheCounterCall() = runBlocking {
         val (_, calls) = dispatch("""{"reason":"needs sources","research":true}""", "الميناء")
-        assertTrue("The real search tool must see a counter-purpose dispatch, not merely model prose.", "counter" in calls)
+        assertTrue("The real search tool must see a counter-purpose dispatch, not merely model prose.",
+            "counter" in calls)
     }
 
     @Test fun lexicalCueWithoutModelRequestAndNonBooleanRequestDoNotLaunch() = runBlocking {

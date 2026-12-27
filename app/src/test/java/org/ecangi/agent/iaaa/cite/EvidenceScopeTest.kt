@@ -152,8 +152,10 @@ class EvidenceScopeTest {
     }
 
     private fun orchestrator(provider: Provider, calls: MutableList<String>): NativeToolOrchestrator {
-        val tools = listOf(ArithmeticNativeTool(), networkTool("web_search", calls), networkTool("read_web_page", calls))
-        return NativeToolOrchestrator(provider, tools, tools.associate { it.definition.name to ToolPermission.READ_ONLY })
+        val tools = listOf(ArithmeticNativeTool(), networkTool("web_search", calls),
+            networkTool("read_web_page", calls))
+        return NativeToolOrchestrator(provider, tools,
+            tools.associate { it.definition.name to ToolPermission.READ_ONLY })
     }
 
     private val reply = ModelTurn("""{"mode":"chat","answer":"The result follows from the supplied information.","citations":[]}""")

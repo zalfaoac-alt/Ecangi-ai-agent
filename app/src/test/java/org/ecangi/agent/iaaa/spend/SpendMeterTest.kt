@@ -59,7 +59,8 @@ class SpendMeterTest {
 
     /** Dot S2-03: a sign alone is not a request to remove his budget. */
     @Test fun aSignWithoutANumberChangesNothing() {
-        listOf("$", " $ ", "$$", "-", "$-1", "abc", ".", "$ .").forEach { assertEquals(it, false to null, SpendMeter.parseBudget(it)) }
+        listOf("$", " $ ", "$$", "-", "$-1", "abc", ".", "$ .").forEach {
+            assertEquals(it, false to null, SpendMeter.parseBudget(it)) }
         listOf("", "  ").forEach { assertEquals(true to null, SpendMeter.parseBudget(it)) }
         listOf("$5", "5", "$ 5,0", "٥").forEach { assertEquals(it, true to 5.0, SpendMeter.parseBudget(it)) }
     }

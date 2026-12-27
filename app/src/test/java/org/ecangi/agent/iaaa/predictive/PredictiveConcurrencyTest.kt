@@ -90,7 +90,8 @@ class PredictiveConcurrencyTest {
             fixture.consent()
             val consent = runtime.consent.value
             val older = List(4) {
-                launch { state.reload(consent) }.also { job -> delay(random.nextLong(3)); if (it % 2 == 0) job.cancel() }
+                launch { state.reload(consent) }.also { job -> delay(random.nextLong(3));
+                    if (it % 2 == 0) job.cancel() }
             }
             val newest = launch { state.reload(consent) }
             withTimeout(TIMEOUT_MS) { (older + newest).forEach { it.join() } }

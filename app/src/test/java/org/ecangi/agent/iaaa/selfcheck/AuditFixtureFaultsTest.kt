@@ -62,7 +62,8 @@ class AuditFixtureFaultsTest {
         for (kind in listOf(Kind.TRUNCATED_REPLY, Kind.MALFORMED_ENVELOPE)) {
             val valid = """{"mode":"chat","answer":"The fixture was repaired.","citations":[],"language":"en"}"""
             val result = requireNotNull(AuditExecutor.faultFixture(Mode.FIXTURE,
-                listOf(Step.Inject(kind), Step.Reply(ModelTurn(valid))))).runFaultEvidence("synthetic envelope", envelopeMode = true)
+                listOf(Step.Inject(kind), Step.Reply(ModelTurn(valid))))).runFaultEvidence("synthetic envelope",
+                envelopeMode = true)
             assertEquals(valid, result.answer?.text)
             assertEquals(2, result.trace.getJSONArray("spans").length())
             assertEquals(0, result.trace.getInt("retry.count"))

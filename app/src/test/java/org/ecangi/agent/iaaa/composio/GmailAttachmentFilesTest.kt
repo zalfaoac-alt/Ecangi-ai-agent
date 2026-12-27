@@ -67,11 +67,14 @@ class GmailAttachmentFilesTest {
     @Test fun aSentPhotoLosesItsPlaceAndTheFileOnThePhoneKeepsIt() {
         val dir = Files.createTempDirectory("gmail-photo-test").toFile()
         try {
-            val picture = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xDA.toByte(), 1, 2, 3, 0xFF.toByte(), 0xD9.toByte())
+            val picture = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xDA.toByte(), 1, 2, 3,
+                0xFF.toByte(), 0xD9.toByte())
             val note = "Exif\u0000\u0000GPS 33.89".toByteArray(Charsets.ISO_8859_1)
-            val whole = picture.copyOf(2) + byteArrayOf(0xFF.toByte(), 0xE1.toByte(), 0, (note.size + 2).toByte()) + note + picture.drop(2)
+            val whole = picture.copyOf(2) + byteArrayOf(0xFF.toByte(), 0xE1.toByte(), 0, (note.size + 2).toByte()) +
+                note + picture.drop(2)
             val source = File(dir, "p.jpg").apply { writeBytes(whole) }
-            val sent = GmailAttachmentFiles(dir, dir, dir, { _, _ -> error("unused") }, { _, _, _, _ -> error("unused") }).snapshot("p.jpg")
+            val sent = GmailAttachmentFiles(dir, dir, dir, { _, _ -> error("unused") },
+                { _, _, _, _ -> error("unused") }).snapshot("p.jpg")
             assertFalse("GPS" in String(sent.bytes, Charsets.ISO_8859_1))
             assertArrayEquals(picture, sent.bytes)
             assertArrayEquals(whole, source.readBytes())

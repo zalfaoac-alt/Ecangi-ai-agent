@@ -17,7 +17,8 @@ class FactBackendTest {
         val backend = object : FactBackend {
             override val damaged: String? = null
             override fun healthy() = true
-            override fun matching(by: FactIndex, value: String): List<FactStore.Fact> { asked += by; return emptyList() }
+            override fun matching(by: FactIndex, value: String): List<FactStore.Fact> { asked += by;
+                return emptyList() }
             override fun search(match: String, limit: Int) = emptyList<FactStore.Fact>()
             override fun count() = 0L
             override fun scan(each: (FactStore.Fact) -> Unit) {}

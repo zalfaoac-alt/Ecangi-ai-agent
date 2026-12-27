@@ -18,7 +18,8 @@ class ServiceKeysDialogTest {
 
     @Test fun eachServiceSaysWhatItIsForInEveryLanguage() {
         listOf("ar", "en", "fr").forEach { language -> speaking(language) {
-            assertEquals(ServiceKey.entries.size, ServiceKey.entries.map { it.use }.filter { it.isNotBlank() }.toSet().size)
+            assertEquals(ServiceKey.entries.size, ServiceKey.entries.map { it.use }.filter {
+                it.isNotBlank() }.toSet().size)
         } }
         assertTrue(speaking("en") { ServiceKey.TAVILY.use }.contains("sent to Tavily"))
     }

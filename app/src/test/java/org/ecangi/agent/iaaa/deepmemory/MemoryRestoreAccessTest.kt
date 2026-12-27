@@ -22,7 +22,8 @@ class MemoryRestoreAccessTest {
         val bytes = byteArrayOf(4, 1)
         var visible = "old"
         val stages = listOf<() -> Unit>({ visible = "partial" }, { error("injected write failure") }, {}, {})
-        assertTrue(runCatching { gate.exclusive { journal.applySuspending(bytes, stages.map { suspend { it() } }) } }.isFailure)
+        assertTrue(runCatching { gate.exclusive { journal.applySuspending(bytes,
+            stages.map { suspend { it() } }) } }.isFailure)
         assertTrue(journal.pending())
         assertEquals("partial", visible)
         assertEquals("held", gate.localOr(journal::pending, "held") { fail("partial data used"); visible })

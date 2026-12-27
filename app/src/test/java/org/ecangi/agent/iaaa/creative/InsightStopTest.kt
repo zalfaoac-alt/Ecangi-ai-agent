@@ -14,18 +14,23 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 
-/** The owner's central Stop (ScreenPolicy) against a running Insight request, including a Stop that is lifted again at once. */
+/** The owner's central Stop (ScreenPolicy) against a running Insight request, including a Stop that is lifted again at
+ * once. */
 class InsightStopTest {
     @After fun leaveStopOff() { ScreenPolicy.resume() }
 
     private val calls = AtomicInteger()
     private val reasoner = object : InsightReasoner {
-        override suspend fun assessIntent(request: InsightRequest) = Intent(Route.ANALYTIC).also { calls.incrementAndGet() }
+        override suspend fun assessIntent(request: InsightRequest) = Intent(Route.ANALYTIC).also {
+            calls.incrementAndGet() }
         override suspend fun understandGoal(request: InsightRequest) = GoalDraft().also { calls.incrementAndGet() }
-        override suspend fun conventionalMechanisms(goal: GoalModel) = listOf("the usual way").also { calls.incrementAndGet() }
+        override suspend fun conventionalMechanisms(goal: GoalModel) = listOf("the usual way").also {
+            calls.incrementAndGet() }
         override suspend fun cluster(texts: List<String>) = emptyList<List<Int>>().also { calls.incrementAndGet() }
-        override suspend fun judgeEvidence(candidate: Candidate, doc: Retrieved) = EvidenceVerdict(false, false, Stance.NEUTRAL, "").also { calls.incrementAndGet() }
-        override suspend fun assessFeasibility(goal: GoalModel, candidate: Candidate, docs: List<Retrieved>) = error("unreachable")
+        override suspend fun judgeEvidence(candidate: Candidate, doc: Retrieved) =
+            EvidenceVerdict(false, false, Stance.NEUTRAL, "").also { calls.incrementAndGet() }
+        override suspend fun assessFeasibility(goal: GoalModel, candidate: Candidate, docs: List<Retrieved>) =
+            error("unreachable")
     }
     private val web = object : WebResearch {
         override suspend fun search(query: String): List<SearchHit>? { calls.incrementAndGet(); return emptyList() }
@@ -45,14 +50,17 @@ class InsightStopTest {
                 return listOf(RawCandidate("Idea", "Mechanism. More.", "why", "step", "risk", "d", "query", 0.05))
             }
         }
-        val request = async { ScreenPolicy.stoppable { engine(blocking).run(InsightRequest("find something new", "en")) } }
+        val request = async { ScreenPolicy.stoppable {
+            engine(blocking).run(InsightRequest("find something new", "en")) } }
         withTimeout(10_000) { inside.await() }
         ScreenPolicy.stopAll()
         ScreenPolicy.resume()                       // re-enabled before the request could poll the flag
         assertFalse("the flag is already lifted again", ScreenPolicy.stopped.get())
         val before = calls.get()
         release.complete(Unit)
-        try { withTimeout(10_000) { request.await() }; fail("the stopped request must not complete") } catch (e: CancellationException) { if (e is kotlinx.coroutines.TimeoutCancellationException) fail("timed out instead of being stopped") }
+        try { withTimeout(10_000) { request.await() };
+            fail("the stopped request must not complete") } catch (e: CancellationException) {
+            if (e is kotlinx.coroutines.TimeoutCancellationException) fail("timed out instead of being stopped") }
         assertEquals("no model, search or page call after the Stop", before, calls.get())
     }
 

@@ -38,13 +38,16 @@ class StepVerifierTest {
     }
 
     @Test fun theReportMarksWhatWasCheckedAndWhatWasNot() {
-        val s = listOf(ExecutionStore.Step("1", "ابحث", "web_search", "{}", "c", ExecutionStore.StepState.DONE, verified = true),
-            ExecutionStore.Step("2", "احفظ", "save_to_file", "{}", "c", ExecutionStore.StepState.FAILED, verified = false))
+        val s = listOf(ExecutionStore.Step("1", "ابحث", "web_search", "{}", "c", ExecutionStore.StepState.DONE,
+            verified = true),
+            ExecutionStore.Step("2", "احفظ", "save_to_file", "{}", "c", ExecutionStore.StepState.FAILED,
+            verified = false))
         val t = ExecutionStore.Task("t", "مقارنة", "o", State.VERIFYING, s)
         assertFalse(StepVerifier.allVerified(t))
         val r = StepVerifier.report(t)
         assertTrue(r.contains("✓ 1. ابحث")); assertTrue(r.contains("✗ 2. احفظ"))
-        assertTrue(StepVerifier.allVerified(t.copy(steps = s.map { it.copy(state = ExecutionStore.StepState.DONE, verified = true) })))
+        assertTrue(StepVerifier.allVerified(t.copy(steps = s.map {
+            it.copy(state = ExecutionStore.StepState.DONE, verified = true) })))
     }
 
     /** GPT audit T5-003/004/005 (2026-11-28). */
@@ -75,7 +78,8 @@ class StepVerifierTest {
 
     @Test fun oneOfAHundredIsPartialNotVerified() {
         val v = StepVerifier.verify("photos_move", true, """{"moved":1,"already_at_destination":0,"unconfirmed":99,"requested":100,"destination_read_back":true,"album":"Trip"}""")
-        assertEquals(StepVerifier.Status.PARTIAL, v.status); assertFalse(v.verified); assertTrue(v.reason.contains("1 of 100"))
+        assertEquals(StepVerifier.Status.PARTIAL, v.status); assertFalse(v.verified);
+            assertTrue(v.reason.contains("1 of 100"))
         assertEquals(StepVerifier.Status.EXECUTED, StepVerifier.verify("photos_move", true, """{"moved":100,"already_at_destination":0,"unconfirmed":0,"requested":100,"destination_read_back":true}""").status)
         assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("photos_copy", true, """{"copied":3}""").status)
     }
@@ -115,7 +119,8 @@ class StepVerifierTest {
     @Test fun fractionalAndStringPhotoReceiptsAreNotProof() {
         val args = JSONObject("""{"ids":[1],"album":"Fixture"}""")
         val receipt = JSONObject("""{"requested":1,"copied":1,"album":"Fixture","items":[{"id":1,"status":"VERIFIED","new_id":10}]}""")
-        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, receipt.toString(), args).status)
+        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("photos_copy", true, receipt.toString(),
+            args).status)
         fun rejects() = assertEquals(StepVerifier.Status.UNCONFIRMED,
             StepVerifier.verify("photos_copy", true, receipt.toString(), args).status)
         val item = receipt.getJSONArray("items").getJSONObject(0)

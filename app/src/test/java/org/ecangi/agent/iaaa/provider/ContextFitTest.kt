@@ -20,8 +20,10 @@ import org.junit.Test
 /** MOD-14: a long conversation is answered without its oldest parts, never refused and never cut in silence. */
 class ContextFitTest {
     private fun m(role: String, text: String) = JSONObject().put("role", role).put("content", text)
-    private fun call(id: String) = JSONObject().put("role", "assistant").put("content", JSONObject.NULL).put("tool_calls", JSONArray()
-        .put(JSONObject().put("id", id).put("type", "function").put("function", JSONObject().put("name", "read").put("arguments", "{}"))))
+    private fun call(id: String) = JSONObject().put("role", "assistant").put("content",
+        JSONObject.NULL).put("tool_calls", JSONArray()
+        .put(JSONObject().put("id", id).put("type", "function").put("function",
+            JSONObject().put("name", "read").put("arguments", "{}"))))
     private fun result(id: String, text: String) = m("tool", text).put("tool_call_id", id)
     private fun talk(turns: Int) = JSONArray().put(m("system", "RULES")).apply {
         repeat(turns) { put(m(if (it % 2 == 0) "user" else "assistant", "old $it " + "x".repeat(100))) }
@@ -36,13 +38,15 @@ class ContextFitTest {
             assertEquals("RULES", texts(form).first()); assertEquals("THE QUESTION", texts(form).last())
             assertTrue(texts(form).any { it.startsWith("The oldest ") })
         }
-        assertTrue(texts(forms.first()).none { it.startsWith("old 0") }); assertTrue(texts(forms.first()).any { it.startsWith("old 7") })
+        assertTrue(texts(forms.first()).none { it.startsWith("old 0") });
+            assertTrue(texts(forms.first()).any { it.startsWith("old 7") })
         assertTrue("the last form keeps none of them", texts(forms.last()).none { it.startsWith("old ") })
         assertEquals(forms.map { it.toString().length }.sortedDescending(), forms.map { it.toString().length })
     }
 
     @Test fun longResultsOfEarlierStepsAreShortenedAndEveryCallKeepsItsAnswer() {
-        val work = talk(0).put(call("a")).put(result("a", "A".repeat(5000))).put(call("b")).put(result("b", "B".repeat(5000)))
+        val work = talk(0).put(call("a")).put(result("a", "A".repeat(5000))).put(call("b")).put(
+            result("b", "B".repeat(5000)))
             .put(call("c")).put(result("c", "C".repeat(5000))).put(m("user", "Eagle's own correction"))
         val form = ContextFit.shorter(work).single()
         assertEquals(work.length(), form.length())
@@ -55,36 +59,44 @@ class ContextFitTest {
 
     @Test fun heIsToldAndAnActionIsNotMarked() = runBlocking {
         val sizes = mutableListOf<Int>()
-        val turn = ContextFit.complete(talk(8), "ما الجواب؟") { sizes += it.length(); if (it.length() > 6) throw RequestTooLarge() else ModelTurn("الجواب") }
+        val turn = ContextFit.complete(talk(8), "ما الجواب؟") { sizes += it.length();
+            if (it.length() > 6) throw RequestTooLarge() else ModelTurn("الجواب") }
         assertEquals(ContextFit.notice("ar") + "\n\nالجواب", turn.content)
         assertEquals(sizes.sortedDescending(), sizes)
-        val acting = ContextFit.complete(talk(8), "x") { if (it.length() > 6) throw RequestTooLarge() else ModelTurn(null, listOf(NativeToolCall("1", "read", "{}"))) }
+        val acting = ContextFit.complete(talk(8), "x") {
+            if (it.length() > 6) throw RequestTooLarge() else ModelTurn(null,
+            listOf(NativeToolCall("1", "read", "{}"))) }
         assertEquals(null, acting.content)
         assertEquals("fits", ContextFit.complete(talk(8), "x") { ModelTurn("fits") }.content)
     }
 
     @Test fun aQuestionThatIsItselfTooLongIsStillRefusedHonestly() {
-        assertThrows(RequestTooLarge::class.java) { runBlocking { ContextFit.complete(talk(4), "x") { throw RequestTooLarge() } } }
+        assertThrows(RequestTooLarge::class.java) { runBlocking {
+            ContextFit.complete(talk(4), "x") { throw RequestTooLarge() } } }
     }
 
     @Test fun theFirstProvidersOwnRefusalForLengthIsUnderstood() = runBlocking {
         var asked = 0
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             asked++
-            val size = JSONObject(Buffer().apply { chain.request().body!!.writeTo(this) }.readUtf8()).getJSONArray("messages").length()
+            val size = JSONObject(Buffer().apply { chain.request().body!!.writeTo(this) }.readUtf8()).getJSONArray(
+            "messages").length()
             val long = size > 6
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if (long) 400 else 200).message("x")
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(
+                if (long) 400 else 200).message("x")
                 .body((if (long) """{"error":{"message":"This model's maximum context length is 65536 tokens. However, you requested more","code":"invalid_request_error"}}"""
                     else """{"choices":[{"finish_reason":"stop","message":{"content":"short"}}]}""").toResponseBody()).build()
         }.build()
         val provider = DeepSeekNativeProvider({ "k" }, listOf("deepseek-flash", "deepseek-chat"), http)
-        val turn = HandoffExecution.complete(provider, HandoffExecution.Request(talk(8), JSONArray(), "auto"), emptyList()) { error("no tool") }
+        val turn = HandoffExecution.complete(provider, HandoffExecution.Request(talk(8), JSONArray(), "auto"),
+            emptyList()) { error("no tool") }
         assertTrue(turn.content!!.endsWith("short") && turn.content!!.startsWith("⚠️"))
         assertTrue("the second model name is not tried for a length: $asked", asked <= 4)
     }
 
     @Test fun onlyALengthIsReadAsALength() {
         assertTrue(ContextFit.saysTooLong(413, "")); assertTrue(ContextFit.saysTooLong(400, """{"error":{"code":"context_length_exceeded"}}"""))
-        assertFalse(ContextFit.saysTooLong(400, "bad temperature")); assertFalse(ContextFit.saysTooLong(500, "maximum context length"))
+        assertFalse(ContextFit.saysTooLong(400, "bad temperature"));
+            assertFalse(ContextFit.saysTooLong(500, "maximum context length"))
     }
 }

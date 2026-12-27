@@ -19,7 +19,8 @@ class WordShapesTest {
         DocumentChecks.verify(asked, file, null) { 0 }
         listOf("""{"blocks":[{"type":"paragraph","text":"H"}]}""", """{"blocks":[{"type":"heading","level":3,"text":"H"}]}""",
             """{"page":{"size":"A5"},"blocks":[{"type":"heading","level":2,"text":"H"}]}""").forEach { other ->
-            assertThrows(IllegalArgumentException::class.java) { DocumentChecks.verify(request(other), file, null) { 0 } }
+            assertThrows(IllegalArgumentException::class.java) {
+                DocumentChecks.verify(request(other), file, null) { 0 } }
         }
     }
 }

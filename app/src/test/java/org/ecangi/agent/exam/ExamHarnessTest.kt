@@ -37,7 +37,8 @@ class ExamHarnessTest {
         val run = ExamHarness("unused", root) { model }.run(scenario("I2"))
         // The harness now runs each turn with the owner's words in the context, as ChatTurn does, so the remember
         // tool attaches his own sentence to the saved fact exactly as on the phone.
-        assertEquals(listOf("The owner's son is Sami.\n[owner said: «Remember that my son's name is Sami.»]"), run.memoryValues)
+        assertEquals(listOf("The owner's son is Sami.\n[owner said: «Remember that my son's name is Sami.»]"),
+            run.memoryValues)
         assertEquals(listOf("CHAT", "CHAT"), run.turns.map { it.mode })
         assertTrue(run.turns[0].toolCalls.single().success)
         assertTrue(model.seen[2].toString().contains("Saved: your son's name is Sami."))

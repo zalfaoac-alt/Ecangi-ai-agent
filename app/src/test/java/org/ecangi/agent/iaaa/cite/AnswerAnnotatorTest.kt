@@ -10,7 +10,8 @@ class AnswerAnnotatorTest {
     private val id = "11111111-1111-4111-8111-111111111111"
     private val quote = "The first independent report records 500 units in its verified sample."
     // C5 Batch 2: this test is about export/annotation; the semantic assessment is stated explicitly (scripted).
-    private val check = CitedAnswerVerifier.QuoteCheck { _, q -> if (q == quote) null else "no_matching_quote" }.withAssessment()
+    private val check = CitedAnswerVerifier.QuoteCheck { _, q ->
+        if (q == quote) null else "no_matching_quote" }.withAssessment()
     private val U = MarkdownLite.FLAG_UNVERIFIED
     private val D = MarkdownLite.FLAG_DERIVED
 
@@ -65,9 +66,12 @@ class AnswerAnnotatorTest {
     // D1 (Batch 3): a repeated sentence is labelled at its own occurrence, not at the first one.
     @Test fun repeatedSentenceIsLabelledWhereItOccurs() {
         val segs = listOf(
-            CitedAnswerVerifier.Segment("Exports rose.", CitedAnswerVerifier.Status.SUPPORTED, listOf(1), null, "literal"),
-            CitedAnswerVerifier.Segment("Exports rose.", CitedAnswerVerifier.Status.UNVERIFIED, emptyList(), "not_assessed"))
-        val result = CitedAnswerVerifier.Result(Mode.RESEARCH, segs, emptyMap(), emptyMap(), "Exports rose. [1]\n\nExports rose.")
+            CitedAnswerVerifier.Segment("Exports rose.", CitedAnswerVerifier.Status.SUPPORTED, listOf(1), null,
+            "literal"),
+            CitedAnswerVerifier.Segment("Exports rose.", CitedAnswerVerifier.Status.UNVERIFIED, emptyList(),
+            "not_assessed"))
+        val result = CitedAnswerVerifier.Result(Mode.RESEARCH, segs, emptyMap(), emptyMap(),
+            "Exports rose. [1]\n\nExports rose.")
         assertEquals("Exports rose.\n\nExports rose. (not verified)", AnswerAnnotator.labelled(result, "Exports rose?"))
     }
 }

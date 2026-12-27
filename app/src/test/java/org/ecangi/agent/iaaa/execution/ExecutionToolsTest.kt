@@ -15,6 +15,7 @@ class ExecutionToolsTest {
     @Test fun aStepGetsExactlyTheToolItNamesOrNothing() {
         val tools = listOf(tool("web_search"), tool("save_to_file"))
         assertEquals("save_to_file", ExecutionTools.pick(tools, "save_to_file")!!.definition.name)
-        assertNull(ExecutionTools.pick(tools, "screen_tap"))                     // a disabled module's tool is not there
+        // a disabled module's tool is not there
+        assertNull(ExecutionTools.pick(tools, "screen_tap"))
     }
 }

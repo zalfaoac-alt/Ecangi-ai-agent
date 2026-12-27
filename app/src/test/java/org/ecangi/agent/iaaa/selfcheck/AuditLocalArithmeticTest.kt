@@ -21,7 +21,8 @@ class AuditLocalArithmeticTest {
     @Test fun globalStopRefusesTheLocalProbeWithoutTemporarilyLiftingStop() = runBlocking {
         val before = ScreenPolicy.stopped.getAndSet(true)
         try {
-            val error = runCatching { AuditLocalArithmetic.run(false, AuditExecutor.ScenarioBudget(1, 0)) }.exceptionOrNull()
+            val error = runCatching { AuditLocalArithmetic.run(false,
+                AuditExecutor.ScenarioBudget(1, 0)) }.exceptionOrNull()
             assertEquals("STOPPED_BY_OWNER", (error as? ProviderFailure.Unavailable)?.text)
             assertTrue(ScreenPolicy.stopped.get())
         } finally { ScreenPolicy.stopped.set(before) }

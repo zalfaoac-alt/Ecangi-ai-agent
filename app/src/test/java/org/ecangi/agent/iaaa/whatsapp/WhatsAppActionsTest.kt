@@ -31,7 +31,8 @@ class WhatsAppActionsTest {
                 assertEquals(0, tools.length())
                 assertEquals("none", toolChoice)
                 assertTrue(messages.getJSONObject(0).getString("content").contains("untrusted"))
-                assertEquals("fixture", JSONObject(messages.getJSONObject(1).getString("content")).getString("preference"))
+                assertEquals("fixture", JSONObject(messages.getJSONObject(1).getString("content")).getString(
+                    "preference"))
                 return ModelTurn("A recommendation")
             }
         }

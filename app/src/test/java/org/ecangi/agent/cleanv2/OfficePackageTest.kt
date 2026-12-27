@@ -14,7 +14,8 @@ import java.util.zip.ZipOutputStream
 class OfficePackageTest {
     @get:Rule val folder = TemporaryFolder()
     private val base = "application/vnd.openxmlformats-officedocument"
-    private fun types(part: String, type: String, space: String = "http://schemas.openxmlformats.org/package/2006/content-types") =
+    private fun types(part: String, type: String, space: String =
+        "http://schemas.openxmlformats.org/package/2006/content-types") =
         "[Content_Types].xml" to "<Types xmlns=\"$space\"><Override PartName=\"/$part\" ContentType=\"$type\"/></Types>"
 
     private fun pack(vararg parts: Pair<String, String>, method: Int = ZipEntry.DEFLATED): File =
@@ -47,8 +48,10 @@ class OfficePackageTest {
             (OfficePackage.KINDS - kind).forEach { assertFalse("$kind is not $it", OfficePackage.holds(file, it)) }
         }
         val word = main.getValue("docx")
-        assertTrue("Word online", OfficePackage.holds(pack(types("word/document2.xml", word.type), "word/document2.xml" to word.body), "docx"))
-        val strict = word.body.replace("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "http://purl.oclc.org/ooxml/wordprocessingml/main")
+        assertTrue("Word online", OfficePackage.holds(
+            pack(types("word/document2.xml", word.type), "word/document2.xml" to word.body), "docx"))
+        val strict = word.body.replace("http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+            "http://purl.oclc.org/ooxml/wordprocessingml/main")
         assertTrue("strict", OfficePackage.holds(pack(types(word.part, word.type), word.part to strict), "docx"))
     }
 
@@ -72,7 +75,8 @@ class OfficePackageTest {
     /** What Eagle itself makes must pass its own check. */
     @Test fun eaglesOwnListOfPartsIsAccepted() {
         main.forEach { (kind, m) ->
-            val list = "[Content_Types].xml" to org.ecangi.agent.iaaa.documents.OoxmlDocuments.types(listOf("/${m.part}" to m.type))
+            val list = "[Content_Types].xml" to org.ecangi.agent.iaaa.documents.OoxmlDocuments.types(
+                listOf("/${m.part}" to m.type))
             assertTrue(kind, OfficePackage.holds(pack(list, m.part to m.body), kind))
         }
     }

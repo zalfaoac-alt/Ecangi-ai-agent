@@ -20,7 +20,8 @@ class AuditDeviceTimeTest {
         val wrong = AuditDeviceTime.evidence(fixed, result.evidence.answer.toolResults, "Dec 13, 10:05 PM")
         assertEquals(Verdict.FAIL, AuditRuleRegistry.evaluate(10, AuditRuleRegistry.Case(scope, true, wrong)).verdict)
         val badFormat = AuditDeviceTime.evidence(fixed, result.evidence.answer.toolResults, "Dec 14, 00:05")
-        assertEquals(Verdict.FAIL, AuditRuleRegistry.evaluate(10, AuditRuleRegistry.Case(scope, true, badFormat)).verdict)
+        assertEquals(Verdict.FAIL, AuditRuleRegistry.evaluate(10,
+            AuditRuleRegistry.Case(scope, true, badFormat)).verdict)
     }
 
     @Test fun formattedTextWithoutAnIndependentClockReceiptCannotPass() {

@@ -23,7 +23,8 @@ class ReminderLinksTest {
         ReminderLinks.Things(tasks = listOf(ExecutionStore.Task("t1", "g", "o", state, emptyList())))
     private fun action(state: ProjectStore.ActionState, project: ProjectStore.Status = ProjectStore.Status.ACTIVE) =
         ReminderLinks.Things(projects = listOf(ProjectStore.Project("j", "n", "o", "s", 
-            ProjectStore.Stage.DRAFT, project, listOf(ProjectStore.Entry("a1", "action", "call", 1, state = state)), emptyList(), 1)))
+            ProjectStore.Stage.DRAFT, project, listOf(ProjectStore.Entry("a1", "action", "call", 1, state = state)),
+            emptyList(), 1)))
 
     @Test fun aPromiseKnowsItsReminderAndEndsItWhenKept() {
         assertEquals("promise:p1", ReminderLinks.about(reminder, listOf(promise)))

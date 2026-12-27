@@ -32,7 +32,8 @@ class DocumentChecksTest {
             it.putNextEntry(ZipEntry("[Content_Types].xml"))
             it.write("<Types/>".toByteArray())
         }
-        assertThrows(IllegalArgumentException::class.java) { DocumentChecks.verify(parseBlocks("docx"), file, null) { 0 } }
+        assertThrows(IllegalArgumentException::class.java) {
+            DocumentChecks.verify(parseBlocks("docx"), file, null) { 0 } }
         file.writeText("%PDF-1.7")
         assertThrows(IllegalArgumentException::class.java) { DocumentChecks.verify(parseBlocks("pdf"), file, 2) { 1 } }
         file.writeText("Not PDF")

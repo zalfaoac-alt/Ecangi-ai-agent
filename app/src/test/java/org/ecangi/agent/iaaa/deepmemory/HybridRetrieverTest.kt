@@ -11,10 +11,12 @@ class HybridRetrieverTest {
     private val memory = listOf(
         "يسكن في زوق مصبح – كسروان", "يعمل: شركة شحن ولوجستيك", "سيارته كيا سبورتاج 2016", "الاسم: خليل",
         "ابني: كريم", "Likes hiking on weekends", "Works: logistics coordinator", "Habite à Jounieh l'été",
-        "يحب القهوة بلا سكر", "موعد السفارة يوم الخميس", "هاتفه Realme C67", "Allergic reaction to penicillin noted by owner")
+        "يحب القهوة بلا سكر", "موعد السفارة يوم الخميس", "هاتفه Realme C67",
+        "Allergic reaction to penicillin noted by owner")
     private val questions = listOf(
         "وين ساكن أنا؟" to 0, "شو شغلي؟" to 1, "شو نوع سيارتي؟" to 2, "سيارتي شو؟" to 2, "what is my job" to 6,
-        "do I like hiking" to 5, "où est-ce que j'habite en été ?" to 7, "كيف بحب قهوتي" to 8, "إيمتى موعد السفارة" to 9,
+        "do I like hiking" to 5, "où est-ce que j'habite en été ?" to 7, "كيف بحب قهوتي" to 8,
+        "إيمتى موعد السفارة" to 9,
         "شو تلفوني" to 10, "my phone model" to 10)
 
     @Test fun benchmark() {

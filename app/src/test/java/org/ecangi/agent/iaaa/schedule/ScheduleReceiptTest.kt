@@ -184,7 +184,8 @@ class ScheduleReceiptTest {
         assertNull(request(JSONObject().put("when", "2026-12-10T17:04").put("in_minutes", 5)))
         assertNull(request(JSONObject().put("when", "2026-12-10T16:59")))
         assertEquals("2026-12-10T17:04", request(JSONObject().put("when", "2026-12-10T17:04"))?.at.toString())
-        // Current worker resolves a repeated local minute with the earlier offset; do not pretend it can store the later one.
+        // Current worker resolves a repeated local minute with the earlier offset; do not pretend it can store the
+        // later one.
         val overlap = java.time.ZonedDateTime.parse("2026-11-01T01:58-04:00[America/New_York]")
         assertNull(ScheduleReceipt.requestedReminder(JSONObject().put("in_minutes", 5), overlap))
     }

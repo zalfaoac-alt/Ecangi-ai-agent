@@ -23,12 +23,14 @@ class ActionUndoTest {
                       end: ActionEntry.End = ActionEntry.End.DONE) =
         ActionEntry(at, tool, "", "", reads, ActionEntry.Source.HIS_MESSAGE, end, "", 0, ids.toList())
 
-    private fun undo(answer: Outcome = Outcome.UNDONE) = ActionUndo(log, mapOf("remind_at" to { ids -> undone += ids; answer },
+    private fun undo(answer: Outcome = Outcome.UNDONE) =
+        ActionUndo(log, mapOf("remind_at" to { ids -> undone += ids; answer },
         "remember" to { ids -> undone += ids; answer }))
 
     @Test fun `the last action is taken back, then the one before it`() = runBlocking {
         listOf(entry(1, "remember", "m"), entry(2, "remind_at", "r"), entry(3, "read_calendar", reads = true),
-            entry(4, "open_app"), entry(5, "remind_at", end = ActionEntry.End.FAILED), entry(6, ActionUndo.TOOL)).forEach(log::add)
+            entry(4, "open_app"), entry(5, "remind_at", end = ActionEntry.End.FAILED),
+            entry(6, ActionUndo.TOOL)).forEach(log::add)
         assertEquals("remind_at", undo().last().entry?.tool)
         assertEquals("remember", undo().last().entry?.tool)
         assertEquals(listOf(listOf("r"), listOf("m")), undone)
@@ -36,7 +38,8 @@ class ActionUndoTest {
         assertTrue(log.all().first { it.at == 2L }.undone > 0)
     }
 
-    @Test fun `an action without a way back is said to have none, and no older one is touched in its place`() = runBlocking {
+    @Test fun `an action without a way back is said to have none, and no older one is touched in its place`() =
+        runBlocking {
         log.add(entry(1, "remind_at", "r")); log.add(entry(2, "dial"))
         val result = undo().last()
         assertEquals(Outcome.NOT_POSSIBLE, result.outcome)

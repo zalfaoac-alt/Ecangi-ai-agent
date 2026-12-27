@@ -14,7 +14,8 @@ class QuoteFinancialMetricTest {
             if (candidate == id && source.contains(quote)) null else "no_matching_quote"
         }
         return CitedAnswerVerifier.verify(Mode.RESEARCH, true, claim,
-            excerpts.mapIndexed { n, quote -> Citation(n + 1, id, quote) }, check.withAssessment(), emptySet()).segments.single()
+            excerpts.mapIndexed { n, quote -> Citation(n + 1, id, quote) }, check.withAssessment(),
+            emptySet()).segments.single()
     }
 
     @Test fun arabicProfitCannotBorrowAnIdenticalRevenueAmount() {
@@ -47,7 +48,8 @@ class QuoteFinancialMetricTest {
     }
 
     @Test fun supportedFrenchToArabicRevenueTranslationRemainsSupported() {
-        val answer = verify("بلغت الإيرادات 10 ملايين دولار [1].", "Le chiffre d’affaires a atteint 10 millions de dollars.")
+        val answer = verify("بلغت الإيرادات 10 ملايين دولار [1].",
+            "Le chiffre d’affaires a atteint 10 millions de dollars.")
         assertEquals(Status.SUPPORTED, answer.status)
     }
 }

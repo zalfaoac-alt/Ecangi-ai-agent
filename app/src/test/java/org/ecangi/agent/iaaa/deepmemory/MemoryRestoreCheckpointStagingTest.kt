@@ -60,7 +60,8 @@ class MemoryRestoreCheckpointStagingTest {
             val ran = mutableListOf<Int>()
             val journal = MemoryRestoreJournal(marker, 6, true)
             assertEquals(0, journal.nextStage(backup))
-            journal.apply(backup, (0..5).map { i -> { assertTrue("the record is in place first", marker.exists()); ran += i } })
+            journal.apply(backup, (0..5).map { i -> { assertTrue("the record is in place first", marker.exists());
+                ran += i } })
             assertEquals((0..5).toList(), ran)
             assertFalse(journal.pending())
         }

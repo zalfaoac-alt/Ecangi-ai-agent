@@ -19,7 +19,8 @@ class ProjectStoreTest {
         s.setState(p.id, "وصل عرض واحد", now = 5)
         val again = ProjectStore(File(tmp.root, "projects.json")).find("مستودع")!!
         val brief = ProjectStore.brief(again)
-        assertTrue(brief.contains("وصل عرض واحد")); assertTrue(brief.contains("20000")); assertTrue(brief.contains("اطلب عرض سعر"))
+        assertTrue(brief.contains("وصل عرض واحد")); assertTrue(brief.contains("20000"));
+            assertTrue(brief.contains("اطلب عرض سعر"))
         assertEquals("اخترنا موقعين، ناطرين الأسعار", again.history.single().second)   // earlier state kept
         s.markAction(p.id, a.id, ProjectStore.ActionState.VERIFIED, now = 6)
         s.markAction(p.id, a.id, ProjectStore.ActionState.EXECUTED, now = 7)      // never goes backwards
@@ -51,7 +52,8 @@ class ProjectStoreTest {
         assertEquals(1, s.mergeFrom(arr))
         val merged = s.find("مشروع الموقع")!!
         assertEquals("أحدث", merged.state)
-        assertTrue(merged.entries.any { it.text == "قرار محلي فقط" }); assertTrue(merged.entries.any { it.text == "قرار من النسخة" })
+        assertTrue(merged.entries.any { it.text == "قرار محلي فقط" });
+            assertTrue(merged.entries.any { it.text == "قرار من النسخة" })
         assertEquals(0, s.mergeFrom(arr))                                    // same backup twice changes nothing
     }
 }

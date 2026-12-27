@@ -52,8 +52,10 @@ class PaceLogTest {
     }
 
     @Test fun `the versions of one day are kept apart and summed for the day`() {
-        PaceLog(file(), "v@a#1").add(today, PaceDay(frames = 3)); PaceLog(file(), "v@b#2").add(today, PaceDay(frames = 4))
-        PaceLog(file(), "v@b#2").used(today, PhoneUse(cpuMs = 5)); PaceLog(file(), "v@b#2").used(today, PhoneUse(cpuMs = 7))
+        PaceLog(file(), "v@a#1").add(today, PaceDay(frames = 3));
+            PaceLog(file(), "v@b#2").add(today, PaceDay(frames = 4))
+        PaceLog(file(), "v@b#2").used(today, PhoneUse(cpuMs = 5));
+            PaceLog(file(), "v@b#2").used(today, PhoneUse(cpuMs = 7))
         assertEquals(listOf("v@a#1" to 3L, "v@b#2" to 4L), PaceLog(file()).samples().map { it.build to it.pace.frames })
         assertEquals(PaceDay(frames = 7, use = PhoneUse(cpuMs = 2)), PaceLog(file()).days()[today])
     }

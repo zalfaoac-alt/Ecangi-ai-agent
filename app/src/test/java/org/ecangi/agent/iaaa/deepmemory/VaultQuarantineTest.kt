@@ -20,6 +20,7 @@ class VaultQuarantineTest {
     }
 
     @Test fun anUnknownRecordIsRefused() {
-        assertTrue(runCatching { VaultQuarantine.asBackup(item("unknown.json"), "{}") }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(runCatching { VaultQuarantine.asBackup(item("unknown.json"),
+            "{}") }.exceptionOrNull() is SecureJson.Damaged)
     }
 }

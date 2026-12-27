@@ -8,12 +8,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActionLogViewTest {
-    private fun entry(tool: String, target: String = "", reads: Boolean = false) = ActionEntry(0, tool, target, "mine", reads,
+    private fun entry(tool: String, target: String = "", reads: Boolean = false) =
+        ActionEntry(0, tool, target, "mine", reads,
         ActionEntry.Source.HIS_MESSAGE, ActionEntry.End.UNKNOWN, "", 3_200)
 
     @Test fun `every ending and every source has its own words`() {
         assertEquals(ActionEntry.End.entries.size, ActionEntry.End.entries.map(ActionLogWords::end).toSet().size)
-        assertEquals(ActionEntry.Source.entries.size, ActionEntry.Source.entries.map(ActionLogWords::source).toSet().size)
+        assertEquals(ActionEntry.Source.entries.size,
+            ActionEntry.Source.entries.map(ActionLogWords::source).toSet().size)
     }
 
     @Test fun `a tool without a title is described and its technical name is not shown`() {

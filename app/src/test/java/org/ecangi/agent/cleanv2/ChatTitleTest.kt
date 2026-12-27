@@ -15,9 +15,11 @@ class ChatTitleTest {
 
     @Test fun aTitleIsTheFirstLineWithoutMarksAndAFileSentAloneGivesItsName() {
         assertEquals("خطة السفر", ChatHistoryManager.titleFor(listOf(ChatMessage("user", "\n## خطة   السفر\n- تذاكر"))))
-        assertEquals("-5 degrees tomorrow?", ChatHistoryManager.titleFor(listOf(ChatMessage("user", "-5 degrees tomorrow?"))))
+        assertEquals("-5 degrees tomorrow?", ChatHistoryManager.titleFor(
+            listOf(ChatMessage("user", "-5 degrees tomorrow?"))))
         val alone = ChatMessage("user", SendPlan.defaultPrompt("عقد الإيجار.pdf", "fr"), attachment = "عقد الإيجار.pdf")
         assertEquals("عقد الإيجار", ChatHistoryManager.titleFor(listOf(alone)))
-        assertEquals("هل هذا العقد عادل؟", ChatHistoryManager.titleFor(listOf(alone.copy(content = "هل هذا العقد عادل؟"))))
+        assertEquals("هل هذا العقد عادل؟", ChatHistoryManager.titleFor(
+            listOf(alone.copy(content = "هل هذا العقد عادل؟"))))
     }
 }

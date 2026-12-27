@@ -5,7 +5,8 @@ import org.junit.Test
 
 class CsvRowsTest {
     @Test fun quotesLineBreaksAndEmptyCellsAreKept() =
-        assertEquals(listOf(listOf("a", "b, \"c\"\nd", ""), listOf("1", "", "3")), CsvRows.of("a,\"b, \"\"c\"\"\nd\",\r\n\n1,,3", 9))
+        assertEquals(listOf(listOf("a", "b, \"c\"\nd", ""), listOf("1", "", "3")),
+        CsvRows.of("a,\"b, \"\"c\"\"\nd\",\r\n\n1,,3", 9))
 
     @Test fun theSeparatorIsTheOneTheFileUses() {
         assertEquals(listOf(listOf("اسم", "سعر"), listOf("قلم, أزرق", "1,5")), CsvRows.of("اسم;سعر\nقلم, أزرق;1,5", 9))
@@ -17,14 +18,16 @@ class CsvRowsTest {
     @Test fun delimiterMustIgnoreQuotedPunctuation() {
         assertEquals(listOf(listOf("A", "red, green, blue"), listOf("B", "one, two, three")),
             CsvRows.of("A;\"red, green, blue\"\nB;\"one, two, three\"", 9))
-        assertEquals(listOf(listOf("A", "x, \"y\", z, w\nq, r"), listOf("B", "")), CsvRows.of("A;\"x, \"\"y\"\", z, w\nq, r\"\r\nB;", 9))
+        assertEquals(listOf(listOf("A", "x, \"y\", z, w\nq, r"), listOf("B", "")),
+            CsvRows.of("A;\"x, \"\"y\"\", z, w\nq, r\"\r\nB;", 9))
         assertEquals(';', CsvRows.separator("a;\"1,2,3\"\n b ; \"4,5,6\" "))
     }
 
     /** Dot, PRV-05: what stands between quotes is shown as it is, spaces too; empty cells and rows of them stay. */
     @Test fun quotedWhitespaceIsDataNotFormatting() {
         assertEquals(listOf(listOf(" exact ", "b")), CsvRows.of("\" exact \", b ", 9))
-        assertEquals(listOf(listOf("a", "", ""), listOf("", "", ""), listOf("  ")), CsvRows.of("a,,\n,,\n\n\"  \"\n", 9))
+        assertEquals(listOf(listOf("a", "", ""), listOf("", "", ""), listOf("  ")),
+            CsvRows.of("a,,\n,,\n\n\"  \"\n", 9))
     }
 
     @Test fun aQuoteInsideAWordIsALetter() = assertEquals(listOf(listOf("5\" pipe", "2")), CsvRows.of("5\" pipe,2", 9))

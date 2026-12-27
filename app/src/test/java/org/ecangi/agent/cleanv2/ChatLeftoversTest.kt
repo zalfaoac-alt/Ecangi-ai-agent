@@ -21,7 +21,8 @@ class ChatLeftoversTest {
         assertFalse(ChatLeftovers({ null }, { error("full") }).expect(listOf(chat)))
     }
 
-    /** Dot, 63accf68: a list that cannot be read is no empty list. It is shown, kept, and replaced only after everything without a chat went. */
+    /** Dot, 63accf68: a list that cannot be read is no empty list. It is shown, kept, and replaced only after
+     * everything without a chat went. */
     @Test fun aDamagedListIsShownAndClearedOnlyAfterTheSweep() {
         var disk = "damaged"; var kept = ""
         val rests = ChatLeftovers({ disk }, { disk = it; true })

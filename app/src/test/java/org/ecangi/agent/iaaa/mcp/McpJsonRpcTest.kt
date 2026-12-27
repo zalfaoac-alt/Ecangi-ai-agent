@@ -8,7 +8,8 @@ class McpJsonRpcTest {
     @Test fun aRequestCarriesIdMethodAndParams() {
         val json = JSONObject(McpJsonRpc.request(7, "tools/list", JSONObject().put("cursor", "c")))
         assertEquals("2.0", json.getString("jsonrpc")); assertEquals(7, json.getLong("id"))
-        assertEquals("tools/list", json.getString("method")); assertEquals("c", json.getJSONObject("params").getString("cursor"))
+        assertEquals("tools/list", json.getString("method"));
+            assertEquals("c", json.getJSONObject("params").getString("cursor"))
     }
 
     @Test fun aNotificationHasNoId() {

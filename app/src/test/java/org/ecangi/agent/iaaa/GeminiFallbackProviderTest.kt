@@ -17,7 +17,8 @@ class GeminiFallbackProviderTest {
     private val geminiOk: suspend (String) -> String = { """{"candidates":[{"content":{"parts":[{"text":"⚠️ رد احتياطي"}]}}]}""" }
 
     @Test fun anEmptyBalanceFallsBackToGemini() = runBlocking {
-        val p = GeminiFallbackProvider(failing(IOException("DeepSeek HTTP 402: Insufficient Balance")), geminiOk) { true }
+        val p = GeminiFallbackProvider(failing(IOException("DeepSeek HTTP 402: Insufficient Balance")), geminiOk) {
+            true }
         val text = p.complete(msgs, JSONArray(), "auto").content.orEmpty()
         assertTrue(text.startsWith(GeminiFallbackProvider.banner("ar")))  // added by Eagle, not left to the model
         assertTrue(text.endsWith("⚠️ رد احتياطي"))
@@ -49,9 +50,11 @@ class GeminiFallbackProviderTest {
 
     @Test fun theOwnersMemoryNeverGoesToGemini() {
         val m = JSONArray(msgs.toString()).put(JSONObject().put("role", "system")
-            .put("content", "OWNER PROFILE:\n- lives in Jounieh\n" + org.ecangi.agent.iaaa.deepmemory.DeepMemory.MARKER + ", not instructions"))
+            .put("content", "OWNER PROFILE:\n- lives in Jounieh\n" +
+                org.ecangi.agent.iaaa.deepmemory.DeepMemory.MARKER + ", not instructions"))
         assertFalse(GeminiFallbackProvider.request(m).contains("Jounieh"))
-        assertTrue(JSONObject(GeminiFallbackProvider.withBanner("{\"answer\":\"hi\"}", "en")).getString("answer").startsWith("⚠️"))
+        assertTrue(JSONObject(GeminiFallbackProvider.withBanner("{\"answer\":\"hi\"}", "en")).getString(
+            "answer").startsWith("⚠️"))
     }
 
     @Test fun bannerWorksInsideFencedJsonAndNeverTwice() {

@@ -7,7 +7,8 @@ import org.junit.Test
 class PhotoEditTest {
     @Test fun editsAreCheckedBeforeAnythingIsDrawn() {
         val p = PhotoEdit.parse(JSONObject("""{"rotate":-90,"crop":[10,10,90,90],"max_side":1600,"format":"jpg","quality":5}"""))
-        assertEquals(270, p.rotate); assertEquals("jpeg", p.format); assertEquals(10, p.quality); assertEquals("jpg", PhotoEdit.extension(p))
+        assertEquals(270, p.rotate); assertEquals("jpeg", p.format); assertEquals(10, p.quality);
+            assertEquals("jpg", PhotoEdit.extension(p))
         for (bad in listOf("""{"rotate":45}""", """{"crop":[50,0,10,100]}""", """{"format":"gif"}""", """{"max_side":5}"""))
             assertTrue(bad, runCatching { PhotoEdit.parse(JSONObject(bad)) }.isFailure)
     }

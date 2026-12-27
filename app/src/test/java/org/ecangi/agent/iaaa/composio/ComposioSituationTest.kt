@@ -6,7 +6,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ComposioSituationTest {
-    private fun kit(slug: String, connected: Boolean, enabled: Boolean = true) = ComposioClient.Toolkit(slug, enabled, false, connected)
+    private fun kit(slug: String, connected: Boolean, enabled: Boolean = true) =
+        ComposioClient.Toolkit(slug, enabled, false, connected)
 
     @Test fun onlyConnectedAppsAreNamedAndTheLiveReadIsReusedBriefly() {
         ComposioSituation.forget()
@@ -26,7 +27,8 @@ class ComposioSituationTest {
         assertNull(ComposioSituation.connected(1_000) { throw ComposioFailure(ComposioError.NETWORK) })
         val system = JSONArray().put(JSONObject().put("role", "system").put("content", "base"))
         assertEquals(system.toString(), ComposioSituation.attach(system, null).toString())
-        assertEquals(system.toString(), ComposioSituation.attach(system, ComposioSituation.Apps(emptyList())).toString())
+        assertEquals(system.toString(), ComposioSituation.attach(system,
+            ComposioSituation.Apps(emptyList())).toString())
     }
 
     @Test fun theLineIsAddedAsItsOwnSystemMessage() {

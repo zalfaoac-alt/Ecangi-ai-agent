@@ -13,7 +13,8 @@ class AccountListTest {
     private fun row(id: String, state: String) = ComposioAccounts.Row(id, "slack", "label", state)
 
     @Test fun `the state comes from the provider and an absent account is gone`() {
-        val list = AccountList.entries(rules, listOf(row("ca_1", "expired"), row("ca_3", "connected"))).associateBy { it.id }
+        val list = AccountList.entries(rules, listOf(row("ca_1", "expired"), row("ca_3", "connected"))).associateBy {
+            it.id }
         assertTrue(list.getValue("ca_1").ended)
         assertEquals(AccountList.GONE, list.getValue("ca_2").state)
         assertEquals("linked but never used yet", "connected", list.getValue("ca_3").state)

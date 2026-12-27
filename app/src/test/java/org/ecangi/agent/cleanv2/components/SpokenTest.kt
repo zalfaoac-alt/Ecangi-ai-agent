@@ -6,9 +6,11 @@ import org.junit.Test
 
 /** ACC-01, 12 for every screen, also those written later. */
 class SpokenTest {
-    private fun calls(name: String): List<Pair<String, String>> = File("src/main/java").walkTopDown().filter { it.extension == "kt" }
+    private fun calls(name: String): List<Pair<String,
+        String>> = File("src/main/java").walkTopDown().filter { it.extension == "kt" }
         .flatMap { file -> file.readText().let { text ->
-            Regex("(?<![\\w.])(?:$name)\\(").findAll(text).map { file.name to text.substring(it.range.last + 1, closing(text, it.range.last)) }
+            Regex("(?<![\\w.])(?:$name)\\(").findAll(text).map {
+                file.name to text.substring(it.range.last + 1, closing(text, it.range.last)) }
         } }.toList()
 
     private fun closing(text: String, open: Int): Int {
@@ -29,9 +31,11 @@ class SpokenTest {
 
     /** The two notes that stand under an old answer are read with it, so they are not called out by themselves. */
     @Test fun everyErrorIsReadAloudWhenItAppears() {
-        val silent = calls("Text").filter { (_, inside) -> Regex("color = [^,]*colorScheme\\.error\\b").containsMatchIn(inside) &&
+        val silent = calls("Text").filter { (_, inside) ->
+            Regex("color = [^,]*colorScheme\\.error\\b").containsMatchIn(inside) &&
             "announced()" !in inside && "liveRegion" !in inside }.map { it.second.replace("\n", " ").take(60) }
-            .filterNot { "حذف نهائي" in it || "إفراغ السلة" in it || "label_verification" in it }   // words on red buttons; the notes
+            // words on red buttons; the notes
+            .filterNot { "حذف نهائي" in it || "إفراغ السلة" in it || "label_verification" in it }
         assertEquals(emptyList<String>(), silent)
     }
 }

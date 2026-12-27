@@ -11,7 +11,8 @@ class GoalPlannerTest {
     private fun plan(vararg tasks: String, extra: String = "") = """{"goal":"Finance file"$extra,"tasks":[${tasks.joinToString(",")}]}"""
 
     @Test fun aGoalBecomesLinkedTasks() {
-        val r = GoalPlanner.check(plan(task("collect"), task("compare", "[1]", "high"), task("save", "[1,2]", tool = "save_to_file"),
+        val r = GoalPlanner.check(plan(task("collect"), task("compare", "[1]", "high"),
+            task("save", "[1,2]", tool = "save_to_file"),
             extra = ""","deadline":"2026-12-31""""), offered, ZoneId.of("UTC")) as GoalPlanner.Result.Ok
         assertEquals(3, r.items.size)
         assertEquals(listOf(0), r.items[1].after); assertEquals(TaskOrder.HIGH, r.items[1].priority)
@@ -25,7 +26,8 @@ class GoalPlannerTest {
     }
 
     @Test fun badPlansAreRefusedWithReasons() {
-        fun reasons(raw: String) = (GoalPlanner.check(raw, offered) as GoalPlanner.Result.Rejected).reasons.joinToString(" ")
+        fun reasons(raw: String) = (GoalPlanner.check(raw,
+            offered) as GoalPlanner.Result.Rejected).reasons.joinToString(" ")
         assertTrue(reasons(plan(task("a", "[2]"), task("b", "[1]"))).contains("loop"))
         assertTrue(reasons(plan(task("a", "[1]"))).contains("other task numbers"))
         assertTrue(reasons(plan(task("a", "[5]"))).contains("other task numbers"))

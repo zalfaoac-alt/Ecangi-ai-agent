@@ -47,7 +47,8 @@ class ActionTrailTest {
     }
 
     @Test fun `a stopped and a broken call are kept too and still end as they did`() {
-        assertThrows(CancellationException::class.java) { runBlocking { follow { throw CancellationException("stop") } } }
+        assertThrows(CancellationException::class.java) {
+            runBlocking { follow { throw CancellationException("stop") } } }
         assertThrows(IllegalStateException::class.java) { runBlocking { follow { error("private words") } } }
         assertEquals(listOf(ActionEntry.End.FAILED, ActionEntry.End.STOPPED), log.all().map { it.end })
         assertEquals("TOOL_FAILED", log.all().first().code)

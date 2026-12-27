@@ -12,7 +12,8 @@ class AccountLinkTest {
         assertNull(AccountLinkWords.state("connected"))
         assertNull(AccountLinkWords.state("unknown"))
         assertNull(AccountLinkWords.state(null))
-        val states = listOf("expired", "revoked", "pending", "not_connected", AccountList.GONE).map(AccountLinkWords::state)
+        val states = listOf("expired", "revoked", "pending", "not_connected",
+            AccountList.GONE).map(AccountLinkWords::state)
         states.forEach(::assertNotNull)
         assertEquals(5, states.toSet().size)
     }

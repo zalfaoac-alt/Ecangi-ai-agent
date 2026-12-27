@@ -22,7 +22,8 @@ class OutputsInReplyTest {
 
     @Test fun outputsAreKeptInChatHistory() {
         val msg = ChatMessage("assistant", "تم.", 1L, outputs = listOf("ملاحظاتي.pdf", "plan.docx"))
-        val back = ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(ChatSession("s", "t", listOf(msg), 1L))))
+        val back = ChatHistoryManager.deserialize(ChatHistoryManager.serialize(
+            listOf(ChatSession("s", "t", listOf(msg), 1L))))
         assertEquals(listOf("ملاحظاتي.pdf", "plan.docx"), back.single().messages.single().outputs)
     }
 
@@ -42,7 +43,8 @@ class OutputsInReplyTest {
 
     /** Owner's test, Dec 11 2026: short record names leaked as well. */
     @Test fun shortRecordNamesNeverReachTheOwner() {
-        assertEquals("أخوك سامي يعمل في أكمي.", ActionHonesty.withoutIds("أخوك سامي يعمل في أكمي (السجل note:9e893799)."))
+        assertEquals("أخوك سامي يعمل في أكمي.", ActionHonesty.withoutIds(
+            "أخوك سامي يعمل في أكمي (السجل note:9e893799)."))
         assertEquals("نسخة ثانية هنا.", ActionHonesty.withoutIds("نسخة ثانية fact:d607cbbc هنا."))
         assertEquals("note: buy milk", ActionHonesty.withoutIds("note: buy milk"))
     }

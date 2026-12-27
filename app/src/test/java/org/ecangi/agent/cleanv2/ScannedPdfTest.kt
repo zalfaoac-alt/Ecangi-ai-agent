@@ -30,7 +30,8 @@ class ScannedPdfTest {
     }
 
     @Test fun unreadableDocumentsAreReportedNotAnalysed() {
-        fun reason(open: () -> PdfPages) = try { ScannedPdf.read(open); null } catch (e: DocumentUnreadable) { e.reason }
+        fun reason(open: () -> PdfPages) = try { ScannedPdf.read(open);
+            null } catch (e: DocumentUnreadable) { e.reason }
         assertEquals(DocumentUnreadable.Reason.ENCRYPTED, reason { throw SecurityException("password") })
         assertEquals(DocumentUnreadable.Reason.CORRUPT, reason { throw IOException("not a pdf") })
         assertEquals(DocumentUnreadable.Reason.EMPTY, reason { FakePages(0) })

@@ -19,7 +19,8 @@ class CapabilityManifestTest {
         assertFalse(text.contains("none."))
     }
 
-    /** Owner's report 2026-11-28: Eagle said photos and screen control "are not available" although both modules exist. */
+    /** Owner's report 2026-11-28: Eagle said photos and screen control "are not available" although both modules
+     * exist. */
     @Test fun existingAbilitiesAreNeverListedAsUnavailable() {
         val text = CapabilityManifest.build(emptyList(), emptyList(), emptyList())
         assertFalse(text.contains("photos"))

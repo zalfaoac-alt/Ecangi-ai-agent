@@ -18,7 +18,8 @@ class InterruptedAnswerTest {
 
     @Test fun theMarkSurvivesSaving() {
         val kept = InterruptedAnswer.of("half", "write")!!
-        val loaded = ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(ChatSession("s", "t", listOf(kept), 1))))
+        val loaded = ChatHistoryManager.deserialize(ChatHistoryManager.serialize(
+            listOf(ChatSession("s", "t", listOf(kept), 1))))
         assertEquals(kept, loaded.single().messages.single())
     }
 }

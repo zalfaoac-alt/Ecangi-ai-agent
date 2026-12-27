@@ -18,9 +18,11 @@ class FactMergeTest {
     @Test fun anInferredWordingWaitsBesideHisOwn() {
         val a = store("a"); val b = store("b")
         val id = a.add("Lives in Beirut", FACT, now = 1)!!.id
-        b.mergeFrom(a.toJson()); a.confirm(id, now = 2); b.update(id, "Lives in Paris", "model", now = 3, byOwner = false)
+        b.mergeFrom(a.toJson()); a.confirm(id, now = 2);
+            b.update(id, "Lives in Paris", "model", now = 3, byOwner = false)
         repeat(3) { a.mergeFrom(b.toJson()) }
-        assertEquals(listOf("Lives in Beirut" to Status.CONFIRMED, "Lives in Paris" to Status.CONTRADICTED), a.all().map { it.text to it.status })
+        assertEquals(listOf("Lives in Beirut" to Status.CONFIRMED, "Lives in Paris" to Status.CONTRADICTED),
+            a.all().map { it.text to it.status })
         assertEquals(id, a.all().last().contradicts)
         assertEquals(0, a.mergeFrom(b.toJson()))
         assertTrue("his choice settles it", a.confirm(a.all().last().id, now = 9))
@@ -31,7 +33,8 @@ class FactMergeTest {
     @Test fun hisConfirmationInTheBackupWinsOverANewerGuessHere() {
         val a = store("a"); val b = store("b")
         val id = a.add("Lives in Beirut", FACT, now = 1)!!.id
-        b.mergeFrom(a.toJson()); b.confirm(id, now = 2); a.update(id, "Lives in Paris", "model", now = 3, byOwner = false)
+        b.mergeFrom(a.toJson()); b.confirm(id, now = 2);
+            a.update(id, "Lives in Paris", "model", now = 3, byOwner = false)
         a.mergeFrom(b.toJson())
         assertEquals("Lives in Beirut" to Status.CONFIRMED, a.get(id)!!.let { it.text to it.status })
         assertEquals(2, a.all().size)
@@ -62,12 +65,14 @@ class FactMergeTest {
         a.add("The budget is 5000", FACT, now = 1)
         b.add("The budget is 5000", FACT, now = 2, status = Status.CONFIRMED, source = "owner", project = "Home")
         a.mergeFrom(b.toJson())
-        assertEquals(setOf("" to Status.PROVISIONAL, "Home" to Status.CONFIRMED), a.all().map { it.project to it.status }.toSet())
+        assertEquals(setOf("" to Status.PROVISIONAL, "Home" to Status.CONFIRMED),
+            a.all().map { it.project to it.status }.toSet())
     }
 
     @Test fun repeatedWordsInsideOneBackupAreOneFactWithTheStrongerStanding() {
         val a = store("a"); val b = store("b"); val c = store("c")
-        b.add("Likes tea", FACT, now = 1); c.add("Likes tea", FACT, now = 2, status = Status.CONFIRMED, source = "owner")
+        b.add("Likes tea", FACT, now = 1); c.add("Likes tea", FACT, now = 2, status = Status.CONFIRMED,
+            source = "owner")
         val both = b.toJson().also { all -> c.toJson().let { all.put(it.getJSONObject(0)) } }
         a.mergeFrom(both)
         assertEquals(listOf(Status.CONFIRMED), a.all().map { it.status })

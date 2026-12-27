@@ -6,7 +6,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhotoLogicTest {
-    private fun p(id: Long, name: String = "IMG_$id.jpg", album: String = "Camera", taken: Long = id, size: Long = 1000, w: Int = 100, h: Int = 100) =
+    private fun p(id: Long, name: String = "IMG_$id.jpg", album: String = "Camera", taken: Long = id, size: Long = 1000,
+        w: Int = 100, h: Int = 100) =
         Photo(id, name, album, "DCIM/$album/", taken, size, w, h, "image/jpeg")
 
     @Test fun filtersFollowWhatHeAskedFor() {
@@ -15,7 +16,8 @@ class PhotoLogicTest {
         assertFalse(PhotoLogic.matches(cam, PhotoLogic.Filter(screenshots = true)))
         assertTrue(PhotoLogic.matches(cam, PhotoLogic.Filter(minBytes = 1_000_000, from = 4_000)))
         assertFalse(PhotoLogic.matches(cam, PhotoLogic.Filter(album = "Screenshots")))
-        assertFalse(PhotoLogic.matches(cam.copy(trashed = true), PhotoLogic.Filter()))        // the trash only when asked
+        // the trash only when asked
+        assertFalse(PhotoLogic.matches(cam.copy(trashed = true), PhotoLogic.Filter()))
     }
 
     @Test fun albumNamesCannotEscapePictures() {
@@ -30,8 +32,10 @@ class PhotoLogicTest {
         val exact = PhotoLogic.groups(listOf(a, b, small, other), similar = false)
         assertEquals(1, exact.size); assertEquals(setOf(1L, 2L), exact.single().map { it.photo.id }.toSet())
         val all = PhotoLogic.groups(listOf(a, b, small, other), similar = true)
-        assertEquals(1, all.size)                                                    // the look-alike joins nothing already grouped twice
-        val look = PhotoLogic.groups(listOf(Hashed(p(5, w = 4000, h = 3000), "p", 7L), Hashed(p(6, w = 800, h = 600), "q", 6L)), similar = true)
+        // the look-alike joins nothing already grouped twice
+        assertEquals(1, all.size)
+        val look = PhotoLogic.groups(listOf(Hashed(p(5, w = 4000, h = 3000), "p", 7L),
+            Hashed(p(6, w = 800, h = 600), "q", 6L)), similar = true)
         assertEquals(5L, PhotoLogic.keep(look.single()).photo.id)                   // the sharper one is kept
         assertTrue(PhotoLogic.groups(listOf(Hashed(p(7), "r", 0L), Hashed(p(8), "s", -1L)), similar = true).isEmpty())
     }

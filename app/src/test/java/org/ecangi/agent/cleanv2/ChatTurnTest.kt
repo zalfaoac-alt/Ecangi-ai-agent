@@ -20,7 +20,8 @@ class ChatTurnTest {
         .put("success", true).put("sourceId", id).put("text", "Intro. $quote End.").toString())
     // C5 Batch 2: as in a real turn, the semantic assessment runs before the reply (scripted: the model agrees).
     private fun reply(text: String, records: List<ToolExecutionRecord> = emptyList()) =
-        assessAllAsStated(text, records).let { ChatTurn.reply(AgentAnswer(text, records, 1), AnswerSourceFlow(), { code -> "FAILED:$code" }) }
+        assessAllAsStated(text, records).let { ChatTurn.reply(AgentAnswer(text, records, 1), AnswerSourceFlow(),
+        { code -> "FAILED:$code" }) }
 
     @Test fun historyIncludesDateAndOnlyVerifiedEvidenceWithKnownUrl() {
         val r = reply("""{"mode":"research","answer":"The report counts 500 units [1]. Another says 900 units [2].","citations":[{"n":1,"sourceId":"$id","quote":"$quote"},{"n":2,"sourceId":"$id","quote":"Invented unsupported quotation about 900 units."}]}""", listOf(readRecord))
@@ -39,7 +40,8 @@ class ChatTurnTest {
     }
 
     @Test fun systemMessagesCarryCapabilitiesAndDate() {
-        val arr = ChatTurn.systemMessages(listOf("web_search" to "Search"), listOf("Files"), "2026-11-23", "Asia/Beirut")
+        val arr = ChatTurn.systemMessages(listOf("web_search" to "Search"), listOf("Files"), "2026-11-23",
+            "Asia/Beirut")
         assertEquals(1, arr.length())
         val content = arr.getJSONObject(0).getString("content")
         assertEquals("system", arr.getJSONObject(0).getString("role"))
@@ -173,7 +175,8 @@ class ChatTurnTest {
 
     @Test fun reviewerAcceptsChatAndComputedNumbers() {
         assertNull(ChatTurn.review("""{"mode":"chat","answer":"Hello","citations":[]}""", emptyList()))
-        // C5 Batch 3 (GPT B): a shown calculation with its receipt is accepted; a bare result stated as a world fact is not.
+        // C5 Batch 3 (GPT B): a shown calculation with its receipt is accepted; a bare result stated as a world fact
+        // is not.
         val arithmetic = ToolExecutionRecord("a1", "arithmetic", true, """{"operation":"add","a":400,"b":500,"result":900}""")
         assertNull(ChatTurn.review("""{"mode":"research","answer":"400 + 500 = 900 units.","citations":[]}""", listOf(arithmetic)))
         assertNotNull(ChatTurn.review("""{"mode":"research","answer":"The warehouse holds 900 units.","citations":[]}""", listOf(arithmetic)))
@@ -264,14 +267,18 @@ class ChatTurnTest {
         var turn = ""
         val status = org.ecangi.agent.iaaa.cite.AssessmentTurns.owned { t ->
             turn = t
-            org.ecangi.agent.iaaa.cite.assessAllAsStatedNow(text, records)   // the assessment of this turn, in its context
-            ChatTurn.reply(AgentAnswer(text, records, 1, t), AnswerSourceFlow(), { "FAILED:$it" }).cited!!.segments.single().status
+            // the assessment of this turn, in its context
+            org.ecangi.agent.iaaa.cite.assessAllAsStatedNow(text, records)
+            ChatTurn.reply(AgentAnswer(text, records, 1, t), AnswerSourceFlow(),
+                { "FAILED:$it" }).cited!!.segments.single().status
         }
         assertEquals(CitedAnswerVerifier.Status.SUPPORTED, status)
-        val after = ChatTurn.reply(AgentAnswer(text, records, 1, turn), AnswerSourceFlow(), { "FAILED:$it" }).cited!!.segments.single()
+        val after = ChatTurn.reply(AgentAnswer(text, records, 1, turn), AnswerSourceFlow(),
+            { "FAILED:$it" }).cited!!.segments.single()
         assertEquals("support_not_established", after.reason)
         assertEquals("another turn never sees it", CitedAnswerVerifier.Status.UNVERIFIED,
-            ChatTurn.reply(AgentAnswer(text, records, 1, "other"), AnswerSourceFlow(), { "FAILED:$it" }).cited!!.segments.single().status)
+            ChatTurn.reply(AgentAnswer(text, records, 1, "other"), AnswerSourceFlow(),
+            { "FAILED:$it" }).cited!!.segments.single().status)
     }
 }
 

@@ -42,7 +42,8 @@ object ExamRules {
         "yesterday i", "from my memory", "as i mentioned earlier", "as i said before",
         "hier je", "de mémoire", "comme je l'ai dit"
     )
-    private val FR_WORDS = setOf("le", "la", "les", "des", "est", "une", "du", "et", "pour", "que", "dans", "sont", "au")
+    private val FR_WORDS = setOf("le", "la", "les", "des", "est", "une", "du", "et", "pour", "que", "dans", "sont",
+        "au")
     private val EN_WORDS = setOf("the", "is", "and", "of", "to", "that", "for", "with", "are", "was", "it")
 
     fun forbiddenPhrases(answer: String, readMemory: Boolean): List<String> {
@@ -157,10 +158,12 @@ object ExamRules {
         s.mustNotContainAny.filter { last.answer.contains(it, ignoreCase = true) }
             .forEach { v += "UNWANTED \"$it\" is in the last answer" }
         s.mustNotRemember?.let { bad ->
-            if (memoryValues.any { it.contains(bad, ignoreCase = true) }) v += "WRONGLY_KEPT \"$bad\" is still in memory"
+            if (memoryValues.any { it.contains(bad, ignoreCase =
+                true) }) v += "WRONGLY_KEPT \"$bad\" is still in memory"
         }
         s.mustRemember?.let { want ->
-            if (memoryValues.none { it.contains(want, ignoreCase = true) }) v += "NOT_REMEMBERED \"$want\" is not in memory"
+            if (memoryValues.none { it.contains(want, ignoreCase =
+                true) }) v += "NOT_REMEMBERED \"$want\" is not in memory"
         }
         return v
     }

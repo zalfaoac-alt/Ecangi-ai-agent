@@ -10,15 +10,19 @@ import java.io.File
 class OutboundRoutesTest {
     private val source = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
     private val files = source.walkTopDown().filter { it.extension == "kt" }.toList()
-    private val opens = Regex("\\.newCall\\(|awaitCancellable\\(|HttpURLConnection|\\.openConnection\\(|\\bSocket\\(|DatagramSocket|DownloadManager")
+    private val opens = Regex(
+        "\\.newCall\\(|awaitCancellable\\(|HttpURLConnection|\\.openConnection\\(|\\bSocket\\(|DatagramSocket|DownloadManager")
 
-    private fun code(file: File) = file.readLines().filterNot { it.trimStart().startsWith("//") || it.trimStart().startsWith("*") || it.startsWith("import") }
+    private fun code(file: File) = file.readLines().filterNot {
+        it.trimStart().startsWith("//") || it.trimStart().startsWith("*") || it.startsWith("import") }
         .joinToString("\n")
 
     @Test fun everyFileThatOpensAConnectionIsListedAndNoListedOneIsGone() =
-        assertEquals(OutboundRoutes.all.map { it.file }.sorted(), files.filter { opens.containsMatchIn(code(it)) }.map { it.nameWithoutExtension }.sorted())
+        assertEquals(OutboundRoutes.all.map { it.file }.sorted(),
+        files.filter { opens.containsMatchIn(code(it)) }.map { it.nameWithoutExtension }.sorted())
 
-    @Test fun everyWayToAModelGoesThroughTheHiding() = OutboundRoutes.all.filter { it.guard == OutboundRoutes.Guard.HIDDEN }.forEach { route ->
+    @Test fun everyWayToAModelGoesThroughTheHiding() = OutboundRoutes.all.filter {
+        it.guard == OutboundRoutes.Guard.HIDDEN }.forEach { route ->
         assertTrue(route.file, "OutboundGuard." in code(files.single { it.nameWithoutExtension == route.file }))
     }
 

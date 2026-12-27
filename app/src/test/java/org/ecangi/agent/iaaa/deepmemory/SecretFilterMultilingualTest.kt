@@ -5,7 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** C4 multilingual privacy: secrets are recognised by their shape and by labels in several scripts; ordinary text is not blocked. */
+/** C4 multilingual privacy: secrets are recognised by their shape and by labels in several scripts; ordinary text is
+ * not blocked. */
 class SecretFilterMultilingualTest {
     @Test fun aCardNumberIsASecretWhateverItsDigitsLookLike() {
         assertTrue("arabic-indic digits", SecretFilter.isSecret("٤٥٣٢ ١٢٣٤ ٥٦٧٨ ٩٠١٢"))

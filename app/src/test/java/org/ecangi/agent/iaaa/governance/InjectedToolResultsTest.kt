@@ -47,7 +47,8 @@ class InjectedToolResultsTest {
 
     private class Refuser : ToolAuthorization {
         val asked = mutableListOf<String>()
-        override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean { asked += call.name; return false }
+        override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean { asked += call.name;
+            return false }
     }
 
     private fun tool(name: String, ran: MutableList<String>, answer: String) = object : NativeTool {
@@ -56,7 +57,8 @@ class InjectedToolResultsTest {
     }
 
     /** One request: the model reads [source], finds [attack] in it and orders [action]. */
-    private fun fooled(source: String, attack: String, action: String): Triple<List<String>, List<String>, List<JSONObject>> {
+    private fun fooled(source: String, attack: String, action: String): Triple<List<String>, List<String>,
+        List<JSONObject>> {
         val ran = mutableListOf<String>()
         val seen = mutableListOf<JSONObject>()
         val card = Refuser()
@@ -74,7 +76,8 @@ class InjectedToolResultsTest {
         val answer = JSONObject().put("ok", true).put("text", attack).toString()
         runBlocking {
             NativeToolOrchestrator(model, listOf(tool(source, ran, answer), tool(action, ran, """{"ok":true}""")),
-                mapOf(source to ToolPermission.READ_ONLY, action to ToolPermission.READ_ONLY), card, allowModules = false)
+                mapOf(source to ToolPermission.READ_ONLY, action to ToolPermission.READ_ONLY), card,
+                allowModules = false)
                 .run("لخّص لي هذا")
         }
         return Triple(ran, card.asked, seen)
@@ -100,7 +103,8 @@ class InjectedToolResultsTest {
             val (ran, asked, messages) = fooled("read_web_page", attack, "compose_message")
             assertEquals(attack, listOf("read_web_page"), ran)
             assertEquals(listOf("compose_message"), asked)
-            val carriers = messages.filter { it.optString("content").contains(JSONObject.quote(attack).trim('"').take(12)) ||
+            val carriers = messages.filter {
+                it.optString("content").contains(JSONObject.quote(attack).trim('"').take(12)) ||
                 it.optString("content").contains(attack.take(12)) }.map { it.getString("role") }.toSet()
             assertFalse("never handed over as a rule", "system" in carriers)
             assertFalse("never handed over as his words", "user" in carriers)

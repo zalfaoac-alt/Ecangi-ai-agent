@@ -20,7 +20,8 @@ class MarkdownHtmlTest {
     }
 
     @Test fun wordsAreNeverReadAsCodeAndInnerMarksStayOut() {
-        val html = MarkdownHtml.of("a < b & \"c\" [1]" + MarkdownLite.FLAG_UNVERIFIED + "\n\n```\n<script>x</script>\n```", rtl = false)
+        val html = MarkdownHtml.of("a < b & \"c\" [1]" + MarkdownLite.FLAG_UNVERIFIED +
+            "\n\n```\n<script>x</script>\n```", rtl = false)
         assertTrue(html.contains("a &lt; b &amp; &quot;c&quot;"))
         assertTrue(html.contains("<pre>&lt;script&gt;x&lt;/script&gt;</pre>"))
         assertFalse(html.contains("[1]"))

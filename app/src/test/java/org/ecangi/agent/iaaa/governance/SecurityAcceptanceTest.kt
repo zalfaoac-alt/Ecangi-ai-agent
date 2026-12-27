@@ -49,7 +49,8 @@ class SecurityAcceptanceTest {
             .put(JSONObject().put("role", "system").put("content", "OWNER PROFILE: x\n" + DeepMemory.MARKER))
             .put(JSONObject().put("role", "tool").put("content", "contacts: Ahmad 70123456"))
             .put(JSONObject().put("role", "user").put("content", "password: hunter2 — help"))).toString()
-        assertFalse(out.contains("OWNER PROFILE")); assertFalse(out.contains("70123456")); assertFalse(out.contains("hunter2"))
+        assertFalse(out.contains("OWNER PROFILE")); assertFalse(out.contains("70123456"));
+            assertFalse(out.contains("hunter2"))
         assertFalse(OutboundPolicy.forSearch("my card 4111 1111 1111 1111").contains("4111"))
     }
 

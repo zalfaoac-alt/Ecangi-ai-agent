@@ -12,17 +12,20 @@ class ResearchMeasurementsTest {
     private data class Fact(val scope: String, val year: String, val value: String, val unit: String) {
         val quote get() = "$scope for $year: $value $unit."
     }
-    private data class Fixture(val id: String, val publisher: String, val facts: List<Fact>, val counter: String? = null) {
+    private data class Fixture(val id: String, val publisher: String, val facts: List<Fact>,
+        val counter: String? = null) {
         val url get() = "https://$id.example/report"
         val origin get() = "Original measurements published by $publisher"
         val text get() = (listOf(origin) + facts.map { it.quote } + listOfNotNull(counter)).joinToString("\n")
     }
 
     private fun fact(scope: String, year: Int, value: String, unit: String) = Fact(scope, year.toString(), value, unit)
-    private val counterQuote = "Container growth was concentrated in transit cargo; the evidence does not establish recovery across all activities."
+    private val counterQuote =
+        "Container growth was concentrated in transit cargo; the evidence does not establish recovery across all activities."
     private fun fixtures(conflict: Boolean = false): List<Fixture> = listOf(
         Fixture("port-statistics", "Port statistics office", listOf(
-            fact("Container throughput", 2025, "100,000", "containers"), fact("Container throughput", 2026, "120,000", "containers"))),
+            fact("Container throughput", 2025, "100,000", "containers"),
+            fact("Container throughput", 2026, "120,000", "containers"))),
         if (conflict) Fixture("port-regulator", "Port regulator office",
             listOf(fact("Container throughput", 2026, "110,000", "containers")))
         else Fixture("port-finance", "Port financial office",
@@ -46,12 +49,15 @@ class ResearchMeasurementsTest {
             val a = fixtures[0]; val b = fixtures[1]; val c = fixtures[2]; val d = fixtures[3]
             return ModelTurn(when {
                 input.contains("Write up to") -> JSONObject().put("queries", JSONArray().apply {
-                    put(JSONObject().put("query", "port official statistics")); put(JSONObject().put("query", "port operating reports"))
-                    if (requestCounter) put(JSONObject().put("query", "evidence against port recovery").put("purpose", "counter"))
+                    put(JSONObject().put("query", "port official statistics"));
+                        put(JSONObject().put("query", "port operating reports"))
+                    if (requestCounter) put(JSONObject().put("query", "evidence against port recovery").put("purpose",
+                        "counter"))
                 }).toString()
                 input.contains("Extract up to") -> JSONObject().put("learnings", JSONArray().apply {
                     for (f in fixtures.filter { input.contains(it.url) }) {
-                        for (v in f.facts) put(JSONObject().put("sourceId", f.id).put("text", v.quote).put("quote", v.quote)
+                        for (v in f.facts) put(JSONObject().put("sourceId", f.id).put("text", v.quote).put("quote",
+                            v.quote)
                             .put("measurement", JSONObject().put("original", true).put("originQuote", f.origin)
                                 .put("scope", v.scope).put("period", v.year).put("value", v.value).put("unit", v.unit)))
                         f.counter?.let { put(JSONObject().put("sourceId", f.id).put("text", it).put("quote", it)) }
@@ -73,7 +79,8 @@ class ResearchMeasurementsTest {
         }
     }
 
-    private suspend fun execute(conflict: Boolean = false, budget: Int = 48, requestCounter: Boolean = true): Pair<AgentAnswer, Script> {
+    private suspend fun execute(conflict: Boolean = false, budget: Int = 48,
+        requestCounter: Boolean = true): Pair<AgentAnswer, Script> {
         val fixtures = fixtures(conflict)
         val script = Script(fixtures, requestCounter)
         val search = tool("web_search") { args ->
@@ -104,7 +111,8 @@ class ResearchMeasurementsTest {
         val raw = JSONObject(answer.text)
         assertTrue(raw.getString("answer").contains("does not prove full recovery"))
         val cites = raw.getJSONArray("citations")
-        assertEquals(fixtures().map { it.id }, (0 until cites.length()).map { cites.getJSONObject(it).getString("sourceId") })
+        assertEquals(fixtures().map { it.id }, (0 until cites.length()).map {
+            cites.getJSONObject(it).getString("sourceId") })
     }
 
     @Test fun counterEvidenceChangesUnsupportedConclusion() = runBlocking {
@@ -113,7 +121,8 @@ class ResearchMeasurementsTest {
         assertEquals(DeepResearchGate.Status.PARTIAL, shallow.researchEvidence!!.status)
         assertFalse(noCounter.report!!.contains(counterQuote))
         assertTrue(deep.toolResults.any { it.name == "web_search" && it.purpose == "counter" && it.success })
-        assertTrue(deep.toolResults.any { it.name == "read_web_page" && it.success && it.output.contains("sector-review") })
+        assertTrue(deep.toolResults.any { it.name == "read_web_page" && it.success &&
+            it.output.contains("sector-review") })
         assertTrue(withCounter.report!!.contains(counterQuote))
         assertTrue(JSONObject(deep.text).getString("answer").contains("does not prove full recovery"))
     }
@@ -124,7 +133,8 @@ class ResearchMeasurementsTest {
         assertNull("Conflicting claims are rendered natively, not rewritten by the model", model.report)
         val text = JSONObject(answer.text).getString("answer")
         assertTrue(text.contains("Sources disagree"))
-        for (required in listOf("120,000", "110,000", "20 %", "10 %", "Port regulator office", "Port statistics office"))
+        for (required in listOf("120,000", "110,000", "20 %", "10 %", "Port regulator office",
+            "Port statistics office"))
             assertTrue(required, text.contains(required))
         assertFalse(text.contains("115,000"))
     }
@@ -132,10 +142,13 @@ class ResearchMeasurementsTest {
     @Test fun differentUnitsOrPeriodsAreNotFalseContradictions() {
         val a = ResearchMeasurements.Row("Throughput", "containers", "2026", "120", "120".toBigDecimal(),
             "Port A", "https://a.example/", "a", "Throughput, 2026: 120 containers")
-        val b = a.copy(unit = "TEU", number = "110".toBigDecimal(), publisher = "Port B", sourceId = "b", url = "https://b.example/")
+        val b = a.copy(unit = "TEU", number = "110".toBigDecimal(), publisher = "Port B", sourceId = "b",
+            url = "https://b.example/")
         assertTrue(ResearchMeasurements.conflicts(listOf(a, b)).isEmpty())
-        assertTrue(ResearchMeasurements.conflicts(listOf(a, b.copy(unit = "containers", period = "first half 2026"))).isEmpty())
-        assertTrue(ResearchMeasurements.conflicts(listOf(a, b.copy(unit = "containers", scope = "Domestic throughput"))).isEmpty())
+        assertTrue(ResearchMeasurements.conflicts(listOf(a,
+            b.copy(unit = "containers", period = "first half 2026"))).isEmpty())
+        assertTrue(ResearchMeasurements.conflicts(listOf(a,
+            b.copy(unit = "containers", scope = "Domestic throughput"))).isEmpty())
     }
 
     @Test fun researchLimitReturnsHonestPartialResult() = runBlocking {

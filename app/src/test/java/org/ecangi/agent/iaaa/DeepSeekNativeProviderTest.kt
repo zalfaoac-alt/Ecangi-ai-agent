@@ -203,7 +203,8 @@ class DeepSeekNativeProviderTest {
                 .put("function", JSONObject().put("name", "think_deeply").put("arguments", "{}")))))
         val state = org.ecangi.agent.iaaa.cognitive.DeepThinking().also { it.escalate("compare two plans") }
         kotlinx.coroutines.withContext(state) {
-            DeepSeekNativeProvider({ "test-key" }, client = fakeResponse("stop", request)).complete(history, JSONArray(), "none")
+            DeepSeekNativeProvider({ "test-key" }, client = fakeResponse("stop", request)).complete(history,
+                JSONArray(), "none")
         }
         assertEquals("deepseek-v4-pro", request.get().getString("model"))
         assertEquals("enabled", request.get().getJSONObject("thinking").getString("type"))
@@ -214,11 +215,13 @@ class DeepSeekNativeProviderTest {
     @Test fun aFailedDeepCallFallsBackToTheFastPath() = runBlocking {
         val seen = mutableListOf<JSONObject>()
         val client = OkHttpClient.Builder().addInterceptor { chain ->
-            val buffer = Buffer(); chain.request().body!!.writeTo(buffer); val body = JSONObject(buffer.readUtf8()); seen += body
+            val buffer = Buffer(); chain.request().body!!.writeTo(buffer); val body = JSONObject(buffer.readUtf8());
+                seen += body
             val deep = body.optJSONObject("thinking")?.optString("type") == "enabled"
             val ok = JSONObject().put("choices", JSONArray().put(JSONObject().put("finish_reason", "stop")
                 .put("message", JSONObject().put("content", "fast answer"))))
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if (deep) 503 else 200).message("x")
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(
+                if (deep) 503 else 200).message("x")
                 .body((if (deep) "busy" else ok.toString()).toResponseBody("application/json".toMediaType())).build()
         }.build()
         DeepSeekNativeProvider.preferred = 0
@@ -230,7 +233,8 @@ class DeepSeekNativeProviderTest {
         assertEquals("disabled", seen.last().getJSONObject("thinking").getString("type"))
         val registry = org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry
         for (advertisesDeep in listOf(false, true)) {
-            val proof = org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Proof.ResearchLevel(state.achieved, advertisesDeep)
+            val proof = org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Proof.ResearchLevel(state.achieved,
+                advertisesDeep)
             val verdict = registry.evaluate(31, org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.Case(
                 setOf(org.ecangi.agent.iaaa.selfcheck.AuditRuleRegistry.When.RESEARCH), true, proof)).verdict
             assertEquals(if (advertisesDeep) org.ecangi.agent.iaaa.selfcheck.AuditDecision.Verdict.FAIL

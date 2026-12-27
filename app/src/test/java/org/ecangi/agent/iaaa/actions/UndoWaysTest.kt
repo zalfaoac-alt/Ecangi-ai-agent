@@ -27,7 +27,8 @@ class UndoWaysTest {
     @get:Rule val folder = TemporaryFolder()
     private fun file(name: String) = File(folder.root, name)
     private fun at(hours: Long) = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES).plusHours(hours).toString()
-    private fun turn(store: ScheduleStore) = { id: String, on: Boolean -> store.update(id) { it.copy(enabled = on) }; Unit }
+    private fun turn(store: ScheduleStore) = { id: String, on: Boolean -> store.update(id) { it.copy(enabled = on) };
+        Unit }
 
     @Test fun `a reminder is switched off and one that rang is left alone`() {
         val store = ScheduleStore(file("s.json"))

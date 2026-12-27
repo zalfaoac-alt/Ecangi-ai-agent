@@ -31,7 +31,8 @@ class ScreenPolicyTest {
         listOf("Send", "Pay now", "Delete", "Confirm order", "إرسال", "حذف", "Envoyer", "Supprimer").forEach {
             assertTrue(it, ScreenPolicy.isSensitive(it))
         }
-        listOf("Albums", "Wi-Fi", "Search", "الصور", "Paramètres").forEach { assertFalse(it, ScreenPolicy.isSensitive(it)) }
+        listOf("Albums", "Wi-Fi", "Search", "الصور", "Paramètres").forEach {
+            assertFalse(it, ScreenPolicy.isSensitive(it)) }
     }
 
     @Test fun resetEraseAndWipeButtonsAreNeverPressedByEagle() {
@@ -57,7 +58,8 @@ class ScreenPolicyTest {
             "com.commbank.netbank", "com.moneygram.android", "OMT Pay", "Whish", "Western Union", "CommBank").forEach {
             assertTrue(it, ScreenPolicy.isBlockedPackage(it))
         }
-        listOf("Camera", "Settings", "Maps", "com.android.camera").forEach { assertFalse(it, ScreenPolicy.isBlockedPackage(it)) }
+        listOf("Camera", "Settings", "Maps", "com.android.camera").forEach {
+            assertFalse(it, ScreenPolicy.isBlockedPackage(it)) }
     }
 
     @Test fun stopAllAndResumeNotifyTheFloatingButton() {

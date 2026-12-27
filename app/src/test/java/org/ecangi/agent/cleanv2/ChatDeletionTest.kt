@@ -14,7 +14,8 @@ class ChatDeletionTest {
         ChatSession(id, id, listOf(ChatMessage("user", id, 1)), 1, trashed, revision)
 
     @Test fun onlyChatsStillInTheTrashAsHeSawThemAreDeleted() {
-        saved = listOf(chat("a"), chat("b"), chat("restored", trashed = false, revision = 2), chat("again", revision = 3), chat("live", false, 0))
+        saved = listOf(chat("a"), chat("b"), chat("restored", trashed = false, revision = 2),
+            chat("again", revision = 3), chat("live", false, 0))
         val shown = listOf(chat("a"), chat("restored"), chat("again"), chat("live"))
         assertEquals(listOf("a"), ChatDeletion.commit(shown, { saved }, ::write)!!.map { it.id })
         assertEquals(listOf("b", "restored", "again", "live"), saved.map { it.id })
@@ -30,7 +31,8 @@ class ChatDeletionTest {
     @Test fun anOlderScreenDoesNotBringItBackButARestoredBackupDoes() {
         val stale = listOf(chat("a", trashed = false), chat("b", trashed = false))
         assertEquals(listOf("b"), ChatHistoryManager.merge(stale, listOf(chat("b")), setOf("a")).map { it.id })
-        assertEquals(listOf("a"), ChatHistoryManager.merge(listOf(chat("a")), listOf(chat("a")), setOf("a")).map { it.id })
+        assertEquals(listOf("a"), ChatHistoryManager.merge(listOf(chat("a")), listOf(chat("a")), setOf("a")).map {
+            it.id })
     }
 
     /** What must go with a chat is written down first, dropped after it, and stays known while it could not go. */
@@ -42,7 +44,8 @@ class ChatDeletionTest {
         var broken = true
         val settle = { rests.settle(saved.mapTo(HashSet()) { it.id }) { it.chat != "b" || !broken } }
         val delete = { ChatDeletion.commit(shown, { saved }, ::write) }
-        assertNull("nothing goes when it cannot be written down", ChatDeletion.inOrder(shown, { false }, settle, delete))
+        assertNull("nothing goes when it cannot be written down",
+            ChatDeletion.inOrder(shown, { false }, settle, delete))
         assertEquals(2, saved.size)
         assertEquals(2, ChatDeletion.inOrder(shown, rests::expect, settle, delete)!!.size)
         assertEquals("the failure is known", listOf("b"), rests.all().map { it.chat })
@@ -57,7 +60,8 @@ class ChatDeletionTest {
         var disk: String? = null
         val rests = ChatLeftovers({ disk }, { disk = it; true })
         val dropped = ArrayList<String>()
-        assertNull(ChatDeletion.inOrder(saved, rests::expect, { rests.settle(setOf("a")) { dropped.add(it.chat) } }) { null })
+        assertNull(ChatDeletion.inOrder(saved, rests::expect, { rests.settle(setOf("a")) { dropped.add(it.chat) } }) {
+            null })
         assertTrue("its summary stays with it", dropped.isEmpty() && rests.waiting() == 0)
     }
 }

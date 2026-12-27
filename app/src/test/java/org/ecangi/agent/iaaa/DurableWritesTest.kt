@@ -39,11 +39,13 @@ class DurableWritesTest {
 
     private val sources = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
 
-    private fun places(file: File) = file.readLines().filterNot { it.trimStart().let { l -> l.startsWith("*") || l.startsWith("//") } }
+    private fun places(file: File) = file.readLines().filterNot { it.trimStart().let { l ->
+        l.startsWith("*") || l.startsWith("//") } }
         .sumOf { direct.findAll(it).count() }
 
     @Test fun everyDirectWriteIsKnownAndHasItsReason() {
-        val found = sources.walkTopDown().filter { it.extension == "kt" }.map { it.name to places(it) }.filter { it.second > 0 }
+        val found = sources.walkTopDown().filter { it.extension == "kt" }.map { it.name to places(it) }.filter {
+            it.second > 0 }
             .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
         assertTrue("the scan must see the sources", found.size > 20)
         assertEquals(known.toSortedMap().toString(), found.toSortedMap().toString())

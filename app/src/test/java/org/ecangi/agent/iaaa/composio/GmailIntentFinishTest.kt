@@ -80,9 +80,11 @@ class GmailIntentFinishTest {
                 return ModelTurn("Fixture summary.")
             }
         }
-        val answer = GmailIntentFinish.finishRead(record, GmailEnding(listOf(record), provider, "Read the mail", 1, false))
+        val answer = GmailIntentFinish.finishRead(record,
+            GmailEnding(listOf(record), provider, "Read the mail", 1, false))
         assertEquals(1, calls)
         assertTrue(answer.text.contains("Fixture summary."))
-        assertEquals("2026-12-01T10:00:00Z", data.getJSONArray("messages").getJSONObject(0).getString("messageTimestamp"))
+        assertEquals("2026-12-01T10:00:00Z", data.getJSONArray("messages").getJSONObject(0).getString(
+            "messageTimestamp"))
     }
 }

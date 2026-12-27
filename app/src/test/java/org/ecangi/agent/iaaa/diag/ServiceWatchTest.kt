@@ -27,7 +27,8 @@ class ServiceWatchTest {
     @Before fun listen() { ServiceWatch.note = { s, f -> seen += s to f }; ServiceWatch.online = { true } }
     @After fun close() { ServiceWatch.note = note; ServiceWatch.online = online; server.shutdown() }
 
-    private fun client(change: OkHttpClient.Builder.() -> Unit = {}) = OkHttpClient.Builder().retryOnConnectionFailure(false)
+    private fun client(change: OkHttpClient.Builder.() ->
+        Unit = {}) = OkHttpClient.Builder().retryOnConnectionFailure(false)
         .addInterceptor(ServiceWatch.on(Service.Kind.DEEPSEEK)).apply(change).build()
     private fun ask(client: OkHttpClient = client()) = client.newCall(Request.Builder().url(server.url("/")).build())
 

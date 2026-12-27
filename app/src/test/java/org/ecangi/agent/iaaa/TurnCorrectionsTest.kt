@@ -15,7 +15,8 @@ class TurnCorrectionsTest {
         val first = TurnCorrections.next(text, "ما آخر رسائلي؟", emptyList(), tools, sent)
         assertEquals(TurnCorrections.claimedNotCalled(listOf("composio_execute")), first)
         // Then the app rule (still no Composio call), then nothing more: each kind at most once per turn.
-        assertEquals(TurnCorrections.appWithoutTool(listOf("gmail")), TurnCorrections.next(text, "q", emptyList(), tools, sent))
+        assertEquals(TurnCorrections.appWithoutTool(listOf("gmail")),
+            TurnCorrections.next(text, "q", emptyList(), tools, sent))
         assertNull(TurnCorrections.next(text, "q", emptyList(), tools, sent))
     }
 
@@ -40,7 +41,8 @@ class TurnCorrectionsTest {
     }
 
     @Test fun appsAreIgnoredWhenComposioIsNotOffered() {
-        assertNull(TurnCorrections.next(envelope(apps = "\"gmail\""), "q", emptyList(), setOf("web_search"), mutableSetOf()))
+        assertNull(TurnCorrections.next(envelope(apps = "\"gmail\""), "q", emptyList(), setOf("web_search"),
+            mutableSetOf()))
     }
 
     @Test fun aClaimForAToolNotOfferedIsLeftToTheNativeReport() {
@@ -48,18 +50,21 @@ class TurnCorrectionsTest {
     }
 
     @Test fun researchWithoutReadingIsStillCorrected() {
-        assertEquals(RESEARCH_WITHOUT_READING, TurnCorrections.next(envelope(mode = "research"), "q", emptyList(), tools, mutableSetOf()))
+        assertEquals(RESEARCH_WITHOUT_READING, TurnCorrections.next(envelope(mode = "research"), "q", emptyList(),
+            tools, mutableSetOf()))
     }
 
     @Test fun appsFieldIsReadSafely() {
-        assertEquals(listOf("gmail", "googlecalendar"), TurnCorrections.apps(envelope(apps = "\"gmail\",\"GoogleCalendar\",\"gmail\",\"bad slug!\",3")))
+        assertEquals(listOf("gmail", "googlecalendar"),
+            TurnCorrections.apps(envelope(apps = "\"gmail\",\"GoogleCalendar\",\"gmail\",\"bad slug!\",3")))
         assertEquals(emptyList<String>(), TurnCorrections.apps("not json"))
         assertEquals(emptyList<String>(), TurnCorrections.apps("""{"mode":"chat","answer":"x"}"""))
     }
 
     @Test fun anAnswerTheModelMarksCurrentNeedsAPageReadFirst() {
         val text = """{"mode":"chat","answer":"x","citations":[],"claimed_actions":[],"apps":[],"current":true}"""
-        assertEquals(TurnCorrections.CURRENT_WITHOUT_READING, TurnCorrections.next(text, "q", emptyList(), tools, mutableSetOf()))
+        assertEquals(TurnCorrections.CURRENT_WITHOUT_READING,
+            TurnCorrections.next(text, "q", emptyList(), tools, mutableSetOf()))
         val read = ToolExecutionRecord("r", "read_web_page", true, """{"text":"Gmail help: filters are created on the web."}""")
         assertNull(TurnCorrections.next(text, "q", listOf(read), tools, mutableSetOf()))
         assertNull(TurnCorrections.next(text.replace("true", "false"), "q", emptyList(), tools, mutableSetOf()))

@@ -42,7 +42,8 @@ class OutboundGuardTest {
 
     @Test fun theLiveTextShowsTheValueAndNeverTheName() = runBlocking {
         val shown = ArrayList<String>()
-        val stream = ReplyStream({ shown += it }, object : () -> Long { var now = 0L; override fun invoke(): Long { now += 100; return now } })
+        val stream = ReplyStream({ shown += it }, object : () ->
+            Long { var now = 0L; override fun invoke(): Long { now += 100; return now } })
         val pieces = listOf("بطاقتك PRIV", "ATE-CARD", "-1 صالحة")
         val events = pieces.joinToString("") { "data: " + JSONObject().put("choices", JSONArray().put(JSONObject()
             .put("delta", JSONObject().put("content", it)))) + "\n\n" } + "data: [DONE]\n\n"
@@ -57,9 +58,11 @@ class OutboundGuardTest {
     @Test fun geminiGetsTheNameAndItsAnswerTheValue() = runBlocking {
         val request = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray()
             .put(JSONObject().put("text", "قارن $card بالصورة"))
-            .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/png").put("data", "4111111111111111"))))))
+            .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/png").put("data",
+                "4111111111111111"))))))
         val answer = GeminiVisionClient({ "k" }, listOf("m"), send = { _, _, body -> sent += body
-            200 to JSONObject().put("candidates", JSONArray().put(JSONObject().put("text", "هي PRIVATE-CARD-1"))).toString() })
+            200 to JSONObject().put("candidates", JSONArray().put(
+                JSONObject().put("text", "هي PRIVATE-CARD-1"))).toString() })
             .generate(request.toString())
         assertFalse(card in sent.single())
         assertTrue("4111111111111111" in sent.single())

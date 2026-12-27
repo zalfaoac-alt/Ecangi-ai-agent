@@ -6,12 +6,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CopiedTextTest {
-    private fun prose(from: Int, n: Int) = (from until from + n).joinToString(" ") { "word" + "abcdefghij"[it % 10] + "abcdefghij"[it / 10 % 10] + "abcdefghij"[it / 100 % 10] }
+    private fun prose(from: Int, n: Int) = (from until from + n).joinToString(" ") {
+        "word" + "abcdefghij"[it % 10] + "abcdefghij"[it / 10 % 10] + "abcdefghij"[it / 100 % 10] }
     private val page = prose(0, 600)
 
     @Test fun aQuotationIsAllowedAndOneWordMoreIsNot() {
-        assertTrue(CopiedText.find("He writes: " + prose(100, CopiedText.PASSAGE) + " and so on.", mapOf("p" to page)).isEmpty())
-        val found = CopiedText.find("He writes: " + prose(100, CopiedText.PASSAGE + 1) + " and so on.", mapOf("p" to page)).single()
+        assertTrue(CopiedText.find("He writes: " + prose(100, CopiedText.PASSAGE) + " and so on.",
+            mapOf("p" to page)).isEmpty())
+        val found = CopiedText.find("He writes: " + prose(100, CopiedText.PASSAGE + 1) + " and so on.",
+            mapOf("p" to page)).single()
         assertEquals(CopiedText.PASSAGE + 1, found.longest)
         assertTrue(found.opening.startsWith("wordaab"))
     }
@@ -26,7 +29,8 @@ class CopiedTextTest {
 
     @Test fun lineBreaksMarkersCaseAndVowelMarksDoNotHideACopy() {
         val arabic = (0 until 60).map { "كلمة" + "ابتثجحخدذر"[it % 10] + "سشصضطظعغفق"[it / 10] }
-        val said = arabic.mapIndexed { i, w -> if (i % 9 == 0) "$w [1]\n" else w.first() + "\u064E" + w.drop(1) }.joinToString(" ")
+        val said = arabic.mapIndexed { i, w -> if (i % 9 == 0) "$w [1]\n" else w.first() + "\u064E" +
+            w.drop(1) }.joinToString(" ")
         assertEquals(60, CopiedText.find(said, mapOf("p" to arabic.joinToString(" "))).single().longest)
         assertEquals(60, CopiedText.find(prose(0, 60).uppercase(), mapOf("p" to page)).single().longest)
     }

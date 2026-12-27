@@ -49,12 +49,15 @@ class ProjectMergeTest {
 
     @Test fun anActionDoneOnOnePhoneAndCancelledOnTheOtherFollowsHisLaterWord() {
         both()
-        a.markAction(project, action, ActionState.CANCELLED, now = 3); b.markAction(project, action, ActionState.VERIFIED, now = 5); join()
-        assertEquals(ActionState.VERIFIED, of(a).entries.single().state); assertEquals(ActionState.VERIFIED, of(b).entries.single().state)
+        a.markAction(project, action, ActionState.CANCELLED, now = 3);
+            b.markAction(project, action, ActionState.VERIFIED, now = 5); join()
+        assertEquals(ActionState.VERIFIED, of(a).entries.single().state);
+            assertEquals(ActionState.VERIFIED, of(b).entries.single().state)
     }
 
     @Test fun aRecordFromBeforeDatesWereKeptNeverReopensOrRevives() {
-        both(); a.setStatus(project, Status.CLOSED, now = 3); a.markAction(project, action, ActionState.CANCELLED, now = 3)
+        both(); a.setStatus(project, Status.CLOSED, now = 3);
+            a.markAction(project, action, ActionState.CANCELLED, now = 3)
         b.setState(project, "كلام لاحق", now = 8)
         fun old(s: ProjectStore) = backup(s).apply {
             getJSONObject(0).apply { listOf("state_at", "stage_at", "status_at").forEach(::remove)
@@ -62,7 +65,8 @@ class ProjectMergeTest {
         }
         val c = store("c.json"); c.mergeFrom(old(a)); c.mergeFrom(old(b))
         listOf(a.apply { mergeFrom(old(b)) }, c).forEach {
-            assertEquals(Status.CLOSED, of(it).status); assertEquals(ActionState.CANCELLED, of(it).entries.single().state)
+            assertEquals(Status.CLOSED, of(it).status); assertEquals(ActionState.CANCELLED,
+                of(it).entries.single().state)
             assertEquals("كلام لاحق", of(it).state)
         }
     }
@@ -71,7 +75,8 @@ class ProjectMergeTest {
     @Test fun aReminderOfACancelledActionStaysSilentAfterTheRestore() {
         both(); a.markAction(project, action, ActionState.CANCELLED, now = 3); b.setState(project, "كلام لاحق", now = 4)
         a.mergeFrom(backup(b))
-        val reminder = ScheduleStore.Entry("r", false, "2026-12-27T09:00", "ذكّر", about = ReminderLinks.ACTION + action)
+        val reminder = ScheduleStore.Entry("r", false, "2026-12-27T09:00", "ذكّر",
+            about = ReminderLinks.ACTION + action)
         assertTrue(ReminderLinks.finished(reminder, ReminderLinks.Things(projects = a.all())))
     }
 }

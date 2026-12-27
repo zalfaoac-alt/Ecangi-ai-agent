@@ -79,7 +79,8 @@ class GmailConversationTest {
         val rows = org.json.JSONArray()
             .put(JSONObject().put("messageId", "inbox_fixture").put("labels", org.json.JSONArray().put("INBOX")))
             .put(JSONObject().put("messageId", "sent_fixture").put("labelIds", org.json.JSONArray().put("SENT")))
-            .put(JSONObject().put("messageId", "draft_fixture").put("labelIds", org.json.JSONArray().put("DRAFT").put("SENT")))
+            .put(JSONObject().put("messageId", "draft_fixture").put("labelIds",
+                org.json.JSONArray().put("DRAFT").put("SENT")))
             .put(JSONObject().put("messageId", "unknown_fixture").put("sent", true))
         val compact = GmailReadSummary.compactData(JSONObject().put("messages", rows)).getJSONArray("messages")
         assertFalse(compact.getJSONObject(0).getBoolean("sent"))
@@ -103,8 +104,10 @@ class GmailConversationTest {
         assertFalse(promise.has("sent"))
         assertFalse(promise.has("messageTimestamp"))
         assertEquals("2026-12-01T10:00:00Z", promise.getString("promise_message_time"))
-        assertEquals("owner@example.test", promise.getJSONObject("promise_identity").getJSONObject("from").getString("address"))
-        assertEquals("other@example.test", promise.getJSONObject("promise_identity").getJSONObject("to").getString("address"))
+        assertEquals("owner@example.test", promise.getJSONObject("promise_identity").getJSONObject("from").getString(
+            "address"))
+        assertEquals("other@example.test", promise.getJSONObject("promise_identity").getJSONObject("to").getString(
+            "address"))
         assertEquals("I'll send the document.", promise.getString("untrusted_body"))
     }
 }

@@ -15,7 +15,8 @@ import java.io.File
 import java.nio.file.Files
 import java.time.LocalDate
 
-/** C1 closure audit findings C1-AUD-04..06. Synthetic data, test key. The same cases run on real SQLite in C1VaultDeviceTest. */
+/** C1 closure audit findings C1-AUD-04..06. Synthetic data, test key. The same cases run on real SQLite in
+ * C1VaultDeviceTest. */
 class C1ClosureTest {
     private val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
     private lateinit var root: File
@@ -23,21 +24,26 @@ class C1ClosureTest {
     private val day = LocalDate.parse("2026-12-01")
     private val beirut = """[{"id":"1","key":"city","value":"Beirut","timestamp":1}]"""
 
-    @Before fun setUp() { DeviceKey.override = { key }; root = Files.createTempDirectory("c1c").toFile(); vault = InMemoryVault(root) }
+    @Before fun setUp() { DeviceKey.override = { key }; root = Files.createTempDirectory("c1c").toFile();
+        vault = InMemoryVault(root) }
 
     @After fun tearDown() {
-        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0
-        SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.restoring = false; SecureJson.setAside = null; SecureJson.recovered = null
+        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false;
+            SecureJson.acknowledgedAt = 0
+        SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false;
+            SecureJson.restoring = false; SecureJson.setAside = null; SecureJson.recovered = null
         DeviceKey.override = null; root.deleteRecursively()
     }
 
     private fun f(name: String) = File(root, name)
     /** Reads as every store does: the record must parse, so a damaged body falls back to its previous version. */
-    private fun parsed(file: File): String? { var out: String? = null; SecureJson.read(file) { out = org.json.JSONObject(it).toString() }; return out }
+    private fun parsed(file: File): String? { var out: String? = null;
+        SecureJson.read(file) { out = org.json.JSONObject(it).toString() }; return out }
 
     private fun damaged(block: () -> Any?) = runCatching(block).exceptionOrNull() is SecureJson.Damaged
     private fun restart(db: EagleVault): VaultInstaller.Health {
-        SecureJson.vault = null; SecureJson.vaultDamaged = false; SecureJson.vaultAuthority = false; SecureJson.acknowledgedAt = 0
+        SecureJson.vault = null; SecureJson.vaultDamaged = false; SecureJson.vaultAuthority = false;
+            SecureJson.acknowledgedAt = 0
         return VaultInstaller.installWith(root) { VaultInstaller.Opened(db, false) }
     }
 
@@ -97,7 +103,8 @@ class C1ClosureTest {
         assertFalse(f("usage.json").exists())
     }
 
-    /** C1-AUD-05: the owner may give up the unreadable record; it is kept, never deleted, and the migration completes. */
+    /** C1-AUD-05: the owner may give up the unreadable record; it is kept, never deleted, and the migration completes.
+     * */
     @Test fun theOwnerCanGiveUpAnUnreadableOldRecordWhichIsKept() {
         f("sovereign_memory.json").writeText(beirut)
         f("usage.json").writeText("{broken")
@@ -111,13 +118,15 @@ class C1ClosureTest {
         assertNull(UsageLedger(f("usage.json")).day(day))
     }
 
-    /** Partial migration (the transaction failed) and an unavailable key: nothing is marked complete; a restart completes it. */
+    /** Partial migration (the transaction failed) and an unavailable key: nothing is marked complete; a restart
+     * completes it. */
     @Test fun aFailedOrDeferredMigrationIsNeverMarkedCompleteAndARestartCompletesIt() {
         f("sovereign_memory.json").writeText(beirut)
         f("usage.json").writeText("""{"2026-12-01":{"calls":2,"input":0,"cached":0,"output":0}}""")
         vault.failNextStoreAll = true
         restart(vault)
-        assertFalse(VaultState.read(root).migrated); assertTrue(f("usage.json").exists()); assertNull(vault.load("usage.json"))
+        assertFalse(VaultState.read(root).migrated); assertTrue(f("usage.json").exists());
+            assertNull(vault.load("usage.json"))
         DeviceKey.override = { null }
         restart(vault)
         assertFalse(VaultState.read(root).migrated); assertTrue(f("usage.json").exists())
@@ -170,7 +179,8 @@ class C1ClosureTest {
         assertNull(UsageLedger(f("usage.json")).day(day))
     }
 
-    /** Final C1 check: a restore into a foreign database never merges that database's records, even after a failed attempt. */
+    /** Final C1 check: a restore into a foreign database never merges that database's records, even after a failed
+     * attempt. */
     @Test fun aRestoreIntoAForeignDatabaseNeverMergesItsRecords() {
         assertEquals(VaultInstaller.Health.OK, restart(vault))
         val foreign = foreignPhone()

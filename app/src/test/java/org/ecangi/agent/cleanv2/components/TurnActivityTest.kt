@@ -8,7 +8,8 @@ import org.junit.Test
 
 class TurnActivityTest {
     private val tools = listOf("web_search", "read_web_page", "creative_insight", "youtube_video", "read_document",
-        "create_document", "edit_document", "arithmetic", "get_time", "think_deeply", "council_ask", "remember", "recall",
+        "create_document", "edit_document", "arithmetic", "get_time", "think_deeply", "council_ask", "remember",
+        "recall",
         "forget", "gmail_list", "gmail_send", "composio_execute", "mcp_act", "photos_move", "screen_read", "open_app",
         "read_calendar", "add_calendar_event", "find_contact", "read_notifications", "remind_at", "set_alarm")
 

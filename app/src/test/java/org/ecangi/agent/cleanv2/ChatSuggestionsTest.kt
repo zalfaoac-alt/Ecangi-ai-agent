@@ -8,7 +8,8 @@ class ChatSuggestionsTest {
 
     @Test fun parsesCleanQuestions() {
         val raw = "1. ما هي رواتب المهندسين؟\n- كيف أقدّم على الوظيفة؟\n• \"Which cities pay best?\"\nNONE\n4) extra one\n"
-        assertEquals(listOf("ما هي رواتب المهندسين؟", "كيف أقدّم على الوظيفة؟", "Which cities pay best?"), ChatSuggestions.parse(raw, "q"))
+        assertEquals(listOf("ما هي رواتب المهندسين؟", "كيف أقدّم على الوظيفة؟", "Which cities pay best?"),
+            ChatSuggestions.parse(raw, "q"))
     }
 
     @Test fun notForCommandsTranslationsOrShortAnswers() {

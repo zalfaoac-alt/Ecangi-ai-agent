@@ -10,7 +10,8 @@ class HistoryEditTest {
 
     @Test fun aWrittenChangeIsShownAndTouchesOnlyItsChat() {
         var disk = listOf(one.copy(updatedAt = 9L), two)
-        val shown = HistoryEdit.apply(listOf(one, two), "1", { it.copy(title = "new", pinned = true) }) { disk = it(disk) }
+        val shown = HistoryEdit.apply(listOf(one, two), "1", { it.copy(title = "new", pinned = true) }) {
+            disk = it(disk) }
         assertEquals(listOf("new", "other"), shown!!.map { it.title })
         assertEquals("what is newer on the phone stays", 9L, disk.first().updatedAt)
         assertEquals("new", disk.first().title)
@@ -22,7 +23,8 @@ class HistoryEditTest {
         val edits = listOf<(ChatSession) -> ChatSession>({ it.copy(title = "x") }, { it.copy(pinned = true) },
             { it.copy(archived = true) }, { it.copy(project = "Home") })
         edits.forEach { assertNull(HistoryEdit.apply(listOf(one, two), "1", it) { error("disk full") }) }
-        assertNull("a chat that is no longer on the phone", HistoryEdit.apply(listOf(one), "1", { it }) { it(emptyList()) })
+        assertNull("a chat that is no longer on the phone",
+            HistoryEdit.apply(listOf(one), "1", { it }) { it(emptyList()) })
     }
 
     /** Dot, 64a0d3c2: the screen held an older copy; it shows what was written, not the change made twice. */

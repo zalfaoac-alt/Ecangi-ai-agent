@@ -27,7 +27,8 @@ class FactDatabaseTest {
     @Test fun migratedAndCountComeFromTheMetaTable() {
         val port = Port()
         assertFalse(SqlFactTable(port).migrated())
-        port.rows = { if (it.contains("'migrated'")) listOf(listOf("1")) else if (it.contains("'count'")) listOf(listOf("42")) else emptyList() }
+        port.rows = { if (it.contains("'migrated'")) listOf(listOf("1")) else if (it.contains("'count'")) listOf(
+            listOf("42")) else emptyList() }
         val table = SqlFactTable(port)
         assertTrue(table.migrated())
         assertEquals(42L, table.count())

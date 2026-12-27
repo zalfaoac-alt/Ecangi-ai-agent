@@ -17,7 +17,8 @@ class ChatMessageItemTest {
         val retry = org.ecangi.agent.cleanv2.SendPlan.interrupted(listOf(message))!!
         assertTrue(isUserMessage(retry.message))
         assertEquals("Request interrupted", org.ecangi.agent.cleanv2.SendPlan.interruptedLabel(retry.message.content))
-        assertNotEquals(org.ecangi.agent.cleanv2.SendPlan.notSentLabel(retry.message.content), org.ecangi.agent.cleanv2.SendPlan.interruptedLabel(retry.message.content))
+        assertNotEquals(org.ecangi.agent.cleanv2.SendPlan.notSentLabel(retry.message.content),
+            org.ecangi.agent.cleanv2.SendPlan.interruptedLabel(retry.message.content))
     }
 
     @Test fun assistantMessageIsNotOutgoing() {
@@ -43,7 +44,8 @@ class ChatMessageItemTest {
                 org.ecangi.agent.iaaa.AnswerSourceFlow.Status.UNVERIFIED,
                 reason = "number_not_in_basis", type = "analysis")
         )
-        val exported = speaking("ar") { buildEvidenceExport(lines, "fallback", mapOf(id to "https://example.org/page")) }
+        val exported = speaking("ar") { buildEvidenceExport(lines, "fallback",
+            mapOf(id to "https://example.org/page")) }
         org.junit.Assert.assertTrue(exported.contains("https://example.org/page"))
         org.junit.Assert.assertTrue(exported.contains("basis (0-based): 0, 1"))
         org.junit.Assert.assertTrue(exported.contains("الاقتباس: The data"))
@@ -53,7 +55,8 @@ class ChatMessageItemTest {
     }
 
     @Test fun copyWithSourcesIsOfferedOnlyWhereThereAreSources() {
-        val fact = org.ecangi.agent.iaaa.AnswerSourceFlow.Line("a", org.ecangi.agent.iaaa.AnswerSourceFlow.Status.SUPPORTED, "id", "a")
+        val fact = org.ecangi.agent.iaaa.AnswerSourceFlow.Line("a",
+            org.ecangi.agent.iaaa.AnswerSourceFlow.Status.SUPPORTED, "id", "a")
         org.junit.Assert.assertTrue(hasSources(null, listOf(fact)))
         org.junit.Assert.assertFalse(hasSources(null, listOf(fact.copy(sourceId = null))))
         org.junit.Assert.assertFalse(hasSources(null, null))

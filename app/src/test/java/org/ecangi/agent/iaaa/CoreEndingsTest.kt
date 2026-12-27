@@ -21,9 +21,11 @@ class CoreEndingsTest {
 
     @Test fun aFailingFinalCallStillReturnsThePartialAnswer() = runBlocking {
         val failing = object : LLMProvider {
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = error("down")
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+                error("down")
         }
-        val answer = CoreEndings.atLimit(failing, emptyMap(), JSONArray(), emptyList(), 4, "limit", "What happened?", requiredSatisfied = true)
+        val answer = CoreEndings.atLimit(failing, emptyMap(), JSONArray(), emptyList(), 4, "limit", "What happened?",
+            requiredSatisfied = true)
         assertEquals(5, answer.modelRounds)
         assertTrue(answer.toolResults.isEmpty())
     }

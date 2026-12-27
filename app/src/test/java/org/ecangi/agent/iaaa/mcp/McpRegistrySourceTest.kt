@@ -4,14 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class McpRegistrySourceTest {
-    private fun row(name: String, type: String = "streamable-http", url: String = "https://$name.example.com/mcp", status: String = "active",
+    private fun row(name: String, type: String = "streamable-http", url: String = "https://$name.example.com/mcp",
+        status: String = "active",
                     latest: Boolean = true) = """{"server":{"name":"$name","description":"d $name","version":"1.0","remotes":[{"type":"$type","url":"$url"}]},
         "_meta":{"io.modelcontextprotocol.registry/official":{"status":"$status","isLatest":$latest}}}"""
     private fun page(vararg rows: String) = """{"servers":[${rows.joinToString(",")}],"metadata":{"count":${rows.size}}}"""
 
     @Test fun activeLatestRemoteServersAreCandidates() {
         val found = McpRegistrySource.parse(page(row("a"), row("b")))
-        assertEquals(listOf("a", "b"), found.map { it.name }); assertEquals("https://a.example.com/mcp", found.first().url)
+        assertEquals(listOf("a", "b"), found.map { it.name });
+            assertEquals("https://a.example.com/mcp", found.first().url)
     }
 
     @Test fun inactiveOldOrNonRemoteEntriesAreSkipped() {

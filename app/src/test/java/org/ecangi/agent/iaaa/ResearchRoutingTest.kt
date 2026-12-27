@@ -49,7 +49,8 @@ class ResearchRoutingTest {
             .put("citations", JSONArray()).toString()
         val fixed = envelope("I could not check it.")
         val script = Script(listOf(claimed, fixed))
-        NativeToolOrchestrator(script, emptyList(), emptyMap()).run("Dollar rate in Lebanon today?", envelopeMode = true)
+        NativeToolOrchestrator(script, emptyList(), emptyMap()).run("Dollar rate in Lebanon today?",
+            envelopeMode = true)
         assertEquals(listOf("auto", "auto"), script.choices)
         assertEquals(RESEARCH_WITHOUT_READING, script.prompts.last())
         assertTrue(RESEARCH_WITHOUT_READING.contains("Never research an earlier topic"))
@@ -75,8 +76,10 @@ class ResearchRoutingTest {
 
     @Test fun betterRevisionIsKept() = assertEquals(envelope("Revised answer."), revisionRun(false))
 
-    /** Owner's test, Dec 11 2026: an instruction after a research answer is not researched; a short follow-up question is. */
+    /** Owner's test, Dec 11 2026: an instruction after a research answer is not researched; a short follow-up question
+     * is. */
     @Test fun aShortFollowUpQuestionAfterResearchIsResearched() {
-        assertEquals(org.ecangi.agent.iaaa.cite.ResearchNeed.Route.RESEARCH_STRONG, org.ecangi.agent.iaaa.cite.ResearchNeed.route("وكم كان السعر الشهر الماضي؟", false, true))
+        assertEquals(org.ecangi.agent.iaaa.cite.ResearchNeed.Route.RESEARCH_STRONG,
+            org.ecangi.agent.iaaa.cite.ResearchNeed.route("وكم كان السعر الشهر الماضي؟", false, true))
     }
 }

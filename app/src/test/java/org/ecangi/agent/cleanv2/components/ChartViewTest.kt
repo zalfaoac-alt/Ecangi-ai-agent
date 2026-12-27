@@ -16,7 +16,8 @@ class ChartViewTest {
                 EaglePalette.dark = night
                 for (ground in sliceColors()) {
                     val ink = inkOn(ground, EaglePalette.Panel, EaglePalette.Ink)
-                    org.junit.Assert.assertTrue("$ground night=$night ${contrast(ink, ground)}", contrast(ink, ground) >= 4.5f)
+                    org.junit.Assert.assertTrue("$ground night=$night ${contrast(ink, ground)}",
+                        contrast(ink, ground) >= 4.5f)
                 }
             }
         } finally { EaglePalette.dark = false }

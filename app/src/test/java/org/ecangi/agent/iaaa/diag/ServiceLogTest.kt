@@ -45,7 +45,8 @@ class ServiceLogTest {
 
     @Test fun `requests that end together are all counted`() {
         val pool = Executors.newFixedThreadPool(8)
-        try { pool.invokeAll((1..80).map { n -> Callable { log().note(deep, Fault.SERVER, n.toLong()) } }).forEach { assertTrue(it.get()) } }
+        try { pool.invokeAll((1..80).map { n -> Callable { log().note(deep, Fault.SERVER, n.toLong()) } }).forEach {
+            assertTrue(it.get()) } }
         finally { pool.shutdownNow() }
         assertEquals(80, log().all().single().failures)
     }

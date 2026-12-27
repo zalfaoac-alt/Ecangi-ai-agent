@@ -73,7 +73,8 @@ class PhotoReadbackRegressionTest {
         assertEquals(PhotoLibrary.TrashStatus.UNCHANGED, unchanged)
         assertEquals(PhotoLibrary.TrashStatus.UNCONFIRMED, unknown)
         val receipt = PhotoLibrary.TrashReceipt(false, listOf(
-            PhotoLibrary.TrashItem(1, verified), PhotoLibrary.TrashItem(2, unchanged), PhotoLibrary.TrashItem(3, unknown)))
+            PhotoLibrary.TrashItem(1, verified), PhotoLibrary.TrashItem(2, unchanged),
+            PhotoLibrary.TrashItem(3, unknown)))
         val json = JSONObject(PhotoTools.trashJson(receipt, true))
         assertEquals("PARTIAL", json.getString("status"))
         assertFalse(json.getBoolean("approved"))

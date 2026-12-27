@@ -49,7 +49,8 @@ Reply with JSON only, no prose: {"factual_accuracy":x,"citation_accuracy":x,"com
 
         /** Mean of the numeric criteria; null criteria are left out. */
         fun average(scores: JSONObject): Double? {
-            val values = CRITERIA.mapNotNull { k -> if (scores.isNull(k)) null else scores.optDouble(k).takeIf { !it.isNaN() } }
+            val values = CRITERIA.mapNotNull { k -> if (scores.isNull(k)) null else scores.optDouble(k).takeIf {
+                !it.isNaN() } }
             return if (values.isEmpty()) null else values.average()
         }
     }

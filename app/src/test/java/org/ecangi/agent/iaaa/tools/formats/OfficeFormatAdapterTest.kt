@@ -13,7 +13,8 @@ class OfficeFormatAdapterTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private fun zip(name: String, parts: Map<String, String>): File = File(tmp.root, name).also { f ->
-        ZipOutputStream(f.outputStream()).use { z -> parts.forEach { (n, x) -> z.putNextEntry(ZipEntry(n)); z.write(x.toByteArray()); z.closeEntry() } }
+        ZipOutputStream(f.outputStream()).use { z -> parts.forEach { (n, x) -> z.putNextEntry(ZipEntry(n));
+            z.write(x.toByteArray()); z.closeEntry() } }
     }
 
     @Test fun wordParagraphsAndArabicAreRead() = runBlocking {
@@ -74,6 +75,7 @@ class OfficeFormatAdapterTest {
     }
 
     @Test fun brokenXmlEndsQuietly() {
-        assertEquals(listOf("Item"), OfficeFormatAdapter.sheetRows("<row><c t=\"inlineStr\"><is><t>Item</t></is></c></row><row><c><v>1", emptyList()))
+        assertEquals(listOf("Item"), OfficeFormatAdapter.sheetRows(
+            "<row><c t=\"inlineStr\"><is><t>Item</t></is></c></row><row><c><v>1", emptyList()))
     }
 }

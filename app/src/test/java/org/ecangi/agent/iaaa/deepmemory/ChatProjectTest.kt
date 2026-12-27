@@ -16,12 +16,15 @@ import kotlin.coroutines.coroutineContext
 /** CHT-20: what was said in one project is not brought into another. */
 class ChatProjectTest {
     private fun chat(id: String, project: String, at: Long) = ChatSession(id, id, listOf(
-        ChatMessage("user", "quasar budget of $id", at), ChatMessage("assistant", "noted", at + 1)), at, project = project)
+        ChatMessage("user", "quasar budget of $id", at), ChatMessage("assistant", "noted", at + 1)), at,
+        project = project)
     private val filler = ChatSession("fill", "fill", (1..30).flatMap {
-        listOf(ChatMessage("user", "filler$it text", 1000L + it * 2), ChatMessage("assistant", "ok", 1001L + it * 2)) }, 2000)
+        listOf(ChatMessage("user", "filler$it text", 1000L + it * 2), ChatMessage("assistant", "ok", 1001L + it * 2)) },
+            2000)
     private val all = listOf(chat("villa", "Villa", 10), chat("shop", "Shop", 20), chat("free", "", 30), filler)
     private fun past(project: String?, index: ArchiveIndex?) = DeepMemory.pastConversations(
-        ChatProject.reminded(all + filler.copy(id = "f2", project = "Villa"), project), "quasar budget", emptyList(), index)
+        ChatProject.reminded(all + filler.copy(id = "f2", project = "Villa"), project), "quasar budget", emptyList(),
+        index)
         .joinToString("\n")
 
     @Test fun aChatIsRemindedOnlyOfItsOwnProjectWithAndWithoutTheIndex() {
@@ -29,7 +32,8 @@ class ChatProjectTest {
             val villa = past("Villa", index)
             assertTrue(villa, villa.contains("of villa") && !villa.contains("of shop") && !villa.contains("of free"))
             val outside = past("", index)
-            assertTrue(outside, outside.contains("of free") && !outside.contains("of villa") && !outside.contains("of shop"))
+            assertTrue(outside, outside.contains("of free") && !outside.contains("of villa") &&
+                !outside.contains("of shop"))
         }
         assertEquals(all, ChatProject.reminded(all, null))
     }
@@ -52,8 +56,10 @@ class ChatProjectTest {
             MemorySearch.Retrieval(KnowledgeAuthority.Outcome.NOT_FOUND, emptyList(), emptyList(), emptyList())
         })
         var cards = 0
-        fun card(yes: Boolean) = org.ecangi.agent.cleanv2.OtherProjectConsent(object : org.ecangi.agent.iaaa.ToolAuthorization {
-            override suspend fun approved(call: org.ecangi.agent.iaaa.NativeToolCall, arguments: JSONObject): Boolean { cards++; return yes }
+        fun card(yes: Boolean) = org.ecangi.agent.cleanv2.OtherProjectConsent(
+            object : org.ecangi.agent.iaaa.ToolAuthorization {
+            override suspend fun approved(call: org.ecangi.agent.iaaa.NativeToolCall, arguments: JSONObject): Boolean {
+                cards++; return yes }
         })
         val wide = JSONObject().put("query", "budget").put("all_projects", true)
         kotlinx.coroutines.withContext(ChatProject("Villa")) {
@@ -61,7 +67,8 @@ class ChatProjectTest {
             assertTrue("scope" in tool.execute(wide))
             kotlinx.coroutines.withContext(card(false)) { tool.execute(wide) }
             assertEquals(1, cards)
-            kotlinx.coroutines.withContext(card(true)) { assertFalse("scope" in tool.execute(wide)); tool.execute(wide) }
+            kotlinx.coroutines.withContext(card(true)) { assertFalse("scope" in tool.execute(wide));
+                tool.execute(wide) }
             assertEquals("a yes is asked once in a turn", 2, cards)
         }
         kotlinx.coroutines.withContext(ChatProject("")) { tool.execute(wide) }
@@ -94,7 +101,8 @@ class ChatProjectTest {
     @Test fun factsFromTheModelAlsoStayInTheirProject() {
         val file = java.io.File.createTempFile("eagle-facts", ".json").also { it.delete() }
         val store = FactStore(file)
-        FactExtractor.apply(store, listOf(FactExtractor.Op.Add("Painter comes Monday", FactStore.Kind.FACT)), project = "Villa")
+        FactExtractor.apply(store, listOf(FactExtractor.Op.Add("Painter comes Monday", FactStore.Kind.FACT)),
+            project = "Villa")
         assertEquals("Villa", store.all().single().project)
         assertTrue(ChatProject.knownIn(store.all(), "Shop").isEmpty())
         file.delete()

@@ -9,7 +9,8 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** ChatGPT R7.1: a real malformed ledger file is reported as unavailable, never as a measured zero; recovery still works. */
+/** ChatGPT R7.1: a real malformed ledger file is reported as unavailable, never as a measured zero; recovery still
+ * works. */
 class UsageLedgerReadTest {
     @get:Rule val tmp = TemporaryFolder()
     private val today = LocalDate.now(ZoneOffset.UTC)
@@ -19,16 +20,20 @@ class UsageLedgerReadTest {
         val ledger = UsageLedger(f)
         val m = ledger.measuredDay(today, ZoneOffset.UTC)
         assertFalse(m.complete)
-        assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("usage.json.damaged-") })      // set aside, not overwritten
+        // set aside, not overwritten
+        assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("usage.json.damaged-") })
         val again = ledger.measuredDay(today, ZoneOffset.UTC)
-        assertFalse(again.complete); assertTrue(again.reason.contains("reset today"))           // today's count stays partial
-        val v = Resources.usage { ledger.measuredDay(today, ZoneOffset.UTC).let { if (!it.complete) throw IllegalStateException(it.reason) else it.day } }
+        // today's count stays partial
+        assertFalse(again.complete); assertTrue(again.reason.contains("reset today"))
+        val v = Resources.usage { ledger.measuredDay(today, ZoneOffset.UTC).let {
+            if (!it.complete) throw IllegalStateException(it.reason) else it.day } }
         assertTrue(v.all { it.value == null && it.basis == Resources.Basis.UNAVAILABLE })
     }
 
     @Test fun aReadableLedgerIsMeasured_includingARealZero() {
         val f = File(tmp.root, "usage.json")
-        assertTrue(UsageLedger(f).measuredDay(today, ZoneOffset.UTC).complete)                  // no file yet: nothing used
+        // no file yet: nothing used
+        assertTrue(UsageLedger(f).measuredDay(today, ZoneOffset.UTC).complete)
         UsageLedger(f).add(today, UsageLedger.Day(2, 10, 0, 5))
         val m = UsageLedger(f).measuredDay(today, ZoneOffset.UTC)
         assertTrue(m.complete); assertEquals(2L, m.day!!.calls)

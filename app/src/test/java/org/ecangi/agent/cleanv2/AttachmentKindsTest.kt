@@ -10,7 +10,8 @@ class AttachmentKindsTest {
     @Test fun whatEagleReadsIsTakenAndNothingElse() {
         listOf("a.PDF", "a.docx", "a.xlsx", "a.pptx", "a.zip", "a.heic", "a.csv", "a.json", "a.opus")
             .forEach { assertTrue(it, AttachmentKinds.readable(it)) }
-        listOf("a.apk", "a.exe", "a.mp4", "a.doc", "a", "a.docm").forEach { assertFalse(it, AttachmentKinds.readable(it)) }
+        listOf("a.apk", "a.exe", "a.mp4", "a.doc", "a", "a.docm").forEach {
+            assertFalse(it, AttachmentKinds.readable(it)) }
         assertTrue(AttachmentKinds.oldOffice("A.XLS"))
     }
 

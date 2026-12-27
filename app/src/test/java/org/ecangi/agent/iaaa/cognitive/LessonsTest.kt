@@ -69,10 +69,13 @@ class LessonsTest {
         learn(m, "Use metric units", "بالكيلو")
         val old = m.recallAll().first { it.value.startsWith("Summaries") }
         // A partial or unknown id replaces nothing and saves nothing.
-        assertEquals("error", learn(m, "Summaries have exactly five points", "خمس", replaces = Lessons.handle(old).take(4)).getString("status"))
-        assertEquals("error", learn(m, "Summaries have exactly five points", "خمس", replaces = "zzzzzzzz").getString("status"))
+        assertEquals("error", learn(m, "Summaries have exactly five points", "خمس",
+            replaces = Lessons.handle(old).take(4)).getString("status"))
+        assertEquals("error", learn(m, "Summaries have exactly five points", "خمس",
+            replaces = "zzzzzzzz").getString("status"))
         assertEquals(2, m.recallAll().size)
-        val out = learn(m, "Summaries have exactly five points", "خمس نقاط بدل ثلاث", replaces = "[" + Lessons.handle(old) + "]")
+        val out = learn(m, "Summaries have exactly five points", "خمس نقاط بدل ثلاث",
+            replaces = "[" + Lessons.handle(old) + "]")
         assertEquals(1, out.getInt("replaced"))
         val note = Lessons.note(m.recallAll())
         assertTrue(note, note.contains("five points") && note.contains("metric units"))
@@ -86,7 +89,8 @@ class LessonsTest {
         repeat(20) { learn(m, "Rule number $it about formatting answers carefully", "قاعدة $it") }
         val note = Lessons.note(m.recallAll())
         assertTrue(note, note.contains("Never mention the calendar when he asks about his agenda"))
-        val many = (1..60).map { SovereignMemory.Entry("id$it", Lessons.key("r$it"), "Rule $it " + "x".repeat(250), it.toLong()) }
+        val many = (1..60).map { SovereignMemory.Entry("id$it", Lessons.key("r$it"), "Rule $it " + "x".repeat(250),
+            it.toLong()) }
         val big = Lessons.note(many)
         assertTrue(big.length < Lessons.BUDGET + 600)
         assertTrue(big, big.contains("older lessons are not listed here; call recall"))
@@ -95,7 +99,8 @@ class LessonsTest {
     @Test fun lessonKeepsTheOwnersRealMessageNotModelWords() = runBlocking {   // GPT L4-F07
         val m = memory()
         val out = withContext(PhoneIntents.Owner("لا تذكر التقويم إطلاقاً")) {
-            Lessons.Tool(m).execute(standing("Never mention the calendar").put("owner_words", "invented by the model")) }
+            Lessons.Tool(m).execute(standing("Never mention the calendar").put("owner_words",
+                "invented by the model")) }
         assertEquals("saved", JSONObject(out).getString("status"))
         val e = m.recallAll().single()
         assertTrue(e.value, e.value.contains("[owner: لا تذكر التقويم إطلاقاً]"))

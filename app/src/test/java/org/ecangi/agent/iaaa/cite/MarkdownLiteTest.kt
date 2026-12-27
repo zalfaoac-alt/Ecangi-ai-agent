@@ -55,7 +55,8 @@ class MarkdownLiteTest {
     }
 
     @Test fun fencedCodeIsKeptVerbatim() {
-        assertEquals(CodeBlock("val a = **b**\n[1]", "kotlin"), MarkdownLite.parse("```kotlin\nval a = **b**\n[1]\n```").single())
+        assertEquals(CodeBlock("val a = **b**\n[1]", "kotlin"),
+            MarkdownLite.parse("```kotlin\nval a = **b**\n[1]\n```").single())
     }
 
     @Test fun plainTextHasNoSyntaxMarkersOrFlags() {
@@ -64,14 +65,16 @@ class MarkdownLiteTest {
     }
 
     @Test fun aHeadingKeepsASignThatBelongsToItsName() {                     // TXT-02
-        fun title(text: String) = MarkdownLite.plain((MarkdownLite.parse(text).single() as MarkdownLite.Heading).inlines)
+        fun title(text: String) = MarkdownLite.plain(
+            (MarkdownLite.parse(text).single() as MarkdownLite.Heading).inlines)
         assertEquals("C#", title("# C#"))
         assertEquals("F# and C#", title("## F# and C# ##"))
         assertEquals("Title", title("### Title ###"))
     }
 
     @Test fun nestedNumbersStartAgainAndTheOuterCountGoesOn() {               // TXT-07, TXT-09
-        val list = MarkdownLite.parse("1. root\n  1. child\n  2. second\n2. next\n  1. other").single() as MarkdownLite.OrderedList
+        val list = MarkdownLite.parse(
+            "1. root\n  1. child\n  2. second\n2. next\n  1. other").single() as MarkdownLite.OrderedList
         assertEquals(listOf(1, 1, 2, 2, 1), MarkdownForms.numbers(list.start, list.indents, list.items.size))
         assertEquals("1. root\n  1. child\n2. next", MarkdownLite.plain("1. root\n  1. child\n2. next"))
     }

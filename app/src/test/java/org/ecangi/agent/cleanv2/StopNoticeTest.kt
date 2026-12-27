@@ -12,7 +12,8 @@ class StopNoticeTest {
 
     @Test fun aStoppedServiceSaysHowToContinue() {
         assertEquals("الخدمة موقوفة. فعّلها ثم أعد المحاولة.", StopNotice.forStop(true, "ما هو الطقس اليوم؟"))
-        assertEquals("The service is stopped. Turn it on, then try again.", StopNotice.forStop(true, "What is the weather today?"))
+        assertEquals("The service is stopped. Turn it on, then try again.",
+            StopNotice.forStop(true, "What is the weather today?"))
         assertEquals("Le service est arrêté. Activez-le puis réessayez.",
             StopNotice.forStop(true, "Quel temps fait-il aujourd'hui, s'il vous plaît ?"))
     }

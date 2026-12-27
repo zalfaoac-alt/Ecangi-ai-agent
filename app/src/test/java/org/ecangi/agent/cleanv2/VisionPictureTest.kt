@@ -33,7 +33,8 @@ class VisionPictureTest {
     }
 
     /** PRV-12: on paper the shared strip would print the same line twice. */
-    @Test fun forThePrinterThePiecesMeetWithoutRepeatingALine() = listOf(1080 to 12_000, 12_000 to 1080).forEach { (w, h) ->
+    @Test fun forThePrinterThePiecesMeetWithoutRepeatingALine() =
+        listOf(1080 to 12_000, 12_000 to 1080).forEach { (w, h) ->
         val pieces = VisionPicture.pieces(w, h, repeated = false)
         assertEquals(VisionPicture.pieces(w, h).size, pieces.size)
         assertEquals(maxOf(w, h), pieces.sumOf { if (h > w) it.height else it.width })

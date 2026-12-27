@@ -36,7 +36,8 @@ class FormatsTest {
 
     @Test fun numbersInAnAnswerFollowTheSeparators() {
         val french = Style(numbers = Numbers.SPACE)
-        assertEquals("السعر \$1\u00A0250\u00A0000,75 ونسبة -2,5%.", Formats.show("السعر \$1,250,000.75 ونسبة -2.5%.", french))
+        assertEquals("السعر \$1\u00A0250\u00A0000,75 ونسبة -2,5%.",
+            Formats.show("السعر \$1,250,000.75 ونسبة -2.5%.", french))
         assertEquals("1.250,50 و 3-4,5", Formats.show("1,250.50 و 3-4.5", Style(numbers = Numbers.COMMA)))
     }
 

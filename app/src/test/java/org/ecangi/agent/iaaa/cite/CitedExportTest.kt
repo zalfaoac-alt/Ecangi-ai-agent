@@ -8,7 +8,8 @@ class CitedExportTest {
     private val id = "11111111-1111-4111-8111-111111111111"
     private val quote = "As of 2025, Greater Beirut has a population of 2.4 million."
     // C5 Batch 2: this test is about export/annotation; the semantic assessment is stated explicitly (scripted).
-    private val check = CitedAnswerVerifier.QuoteCheck { _, q -> if (q == quote) null else "no_matching_quote" }.withAssessment()
+    private val check = CitedAnswerVerifier.QuoteCheck { _, q ->
+        if (q == quote) null else "no_matching_quote" }.withAssessment()
 
     @Test fun exportListsStatusesAndLedgerUrlsOnly() {
         val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
@@ -40,7 +41,8 @@ class CitedExportTest {
     @Test fun everyBoundSourceOfAMarkerIsListed() {
         val a = CitedAnswerVerifier.Citation(1, "s1", "First page quote.")
         val b = CitedAnswerVerifier.Citation(1, "s2", "Second page quote.")
-        val result = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.RESEARCH, emptyList(), mapOf(1 to a), emptyMap(),
+        val result = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.RESEARCH, emptyList(), mapOf(1 to a),
+            emptyMap(),
             "", emptyMap(), mapOf(1 to listOf(a, b)))
         val out = CitedExport.build(result, mapOf("s1" to "https://one.example/a", "s2" to "https://two.example/b"))
         assertTrue(out.contains("[1] \"First page quote.\" - https://one.example/a"))

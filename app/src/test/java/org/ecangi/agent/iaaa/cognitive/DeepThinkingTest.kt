@@ -22,14 +22,16 @@ class DeepThinkingTest {
     }
 
     @Test fun withoutARequestStateTheToolSaysSoAndChangesNothing() = runBlocking {
-        assertEquals("unavailable", JSONObject(DeepThinking.Tool().execute(JSONObject().put("reason", "x"))).getString("mode"))
+        assertEquals("unavailable", JSONObject(DeepThinking.Tool().execute(JSONObject().put("reason", "x"))).getString(
+            "mode"))
     }
 
     @Test fun decorationTurnsThinkingOnAndPatchesOnlyToolCallTurns() {
         val body = JSONObject().put("messages", org.json.JSONArray()
             .put(JSONObject().put("role", "assistant").put("content", "hi"))
             .put(JSONObject().put("role", "assistant").put("tool_calls", org.json.JSONArray()))
-            .put(JSONObject().put("role", "assistant").put("tool_calls", org.json.JSONArray()).put("reasoning_content", "kept")))
+            .put(JSONObject().put("role", "assistant").put("tool_calls", org.json.JSONArray()).put("reasoning_content",
+                "kept")))
         DeepThinking.decorate(body)
         assertEquals("enabled", body.getJSONObject("thinking").getString("type"))
         assertEquals(DeepThinking.MAX_TOKENS, body.getInt("max_tokens"))
@@ -49,7 +51,8 @@ class DeepThinkingTest {
 
     /** Brain layer 3: the model asks for research depth; no word list decides it. */
     @Test fun researchDepthAddsTheMultiSourceMethod() = runBlocking {
-        val out = withContext(DeepThinking()) { DeepThinking.Tool().execute(JSONObject().put("reason", "market study").put("research", true)) }
+        val out = withContext(DeepThinking()) {
+            DeepThinking.Tool().execute(JSONObject().put("reason", "market study").put("research", true)) }
         val method = JSONObject(out).getString("method")
         assertTrue(method.contains("evidence AGAINST the obvious answer"))
         assertTrue(method.contains("where they contradict each other"))

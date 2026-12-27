@@ -13,16 +13,19 @@ import org.junit.Test
 import java.util.Base64
 
 class PhotoVisionApprovalTest {
-    private fun photo(bytes: ByteArray = byteArrayOf(3, 4, 5)) = PhotoVisionApproval.Photo(42, "garden.jpg", "Fixture", bytes)
+    private fun photo(bytes: ByteArray = byteArrayOf(3, 4, 5)) =
+        PhotoVisionApproval.Photo(42, "garden.jpg", "Fixture", bytes)
 
     @Test fun actualApprovalNamesDestinationAndDenialSendsNothing() = runBlocking {
         val ui = SessionToolApproval()
-        val result = async { PhotoVisionApproval(ui).send(listOf(photo()), "Describe the fixture.", { false }) { error("must not send") } }
+        val result = async { PhotoVisionApproval(ui).send(listOf(photo()), "Describe the fixture.", { false }) {
+            error("must not send") } }
         val dialog = ui.pending.filterNotNull().first()
         assertEquals(PhotoVisionApproval.DESTINATION, dialog.target)
         assertTrue(dialog.preview.contains("garden.jpg"))
         assertTrue(dialog.preview.contains("Describe the fixture."))
-        listOf("{", "SHA", "[unreadable]", "42").forEach { assertFalse("the window speaks plainly: $it", it in dialog.preview) }
+        listOf("{", "SHA", "[unreadable]", "42").forEach {
+            assertFalse("the window speaks plainly: $it", it in dialog.preview) }
         ui.decide(dialog.id, false)
         assertNull(result.await())
     }
@@ -58,7 +61,8 @@ class PhotoVisionApprovalTest {
                     return true
                 }
             }
-            assertNull(PhotoVisionApproval(auth).send(listOf(photo()), "Fixture", { stopped }) { error("must not send") })
+            assertNull(PhotoVisionApproval(auth).send(listOf(photo()), "Fixture", { stopped }) {
+                error("must not send") })
         }
     }
 }

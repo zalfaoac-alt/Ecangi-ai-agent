@@ -32,7 +32,8 @@ class ComposioExecutionToolTest {
     @Test fun denialCancelsAndOldSelectionCannotAuthorizeNextCard() = runBlocking {
         val approvals = SessionToolApproval()
         fun ask() = async {
-            approvals.confirmConnector("Example", "Write", listOf("coup_a" to "A"), strict = false, allowRemember = true)
+            approvals.confirmConnector("Example", "Write", listOf("coup_a" to "A"), strict = false,
+                allowRemember = true)
         }
         val first = ask()
         val oldCard = approvals.pending.filterNotNull().first()

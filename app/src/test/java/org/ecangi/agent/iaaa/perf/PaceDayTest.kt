@@ -16,7 +16,8 @@ class PaceDayTest {
     }
 
     @Test fun `two parts of a day add up and the worst moment is kept`() {
-        val sum = full + PaceDay(cold = listOf(700), touches = 1, worstTouch = 10, freezes = 1, worst = Freeze(800, emptyList()))
+        val sum = full + PaceDay(cold = listOf(700), touches = 1, worstTouch = 10, freezes = 1,
+            worst = Freeze(800, emptyList()))
         assertEquals(listOf(900L, 1_200L, 700L), sum.cold)
         assertEquals(61, sum.touches)
         assertEquals(240, sum.worstTouch)

@@ -53,7 +53,8 @@ class SessionToolApprovalTest {
 
     @Test fun forgetShowsTheEntriesItWouldDelete() = runBlocking {
         val approval = SessionToolApproval { args -> "• family: " + args.optString("key") }
-        val pending = async(Dispatchers.Default) { approval.approved(call("forget"), JSONObject().put("key", "family")) }
+        val pending = async(Dispatchers.Default) { approval.approved(call("forget"),
+            JSONObject().put("key", "family")) }
         val shown = withTimeout(5_000) { approval.pending.first { it != null } }!!
         assertEquals("family", shown.target)
         assertEquals("• family: family", shown.preview)
@@ -63,7 +64,8 @@ class SessionToolApprovalTest {
 
     @Test fun longContentIsShownInFullUpToTheLimitWithACount() {
         val text = "a".repeat(SessionToolApproval.PREVIEW_LIMIT + 7)
-        val d = SessionToolApproval.describe(call("save_to_file"), JSONObject().put("filename", "x.txt").put("content", text))
+        val d = SessionToolApproval.describe(call("save_to_file"),
+            JSONObject().put("filename", "x.txt").put("content", text))
         assertTrue(d.preview.endsWith("(7 more characters)"))
         assertEquals("x.txt", d.target)
     }
@@ -96,7 +98,8 @@ class SessionToolApprovalTest {
         }
         val gate = SessionToolApproval(toolLookup = { module })
         val result = async(start = CoroutineStart.UNDISPATCHED) {
-            gate.approved(call("fixture_module"), JSONObject().put("value", "a".repeat(SessionToolApproval.PREVIEW_LIMIT + 1)))
+            gate.approved(call("fixture_module"), JSONObject().put("value",
+                "a".repeat(SessionToolApproval.PREVIEW_LIMIT + 1)))
         }
         gate.pending.value?.let { gate.decide(it.id, true) }
         assertFalse(result.await())

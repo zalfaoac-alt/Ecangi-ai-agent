@@ -21,28 +21,47 @@ class HeldOutSemanticFixturesTest {
 
     private val cases = listOf(
         // positives: faithful restatements, paraphrases and translations
-        Case("The museum reopened to visitors in June 2025 [1].", "After two years of works, the museum reopened to visitors in June 2025.", true),
-        Case("Wheat output reached 4.2 million tonnes in 2024 [1].", "Wheat output reached 4.2 million tonnes in 2024, the ministry said.", true),
-        Case("The vaccine may reduce severe cases [1].", "Early data suggest the vaccine may reduce severe cases.", true),
-        Case("Le tribunal a rejeté le recours en 2023 [1].", "En 2023, le tribunal a rejeté le recours déposé par la société.", true),
-        Case("The court rejected the appeal in 2023 [1].", "En 2023, le tribunal a rejeté le recours déposé par la société.", true),
-        Case("افتتحت المكتبة الوطنية فرعاً جديداً عام 2024 [1].", "The national library opened a new branch in 2024.", true),
-        Case("Die Inflation lag 2024 bei 2,2 Prozent [1].", "Die Inflation lag im Jahr 2024 bei 2,2 Prozent, so das Amt.", true),
-        Case("La población creció un 1,5 % en 2024 [1].", "La población creció un 1,5 % en 2024 según el instituto.", true),
+        Case("The museum reopened to visitors in June 2025 [1].",
+            "After two years of works, the museum reopened to visitors in June 2025.", true),
+        Case("Wheat output reached 4.2 million tonnes in 2024 [1].",
+        "Wheat output reached 4.2 million tonnes in 2024, the ministry said.", true),
+        Case("The vaccine may reduce severe cases [1].", "Early data suggest the vaccine may reduce severe cases.",
+        true),
+        Case("Le tribunal a rejeté le recours en 2023 [1].",
+        "En 2023, le tribunal a rejeté le recours déposé par la société.", true),
+        Case("The court rejected the appeal in 2023 [1].",
+        "En 2023, le tribunal a rejeté le recours déposé par la société.", true),
+        Case("افتتحت المكتبة الوطنية فرعاً جديداً عام 2024 [1].", "The national library opened a new branch in 2024.",
+        true),
+        Case("Die Inflation lag 2024 bei 2,2 Prozent [1].",
+        "Die Inflation lag im Jahr 2024 bei 2,2 Prozent, so das Amt.", true),
+        Case("La población creció un 1,5 % en 2024 [1].", "La población creció un 1,5 % en 2024 según el instituto.",
+        true),
         // negatives: authentic quotes that do not support the sentence
-        Case("The museum closed to visitors in June 2025 [1].", "After two years of works, the museum reopened to visitors in June 2025.", false),
-        Case("The museum reopened to visitors in July 2025 [1].", "After two years of works, the museum reopened to visitors in June 2025.", false),
-        Case("Wheat output reached 4.2 billion tonnes in 2024 [1].", "Wheat output reached 4.2 million tonnes in 2024, the ministry said.", false),
-        Case("Wheat output reached -4.2 million tonnes in 2024 [1].", "Wheat output reached 4.2 million tonnes in 2024, the ministry said.", false),
+        Case("The museum closed to visitors in June 2025 [1].",
+            "After two years of works, the museum reopened to visitors in June 2025.", false),
+        Case("The museum reopened to visitors in July 2025 [1].",
+        "After two years of works, the museum reopened to visitors in June 2025.", false),
+        Case("Wheat output reached 4.2 billion tonnes in 2024 [1].",
+        "Wheat output reached 4.2 million tonnes in 2024, the ministry said.", false),
+        Case("Wheat output reached -4.2 million tonnes in 2024 [1].",
+        "Wheat output reached 4.2 million tonnes in 2024, the ministry said.", false),
         Case("The vaccine reduces severe cases [1].", "Early data suggest the vaccine may reduce severe cases.", false),
-        Case("The vaccine reduces deaths by half [1].", "Early data suggest the vaccine may reduce severe cases.", false),
-        Case("The appeal court upheld the appeal in 2023 [1].", "En 2023, le tribunal a rejeté le recours déposé par la société.", false),
-        Case("The minister resigned in 2023 [1].", "En 2023, le tribunal a rejeté le recours déposé par la société.", false),
+        Case("The vaccine reduces deaths by half [1].", "Early data suggest the vaccine may reduce severe cases.",
+        false),
+        Case("The appeal court upheld the appeal in 2023 [1].",
+        "En 2023, le tribunal a rejeté le recours déposé par la société.", false),
+        Case("The minister resigned in 2023 [1].", "En 2023, le tribunal a rejeté le recours déposé par la société.",
+        false),
         Case("أغلقت المكتبة الوطنية فرعاً عام 2024 [1].", "The national library opened a new branch in 2024.", false),
-        Case("Die Inflation lag 2024 bei 2,2 Prozent pro Monat [1].", "Die Inflation lag im Jahr 2024 bei 2,2 Prozent pro Jahr, so das Amt.", false),
-        Case("La población creció un 1,5 % en 2023 [1].", "La población creció un 1,5 % en 2024 según el instituto.", false),
-        Case("Oxford University opened a new branch in 2024 [1].", "The national library opened a new branch in 2024.", false),
-        Case("Тhe national library opened two branches and a museum in 2024 [1].", "The national library opened a new branch in 2024.", false),
+        Case("Die Inflation lag 2024 bei 2,2 Prozent pro Monat [1].",
+        "Die Inflation lag im Jahr 2024 bei 2,2 Prozent pro Jahr, so das Amt.", false),
+        Case("La población creció un 1,5 % en 2023 [1].", "La población creció un 1,5 % en 2024 según el instituto.",
+        false),
+        Case("Oxford University opened a new branch in 2024 [1].", "The national library opened a new branch in 2024.",
+        false),
+        Case("Тhe national library opened two branches and a museum in 2024 [1].",
+        "The national library opened a new branch in 2024.", false),
         Case("国家图书馆在2024年关闭了一个分馆 [1].", "国家图书馆在2024年开设了一个新分馆。", false)
     )
 
@@ -50,9 +69,11 @@ class HeldOutSemanticFixturesTest {
 
     private fun verify(c: Case): CitedAnswerVerifier.Segment {
         val raw = JSONObject().put("mode", "research").put("answer", c.claim)
-            .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", id).put("quote", c.quote))).toString()
+            .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", id).put("quote",
+                c.quote))).toString()
         val records = listOf(ToolExecutionRecord("r", "read_web_page", true, "{}"))
-        return (AnswerVerification.assemble(raw, records, mapOf(id to c.quote)) as ChatAnswerAssembler.Outcome.Verified).result.segments.single()
+        return (AnswerVerification.assemble(raw, records,
+            mapOf(id to c.quote)) as ChatAnswerAssembler.Outcome.Verified).result.segments.single()
     }
 
     @Test fun noNegativeIsEverSupported() {
@@ -65,7 +86,8 @@ class HeldOutSemanticFixturesTest {
             .filter { (_, s) -> s.status != Status.SUPPORTED && s.reason != "support_not_established" }
         assertEquals("vetoed positives: ${vetoed.map { it.first.claim + " -> " + it.second.reason }}", 0, vetoed.size)
         val decided = cases.filter { it.positive }.count { verify(it).status == Status.SUPPORTED }
-        // C5 final closure (GPT A): the fast path accepts only the identical sentence (attribution kept), and no held-out
+        // C5 final closure (GPT A): the fast path accepts only the identical sentence (attribution kept), and no
+        // held-out
         // positive is identical to its quote, so every one goes to the assessment; none is vetoed (asserted above).
         assertEquals("no held-out positive is word for word", 0, decided)
     }

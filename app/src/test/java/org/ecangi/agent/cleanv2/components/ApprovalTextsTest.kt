@@ -56,7 +56,8 @@ class ApprovalTextsTest {
         speaking("fr") {
             assertEquals("Préparer cet appel ?", approvalTitleIn("dial", false))
             assertEquals("Approuver l'enregistrement d'un fichier ?", approvalTitleIn("save_to_file", false))
-            assertEquals("Titre: x\nDécision: fait", ApprovalWords.lines("{\"title\":\"x\",\"action\":\"DONE\"}", false))
+            assertEquals("Titre: x\nDécision: fait", ApprovalWords.lines("{\"title\":\"x\",\"action\":\"DONE\"}",
+                false))
         }
         assertEquals("Approve saving a file?", speaking("en") { approvalTitleIn("save_to_file", false) })
         assertEquals("الموافقة على حفظ ملف؟", approvalTitleIn("save_to_file", true))

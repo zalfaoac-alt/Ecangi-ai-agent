@@ -76,7 +76,8 @@ class DocumentContentVerifierTest {
     @Test fun jsonWrongTypeOrArrayOrderIsRejected() {
         val r = json()
         val f = file("""{"title":"Independent inventory","content":{"revision":4,"blocks":[{"type":"heading","text":"Stock","level":3},{"type":"table","header":["Qty","Active"],"rows":[["17",true],[29,false]]}]}}""")
-        assertTrue(JSONObject(f.readText()).getJSONObject("content").getJSONArray("blocks").getJSONObject(1).getJSONArray("rows").getJSONArray(0).get(0) is String)
+        assertTrue(JSONObject(f.readText()).getJSONObject("content").getJSONArray("blocks").getJSONObject(
+            1).getJSONArray("rows").getJSONArray(0).get(0) is String)
         rejected(r, f)
         rejected(r, file(f.readText().replace("[[\"17\",true],[29,false]]", "[[29,false],[17,true]]")))
     }

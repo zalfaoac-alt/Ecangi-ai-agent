@@ -5,9 +5,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The behaviour itself is proven on the phone (MainScopeDeviceTest); here no screen may go back to the scope without a thread. */
+/** The behaviour itself is proven on the phone (MainScopeDeviceTest); here no screen may go back to the scope without
+ * a thread. */
 class MainScopeTest {
-    private val screens = File("src/main/java").walkTopDown().filter { it.extension == "kt" && it.name != "MainScope.kt" }
+    private val screens = File("src/main/java").walkTopDown().filter {
+        it.extension == "kt" && it.name != "MainScope.kt" }
         .map { it.name to it.readText() }.filter { "@Composable" in it.second }.toList()
 
     @Test fun everyScreenScopeNamesTheMainThread() {

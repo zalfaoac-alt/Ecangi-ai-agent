@@ -8,12 +8,14 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** PRC-17: what still points to him is found from his own facts, in any form of the letters, and never from a part of a word. */
+/** PRC-17: what still points to him is found from his own facts, in any form of the letters, and never from a part of
+ * a word. */
 class ReidentificationTest {
     private fun fact(slot: String, text: String, trashed: Boolean = false) =
         FactStore.Fact(slot + text, text, FactStore.Kind.PROFILE, 1, 1, trashed = trashed, slot = slot)
 
-    private val facts = listOf(fact("name", "الاسم: ليلى حداد"), fact("residence", "السكن: زحلة"), fact("job", "Work: architect"),
+    private val facts = listOf(fact("name", "الاسم: ليلى حداد"), fact("residence", "السكن: زحلة"),
+        fact("job", "Work: architect"),
         fact("family:sister", "الأخت: رنا"), fact("", "يحب القهوة"))
 
     private fun left(text: String) = Reidentification.left(listOf(text), facts)
@@ -28,7 +30,8 @@ class ReidentificationTest {
     @Test fun aPartOfAWordOrAnUnrelatedFactIsNoClue() {
         assertEquals(emptySet<Clue>(), left("architecture and ليلية"))
         assertEquals(emptySet<Clue>(), left("القهوة"))
-        assertEquals(emptySet<Clue>(), Reidentification.left(listOf("ليلى"), listOf(fact("name", "الاسم: ليلى", trashed = true))))
+        assertEquals(emptySet<Clue>(), Reidentification.left(listOf("ليلى"),
+            listOf(fact("name", "الاسم: ليلى", trashed = true))))
     }
 
     @Test fun theRulesOfEagleAreNotHisWords() {

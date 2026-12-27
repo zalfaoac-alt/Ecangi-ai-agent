@@ -17,6 +17,7 @@ class StampTest {
     @Test fun aReportTimeSurvivesTheSecretFilterThatMaskedRawMilliseconds() {
         val ms = Instant.parse("2026-12-12T19:40:00Z").toEpochMilli()
         assertTrue(SecretFilter.mask("last check: $ms").contains("•••"))
-        assertEquals("last check: " + Stamp.full(ms, beirut), SecretFilter.mask("last check: " + Stamp.full(ms, beirut)))
+        assertEquals("last check: " + Stamp.full(ms, beirut),
+            SecretFilter.mask("last check: " + Stamp.full(ms, beirut)))
     }
 }

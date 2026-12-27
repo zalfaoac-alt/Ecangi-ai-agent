@@ -5,7 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FactListTest {
-    private fun fact(id: String, text: String, project: String = "", old: List<String> = emptyList()) = FactStore.Fact(id, text,
+    private fun fact(id: String, text: String, project: String = "", old: List<String> = emptyList()) =
+        FactStore.Fact(id, text,
         FactStore.Kind.FACT, 0, 0, old.map { FactStore.Version(it, 0) }, project = project)
     private val facts = listOf(fact("1", "يحب القهوة"), fact("2", "Lives in Tripoli", old = listOf("Lives in Beirut")),
         fact("3", "The deadline is Friday", project = "المستودع"))

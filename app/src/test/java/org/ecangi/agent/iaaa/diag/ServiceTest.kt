@@ -17,7 +17,8 @@ class ServiceTest {
     }
 
     @Test fun `each answer of a service is read for what it says about the service`() {
-        assertEquals(listOf(Fault.KEY_REFUSED, Fault.KEY_REFUSED, Fault.NO_BALANCE, Fault.LIMIT, Fault.SERVER, Fault.SERVER),
+        assertEquals(listOf(Fault.KEY_REFUSED, Fault.KEY_REFUSED, Fault.NO_BALANCE, Fault.LIMIT, Fault.SERVER,
+            Fault.SERVER),
             listOf(401, 403, 402, 429, 500, 503).map(Fault::of))
         listOf(200, 202, 400, 404, 422).forEach { assertNull("$it is not a fault of the service", Fault.of(it)) }
     }

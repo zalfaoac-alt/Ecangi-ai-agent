@@ -26,7 +26,8 @@ class CouncilMembersTest {
 
     @Test fun deepSeekSpeaksForItselfNotThroughTheGeminiBackup() {
         var geminiAsked = false
-        val primary = object : LLMProvider { override suspend fun complete(m: JSONArray, t: JSONArray, c: String): ModelTurn = throw IOException("HTTP 500") }
+        val primary = object : LLMProvider { override suspend fun complete(m: JSONArray, t: JSONArray,
+            c: String): ModelTurn = throw IOException("HTTP 500") }
         val wrapped = GeminiFallbackProvider(primary, { geminiAsked = true; "{}" }, { true })
         val a = runBlocking { CouncilMember.answer(CouncilMember.deepSeek(wrapped), "q?") }
         assertFalse(a.ok); assertEquals("HTTP_500", a.error); assertFalse(geminiAsked)
@@ -34,7 +35,8 @@ class CouncilMembersTest {
 
     @Test fun geminiRequestCarriesOnlyTheQuestion() {
         val body = JSONObject(CouncilMember.geminiBody("hello"))
-        assertEquals("hello", body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text"))
+        assertEquals("hello", body.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(
+            0).getString("text"))
         assertEquals(1, body.getJSONArray("contents").length())
     }
 
@@ -43,7 +45,8 @@ class CouncilMembersTest {
         assertEquals("HTTP_429", CouncilMember.codeOf(IOException("HTTP 429 sk-secret")))
         assertEquals("NETWORK", CouncilMember.codeOf(IOException("reset")))
         assertEquals("FAILED", CouncilMember.codeOf(IllegalStateException("private text")))
-        assertEquals("BUDGET", CouncilMember.codeOf(org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached("deepseek", "x")))
+        assertEquals("BUDGET", CouncilMember.codeOf(org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached("deepseek",
+            "x")))
     }
 
     @Test fun anEmptyAnswerIsAFailureNotAnAnswer() {
@@ -52,7 +55,8 @@ class CouncilMembersTest {
     }
 
     @Test fun cancellationIsNeverSwallowed() {
-        try { runBlocking { CouncilMember.answer(CouncilMember.of("X") { throw kotlinx.coroutines.CancellationException("c") }, "q") }; fail() }
+        try { runBlocking { CouncilMember.answer(CouncilMember.of("X") {
+            throw kotlinx.coroutines.CancellationException("c") }, "q") }; fail() }
         catch (_: kotlinx.coroutines.CancellationException) { }
     }
 
@@ -63,7 +67,8 @@ class CouncilMembersTest {
     }
 
     @Test fun aSlowMemberTimesOutInsteadOfHangingTheCouncil() {
-        val a = runBlocking { CouncilMember.answer(CouncilMember.of("X") { kotlinx.coroutines.delay(10_000); "late" }, "q", timeoutMs = 50) }
+        val a = runBlocking { CouncilMember.answer(CouncilMember.of("X") { kotlinx.coroutines.delay(10_000); "late" },
+            "q", timeoutMs = 50) }
         assertEquals("TIMEOUT", a.error)
     }
 
@@ -71,7 +76,8 @@ class CouncilMembersTest {
         val state = org.ecangi.agent.iaaa.cognitive.DeepThinking()
         var seen: Any? = "unset"
         runBlocking(state) {
-            CouncilMember.answer(CouncilMember.of("X") { seen = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]; "ok" }, "q")
+            CouncilMember.answer(CouncilMember.of("X") {
+                seen = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.cognitive.DeepThinking]; "ok" }, "q")
         }
         assertNotNull(seen); assertNotSame(state, seen)
     }

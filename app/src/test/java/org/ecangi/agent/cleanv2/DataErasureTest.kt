@@ -11,7 +11,8 @@ class DataErasureTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test fun onlyTheFilesHeAttachedAndThoseEagleMadeAreCounted() {
-        listOf("documents/a.pdf", "documents/deep/b.txt", "agent_outputs/c.docx", "deepmemory/facts.json", "chat_sessions.json")
+        listOf("documents/a.pdf", "documents/deep/b.txt", "agent_outputs/c.docx", "deepmemory/facts.json",
+            "chat_sessions.json")
             .forEach { File(folder.root, it).apply { parentFile!!.mkdirs(); writeText("x") } }
         assertEquals(setOf("a.pdf", "b.txt", "c.docx"), DataErasure.files(folder.root).map { it.name }.toSet())
     }

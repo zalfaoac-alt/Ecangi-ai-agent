@@ -19,9 +19,11 @@ class AdviceTest {
     @Test fun `every rule has an advice and a fault in the code is left to a person`() {
         val general = Advice.of(incident("uncaught"))
         assertTrue(general.isNotBlank())
-        listOf(DatabaseCheck.RULE, Findings.ROOM_RULE, "background-use", "unknown-outcome-left", "checks-stale", "low-memory").forEach {
+        listOf(DatabaseCheck.RULE, Findings.ROOM_RULE, "background-use", "unknown-outcome-left", "checks-stale",
+            "low-memory").forEach {
             assertNotEquals(it, general, Advice.of(incident(it)))
         }
-        (IntegrityRules.ALL.map { it.id } + "worker-failed" + "slow-start").forEach { assertTrue(Advice.of(incident(it)).isNotBlank()) }
+        (IntegrityRules.ALL.map { it.id } + "worker-failed" + "slow-start").forEach {
+            assertTrue(Advice.of(incident(it)).isNotBlank()) }
     }
 }

@@ -63,7 +63,8 @@ class DocumentsModuleTest {
     @Test fun explicitWritingAndApprovalAreRequiredAndInquiryCannotReuseEarlierPermission() {
         val asks = listOf("اعملي ملف Excel", "Please draft an HTML report", "Fais-moi un tableau")
         val denies = listOf("لا تعمل ملف", "don't make a report", "Ne fais pas de document", "شو يعني PDF؟",
-            "Make sure not to create a report", "Create no PDF", "Write about Word", "Can you tell me how to create a file?")
+            "Make sure not to create a report", "Create no PDF", "Write about Word",
+            "Can you tell me how to create a file?")
         for (text in asks) {
             assertTrue(text, PhoneIntents.ownerAsked("create_document", PhoneIntents.Owner(text)))
             assertTrue(text, ActionGate.decide(ActionGate.Request("create_document", text, "", true, false)).allowed)
@@ -128,7 +129,8 @@ class DocumentsModuleTest {
         val actual = java.io.File(tmp.root, receipt.getString("file"))
         assertTrue(actual.isFile)
         assertEquals(actual.length(), receipt.getLong("bytes"))
-        val record = org.ecangi.agent.iaaa.ReturnedToolResult.record("pdf-fixture", "create_document", receipt.toString())
+        val record = org.ecangi.agent.iaaa.ReturnedToolResult.record("pdf-fixture", "create_document",
+            receipt.toString())
         assertEquals(org.ecangi.agent.iaaa.execution.StepVerifier.Status.UNCONFIRMED,
             org.ecangi.agent.iaaa.ExecutionOutcomeGuard.assess(listOf(record)).single().status)
     }
@@ -137,7 +139,8 @@ class DocumentsModuleTest {
     @Test fun aFileOfAnotherProjectIsNotEdited() = runBlocking {
         java.io.File(tmp.root, "rent.md").writeText("private words")
         val module = DocumentsModule(DocumentFiles(tmp.root, { _, _, _ -> 1 }, { 1 })) { it != "rent.md" }
-        val out = module.tools.first { it.definition.name == "edit_document" }.execute(JSONObject().put("file", "rent.md"))
+        val out = module.tools.first { it.definition.name == "edit_document" }.execute(
+            JSONObject().put("file", "rent.md"))
         assertEquals("error", JSONObject(out).getString("status"))
         assertEquals(listOf("rent.md"), tmp.root.list()!!.toList())
     }

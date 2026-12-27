@@ -33,11 +33,13 @@ class MemorySwitchTest {
         assertTrue(MemorySwitch.NOTE.contains("switched off"))
     }
 
-    /** MEM-16: he switches memory off while the model is still answering; nothing of it is kept, and nothing new is asked. */
+    /** MEM-16: he switches memory off while the model is still answering; nothing of it is kept, and nothing new is
+     * asked. */
     @Test fun workThatWasUnderWayKeepsNothingOnceItIsOff() = kotlinx.coroutines.runBlocking {
         var on = true
         val reply = kotlinx.coroutines.CompletableDeferred<String>()
-        val work = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { MemorySwitch.whileOn({ on }) { reply.await() } }
+        val work = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            MemorySwitch.whileOn({ on }) { reply.await() } }
         on = false
         reply.complete("Lives in Paris")
         assertEquals(null, work.await())

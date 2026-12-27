@@ -11,7 +11,8 @@ class PhoneLaunchReceiptTest {
         assertEquals(StepVerifier.Status.EXECUTED, StepVerifier.verify("compose_message", true, raw.toString()).status)
         assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("dial", true, raw.toString()).status)
         raw.put("effect_verified", true)
-        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("compose_message", true, raw.toString()).status)
+        assertEquals(StepVerifier.Status.UNCONFIRMED,
+            StepVerifier.verify("compose_message", true, raw.toString()).status)
     }
 
 

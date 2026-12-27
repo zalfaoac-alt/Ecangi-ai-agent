@@ -19,7 +19,8 @@ class ReviewFindingsTest {
 
     @Test fun aBackedAnswerIsSentBackWhenAnotherPageDisagrees() {
         val other = "The regional water plant serves 48,000 homes in the northern district."
-        val asked = ChatTurn.review(envelope("$fact [1]", fact), listOf(page(a, "https://plant.example/", fact), page(b, "https://daily.example/", other)))!!
+        val asked = ChatTurn.review(envelope("$fact [1]", fact),
+            listOf(page(a, "https://plant.example/", fact), page(b, "https://daily.example/", other)))!!
         assertTrue(asked.contains(other))
         assertTrue(asked.contains("give both figures"))
         assertTrue(asked.contains("Pages read in this request"))
@@ -32,6 +33,7 @@ class ReviewFindingsTest {
 
     @Test fun aLongCopyIsSentBackEvenWhenEveryWordIsBacked() {
         val passage = (0 until 70).joinToString(" ") { "term" + "abcdefghij"[it % 10] + "klmnopqrst"[it / 10] } + "."
-        assertTrue(ChatTurn.review(envelope("$passage [1]", passage), listOf(page(a, "https://author.example/", passage)))!!.contains("in your own words"))
+        assertTrue(ChatTurn.review(envelope("$passage [1]", passage),
+            listOf(page(a, "https://author.example/", passage)))!!.contains("in your own words"))
     }
 }

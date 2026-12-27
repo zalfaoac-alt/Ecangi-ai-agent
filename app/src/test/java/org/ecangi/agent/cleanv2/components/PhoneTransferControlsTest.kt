@@ -26,7 +26,8 @@ class PhoneTransferControlsTest {
     }
 
     @Test fun eachKnownFailureHasItsOwnStatusAndOversizeRetainsItsByteCount() {
-        assertEquals(R.string.transfer_passphrase_failed, transferStatus(PhoneTransferFile.Failure.PASSPHRASE_OR_AUTHENTICATION))
+        assertEquals(R.string.transfer_passphrase_failed,
+            transferStatus(PhoneTransferFile.Failure.PASSPHRASE_OR_AUTHENTICATION))
         assertEquals(R.string.transfer_file_invalid, transferStatus(PhoneTransferFile.Failure.INVALID_FILE))
         assertEquals(R.string.transfer_restore_pending, transferStatus(PhoneTransferFile.Failure.RESTORE_PENDING))
         assertEquals(R.string.transfer_memory_unreadable, transferStatus(PhoneTransferFile.Failure.MEMORY_UNREADABLE))

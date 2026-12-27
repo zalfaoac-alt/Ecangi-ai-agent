@@ -15,7 +15,8 @@ import org.junit.Test
 import java.io.File
 import java.nio.file.Files
 
-/** C4 third independent audit: authority and provenance transitions, delayed extraction, deletion through restore, metadata. */
+/** C4 third independent audit: authority and provenance transitions, delayed extraction, deletion through restore,
+ * metadata. */
 class C4ThirdAuditTest {
     private lateinit var dir: File
     private val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
@@ -50,11 +51,13 @@ class C4ThirdAuditTest {
     @Test fun derivedKnowledgeStatedIndependentlyByTheOwnerOutlivesItsNote() {
         val s = store()
         s.add("Lives in Beirut", FactStore.Kind.FACT, source = "notes", status = C, origin = "note:n1")
-        assertTrue("without the note, the derived fact is gone", DeepMemory.withoutOrphans(s.all(), emptySet()).isEmpty())
+        assertTrue("without the note, the derived fact is gone",
+            DeepMemory.withoutOrphans(s.all(), emptySet()).isEmpty())
         s.add("Lives in Beirut", FactStore.Kind.FACT, source = "owner", status = C)
         val f = s.all().single()
         assertEquals("", f.origin)
-        assertEquals("his own statement stays after the note is deleted", listOf(f.id), DeepMemory.withoutOrphans(s.all(), emptySet()).map { it.id })
+        assertEquals("his own statement stays after the note is deleted", listOf(f.id),
+            DeepMemory.withoutOrphans(s.all(), emptySet()).map { it.id })
     }
 
     @Test fun theOwnersCorrectionOfADerivedRecordIsHisOwn() {
@@ -116,7 +119,8 @@ class C4ThirdAuditTest {
     private fun actual(facts: FactStore, notes: SovereignMemory.Snapshot) =
         MemoryRestoreVerification.Actual(facts, JSONObject(), emptyList(), emptyList(), notes, null)
     private fun input(notes: SovereignMemory.Snapshot, facts: JSONArray = JSONArray()) =
-        MemoryRestoreInput(facts, JSONObject(), emptyList(), JSONArray(), ExplicitMemoryBackup.decode(ExplicitMemoryBackup.encode(notes)))
+        MemoryRestoreInput(facts, JSONObject(), emptyList(), JSONArray(),
+        ExplicitMemoryBackup.decode(ExplicitMemoryBackup.encode(notes)))
 
     @Test fun anOlderBackupRestoresValidNotesExcludesTheDeletedOneAndVerifies() = runBlocking {
         val m = memory()
@@ -136,11 +140,13 @@ class C4ThirdAuditTest {
         assertEquals("the valid note is restored", 1, result.restored)
         assertTrue(m.recallAll().none { it.id == deleted.id })
         assertTrue(m.recallAll().any { it.id == valid.id && it.value == "cat" })
-        // Reopening (a fresh instance over the same files) keeps the decision; an interrupted restore re-verifies the same way.
+        // Reopening (a fresh instance over the same files) keeps the decision; an interrupted restore re-verifies the
+        // same way.
         val reopened = memory()
         reopened.mergeBackup(restoring.explicit!!)
         assertTrue(reopened.recallAll().none { it.id == deleted.id })
-        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(restoring, actual(facts, reopened.snapshotForBackup()), baseline).missing)
+        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(restoring,
+            actual(facts, reopened.snapshotForBackup()), baseline).missing)
     }
 
     @Test fun aResurrectedDeletedNoteFailsVerification() = runBlocking {
@@ -187,12 +193,14 @@ class C4ThirdAuditTest {
         val clean = FactStore(File(dir, "a/facts.json"))
         val baseline = MemoryRestoreVerification.Baseline.capture(actual(clean, empty))
         clean.mergeFrom(backup)
-        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(restoring, actual(clean, empty), baseline).missing)
+        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(restoring, actual(clean, empty),
+            baseline).missing)
         listOf(good.copy(source = "model"), good.copy(origin = ""), good.copy(slot = ""), good.copy(sensitive = true),
             good.copy(contradicts = "f9")).forEachIndexed { i, wrong ->
             val faulty = FactStore(File(dir, "b$i/facts.json"))
             faulty.mergeFrom(JSONArray().put(FactStore.encode(wrong)))
-            assertFalse("field $i", MemoryRestoreVerification.verify(restoring, actual(faulty, empty), baseline).missing.isEmpty())
+            assertFalse("field $i", MemoryRestoreVerification.verify(restoring, actual(faulty, empty),
+                baseline).missing.isEmpty())
         }
         assertNull(restoring.explicit)
     }
@@ -200,23 +208,32 @@ class C4ThirdAuditTest {
     @Test fun aKeptLocalRecordMustKeepItsGovernanceAndHistory() {
         val local = FactStore.Fact("f1", "Lives in Jounieh", FactStore.Kind.FACT, 1, 10, source = "owner", status = C,
             sensitive = false, slot = "city", origin = "", history = listOf(FactStore.Version("Lives in Beirut", 4)))
-        val older = local.copy(text = "Lives in Beirut", updated = 4, history = emptyList())   // the backup's older version
+        // the backup's older version
+        val older = local.copy(text = "Lives in Beirut", updated = 4, history = emptyList())
         val backup = JSONArray().put(FactStore.encode(older))
         val empty = SovereignMemory.Snapshot(emptyList(), emptyList())
         val restoring = MemoryRestoreInput(backup, JSONObject(), emptyList(), JSONArray())
-        val here = FactStore(File(dir, "here/facts.json")).also { it.mergeFrom(JSONArray().put(FactStore.encode(local))) }
+        val here = FactStore(File(dir, "here/facts.json")).also {
+            it.mergeFrom(JSONArray().put(FactStore.encode(local))) }
         val baseline = MemoryRestoreVerification.Baseline.capture(actual(here, empty))
         here.mergeFrom(backup)
-        assertEquals("kept as it was: verified", emptyList<String>(), MemoryRestoreVerification.verify(restoring, actual(here, empty), baseline).missing)
-        // Same text, kind, time and status, but a mandatory governance field or his dated history changed: not accepted.
-        listOf(local.copy(source = "model"), local.copy(origin = "note:n9"), local.copy(slot = ""), local.copy(sensitive = true),
-            local.copy(contradicts = "f9"), local.copy(history = emptyList()), local.copy(history = listOf(FactStore.Version("Lives in Beirut", 3))))
+        assertEquals("kept as it was: verified", emptyList<String>(),
+            MemoryRestoreVerification.verify(restoring, actual(here, empty), baseline).missing)
+        // Same text, kind, time and status, but a mandatory governance field or his dated history changed: not
+        // accepted.
+        listOf(local.copy(source = "model"), local.copy(origin = "note:n9"), local.copy(slot = ""),
+            local.copy(sensitive = true),
+            local.copy(contradicts = "f9"), local.copy(history = emptyList()),
+            local.copy(history = listOf(FactStore.Version("Lives in Beirut", 3))))
             .forEachIndexed { i, wrong ->
-                val faulty = FactStore(File(dir, "kept$i/facts.json")).also { it.mergeFrom(JSONArray().put(FactStore.encode(wrong))) }
-                assertFalse("field $i", MemoryRestoreVerification.verify(restoring, actual(faulty, empty), baseline).missing.isEmpty())
+                val faulty = FactStore(File(dir, "kept$i/facts.json")).also {
+                    it.mergeFrom(JSONArray().put(FactStore.encode(wrong))) }
+                assertFalse("field $i", MemoryRestoreVerification.verify(restoring, actual(faulty, empty),
+                    baseline).missing.isEmpty())
             }
         // A checkpoint written before C4 (no governance digests) is still verified as before.
         val legacy = MemoryRestoreVerification.Baseline(JSONObject(baseline.encode()).apply { remove("factMeta") })
-        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(restoring, actual(here, empty), legacy).missing)
+        assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(restoring, actual(here, empty),
+            legacy).missing)
     }
 }

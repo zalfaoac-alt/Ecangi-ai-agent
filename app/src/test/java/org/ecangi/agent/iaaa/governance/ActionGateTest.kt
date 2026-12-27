@@ -13,7 +13,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ActionGateTest {
-    private fun ask(tool: String, text: String?, attended: Boolean = true, stopped: Boolean = false, earlier: String = "") =
+    private fun ask(tool: String, text: String?, attended: Boolean = true, stopped: Boolean = false,
+        earlier: String = "") =
         ActionGate.decide(Request(tool, text, earlier, attended, stopped))
 
     @Test fun stopBlocksEverything() {
@@ -75,7 +76,8 @@ class ActionGateTest {
     // Owner protocol (Dec 10 2026): the gate no longer judges whether his wording "orders" the screen; any message of
     // his passes it. A web page or document read in the same request makes taps and typing ask him first.
     @Test fun anyOfHisMessagesPassesTheGateAndOutsideContentMakesTheScreenAsk() {
-        for (q in listOf("what do you think?", "نظّملي الصور", "fta7li l whatsapp", "اكتبلي رسالة لريتا", "organize my downloads"))
+        for (q in listOf("what do you think?", "نظّملي الصور", "fta7li l whatsapp", "اكتبلي رسالة لريتا",
+            "organize my downloads"))
             assertTrue(q, ask("screen_tap", q).allowed)
         val p = org.ecangi.agent.iaaa.RunPolicy("find me the best laptop")
         p.observe("web_search", org.ecangi.agent.iaaa.ToolExecutionRecord("s", "web_search", true, """{"results":[]}"""))

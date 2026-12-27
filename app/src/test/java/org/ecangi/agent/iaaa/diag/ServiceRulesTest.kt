@@ -25,9 +25,12 @@ class ServiceRulesTest {
     }
 
     @Test fun `severity follows how much depends on it, and the cause what is known`() {
-        val found = ServiceRules.incidents(listOf(state(deep, 2, 0, Fault.NO_BALANCE), state(deep.copy(kind = Service.Kind.GMAIL), 3, 20, Fault.TIMEOUT),
-            state(Service(Service.Kind.MCP, "clinic.example"), 3, 20, Fault.SERVER), state(Service(Service.Kind.COMPOSIO), 5, 20, Fault.LIMIT)))
-        assertEquals(listOf("P2 CONFIRMED provider", "P2 PROBABLE connector", "P3 PROBABLE connector", "P3 PROBABLE connector"),
+        val found = ServiceRules.incidents(listOf(state(deep, 2, 0, Fault.NO_BALANCE),
+            state(deep.copy(kind = Service.Kind.GMAIL), 3, 20, Fault.TIMEOUT),
+            state(Service(Service.Kind.MCP, "clinic.example"), 3, 20, Fault.SERVER),
+            state(Service(Service.Kind.COMPOSIO), 5, 20, Fault.LIMIT)))
+        assertEquals(listOf("P2 CONFIRMED provider", "P2 PROBABLE connector", "P3 PROBABLE connector",
+            "P3 PROBABLE connector"),
             found.map { "${it.severity} ${it.cause} ${it.component}" })
         assertTrue(found.none { "clinic" in it.toString() })
         assertEquals(4, found.map { it.fingerprint }.toSet().size)

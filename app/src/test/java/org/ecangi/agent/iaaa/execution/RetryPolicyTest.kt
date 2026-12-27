@@ -13,12 +13,14 @@ class RetryPolicyTest {
         assertEquals(Kind.TRANSIENT, RetryPolicy.classify("SocketTimeoutException: timeout"))
         assertEquals(Kind.TRANSIENT, RetryPolicy.classify("HTTP 429 rate limit"))
         assertEquals(Kind.PERMANENT, RetryPolicy.classify("HTTP 404 page not found"))
-        assertEquals(Kind.PERMANENT, RetryPolicy.classify("403 access denied by the site"))   // a website's refusal is not his
+        // a website's refusal is not his
+        assertEquals(Kind.PERMANENT, RetryPolicy.classify("403 access denied by the site"))
     }
 
     @Test fun waitsGrowAndAreCapped() {
         assertEquals(30_000L, RetryPolicy.delayMillis(1)); assertEquals(60_000L, RetryPolicy.delayMillis(2))
-        assertEquals(120_000L, RetryPolicy.delayMillis(3)); assertEquals(RetryPolicy.CAP_MILLIS, RetryPolicy.delayMillis(20))
+        assertEquals(120_000L, RetryPolicy.delayMillis(3));
+            assertEquals(RetryPolicy.CAP_MILLIS, RetryPolicy.delayMillis(20))
         assertEquals(36_000L, RetryPolicy.delayMillis(1, jitter = 1.0))
         assertTrue((1..40).all { RetryPolicy.delayMillis(it, jitter = 1.0) in 30_000L..RetryPolicy.CAP_MILLIS })
     }
@@ -35,9 +37,11 @@ class RetryPolicyTest {
     /** Audit P8-007: only the network wakes a task waiting for the network; other waits are rechecked by time. */
     @Test fun aWaitingTaskResumesOnlyWhenWhatItWaitsForIsBack() {
         assertTrue(RetryPolicy.resourceBack("UnknownHostException: api.x", networkUp = true, waitedMillis = 0))
-        assertFalse(RetryPolicy.resourceBack("UnknownHostException: api.x", networkUp = false, waitedMillis = 99 * 60_000L))
+        assertFalse(RetryPolicy.resourceBack("UnknownHostException: api.x", networkUp = false,
+            waitedMillis = 99 * 60_000L))
         assertFalse(RetryPolicy.resourceBack("storage full (ENOSPC)", networkUp = true, waitedMillis = 60_000))
-        assertTrue(RetryPolicy.resourceBack("storage full (ENOSPC)", networkUp = false, waitedMillis = RetryPolicy.RECHECK_MILLIS))
+        assertTrue(RetryPolicy.resourceBack("storage full (ENOSPC)", networkUp = false,
+            waitedMillis = RetryPolicy.RECHECK_MILLIS))
         assertFalse(RetryPolicy.resourceBack("accessibility service is off", networkUp = true, waitedMillis = 0))
     }
 }

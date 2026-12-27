@@ -17,7 +17,8 @@ class InsightRulesTest {
         Rules.classify(config, Merged(cand, mutableListOf()), 2, searches, v.map { it.first }, v.toList())
 
     @Test fun threeSameDomainHostsMeanCommonAndOneMeansEstablished() {
-        val three = classify(2, doc("S1", "a.example") to verdict(true, true), doc("S2", "b.example") to verdict(true, true), doc("S3", "c.example") to verdict(true, true))
+        val three = classify(2, doc("S1", "a.example") to verdict(true, true),
+            doc("S2", "b.example") to verdict(true, true), doc("S3", "c.example") to verdict(true, true))
         assertEquals(PriorArt.COMMON, three.prior)
         assertEquals(PriorArt.ESTABLISHED, classify(2, doc("S1", "a.example") to verdict(true, true)).prior)
     }
@@ -27,7 +28,8 @@ class InsightRulesTest {
     }
 
     @Test fun absenceCountsOnlyWithEnoughSearchesAndPages() {
-        val two = arrayOf(doc("S1", "a.example") to verdict(false, false), doc("S2", "b.example") to verdict(false, false))
+        val two = arrayOf(doc("S1", "a.example") to verdict(false, false),
+            doc("S2", "b.example") to verdict(false, false))
         assertEquals(PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, classify(2, *two).prior)
         assertEquals(PriorArt.INSUFFICIENT_SEARCH, classify(1, *two).prior)
         assertEquals(PriorArt.INSUFFICIENT_SEARCH, classify(2, doc("S1", "a.example") to verdict(false, false)).prior)
@@ -41,11 +43,14 @@ class InsightRulesTest {
     }
 
     @Test fun contradictionAndMissingPiecesDisqualify() {
-        val v = Verified(Merged(cand, mutableListOf()), PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, 2, 2, emptyList(), emptyList(), 1)
+        val v = Verified(Merged(cand, mutableListOf()), PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, 2, 2, emptyList(),
+            emptyList(), 1)
         assertEquals("CONTRADICTED_BY_EVIDENCE", Rules.disqualification(config, Judged(v, emptyList(), null))!!.first)
-        val ok = Verified(Merged(cand, mutableListOf()), PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, 2, 2, emptyList(), emptyList(), 0)
+        val ok = Verified(Merged(cand, mutableListOf()), PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, 2, 2, emptyList(),
+            emptyList(), 0)
         assertEquals("FEASIBILITY_NOT_ASSESSED", Rules.disqualification(config, Judged(ok, emptyList(), null))!!.first)
-        assertEquals("UNPROVEN_FEASIBILITY", Rules.disqualification(config, Judged(ok, emptyList(), PreMortem("f", "s", "m")))!!.first)
+        assertEquals("UNPROVEN_FEASIBILITY", Rules.disqualification(config,
+            Judged(ok, emptyList(), PreMortem("f", "s", "m")))!!.first)
         val proof = EvidenceRef("S1", null, "https://a.example", 0, Stance.SUPPORTS, "q", "QUOTE_FOUND_IN_PAGE_READ")
         assertNull(Rules.disqualification(config, Judged(ok, listOf(proof), PreMortem("f", "s", "m"))))
         assertNotNull(Rules.disqualification(config, Judged(ok, listOf(proof), PreMortem("", "s", "m"))))
@@ -53,7 +58,8 @@ class InsightRulesTest {
 
     @Test fun interleavingNeverLetsOneProviderFillTheList() {
         fun m(id: String, p: String) = Merged(Candidate(id, p, RawCandidate(id, id, "", "", "")), mutableListOf())
-        assertEquals(listOf("a1", "b1", "a2", "a3"), Rules.interleave(listOf(m("a1", "A"), m("a2", "A"), m("a3", "A"), m("b1", "B"))).map { it.head.id })
+        assertEquals(listOf("a1", "b1", "a2", "a3"), Rules.interleave(
+            listOf(m("a1", "A"), m("a2", "A"), m("a3", "A"), m("b1", "B"))).map { it.head.id })
     }
 
     private fun verified(pages: List<Retrieved>, searches: Int, vararg v: Pair<Retrieved, EvidenceVerdict>) =
@@ -66,26 +72,33 @@ class InsightRulesTest {
         assertEquals(PriorArt.INSUFFICIENT_SEARCH, one.prior)
         assertEquals(1, one.pagesEvaluated)
         // both assessments came back: sufficient (positive control)
-        assertEquals(PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, verified(listOf(p1, p2), 2, p1 to verdict(false, false), p2 to verdict(false, false)).prior)
+        assertEquals(PriorArt.NOT_FOUND_IN_SEARCH_SCOPE,
+            verified(listOf(p1, p2), 2, p1 to verdict(false, false), p2 to verdict(false, false)).prior)
     }
 
     @Test fun anIrrelevantPageWithNoQuoteStillCountsButAContradictionWithoutAQuoteDoesNot() {
         val p1 = doc("S1", "a.example"); val p2 = doc("S2", "b.example")
         val noQuote = EvidenceVerdict(false, false, Stance.NEUTRAL, "")
-        assertEquals(PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, verified(listOf(p1, p2), 2, p1 to noQuote, p2 to noQuote).prior)
-        val fakeContradiction = EvidenceVerdict(false, false, Stance.CONTRADICTS, "words that are not on the page at all")
-        assertEquals(PriorArt.INSUFFICIENT_SEARCH, verified(listOf(p1, p2), 2, p1 to fakeContradiction, p2 to noQuote).prior)
+        assertEquals(PriorArt.NOT_FOUND_IN_SEARCH_SCOPE,
+            verified(listOf(p1, p2), 2, p1 to noQuote, p2 to noQuote).prior)
+        val fakeContradiction = EvidenceVerdict(false, false, Stance.CONTRADICTS,
+            "words that are not on the page at all")
+        assertEquals(PriorArt.INSUFFICIENT_SEARCH, verified(listOf(p1, p2), 2, p1 to fakeContradiction,
+            p2 to noQuote).prior)
     }
 
     @Test fun aPositiveClaimWithAQuoteNotOnThePageIsNotAssessedEvidence() {
         val p1 = doc("S1", "a.example"); val p2 = doc("S2", "b.example")
         val bad = EvidenceVerdict(true, true, Stance.SUPPORTS, "words that are not on the page at all")
-        assertEquals(PriorArt.INSUFFICIENT_SEARCH, verified(listOf(p1, p2), 2, p1 to bad, p2 to verdict(false, false)).prior)
+        assertEquals(PriorArt.INSUFFICIENT_SEARCH, verified(listOf(p1, p2), 2, p1 to bad,
+            p2 to verdict(false, false)).prior)
     }
 
     @Test fun anIdeaNeedsAtLeastOneReadPageThatSupportsItNotOnlyAnOwnerFact() {
-        val ok = Verified(Merged(cand, mutableListOf()), PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, 2, 2, emptyList(), emptyList(), 0)
+        val ok = Verified(Merged(cand, mutableListOf()), PriorArt.NOT_FOUND_IN_SEARCH_SCOPE, 2, 2, emptyList(),
+            emptyList(), 0)
         val ownerOnly = EvidenceRef(null, "mem:1", "memory:mem:1", 0, Stance.SUPPORTS, "q", "OWNER_FACT")
-        assertEquals("UNPROVEN_FEASIBILITY", Rules.disqualification(config, Judged(ok, listOf(ownerOnly), PreMortem("f", "s", "m")))!!.first)
+        assertEquals("UNPROVEN_FEASIBILITY", Rules.disqualification(config,
+            Judged(ok, listOf(ownerOnly), PreMortem("f", "s", "m")))!!.first)
     }
 }

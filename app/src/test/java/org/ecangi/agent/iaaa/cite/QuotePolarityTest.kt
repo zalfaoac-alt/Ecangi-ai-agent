@@ -15,7 +15,8 @@ class QuotePolarityTest {
     @Test fun decliningToInferDoesNotVetoPositiveOrQualifiedMatches() {
         assertFalse(QuotePolarity.conflicts("The coastal trail is open", listOf("The coastal trail is open.")))
         assertFalse(QuotePolarity.conflicts("The coastal trail is open", listOf("The coastal trail is not only open.")))
-        assertFalse(QuotePolarity.conflicts("The coastal trail is open", listOf("The coastal trail is not necessarily open.")))
+        assertFalse(QuotePolarity.conflicts("The coastal trail is open",
+            listOf("The coastal trail is not necessarily open.")))
     }
 
     @Test fun documentedScopeIncludesStraightforwardArabicNegation() {

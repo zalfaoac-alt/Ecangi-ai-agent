@@ -14,7 +14,8 @@ class SourceGroupsTest {
     }
 
     @Test fun unknownUrlFallsBackToSourceId() {
-        assertEquals(listOf(SourceGroups.Group("a", listOf(1))), SourceGroups.build(mapOf(1 to Citation(1, "a", "q")), emptyMap()))
+        assertEquals(listOf(SourceGroups.Group("a", listOf(1))),
+            SourceGroups.build(mapOf(1 to Citation(1, "a", "q")), emptyMap()))
     }
 
     private val first = Citation(1, "a", "First source says A.")
@@ -57,13 +58,16 @@ class SourceGroupsTest {
     }
 
     @Test fun supportSaysWhetherSeveralPagesAreSeveralVoices() {
-        fun of(vararg c: Pair<String, String>) = SourceGroups.support(CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.RESEARCH, emptyList(),
-            emptyMap(), emptyMap(), bound = c.mapIndexed { i, (id, q) -> i + 1 to listOf(CitedAnswerVerifier.Citation(i + 1, id, q)) }.toMap()),
+        fun of(vararg c: Pair<String, String>) = SourceGroups.support(
+            CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.RESEARCH, emptyList(),
+            emptyMap(), emptyMap(), bound = c.mapIndexed { i, (id, q) ->
+            i + 1 to listOf(CitedAnswerVerifier.Citation(i + 1, id, q)) }.toMap()),
             mapOf("a" to "https://www.one.example/x", "b" to "https://one.example/y", "c" to "https://two.example/z"))
         org.junit.Assert.assertEquals(SourceGroups.Support.NONE, of())
         org.junit.Assert.assertEquals(SourceGroups.Support.NONE, of("unknown" to "q"))
         org.junit.Assert.assertEquals(SourceGroups.Support.ONE_SITE, of("a" to "First quote.", "b" to "Second quote."))
-        org.junit.Assert.assertEquals(SourceGroups.Support.SAME_TEXT, of("a" to "The very same line.", "c" to "the very same  line"))
+        org.junit.Assert.assertEquals(SourceGroups.Support.SAME_TEXT,
+            of("a" to "The very same line.", "c" to "the very same  line"))
         org.junit.Assert.assertEquals(SourceGroups.Support.SEVERAL, of("a" to "First quote.", "c" to "Second quote."))
     }
 }

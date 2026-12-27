@@ -126,21 +126,26 @@ class BackupBudgetAdmissionTest {
             var sent = 0
             val http = OkHttpClient.Builder().addInterceptor { chain ->
                 sent++
-                okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK")
+                okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(
+                200).message("OK")
                     .body(okhttp3.ResponseBody.create(null, """{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}""")).build()
             }.build()
             val body = OpenAiCompatibleProvider.body("m", JSONArray(), JSONArray(), "auto")
             val most = model.mostMicros(body)
             budget(most)?.let { store.setBudget(SpendMeter.BACKUP, it / 1_000_000.0) }
-            val failure = runCatching { OpenAiCompatibleProvider(model, "dummy", BackupMind.meter(store, { "Unknown" }, { "Reached" }), http)
+            val failure = runCatching { OpenAiCompatibleProvider(model, "dummy",
+                BackupMind.meter(store, { "Unknown" }, { "Reached" }), http)
                 .complete(JSONArray(), JSONArray(), "auto") }.exceptionOrNull()
             return failure to sent
         }
         ask({ 1L }).let { (failure, sent) -> assertTrue(failure is SpendMeter.BudgetReached); assertEquals(0, sent) }
-        ask({ it - 1 }).let { (failure, sent) -> assertTrue(failure is SpendMeter.BudgetReached); assertEquals(0, sent) }
+        ask({ it - 1 }).let { (failure, sent) -> assertTrue(failure is SpendMeter.BudgetReached);
+            assertEquals(0, sent) }
         ask({ it }).let { (failure, sent) -> assertNull(failure); assertEquals(1, sent) }
-        ask({ it + 4 }, used = 5).let { (failure, sent) -> assertTrue(failure is SpendMeter.BudgetReached); assertEquals(0, sent) }
+        ask({ it + 4 }, used = 5).let { (failure, sent) -> assertTrue(failure is SpendMeter.BudgetReached);
+            assertEquals(0, sent) }
         ask({ it + 5 }, used = 5).let { (failure, sent) -> assertNull(failure); assertEquals(1, sent) }
-        ask({ null }, output = "900").let { (failure, sent) -> assertNull("no budget, no limit", failure); assertEquals(1, sent) }
+        ask({ null }, output = "900").let { (failure, sent) -> assertNull("no budget, no limit", failure);
+            assertEquals(1, sent) }
     }
 }

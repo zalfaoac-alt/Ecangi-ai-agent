@@ -397,7 +397,8 @@ class OpenAiCompatibleProviderTest {
             it is CompatibleHttpError && it.serviceDown })
     }
 
-    private fun streamed(vararg replies: String, shown: MutableList<String>): Pair<ReplyStream, OpenAiCompatibleProvider> {
+    private fun streamed(vararg replies: String, shown: MutableList<String>): Pair<ReplyStream,
+        OpenAiCompatibleProvider> {
         val queue = ArrayDeque(replies.toList())
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("x")
@@ -419,7 +420,8 @@ class OpenAiCompatibleProviderTest {
 
     @Test fun aToolRoundOrARewriteOfAStreamingServiceShowsNothing() = runBlocking {
         val shown = mutableListOf<String>()
-        val (stream, provider) = streamed(StreamFixtures.toolCallStream(), StreamFixtures.answerStream("x"), shown = shown)
+        val (stream, provider) = streamed(StreamFixtures.toolCallStream(), StreamFixtures.answerStream("x"),
+            shown = shown)
         val turn = withContext(stream) { ReplyStream.round { provider.complete(JSONArray(), tools, "auto") } }
         assertEquals("open_app", turn.toolCalls.single().name)
         withContext(stream) { provider.complete(JSONArray(), JSONArray(), "none") }

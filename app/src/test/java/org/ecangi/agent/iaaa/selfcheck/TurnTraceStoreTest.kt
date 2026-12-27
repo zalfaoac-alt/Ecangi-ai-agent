@@ -101,7 +101,8 @@ class TurnTraceStoreTest {
             assertFalse(marker.getBoolean("trace_complete"))
             assertEquals("TRACE_STORE_UNAVAILABLE", marker.getString("error.type"))
             assertFalse(marker.toString().contains("synthetic sentinel"))
-            val report = AuditReport.render(evidence, emptyList(), null, java.time.Instant.EPOCH, java.time.ZoneOffset.UTC)
+            val report = AuditReport.render(evidence, emptyList(), null, java.time.Instant.EPOCH,
+                java.time.ZoneOffset.UTC)
             assertTrue(report.executive.contains("INCOMPLETE AUDIT"))
             assertTrue(report.technical.contains("TRACE_STORE_UNAVAILABLE"))
             assertEquals("synthetic sentinel; must not echo", tracePath.readText())

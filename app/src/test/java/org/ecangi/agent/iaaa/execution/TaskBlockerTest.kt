@@ -16,7 +16,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** AUT-12, 13: what stops a task from outside is named, and what only he can lift is not tried again behind his back. */
+/** AUT-12, 13: what stops a task from outside is named, and what only he can lift is not tried again behind his back.
+ * */
 class TaskBlockerTest {
     @Before fun useFixtureKey() {
         DeviceKey.override = { SecretKeySpec(ByteArray(32) { 42 }, "AES") }
@@ -75,7 +76,8 @@ class TaskBlockerTest {
 
     @Test fun `a refused step that changes something ends the task and says why`() {
         val id = task("save_to_file")
-        assertTrue(runBlocking { TaskRunner.advance(store, id, "w", env) { _, _ -> error("not yet") } } == TaskRunner.Outcome.WAITING_APPROVAL)
+        assertTrue(runBlocking { TaskRunner.advance(store, id, "w", env) { _, _ ->
+            error("not yet") } } == TaskRunner.Outcome.WAITING_APPROVAL)
         assertTrue(TaskRunner.approve(store, id, 1_000))
         assertEquals(TaskRunner.Outcome.FAILED, run(id, "MODULE_DISABLED"))
         val ended = store.get(id)!!
@@ -94,7 +96,8 @@ class TaskBlockerTest {
     @Test fun `a service that is down is tried a few times, never for ever`() {
         val id = task()
         val ends = (1..RetryPolicy.MAX_ATTEMPTS).map { n ->
-            runBlocking { TaskRunner.advance(store, id, "w", env.copy(now = n * 10_000_000L)) { _, _ -> ran++; false to "HTTP 503" } }
+            runBlocking { TaskRunner.advance(store, id, "w", env.copy(now = n * 10_000_000L)) { _, _ -> ran++;
+                false to "HTTP 503" } }
         }
         assertEquals(TaskRunner.Outcome.FAILED, ends.last())
         assertEquals(RetryPolicy.MAX_ATTEMPTS, ran)

@@ -11,11 +11,14 @@ class PendingAlarmTest {
 
     @Before fun clear() = PendingAlarm.clear()
 
-    @org.junit.After fun leaveNoOffer() = PendingAlarm.clear()   // shared JVM: no offer may leak into another test class
+    // shared JVM: no offer may leak into another test class
+    @org.junit.After fun leaveNoOffer() = PendingAlarm.clear()
 
     @Test fun onlyABarePlainYesCounts() {
-        listOf("نعم", "أيوه", "تمام", "yes", "OK", "oui", "إيجل، نعم", "yes!").forEach { assertTrue(it, PendingAlarm.isBareYes(it)) }
-        listOf("نعم الساعة 8", "yes but at 8", "لا", "نعم؟ لا خليه بكرا", "ok set two alarms").forEach { assertFalse(it, PendingAlarm.isBareYes(it)) }
+        listOf("نعم", "أيوه", "تمام", "yes", "OK", "oui", "إيجل، نعم", "yes!").forEach {
+            assertTrue(it, PendingAlarm.isBareYes(it)) }
+        listOf("نعم الساعة 8", "yes but at 8", "لا", "نعم؟ لا خليه بكرا", "ok set two alarms").forEach {
+            assertFalse(it, PendingAlarm.isBareYes(it)) }
     }
 
     @Test fun anOfferIsConsumedOnceForItsExactArgumentsOnly() {
@@ -32,14 +35,17 @@ class PendingAlarmTest {
         assertFalse(PendingAlarm.answers(PhoneIntents.Owner("نعم", "شو الطقس"), now = 1))
         assertFalse(PendingAlarm.answers(PhoneIntents.Owner("نعم", vague), now = PendingAlarm.TTL_MS + 1))
         assertTrue(PendingAlarm.answers(PhoneIntents.Owner("نعم", vague), now = PendingAlarm.TTL_MS))
-        assertFalse("a date moved back proves nothing", PendingAlarm.answers(PhoneIntents.Owner("نعم", vague), now = -1))
+        assertFalse("a date moved back proves nothing",
+            PendingAlarm.answers(PhoneIntents.Owner("نعم", vague), now = -1))
     }
 
     // Owner protocol (Dec 10 2026): the gate no longer reads his words, so an offer is not needed to pass it; it still
     // refuses an unattended run. The offer helpers below stay as pure functions.
     @Test fun theActionGateInFrontOfTheToolNeedsOnlyHisPresenceAndMessage() {
-        fun gate(text: String, earlier: String, attended: Boolean = true) = org.ecangi.agent.iaaa.governance.ActionGate.decide(
-            org.ecangi.agent.iaaa.governance.ActionGate.Request("set_alarm", text, earlier, attended, stopped = false)).allowed
+        fun gate(text: String, earlier: String, attended: Boolean = true) =
+            org.ecangi.agent.iaaa.governance.ActionGate.decide(
+            org.ecangi.agent.iaaa.governance.ActionGate.Request("set_alarm", text, earlier, attended,
+            stopped = false)).allowed
         assertTrue(gate("نعم", vague))
         assertTrue(gate("حضّرلي منبه 6:30", ""))
         assertFalse("never in an unattended run", gate("نعم", vague, attended = false))

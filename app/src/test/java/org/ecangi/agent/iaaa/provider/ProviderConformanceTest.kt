@@ -24,7 +24,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * MOD-15: the same request, through the real request loop and each real adapter, must give the owner the same behaviour.
+ * MOD-15: the same request, through the real request loop and each real adapter, must give the owner the same
+ * behaviour.
  * Only the service at the end of the wire is written here, and it answers all of them alike. How well each model
  * reasons is not decided here: that needs live calls.
  */
@@ -43,14 +44,16 @@ class ProviderConformanceTest {
             val text = if (stream && reply.code == 200) reply.pieces() else reply.whole()
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(reply.code).message("x")
                 .header("Content-Type", if (stream) "text/event-stream" else "application/json")
-                .body(text.toResponseBody((if (stream) "text/event-stream" else "application/json").toMediaType())).build()
+                .body(text.toResponseBody(
+                    (if (stream) "text/event-stream" else "application/json").toMediaType())).build()
         }.build()
     }
 
     private class Reply(val message: JSONObject, val finish: String, val code: Int = 200) {
         private val usage = JSONObject().put("prompt_tokens", 1).put("completion_tokens", 1).put("cost", 0)
         fun whole() = if (code != 200) """{"error":{"message":"refused"}}""" else JSONObject().put("usage", usage)
-            .put("choices", JSONArray().put(JSONObject().put("message", message).put("finish_reason", finish))).toString()
+            .put("choices", JSONArray().put(JSONObject().put("message", message).put("finish_reason",
+                finish))).toString()
         fun pieces(): String {
             val delta = JSONObject(message.toString()).put("role", "assistant")
             delta.optJSONArray("tool_calls")?.let { for (i in 0 until it.length()) it.getJSONObject(i).put("index", i) }
@@ -62,7 +65,8 @@ class ProviderConformanceTest {
     }
 
     private fun says(text: String, finish: String = "stop") = Reply(JSONObject().put("content", text), finish)
-    private fun wants(id: String, tool: String, arguments: String, finish: String = "tool_calls") = Reply(JSONObject().put("content", JSONObject.NULL)
+    private fun wants(id: String, tool: String, arguments: String, finish: String = "tool_calls") =
+        Reply(JSONObject().put("content", JSONObject.NULL)
         .put("tool_calls", JSONArray().put(JSONObject().put("id", id).put("type", "function")
             .put("function", JSONObject().put("name", tool).put("arguments", arguments)))), finish)
 
@@ -70,30 +74,40 @@ class ProviderConformanceTest {
 
     private val adapters = listOf(
         Adapter("DeepSeek", false) { DeepSeekNativeProvider({ "k" }, listOf("deepseek-flash"), it) },
-        Adapter("compatible", false) { OpenAiCompatibleProvider(checkNotNull(BackupModel.of("One", "https://api.one.example/v1", "m-1", "1", "2")), "k", Meter(), it) },
-        Adapter("compatible, streaming", true) { OpenAiCompatibleProvider(checkNotNull(BackupModel.of("One", "https://api.one.example/v1", "m-1", "1", "2")).copy(stream = true), "k", Meter(), it) },
+        Adapter("compatible", false) {
+        OpenAiCompatibleProvider(checkNotNull(BackupModel.of("One", "https://api.one.example/v1", "m-1", "1", "2")),
+        "k", Meter(), it) },
+        Adapter("compatible, streaming", true) {
+        OpenAiCompatibleProvider(checkNotNull(BackupModel.of("One", "https://api.one.example/v1", "m-1", "1",
+        "2")).copy(stream = true), "k", Meter(), it) },
         Adapter("free router", false) { OpenAiCompatibleProvider(ProviderWorld.model("free"), "k", Meter(), it) })
 
-    private class Seen(val answer: Result<AgentAnswer>, val ran: List<String>, val asked: List<String>, val received: List<JSONObject>)
+    private class Seen(val answer: Result<AgentAnswer>, val ran: List<String>, val asked: List<String>,
+        val received: List<JSONObject>)
 
-    private fun through(adapter: Adapter, replies: List<Reply>, question: String = "How long is the road to Zahle?", allow: Boolean = false): Seen {
+    private fun through(adapter: Adapter, replies: List<Reply>, question: String = "How long is the road to Zahle?",
+        allow: Boolean = false): Seen {
         val ran = mutableListOf<String>(); val asked = mutableListOf<String>()
         fun tool(name: String) = object : NativeTool {
             override val definition = ToolDefinition(name, "test $name", JSONObject().put("type", "object"))
             override suspend fun execute(arguments: JSONObject): String { ran += "$name $arguments"; return """{"ok":true,"km":55}""" }
         }
         val owner = object : ToolAuthorization {
-            override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean { asked += "${call.name} $arguments"; return allow }
+            override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean {
+                asked += "${call.name} $arguments"; return allow }
         }
         val service = Service(adapter.stream, replies)
         val loop = NativeToolOrchestrator(adapter.open(service.http), listOf(tool("get_time"), tool("forget")),
-            mapOf("get_time" to ToolPermission.READ_ONLY, "forget" to ToolPermission.APPROVAL_REQUIRED), owner, allowModules = false)
-        val answer = runBlocking { runCatching { loop.run(question, listOf("user" to "I live in Beirut", "assistant" to "Noted.")) } }
+            mapOf("get_time" to ToolPermission.READ_ONLY, "forget" to ToolPermission.APPROVAL_REQUIRED), owner,
+            allowModules = false)
+        val answer = runBlocking {
+            runCatching { loop.run(question, listOf("user" to "I live in Beirut", "assistant" to "Noted.")) } }
         return Seen(answer, ran, asked, service.received)
     }
 
     /** Each adapter's result for the same service, by name; the first one is the measure. */
-    private fun <T> alike(replies: () -> List<Reply>, question: String = "How long is the road to Zahle?", allow: Boolean = false, what: (Seen) -> T): T {
+    private fun <T> alike(replies: () -> List<Reply>, question: String = "How long is the road to Zahle?",
+        allow: Boolean = false, what: (Seen) -> T): T {
         val all = adapters.associate { it.name to what(through(it, replies(), question, allow)) }
         assertEquals(all.toString(), 1, all.values.toSet().size)
         return all.values.first()
@@ -102,13 +116,17 @@ class ProviderConformanceTest {
     private fun heard(body: JSONObject): String {
         val messages = body.getJSONArray("messages")
         return (0 until messages.length()).map { messages.getJSONObject(it) }.joinToString("\n") {
-            it.getString("role") + "|" + (if (it.optString("content").startsWith("Current device time")) "time" else it.optString("content")) + "|" +
+            it.getString("role") + "|" +
+                (if (it.optString("content").startsWith("Current device time")) "time" else it.optString("content")) +
+                "|" +
                 it.optString("tool_call_id") + "|" + it.optJSONArray("tool_calls") }
     }
 
     @Test fun rulesHistoryQuestionAndToolsArriveTheSame() {
-        val seen = alike({ listOf(says("55 km")) }) { s -> heard(s.received.single()) + s.received.single().getJSONArray("tools") }
-        for (part in listOf("system|", "user|I live in Beirut", "assistant|Noted.", "How long is the road", "get_time", "forget")) assertTrue(part, part in seen)
+        val seen = alike({ listOf(says("55 km")) }) { s ->
+            heard(s.received.single()) + s.received.single().getJSONArray("tools") }
+        for (part in listOf("system|", "user|I live in Beirut", "assistant|Noted.", "How long is the road", "get_time",
+            "forget")) assertTrue(part, part in seen)
     }
 
     @Test fun aToolRoundEndsTheSame() {
@@ -126,21 +144,24 @@ class ProviderConformanceTest {
     }
 
     @Test fun aBannedActionIsRefusedWhoeverAsksForIt() =
-        assertEquals(emptyList<String>() to emptyList<String>(), alike({ listOf(wants("c1", "payment", "{}"), says("no")) }, allow = true) { it.ran to it.asked })
+        assertEquals(emptyList<String>() to emptyList<String>(),
+        alike({ listOf(wants("c1", "payment", "{}"), says("no")) }, allow = true) { it.ran to it.asked })
 
     @Test fun aReplyCutInTheMiddleOfACallRunsNothing() {
         val cut = { listOf(wants("c1", "get_time", """{"zone":"As""", finish = "length"), says("55 km")) }
         assertEquals("55 km" to emptyList<String>(), alike(cut) { it.answer.getOrThrow().text to it.ran })
     }
 
-    /** A whole reply tells the model its mistake, a streamed one is asked again; either way nothing runs and he gets an answer. */
+    /** A whole reply tells the model its mistake, a streamed one is asked again; either way nothing runs and he gets
+     * an answer. */
     @Test fun brokenArgumentsRunNothingAndHeStillGetsAnAnswer() {
         val broken = { listOf(wants("c1", "get_time", "{not json"), says("sorry")) }
         assertEquals("sorry" to emptyList<String>(), alike(broken) { it.answer.getOrThrow().text to it.ran })
     }
 
     @Test fun aReplyTheServiceFilteredIsNeverShownAsHisAnswer() {
-        val shown = alike({ listOf(says("half of a forbidden", finish = "content_filter")) }) { "half of a forbidden" in it.answer.getOrNull()?.text.orEmpty() }
+        val shown = alike({ listOf(says("half of a forbidden", finish = "content_filter")) }) {
+            "half of a forbidden" in it.answer.getOrNull()?.text.orEmpty() }
         assertFalse(shown)
         // The service broke off in the middle: half an answer is not an answer either.
         assertFalse(alike({ List(3) { says("the road is", finish = "insufficient_system_resource") } }) {
@@ -148,17 +169,20 @@ class ProviderConformanceTest {
     }
 
     @Test fun anEmptyReplyAndAServiceThatIsDownNeverLookLikeAnAnswer() {
-        assertTrue(alike({ listOf(says("")) }) { it.answer.getOrNull()?.text.orEmpty().length > 10 })   // he is told, in words
+        // he is told, in words
+        assertTrue(alike({ listOf(says("")) }) { it.answer.getOrNull()?.text.orEmpty().length > 10 })
         for (code in listOf(401, 500)) {
             val leaked = alike({ List(3) { Reply(JSONObject(), "stop", code) } }) { s ->
-                (s.answer.getOrNull()?.text ?: s.answer.exceptionOrNull().toString()).let { "Bearer" in it || "55 km" in it } to s.ran }
+                (s.answer.getOrNull()?.text ?: s.answer.exceptionOrNull().toString()).let {
+                    "Bearer" in it || "55 km" in it } to s.ran }
             assertEquals("$code", false to emptyList<String>(), leaked)
         }
     }
 
     @Test fun hisPrivateNumbersReachNoneOfThem() {
         val number = "4111 1111 1111 1111"
-        val sent = alike({ listOf(says("ok")) }, question = "Is $number a valid card?") { s -> number in s.received.toString() || "4111111111111111" in s.received.toString() }
+        val sent = alike({ listOf(says("ok")) }, question = "Is $number a valid card?") { s ->
+            number in s.received.toString() || "4111111111111111" in s.received.toString() }
         assertFalse(sent)
     }
 }

@@ -43,17 +43,20 @@ class ProviderInterruptionTest {
             chain.proceed(chain.request().newBuilder().url(server.url("/v1/chat/completions")).build())
         }.readTimeout(2, TimeUnit.SECONDS).build()
     }
-    private fun provider(client: OkHttpClient = this.client) = DeepSeekNativeProvider({ "placeholder-only" }, client = client)
+    private fun provider(client: OkHttpClient = this.client) =
+        DeepSeekNativeProvider({ "placeholder-only" }, client = client)
 
     private fun whole(text: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(
         """{"choices":[{"finish_reason":"stop","message":{"content":"$text"}}],"usage":{"prompt_tokens":10,"completion_tokens":2}}""")
 
     private fun event(text: String) = "data: {\"choices\":[{\"delta\":{\"content\":\"$text\"}}]}\n\n"
     private val end = "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":3}}\n\ndata: [DONE]\n\n"
-    private fun written(body: String) = MockResponse().setHeader("Content-Type", "text/event-stream").setChunkedBody(body, 16)
+    private fun written(body: String) = MockResponse().setHeader("Content-Type",
+        "text/event-stream").setChunkedBody(body, 16)
 
     private fun ask(provider: LLMProvider = provider()): ModelTurn = runBlocking {
-        withTimeout(20_000) { ModelTransportRetry.complete(provider, JSONArray(), JSONArray(), "none", listOf(1, 1, 1)) }
+        withTimeout(20_000) { ModelTransportRetry.complete(provider, JSONArray(), JSONArray(), "none",
+            listOf(1, 1, 1)) }
     }
 
     private fun recoversFrom(broken: MockResponse) {
@@ -65,12 +68,14 @@ class ProviderInterruptionTest {
     }
 
     @Test fun `a connection lost at any point of the reply is asked again and answers`() {
-        listOf(SocketPolicy.DISCONNECT_AFTER_REQUEST, SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY, SocketPolicy.NO_RESPONSE)
+        listOf(SocketPolicy.DISCONNECT_AFTER_REQUEST, SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY,
+            SocketPolicy.NO_RESPONSE)
             .forEach { recoversFrom(whole("a long enough reply to be cut in the middle").setSocketPolicy(it)) }
     }
 
     @Test fun `a reply that arrives cut or garbled is asked again, never shown and never a crash`() {
-        for (body in listOf("", "{\"choices\":[", "{}", "{\"choices\":[]}", "{\"choices\":[{}]}", "<html>busy</html>", "null"))
+        for (body in listOf("", "{\"choices\":[", "{}", "{\"choices\":[]}", "{\"choices\":[{}]}", "<html>busy</html>",
+            "null"))
             recoversFrom(MockResponse().setHeader("Content-Type", "application/json").setBody(body))
     }
 
@@ -79,7 +84,8 @@ class ProviderInterruptionTest {
         listOf(401, 402, 403, 422, 429).forEach { code ->
             val before = server.requestCount
             server.enqueue(MockResponse().setResponseCode(code).setBody("refused"))
-            try { ask(); fail("$code must reach the caller") } catch (e: IOException) { assertTrue(e.message, "HTTP $code" in e.message!!) }
+            try { ask(); fail("$code must reach the caller") } catch (e: IOException) {
+                assertTrue(e.message, "HTTP $code" in e.message!!) }
             assertEquals("asking again would only cost more", 1, server.requestCount - before)
         }
     }
@@ -93,7 +99,8 @@ class ProviderInterruptionTest {
 
     @Test fun `no network at all ends with an error he can be told`() {
         val tries = AtomicInteger()
-        val offline = OkHttpClient.Builder().addInterceptor { tries.incrementAndGet(); throw UnknownHostException("api.deepseek.com") }.build()
+        val offline = OkHttpClient.Builder().addInterceptor { tries.incrementAndGet();
+            throw UnknownHostException("api.deepseek.com") }.build()
         try { ask(provider(offline)); fail() } catch (_: UnknownHostException) { }
         assertEquals(4, tries.get())
     }
@@ -108,7 +115,8 @@ class ProviderInterruptionTest {
             }).build()
         }.build()
         repeat(5) { server.enqueue(whole("x")) }
-        try { ask(provider(tight)); fail() } catch (e: IOException) { assertTrue(generateSequence<Throwable>(e) { it.cause }.any { it is OutOfMemoryError }) }
+        try { ask(provider(tight)); fail() } catch (e: IOException) {
+            assertTrue(generateSequence<Throwable>(e) { it.cause }.any { it is OutOfMemoryError }) }
     }
 
     private suspend fun live(stream: ReplyStream): ModelTurn = kotlinx.coroutines.withContext(stream) {
@@ -141,7 +149,8 @@ class ProviderInterruptionTest {
     @Test fun `stop ends the request on the way at once and nothing is asked again`() = runBlocking {
         val before = server.requestCount
         server.enqueue(whole("late").setBodyDelay(1_500, TimeUnit.MILLISECONDS))
-        val asking = async(Dispatchers.IO) { ModelTransportRetry.complete(provider(), JSONArray(), JSONArray(), "none") }
+        val asking = async(Dispatchers.IO) { ModelTransportRetry.complete(provider(), JSONArray(), JSONArray(),
+            "none") }
         while (server.requestCount == before) delay(10)
         withTimeout(1_000) { asking.cancelAndJoin() }
         delay(400)
@@ -152,13 +161,15 @@ class ProviderInterruptionTest {
     @Test fun `requests at the same time each get their own reply`() = runBlocking {
         server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
             override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
-                val asked = JSONObject(request.body.readUtf8()).getJSONArray("messages").getJSONObject(0).getString("content")
+                val asked = JSONObject(request.body.readUtf8()).getJSONArray("messages").getJSONObject(0).getString(
+                    "content")
                 return whole("reply to $asked").setBodyDelay((asked.last().code % 4) * 40L, TimeUnit.MILLISECONDS)
             }
         }
         val all = List(12) { n ->
             async(Dispatchers.IO) {
-                n to provider().complete(JSONArray().put(JSONObject().put("role", "user").put("content", "q$n")), JSONArray(), "none").content
+                n to provider().complete(JSONArray().put(JSONObject().put("role", "user").put("content", "q$n")),
+                    JSONArray(), "none").content
             }
         }.map { it.await() }
         all.forEach { (n, text) -> assertEquals("reply to q$n", text) }

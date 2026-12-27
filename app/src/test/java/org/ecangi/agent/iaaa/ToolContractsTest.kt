@@ -24,6 +24,7 @@ class ToolContractsTest {
 
     @Test fun theModelTurnDefaultsAreEmptyAndTheResearchInstructionNamesTheTools() {
         assertTrue(ModelTurn("x").toolCalls.isEmpty())
-        assertTrue(RESEARCH_WITHOUT_READING.contains("web_search") && RESEARCH_WITHOUT_READING.contains("read_web_page"))
+        assertTrue(RESEARCH_WITHOUT_READING.contains("web_search") &&
+            RESEARCH_WITHOUT_READING.contains("read_web_page"))
     }
 }

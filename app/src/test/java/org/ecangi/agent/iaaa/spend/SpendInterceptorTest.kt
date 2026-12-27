@@ -43,7 +43,8 @@ class SpendInterceptorTest {
     @Test fun everyReplyIsMeteredInDollarsAndNothingIsBlockedWithoutABudget() {
         val recorded = mutableListOf<Long?>()
         val chain = Chain(body)
-        SpendInterceptor({ SpendMeter.Status(0, 900_000_000, false, null) }, { _, m -> recorded += m }, { "x" }, { at }).intercept(chain)
+        SpendInterceptor({ SpendMeter.Status(0, 900_000_000, false, null) }, { _, m -> recorded += m }, { "x" },
+            { at }).intercept(chain)
         assertEquals(1, chain.sent)
         assertEquals(listOf<Long?>(92_400L), recorded)
     }
@@ -51,7 +52,8 @@ class SpendInterceptorTest {
     @Test fun aReachedBudgetStopsTheCallBeforeItIsSentAndSaysWhy() {
         val chain = Chain(body)
         try {
-            SpendInterceptor({ SpendMeter.Status(0, 20_000_000, false, 20_000_000) }, { _, _ -> }, { "DeepSeek budget reached" }, { at })
+            SpendInterceptor({ SpendMeter.Status(0, 20_000_000, false, 20_000_000) }, { _, _ -> },
+                { "DeepSeek budget reached" }, { at })
                 .intercept(chain)
             fail("a reached budget must stop the paid call")
         } catch (e: SpendMeter.BudgetReached) {
@@ -85,7 +87,8 @@ class SpendInterceptorTest {
         try {
             val ledger = AuditSpendLedger(directory.resolve("budget"))
             val cost = SpendMeter.DEEPSEEK
-            val plan = listOf(AuditPaidCalls.Allowance(cost, 100_000L), AuditPaidCalls.Allowance(cost, 100_000L), AuditPaidCalls.Allowance(cost, 100_000L))
+            val plan = listOf(AuditPaidCalls.Allowance(cost, 100_000L), AuditPaidCalls.Allowance(cost, 100_000L),
+                AuditPaidCalls.Allowance(cost, 100_000L))
             val estimate = AuditRunPolicy.Estimate(mapOf(cost to 300_000L),
                 3, SpendMeter.PRICE_TABLE_VERSION)
             val run = AuditPaidCalls.open(ledger, plan, estimate, estimate)
@@ -103,7 +106,8 @@ class SpendInterceptorTest {
             run.finish()
             assertEquals(mapOf(cost to 92_400L), ledger.snapshot().byProvider)
             assertTrue(ledger.snapshot().unknownCost)
-            assertTrue(runCatching { AuditPaidCalls.open(ledger, plan, estimate, estimate) }.exceptionOrNull() is SpendMeter.BudgetReached)
+            assertTrue(runCatching { AuditPaidCalls.open(ledger, plan, estimate,
+                estimate) }.exceptionOrNull() is SpendMeter.BudgetReached)
         } finally { directory.deleteRecursively() }
     }
 

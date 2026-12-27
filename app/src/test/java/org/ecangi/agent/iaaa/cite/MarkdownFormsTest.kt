@@ -16,14 +16,17 @@ class MarkdownFormsTest {
     }
 
     @Test fun boldAndItalicTogether() {
-        assertEquals(listOf(Text("a "), Bold(listOf(Italic(listOf(Text("b"))))), Text(" c")), MarkdownLite.inline("a ***b*** c"))
+        assertEquals(listOf(Text("a "), Bold(listOf(Italic(listOf(Text("b"))))), Text(" c")),
+            MarkdownLite.inline("a ***b*** c"))
         assertEquals(listOf(Text("***open")), MarkdownLite.inline("***open"))
     }
 
     @Test fun addressesInEveryForm() {
-        assertEquals(listOf(Link("خريطة", "https://a.example/m.png")), MarkdownLite.inline("![خريطة](https://a.example/m.png)"))
+        assertEquals(listOf(Link("خريطة", "https://a.example/m.png")),
+            MarkdownLite.inline("![خريطة](https://a.example/m.png)"))
         assertEquals(listOf(Link("https://a.example", "https://a.example")), MarkdownLite.inline("<https://a.example>"))
-        assertEquals(listOf(Link("site", "https://a.example")), MarkdownLite.inline("[site](https://a.example \"Title\")"))
+        assertEquals(listOf(Link("site", "https://a.example")),
+            MarkdownLite.inline("[site](https://a.example \"Title\")"))
         assertEquals(listOf(Link("mail", "mailto:a@b.example")), MarkdownLite.inline("[mail](mailto:a@b.example)"))
         assertEquals(listOf(Text("one\ntwo")), MarkdownLite.inline("one<br>two"))
     }
@@ -48,7 +51,8 @@ class MarkdownFormsTest {
     }
 
     @Test fun otherFencesAndCodeStayVerbatim() {
-        assertEquals(MarkdownLite.CodeBlock("a | b\n---|---\n$$", "txt"), MarkdownLite.parse("~~~txt\na | b\n---|---\n$$\n~~~").single())
+        assertEquals(MarkdownLite.CodeBlock("a | b\n---|---\n$$", "txt"),
+            MarkdownLite.parse("~~~txt\na | b\n---|---\n$$\n~~~").single())
         assertEquals(MarkdownLite.CodeBlock("~~~\n\\*", ""), MarkdownLite.parse("```\n~~~\n\\*\n```").single())
     }
 

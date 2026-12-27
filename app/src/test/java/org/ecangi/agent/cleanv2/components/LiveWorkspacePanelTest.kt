@@ -19,7 +19,8 @@ class LiveWorkspacePanelTest {
         assertEquals(LivePhase.UNVERIFIED,
             liveDisplayPhase(event(LiveTool.SAVE_FILE, LivePhase.VERIFIED, LiveEvidenceKind.TEXT_READ_BACK)))
         assertEquals(LivePhase.VERIFIED,
-            liveDisplayPhase(event(LiveTool.SAVE_FILE, LivePhase.VERIFIED, LiveEvidenceKind.TEXT_READ_BACK, bytes = 120)))
+            liveDisplayPhase(event(LiveTool.SAVE_FILE, LivePhase.VERIFIED, LiveEvidenceKind.TEXT_READ_BACK,
+            bytes = 120)))
     }
 
     @Test fun structureOnlyCannotBePresentedAsTheWholeFileVerified() {

@@ -18,7 +18,8 @@ import java.util.zip.ZipOutputStream
 
 /** SEC-22: an update is judged by its signature first, then by the history it was built from. */
 class UpdateCheckTest {
-    private val a = "a".repeat(12); private val b = "b".repeat(12); private val c = "c".repeat(12); private val x = "d".repeat(12)
+    private val a = "a".repeat(12); private val b = "b".repeat(12); private val c = "c".repeat(12);
+        private val x = "d".repeat(12)
     private fun line(vararg shas: String) = BuildLineage("refs/heads/any", linkedSetOf(*shas))
     private val mine = Seal("eagle", setOf("KEY"), 10, line(b, a))
 
@@ -44,7 +45,8 @@ class UpdateCheckTest {
         assertEquals(Verdict.UNREADABLE, UpdateCheck.judge(mine, newest.copy(signers = emptySet())))
         assertEquals(Verdict.UNREADABLE, UpdateCheck.judge(mine, null))
         assertEquals(Verdict.OTHER_APP, UpdateCheck.judge(mine, newest.copy(app = "bank")))
-        assertEquals(Verdict.NEWER, UpdateCheck.judge(mine, newest.copy(signers = setOf("KEY", "NEXT"))))   // a key passed on by the old one
+        // a key passed on by the old one
+        assertEquals(Verdict.NEWER, UpdateCheck.judge(mine, newest.copy(signers = setOf("KEY", "NEXT"))))
     }
 
     @Test fun aChangeUnderEagleIsRecordedAndAProperUpdateIsNot() {
@@ -72,5 +74,6 @@ class UpdateCheckTest {
         assertThrows(IOException::class.java) { UpdateCheck.limited(ByteArrayInputStream(ByteArray(11)), out, 10) }
     }
 
-    @Test fun everyAnswerHasItsOwnWords() = assertEquals(Verdict.entries.size, Verdict.entries.map(::updateWords).toSet().size)
+    @Test fun everyAnswerHasItsOwnWords() = assertEquals(Verdict.entries.size,
+        Verdict.entries.map(::updateWords).toSet().size)
 }

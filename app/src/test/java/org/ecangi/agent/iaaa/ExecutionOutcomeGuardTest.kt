@@ -141,12 +141,14 @@ class ExecutionOutcomeGuardTest {
             .put("device_time", "${today}T23:56+02:00[Asia/Beirut]")
         val record = ToolExecutionRecord("reminder", "remind_at", true, receipt.toString())
         val raw = JSONObject(envelope("تم.")).put("claimed_actions", JSONArray().put("remind_at")).toString()
-        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2), listOf(record), listOf(record), "ذكرني", true)
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2), listOf(record), listOf(record),
+            "ذكرني", true)
         assertEquals("⏰ سجّلت التذكير الساعة 23:58.", visible(result))
     }
 
     /** P1 reopening: flags alone do not prove a document was created or reopened. */
-    @Test fun documentWithoutUsableProofShowsOneUnconfirmedStatusAboveOriginalAnswerAndMatchesWorkspace() = runBlocking {
+    @Test fun documentWithoutUsableProofShowsOneUnconfirmedStatusAboveOriginalAnswerAndMatchesWorkspace() =
+        runBlocking {
         val claim = "أُنشئ مستند Word باسم ملاحظات.docx وتحقّقتُ من صحته وحُفظ."
         val prompt = "أنشئ مستند Word باسم ملاحظات"
         val args = JSONObject("""{"format":"docx","title":"ملاحظات","content":{"blocks":[{"type":"paragraph","text":"Test"}]}}""")
@@ -161,13 +163,15 @@ class ExecutionOutcomeGuardTest {
         val result = kotlinx.coroutines.withContext(journal) {
             NativeToolOrchestrator(Script(listOf(NativeToolCall("doc1", "create_document", args.toString())),
                 JSONObject(envelope(claim)).put("claimed_actions", JSONArray().put("create_document")).toString()),
-                listOf(tool), mapOf("create_document" to ToolPermission.APPROVAL_REQUIRED), approval, allowModules = false)
+                listOf(tool), mapOf("create_document" to ToolPermission.APPROVAL_REQUIRED), approval,
+                allowModules = false)
                 .run(prompt, envelopeMode = true)
         }
         val event = journal.events.value.single()
         assertEquals(org.ecangi.agent.iaaa.live.LivePhase.UNVERIFIED, event.phase)
         assertEquals(org.ecangi.agent.iaaa.live.LiveReason.RECEIPT_MISSING, event.reason)
-        val display = org.ecangi.agent.cleanv2.ChatTurn.reply(result, AnswerSourceFlow(), { it }, prompt).message.content
+        val display = org.ecangi.agent.cleanv2.ChatTurn.reply(result, AnswerSourceFlow(), { it },
+            prompt).message.content
         // The unconfirmed claim («تحقّقتُ من صحته») is replaced by one plain line.
         assertEquals("إنشاء مستند: لم أتأكد من النتيجة؛ تحقّق قبل إعادة المحاولة.", display)
         assertFalse(display.contains(claim))
@@ -265,7 +269,8 @@ class ExecutionOutcomeGuardTest {
             .put("target", "WhatsApp message").put("launch_requested", true)
             .put("foreground_confirmed", true).put("effect_verified", false)
         val record = ReturnedToolResult.record("msg", "compose_message", receipt.toString())
-        val raw = JSONObject(envelope("تم إرسال الرسالة.")).put("claimed_actions", JSONArray().put("compose_message")).toString()
+        val raw = JSONObject(envelope("تم إرسال الرسالة.")).put("claimed_actions",
+            JSONArray().put("compose_message")).toString()
         val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2),
             listOf(record), listOf(record), "جهّز رسالة واتساب", true)
         val display = visible(result)
@@ -309,13 +314,17 @@ class ExecutionOutcomeGuardTest {
     }
 
     @Test fun aGmailMessageReadKeepsTheModelSummaryUnderTheSourceLine() {
-        val receipt = JSONObject().put("success", true).put("toolkit", "gmail").put("slug", "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID")
+        val receipt = JSONObject().put("success", true).put("toolkit", "gmail").put("slug",
+            "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID")
             .put("result_type", "completed").put("read_only", true)
             .put("data", JSONObject().put("subject", "Login").put("untrusted_body", "A new login"))
         val record = ToolExecutionRecord("m", "composio_execute", true, receipt.toString(), actionVerdict =
-            org.ecangi.agent.iaaa.execution.StepVerifier.Verdict(org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED, "app reported completion"))
-        val raw = JSONObject(envelope("تنبيه بتسجيل دخول جديد إلى حسابك.")).put("claimed_actions", JSONArray()).toString()
-        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2), listOf(record), listOf(record), "اقرأ الرسالة", true)
+            org.ecangi.agent.iaaa.execution.StepVerifier.Verdict(
+            org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED, "app reported completion"))
+        val raw = JSONObject(envelope("تنبيه بتسجيل دخول جديد إلى حسابك.")).put("claimed_actions",
+            JSONArray()).toString()
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2), listOf(record), listOf(record),
+            "اقرأ الرسالة", true)
         assertEquals("من Gmail\n\nتنبيه بتسجيل دخول جديد إلى حسابك.", visible(result))
     }
 
@@ -323,24 +332,32 @@ class ExecutionOutcomeGuardTest {
         val receipt = JSONObject().put("success", true).put("toolkit", "gmail").put("slug", "GMAIL_SEND_EMAIL")
             .put("result_type", "completed").put("read_only", false)
         val record = ToolExecutionRecord("s", "composio_execute", true, receipt.toString(), actionVerdict =
-            org.ecangi.agent.iaaa.execution.StepVerifier.Verdict(org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED, "app reported completion"))
+            org.ecangi.agent.iaaa.execution.StepVerifier.Verdict(
+            org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED, "app reported completion"))
         val raw = JSONObject(envelope("أُرسل.")).put("claimed_actions", JSONArray().put("composio_execute")).toString()
-        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2), listOf(record), listOf(record), "أرسل", true)
+        val result = ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(record), 2), listOf(record), listOf(record),
+            "أرسل", true)
         assertFalse(visible(result).contains("أُرسل."))
     }
 
     @Test fun aRefusedCallRedoneByTheSameToolIsNotReportedAsUnfinished() {
-        // Owner's phone, Dec 12 2026: "إجراء آخر: فشل" then "إجراء آخر: نُفّذ" for one lesson read as an unfinished job.
+        // Owner's phone, Dec 12 2026: "إجراء آخر: فشل" then "إجراء آخر: نُفّذ" for one lesson read as an unfinished
+        // job.
         val refused = ToolExecutionRecord("a", "learn_lesson", true, """{"status":"error","reason":"replaces must be the [id] of exactly one listed lesson"}""",
-            actionVerdict = org.ecangi.agent.iaaa.execution.StepVerifier.Verdict(org.ecangi.agent.iaaa.execution.StepVerifier.Status.FAILED, "refused"))
+            actionVerdict = org.ecangi.agent.iaaa.execution.StepVerifier.Verdict(
+            org.ecangi.agent.iaaa.execution.StepVerifier.Status.FAILED, "refused"))
         val saved = ToolExecutionRecord("b", "learn_lesson", true, """{"status":"saved","id":"x"}""",
-            actionVerdict = org.ecangi.agent.iaaa.execution.StepVerifier.Verdict(org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED, "saved"))
-        val raw = JSONObject(envelope("حفظت القاعدة الجديدة.")).put("claimed_actions", JSONArray().put("learn_lesson")).toString()
-        val shown = visible(ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(refused, saved), 2), listOf(refused, saved), listOf(refused, saved), "صحّح", true))
+            actionVerdict = org.ecangi.agent.iaaa.execution.StepVerifier.Verdict(
+            org.ecangi.agent.iaaa.execution.StepVerifier.Status.EXECUTED, "saved"))
+        val raw = JSONObject(envelope("حفظت القاعدة الجديدة.")).put("claimed_actions",
+            JSONArray().put("learn_lesson")).toString()
+        val shown = visible(ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(refused, saved), 2),
+            listOf(refused, saved), listOf(refused, saved), "صحّح", true))
         assertFalse(shown, shown.contains("فشل"))
         assertFalse(shown, shown.contains("إجراء آخر"))
         // A failure that is not redone is still reported.
-        val alone = visible(ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(refused), 2), listOf(refused), listOf(refused), "صحّح", true))
+        val alone = visible(ExecutionOutcomeGuard.apply(AgentAnswer(raw, listOf(refused), 2), listOf(refused),
+            listOf(refused), "صحّح", true))
         assertTrue(alone, alone.contains("حفظ درس"))
     }
 }

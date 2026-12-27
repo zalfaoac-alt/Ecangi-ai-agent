@@ -194,7 +194,8 @@ class BackgroundTaskWorkerTest {
         val initial = store().create(listOf("fixture"))
         val session = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Session()
         val marked = kotlinx.coroutines.withContext(session) {
-            BackgroundTaskWorker.advanceOne(store(), initial.id, "audit") { throw AssertionError("Background step ran") }
+            BackgroundTaskWorker.advanceOne(store(), initial.id, "audit") {
+                throw AssertionError("Background step ran") }
         }
         val unmarked = BackgroundTaskWorker.advanceOne(store(), initial.id, "audit",
             boundAuditId = session.auditId) { throw AssertionError("Background step ran after context loss") }

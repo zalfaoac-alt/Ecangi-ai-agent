@@ -28,7 +28,8 @@ class SovereignMemoryTest {
     fun teardown() {
         tempFile.delete()
         trashFile.delete()
-        tempFile.parentFile.listFiles()?.filter { it.name.startsWith(tempFile.name + ".damaged-") }?.forEach { it.delete() }
+        tempFile.parentFile.listFiles()?.filter { it.name.startsWith(tempFile.name + ".damaged-") }?.forEach {
+            it.delete() }
     }
 
     @Test
@@ -156,7 +157,8 @@ class SovereignMemoryTest {
             org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = { k }
             MemoryStore(f).save(listOf(SovereignMemory.Entry("1", "name", "Rita")))
             org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = { null }                // Keystore busy
-            assertTrue(runCatching { MemoryStore(f).load() }.exceptionOrNull() is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
+            assertTrue(runCatching { MemoryStore(
+                f).load() }.exceptionOrNull() is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
             org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = { k }
             assertEquals("Rita", MemoryStore(f).load().single().value)                     // still there
         } finally { org.ecangi.agent.iaaa.deepmemory.DeviceKey.override = null; dir.deleteRecursively() }

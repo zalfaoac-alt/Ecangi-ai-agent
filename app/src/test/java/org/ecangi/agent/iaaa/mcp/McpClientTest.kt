@@ -6,7 +6,8 @@ import org.junit.Test
 
 class McpClientTest {
     private val url = "https://tools.example.com/mcp"
-    private fun client(fake: FakeMcpServer, token: String? = null) = McpClient("s1", url, McpTransport(fake.client()), { token })
+    private fun client(fake: FakeMcpServer, token: String? = null) =
+        McpClient("s1", url, McpTransport(fake.client()), { token })
     private fun code(block: () -> Unit): String = try { block(); "no failure" } catch (e: McpFailure) { e.code }
 
     @Test fun theRevisionIsNegotiatedAndTheInitializedNoticeIsSent() {
@@ -46,7 +47,8 @@ class McpClientTest {
     }
 
     @Test fun aCallReturnsTextAndTheErrorFlag() {
-        val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("a")), onCall = { name, args -> (name == "bad") to "got ${args.optString("q")}" })
+        val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("a")),
+            onCall = { name, args -> (name == "bad") to "got ${args.optString("q")}" })
         val c = client(fake); c.initialize()
         assertEquals(McpClient.CallResult(false, "got hi"), c.callTool("a", JSONObject().put("q", "hi")))
         assertTrue(c.callTool("bad", JSONObject()).isError)

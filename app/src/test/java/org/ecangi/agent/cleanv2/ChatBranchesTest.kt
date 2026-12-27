@@ -71,7 +71,8 @@ class ChatBranchesTest {
         assertEquals(both, MemoryBackup.mergeSessions(listOf(both), listOf(other)).single())
         // The other phone shows the version that is aside here: nothing is lost and nothing is doubled.
         val turned = ChatBranches.show(now, 2, 1)
-        val across = MemoryBackup.mergeSessions(listOf(mine), listOf(mine.copy(messages = turned.messages, branches = turned.branches))).single()
+        val across = MemoryBackup.mergeSessions(listOf(mine),
+            listOf(mine.copy(messages = turned.messages, branches = turned.branches))).single()
         assertEquals(mine.messages, across.messages)
         assertTrue(across.branches.single().messages.map { it.content } == listOf("q2", "a2"))
     }
@@ -82,7 +83,8 @@ class ChatBranchesTest {
         val other = ChatBranch(0, listOf(user("q", 1), eagle("theirs", 3)))
         assertEquals(listOf(other), ChatBranches.join(screen, emptyList(), listOf(other)))
         val whole = ChatBranch(0, screen)
-        assertEquals("the same version is not kept twice", emptyList<ChatBranch>(), ChatBranches.join(screen, emptyList(), listOf(whole)))
+        assertEquals("the same version is not kept twice", emptyList<ChatBranch>(),
+            ChatBranches.join(screen, emptyList(), listOf(whole)))
         val thread = Thread(screen, listOf(other))
         assertEquals(AnswerVersions.Place(0, 2, 2), ChatBranches.place(thread, screen[0]))
         val shown = ChatBranches.show(thread, 0, 1)

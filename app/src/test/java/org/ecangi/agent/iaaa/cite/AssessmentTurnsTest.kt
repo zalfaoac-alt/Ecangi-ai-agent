@@ -14,7 +14,8 @@ class AssessmentTurnsTest {
         val ids = (1..3).map {
             AssessmentTurns.owned { turn ->
                 assertEquals(turn, SemanticSupport.TURN.get())
-                withContext(kotlinx.coroutines.Dispatchers.IO) { assertEquals("kept across a thread switch", turn, SemanticSupport.TURN.get()) }
+                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    assertEquals("kept across a thread switch", turn, SemanticSupport.TURN.get()) }
                 SemanticSupport.remember("$turn:x", "a b", emptyList(), SemanticSupport.Verdict.FACT)
                 assertEquals(SemanticSupport.Verdict.FACT, SemanticSupport.verdict("$turn:x", "a b", emptyList()))
                 turn

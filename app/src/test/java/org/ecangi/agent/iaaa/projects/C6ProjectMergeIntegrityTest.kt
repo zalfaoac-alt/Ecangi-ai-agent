@@ -33,9 +33,11 @@ class C6ProjectMergeIntegrityTest {
         val primaryBytes = file.readBytes()
         val previousBytes = prev.readBytes()
         val result = runCatching { store.mergeFrom(JSONArray().put(incoming()).put(malformed())) }
-        assertArrayEquals("A mixed-validity import must not persist its readable subset", primaryBytes, file.readBytes())
+        assertArrayEquals("A mixed-validity import must not persist its readable subset", primaryBytes,
+            file.readBytes())
         assertArrayEquals("Previous snapshot must survive the rejected merge", previousBytes, prev.readBytes())
-        assertTrue("A rejected import must report damage, not a successful count", result.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue("A rejected import must report damage, not a successful count",
+            result.exceptionOrNull() is SecureJson.Damaged)
         assertEquals(listOf(local.id), ProjectStore(file).all().map { it.id })
     }
 

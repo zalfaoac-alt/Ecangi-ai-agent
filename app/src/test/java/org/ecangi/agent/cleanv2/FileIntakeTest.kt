@@ -82,7 +82,8 @@ class FileIntakeTest {
         assertEquals(FileIntake.Problem.NO_SPACE, FileIntake.refusedBefore("a.pdf", room + 1, room))
         assertEquals(null, FileIntake.refusedBefore("a.pdf", null, room))
         FileIntake.Problem.entries.forEach { problem ->
-            listOf("ar", "en", "fr").forEach { l -> assertTrue(speaking(l) { FileIntake.words(problem, "a.b") }.contains("a.b")) }
+            listOf("ar", "en", "fr").forEach { l -> assertTrue(speaking(l) {
+                FileIntake.words(problem, "a.b") }.contains("a.b")) }
         }
     }
 
@@ -131,9 +132,11 @@ class FileIntakeTest {
             }
         }
         fun arrive(end: Exception) = runCatching {
-            StorageRecovery.land(File(folder.root, "new.txt")) { FileIntake.receive(halfWay(end), it, name = "new.txt") }
+            StorageRecovery.land(File(folder.root, "new.txt")) {
+                FileIntake.receive(halfWay(end), it, name = "new.txt") }
         }.exceptionOrNull()
-        assertEquals(FileIntake.Problem.UNREADABLE, (arrive(SecurityException("revoked")) as FileIntake.Refused).problem)
+        assertEquals(FileIntake.Problem.UNREADABLE, (
+            arrive(SecurityException("revoked")) as FileIntake.Refused).problem)
         assertTrue("a cancellation stays one", arrive(CancellationException("gone")) is CancellationException)
         assertTrue(arrive(IllegalStateException("broken provider")) is IllegalStateException)
         assertEquals("no part, visible or hidden", listOf("mine.txt"), folder.root.list()!!.toList())

@@ -13,8 +13,10 @@ class PhotoMoveReceiptTest {
         assertEquals(PhotoMoveReceipt.Item.MOVED, PhotoMoveReceipt.classify(initial, result, destination, true))
         assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(initial, null, destination, true))
         assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(initial, initial, destination, true))
-        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(initial, result.copy(bytes = 0), destination, true))
-        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(initial, result.copy(bytes = 130), destination, true))
+        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED,
+            PhotoMoveReceipt.classify(initial, result.copy(bytes = 0), destination, true))
+        assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED,
+            PhotoMoveReceipt.classify(initial, result.copy(bytes = 130), destination, true))
         assertEquals(PhotoMoveReceipt.Item.UNCONFIRMED, PhotoMoveReceipt.classify(initial, result, destination, false))
     }
 

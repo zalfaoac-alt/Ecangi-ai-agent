@@ -11,7 +11,8 @@ class DocumentProofTest {
     private fun receipt(name: String = "notes.docx", content: Boolean = true, readBack: Boolean = true) = JSONObject()
         .put("receipt", "document-published-readback-v1").put("saved", true).put("file", "created/$name")
         .put("filename", name).put("format", name.substringAfterLast('.')).put("bytes", 2048)
-        .put("readBack", readBack).put("sha256", "a".repeat(64)).put("verified", content).put("content_verified", content)
+        .put("readBack", readBack).put("sha256", "a".repeat(64)).put("verified", content).put("content_verified",
+            content)
 
     @Test fun aCompleteReceiptWithVerifiedContentIsProven() =
         assertEquals(Status.VERIFIED, DocumentProof.verdict(receipt(), "docx").status)

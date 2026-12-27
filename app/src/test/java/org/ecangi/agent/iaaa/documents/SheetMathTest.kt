@@ -43,7 +43,8 @@ class SheetMathTest {
     private fun number(formula: String) = (SheetFormula.computed(listOf(listOf<Any>(SheetFormula.of(formula, false))))
         .single().single() as SheetFormula).value.toPlainString()
 
-    /** Dot, 63accf68: fifteen digits as a spreadsheet keeps them, whatever the size; a division leaves no dust behind. */
+    /** Dot, 63accf68: fifteen digits as a spreadsheet keeps them, whatever the size; a division leaves no dust behind.
+     * */
     @Test fun numbersKeepTheirDigitsAndNotTheirDust() {
         assertEquals("0.333333333333333", number("1/3"))
         assertEquals("1", number("1/3*3"))

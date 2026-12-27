@@ -26,7 +26,8 @@ class PseudonymsTest {
         assertFalse("1111" in sent || "sami" in sent)
         assertEquals("rules", hidden.messages.getJSONObject(0).getString("content"))
         assertEquals(Pseudonyms.NOTE, hidden.messages.getJSONObject(1).getString("content"))
-        assertEquals("بطاقتي PRIVATE-CARD-1 وبريدي private-email-1@example.com", hidden.messages.getJSONObject(2).getString("content"))
+        assertEquals("بطاقتي PRIVATE-CARD-1 وبريدي private-email-1@example.com",
+            hidden.messages.getJSONObject(2).getString("content"))
         assertEquals("تنتهي $card، والبريد sami@example.com.",
             hidden.back(ModelTurn("تنتهي PRIVATE-CARD-1، والبريد private-email-1@example.com.")).content)
         assertEquals(before, original.toString())
@@ -45,8 +46,10 @@ class PseudonymsTest {
             .put("reasoning_content", "he said $card")
             .put("tool_calls", JSONArray().put(JSONObject().put("id", "call_4111111111111111").put("type", "function")
                 .put("function", JSONObject().put("name", "x").put("arguments", "{\"n\":\"$card\"}")))))
-            .put(JSONObject().put("role", "tool").put("tool_call_id", "call_4111111111111111").put("content", "{\"card\":4111111111111111}"))
-            .put(JSONObject().put("role", "user").put("content", JSONArray().put(JSONObject().put("type", "text").put("text", card))))
+            .put(JSONObject().put("role", "tool").put("tool_call_id", "call_4111111111111111").put("content",
+                "{\"card\":4111111111111111}"))
+            .put(JSONObject().put("role", "user").put("content",
+                JSONArray().put(JSONObject().put("type", "text").put("text", card))))
         val sent = Pseudonyms.hide(history).messages.toString()
         assertFalse(card in sent || ":4111111111111111" in sent)
         assertEquals(2, Regex("call_4111111111111111").findAll(sent).count())
@@ -54,7 +57,8 @@ class PseudonymsTest {
 
     @Test fun theSameCardWrittenTwoWaysHasOneName() {
         val hidden = Pseudonyms.hide(said("user" to "$card أو 4111111111111111 وليس 5500 0000 0000 0004"))
-        assertEquals("PRIVATE-CARD-1 أو PRIVATE-CARD-1 وليس PRIVATE-CARD-2", hidden.messages.getJSONObject(1).getString("content"))
+        assertEquals("PRIVATE-CARD-1 أو PRIVATE-CARD-1 وليس PRIVATE-CARD-2",
+            hidden.messages.getJSONObject(1).getString("content"))
     }
 
     @Test fun aNameAlreadyWrittenInAPageIsNeverHisCard() {
@@ -81,8 +85,10 @@ class PseudonymsTest {
         val hidden = Pseudonyms.hide(said("user" to words))
         listOf("web_search", "read_web_page", "council_ask").forEach {
             assertFalse(it, "1111" in hidden.arguments(it, "{\"query\":\"PRIVATE-CARD-1\"}", words)) }
-        assertEquals("{\"query\":\"+9613123456\"}", hidden.arguments("web_search", "{\"query\":\"PRIVATE-PHONE-1\"}", words))
-        assertEquals("{\"query\":\"PRIVATE-PHONE-1\"}", hidden.arguments("web_search", "{\"query\":\"PRIVATE-PHONE-1\"}", ""))
+        assertEquals("{\"query\":\"+9613123456\"}", hidden.arguments("web_search", "{\"query\":\"PRIVATE-PHONE-1\"}",
+            words))
+        assertEquals("{\"query\":\"PRIVATE-PHONE-1\"}",
+            hidden.arguments("web_search", "{\"query\":\"PRIVATE-PHONE-1\"}", ""))
     }
 
     @Test fun aLinkHeGaveOpensAsHeWroteIt() {

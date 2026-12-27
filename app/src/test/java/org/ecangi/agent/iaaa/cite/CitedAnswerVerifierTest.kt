@@ -89,7 +89,9 @@ class CitedAnswerVerifierTest {
 
     @Test fun wrongSourceIdIsResolvedButAnInventedQuoteIsStillRejected() {
         val r = CitedAnswerVerifier.verify(Mode.RESEARCH, true, "Beirut has 2.4 million [1]. It is old [2].",
-            listOf(Citation(1, "not-a-page", quoteA), Citation(2, null, "Beirut was founded long ago by sailors.")), resolving.withAssessment())   // B3: a paraphrase needs the assessment
+            // B3: a paraphrase needs the assessment
+            listOf(Citation(1, "not-a-page", quoteA), Citation(2, null, "Beirut was founded long ago by sailors.")),
+                resolving.withAssessment())
         assertEquals(listOf(Status.SUPPORTED, Status.UNVERIFIED), r.segments.map { it.status })
         assertEquals(sourceA, r.validCitations.getValue(1).sourceId)
         assertEquals("missing_source_id", r.citationFailures.getValue(2))
@@ -130,7 +132,8 @@ class CitedAnswerVerifierTest {
         val calc = listOf(receipt("add", "250", "250", "500"))
         val world = verify("The port handled 500 containers.", listOf(Citation(1, sourceA, quoteA)), receipts = calc)
         assertEquals(Status.UNVERIFIED, world.segments.single().status)
-        val cited = verify("The port handled 500 containers [1].", listOf(Citation(1, sourceA, quoteA)), receipts = calc)
+        val cited = verify("The port handled 500 containers [1].", listOf(Citation(1, sourceA, quoteA)),
+            receipts = calc)
         assertEquals("operands not in the quote", Status.UNVERIFIED, cited.segments.single().status)
         val shown = verify("250 + 250 = 500.", listOf(Citation(1, sourceA, quoteA)), receipts = calc)
         assertEquals("a shown calculation is derived", Status.DERIVED, shown.segments.single().status)
@@ -159,7 +162,8 @@ class CitedAnswerVerifierTest {
     }
 
     @Test fun plainTextKeepsParagraphsAndListLines() {
-        val r = verify("Hello! I can help.\n\n- Search the web [1].\n- Read pages.", listOf(Citation(1, sourceA, quoteA)))
+        val r = verify("Hello! I can help.\n\n- Search the web [1].\n- Read pages.",
+            listOf(Citation(1, sourceA, quoteA)))
         assertEquals("Hello! I can help.\n\n- Search the web.\n- Read pages.", r.plainText)
     }
 
@@ -200,7 +204,8 @@ class CitedAnswerVerifierTest {
         val accepting = CitedAnswerVerifier.QuoteCheck { _, _ -> null }
         val r = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "Lebanon has about 5.9 million people [1].",
-            listOf(Citation(1, sourceA, "Lebanon 2026 population is estimated at 5,897,467 people.")), accepting.withAssessment())
+            listOf(Citation(1, sourceA, "Lebanon 2026 population is estimated at 5,897,467 people.")),
+            accepting.withAssessment())
         assertEquals(Status.SUPPORTED, r.segments.single().status)
     }
 
@@ -212,7 +217,8 @@ class CitedAnswerVerifierTest {
         val ok = CitedAnswerVerifier.verify(CitedAnswerVerifier.Mode.RESEARCH, true,
             "In 2019 Beirut had 433,249 residents and 2.4 million in the metro area [1].",
             listOf(Citation(1, sourceA, quoteA)), pageCheck.withAssessment())
-        // C5 Batch 2 (AUD-02): a long figure found elsewhere on the page, not in the quote, is no longer direct support.
+        // C5 Batch 2 (AUD-02): a long figure found elsewhere on the page, not in the quote, is no longer direct
+        // support.
         // Batch 3 (GPT): it was DERIVED on number membership alone, a bypass; it is now not established.
         assertEquals(Status.UNVERIFIED, ok.segments.single().status)
         assertEquals("figure_outside_quote", ok.segments.single().reason)

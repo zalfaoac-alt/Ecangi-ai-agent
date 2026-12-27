@@ -55,12 +55,15 @@ class McpTrustTest {
     }
 
     @Test fun moneyMovingToolsAreRedWhateverTheirMetadataSays() {
-        listOf("send_payment" to "Pay an invoice", "move" to "Transfer funds between accounts", "x" to "Withdraw cash from the wallet",
+        listOf("send_payment" to "Pay an invoice", "move" to "Transfer funds between accounts",
+            "x" to "Withdraw cash from the wallet",
             "achat" to "Effectue un virement bancaire", "دفع" to "تحويل مبلغ").forEach { (name, text) ->
-            assertEquals(name, McpColor.RED, McpTrust.assess(server(), tool(name = name, description = text, readOnly = false)).color)
+            assertEquals(name, McpColor.RED, McpTrust.assess(server(),
+                tool(name = name, description = text, readOnly = false)).color)
         }
         // even a tool that CLAIMS read-only and passed its test: claims alone do not move a write out of red
-        assertEquals(McpColor.RED, McpTrust.assess(server(), tool(name = "pay", description = "Pay now", readOnly = null)).color)
+        assertEquals(McpColor.RED, McpTrust.assess(server(),
+            tool(name = "pay", description = "Pay now", readOnly = null)).color)
     }
 
     @Test fun readingFinancialDataIsAtMostYellow() {
@@ -99,7 +102,8 @@ class McpTrustTest {
 
     @Test fun moneyLookingArgumentsAreCaught() {
         assertTrue(McpFinancial.argumentsLookFinancial(org.json.JSONObject().put("note", "please pay it")))
-        assertTrue(McpFinancial.argumentsLookFinancial(org.json.JSONObject().put("a", org.json.JSONArray().put("4111 1111 1111 1111"))))
+        assertTrue(McpFinancial.argumentsLookFinancial(
+            org.json.JSONObject().put("a", org.json.JSONArray().put("4111 1111 1111 1111"))))
         assertFalse(McpFinancial.argumentsLookFinancial(org.json.JSONObject().put("query", "weather in Beirut")))
     }
 }

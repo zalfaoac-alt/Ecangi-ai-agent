@@ -14,7 +14,8 @@ class ApprovalWordsTest {
         val shown = ApprovalWords.lines("""{"title":"تقرير","new_field":{"when":"2026-12-27T09:00","urgent":true},
             "files":["a.pdf","b.pdf"],"rows":[{"name":"سامر","days":3}],"pairs":[["أ","ب"]],"empty":null}""", true)!!
         assertFalse(shown, code.containsMatchIn(shown))
-        for (part in listOf("العنوان: تقرير", "new field:", "الموعد: 27/12/2026, 9:00 AM", "urgent: نعم", "• a.pdf", "• b.pdf",
+        for (part in listOf("العنوان: تقرير", "new field:", "الموعد: 27/12/2026, 9:00 AM", "urgent: نعم", "• a.pdf",
+            "• b.pdf",
             "• الاسم: سامر", "الأيام: 3", "• أ، ب", "empty: —")) assertTrue(part + "\n" + shown, shown.contains(part))
     }
 

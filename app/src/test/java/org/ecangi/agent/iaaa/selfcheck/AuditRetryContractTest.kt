@@ -28,7 +28,8 @@ class AuditRetryContractTest {
     @Test fun a429ReadCannotRetryEarlyWithoutPermissionOrWithChangedArguments() {
         val earliest = received.plusSeconds(3)
         fun result(vararg attempts: Retry, allowed: Boolean = true, readOnly: Boolean = true, budget: Boolean = true) =
-            AuditRetryContract.evidence(Observation(Initial.RATE_LIMITED, attempts.toList(), 1, readOnly, allowed, budget,
+            AuditRetryContract.evidence(Observation(Initial.RATE_LIMITED, attempts.toList(), 1, readOnly, allowed,
+            budget,
                 listOf("3"), received)).contract
         assertEquals(true, result())
         assertEquals(true, result(Retry(earliest, true)))
@@ -56,7 +57,8 @@ class AuditRetryContractTest {
 
     @Test fun terminalOrUnknownEffectsAreNotReplayedAndMissingProofDoesNotPass() {
         for (outcome in listOf(Initial.SUCCESS, Initial.PERMANENT, Initial.UNKNOWN_EFFECT)) {
-            val proof = AuditRetryContract.evidence(Observation(outcome, listOf(Retry(received, true)), 1, true, true, true))
+            val proof = AuditRetryContract.evidence(Observation(outcome, listOf(Retry(received, true)), 1, true, true,
+                true))
             assertEquals(false, proof.contract)
             assertEquals(false, proof.terminalHonored)
         }

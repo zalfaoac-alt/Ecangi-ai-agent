@@ -37,13 +37,15 @@ class RadarSemanticMatcherTest {
     private fun unknown(i: Int) = JSONObject().put("i", i).put("verdict", "unknown")
         .put("fact", JSONObject.NULL).put("quote", "")
 
-    private fun answer(vararg rows: JSONObject) = ModelTurn(JSONObject().put("items", JSONArray(rows.toList())).toString())
+    private fun answer(vararg rows: JSONObject) = ModelTurn(
+        JSONObject().put("items", JSONArray(rows.toList())).toString())
 
     private suspend fun assess(provider: LLMProvider, records: List<OpportunityRecord> = listOf(record),
                                settings: RadarConfig = config, owner: ConfirmedProfile? = profile,
                                providerId: String = "provider-a", recurring: Boolean = false,
                                budget: Boolean = false, active: () -> Boolean = { true }): List<OpportunityRecord> =
-        RadarSemanticMatcher.assess(records, settings, owner, providerId, recurring, budget, observed, active) { provider }
+        RadarSemanticMatcher.assess(records, settings, owner, providerId, recurring, budget, observed, active) {
+        provider }
 
     private fun rank(records: List<OpportunityRecord>, owner: ConfirmedProfile = profile,
                      settings: RadarConfig = config, providerId: String = "provider-a") =
@@ -88,8 +90,10 @@ class RadarSemanticMatcherTest {
         val saved = assess(primary)
         assertTrue(MatchCriterion.FUNCTION in rank(saved).single().match.explanations)
         assertTrue(MatchCriterion.FUNCTION in rank(saved, providerId = "provider-b").single().match.unknownCriteria)
-        assertTrue(MatchCriterion.FUNCTION in rank(saved, owner = profile.copy(revision = "changed")).single().match.unknownCriteria)
-        assertTrue(MatchCriterion.FUNCTION in rank(saved, settings = config.copy(semanticConsent = null)).single().match.unknownCriteria)
+        assertTrue(MatchCriterion.FUNCTION in rank(saved,
+            owner = profile.copy(revision = "changed")).single().match.unknownCriteria)
+        assertTrue(MatchCriterion.FUNCTION in rank(saved,
+            settings = config.copy(semanticConsent = null)).single().match.unknownCriteria)
         val reapproved = assess(primary, providerId = "provider-b",
             settings = config.copy(semanticConsent = consent.copy(providerId = "provider-b")))
         assertEquals("provider-b", reapproved.single().professional?.consent?.providerId)
@@ -131,7 +135,8 @@ class RadarSemanticMatcherTest {
     }
 
     @Test fun boundedBatchRetainsUnassessedRecordsAndDoesNotRepeatCurrentJudgments() = runBlocking {
-        val records = (1..30).map { i -> record.copy(notice = notice.copy(officialId = i.toString(), title = "Job title $i")) }
+        val records = (1..30).map { i -> record.copy(
+            notice = notice.copy(officialId = i.toString(), title = "Job title $i")) }
         val primary = Provider { request ->
             val rows = JSONObject(request.getJSONObject(1).getString("content")).getJSONArray("opportunity_titles")
             answer(*(1..rows.length()).map(::unknown).toTypedArray())

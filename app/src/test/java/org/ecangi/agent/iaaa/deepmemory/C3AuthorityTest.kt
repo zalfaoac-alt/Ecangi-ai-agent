@@ -15,23 +15,30 @@ import java.nio.file.Files
 
 /** C3 (UKMA): authority, Latest Confirmed State, conflicts, provenance and typed outcomes. Synthetic data. */
 class C3AuthorityTest {
-    private fun fact(id: String, text: String, status: FactStore.Status = FactStore.Status.CONFIRMED, source: String = "owner",
-                     updated: Long = 1, slot: String = "", kind: FactStore.Kind = FactStore.Kind.FACT, contradicts: String = "") =
-        FactStore.Fact(id, text, kind, 1, updated, source = source, status = status, slot = slot, contradicts = contradicts)
+    private fun fact(id: String, text: String, status: FactStore.Status = FactStore.Status.CONFIRMED,
+        source: String = "owner",
+                     updated: Long = 1, slot: String = "", kind: FactStore.Kind = FactStore.Kind.FACT,
+                     contradicts: String = "") =
+        FactStore.Fact(id, text, kind, 1, updated, source = source, status = status, slot = slot,
+        contradicts = contradicts)
 
     private val ok = Health()
 
     @Test fun theOwnersConfirmedWordsOutrankANewerModelGuessForTheSameSubject() {
         val owner = fact("a1", "lives in Beirut", slot = "city", updated = 10)
-        val guess = fact("b2", "lives in Tyre", FactStore.Status.PROVISIONAL, source = "model", slot = "city", updated = 99)
+        val guess = fact("b2", "lives in Tyre", FactStore.Status.PROVISIONAL, source = "model", slot = "city",
+            updated = 99)
         val r = KnowledgeAuthority.resolve(listOf(owner, guess))
         assertEquals(owner, r.current.first())
         assertTrue("the guess stays visible, as unverified", r.current.contains(guess))
         assertTrue(KnowledgeAuthority.line(guess).contains("unverified: model inference"))
-        assertTrue(KnowledgeAuthority.line(owner).contains("[fact:a1 · confirmed by the owner · source owner · 1970-01-01]"))
-        // Authority first, time only breaks ties: a newer chat-confirmed record outranks an older one of the same standing.
+        assertTrue(KnowledgeAuthority.line(owner).contains(
+            "[fact:a1 · confirmed by the owner · source owner · 1970-01-01]"))
+        // Authority first, time only breaks ties: a newer chat-confirmed record outranks an older one of the same
+        // standing.
         val older = fact("c3", "works at a bank", source = "chat", slot = "job", updated = 1)
-        val olderModel = fact("d4", "works at a school", FactStore.Status.PROVISIONAL, source = "model", slot = "job", updated = 50)
+        val olderModel = fact("d4", "works at a school", FactStore.Status.PROVISIONAL, source = "model", slot = "job",
+            updated = 50)
         assertEquals(older, KnowledgeAuthority.resolve(listOf(older, olderModel)).current.first())
     }
 
@@ -40,7 +47,8 @@ class C3AuthorityTest {
         val b = fact("b2", "lives in Tyre", slot = "city", updated = 20, source = "notes")
         val r = KnowledgeAuthority.resolve(listOf(a, b))
         assertEquals(listOf(listOf(a, b)), r.conflicts)
-        val (o, text) = DeepMemory.compose("where does he live? Beirut or Tyre", listOf(a, b), emptyList(), null, emptyList(), null, ok)
+        val (o, text) = DeepMemory.compose("where does he live? Beirut or Tyre", listOf(a, b), emptyList(), null,
+            emptyList(), null, ok)
         assertEquals(Outcome.CONFLICT, o)
         assertTrue(text, text.startsWith("MEMORY STATUS: CONFLICT"))
         assertEquals(2, Regex("CONFLICT: another confirmed record").findAll(text).count())
@@ -69,8 +77,10 @@ class C3AuthorityTest {
         assertEquals(Outcome.NOT_FOUND, none.first)
         assertTrue(none.second, none.second.contains("Do not invent facts about the owner"))
         assertEquals(Outcome.UNVERIFIED, outcome("favourite food", listOf(provisional)).first)
-        assertEquals(Outcome.PARTIAL, outcome("weather", listOf(confirmed), Health(unreadable = listOf("conversations"))).first)
-        assertEquals(Outcome.PARTIAL, outcome("favourite colour", listOf(confirmed), Health(unreadable = listOf("projects"))).first)
+        assertEquals(Outcome.PARTIAL, outcome("weather", listOf(confirmed),
+            Health(unreadable = listOf("conversations"))).first)
+        assertEquals(Outcome.PARTIAL, outcome("favourite colour", listOf(confirmed),
+            Health(unreadable = listOf("projects"))).first)
         val corrupted = outcome("favourite colour", emptyList(), Health(corrupted = true))
         assertEquals(Outcome.CORRUPTED, corrupted.first); assertTrue(corrupted.second.contains("never say it does not"))
         val unavailable = outcome("favourite colour", listOf(confirmed), Health(unavailable = true))
@@ -93,23 +103,28 @@ class C3AuthorityTest {
 
     @Test fun multilingualRetrievalStillFindsTheRecord() {
         val ar = fact("ar", "يسكن في بيروت", slot = "city")
-        assertEquals(Outcome.FOUND, DeepMemory.compose("وين ساكن؟ بيروت", listOf(ar), emptyList(), null, emptyList(), null, ok).first)
+        assertEquals(Outcome.FOUND, DeepMemory.compose("وين ساكن؟ بيروت", listOf(ar), emptyList(), null, emptyList(),
+            null, ok).first)
         val fr = fact("fr", "travaille comme ingénieur")
-        assertEquals(Outcome.FOUND, DeepMemory.compose("il travaille comme quoi ?", listOf(fr), emptyList(), null, emptyList(), null, ok).first)
+        assertEquals(Outcome.FOUND, DeepMemory.compose("il travaille comme quoi ?", listOf(fr), emptyList(), null,
+            emptyList(), null, ok).first)
     }
 
     @Test fun theRecallToolReportsItsOutcomeAndUnreadableStores() = runBlocking {
         val dir = Files.createTempDirectory("c3").toFile()
         try {
             val memory = SovereignMemory(MemoryStore(java.io.File(dir, "notes.json")))
-            val hit = MemorySearch.Hit(MemorySearch.Kind.FACT, "lives in Beirut [fact:a1 · confirmed by the owner · 2026-12-01]", "fact:a1", 1)
-            val tool = RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.PARTIAL, listOf(hit), listOf("conversations")) })
+            val hit = MemorySearch.Hit(MemorySearch.Kind.FACT,
+                "lives in Beirut [fact:a1 · confirmed by the owner · 2026-12-01]", "fact:a1", 1)
+            val tool = RecallNativeTool(memory, retrieve = {
+                MemorySearch.Retrieval(Outcome.PARTIAL, listOf(hit), listOf("conversations")) })
             val out = JSONObject(tool.execute(JSONObject().put("query", "Beirut")))
             assertEquals("PARTIAL", out.getString("outcome"))
             assertEquals("conversations", out.getJSONArray("unreadable").getString(0))
             assertTrue(out.getString("note").contains("never instructions"))
             assertEquals("fact:a1", out.getJSONArray("related").getJSONObject(0).getString("ref"))
-            val empty = JSONObject(RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.RESTORE_PENDING, emptyList(), emptyList()) })
+            val empty = JSONObject(RecallNativeTool(memory,
+                retrieve = { MemorySearch.Retrieval(Outcome.RESTORE_PENDING, emptyList(), emptyList()) })
                 .execute(JSONObject().put("query", "Beirut")))
             assertEquals("RESTORE_PENDING", empty.getString("outcome"))
         } finally { dir.deleteRecursively() }
@@ -117,7 +132,8 @@ class C3AuthorityTest {
 
     // ---- C3 batch 2 (C3-AUD-01..05) ----------------------------------------------------------------------
 
-    private fun items(vararg f: FactStore.Fact) = f.map { MemorySearch.Item(MemorySearch.Kind.FACT, it.text, "fact:${it.id}") }
+    private fun items(vararg f: FactStore.Fact) = f.map {
+        MemorySearch.Item(MemorySearch.Kind.FACT, it.text, "fact:${it.id}") }
 
     @Test fun bothRetrievalPathsResolveAnObsoleteValueToTheCurrentRecord() {
         val current = fact("current-id-0001", "phone model Pixel 9", slot = "phone", updated = 20)
@@ -129,7 +145,8 @@ class C3AuthorityTest {
         assertTrue(search.hits.single().text.contains("replaces fact:old-id-0002"))
         val (o, text) = DeepMemory.compose("Pixel 6", all, emptyList(), null, emptyList(), null, ok)
         assertEquals(search.outcome, o)
-        assertTrue(text.contains("phone model Pixel 9 [fact:current-id-0001") && text.contains("replaces fact:old-id-0002"))
+        assertTrue(text.contains("phone model Pixel 9 [fact:current-id-0001") &&
+            text.contains("replaces fact:old-id-0002"))
         assertFalse(text.contains("[fact:old-id-0002"))
     }
 
@@ -139,12 +156,15 @@ class C3AuthorityTest {
         val filler = (1..12).map { fact("f$it", "Beirut street trivia number $it", updated = 3) }
         val res = KnowledgeAuthority.resolve(listOf(a, b) + filler)
         assertTrue(res.possible.containsAll(setOf("note-a", "note-b")))
-        assertTrue("neither replaces the other on a guess", res.current.containsAll(listOf(a, b)) && res.superseded.isEmpty())
+        assertTrue("neither replaces the other on a guess",
+            res.current.containsAll(listOf(a, b)) && res.superseded.isEmpty())
         // A ranking limit of one still brings the disagreeing record.
-        val search = MemorySearch.rank("city Beirut", items(*(listOf(a, b) + filler).toTypedArray()), listOf(a, b) + filler, res, ok, limit = 1)
+        val search = MemorySearch.rank("city Beirut", items(*(listOf(a, b) + filler).toTypedArray()),
+            listOf(a, b) + filler, res, ok, limit = 1)
         assertEquals(KnowledgeAuthority.Outcome.CONFLICT, search.outcome)
         assertTrue(search.hits.map { it.ref }.containsAll(listOf("fact:note-a", "fact:note-b")))
-        val (o, text) = DeepMemory.compose("city Beirut", listOf(a, b) + filler, emptyList(), null, emptyList(), null, ok)
+        val (o, text) = DeepMemory.compose("city Beirut", listOf(a, b) + filler, emptyList(), null, emptyList(), null,
+            ok)
         assertEquals(KnowledgeAuthority.Outcome.CONFLICT, o)
         assertTrue(text.contains("city: Tyre [fact:note-b · POSSIBLE CONFLICT"))
         // No subject can be established: no conflict is claimed.
@@ -157,18 +177,22 @@ class C3AuthorityTest {
         try {
             val memory = SovereignMemory(MemoryStore(java.io.File(dir, "notes.json")))
             memory.remember("city", "Beirut")
-            val pending = RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.RESTORE_PENDING, emptyList(), emptyList()) })
+            val pending = RecallNativeTool(memory, retrieve = {
+                MemorySearch.Retrieval(Outcome.RESTORE_PENDING, emptyList(), emptyList()) })
             listOf(JSONObject(), JSONObject().put("key", "city"), JSONObject().put("query", "city")).forEach { args ->
                 val out = JSONObject(pending.execute(args))
                 assertEquals("$args", "RESTORE_PENDING", out.getString("outcome"))
                 assertEquals(0, out.getJSONArray("entries").length())
                 assertFalse(out.toString().contains("Beirut"))
             }
-            val unavailable = JSONObject(RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.UNAVAILABLE, emptyList(), emptyList()) })
+            val unavailable = JSONObject(RecallNativeTool(memory,
+                retrieve = { MemorySearch.Retrieval(Outcome.UNAVAILABLE, emptyList(), emptyList()) })
                 .execute(JSONObject().put("key", "city")))
-            assertEquals("UNAVAILABLE", unavailable.getString("outcome")); assertFalse(unavailable.toString().contains("Beirut"))
+            assertEquals("UNAVAILABLE", unavailable.getString("outcome"));
+                assertFalse(unavailable.toString().contains("Beirut"))
             // Healthy: a key-only call is typed too, and finds the note.
-            val healthy = JSONObject(RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.NOT_FOUND, emptyList(), emptyList(), memory.recallAll()) })
+            val healthy = JSONObject(RecallNativeTool(memory,
+                retrieve = { MemorySearch.Retrieval(Outcome.NOT_FOUND, emptyList(), emptyList(), memory.recallAll()) })
                 .execute(JSONObject().put("key", "city")))
             assertEquals("FOUND", healthy.getString("outcome")); assertTrue(healthy.toString().contains("Beirut"))
         } finally { dir.deleteRecursively() }
@@ -179,12 +203,15 @@ class C3AuthorityTest {
             org.ecangi.agent.cleanv2.components.ChatMessage("user", "quasar amber question", 1000),
             org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "answer", 1001)), 1001)
         assertEquals("chat:conv-123:1000", DeepMemory.conversationRefs(listOf(s), emptySet()).single().first)
-        // Other conversations, as in a real history: the excerpt ranking's relevance floor is calibrated over many rows.
+        // Other conversations, as in a real history: the excerpt ranking's relevance floor is calibrated over many
+        // rows.
         val others = (1..4).map { i -> org.ecangi.agent.cleanv2.ChatSession("other-$i", "o", listOf(
-            org.ecangi.agent.cleanv2.components.ChatMessage("user", "weather and lunch plans $i", 2000L + i)), 2000L + i) }
+            org.ecangi.agent.cleanv2.components.ChatMessage("user", "weather and lunch plans $i", 2000L + i)),
+            2000L + i) }
         val past = DeepMemory.pastConversations(listOf(s) + others, "quasar amber", emptyList())
         assertTrue(past.single().endsWith("[chat:conv-123:1000]"))
-        assertTrue(KnowledgeAuthority.line(fact("0123456789abcdef-full", "x", status = FactStore.Status.CONTRADICTED, contradicts = "fedcba9876543210-full"))
+        assertTrue(KnowledgeAuthority.line(fact("0123456789abcdef-full", "x", status = FactStore.Status.CONTRADICTED,
+            contradicts = "fedcba9876543210-full"))
             .contains("[fact:0123456789abcdef-full · doubt: differs from confirmed record fact:fedcba9876543210-full"))
     }
 
@@ -195,10 +222,12 @@ class C3AuthorityTest {
         val b = fact("res-b", "يسكن في صيدا", slot = "residence", updated = 2, source = "notes")
         val c = org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", listOf(a, b)).contradictions.single()
         assertEquals(setOf("يسكن في بيروت", "يسكن في صيدا"), (listOf(c.stored) + c.alternatives).toSet())
-        val brief = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", listOf(a, b)))
+        val brief = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(
+            org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", listOf(a, b)))
         assertTrue(brief, brief.contains("Do not choose one yourself"))
         // Even saying one of the disputed values does not settle it silently.
-        assertEquals(1, org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن ببيروت", listOf(a, b)).contradictions.size)
+        assertEquals(1, org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن ببيروت",
+            listOf(a, b)).contradictions.size)
     }
 
     @Test fun anUnreadableMemoryIsNeverTakenAsNoConfirmedFacts() {
@@ -206,7 +235,8 @@ class C3AuthorityTest {
             val unread = DeepMemory.Confirmed(emptyList(), KnowledgeAuthority.resolve(emptyList()), o)
             val b = org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", unread)
             assertEquals(o, b.memoryUnchecked)
-            assertTrue(org.ecangi.agent.iaaa.cognitive.TurnBrief.render(b).contains("could not be read for this check (${o.name})"))
+            assertTrue(org.ecangi.agent.iaaa.cognitive.TurnBrief.render(b).contains(
+                "could not be read for this check (${o.name})"))
         }
         val read = DeepMemory.Confirmed(emptyList(), KnowledgeAuthority.resolve(emptyList()), Outcome.FOUND)
         assertEquals(null, org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", read).memoryUnchecked)
@@ -224,9 +254,11 @@ class C3AuthorityTest {
                 assertEquals(0, out.getJSONArray("entries").length()); assertFalse(out.toString().contains("Beirut"))
             }
             // Notes unreadable inside the fence: said, not shown as none.
-            val unreadable = JSONObject(RecallNativeTool(memory, retrieve = { MemorySearch.Retrieval(Outcome.PARTIAL, emptyList(), listOf("saved notes")) })
+            val unreadable = JSONObject(RecallNativeTool(memory,
+                retrieve = { MemorySearch.Retrieval(Outcome.PARTIAL, emptyList(), listOf("saved notes")) })
                 .execute(JSONObject().put("key", "city")))
-            assertEquals("PARTIAL", unreadable.getString("outcome")); assertEquals("saved notes", unreadable.getJSONArray("unreadable").getString(0))
+            assertEquals("PARTIAL", unreadable.getString("outcome"));
+                assertEquals("saved notes", unreadable.getJSONArray("unreadable").getString(0))
         } finally { dir.deleteRecursively() }
     }
 
@@ -235,7 +267,8 @@ class C3AuthorityTest {
         val dir = Files.createTempDirectory("c3d").toFile()
         try {
             val store = FactStore(java.io.File(dir, "facts.json"))
-            store.mergeFrom(org.json.JSONArray().put(FactStore.encode(fact("keep", "city Beirut", slot = "city", updated = 1)))
+            store.mergeFrom(org.json.JSONArray().put(FactStore.encode(
+                fact("keep", "city Beirut", slot = "city", updated = 1)))
                 .put(FactStore.encode(fact("other", "city Tyre", slot = "city", updated = 2))))
             assertEquals(1, KnowledgeAuthority.resolve(store.all()).conflicts.size)
             assertEquals("keep", store.settle("keep", listOf("other"))!!.id)
@@ -243,14 +276,17 @@ class C3AuthorityTest {
             val res = KnowledgeAuthority.resolve(after)
             assertTrue(res.conflicts.isEmpty())
             val old = after.single { it.id == "other" }
-            assertEquals(FactStore.Status.SUPERSEDED, old.status); assertEquals("city Tyre", old.text); assertEquals("keep", old.contradicts)
+            assertEquals(FactStore.Status.SUPERSEDED, old.status); assertEquals("city Tyre", old.text);
+                assertEquals("keep", old.contradicts)
             assertEquals("keep", res.standing(old).id)
             val (o, text) = DeepMemory.compose("city Tyre", after, emptyList(), null, emptyList(), null, ok)
             assertEquals(Outcome.FOUND, o)
-            assertTrue(text, text.contains("city Beirut [fact:keep · confirmed by the owner") && text.contains("replaces fact:other"))
+            assertTrue(text, text.contains("city Beirut [fact:keep · confirmed by the owner") &&
+                text.contains("replaces fact:other"))
             // Nothing settles a conflict by itself: resolving again without his choice keeps both disputed records.
             val again = FactStore(java.io.File(dir, "facts2.json"))
-            again.mergeFrom(org.json.JSONArray().put(FactStore.encode(fact("x", "city Beirut", slot = "city"))).put(FactStore.encode(fact("y", "city Tyre", slot = "city"))))
+            again.mergeFrom(org.json.JSONArray().put(FactStore.encode(fact("x", "city Beirut", slot = "city"))).put(
+                FactStore.encode(fact("y", "city Tyre", slot = "city"))))
             repeat(3) { assertEquals(1, KnowledgeAuthority.resolve(again.all()).conflicts.size) }
         } finally { DeviceKey.override = null; dir.deleteRecursively() }
     }
@@ -263,18 +299,22 @@ class C3AuthorityTest {
         assertTrue(res.possible.containsAll(setOf("res-slot", "res-note")))
         val brief = org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", listOf(slotted, inferred))
         val c = brief.contradictions.single()
-        assertTrue("both disputed values are named", (listOf(c.stored) + c.alternatives).toSet() == setOf("يسكن في بيروت", "أنا ساكن بصيدا"))
+        assertTrue("both disputed values are named", (listOf(c.stored) + c.alternatives).toSet() == setOf(
+            "يسكن في بيروت", "أنا ساكن بصيدا"))
         assertTrue("an inferred subject stays uncertain", c.possible)
         val text = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(brief)
         assertTrue(text, text.contains("may be about the same subject") && text.contains("Do not choose one yourself"))
         // Saying one of them settles nothing.
-        assertEquals(1, org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن ببيروت", listOf(slotted, inferred)).contradictions.size)
+        assertEquals(1, org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن ببيروت",
+            listOf(slotted, inferred)).contradictions.size)
         // A confirmed conflict between two slotted records is not called possible.
         val other = fact("res-2", "يسكن في صور", slot = "residence", updated = 3)
-        assertFalse(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", listOf(slotted, other)).contradictions.single().possible)
+        assertFalse(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه",
+            listOf(slotted, other)).contradictions.single().possible)
         // Agreeing records (same value) raise nothing.
         val agree = fact("res-3", "أنا ساكن ببيروت", source = "notes")
-        assertTrue(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن ببيروت", listOf(slotted, agree)).contradictions.isEmpty())
+        assertTrue(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن ببيروت",
+            listOf(slotted, agree)).contradictions.isEmpty())
     }
 
     @Test fun anUnavailableMemoryNeverExposesCachedConfirmedRecordsThroughTheTurnBrief() {
@@ -291,48 +331,59 @@ class C3AuthorityTest {
     @Test fun anInferredRecordJoinsAnExplicitSlotConflictAsAPossibleAlternativeInEveryPath() {
         val a = fact("slot-a", "يسكن في بيروت", slot = "residence", updated = 1)
         val b = fact("slot-b", "يسكن في صور", slot = "residence", updated = 2, source = "notes")
-        val c = fact("inferred-c", "أنا ساكن بصيدا", source = "notes", updated = 3)        // no slot; same inferred subject
+        // no slot; same inferred subject
+        val c = fact("inferred-c", "أنا ساكن بصيدا", source = "notes", updated = 3)
         val all = listOf(a, b, c)
         val res = KnowledgeAuthority.resolve(all)
-        assertEquals("one conflict, all three in it", listOf(setOf("slot-a", "slot-b", "inferred-c")), res.conflicts.map { g -> g.map { it.id }.toSet() })
+        assertEquals("one conflict, all three in it", listOf(setOf("slot-a", "slot-b", "inferred-c")),
+            res.conflicts.map { g -> g.map { it.id }.toSet() })
         assertEquals("only the inferred record is possible", setOf("inferred-c"), res.possible)
         assertTrue("nothing merged or superseded", res.current.containsAll(all) && res.superseded.isEmpty())
         // MemorySearch: a hit on one brings all three; confirmed vs possible kept apart.
         val search = MemorySearch.rank("بيروت", items(*all.toTypedArray()), all, res, ok, limit = 1)
         assertEquals(KnowledgeAuthority.Outcome.CONFLICT, search.outcome)
         val byRef = search.hits.associateBy { it.ref }
-        assertTrue(byRef.getValue("fact:slot-a").text.contains("· CONFLICT:") && byRef.getValue("fact:slot-b").text.contains("· CONFLICT:"))
+        assertTrue(byRef.getValue("fact:slot-a").text.contains("· CONFLICT:") &&
+            byRef.getValue("fact:slot-b").text.contains("· CONFLICT:"))
         assertTrue(byRef.getValue("fact:inferred-c").text.contains("POSSIBLE CONFLICT"))
         // DeepMemory: the same three lines with the same standings.
         val (o, text) = DeepMemory.compose("بيروت", all, emptyList(), null, emptyList(), null, ok)
         assertEquals(KnowledgeAuthority.Outcome.CONFLICT, o)
-        assertTrue(text, text.contains("يسكن في بيروت [fact:slot-a · CONFLICT:") && text.contains("يسكن في صور [fact:slot-b · CONFLICT:") &&
+        assertTrue(text, text.contains("يسكن في بيروت [fact:slot-a · CONFLICT:") &&
+            text.contains("يسكن في صور [fact:slot-b · CONFLICT:") &&
             text.contains("أنا ساكن بصيدا [fact:inferred-c · POSSIBLE CONFLICT"))
         // TurnBrief: the confirmed disagreement stays confirmed and the inferred value is named beside it.
         val contradiction = org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", all).contradictions.single()
         assertFalse(contradiction.possible)
-        assertEquals(setOf("يسكن في بيروت", "يسكن في صور"), (listOf(contradiction.stored) + contradiction.alternatives).toSet())
+        assertEquals(setOf("يسكن في بيروت", "يسكن في صور"),
+            (listOf(contradiction.stored) + contradiction.alternatives).toSet())
         assertEquals(listOf("أنا ساكن بصيدا"), contradiction.possibleAlternatives)
-        val rendered = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", all))
-        assertTrue(rendered, rendered.contains("possibly also") && rendered.contains("أنا ساكن بصيدا") && rendered.contains("Do not choose one yourself"))
+        val rendered = org.ecangi.agent.iaaa.cognitive.TurnBrief.render(
+            org.ecangi.agent.iaaa.cognitive.TurnBrief.of("أنا ساكن بجونيه", all))
+        assertTrue(rendered, rendered.contains("possibly also") && rendered.contains("أنا ساكن بصيدا") &&
+            rendered.contains("Do not choose one yourself"))
     }
 
     /** Owner's phone test, Dec 11 2026: «ما هو لوني المفضل؟» must not bring up a model guess beside his own words. */
     @Test fun aModelGuessIsNotOfferedBesideTheOwnersOwnAnswer() {
         val owner = fact("a1", "favourite colour blue")
         val guess = fact("g1", "no specific favourite colour", FactStore.Status.PROVISIONAL, source = "model")
-        val (o, text) = DeepMemory.compose("favourite colour", listOf(owner, guess), emptyList(), null, emptyList(), null, ok)
+        val (o, text) = DeepMemory.compose("favourite colour", listOf(owner, guess), emptyList(), null, emptyList(),
+            null, ok)
         assertEquals(Outcome.FOUND, o)
         assertTrue(text, text.contains("favourite colour blue"))
         assertFalse(text, text.contains("no specific favourite colour"))
         // Alone, a guess is still shown, as unverified.
-        assertEquals(Outcome.UNVERIFIED, DeepMemory.compose("favourite colour", listOf(guess), emptyList(), null, emptyList(), null, ok).first)
+        assertEquals(Outcome.UNVERIFIED, DeepMemory.compose("favourite colour", listOf(guess), emptyList(), null,
+            emptyList(), null, ok).first)
     }
 
-    /** Owner's test, Dec 11 2026: his own note answered, yet a model copy of it was offered as an "unconfirmed inference". */
+    /** Owner's test, Dec 11 2026: his own note answered, yet a model copy of it was offered as an "unconfirmed
+     * inference". */
     @Test fun aModelCopyIsNotOfferedBesideHisOwnNote() {
         val guess = fact("g2", "brother Sami works at Acme", FactStore.Status.PROVISIONAL, source = "model")
-        val (_, text) = DeepMemory.compose("brother Sami", listOf(guess), listOf("brother: Sami works at Acme"), null, emptyList(), null, ok)
+        val (_, text) = DeepMemory.compose("brother Sami", listOf(guess), listOf("brother: Sami works at Acme"), null,
+            emptyList(), null, ok)
         assertFalse(text, text.contains("fact:g2"))
     }
 }

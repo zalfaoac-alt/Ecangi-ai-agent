@@ -24,7 +24,8 @@ class ChatFilesTest {
     }
 
     @Test fun aFileFromMuchEarlierIsNotForgotten() {
-        val chat = listOf(pdf) + (1..30).map { ChatMessage(if (it % 2 == 0) "assistant" else "user", "m$it".padStart(3_000)) }
+        val chat = listOf(pdf) + (1..30).map { ChatMessage(if (it % 2 == 0) "assistant" else "user",
+            "m$it".padStart(3_000)) }
         val kept = ChatFiles.recent(chat)
         assertEquals(pdf, kept.first())
         assertEquals(11, kept.size)
@@ -33,7 +34,8 @@ class ChatFilesTest {
     }
 
     @Test fun shortMessagesGoFartherBackThanTenAndLongOnesDoNot() {
-        fun chat(n: Int, size: Int) = (1..n).map { ChatMessage(if (it % 2 == 0) "assistant" else "user", "m$it".padEnd(size)) }
+        fun chat(n: Int, size: Int) = (1..n).map { ChatMessage(if (it % 2 == 0) "assistant" else "user",
+            "m$it".padEnd(size)) }
         assertEquals("m1", ChatFiles.recent(chat(30, 20)).first().content.trim())
         assertEquals("never more than forty", 40, ChatFiles.recent(chat(90, 20)).size)
         assertEquals("ten at least, whatever their length", 10, ChatFiles.recent(chat(30, 9_000)).size)
@@ -42,7 +44,8 @@ class ChatFilesTest {
 
     @Test fun aLongEarlierMessageIsNeverCutInSilence() {
         val text = "البداية " + "x".repeat(30_000) + " والنهاية"
-        val sent = ChatFiles.reminded(listOf("user" to text, "assistant" to "ok", "user" to "a", "assistant" to "b", "user" to text))
+        val sent = ChatFiles.reminded(listOf("user" to text, "assistant" to "ok", "user" to "a", "assistant" to "b",
+            "user" to text))
         val old = sent.first().second; val near = sent.last().second
         for (words in listOf(old, near)) {
             assertTrue(words.startsWith("البداية") && words.endsWith("والنهاية"))

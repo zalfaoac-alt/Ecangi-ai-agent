@@ -50,7 +50,8 @@ class MemoryRestoreJournalTest {
         val originalKey = DeviceKey.override
         DeviceKey.override = { javax.crypto.spec.SecretKeySpec(ByteArray(32) { 1 }, "AES") }
         try {
-            val first = listOf<() -> Unit>({ FactStore(f).mergeFrom(facts); error("interrupted after writing") }, {}, {}, {})
+            val first = listOf<() -> Unit>({ FactStore(f).mergeFrom(facts); error("interrupted after writing") }, {},
+                {}, {})
             assertTrue(runCatching { MemoryRestoreJournal(marker).apply(backup, first) }.isFailure)
             assertEquals(1, FactStore(f).all().size)
             MemoryRestoreJournal(marker).apply(backup, listOf(
@@ -74,11 +75,13 @@ class MemoryRestoreJournalTest {
         assertTrue(runCatching { MemoryRestoreJournal(marker).apply(backup, stages) }.isFailure)
         var touched = false
         val inspect = List(4) { { touched = true } }
-        assertTrue(runCatching { MemoryRestoreJournal(marker).apply("another".toByteArray(), inspect) }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(runCatching { MemoryRestoreJournal(marker).apply("another".toByteArray(),
+            inspect) }.exceptionOrNull() is SecureJson.Damaged)
         assertFalse(touched)
         assertTrue(MemoryRestoreJournal(marker).pending())
         marker.writeText("corrupt")
-        assertTrue(runCatching { MemoryRestoreJournal(marker).apply(backup, inspect) }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(runCatching { MemoryRestoreJournal(marker).apply(backup,
+            inspect) }.exceptionOrNull() is SecureJson.Damaged)
         assertFalse(touched)
     }
 

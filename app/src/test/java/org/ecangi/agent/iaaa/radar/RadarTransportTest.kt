@@ -25,7 +25,8 @@ class RadarTransportTest {
         assertNull(transport.request(config.copy(approved = false)))
     }
 
-    private fun page(offset: Int, total: Int, malformed: Boolean = false, filtered: Boolean = false): AcquisitionResult {
+    private fun page(offset: Int, total: Int, malformed: Boolean = false,
+        filtered: Boolean = false): AcquisitionResult {
         val size = minOf(100, total - offset)
         val data = JSONArray()
         repeat(size) { index ->

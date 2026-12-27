@@ -25,7 +25,8 @@ class PhoneIntentsTest {
     }
 
     @Test fun whatsappLinksCarryTheText() {
-        assertEquals("https://wa.me/9613123456?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%20Sami", PhoneIntents.whatsappUrl("03 123456", "مرحبا Sami"))
+        assertEquals("https://wa.me/9613123456?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%20Sami",
+            PhoneIntents.whatsappUrl("03 123456", "مرحبا Sami"))
         assertTrue(PhoneIntents.whatsappUrl(null, "hi").startsWith("https://wa.me/?text="))
     }
 
@@ -55,7 +56,8 @@ class PhoneIntentsTest {
     @Test fun onlyAnExplicitTimeCorrectionCountsWithTheMessageBefore() {
         assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("إيه", "نبهني الساعة 7")))
         assertTrue(PhoneIntents.ownerAsked("set_alarm", owner("make it 7:30", "set an alarm for 7")))
-        assertFalse(PhoneIntents.ownerAsked("set_alarm", owner("اشرح لي بالتفصيل كيف تعمل الساعات الذرية في المختبرات", "نبهني الساعة 7")))
+        assertFalse(PhoneIntents.ownerAsked("set_alarm",
+            owner("اشرح لي بالتفصيل كيف تعمل الساعات الذرية في المختبرات", "نبهني الساعة 7")))
     }
 
     @Test fun historicalAlarmTextNeverAuthorizesAnUnboundAcknowledgment() {

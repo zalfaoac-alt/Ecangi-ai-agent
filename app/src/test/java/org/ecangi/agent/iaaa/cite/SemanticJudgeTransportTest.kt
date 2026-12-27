@@ -40,7 +40,8 @@ class SemanticJudgeTransportTest {
     // Letters only: a figure would route the sentence to the numeric path instead of the judge.
     private fun answer(n: Int) = (1..n).joinToString(" ") { "Claim ${'a' + it / 26}${'a' + it % 26} stands." }
 
-    private fun run(provider: LLMProvider, text: String) = runBlocking { SemanticJudge.assess(provider, text, records()) }
+    private fun run(provider: LLMProvider, text: String) = runBlocking {
+        SemanticJudge.assess(provider, text, records()) }
 
     @Test fun onlyThePrimaryProviderIsUsedAndTheSecondaryNeverSeesTheAnswer() {
         SemanticSupport.clear()
@@ -70,7 +71,8 @@ class SemanticJudgeTransportTest {
         var secondaryCalls = 0
         val primary = Capturing { null }
         val wrapper = GeminiFallbackProvider(primary, { secondaryCalls++; "" }, { true })
-        val calls = runBlocking { SemanticJudge.assessSafely(wrapper, envelope("Exports rose sharply in 2024 [1]. The minister is a reformist."), records()) }
+        val calls = runBlocking { SemanticJudge.assessSafely(wrapper,
+            envelope("Exports rose sharply in 2024 [1]. The minister is a reformist."), records()) }
         // GPT C: the attempt is counted and actually reached the primary; nothing went anywhere else.
         assertEquals(1, calls)
         assertEquals(1, primary.sent.size)
@@ -79,7 +81,8 @@ class SemanticJudgeTransportTest {
 
     @Test fun cancellationIsNotSwallowed() {
         val primary = object : LLMProvider {
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = throw CancellationException("stop")
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+                throw CancellationException("stop")
         }
         try {
             run(primary, envelope("Exports rose sharply in 2024 [1]. The minister is a reformist."))
@@ -98,7 +101,8 @@ class SemanticJudgeTransportTest {
     }
 
     @Test fun strictParseDropsDuplicatesWrongTypesAndKindMismatches() {
-        val items = listOf(SemanticJudge.Item("A claim one.", emptyList()), SemanticJudge.Item("A claim two.", emptyList()),
+        val items = listOf(SemanticJudge.Item("A claim one.", emptyList()),
+            SemanticJudge.Item("A claim two.", emptyList()),
             SemanticJudge.Item("A claim three.", emptyList()))
         val reply = """{"items":[{"i":1,"verdict":"analysis"},{"i":1,"verdict":"fact"},{"i":"2","verdict":"analysis"},{"i":3,"verdict":"supported"}]}"""
         assertTrue("index 1 given twice is ambiguous, index as text is refused, supported is not valid without evidence",
@@ -108,7 +112,8 @@ class SemanticJudgeTransportTest {
     }
 
     private fun status(text: String, turn: String) =
-        (AnswerVerification.assemble(text, records(), mapOf("s1" to page), turn = turn) as ChatAnswerAssembler.Outcome.Verified)
+        (AnswerVerification.assemble(text, records(), mapOf("s1" to page),
+        turn = turn) as ChatAnswerAssembler.Outcome.Verified)
             .result.segments
 
     // GPT C: a fallback-eligible failure (IOException, HTTP 429) of the primary is attempted once, never reaches the
@@ -125,7 +130,8 @@ class SemanticJudgeTransportTest {
         val wrapper = GeminiFallbackProvider(primary, { secondaryCalls++; """{"items":[{"i":1,"verdict":"analysis"}]}""" }, { true })
         val text = envelope("Exports rose sharply in 2024 [1]. The minister is a reformist.")
         val calls = kotlinx.coroutines.runBlocking {
-            kotlinx.coroutines.withContext(SemanticSupport.turnElement("fresh-turn")) { SemanticJudge.assessSafely(wrapper, text, records()) }
+            kotlinx.coroutines.withContext(SemanticSupport.turnElement("fresh-turn")) {
+                SemanticJudge.assessSafely(wrapper, text, records()) }
         }
         assertEquals("one call was attempted", 1, calls)
         assertEquals(1, primaryAttempts)
@@ -141,8 +147,10 @@ class SemanticJudgeTransportTest {
         val text = envelope("Exports rose sharply in 2024 [1]. The minister is a reformist.")
         val fact = Capturing { """{"items":[{"i":1,"verdict":"fact"}]}""" }
         val analysis = Capturing { """{"items":[{"i":1,"verdict":"analysis"}]}""" }
-        kotlinx.coroutines.withContext(SemanticSupport.turnElement("turn-1")) { SemanticJudge.assess(fact, text, records()) }
-        kotlinx.coroutines.withContext(SemanticSupport.turnElement("turn-2")) { SemanticJudge.assess(analysis, text, records()) }
+        kotlinx.coroutines.withContext(SemanticSupport.turnElement("turn-1")) {
+            SemanticJudge.assess(fact, text, records()) }
+        kotlinx.coroutines.withContext(SemanticSupport.turnElement("turn-2")) {
+            SemanticJudge.assess(analysis, text, records()) }
         assertEquals("uncited_fact", status(text, "turn-1").last().reason)
         assertEquals(CitedAnswerVerifier.Status.PLAIN, status(text, "turn-2").last().status)
         assertEquals("a third turn sees nothing", "not_assessed", status(text, "turn-3").last().reason)
@@ -150,9 +158,11 @@ class SemanticJudgeTransportTest {
         assertFalse(SemanticJudge.scopeOf(emptyList(), "a") == SemanticJudge.scopeOf(emptyList(), "b"))
         // A cancelled assessment in turn 4 publishes nothing and leaves turn 1 untouched.
         val cancelling = object : LLMProvider {
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn = throw CancellationException("stop")
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn =
+                throw CancellationException("stop")
         }
-        try { kotlinx.coroutines.withContext(SemanticSupport.turnElement("turn-4")) { SemanticJudge.assess(cancelling, text, records()) } }
+        try { kotlinx.coroutines.withContext(SemanticSupport.turnElement("turn-4")) {
+            SemanticJudge.assess(cancelling, text, records()) } }
         catch (_: CancellationException) {}
         assertEquals("not_assessed", status(text, "turn-4").last().reason)
         assertEquals("uncited_fact", status(text, "turn-1").last().reason)
@@ -168,7 +178,8 @@ class SemanticJudgeTransportTest {
                 override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                     c.sent += messages
                     val n = Regex("\\[(\\d+)] SENTENCE").findAll(messages.getJSONObject(1).getString("content")).count()
-                    return ModelTurn(JSONObject().put("items", JSONArray((1..n).map { JSONObject().put("i", it).put("verdict", "analysis") })).toString())
+                    return ModelTurn(JSONObject().put("items",
+                        JSONArray((1..n).map { JSONObject().put("i", it).put("verdict", "analysis") })).toString())
                 }
             }
         }

@@ -12,6 +12,7 @@ class McpToolsScreenTest {
 
     @Test fun addingAServerAsksAndPromisesNothingRunsUnapproved() {
         assertTrue(oneLanguage(approvalTitle("mcp_add_server"), false).contains("tool server"))
-        assertTrue(oneLanguage(approvalExplanation("mcp_add_server"), false).contains("nothing from it runs without your approval"))
+        assertTrue(oneLanguage(approvalExplanation("mcp_add_server"),
+            false).contains("nothing from it runs without your approval"))
     }
 }

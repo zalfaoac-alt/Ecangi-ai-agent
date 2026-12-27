@@ -25,7 +25,8 @@ class OfficeContentVerifierTest {
     private fun book() = request("xlsx", """{"header":["Qty","Active","Label"],"rows":[[17,true,"مخزون"],[29,false,"=2+2"]]}""")
     private fun verify(r: DocumentRequest, f: File) = DocumentChecks.verify(r, f, null) { error("Not PDF") }
     private fun accepted(r: DocumentRequest, f: File) { assertEquals(2, verify(r, f).size) }
-    private fun rejected(r: DocumentRequest, f: File) { assertThrows(IllegalArgumentException::class.java) { verify(r, f) } }
+    private fun rejected(r: DocumentRequest, f: File) {
+        assertThrows(IllegalArgumentException::class.java) { verify(r, f) } }
     private fun fixture(r: DocumentRequest, part: String, edit: (String) -> String): File {
         val initial = tmp.newFile()
         OoxmlDocuments.write(r, initial)
@@ -52,7 +53,8 @@ class OfficeContentVerifierTest {
     }
     private fun root(f: File, part: String): Element = ZipFile(f).use { zip ->
         zip.getInputStream(zip.getEntry(part)).use { input ->
-            DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(input).documentElement
+            DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = true }.newDocumentBuilder().parse(input).documentElement
         }
     }
     private fun elements(e: Element, ns: String, name: String): List<Element> {
@@ -67,7 +69,8 @@ class OfficeContentVerifierTest {
         val r = doc()
         val f = fixture(r, wordPart) { it.replace("Stock &amp; control", "Stock &#38; control") }
         val actual = root(f, wordPart)
-        assertEquals(listOf(r.title, "Stock & control", "Verified batch 17", "Item", "Qty", "مخزون", "29"), texts(actual))
+        assertEquals(listOf(r.title, "Stock & control", "Verified batch 17", "Item", "Qty", "مخزون", "29"),
+            texts(actual))
         val heading = elements(actual, word, "p")[1]
         assertEquals("30", elements(heading, word, "sz").single().getAttributeNS(word, "val"))
         assertEquals(2, elements(actual, word, "tr").size)
@@ -77,7 +80,8 @@ class OfficeContentVerifierTest {
 
     @Test fun wordMissingParagraphWithCorrectTitleIsRejected() {
         val r = doc()
-        val f = fixture(r, wordPart) { it.replace("<w:p><w:r><w:t xml:space=\"preserve\">Verified batch 17</w:t></w:r></w:p>", "") }
+        val f = fixture(r, wordPart) {
+            it.replace("<w:p><w:r><w:t xml:space=\"preserve\">Verified batch 17</w:t></w:r></w:p>", "") }
         val actual = root(f, wordPart)
         assertEquals(r.title, texts(actual).first())
         assertFalse("Verified batch 17" in texts(actual))

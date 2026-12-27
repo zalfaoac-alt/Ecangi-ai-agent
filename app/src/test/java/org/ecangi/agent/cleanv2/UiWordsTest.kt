@@ -45,7 +45,8 @@ class UiWordsTest {
             .map { File(it, "src/main/java/org/ecangi/agent/cleanv2") }.first { it.isDirectory }
         val literal = Regex("(\\btr\\(\\s*)?\"((?:[^\"\\\\\\n]|\\\\.)*)\"")
         CONVERTED.forEach { name ->
-            val code = File(root, name).readLines().filterNot { it.trim().startsWith("*") || it.trim().startsWith("/*") }
+            val code = File(root, name).readLines().filterNot {
+                it.trim().startsWith("*") || it.trim().startsWith("/*") }
                 .joinToString("\n") { it.substringBefore(" // ") }
             literal.findAll(code).filter { arabicLetter.containsMatchIn(it.groupValues[2]) }.forEach { found ->
                 val text = found.groupValues[2].replace("\\n", "\n")
@@ -60,7 +61,8 @@ class UiWordsTest {
         val folder = generateSequence(File("").absoluteFile) { it.parentFile }
             .map { File(it, "src/main/java/org/ecangi/agent/iaaa/radar") }.first { it.isDirectory }
         val call = Regex("radarText\\(\\s*\\w+,\\s*\"([^\"]*)\"")
-        val texts = folder.listFiles().orEmpty().flatMap { file -> call.findAll(file.readText()).map { it.groupValues[1] } }
+        val texts = folder.listFiles().orEmpty().flatMap { file ->
+            call.findAll(file.readText()).map { it.groupValues[1] } }
         assertTrue(texts.size > 90)
         texts.forEach { assertTrue(it, it in UiWords.table) }
         assertEquals("Opportunity radar", speaking("en") { UiWords.translate("رادار الفرص", "en") })
@@ -89,7 +91,8 @@ class UiWordsTest {
     private companion object {
         val CONVERTED = listOf("DeepMemoryScreen", "ModulesScreen", "LongTasksPanel", "Dialogs", "BackgroundTasksPanel",
             "ProposalsScreen", "McpToolsScreen", "ChatMessageItem", "HealthDialog", "HistoryDialog",
-            "MissedRemindersDialog", "ChatInputBar", "UsageCard", "OutputFileCard", "AttachmentViews", "ChatTopBar", "ThemeChoice",
+            "MissedRemindersDialog", "ChatInputBar", "UsageCard", "OutputFileCard", "AttachmentViews", "ChatTopBar",
+            "ThemeChoice",
             "VisualBlocks", "PictureZoom", "ChatFind", "ChatProjects", "MemorySwitchRow",
             "NotificationBar", "DrawerChoices", "IntakeState", "FileViewer",
             "AnswerVersionSwitch", "LinkCare", "DataPlaces", "FormatChoice")

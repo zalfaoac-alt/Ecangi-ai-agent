@@ -26,12 +26,14 @@ class FormSpecTest {
             .forEach { assertNull(it, FormSpec.parse(it)) }
     }
 
-    /** Dot, 63accf68: the title and the choices count too, and what he types is looked at whatever the form is called. */
+    /** Dot, 63accf68: the title and the choices count too, and what he types is looked at whatever the form is called.
+     * */
     @Test fun noSecretGetsThroughUnderAnotherName() {
         listOf("""{"title":"Enter your password","fields":[{"label":"Value"}]}""", """{"title":"Пароль","fields":[{"label":"x"}]}""",
             """{"fields":[{"label":"Send me","type":"choice","options":["CVV","none"]}]}""").forEach { assertNull(it, FormSpec.parse(it)) }
         val spec = checkNotNull(FormSpec.parse("""{"title":"Booking","fields":[{"label":"Value"},{"label":"Days","type":"number"}]}"""))
-        listOf("4111 1111 1111 1111", "٤١١١١١١١١١١١١١١١", "password: abc12345").forEach { assertEquals(it, true, spec.holdsSecret(listOf(it, ""))) }
+        listOf("4111 1111 1111 1111", "٤١١١١١١١١١١١١١١١", "password: abc12345").forEach {
+            assertEquals(it, true, spec.holdsSecret(listOf(it, ""))) }
         listOf("Paris", "2500", "12/2026").forEach { assertEquals(it, false, spec.holdsSecret(listOf(it, "5"))) }
     }
 }

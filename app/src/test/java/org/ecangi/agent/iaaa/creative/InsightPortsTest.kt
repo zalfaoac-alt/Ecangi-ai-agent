@@ -81,7 +81,8 @@ class InsightPortsTest {
     }
 
     @Test fun aQuoteMustReallyBeInTheBodyAndLongEnough() {
-        assertTrue(Text.contains("Bakeries that sell by subscription keep customers.", "sell by subscription keep customers"))
+        assertTrue(Text.contains("Bakeries that sell by subscription keep customers.",
+            "sell by subscription keep customers"))
         assertFalse(Text.contains("anything", "short"))
         assertFalse(Text.contains("Something else entirely here.", "sell by subscription keep customers"))
     }

@@ -15,15 +15,18 @@ class PrintFileTest {
     @Test fun tablesAndHeadingsArePrintedAndNothingInTheFileCanRun() {
         val html = PrintFile.html("<b>.xlsx", listOf(
             FilePage.Grid("ورقة", listOf(listOf("الصنف", "<script>x()</script>"))),
-            FilePage.Document(listOf(WordBlock.Heading(1, "عنوان"), WordBlock.Item("بند"), WordBlock.Paragraph("a\nb"))),
+            FilePage.Document(listOf(WordBlock.Heading(1, "عنوان"), WordBlock.Item("بند"),
+            WordBlock.Paragraph("a\nb"))),
             FilePage.Words("كلام & كلام")))
-        listOf("<td dir=\"auto\">الصنف</td>", "<h2 dir=\"auto\">ورقة</h2>", "<h2 dir=\"auto\">عنوان</h2>", "• بند", "a<br>b", "كلام &amp; كلام")
+        listOf("<td dir=\"auto\">الصنف</td>", "<h2 dir=\"auto\">ورقة</h2>", "<h2 dir=\"auto\">عنوان</h2>", "• بند",
+            "a<br>b", "كلام &amp; كلام")
             .forEach { assertTrue(it, it in html) }
         assertFalse("<script>" in html)
         assertFalse("<b>" in html)
     }
 
-    @Test fun aPictureIsPrintedAsAPicture() = assertTrue("<img src=\"data:x\">" in PrintFile.html("a.png", emptyList(), listOf("data:x")))
+    @Test fun aPictureIsPrintedAsAPicture() = assertTrue(
+        "<img src=\"data:x\">" in PrintFile.html("a.png", emptyList(), listOf("data:x")))
 
     /** Dot, PRV-12: a long sheet is printed to its last row. */
     @Test fun everyRowOfALongSheetReachesThePaper() {
@@ -35,7 +38,8 @@ class PrintFileTest {
 
     @Test fun everyPieceOfALongPictureIsOnThePaperOnce() {
         val html = PrintFile.html("a.png", emptyList(), listOf("data:1", "data:2", "data:3"))
-        assertEquals(listOf("data:1", "data:2", "data:3"), Regex("src=\"([^\"]*)\"").findAll(html).map { it.groupValues[1] }.toList())
+        assertEquals(listOf("data:1", "data:2", "data:3"),
+            Regex("src=\"([^\"]*)\"").findAll(html).map { it.groupValues[1] }.toList())
     }
 
     @Test fun aFileTooLongToReadWholeSaysSoOnThePaper() {
@@ -43,7 +47,8 @@ class PrintFileTest {
         val pages = runBlocking { FilePages.of(file) }
         assertTrue(pages.partly)
         assertEquals(FilePages.partlyWords(), pages.gap())
-        assertFalse("the note for the model is not part of his file", (0 until pages.count).any { "Tell the owner" in pages.text(it) })
+        assertFalse("the note for the model is not part of his file",
+            (0 until pages.count).any { "Tell the owner" in pages.text(it) })
         assertTrue(FilePages.partlyWords() in PrintFile.whole(file.name, pages))
     }
 }

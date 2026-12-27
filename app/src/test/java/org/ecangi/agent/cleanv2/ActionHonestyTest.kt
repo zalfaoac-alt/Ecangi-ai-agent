@@ -20,9 +20,11 @@ class ActionHonestyTest {
     private val search = rec("web_search", false, "NO_NETWORK")
 
     @Test fun claimsAreRecognisedInFiveRegisters() {
-        listOf("تمّ حفظ الملف", "خلص، بعتلك ياه", "5alas 7fazt el file", "Done, the file is saved.", "C'est fait, fichier enregistré.")
+        listOf("تمّ حفظ الملف", "خلص، بعتلك ياه", "5alas 7fazt el file", "Done, the file is saved.",
+            "C'est fait, fichier enregistré.")
             .forEach { assertTrue(it, ActionHonesty.claimsDone(it)) }
-        listOf("تمام، شو بدك؟", "Here is the summary.", "Voici le résumé.", "لم أتمكن من ذلك").forEach { assertFalse(it, ActionHonesty.claimsDone(it)) }
+        listOf("تمام، شو بدك؟", "Here is the summary.", "Voici le résumé.", "لم أتمكن من ذلك").forEach {
+            assertFalse(it, ActionHonesty.claimsDone(it)) }
     }
 
     @Test fun provenActionsAddNothing() {
@@ -70,7 +72,8 @@ class ActionHonestyTest {
     }
 
     @Test fun anUnprovenActionIsFlaggedOnlyWhenTheAnswerClaimsIt() {
-        assertTrue(ActionHonesty.footer(listOf(savedNoProof), "Saved!", "en")!!.contains("✗"))   // save needs {"saved":true}
+        // save needs {"saved":true}
+        assertTrue(ActionHonesty.footer(listOf(savedNoProof), "Saved!", "en")!!.contains("✗"))
         assertTrue(ActionHonesty.footer(listOf(opened), "C'est fait", "fr")!!.contains("sans preuve"))
         assertNull(ActionHonesty.footer(listOf(opened), "J'ouvre WhatsApp pour vous.", "fr"))
     }
@@ -86,8 +89,10 @@ class ActionHonestyTest {
         assertEquals("⚠️ فشل التنفيذ.", out.message.content.lineSequence().first())
         assertFalse(out.message.content.contains("تمّ"))
         val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT,
-            listOf(CitedAnswerVerifier.Segment("Saved.", CitedAnswerVerifier.Status.PLAIN, emptyList(), null)), emptyMap(), emptyMap())
-        val withCited = ActionHonesty.attach(ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "Saved."), null, cited),
+            listOf(CitedAnswerVerifier.Segment("Saved.", CitedAnswerVerifier.Status.PLAIN, emptyList(), null)),
+            emptyMap(), emptyMap())
+        val withCited = ActionHonesty.attach(ChatTurn.Reply(
+            org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "Saved."), null, cited),
             listOf(savedFailed), "save it")
         assertEquals(1, withCited.cited!!.segments.size)
         assertEquals("⚠️ Execution failed.", withCited.cited!!.segments.first().text.lineSequence().first())
@@ -106,7 +111,8 @@ class ActionHonestyTest {
 
     /** GPT audit T5-006: a negated claim is not a claim. */
     @Test fun negatedClaimsAreNotClaims() {
-        listOf("لم يتمّ الحفظ", "The file wasn't saved.", "Le fichier n'a pas été enregistré.", "ma 3melt shi", "مش عملت شي")
+        listOf("لم يتمّ الحفظ", "The file wasn't saved.", "Le fichier n'a pas été enregistré.", "ma 3melt shi",
+            "مش عملت شي")
             .forEach { assertFalse(it, ActionHonesty.claimsDone(it)) }
         assertTrue(ActionHonesty.claimsDone("لم أجد خطأ، وتمّ الحفظ"))
     }
@@ -133,7 +139,8 @@ class ActionHonestyTest {
         assertTrue(c.contradicts); assertTrue(c.text.contains("«إرسال»")); assertFalse(c.text.contains("«حفظ»"))
         assertNull(ActionHonesty.check(listOf(savedOk), "حفظت التقرير", "ar", asked = true))
         val sent = rec("compose_message", true, """{"opened":"whatsapp"}""")
-        assertFalse(ActionHonesty.check(listOf(savedOk, sent), "Saved it and sent it.", "en", asked = true)!!.text.contains("no such action"))
+        assertFalse(ActionHonesty.check(listOf(savedOk, sent), "Saved it and sent it.", "en",
+            asked = true)!!.text.contains("no such action"))
         assertEquals(setOf(ActionHonesty.Kind.SEND), ActionHonesty.claimedKinds("ba3atetlo ya"))
         assertTrue(ActionHonesty.claimedKinds("ما بعتتلو شي").isEmpty())
         assertTrue(ActionHonesty.claimedKinds("Here is a sentence about it.").isEmpty())
@@ -163,7 +170,8 @@ class ActionHonestyTest {
     }
     @Test fun activeGmailWithoutSearchHitsReplacesTheModelsRelinkAdvice() {
         val content = "الربط لسّا ما اكتمل. اضغط ربط Gmail من جديد."
-        val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT, emptyList(), emptyMap(), emptyMap(), answer = content)
+        val cited = CitedAnswerVerifier.Result(CitedAnswerVerifier.Mode.CHAT, emptyList(), emptyMap(), emptyMap(),
+            answer = content)
         val reply = ChatTurn.Reply(org.ecangi.agent.cleanv2.components.ChatMessage("assistant", content,
             verification = org.ecangi.agent.iaaa.cite.VerificationCodec.encode(cited)), null, cited)
         val result = rec("composio_search", true, """{"success":true,"toolkit":"gmail","connection_status":"connected","tools":[]}""")

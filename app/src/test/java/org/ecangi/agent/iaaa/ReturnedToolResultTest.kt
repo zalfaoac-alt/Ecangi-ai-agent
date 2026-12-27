@@ -25,7 +25,8 @@ class ReturnedToolResultTest {
     }
 
     @Test fun anythingThatIsNotAReceiptObjectNeverCountsAsSuccess() {
-        listOf("saved", "Done! The file was written.", "[1,2,3]", "{\"ok\":true}{\"ok\":true}", "", "{\"ok\":true", "null")
+        listOf("saved", "Done! The file was written.", "[1,2,3]", "{\"ok\":true}{\"ok\":true}", "", "{\"ok\":true",
+            "null")
             .forEach { out ->
                 val r = returned("save_to_file", out)
                 assertFalse("'$out' is not a receipt", r.success)

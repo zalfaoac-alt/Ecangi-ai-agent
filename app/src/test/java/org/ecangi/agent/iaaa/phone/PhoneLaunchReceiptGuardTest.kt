@@ -14,7 +14,8 @@ class PhoneLaunchReceiptGuardTest {
         assertFalse(j.getBoolean("effect_verified"))
         assertEquals(Status.EXECUTED, PhoneLaunchReceipt.verdict("compose_message", j).status)
         assertEquals(Status.UNCONFIRMED,
-            PhoneLaunchReceipt.verdict("compose_message", JSONObject(PhoneLaunchReceipt.create("WhatsApp message", false))).status)
+            PhoneLaunchReceipt.verdict("compose_message",
+            JSONObject(PhoneLaunchReceipt.create("WhatsApp message", false))).status)
     }
 
     @Test fun forgedOrMismatchedReceiptsAreNotAccepted() {

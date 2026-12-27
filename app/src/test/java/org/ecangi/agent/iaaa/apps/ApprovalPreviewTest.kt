@@ -11,6 +11,7 @@ class ApprovalPreviewTest {
                 PendingPreview("Calendar", arguments.getString("description"))
         }
         val description = "Meeting: 17:00 -> 18:00"
-        assertEquals(PendingPreview("Calendar", description), preview.preview(JSONObject().put("description", description)))
+        assertEquals(PendingPreview("Calendar", description),
+            preview.preview(JSONObject().put("description", description)))
     }
 }

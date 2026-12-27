@@ -6,9 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * C4 multilingual matrix for exact owner authorization (ActionPolicy.ownPayload, the production comparison behind RunPolicy).
- * The owner's words after the remember order are compared with the restated payload: a saved sentence in a language must
- * match exactly, and a changed subject, number, sign, estimate or negation must not. Unspaced scripts (Chinese, Japanese)
+ * C4 multilingual matrix for exact owner authorization (ActionPolicy.ownPayload, the production comparison behind
+ * RunPolicy).
+ * The owner's words after the remember order are compared with the restated payload: a saved sentence in a language
+ * must
+ * match exactly, and a changed subject, number, sign, estimate or negation must not. Unspaced scripts (Chinese,
+ * Japanese)
  * are compared as whole text with their negation marks. Remember orders are recognised for English, Arabic and French;
  * the rest of the matrix checks the comparison itself, which is what decides everything else.
  */
@@ -32,7 +35,8 @@ class MultilingualAuthorizationTest {
 
     @Test fun localisedDigitsOfAnyScriptAreTheSameNumber() {
         assertTrue(exact("Remember the meeting is at ٩", "meeting", "meeting at 9"))
-        assertFalse("a different localised digit is a different number", exact("Remember the meeting is at ٧", "meeting", "meeting at 9"))
+        assertFalse("a different localised digit is a different number",
+            exact("Remember the meeting is at ٧", "meeting", "meeting at 9"))
     }
 
     @Test fun aNegationInAnyListedLanguageIsNeverDropped() {

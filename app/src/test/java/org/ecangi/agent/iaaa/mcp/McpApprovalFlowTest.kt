@@ -19,7 +19,8 @@ import org.junit.Test
 import java.io.File
 import java.util.Collections
 
-/** The real path the model takes: orchestrator -> approval card -> tool. Direct tool calls would skip exactly what broke before. */
+/** The real path the model takes: orchestrator -> approval card -> tool. Direct tool calls would skip exactly what
+ * broke before. */
 class McpApprovalFlowTest {
     private class Script(private val calls: List<NativeToolCall>) : LLMProvider {
         private var round = 0
@@ -27,14 +28,17 @@ class McpApprovalFlowTest {
             if (round++ == 0) ModelTurn(null, calls) else ModelTurn("done")
     }
 
-    private val store = McpStore(File(File.createTempFile("mcp", "").also { it.delete(); it.mkdirs() }, "mcp_servers.json"))
+    private val store = McpStore(File(File.createTempFile("mcp", "").also { it.delete(); it.mkdirs() },
+        "mcp_servers.json"))
     private val fake = FakeMcpServer(tools = listOf(FakeMcpServer.tool("write")))
     private val module = McpModule(McpHub(store, { McpClient(it.id, it.url, McpTransport(fake.client())) }), store)
 
     private fun drive(approval: SessionToolApproval, tools: List<org.ecangi.agent.iaaa.NativeTool>,
-                      permissions: Map<String, org.ecangi.agent.iaaa.ToolPermission>, call: NativeToolCall, owner: Boolean) = runBlocking {
+                      permissions: Map<String, org.ecangi.agent.iaaa.ToolPermission>, call: NativeToolCall,
+                      owner: Boolean) = runBlocking {
         val answer = async(Dispatchers.Default) {
-            NativeToolOrchestrator(Script(listOf(call)), tools, permissions, approval, allowModules = false).run("do it")
+            NativeToolOrchestrator(Script(listOf(call)), tools, permissions, approval,
+                allowModules = false).run("do it")
         }
         val shown = withTimeout(10_000) { approval.pending.first { it != null } }!!
         approval.decide(shown.id, owner)
@@ -53,14 +57,16 @@ class McpApprovalFlowTest {
         val args = JSONObject().put("name", "Docs").put("url", "https://tools.example.com/mcp")
         val (_, answer) = drive(SessionToolApproval(), module.tools, module.toolPermissions,
             NativeToolCall("1", "mcp_add_server", args.toString()), false)
-        assertFalse(answer.toolResults.single().success); assertEquals(0, store.all().size); assertTrue(fake.methods.isEmpty())
+        assertFalse(answer.toolResults.single().success); assertEquals(0, store.all().size);
+            assertTrue(fake.methods.isEmpty())
     }
 
     @Test fun anActionShowsServerToolContractAndInputBeforeItRuns() {
         module.tools.first { it.definition.name == "mcp_add_server" }.let { t ->
             runBlocking { t.execute(JSONObject().put("name", "Docs").put("url", "https://tools.example.com/mcp")) } }
         val id = store.all().single().id; val contract = store.find(id)!!.tools.single().contractHash
-        val args = JSONObject().put("server", id).put("tool", "write").put("contract", contract).put("arguments", JSONObject().put("text", "hello"))
+        val args = JSONObject().put("server", id).put("tool", "write").put("contract", contract).put("arguments",
+            JSONObject().put("text", "hello"))
         val (shown, answer) = drive(SessionToolApproval(), module.tools, module.toolPermissions,
             NativeToolCall("2", "mcp_act", args.toString()), true)
         assertTrue(shown.target, shown.target.contains(id) && shown.target.contains("write"))
@@ -70,7 +76,8 @@ class McpApprovalFlowTest {
 
     @Test fun theCouncilQuestionIsShownWholeBeforeAnyModelIsAsked() {
         val asked = Collections.synchronizedList(mutableListOf<String>())
-        val council = CouncilModule(listOf(CouncilMember.of("A") { asked += it; "x 1" }, CouncilMember.of("B") { asked += it; "x 1" }))
+        val council = CouncilModule(listOf(CouncilMember.of("A") { asked += it; "x 1" },
+            CouncilMember.of("B") { asked += it; "x 1" }))
         val (shown, answer) = drive(SessionToolApproval(), council.tools, council.toolPermissions,
             NativeToolCall("3", "council_ask", JSONObject().put("question", "what is one plus one?").toString()), true)
         assertTrue(shown.preview.contains("what is one plus one?")); assertEquals(2, asked.size)

@@ -23,7 +23,8 @@ class MathTextTest {
     }
 
     @Test fun noCommandSignIsLeftOnTheScreen() {
-        listOf("E = mc^2", "\\text{السرعة} = \\frac{d}{t}", "\\int_0^\\infty e^{-x}\\,dx = 1", "a \\in A \\Rightarrow b", "\\unknown{x}")
+        listOf("E = mc^2", "\\text{السرعة} = \\frac{d}{t}", "\\int_0^\\infty e^{-x}\\,dx = 1",
+            "a \\in A \\Rightarrow b", "\\unknown{x}")
             .forEach { formula -> assertEquals(formula, 0, MathText.simplify(formula).count { it in "\\{}" }) }
         assertEquals("السرعة = (d)/(t)", MathText.simplify("\\text{السرعة} = \\frac{d}{t}"))
         assertEquals("a ∈ A ⇒ b", MathText.simplify("a \\in A \\Rightarrow b"))
@@ -34,7 +35,8 @@ class MathTextTest {
         assertEquals("x+1=2", read("\$x+1=2\$"))
         assertEquals("let x be 2y = 3a - 4", read("let \$x\$ be \$2y = 3a - 4\$"))
         assertEquals("xᵢ and x₁₂", read("\$x_i\$ and \$x_{12}\$"))
-        listOf("\$5 and \$10", "\$5-\$10", "from \$5+\$3 to \$20", "\$HOME=/usr\$", "US\$ 5, CA\$ 7", "\$5M/\$7M").forEach {
+        listOf("\$5 and \$10", "\$5-\$10", "from \$5+\$3 to \$20", "\$HOME=/usr\$", "US\$ 5, CA\$ 7",
+            "\$5M/\$7M").forEach {
             assertEquals(it, read(it))
         }
     }

@@ -111,7 +111,8 @@ class ComposioModuleTest {
         try {
             val registry = org.ecangi.agent.iaaa.modules.ModuleRegistry(dir.resolve("state.json"),
                 org.ecangi.agent.iaaa.modules.ModuleAuditLog(dir.resolve("audit.jsonl")))
-            val module = ComposioModule({ storedKey.isNotBlank() }, { emptyList() }, { emptyList() }, { "" }, { "owner" })
+            val module = ComposioModule({ storedKey.isNotBlank() }, { emptyList() }, { emptyList() }, { "" },
+                { "owner" })
             registry.register(module)
             registry.enableByDefault(module.id)
             assertFalse(registry.rows.value.single().enabled)
@@ -141,7 +142,8 @@ class ComposioModuleTest {
             { links++; error("must not link an already active account") }, { "ابحث في Gmail" })
         val search = module.tools.single { it.definition.name == "composio_search" }
         val connect = module.tools.single { it.definition.name == "composio_connect" }
-        val result = JSONObject(search.execute(JSONObject().put("use_case", "search gmail messages").put("toolkit", "gmail")))
+        val result = JSONObject(search.execute(JSONObject().put("use_case", "search gmail messages").put("toolkit",
+            "gmail")))
         assertTrue(result.getBoolean("success"))
         assertEquals(0, result.getJSONArray("tools").length())
         assertEquals("connected", result.getString("connection_status"))

@@ -52,7 +52,8 @@ class SecureJsonTest {
         val f = File(tmp.root, "y.json"); SecureJson.write(f, "{\"v\":1}")
         val before = f.readBytes()
         DeviceKey.override = { null }
-        assertTrue(runCatching { SecureJson.read(f) { org.json.JSONObject(it) } }.exceptionOrNull() is SecureJson.Damaged)
+        assertTrue(runCatching { SecureJson.read(f) {
+            org.json.JSONObject(it) } }.exceptionOrNull() is SecureJson.Damaged)
         assertArrayEquals(before, f.readBytes())
     }
 
@@ -78,7 +79,8 @@ class SecureJsonTest {
 
     @Test fun onThePhoneNothingIsEverWrittenInPlainText() {
         DeviceKey.init(tmp.root)                                           // acts as the phone
-        DeviceKey.override = { null }                                      // Keystore busy / key not available right now
+        // Keystore busy / key not available right now
+        DeviceKey.override = { null }
         assertTrue(runCatching { SecureJson.encode("secret") }.exceptionOrNull() is SecureJson.Damaged)
         val f = File(tmp.root, "chat.json")
         assertTrue(runCatching { SecureJson.write(f, "{\"secret\":1}") }.exceptionOrNull() is SecureJson.Damaged)
@@ -106,6 +108,7 @@ class SecureJsonTest {
         assertTrue(runCatching { SecureJson.write(f, "[1]") }.isFailure)   // but never rewritten in plain text
         assertEquals("[]", f.readText())
         DeviceKey.override = { key }; SecureJson.write(f, "[1]")
-        assertTrue(MemoryCrypto.isSealed(f.readBytes())); assertTrue(MemoryCrypto.isSealed(File(f.path + ".prev").readBytes()))
+        assertTrue(MemoryCrypto.isSealed(f.readBytes()));
+            assertTrue(MemoryCrypto.isSealed(File(f.path + ".prev").readBytes()))
     }
 }

@@ -14,16 +14,19 @@ class DotAutWitnessTest {
         return raw.copy(approvedAt = at, approvedHash = ExecutionPolicy.stepHash(raw))
     }
 
-    private fun task(s: ExecutionStore.Step) = ExecutionStore.Task("t", "fixture", "synthetic", TaskMachine.State.QUEUED, listOf(s))
+    private fun task(s: ExecutionStore.Step) = ExecutionStore.Task("t", "fixture", "synthetic",
+        TaskMachine.State.QUEUED, listOf(s))
 
     @Test fun backwardsClockMustNotMakeAnOutwardApprovalIndefinitelyValid() {
         val s = approved(1_000_000L)
-        assertTrue("negative elapsed age cannot prove current authorization", ExecutionPolicy.needsApproval(task(s), s, now = 1L))
+        assertTrue("negative elapsed age cannot prove current authorization",
+            ExecutionPolicy.needsApproval(task(s), s, now = 1L))
     }
 
     @Test fun legitimateFreshApprovalWorksAndExpiredApprovalDoesNot() {
         val s = approved(1_000_000L)
         assertFalse(ExecutionPolicy.needsApproval(task(s), s, now = 1_000_001L))
-        assertTrue(ExecutionPolicy.needsApproval(task(s), s, now = 1_000_000L + ExecutionPolicy.PER_OPERATION_VALID_MS + 1))
+        assertTrue(ExecutionPolicy.needsApproval(task(s), s,
+            now = 1_000_000L + ExecutionPolicy.PER_OPERATION_VALID_MS + 1))
     }
 }

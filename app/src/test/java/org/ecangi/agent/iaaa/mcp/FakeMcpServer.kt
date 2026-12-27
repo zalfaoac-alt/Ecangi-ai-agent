@@ -57,13 +57,15 @@ internal class FakeMcpServer(
             "tools/list" -> page(params.optString("cursor"))
             "tools/call" -> if (emptyCallResult) JSONObject() else {
                 val (error, text) = onCall(params.getString("name"), params.optJSONObject("arguments") ?: JSONObject())
-                JSONObject().put("isError", error).put("content", JSONArray().put(JSONObject().put("type", "text").put("text", text)))
+                JSONObject().put("isError", error).put("content",
+                    JSONArray().put(JSONObject().put("type", "text").put("text", text)))
             }
             else -> JSONObject()
         }
         val reply = JSONObject().put("jsonrpc", "2.0").put("id", id).put("result", result).toString()
         val text = if (sse) "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\"}\n\ndata: $reply\n\n" else reply
-        return respond(request, 200, if (bigBody > 0) text + " ".repeat(bigBody) else text, if (method == "initialize") "sess-1" else null)
+        return respond(request, 200, if (bigBody > 0) text + " ".repeat(bigBody) else text,
+            if (method == "initialize") "sess-1" else null)
     }
 
     private fun page(cursor: String): JSONObject {
@@ -80,8 +82,10 @@ internal class FakeMcpServer(
             .body(body.toResponseBody((if (sse) "text/event-stream" else "application/json").toMediaType())).build()
 
     companion object {
-        fun tool(name: String, readOnly: Boolean? = null, description: String = "desc $name", schema: JSONObject = JSONObject().put("type", "object"),
-                 destructive: Boolean? = null): JSONObject = JSONObject().put("name", name).put("description", description)
+        fun tool(name: String, readOnly: Boolean? = null, description: String = "desc $name",
+            schema: JSONObject = JSONObject().put("type", "object"),
+                 destructive: Boolean? = null): JSONObject =
+                 JSONObject().put("name", name).put("description", description)
             .put("inputSchema", schema).apply {
                 if (readOnly != null || destructive != null) put("annotations", JSONObject().apply {
                     readOnly?.let { put("readOnlyHint", it) }; destructive?.let { put("destructiveHint", it) } })

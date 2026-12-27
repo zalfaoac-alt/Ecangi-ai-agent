@@ -16,7 +16,8 @@ class ActionEntryTest {
         ActionEntry.of(ToolExecutionRecord("1", tool, ok, output), JSONObject(args), null, trail, 10, 2_000)
 
     @Test fun `actions and looks at private data are kept, public reading is not`() {
-        listOf("set_alarm", "photos_trash", "composio_execute", "mcp_act", "read_calendar", "gmail_open", "mcp_read", "forget")
+        listOf("set_alarm", "photos_trash", "composio_execute", "mcp_act", "read_calendar", "gmail_open", "mcp_read",
+            "forget")
             .forEach { assertTrue(it, ActionEntry.kept(it, ToolPermission.APPROVAL_REQUIRED)) }
         listOf("web_search", "arithmetic", "get_time", "youtube_video")
             .forEach { assertFalse(it, ActionEntry.kept(it, ToolPermission.READ_ONLY)) }

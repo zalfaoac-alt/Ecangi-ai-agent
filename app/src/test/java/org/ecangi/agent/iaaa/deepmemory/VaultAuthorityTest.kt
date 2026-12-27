@@ -24,12 +24,17 @@ class VaultAuthorityTest {
     @Before fun setUp() { DeviceKey.override = { key }; root = Files.createTempDirectory("authority").toFile() }
 
     @After fun tearDown() {
-        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.restoring = false; SecureJson.vaultDamaged = false
+        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false;
+            SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.restoring = false;
+            SecureJson.vaultDamaged = false
         SecureJson.acknowledgedAt = 0; SecureJson.setAside = null; DeviceKey.override = null; root.deleteRecursively()
     }
 
-    private fun opened(v: EagleVault = InMemoryVault(root), replaced: Boolean = false) = VaultInstaller.Opened(v, replaced)
-    private fun reset() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.restoring = false; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0 }
+    private fun opened(v: EagleVault = InMemoryVault(root), replaced: Boolean = false) =
+        VaultInstaller.Opened(v, replaced)
+    private fun reset() { SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultAuthority = false;
+        SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.restoring = false;
+        SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0 }
     private val notes get() = File(root, "sovereign_memory.json")
 
     @Test fun aFirstStartMigratesAndRecordsTheVaultAsTheAuthority() {
@@ -47,7 +52,8 @@ class VaultAuthorityTest {
         assertTrue(runCatching { MemoryStore(notes).load() }.exceptionOrNull() is SecureJson.Damaged)
         assertTrue(runCatching { SecureJson.write(notes, "[]") }.exceptionOrNull() is SecureJson.Damaged)
         assertTrue("the stray file is untouched", notes.readText().contains("old copy"))
-        assertTrue("a file outside memory still works", runCatching { SecureJson.write(File(root, "other.json"), "{}") }.isSuccess)
+        assertTrue("a file outside memory still works",
+            runCatching { SecureJson.write(File(root, "other.json"), "{}") }.isSuccess)
     }
 
     @Test fun renamedOldFilesProveAMigrationEvenWithoutTheStateFile() {
@@ -97,7 +103,8 @@ class VaultAuthorityTest {
         val vault = InMemoryVault(root)
         SecureJson.vault = vault
         val same = """[{"id":"1","key":"a","value":"same","timestamp":1}]"""
-        vault.storeAll(mapOf("sovereign_memory.json" to SecureJson.encode(same), "usage.json" to SecureJson.encode("{}")))
+        vault.storeAll(mapOf("sovereign_memory.json" to SecureJson.encode(same),
+            "usage.json" to SecureJson.encode("{}")))
         notes.writeText(same)                                                   // stopped before the rename
         File(root, "usage.json").writeText("""{"2026-12-01":{"calls":9}}""")     // changed afterwards
         VaultMigration.run(vault)

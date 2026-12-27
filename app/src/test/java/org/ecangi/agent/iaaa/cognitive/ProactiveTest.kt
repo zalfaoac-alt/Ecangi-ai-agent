@@ -19,8 +19,10 @@ class ProactiveTest {
             ScheduleStore.Entry("3", true, "07:30", "Walk"),
             ScheduleStore.Entry("4", true, "09:00", "Weekdays only", days = "1,2,3,4,5"))
         val action = { text: String, due: String -> ProjectStore.Entry(text, "action", text, 0, due) }
-        val project = ProjectStore.Project("p", "Eagle", "agent", "", ProjectStore.Stage.DRAFT, ProjectStore.Status.ACTIVE,
-            listOf(action("Phone test", "2026-12-12"), action("Backup check", "2026-12-10"), action("Later", "2026-12-20"),
+        val project = ProjectStore.Project("p", "Eagle", "agent", "", ProjectStore.Stage.DRAFT,
+            ProjectStore.Status.ACTIVE,
+            listOf(action("Phone test", "2026-12-12"), action("Backup check", "2026-12-10"),
+            action("Later", "2026-12-20"),
                 action("Tomorrow item", "2026-12-13")), emptyList(), 0)
         val lines = org.ecangi.agent.cleanv2.speaking("ar") { Proactive.brief(reminders, listOf(project), today) }
         assertEquals(listOf("⏰ 10:00 — Meeting with Sami", "⏰ 07:30 — Walk"), lines.filter { it.startsWith("⏰") })

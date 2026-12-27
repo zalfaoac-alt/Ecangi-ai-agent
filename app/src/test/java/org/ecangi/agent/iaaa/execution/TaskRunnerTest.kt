@@ -43,7 +43,8 @@ class TaskRunnerTest {
     }
     private fun photoQueued(count: Int, vararg following: String): String {
         val args = """{"ids":[${(1..count).joinToString(",")}],"album":"Trip"}"""
-        val t = store.create("goal", "owner words", listOf(step("photos_move").copy(args = args)) + following.map(::step))
+        val t = store.create("goal", "owner words", listOf(step("photos_move").copy(args = args)) +
+            following.map(::step))
         store.apply(t.id, TaskMachine.Event.QUEUE)
         return t.id
     }
@@ -62,7 +63,8 @@ class TaskRunnerTest {
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", away, exec(true to """{"result":42}""")))
         val t = store.get(id)!!
         assertEquals(State.COMPLETED, t.state); assertTrue(t.report.contains("✓ 2."))
-        assertEquals(listOf("PLAN_READY", "QUEUE", "START", "STEP_DONE", "START", "ALL_DONE", "VERIFIED"), t.audit.map { it.event })
+        assertEquals(listOf("PLAN_READY", "QUEUE", "START", "STEP_DONE", "START", "ALL_DONE", "VERIFIED"),
+            t.audit.map { it.event })
     }
 
     @Test fun privateReadStepsCannotReachTheExecutorWhenUnattended() = runBlocking {
@@ -88,7 +90,8 @@ class TaskRunnerTest {
         assertTrue(calls.isEmpty())                                              // nothing ran before his yes
         assertTrue(TaskRunner.approve(store, id, now = 5))
         assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", present, exec(savedOk)))
-        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(savedOk)))   // no second approval
+        // no second approval
+        assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(savedOk)))
     }
 
     @Test fun providerHandoffDoesNotResetApprovedPendingNativeTaskOrReplayCompletedStep() = runBlocking {
@@ -144,7 +147,8 @@ class TaskRunnerTest {
         TaskRunner.approve(store, id, 0).let { assertFalse(it) }                 // nothing to approve yet
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         TaskRunner.approve(store, id, now = 5)
-        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", away, exec()))    // approved, but nobody is watching
+        // approved, but nobody is watching
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", away, exec()))
         assertTrue(calls.isEmpty())
         TaskRunner.approve(store, id, now = 6)
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
@@ -176,8 +180,10 @@ class TaskRunnerTest {
 
     @Test fun passingFailuresRetryLaterAndThenGiveUpHonestly() = runBlocking {
         val id = queued("web_search")
-        assertEquals(Outcome.RETRY_LATER, TaskRunner.advance(store, id, "w", present, exec(false to "SocketTimeoutException: timeout")))
-        assertEquals(Outcome.RETRY_LATER, TaskRunner.advance(store, id, "w", present, exec()))   // not due yet: nothing runs
+        assertEquals(Outcome.RETRY_LATER, TaskRunner.advance(store, id, "w", present,
+            exec(false to "SocketTimeoutException: timeout")))
+        // not due yet: nothing runs
+        assertEquals(Outcome.RETRY_LATER, TaskRunner.advance(store, id, "w", present, exec()))
         assertEquals(1, calls.size)
         repeat(RetryPolicy.MAX_ATTEMPTS - 1) { n ->
             val later = present.copy(now = store.get(id)!!.retryAt!!)
@@ -190,7 +196,8 @@ class TaskRunnerTest {
 
     @Test fun noNetworkWaitsAndAGateRefusalAsksHim() = runBlocking {
         val a = queued("web_search")
-        assertEquals(Outcome.WAITING_RESOURCE, TaskRunner.advance(store, a, "w", present, exec(false to "UnknownHostException")))
+        assertEquals(Outcome.WAITING_RESOURCE, TaskRunner.advance(store, a, "w", present,
+            exec(false to "UnknownHostException")))
         assertEquals(State.WAITING_FOR_RESOURCE, store.get(a)!!.state)
         assertTrue(store.get(a)!!.current!!.output.contains("UnknownHost"))   // what it waits for is kept (P8-007)
         val b = queued("youtube_video")
@@ -216,13 +223,15 @@ class TaskRunnerTest {
         TaskRunner.approve(store, id, 5)
         assertNull(store.get(id)!!.approvedAt)                                   // only the call was approved
         assertEquals(Outcome.STEP_DONE, TaskRunner.advance(store, id, "w", present, exec(true to """{"ok":true}""")))
-        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // the save asks on its own
+        // the save asks on its own
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertEquals(1, calls.size)
     }
 
     @Test fun aStepHeldBySomeoneElseCannotBeFinishedByThisWorker() = runBlocking {
         val id = queued("web_search")
-        val stolen: StepExecutor = { _, _ -> store.apply(id, TaskMachine.Event.LEASE_LOST) { it.copy(lease = "other") }; searchOk }
+        val stolen: StepExecutor = { _, _ -> store.apply(id, TaskMachine.Event.LEASE_LOST) { it.copy(lease = "other") };
+            searchOk }
         assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, stolen))
         assertEquals(0, store.get(id)!!.next)                                    // not marked done by the wrong holder
     }
@@ -230,7 +239,9 @@ class TaskRunnerTest {
     @Test fun aTaskPausedDuringItsFinalCheckFinishesAfterResume() = runBlocking {
         val id = queued("web_search")
         store.apply(id, TaskMachine.Event.START) { it.copy(lease = "w") }
-        store.apply(id, TaskMachine.Event.ALL_DONE) { it.copy(next = 1, steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.DONE, verified = true) }) }
+        store.apply(id, TaskMachine.Event.ALL_DONE) {
+            it.copy(next = 1, steps = it.steps.map { s ->
+            s.copy(state = ExecutionStore.StepState.DONE, verified = true) }) }
         store.apply(id, TaskMachine.Event.PAUSE); store.apply(id, TaskMachine.Event.RESUME)
         assertEquals(Outcome.COMPLETED, TaskRunner.advance(store, id, "w", present, exec()))
     }
@@ -284,8 +295,10 @@ class TaskRunnerTest {
 
     @Test fun theAppKilledRightAfterAnOperationStartedNeverRepeatsIt() = runBlocking {
         val id = queued("dial")
-        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec())); TaskRunner.approve(store, id, 1_000)
-        store.apply(id, TaskMachine.Event.START) { it.copy(lease = "dead", leaseAt = 0, steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.RUNNING) }) }
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()));
+            TaskRunner.approve(store, id, 1_000)
+        store.apply(id, TaskMachine.Event.START) { it.copy(lease = "dead", leaseAt = 0,
+            steps = it.steps.map { s -> s.copy(state = ExecutionStore.StepState.RUNNING) }) }
         assertEquals(1, TaskRunner.recover(store, now = TaskRunner.STALE_LEASE + 1))
         assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
         assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec(true to "{}")))
@@ -296,10 +309,13 @@ class TaskRunnerTest {
     @Test fun anOperationCutOffMidWayIsMarkedUnknownAndHeDecides() = runBlocking {
         val id = queued("dial", "save_to_file")
         TaskRunner.advance(store, id, "w", present, exec()); TaskRunner.approve(store, id, 1_000)
-        val killed: StepExecutor = { _, _ -> calls += "dial"; throw kotlinx.coroutines.CancellationException("app closed") }
-        assertTrue(runCatching { TaskRunner.advance(store, id, "w", present, killed) }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        val killed: StepExecutor = { _, _ -> calls += "dial";
+            throw kotlinx.coroutines.CancellationException("app closed") }
+        assertTrue(runCatching { TaskRunner.advance(store, id, "w", present,
+            killed) }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
         assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
-        assertTrue(TaskRunner.resolveUnknown(store, store.get(id)!!, happened = true))                 // he checked: the call happened
+        // he checked: the call happened
+        assertTrue(TaskRunner.resolveUnknown(store, store.get(id)!!, happened = true))
         assertEquals(1, store.get(id)!!.next)
         assertEquals(ExecutionStore.StepState.EXECUTED, store.get(id)!!.steps[0].state)
     }
@@ -307,9 +323,11 @@ class TaskRunnerTest {
     @Test fun aTimeoutOnAnOperationIsNotRetriedOnItsOwnAndARetryNeedsApprovalAgain() = runBlocking {
         val id = queued("dial")
         TaskRunner.advance(store, id, "w", present, exec()); TaskRunner.approve(store, id, 1_000)
-        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(false to "SocketTimeoutException: timeout")))
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present,
+            exec(false to "SocketTimeoutException: timeout")))
         assertTrue(TaskRunner.resolveUnknown(store, store.get(id)!!, happened = false))
-        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))   // approval was cleared
+        // approval was cleared
+        assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertEquals(1, calls.size)
     }
 
@@ -337,7 +355,8 @@ class TaskRunnerTest {
         val id = photoQueued(3)
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertTrue(TaskRunner.approve(store, id, now = 5))
-        val out = TaskRunner.advance(store, id, "w", present, exec(true to PhotoMoveReceipt.Batch(3, 1, 0, 2).json("Trip", (1L..3L).toList())))
+        val out = TaskRunner.advance(store, id, "w", present,
+            exec(true to PhotoMoveReceipt.Batch(3, 1, 0, 2).json("Trip", (1L..3L).toList())))
         val t = store.get(id)!!
         assertEquals(ExecutionStore.StepState.PARTIAL, t.steps[0].state); assertEquals(false, t.steps[0].verified)
         assertEquals(Outcome.FAILED, out); assertTrue(StepVerifier.report(t).contains("◐ 1."))
@@ -348,7 +367,8 @@ class TaskRunnerTest {
         val id = photoQueued(5, "web_search")
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertTrue(TaskRunner.approve(store, id, now = 5))
-        assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present, exec(true to PhotoMoveReceipt.Batch(5, 2, 0, 3).json("Trip", (1L..5L).toList()))))
+        assertEquals(Outcome.FAILED, TaskRunner.advance(store, id, "w", present,
+            exec(true to PhotoMoveReceipt.Batch(5, 2, 0, 3).json("Trip", (1L..5L).toList()))))
         assertEquals(ExecutionStore.StepState.PARTIAL, store.get(id)!!.steps[0].state)
         assertEquals(Outcome.NOTHING, TaskRunner.advance(store, id, "w", present, exec(searchOk)))
         assertEquals(ExecutionStore.StepState.PENDING, store.get(id)!!.steps[1].state)
@@ -417,7 +437,8 @@ class TaskRunnerTest {
         val id = queued("dial")
         assertEquals(Outcome.WAITING_APPROVAL, TaskRunner.advance(store, id, "w", present, exec()))
         assertTrue(TaskRunner.approve(store, id, now = 5))
-        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present, exec(false to "TOOL_FAILED:IO: interrupted")))
+        assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "w", present,
+            exec(false to "TOOL_FAILED:IO: interrupted")))
         val shown = store.get(id)!!
         store.note(id, "different outcome evidence") { it.copy(report = "New evidence to review") }
         val current = store.get(id)!!
@@ -522,7 +543,8 @@ class TaskRunnerTest {
         val stopping = present.copy(stopNow = { ++reads >= 3 })
         assertEquals(Outcome.UNKNOWN, TaskRunner.advance(store, id, "panel", stopping, exec(saved("a.txt"))))
         assertTrue("a late stop cannot enter the fixture executor", calls.isEmpty())
-        assertTrue("the stop was checked after the local dispatch record", File(tmp.root, "tasks.json.dispatch").exists())
+        assertTrue("the stop was checked after the local dispatch record",
+            File(tmp.root, "tasks.json.dispatch").exists())
         assertEquals(State.OUTCOME_UNKNOWN, store.get(id)!!.state)
     }
     @Test fun auditCannotClaimOrAdvanceAQueuedLongTaskEvenWithLostContext() = runBlocking {
@@ -530,7 +552,8 @@ class TaskRunnerTest {
         val before = store.get(task)
         val session = org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.Session()
         val never: StepExecutor = { _, _ -> throw AssertionError("Audit dispatched a long task") }
-        val marked = kotlinx.coroutines.withContext(session) { TaskRunner.advance(store, task, "audit", present, never) }
+        val marked = kotlinx.coroutines.withContext(session) {
+            TaskRunner.advance(store, task, "audit", present, never) }
         assertEquals(Outcome.NOTHING, marked)
         val unmarked = TaskRunner.advance(store, task, "audit", present.copy(boundAuditId = session.auditId), never)
         assertEquals(Outcome.NOTHING, unmarked)

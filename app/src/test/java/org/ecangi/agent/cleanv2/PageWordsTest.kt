@@ -11,7 +11,8 @@ import org.junit.Test
 
 /** PRV-08: a search in a PDF reaches its last page, or says which pages it does not reach. */
 class PageWordsTest {
-    private fun words(count: Int, text: (Int) -> String?) = PageWords(count) { from, each -> (from until count).forEach { each(it, text(it)) } }
+    private fun words(count: Int, text: (Int) -> String?) = PageWords(count) { from, each ->
+        (from until count).forEach { each(it, text(it)) } }
 
     /** Dot's witness: 301 pages, the word stands on the last one only. */
     @Test fun aSearchOverDisplayedPdfMustFindAdvertisedPage() = runBlocking {
@@ -24,7 +25,8 @@ class PageWordsTest {
     @Test fun beforeTheEndItSaysHowFarItHasCome() = speaking("en") {
         val said = ArrayList<String?>()
         lateinit var words: PageWords
-        words = PageWords(50) { from, each -> (from until 50).forEach { each(it, "x"); if (it == 44) said += words.gap() } }
+        words = PageWords(50) { from, each -> (from until 50).forEach { each(it, "x");
+            if (it == 44) said += words.gap() } }
         assertFalse(words.finished)
         runBlocking { words.readAll() }
         assertEquals(listOf<String?>("Searched so far: 40 of 50 pages"), said)
@@ -48,7 +50,8 @@ class PageWordsTest {
         var starts = emptyList<Int>()
         val words = PageWords(4) { from, each ->
             starts = starts + from
-            (from until 4).forEach { if (it == 2 && starts.size == 1) throw CancellationException("closed"); each(it, "p$it") }
+            (from until 4).forEach { if (it == 2 && starts.size == 1) throw CancellationException("closed");
+                each(it, "p$it") }
         }
         try { words.readAll(); fail("not stopped") } catch (_: CancellationException) { assertFalse(words.finished) }
         words.readAll()

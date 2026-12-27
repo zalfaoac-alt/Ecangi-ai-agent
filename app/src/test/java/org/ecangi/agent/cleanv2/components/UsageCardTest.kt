@@ -8,7 +8,8 @@ import org.junit.Test
 class UsageCardTest {
     @Test fun cardShowsTodayMonthAndBalance() {
         val t = speaking("en") { usageText(null, UsageLedger.Day(3, 3000, 0, 300), "2.47 USD") }
-        assertTrue(t.contains("Today: 0")); assertTrue(t.contains("This month: 3 requests")); assertTrue(t.contains("2.47 USD"))
+        assertTrue(t.contains("Today: 0")); assertTrue(t.contains("This month: 3 requests"));
+            assertTrue(t.contains("2.47 USD"))
     }
     @Test fun arabicUsageCardHasNoEnglishFieldLabelsOrCounters() {
         val t = speaking("ar") { usageText(null, UsageLedger.Day(3, 3000, 0, 300), "2.47 USD") }

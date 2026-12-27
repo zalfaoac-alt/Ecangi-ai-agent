@@ -24,7 +24,8 @@ class FakeArchive : ArchiveIndex {
             .map { ArchiveIndex.Row(it.key, it.value) }
     }
     override fun count(): Long = rows.size.toLong()
-    override fun remove(session: String) { rows.keys.removeAll { it.startsWith("chat:$session:") }; marks.remove(session) }
+    override fun remove(session: String) { rows.keys.removeAll { it.startsWith("chat:$session:") };
+        marks.remove(session) }
     override fun docFrequency(words: List<String>): Map<String, Long> =
         words.associateWith { w -> rows.values.count { w in ArchiveQuery.words(it) }.toLong() }
 }
@@ -72,7 +73,8 @@ class ArchiveSearchTest {
         assertEquals(emptyList<String>(), ArchiveSearch.past(listOf(live), "zebra", emptySet(), index))
     }
 
-    /** CHT-07/11: rows of a deleted chat, or of a message he edited, are not quoted even before they leave the index. */
+    /** CHT-07/11: rows of a deleted chat, or of a message he edited, are not quoted even before they leave the index.
+     * */
     @Test fun rowsNoLongerInAChatAreNotQuotedAndRemovalForgetsThem() {
         val index = FakeArchive()
         val filler = chat("fill", *(1..30).map { "filler$it text" to (100L + it * 10) }.toTypedArray())
@@ -80,7 +82,8 @@ class ArchiveSearchTest {
         val other = chat("c11", "quasar garden" to 40L)
         assertEquals(1, ArchiveSearch.past(listOf(old, filler), "quasar budget", emptySet(), index)!!.size)
         val edited = chat("c1", "nebula trip" to 11L)
-        assertEquals(emptyList<String>(), ArchiveSearch.past(listOf(edited, filler), "quasar budget", emptySet(), index))
+        assertEquals(emptyList<String>(), ArchiveSearch.past(listOf(edited, filler), "quasar budget", emptySet(),
+            index))
         ArchiveSearch.sync(listOf(other), index)
         index.remove("c1")
         assertFalse(index.rows.keys.any { it.startsWith("chat:c1:") } || "c1" in index.marks)

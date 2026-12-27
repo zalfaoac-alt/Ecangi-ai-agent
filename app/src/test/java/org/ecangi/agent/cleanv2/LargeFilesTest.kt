@@ -30,18 +30,21 @@ class LargeFilesTest {
     private fun <T> taken(work: () -> T): Pair<T, Long> {
         // Found by name: the Android library the tests are compiled against does not have it.
         val counts = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
-        val taken = Class.forName("com.sun.management.ThreadMXBean").getMethod("getThreadAllocatedBytes", Long::class.java)
+        val taken = Class.forName("com.sun.management.ThreadMXBean").getMethod("getThreadAllocatedBytes",
+            Long::class.java)
         fun soFar() = taken.invoke(counts, Thread.currentThread().id) as Long
         val before = soFar()
         return work() to soFar() - before
     }
 
     private fun read(file: File): Pair<JSONObject, Long> =
-        taken { runBlocking { JSONObject(ReadDocumentNativeTool(docs).execute(JSONObject().put("filename", file.name))) } }
+        taken { runBlocking { JSONObject(ReadDocumentNativeTool(docs).execute(
+        JSONObject().put("filename", file.name))) } }
 
     private fun text(name: String, charset: Charset = Charsets.UTF_8, line: String): File {
         val one = line.toByteArray(charset)
-        return File(docs, name).apply { outputStream().buffered().use { out -> repeat(limit / one.size) { out.write(one) } } }
+        return File(docs, name).apply { outputStream().buffered().use { out ->
+            repeat(limit / one.size) { out.write(one) } } }
     }
 
     private fun checked(file: File) {
@@ -69,7 +72,8 @@ class LargeFilesTest {
     /** Pictures inside make most real documents large; the words are a small part. */
     private fun office(name: String, parts: Map<String, String>): File = File(docs, name).apply {
         ZipOutputStream(outputStream().buffered()).use { zip ->
-            parts.forEach { (path, xml) -> zip.putNextEntry(ZipEntry(path)); zip.write(xml.toByteArray()); zip.closeEntry() }
+            parts.forEach { (path, xml) -> zip.putNextEntry(ZipEntry(path)); zip.write(xml.toByteArray());
+                zip.closeEntry() }
             zip.putNextEntry(ZipEntry("media/image1.png"))
             zip.write(ByteArray(19 * MB).also { Random(1).nextBytes(it) })
             zip.closeEntry()
@@ -119,14 +123,16 @@ class LargeFilesTest {
         assertEquals(FileIntake.MAX_BYTES, size)
         assertTrue("${memory / MB} MB", memory < 4 * MB)
         val over = File(docs, "over.txt")
-        val refused = assertThrows(FileIntake.Refused::class.java) { FileIntake.receive(endless(FileIntake.MAX_BYTES + 1), over) }
+        val refused = assertThrows(FileIntake.Refused::class.java) {
+            FileIntake.receive(endless(FileIntake.MAX_BYTES + 1), over) }
         assertEquals(FileIntake.Problem.TOO_BIG, refused.problem)
         assertFalse(over.exists())
     }
 
     private companion object {
         const val MB = 1024 * 1024
-        /** All that is asked for, most of it given back at once; far more in one piece would close Eagle on a small phone. */
+        /** All that is asked for, most of it given back at once; far more in one piece would close Eagle on a small
+         * phone. */
         const val MOST_MB = 400L
     }
 }

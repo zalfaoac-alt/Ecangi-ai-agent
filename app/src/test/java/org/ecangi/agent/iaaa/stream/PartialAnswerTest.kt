@@ -47,6 +47,7 @@ class PartialAnswerTest {
         }
         assertEquals("Real", PartialAnswer.visible(nested))
         assertEquals("", PartialAnswer.visible("{\"kind\":\"answer\",\"n\":1"))
-        assertEquals("the last one counts, as in the finished reply", "b", PartialAnswer.visible("{\"answer\":\"a\",\"answer\":\"b\"}"))
+        assertEquals("the last one counts, as in the finished reply", "b",
+            PartialAnswer.visible("{\"answer\":\"a\",\"answer\":\"b\"}"))
     }
 }

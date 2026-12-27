@@ -84,7 +84,8 @@ class AuditDiagnosisTest {
         val beforeUnknown = Trial.run(Case.ARITHMETIC, Setting.WRONG_MAPPING, omitSeed = true)
         assertEquals(Status.LOCALIZED, judge(listOf(first, second.copy(after = changedUnknown))))
         assertEquals(false, beforeUnknown.conditions?.agreesWith(requireNotNull(changedUnknown.conditions)))
-        assertEquals(Status.LOCALIZED, judge(listOf(first, second.copy(before = beforeUnknown, after = changedUnknown))))
+        assertEquals(Status.LOCALIZED, judge(listOf(first,
+            second.copy(before = beforeUnknown, after = changedUnknown))))
         for (after in listOf(
             Trial.run(Case.ARITHMETIC, Setting.CORRECT_MAPPING, seed = changedSeed),
             Trial.run(Case.ARITHMETIC, Setting.CORRECT_MAPPING, oracleLeft = 18),

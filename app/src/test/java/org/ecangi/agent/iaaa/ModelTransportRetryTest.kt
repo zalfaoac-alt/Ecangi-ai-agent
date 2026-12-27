@@ -83,7 +83,8 @@ class ModelTransportRetryTest {
         var calls = 0
         val provider = object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-                val span = checkNotNull(kotlin.coroutines.coroutineContext[TraceRuntime]).transport("deepseek", "deepseek-chat")
+                val span = checkNotNull(kotlin.coroutines.coroutineContext[TraceRuntime]).transport("deepseek",
+                    "deepseek-chat")
                 val failed = ++calls == 1
                 span.finish(null, if (failed) "NETWORK" else null)
                 if (failed) throw UnknownHostException("fixture")
@@ -129,7 +130,8 @@ class ModelTransportRetryTest {
                 }
             }
             val outcome = runCatching {
-                withContext(runtime) { ModelTransportRetry.complete(runtime.wrap(fake), JSONArray(), JSONArray(), "auto") }
+                withContext(runtime) { ModelTransportRetry.complete(runtime.wrap(fake), JSONArray(), JSONArray(),
+                    "auto") }
             }
             assertEquals(exhausted || parse, outcome.isFailure)
             val raw = trace.finish(null, null, null, null, 1)
@@ -150,7 +152,8 @@ class ModelTransportRetryTest {
                 try {
                     org.ecangi.agent.iaaa.selfcheck.TurnTraceStore(dir.resolve("turn-trace")) { now }
                         .record(trace, null, null, null, terminal, 1)
-                    val report = org.ecangi.agent.iaaa.selfcheck.AuditReport.read(dir, java.time.Instant.ofEpochMilli(now),
+                    val report = org.ecangi.agent.iaaa.selfcheck.AuditReport.read(dir,
+                        java.time.Instant.ofEpochMilli(now),
                         java.time.ZoneId.of("UTC")).technical
                     val expected = when {
                         terminal != null -> "EXTERNAL_FAILURE"

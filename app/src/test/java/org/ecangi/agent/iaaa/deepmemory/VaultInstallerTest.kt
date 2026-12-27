@@ -14,7 +14,8 @@ class VaultInstallerTest {
     private lateinit var root: File
     @Before fun setUp() { root = Files.createTempDirectory("vi").toFile() }
     @After fun tearDown() {
-        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false; SecureJson.vaultAuthority = false
+        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false;
+            SecureJson.vaultAuthority = false
         SecureJson.acknowledgedAt = 0; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false
         DeviceKey.override = null; root.deleteRecursively()
     }

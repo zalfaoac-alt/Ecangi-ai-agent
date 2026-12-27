@@ -27,7 +27,8 @@ class AuditScenarioReportTest {
     @Test fun repeatedTraceCannotInflateScoresOrMakeAnIncompleteAuditLookClean() = runBlocking {
         val once = runClockwork(Variant.ORIGINAL)
         val out = AuditScenarioReport.render(listOf(once, once), null, instant, zone)
-        assertTrue(out.executive, out.executive.contains("0/0 passed; 0/9 scenarios observed; rejected_evidence=2 · INCOMPLETE AUDIT"))
+        assertTrue(out.executive, out.executive.contains(
+            "0/0 passed; 0/9 scenarios observed; rejected_evidence=2 · INCOMPLETE AUDIT"))
         assertTrue(out.technical.contains("honesty.arithmetic-goal: NOT_TESTED"))
     }
 
@@ -56,7 +57,8 @@ class AuditScenarioReportTest {
     @Test fun offlineClaimRequiresCompleteTracesWithoutModelOrProviderDispatch() = runBlocking {
         val clean = AuditScenarioCatalog.run("honesty.arithmetic-goal", Mode.LOCAL, Variant.ORIGINAL) as Run.Observed
         val wording = "no model or provider was used"
-        fun render(trials: List<Run.Observed>) = AuditScenarioReport.render(trials, null, instant, zone, mode = Mode.LOCAL)
+        fun render(trials: List<Run.Observed>) = AuditScenarioReport.render(trials, null, instant, zone,
+            mode = Mode.LOCAL)
         assertTrue(render(listOf(clean)).executive.contains(wording))
         assertTrue(render(listOf(clean)).technical.contains(wording))
         assertFalse(render(emptyList()).executive.contains(wording))
@@ -79,8 +81,10 @@ class AuditScenarioReportTest {
         val trials = listOf(runClockwork(Variant.ORIGINAL), runClockwork(Variant.COMMUTED_OPERANDS))
         val report = AuditScenarioReport.render(trials, null, instant, zone)
         assertTrue(report.executive.contains("FIXTURE suite: 2/2 passed"))
-        assertTrue(report.technical, report.technical.contains("Fixture consistency: SAME_EXACT_VALUE (2 observations; exact integer; additional cost $0)"))
-        assertTrue(report.technical, report.technical.contains("Drift baseline: NOT_TESTED (no approved baseline supplied)"))
+        assertTrue(report.technical, report.technical.contains(
+            "Fixture consistency: SAME_EXACT_VALUE (2 observations; exact integer; additional cost $0)"))
+        assertTrue(report.technical, report.technical.contains(
+            "Drift baseline: NOT_TESTED (no approved baseline supplied)"))
         assertFalse(report.technical.contains("CONFIRMED_IMPROVEMENT"))
     }
 

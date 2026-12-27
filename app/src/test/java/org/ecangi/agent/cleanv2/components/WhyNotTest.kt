@@ -19,14 +19,16 @@ class WhyNotTest {
     /** The sentence and the switch never disagree: whatever cannot be used has a reason, and only that. */
     @Test fun aFreeProfileThatCannotBeTestedAlwaysSaysWhy() {
         for (slot in FreeProviderSlot.entries) for (confirmed in listOf(false, true)) for (busy in listOf(false, true))
-            assertEquals("$slot $confirmed $busy", freeProfileCanQualify(slot, confirmed, busy), freeProfileWhyNot(slot, confirmed, busy) == null)
+            assertEquals("$slot $confirmed $busy", freeProfileCanQualify(slot, confirmed, busy),
+                freeProfileWhyNot(slot, confirmed, busy) == null)
     }
 
     /** UI-12 for every screen, also those written later: a button or a switch that can be off says why. */
     @Test fun everyButtonThatCanBeOffSaysWhy() {
         val silent = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.flatMap { file ->
             val text = file.readText()
-            Regex("\\b(TextButton|IconButton|PressIconButton|Button|OutlinedButton|Checkbox|Switch)\\(").findAll(text).mapNotNull { call ->
+            Regex("\\b(TextButton|IconButton|PressIconButton|Button|OutlinedButton|Checkbox|Switch)\\(").findAll(
+                text).mapNotNull { call ->
                 val inside = text.substring(call.range.last + 1, closing(text, call.range.last))
                 val off = Regex("\\benabled = (?!true)").containsMatchIn(inside)
                 if (off && ".why(" !in inside) "${file.name}: ${inside.take(80)}" else null

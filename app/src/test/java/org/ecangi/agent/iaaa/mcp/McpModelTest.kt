@@ -6,7 +6,8 @@ import org.junit.Test
 class McpModelTest {
     @Test fun aNewServerIsNeverAllowedToReadOnItsOwn() {
         val s = McpServer("s", "n", "https://a.example.com/m", McpSource.REGISTRY, McpCost.UNKNOWN)
-        assertFalse(s.ownerAutoRead); assertTrue(s.tools.isEmpty()); assertTrue(s.fixtures.isEmpty()); assertNull(s.lastError)
+        assertFalse(s.ownerAutoRead); assertTrue(s.tools.isEmpty()); assertTrue(s.fixtures.isEmpty());
+            assertNull(s.lastError)
     }
 
     @Test fun aNewToolHasNoTestResult() {

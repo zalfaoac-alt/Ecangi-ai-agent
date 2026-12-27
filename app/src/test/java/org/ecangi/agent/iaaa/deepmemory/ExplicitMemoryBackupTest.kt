@@ -12,10 +12,13 @@ import java.io.File
 
 class ExplicitMemoryBackupTest {
     @get:Rule val dir = TemporaryFolder()
-    private fun memory(name: String) = SovereignMemory(MemoryStore(File(dir.root, name)), MemoryStore(File(dir.root, "$name-trash")))
-    private fun legacySecret(name: String, e: SovereignMemory.Entry) { val s = MemoryStore(File(dir.root, name)); s.save(s.load() + e) }
+    private fun memory(name: String) = SovereignMemory(MemoryStore(File(dir.root, name)),
+        MemoryStore(File(dir.root, "$name-trash")))
+    private fun legacySecret(name: String, e: SovereignMemory.Entry) { val s = MemoryStore(File(dir.root, name));
+        s.save(s.load() + e) }
     private fun root(snapshot: SovereignMemory.Snapshot) =
-        JSONObject().put("format", "eagle-memory").put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(snapshot))
+        JSONObject().put("format", "eagle-memory").put("version", 2).put(ExplicitMemoryBackup.FIELD,
+        ExplicitMemoryBackup.encode(snapshot))
 
     @Test fun encryptedExplicitNotesRoundTripWithoutTaskReplayOrSecrets() = runBlocking {
         val source = memory("source")
@@ -23,7 +26,8 @@ class ExplicitMemoryBackupTest {
         val discarded = source.remember("old", "fixture note")
         assertTrue(source.forget(discarded.id))
         // C4: memory refuses a secret; this one stands for a note written before that rule (legacy data).
-        assertTrue(runCatching { source.remember("password", "synthetic-credential-value") }.exceptionOrNull() is SovereignMemory.SecretRefused)
+        assertTrue(runCatching { source.remember("password",
+            "synthetic-credential-value") }.exceptionOrNull() is SovereignMemory.SecretRefused)
         legacySecret("source", SovereignMemory.Entry("legacy-secret", "password", "synthetic-credential-value", 3))
         val json = root(source.snapshotForBackup()).toString()
         assertFalse(json.contains("synthetic-credential-value"))

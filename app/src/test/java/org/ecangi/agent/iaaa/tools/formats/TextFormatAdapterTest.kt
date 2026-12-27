@@ -12,7 +12,8 @@ import java.nio.charset.Charset
 class TextFormatAdapterTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private fun saved(text: String, charset: String) = String(text.toByteArray(Charset.forName(charset)), Charsets.ISO_8859_1)
+    private fun saved(text: String, charset: String) =
+        String(text.toByteArray(Charset.forName(charset)), Charsets.ISO_8859_1)
         .let { TextFormatAdapter.decode(it.toByteArray(Charsets.ISO_8859_1)) }
 
     @Test fun lettersAreTheRealOnesWhateverProgramSavedTheFile() {

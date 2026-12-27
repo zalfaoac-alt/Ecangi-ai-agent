@@ -12,7 +12,8 @@ class FilePageViewTest {
     }
 
     @Test fun columnsAreAsWideAsTheirWordsWithinLimits() =
-        assertEquals(listOf(56, 110, 260), PageLook.columnWidths(listOf(listOf("a", "x".repeat(10)), listOf("", "", "y".repeat(90)))))
+        assertEquals(listOf(56, 110, 260), PageLook.columnWidths(
+        listOf(listOf("a", "x".repeat(10)), listOf("", "", "y".repeat(90)))))
 
     @Test fun aLongSheetGoesToTheRowThatHoldsTheWords() {
         val rows = List(900) { listOf("$it", if (it == 700) "فاتورةٌ أخيرة" else "x") }

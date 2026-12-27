@@ -10,7 +10,8 @@ import org.junit.Test
 class ExecutionModuleTest {
     @Test fun theChatIsToldExactlyWhatWaitsForHim() {
         val t = ExecutionStore.Task("id", "g", "o", State.WAITING_FOR_APPROVAL, listOf(
-            ExecutionStore.Step("1", "ابحث", "web_search", "{}", "c"), ExecutionStore.Step("2", "احفظ", "save_to_file", "{}", "c"),
+            ExecutionStore.Step("1", "ابحث", "web_search", "{}", "c"),
+            ExecutionStore.Step("2", "احفظ", "save_to_file", "{}", "c"),
             ExecutionStore.Step("3", "اتصل", "dial", "{}", "c")))
         val j = JSONObject(ExecutionModule.summary(t))
         val steps = j.getJSONArray("steps")
@@ -22,12 +23,14 @@ class ExecutionModuleTest {
 
     @Test fun aTaskStartsOnlyFromHisOwnWordsAndCannotStartTasks() {
         assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("task_start"))
-        assertTrue(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("ابحثلي عن أسعار التلفونات بالخلفية واحفظ تقرير")))
+        assertTrue(PhoneIntents.ownerAsked("task_start",
+            PhoneIntents.Owner("ابحثلي عن أسعار التلفونات بالخلفية واحفظ تقرير")))
         assertTrue(PhoneIntents.ownerAsked("task_start", PhoneIntents.Owner("make this a task: compare 3 laptops")))
         // T7: a goal plan needs his own goal/plan words (or task words); a plain question does not unlock it.
         assertEquals(ActionGate.Category.DEVICE_REVERSIBLE, ActionGate.categoryOf("goal_plan"))
         assertTrue(PhoneIntents.ownerAsked("goal_plan", PhoneIntents.Owner("تولّى متابعة ملف التمويل حتى النهاية")))
-        assertTrue(PhoneIntents.ownerAsked("goal_plan", PhoneIntents.Owner("my goal is to find a job in Beirut before March")))
+        assertTrue(PhoneIntents.ownerAsked("goal_plan",
+            PhoneIntents.Owner("my goal is to find a job in Beirut before March")))
         assertTrue(PhoneIntents.ownerAsked("goal_plan", PhoneIntents.Owner("occupe-toi de mon dossier de financement")))
         assertTrue(PhoneIntents.ownerAsked("goal_plan", PhoneIntents.Owner("ابحثلي عن أسعار التلفونات بالخلفية")))
         assertFalse(PhoneIntents.ownerAsked("goal_plan", PhoneIntents.Owner("شو الطقس اليوم؟")))

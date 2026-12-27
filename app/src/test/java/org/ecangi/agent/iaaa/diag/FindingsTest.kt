@@ -18,7 +18,8 @@ class FindingsTest {
     }
 
     @Test fun `a check that breaks is reported and the others still count`() {
-        val all = listOf(Findings.part { error("secret text") }, Findings.part { Findings.room(1) }).reduce(Findings::plus)
+        val all = listOf(Findings.part { error("secret text") },
+            Findings.part { Findings.room(1) }).reduce(Findings::plus)
         assertEquals(listOf("check-failed", Findings.ROOM_RULE), all.incidents.map { it.rule })
         assertTrue("secret text" !in all.incidents.toString())
     }
@@ -26,9 +27,11 @@ class FindingsTest {
     @Test fun `what was not measured is not shown as zero`() {
         val none = Findings.lines(PaceDay())
         assertEquals(3, none.count { it.endsWith("not measured") })
-        val some = Findings.lines(PaceDay(cold = listOf(900, 1_100, 1_000), frames = 200, slow = 4, touches = 50, freezes = 1,
+        val some = Findings.lines(PaceDay(cold = listOf(900, 1_100, 1_000), frames = 200, slow = 4, touches = 50,
+            freezes = 1,
             worst = Freeze(800, emptyList()), use = PhoneUse(cpuMs = 61_000, received = 2_048)))
-        assertTrue("$some", "half within 1000 ms (3 starts)" in some[0] && "2% of 200" in some[1] && "the longest 800 ms" in some[3])
+        assertTrue("$some", "half within 1000 ms (3 starts)" in some[0] && "2% of 200" in some[1] &&
+            "the longest 800 ms" in some[3])
         assertTrue("$some", "processor 61 s" in some[4] && "received 2 KB" in some[4])
     }
 }

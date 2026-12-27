@@ -26,7 +26,8 @@ class RunPolicyTest {
     }
 
     @Test fun publicResearchKeepsExternalAddressesAvailable() {
-        assertFalse(RunPolicy("Research").urlNeedsApproval("read_web_page", JSONObject().put("url", "https://example.org/")))
+        assertFalse(RunPolicy("Research").urlNeedsApproval("read_web_page",
+            JSONObject().put("url", "https://example.org/")))
     }
 
     @Test fun insightAndOvernightResultsAreOwnerPrivateSoTheirWordsCannotLeaveInASearchUnasked() {

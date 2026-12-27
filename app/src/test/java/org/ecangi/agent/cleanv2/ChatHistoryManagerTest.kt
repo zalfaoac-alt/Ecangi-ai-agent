@@ -56,7 +56,8 @@ class ChatHistoryManagerTest {
     @Test fun rawReplyAndWarningSurviveStorage() {
         val message = ChatMessage("assistant", "Answer", rawReply = "Answer [1]", unverifiedLabel = "Not verified")
         val session = ChatSession("a", "t", listOf(message), 1L)
-        assertEquals(message, ChatHistoryManager.deserialize(ChatHistoryManager.serialize(listOf(session))).single().messages.single())
+        assertEquals(message, ChatHistoryManager.deserialize(
+            ChatHistoryManager.serialize(listOf(session))).single().messages.single())
     }
 
     @Test fun aStaleScreenCopyNeverDropsOrUndoesNewerSessions() {
@@ -93,7 +94,8 @@ class ChatHistoryManagerTest {
             assertTrue(trashed.trashed); assertEquals(1L, trashed.trashRevision)
             assertTrue(read().single().trashed)
             assertNull(ChatHistoryManager.startupSession(read()))
-            val stale = active.copy(messages = active.messages + ChatMessage("assistant", "Later", 200), updatedAt = 200)
+            val stale = active.copy(messages = active.messages + ChatMessage("assistant", "Later", 200),
+                updatedAt = 200)
             save(ChatHistoryManager.merge(listOf(stale), read()))
             assertTrue(read().single().trashed); assertEquals("Later", read().single().messages.last().content)
             val restored = ChatHistoryManager.commitTrashDecision(trashed, false, ::read, ::save)!!
@@ -102,7 +104,8 @@ class ChatHistoryManagerTest {
             save(ChatHistoryManager.merge(listOf(oldTrashedScreen), read()))
             assertEquals(2L, read().single().trashRevision); assertFalse(read().single().trashed)
             assertEquals("s", ChatHistoryManager.startupSession(read())?.id)
-            assertNull(ChatHistoryManager.commitTrashDecision(active, true, ::read, ::save)) // same flag, obsolete UI decision
+            // same flag, obsolete UI decision
+            assertNull(ChatHistoryManager.commitTrashDecision(active, true, ::read, ::save))
             assertTrue(org.ecangi.agent.iaaa.deepmemory.MemoryCrypto.isSealed(file.readBytes()))
         } finally {
             deviceKey.override = null

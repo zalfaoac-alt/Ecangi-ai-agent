@@ -18,7 +18,8 @@ class PhotoToolsTest {
     }
 
     @Test fun everyPhotoToolIsClassifiedAndChangesNeedHisWords() {
-        val names = listOf("photos_find", "photos_albums", "photos_duplicates", "photos_move", "photos_copy", "photos_edit",
+        val names = listOf("photos_find", "photos_albums", "photos_duplicates", "photos_move", "photos_copy",
+            "photos_edit",
             "photos_trash", "photos_restore", "photos_describe", "photos_share")
         names.forEach { assertNotNull(it, org.ecangi.agent.iaaa.governance.ActionGate.categoryOf(it)) }
         val owner = { t: String -> org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(t) }
@@ -34,13 +35,17 @@ class PhotoToolsTest {
     }
 
     @Test fun ordinaryTalkNeverUnlocksPhotoChangesOrSendingPhotos() {
-        val asked = { tool: String, t: String -> org.ecangi.agent.iaaa.phone.PhoneIntents.ownerAsked(tool, org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(t)) }
-        for (t in listOf("شو في جديد اليوم؟", "read this page and summarize", "what's in the news", "اقرأ الصفحة", "describe the weather"))
+        val asked = { tool: String, t: String -> org.ecangi.agent.iaaa.phone.PhoneIntents.ownerAsked(tool,
+            org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(t)) }
+        for (t in listOf("شو في جديد اليوم؟", "read this page and summarize", "what's in the news", "اقرأ الصفحة",
+            "describe the weather"))
             assertFalse(t, asked("photos_describe", t))
         assertFalse(asked("photos_share", "send me a summary")); assertFalse(asked("photos_move", "sort these numbers"))
         assertFalse(asked("photos_trash", "remove the comma")); assertFalse(asked("photos_trash", "نظف النص"))
-        assertFalse(asked("photos_edit", "how do I convert dollars to lira")); assertFalse(asked("photos_restore", "رجعلي الجواب بالعربي"))
-        assertTrue(asked("photos_describe", "لاقيلي صور البحر")); assertTrue(asked("photos_share", "share these photos with Rita"))
+        assertFalse(asked("photos_edit", "how do I convert dollars to lira"));
+            assertFalse(asked("photos_restore", "رجعلي الجواب بالعربي"))
+        assertTrue(asked("photos_describe", "لاقيلي صور البحر"));
+            assertTrue(asked("photos_share", "share these photos with Rita"))
         assertTrue(asked("photos_edit", "rotate this picture")); assertTrue(asked("photos_trash", "em7i hal sowar"))
     }
 

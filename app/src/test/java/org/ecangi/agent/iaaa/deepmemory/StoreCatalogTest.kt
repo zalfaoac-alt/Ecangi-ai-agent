@@ -11,7 +11,8 @@ class StoreCatalogTest {
     // Preference stores named directly, or through a constant declared in the same file.
     private val prefsLiteral = Regex("getSharedPreferences\\(\"([A-Za-z0-9_]+)\"")
     private val prefsConstant = Regex("getSharedPreferences\\(([A-Z_][A-Z0-9_]*)\\s*[,)]")
-    private fun constant(text: String, id: String) = Regex("const val $id\\s*=\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
+    private fun constant(text: String, id: String) =
+        Regex("const val $id\\s*=\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
     // Generic suffixes and the trash companion are not store names.
     private val ignored = setOf(".json", "_trash.json")
 
@@ -19,12 +20,14 @@ class StoreCatalogTest {
         val root = File("src/main/java")
         assertTrue("run from app/ module dir", root.isDirectory)
         val found = mutableSetOf<String>()
-        root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") && it.name != "StoreCatalog.kt" }.forEach { f ->
+        root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") &&
+            it.name != "StoreCatalog.kt" }.forEach { f ->
             val text = f.readText()
             fileLiteral.findAll(text).forEach { found += it.groupValues[1] }
             prefsLiteral.findAll(text).forEach { found += it.groupValues[1] }
             prefsConstant.findAll(text).forEach { m ->
-                found += requireNotNull(constant(text, m.groupValues[1])) { "unresolved preferences constant ${m.groupValues[1]} in ${f.name}" }
+                found += requireNotNull(constant(text, m.groupValues[1])) {
+                    "unresolved preferences constant ${m.groupValues[1]} in ${f.name}" }
             }
         }
         return found - ignored

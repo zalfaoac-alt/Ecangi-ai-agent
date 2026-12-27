@@ -68,7 +68,8 @@ class C6SecureJsonRecoveryTest {
             assertArrayEquals(primary, file.readBytes())
         } else {
             assertEquals(next, SecureJson.decode(file.readBytes()))
-            assertTrue("write must report recovery or damage", SecureJson.recovered == file.path || SecureJson.setAside == file.name)
+            assertTrue("write must report recovery or damage",
+                SecureJson.recovered == file.path || SecureJson.setAside == file.name)
             assertTrue("damaged primary must be retained", tmp.root.listFiles()!!.any {
                 it.name.startsWith(file.name + ".damaged-") && it.readBytes().contentEquals(primary)
             })
@@ -119,7 +120,8 @@ class C6SecureJsonRecoveryTest {
         val primary = seal(current); val previous = seal(older)
         file.writeBytes(primary); prev.writeBytes(previous)
         VaultState.write(tmp.root, VaultState(migrated = true, vaultId = "confirmed-test-authority"))
-        assertEquals(VaultInstaller.Health.UNAVAILABLE, VaultInstaller.installWith(tmp.root) { error("synthetic open failure") })
+        assertEquals(VaultInstaller.Health.UNAVAILABLE,
+            VaultInstaller.installWith(tmp.root) { error("synthetic open failure") })
         assertThrows(SecureJson.Damaged::class.java) { parsed(file) }
         assertThrows(SecureJson.Damaged::class.java) { SecureJson.write(file, next) }
         assertArrayEquals(primary, file.readBytes()); assertArrayEquals(previous, prev.readBytes())
@@ -130,11 +132,13 @@ class C6SecureJsonRecoveryTest {
         val previous = seal(older); prev.writeBytes(previous)
         VaultState.write(tmp.root, VaultState(migrated = true, vaultId = "confirmed-test-authority"))
         val vault = InMemoryVault(tmp.root)
-        assertEquals(VaultInstaller.Health.DAMAGED, VaultInstaller.installWith(tmp.root) { VaultInstaller.Opened(vault, true) })
+        assertEquals(VaultInstaller.Health.DAMAGED, VaultInstaller.installWith(tmp.root) {
+            VaultInstaller.Opened(vault, true) })
         assertThrows(SecureJson.Damaged::class.java) { parsed(file) }
         assertThrows(SecureJson.Damaged::class.java) { SecureJson.write(file, next) }
         assertNull(vault.load("projects.json")); assertTrue(VaultState.read(tmp.root).damaged)
-        assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("projects.json.prev") && it.readBytes().contentEquals(previous) })
+        assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("projects.json.prev") &&
+            it.readBytes().contentEquals(previous) })
     }
 
     @Test fun migrationCannotSilentlyImportOlderPrevious() {
@@ -148,9 +152,12 @@ class C6SecureJsonRecoveryTest {
             assertArrayEquals(primary, file.readBytes()); assertArrayEquals(previous, prev.readBytes())
         } else {
             assertEquals(older, SecureJson.decode(row.body))
-            assertTrue("migration must declare the older snapshot", SecureJson.recovered == file.path || SecureJson.recovered == "projects.json")
-            assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("projects.json") && it.readBytes().contentEquals(primary) })
-            assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("projects.json.prev") && it.readBytes().contentEquals(previous) })
+            assertTrue("migration must declare the older snapshot",
+                SecureJson.recovered == file.path || SecureJson.recovered == "projects.json")
+            assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("projects.json") &&
+                it.readBytes().contentEquals(primary) })
+            assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("projects.json.prev") &&
+                it.readBytes().contentEquals(previous) })
         }
     }
 }

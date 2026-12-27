@@ -41,7 +41,8 @@ class RadarCorrectiveRegressionTest {
                 override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
                     val request = JSONObject(messages.getJSONObject(1).getString("content"))
                     assertEquals(value, request.getJSONArray("profile_facts").getJSONObject(0).getString("text"))
-                    assertEquals(notice.title, request.getJSONArray("opportunity_titles").getJSONObject(0).getString("title"))
+                    assertEquals(notice.title, request.getJSONArray("opportunity_titles").getJSONObject(0).getString(
+                        "title"))
                     val row = JSONObject().put("i", 1).put("verdict", if (aligned) "aligned" else "unrelated")
                         .put("fact", if (aligned) 1 else JSONObject.NULL).put("quote", if (aligned) value else "")
                     return ModelTurn(JSONObject().put("items", JSONArray().put(row)).toString())

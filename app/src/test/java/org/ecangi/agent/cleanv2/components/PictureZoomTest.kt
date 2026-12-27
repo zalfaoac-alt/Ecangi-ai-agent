@@ -24,7 +24,8 @@ class PictureZoomTest {
     @Test fun theScreenReaderCanZoomAndMove() = org.ecangi.agent.cleanv2.speaking("en") {
         var scale = 1f; var shift = Offset.Zero
         fun names() = PictureZoom.actions(scale, shift) { _, _, _, _ -> }.map { it.first }
-        fun act(name: String) = PictureZoom.actions(scale, shift) { s, o, w, h -> scale = s; shift = PictureZoom.shift(o, s, w, h) }
+        fun act(name: String) = PictureZoom.actions(scale, shift) { s, o, w, h -> scale = s;
+            shift = PictureZoom.shift(o, s, w, h) }
             .first { it.first == name }.second(100, 200)
         assertEquals(listOf("Zoom in"), names())
         act("Zoom in")

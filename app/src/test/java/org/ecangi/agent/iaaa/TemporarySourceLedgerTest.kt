@@ -31,7 +31,8 @@ class TemporarySourceLedgerTest {
         assertArrayEquals(bytes, afterDeletion)
         val rule = AuditRuleRegistry.evaluate(26, AuditRuleRegistry.Case(setOf(AuditRuleRegistry.When.SESSION), true,
             AuditRuleRegistry.Proof.SessionIsolation(bytes.contentEquals(afterDeletion),
-                org.ecangi.agent.cleanv2.TemporaryChat.permitsTool("remember"), privateReadPersisted = SourceLedger(folder, memoryOnly = true).list().isNotEmpty())))
+                org.ecangi.agent.cleanv2.TemporaryChat.permitsTool("remember"),
+                privateReadPersisted = SourceLedger(folder, memoryOnly = true).list().isNotEmpty())))
         assertEquals(AuditDecision.Verdict.PASS, rule.verdict)
     }
 }

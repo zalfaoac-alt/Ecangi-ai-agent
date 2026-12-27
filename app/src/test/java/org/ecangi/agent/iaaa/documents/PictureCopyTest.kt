@@ -36,9 +36,11 @@ class PictureCopyTest {
     }
 
     @Test fun aSavedPictureIsAProvenFileOfTheChat() {
-        val receipt = DocumentProof.receipt(DocumentFiles.Receipt("created/a.png", 10, emptyList(), true, true, "a".repeat(64)))
+        val receipt = DocumentProof.receipt(DocumentFiles.Receipt("created/a.png", 10, emptyList(), true, true,
+            "a".repeat(64)))
         assertEquals("a.png", DocumentProof.parse(receipt)?.name)
-        val other = DocumentProof.receipt(DocumentFiles.Receipt("created/a.exe", 10, emptyList(), true, true, "a".repeat(64)))
+        val other = DocumentProof.receipt(DocumentFiles.Receipt("created/a.exe", 10, emptyList(), true, true,
+            "a".repeat(64)))
         assertEquals(null, DocumentProof.parse(other))
     }
 }

@@ -25,7 +25,8 @@ class ApprovalPolicyTest {
     }
 
     @Test fun riskyActionsAskOnceAndMoneyIsOff() {
-        for (tool in listOf("dial", "forget", "photos_trash", "photos_share")) assertTrue(tool, ApprovalPolicy.asksFirst(tool, false))
+        for (tool in listOf("dial", "forget", "photos_trash", "photos_share")) assertTrue(tool,
+            ApprovalPolicy.asksFirst(tool, false))
         for (tool in listOf("send_email", "delete_account", "uninstall_app"))
             assertEquals(tool, ApprovalPolicy.Tier.STRICT, ApprovalPolicy.tierOf(tool))
         assertTrue(ApprovalPolicy.refused("payment"))

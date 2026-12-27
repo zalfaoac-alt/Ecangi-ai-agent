@@ -24,9 +24,11 @@ class SessionSummariesTest {
         val s = SessionSummaries(File(tmp.root, "m.json"))
         s.put("a", 8, "طويل"); s.put("b", 4, "قصير")
         val incoming = JSONObject().put("a", JSONObject().put("covered", 4).put("text", "x"))
-            .put("b", JSONObject().put("covered", 12).put("text", "أحدث")).put("c", JSONObject().put("covered", 4).put("text", "جديد"))
+            .put("b", JSONObject().put("covered", 12).put("text", "أحدث")).put("c",
+                JSONObject().put("covered", 4).put("text", "جديد"))
         assertEquals(2, s.mergeFrom(incoming))
-        assertEquals("طويل", s.get("a")!!.text); assertEquals("أحدث", s.get("b")!!.text); assertEquals("جديد", s.get("c")!!.text)
+        assertEquals("طويل", s.get("a")!!.text); assertEquals("أحدث", s.get("b")!!.text);
+            assertEquals("جديد", s.get("c")!!.text)
     }
 
     @Test fun promptKeepsTheEarlierSummary() {

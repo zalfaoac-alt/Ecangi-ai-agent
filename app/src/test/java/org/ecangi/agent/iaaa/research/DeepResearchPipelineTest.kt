@@ -35,15 +35,19 @@ class DeepResearchPipelineTest {
     private val otherQuote = "Restaurants in France pay a VAT rate of 10 percent in 2025."
     private val kaQuote = "საქართველოში რესტორნების დღგ 18 პროცენტია 2025 წელს."
     private val pages = mapOf(
-        "https://www.impots.gouv.fr/tva-restauration" to (official to "Taux de TVA. $frQuote Les boissons alcoolisées relèvent du taux normal."),
+        "https://www.impots.gouv.fr/tva-restauration" to (
+        official to "Taux de TVA. $frQuote Les boissons alcoolisées relèvent du taux normal."),
         "https://blog.example.com/vat" to (blog to "Travel tips. $blogQuote Tipping is optional."),
         "https://blog.example.com/vat-2" to (other to "Update. $otherQuote Prices vary."),
         "https://mirror.example.org/vat" to (repost to "Repost. $blogQuote Read more."),
         "https://www.revenue.example.ge/vat" to (georgian to "გადასახადები. $kaQuote"),
-        "https://news.example.net/exempt" to (empty to "Some restaurants may be exempt under special regimes, the article says."))
+        "https://news.example.net/exempt" to (
+        empty to "Some restaurants may be exempt under special regimes, the article says."))
     private val results = mapOf(
-        "taux TVA restauration France 2025" to listOf("https://www.impots.gouv.fr/tva-restauration", "https://www.revenue.example.ge/vat"),
-        "restaurant VAT France 2025" to listOf("https://blog.example.com/vat", "https://blog.example.com/vat-2", "https://mirror.example.org/vat"),
+        "taux TVA restauration France 2025" to listOf("https://www.impots.gouv.fr/tva-restauration",
+        "https://www.revenue.example.ge/vat"),
+        "restaurant VAT France 2025" to listOf("https://blog.example.com/vat", "https://blog.example.com/vat-2",
+        "https://mirror.example.org/vat"),
         "restaurant VAT exemptions France" to listOf("https://news.example.net/exempt"))
 
     private val searches = mutableListOf<String>()
@@ -53,18 +57,21 @@ class DeepResearchPipelineTest {
         override val definition = ToolDefinition("web_search", "", JSONObject())
         override suspend fun execute(arguments: JSONObject): String {
             val q = arguments.getString("query"); searches += q
-            return JSONObject().put("results", JSONArray(results[q].orEmpty().map { JSONObject().put("url", it) })).toString()
+            return JSONObject().put("results", JSONArray(results[q].orEmpty().map {
+                JSONObject().put("url", it) })).toString()
         }
     }
     private val read = object : NativeTool {
         override val definition = ToolDefinition("read_web_page", "", JSONObject())
         override suspend fun execute(arguments: JSONObject): String {
             val url = arguments.getString("url"); val (id, text) = pages.getValue(url)
-            return JSONObject().put("url", url).put("success", true).put("httpCode", 200).put("sourceId", id).put("text", text).toString()
+            return JSONObject().put("url", url).put("success", true).put("httpCode", 200).put("sourceId",
+                id).put("text", text).toString()
         }
     }
 
-    private fun learning(text: String, id: String, quote: String) = JSONObject().put("text", text).put("sourceId", id).put("quote", quote)
+    private fun learning(text: String, id: String, quote: String) =
+        JSONObject().put("text", text).put("sourceId", id).put("quote", quote)
 
     private val model = object : LLMProvider {
         var calls = 0
@@ -77,18 +84,26 @@ class DeepResearchPipelineTest {
                     {"query":"taux TVA restauration France 2025","goal":"official rate in the original language"},
                     {"query":"restaurant VAT France 2025","goal":"secondary sources"},
                     {"query":"restaurant VAT exemptions France","goal":"exceptions"}]}"""
-                p.contains("Extract up to 5 learnings") -> JSONObject().put("followUps", JSONArray()).put("learnings", JSONArray().apply {
-                    if (p.contains(official)) put(learning("Le taux de TVA de 10 % s'applique à la restauration sur place", official, frQuote))
-                    if (p.contains(georgian)) put(learning("Georgian restaurants pay 18 percent VAT", georgian, kaQuote))
-                    if (p.contains(blog)) put(learning("Restaurants in France pay a VAT rate of 5.5 percent", blog, blogQuote))
-                    if (p.contains(other)) put(learning("Restaurants in France pay a VAT rate of 10 percent", other, otherQuote))
-                    if (p.contains(repost)) put(learning("Restaurants in France pay a VAT rate of 5.5 percent", repost, blogQuote))
-                    if (p.contains(empty)) put(learning("Restaurants are exempt from VAT", empty, "All restaurants are fully exempt from VAT in France."))
+                p.contains("Extract up to 5 learnings") -> JSONObject().put("followUps", JSONArray()).put("learnings",
+                    JSONArray().apply {
+                    if (p.contains(official)) put(
+                        learning("Le taux de TVA de 10 % s'applique à la restauration sur place", official, frQuote))
+                    if (p.contains(georgian)) put(learning("Georgian restaurants pay 18 percent VAT", georgian,
+                        kaQuote))
+                    if (p.contains(blog)) put(learning("Restaurants in France pay a VAT rate of 5.5 percent", blog,
+                        blogQuote))
+                    if (p.contains(other)) put(learning("Restaurants in France pay a VAT rate of 10 percent", other,
+                        otherQuote))
+                    if (p.contains(repost)) put(learning("Restaurants in France pay a VAT rate of 5.5 percent", repost,
+                        blogQuote))
+                    if (p.contains(empty)) put(learning("Restaurants are exempt from VAT", empty,
+                        "All restaurants are fully exempt from VAT in France."))
                 }).toString()
                 p.contains("For each numbered item") -> """{"items":[{"i":1,"verdict":"supported"},{"i":2,"verdict":"supported"}]}"""
                 else -> JSONObject().put("mode", "research")
                     .put("answer", "Restaurants in France apply a 10% VAT rate to on-site dining [1]. One travel blog reports 5.5 percent instead [2].")
-                    .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", official).put("quote", frQuote))
+                    .put("citations", JSONArray().put(JSONObject().put("n", 1).put("sourceId", official).put("quote",
+                        frQuote))
                         .put(JSONObject().put("n", 2).put("sourceId", blog).put("quote", blogQuote))).toString()
             }
             return ModelTurn(out)
@@ -99,17 +114,21 @@ class DeepResearchPipelineTest {
         SemanticSupport.clear()
         val answer = DeepResearchEngine(model, search, read, breadth = 3, depth = 2, pagesPerQuery = 3)
             .run("What VAT rate applies to restaurants in France in 2025?", JSONArray())!!
-        // The planner is told to choose languages by where the evidence is; its (scripted) French query reaches search as is.
+        // The planner is told to choose languages by where the evidence is; its (scripted) French query reaches search
+        // as is.
         assertTrue(prompts.first().contains("Choose each query's language by where the evidence is"))
         assertTrue(searches.contains("taux TVA restauration France 2025"))
         val report = prompts.first { it.startsWith("Owner's request") }
         assertTrue("original-language quote", report.contains(frQuote))
         assertTrue("source tier", report.contains("tier: official"))
-        assertTrue("possible duplication, origin not claimed", report.contains("identical wording also on") && report.contains("common origin not established"))
+        assertTrue("possible duplication, origin not claimed",
+            report.contains("identical wording also on") && report.contains("common origin not established"))
         assertTrue("same site", report.contains("same site as"))
         assertTrue("conflict reported", report.contains("possible conflict with"))
-        assertTrue("unfamiliar script: the quote is verbatim, the learning's wording is not established", report.contains("this learning's wording is not in it"))
-        assertTrue("a learning its quote does not contain was dropped", !report.contains("All restaurants are fully exempt"))
+        assertTrue("unfamiliar script: the quote is verbatim, the learning's wording is not established",
+            report.contains("this learning's wording is not in it"))
+        assertTrue("a learning its quote does not contain was dropped",
+            !report.contains("All restaurants are fully exempt"))
         // Nothing verifiable for the exemptions query: one narrower recovery in another direction, then it stops.
         assertTrue(prompts.any { it.contains("Nothing verifiable was found for: exceptions") })
         assertTrue(searches.contains("tva restauration bofip"))
@@ -117,7 +136,8 @@ class DeepResearchPipelineTest {
         // The final answer goes through the production verification: the English sentence cited to a French quote is
         // not established until the assessment reads them together; then it is supported, with that basis.
         val sources = AnswerSourceFlow().sessionSources(answer.toolResults)
-        fun first() = (AnswerVerification.assemble(answer.text, answer.toolResults, sources) as ChatAnswerAssembler.Outcome.Verified).result.segments.first()
+        fun first() = (AnswerVerification.assemble(answer.text, answer.toolResults,
+            sources) as ChatAnswerAssembler.Outcome.Verified).result.segments.first()
         assertEquals("support_not_established", first().reason)
         val before = model.calls
         assertEquals(1, SemanticJudge.assess(model, answer.text, answer.toolResults))

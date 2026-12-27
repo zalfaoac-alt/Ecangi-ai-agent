@@ -39,9 +39,11 @@ class ModulesScreenTest {
             assertEquals("قراءة التقويم", modulePermission("android.permission.READ_CALENDAR"))
         }
         speaking("en") {
-            assertEquals("Finds tools of your apps and prepares the link to connect them.", moduleDescription("composio", original))
+            assertEquals("Finds tools of your apps and prepares the link to connect them.",
+                moduleDescription("composio", original))
             assertEquals("Read the photos", modulePermission("android.permission.READ_MEDIA_IMAGES"))
         }
-        assertEquals("a module without a line shows its own description", original, moduleDescription("other", original))
+        assertEquals("a module without a line shows its own description", original,
+            moduleDescription("other", original))
     }
 }

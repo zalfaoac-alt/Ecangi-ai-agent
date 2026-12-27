@@ -12,7 +12,8 @@ class SituationTest {
 
     @Test fun theNoteSaysTheDayTheNextMeetingAndHisProjects() {
         val meeting = now.plusHours(2).toInstant().toEpochMilli()
-        val note = Situation.compose(now, listOf(Situation.Event("Meeting with Acme", meeting, "Beirut office")), listOf("Eagle", "Pharmacy"))
+        val note = Situation.compose(now, listOf(Situation.Event("Meeting with Acme", meeting, "Beirut office")),
+            listOf("Eagle", "Pharmacy"))
         assertTrue(note, note.contains("Friday morning"))
         assertTrue(note, note.contains("Meeting with Acme today 11:30 at Beirut office"))
         assertTrue(note, note.contains("Projects he is working on: Eagle, Pharmacy"))
@@ -34,7 +35,8 @@ class SituationTest {
             org.ecangi.agent.iaaa.schedule.ScheduleStore.Entry("2", false, "2026-12-20T10:00", "Too far"),
             org.ecangi.agent.iaaa.schedule.ScheduleStore.Entry("3", false, "2026-12-11T08:00", "Already past"),
             org.ecangi.agent.iaaa.schedule.ScheduleStore.Entry("4", true, "21:00", "Evening walk"),
-            org.ecangi.agent.iaaa.schedule.ScheduleStore.Entry("5", false, "2026-12-11T12:00", "Disabled", enabled = false))
+            org.ecangi.agent.iaaa.schedule.ScheduleStore.Entry("5", false, "2026-12-11T12:00", "Disabled",
+            enabled = false))
         val up = Situation.upcoming(entries, now)
         assertTrue(up.map { it.title } == listOf("Evening walk", "Meeting with Sami"))
         assertTrue(Situation.compose(now, up, emptyList()).contains("Meeting with Sami tomorrow 09:00"))

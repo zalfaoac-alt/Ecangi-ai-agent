@@ -23,13 +23,16 @@ class RichAnswerTest {
     }
 
     @Test fun tableColumnsShareOneWidthPerColumn() {
-        val table = MarkdownLite.parse("| City | Population (2025) |\n|---|---|\n| Beirut | 2.4 million [1] |").single() as MarkdownLite.Table
+        val table = MarkdownLite.parse(
+            "| City | Population (2025) |\n|---|---|\n| Beirut | 2.4 million [1] |").single() as MarkdownLite.Table
         assertEquals(listOf(72, 160), tableColumnWidthsDp(table))
-        assertEquals(240, tableColumnWidthsDp(MarkdownLite.parse("| ${"x".repeat(90)} |\n|---|").single() as MarkdownLite.Table).single())
+        assertEquals(240, tableColumnWidthsDp(MarkdownLite.parse(
+            "| ${"x".repeat(90)} |\n|---|").single() as MarkdownLite.Table).single())
     }
 
     @Test fun aFlaggedCellIsWideEnoughForItsLabel() {
-        val table = MarkdownLite.parse("| City | People |\n|---|---|\n| Tyre ${MarkdownLite.FLAG_UNVERIFIED} | 2 |").single() as MarkdownLite.Table
+        val table = MarkdownLite.parse(
+            "| City | People |\n|---|---|\n| Tyre ${MarkdownLite.FLAG_UNVERIFIED} | 2 |").single() as MarkdownLite.Table
         assertEquals((4 + FLAG_LABEL_CHARS) * 8 + 24, tableColumnWidthsDp(table)[0])
     }
 
@@ -45,8 +48,10 @@ class RichAnswerTest {
     }
 
     @Test fun addressesNamesAndCodeDoNotTurnAnArabicAnswerAround() {
-        listOf("القيمة هنا https://oil.example/a/2026/prices في السطر", "راسل sales.department@oil-company.example اليوم",
-            "اشتر Samsung Galaxy S24 Ultra من المتجر", "شغّل هذا:\n```\nfun main() { println(value) }\nreturn first second third\n```")
+        listOf("القيمة هنا https://oil.example/a/2026/prices في السطر",
+            "راسل sales.department@oil-company.example اليوم",
+            "اشتر Samsung Galaxy S24 Ultra من المتجر",
+            "شغّل هذا:\n```\nfun main() { println(value) }\nreturn first second third\n```")
             .forEach { assertEquals(it, true, isRightToLeft(it)) }
         assertEquals(false, isRightToLeft("سوق is the Arabic word for a market in the old town"))
         assertEquals(false, isRightToLeft("See https://oil.example/a for the price"))
@@ -61,6 +66,7 @@ class RichAnswerTest {
     @Test fun sourceNotesAppearOnlyWhenThereIsSomethingToSay() {
         val s = org.ecangi.agent.iaaa.cite.SourceGroups.Support.entries.associateWith { sourceNotes(it, false).size }
         org.junit.Assert.assertEquals(listOf(0, 1, 1, 0), s.values.toList())
-        org.junit.Assert.assertEquals(1, sourceNotes(org.ecangi.agent.iaaa.cite.SourceGroups.Support.SEVERAL, true).size)
+        org.junit.Assert.assertEquals(1, sourceNotes(org.ecangi.agent.iaaa.cite.SourceGroups.Support.SEVERAL,
+            true).size)
     }
 }

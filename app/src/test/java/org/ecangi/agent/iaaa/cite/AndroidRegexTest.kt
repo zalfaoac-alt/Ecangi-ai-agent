@@ -39,7 +39,8 @@ class AndroidRegexTest {
                     i = if (named) pattern.indexOf('}', i) else i + 1
                 }
                 depth > 0 -> depth += if (c == '[') 1 else if (c == ']') -1 else 0
-                c == '[' -> { depth = 1; if (pattern.getOrNull(i + 1) == '^') i++; if (pattern.getOrNull(i + 1) == ']') i++ }
+                c == '[' -> { depth = 1; if (pattern.getOrNull(i + 1) == '^') i++;
+                    if (pattern.getOrNull(i + 1) == ']') i++ }
                 c == '{' -> i = Regex("\\{\\d+(?:,\\d*)?\\}").matchAt(pattern, i)?.range?.last ?: return true
                 c == '}' -> return true
             }
@@ -53,7 +54,8 @@ class AndroidRegexTest {
         assertTrue("run from app/ module dir", root.isDirectory)
         val bad = root.walkTopDown().filter { it.extension == "kt" }.flatMap { file ->
             val source = file.readText()
-            call.findAll(source).map { patternAt(source, it.range.last + 1) }.filter(::hasLooseBrace).map { "${file.name}: $it" }
+            call.findAll(source).map { patternAt(source, it.range.last + 1) }.filter(::hasLooseBrace).map {
+                "${file.name}: $it" }
         }.toList()
         assertEquals(emptyList<String>(), bad)
     }

@@ -5,14 +5,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** C4 third audit (production path RunPolicy.autoApproves): an altered estimate, sign or subject must never save silently. */
+/** C4 third audit (production path RunPolicy.autoApproves): an altered estimate, sign or subject must never save
+ * silently. */
 class SemanticAuthorizationTest {
     private fun silent(question: String, key: String, value: String) =
         RunPolicy(question).autoApproves("remember", JSONObject().put("key", key).put("value", value))
 
     @Test fun legitimateOwnerStatementsStillSaveSilently() {
         assertTrue(silent("Remember that my car is blue", "car", "my car is blue"))
-        assertTrue(silent("Remember that my budget is estimated at 100 USD", "budget", "my budget is estimated at 100 USD"))
+        assertTrue(silent("Remember that my budget is estimated at 100 USD", "budget",
+            "my budget is estimated at 100 USD"))
     }
 
     @Test fun anEstimateIsNotDroppedFromTheStatement() {
@@ -36,7 +38,8 @@ class SemanticAuthorizationTest {
 
     @Test fun oneWholeClauseOfSeveralMaySaveAlone() {
         assertTrue(silent("Remember my car is blue and my bike is red", "bike", "my bike is red"))
-        assertFalse("a clause cut in half", silent("Remember my car is dark blue and my bike is red", "car", "my car is blue"))
+        assertFalse("a clause cut in half", silent("Remember my car is dark blue and my bike is red", "car",
+            "my car is blue"))
     }
 
     @Test fun aNumericalSignIsPartOfTheValue() {
@@ -44,7 +47,8 @@ class SemanticAuthorizationTest {
         assertFalse("sign dropped", silent("Remember my balance is -5 USD", "balance", "my balance is 5 USD"))
         assertFalse("sign added", silent("Remember my balance is 5 USD", "balance", "my balance is -5 USD"))
         assertTrue(silent("Remember my balance is -5 USD", "balance", "my balance is -5 USD"))
-        assertTrue("a date's hyphens are not signs", silent("Remember the meeting is on 2026-12-07", "meeting", "meeting on 2026-12-07"))
+        assertTrue("a date's hyphens are not signs", silent("Remember the meeting is on 2026-12-07", "meeting",
+            "meeting on 2026-12-07"))
     }
 
     @Test fun anAlternativeIsNotAConfirmedStatement() {

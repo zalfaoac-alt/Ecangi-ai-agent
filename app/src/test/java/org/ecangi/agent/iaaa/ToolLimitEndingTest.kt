@@ -7,9 +7,14 @@ class ToolLimitEndingTest {
     @Test fun arabicLanguage() = assertEquals("ar", ToolLimitEnding.languageOf("ما عدد سكان لبنان؟"))
     @Test fun englishLanguage() = assertEquals("en", ToolLimitEnding.languageOf("What is the population of Lebanon?"))
     @Test fun frenchLanguage() = assertEquals("fr", ToolLimitEnding.languageOf("Quelle est la population du Liban ?"))
-    @Test fun englishHeader() = assertEquals("Partial research only (%s). The following are unverified source extracts, not a final answer.", ToolLimitEnding.fallbackHeader("en"))
-    @Test fun arabicHeader() = assertEquals("بحث جزئي فقط (%s). ما يلي مقتطفات غير متحقق منها من المصادر، وليس جوابًا نهائيًا.", ToolLimitEnding.fallbackHeader("ar"))
-    @Test fun frenchHeader() = assertEquals("Recherche partielle uniquement (%s). Les extraits de sources suivants ne sont pas vérifiés et ne constituent pas une réponse finale.", ToolLimitEnding.fallbackHeader("fr"))
+    @Test fun englishHeader() =
+        assertEquals("Partial research only (%s). The following are unverified source extracts, not a final answer.",
+        ToolLimitEnding.fallbackHeader("en"))
+    @Test fun arabicHeader() =
+        assertEquals("بحث جزئي فقط (%s). ما يلي مقتطفات غير متحقق منها من المصادر، وليس جوابًا نهائيًا.",
+        ToolLimitEnding.fallbackHeader("ar"))
+    @Test fun frenchHeader() =
+        assertEquals("Recherche partielle uniquement (%s). Les extraits de sources suivants ne sont pas vérifiés et ne constituent pas une réponse finale.", ToolLimitEnding.fallbackHeader("fr"))
 
     @Test fun preservesExtracts() {
         val records = listOf(

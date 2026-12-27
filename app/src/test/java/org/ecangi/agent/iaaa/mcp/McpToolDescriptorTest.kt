@@ -29,16 +29,19 @@ class McpToolDescriptorTest {
         assertEquals(a.contractHash, b.contractHash)
         val typeChanged = parse(FakeMcpServer.tool("a", true, schema = JSONObject("""{"type":"object","properties":{"q":{"type":"number"},"n":{"type":"number"}}}""")))
         val hintChanged = parse(FakeMcpServer.tool("a", false, schema = JSONObject("""{"type":"object","properties":{"q":{"type":"string"},"n":{"type":"number"}}}""")))
-        assertNotEquals(a.contractHash, typeChanged.contractHash); assertNotEquals(a.contractHash, hintChanged.contractHash)
+        assertNotEquals(a.contractHash, typeChanged.contractHash);
+            assertNotEquals(a.contractHash, hintChanged.contractHash)
     }
 
     @Test fun aDescriptionEditChangesTheContractWhatTheOwnerApprovedIsWhatHeSaw() {
-        val a = parse(FakeMcpServer.tool("a", description = "one")); val b = parse(FakeMcpServer.tool("a", description = "two"))
+        val a = parse(FakeMcpServer.tool("a", description = "one"));
+            val b = parse(FakeMcpServer.tool("a", description = "two"))
         assertNotEquals(a.contractHash, b.contractHash); assertNotEquals(a.descriptionHash, b.descriptionHash)
         assertEquals(a.contractHash, parse(FakeMcpServer.tool("a", description = "one")).contractHash)
     }
 
     @Test fun arrayOrderIsPartOfTheMeaning() {
-        assertNotEquals(McpToolDescriptor.canonical(org.json.JSONArray("[1,2]")), McpToolDescriptor.canonical(org.json.JSONArray("[2,1]")))
+        assertNotEquals(McpToolDescriptor.canonical(org.json.JSONArray("[1,2]")),
+            McpToolDescriptor.canonical(org.json.JSONArray("[2,1]")))
     }
 }

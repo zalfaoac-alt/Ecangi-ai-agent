@@ -59,7 +59,8 @@ class AuditSuiteRunnerTest {
         for ((_, observations) in groups) {
             val plan = requireNotNull(observations.first().scenario.trialPlan)
             assertTrue(observations.size in 1..plan.maxTrials)
-            assertEquals(AuditStatistics.Decision.SUPPORT_P1, AuditStatistics.sequential(plan, observations.map { it.verdict }).decision)
+            assertEquals(AuditStatistics.Decision.SUPPORT_P1,
+                AuditStatistics.sequential(plan, observations.map { it.verdict }).decision)
             assertFalse(observations.any { it.scenario.id in result.missing })
         }
     }

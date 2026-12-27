@@ -25,7 +25,8 @@ class DocumentPreviewTest {
         assertEquals("\nعنوان\nنص\n• أول\n• ثانٍ\nأ  |  ب", shown)
     }
 
-    /** Dot, 63accf68: a request that makes no file is said in words, not shown as code; the JSON he asked for is his content. */
+    /** Dot, 63accf68: a request that makes no file is said in words, not shown as code; the JSON he asked for is his
+     * content. */
     @Test fun aRequestThatCannotWorkIsSaidInWords() {
         val broken = """{"format":"xlsx","title":"t","content":{"odd":1}}"""
         assertTrue(runCatching { DocumentRequest.parse(JSONObject(broken)) }.isFailure)

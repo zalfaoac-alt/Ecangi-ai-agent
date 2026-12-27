@@ -18,7 +18,8 @@ class LongTasksPanelTest {
     }
 
     @Test fun everyStateHasAnArabicLabel() {
-        assertEquals(State.values().size, State.values().map(::longTaskStateLabel).toSet().size + 1)   // CREATED and PLANNED share one
+        // CREATED and PLANNED share one
+        assertEquals(State.values().size, State.values().map(::longTaskStateLabel).toSet().size + 1)
     }
 
     @Test fun theApprovalLineSaysWhatHeAllows() {

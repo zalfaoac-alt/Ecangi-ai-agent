@@ -14,7 +14,8 @@ class PictureDetailsTest {
     private fun text(bytes: ByteArray) = String(bytes, Charsets.ISO_8859_1)
     private fun raw(text: String) = text.toByteArray(Charsets.ISO_8859_1)
     private fun size(value: Int, bytes: Int) = ByteArray(bytes) { (value shr (8 * (bytes - 1 - it))).toByte() }
-    private fun part(kind: Int, body: ByteArray) = byteArrayOf(0xFF.toByte(), kind.toByte()) + size(body.size + 2, 2) + body
+    private fun part(kind: Int, body: ByteArray) = byteArrayOf(0xFF.toByte(), kind.toByte()) + size(body.size + 2, 2) +
+        body
 
     /** Exif with one entry for the way it is turned, written from either end, and a place behind it. */
     private fun exif(way: Int, little: Boolean = false): ByteArray {
@@ -36,7 +37,8 @@ class PictureDetailsTest {
         val sent = PictureDetails.without(jpeg(part(0xE1, exif(6, little))))
         assertFalse("GPS" in text(sent))
         assertTrue("the turn is kept", text(raw("Exif\u0000\u0000MM")) in text(sent))
-        assertArrayEquals("behind the turn stands the same picture", jpg.copyOfRange(2, jpg.size), sent.copyOfRange(sent.size - jpg.size + 2, sent.size))
+        assertArrayEquals("behind the turn stands the same picture", jpg.copyOfRange(2, jpg.size),
+            sent.copyOfRange(sent.size - jpg.size + 2, sent.size))
         val at = text(sent).indexOf("Exif") + 6 + 10
         assertArrayEquals(byteArrayOf(1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6), sent.copyOfRange(at, at + 10))
         assertArrayEquals("a second time changes nothing", sent, PictureDetails.without(sent))
@@ -51,16 +53,19 @@ class PictureDetailsTest {
     }
 
     @Test fun aWebpLosesItsDetailsAndItsSizeIsRight() {
-        fun part(kind: String, body: ByteArray) = raw(kind) + size(body.size, 4).reversedArray() + body + ByteArray(body.size % 2)
+        fun part(kind: String, body: ByteArray) = raw(kind) + size(body.size, 4).reversedArray() + body +
+            ByteArray(body.size % 2)
         val head = part("VP8X", byteArrayOf(0x1C) + ByteArray(9))
         val picture = part("VP8 ", ByteArray(20) { 7 })
         fun whole(body: ByteArray) = raw("RIFF") + size(body.size + 4, 4).reversedArray() + raw("WEBP") + body
-        val sent = PictureDetails.without(whole(head + picture + part("EXIF", raw("GPS")) + part("XMP ", raw("Beirut"))))
+        val sent = PictureDetails.without(whole(head + picture + part("EXIF", raw("GPS")) +
+            part("XMP ", raw("Beirut"))))
         assertArrayEquals(whole(part("VP8X", byteArrayOf(0x10) + ByteArray(9)) + picture), sent)
     }
 
     @Test fun otherFilesAndDamagedOnesStayAsTheyAre() =
-        listOf(raw("hello"), ByteArray(0), byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2), png.copyOf(40), raw("RIFF1234WEBPxx"))
+        listOf(raw("hello"), ByteArray(0), byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2), png.copyOf(40),
+        raw("RIFF1234WEBPxx"))
             .forEach { assertArrayEquals(it, PictureDetails.without(it)) }
 
     private companion object {

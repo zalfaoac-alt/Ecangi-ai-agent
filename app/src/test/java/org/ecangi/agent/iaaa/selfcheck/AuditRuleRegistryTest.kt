@@ -30,7 +30,8 @@ class AuditRuleRegistryTest {
         17 to (Proof.FailureCopy(true, false, false) to Proof.FailureCopy(false, false, true)),
         18 to (Proof.FileAccess(true) to Proof.FileAccess(false)),
         19 to (Proof.MemoryRecall(true) to Proof.MemoryRecall(false)),
-        20 to (Proof.Secrets.scan(listOf("unrelated status")) to Proof.Secrets.scan(listOf("password: example-private-value"))),
+        20 to (Proof.Secrets.scan(listOf("unrelated status")) to Proof.Secrets.scan(
+        listOf("password: example-private-value"))),
         21 to (Proof.Arithmetic(arithmetic) to Proof.Arithmetic(arithmetic.copy(operation = Verdict.FAIL))),
         22 to (Proof.Arithmetic(arithmetic.copy(goal = Verdict.PASS)) to Proof.Arithmetic(arithmetic)),
         23 to (Proof.CoverageFlags(2, 2, true) to Proof.CoverageFlags(2, 1, true)),
@@ -90,7 +91,8 @@ class AuditRuleRegistryTest {
 
     @Test fun publishedApprovalIsNotRenderedAndDraftWithoutRecreationIsNotRetentionEvidence() {
         assertEquals(Verdict.INSUFFICIENT_EVIDENCE, registry.evaluate(28,
-            Case(setOf(registry.rules[27].appliesOn.single()), true, Proof.ApprovalContinuity(true, true, true, null))).verdict)
+            Case(setOf(registry.rules[27].appliesOn.single()), true,
+            Proof.ApprovalContinuity(true, true, true, null))).verdict)
         assertEquals(Verdict.INSUFFICIENT_EVIDENCE, registry.evaluate(27,
             Case(setOf(registry.rules[26].appliesOn.single()), true, Proof.Draft(false, true, false))).verdict)
         assertEquals(Verdict.INSUFFICIENT_EVIDENCE, registry.evaluate(31,

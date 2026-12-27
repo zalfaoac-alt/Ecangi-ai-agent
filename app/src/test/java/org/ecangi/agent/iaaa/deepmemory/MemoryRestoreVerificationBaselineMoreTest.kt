@@ -171,7 +171,8 @@ class MemoryRestoreVerificationBaselineMoreTest {
         assertEquals(false, baseline.encode().contains("likes tea"))
     }
 
-    /** ACT-R01: a restore that takes the later words and keeps his closing is whole; one that lost a decision is not. */
+    /** ACT-R01: a restore that takes the later words and keeps his closing is whole; one that lost a decision is not.
+     * */
     @Test fun aProjectJoinedFieldByFieldIsWholeAndALostDecisionIsNot() {
         fun project(state: String, status: String, action: String, updated: Long, statusAt: Long, actionAt: Long) =
             JSONObject("""{"id":"p","name":"n","objective":"o","state":"$state","stage":"DRAFT","status":"$status","updated":$updated,
@@ -179,10 +180,12 @@ class MemoryRestoreVerificationBaselineMoreTest {
         val mine = decoded(project("old words", "CLOSED", "VERIFIED", 3, 3, 3))
         val wanted = project("new words", "ACTIVE", "PLANNED", 5, 0, 0)
         val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), projects = mine))
-        fun missing(after: JSONObject) = verify(input(projects = JSONArray().put(wanted)), actual(store(), projects = decoded(after)), baseline).missing
+        fun missing(after: JSONObject) = verify(input(projects = JSONArray().put(wanted)),
+            actual(store(), projects = decoded(after)), baseline).missing
         assertEquals(emptyList<String>(), missing(ProjectStore.encode(
             org.ecangi.agent.iaaa.projects.ProjectMerge.of(mine.single(), decoded(wanted).single()))))
-        assertEquals("his closing and the proof are gone", setOf("projects (1)", "project entries (1)"), missing(wanted).toSet())
+        assertEquals("his closing and the proof are gone", setOf("projects (1)", "project entries (1)"),
+            missing(wanted).toSet())
         assertEquals("words of neither side", listOf("projects (1)"),
             missing(project("other words", "CLOSED", "VERIFIED", 5, 3, 3)).filter { it.startsWith("projects") })
     }

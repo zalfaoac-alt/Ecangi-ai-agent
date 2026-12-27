@@ -21,7 +21,8 @@ class CreativeInsightNativeToolTest {
         override suspend fun conventionalMechanisms(goal: GoalModel) = emptyList<String>()
         override suspend fun cluster(texts: List<String>) = emptyList<List<Int>>()
         override suspend fun judgeEvidence(candidate: Candidate, doc: Retrieved) = error("unused")
-        override suspend fun assessFeasibility(goal: GoalModel, candidate: Candidate, docs: List<Retrieved>) = error("unused")
+        override suspend fun assessFeasibility(goal: GoalModel, candidate: Candidate, docs: List<Retrieved>) =
+            error("unused")
     }
     private val noWeb = object : WebResearch {
         override suspend fun search(query: String): List<SearchHit>? = null
@@ -29,7 +30,8 @@ class CreativeInsightNativeToolTest {
     }
     private fun tool(seen: MutableList<InsightRequest>? = null) = CreativeInsightNativeTool(
         { InsightEngine(object : InsightReasoner by DirectReasoner() {
-            override suspend fun assessIntent(request: InsightRequest): Intent { seen?.add(request); return DirectReasoner().assessIntent(request) }
+            override suspend fun assessIntent(request: InsightRequest): Intent { seen?.add(request);
+                return DirectReasoner().assessIntent(request) }
         }, emptyList(), noWeb) },
         { OwnerContext(listOf(ContextFact("mem:1", "fact"))) })
 
@@ -49,7 +51,8 @@ class CreativeInsightNativeToolTest {
 
     @Test fun languageDepthAndContextReachTheEngine() = runBlocking {
         val seen = mutableListOf<InsightRequest>()
-        tool(seen = seen).execute(JSONObject().put("goal", "grow my shop").put("language", "fr").put("depth", "deep").put("context", "I sell bread"))
+        tool(seen = seen).execute(JSONObject().put("goal", "grow my shop").put("language", "fr").put("depth",
+            "deep").put("context", "I sell bread"))
         val r = seen.single()
         assertEquals("fr", r.language)
         assertEquals(Depth.DEEP, r.depth)
@@ -60,8 +63,10 @@ class CreativeInsightNativeToolTest {
         val store = InMemoryFeedbackStore()
         val t = InsightFeedbackNativeTool(store)
         assertEquals("NO_VERDICT", JSONObject(t.execute(JSONObject().put("title", "Idea"))).getString("code"))
-        assertEquals("NO_VERDICT", JSONObject(t.execute(JSONObject().put("title", "Idea").put("usefulness", 9))).getString("code"))
-        assertTrue(JSONObject(t.execute(JSONObject().put("title", "Idea One").put("approved", true).put("usefulness", 5))).getBoolean("ok"))
+        assertEquals("NO_VERDICT",
+            JSONObject(t.execute(JSONObject().put("title", "Idea").put("usefulness", 9))).getString("code"))
+        assertTrue(JSONObject(t.execute(JSONObject().put("title", "Idea One").put("approved", true).put("usefulness",
+            5))).getBoolean("ok"))
         assertTrue(store.weight(Text.norm("Idea One"), "") > 0.0)
         assertEquals(0.0, store.weight("other", ""), 0.0)
     }

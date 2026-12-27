@@ -18,6 +18,7 @@ class ScheduleToolsTest {
             assertFalse(PhoneIntents.allowed("remind_at"))
             assertFalse(PhoneIntents.allowed("set_alarm"))
         }
-        kotlinx.coroutines.withContext(PhoneIntents.Owner("ذكرني بكرا الساعة 9")) { assertTrue(PhoneIntents.allowed("remind_at")) }
+        kotlinx.coroutines.withContext(PhoneIntents.Owner("ذكرني بكرا الساعة 9")) {
+            assertTrue(PhoneIntents.allowed("remind_at")) }
     }
 }

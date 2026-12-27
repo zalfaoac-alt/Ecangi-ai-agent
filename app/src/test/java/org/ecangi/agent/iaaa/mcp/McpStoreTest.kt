@@ -7,7 +7,8 @@ import java.io.File
 class McpStoreTest {
     private val server = McpServer("s1", "Docs", "https://a.example.com/m", McpSource.CATALOG, McpCost.FREE, true,
         listOf(McpFixture("lookup", "{\"q\":\"x\"}", "answer")),
-        listOf(ToolRecord("lookup", "d", "h1", "d1", true, false, FixtureResult.PASS, 5, "h1"), ToolRecord("w", "d", "h2", "d2", null, null)),
+        listOf(ToolRecord("lookup", "d", "h1", "d1", true, false, FixtureResult.PASS, 5, "h1"),
+        ToolRecord("w", "d", "h2", "d2", null, null)),
         9, "NETWORK")
 
     @Test fun everythingSurvivesAnEncodeDecodeRound() {

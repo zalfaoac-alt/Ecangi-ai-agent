@@ -41,8 +41,11 @@ class C1AuthorityConsumersTest {
     }
 
     @After fun tearDown() {
-        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false; SecureJson.acknowledgedAt = 0
-        SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false; SecureJson.restoring = false; SecureJson.setAside = null; DeviceKey.override = null; root.deleteRecursively()
+        SecureJson.vault = null; SecureJson.unavailableRoot = null; SecureJson.vaultDamaged = false;
+            SecureJson.acknowledgedAt = 0
+        SecureJson.vaultAuthority = false; SecureJson.unresolved = emptySet(); SecureJson.vaultForeign = false;
+            SecureJson.restoring = false; SecureJson.setAside = null; DeviceKey.override = null;
+            root.deleteRecursively()
     }
 
     private fun f(name: String) = File(root, name)
@@ -80,8 +83,10 @@ class C1AuthorityConsumersTest {
         assertTrue("$what: failure log for backup", damaged { FailureLog(f("improvement_log.json")).strict() })
         // These two writers log quietly by design; that they wrote nothing is proved by the last check below.
         runCatching { FailureLog(f("improvement_log.json")).record(FailureLog.Kind.TOOL_FAILURE, "k2", "e") }
-        assertTrue("$what: decisions for backup", damaged { ImprovementProposals.Decisions(f("improvement_decisions.json")).strict() })
-        runCatching { ImprovementProposals.Decisions(f("improvement_decisions.json")).set("q", ImprovementProposals.Status.LATER) }
+        assertTrue("$what: decisions for backup", damaged {
+            ImprovementProposals.Decisions(f("improvement_decisions.json")).strict() })
+        runCatching { ImprovementProposals.Decisions(f("improvement_decisions.json")).set("q",
+            ImprovementProposals.Status.LATER) }
         assertTrue("$what: restore preflight", damaged { MemoryRestoreDestination.verify(root) })
         assertEquals("$what: nothing stored changed", before, vault.docs.mapValues { it.value.body.toList() })
     }
@@ -90,7 +95,8 @@ class C1AuthorityConsumersTest {
         val keep = vault.docs.toMap()
         vault.docs.clear()                       // the fresh database after the damaged one was set aside
         SecureJson.vault = null
-        assertEquals(VaultInstaller.Health.DAMAGED, VaultInstaller.installWith(root) { VaultInstaller.Opened(vault, true) })
+        assertEquals(VaultInstaller.Health.DAMAGED, VaultInstaller.installWith(root) {
+            VaultInstaller.Opened(vault, true) })
         assertNothingReadAsEmptyAndNothingSavedOver("replaced database")
         assertTrue(keep.isNotEmpty())
     }
@@ -110,7 +116,8 @@ class C1AuthorityConsumersTest {
     }
 
     @Test fun everyRecordSetAsideIsReportedUntilTheOwnerDecidesThenIsAnEmptyAuthority() {
-        listOf("sovereign_memory.json", "deepmemory/facts.json", "deepmemory/summaries.json", "projects.json", "usage.json",
+        listOf("sovereign_memory.json", "deepmemory/facts.json", "deepmemory/summaries.json", "projects.json",
+            "usage.json",
             "improvement_log.json", "improvement_decisions.json").forEach { vault.setAside(it, "test") }
         vault.docs.remove("source_ledger.json"); vault.aside += "source_ledger.json" to System.currentTimeMillis()
         assertNothingReadAsEmptyAndNothingSavedOver("records set aside")
@@ -136,7 +143,8 @@ class C1AuthorityConsumersTest {
         // C1-AUD-01: at the next start they are NOT imported (they could bring back deleted memory): kept, sealed, as
         // conflicts for the owner, and the records stay as they were.
         assertEquals(VaultInstaller.Health.OK, restart(vault))
-        assertNull(vault.load("usage.json")); assertNull(vault.load("source_ledger.json")); assertNull(vault.load("sovereign_memory_trash.json"))
+        assertNull(vault.load("usage.json")); assertNull(vault.load("source_ledger.json"));
+            assertNull(vault.load("sovereign_memory_trash.json"))
         assertNull(UsageLedger(f("usage.json")).day(day))
         assertTrue(MemoryStore(f("sovereign_memory_trash.json")).load().isEmpty())
         assertFalse(f("usage.json").exists()); assertFalse(f("sovereign_memory_trash.json").exists())
@@ -149,7 +157,8 @@ class C1AuthorityConsumersTest {
     }
 
     private fun restart(db: EagleVault, replaced: Boolean = false): VaultInstaller.Health {
-        SecureJson.vault = null; SecureJson.vaultDamaged = false; SecureJson.vaultAuthority = false; SecureJson.acknowledgedAt = 0
+        SecureJson.vault = null; SecureJson.vaultDamaged = false; SecureJson.vaultAuthority = false;
+            SecureJson.acknowledgedAt = 0
         return VaultInstaller.installWith(root) { VaultInstaller.Opened(db, replaced) }
     }
 
@@ -167,7 +176,8 @@ class C1AuthorityConsumersTest {
     @Test fun aDifferentOrHalfReplacedDatabaseIsALoss() {
         val other = InMemoryVault(root).apply { docs.putAll(vault.docs); docs.remove(VaultRouting.IDENTITY) }
         assertEquals(VaultInstaller.Health.DAMAGED, restart(other))
-        val foreign = InMemoryVault(root).apply { docs.putAll(vault.docs); store(VaultRouting.IDENTITY, "another".toByteArray()) }
+        val foreign = InMemoryVault(root).apply { docs.putAll(vault.docs);
+            store(VaultRouting.IDENTITY, "another".toByteArray()) }
         assertEquals(VaultInstaller.Health.DAMAGED, restart(foreign))
         // The real database comes back: still reported until the owner decides (the damage was recorded).
         assertEquals(VaultInstaller.Health.DAMAGED, restart(vault))
@@ -182,11 +192,13 @@ class C1AuthorityConsumersTest {
         try {
             val db = InMemoryVault(fresh)
             val text = """[{"id":"1","key":"a","value":"same","timestamp":1}]"""
-            db.storeAll(mapOf("sovereign_memory.json" to SecureJson.encode(text), "usage.json" to SecureJson.encode("{}")))
+            db.storeAll(mapOf("sovereign_memory.json" to SecureJson.encode(text),
+                "usage.json" to SecureJson.encode("{}")))
             File(fresh, "usage.json.migrated-1").writeText("{}")          // renamed before the stop
             File(fresh, "sovereign_memory.json").writeText(text)          // not yet renamed
             SecureJson.vault = null
-            assertEquals(VaultInstaller.Health.OK, VaultInstaller.installWith(fresh) { VaultInstaller.Opened(db, false) })
+            assertEquals(VaultInstaller.Health.OK, VaultInstaller.installWith(fresh) {
+                VaultInstaller.Opened(db, false) })
             assertFalse(File(fresh, "sovereign_memory.json").exists())
             assertTrue(VaultState.read(fresh).migrated); assertNotNull(db.load(VaultRouting.IDENTITY))
         } finally { fresh.deleteRecursively() }
@@ -208,7 +220,8 @@ class C1AuthorityConsumersTest {
         assertNull(FactStore(f("deepmemory/facts.json")).add("new fact", FactStore.Kind.FACT))
         assertNull(vault.load("deepmemory/facts.json"))
         vault.docs["sovereign_memory.json"] = EagleVault.Row(broken, null)
-        assertTrue(damaged { MemoryStore(f("sovereign_memory.json")).save(listOf(SovereignMemory.Entry("2", "k", "v", 2))) })
+        assertTrue(damaged { MemoryStore(f("sovereign_memory.json")).save(
+            listOf(SovereignMemory.Entry("2", "k", "v", 2))) })
         assertNull(vault.load("sovereign_memory.json"))
         // A record readable through its previous version was recovered: the write goes on.
         val good = SecureJson.encode("""{"v":1}""")
@@ -222,7 +235,8 @@ class C1AuthorityConsumersTest {
         vault.docs.clear()
         assertEquals(VaultInstaller.Health.DAMAGED, restart(vault, replaced = true))
         assertTrue(runCatching { VaultInstaller.underOwnerRestore {
-            MemoryRestoreDestination.verify(root)                                   // lost records are restore destinations
+            // lost records are restore destinations
+            MemoryRestoreDestination.verify(root)
             SecureJson.write(f("projects.json"), "[]")                              // one stage written
             error("stage failed")
         } }.isFailure)

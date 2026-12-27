@@ -22,7 +22,8 @@ class SemanticJudgeTest {
     private val id = "11111111-1111-4111-8111-111111111111"
     private val page = "Les exportations ont baissé de 5 % en 2024, selon les douanes. Le port a rouvert en mars."
     private val records = listOf(ToolExecutionRecord("r1", "read_web_page", true,
-        JSONObject().put("success", true).put("sourceId", id).put("url", "https://douane.example.fr").put("text", page).toString()))
+        JSONObject().put("success", true).put("sourceId", id).put("url", "https://douane.example.fr").put("text",
+        page).toString()))
 
     private class Script(private val reply: (String) -> String?) : LLMProvider {
         var calls = 0
@@ -35,16 +36,20 @@ class SemanticJudgeTest {
         }
     }
 
-    private fun envelope(answer: String, vararg quotes: String) = JSONObject().put("mode", "research").put("answer", answer)
-        .put("citations", JSONArray(quotes.mapIndexed { i, q -> JSONObject().put("n", i + 1).put("sourceId", id).put("quote", q) })).toString()
+    private fun envelope(answer: String, vararg quotes: String) =
+        JSONObject().put("mode", "research").put("answer", answer)
+        .put("citations", JSONArray(quotes.mapIndexed { i, q ->
+            JSONObject().put("n", i + 1).put("sourceId", id).put("quote", q) })).toString()
 
-    private fun segments(text: String) = (AnswerVerification.assemble(text, records, mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result.segments
+    private fun segments(text: String) = (AnswerVerification.assemble(text, records,
+        mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result.segments
 
     @Before fun clean() = SemanticSupport.clear()
     @After fun after() = SemanticSupport.clear()
 
     @Test fun aTranslationIsSupportedOnlyAfterAnAssessmentSaysTheQuoteStatesIt() = runBlocking {
-        val text = envelope("Exports fell 5% in 2024 [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
+        val text = envelope("Exports fell 5% in 2024 [1].",
+            "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
         assertEquals("support_not_established", segments(text).single().reason)
         val judge = Script { """{"items":[{"i":1,"verdict":"supported"}]}""" }
         assertEquals(1, SemanticJudge.assess(judge, text, records))
@@ -60,7 +65,8 @@ class SemanticJudgeTest {
             "unrelated" to "quote_does_not_support", "uncertain" to "uncertain_in_source")
         for ((verdict, reason) in cases) {
             SemanticSupport.clear()
-            val text = envelope("Exports collapsed in 2024 [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
+            val text = envelope("Exports collapsed in 2024 [1].",
+                "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
             SemanticJudge.assess(Script { """{"items":[{"i":1,"verdict":"$verdict"}]}""" }, text, records)
             val seg = segments(text).single()
             assertEquals(verdict, Status.UNVERIFIED, seg.status)
@@ -69,22 +75,27 @@ class SemanticJudgeTest {
     }
 
     @Test fun anUnavailableOrUnreadableAssessmentIsNeverSupport() = runBlocking {
-        val text = envelope("Exports fell 5% in 2024 [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
+        val text = envelope("Exports fell 5% in 2024 [1].",
+            "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
         assertEquals(1, SemanticJudge.assess(Script { null }, text, records))
         assertEquals("support_not_established", segments(text).single().reason)
         SemanticJudge.assess(Script { "I think it is fine." }, text, records)
         assertEquals("support_not_established", segments(text).single().reason)
         SemanticJudge.assess(Script { """{"items":[{"i":1,"verdict":"fact"}]}""" }, text, records)
-        assertEquals("a verdict of the wrong kind is ignored", "support_not_established", segments(text).single().reason)
+        assertEquals("a verdict of the wrong kind is ignored", "support_not_established",
+            segments(text).single().reason)
     }
 
     @Test fun anUncitedSpecificFactIsUnverifiedAndAnalysisStays() = runBlocking {
         val text = envelope("Exports fell 5% in 2024 [1]. The customs office was moved to Tripoli last spring. " +
-            "Inference: a weaker euro may explain part of the fall.", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
+            "Inference: a weaker euro may explain part of the fall.",
+            "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
         val judge = Script { p ->
-            val n = Regex("\\[(\\d+)] SENTENCE: <<<(.*)>>>").findAll(p).map { it.groupValues[1] to it.groupValues[2] }.toList()
+            val n = Regex("\\[(\\d+)] SENTENCE: <<<(.*)>>>").findAll(p).map {
+                it.groupValues[1] to it.groupValues[2] }.toList()
             JSONObject().put("items", JSONArray(n.map { (i, s) -> JSONObject().put("i", i.toInt()).put("verdict", when {
-                s.startsWith("Exports") -> "supported"; s.startsWith("The customs") -> "fact"; else -> "analysis" }) })).toString()
+                s.startsWith("Exports") -> "supported"; s.startsWith("The customs") -> "fact";
+                    else -> "analysis" }) })).toString()
         }
         SemanticJudge.assess(judge, text, records)
         val segs = segments(text)
@@ -95,16 +106,20 @@ class SemanticJudgeTest {
 
     @Test fun aChatAnswerOrADeterministicallyStatedOneNeedsNoCall() = runBlocking {
         val judge = Script { error("must not be called") }
-        val chat = JSONObject().put("mode", "chat").put("answer", "Hello, how can I help?").put("citations", JSONArray()).toString()
+        val chat = JSONObject().put("mode", "chat").put("answer", "Hello, how can I help?").put("citations",
+            JSONArray()).toString()
         assertEquals(0, SemanticJudge.assess(judge, chat, emptyList()))
-        val literal = envelope("Exports fell 5 % in 2024 [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
+        val literal = envelope("Exports fell 5 % in 2024 [1].",
+            "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
         assertEquals(1, SemanticJudge.assess(Script { """{"items":[{"i":1,"verdict":"supported"}]}""" }, literal, records))
         // C5 final closure (GPT A): an attribution ("…, selon les douanes") is never dropped by the fast path, so only
         // the identical sentence is decided without the model; the attributed one is assessed.
-        val attributed = envelope("Les exportations ont baissé de 5 % en 2024 [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
+        val attributed = envelope("Les exportations ont baissé de 5 % en 2024 [1].",
+            "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
         assertEquals(1, SemanticJudge.assess(Script { """{"items":[{"i":1,"verdict":"supported"}]}""" }, attributed, records))
         SemanticSupport.clear()
-        val french = envelope("Les exportations ont baissé de 5 % en 2024, selon les douanes [1].", "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
+        val french = envelope("Les exportations ont baissé de 5 % en 2024, selon les douanes [1].",
+            "Les exportations ont baissé de 5 % en 2024, selon les douanes.")
         assertEquals("same wording: decided without the model", 0, SemanticJudge.assess(judge, french, records))
         assertEquals("lexical", segments(french).single().basis)
         assertNull(segments(french).single().reason)
@@ -113,11 +128,14 @@ class SemanticJudgeTest {
     @Test fun savedCopiedAndSpokenTextCarriesTheLabel() = runBlocking {
         val text = envelope("Exports fell 5% in 2024 [1]. The port reopened in March [2].",
             "Les exportations ont baissé de 5 % en 2024, selon les douanes.", "Le port a rouvert en mars.")
-        val result = (AnswerVerification.assemble(text, records, mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
-        assertEquals("Exports fell 5% in 2024. (not verified) The port reopened in March. (not verified)", AnswerAnnotator.labelled(result))
+        val result = (AnswerVerification.assemble(text, records,
+            mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
+        assertEquals("Exports fell 5% in 2024. (not verified) The port reopened in March. (not verified)",
+            AnswerAnnotator.labelled(result))
         assertEquals("ar", true, AnswerAnnotator.labelled(result, "كم انخفضت الصادرات؟").contains("(غير موثّق)"))
         SemanticJudge.assess(Script { """{"items":[{"i":1,"verdict":"supported"},{"i":2,"verdict":"supported"}]}""" }, text, records)
-        val after = (AnswerVerification.assemble(text, records, mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
+        val after = (AnswerVerification.assemble(text, records,
+            mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
         assertEquals("Exports fell 5% in 2024. The port reopened in March.", AnswerAnnotator.labelled(after))
     }
 
@@ -135,7 +153,8 @@ class SemanticJudgeTest {
         }
         assertTrue(question.contains("اليوم"))
         assertEquals(1, SemanticJudge.assess(judge, raw, fetched))
-        val result = (AnswerVerification.assemble(raw, fetched, mapOf(id to quote)) as ChatAnswerAssembler.Outcome.Verified).result
+        val result = (AnswerVerification.assemble(raw, fetched,
+            mapOf(id to quote)) as ChatAnswerAssembler.Outcome.Verified).result
         val segment = result.segments.single()
         assertEquals(Status.SUPPORTED, segment.status)
         assertTrue(segment.markers.isNotEmpty())
@@ -156,13 +175,15 @@ class SemanticJudgeTest {
             """{"items":[{"i":1,"verdict":"unrelated"}]}"""
         }
         assertEquals(1, SemanticJudge.assess(judge, raw, fetched))
-        val result = (AnswerVerification.assemble(raw, fetched, mapOf(id to quote)) as ChatAnswerAssembler.Outcome.Verified).result
+        val result = (AnswerVerification.assemble(raw, fetched,
+            mapOf(id to quote)) as ChatAnswerAssembler.Outcome.Verified).result
         assertEquals(Status.UNVERIFIED, result.segments.single().status)
     }
 
     /** Public table snapshot retrieved 10 Dec 2026: https://arabrates.net/lb/currencies/
      * Cells reconstructed from the displayed rows; not the historical phone response or a live price assertion.
-     * Exercise the production HTML extraction, receipt collection, semantic assessment, rendering and saved evidence. */
+     * Exercise the production HTML extraction, receipt collection, semantic assessment, rendering and saved evidence.
+     * */
     @Test fun realExchangeRateTableCellsReachTheJudgeAndTheRenderedSourceList() = runBlocking {
         val url = "https://arabrates.net/lb/currencies/"
         val page = org.ecangi.agent.iaaa.HtmlTextExtractor.extract("""
@@ -190,7 +211,8 @@ class SemanticJudgeTest {
         val sources = org.ecangi.agent.iaaa.AnswerSourceFlow().sessionSources(fetched)
         assertEquals(page, sources[id])
         assertEquals(1, SemanticJudge.assess(judge, answer, fetched))
-        val result = (AnswerVerification.assemble(answer, fetched, sources) as ChatAnswerAssembler.Outcome.Verified).result
+        val result = (AnswerVerification.assemble(answer, fetched,
+            sources) as ChatAnswerAssembler.Outcome.Verified).result
         assertEquals(listOf(Status.SUPPORTED, Status.SUPPORTED), result.segments.map { it.status })
         val saved = requireNotNull(VerificationCodec.decode(VerificationCodec.encode(result)))
         assertEquals(listOf(Status.SUPPORTED, Status.SUPPORTED), saved.segments.map { it.status })
@@ -215,11 +237,13 @@ class SemanticJudgeTest {
             """{"items":[{"i":1,"verdict":"supported"},{"i":2,"verdict":"supported"}]}"""
         }
         assertEquals(1, SemanticJudge.assess(judge, raw, fetched))
-        val result = (AnswerVerification.assemble(raw, fetched, mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
+        val result = (AnswerVerification.assemble(raw, fetched,
+            mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
         assertEquals(listOf(Status.SUPPORTED, Status.SUPPORTED), result.segments.map { it.status })
         val wrong = envelope("بلغ ربح الشركة 115,601.62 ليرة لبنانية.")
         SemanticJudge.assess(Script { """{"items":[{"i":1,"verdict":"unrelated"}]}""" }, wrong, fetched)
-        val rejected = (AnswerVerification.assemble(wrong, fetched, mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
+        val rejected = (AnswerVerification.assemble(wrong, fetched,
+            mapOf(id to page)) as ChatAnswerAssembler.Outcome.Verified).result
         assertEquals(Status.UNVERIFIED, rejected.segments.single().status)
     }
 }

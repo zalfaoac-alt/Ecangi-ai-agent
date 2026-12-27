@@ -5,7 +5,8 @@ import org.junit.Test
 
 class ActionTitlesTest {
     @Test fun everyLabelExistsInHisThreeLanguages() {
-        ActionTitles.tools.forEach { t -> listOf("ar", "fr", "en").forEach { assertFalse(t, ActionTitles.of(t, it).isNullOrBlank()) } }
+        ActionTitles.tools.forEach { t -> listOf("ar", "fr", "en").forEach {
+            assertFalse(t, ActionTitles.of(t, it).isNullOrBlank()) } }
     }
 
     @Test fun toolsSeenAsOtherActionOnHisPhoneNowHaveNames() {

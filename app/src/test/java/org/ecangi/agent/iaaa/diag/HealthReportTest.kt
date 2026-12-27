@@ -9,23 +9,28 @@ import org.junit.Test
 class HealthReportTest {
     private val now = 10L * HealthReport.STALE_MS
     private fun inc(sev: Severity, status: Incident.Status = Incident.Status.DETECTED) =
-        Incident("fp$sev$status", "execution", "r", sev, "title", "exp", "obs sk-abcdefghijklmnopqrstuvwxyz", listOf("key=AIzaSy1234567890abcdefghij"), status = status)
+        Incident("fp$sev$status", "execution", "r", sev, "title", "exp", "obs sk-abcdefghijklmnopqrstuvwxyz",
+        listOf("key=AIzaSy1234567890abcdefghij"), status = status)
 
     @Test fun overallState() {
         assertEquals(Overall.HEALTHY, HealthReport.overall(emptyList(), now - 1000, now, true))
         assertEquals(Overall.UNKNOWN, HealthReport.overall(emptyList(), null, now, true))
         assertEquals(Overall.UNKNOWN, HealthReport.overall(emptyList(), now - HealthReport.STALE_MS - 1, now, true))
         assertEquals(Overall.UNKNOWN, HealthReport.overall(emptyList(), now - 1000, now, exitCoverage = false))
-        assertEquals("a check from the future proves nothing", Overall.UNKNOWN, HealthReport.overall(emptyList(), now + 1, now, true))
-        assertEquals("a known fault is said all the same", Overall.CRITICAL, HealthReport.overall(listOf(inc(Severity.P0)), now + 1, now, true))
+        assertEquals("a check from the future proves nothing", Overall.UNKNOWN,
+            HealthReport.overall(emptyList(), now + 1, now, true))
+        assertEquals("a known fault is said all the same", Overall.CRITICAL,
+            HealthReport.overall(listOf(inc(Severity.P0)), now + 1, now, true))
         assertEquals(Overall.ATTENTION, HealthReport.overall(listOf(inc(Severity.P2)), now - 1000, now, true))
         assertEquals(Overall.HEALTHY, HealthReport.overall(listOf(inc(Severity.P3)), now - 1000, now, true))
         assertEquals(Overall.CRITICAL, HealthReport.overall(listOf(inc(Severity.P0)), now - 1000, now, true))
-        assertEquals(Overall.HEALTHY, HealthReport.overall(listOf(inc(Severity.P0, Incident.Status.VERIFIED_RESOLVED)), now - 1000, now, true))
+        assertEquals(Overall.HEALTHY, HealthReport.overall(listOf(inc(Severity.P0, Incident.Status.VERIFIED_RESOLVED)),
+            now - 1000, now, true))
     }
 
     @Test fun exportsAreSanitizedAndPointAtFiles() {
-        val md = HealthReport.markdown(listOf(inc(Severity.P1)), Overall.ATTENTION, "v@abc", now, true, "memory (PSS): 1 KB (MEASURED)")
+        val md = HealthReport.markdown(listOf(inc(Severity.P1)), Overall.ATTENTION, "v@abc", now, true,
+            "memory (PSS): 1 KB (MEASURED)")
         val js = HealthReport.json(listOf(inc(Severity.P1)), Overall.ATTENTION, "v@abc", now)
         listOf(md, js).forEach { assertFalse(it.contains("sk-abcdef")); assertFalse(it.contains("AIzaSy12")) }
         assertTrue(md.contains("look first at: iaaa/execution/TaskRunner.kt")); assertTrue(md.contains("Not covered"))
@@ -38,9 +43,11 @@ class HealthReportTest {
     private fun buildCases(): List<Incident> = listOf(
         inc(Severity.P1).copy(fingerprint = "current", title = "Current-only incident", builds = listOf(currentBuild)),
         inc(Severity.P0).copy(fingerprint = "prior", title = "Prior-only incident", builds = listOf(priorBuild)),
-        inc(Severity.P2).copy(fingerprint = "recurring", title = "Recurring incident", builds = listOf(priorBuild, currentBuild)),
+        inc(Severity.P2).copy(fingerprint = "recurring", title = "Recurring incident",
+        builds = listOf(priorBuild, currentBuild)),
         inc(Severity.P3).copy(fingerprint = "unknown", title = "Unattributed incident", builds = emptyList()),
-        inc(Severity.P0, Incident.Status.VERIFIED_RESOLVED).copy(fingerprint = "resolved", title = "Resolved incident", builds = listOf(priorBuild))
+        inc(Severity.P0, Incident.Status.VERIFIED_RESOLVED).copy(fingerprint = "resolved", title = "Resolved incident",
+        builds = listOf(priorBuild))
     )
 
     @Test fun markdownSeparatesOpenIncidentsByRecordedBuildWithoutResolvingHistory() {
@@ -72,7 +79,8 @@ class HealthReportTest {
         val json = org.json.JSONObject(HealthReport.json(cases, Overall.CRITICAL, currentBuild, now))
         val rows = json.getJSONArray("incidents")
         assertEquals(cases.size, rows.length())
-        val byId = (0 until rows.length()).associate { i -> rows.getJSONObject(i).let { it.getString("fingerprint") to it } }
+        val byId = (0 until rows.length()).associate { i ->
+            rows.getJSONObject(i).let { it.getString("fingerprint") to it } }
         assertEquals("current", byId.getValue("current").getString("build_scope"))
         assertEquals("current", byId.getValue("recurring").getString("build_scope"))
         assertEquals("prior", byId.getValue("prior").getString("build_scope"))
@@ -89,15 +97,18 @@ class HealthReportTest {
         val unknown = inc(Severity.P1).copy(builds = listOf("v@local#0"))
         assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(unknown, "v@local#0"))
         assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(unknown, currentBuild))
-        assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(unknown.copy(builds = listOf(priorBuild, "v@local#0")), currentBuild))
-        assertEquals(HealthReport.BuildScope.CURRENT, HealthReport.scopeOf(unknown.copy(builds = listOf("v@local#0", currentBuild)), currentBuild))
+        assertEquals(HealthReport.BuildScope.UNKNOWN,
+            HealthReport.scopeOf(unknown.copy(builds = listOf(priorBuild, "v@local#0")), currentBuild))
+        assertEquals(HealthReport.BuildScope.CURRENT,
+            HealthReport.scopeOf(unknown.copy(builds = listOf("v@local#0", currentBuild)), currentBuild))
     }
 
     @Test fun historicalAndroidExitDoesNotProveTheBuildInWhichItOccurred() {
         val exit = ExitHistory.Exit(6, 0, now - 1000, "", 100)
         val incident = ExitHistory.incident(exit, ExitHistory.meaning(exit.reason)).copy(builds = listOf(currentBuild))
         assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(incident, currentBuild))
-        assertEquals(HealthReport.BuildScope.UNKNOWN, HealthReport.scopeOf(incident.copy(builds = listOf(priorBuild)), currentBuild))
+        assertEquals(HealthReport.BuildScope.UNKNOWN,
+            HealthReport.scopeOf(incident.copy(builds = listOf(priorBuild)), currentBuild))
         assertTrue(incident.open)
         assertEquals(Overall.ATTENTION, HealthReport.overall(listOf(incident), now, now, true))
     }
@@ -110,7 +121,8 @@ class HealthReportTest {
         // Without a build identity nothing is dormant (no proof of health).
         assertEquals(Overall.CRITICAL, HealthReport.overall(cases, now, now, true, null))
         // A recurrence on the current build makes it active again.
-        val again = cases.map { if (it.fingerprint == "prior") it.copy(builds = listOf(priorBuild, currentBuild)) else it }
+        val again = cases.map { if (it.fingerprint == "prior") it.copy(
+            builds = listOf(priorBuild, currentBuild)) else it }
         assertEquals(Overall.CRITICAL, HealthReport.overall(again, now, now, true, currentBuild))
         // Not seen for more than 7 days on another build: dormant; still open, never resolved.
         val old = inc(Severity.P1).copy(builds = listOf(priorBuild), lastSeen = now - HealthReport.DORMANT_MS - 1)

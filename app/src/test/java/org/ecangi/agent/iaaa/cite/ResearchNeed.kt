@@ -7,7 +7,8 @@ import org.json.JSONObject
 internal object ResearchNeed {
     private val direct = Regex("""^(?:hello|hi|hey|bonjour|salut|merci|thanks|مرحبا|مرحباً|السلام عليكم|شكرا|شكراً)[\s!.؟?]*$""")
     private val creative = Regex("""^(?:please\s+)?(?:write|draft|translate|rewrite|summarize|summarise|explain|define|écris(?:-moi)?|rédige|traduis|résume|définis|explique|اكتب|صغ|ترجم|لخص|عرّف|عرف|اشرح)(?:\s|$)""")
-    /** A drafting or advice request anywhere in the message ("…write it in English", "شو بتنصحني"): answered directly. */
+    /** A drafting or advice request anywhere in the message ("…write it in English", "شو بتنصحني"): answered directly.
+     * */
     private val writingTask = Regex("""\b(?:write it|write me|ekteb|ektebli|ektob|écris-moi|rédige-moi)\b|(?:اكتب لي|اكتبلي|صغ لي|بتنصحني|تنصحني|شو بعمل|شو لازم اعمل)""")
     /** A number on its own ("2025", "3"), not Arabizi letters written as digits ("2a3mel"). */
     private val standaloneNumber = Regex("""(?<![\p{L}\d])\d+(?![\p{L}\d])""")
@@ -21,7 +22,10 @@ internal object ResearchNeed {
     private val correction = Regex("""\b(?:wrong|not correct|incorrect|i think it was|actually|faux|je pense que|en fait)\b|(?:خطأ|غير صحيح|ليس صحيحاً|ليس صحيحا|أظن أنه)""")
     enum class Route { CHAT, CLARIFY, RESEARCH_STRONG, RESEARCH_WEAK, ATTACHMENT }
     private val vagueCue = Regex("""\b(?:now|today|news|happening|maintenant|aujourd'hui|actualités|se passe)\b|(?:الآن|الان|اليوم|أخبار|اخبار|يجري|يصير)""")
-    private val vagueWords = setOf("are", "is", "you", "aware", "of", "what", "the", "it", "going", "on", "do", "know", "can", "tell", "me", "now", "today", "news", "happening", "about", "هل", "انت", "أنت", "على", "اطلاع", "إطلاع", "بما", "ما", "يجري", "الآن", "الان", "اليوم", "أخبار", "اخبار", "شو", "عم", "يصير", "في", "est", "ce", "que", "tu", "vous", "êtes", "au", "courant", "de", "qui", "se", "passe", "maintenant", "aujourd'hui", "actualités")
+    private val vagueWords = setOf("are", "is", "you", "aware", "of", "what", "the", "it", "going", "on", "do", "know",
+        "can", "tell", "me", "now", "today", "news", "happening", "about", "هل", "انت", "أنت", "على", "اطلاع", "إطلاع",
+        "بما", "ما", "يجري", "الآن", "الان", "اليوم", "أخبار", "اخبار", "شو", "عم", "يصير", "في", "est", "ce", "que",
+        "tu", "vous", "êtes", "au", "courant", "de", "qui", "se", "passe", "maintenant", "aujourd'hui", "actualités")
     private val extraFacts = Regex("""\b(?:area|rate|capital|who is|superficie|taux|capitale)\b|(?:مساحة|معدل|عاصمة)""")
     private fun vague(q: String): Boolean =
         vagueCue.containsMatchIn(q) && Regex("""[\p{L}\p{M}']+""").findAll(q)
@@ -37,16 +41,22 @@ internal object ResearchNeed {
         // An explicit request to study, analyse or recommend is always researched, even without a number or "?".
         if (DeepAnalysis.isDeep(q)) return Route.RESEARCH_STRONG
         // "وين أقرب صيدلية؟", "نبهني الساعة 7": the phone does it (the map knows where he is); no web research forced.
-        if (org.ecangi.agent.iaaa.phone.PhoneIntents.asksNearMe(q) || org.ecangi.agent.iaaa.phone.PhoneIntents.ordersPhone(q)) return Route.CHAT
-        if (q.isEmpty() || direct.matches(q) || self.matches(q) || stable.matches(q) || creative.containsMatchIn(q) || memory.containsMatchIn(q) || arithmetic.matches(q)) return Route.CHAT
+        if (org.ecangi.agent.iaaa.phone.PhoneIntents.asksNearMe(q) ||
+            org.ecangi.agent.iaaa.phone.PhoneIntents.ordersPhone(q)) return Route.CHAT
+        if (q.isEmpty() || direct.matches(q) || self.matches(q) || stable.matches(q) || creative.containsMatchIn(q) ||
+            memory.containsMatchIn(q) || arithmetic.matches(q)) return Route.CHAT
         if (TranslationRequest.isRequest(q)) return Route.CHAT
-        if (writingTask.containsMatchIn(q) && !facts.containsMatchIn(q) && !standaloneNumber.containsMatchIn(q)) return Route.CHAT
+        if (writingTask.containsMatchIn(q) && !facts.containsMatchIn(q) &&
+            !standaloneNumber.containsMatchIn(q)) return Route.CHAT
         if (vague(q)) return Route.CLARIFY
-        if (correction.containsMatchIn(q) || facts.containsMatchIn(q) || extraFacts.containsMatchIn(q) || vagueCue.containsMatchIn(q) ||
+        if (correction.containsMatchIn(q) || facts.containsMatchIn(q) || extraFacts.containsMatchIn(q) ||
+            vagueCue.containsMatchIn(q) ||
             followUp.matches(q) || q.any { it.isDigit() } ||
-            // A short follow-up QUESTION after research is researched; an instruction or preference is not (owner's test,
+            // A short follow-up QUESTION after research is researched; an instruction or preference is not (owner's
+            // test,
             // Dec 11 2026: «من الآن فصاعداً…» after a research answer made Eagle research the previous topic again).
-            (previousWasResearch && q.length <= 60 && (q.endsWith('?') || q.endsWith('؟') || interrogative.containsMatchIn(q)))) return Route.RESEARCH_STRONG
+            (previousWasResearch && q.length <= 60 && (q.endsWith('?') || q.endsWith('؟') ||
+                interrogative.containsMatchIn(q)))) return Route.RESEARCH_STRONG
         if (q.endsWith('?') || q.endsWith('؟') || interrogative.containsMatchIn(q)) return Route.RESEARCH_WEAK
         return Route.CHAT
     }
@@ -55,7 +65,8 @@ internal object ResearchNeed {
         route(question, false, false) in setOf(Route.RESEARCH_STRONG, Route.RESEARCH_WEAK)
 }
 
-private val HISTORICAL_DEEP = Regex("(?i)\\b(analy[sz]e|analysis|assess|evaluate|study|in[- ]depth|deep dive|strategy|" +
+private val HISTORICAL_DEEP =
+    Regex("(?i)\\b(analy[sz]e|analysis|assess|evaluate|study|in[- ]depth|deep dive|strategy|" +
         "should i|recommend|pros and cons|report on|étudie|étude|évalue|stratégie|en profondeur|dois-je|recommand)" +
         "|(?:ادرس|حلّل|حلل|تحليل|قيّم|دراسة|تقرير|استراتيجية|بعمق|معمّق|أنصح|توصي|إيجابيات وسلبيات)")
 
@@ -66,6 +77,7 @@ internal fun DeepAnalysis.isDeep(question: String): Boolean = HISTORICAL_DEEP.co
 /** Closed-evidence analysis retains the method without entering the external engine. */
 internal fun DeepAnalysis.systemFor(question: String, base: JSONArray): JSONArray {
         if (!HISTORICAL_DEEP.containsMatchIn(question)) return base
-        val method = if (EvidenceScope.resolve(question) == EvidenceScope.SUPPLIED) DeepAnalysis.SUPPLIED_METHOD else DeepAnalysis.METHOD
+        val method = if (EvidenceScope.resolve(
+            question) == EvidenceScope.SUPPLIED) DeepAnalysis.SUPPLIED_METHOD else DeepAnalysis.METHOD
         return JSONArray(base.toString()).put(JSONObject().put("role", "system").put("content", method))
     }

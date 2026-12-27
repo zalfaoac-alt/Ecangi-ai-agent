@@ -134,7 +134,8 @@ class PromiseGmailGatewayTest {
                             {"sourceMessageId":"message_received","what":"$fromPeer","due":null,
                              "evidenceQuote":"$fromPeer"}
                         ]}"""
-                    }, 10, PromiseScan.CollectionAccess(nextPage = { query, cursor -> gmail.promisePage(query, 10, cursor) })
+                    }, 10, PromiseScan.CollectionAccess(nextPage = { query, cursor ->
+                        gmail.promisePage(query, 10, cursor) })
                 )
             }
             val store = PromiseStore(root)
@@ -234,15 +235,19 @@ class PromiseGmailGatewayTest {
             var radarActive = true
             val radar = org.ecangi.agent.iaaa.radar.RadarGmailReadScope { radarActive }
             val radarContext = PhoneIntents.Owner("Scan opportunities") + ComposioRun(SessionToolApproval()) + radar
-            val promiseContext = PhoneIntents.Owner("Scan commitments") + ComposioRun(SessionToolApproval()) + fixture.authority
+            val promiseContext = PhoneIntents.Owner("Scan commitments") + ComposioRun(SessionToolApproval()) +
+                fixture.authority
             fun args(query: String) = JSONObject().put("max_results", 10).put("query", query)
             assertTrue(withContext(radarContext) { JSONObject(gmail.list.execute(args("jobs"))).getBoolean("success") })
-            assertTrue(withContext(promiseContext) { JSONObject(gmail.promisePage("in:sent", 10, null)).getBoolean("success") })
+            assertTrue(withContext(promiseContext) {
+                JSONObject(gmail.promisePage("in:sent", 10, null)).getBoolean("success") })
             assertEquals("coup_first", radar.boundAccount())
             assertEquals("coup_first", fixture.authority.account)
             fixture.accounts = listOf("coup_replacement")
-            assertFalse(withContext(radarContext) { JSONObject(gmail.list.execute(args("new jobs"))).getBoolean("success") })
-            assertFalse(withContext(promiseContext) { JSONObject(gmail.promisePage("in:inbox", 10, null)).getBoolean("success") })
+            assertFalse(withContext(radarContext) {
+                JSONObject(gmail.list.execute(args("new jobs"))).getBoolean("success") })
+            assertFalse(withContext(promiseContext) {
+                JSONObject(gmail.promisePage("in:inbox", 10, null)).getBoolean("success") })
             assertEquals(2, fixture.dispatches.size)
             fixture.accounts = listOf("coup_first")
             fixture.afterSessionReview = { radarActive = false }
@@ -250,8 +255,10 @@ class PromiseGmailGatewayTest {
             assertTrue(blocked.exceptionOrNull() is CancellationException)
             assertEquals(2, fixture.dispatches.size)
             fixture.afterSessionReview = {}
-            assertTrue(withContext(promiseContext) { JSONObject(gmail.promisePage("in:inbox", 10, null)).getBoolean("success") })
-            assertEquals(listOf("coup_first", "coup_first", "coup_first"), fixture.dispatches.map { it.getString("account") })
+            assertTrue(withContext(promiseContext) {
+                JSONObject(gmail.promisePage("in:inbox", 10, null)).getBoolean("success") })
+            assertEquals(listOf("coup_first", "coup_first", "coup_first"),
+                fixture.dispatches.map { it.getString("account") })
         } finally { root.deleteRecursively() }
     }
 }

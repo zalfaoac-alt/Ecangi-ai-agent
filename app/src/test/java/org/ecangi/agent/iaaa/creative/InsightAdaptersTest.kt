@@ -11,7 +11,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InsightAdaptersTest {
-    private val prompt = GenerationPrompt("system rules", "GOAL: g\nOWNER FACT [mem:1]: secret bakery detail", "GOAL: g\nSUCCESS: s", "en", 3, 0.1)
+    private val prompt = GenerationPrompt("system rules", "GOAL: g\nOWNER FACT [mem:1]: secret bakery detail",
+        "GOAL: g\nSUCCESS: s", "en", 3, 0.1)
     private val ideas = """[{"title":"A","mechanism":"m","why_overlooked":"w","first_step":"f","risk":"r","probability":0.05}]"""
 
     @Test fun geminiReceivesOnlyThePublicBriefNeverOwnerFacts() = runBlocking {
@@ -33,7 +34,8 @@ class InsightAdaptersTest {
 
     @Test fun aCutOffOrToolCallReplyGivesNoIdeasInsteadOfGuessedOnes() = runBlocking {
         val cut = LlmCandidateProvider("deepseek", object : LLMProvider {
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = ModelTurn(ideas, finishReason = "length")
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =
+                ModelTurn(ideas, finishReason = "length")
         })
         assertTrue(cut.propose(prompt).isEmpty())
         var user = ""

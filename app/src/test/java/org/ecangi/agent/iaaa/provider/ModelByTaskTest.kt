@@ -18,7 +18,8 @@ import org.junit.Test
 /**
  * MOD-09: which model serves which task, measured on the requests that really leave the real loop and the real DeepSeek
  * adapter. The model itself says that a task needs depth; no list of words decides it. A task too long
- * for a model never reaches it: DynamicProviderRouteTest.contextIncompatibleCandidateIsNotContacted. Pictures: BackupSightTest.
+ * for a model never reaches it: DynamicProviderRouteTest.contextIncompatibleCandidateIsNotContacted. Pictures:
+ * BackupSightTest.
  */
 class ModelByTaskTest {
     private val sent = mutableListOf<JSONObject>()
@@ -72,7 +73,8 @@ class ModelByTaskTest {
     @Test fun withoutTheStrongModelTheTaskKeepsItsDepth() {
         needsDepth = true; strongOffered = false
         val answer = ask("Which of the two offers should I take?")
-        assertEquals(listOf("deepseek-flash" to "disabled", "deepseek-v4-pro" to "enabled", "deepseek-flash" to "enabled"), models())
+        assertEquals(listOf("deepseek-flash" to "disabled", "deepseek-v4-pro" to "enabled",
+            "deepseek-flash" to "enabled"), models())
         assertEquals("deep", answer.achievedLevel)
     }
 }

@@ -19,12 +19,14 @@ class CouncilCompareTest {
     }
 
     @Test fun sameNumbersMeansOnlyThatNothingMeasurableDiffers() {
-        val r = CouncilCompare.compare(listOf(a("A", "Paris has 2 million people"), a("B", "About 2 million live in Paris")))
+        val r = CouncilCompare.compare(listOf(a("A", "Paris has 2 million people"),
+            a("B", "About 2 million live in Paris")))
         assertEquals(CouncilCompare.Verdict.NO_DIFFERENCE_FOUND, r.verdict); assertTrue(r.sharedWordsPercent > 0)
     }
 
     @Test fun oneOrNoAnswerIsSaidPlainly() {
-        assertEquals(CouncilCompare.Verdict.SINGLE_ANSWER, CouncilCompare.compare(listOf(a("A", "x 1"), failed("B"))).verdict)
+        assertEquals(CouncilCompare.Verdict.SINGLE_ANSWER,
+            CouncilCompare.compare(listOf(a("A", "x 1"), failed("B"))).verdict)
         assertEquals(CouncilCompare.Verdict.NO_ANSWER, CouncilCompare.compare(listOf(failed("A"), failed("B"))).verdict)
         assertEquals(CouncilCompare.Verdict.NO_ANSWER, CouncilCompare.compare(emptyList()).verdict)
     }
@@ -41,7 +43,8 @@ class CouncilCompareTest {
     }
 
     @Test fun aMinusSignIsPartOfTheNumber() {
-        assertEquals(CouncilCompare.Verdict.NUMBERS_DIFFER, CouncilCompare.compare(listOf(a("A", "It is -5 degrees"), a("B", "It is 5 degrees"))).verdict)
+        assertEquals(CouncilCompare.Verdict.NUMBERS_DIFFER,
+            CouncilCompare.compare(listOf(a("A", "It is -5 degrees"), a("B", "It is 5 degrees"))).verdict)
         assertEquals(listOf("2020", "2021"), CouncilCompare.numbers("2020-2021"))
     }
 
@@ -58,7 +61,8 @@ class CouncilCompareTest {
     @Test fun anAmbiguousSeparatorIsDisclosedNotGuessed() {
         val r = CouncilCompare.compare(listOf(a("A", "about 1.234 people"), a("B", "about 1,234 people")))
         assertTrue(r.limits.contains("AMBIGUOUS_SEPARATOR"))
-        assertTrue(CouncilCompare.compare(listOf(a("A", "it is 3.5"), a("B", "it is 3.5"))).limits.none { it == "AMBIGUOUS_SEPARATOR" })
+        assertTrue(CouncilCompare.compare(listOf(a("A", "it is 3.5"), a("B", "it is 3.5"))).limits.none {
+            it == "AMBIGUOUS_SEPARATOR" })
     }
 
     @Test fun whatTheComparisonCannotDoIsAlwaysSaid() {

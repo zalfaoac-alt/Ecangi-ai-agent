@@ -24,7 +24,8 @@ class SelfCheckBoundaryTest {
         assertFalse(SelfCheckBoundary.allowed(session, "made_up_read", ToolPermission.READ_ONLY))
         assertFalse(SelfCheckBoundary.allowed(session, "read_document", ToolPermission.READ_ONLY))
         assertFalse(SelfCheckBoundary.allowed(session, "composio_execute", ToolPermission.NATIVE_PAYLOAD_APPROVAL))
-        assertEquals(true, SelfCheckBoundary.allowed(kotlin.coroutines.EmptyCoroutineContext, "save_to_file", ToolPermission.READ_ONLY))
+        assertEquals(true, SelfCheckBoundary.allowed(kotlin.coroutines.EmptyCoroutineContext, "save_to_file",
+            ToolPermission.READ_ONLY))
     }
 
     @Test fun evenAWriteIncorrectlyRegisteredAsReadOnlyCannotRunInSelfCheck() = runBlocking {

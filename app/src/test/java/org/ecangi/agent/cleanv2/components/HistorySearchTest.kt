@@ -7,7 +7,8 @@ import org.junit.Test
 
 class HistorySearchTest {
     @Test fun aFoundChatShowsTheWordsAroundTheMatch() {
-        val text = (1..12).joinToString(" ") { "كلمة$it" } + " موعد الطبيب الأحد " + (13..30).joinToString(" ") { "كلمة$it" }
+        val text = (1..12).joinToString(" ") { "كلمة$it" } + " موعد الطبيب الأحد " + (13..30).joinToString(" ") {
+            "كلمة$it" }
         val chat = ChatSession("a", "صحة", listOf(ChatMessage("user", text)), 1, archived = true)
         val found = HistorySearch.snippet(chat, "الطبيب الاحد")!!
         assertTrue(found, found.startsWith("… ") && found.endsWith(" …") && found.contains("موعد الطبيب الأحد كلمة13"))

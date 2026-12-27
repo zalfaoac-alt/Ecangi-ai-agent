@@ -55,6 +55,7 @@ class ProviderFailureTest {
         val failure = ProviderFailure.answer(prompt, 1)
         val error = ProviderFailure.unavailableOrNull(failure, prompt)!!
         assertTrue(error.text.startsWith("تعذّر الوصول"))
-        assertNull(ProviderFailure.unavailableOrNull(AgentAnswer("{\"mode\":\"chat\",\"answer\":\"Hi\",\"citations\":[]}", emptyList(), 1), prompt))
+        assertNull(ProviderFailure.unavailableOrNull(
+            AgentAnswer("{\"mode\":\"chat\",\"answer\":\"Hi\",\"citations\":[]}", emptyList(), 1), prompt))
     }
 }

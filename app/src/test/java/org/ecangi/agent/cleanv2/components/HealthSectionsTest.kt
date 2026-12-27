@@ -13,7 +13,8 @@ class HealthSectionsTest {
     private val service = Service(Service.Kind.MODEL, "My model")
 
     @Test fun `his screen shows the name he gave and one of four states`() {
-        val states = listOf(ServiceState(service), ServiceState(service, 5), ServiceState(service, 5, 1, 6, 6, Fault.SERVER),
+        val states = listOf(ServiceState(service), ServiceState(service, 5),
+            ServiceState(service, 5, 1, 6, 6, Fault.SERVER),
             ServiceState(service, 5, 2, 6, 6, Fault.KEY_REFUSED)).map(HealthWords::service)
         assertTrue(states.all { it.startsWith("My model: ") })
         assertEquals(4, states.map { it.substringBefore(" · ") }.toSet().size)

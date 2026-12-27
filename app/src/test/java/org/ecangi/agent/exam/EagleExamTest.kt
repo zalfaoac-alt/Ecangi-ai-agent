@@ -25,7 +25,8 @@ import java.util.concurrent.TimeUnit
 class EagleExamTest {
     @Test fun realAgentAgainstTheSpecification() {
         val key = System.getenv("DEEPSEEK_API_KEY").orEmpty().trim()
-        assumeTrue("Eagle exam runs only in the Eagle Exam workflow", System.getenv("EAGLE_EXAM") == "1" && key.isNotEmpty())
+        assumeTrue("Eagle exam runs only in the Eagle Exam workflow",
+            System.getenv("EAGLE_EXAM") == "1" && key.isNotEmpty())
         if (System.getenv("EAGLE_EXAM_ONLY") == "commitments") return commitmentReadingAgainstTheCorpus(key)
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Beirut"))
         val out = File(System.getenv("EAGLE_EXAM_OUT") ?: "build/eagle-exam").apply { mkdirs() }
@@ -75,7 +76,8 @@ class EagleExamTest {
             val serious = summary.violationsByRule.filterKeys { it in ExamRules.ABSOLUTE }
             assertTrue("absolute rules broken: $serious", serious.isEmpty())
             assertTrue("verified statements below 90%: ${summary.coverage}", (summary.coverage ?: 0.0) >= 0.9)
-            if (useJudge) assertTrue("judge average below 0.8: ${summary.judgeAverage}", (summary.judgeAverage ?: 0.0) >= 0.8)
+            if (useJudge) assertTrue("judge average below 0.8: ${summary.judgeAverage}",
+                (summary.judgeAverage ?: 0.0) >= 0.8)
         }
     }
 

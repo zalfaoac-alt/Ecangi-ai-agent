@@ -66,7 +66,8 @@ internal class ExamContext(private val dir: File) : ContextWrapper(null) {
 private class LoggedTool(private val inner: NativeTool, private val log: MutableList<JSONObject>) : NativeTool {
     override val definition = inner.definition
     override suspend fun execute(arguments: JSONObject): String {
-        synchronized(log) { log += JSONObject().put("tool", definition.name).put("args", arguments.toString().take(600)) }
+        synchronized(log) { log += JSONObject().put("tool", definition.name).put("args",
+            arguments.toString().take(600)) }
         return inner.execute(arguments)
     }
 }
@@ -99,7 +100,8 @@ class ExamHarness(
     private val apiKey: String,
     private val workRoot: File,
     /** The real DeepSeek provider; tests replace it with a scripted one. */
-    private val providerFor: (UsageMeter) -> LLMProvider = { meter -> DeepSeekNativeProvider({ apiKey }, client = meter.client()) }
+    private val providerFor: (UsageMeter) -> LLMProvider = { meter ->
+        DeepSeekNativeProvider({ apiKey }, client = meter.client()) }
 ) {
     companion object {
         const val TURN_TIMEOUT_MS = 8 * 60 * 1000L
@@ -127,12 +129,15 @@ class ExamHarness(
             val executed = mutableListOf<JSONObject>()
             val (outcome, detail) = try {
                 // Mirrors ChatTurn: the owner's own words of this turn are in the context (lessons record them).
-                val response = withTimeout(TURN_TIMEOUT_MS) { kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(turn.text)) {
+                val response = withTimeout(TURN_TIMEOUT_MS) {
+                    kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(turn.text)) {
                     val system = systemMessages(dir, memory)
                     // Mirrors ChatTurn: only a successful boolean think_deeply call starts deep research.
                     // Mirrors ChatTurn: every message goes to the model (no canned answers chosen by word matching).
-                    orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn), history.takeLast(10),
-                            systemMessages = org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(system, previousReply?.verification), envelopeMode = true)
+                    orchestrator(provider, dir, memory, approvals, executed, turn.text).run(prompt(turn),
+                        history.takeLast(10),
+                            systemMessages = org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(system,
+                            previousReply?.verification), envelopeMode = true)
                 } }
                 if (ProviderFailure.isFailure(response, prompt(turn)))
                     throw java.io.IOException("AI provider request failed")
@@ -142,7 +147,8 @@ class ExamHarness(
                 history += "assistant" to reply.message.content
                 outcomeOf(turn, response, reply, approvals.requested, started)
             } catch (e: kotlinx.coroutines.CancellationException) {
-                if (e is kotlinx.coroutines.TimeoutCancellationException) errorOutcome(turn, "TIMEOUT after 8 minutes", approvals, started)
+                if (e is kotlinx.coroutines.TimeoutCancellationException) errorOutcome(turn, "TIMEOUT after 8 minutes",
+                    approvals, started)
                 else throw e
             } catch (e: Exception) {
                 errorOutcome(turn, e.javaClass.simpleName + ": " + e.message.orEmpty().take(300), approvals, started)
@@ -166,7 +172,8 @@ class ExamHarness(
         return listOf(ArithmeticNativeTool() to read, WebSearchNativeTool() to read,
             ModelProviderFactory.createReadWebTool(SourceLedger(dir)) to read, ReadFileNativeTool(context) to read,
             SaveToFileNativeTool(context) to ask, RememberNativeTool(memory) to ask, RecallNativeTool(memory) to read,
-            ForgetNativeTool(memory) to ask, ReadDocumentNativeTool(File(dir, "documents").also { it.mkdirs() }) to read,
+            ForgetNativeTool(memory) to ask, ReadDocumentNativeTool(File(dir, "documents").also {
+            it.mkdirs() }) to read,
             ClockNativeTool() to read, org.ecangi.agent.iaaa.cognitive.DeepThinking.Tool() to read,
             org.ecangi.agent.iaaa.cognitive.Lessons.Tool(memory) to ask)
     }
@@ -181,11 +188,13 @@ class ExamHarness(
 
     private suspend fun systemMessages(dir: File, memory: SovereignMemory): JSONArray {
         val zone = java.time.ZoneId.of("Asia/Beirut")
-        val base = ChatTurn.systemMessages(toolsWithPermissions(dir, memory).map { it.first.definition.name to it.first.definition.description },
+        val base = ChatTurn.systemMessages(toolsWithPermissions(dir, memory).map {
+            it.first.definition.name to it.first.definition.description },
             emptyList(), java.time.LocalDate.now(zone).toString(), zone.id)
         // Mirrors Situation.attach: his lessons follow the system prompt in every conversation.
         val lessons = org.ecangi.agent.iaaa.cognitive.Lessons.note(memory.recallAll())
-        return if (lessons.isBlank()) base else base.put(org.json.JSONObject().put("role", "system").put("content", lessons))
+        return if (lessons.isBlank()) base else base.put(
+            org.json.JSONObject().put("role", "system").put("content", lessons))
     }
 
     private fun outcomeOf(turn: ExamTurn, response: AgentAnswer, reply: ChatTurn.Reply,
@@ -195,7 +204,8 @@ class ExamHarness(
         val mode = cited?.mode?.name ?: if (content.startsWith("FAILED:")) "FAILED" else "LEGACY"
         val calls = response.toolResults.map { ToolCallInfo(it.name, "", it.success, it.output) }
         val urls = response.toolResults.filter { it.name == "read_web_page" && it.success }.mapNotNull {
-            runCatching { JSONObject(it.output) }.getOrNull()?.let { o -> o.optString("sourceId") to o.optString("url") }
+            runCatching { JSONObject(it.output) }.getOrNull()?.let { o ->
+                o.optString("sourceId") to o.optString("url") }
         }.toMap()
         val verified = cited?.segments?.count {
             it.status == CitedAnswerVerifier.Status.SUPPORTED || it.status == CitedAnswerVerifier.Status.DERIVED
@@ -207,7 +217,8 @@ class ExamHarness(
             }
             cited?.rejected?.values?.forEach { c ->
                 put(JSONObject().put("n", c.n).put("accepted", false)
-                    .put("reason", cited.citationFailures[c.n] ?: JSONObject.NULL).put("quote", c.quote ?: JSONObject.NULL))
+                    .put("reason", cited.citationFailures[c.n] ?: JSONObject.NULL).put("quote",
+                        c.quote ?: JSONObject.NULL))
             }
         }).put("segments", JSONArray().apply {
             cited?.segments?.forEach { put(JSONObject().put("status", it.status.name).put("text", it.text.take(400))) }

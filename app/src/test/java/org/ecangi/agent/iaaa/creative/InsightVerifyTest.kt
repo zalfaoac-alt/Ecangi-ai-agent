@@ -12,7 +12,8 @@ class InsightVerifyTest {
 
     private class Reasoner(
         val verdict: (Retrieved) -> EvidenceVerdict,
-        val cite: (List<Retrieved>) -> List<Cite> = { docs -> docs.take(1).map { Cite(it.sourceId, null, "passage about the mechanism") } },
+        val cite: (List<Retrieved>) -> List<Cite> = { docs ->
+        docs.take(1).map { Cite(it.sourceId, null, "passage about the mechanism") } },
         val judgeFails: (Retrieved) -> Boolean = { false }
     ) : InsightReasoner {
         val docsShown = CopyOnWriteArrayList<String>()
@@ -24,7 +25,8 @@ class InsightVerifyTest {
             if (judgeFails(doc)) error("assessment failed")
             return verdict(doc)
         }
-        override suspend fun assessFeasibility(goal: GoalModel, candidate: Candidate, docs: List<Retrieved>): FeasibilityDraft {
+        override suspend fun assessFeasibility(goal: GoalModel, candidate: Candidate,
+            docs: List<Retrieved>): FeasibilityDraft {
             docsShown.addAll(docs.map { it.sourceId })
             return FeasibilityDraft(cite(docs), PreMortem("it may fail", "try with one customer", "no trial"))
         }
@@ -33,11 +35,13 @@ class InsightVerifyTest {
     private val provider = object : CandidateProvider {
         override val id = "p1"
         override suspend fun propose(prompt: GenerationPrompt) =
-            listOf(RawCandidate("Idea", "A different mechanism. More.", "why", "step", "risk", "other", "idea query", 0.05))
+            listOf(RawCandidate("Idea", "A different mechanism. More.", "why", "step", "risk", "other", "idea query",
+            0.05))
     }
     private val web = object : WebResearch {
         override suspend fun search(query: String) = listOf(
-            SearchHit("https://a.example/${query.replace(" ", "-")}", "t", "s"), SearchHit("https://b.example/${query.replace(" ", "-")}", "t", "s"))
+            SearchHit("https://a.example/${query.replace(" ", "-")}", "t", "s"),
+            SearchHit("https://b.example/${query.replace(" ", "-")}", "t", "s"))
         override suspend fun read(url: String) = PageText(url, "t", body, 1L)
     }
     private fun run(r: Reasoner, p: CandidateProvider = provider, w: WebResearch = web) =
@@ -75,7 +79,8 @@ class InsightVerifyTest {
     }
 
     @Test fun aCitationOfAPageWhoseAssessmentFailedIsRejected() {
-        val r = Reasoner(::supports, cite = { _ -> listOf(Cite("S_FAILED", null, quote)) }, judgeFails = { it.url.startsWith("https://a.example") })
+        val r = Reasoner(::supports, cite = { _ -> listOf(Cite("S_FAILED", null, quote)) },
+            judgeFails = { it.url.startsWith("https://a.example") })
         // the cited id is not among the pages assessed for this idea
         val o = run(r)
         assertTrue(o.items.isEmpty())
@@ -89,10 +94,12 @@ class InsightVerifyTest {
         assertTrue(o0.items.isNotEmpty())
         val shown = r0.docsShown.toSet()
         // now cite exactly a page whose assessment failed: take its id from the registry of a probe run
-        val failedIds = run(Reasoner(::supports, cite = { docs -> docs.map { Cite(it.sourceId, null, quote) } }, judgeFails = { it.url.startsWith("https://a.example") }))
+        val failedIds = run(Reasoner(::supports, cite = { docs -> docs.map { Cite(it.sourceId, null, quote) } },
+            judgeFails = { it.url.startsWith("https://a.example") }))
             .sources.filter { it.url.startsWith("https://a.example") }.map { it.sourceId }
         assertTrue(failedIds.isNotEmpty() && failedIds.none { it in shown })
-        val o = run(Reasoner(::supports, cite = { _ -> failedIds.map { Cite(it, null, quote) } }, judgeFails = { it.url.startsWith("https://a.example") }))
+        val o = run(Reasoner(::supports, cite = { _ -> failedIds.map { Cite(it, null, quote) } },
+            judgeFails = { it.url.startsWith("https://a.example") }))
         assertTrue(o.items.isEmpty())
         assertEquals("UNPROVEN_FEASIBILITY", o.rejected.single { it.title == "Idea" }.reason)
     }
@@ -106,7 +113,8 @@ class InsightVerifyTest {
     @Test fun aStoredOwnerFactIsNeverSentAsASearchQuery() {
         val searched = CopyOnWriteArrayList<String>()
         val spy = object : WebResearch {
-            override suspend fun search(query: String): List<SearchHit>? { searched.add(query); return web.search(query) }
+            override suspend fun search(query: String): List<SearchHit>? { searched.add(query);
+                return web.search(query) }
             // Even with exact owner consent, literal stored facts must never reach the dispatch port.
             override suspend fun searchPrivate(query: String): List<SearchHit>? = search(query)
             override suspend fun read(url: String) = web.read(url)
@@ -114,10 +122,12 @@ class InsightVerifyTest {
         val leaky = object : CandidateProvider {
             override val id = "p1"
             override suspend fun propose(prompt: GenerationPrompt) = listOf(
-                RawCandidate("Idea", "Sell by subscription. More.", "why", "step", "risk", "other", "bakery with three employees in Tripoli", 0.05))
+                RawCandidate("Idea", "Sell by subscription. More.", "why", "step", "risk", "other",
+                "bakery with three employees in Tripoli", 0.05))
         }
         val fact = ContextFact("mem:1", "business: bakery with three employees in Tripoli")
-        runBlocking { InsightEngine(Reasoner(::supports), listOf(leaky), spy).run(InsightRequest("grow", "en", OwnerContext(listOf(fact)))) }
+        runBlocking { InsightEngine(Reasoner(::supports), listOf(leaky),
+            spy).run(InsightRequest("grow", "en", OwnerContext(listOf(fact)))) }
         assertTrue(searched.isNotEmpty())
         assertTrue(searched.none { it.contains("Tripoli") })
     }

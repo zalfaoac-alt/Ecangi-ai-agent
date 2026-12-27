@@ -51,7 +51,8 @@ class BackupSightTest {
     /** IMG-01, 07: the second reader gets every piece of a long picture and the whole question. */
     @Test fun theSecondReaderGetsAllPiecesAndTheWholeQuestion() = runBlocking {
         val asked = object : LLMProvider {
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) = ModelTurn(messages.toString())
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =
+                ModelTurn(messages.toString())
         }
         val sent = BackupSight.look(asked, "One", listOf("QQ==", "Qg=="), "x".repeat(3000) + " the end")!!
         assertEquals(2, Regex("image_url\"").findAll(sent).count() / 2)

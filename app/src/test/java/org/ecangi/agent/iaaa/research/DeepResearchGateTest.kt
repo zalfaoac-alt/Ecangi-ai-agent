@@ -23,7 +23,8 @@ class DeepResearchGateTest {
     @Test fun fourUrlsButTwoValidPagesCannotCompleteResearch() {
         val pages = listOf(page(1), page(2), page(3, success = false, code = 404), page(4, text = " \n "))
         assertEquals(2, DeepResearchGate.assess(pages + search("counter")).distinctPages)
-        assertEquals(DeepResearchGate.Status.INSUFFICIENT_EVIDENCE, DeepResearchGate.assess(pages + search("counter")).status)
+        assertEquals(DeepResearchGate.Status.INSUFFICIENT_EVIDENCE,
+            DeepResearchGate.assess(pages + search("counter")).status)
     }
 
     @Test fun repeatedAndAliasedSourcesCountOnlyOnceWithoutDiscardingMaterialQueries() {

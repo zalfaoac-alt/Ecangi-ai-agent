@@ -54,13 +54,15 @@ class C5SourceIdentityTest {
 
     @Test fun exaResultsCarryTheProvidersDatesAsDeclared() {
         val raw = JSONObject().put("results", JSONArray().put(JSONObject().put("url", "https://example.org/a")
-            .put("title", "A").put("publishedDate", "2025-03-01").put("author", "Desk").put("text", "x".repeat(250)))).toString()
+            .put("title", "A").put("publishedDate", "2025-03-01").put("author", "Desk").put("text",
+                "x".repeat(250)))).toString()
         val hit = ExaPages.parse(raw).single()
         assertEquals("2025-03-01", hit.published)
         val out = JSONObject(ExaPages({ "k" }, SourceLedger(temporary.root)).record(hit)!!)
         assertEquals("2025-03-01", out.getJSONObject("declared").getString("published"))
         assertTrue(out.getString("declaredNote").contains("search provider"))
-        val bare = ExaPages.parse(JSONObject().put("results", JSONArray().put(JSONObject().put("url", "https://example.org/b")
+        val bare = ExaPages.parse(JSONObject().put("results",
+            JSONArray().put(JSONObject().put("url", "https://example.org/b")
             .put("text", "y".repeat(250)))).toString()).single()
         assertNull(JSONObject(ExaPages({ "k" }, SourceLedger(temporary.root)).record(bare)!!).optJSONObject("declared"))
     }

@@ -63,7 +63,8 @@ class SteadyClockTest {
         val at = 1_000 * minute
         val id = approvedAt(at)
         on += 40 * minute   // forty real minutes pass, but the date was moved back half an hour meanwhile
-        assertEquals(TaskRunner.Outcome.WAITING_APPROVAL, run(id, at + 10 * minute)); assertEquals("nothing was sent", 0, ran)
+        assertEquals(TaskRunner.Outcome.WAITING_APPROVAL, run(id, at + 10 * minute));
+            assertEquals("nothing was sent", 0, ran)
     }
 
     @Test fun aClockMovedBeforeTheApprovalAsksAgainEvenAfterARestart() {

@@ -43,9 +43,11 @@ class ImprovementProposalsTest {
     }
 
     @Test fun workOrderCarriesProblemExamplesAndRules() {
-        val p = ImprovementProposals.from(List(4) { ev(Kind.LOW_VERIFICATION, "research", "Lebanon GDP $it") }, now, metricFixedAt = 0).single()
+        val p = ImprovementProposals.from(List(4) { ev(Kind.LOW_VERIFICATION, "research", "Lebanon GDP $it") }, now,
+            metricFixedAt = 0).single()
         val order = ImprovementProposals.workOrder(p, approvedAt = 0)
-        assertTrue(order.startsWith("EAGLE improvement proposal (written by the agent, approved by the owner on 1970-01-01)"))
+        assertTrue(order.startsWith(
+            "EAGLE improvement proposal (written by the agent, approved by the owner on 1970-01-01)"))
         assertTrue(order.contains("- Lebanon GDP 3"))
         assertTrue(order.contains("promotion only with the owner's approval"))
     }
@@ -53,7 +55,8 @@ class ImprovementProposalsTest {
     @Test fun rejectedProposalsAreHiddenAndDecisionsPersist() {
         val file = File(createTempDir(), "decisions.json")
         val proposals = ImprovementProposals.from(
-            List(3) { ev(Kind.PROVIDER_ERROR, "HTTP 503", "q") } + List(3) { ev(Kind.LOW_VERIFICATION, "research", "q") }, now, metricFixedAt = 0)
+            List(3) { ev(Kind.PROVIDER_ERROR, "HTTP 503", "q") } + List(3) {
+            ev(Kind.LOW_VERIFICATION, "research", "q") }, now, metricFixedAt = 0)
         ImprovementProposals.Decisions(file).set("PROVIDER_ERROR:HTTP 503", Status.REJECTED)
         ImprovementProposals.Decisions(file).set("LOW_VERIFICATION:research", Status.LATER)
         val visible = ImprovementProposals.Decisions(file).visible(proposals)

@@ -71,7 +71,8 @@ class ComposioDiscoveryTest {
             val work = async(Dispatchers.Default) {
                 runCatching {
                     stoppableExchange {
-                        ComposioCalls.exchange(client.newCall(Request.Builder().url(server.url("/")).build())) { it.message }
+                        ComposioCalls.exchange(client.newCall(Request.Builder().url(server.url("/")).build())) {
+                            it.message }
                     }
                 }
             }

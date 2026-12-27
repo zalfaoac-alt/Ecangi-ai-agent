@@ -28,7 +28,8 @@ class MemoryBackupSlotsTest {
     }
 
     private fun json(time: Long): String = JSONObject().put("format", "eagle-memory").put("version", 1)
-        .put("exported", time).put("facts", JSONArray()).put("summaries", JSONObject()).put("sessions", JSONArray()).toString()
+        .put("exported", time).put("facts", JSONArray()).put("summaries", JSONObject()).put("sessions",
+            JSONArray()).toString()
 
     @Test fun partialAndInterruptedWritesNeverTouchTheLatestGoodBackup() {
         val files = mutableMapOf<String, ByteArray>()

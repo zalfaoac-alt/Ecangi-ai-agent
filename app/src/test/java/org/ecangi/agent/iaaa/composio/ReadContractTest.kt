@@ -24,7 +24,8 @@ class ReadContractTest {
     }
 
     @Test fun knownReadsStayReadsAndTheCatalogMayStillRaiseThem() {
-        listOf("outlook" to "OUTLOOK_GET_MESSAGE", "Outlook" to "OUTLOOK_LIST_MAIL_FOLDERS", "zoho_mail" to "ZOHO_MAIL_SEARCH_MESSAGES",
+        listOf("outlook" to "OUTLOOK_GET_MESSAGE", "Outlook" to "OUTLOOK_LIST_MAIL_FOLDERS",
+            "zoho_mail" to "ZOHO_MAIL_SEARCH_MESSAGES",
             "github" to "GITHUB_LIST_COMMITS").forEach { (toolkit, slug) ->
             assertTrue(slug, ReadContract.holds(toolkit, slug))
             assertEquals(slug, Tier.READ_ONLY, ComposioGate.effectiveTier(toolkit, slug, Tier.READ_ONLY))
@@ -35,7 +36,8 @@ class ReadContractTest {
     @Test fun aReadOfOneAppIsNotAReadOfAnotherAndUnknownMailAppsHaveNone() {
         assertFalse(ReadContract.holds("zoho_mail", "OUTLOOK_GET_MESSAGE"))
         ComposioGate.MAIL_TOOLKITS.minus(setOf("outlook", "zoho_mail")).forEach {
-            assertEquals(it, Tier.STRICT, ComposioGate.effectiveTier(it, it.uppercase() + "_LIST_MESSAGES", Tier.READ_ONLY))
+            assertEquals(it, Tier.STRICT, ComposioGate.effectiveTier(it, it.uppercase() + "_LIST_MESSAGES",
+                Tier.READ_ONLY))
         }
     }
 }

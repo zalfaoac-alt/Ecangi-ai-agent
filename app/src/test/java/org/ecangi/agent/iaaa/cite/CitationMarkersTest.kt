@@ -13,6 +13,7 @@ class CitationMarkersTest {
     }
 
     @Test fun plainTextAndPlainMarkersAreUnchanged() {
-        listOf("45 jobs [1].", "Array [a, b] stays", "نص بلا مراجع", "[12]").forEach { assertEquals(it, CitationMarkers.normalize(it)) }
+        listOf("45 jobs [1].", "Array [a, b] stays", "نص بلا مراجع", "[12]").forEach {
+            assertEquals(it, CitationMarkers.normalize(it)) }
     }
 }

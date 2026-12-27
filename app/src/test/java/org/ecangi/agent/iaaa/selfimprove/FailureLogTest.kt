@@ -18,7 +18,8 @@ class FailureLogTest {
 
     @Test fun keepsOnlyTheNewestEvents() {
         val log = FailureLog(tempFile())
-        repeat(FailureLog.MAX_EVENTS + 5) { log.record(FailureLog.Kind.PROVIDER_ERROR, "HTTP 503", "q$it", now = it.toLong()) }
+        repeat(FailureLog.MAX_EVENTS + 5) { log.record(FailureLog.Kind.PROVIDER_ERROR, "HTTP 503", "q$it",
+            now = it.toLong()) }
         val events = log.all()
         assertEquals(FailureLog.MAX_EVENTS, events.size)
         assertEquals("q5", events.first().example)

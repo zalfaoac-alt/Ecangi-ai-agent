@@ -18,7 +18,8 @@ class SourceTierTest {
     }
 
     @Test fun relevanceKeptSocialLast() {
-        val hits = JSONArray().put(JSONObject().put("url", "https://reddit.com/a")).put(JSONObject().put("url", "https://lirarate.org"))
+        val hits = JSONArray().put(JSONObject().put("url", "https://reddit.com/a")).put(
+            JSONObject().put("url", "https://lirarate.org"))
             .put(JSONObject().put("url", "https://imf.org/b"))
         val r = SourceTier.rank(hits)
         assertEquals("https://lirarate.org", r.getJSONObject(0).getString("url"))

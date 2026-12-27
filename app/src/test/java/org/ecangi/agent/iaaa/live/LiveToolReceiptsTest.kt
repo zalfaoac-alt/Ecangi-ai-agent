@@ -33,7 +33,8 @@ class LiveToolReceiptsTest {
     }
 
     @Test fun textSaveNeedsAnActualBooleanReadBackAndPositiveBytes() {
-        val receipt = JSONObject().put("filename", "report.txt").put("saved", true).put("readBack", true).put("bytes", 9)
+        val receipt = JSONObject().put("filename", "report.txt").put("saved", true).put("readBack", true).put("bytes",
+            9)
         val target = LiveReceiptTarget(name = "report.txt")
         assertEquals(LivePhase.VERIFIED, parsed(LiveTool.SAVE_FILE, receipt, target).phase)
         assertEquals("report.txt", parsed(LiveTool.SAVE_FILE, receipt, target).evidence?.displayName)
@@ -50,11 +51,13 @@ class LiveToolReceiptsTest {
     }
 
     @Test fun structuralPdfOrOfficeReceiptNeverClaimsFullVerification() {
-        val oldPdf = JSONObject().put("filename", "report.pdf").put("saved", true).put("readBack", true).put("bytes", 128)
+        val oldPdf = JSONObject().put("filename", "report.pdf").put("saved", true).put("readBack", true).put("bytes",
+            128)
         val old = parsed(LiveTool.SAVE_FILE, oldPdf, LiveReceiptTarget(name = "report.pdf"))
         assertEquals(LivePhase.OBSERVED, old.phase)
         assertEquals(LiveEvidenceKind.PDF_STRUCTURE, old.evidence?.kind)
-        val create = JSONObject().put("file", "created/report.pdf").put("saved", true).put("verified", true).put("bytes", 128)
+        val create = JSONObject().put("file", "created/report.pdf").put("saved", true).put("verified",
+            true).put("bytes", 128)
             .put("checks", JSONArray(listOf("PDF header", "PDF: 2 pages")))
         val pdf = parsed(LiveTool.CREATE_DOCUMENT, create, LiveReceiptTarget(format = "pdf"))
         assertEquals(LivePhase.OBSERVED, pdf.phase)
@@ -62,8 +65,10 @@ class LiveToolReceiptsTest {
         assertEquals("report.pdf", pdf.evidence?.displayName)
         val office = create.put("file", "created/report.xlsx")
             .put("checks", JSONArray(listOf("Office ZIP opened", "Office: 4 XML parts parsed")))
-        assertEquals(LivePhase.OBSERVED, parsed(LiveTool.CREATE_DOCUMENT, office, LiveReceiptTarget(format = "xlsx")).phase)
-        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.CREATE_DOCUMENT, office, LiveReceiptTarget(format = "md")).phase)
+        assertEquals(LivePhase.OBSERVED, parsed(LiveTool.CREATE_DOCUMENT, office,
+            LiveReceiptTarget(format = "xlsx")).phase)
+        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.CREATE_DOCUMENT, office,
+            LiveReceiptTarget(format = "md")).phase)
         // The exact words the writer returns today, for Word, Excel and PowerPoint.
         mapOf("docx" to "Office: 3 XML parts independently verified",
             "xlsx" to "Office: 6 XML parts independently verified",
@@ -81,7 +86,8 @@ class LiveToolReceiptsTest {
         val created = JSONObject().put("file", "created/report.md").put("saved", true).put("verified", true)
             .put("bytes", 9).put("checks", JSONArray(listOf("UTF-8 text read back")))
         assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.CREATE_DOCUMENT, created).phase)
-        assertEquals(LivePhase.VERIFIED, parsed(LiveTool.CREATE_DOCUMENT, created, LiveReceiptTarget(format = "md")).phase)
+        assertEquals(LivePhase.VERIFIED, parsed(LiveTool.CREATE_DOCUMENT, created,
+            LiveReceiptTarget(format = "md")).phase)
     }
 
     @Test fun metadataCannotPackAPathOrUntrustedErrorIntoProjection() {
@@ -103,13 +109,16 @@ class LiveToolReceiptsTest {
             .put("sourceId", "e8197688-86eb-490f-963e-1164516fa4c0")
         val decision = parsed(LiveTool.READ_WEB_PAGE, receipt)
         assertEquals(LivePhase.OBSERVED, decision.phase)
-        assertEquals(LiveEvidence(LiveEvidenceKind.WEB_PARTIAL, textCharacters = 15, httpStatus = 200, webHost = "example.test"),
+        assertEquals(LiveEvidence(LiveEvidenceKind.WEB_PARTIAL, textCharacters = 15, httpStatus = 200,
+            webHost = "example.test"),
             decision.evidence)
         assertFalse(decision.toString().contains("https://"))
         assertFalse(decision.toString().contains("owner-private"))
         assertFalse(decision.toString().contains("private excerpt"))
-        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.READ_WEB_PAGE, receipt.put("sourceId", JSONObject.NULL)).phase)
-        assertEquals(LiveReason.WEB_ACCESS_DENIED, parsed(LiveTool.READ_WEB_PAGE, receipt.put("success", false).put("httpCode", 403)).reason)
+        assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.READ_WEB_PAGE,
+            receipt.put("sourceId", JSONObject.NULL)).phase)
+        assertEquals(LiveReason.WEB_ACCESS_DENIED, parsed(LiveTool.READ_WEB_PAGE,
+            receipt.put("success", false).put("httpCode", 403)).reason)
         assertEquals(LiveReason.WEB_TIMEOUT, parsed(LiveTool.READ_WEB_PAGE, receipt.put("httpCode", 504)).reason)
     }
 
@@ -131,7 +140,8 @@ class LiveToolReceiptsTest {
         assertEquals(1, parsed(LiveTool.MOVE_PHOTOS, result, target).evidence?.movedItems)
         val complete = result.put("moved", 2).put("unconfirmed", 0)
         assertEquals(LivePhase.VERIFIED, parsed(LiveTool.MOVE_PHOTOS, complete, target).phase)
-        val different = JSONObject(org.ecangi.agent.iaaa.photos.PhotoMoveReceipt.Batch(3, 2, 1, 0).json("Selected", listOf(1, 2, 4)))
+        val different = JSONObject(org.ecangi.agent.iaaa.photos.PhotoMoveReceipt.Batch(3, 2, 1, 0).json("Selected",
+            listOf(1, 2, 4)))
         assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.MOVE_PHOTOS, different, target).phase)
         assertEquals(LivePhase.UNVERIFIED, parsed(LiveTool.MOVE_PHOTOS, complete.put("album", "Other"), target).phase)
     }

@@ -25,7 +25,8 @@ class C6ProjectIntegrityTest {
         val store = ProjectStore(file)
         val project = store.create("Synthetic project", "Synthetic objective", now = 1)
         val data = JSONArray().put(ProjectStore.encode(project))
-        if (malformed) data.put(JSONObject().put("name", "Unreadable synthetic project").put("objective", "Must survive"))
+        if (malformed) data.put(JSONObject().put("name", "Unreadable synthetic project").put("objective",
+            "Must survive"))
         file.writeBytes(SecureJson.encode(data.toString()))
         return project
     }
@@ -35,7 +36,8 @@ class C6ProjectIntegrityTest {
         val project = seed(file, malformed = true)
         val original = file.readBytes()
         val mutation = runCatching { ProjectStore(file).setState(project.id, "New state", now = 2) }
-        assertArrayEquals("An unreadable record must not disappear during another project's update", original, file.readBytes())
+        assertArrayEquals("An unreadable record must not disappear during another project's update", original,
+            file.readBytes())
         assertTrue("The update must explicitly refuse rather than report success", mutation.isFailure)
     }
 

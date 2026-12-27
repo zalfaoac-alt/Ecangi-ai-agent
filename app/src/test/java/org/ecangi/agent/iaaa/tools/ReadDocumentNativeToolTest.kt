@@ -110,7 +110,8 @@ class ReadDocumentNativeToolTest {
         val out = JSONObject(reader.execute(JSONObject().put("filename", name)))
         assertEquals("ok", out.getString("status"))
         assertEquals("تجربة الحفظ", out.getString("text"))
-        assertEquals("ok", JSONObject(reader.execute(JSONObject().put("filename", "created/$name"))).getString("status"))
+        assertEquals("ok", JSONObject(reader.execute(JSONObject().put("filename", "created/$name"))).getString(
+            "status"))
         assertTrue(file.isFile)
     }
 

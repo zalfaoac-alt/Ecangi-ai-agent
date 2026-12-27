@@ -29,21 +29,26 @@ class C5FinalClosureTest {
 
     private fun envelope(answer: String, cites: List<Triple<Int, String, String>> = emptyList()) =
         JSONObject().put("mode", "research").put("answer", answer)
-            .put("citations", JSONArray(cites.map { JSONObject().put("n", it.first).put("sourceId", it.second).put("quote", it.third) }))
+            .put("citations", JSONArray(cites.map { JSONObject().put("n", it.first).put("sourceId",
+                it.second).put("quote", it.third) }))
             .toString()
 
     private fun receipt(op: String, a: Number, b: Number, result: Number, id: String = "a-$op-$a-$b") =
-        ToolExecutionRecord(id, "arithmetic", true, JSONObject().put("operation", op).put("a", a).put("b", b).put("result", result).toString())
+        ToolExecutionRecord(id, "arithmetic", true, JSONObject().put("operation", op).put("a", a).put("b",
+        b).put("result", result).toString())
 
     private fun segs(answer: String, pages: Map<String, String> = mapOf("s1" to "The port reopened in March 2025."),
-                     cites: List<Triple<Int, String, String>> = emptyList(), extra: List<ToolExecutionRecord> = emptyList(),
+                     cites: List<Triple<Int, String, String>> = emptyList(),
+                     extra: List<ToolExecutionRecord> = emptyList(),
                      turn: String? = null): List<CitedAnswerVerifier.Segment> {
         val records = pages.keys.map { ToolExecutionRecord(it, "read_web_page", true, "{}") } + extra
-        return (AnswerVerification.assemble(envelope(answer, cites), records, pages, turn = turn) as ChatAnswerAssembler.Outcome.Verified)
+        return (AnswerVerification.assemble(envelope(answer, cites), records, pages,
+            turn = turn) as ChatAnswerAssembler.Outcome.Verified)
             .result.segments
     }
 
-    private fun cited(claim: String, quote: String) = segs("$claim [1].", mapOf("s1" to quote), listOf(Triple(1, "s1", quote))).single()
+    private fun cited(claim: String, quote: String) =
+        segs("$claim [1].", mapOf("s1" to quote), listOf(Triple(1, "s1", quote))).single()
 
     // ---------------- A: meaning-preserving literal verification ----------------
 
@@ -82,7 +87,8 @@ class C5FinalClosureTest {
     }
 
     @Test fun a_exactQuotationsStaySupportedAndAttributionIsNotRemoved() {
-        assertEquals(S.SUPPORTED, cited("The driver can enter the warehouse", "The driver can enter the warehouse.").status)
+        assertEquals(S.SUPPORTED, cited("The driver can enter the warehouse",
+            "The driver can enter the warehouse.").status)
         assertEquals(S.SUPPORTED, cited("ارتفعت الصادرات هذا العام", "ارتفعت الصادرات هذا العام.").status)
         // Dropping "the ministry said" changes who asserts it: decided by the assessment, not by the fast path.
         assertEquals("support_not_established", cited("Wheat output reached 4.2 million tonnes in 2024",
@@ -93,29 +99,34 @@ class C5FinalClosureTest {
         val quote = "Les exportations ont baissé de 5 % en 2024, selon les douanes."
         val text = envelope("Exports fell 5% in 2024 [1].", listOf(Triple(1, "s1", quote)))
         val records = listOf(ToolExecutionRecord("s1", "read_web_page", true, "{}"))
-        fun seg() = (AnswerVerification.assemble(text, records, mapOf("s1" to quote), turn = "t-a") as ChatAnswerAssembler.Outcome.Verified).result.segments.single()
+        fun seg() = (AnswerVerification.assemble(text, records, mapOf("s1" to quote),
+            turn = "t-a") as ChatAnswerAssembler.Outcome.Verified).result.segments.single()
         assertEquals("support_not_established", seg().reason)
         val judge = object : LLMProvider {
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String) =
                 ModelTurn("""{"items":[{"i":1,"verdict":"supported"}]}""")
         }
         // The judge rebuilds sources from the records (no page text), so its items are given as the turn would.
-        val first = (AnswerVerification.assemble(text, records, mapOf("s1" to quote), turn = "t-a") as ChatAnswerAssembler.Outcome.Verified).result
+        val first = (AnswerVerification.assemble(text, records, mapOf("s1" to quote),
+            turn = "t-a") as ChatAnswerAssembler.Outcome.Verified).result
         val items = SemanticJudge.pending(first, SemanticJudge.scopeOf(records, "t-a"))
         SemanticJudge.parse(judge.complete(JSONArray(), JSONArray(), "none").content, items)
-            .forEach { (item, v) -> SemanticSupport.remember(SemanticJudge.scopeOf(records, "t-a"), item.claim, item.quotes, v) }
+            .forEach { (item, v) -> SemanticSupport.remember(SemanticJudge.scopeOf(records, "t-a"), item.claim,
+                item.quotes, v) }
         assertEquals(S.SUPPORTED, seg().status)
         assertEquals("semantic_assessment", seg().basis)
     }
 
     // ---------------- B: complete arithmetic evidence binding ----------------
 
-    private fun calc(sentence: String, vararg receipts: ToolExecutionRecord) = segs(sentence, extra = receipts.toList()).single()
+    private fun calc(sentence: String, vararg receipts: ToolExecutionRecord) =
+        segs(sentence, extra = receipts.toList()).single()
 
     @Test fun b_aShownCalculationMatchingItsReceiptIsDerived() {
         assertEquals(S.DERIVED, calc("2 × 3 = 6.", receipt("multiply", 2.0, 3.0, 6.0)).status)
         assertEquals("calculation", calc("2 × 3 = 6.", receipt("multiply", 2.0, 3.0, 6.0)).reason)
-        assertEquals("repeated operands", S.DERIVED, calc("250 + 250 = 500.", receipt("add", 250.0, 250.0, 500.0)).status)
+        assertEquals("repeated operands", S.DERIVED, calc("250 + 250 = 500.",
+            receipt("add", 250.0, 250.0, 500.0)).status)
     }
 
     @Test fun b_wrongOperationWrongResultAndReversedOperandsAreNotDerived() {
@@ -152,9 +163,12 @@ class C5FinalClosureTest {
     @Test fun b_decimalsNegativesZeroAndScale() {
         assertEquals(S.DERIVED, calc("-1.5 - 2.25 = -3.75.", receipt("subtract", -1.5, 2.25, -3.75)).status)
         assertEquals(S.DERIVED, calc("0 × 7 = 0.", receipt("multiply", 0.0, 7.0, 0.0)).status)
-        assertEquals("same value, other scale", S.DERIVED, calc("1.5 + 1.5 = 3.00.", receipt("add", 1.5, 1.5, 3.0)).status)
-        assertEquals("sign matters", S.UNVERIFIED, calc("1.5 - 2.25 = 3.75.", receipt("subtract", -1.5, 2.25, -3.75)).status)
-        assertEquals("no rounding tolerance", S.UNVERIFIED, calc("10 / 3 = 3.33.", receipt("divide", 10.0, 3.0, 10.0 / 3.0)).status)
+        assertEquals("same value, other scale", S.DERIVED,
+            calc("1.5 + 1.5 = 3.00.", receipt("add", 1.5, 1.5, 3.0)).status)
+        assertEquals("sign matters", S.UNVERIFIED, calc("1.5 - 2.25 = 3.75.",
+            receipt("subtract", -1.5, 2.25, -3.75)).status)
+        assertEquals("no rounding tolerance", S.UNVERIFIED,
+            calc("10 / 3 = 3.33.", receipt("divide", 10.0, 3.0, 10.0 / 3.0)).status)
     }
 
     @Test fun b_malformedOrIncompleteReceiptsAreIgnoredSafely() {
@@ -162,13 +176,15 @@ class C5FinalClosureTest {
         listOf(raw("""{"operation":"add","a":2,"b":3}"""), raw("""{"operation":"pow","a":2,"b":3,"result":5}"""),
             raw("""{"operation":"add","a":"2","b":3,"result":5}"""), raw("""{"operation":"add","a":2,"b":3,"result":6}"""),
             raw("not json"), raw("""{"result":5}"""), ToolExecutionRecord("f", "arithmetic", false, """{"operation":"add","a":2,"b":3,"result":5}"""))
-            .forEach { val seg = calc("2 + 3 = 5.", it); assertEquals(it.output + " " + seg.reason, S.UNVERIFIED, seg.status) }
+            .forEach { val seg = calc("2 + 3 = 5.", it);
+                assertEquals(it.output + " " + seg.reason, S.UNVERIFIED, seg.status) }
     }
 
     // ---------------- C: verdict lifecycle ----------------
 
     private val page = "Exports rose sharply in 2024."
-    private val text = envelope("Exports rose sharply in 2024 [1]. The minister is a reformist.", listOf(Triple(1, "s1", page)))
+    private val text = envelope("Exports rose sharply in 2024 [1]. The minister is a reformist.",
+        listOf(Triple(1, "s1", page)))
     private val records = listOf(ToolExecutionRecord("s1", "read_web_page", true, "{}"))
     private fun last(turn: String) = (AnswerVerification.assemble(text, records, mapOf("s1" to page), turn = turn)
         as ChatAnswerAssembler.Outcome.Verified).result.segments.last()
@@ -185,7 +201,8 @@ class C5FinalClosureTest {
                 return ModelTurn("""{"items":[{"i":1,"verdict":"analysis"}]}""")
             }
         }
-        val job = launch(Dispatchers.Default + SemanticSupport.turnElement("c-cancel")) { SemanticJudge.assess(stubborn, text, records) }
+        val job = launch(Dispatchers.Default + SemanticSupport.turnElement("c-cancel")) {
+            SemanticJudge.assess(stubborn, text, records) }
         kotlinx.coroutines.delay(50); job.cancel(); release.complete(Unit); job.join()
         assertEquals("not_assessed", last("c-cancel").reason)
     }
@@ -212,7 +229,8 @@ class C5FinalClosureTest {
     @Test fun c_aFailedTurnIsEnded() = runBlocking {
         var turn = ""
         try {
-            AssessmentTurns.owned { t -> turn = t; SemanticJudge.assess(answering("fact"), text, records); error("model failed") }
+            AssessmentTurns.owned { t -> turn = t; SemanticJudge.assess(answering("fact"), text, records);
+                error("model failed") }
         } catch (e: IllegalStateException) { assertEquals("model failed", e.message) }
         assertEquals("not_assessed", last(turn).reason)
         assertEquals(0, SemanticSupport.liveScopes())

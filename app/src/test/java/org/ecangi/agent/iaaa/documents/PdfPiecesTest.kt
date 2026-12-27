@@ -24,7 +24,8 @@ class PdfPiecesTest {
     }
 
     @Test fun columnsFillThePageAndALongOneGetsMore() {
-        val widths = PdfPiece.columns(DocumentTable(listOf("#", "وصف طويل لما في الصف من كلام"), listOf(listOf(1, "x"))), 499)
+        val widths = PdfPiece.columns(DocumentTable(listOf("#", "وصف طويل لما في الصف من كلام"),
+            listOf(listOf(1, "x"))), 499)
         assertEquals(499, widths.sum())
         assertTrue(widths[1] > 3 * widths[0])
     }

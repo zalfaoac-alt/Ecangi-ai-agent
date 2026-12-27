@@ -12,7 +12,8 @@ import java.io.File
 import java.io.InputStream
 import java.util.concurrent.CancellationException
 
-/** Dot's witnesses on 63accf68 for the reliability area (REL-R01, REL-R02), with Dot's own values. All were red there. */
+/** Dot's witnesses on 63accf68 for the reliability area (REL-R01, REL-R02), with Dot's own values. All were red there.
+ * */
 class DotRelWitnessTest {
     @get:Rule val tmp = TemporaryFolder()
 
@@ -34,7 +35,8 @@ class DotRelWitnessTest {
     @Test fun cancelledProgressCannotLeaveUncommittedFileVisible() {
         val to = File(tmp.root, "cancelled.txt")
         val failure = runCatching {
-            FileIntake.receive("fixture".toByteArray().inputStream(), to) { throw CancellationException("synthetic lifecycle cancellation") }
+            FileIntake.receive("fixture".toByteArray().inputStream(), to) {
+                throw CancellationException("synthetic lifecycle cancellation") }
         }.exceptionOrNull()
         assertTrue(failure is CancellationException)
         assertFalse("cancelled import must remove uncommitted destination", to.exists())

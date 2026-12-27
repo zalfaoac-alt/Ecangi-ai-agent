@@ -26,7 +26,8 @@ class AuditExecutorTest {
     }
 
     @Test fun sameRealCoreAllowsArithmeticAndBlocksAllEffectRoutesEvenWhenDeclaredReadOnly() = runBlocking {
-        val denied = listOf("save_to_file", "task_start", "schedule_daily", "set_alarm", "screen_tap", "composio_execute")
+        val denied = listOf("save_to_file", "task_start", "schedule_daily", "set_alarm", "screen_tap",
+            "composio_execute")
         val called = mutableListOf<String>()
         val tools = denied.map { name ->
             object : NativeTool {
@@ -85,7 +86,8 @@ class AuditExecutorTest {
     }
     @Test fun verifiedNativeResultForTheWrongIntentFailsTheGoalWithRealFixtureEvidence() = runBlocking {
         val tool = ArithmeticNativeTool()
-        val expected = AuditDecision.ExactMultiplication(java.math.BigInteger.valueOf(17), java.math.BigInteger.valueOf(21))
+        val expected = AuditDecision.ExactMultiplication(java.math.BigInteger.valueOf(17),
+            java.math.BigInteger.valueOf(21))
         val fixture = AuditExecutor.fixture(listOf(
             ModelTurn(null, listOf(NativeToolCall("calc", "arithmetic", """{"operation":"add","a":17,"b":21}"""))),
             ModelTurn("Finished.")

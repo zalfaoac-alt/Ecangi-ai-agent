@@ -20,7 +20,8 @@ class NumberDirectionTest {
     }
 
     @Test fun everythingElseIsLeftAsWritten() {
-        listOf("بين 2024 و2025", "26-12-2026", "01-12-2026", "10 - 20", "زيت 1200 ليتر", "A-20", "الساعة 9:30", "- بند", "3-5 أيام").forEach {
+        listOf("بين 2024 و2025", "26-12-2026", "01-12-2026", "10 - 20", "زيت 1200 ليتر", "A-20", "الساعة 9:30", "- بند",
+            "3-5 أيام").forEach {
             assertEquals(it, NumberDirection.keep(it))
         }
     }

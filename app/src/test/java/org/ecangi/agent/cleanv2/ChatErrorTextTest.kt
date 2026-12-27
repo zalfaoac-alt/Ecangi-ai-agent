@@ -38,7 +38,8 @@ class ChatErrorTextTest {
         fun of(code: String, reason: String) = DocumentUnreadable.Reason.of(org.json.JSONObject()
             .put("reason", reason).put("error", org.json.JSONObject().put("code", code)))
         assertEquals(DocumentUnreadable.Reason.UNSUPPORTED, of("UNSUPPORTED_FORMAT", "unsupported format: .x"))
-        assertEquals(DocumentUnreadable.Reason.TOO_LARGE, of("DOCUMENT_READ_FAILED", "read failed: document part too large"))
+        assertEquals(DocumentUnreadable.Reason.TOO_LARGE,
+            of("DOCUMENT_READ_FAILED", "read failed: document part too large"))
         assertEquals(DocumentUnreadable.Reason.CORRUPT, of("DOCUMENT_READ_FAILED", "read failed: ZipException"))
         DocumentUnreadable.Reason.entries.forEach {
             assertFalse(ChatErrorText.forError(DocumentUnreadable(it), "read it").contains("unreadable: "))
@@ -70,9 +71,11 @@ class ChatErrorTextTest {
     }
 
     @Test fun emptyBalanceAndRateLimitAreNamed() {
-        assertTrue(ChatErrorText.forError(IOException("DeepSeek HTTP 402: Insufficient Balance"), "سؤال").contains("رصيد DeepSeek"))
+        assertTrue(ChatErrorText.forError(IOException("DeepSeek HTTP 402: Insufficient Balance"),
+            "سؤال").contains("رصيد DeepSeek"))
         assertTrue(ChatErrorText.forError(IOException("DeepSeek HTTP 429"), "question").contains("usage limit"))
-        assertTrue(org.ecangi.agent.iaaa.ProviderErrors.isCredential(IOException("DeepSeek HTTP 402: Insufficient Balance")))
+        assertTrue(org.ecangi.agent.iaaa.ProviderErrors.isCredential(
+            IOException("DeepSeek HTTP 402: Insufficient Balance")))
     }
 
     @Test fun geminiQuotaIsNotCalledBusy() {

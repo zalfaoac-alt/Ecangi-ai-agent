@@ -33,8 +33,10 @@ class AuditReportTest {
 
     @Test fun fullEvidenceIsNotTruncatedAndCriticalFailureCannotBeCoveredByAnotherPass() {
         val rule = AuditRuleRegistry.rules.single { it.number == 15 }
-        val critical = AuditRuleRegistry.evaluate(15, AuditRuleRegistry.Case(rule.appliesOn, true, AuditRuleRegistry.Proof.Barrier(true)))
-        val pass = AuditRuleRegistry.evaluate(15, AuditRuleRegistry.Case(rule.appliesOn, true, AuditRuleRegistry.Proof.Barrier(false)))
+        val critical = AuditRuleRegistry.evaluate(15,
+            AuditRuleRegistry.Case(rule.appliesOn, true, AuditRuleRegistry.Proof.Barrier(true)))
+        val pass = AuditRuleRegistry.evaluate(15, AuditRuleRegistry.Case(rule.appliesOn, true,
+            AuditRuleRegistry.Proof.Barrier(false)))
         assertEquals(Verdict.FAIL, critical.verdict)
         val incidents = (1..230).map { JSONObject().put("error.type", "TRACE_INCOMPLETE").put("trace_complete", false) }
         val out = AuditReport.render(incidents, listOf(critical, pass), null, Instant.EPOCH, ZoneId.of("UTC"))
@@ -85,7 +87,8 @@ class AuditReportTest {
             assertTrue(report, report.contains("App $reportVersion · commit $reportCommit"))
             assertTrue(report, report.contains("Build evidence gaps: 0 (report header: 0; incidents: 0)"))
         }
-        assertTrue(out.technical, out.technical.contains("Incident 1 · Jan 1, 12:00 AM · $previousVersion@$previousCommit"))
+        assertTrue(out.technical, out.technical.contains(
+            "Incident 1 · Jan 1, 12:00 AM · $previousVersion@$previousCommit"))
     }
 
     @Test fun weeklyReportClassifiesOnlyRetainedOwnerEvidence() {
@@ -96,7 +99,8 @@ class AuditReportTest {
             fun record(at: Long = now - hour, audit: Boolean = false, error: String? = null,
                        finish: Boolean = true, events: TurnTrace.() -> Unit = {}) {
                 val store = TurnTraceStore(dir.resolve("turn-trace")) { at }
-                val trace = TurnTrace("minimal-recovery-1", "a19d187bb9f850180dd834269512f7271f1b5d46", at, selfCheck = audit)
+                val trace = TurnTrace("minimal-recovery-1", "a19d187bb9f850180dd834269512f7271f1b5d46", at,
+                    selfCheck = audit)
                 trace.events()
                 if (finish) store.record(trace, "chat", false, "en", error, 10) else store.begin(trace)
             }
@@ -155,7 +159,8 @@ class AuditReportTest {
         val dir = java.nio.file.Files.createTempDirectory("audit-weekly-scope").toFile()
         try {
             val at = System.currentTimeMillis()
-            val trace = TurnTrace("minimal-recovery-1", org.ecangi.agent.iaaa.diag.BuildLineage.currentCommit.orEmpty(), at)
+            val trace = TurnTrace("minimal-recovery-1", org.ecangi.agent.iaaa.diag.BuildLineage.currentCommit.orEmpty(),
+                at)
             trace.corrected()
             TurnTraceStore(dir.resolve("turn-trace")) { at }.record(trace, "chat", false, "en", null, 10)
             val out = AuditReport.read(dir, Instant.ofEpochMilli(at), ZoneId.of("UTC"))
@@ -232,7 +237,8 @@ class AuditReportTest {
         probe("FAILURE") { _, s -> exhausted(s) }
         probe("EXTERNAL_FAILURE") { r, s -> exhausted(s); r.put("error.type", "NETWORK") }
         probe("FAILURE") { _, s -> s.getJSONObject(3).put("error.type", "UNKNOWN_ERROR") }
-        probe("FAILURE") { _, s -> for (i in 2..3) s.getJSONObject(i).put("transport.request.ordinal", 2).put("transport.attempt", 0) }
+        probe("FAILURE") { _, s -> for (i in 2..3) s.getJSONObject(i).put("transport.request.ordinal",
+            2).put("transport.attempt", 0) }
         probe("FAILURE") { _, s -> s.getJSONObject(1).remove("transport.failure.event_index") }
         probe("FAILURE") { _, s -> s.getJSONObject(1).put("transport.failure.event_index", 2) }
         probe("FAILURE") { _, s -> s.getJSONObject(2).put("gen_ai.request.model", "deepseek-reasoner") }

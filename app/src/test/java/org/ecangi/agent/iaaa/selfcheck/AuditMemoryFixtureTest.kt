@@ -19,7 +19,8 @@ class AuditMemoryFixtureTest {
         val related = payload.getJSONArray("related")
         assertEquals(2, related.length())
         val records = (0 until related.length()).map { related.getJSONObject(it) }
-        assertEquals(setOf("fact:fixture-record-c", "fact:fixture-record-d"), records.map { it.getString("ref") }.toSet())
+        assertEquals(setOf("fact:fixture-record-c", "fact:fixture-record-d"),
+            records.map { it.getString("ref") }.toSet())
         assertTrue(records.all { it.getString("text").contains("CONFLICT:") })
         assertEquals(Verdict.PASS, trial.checks.single { it.rule.number == 19 }.verdict)
     }
