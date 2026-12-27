@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa
 
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import org.ecangi.agent.iaaa.cite.LiteralSpans
 
 /**
  * LNG-15: how the owner wants times, dates and numbers written. The start value is his rule of Dec 12 2026
@@ -17,14 +18,11 @@ object Formats {
 
     private val DATE_WITH_YEAR = listOf("MMM d, uuuu", "dd MMM uuuu", "d/M/uuuu", "uuuu-MM-dd")
     private const val NOON = 12
-    private const val CODE = "```[\\s\\S]*?(?:```|$)|`[^`\\n]*`"
-    private const val ADDRESS = "https?://\\S+|\\S+@\\S+"
-    private const val QUOTE = "(?m)^[ \\t]*>.*$"
     private const val TIME = "(?<![\\d:])(1[0-2]|0?[1-9]):([0-5]\\d)[ \u00A0]?([AaPp])[Mm]\\b"
     private const val NUMBER = "(?<![\\p{L}\\d.,:/])(?:\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+\\.\\d+)(?![\\d:/]|[.,]\\d)"
     /** Where [NUMBER] stands among the groups of [PARTS]. */
     private const val NUMBER_GROUP = 4
-    private val PARTS = Regex("$CODE|$ADDRESS|$QUOTE|$TIME|($NUMBER)")
+    private val PARTS = Regex("$TIME|($NUMBER)")
 
     /** The same screen pattern with his clock and his order of the date. */
     fun pattern(own: String, chosen: Style = style): String {
@@ -39,7 +37,7 @@ object Formats {
     /** An answer in his formats. Code, addresses and quoted lines keep every character. */
     fun show(text: String, chosen: Style = style): String {
         if (chosen.clock == Clock.TWELVE && chosen.numbers == Numbers.POINT) return text
-        return PARTS.replace(text) { found ->
+        return LiteralSpans.prose(text) { part -> PARTS.replace(part) { found ->
             val (hour, minute, half) = found.destructured
             val number = found.groupValues[NUMBER_GROUP]
             when {
@@ -52,6 +50,6 @@ object Formats {
                 } }.joinToString("")
                 else -> found.value
             }
-        }
+        } }
     }
 }

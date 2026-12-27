@@ -54,8 +54,7 @@ object AnswerEnvelopeParser {
         }
         // Android's org.json returns "null" from optString for JSON null, so check isNull first.
         val written = if (obj.isNull("answer")) "" else obj.opt("answer") as? String ?: return Parsed.Invalid("bad_answer")
-        val answer = WesternDigits.of(CitationMarkers.normalize(written.trim()))
-        if (answer.isEmpty()) return Parsed.Invalid("empty_answer")
+        if (written.trim().isEmpty()) return Parsed.Invalid("empty_answer")
         val array: JSONArray = when {
             obj.isNull("citations") -> JSONArray()
             else -> obj.optJSONArray("citations") ?: return Parsed.Invalid("bad_citations")
@@ -72,6 +71,10 @@ object AnswerEnvelopeParser {
                 sourceId = idKey?.let { c.opt(it) as? String ?: return Parsed.Invalid("bad_citation") },
                 quote = if (c.isNull("quote")) null else c.opt("quote") as? String ?: return Parsed.Invalid("bad_citation")
             )
+        }
+        val declared = citations.mapTo(HashSet()) { it.n }
+        val answer = LiteralSpans.prose(written.trim()) { part ->
+            CitationMarkers.normalize(WesternDigits.of(part), declared)
         }
         return Parsed.Ok(AnswerEnvelope(mode, answer, citations, readConfidence(obj)))
     }

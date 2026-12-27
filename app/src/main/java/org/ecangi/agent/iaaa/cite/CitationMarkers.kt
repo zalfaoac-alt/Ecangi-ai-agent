@@ -11,9 +11,15 @@ object CitationMarkers {
     private val LEADING = Regex("\\[\\s*(?:المصدر|مصدر|المرجع|مرجع|source|src|ref\\.?|réf\\.?)\\s*(\\d{1,2})\\s*]", RegexOption.IGNORE_CASE)
     private val LIST = Regex("\\[\\s*(\\d{1,2}(?:\\s*[,،;]\\s*\\d{1,2})+)\\s*]")
 
-    fun normalize(text: String): String {
-        var out = TRAILING.replace(text) { "[${it.groupValues[1]}]" }
+    fun normalize(text: String, declared: Set<Int>? = null): String = LiteralSpans.prose(text) { part ->
+        var out = TRAILING.replace(part) { "[${it.groupValues[1]}]" }
         out = LEADING.replace(out) { "[${it.groupValues[1]}]" }
-        return LIST.replace(out) { m -> m.groupValues[1].split(Regex("\\s*[,،;]\\s*")).joinToString("") { "[$it]" } }
+        LIST.replace(out) { m ->
+            val values = m.groupValues[1].split(Regex("\\s*[,،;]\\s*"))
+            val previous = out.substring(0, m.range.first).trimEnd().lastOrNull()
+            if (previous == null || previous in "=([{:" || declared != null && values.any { it.toIntOrNull() !in declared })
+                m.value
+            else values.joinToString("") { "[$it]" }
+        }
     }
 }
