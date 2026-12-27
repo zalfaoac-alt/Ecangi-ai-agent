@@ -4,6 +4,9 @@ stable=org.ignacio.aiagent
 trial=org.ignacio.aiagent.trial
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 mkdir -p trial-output
+# As in emulator-run.sh: the on-screen keyboard stalls on the emulator, and no test needs it.
+for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime" || true; done
+bash .github/scripts/reset-emulator-launcher.sh
 gradle --no-daemon :app:assembleDebug --stacktrace
 adb install app/build/outputs/apk/debug/app-debug.apk
 adb shell "run-as $stable sh -c 'mkdir -p files && echo nav2-isolation-fixture > files/eagle-coexistence-proof'"

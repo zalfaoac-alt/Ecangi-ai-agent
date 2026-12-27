@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+trial=${EAGLE_TRIAL:-false}
 pkg=org.ignacio.aiagent
+if [[ "$trial" == true ]]; then pkg=org.ignacio.aiagent.trial; fi
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
-gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest -PeagleTrial="$trial"
 install_pair() {
     adb install -r app/build/outputs/apk/debug/app-debug.apk
     adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
