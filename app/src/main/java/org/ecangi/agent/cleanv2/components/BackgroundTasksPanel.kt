@@ -15,11 +15,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskController
@@ -72,7 +72,7 @@ fun BackgroundTaskInputs(
     val context = LocalContext.current
     val app = context.applicationContext
     val controller = remember(app) { BackgroundTaskController(app) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var tasks by remember { mutableStateOf<List<BackgroundTaskStore.Task>>(emptyList()) }
     var panelOpen by remember { mutableStateOf(false) }
     val notificationPrefs = remember(app) {
@@ -80,14 +80,14 @@ fun BackgroundTaskInputs(
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun refresh() {
-        scope.launch { tasks = withContext(Dispatchers.IO) { controller.all() } }
+        scope.launch { tasks = offMain { controller.all() } }
     }
     LaunchedEffect(controller) {
-        tasks = withContext(Dispatchers.IO) { controller.recoverAbandoned(); controller.all() }
+        tasks = offMain { controller.recoverAbandoned(); controller.all() }
         if (incompleteTasks(tasks).isNotEmpty()) panelOpen = true
         while (isActive) {
             delay(1500)
-            tasks = withContext(Dispatchers.IO) { controller.all() }
+            tasks = offMain { controller.all() }
         }
     }
     var longTasksOpen by remember(approvalDialogOpen) { mutableStateOf(false) }
@@ -108,7 +108,7 @@ fun BackgroundTaskInputs(
         }
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { controller.create(instructions) }
+                offMain { controller.create(instructions) }
                 onInputChange("")
                 panelOpen = true
                 refresh()
@@ -132,15 +132,15 @@ fun BackgroundTaskInputs(
     if (panelOpen) BackgroundTasksPanel(tasks,
         onClose = { panelOpen = false },
         onResume = { id -> scope.launch {
-            withContext(Dispatchers.IO) { controller.resume(id) }; refresh()
+            offMain { controller.resume(id) }; refresh()
         } },
         onStop = { id ->
-            val stopped = withContext(Dispatchers.IO) { controller.stop(id) }
+            val stopped = offMain { controller.stop(id) }
             refresh()
             stopped
         },
         onDelete = { id -> scope.launch {
-            withContext(Dispatchers.IO) { controller.delete(id) }; refresh()
+            offMain { controller.delete(id) }; refresh()
         } },
         onRefresh = { refresh() })
 }
@@ -160,7 +160,7 @@ fun BackgroundTasksPanel(
     onResume: (String) -> Unit, onStop: suspend (String) -> Boolean,
     onDelete: (String) -> Unit, onRefresh: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var deleteTarget by remember { mutableStateOf<String?>(null) }
     var stopMessage by remember { mutableStateOf<String?>(null) }
     AlertDialog(

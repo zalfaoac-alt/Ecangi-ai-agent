@@ -22,6 +22,7 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
     @Volatile internal var achieved: String? = null
         private set
     private var cutReplies = 0
+    private var lastTry = false
     @Volatile internal var routeFailed = false
         private set
 
@@ -39,8 +40,12 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
     @Synchronized internal fun accepts(turn: ModelTurn): Boolean {
         val cut = turn.finishReason == "length"
         if (cut) cutReplies++ else completed(DEEP)
-        return !cut || cutReplies < 2
+        lastTry = cut && cutReplies >= 2
+        return !lastTry
     }
+
+    /** True once, for the call that follows the second cut reply: the only extra one, whatever becomes of it. */
+    @Synchronized internal fun takeLastTry(): Boolean = lastTry.also { lastTry = false }
 
     internal fun fastMessages(messages: JSONArray): JSONArray {
         if (!routeFailed) return messages

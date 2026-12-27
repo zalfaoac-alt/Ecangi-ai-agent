@@ -10,12 +10,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.mcp.*
 import java.io.File
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 /** The owner's list of remote tool servers. Only here can automatic reading be allowed; the model cannot do it. */
 @Composable
@@ -25,20 +25,20 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
         it == "fr") it else "en" }
     val store = remember(context) { McpStore.at(File(context.noBackupFilesDir, "mcp_servers.json")) }
     val hub = remember(store) { McpHub(store, { McpClient(it.id, it.url) }) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var servers by remember { mutableStateOf(emptyList<McpServer>()) }
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    fun reload() { scope.launch { servers = withContext(Dispatchers.IO) { store.all() } } }
+    fun reload() { scope.launch { servers = offMain { store.all() } } }
     fun run(work: () -> McpHub.Outcome) {
         if (busy) return
         busy = true
         scope.launch {
             try {
-                val outcome = withContext(Dispatchers.IO) {
+                val outcome = offMain {
                     runCatching(work).getOrElse { McpHub.Outcome(false, "STORE_UNAVAILABLE") }
                 }
                 message = if (outcome.ok) tr("تم الحفظ") else McpLabels.error(outcome.code, lang).orEmpty()
@@ -66,7 +66,7 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("القراءة التلقائية"), Modifier.weight(1f))
                         Switch(checked = s.ownerAutoRead, onCheckedChange = { on ->
-                            scope.launch { withContext(Dispatchers.IO) { store.update(s.id) { it.copy(ownerAutoRead = on) } }; reload() }
+                            scope.launch { offMain { store.update(s.id) { it.copy(ownerAutoRead = on) } }; reload() }
                         }, modifier = Modifier.named(tr("القراءة التلقائية")))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -88,7 +88,7 @@ internal fun McpToolsScreen(onDismiss: () -> Unit) {
                     Row {
                         TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { run { hub.refresh(s.id).let { r -> if (r.ok) hub.runFixtures(s.id) else r } } }) {
                             Text(tr("فحص")) }
-                        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { scope.launch { withContext(Dispatchers.IO) { store.remove(s.id) }; reload() } }) {
+                        TextButton(enabled = !busy, modifier = Modifier.why(WhyNot.working(busy)), onClick = { scope.launch { offMain { store.remove(s.id) }; reload() } }) {
                             Text(tr("إزالة")) }
                     }
                 }

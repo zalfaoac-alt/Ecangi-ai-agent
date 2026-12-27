@@ -15,16 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import java.time.LocalDate
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.iaaa.promises.CommitmentLabels
 import org.ecangi.agent.iaaa.promises.CommitmentLifecycle
 import org.ecangi.agent.iaaa.promises.CommitmentOwner
@@ -38,7 +37,7 @@ import org.ecangi.agent.iaaa.promises.PromiseRecord
 internal fun commitmentDetails(row: PromiseRecord, refresh: () -> Unit) {
     val context = LocalContext.current
     // What is shown changes on the main thread only.
-    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
+    val scope = rememberMainScope()
     val track = CommitmentLifecycle.trackOf(row)
     val decide: (CommitmentOwner.Decision) -> Unit = { decision ->
         scope.launch {

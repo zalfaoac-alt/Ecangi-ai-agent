@@ -22,7 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
@@ -75,12 +75,17 @@ class StreamingAnswerAcceptanceTest : InstrumentationBase() {
     }
 
     private fun ask(question: String) {
-        // API 34 CI logcat shows a stalled IME inset animation during the touch Send;
-        // exercise the same enabled, displayed Send action via Compose accessibility semantics.
-        // Keep the real streaming/Stop assertions and their existing timeout unchanged.
-        compose.onNode(hasSetTextAction()).performTextReplacement(question)
-        compose.onNodeWithContentDescription("Send").assertIsDisplayed().assertIsEnabled()
-            .performSemanticsAction(SemanticsActions.OnClick) { check(it()) { "Send action did not execute" } }
+        // A real touch, as he sends it: first the button has to rest, then it is pressed where it stands.
+        compose.onNode(hasSetTextAction()).performTextInput(question)
+        val send = compose.onNodeWithContentDescription("Send")
+        var last: androidx.compose.ui.geometry.Rect? = null
+        var still = System.nanoTime()
+        compose.waitUntil(10_000L) {
+            val now = send.fetchSemanticsNode().boundsInRoot
+            if (now != last) { last = now; still = System.nanoTime() }
+            System.nanoTime() - still > 600_000_000L
+        }
+        send.assertIsDisplayed().assertIsEnabled().performClick()
         compose.waitUntil(45_000) { compose.onAllNodesWithText(half).fetchSemanticsNodes().isNotEmpty() }
     }
 

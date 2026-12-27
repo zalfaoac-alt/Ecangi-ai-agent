@@ -35,11 +35,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.AttachmentKinds
 import org.ecangi.agent.cleanv2.AudioTranscriber
 import org.ecangi.agent.cleanv2.FilePages
+import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.iaaa.tools.formats.TextFormatAdapter
 
 /** PRV-01: every kind of file has its own colour and its own drawing, so he knows it before reading its name. */
@@ -85,7 +84,7 @@ internal fun fileCover(name: String, file: File?, size: Dp) {
     val kind = FileKind.of(name)
     var cover by remember(name, file) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(name, file) {
-        cover = file?.let { withContext(Dispatchers.IO) { FilePages.cover(it, COVER_PX) } }
+        cover = file?.let { offMain { FilePages.cover(it, COVER_PX) } }
     }
     Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(if (cover == null) kind.color else Color.White),
         contentAlignment = Alignment.Center) {

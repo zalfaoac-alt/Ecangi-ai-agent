@@ -17,14 +17,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.deepmemory.PhoneTransferFile
 import org.ecangi.agent.iaaa.deepmemory.PhoneTransferFile.Failure
 import org.ecangi.agent.iaaa.schedule.ScheduledWorker
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 internal fun transferActionEnabled(restore: Boolean, busy: Boolean, password: String, repeat: String): Boolean =
     !busy && password.length >= 8 && (restore || repeat == password)
@@ -51,7 +51,7 @@ internal fun transferStatus(problem: Failure, lowerBound: Boolean = false): Int 
 @Composable
 internal fun PhoneTransferControls(firstLaunch: Boolean = false) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var open by remember { mutableStateOf(false) }
     var restore by remember { mutableStateOf(firstLaunch) }
     var password by remember { mutableStateOf("") }
@@ -64,7 +64,7 @@ internal fun PhoneTransferControls(firstLaunch: Boolean = false) {
     var pending by remember { mutableStateOf(emptyMap<String, String>()) }
     LaunchedEffect(open, refresh) {
         if (open) try {
-            pending = withContext(Dispatchers.IO) {
+            pending = offMain {
                 ScheduledWorker.store(context).transferSnapshot().filter { it.awaitingActivation }.associate { it.id to it.text }
             }
         } catch (e: CancellationException) { throw e }
@@ -83,7 +83,7 @@ internal fun PhoneTransferControls(firstLaunch: Boolean = false) {
         busy = true
         scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
+                val result = offMain {
                     if (importing) MemoryBackup.restore(context, uri, pass, transfer = true)
                     else { MemoryBackup.exportTransfer(context, uri, pass); "" }
                 }
@@ -141,7 +141,7 @@ internal fun PhoneTransferControls(firstLaunch: Boolean = false) {
                     val ids = pending.keys.toSet()
                     scope.launch {
                         try {
-                            withContext(Dispatchers.IO) {
+                            offMain {
                                 ScheduledWorker.store(context).approveTransferred(ids)
                                 ScheduledWorker.planAll(context).getOrThrow()
                             }

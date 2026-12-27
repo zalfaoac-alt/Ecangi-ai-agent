@@ -28,8 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.schedule.ScheduleStore
 import org.ecangi.agent.iaaa.schedule.ScheduledWorker
@@ -57,7 +56,7 @@ internal fun notificationBar(busy: Boolean) {
     var asked by remember { mutableIntStateOf(0) }
     var blocked by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(busy, asked) {
-        blocked = withContext(Dispatchers.IO) { runCatching {
+        blocked = offMain { runCatching {
             ScheduledWorker.notificationBlockReason(context)
                 .takeIf { NotificationBar.needed(ScheduledWorker.store(context).all(), it) }
         }.getOrNull() }

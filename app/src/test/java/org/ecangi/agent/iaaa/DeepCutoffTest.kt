@@ -11,6 +11,7 @@ import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,18 +24,28 @@ class DeepCutoffTest {
     private val sent = mutableListOf<JSONObject>()
 
     /** Replies in order as finish reason to text; the last one is used again. */
-    private fun provider(vararg replies: Pair<String, String>): DeepSeekNativeProvider {
+    private fun provider(vararg replies: Pair<String, String>, models: List<String> = listOf("deepseek-flash")): DeepSeekNativeProvider {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val buffer = Buffer()
             chain.request().body!!.writeTo(buffer)
             val (finish, text) = replies[minOf(sent.size, replies.lastIndex)]
             sent += JSONObject(buffer.readUtf8())
+            finish.toIntOrNull()?.let { code -> return@addInterceptor Response.Builder().request(chain.request())
+                .protocol(Protocol.HTTP_1_1).code(code).message("synthetic").body(text.toResponseBody()).build() }
             val body = JSONObject().put("choices", JSONArray().put(JSONObject().put("finish_reason", finish)
                 .put("message", JSONObject().put("content", text))))
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("synthetic")
                 .body(body.toString().toResponseBody()).build()
         }.build()
-        return DeepSeekNativeProvider({ "fixture" }, models = listOf("deepseek-flash"), client = client)
+        return DeepSeekNativeProvider({ "fixture" }, models = models, client = client)
+    }
+
+    /** The model asks for depth with its first request, as think_deeply does. */
+    private fun deepFrom(real: LLMProvider) = object : LLMProvider {
+        override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+            if (sent.isEmpty()) kotlin.coroutines.coroutineContext[DeepThinking]?.escalate("hard")
+            return real.complete(messages, tools, toolChoice)
+        }
     }
 
     private fun modes() = sent.map { it.getJSONObject("thinking").getString("type") }
@@ -67,15 +78,38 @@ class DeepCutoffTest {
 
     @Test fun theOwnerGetsAnAnswerWhenDeepThinkingIsCutTwice() = runBlocking {
         val real = provider("length" to "", "length" to "", "stop" to "Paris is the capital of France.")
-        val deep = object : LLMProvider {
-            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
-                if (sent.isEmpty()) kotlin.coroutines.coroutineContext[DeepThinking]?.escalate("hard")
-                return real.complete(messages, tools, toolChoice)
-            }
-        }
-        val answer = NativeToolOrchestrator(deep, emptyList(), emptyMap()).run("What is the capital of France?")
+        val answer = NativeToolOrchestrator(deepFrom(real), emptyList(), emptyMap()).run("What is the capital of France?")
         assertEquals("Paris is the capital of France.", answer.text)
         assertEquals("fast", answer.achievedLevel)
         assertEquals(listOf("enabled", "enabled", "disabled"), modes())
+    }
+
+    /** DC-01 (Dot): one extra call after the second cut, whatever becomes of it. */
+    @Test fun afterTheSecondCutThereIsExactlyOneMoreCall() = runBlocking {
+        for (failure in listOf("404" to "model unavailable", "500" to "server error", "503" to "busy")) {
+            sent.clear()
+            val real = provider("length" to "", "length" to "", failure, "stop" to "too late",
+                models = DeepSeekNativeProvider.DEFAULT_MODELS)
+            val route = DeepThinking().apply { escalate("hard") }
+            withContext(route) {
+                real.ask()
+                val outcome = runCatching { ModelTransportRetry.complete(real, JSONArray(), JSONArray(), "none", listOf(1L, 1L)) }
+                val error = outcome.exceptionOrNull()
+                assertTrue("$failure: $outcome", error is ProviderFailure.LastTry)
+                assertFalse("No other service is asked", GeminiFallbackProvider.fallsBack(error!!))
+            }
+            assertEquals(listOf("enabled", "enabled"), sent.take(2).map { it.getJSONObject("thinking").getString("type") })
+            assertEquals("cut, cut and one fast try", 3, sent.size)
+            assertTrue(sent.last().getString("model") in DeepSeekNativeProvider.DEFAULT_MODELS)
+            assertNull("Nothing was completed", route.achieved)
+        }
+    }
+
+    @Test fun whenTheLastCallFailsTheOwnerIsToldSoAndTheRequestEnds() = runBlocking {
+        val real = provider("length" to "", "length" to "", "500" to "server error", "stop" to "too late",
+            models = DeepSeekNativeProvider.DEFAULT_MODELS)
+        val answer = NativeToolOrchestrator(deepFrom(real), emptyList(), emptyMap()).run("What is the capital of France?")
+        assertEquals(ProviderFailure.message("en", ProviderFailure.Kind.CONNECTION), JSONObject(answer.text).getString("answer"))
+        assertEquals(3, sent.size)
     }
 }

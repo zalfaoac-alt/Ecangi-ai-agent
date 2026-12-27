@@ -92,6 +92,7 @@ class DeepSeekNativeProvider(
             route.abandonDeep()
         }
         val start = startIndex(preferred, fellBackAt, System.currentTimeMillis()).coerceIn(0, models.lastIndex)
+        if (route?.takeLastTry() == true) return lastTry(route, models[start], messages, tools, toolChoice)
         var lastError: IOException? = null
         for (index in start..models.lastIndex) {
             try {
@@ -106,6 +107,15 @@ class DeepSeekNativeProvider(
         }
         throw lastError ?: IOException("DeepSeek model unavailable")
     }
+
+    /** One request on the wire: no second model name, no repeat after a broken connection, no other service. */
+    private suspend fun lastTry(route: DeepThinking, model: String, messages: JSONArray, tools: JSONArray,
+                                toolChoice: String): ModelTurn = try {
+        completeWith(model, route.fastMessages(messages), tools, toolChoice, once = true)
+            .also { route.completed(DeepThinking.FAST) }
+    } catch (e: ProviderFailure.Unavailable) { throw e
+    } catch (e: DeepSeekKeyMissing) { throw e
+    } catch (_: IOException) { throw ProviderFailure.LastTry() }
 
     /** Null when no deep answer came, or when it ran out of length again: then the fast route answers. */
     private suspend fun completeDeep(route: DeepThinking, messages: JSONArray, tools: JSONArray,
@@ -125,7 +135,7 @@ class DeepSeekNativeProvider(
     private class UnknownModelException(message: String) : IOException(message)
 
     private suspend fun completeWith(model: String, messages: JSONArray, tools: JSONArray,
-                                     toolChoice: String, deep: Boolean = false): ModelTurn =
+                                     toolChoice: String, deep: Boolean = false, once: Boolean = false): ModelTurn =
         withContext(Dispatchers.IO) {
             require(toolChoice in setOf("auto", "none", "required"))
             val key = apiKey().trim()
@@ -151,7 +161,7 @@ class DeepSeekNativeProvider(
             if (live != null) DeepSeekStreamRead.decorate(body)
             val payload = body.toString().toRequestBody("application/json".toMediaType())
             val promise = kotlin.coroutines.coroutineContext[PromiseGmailRun]
-            val oneShot = paid != null || kotlin.coroutines.coroutineContext[PromiseMailRead.Key] != null
+            val oneShot = once || paid != null || kotlin.coroutines.coroutineContext[PromiseMailRead.Key] != null
             val outbound = if (!oneShot) payload else object : RequestBody() {
                 override fun contentType() = payload.contentType()
                 override fun contentLength() = payload.contentLength()

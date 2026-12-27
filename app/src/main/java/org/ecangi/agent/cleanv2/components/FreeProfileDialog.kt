@@ -1,6 +1,5 @@
 package org.ecangi.agent.cleanv2.components
 
-import org.ecangi.agent.cleanv2.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -8,9 +7,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,8 +29,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.rememberMainScope
+import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
+import org.ecangi.agent.iaaa.provider.DiscoveredModel
 import org.ecangi.agent.iaaa.provider.FreeModelSearch
 import org.ecangi.agent.iaaa.provider.FreeProviderProfile
 import org.ecangi.agent.iaaa.provider.FreeProviderProfiles
@@ -40,7 +41,6 @@ import org.ecangi.agent.iaaa.provider.FreeProviderRuntime
 import org.ecangi.agent.iaaa.provider.FreeProviderSlot
 import org.ecangi.agent.iaaa.provider.ModelExam
 import org.ecangi.agent.iaaa.provider.ProviderCatalog
-import org.ecangi.agent.iaaa.provider.DiscoveredModel
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
@@ -170,7 +170,7 @@ internal class FreeDialogActions(private val slot: FreeProviderSlot, val profile
 @Composable
 internal fun freeProfileDialog(slot: FreeProviderSlot, profiles: FreeProviderProfiles, close: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     val draft = remember(slot) { FreeProfileDialog(slot, profiles.read(slot)) }
     val actions = FreeDialogActions(slot, profiles, context, scope, draft)
     AlertDialog(onDismissRequest = { if (!draft.busy) close() },

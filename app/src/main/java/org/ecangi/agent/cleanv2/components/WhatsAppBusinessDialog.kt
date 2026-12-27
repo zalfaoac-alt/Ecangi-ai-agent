@@ -16,7 +16,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -24,10 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.SessionToolApproval
 import org.ecangi.agent.cleanv2.StopController
@@ -42,6 +39,8 @@ import org.ecangi.agent.iaaa.whatsapp.WhatsAppGateway
 import org.ecangi.agent.iaaa.whatsapp.WhatsAppOwnerApproval
 import org.json.JSONArray
 import org.json.JSONObject
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 /** The owner workspace keeps connector credentials, correspondence and draft edits in memory. */
 @Composable
@@ -53,7 +52,7 @@ internal fun WhatsAppBusinessDialog(
     onClose: () -> Unit
 ) {
     fun label(id: Int, vararg values: Any) = context.getString(id, *values)
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     val gateway = remember { WhatsAppGateway() }
     var job by remember { mutableStateOf<Job?>(null) }
     var url by remember { mutableStateOf("") }
@@ -137,7 +136,7 @@ internal fun WhatsAppBusinessDialog(
                 OutlinedTextField(sendToken, { clearConversation(); sendToken = it.take(200) }, enabled = idle, modifier = Modifier.why(WhyNot.working(!idle)),
                     label = { Text(label(R.string.wa_send_token)) }, visualTransformation = PasswordVisualTransformation())
                 TextButton(enabled = idle, modifier = Modifier.why(WhyNot.working(!idle)), onClick = { run {
-                    pairingPublicKey = withContext(Dispatchers.IO) { WhatsAppOwnerApproval.publicKey() }
+                    pairingPublicKey = offMain { WhatsAppOwnerApproval.publicKey() }
                 } }) { Text(label(R.string.wa_public_key)) }
                 if (pairingPublicKey.isNotBlank()) {
                     Text(label(R.string.wa_key_help))
@@ -217,7 +216,7 @@ internal fun WhatsAppBusinessDialog(
                                 .put("businessNumberId", businessNumber)
                             val approvedToken = sendToken
                             if (WhatsAppActions.approved(approvals, WhatsAppActions.SEND, payload)) {
-                                val proof = withContext(Dispatchers.IO) {
+                                val proof = offMain {
                                     WhatsAppOwnerApproval.proof(payload.getString("businessNumberId"), payload)
                                 }
                                 val signed = JSONObject(payload.toString()).put("approval", proof)
@@ -243,7 +242,7 @@ internal fun WhatsAppBusinessDialog(
                         val value = "${label(R.string.wa_note_prefix)} $note [source: $evidenceRef]"
                         val args = JSONObject().put("key", "WhatsApp Business").put("value", value)
                         if (WhatsAppActions.approved(approvals, "remember", args)) {
-                            val receipt = withContext(Dispatchers.IO) {
+                            val receipt = offMain {
                                 JSONObject(RememberNativeTool(memory).execute(args))
                             }
                             status = if (receipt.optString("status") == "saved") label(R.string.wa_saved)
@@ -254,13 +253,13 @@ internal fun WhatsAppBusinessDialog(
                         label = { Text(label(R.string.wa_project_name)) })
                     TextButton(enabled = canSave && project.isNotBlank(), modifier = Modifier.why(WhyNot.first(!idle to WhyNot.WORKING, !canSave to tr("أكمل الملاحظة أعلاه أولاً."), project.isBlank() to tr("اكتب اسم المشروع أولاً."))), onClick = { run {
                         val store = ProjectTools.store(context)
-                        val target = withContext(Dispatchers.IO) { store.find(project) }
+                        val target = offMain { store.find(project) }
                         if (target == null) status = label(R.string.wa_project_missing)
                         else {
                             val entry = "${label(R.string.wa_note_prefix)} $note [source: $evidenceRef]"
                             val args = JSONObject().put("project", target.name).put("entry", entry)
                             if (WhatsAppActions.approved(approvals, WhatsAppActions.COMMITMENT, args)) {
-                                val saved = withContext(Dispatchers.IO) { store.addEntry(target.id, "action", entry) }
+                                val saved = offMain { store.addEntry(target.id, "action", entry) }
                                 status = label(if (saved != null) R.string.wa_commitment_saved else R.string.wa_commitment_not_saved)
                             }
                         }

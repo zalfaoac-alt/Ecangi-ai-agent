@@ -46,10 +46,10 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.FilePage
 import org.ecangi.agent.cleanv2.FilePages
 import org.ecangi.agent.cleanv2.WordBlock
+import org.ecangi.agent.cleanv2.offMain
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.cite.NumberDirection
 import org.ecangi.agent.iaaa.deepmemory.TextIndex
@@ -109,7 +109,7 @@ private fun drawnPage(pages: FilePages, number: Int, words: String) {
     var picture by remember(pages, number) { mutableStateOf<Bitmap?>(null) }
     var broken by remember(pages, number) { mutableStateOf(false) }
     LaunchedEffect(pages, number) {
-        picture = withContext(Dispatchers.IO) { runCatching { pages.picture(number) }.getOrNull() }
+        picture = offMain { runCatching { pages.picture(number) }.getOrNull() }
         broken = picture == null
     }
     if (broken) Text(tr("تعذّر عرض هذه الصفحة"), Modifier.padding(24.dp).testTag("eagle-page-problem").announced())
@@ -166,7 +166,7 @@ private fun gridPage(page: FilePage.Grid, found: String) {
     val widths = remember(page) { PageLook.columnWidths(page.rows) }
     val list = rememberLazyListState()
     LaunchedEffect(page, found) {
-        val row = withContext(Dispatchers.Default) { PageLook.firstRow(page.rows, found) }
+        val row = offMain(Dispatchers.Default) { PageLook.firstRow(page.rows, found) }
         if (row >= 0) list.scrollToItem(row)
     }
     Column(Modifier.fillMaxSize()) {

@@ -55,4 +55,43 @@ class NoticeLedgerTest {
         assertEquals(NoticePlace.CHAT, NoticeLedger.decode(JSONObject(saved.toString()).put("place", "FUTURE"))?.place)
         assertTrue(NoticeLedger(File(tmp.root, "none.json")).all().isEmpty())
     }
+
+    /** Dot, NTF-R1(b): an old sweep that arrives late must not close the notice that took its place. */
+    @Test fun oldDismissCannotCloseNewOccurrence() {
+        val ledger = NoticeLedger(file)
+        ledger.put(row("a").copy(mark = "old", token = "1"))
+        ledger.put(row("a", at = 2).copy(mark = "new", token = "2"))
+        ledger.close("a", NoticeState.DISMISSED, token = "1")
+        assertEquals(row("a", at = 2).copy(mark = "new", token = "2"), ledger.row("a"))
+        ledger.close("a", NoticeState.DISMISSED, token = "")
+        assertEquals("a sweep that names no posting closes none", NoticeState.POSTED, ledger.row("a")?.state)
+        ledger.close("a", NoticeState.OPENED, token = "2")
+        assertEquals(NoticeState.OPENED, ledger.row("a")?.state)
+    }
+
+    /** Dot, NTF-R4: nothing is overwritten without the key, the failure is told, and it is made good later. */
+    @Test fun withoutTheKeyNothingIsClaimedOrOverwrittenAndItIsWrittenLater() {
+        assertTrue(NoticeLedger(file).put(row("a")))
+        val before = file.readBytes()
+        DeviceKey.override = { null }
+        assertFalse(NoticeLedger(file).put(row("b")))
+        assertFalse(NoticeLedger(file).close("a", NoticeState.DISMISSED, now = 9))
+        assertFalse(NoticeLedger(file).settle())
+        assertTrue("the sealed file is as it was", before.contentEquals(file.readBytes()))
+        assertEquals("still known, so it is not said twice", row("b"), NoticeLedger(file).row("b"))
+        DeviceKey.override = { key }
+        assertTrue(NoticeLedger(file).settle())
+        assertEquals(listOf(NoticeState.DISMISSED, NoticeState.POSTED), NoticeLedger(file).all().map { it.state })
+        assertTrue(NoticeLedger(file).settle())
+    }
+
+    @Test fun aWriteThatFailsIsToldAndNotLost() {
+        val folder = File(tmp.root, "gone")
+        folder.writeText("a file where the folder should be")
+        val ledger = NoticeLedger(File(folder, "notices.json"))
+        assertFalse(ledger.put(row("a")))
+        assertTrue(folder.delete())
+        assertTrue(ledger.settle())
+        assertEquals(listOf(row("a")), ledger.all())
+    }
 }

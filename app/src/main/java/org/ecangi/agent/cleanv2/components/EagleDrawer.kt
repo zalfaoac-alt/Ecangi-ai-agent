@@ -31,8 +31,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.ecangi.agent.R
+import org.ecangi.agent.cleanv2.offMain
 
 /**
  * Owner's choice (Dec 10 2026): as few buttons as possible on the chat screen (menu, title, new chat). This side menu
@@ -112,7 +111,7 @@ internal fun EagleDrawerContent(
 private fun newPhoneEntry() {
     val context = LocalContext.current.applicationContext
     val fresh by produceState(false) {
-        value = withContext(Dispatchers.IO) { ChatHistoryManager.loadSessions(context).isEmpty() && !ChatHistoryManager.unreadable }
+        value = offMain { ChatHistoryManager.loadSessions(context).isEmpty() && !ChatHistoryManager.unreadable }
     }
     if (fresh) PhoneTransferControls(firstLaunch = true)
 }

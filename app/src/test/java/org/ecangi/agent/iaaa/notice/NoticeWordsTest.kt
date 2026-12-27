@@ -28,4 +28,10 @@ class NoticeWordsTest {
         assertEquals(NoticeSound.entries.size, NoticeSound.entries.map(NoticeWords::sound).toSet().size)
         assertEquals(NoticePrivacy.entries.size, NoticePrivacy.entries.map(NoticeWords::privacy).toSet().size)
     }
+
+    @Test fun aWithdrawnNoticeSaysWhyWhenThatIsKnown() = speaking("ar") {
+        val row = NoticeLedger.Row("k", NoticeKind.TASKS, 1, "m", NoticeState.WITHDRAWN, 1)
+        assertEquals("سُحب: مضى وقته", NoticeWords.state(row.copy(reason = Notices.EXPIRED)))
+        assertEquals("سُحب: أوقفت هذا النوع في إيجل", NoticeWords.state(row.copy(reason = Notices.OWNER_OFF)))
+    }
 }

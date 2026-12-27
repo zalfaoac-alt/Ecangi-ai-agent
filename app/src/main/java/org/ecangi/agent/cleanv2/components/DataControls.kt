@@ -24,7 +24,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,12 +32,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.DataErasure
 import org.ecangi.agent.cleanv2.ReadableCopy
 import org.ecangi.agent.cleanv2.Retention
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 
 /** PRC-13, 14, 15: a readable copy of his data, how long the trash is kept, and deleting one kind of data for good. */
@@ -56,13 +55,13 @@ internal fun dataControls() {
 @Composable
 private fun readableCopyDialog(onClose: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var working by remember { mutableStateOf(false) }
     val choose = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { place ->
         if (place != null) {
             working = true
             scope.launch {
-                val done = withContext(Dispatchers.IO) { runCatching {
+                val done = offMain { runCatching {
                     val data = ReadableCopy.gather(context)
                     ReadableCopy.write(data, checkNotNull(context.contentResolver.openOutputStream(place, "wt")))
                 } }.isSuccess
@@ -106,13 +105,13 @@ internal fun erasureWarning(area: DataErasure.Area, count: Int): String = DataEr
 @Composable
 private fun eraseConfirm(area: DataErasure.Area, onClose: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var working by remember { mutableStateOf(false) }
     var sure by remember { mutableStateOf(false) }
     var read by remember { mutableStateOf(false) }
     var count by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(area) {
-        count = withContext(Dispatchers.IO) { DataErasure.count(context.applicationContext, area) }
+        count = offMain { DataErasure.count(context.applicationContext, area) }
         read = true
     }
     AlertDialog(onDismissRequest = { if (!working) onClose() }, title = { Text(tr("حذف نهائي")) },
@@ -136,7 +135,7 @@ private fun eraseConfirm(area: DataErasure.Area, onClose: () -> Unit) {
                 working to WhyNot.WORKING, ((count ?: 0) == 0) to tr("لا يوجد شيء لحذفه"), !sure to tr("ضع علامة الموافقة أولًا"))), onClick = {
                 working = true
                 scope.launch {
-                    val gone = withContext(Dispatchers.IO) { DataErasure.erase(context.applicationContext, area) }
+                    val gone = offMain { DataErasure.erase(context.applicationContext, area) }
                     Toast.makeText(context, if (gone) tr("حُذفت") else tr("لم يُحذف كل شيء. حاول مرة أخرى."), Toast.LENGTH_LONG).show()
                     onClose()
                     if (area == DataErasure.Area.CHATS) startAgain(context)

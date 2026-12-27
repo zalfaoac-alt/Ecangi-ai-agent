@@ -81,6 +81,9 @@ class ScheduleTools(private val context: Context) {
                 var registration: ScheduledWorker.AlarmRegistration? = null
                 ScheduleReceipt.recordReminder(s, requested, text, kept) {
                 registration = ScheduledWorker.plan(context, it)
+                // Moved to another time: what is on the screen of a single one speaks of the old time.
+                if (more.move != null && it.repeat.isEmpty())
+                    Notices.withdraw(context, ReminderActions.key(it.id), ReminderActions.noticeId(it.id))
             }.apply {
                     registration?.let { put("alarm_registration", it.name.lowercase(java.util.Locale.ROOT)) }
                     val stored = s.get(optString("id"))
@@ -116,7 +119,7 @@ class ScheduleTools(private val context: Context) {
         tool("cancel_schedule", true, "Switch off one reminder or daily task by its id (it is kept, not deleted).",
             """{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}""") { a ->
             val s = store
-            val e = s.update(a.optString("id")) { it.copy(enabled = false) } ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "unknown id")
+            val e = s.update(a.optString("id")) { it.copy(enabled = false, offer = "") } ?: return@tool ScreenPolicy.error("INVALID_ARGUMENT", "unknown id")
             // Also when it is on the screen now.
             Notices.withdraw(context, ReminderActions.key(e.id), ReminderActions.noticeId(e.id))
             ScheduleReceipt.persisted("cancel_schedule", s, e) { ScheduledWorker.plan(context, it) }.toString()

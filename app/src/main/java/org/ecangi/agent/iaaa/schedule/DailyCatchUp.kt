@@ -25,7 +25,7 @@ internal object DailyCatchUp {
 
     fun settle(context: Context, e: ScheduleStore.Entry, now: LocalDateTime) {
         when (decide(e, now)) {
-            Decision.RUN -> ScheduledWorker.run(context, e.id)
+            Decision.RUN -> ScheduledWorker.run(context, e.id, e.plannedFor)
             Decision.LOST -> ScheduledWorker.store(context).update(e.id) {
                 it.copy(lastRun = e.plannedFor, lastStatus = LOST, lastResult = "", missed = true)
             }

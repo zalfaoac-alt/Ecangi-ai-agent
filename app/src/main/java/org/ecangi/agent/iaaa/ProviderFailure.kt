@@ -9,6 +9,12 @@ object ProviderFailure {
     /** Thrown to the chat screen so a failed send keeps its bubble with Retry; [text] is the owner's message. */
     open class Unavailable(val text: String) : java.io.IOException(text)
 
+    /** The one call promised after two cut deep replies failed too: nobody asks again, neither a retry nor another service. */
+    class LastTry : Unavailable("The one extra call after two cut replies failed.")
+
+    /** True when the request itself must end; after a [LastTry] what was already done is still shown. */
+    fun ends(e: Throwable): Boolean = e is Unavailable && e !is LastTry
+
     fun unavailableOrNull(response: AgentAnswer, prompt: String): Unavailable? =
         if (!isFailure(response, prompt)) null
         else Unavailable(runCatching { JSONObject(response.text).getString("answer") }.getOrDefault(response.text))

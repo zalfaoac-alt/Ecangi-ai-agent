@@ -82,4 +82,30 @@ class DailyWorkTest {
         registry.setEnabled(ScheduleModule.ID, true)
         assertTrue("nor when it is on again", runCatching { DailyWork.whileOn(permit) { asked++ } }.isFailure)
     }
+
+    /** Dot, THIRD-02: one task cancelled while its run goes on; the module stays on. */
+    @Test fun aCancelledTaskAsksNothingMoreAndPublishesNothingAlsoWhenItIsOnAgain() = kotlinx.coroutines.runBlocking {
+        val registry = ModuleRegistry(File(dir, "states.json"), ModuleAuditLog(File(dir, "audit.jsonl")))
+        registry.register(Schedule()); registry.setEnabled(ScheduleModule.ID, true)
+        val permit = ModulePermit.take(registry, ScheduleModule.ID)
+        val store = ScheduledWorker.store(phone)
+        val id = store.add(true, "09:00", "synthetic brief").id
+        val begun = checkNotNull(store.update(id) { it.copy(lastResult = "yesterday") })
+        var asked = 0
+        var said = 0
+        suspend fun ask() = runCatching { DailyWork.whileOn(permit, { DailyWork.wanted(store, begun) }) { asked++ } }
+        fun publish() = DailyWork.publish(store, begun) { said++; it.copy(lastResult = "late") }
+        ask()
+        store.update(id) { it.copy(enabled = false) }
+        assertTrue(ask().exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        publish()
+        store.update(id) { it.copy(enabled = true) }
+        assertTrue("on again is a new task", ask().isFailure)
+        publish()
+        assertEquals(listOf(1, 0), listOf(asked, said))
+        assertEquals("yesterday", store.get(id)?.lastResult)
+        val fresh = checkNotNull(store.get(id))
+        assertEquals("its next run works", "today", DailyWork.publish(store, fresh) { it.copy(lastResult = "today") }
+            ?.lastResult)
+    }
 }

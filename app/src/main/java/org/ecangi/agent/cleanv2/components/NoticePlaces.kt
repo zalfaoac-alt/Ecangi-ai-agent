@@ -18,15 +18,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.cognitive.Proactive
 import org.ecangi.agent.iaaa.notice.NoticeOpen
@@ -41,13 +38,15 @@ import org.ecangi.agent.iaaa.schedule.ReminderActions
 import org.ecangi.agent.iaaa.schedule.ScheduleStore
 import org.ecangi.agent.iaaa.schedule.ScheduledWorker
 import java.time.ZoneId
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 /** Eagle was opened from a commitment alert or a notice: its place waits for the unlocked screen, and it is written down as opened. */
 internal fun openedFrom(context: Context, intent: Intent?) {
     CommitmentOpen.accept(intent)
-    val key = NoticeOpen.accept(intent) ?: return
+    val tap = NoticeOpen.accept(intent) ?: return
     val app = context.applicationContext
-    Thread { Notices.closed(app, key, NoticeState.OPENED) }.start()
+    Thread { Notices.closed(app, tap, NoticeState.OPENED) }.start()
 }
 
 /** NTF-07: opens the very thing the tapped notice speaks of. Composed only while the app lock is open. */
@@ -83,7 +82,7 @@ private fun textDialog(title: String, none: String, onClose: () -> Unit, read: (
     val app = LocalContext.current.applicationContext
     var text by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        text = withContext(Dispatchers.IO) { runCatching { read(app) }.getOrElse { tr("تعذّر فتحه الآن") } }
+        text = offMain { runCatching { read(app) }.getOrElse { tr("تعذّر فتحه الآن") } }
     }
     AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-notice-text"), title = { Text(title) },
         text = { Text(text?.ifBlank { none }.orEmpty(), Modifier.verticalScroll(rememberScrollState())) },
@@ -94,10 +93,10 @@ private fun textDialog(title: String, none: String, onClose: () -> Unit, read: (
 @Composable
 private fun reminderDialog(id: String, onClose: () -> Unit) {
     val app = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var found by remember(id) { mutableStateOf<Result<ScheduleStore.Entry?>?>(null) }
     LaunchedEffect(id) {
-        found = withContext(Dispatchers.IO) { runCatching { ScheduledWorker.store(app).get(id) } }
+        found = offMain { runCatching { ScheduledWorker.store(app).get(id) } }
     }
     val entry = found?.getOrNull()
     AlertDialog(onDismissRequest = onClose, modifier = Modifier.testTag("eagle-notice-reminder"),
@@ -112,12 +111,12 @@ private fun reminderDialog(id: String, onClose: () -> Unit) {
                         Text(entry.text)
                         Text(UpcomingReminders.line(entry), style = MaterialTheme.typography.bodySmall)
                         if (entry.daily && entry.lastResult.isNotBlank()) Text(entry.lastResult)
-                        if (!entry.daily) FlowRow {
+                        if (entry.offer.isNotEmpty()) FlowRow {
                             ReminderActions.CHOICES.forEach { minutes ->
                                 TextButton(onClick = {
                                     scope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            runCatching { ReminderActions.snooze(app, id, minutes) }
+                                        offMain {
+                                            runCatching { ReminderActions.snooze(app, id, entry.offer, minutes) }
                                         }
                                         onClose()
                                     }

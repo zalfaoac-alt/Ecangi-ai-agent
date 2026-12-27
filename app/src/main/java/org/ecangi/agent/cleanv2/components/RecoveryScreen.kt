@@ -25,7 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,12 +34,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
-import kotlinx.coroutines.Dispatchers
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.AppLock
 import org.ecangi.agent.iaaa.deepmemory.BackupTarget
 import org.ecangi.agent.iaaa.deepmemory.Credential
 import org.ecangi.agent.iaaa.diag.Stamp
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 private const val MAX_HEIGHT = 520
 private const val FILE_TYPE = "application/octet-stream"
@@ -51,7 +50,7 @@ private const val FILE_NAME = "Eagle-memory-recovery.eagle"
 internal fun recoveryScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     // As in learningScreen: what is shown changes on the main thread only.
-    val scope = rememberCoroutineScope { Dispatchers.Main.immediate }
+    val scope = rememberMainScope()
     val state = remember { RecoveryState(context, scope) { id, value -> context.getString(id, value) } }
     LaunchedEffect(Unit) { state.run { "" } }
     AlertDialog(

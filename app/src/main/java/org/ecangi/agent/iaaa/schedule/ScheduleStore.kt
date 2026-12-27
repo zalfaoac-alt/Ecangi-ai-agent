@@ -44,7 +44,11 @@ class ScheduleStore(private val file: File) {
                      /** When he set it (epoch ms); 0 for entries older than this field. */
                      val created: Long = 0,
                      /** The minute a daily task was planned for: a run lost to a phone that was off is known. */
-                     val plannedFor: String = "") {
+                     val plannedFor: String = "",
+                     /** The occasion that rang and can still be postponed; empty once postponed, cancelled or moved. */
+                     val offer: String = "",
+                     /** Grows each time it is switched off: work begun before that is not its work any more. */
+                     val turn: Int = 0) {
         init {
             require(pinnedInstant == null || !daily) { "Only one-time reminders can pin an instant" }
             require(repeat.isEmpty() || !daily && anchor.isNotEmpty()) {
@@ -52,6 +56,8 @@ class ScheduleStore(private val file: File) {
             }
         }
         val runnable get() = enabled && !awaitingActivation
+        /** The very occasion a reminder waits for: an alarm meant for another one does not ring it. */
+        val occasion: String get() = pinnedInstant?.toString() ?: time
     }
 
     companion object {
@@ -88,7 +94,6 @@ class ScheduleStore(private val file: File) {
         private val weekendPattern = Regex("weekend|عطلة الأسبوع|ويكند|week-end")
         private val isoWeek = 1..7
         private const val TIME_LENGTH = 5
-        private const val ID_LENGTH = 8
 
         private fun parseDay(token: String): Int? {
             val day = token.trim().removePrefix("و").removePrefix("ال").removePrefix("يوم")
@@ -103,7 +108,7 @@ class ScheduleStore(private val file: File) {
             .put("registrationDetail", e.registrationDetail).put("alarmReceivedAt", e.alarmReceivedAt)
             .put("deliveryPath", e.deliveryPath).put("notificationStateAtRegistration", e.notificationStateAtRegistration)
             .put("repeat", e.repeat).put("anchor", e.anchor).put("about", e.about).put("created", e.created)
-            .put("plannedFor", e.plannedFor).apply {
+            .put("plannedFor", e.plannedFor).put("offer", e.offer).put("turn", e.turn).apply {
                 e.pinnedInstant?.let { put("pinnedInstant", it.toString()) }
             }
 
@@ -139,7 +144,8 @@ class ScheduleStore(private val file: File) {
             if (o.has("pinnedInstant")) readPinnedInstant(o.get("pinnedInstant")) else null,
             // An unreadable rule must not keep the other reminders from him: this one then rings once.
             o.optString("repeat").takeIf { o.optString("anchor").isNotEmpty() && !o.optBoolean("daily") }.orEmpty(),
-            o.optString("anchor"), o.optString("about"), o.optLong("created"), o.optString("plannedFor"))
+            o.optString("anchor"), o.optString("about"), o.optLong("created"), o.optString("plannedFor"),
+            o.optString("offer"), o.optInt("turn"))
 
         internal fun readPinnedInstant(raw: Any): Instant {
             require(raw is String) { "Invalid pinned reminder instant" }
@@ -161,18 +167,26 @@ class ScheduleStore(private val file: File) {
     fun add(daily: Boolean, time: String, text: String, days: String = "", tie: Tie = Tie()): Entry =
         synchronized(LOCK) {
             val entries = read()
-            val id = generateSequence { UUID.randomUUID().toString().take(ID_LENGTH) }
-                .first { id -> entries.none { it.id == id } }
-            Entry(id, daily, time, text.trim(), days = days, pinnedInstant = tie.pinnedInstant, repeat = tie.repeat,
-                anchor = if (tie.repeat.isEmpty()) "" else time, about = tie.about,
-                created = System.currentTimeMillis()).also { write(entries + it) }
+            Entry(unused(entries), daily, time, text.trim(), days = days, pinnedInstant = tie.pinnedInstant,
+                repeat = tie.repeat, anchor = if (tie.repeat.isEmpty()) "" else time, about = tie.about,
+                created = System.currentTimeMillis()).also { save(file, entries + it) }
         }
+
+    /** The occasion that rang, once more at [time]: taken and added in one write, so a second press adds nothing. */
+    fun again(id: String, occasion: String, time: String, about: String): Entry? = synchronized(LOCK) {
+        val entries = read()
+        val old = entries.firstOrNull { it.id == id && occasion.isNotEmpty() && it.offer == occasion }
+            ?: return@synchronized null
+        Entry(unused(entries), false, time, old.text, about = about, created = System.currentTimeMillis())
+            .also { later -> save(file, entries.map { if (it.id == id) it.copy(offer = "") else it } + later) }
+    }
 
     fun update(id: String, change: (Entry) -> Entry): Entry? = synchronized(LOCK) {
         val list = read()
         val e = list.firstOrNull { it.id == id } ?: return@synchronized null
-        val n = change(e)
-        write(list.map { if (it.id == id) n else it })
+        val changed = change(e)
+        val n = if (e.enabled && !changed.enabled) changed.copy(turn = e.turn + 1) else changed
+        save(file, list.map { if (it.id == id) n else it })
         n
     }
 
@@ -211,7 +225,7 @@ class ScheduleStore(private val file: File) {
             require(old == null || old.copy(awaitingActivation = false) == e) { "Conflicting reminder identifier" }
             old == null
         }
-        if (additions.isNotEmpty()) write(local.values + additions.map { it.copy(awaitingActivation = it.enabled) })
+        if (additions.isNotEmpty()) save(file, local.values + additions.map { it.copy(awaitingActivation = it.enabled) })
         val stored = transferSnapshot().associateBy { it.id }
         check(incoming.all { stored[it.id]?.copy(awaitingActivation = false) == it }) { "Reminder read-back failed" }
     }
@@ -219,13 +233,20 @@ class ScheduleStore(private val file: File) {
     fun approveTransferred(ids: Set<String>) = synchronized(LOCK) {
         val current = transferSnapshot()
         val updated = current.map { if (it.id in ids) it.copy(awaitingActivation = false) else it }
-        if (current != updated) write(updated)
+        if (current != updated) save(file, updated)
     }
-
-    private fun write(list: List<Entry>) = SecureJson.write(file, JSONArray().apply {
-        list.forEach { entry -> put(encode(entry).apply { if (entry.awaitingActivation) put("awaitingActivation", true) }) }
-    }.toString())
 }
+
+private fun save(file: File, list: List<ScheduleStore.Entry>) = SecureJson.write(file, JSONArray().apply {
+    list.forEach { entry ->
+        put(ScheduleStore.encode(entry).apply { if (entry.awaitingActivation) put("awaitingActivation", true) })
+    }
+}.toString())
+
+private const val ID_LENGTH = 8
+
+private fun unused(entries: List<ScheduleStore.Entry>): String =
+    generateSequence { UUID.randomUUID().toString().take(ID_LENGTH) }.first { id -> entries.none { it.id == id } }
 
 /** A small whole number read back from JSON is an Int where a Long was written. */
 private fun same(read: Any?, written: Any): Boolean =

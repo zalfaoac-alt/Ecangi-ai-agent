@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,9 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.ecangi.agent.R
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.composio.ComposioError
@@ -41,6 +38,8 @@ import org.ecangi.agent.iaaa.composio.ComposioFailure
 import org.ecangi.agent.iaaa.composio.DirectGmailAccount
 import org.ecangi.agent.iaaa.composio.GmailImapMailbox
 import org.ecangi.agent.iaaa.provider.ModelExam
+import org.ecangi.agent.cleanv2.offMain
+import org.ecangi.agent.cleanv2.rememberMainScope
 
 private const val APP_PASSWORDS = "https://myaccount.google.com/apppasswords"
 /** Pure: what the owner reads after the test. */
@@ -107,7 +106,7 @@ internal fun settingChoice(on: Boolean, whyNot: String?, @StringRes label: Int, 
     }
 
 private suspend fun connectMail(store: DirectGmailAccount.Store, account: DirectGmailAccount): Int? =
-    withContext(Dispatchers.IO) {
+    offMain {
         try {
             GmailImapMailbox(account).check()
             store.save(account)
@@ -122,7 +121,7 @@ private suspend fun connectMail(store: DirectGmailAccount.Store, account: Direct
 private fun mailSection() {
     val context = LocalContext.current.applicationContext
     val store = remember(context) { DirectGmailAccount.Store(context) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberMainScope()
     var saved by remember { mutableStateOf(store.read()?.address) }
     var address by remember { mutableStateOf(saved.orEmpty()) }
     var password by remember { mutableStateOf("") }
