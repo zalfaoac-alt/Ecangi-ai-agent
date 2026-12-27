@@ -36,7 +36,7 @@ object SourceGroups {
     fun site(url: String): String = runCatching { java.net.URI(url.trim()).host.orEmpty() }.getOrDefault("")
         .lowercase(java.util.Locale.ROOT).removePrefix("www.").removePrefix("m.")
 
-    enum class Support { NONE, ONE_SITE, SAME_TEXT, SEVERAL }
+    enum class Support { NONE, ONE_SITE, SAME_TEXT, OVERLAP, SEVERAL }
 
     /**
      * SRC-05: do the pages behind this answer speak for themselves? Several pages of one site are one voice, and so are
@@ -48,7 +48,10 @@ object SourceGroups {
         return when {
             said.isEmpty() -> Support.NONE
             said.distinctBy { it.first }.size == 1 -> Support.ONE_SITE
-            said.distinctBy { it.second }.size == 1 -> Support.SAME_TEXT
+            said.all { it.second.isNotEmpty() } && said.distinctBy { it.second }.size == 1 -> Support.SAME_TEXT
+            said.filter { it.second.isNotEmpty() }.groupBy { it.second }.values.any {
+                it.distinctBy { pair -> pair.first }.size > 1
+            } -> Support.OVERLAP
             else -> Support.SEVERAL
         }
     }

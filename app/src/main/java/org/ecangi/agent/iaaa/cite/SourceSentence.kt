@@ -14,14 +14,17 @@ internal object SourceSentence {
     private const val LINE = 40
 
     /** The page's own text around [at] until [end] (exclusive), widened to whole sentences. */
-    fun around(page: String, at: Int, end: Int): String {
+    data class Context(val text: String, val complete: Boolean)
+
+    fun around(page: String, at: Int, end: Int): Context {
         var from = at
         while (from > 0 && at - from < REACH && !startsHere(page, from)) from--
         while (from in 1..<at && !startsHere(page, from) && !page[from - 1].isWhitespace()) from++
         var to = end
         while (to < page.length && to - end < REACH && !endsHere(page, to)) to++
         while (to in end + 1..<page.length && !endsHere(page, to) && !page[to].isWhitespace()) to--
-        return page.substring(from, to).trim()
+        val complete = (from == 0 || startsHere(page, from)) && (to == page.length || endsHere(page, to))
+        return Context(page.substring(from, to).trim(), complete)
     }
 
     /** Does a sentence of [page] end just before [i]? */
@@ -66,7 +69,9 @@ internal object SourceSentence {
         var last = i - 1
         while (last >= 0 && page[last].isWhitespace()) last--
         val open = last >= 0 && (page[last].isLetterOrDigit() || page[last] in ",،;؛-")
-        return open && (folded(page[next], last - page.lastIndexOf('\n', last)) || page[next].isLowerCase())
+        val start = page.lastIndexOf('\n', last) + 1
+        val hasWords = page.substring(start, last + 1).trim().any(Char::isWhitespace)
+        return open && (hasWords || folded(page[next], last - start + 1) || page[next].isLowerCase())
     }
 
     /** Arabic has no small letters: there a full-width line that stops without a stop goes on in the next one. */
@@ -75,13 +80,14 @@ internal object SourceSentence {
     /** The parts of [quote] that are sentences, by the same rule: a part that begins with a small letter goes on. */
     fun split(quote: String): List<String> {
         val out = mutableListOf<String>()
-        val flat = quote.replace(Regex("\\s+"), " ")
-        for (part in SentenceSplitter.split(quote)) {
-            val first = part.firstOrNull { it.isLetterOrDigit() }
-            val joined = out.lastOrNull()?.let { "$it $part" }
-            val on = first != null && (first.isLowerCase() || out.isNotEmpty() && out.last().last() !in CLOSERS && folded(first, out.last().length))
-            if (joined != null && on && joined.replace(Regex("\\s+"), " ") in flat) out[out.lastIndex] = joined else out += part
+        var start = 0
+        for (i in 1..<quote.length) {
+            if (endsHere(quote, i)) {
+                quote.substring(start, i).trim().takeIf { it.any(Char::isLetterOrDigit) }?.let(out::add)
+                start = i
+            }
         }
+        quote.substring(start).trim().takeIf { it.any(Char::isLetterOrDigit) }?.let(out::add)
         return out
     }
 }

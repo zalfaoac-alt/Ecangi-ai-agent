@@ -154,7 +154,8 @@ class DeepResearchEngine(
             val page = byId[l.sourceId] ?: return@mapNotNull null
             val r = checker.checkLiteralQuote(l.sourceId, l.quote, mapOf(l.sourceId to page.text))
             if (r.status != "SUPPORTED") return@mapNotNull null
-            val quote = checker.sentencesOf(page.text, l.quote) ?: r.quote ?: l.quote   // with its whole sentence (SRC-R01)
+            val context = checker.sentenceContext(page.text, l.quote)?.takeIf { it.complete } ?: return@mapNotNull null
+            val quote = context.text
             ResearchMeasurements.measured(l.measurement, page, quote)?.let { measurements += it }
             // A quote that exists is not a learning that is verified: a learning its own quote contradicts is dropped,
             // and one whose wording the quote does not contain is kept only as "the quote says…" (stated = false).

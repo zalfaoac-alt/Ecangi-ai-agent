@@ -143,8 +143,12 @@ object DeepResearchPrompts {
         val rows = json(raw)?.optJSONArray("queries") ?: return emptyList()
         return (0 until rows.length()).mapNotNull { i ->
             val o = rows.optJSONObject(i) ?: return@mapNotNull null
-            val q = o.optString("query").trim()
-            if (q.length < 2) null else Query(q.take(200), o.optString("goal").trim(), o.opt("purpose") == "counter")
+            val q = (o.opt("query") as? String)?.trim() ?: return@mapNotNull null
+            val goal = (o.opt("goal") as? String)?.trim() ?: return@mapNotNull null
+            val purpose = o.opt("purpose")
+            if (q.length !in 2..200 || goal.isEmpty() || goal.length > 600 ||
+                purpose != null && purpose != JSONObject.NULL && purpose != "counter") null
+            else Query(q, goal, purpose == "counter")
         }.distinctBy { it.text.lowercase() }.take(n)
     }
 
@@ -160,7 +164,7 @@ object DeepResearchPrompts {
             else DeepResearchEngine.Learning(text.take(600), id, "", quote.take(600), measurement = l.optJSONObject("measurement"))
         }.take(5)
         val ups = o.optJSONArray("followUps") ?: JSONArray()
-        val followUps = (0 until ups.length()).map { ups.optString(it).trim() }.filter { it.isNotEmpty() }.take(3)
+        val followUps = (0 until ups.length()).mapNotNull { (ups.opt(it) as? String)?.trim()?.takeIf { q -> q.isNotEmpty() && q.length <= 200 } }.take(3)
         return found to followUps
     }
 }

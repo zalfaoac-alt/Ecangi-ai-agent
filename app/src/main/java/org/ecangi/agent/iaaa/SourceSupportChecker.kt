@@ -40,7 +40,9 @@ class SourceSupportChecker {
     }
 
     /** The whole sentences of the source that [quote] was taken from; null when it is not there as a whole quote. */
-    internal fun sentencesOf(source: String, quote: String): String? {
+    internal fun sentencesOf(source: String, quote: String): String? = sentenceContext(source, quote)?.text
+
+    internal fun sentenceContext(source: String, quote: String): SourceSentence.Context? {
         val target = normalize(quote).text.ifEmpty { return null }
         val normalized = normalize(source)
         val at = wholeMatch(normalized.text, target)
@@ -61,6 +63,9 @@ class SourceSupportChecker {
         val cutBefore = text[start].isLetterOrDigit() && joins(before)
         val cutAfter = text[end - 1].isLetterOrDigit() && joins(after)
         if (cutBefore || cutAfter) return true
+        // Use the same grouping form as NumberTokens, after Unicode whitespace/digit normalization.
+        if (SPACE_GROUPED.findAll(text).any { m -> start in (m.range.first + 1)..m.range.last ||
+                    end in (m.range.first + 1)..m.range.last }) return true
         fun digit(at: Int) = text.getOrNull(at)?.isDigit() == true
         // A decimal or thousands part left out, on either side, or a sign.
         return digit(end - 1) && after in SEPARATORS && digit(end + 1) ||
@@ -74,6 +79,7 @@ class SourceSupportChecker {
     }
 
     private companion object {
+        val SPACE_GROUPED = Regex("(?<![\\d.,])\\d{1,3}(?: \\d{3})+(?!\\d)")
         val SEPARATORS = setOf('.', ',', '\u066B', '\u066C')
         val SIGNS = setOf('-', '\u2212')
     }

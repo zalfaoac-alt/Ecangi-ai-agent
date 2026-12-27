@@ -148,15 +148,18 @@ object CitedAnswerVerifier {
                     else -> quoteCheck.reasonOrNull(id, expanded)
                 }
                 // SRC-R01: judged and shown with the whole sentence it was cut from, as the page has it.
-                fun whole(source: String, q: String) = quoteCheck.pageText(source).takeIf { it.isNotEmpty() }
-                    ?.let { SourceSupportChecker().sentencesOf(it, q) }?.takeIf { it.length > q.length } ?: q
+                fun whole(source: String, q: String): String? {
+                    val page = quoteCheck.pageText(source)
+                    if (page.isEmpty()) return q // legacy quote-check providers expose only the quote
+                    val context = SourceSupportChecker().sentenceContext(page, q) ?: return null
+                    return context.text.takeIf { context.complete }
+                }
                 val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
                     else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(it, quote)) == null }
-                when {
-                    reason == null -> whole(id, expanded).let { q -> accepted.add(c.copy(quote = if (q == quote) c.quote else q)) }
-                    resolved != null -> accepted.add(c.copy(sourceId = resolved, quote = whole(resolved, quoteCheck.expand(resolved, quote))))
-                    else -> if (firstReason == null) firstReason = reason
-                }
+                val source = if (reason == null) id else resolved
+                val q = source?.let { whole(it, if (it == id) expanded else quoteCheck.expand(it, quote)) }
+                if (source != null && q != null) accepted.add(c.copy(sourceId = source, quote = if (q == quote) c.quote else q))
+                else if (firstReason == null) firstReason = if (source != null) "quote_incomplete" else reason
             }
             if (accepted.isNotEmpty()) {
                 // C5.1: one source per marker entry; quotes of another source are never attributed to the first one.

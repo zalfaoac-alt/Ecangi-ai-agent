@@ -18,6 +18,7 @@ internal fun sourceNotes(support: SourceGroups.Support, usedPrivate: Boolean): L
     when (support) {
         SourceGroups.Support.ONE_SITE -> tr("كل المصادر من موقع واحد")
         SourceGroups.Support.SAME_TEXT -> tr("المواقع تنقل النص نفسه، فهي مصدر واحد")
+        SourceGroups.Support.OVERLAP -> tr("بعض المواقع تنقل النص نفسه، ولا تثبت استقلاليتها")
         else -> null
     },
     if (usedPrivate) tr("فيه أيضاً معلومات خاصة بك، من ذاكرتك أو هاتفك أو تطبيقاتك، لا من مصادر منشورة") else null

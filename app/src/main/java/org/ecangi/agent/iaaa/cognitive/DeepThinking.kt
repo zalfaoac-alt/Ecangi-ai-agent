@@ -42,9 +42,18 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
      */
     @Synchronized internal fun accepts(turn: ModelTurn): Boolean {
         val cut = turn.finishReason == "length"
-        if (cut) cutReplies++ else completed(DEEP)
-        lastTry = cut && cutReplies >= 2
-        return !lastTry
+        if (cut) {
+            cutReplies++
+            achieved = null
+            lastTry = cutReplies >= 2
+            return !lastTry
+        }
+        lastTry = false
+        // Tool calls are intermediate; an empty reply or one still asking for tools proves no deep final answer.
+        if (turn.toolCalls.isNotEmpty()) { achieved = null; return true }
+        if (turn.content.isNullOrBlank()) { achieved = null; return false }
+        completed(DEEP)
+        return true
     }
 
     /** True once, for the call that follows the second cut reply: the only extra one, whatever becomes of it. */

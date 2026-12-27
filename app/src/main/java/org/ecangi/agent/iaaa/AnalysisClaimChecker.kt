@@ -83,7 +83,9 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
 
     /** The words are there, but the page's sentence says more than was quoted: a condition may have been left out. */
     private fun clipped(quote: String, page: String?): Boolean {
-        val whole = page?.let { sourceChecker.sentencesOf(it, quote) } ?: return false
+        val context = page?.let { sourceChecker.sentenceContext(it, quote) } ?: return true
+        if (!context.complete) return true
+        val whole = context.text
         fun quoted(all: String) = sourceChecker.textContainsQuote(quote, all.trimEnd('.', ' '))
         // A label before the words ("Report: …") changes nothing in them.
         return !quoted(whole) && !quoted(whole.substringAfter(": "))
