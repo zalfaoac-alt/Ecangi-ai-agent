@@ -37,11 +37,20 @@ internal object FactMerge {
         val base = if (overruled) older.copy(kind = newer.kind) else newer
         val other = if (overruled) newer else older
         val differs = !other.erased && !same(other.text, base.text)
-        val history = (mine.history + incoming.history + listOfNotNull(Version(other.text, other.updated).takeIf { differs && !overruled }))
+        // An inferred alternative must never be presented as the owner's prior confirmed wording.
+        // Retain it separately, even when a later confirmed correction has already superseded it.
+        val separateGuess = differs && base.status == Status.CONFIRMED && inferred(other) && !other.trashed
+        val history = (mine.history + incoming.history + listOfNotNull(Version(other.text, other.updated).takeIf { differs && !separateGuess }))
             .distinct().sortedBy { it.at }
         val merged = base.copy(history = history, sensitive = base.sensitive || other.sensitive && !base.erased)
-        val doubt = if (overruled && differs && !merged.trashed) beside(merged, other, pending, backend) else null
-        val changes = listOfNotNull(merged.takeIf { it != mine }, doubt).onEach(pending::add)
+        val doubt = if (separateGuess && !merged.trashed) beside(merged, other, pending, backend, superseded = !overruled) else null
+        val settled = if (merged.status == Status.CONFIRMED && !merged.trashed && merged.updated > mine.updated)
+            (backend.matching(FactIndex.DOUBTS, merged.id).filter { it.id !in pending.facts } + pending.facts.values)
+                .filter { it.contradicts == merged.id && it.status == Status.CONTRADICTED && !it.trashed &&
+                    ChatProject.same(it.project, merged.project) && it.updated <= merged.updated }
+                .map { it.copy(status = Status.SUPERSEDED, updated = merged.updated) }
+        else emptyList()
+        val changes = (listOfNotNull(merged.takeIf { it != mine }, doubt) + settled).onEach(pending::add)
         return if (changes.isEmpty()) 0 else 1
     }
 
@@ -49,12 +58,13 @@ internal object FactMerge {
     private fun joined(incoming: Fact, pending: PendingFacts, backend: FactBackend): Int {
         val alike = alike(incoming.text, pending, backend)
         val sure = incoming.status == Status.CONFIRMED && !incoming.trashed
-        if (alike.any { it.trashed }) return 0
         val here = alike.filter { ChatProject.same(it.project, incoming.project) }
+        // A deletion of one project must not suppress independent facts in another project.
+        if (here.any { it.trashed }) return 0
         val settled = here.firstOrNull { it.status == Status.CONFIRMED }
         val raised = if (sure) raised(settled, here, incoming) else null
         // The same words said in general cover a project, except when only he confirmed them there.
-        val known = settled != null || alike.any { it.project.isEmpty() && (!sure || it.status == Status.CONFIRMED) } || !sure && here.isNotEmpty()
+        val known = settled != null || alike.any { !it.trashed && it.project.isEmpty() && (!sure || it.status == Status.CONFIRMED) } || !sure && here.isNotEmpty()
         val next = when {
             raised != null -> raised.copy(status = Status.CONFIRMED, source = incoming.source, origin = incoming.origin,
                 updated = maxOf(raised.updated, incoming.updated), sensitive = raised.sensitive || incoming.sensitive,
@@ -72,12 +82,14 @@ internal object FactMerge {
         else here.firstOrNull { it.status == Status.PROVISIONAL }
 
     /** The inferred wording waits beside his own, once, for him to decide. */
-    private fun beside(fact: Fact, inferred: Fact, pending: PendingFacts, backend: FactBackend): Fact? {
+    private fun beside(fact: Fact, inferred: Fact, pending: PendingFacts, backend: FactBackend, superseded: Boolean): Fact? {
         val id = UUID.nameUUIDFromBytes((fact.id + "\n" + FactStore.norm(inferred.text)).toByteArray()).toString()
         val known = pending.facts[id] != null || backend.byId(id) != null || alike(inferred.text, pending, backend)
-            .any { it.trashed || it.contradicts == fact.id }
-        return if (known) null else Fact(id, inferred.text, fact.kind, inferred.updated, inferred.updated, source = inferred.source,
-            status = Status.CONTRADICTED, sensitive = inferred.sensitive, project = fact.project, contradicts = fact.id, slot = fact.slot)
+            .any { ChatProject.same(it.project, fact.project) && (it.trashed || it.contradicts == fact.id) }
+        return if (known) null else Fact(id, inferred.text, fact.kind, inferred.updated,
+            if (superseded) fact.updated else inferred.updated, source = inferred.source,
+            status = if (superseded) Status.SUPERSEDED else Status.CONTRADICTED, sensitive = inferred.sensitive,
+            project = fact.project, contradicts = fact.id, slot = fact.slot, origin = inferred.origin)
     }
 
     private fun alike(text: String, pending: PendingFacts, backend: FactBackend): List<Fact> = FactStore.norm(text).let { words ->

@@ -23,10 +23,6 @@ internal object MemoryRestoreVerification {
     )
     private fun h(vararg parts: Any?): String = MessageDigest.getInstance("SHA-256")
         .digest(parts.joinToString("\u0001") { it.toString() }.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-    private fun factContent(f: FactStore.Fact) = h(f.text, f.kind, f.updated, f.trashed, f.status)
-    private fun governed(f: FactStore.Fact) = h(f.source, f.origin, f.sensitive, f.slot, f.contradicts)   // C4: metadata, not text alone
-    private fun versions(f: FactStore.Fact) = f.history.map { h(it.text, it.at) }   // timestamped correction history
-    private fun factText(t: String) = h(TextIndex.normalize(t).trim())
     private fun projectContent(p: ProjectStore.Project) = h(p.name, p.objective, p.state, p.stage, p.status, p.updated)
     /** Each on its own: a restore may take the closing from one side and the wording from the other, never a third value. */
     private fun projectFields(p: ProjectStore.Project) = listOf(h(p.name), h(p.objective), h(p.state), h(p.stage), h(p.status))
@@ -51,10 +47,10 @@ internal object MemoryRestoreVerification {
                 val o = JSONObject()
                 fun put(section: String, pairs: Sequence<Pair<String, Any>>) =
                     o.put(section, JSONObject().apply { pairs.forEach { (k, v) -> put(k, v.toString()) } })
+                check(a.facts.healthy()) { "facts unreadable" }
                 val facts = a.facts.all(includeTrashed = true)
-                put("facts", facts.asSequence().map { it.id to (factContent(it) + ":" + it.updated) })
-                put("factTexts", facts.asSequence().map { factText(it.text) to "1" })
-                put("factMeta", facts.asSequence().map { it.id to (listOf(governed(it)) + versions(it)).joinToString(",") })   // C4
+                check(a.facts.healthy()) { "facts unreadable" }
+                FactRestoreProof.capture(o, facts)
                 put("summaries", a.summaries.keys().asSequence().map { k -> val s = a.summaries.getJSONObject(k)
                     k to (s.optInt("covered").toString() + ":" + h(s.optString("text"))) })
                 put("sessions", a.sessions.asSequence().map { it.id to h(it.title) })
@@ -103,26 +99,11 @@ internal object MemoryRestoreVerification {
         fun miss(s: String) { missing[s] = (missing[s] ?: 0) + 1 }
         fun section(name: String, block: () -> Unit) = runCatching(block).onFailure { missing["$name unreadable"] = 1 }
         section("facts") {
-            val here = a.facts.all(includeTrashed = true).associateBy { it.id }
-            for (i in 0 until input.facts.length()) {
-                val f = FactStore.decode(input.facts.getJSONObject(i))
-                if (SecretFilter.isSecret(f.text)) { excluded++; continue }
-                val before = b.get("facts", f.id)
-                val final = here[f.id]
-                when {
-                    before == null && b.has("factTexts", factText(f.text)) ->
-                        if (here.values.any { factText(it.text) == factText(f.text) }) preserved++ else miss("facts")
-                    before == null || f.updated > before.substringAfterLast(':').toLong() ->
-                        if (final != null && final.text == f.text && final.kind == f.kind && final.updated == f.updated && final.status == f.status &&
-                            final.trashed == f.trashed && governed(final) == governed(f) && final.history.map { it.text }
-                            .containsAll(f.history.filterNot { SecretFilter.isSecret(it.text) }.map { it.text })) restored++ else miss("facts")
-                    // C4: a kept record's governance and timestamped history are unchanged too (pre-C4 checkpoints: as before).
-                    else -> if (final != null && factContent(final) == before.substringBeforeLast(':') &&
-                        (final.erased || TextIndex.normalize(final.text).trim() == TextIndex.normalize(f.text).trim() || final.history.any { it.text == f.text }) &&
-                        b.get("factMeta", f.id)?.split(',')?.let { m -> m[0] == governed(final) && versions(final).containsAll(m.drop(1)) } != false)
-                        preserved++ else miss("facts")
-                }
-            }
+            val proof = FactRestoreProof.check(input.facts, a.facts, b.o)
+            restored += proof.restored
+            preserved += proof.preserved
+            excluded += proof.excluded
+            if (proof.missing > 0) missing["facts"] = proof.missing
         }
         section("summaries") {
             input.summaries.keys().forEach { k ->

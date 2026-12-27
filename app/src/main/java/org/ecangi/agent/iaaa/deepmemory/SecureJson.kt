@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import java.io.File
+import org.ecangi.agent.iaaa.StorageRecovery
 
 /**
  * How memory files are read and written: sealed with the phone's key, replaced in one atomic step, with the
@@ -81,23 +82,41 @@ object SecureJson {
         refuseIfUnavailable(file)
         route(file)?.let { name -> return storeRow(name, file, gate) { encode(text) } }
         file.parentFile?.mkdirs()
-        // Never overwrite something that cannot be read right now (key unavailable or lost, damaged bytes).
+        // Serialize preparation with the final replacement. Both sealed generations are prepared before the gate;
+        // a refusal must not rotate the previous generation or move a damaged primary aside.
+        return synchronized(StorageRecovery.lockOf(File(file.path + ".tmp"))) {
+            writeFileWhen(file, text, gate)
+        }
+    }
+
+    private fun writeFileWhen(file: File, text: String, gate: CommitGate): Boolean {
         if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
-        if (file.exists()) {
-            val old = file.readBytes()
-            // Decryption alone is insufficient: malformed JSON must never become the last good previous copy.
-            if (!runCatching { VaultMigration.wellFormed(decode(old)) }.run { opened() && getOrThrow() }) {
-                if (DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable ${file.name}")
-                moveAside(file, ".damaged-" + System.currentTimeMillis())
-                setAside = file.name  // report the damage; preserve the existing .prev instead of rotating the broken body
-            }
+        val next = encode(text)
+        if (!file.exists()) return atomicReplace(file, next, gate)
+        val old = file.readBytes()
+        // Decryption alone is insufficient: malformed JSON must never become the last good previous copy.
+        val readable = runCatching { VaultMigration.wellFormed(decode(old)) }.run { opened() && getOrThrow() }
+        if (!readable) {
+            if (DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable ${file.name}")
+            return atomicReplace(file, next, CommitGate { replace ->
+                gate.commit {
+                    moveAside(file, ".damaged-" + System.currentTimeMillis())
+                    setAside = file.name
+                    replace()
+                }
+            })
         }
-        if (file.exists()) runCatching {   // keep the previous good version, never in plain text once a key exists
-            val old = file.readBytes()
-            val sealed = if (MemoryCrypto.isSealed(old)) old else encode(String(old, Charsets.UTF_8))
-            atomicReplace(File(file.path + ".prev"), sealed)
-        }
-        return atomicReplace(file, encode(text), gate)
+        val previous = File(file.path + ".prev")
+        // Do not silently continue if preserving the previous good generation is impossible.
+        if (previous.exists() && !previous.isFile) throw Damaged("cannot preserve previous memory generation")
+        val sealed = if (MemoryCrypto.isSealed(old)) old else encode(String(old, Charsets.UTF_8))
+        // Nested staging: each temporary file is flushed before the single outer decision, so refusing it leaves
+        // both current and previous files untouched. A failed rotation throws rather than claiming success.
+        return atomicReplace(previous, sealed, CommitGate { rotate ->
+            atomicReplace(file, next, CommitGate { replace ->
+                gate.commit { rotate(); replace() }
+            })
+        })
     }
 
     // ---- Memory unification: routed files live in the vault (EagleVault); everything else stays a file. ----
