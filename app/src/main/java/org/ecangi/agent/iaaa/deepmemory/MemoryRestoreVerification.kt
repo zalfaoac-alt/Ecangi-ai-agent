@@ -52,6 +52,9 @@ internal object MemoryRestoreVerification {
                 FactRestoreProof.capture(o, facts)
                 put("summaries", a.summaries.keys().asSequence().map { k -> val s = a.summaries.getJSONObject(k)
                     k to (s.optInt("covered").toString() + ":" + h(s.optString("text"))) })
+                put("summaryPrefixes", a.summaries.keys().asSequence().mapNotNull { k ->
+                    (a.summaries.getJSONObject(k).opt("prefix") as? String)?.let { k to h(it) }
+                })
                 ConversationRestoreProof.capture(o, a.sessions)
                 put("projects", a.projects.asSequence().map { it.id to (projectContent(it) + ":" + it.updated) })
                 put("projectFields", a.projects.asSequence().map { it.id to (projectFields(it) + projectDates(it)).joinToString(",") })
@@ -109,11 +112,15 @@ internal object MemoryRestoreVerification {
                 val before = b.get("summaries", k)
                 // C4-AUD-08: the policy copy (secrets masked) must be here; a masked copy is an intentional exclusion.
                 val policy = BackupSecretValues.text(inc.getString("text"))
-                val now = a.summaries.optJSONObject(k)?.let { it.optInt("covered").toString() + ":" + h(it.optString("text")) }
+                val finalRow = a.summaries.optJSONObject(k)
+                val now = finalRow?.let { it.optInt("covered").toString() + ":" + h(it.optString("text")) }
+                val nowPrefix = (finalRow?.opt("prefix") as? String)?.let { h(it) }
                 if (before == null || before.substringBefore(':').toInt() < inc.getInt("covered")) {
-                    if (now != inc.getInt("covered").toString() + ":" + h(policy)) miss("summaries")
+                    val expectedPrefix = (inc.opt("prefix") as? String)?.let { h(it) }
+                    if (now != inc.getInt("covered").toString() + ":" + h(policy) || nowPrefix != expectedPrefix) miss("summaries")
                     else if (policy != inc.getString("text")) excluded++ else restored++
-                } else if (now == before) preserved++ else miss("summaries")
+                } else if (now == before && (!b.o.has("summaryPrefixes") || nowPrefix == b.get("summaryPrefixes", k)))
+                    preserved++ else miss("summaries")
             }
         }
         section("conversations") {

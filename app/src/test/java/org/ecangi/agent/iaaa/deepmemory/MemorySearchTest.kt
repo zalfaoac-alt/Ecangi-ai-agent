@@ -59,17 +59,21 @@ class MemorySearchTest {
     }
 
     @Test fun aConversationInTheTrashLeavesNoSummaryOrRowInSearch() {
-        // A long chat: the chat passes its last 10 messages, so summaries are keyed by a message in the middle.
+        // A long chat has a stable scoped summary with a verified prefix, not a middle-message timestamp.
         fun session(id: String, start: Long, trashed: Boolean) =
             org.ecangi.agent.cleanv2.ChatSession(id, id, (0 until 16).map { i ->
             org.ecangi.agent.cleanv2.components.ChatMessage(if (i % 2 == 0) "user" else "assistant",
                 "the dentist moved to Hamra $id $i", start + i) },
             start + 16, trashed)
         val kept = session("kept", 100, false); val gone = session("gone", 200, true)
+        fun bound(s: org.ecangi.agent.cleanv2.ChatSession, text: String) =
+            org.json.JSONObject().put("covered", 2).put("text", text)
+                .put("prefix", ConversationIdentity.fingerprint(s.messages, 2))
         val summaries = org.json.JSONObject()
-            .put("106", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (kept)"))
-            .put("206", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (gone, middle key)"))
-            .put("200", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (gone, first key)"))
+            .put(ConversationIdentity.sessionKey(kept), bound(kept, "dentist moved (kept)"))
+            .put(ConversationIdentity.sessionKey(gone), bound(gone, "dentist moved (gone, verified)"))
+            .put("206", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (gone, legacy middle key)"))
+            .put("200", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (gone, legacy first key)"))
             .put("999", org.json.JSONObject().put("covered", 2).put("text", "dentist moved (chat deleted for good)"))
         val items = MemorySearch.summaryItems(summaries, listOf(kept, gone)) +
             DeepMemory.conversationRows(listOf(kept, gone), emptySet()).map {
@@ -78,8 +82,8 @@ class MemorySearchTest {
         assertTrue(found.any { "(kept)" in it })
         assertTrue("nothing from the trashed or deleted chat: $found", found.none { "gone" in it || "deleted" in it })
         val restored = MemorySearch.summaryItems(summaries, listOf(kept, gone.copy(trashed = false))).map { it.text }
-        assertEquals(setOf("dentist moved (kept)", "dentist moved (gone, middle key)",
-            "dentist moved (gone, first key)"), restored.toSet())
+        assertEquals(setOf("dentist moved (kept)", "dentist moved (gone, verified)"), restored.toSet())
+        assertTrue("unbound legacy summaries are quarantined", restored.none { "legacy" in it })
     }
 
     @Test fun limitAndEmptyInputsAreRespected() {

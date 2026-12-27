@@ -148,9 +148,11 @@ object DeepMemory {
                 // never used; it is now read for the whole saved conversation, under its stable key.
                 val sessions = ChatHistoryManager.loadSessions(context)   // read once for this turn
                 if (ChatHistoryManager.unreadable) unreadable += "conversations"
-                val conversation = conversationOf(sessions, previous)
+                val conversation = ConversationIdentity.match(ChatProject.reminded(sessions, chatProject), previous, RECENT)
                 val summaries = summaries(context)
-                val summary = if (conversation.size > RECENT) summaries.get(key(conversation))?.text else null
+                val summary = conversation?.takeIf { it.messages.size > RECENT }?.let {
+                    summaries.getVerified(ConversationIdentity.sessionKey(it.session), it.messages)?.text
+                }
                 if (summaries.damaged) unreadable += "conversation summaries"
                 val past = pastConversations(ChatProject.reminded(sessions, chatProject), question, previous, ArchiveHolder.get(context))
                 val project = try { relevantProject(context, question, previous, chatProject) }
@@ -266,7 +268,7 @@ object DeepMemory {
             ?.let { projects[it].let { p -> org.ecangi.agent.iaaa.projects.ProjectStore.brief(p) + " [project:${p.id}]" } }
     }
 
-    internal fun key(previous: List<ChatMessage>) = previous.first().timestamp.toString()
+    internal fun key(previous: List<ChatMessage>) = ConversationIdentity.windowKey(previous)
 
     /** Runs after an answer: extract facts, update the summary, rewrite the backup. Never blocks the reply. */
     fun afterTurn(context: Context, prompt: String, previous: List<ChatMessage>, answer: AgentAnswer, project: String? = null) {
@@ -283,7 +285,8 @@ object DeepMemory {
                 if (cloud) runCatching { extract(app, question, reply) }
                 if (ScreenPolicy.stopped.get()) return@withLock
                 if (learns) MemoryWriteHealth.track(MemoryWriteHealth.Kind.SUMMARY) {
-                    summarize(app, conversationOf(ChatHistoryManager.loadSessions(app), previous), question, reply)
+                    ConversationIdentity.match(ChatProject.reminded(ChatHistoryManager.loadSessions(app), project), previous, RECENT)
+                        ?.let { summarize(app, it.messages, question, reply, ConversationIdentity.sessionKey(it.session)) }
                 }
                 kotlinx.coroutines.delay(3000) // let the chat screen save this exchange first
                 runCatching { MemoryBackup.autoBackup(app) }
@@ -292,6 +295,7 @@ object DeepMemory {
     }
 
     /** What the next summary update covers (null = nothing to do yet). Pure apart from reading [store]. */
-    data class SummaryPlan(val key: String, val covered: Int, val before: String?, val newer: List<Pair<String, String>>)
+    data class SummaryPlan(val key: String, val covered: Int, val before: String?, val newer: List<Pair<String, String>>,
+                           val prefix: String? = null)
 
 }

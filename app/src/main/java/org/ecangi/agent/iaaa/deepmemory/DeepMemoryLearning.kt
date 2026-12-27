@@ -67,24 +67,26 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
 }
 
 
-fun DeepMemory.summaryPlan(conversation: List<ChatMessage>, question: String, reply: String, store: SessionSummaries): DeepMemory.SummaryPlan? {
+fun DeepMemory.summaryPlan(conversation: List<ChatMessage>, question: String, reply: String, store: SessionSummaries,
+                           sessionKey: String? = null): DeepMemory.SummaryPlan? {
     // Mail shown from Gmail is the owner's private data, not something he told Eagle (from Dot's Gmail round, Dec 11 2026).
     val all = conversation.map { it.role to if (it.localConnectorResult) "" else it.content } + listOf("user" to question, "assistant" to reply)
     val older = all.dropLast(RECENT)
     if (conversation.isEmpty() || older.isEmpty()) return null
-    val k = key(conversation)
-    if (!store.needsUpdate(k, older.size)) return null
-    val before = store.get(k)
-    return DeepMemory.SummaryPlan(k, older.size, before?.text, older.drop(before?.covered ?: 0))
+    val k = sessionKey ?: key(conversation)
+    val before = if (sessionKey == null) store.get(k) else store.getVerified(k, conversation)
+    if (older.size - (before?.covered ?: 0) < SessionSummaries.STEP) return null
+    val prefix = if (sessionKey == null) null else ConversationIdentity.fingerprint(conversation, older.size) ?: return null
+    return DeepMemory.SummaryPlan(k, older.size, before?.text, older.drop(before?.covered ?: 0), prefix)
 }
 
-internal suspend fun DeepMemory.summarize(context: Context, previous: List<ChatMessage>, question: String, reply: String) {
+internal suspend fun DeepMemory.summarize(context: Context, previous: List<ChatMessage>, question: String, reply: String, sessionKey: String) {
     val store = summaries(context)
-    val plan = summaryPlan(previous, question, reply, store) ?: return
+    val plan = summaryPlan(previous, question, reply, store, sessionKey) ?: return
     val out = MemorySwitch.whileOn({ !MemorySwitch.off(context) }) {
         if (cloudExtraction(context)) ModelProviderFactory.create(context)
             .ask(outboundSummary(plan.before, plan.newer)).content
         else LocalSummary.summarize(plan.before, plan.newer)   // on the phone: the owner's own sentences, nothing invented
     }
-    if (!out.isNullOrBlank()) store.put(plan.key, plan.covered, out)
+    if (!out.isNullOrBlank()) store.put(plan.key, plan.covered, out, plan.prefix)
 }

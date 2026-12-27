@@ -32,19 +32,13 @@ object MemorySearch {
         return out
     }
 
-    /**
-     * EAG-013: a summary is a condensed copy of part of one conversation. Its key is the time of the first message of the
-     * window it covered (the chat passes its last 10 messages, so the key moves as the chat grows). A summary is searched
-     * only when that time belongs to a message of a conversation that is not in the trash: a trashed chat, a chat deleted
-     * for good, or a summary whose chat is gone leaves nothing; restoring the chat brings its summaries back.
-     */
-    fun summaryItems(all: org.json.JSONObject, sessions: List<org.ecangi.agent.cleanv2.ChatSession>): List<Item> {
-        val live = sessions.filterNot { it.trashed }.flatMap { s -> s.messages.map { it.timestamp.toString() } }.toSet()
-        return all.keys().asSequence().filter { it in live }.mapNotNull { k ->
-            // C4-AUD-08: a summary (also one written before the secret rule) shows no secret in clear.
-            all.optJSONObject(k)?.optString("text")?.takeIf { it.isNotBlank() }?.let { Item(Kind.SUMMARY, BackupSecretValues.text(it), "summary:$k") }
-        }.toList()
-    }
+    /** A summary is usable only for an unambiguous live session with the same scope and covered prefix. */
+    fun summaryItems(all: org.json.JSONObject, sessions: List<org.ecangi.agent.cleanv2.ChatSession>): List<Item> =
+        sessions.filterNot { it.trashed }.groupBy(ConversationIdentity::sessionKey).mapNotNull { (key, group) ->
+            val session = group.singleOrNull() ?: return@mapNotNull null
+            val row = all.optJSONObject(key)?.takeIf { ConversationIdentity.verified(it, session.messages) } ?: return@mapNotNull null
+            row.optString("text").takeIf { it.isNotBlank() }?.let { Item(Kind.SUMMARY, BackupSecretValues.text(it), "summary:$key") }
+        }
 
     /** Everything Eagle may search, from every store, read during a stable (not restoring) moment. */
     suspend fun corpus(context: Context, memory: org.ecangi.agent.iaaa.SovereignMemory): List<Item> = gather(context, memory).items

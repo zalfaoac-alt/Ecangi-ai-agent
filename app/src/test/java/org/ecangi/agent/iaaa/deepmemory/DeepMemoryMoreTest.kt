@@ -5,6 +5,7 @@ import org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Health
 import org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.Outcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -131,9 +132,11 @@ class DeepMemoryMoreTest {
         assertTrue(onlyPast.contains(DeepMemory.MARKER))
     }
 
-    @Test fun theSummaryKeyIsTheTimeOfTheFirstMessageOfTheWindow() {
+    @Test fun theSummaryWindowKeyBindsTheFirstMessageContentNotJustTime() {
         val window = listOf(ChatMessage("user", "a", 42), ChatMessage("assistant", "b", 43))
-        assertEquals("42", DeepMemory.key(window))
+        assertTrue(DeepMemory.key(window).startsWith("w2:"))
+        assertEquals(DeepMemory.key(window), DeepMemory.key(window + ChatMessage("user", "later", 44)))
+        assertNotEquals(DeepMemory.key(window), DeepMemory.key(listOf(ChatMessage("user", "different", 42), window.last())))
         assertEquals(10, DeepMemory.RECENT)
     }
 }

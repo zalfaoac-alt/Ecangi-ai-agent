@@ -14,22 +14,8 @@ import java.io.File
  * accumulated). With the whole conversation the key is its first message and the summary grows step by step.
  * Falls back to [previous] when the conversation is not saved or is in the trash.
  */
-fun DeepMemory.conversationOf(sessions: List<ChatSession>, previous: List<ChatMessage>): List<ChatMessage> {
-    if (previous.isEmpty()) return previous
-    val first = previous.first().timestamp
-    val last = previous.last().timestamp
-    val session = sessions.firstOrNull { s -> !s.trashed && s.messages.any { it.timestamp == first } } ?: return previous
-    val end = session.messages.indexOfLast { it.timestamp == last }
-    // Same messages, matched by their time (on-screen copies may carry fields saved differently).
-    val upTo = if (end >= 0) session.messages.subList(0, end + 1) else return previous
-    // The window is the end of the chat, after a few older messages that brought a file: those stand before it, in order.
-    val times = upTo.map { it.timestamp }
-    val window = previous.map { it.timestamp }
-    val near = window.indices.first { times.takeLast(window.size - it) == window.drop(it) }
-    val older = window.take(near)
-    val trusted = window.size - near >= minOf(DeepMemory.RECENT, window.size) && times.filter { it in older.toSet() } == older
-    return if (trusted) upTo else previous
-}
+fun DeepMemory.conversationOf(sessions: List<ChatSession>, previous: List<ChatMessage>): List<ChatMessage> =
+    ConversationIdentity.match(sessions, previous, DeepMemory.RECENT)?.messages ?: previous
 
 internal fun DeepMemory.pastConversations(sessions: List<ChatSession>, question: String, previous: List<ChatMessage>,
                                           index: ArchiveIndex? = null): List<String> =

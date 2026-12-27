@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import org.ecangi.agent.iaaa.deepmemory.ArchiveHolder
 import org.ecangi.agent.iaaa.deepmemory.ArchiveIndex
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
+import org.ecangi.agent.iaaa.deepmemory.ConversationIdentity
 import org.ecangi.agent.iaaa.deepmemory.SqlCipherArchive
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,7 +68,15 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
 
         /** Drops the summary and the search rows; false when one of them could not go. */
         fun forget(context: Context, rest: Rest): Boolean = listOf(
-            runCatching { DeepMemory.summaries(context).remove(rest.times) },
+            runCatching {
+                val otherChats = ChatHistoryManager.loadSessions(context).filter { it.id != rest.chat }
+                if (ChatHistoryManager.unreadable) error("chat history is unreadable")
+                val otherTimes = otherChats.flatMapTo(HashSet()) { it.everyMessage.map { m -> m.timestamp.toString() } }
+                val store = DeepMemory.summaries(context)
+                val prefix = ConversationIdentity.sessionPrefix(rest.chat)
+                val verified = store.toJson().keys().asSequence().filter { it.startsWith(prefix) }.toSet()
+                store.remove(verified + (rest.times - otherTimes))
+            },
             runCatching { archive(context)?.remove(rest.chat) }).all { it.isSuccess }
 
         /** Null only when this phone has no archive; one that cannot be opened now is an error, not an empty one. */
@@ -78,7 +87,12 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
         private fun sweep(context: Context, kept: List<ChatSession>): Boolean = runCatching {
             val chats = kept.mapTo(HashSet()) { it.id }
             val times = kept.flatMapTo(HashSet()) { chat -> chat.everyMessage.map { it.timestamp.toString() } }
-            DeepMemory.summaries(context).let { all -> all.remove(all.toJson().keys().asSequence().filter { it !in times }.toSet()) }
+            val prefixes = kept.map { ConversationIdentity.sessionPrefix(it.id) }
+            DeepMemory.summaries(context).let { all ->
+                all.remove(all.toJson().keys().asSequence().filter { key ->
+                    if (key.startsWith("s2:")) prefixes.none { key.startsWith(it) } else key !in times
+                }.toSet())
+            }
             archive(context)?.let { rows -> (rows.marks().keys - chats).forEach(rows::remove) }
         }.isSuccess
 

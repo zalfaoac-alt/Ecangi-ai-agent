@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.deepmemory
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import org.ecangi.agent.cleanv2.components.ChatMessage
 
 /**
  * Only the last 10 messages of a conversation go to the model; what came before is kept as a rolling summary
@@ -31,12 +32,18 @@ class SessionSummaries(private val file: File) {
     /** C4-AUD-08: a summary is read with its secrets masked, also one stored before the secret rule existed. */
     @Synchronized fun get(key: String): Summary? = read().optJSONObject(key)?.let { Summary(it.optInt("covered"), BackupSecretValues.text(it.optString("text"))) }
 
+    /** Legacy timestamp/window summaries are retained but are never offered as verified context. */
+    @Synchronized fun getVerified(key: String, messages: List<ChatMessage>): Summary? =
+        read().optJSONObject(key)?.takeIf { ConversationIdentity.verified(it, messages) }
+            ?.let { Summary(it.optInt("covered"), BackupSecretValues.text(it.optString("text"))) }
+
     @Synchronized fun needsUpdate(key: String, olderCount: Int): Boolean = olderCount - (get(key)?.covered ?: 0) >= STEP
 
-    @Synchronized fun put(key: String, covered: Int, text: String) {
+    @Synchronized fun put(key: String, covered: Int, text: String, prefix: String? = null) {
         val all = read()
         // C4-AUD-02: a summary is written by the model from the conversation; a secret in it is never kept.
-        all.put(key, JSONObject().put("covered", covered).put("text", BackupSecretValues.text(text.trim()).take(MAX_CHARS)))
+        all.put(key, JSONObject().put("covered", covered).put("text", BackupSecretValues.text(text.trim()).take(MAX_CHARS))
+            .apply { if (prefix != null) put("prefix", prefix) })
         write(all)
     }
 
@@ -60,7 +67,8 @@ class SessionSummaries(private val file: File) {
             val mine = all.optJSONObject(key)
             // C4-AUD-08: a restored summary is stored with its secrets masked, as a summary written on this phone is.
             if (mine == null || incoming.optInt("covered") > mine.optInt("covered")) {
-                all.put(key, JSONObject().put("covered", incoming.optInt("covered")).put("text", BackupSecretValues.text(incoming.optString("text"))))
+                all.put(key, JSONObject().put("covered", incoming.optInt("covered")).put("text", BackupSecretValues.text(incoming.optString("text")))
+                    .apply { (incoming.opt("prefix") as? String)?.let { put("prefix", it) } })
                 changed++
             }
         }
