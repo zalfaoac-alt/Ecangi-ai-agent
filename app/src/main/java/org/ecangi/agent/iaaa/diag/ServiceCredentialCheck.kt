@@ -13,10 +13,14 @@ import java.util.concurrent.TimeUnit
 internal object ServiceCredentialCheck {
     const val MAX_AGE = 24 * 3_600_000L
     private const val MAX_BODY = 64 * 1024L
-    enum class Status { AUTHORIZED, NO_BALANCE, REFUSED, LIMITED, NETWORK, SERVICE_ERROR, UNVERIFIED }
-    enum class Basis { METADATA, REQUEST_HTTP }
+    enum class Status { AUTHORIZED, RESPONDED, NO_BALANCE, REFUSED, LIMITED, NETWORK, SERVICE_ERROR, UNVERIFIED }
+    enum class Basis { METADATA, REQUEST_HTTP, STRUCTURED_RESPONSE }
     data class Evidence(val status: Status, val at: Long, val basis: Basis) {
-        fun atTime(now: Long) = if (at > 0 && now >= at && now - at < MAX_AGE) status else Status.UNVERIFIED
+        fun atTime(now: Long): Status = when {
+            at <= 0 || now < at || now - at >= MAX_AGE -> Status.UNVERIFIED
+            basis == Basis.REQUEST_HTTP && status == Status.AUTHORIZED -> Status.RESPONDED // legacy receipt
+            else -> status
+        }
         fun encode(): String = JSONObject().put("status", status.name).put("at", at).put("basis", basis.name).toString()
         companion object {
             fun decode(raw: String): Evidence? = runCatching {
@@ -62,7 +66,7 @@ internal object ServiceCredentialCheck {
         402 -> Status.NO_BALANCE
         429 -> Status.LIMITED
         in 500..599 -> Status.SERVICE_ERROR
-        in 200..299 -> Status.AUTHORIZED
+        in 200..299 -> Status.RESPONDED
         else -> Status.UNVERIFIED
     }
 
@@ -73,7 +77,7 @@ internal object ServiceCredentialCheck {
                     details.optJSONObject(it)?.opt("reason") == "API_KEY_INVALID"
                 }) return Status.REFUSED
         }
-        if (code != 200) return fromHttp(code).takeUnless { it == Status.AUTHORIZED } ?: Status.UNVERIFIED
+        if (code != 200) return fromHttp(code).takeUnless { it == Status.RESPONDED } ?: Status.UNVERIFIED
         val o = objectOf(body) ?: return Status.UNVERIFIED
         if (!o.isNull("error")) return Status.UNVERIFIED
         return when (provider) {
@@ -84,6 +88,13 @@ internal object ServiceCredentialCheck {
             "composio" -> if (o.optJSONArray("items") != null) Status.AUTHORIZED else Status.UNVERIFIED
             else -> Status.UNVERIFIED
         }
+    }
+
+    /** Only the known search response schema can turn an ordinary HTTP success into operation evidence. */
+    fun verifiedSearch(provider: String?, path: String, code: Int, body: String): Boolean {
+        if (provider !in setOf("exa", "tavily") || path != "/search" || code != 200) return false
+        val o = objectOf(body) ?: return false
+        return o.isNull("error") && o.opt("success") != false && o.optJSONArray("results") != null
     }
 
     /** No redirect/retry or external call without an explicit settings action. */

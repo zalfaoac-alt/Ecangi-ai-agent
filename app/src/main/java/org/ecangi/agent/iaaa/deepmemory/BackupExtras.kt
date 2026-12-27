@@ -120,8 +120,7 @@ object BackupExtras {
             if (v != null && valid(set, v)) put(JSONObject().put("store", set.store).put("key", set.key).put("value", v)) } }
         val schedules = JSONArray().apply {
             s.schedules.transferSnapshot().forEach { entry ->
-                val safe = entry.copy(text = BackupSecretValues.text(entry.text), lastResult = BackupSecretValues.text(entry.lastResult))
-                put(ScheduleStore.encode(safe))
+                put(ScheduleStore.portable(entry))
             }
         }
         val providerSettings = runCatching { DynamicProviderBackup.export(s.providers, s.legacyProviders()) }

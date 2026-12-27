@@ -112,7 +112,7 @@ class ScheduleTools(private val context: Context) {
         tool("list_schedules", false, "List the owner's reminders and daily tasks, including registration, alarm reception, delivery path and last result. Blank evidence fields mean unknown. A notification post request is not proof the owner saw it.",
             """{"type":"object","properties":{}}""") { _ ->
             val rows = JSONArray(store.all().map { entry ->
-                ScheduleStore.encode(entry).put("lastResult", entry.lastResult.take(LIST_RESULT_LIMIT))
+                ScheduleStore.modelRow(entry, LIST_RESULT_LIMIT)
             })
             JSONObject().put("schedules", rows).toString()
         },

@@ -5,8 +5,8 @@ import org.json.JSONObject
 
 /** One change he asked for, in the only words the tool accepts. */
 internal data class DocumentChange(val op: String, val given: JSONObject) {
-    val find: String get() = given.optString("find")
-    val with: String get() = given.optString("with")
+    val find: String get() = (given.opt("find") as? String).orEmpty()
+    val with: String get() = requireNotNull(given.opt("with") as? String) { "حدّد النص البديل (with)" }
     val all: Boolean get() = (given.opt("all") as? Boolean) ?: false
     val part: Int get() = (given.opt("part") as? Int) ?: -1
     val sheet: String get() = given.optString("sheet")
@@ -34,6 +34,7 @@ internal data class DocumentChange(val op: String, val given: JSONObject) {
                 require(!it.given.has("all") || it.given.opt("all") is Boolean) { "all must be boolean" }
                 require(!it.given.has("part") || it.given.opt("part") is Int) { "part must be an integer" }
                 require(it.op != REPLACE_TEXT || it.find.isNotEmpty()) { "حدّد النص المطلوب تغييره" }
+                require(it.op != REPLACE_TEXT || it.given.opt("with") is String) { "حدّد النص البديل (with)" }
             }
             return list
         }

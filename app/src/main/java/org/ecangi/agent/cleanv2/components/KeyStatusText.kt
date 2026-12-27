@@ -20,6 +20,7 @@ object KeyStatusText {
         words(arabic, "مفتاح %s: ", provider) + if (present) words(arabic, "محفوظ") else words(arabic, "غير محفوظ")
 
     internal fun checked(status: ServiceCredentialCheck.Status, arabic: Boolean) = words(arabic, when (status) {
+        ServiceCredentialCheck.Status.RESPONDED -> "ورد رد HTTP؛ قبول المفتاح غير مثبت."
         ServiceCredentialCheck.Status.AUTHORIZED -> "قُبل المفتاح عند التحقق؛ لا يثبت توفر الرصيد أو نجاح العمليات."
         ServiceCredentialCheck.Status.NO_BALANCE -> "الخدمة تفيد بعدم توفر الرصيد."
         ServiceCredentialCheck.Status.REFUSED -> "الخدمة رفضت المفتاح أو الصلاحية."

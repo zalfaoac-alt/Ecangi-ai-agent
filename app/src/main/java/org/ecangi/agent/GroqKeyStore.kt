@@ -75,7 +75,7 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
             // Observe routine HTTP success sparingly; an explicit check or a changed result is always recorded.
             if (prev != null && proof.at < prev.at) return@synchronized false
             if (prev != null && prev.status == proof.status && prev.basis == proof.basis &&
-                proof.basis == ServiceCredentialCheck.Basis.REQUEST_HTTP && proof.at - prev.at < 600_000L) return@synchronized true
+                proof.basis != ServiceCredentialCheck.Basis.METADATA && proof.at - prev.at < 600_000L) return@synchronized true
             val data = proof.encode()
             sealed.edit().putString(validationField, data).commit() && sealed.getString(validationField, "") == data
         }

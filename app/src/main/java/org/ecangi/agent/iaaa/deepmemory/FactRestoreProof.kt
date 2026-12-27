@@ -108,6 +108,8 @@ internal object FactRestoreProof {
                 continue
             }
             if (final != null && exact(final, i)) { touched += final.id; restored++; continue }
+            val duplicate = here.any { it.id in touched && scopeMatches(it, i) && exact(it, i) }
+            if (duplicate) { preserved++; continue }
             // Same-scope deletion may intentionally win, but a tombstone in another project cannot prove retention.
             val tombstone = here.firstOrNull { it.trashed && scopeMatches(it, i) && sameWording(it, i) && retained(it, baseline) }
             if (tombstone != null) { preserved++; continue }

@@ -22,7 +22,7 @@ internal object ServiceWatch {
     @Volatile var note: (Service, Fault?) -> Unit = { _, _ -> }
     /** Whether the phone itself is online: without a network no service is to blame. */
     @Volatile var online: () -> Boolean = { true }
-    @Volatile private var credentialStart: (Service, Request) -> ((ServiceCredentialCheck.Status) -> Unit)? = { _, _ -> null }
+    @Volatile private var credentialStart: (Service, Request) -> ((ServiceCredentialCheck.Status, ServiceCredentialCheck.Basis) -> Unit)? = { _, _ -> null }
 
     fun log(context: Context): ServiceLog {
         DeviceKey.init(context)
@@ -38,7 +38,7 @@ internal object ServiceWatch {
 
     /** Capture the exact key revision used by this first-party request; late results cannot certify another key. */
     internal fun observeCredential(storeFor: (String) -> GroqKeyStore, service: Service, request: Request):
-        ((ServiceCredentialCheck.Status) -> Unit)? = runCatching {
+        ((ServiceCredentialCheck.Status, ServiceCredentialCheck.Basis) -> Unit)? = runCatching {
         val provider = ServiceCredentialCheck.providerFor(request.url.host)
         val expected = service.kind.name.lowercase(java.util.Locale.ROOT)
         if (provider == null || provider != expected || !request.url.isHttps) null else {
@@ -50,9 +50,9 @@ internal object ServiceWatch {
                 else -> request.header("Authorization")?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")
             }
             if (snapshot == null || sent != snapshot.key) null else {
-                { status: ServiceCredentialCheck.Status ->
+                { status: ServiceCredentialCheck.Status, basis: ServiceCredentialCheck.Basis ->
                     runCatching { store.recordValidation(snapshot, ServiceCredentialCheck.Evidence(
-                        status, System.currentTimeMillis(), ServiceCredentialCheck.Basis.REQUEST_HTTP)) }
+                        status, System.currentTimeMillis(), basis)) }
                     Unit
                 }
             }
@@ -77,11 +77,19 @@ internal object ServiceWatch {
                 !chain.call().isCanceled() -> failed(who, Fault.UNREACHABLE)
             }
             if (!e.javaClass.name.startsWith("org.ecangi") && !chain.call().isCanceled())
-                observed?.invoke(ServiceCredentialCheck.Status.NETWORK)
+                observed?.invoke(ServiceCredentialCheck.Status.NETWORK, ServiceCredentialCheck.Basis.REQUEST_HTTP)
             throw e
         }
-        if (response.request.url.host == chain.request().url.host && response.request.url.isHttps)
-            observed?.invoke(ServiceCredentialCheck.fromHttp(response.code))
+        if (observed != null && response.request.url.host == chain.request().url.host && response.request.url.isHttps) {
+            val provider = ServiceCredentialCheck.providerFor(response.request.url.host)
+            val structured = if (provider in setOf("exa", "tavily") && response.request.url.encodedPath == "/search" &&
+                response.code == 200) runCatching {
+                ServiceCredentialCheck.verifiedSearch(provider, response.request.url.encodedPath, response.code,
+                    response.peekBody(250_001).string().takeIf { it.length <= 250_000 }.orEmpty())
+            }.getOrDefault(false) else false
+            observed.invoke(if (structured) ServiceCredentialCheck.Status.AUTHORIZED else ServiceCredentialCheck.fromHttp(response.code),
+                if (structured) ServiceCredentialCheck.Basis.STRUCTURED_RESPONSE else ServiceCredentialCheck.Basis.REQUEST_HTTP)
+        }
         val fault = Fault.of(response.code)
         if (fault != null || response.isSuccessful) note(who, fault)
         response

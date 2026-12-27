@@ -1392,3 +1392,6 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 تحقق من المفتاح (بيانات الخدمة فقط)	Check key (service metadata only)	Vérifier la clé (métadonnées uniquement)
 لا يوجد فحص مستقل مؤكد بلا استخدام؛ تظهر نتيجة الطلب المأذون التالي.	No standalone usage-free check is confirmed; the next authorized request will provide evidence.	Aucun contrôle autonome sans utilisation n’est confirmé ; la prochaine requête autorisée fournira une preuve.
 هوية الحساب غير مثبتة (%s)	Account identity not verified (%s)	Identité du compte non vérifiée (%s)
+ورد رد HTTP؛ قبول المفتاح غير مثبت.	An HTTP response was received; key acceptance is unverified.	Une réponse HTTP a été reçue ; acceptation de la clé non vérifiée.
+رد بحث متحقق من بنيته	Structurally verified search response	Réponse de recherche vérifiée structurellement
+تعذّر حفظ نتيجة التحقق.	Could not save the check result.	Impossible d’enregistrer le résultat du contrôle.

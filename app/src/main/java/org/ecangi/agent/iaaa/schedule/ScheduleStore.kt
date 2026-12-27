@@ -51,7 +51,7 @@ class ScheduleStore(private val file: File) {
                      val turn: Int = 0,
                      /** Last unacknowledged missed occurrence, separate from the latest delivery. */
                      val missedAt: String = "", val missedResult: String = "", val missedStatus: String = "",
-                     val missedCount: Int = 0) {
+                     val missedCount: Int = 0, val missedText: String = "") {
         init {
             require(pinnedInstant == null || !daily) { "Only one-time reminders can pin an instant" }
             require(repeat.isEmpty() || !daily && anchor.isNotEmpty()) {
@@ -61,20 +61,21 @@ class ScheduleStore(private val file: File) {
         val runnable get() = enabled && !awaitingActivation
         /** Legacy rows become explicit before a later successful delivery can overwrite their evidence. */
         fun preserveMiss(): Entry = if (missed && missedCount == 0) copy(
-            missedAt = lastRun, missedResult = lastResult, missedStatus = lastStatus, missedCount = 1) else this
+            missedAt = lastRun, missedResult = lastResult, missedStatus = lastStatus, missedCount = 1, missedText = text) else this
         fun recordMiss(at: String, result: String, status: String): Entry {
             val previous = preserveMiss()
             return previous.copy(missed = true, missedAt = at, missedResult = result, missedStatus = status,
-                missedCount = (previous.missedCount.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                missedCount = (previous.missedCount.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), missedText = text)
         }
         fun missedView(): Entry = preserveMiss().let {
-            if (!it.missed) it else it.copy(lastRun = it.missedAt, lastResult = it.missedResult, lastStatus = it.missedStatus)
+            if (!it.missed) it else it.copy(lastRun = it.missedAt, lastResult = it.missedResult, lastStatus = it.missedStatus,
+                text = it.missedText.ifEmpty { it.text })
         }
-        fun clearMiss(): Entry = copy(missed = false, missedAt = "", missedResult = "", missedStatus = "", missedCount = 0)
+        fun clearMiss(): Entry = copy(missed = false, missedAt = "", missedResult = "", missedStatus = "", missedCount = 0, missedText = "")
         fun acknowledges(snapshot: Entry): Boolean = preserveMiss().let { current ->
             val seen = snapshot.preserveMiss()
             current.missed && current.missedAt == seen.missedAt && current.missedCount == seen.missedCount &&
-                current.missedResult == seen.missedResult && current.missedStatus == seen.missedStatus
+                current.missedResult == seen.missedResult && current.missedStatus == seen.missedStatus && current.missedText == seen.missedText
         }
         /** The very occasion a reminder waits for: an alarm meant for another one does not ring it. */
         val occasion: String get() = pinnedInstant?.toString() ?: time
@@ -130,9 +131,21 @@ class ScheduleStore(private val file: File) {
             .put("repeat", e.repeat).put("anchor", e.anchor).put("about", e.about).put("created", e.created)
             .put("plannedFor", e.plannedFor).put("offer", e.offer).put("turn", e.turn)
             .put("missedAt", e.missedAt).put("missedResult", e.missedResult).put("missedStatus", e.missedStatus)
-            .put("missedCount", e.missedCount).apply {
+            .put("missedCount", e.missedCount).put("missedText", e.missedText).apply {
                 e.pinnedInstant?.let { put("pinnedInstant", it.toString()) }
             }
+
+        /** Historical free-form reminder words follow the same secret policy as the original instruction. */
+        internal fun portable(entry: Entry): JSONObject {
+            fun safe(text: String) = org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.text(text)
+            return encode(entry.copy(text = safe(entry.text), lastResult = safe(entry.lastResult),
+                missedText = safe(entry.missedText), missedResult = safe(entry.missedResult)))
+        }
+
+        internal fun modelRow(entry: Entry, limit: Int): JSONObject = portable(entry).apply {
+            remove("missedText"); remove("missedResult") // these historical words stay on the phone
+            put("lastResult", optString("lastResult").take(limit))
+        }
 
         /** Decode an owned portable record, validating supplied fields before using legacy defaults. */
         internal fun decodeTransfer(row: JSONObject): Entry {
@@ -168,7 +181,7 @@ class ScheduleStore(private val file: File) {
             o.optString("repeat").takeIf { o.optString("anchor").isNotEmpty() && !o.optBoolean("daily") }.orEmpty(),
             o.optString("anchor"), o.optString("about"), o.optLong("created"), o.optString("plannedFor"),
             o.optString("offer"), o.optInt("turn"), o.optString("missedAt"), o.optString("missedResult"),
-            o.optString("missedStatus"), o.optInt("missedCount").coerceAtLeast(0))
+            o.optString("missedStatus"), o.optInt("missedCount").coerceAtLeast(0), o.optString("missedText"))
 
         internal fun readPinnedInstant(raw: Any): Instant {
             require(raw is String) { "Invalid pinned reminder instant" }

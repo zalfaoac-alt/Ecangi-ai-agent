@@ -93,7 +93,11 @@ private fun keyField(service: ServiceKey, onSaved: () -> Unit) {
             Text(KeyStatusText.checked(checked, arabic), modifier = Modifier.announced(), style = MaterialTheme.typography.bodySmall)
             if (seen != null) {
                 Text(tr("آخر تحقق: %s", Stamp.full(seen.at)) + " · " +
-                    tr(if (seen.basis == ServiceCredentialCheck.Basis.METADATA) "بيانات الخدمة فقط" else "استجابة HTTP سابقة"),
+                    tr(when (seen.basis) {
+                        ServiceCredentialCheck.Basis.METADATA -> "بيانات الخدمة فقط"
+                        ServiceCredentialCheck.Basis.STRUCTURED_RESPONSE -> "رد بحث متحقق من بنيته"
+                        ServiceCredentialCheck.Basis.REQUEST_HTTP -> "استجابة HTTP سابقة"
+                    }),
                     style = MaterialTheme.typography.bodySmall)
             }
             if (ServiceCredentialCheck.supported(provider)) {
@@ -106,7 +110,9 @@ private fun keyField(service: ServiceKey, onSaved: () -> Unit) {
                                 val evidence = ServiceCredentialCheck.check(provider, saved.key)
                                 if (store.recordValidation(saved, evidence)) evidence else store.validation()
                             }
-                        } finally { checking = false }
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                          catch (_: Exception) { proof = null; failed = true; status = tr("تعذّر حفظ نتيجة التحقق.") }
+                        finally { checking = false }
                     }
                 }) { Text(tr(if (checking) "جارٍ التحقق من المفتاح" else "تحقق من المفتاح (بيانات الخدمة فقط)")) }
             } else Text(tr("لا يوجد فحص مستقل مؤكد بلا استخدام؛ تظهر نتيجة الطلب المأذون التالي."),
