@@ -85,39 +85,10 @@ object SecureJson {
         // Serialize preparation with the final replacement. Both sealed generations are prepared before the gate;
         // a refusal must not rotate the previous generation or move a damaged primary aside.
         return synchronized(StorageRecovery.lockOf(File(file.path + ".tmp"))) {
-            writeFileWhen(file, text, gate)
+            SecureFileWrite.write(file, text, gate)
         }
     }
 
-    private fun writeFileWhen(file: File, text: String, gate: CommitGate): Boolean {
-        if (DeviceKey.lost) throw Damaged("the phone's memory key is gone: restore from the passphrase backup")
-        val next = encode(text)
-        if (!file.exists()) return atomicReplace(file, next, gate)
-        val old = file.readBytes()
-        // Decryption alone is insufficient: malformed JSON must never become the last good previous copy.
-        val readable = runCatching { VaultMigration.wellFormed(decode(old)) }.run { opened() && getOrThrow() }
-        if (!readable) {
-            if (DeviceKey.get() == null) throw Damaged("refusing to overwrite unreadable ${file.name}")
-            return atomicReplace(file, next, CommitGate { replace ->
-                gate.commit {
-                    moveAside(file, ".damaged-" + System.currentTimeMillis())
-                    setAside = file.name
-                    replace()
-                }
-            })
-        }
-        val previous = File(file.path + ".prev")
-        // Do not silently continue if preserving the previous good generation is impossible.
-        if (previous.exists() && !previous.isFile) throw Damaged("cannot preserve previous memory generation")
-        val sealed = if (MemoryCrypto.isSealed(old)) old else encode(String(old, Charsets.UTF_8))
-        // Nested staging: each temporary file is flushed before the single outer decision, so refusing it leaves
-        // both current and previous files untouched. A failed rotation throws rather than claiming success.
-        return atomicReplace(previous, sealed, CommitGate { rotate ->
-            atomicReplace(file, next, CommitGate { replace ->
-                gate.commit { rotate(); replace() }
-            })
-        })
-    }
 
     // ---- Memory unification: routed files live in the vault (EagleVault); everything else stays a file. ----
 

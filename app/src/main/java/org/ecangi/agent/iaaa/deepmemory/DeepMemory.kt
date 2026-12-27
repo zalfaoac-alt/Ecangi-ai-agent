@@ -297,5 +297,4 @@ object DeepMemory {
     /** What the next summary update covers (null = nothing to do yet). Pure apart from reading [store]. */
     data class SummaryPlan(val key: String, val covered: Int, val before: String?, val newer: List<Pair<String, String>>,
                            val prefix: String? = null)
-
 }

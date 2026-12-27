@@ -8,6 +8,7 @@ import org.junit.Test
 
 class ReadContractTest {
     private val changes = mapOf(
+        "googledrive" to listOf("GOOGLEDRIVE_DELETE_FILE", "GOOGLEDRIVE_CREATE_PERMISSION", "GOOGLEDRIVE_LIST_FILES"),
         "outlook" to listOf("OUTLOOK_BATCH_MOVE_MESSAGES", "OUTLOOK_REPLY_EMAIL"),
         "zoho_mail" to listOf("ZOHO_MAIL_MESSAGES_SEND_EMAIL", "ZOHO_MAIL_FOLDERS_UPDATE_FOLDER"),
         "gmail" to listOf("GMAIL_SEND_EMAIL"),
@@ -24,7 +25,8 @@ class ReadContractTest {
     }
 
     @Test fun knownReadsStayReadsAndTheCatalogMayStillRaiseThem() {
-        listOf("outlook" to "OUTLOOK_GET_MESSAGE", "Outlook" to "OUTLOOK_LIST_MAIL_FOLDERS",
+        listOf("googledrive" to "GOOGLEDRIVE_FIND_FILE", "googledrive" to "GOOGLEDRIVE_FIND_FOLDER",
+            "googledrive" to "GOOGLEDRIVE_GET_FILE_METADATA", "outlook" to "OUTLOOK_GET_MESSAGE", "Outlook" to "OUTLOOK_LIST_MAIL_FOLDERS",
             "zoho_mail" to "ZOHO_MAIL_SEARCH_MESSAGES",
             "github" to "GITHUB_LIST_COMMITS").forEach { (toolkit, slug) ->
             assertTrue(slug, ReadContract.holds(toolkit, slug))

@@ -1378,3 +1378,17 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 توقف قارئ PDF في الهاتف. أغلق Eagle وافتحه من جديد لعرض هذا الملف	The phone's PDF reader stopped. Close Eagle and open it again to see this file	Le lecteur PDF du téléphone s'est arrêté. Fermez Eagle et rouvrez-le pour voir ce fichier
 بعض المواقع تنقل النص نفسه، ولا تثبت استقلاليتها	Some sites carry the same text; their independence is not established	Certains sites reprennent le même texte ; leur indépendance n’est pas établie
 عدد المرات التي فاتتك: %s	Missed occurrences: %s	Occurrences manquées : %s
+قُبل المفتاح عند التحقق؛ لا يثبت توفر الرصيد أو نجاح العمليات.	Key accepted at check; credit and operation success are not established.	Clé acceptée lors du contrôle ; crédit et succès des opérations non établis.
+الخدمة تفيد بعدم توفر الرصيد.	Service reports no available balance.	Le service signale un solde indisponible.
+الخدمة رفضت المفتاح أو الصلاحية.	Service refused the key or permission.	Le service a refusé la clé ou l’autorisation.
+الخدمة قيّدت الطلبات؛ صلاحية المفتاح غير مثبتة الآن.	Service rate-limited the request; current key validity is unverified.	Le service a limité la requête ; validité actuelle de la clé non vérifiée.
+تعذّر الاتصال؛ صلاحية المفتاح غير مثبتة.	Could not connect; key validity is unverified.	Connexion impossible ; validité de la clé non vérifiée.
+خطأ في الخدمة؛ صلاحية المفتاح غير مثبتة.	Service error; key validity is unverified.	Erreur de service ; validité de la clé non vérifiée.
+المفتاح محفوظ، وصلاحيته غير مثبتة الآن.	Key saved; current validity is unverified.	Clé enregistrée ; validité actuelle non vérifiée.
+آخر تحقق: %s	Last check: %s	Dernier contrôle : %s
+بيانات الخدمة فقط	Service metadata only	Métadonnées du service uniquement
+استجابة HTTP سابقة	Prior HTTP response	Réponse HTTP antérieure
+جارٍ التحقق من المفتاح	Checking key	Vérification de la clé
+تحقق من المفتاح (بيانات الخدمة فقط)	Check key (service metadata only)	Vérifier la clé (métadonnées uniquement)
+لا يوجد فحص مستقل مؤكد بلا استخدام؛ تظهر نتيجة الطلب المأذون التالي.	No standalone usage-free check is confirmed; the next authorized request will provide evidence.	Aucun contrôle autonome sans utilisation n’est confirmé ; la prochaine requête autorisée fournira une preuve.
+هوية الحساب غير مثبتة (%s)	Account identity not verified (%s)	Identité du compte non vérifiée (%s)

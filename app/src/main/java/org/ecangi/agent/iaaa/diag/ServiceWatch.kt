@@ -3,6 +3,8 @@ package org.ecangi.agent.iaaa.diag
 import android.content.Context
 import okhttp3.Interceptor
 import okhttp3.Response
+import okhttp3.Request
+import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.composio.ComposioError
 import org.ecangi.agent.iaaa.composio.ComposioFailure
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
@@ -20,6 +22,7 @@ internal object ServiceWatch {
     @Volatile var note: (Service, Fault?) -> Unit = { _, _ -> }
     /** Whether the phone itself is online: without a network no service is to blame. */
     @Volatile var online: () -> Boolean = { true }
+    @Volatile private var credentialStart: (Service, Request) -> ((ServiceCredentialCheck.Status) -> Unit)? = { _, _ -> null }
 
     fun log(context: Context): ServiceLog {
         DeviceKey.init(context)
@@ -30,11 +33,36 @@ internal object ServiceWatch {
         val app = context.applicationContext
         note = { service, fault -> runCatching { log(app).note(service, fault, System.currentTimeMillis()) } }
         online = { BackupMind.online(app) }
+        credentialStart = { service, request -> observeCredential({ GroqKeyStore(app, it) }, service, request) }
     }
+
+    /** Capture the exact key revision used by this first-party request; late results cannot certify another key. */
+    internal fun observeCredential(storeFor: (String) -> GroqKeyStore, service: Service, request: Request):
+        ((ServiceCredentialCheck.Status) -> Unit)? = runCatching {
+        val provider = ServiceCredentialCheck.providerFor(request.url.host)
+        val expected = service.kind.name.lowercase(java.util.Locale.ROOT)
+        if (provider == null || provider != expected || !request.url.isHttps) null else {
+            val store = storeFor(provider)
+            val snapshot = store.credentialSnapshot()
+            val sent = when (provider) {
+                "gemini" -> request.header("x-goog-api-key")
+                "exa", "composio" -> request.header("x-api-key")
+                else -> request.header("Authorization")?.takeIf { it.startsWith("Bearer ") }?.removePrefix("Bearer ")
+            }
+            if (snapshot == null || sent != snapshot.key) null else {
+                { status: ServiceCredentialCheck.Status ->
+                    runCatching { store.recordValidation(snapshot, ServiceCredentialCheck.Evidence(
+                        status, System.currentTimeMillis(), ServiceCredentialCheck.Basis.REQUEST_HTTP)) }
+                    Unit
+                }
+            }
+        }
+    }.getOrNull()
 
     /** Watches every request of one client; [service] may depend on the address. */
     fun on(service: (host: String) -> Service) = Interceptor { chain ->
         val who = service(chain.request().url.host)
+        val observed = credentialStart(who, chain.request())
         val from = System.nanoTime()
         val response: Response = try {
             chain.proceed(chain.request())
@@ -48,14 +76,27 @@ internal object ServiceWatch {
                 late -> failed(who, Fault.TIMEOUT)
                 !chain.call().isCanceled() -> failed(who, Fault.UNREACHABLE)
             }
+            if (!e.javaClass.name.startsWith("org.ecangi") && !chain.call().isCanceled())
+                observed?.invoke(ServiceCredentialCheck.Status.NETWORK)
             throw e
         }
+        if (response.request.url.host == chain.request().url.host && response.request.url.isHttps)
+            observed?.invoke(ServiceCredentialCheck.fromHttp(response.code))
         val fault = Fault.of(response.code)
         if (fault != null || response.isSuccessful) note(who, fault)
         response
     }
 
     fun on(kind: Service.Kind) = on { Service(kind) }
+
+    /** Keyless search must not be assigned to a saved credential. */
+    val search = Interceptor { chain ->
+        when (ServiceCredentialCheck.providerFor(chain.request().url.host)) {
+            "exa" -> on(Service.Kind.EXA).intercept(chain)
+            "tavily" -> on(Service.Kind.TAVILY).intercept(chain)
+            else -> chain.proceed(chain.request())
+        }
+    }
 
     val composio = on(Service.Kind.COMPOSIO)
     fun model(name: String) = on { Service(Service.Kind.MODEL, name) }

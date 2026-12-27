@@ -31,6 +31,7 @@ class WebSearchNativeTool(
     private val exaKey: () -> String = { "" }
 ) : NativeTool {
     private val searchHttp = client.newBuilder().retryOnConnectionFailure(false).build()
+    private val credentialHttp = searchHttp.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
     override val definition = ToolDefinition(
         "web_search",
@@ -135,7 +136,8 @@ class WebSearchNativeTool(
     private class SearchHttpFailure(val status: Int) : java.io.IOException("Search HTTP $status")
 
     private suspend fun fetchOnceWithRetry(request: Request): String {
-        suspend fun attempt(): String = searchHttp.awaitCancellable(request) { response ->
+        val http = if (request.header("Authorization") != null || request.header("x-api-key") != null) credentialHttp else searchHttp
+        suspend fun attempt(): String = http.awaitCancellable(request) { response ->
             if (!response.isSuccessful) throw SearchHttpFailure(response.code)
             response.body?.string().orEmpty().take(250_000)
         }
@@ -151,6 +153,8 @@ class WebSearchNativeTool(
     companion object {
         /** The one search every part of the app uses: chat, tasks, insight. */
         fun forApp(context: android.content.Context) = WebSearchNativeTool(
+            client = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS)
+                .addInterceptor(org.ecangi.agent.iaaa.diag.ServiceWatch.search).build(),
             tavilyKey = { org.ecangi.agent.GroqKeyStore(context, "tavily").read() },
             exaKey = { org.ecangi.agent.GroqKeyStore(context, "exa").read() })
 

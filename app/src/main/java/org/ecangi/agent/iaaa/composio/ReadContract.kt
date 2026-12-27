@@ -8,6 +8,9 @@ package org.ecangi.agent.iaaa.composio
 internal object ReadContract {
     /** Toolkit to its reading operations. A mail app without a row has none that are known. */
     private val reads = mapOf(
+        "googledrive" to setOf("GOOGLEDRIVE_FIND_FILE", "GOOGLEDRIVE_FIND_FOLDER",
+            "GOOGLEDRIVE_GET_FILE_METADATA", "GOOGLEDRIVE_GET_DOCUMENT", "GOOGLEDRIVE_GET_SPREADSHEET",
+            "GOOGLEDRIVE_GET_SPREADSHEET_VALUES", "GOOGLEDRIVE_READ_SPREADSHEET_VALUES", "GOOGLEDRIVE_GET_PRESENTATION"),
         "gmail" to setOf(GmailReadSummary.SLUG, GmailReadSummary.MESSAGE_SLUG, GmailReadSummary.THREAD_SLUG),
         "outlook" to setOf("OUTLOOK_LIST_MESSAGES", "OUTLOOK_GET_MESSAGE", "OUTLOOK_SEARCH_MESSAGES", "OUTLOOK_SEARCH_EMAILS",
             "OUTLOOK_QUERY_EMAILS", "OUTLOOK_LIST_MAIL_FOLDERS", "OUTLOOK_LIST_CHILD_MAIL_FOLDERS", "OUTLOOK_GET_MAIL_FOLDER",

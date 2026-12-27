@@ -3,6 +3,7 @@ package org.ecangi.agent.cleanv2.components
 import org.ecangi.agent.cleanv2.latin
 import org.ecangi.agent.cleanv2.words
 import java.util.Locale
+import org.ecangi.agent.iaaa.diag.ServiceCredentialCheck
 
 /** Settings show whether each key is stored, never the key itself. */
 object KeyStatusText {
@@ -17,6 +18,16 @@ object KeyStatusText {
 
     fun line(provider: String, present: Boolean, arabic: Boolean = Locale.getDefault().language == "ar"): String =
         words(arabic, "مفتاح %s: ", provider) + if (present) words(arabic, "محفوظ") else words(arabic, "غير محفوظ")
+
+    internal fun checked(status: ServiceCredentialCheck.Status, arabic: Boolean) = words(arabic, when (status) {
+        ServiceCredentialCheck.Status.AUTHORIZED -> "قُبل المفتاح عند التحقق؛ لا يثبت توفر الرصيد أو نجاح العمليات."
+        ServiceCredentialCheck.Status.NO_BALANCE -> "الخدمة تفيد بعدم توفر الرصيد."
+        ServiceCredentialCheck.Status.REFUSED -> "الخدمة رفضت المفتاح أو الصلاحية."
+        ServiceCredentialCheck.Status.LIMITED -> "الخدمة قيّدت الطلبات؛ صلاحية المفتاح غير مثبتة الآن."
+        ServiceCredentialCheck.Status.NETWORK -> "تعذّر الاتصال؛ صلاحية المفتاح غير مثبتة."
+        ServiceCredentialCheck.Status.SERVICE_ERROR -> "خطأ في الخدمة؛ صلاحية المفتاح غير مثبتة."
+        ServiceCredentialCheck.Status.UNVERIFIED -> "المفتاح محفوظ، وصلاحيته غير مثبتة الآن."
+    })
 
     fun field(provider: String, arabic: Boolean) = words(arabic, "مفتاح %s", provider)
     fun save(provider: String, arabic: Boolean) = words(arabic, "حفظ مفتاح %s", provider)

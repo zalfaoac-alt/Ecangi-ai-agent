@@ -50,7 +50,7 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
             val id = row.optString("id").takeIf(::owned)
             val toolkit = row.optJSONObject("toolkit")?.optString("slug")?.takeIf(ComposioClient::id)
             if (id == null || toolkit == null || row.opt("user_id") != "owner") null
-            else Row(id, toolkit, row.optString("alias").filterNot(::hidden).take(MOST_LABEL).ifBlank { id },
+            else Row(id, toolkit, ComposioOffers.accountLabel(row.opt("alias"), id),
                 ComposioLinkState.ofAccount(row))
         }
     }
@@ -114,7 +114,6 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
         private const val CONNECT_SECONDS = 10L
         private const val CALL_SECONDS = 25L
         private const val MOST = 100
-        private const val MOST_LABEL = 80
         private const val MOST_KEY = 512
         private const val MOST_BYTES = 1_048_576L
         private const val UNAUTHORIZED = 401
@@ -122,8 +121,6 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
         private val OK = 200..299
         private val PRINTABLE = 33..126
         private val LIVE = setOf("connected", "pending", "unknown")
-
-        private fun hidden(c: Char) = c.isISOControl() || Character.getType(c) == Character.FORMAT.toInt()
 
         /** An account of the provider; his direct mailbox is kept on the phone and is no such account. */
         fun owned(id: String) = ComposioClient.id(id) && !id.startsWith(DirectGmailAccount.PREFIX) &&

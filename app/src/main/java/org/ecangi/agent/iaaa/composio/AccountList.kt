@@ -15,7 +15,7 @@ internal object AccountList {
     fun entries(rules: Map<String, AccountRules.Rule>, live: List<ComposioAccounts.Row>?): List<Entry> {
         val now = live?.associateBy { it.id }
         val known = rules.map { (id, rule) ->
-            Entry(id, rule, when {
+            Entry(id, rule.copy(label = ComposioOffers.accountLabel(now?.get(id)?.label ?: rule.label, id)), when {
                 AccountRulesText.direct(id) || now == null -> null
                 else -> now[id]?.state ?: GONE
             })

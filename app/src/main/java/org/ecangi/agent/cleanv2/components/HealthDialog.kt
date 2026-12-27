@@ -60,6 +60,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
     // As in learningScreen: what is shown changes on the main thread only.
     val scope = rememberMainScope()
     var incidents by remember { mutableStateOf(emptyList<Incident>()) }
+    var incidentsLoaded by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf<HealthDetails?>(null) }
@@ -86,8 +87,9 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
     }
     suspend fun load() {
         details = offMain { HealthDetails.read(app) }
-        incidents = offMain { runCatching { Diagnostics.store(app).all() } }
-            .onFailure { problem = tr("تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء).") }.getOrDefault(incidents)
+        val loaded = offMain { runCatching { Diagnostics.store(app).all() } }
+        incidentsLoaded = loaded.isSuccess
+        incidents = loaded.onFailure { problem = tr("تعذّر فتح سجل الصحة الآن (لم يتغيّر شيء).") }.getOrDefault(incidents)
         audit = offMain {
             try { AuditReport.read(app.noBackupFilesDir,
                 java.time.Instant.now(), java.time.ZoneId.systemDefault()) }
@@ -97,7 +99,8 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
     }
     LaunchedEffect(Unit) { withContext(Dispatchers.Main.immediate) { load() } }
     val last = Diagnostics.lastCheck(app)
-    val overall = HealthReport.overall(incidents, last, System.currentTimeMillis(), Diagnostics.exitCoverage(), Diagnostics.build)
+    val overall = if (!incidentsLoaded) HealthReport.Overall.UNKNOWN else
+        HealthReport.overall(incidents, last, System.currentTimeMillis(), Diagnostics.exitCoverage(), Diagnostics.build)
 
     fun share(markdown: Boolean) {
         val sections = details ?: return
@@ -122,7 +125,7 @@ internal fun HealthDialog(onSuiteStarted: (Job, java.util.UUID) -> Unit, onClose
                     offMain { Diagnostics.check(app, daily = true) }; load(); busy = false } }) { Text(tr("افحص الآن")) }
                 TextButton(enabled = details != null, modifier = Modifier.why(WhyNot.first((details == null) to WhyNot.LOADING)), onClick = {
                     val clip = ClipData.newPlainText("Eagle health summary", details?.clipboard(overall, Diagnostics.build, last,
-                        incidents.count { it.open }).orEmpty())
+                        incidents.count { it.open }, incidents.takeIf { incidentsLoaded }).orEmpty())
                     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     if (clipboard != null) { clipboard.setPrimaryClip(clip); copied = true }

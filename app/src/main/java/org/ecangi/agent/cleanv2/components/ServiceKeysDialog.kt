@@ -32,6 +32,8 @@ import org.ecangi.agent.cleanv2.rememberMainScope
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.composio.ComposioExecutionTool
 import org.ecangi.agent.iaaa.composio.ComposioModule
+import org.ecangi.agent.iaaa.diag.ServiceCredentialCheck
+import org.ecangi.agent.iaaa.diag.Stamp
 
 /** Every key in one list; each is saved on its own, read back before Eagle says it is saved, and never shown. */
 @Composable
@@ -70,7 +72,11 @@ private fun keyField(service: ServiceKey, onSaved: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
     val name = service.provider
-    val store = remember(context) { GroqKeyStore(context, name.lowercase()) }
+    val provider = name.lowercase()
+    val store = remember(context) { GroqKeyStore(context, provider) }
+    val scope = rememberMainScope()
+    var proof by remember { mutableStateOf(runCatching { store.validation() }.getOrNull()) }
+    var checking by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
@@ -81,16 +87,41 @@ private fun keyField(service: ServiceKey, onSaved: () -> Unit) {
         Text(service.use, style = MaterialTheme.typography.bodySmall)
         Text(KeyStatusText.line(name, present, arabic, closed),
             color = if (closed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.announced())
+        if (present && !closed) {
+            val seen = proof
+            val checked = seen?.atTime(System.currentTimeMillis()) ?: ServiceCredentialCheck.Status.UNVERIFIED
+            Text(KeyStatusText.checked(checked, arabic), modifier = Modifier.announced(), style = MaterialTheme.typography.bodySmall)
+            if (seen != null) {
+                Text(tr("آخر تحقق: %s", Stamp.full(seen.at)) + " · " +
+                    tr(if (seen.basis == ServiceCredentialCheck.Basis.METADATA) "بيانات الخدمة فقط" else "استجابة HTTP سابقة"),
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            if (ServiceCredentialCheck.supported(provider)) {
+                TextButton(enabled = !checking, modifier = Modifier.testTag("key-check-$provider"), onClick = {
+                    checking = true
+                    scope.launch {
+                        try {
+                            proof = offMain {
+                                val saved = store.credentialSnapshot() ?: return@offMain null
+                                val evidence = ServiceCredentialCheck.check(provider, saved.key)
+                                if (store.recordValidation(saved, evidence)) evidence else store.validation()
+                            }
+                        } finally { checking = false }
+                    }
+                }) { Text(tr(if (checking) "جارٍ التحقق من المفتاح" else "تحقق من المفتاح (بيانات الخدمة فقط)")) }
+            } else Text(tr("لا يوجد فحص مستقل مؤكد بلا استخدام؛ تظهر نتيجة الطلب المأذون التالي."),
+                style = MaterialTheme.typography.bodySmall)
+        }
         OutlinedTextField(value = draft, onValueChange = { draft = it; status = "" },
             modifier = Modifier.fillMaxWidth().testTag("key-${name.lowercase()}"),
             label = { Text(KeyStatusText.field(name, arabic)) },
             visualTransformation = PasswordVisualTransformation(), singleLine = true)
-        TextButton(modifier = Modifier.testTag("key-save-${name.lowercase()}"), onClick = {
+        TextButton(enabled = !checking, modifier = Modifier.testTag("key-save-${name.lowercase()}"), onClick = {
             val saved = runCatching { saveKey(draft, store::save, store::read) }
             failed = saved.isFailure
             status = saved.fold({ KeyStatusText.saved(name, arabic) },
                 { KeyStatusText.failed(name, it.javaClass.simpleName, arabic, draft.isBlank()) })
-            if (saved.isSuccess) { draft = ""; present = true; onSaved() }
+            if (saved.isSuccess) { draft = ""; present = true; proof = null; onSaved() }
         }) { Text(KeyStatusText.save(name, arabic)) }
         if (status.isNotBlank()) Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)

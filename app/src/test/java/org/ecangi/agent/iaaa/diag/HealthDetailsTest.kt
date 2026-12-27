@@ -42,4 +42,16 @@ class HealthDetailsTest {
         assertTrue(missing.json().isNull("tool_failure_groups"))
         assertEquals(0, HealthDetails(emptyList(), null).json().getJSONArray("tool_failure_groups").length())
     }
+
+    @Test fun healthySummaryDistinguishesAdvisoryAndDormantWithoutExposingEvidence() {
+        val now=Instant.parse("2026-12-12T21:40:00Z").toEpochMilli()
+        val build="trial@123456789abc#1"
+        val active=Incident("a","provider","synthetic-rule",Incident.Severity.P3,"private title",
+            observed="private body",lastSeen=now,builds=listOf(build))
+        val dormant=active.copy(fingerprint="b",lastSeen=now-HealthReport.DORMANT_MS-1)
+        val text=HealthDetails(emptyList(),null).clipboard(HealthReport.Overall.HEALTHY,build,now,2,listOf(active,dormant),now)
+        assertTrue(text.contains("1 active, 1 dormant (not resolved)"))
+        assertTrue(text.contains("advisory (P3–P4): 1"))
+        assertFalse(text.contains("private title")); assertFalse(text.contains("private body"))
+    }
 }

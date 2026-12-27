@@ -41,6 +41,7 @@ internal object ComposioGate {
     fun effectiveTier(toolkit: String, slug: String, catalog: Tier): Tier = when {
         catalog == Tier.HUMAN_ONLY -> catalog
         toolkit.equals("github", true) && (catalog != Tier.READ_ONLY || !ReadContract.holds(toolkit, slug)) -> Tier.HUMAN_ONLY
+        toolkit.equals("googledrive", true) && !ReadContract.holds(toolkit, slug) -> Tier.STRICT
         // Any mail app: a send, reply, delete or move is irreversible, so it asks every time and is never remembered.
         isMail(toolkit) && !ReadContract.holds(toolkit, slug) -> Tier.STRICT
         toolkit.lowercase() in MAIL_TOOLKITS && catalog != Tier.READ_ONLY -> Tier.STRICT

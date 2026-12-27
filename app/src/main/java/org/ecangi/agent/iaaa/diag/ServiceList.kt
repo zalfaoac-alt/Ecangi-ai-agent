@@ -19,6 +19,8 @@ internal object ServiceList {
     private fun chosen(context: Context): List<Service> = buildList {
         if (hasKey(context, "deepseek")) add(Service(Service.Kind.DEEPSEEK))
         if (hasKey(context, "gemini")) add(Service(Service.Kind.GEMINI))
+        if (hasKey(context, "exa")) add(Service(Service.Kind.EXA))
+        if (hasKey(context, "tavily")) add(Service(Service.Kind.TAVILY))
         BackupModel.Store(context).read()?.let { add(Service(Service.Kind.MODEL, it.name)) }
         if (hasKey(context, "composio")) add(Service(Service.Kind.COMPOSIO))
         if (DirectGmailAccount.Store(context).read() != null) add(ServiceWatch.MAILBOX)

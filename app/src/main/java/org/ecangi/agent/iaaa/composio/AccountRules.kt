@@ -121,8 +121,10 @@ internal object AccountRules {
             it.id to rule.copy(toolkit = toolkit, label = it.label)
         }
         if (seen.any { (id, rule) -> known[id] != rule }) save(known + seen)
-        return accounts.filterNot { seen.getValue(it.id).excluded }
-            .map { ComposioClient.Account(it.id, seen.getValue(it.id).shownName) }
+        val visible = accounts.filterNot { seen.getValue(it.id).excluded }
+            .map { ComposioClient.Account(it.id, ComposioOffers.accountLabel(seen.getValue(it.id).shownName, it.id)) }
+        val repeated = visible.groupingBy { it.label }.eachCount()
+        return visible.map { if ((repeated[it.label] ?: 0) > 1) it.copy(label = "${it.label} (${it.id})") else it }
     }
 
     /** True when using [accountId] must always be approved by the owner (a work account). */

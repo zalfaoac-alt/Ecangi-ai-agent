@@ -1,6 +1,6 @@
 # Eagle on older Android versions
 
-Eagle installs from Android 8 (API 26). The gate runs API 34 and 35. What older versions do differently, and where it is handled:
+Minimum supported target set by the owner: Android 11 (API 30). The priority gate remains API 34 and 35. The historical API 26–29 findings below are retained as regression evidence, not a claim of current support:
 
 | Versions | What the phone does | In Eagle |
 |---|---|---|

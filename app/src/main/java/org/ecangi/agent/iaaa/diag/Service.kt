@@ -10,6 +10,7 @@ internal data class Service(val kind: Kind, val name: String = "") {
     enum class Kind(val title: String, val component: String, val main: Boolean) {
         DEEPSEEK("DeepSeek", "provider", true), GEMINI("Gemini", "provider", false),
         MODEL("Another model service", "provider", true), COMPOSIO("Composio", "connector", true),
+        EXA("Exa", "provider", false), TAVILY("Tavily", "provider", false),
         GMAIL("Gmail (direct)", "connector", true), MCP("MCP server", "connector", false)
     }
 

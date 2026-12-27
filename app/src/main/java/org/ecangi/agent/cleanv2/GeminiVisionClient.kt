@@ -36,7 +36,8 @@ class GeminiVisionClient(
         @Volatile internal var preferred = 0
 
         private val client: OkHttpClient by lazy {
-            OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
+            OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+                .connectTimeout(10, TimeUnit.SECONDS)
                 // 1600 px images (and up to 5 scanned pages) need more than 60 s on mobile networks.
                 .readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS)
                 .addInterceptor(ServiceWatch.on(Service.Kind.GEMINI)).build()

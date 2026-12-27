@@ -14,7 +14,7 @@ android {
     defaultConfig {
         applicationId = if (eagleTrial) "org.ignacio.aiagent.trial" else "org.ignacio.aiagent"
         manifestPlaceholders["eagleDisplayName"] = if (eagleTrial) "Eagle Trial" else "Eagle"
-        minSdk = 26
+        minSdk = 30 // Owner-approved minimum Android 11; Android 14/15 remain the priority gates.
         targetSdk = 34
         versionCode = 10000
         val trialBuildId = System.getenv("GITHUB_SHA")

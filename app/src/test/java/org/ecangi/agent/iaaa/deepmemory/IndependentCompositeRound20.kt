@@ -20,7 +20,8 @@ class IndependentCompositeRound20 {
   val result=MemoryRestoreVerification.verify(input(incoming),actual(s),before)
   val live=s.all().any{it.project=="Beta"&&it.text==text}
   println("actual merge changed=$changed liveBeta=$live restore missing=${result.missing} preserved=${result.preserved}")
-  assertTrue("A missing real incoming project fact must be detected by independent verifier",live||result.missing.isNotEmpty())
+  assertTrue("Incoming project must survive a different project tombstone",live)
+  assertTrue("Correct combined restore must be clean",result.missing.isEmpty())
  }
  @Test fun correctAuthorityPreservingMergeMustBeRecognizedByVerifier(){
   val s=store();s.mergeFrom(arr(row("shared","synthetic verified owner value","P",10)))
@@ -42,7 +43,7 @@ class IndependentCompositeRound20 {
   assertEquals(FactStore.Status.CONFIRMED,s.get("old")!!.status)
   val result=MemoryRestoreVerification.verify(input(next),actual(s),before)
   println("actual strengthened count=$changed report restored=${result.restored} preserved=${result.preserved} missing=${result.missing}")
-  assertTrue("Proof should record stronger authority, not claim preserved only",result.restored>0||result.missing.isNotEmpty())
+  assertTrue("Proof should record stronger authority, not claim preserved only",result.restored>0 && result.missing.isEmpty())
  }
  @Test fun controlNewDistinctFactIsMergedAndVerified(){
   val s=store();s.mergeFrom(arr(row("A","synthetic first word","Alpha",10)))

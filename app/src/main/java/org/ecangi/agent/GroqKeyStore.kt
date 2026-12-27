@@ -3,6 +3,7 @@ package org.ecangi.agent
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
+import org.ecangi.agent.iaaa.diag.ServiceCredentialCheck
 
 private const val KIBIBYTE = 1024
 private const val MAX_CREDENTIAL_LENGTH = 512
@@ -38,11 +39,46 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
         @Volatile
         @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
         internal var testStorage: ((String) -> SharedPreferences?)? = null
+        private val CREDENTIAL_LOCK = Any()
     }
 
     private fun securePrefs(): SharedPreferences =
         openedForWriting() ?: throw IllegalStateException("Encrypted credential storage unavailable; key not saved")
     private val field = "${provider}_key"
+    private val revisionField = "${field}_revision"
+    private val validationField = "${field}_validation"
+    private val tracked = provider in setOf("deepseek", "gemini", "tavily", "exa", "composio")
+
+    /** Key material never enters an evidence record; a revision prevents late results validating a replacement. */
+    internal class CredentialSnapshot(val key: String, val revision: String)
+    internal fun credentialSnapshot(): CredentialSnapshot? = synchronized(CREDENTIAL_LOCK) {
+        if (!tracked) return@synchronized null
+        val sealed = opened() ?: return@synchronized null
+        val key = sealed.getString(field, "").orEmpty()
+        if (key.isBlank()) null else CredentialSnapshot(key, sealed.getString(revisionField, "").orEmpty())
+    }
+
+    internal fun validation(): ServiceCredentialCheck.Evidence? = synchronized(CREDENTIAL_LOCK) {
+        if (!tracked) return@synchronized null
+        val sealed = opened() ?: return@synchronized null
+        if (sealed.getString(field, "").isNullOrBlank()) null
+        else ServiceCredentialCheck.Evidence.decode(sealed.getString(validationField, "").orEmpty())
+    }
+
+    internal fun recordValidation(snapshot: CredentialSnapshot, proof: ServiceCredentialCheck.Evidence): Boolean =
+        synchronized(CREDENTIAL_LOCK) {
+            if (!tracked) return@synchronized false
+            val sealed = opened() ?: return@synchronized false
+            if (sealed.getString(field, "") != snapshot.key || snapshot.key.isBlank() ||
+                sealed.getString(revisionField, "").orEmpty() != snapshot.revision) return@synchronized false
+            val prev = ServiceCredentialCheck.Evidence.decode(sealed.getString(validationField, "").orEmpty())
+            // Observe routine HTTP success sparingly; an explicit check or a changed result is always recorded.
+            if (prev != null && proof.at < prev.at) return@synchronized false
+            if (prev != null && prev.status == proof.status && prev.basis == proof.basis &&
+                proof.basis == ServiceCredentialCheck.Basis.REQUEST_HTTP && proof.at - prev.at < 600_000L) return@synchronized true
+            val data = proof.encode()
+            sealed.edit().putString(validationField, data).commit() && sealed.getString(validationField, "") == data
+        }
     /** Both keys open the same Gmail tools, so a change of either refreshes them. */
     private val mailKey = provider in setOf("composio", "gmail_direct")
 
@@ -101,17 +137,25 @@ class GroqKeyStore(context: Context, private val provider: String = "groq",
         if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 
-    private fun saveEncrypted(value: String) {
+    private fun saveEncrypted(value: String) = synchronized(CREDENTIAL_LOCK) {
         val sealed = securePrefs()
-        check(sealed.edit().putString(field, value).commit()) { "Secure key write failed" }
-        check(sealed.getString(field, "") == value) { "Secure key verification failed" }
+        val revision = if (tracked) java.util.UUID.randomUUID().toString() else ""
+        val edit = sealed.edit().putString(field, value)
+        if (tracked) edit.putString(revisionField, revision).remove(validationField)
+        check(edit.commit()) {
+            "Secure key write failed"
+        }
+        check(sealed.getString(field, "") == value && (!tracked || sealed.getString(revisionField, "") == revision &&
+            !sealed.contains(validationField))) { "Secure key verification failed" }
     }
 
     @Synchronized fun clear() {
-        val sealed = checkNotNull(opened()) { "Encrypted credential storage unavailable; key not removed" }
-        check(sealed.edit().remove(field).commit()) { "API key removal failed" }
+        synchronized(CREDENTIAL_LOCK) {
+            val sealed = checkNotNull(opened()) { "Encrypted credential storage unavailable; key not removed" }
+            check(sealed.edit().remove(field).remove(revisionField).remove(validationField).commit()) { "API key removal failed" }
+            check(sealed.getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
+        }
         if (!recordStore) check(legacyPrefs.edit().remove(field).commit()) { "Legacy key removal failed" }
-        check(sealed.getString(field, "").isNullOrEmpty()) { "API key removal verification failed" }
         if (mailKey) org.ecangi.agent.iaaa.composio.ComposioKey.afterCredentialWrite()
     }
 }

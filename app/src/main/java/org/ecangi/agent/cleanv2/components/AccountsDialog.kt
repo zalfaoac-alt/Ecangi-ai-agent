@@ -69,7 +69,7 @@ internal fun accountsDialog(language: String, onClose: () -> Unit) {
                         if (entry.id in rules) accountRow(language, entry.id, entry.rule) { change ->
                             unsaved = !AccountRules.update(entry.id, change)
                             rules = AccountRules.all()
-                        } else Text(entry.rule.label.ifBlank { entry.id } + "  ·  " + entry.rule.toolkit,
+                        } else Text(displayAccount(entry.id, entry.rule.label) + "  ·  " + entry.rule.toolkit,
                             style = MaterialTheme.typography.bodySmall)
                         accountLink(entry) { said -> notice = said; rules = AccountRules.all(); round++ }
                     }
@@ -87,7 +87,7 @@ private fun accountRow(
     rule: AccountRules.Rule,
     change: ((AccountRules.Rule) -> AccountRules.Rule) -> Unit
 ) {
-    Text(rule.label.ifBlank { id } + "  ·  " + rule.toolkit, style = MaterialTheme.typography.bodySmall)
+    Text(displayAccount(id, rule.label) + "  ·  " + rule.toolkit, style = MaterialTheme.typography.bodySmall)
     OutlinedTextField(
         value = rule.alias, onValueChange = { text -> change { it.copy(alias = text) } },
         label = { Text(AccountsText.nameHint(language)) }, singleLine = true,
@@ -99,4 +99,9 @@ private fun accountRow(
             modifier = Modifier.testTag("account-use-$id").named(AccountsText.excluded(language, rule.excluded)))
         Text(AccountsText.excluded(language, rule.excluded), Modifier.padding(start = 8.dp))
     }
+}
+
+private fun displayAccount(id: String, label: String): String {
+    val safe = org.ecangi.agent.iaaa.composio.ComposioOffers.accountLabel(label, id)
+    return if (safe == id) org.ecangi.agent.cleanv2.tr("هوية الحساب غير مثبتة (%s)", id) else safe
 }

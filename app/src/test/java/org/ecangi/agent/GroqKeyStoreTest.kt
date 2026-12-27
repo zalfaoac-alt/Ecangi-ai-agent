@@ -72,4 +72,45 @@ class GroqKeyStoreTest {
         assertTrue(sealed.all.isEmpty())
         assertTrue("an unknown service", runCatching { GroqKeyStore(phone, "other") }.isFailure)
     }
+
+    @Test fun aLateCredentialCheckCannotVerifyAReplacedOrResavedKey() {
+        val first = GroqKeyStore(phone, "exa")
+        val other = GroqKeyStore(phone, "exa")
+        val proof = org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Evidence(
+            org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Status.AUTHORIZED, 1000,
+            org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Basis.METADATA)
+        first.save("synthetic-first")
+        val old = first.credentialSnapshot()!!
+        assertTrue(first.recordValidation(old, proof))
+        assertEquals(proof, other.validation())
+        assertFalse(sealed.getString("exa_key_validation", "").orEmpty().contains("synthetic-first"))
+        other.save("synthetic-second")
+        assertEquals(null, first.validation())
+        assertFalse(first.recordValidation(old, proof.copy(at=2000)))
+        other.save("synthetic-first")
+        assertFalse(first.recordValidation(old, proof.copy(at=3000)))
+        val current = first.credentialSnapshot()!!
+        assertTrue(first.recordValidation(current, proof.copy(at=4000)))
+        other.clear()
+        assertEquals(null, first.validation())
+        assertFalse(first.recordValidation(current, proof.copy(at=5000)))
+    }
+
+    @Test fun actualRequestEvidenceIsFirstPartyAndBoundToTheCredentialRevision() {
+        val store = GroqKeyStore(phone, "exa")
+        store.save("synthetic-first")
+        val service = org.ecangi.agent.iaaa.diag.Service(org.ecangi.agent.iaaa.diag.Service.Kind.EXA)
+        fun request(host: String, key: String) = okhttp3.Request.Builder().url("https://$host/search")
+            .header("x-api-key", key).build()
+        fun watch(host:String,key:String) = org.ecangi.agent.iaaa.diag.ServiceWatch.observeCredential(
+            { GroqKeyStore(phone,it) }, service, request(host,key))
+        assertEquals(null,watch("api.exa.ai.attacker.invalid","synthetic-first"))
+        assertEquals(null,watch("api.exa.ai","synthetic-wrong"))
+        val late = watch("api.exa.ai","synthetic-first")!!
+        store.save("synthetic-second")
+        late(org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Status.AUTHORIZED)
+        assertEquals(null,store.validation())
+        watch("api.exa.ai","synthetic-second")!!(org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Status.REFUSED)
+        assertEquals(org.ecangi.agent.iaaa.diag.ServiceCredentialCheck.Status.REFUSED, store.validation()?.status)
+    }
 }

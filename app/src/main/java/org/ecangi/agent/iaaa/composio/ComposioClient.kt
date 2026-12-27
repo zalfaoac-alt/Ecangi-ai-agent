@@ -122,8 +122,7 @@ internal open class ComposioClient(
         val account = row.optString("id").takeIf {
             id(it) && ((it.startsWith("ca_") && it.length > 3) || (it.startsWith("coup_") && it.length > 5))
         } ?: return null
-        val label = row.optString("alias").filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }.take(80)
-        return Account(account, label.ifBlank { account })
+        return Account(account, ComposioOffers.accountLabel(row.opt("alias"), account))
     }
 
     @Synchronized open fun review(slug: String, allowSessionChanges: Boolean = true): Reviewed {

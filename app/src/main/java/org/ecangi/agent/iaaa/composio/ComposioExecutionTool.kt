@@ -54,6 +54,10 @@ internal class ComposioExecutionTool(
             stopped() || turn.unresolved) return refused("PERMISSION_DENIED")
         val slug = (arguments.opt("tool_slug") as? String)?.takeIf(ComposioClient::id)
             ?: return refused("INVALID_ARGUMENT")
+        ComposioOffers.replacement(slug)?.let { current ->
+            return JSONObject(refused("DEPRECATED_TOOL")).put("replacement", current)
+                .put("instruction", "Rediscover the current tool and its input schema; no action was sent.").toString()
+        }
         val argsText = arguments.optJSONObject("arguments")?.toString()?.takeIf { it.length <= 8_000 }
             ?: return refused("INVALID_ARGUMENT")
         if (arguments.length() != 2 || slug.startsWith("COMPOSIO_", true)) return refused("INVALID_ARGUMENT")

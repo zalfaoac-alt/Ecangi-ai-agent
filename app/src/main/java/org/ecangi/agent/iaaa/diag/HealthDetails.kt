@@ -35,10 +35,23 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
     }
 
     /** The clipboard's allowlisted projection. Never interpolate original incident strings, arguments or messages. */
-    fun clipboard(overall: HealthReport.Overall, build: String, last: Long?, open: Int): String = buildString {
+    fun clipboard(overall: HealthReport.Overall, build: String, last: Long?, open: Int,
+                  incidents: List<Incident>? = null, now: Long = System.currentTimeMillis()): String = buildString {
         appendLine("Eagle health summary")
         appendLine("Build: ${ToolFailureHistory.safeBuild(build)} · status: ${overall.name} · open incidents: $open")
         appendLine("Last check: ${last?.let { Stamp.full(it) } ?: "not recorded"}")
+        if (incidents == null) appendLine("Open incident breakdown unavailable.")
+        else {
+            val pending = incidents.filter { it.open }
+            val active = pending.filterNot { HealthReport.dormant(it, build, now) }
+            appendLine("Open incidents: ${active.size} active, ${pending.size - active.size} dormant (not resolved).")
+            appendLine("Active incidents requiring attention (P0–P2): ${active.count { it.severity <= Incident.Severity.P2 }}; advisory (P3–P4): ${active.count { it.severity > Incident.Severity.P2 }}.")
+            pending.take(30).forEach { issue ->
+                val component = issue.component.takeIf { it in Incident.FILES } ?: "unknown"
+                appendLine("- ${issue.severity.name} · $component · ${if (issue in active) "active" else "dormant"} · ${issue.status.name} · last seen ${Stamp.full(issue.lastSeen)}")
+            }
+            if (pending.size > 30) appendLine("- ${pending.size - 30} further open incidents; see Health.")
+        }
         append(markdown())
     }
 
