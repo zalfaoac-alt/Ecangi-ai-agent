@@ -157,6 +157,15 @@ class ChatManagementAcceptanceTest : InstrumentationBase() {
 
     /** CHT-11, 12, 13: an edited question starts again from there; the old one stays a version, through a restart too. */
     @Test fun anEditedQuestionKeepsItsOldVersion() {
+        val witnesses = mutableListOf<String>()
+        fun capture(stage: String) {
+            val state = stored("e")
+            fun shape(messages: List<ChatMessage>) = messages.joinToString(",") {
+                "${it.role}:${it.timestamp}:unfinished=${it.unverifiedLabel != null}"
+            }
+            witnesses += "$stage: updated=${state.updatedAt} live=${shape(state.messages)} branches=" +
+                state.branches.joinToString(";") { "${it.after}:${shape(it.messages)}" }
+        }
         useFake(FakeModelProvider.Mode.ENVELOPE_CHAT)
         seed(ChatSession("e", "Edit", listOf(ChatMessage("user", "First question", 100), ChatMessage("assistant", "First reply", 101),
             ChatMessage("user", "Secnd question", 102), ChatMessage("assistant", "Second reply", 103)), 103))
@@ -165,23 +174,32 @@ class ChatManagementAcceptanceTest : InstrumentationBase() {
         compose.onNodeWithTag("eagle-editing").assertIsDisplayed()
         send("Second question")
         wait { stored("e").messages.size == 4 && stored("e").branches.isNotEmpty() }
+        capture("edited-answer-persisted")
+        val editedTail = stored("e").messages.drop(2)
         assertEquals(listOf("First question", "First reply", "Second question"), stored("e").messages.take(3).map { it.content })
         assertEquals(listOf("Secnd question", "Second reply"), stored("e").branches.single().messages.map { it.content })
         compose.onNodeWithTag("eagle-editing").assertDoesNotExist()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
+        capture("recreated")
         icon(tr("النسخة السابقة")).press()
         wait { shown("Secnd question") && shown("Second reply") }
         compose.onNodeWithText("Second question").assertDoesNotExist()
         wait { stored("e").messages.last().content == "Second reply" }
+        capture("previous-selected")
         icon(tr("النسخة التالية")).press()
         wait { stored("e").messages[2].content == "Second question" }
+        capture("next-selected")
         // "Answer again" keeps the first answer as a version of the answer.
         compose.onNodeWithTag("eagle-chat-bottom").press()
         // The chat moves to its end on Android's own main thread, which the test clock does not wait for.
         val again = hasContentDescription(tr("أجب من جديد")) and hasClickAction()
         runCatching { wait { compose.onAllNodes(again).fetchSemanticsNodes().size == 1 } }
-            .onFailure { throw AssertionError("no single \"answer again\"; ${whatStands()}", it) }
+            .onFailure {
+                capture("again-missing")
+                throw AssertionError("no single \"answer again\"; ${whatStands()}; EDIT_VERSION_WITNESS $witnesses", it)
+            }
+        assertEquals("the entire edited turn must survive both version switches", editedTail, stored("e").messages.drop(2))
         icon(tr("أجب من جديد")).press()
         wait { stored("e").messages.size == 5 }
         wait { compose.onAllNodesWithContentDescription(tr("الجواب السابق")).fetchSemanticsNodes().isNotEmpty() }
