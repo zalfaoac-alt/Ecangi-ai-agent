@@ -80,6 +80,25 @@ class OutboundPolicyTest {
         assertNull(OutboundPolicy.forGemini(JSONArray().put(m("system", "Any task")).put(m("user", "x")), "x"))
     }
 
+    @Test fun fallbackReceivesOnlyFixedChatRulesNotOwnerSpecificToolAndProviderMetadata() {
+        val marker = "SYNTHETIC_PRIVATE_CAPABILITY_ACCOUNT_4821"
+        val chat = org.ecangi.agent.cleanv2.ChatTurn.systemMessages(
+            listOf("private_tool" to marker), listOf("private module $marker"), "2026-12-28", "Asia/Beirut",
+            mind = "private model $marker")
+        val outgoing = checkNotNull(OutboundPolicy.forGemini(chat, "ordinary question")).toString()
+        assertFalse(outgoing, marker in outgoing)
+        assertTrue(outgoing, "ordinary question" in outgoing)
+        assertEquals(2, OutboundPolicy.forGemini(chat, "ordinary question")!!.length())
+    }
+
+    @Test fun fallbackMasksOpaqueCredentialsBeforeTheQuestionLeavesThePhone() {
+        val chat = JSONArray().put(m("system", ChatPrompts.OPENING))
+        val question = """What happened? {"client_secret":"SYNTHETIC_OPAQUEA","refresh_token":"SYNTHETIC_OPAQUEB"}"""
+        val sent = OutboundPolicy.forGemini(chat, question).toString()
+        assertFalse(sent, "SYNTHETIC_OPAQUEA" in sent || "SYNTHETIC_OPAQUEB" in sent)
+        assertTrue(sent, "What happened?" in sent)
+    }
+
     /** SEC-17: one rule for every public service; ordinary questions about such words still go out whole. */
     @Test fun searchLosesTheCredentialAndKeepsTheQuestion() {
         for ((said, sent) in mapOf("weather Beirut access_token: fixture-opaque-5831" to "weather Beirut",

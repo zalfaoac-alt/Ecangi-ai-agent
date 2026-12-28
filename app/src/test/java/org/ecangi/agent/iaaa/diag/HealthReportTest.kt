@@ -37,6 +37,16 @@ class HealthReportTest {
         assertTrue(md.contains("memory (PSS)")); assertTrue(js.contains("\"severity\": \"P1\""))
     }
 
+    @Test fun jsonExportRedactsEveryTextBoundaryEvenIfItsCallerDidNotSanitize() {
+        val token = "ghp_SYNTHETIC_DIAGNOSTIC_abcdefghijkl"
+        val label = "client_secret=SYNTHETIC_DIAGNOSTIC_VALUE"
+        val i = inc(Severity.P1).copy(fingerprint = token, component = label, rule = token,
+            builds = listOf("v@123456789abc#20", label), history = listOf(Incident.Step(Incident.Status.DETECTED, now, label)))
+        val out = HealthReport.json(listOf(i), Overall.ATTENTION, label, now)
+        assertFalse(out, token in out || "SYNTHETIC_DIAGNOSTIC_VALUE" in out)
+        assertTrue(out, "v@123456789abc#20" in out)
+    }
+
     private val currentBuild = "v@123456789abc#20"
     private val priorBuild = "v@abcdef123456#19"
 

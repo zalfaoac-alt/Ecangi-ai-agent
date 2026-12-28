@@ -11,7 +11,7 @@ internal object GmailPrivacyMask {
     private val after = Regex("(?i)((?:$WORDS)\\P{Nd}{0,25}?)($DIGITS)(?!\\p{Nd})")
     private val before = Regex("(?i)(?<!\\p{Nd})$DIGITS(?!\\p{Nd})(?=\\P{Nd}{0,25}?(?:$WORDS))")
 
-    fun mask(text: String): String = text.replace(card, "[card number hidden]")
+    fun mask(text: String): String = org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.credentialsOnly(text).replace(card, "[card number hidden]")
         .replace(after) { it.groupValues[1] + "[code hidden]" }
         .replace(before, "[code hidden]")
 }

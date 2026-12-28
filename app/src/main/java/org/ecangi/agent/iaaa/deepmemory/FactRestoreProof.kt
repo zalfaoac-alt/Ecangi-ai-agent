@@ -89,7 +89,7 @@ internal object FactRestoreProof {
         var missing = 0
         for (n in 0 until input.length()) {
             val i = FactStore.decode(input.getJSONObject(n))
-            if (SecretFilter.isSecret(i.text)) { excluded++; continue }
+            if (SecretFilter.isSecret(i.text) || FactStore.isCredentialSlot(i.slot)) { excluded++; continue }
             val before = lookup(baseline, "facts", i.id)
             considered += i.id
             val final = byId[i.id]

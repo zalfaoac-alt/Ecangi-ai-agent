@@ -114,17 +114,18 @@ object HealthReport {
         ?.joinToString("; ") { "${it.status} ${Stamp.full(it.at)} on ${ToolFailureHistory.safeBuild(it.build)}" }
 
     fun json(incidents: List<Incident>, overall: Overall, build: String, lastCheck: Long?): String = JSONObject()
-        .put("build", build).put("overall", overall.name).put("lastCheck", lastCheck)
+        .put("build", Sanitize.text(build, 60)).put("overall", overall.name).put("lastCheck", lastCheck)
         .put("overall_scope", "active_open_incidents_excluding_dormant")
         .put("build_scope_note", "Recorded build identity, not proven origin. Historical process exits are grouped as unknown origin; the observing builds are retained.")
         .put("open_counts", JSONObject().apply {
             openGroups(incidents, build).forEach { (scope, rows) -> put(scope.key, rows.size) }
         })
-        .put("incidents", JSONArray().apply { incidents.forEach { i -> put(JSONObject().put("fingerprint", i.fingerprint)
+        .put("incidents", JSONArray().apply { incidents.forEach { i -> put(JSONObject().put("fingerprint", i.fingerprint.takeIf { Regex("[0-9a-f]{16}").matches(it) }
+                ?: Sanitize.text(i.fingerprint, 64))
             .put("build_scope", scopeOf(i, build).key).put("dormant", dormant(i, build, System.currentTimeMillis()))
-            .put("severity", i.severity.name).put("component", i.component).put("rule", i.rule).put("title", Sanitize.text(i.title))
+            .put("severity", i.severity.name).put("component", Sanitize.text(i.component, 40)).put("rule", Sanitize.text(i.rule, 60)).put("title", Sanitize.text(i.title))
             .put("status", i.status.name).put("cause", i.cause.name).put("count", i.count).put("firstSeen", i.firstSeen)
-            .put("lastSeen", i.lastSeen).put("builds", JSONArray(i.builds)).put("expected", Sanitize.text(i.expected))
+            .put("lastSeen", i.lastSeen).put("builds", JSONArray(i.builds.map { Sanitize.text(it, 60) })).put("expected", Sanitize.text(i.expected))
             .put("observed", Sanitize.text(i.observed)).put("evidence", JSONArray(i.evidence.map { Sanitize.text(it, 200) }))
             .put("came_back", i.returns).put("history", JSONArray(i.history.map { JSONObject().put("status", it.status.name)
                 .put("at", it.at).put("build", ToolFailureHistory.safeBuild(it.build)) }))) } }).toString(2)

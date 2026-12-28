@@ -38,7 +38,9 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
     @Synchronized fun all(includeTrashed: Boolean = false): List<Fact> = read(emptyList()) {
         ArrayList<Fact>().also { out -> backend.scan { if (includeTrashed || !it.trashed) out += it } }
     }
-    @Synchronized fun profile(): List<Fact> = read(emptyList()) { backend.matching(FactIndex.PROFILE, "") }
+    @Synchronized fun profile(): List<Fact> = read(emptyList()) {
+        backend.matching(FactIndex.PROFILE, "").filterNot { isCredentialSlot(it.slot) }
+    }
     @Synchronized fun get(id: String): Fact? = read(null) { backend.byId(id) }
     @Synchronized fun count(): Long = read(0L) { backend.count() }
 
@@ -47,7 +49,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
      * which of them is current (same subject, doubts and their targets). Below [WHOLE_STORE] it is simply every fact.
      */
     @Synchronized fun working(question: String): List<Fact> = read(emptyList()) {
-        if (backend.count() <= WHOLE_STORE) return@read all(includeTrashed = true)
+        if (backend.count() <= WHOLE_STORE) return@read all(includeTrashed = true).filterNot { isCredentialSlot(it.slot) }
         val chosen = LinkedHashMap<String, Fact>()
         (backend.matching(FactIndex.PROFILE, "") + backend.matching(FactIndex.SLOTTED, "") +
             (ArchiveQuery.match(question)?.let { backend.search(it, RELATED) } ?: emptyList())).forEach { chosen[it.id] = it }
@@ -56,7 +58,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
                 listOfNotNull(backend.byId(f.contradicts)))
                 .forEach { chosen[it.id] = it }
         }
-        chosen.values.toList()
+        chosen.values.filterNot { isCredentialSlot(it.slot) }
     }
 
     /** Adds a fact unless it is a secret or already known (same words); returns the stored fact. */
@@ -105,7 +107,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
         return try {
             val old = backend.byId(id)
             when {
-                old == null -> null
+                old == null || isCredentialSlot(old.slot) -> null
                 same(old.text, clean) -> old
                 !byOwner && old.status == Status.CONFIRMED -> doubt(old, clean, source, now)
                 else -> correct(old, clean, source, now, byOwner)
@@ -134,6 +136,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
 
     /** The owner's own words for a slot: the current value is corrected (history kept), or the slot is created. */
     @Synchronized fun upsertSlot(slot: String, text: String, kind: Kind, now: Long = System.currentTimeMillis()): Fact? {
+        if (isCredentialSlot(slot)) return null
         val clean = text.trim()
         return try {
             val existing = backend.matching(FactIndex.SLOT, slot).firstOrNull { !it.trashed && it.status == Status.CONFIRMED }
@@ -191,7 +194,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
                 // C4-AUD-08: a version of the wording that holds a secret (an older backup) is not restored either.
                 val incoming = runCatching { decode(array.getJSONObject(i)) }.getOrNull()
                     ?.let { f -> f.copy(history = f.history.filterNot { SecretFilter.isSecret(it.text) }) } ?: continue
-                if (SecretFilter.isSecret(incoming.text)) continue
+                if (SecretFilter.isSecret(incoming.text) || isCredentialSlot(incoming.slot)) continue
                 changed += FactMerge.merged(incoming, pending, backend)
                 if (pending.facts.size >= MERGE_BATCH) flush(pending)
             }
@@ -267,6 +270,9 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
     @Synchronized fun healthy(): Boolean = backend.healthy()
 
     companion object {
+        internal fun isCredentialSlot(slot: String): Boolean = slot.isNotBlank() &&
+            (BackupSecretValues.credentialField(slot) || SecretFilter.isCredentialLabel(slot) || SecretFilter.isSecret(slot))
+
         const val SCHEMA = 2
         /** At or below this many facts every read sees the whole store; above it a question sees what it needs. */
         const val WHOLE_STORE = 5000L

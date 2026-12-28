@@ -28,7 +28,8 @@ object Sanitize {
     /** R7.5: every text of an incident, for objects returned to callers as well as stored ones; the fingerprint is kept. */
     fun incident(i: Incident) = i.copy(title = text(i.title, 200), expected = text(i.expected, 300), observed = text(i.observed, 300),
         evidence = i.evidence.map { text(it, 300) }, builds = i.builds.map { text(it, 60) }, traceId = text(i.traceId, 64),
-        subject = text(i.subject, 64), component = text(i.component, 40), rule = text(i.rule, 60))
+        subject = text(i.subject, 64), component = text(i.component, 40), rule = text(i.rule, 60),
+        history = i.history.map { it.copy(build = text(it.build, 60)) })
 
     /** Top frames of our own code (where to look), sanitized; other frames are only counted. */
     fun frames(t: Throwable, max: Int = 6): List<String> = t.stackTrace

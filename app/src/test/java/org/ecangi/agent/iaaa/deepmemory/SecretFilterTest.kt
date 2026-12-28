@@ -10,6 +10,31 @@ class SecretFilterTest {
             assertTrue(it, SecretFilter.isSecret(it)) }
     }
 
+    @Test fun keyShapesThatPrimaryModelPrivacyAlreadyRecognizesAreAlsoProtectedInMemory() {
+        val keys = listOf("ghp_SYNTHETIC_abcdefghijklmnopqr", "github_pat_SYNTHETIC_abcdefghijk",
+            "eyJSYNTHETICabcdef.SYNTHETICPayload12.SYNTHETICSig1234",
+            "-----BEGIN PRIVATE KEY-----\nSYNTHETIC-MOCK-KEY\n-----END PRIVATE KEY-----")
+        for (key in keys) {
+            assertTrue("synthetic credential was not recognized", SecretFilter.isSecret(key))
+            assertFalse("synthetic credential was not redacted", key in SecretFilter.mask("before $key after"))
+        }
+    }
+
+    @Test fun linkingWordsDoNotLeaveTheActualSecretVisible() {
+        for (text in listOf("my password is SYNTHETIC_PASS_731", "mot de passe est SYNTHETIC_PASS_731",
+            "كلمة السر هي SYNTHETIC_PASS_731")) {
+            assertTrue(SecretFilter.isSecret(text))
+            assertFalse(SecretFilter.mask(text), "SYNTHETIC_PASS_731" in SecretFilter.mask(text))
+        }
+    }
+
+    @Test fun discussingCredentialsIsNotTheSameAsDisclosingThem() {
+        for (plain in listOf("best password manager", "Password reset instructions", "OTP not received")) {
+            assertFalse(plain, SecretFilter.isSecret(plain))
+            assertEquals(plain, SecretFilter.mask(plain))
+        }
+    }
+
     @Test fun ordinaryFactsAreKept() {
         listOf("يعمل من الهاتف فقط", "هاتفه Realme C67 بذاكرة 8 غيغابايت", "يتقن العربية والإنجليزية والفرنسية",
             "وُلد ابنه سنة 2015", "shopping list for Sunday", "pinned the Eagle app").forEach {

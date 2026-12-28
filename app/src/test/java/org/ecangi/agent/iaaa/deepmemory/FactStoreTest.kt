@@ -29,6 +29,15 @@ class FactStoreTest {
         assertNull(store().add("كلمة السر: 1234abcd", FactStore.Kind.FACT))
     }
 
+    @Test fun aCredentialNamedFactSlotCannotStoreAnOpaqueSecret() {
+        val s = store()
+        for (slot in listOf("password", "client_secret", "كلمة السر")) {
+            assertNull("credential slot: $slot", s.upsertSlot(slot, "SYNTHETIC_PLAIN_VALUE", FactStore.Kind.FACT))
+        }
+        assertEquals(0, s.all().size)
+        assertNotNull(s.upsertSlot("project", "ordinary preference", FactStore.Kind.FACT))
+    }
+
     @Test fun anUpdateKeepsTheOldWording() {
         val s = store()
         val f = s.add("هاتفه Realme C67", FactStore.Kind.FACT, now = 1)!!

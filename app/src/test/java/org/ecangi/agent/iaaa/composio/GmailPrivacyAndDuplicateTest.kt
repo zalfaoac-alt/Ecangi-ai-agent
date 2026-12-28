@@ -19,6 +19,18 @@ class GmailPrivacyAndDuplicateTest {
         assertTrue(GmailPrivacyMask.mask("Votre code : 7788").contains("[code hidden]"))
     }
 
+    @Test fun compactMailReceiptsDoNotExposeOpaqueCredentialsInNamesOrBody() {
+        val fixture = "SYNTHETIC_MAIL_SECRET_7291"
+        val sender = "ghp_SYNTHETIC_SENDER_abcdefghijk"
+        val row = JSONObject().put("id", "abcdef12").put("sender", sender + " <a@example.test>")
+            .put("subject", "ordinary report").put("messageText", "ordinary content client_secret: $fixture")
+            .put("to", "Contact <b@example.test>")
+        val shown = GmailReadSummary.compactMessage(row).toString()
+        assertFalse(shown, sender in shown || fixture in shown)
+        assertTrue(shown, "ordinary content" in shown)
+        assertEquals("Password reset instructions", GmailPrivacyMask.mask("Password reset instructions"))
+    }
+
     @Test fun spacedCodesTrailingCodesAndSubjectsAreHidden() {
         assertFalse(GmailPrivacyMask.mask("code: 123 456").contains("456"))
         assertFalse(GmailPrivacyMask.mask("482913 is your verification code").contains("482913"))

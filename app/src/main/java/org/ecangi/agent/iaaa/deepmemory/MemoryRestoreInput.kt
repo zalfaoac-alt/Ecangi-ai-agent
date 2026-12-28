@@ -177,7 +177,7 @@ internal fun missingRestoreSections(input: MemoryRestoreInput, a: MemoryRestoreV
     check("facts") {
         (0 until input.facts.length()).count { i ->
             val f = runCatching { FactStore.decode(input.facts.getJSONObject(i)) }.getOrNull() ?: return@count false
-            !SecretFilter.isSecret(f.text) && !a.facts.holds(f.id, f.text)
+            !SecretFilter.isSecret(f.text) && !FactStore.isCredentialSlot(f.slot) && !a.facts.holds(f.id, f.text)
         }
     }
     check("summaries") {

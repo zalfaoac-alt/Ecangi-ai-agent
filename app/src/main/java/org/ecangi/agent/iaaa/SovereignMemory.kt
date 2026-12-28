@@ -87,7 +87,11 @@ class SovereignMemory(
          */
         fun holdsSecret(e: Entry): Boolean {
             // A masked span is removed together with the separator before it, so "password: •••" leaves no label value behind.
-            val clear = (e.key + "\n" + e.value).replace(Regex("[:=،,]?\\s*•••"), " ")
+            val clear = (e.key + ": " + e.value).replace(Regex("[:=،,]?\\s*•••"), " ")
+            // A structured note key labels its value even when that value has no recognizable token shape.
+            val named = org.ecangi.agent.iaaa.deepmemory.SecretFilter.isCredentialLabel(e.key) ||
+                org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.credentialField(e.key)
+            if (named && e.value.replace("•••", "").isNotBlank()) return true
             return org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(clear) ||
                 org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.text(clear) != clear
         }

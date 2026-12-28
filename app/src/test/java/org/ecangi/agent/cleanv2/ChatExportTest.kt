@@ -42,6 +42,19 @@ class ChatExportTest {
         assertEquals(4, ChatExport.summary(chat).files)
     }
 
+    @Test fun unlabelledCredentialShapesAndClientSecretNamesAreRedactedAcrossExportFields() {
+        val token = "ghp_SYNTHETIC_abcdefghijklmnopqrstuv"
+        val opaque = "SYNTHETIC_CLIENT_VALUE_8521"
+        val chat = ChatSession("fake", "Export $token", listOf(
+            ChatMessage("user", "ordinary content", 1_000L,
+                attachment = "client_secret=$opaque.pdf", moreAttachments = listOf("ordinary.pdf")),
+            ChatMessage("assistant", "Result: $token", 2_000L, outputs = listOf("summary.docx"))), 2_000L)
+        val text = speaking("en") { ChatExport.markdown(chat) }
+        assertFalse("token in title or content", token in text)
+        assertFalse("opaque credential in attachment name", opaque in text)
+        assertTrue("ordinary file and words retained", "ordinary.pdf" in text && "ordinary content" in text)
+    }
+
     @Test fun theFileNameIsSafeOnAnyPhone() {
         assertEquals("ملخص 2026 2026-12-26.md", ChatExport.fileName("ملخص: 2026/", "2026-12-26"))
         assertEquals("Eagle 2026-12-26.md", ChatExport.fileName("???", "2026-12-26"))

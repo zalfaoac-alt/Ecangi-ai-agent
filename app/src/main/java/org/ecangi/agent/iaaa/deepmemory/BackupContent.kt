@@ -11,8 +11,17 @@ import org.json.JSONObject
 internal object BackupContent {
     fun build(facts: JSONArray, summaries: JSONObject, sessions: List<ChatSession>, now: Long = System.currentTimeMillis()): JSONObject =
         JSONObject().put("format", "eagle-memory").put("version", 1).put("exported", now)
-            .put("facts", BackupSecretValues.array(facts)).put("summaries", BackupSecretValues.objectCopy(summaries))
+            .put("facts", portableFacts(facts)).put("summaries", BackupSecretValues.objectCopy(summaries))
             .put("sessions", JSONArray(ChatHistoryManager.serialize(masked(sessions))))
+
+    /** A legacy credential-slot fact is omitted from portable copies, not removed from the local owner store. */
+    private fun portableFacts(facts: JSONArray): JSONArray = JSONArray().apply {
+        val clean = BackupSecretValues.array(facts)
+        for (i in 0 until clean.length()) {
+            val slot = facts.optJSONObject(i)?.optString("slot").orEmpty()
+            if (!FactStore.isCredentialSlot(slot)) put(clean.get(i))
+        }
+    }
 
     /** Passwords, codes and card numbers typed in a chat never leave the app in the backup. */
     fun masked(sessions: List<ChatSession>): List<ChatSession> = sessions.map { s ->

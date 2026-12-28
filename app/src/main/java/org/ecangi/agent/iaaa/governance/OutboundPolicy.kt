@@ -32,7 +32,7 @@ object OutboundPolicy {
         "attachment, his mail or his notes, say in one sentence that they are not available in this backup answer."
     const val HIDDEN_ANSWER = "(Eagle's earlier answer is hidden in this backup answer.)"
 
-    fun clean(text: String): String = Pseudonyms.without(SecretFilter.mask(text), "•••")
+    fun clean(text: String): String = Pseudonyms.without(BackupSecretValues.text(text), "•••")
 
     /** Pure: an undeclared task is private, whatever role its content is written under. */
     fun mayReachGemini(messages: JSONArray): Boolean {
@@ -92,7 +92,7 @@ object OutboundPolicy {
         val words = ownerWords?.let(::clean)?.trim().orEmpty()
         return if (words.isEmpty() || !isChat(messages)) null
             else JSONArray().put(JSONObject().put("role", "system")
-                .put("content", messages.getJSONObject(0).getString("content") + "\n\n" + QUESTION_ONLY))
+                .put("content", ChatPrompts.OPENING + "\n\n" + QUESTION_ONLY))
                 .put(JSONObject().put("role", "user").put("content", words))
     }
 

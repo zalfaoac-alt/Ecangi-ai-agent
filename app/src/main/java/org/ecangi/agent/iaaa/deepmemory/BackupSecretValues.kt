@@ -6,21 +6,52 @@ import org.json.JSONObject
 /** Apply the same backup policy to nested free-form values without changing record references or JSON types. */
 internal object BackupSecretValues {
     private val identityFields = setOf("id", "project", "contradicts", "slot")
+    private const val LABEL = "(?:api[ _-]?key|access[ _-]?token|refresh[ _-]?token|id[ _-]?token|client[ _-]?secret|" +
+        "private[ _-]?key|authorization|password|passwd|pwd|token|cookie)"
     /** A named key or token with its value (the group), also inside JSON. */
-    internal val credentialValue = Regex("(?iu)\\b(?:api[ _-]?key|access[ _-]?token|refresh[ _-]?token|client[ _-]?secret|authorization)" +
-        "[\"']?\\s*[:=]\\s*[\"']?(?:(?:bearer|basic)\\s+)?([^\\s&,;\"'{}\\[\\]]{4,})")
-    private val credential = Regex("(?iu)\\b(?:api[ _-]?key|access[ _-]?token|refresh[ _-]?token|authorization)\\s*[:=]\\s*(?:bearer\\s+)?[^\\s&,;]+")
+    internal val credentialValue = Regex("(?iu)\\b$LABEL[\"']?\\s*[:=]\\s*[\"']?" +
+        "(?:(?:bearer|basic)\\s+)?([^\\s&,;\"'{}\\[\\]]+)")
+    private val quoted = listOf(
+        Regex("(?iu)\\b$LABEL[\"']?\\s*[:=]\\s*\"(?:\\\\.|[^\"\\\\])*\""),
+        Regex("(?iu)\\b$LABEL[\"']?\\s*[:=]\\s*'(?:\\\\.|[^'\\\\])*'"))
     private val queryCredential = Regex("(?iu)([?&](?:password|api_key|access_token|refresh_token|token|sig|signature)=)[^&\\s#]+")
+    private val credentialFields = setOf("apikey", "accesstoken", "refreshtoken", "idtoken", "clientsecret",
+        "privatekey", "authorization", "password", "passwd", "pwd", "token", "cookie", "secret", "otp", "pin", "cvv", "cvc", "passcode")
 
-    fun text(value: String): String = SecretFilter.mask(value)
-        .let { credential.replace(it, "•••") }
-        .let { queryCredential.replace(it) { m -> m.groupValues[1] + "REDACTED" } }
+    internal fun namedSpans(text: String): List<IntRange> =
+        quoted.flatMap { it.findAll(text).map { match -> match.range } } +
+            credentialValue.findAll(text).filterNot { it.groupValues[1] == "REDACTED" }.map { it.range }
+
+    internal fun hasQueryCredential(text: String): Boolean = queryCredential.containsMatchIn(text)
+    internal fun redactQuery(text: String): String = queryCredential.replace(text) { it.groupValues[1] + "REDACTED" }
+
+    fun credentialsOnly(value: String): String {
+        val keys = SecretFilter.maskKeyShapes(redactQuery(value))
+        val whole = quoted.fold(keys) { text, pattern -> pattern.replace(text, "•••") }
+        return credentialValue.replace(whole) { if (it.groupValues[1] == "REDACTED") it.value else "•••" }
+    }
+
+    fun text(value: String): String = credentialsOnly(SecretFilter.mask(value))
 
     /** A public service gets neither a named credential nor one that stands in an address. */
-    fun withoutCredentials(value: String): String = queryCredential.replace(credential.replace(credentialValue.replace(value, ""), ""), "")
+    fun withoutCredentials(value: String): String {
+        val whole = quoted.fold(value) { text, pattern -> pattern.replace(text, "") }
+        return queryCredential.replace(credentialValue.replace(whole, ""), "")
+    }
 
+    internal fun credentialField(key: String): Boolean =
+        key.lowercase(java.util.Locale.ROOT).replace(Regex("[ _-]+"), "") in credentialFields
+
+    /** An opaque credential cannot be inferred from its value alone; named JSON fields are explicitly unavailable. */
     fun objectCopy(value: JSONObject): JSONObject = JSONObject().apply {
-        value.keys().forEach { key -> put(key, if (key in identityFields) value.get(key) else copy(value.get(key))) }
+        value.keys().forEach { key ->
+            val raw = value.get(key)
+            put(key, when {
+                key in identityFields -> raw
+                credentialField(key) -> if (raw is String) "•••" else JSONObject.NULL
+                else -> copy(raw)
+            })
+        }
     }
 
     fun array(value: JSONArray): JSONArray = JSONArray().apply {

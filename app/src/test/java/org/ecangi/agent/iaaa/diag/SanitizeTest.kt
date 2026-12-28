@@ -14,6 +14,15 @@ class SanitizeTest {
         assertTrue(out.contains("HTTP 401")); assertTrue(out.contains("https://api.x.com/v1/chat?•••"))
     }
 
+    @Test fun incidentObjectsReturnedToCallersAlsoSanitizeTheirHistory() {
+        val marker = "client_secret=SYNTHETIC_HISTORY_VALUE"
+        val i = Incident("fp", "provider", "r", Incident.Severity.P2, "title",
+            history = listOf(Incident.Step(Incident.Status.DETECTED, 1L, marker)))
+        val clean = Sanitize.incident(i)
+        assertFalse(clean.history.single().build, "SYNTHETIC_HISTORY_VALUE" in clean.history.single().build)
+        assertEquals(1L, clean.history.single().at)
+    }
+
     @Test fun lengthIsBoundedAndEmptyIsEmpty() {
         assertEquals(400, Sanitize.text("a ".repeat(1000)).length)
         assertEquals("", Sanitize.text(null))

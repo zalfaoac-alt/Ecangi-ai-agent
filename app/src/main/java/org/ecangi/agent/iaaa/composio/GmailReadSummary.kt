@@ -43,7 +43,7 @@ internal object GmailReadSummary {
             .firstOrNull { it.optString("name").equals(name, true) }?.opt("value") as? String
     }
 
-    private fun clean(value: String, limit: Int): String = address.replace(link.replace(value.take(2000), ""), "")
+    private fun clean(value: String, limit: Int): String = address.replace(link.replace(GmailPrivacyMask.mask(value).take(2000), ""), "")
         .map { if (it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() || it == '|') ' ' else it }
         .joinToString("").replace(Regex("\\s+"), " ").trim().take(limit).trim()
 
@@ -99,11 +99,11 @@ internal object GmailReadSummary {
         val f = fields(data)
         val body = (data.opt("messageText") as? String) ?: (data.opt("message_text") as? String)
         val raw = body.orEmpty()
-        val text = raw.take(20_000)
+        val text = raw
             .map { if (it.isISOControl() && it != '\n' ||
                 Character.getType(it) == Character.FORMAT.toInt()) ' ' else it }
             .joinToString("").replace(Regex("[ \t]+"), " ").replace(Regex("\n{3,}"), "\n\n").trim()
-            .let(GmailPrivacyMask::mask)
+            .let(GmailPrivacyMask::mask).take(20_000)
         // Owner's phone, Dec 12 2026: given UTC, the reply stated both times; the model gets his local time only.
         return JSONObject().put("message_id", f.id).put("sender", f.sender).put("subject", f.subject)
             .put("localTime", f.time?.atZone(ZoneId.systemDefault())?.format(dateFormat)).put("unread", f.unread)

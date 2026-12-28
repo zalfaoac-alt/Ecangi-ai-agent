@@ -39,6 +39,17 @@ class BackupContentTest {
         assertTrue(raw.contains("ordinary.pdf"))
     }
 
+    @Test fun legacyCredentialSlotsCannotLeakIntoAPortableBackupOrRequireRestore() {
+        val secret = FactStore.Fact("secret-fixture", "SYNTHETIC_PLAIN_VALUE", FactStore.Kind.FACT, 1L, 1L, slot = "client_secret")
+        val normal = FactStore.Fact("ordinary-fixture", "ordinary preference", FactStore.Kind.FACT, 1L, 1L, slot = "project")
+        val rows = JSONArray().put(FactStore.encode(secret)).put(FactStore.encode(normal))
+        val out = BackupContent.build(rows, JSONObject(), emptyList())
+        assertFalse(out.toString(), "SYNTHETIC_PLAIN_VALUE" in out.toString())
+        assertEquals("ordinary-fixture", out.getJSONArray("facts").getJSONObject(0).getString("id"))
+        assertEquals(1, out.getJSONArray("facts").length())
+        assertEquals(2, rows.length())
+    }
+
     @Test fun aPortableCopyOfAnUnchangedLocalMessageDoesNotDuplicateItOrLoseItsLocalDetails() {
         val local = session(message(1, "saved").copy(attachment = "local.pdf", outputs = listOf("created/ordinary.pdf")))
         val portable = BackupContent.masked(listOf(local)).single()

@@ -16,10 +16,7 @@ internal object PrivateValues {
 
     data class Found(val range: IntRange, val kind: Kind)
 
-    private val KEYS = listOf(
-        Regex("\\b(?:sk|pk|rk|gsk|tvly|AIza|ghp|gho|ghs|github_pat|xox[abprs]|AKIA|ASIA)[-_A-Za-z0-9]{16,}"),
-        Regex("\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"),
-        Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----"))
+    private val KEYS = SecretFilter.KEY_SHAPES
 
     /** The value after a label. Without ":" it must itself look like a password or a code, so "password reset" stays. */
     private const val LABEL = "(?:\\b(?:password|passcode|passwort|pin|otp|cvv|cvc|mot de passe|code secret|contrasena|senha|sifre|" +
