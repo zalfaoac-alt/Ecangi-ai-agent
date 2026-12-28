@@ -15,7 +15,7 @@ class OccasionsTest {
     private val series = ScheduleStore.Entry("a", false, "2026-12-26T17:58", "x",
         repeat = "FREQ=DAILY", anchor = "2026-12-26T17:58")
     private fun rings(e: ScheduleStore.Entry, occasion: String, at: LocalDateTime = now) =
-        Occasions.rings(e, occasion, at, zone)
+        Occasions.rings(e, occasion, at.atZone(zone))
 
     @Test fun lateDuplicateAlarmMustNotRingTheNextOccurrence() {
         assertTrue(rings(series, series.occasion))
@@ -42,8 +42,19 @@ class OccasionsTest {
     @Test fun aPinnedReminderIsJudgedByItsInstantInAnyZone() {
         val pinned = series.copy(repeat = "", anchor = "", pinnedInstant = Instant.parse("2026-12-26T15:58:00Z"))
         assertTrue(rings(pinned, pinned.occasion))
-        assertTrue(Occasions.rings(pinned, pinned.occasion, now.minusHours(1), ZoneId.of("Europe/Paris")))
+        assertTrue(Occasions.rings(pinned, pinned.occasion, now.minusHours(1).atZone(ZoneId.of("Europe/Paris"))))
         assertFalse(rings(pinned, pinned.occasion, now.minusMinutes(1)))
+    }
+
+    @Test fun secondOccurrenceOfAnOverlappedLocalHourIsNotMistakenForTheFirst() {
+        val ny = ZoneId.of("America/New_York")
+        val clock = LocalDateTime.parse("2026-11-01T01:35")
+        val target = Instant.parse("2026-11-01T06:30:00Z")
+        val reminder = ScheduleStore.Entry("p", false, "2026-11-01T01:30", "synthetic", pinnedInstant = target)
+        val first = clock.atZone(ny).withEarlierOffsetAtOverlap()
+        val second = clock.atZone(ny).withLaterOffsetAtOverlap()
+        assertFalse("the first 01:35 precedes the pinned instant", Occasions.rings(reminder, reminder.occasion, first))
+        assertTrue("the second 01:35 is after the pinned instant", Occasions.rings(reminder, reminder.occasion, second))
     }
 
     @Test fun aDailyTaskIsNotAskedTwiceForOneOccasion() {

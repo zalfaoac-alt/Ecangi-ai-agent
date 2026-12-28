@@ -11,6 +11,7 @@ import org.ecangi.agent.iaaa.notice.Notices
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
 /** The moment a reminder rings: still wanted, said once, said honestly when late, and its outcome kept. */
@@ -54,14 +55,17 @@ internal object ReminderDelivery {
         if (e.repeat.isEmpty()) e.alarmReceivedAt.ifBlank { at } else at
 
     private fun rings(e: ScheduleStore.Entry, occasion: String) =
-        !e.daily && Occasions.rings(e, occasion, LocalDateTime.now(), ZoneId.systemDefault())
+        !e.daily && Occasions.rings(e, occasion, ZonedDateTime.now())
+
+    internal fun noticeTime(e: ScheduleStore.Entry, zone: ZoneId): Long =
+        e.pinnedInstant?.toEpochMilli() ?: due(e, zone)?.atZone(zone)?.toInstant()?.toEpochMilli() ?: 0
 
     private fun post(context: Context, e: ScheduleStore.Entry): String {
         val outcome = try {
-            val due = due(e)
+            val now = ZonedDateTime.now()
             val said = Notices.post(context, Notice(NoticeKind.REMINDER, ReminderActions.key(e.id),
-                title(due, LocalDateTime.now()), e.text, NoticePlace.REMINDER, e.id, ReminderActions.noticeId(e.id),
-                e.occasion, due?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0))
+                title(e, now), e.text, NoticePlace.REMINDER, e.id, ReminderActions.noticeId(e.id),
+                e.occasion, noticeTime(e, now.zone)))
             when {
                 said.delivered -> POSTED
                 said.outcome == NoticeOutcome.BLOCKED -> said.reason
@@ -74,9 +78,17 @@ internal object ReminderDelivery {
         return outcome
     }
 
-    private fun due(e: ScheduleStore.Entry): LocalDateTime? =
-        e.pinnedInstant?.atZone(ZoneId.systemDefault())?.toLocalDateTime()
+    private fun due(e: ScheduleStore.Entry, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? =
+        e.pinnedInstant?.atZone(zone)?.toLocalDateTime()
         ?: runCatching { LocalDateTime.parse(e.time) }.getOrNull()
+
+    /** Actual elapsed time, not the wall-clock difference across a daylight-saving transition. */
+    internal fun title(e: ScheduleStore.Entry, now: ZonedDateTime): String {
+        val local = due(e, now.zone) ?: return tr("تذكير")
+        val instant = e.pinnedInstant ?: local.atZone(now.zone).toInstant()
+        return if (Duration.between(instant, now.toInstant()).toMinutes() < LATE_MINUTES) tr("تذكير")
+        else tr("تذكير متأخر، كان موعده %s", local.format(Formats.formatter("MMM d, uuuu, h:mm a")))
+    }
 
     /** Pure: a reminder that comes late says so, with the time it was meant for (NTF-12, NTF-15). */
     fun title(due: LocalDateTime?, now: LocalDateTime): String =

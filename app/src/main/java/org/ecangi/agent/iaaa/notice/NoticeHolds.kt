@@ -67,8 +67,9 @@ internal object NoticeHolds {
     /** Pure: the notice of this very occasion, not cancelled, postponed or moved since. */
     fun holds(row: NoticeLedger.Row, entry: ScheduleStore.Entry?): Boolean = when {
         entry == null -> false
-        entry.daily -> entry.enabled
-        else -> entry.offer == row.occasion
+        entry.daily -> row.kind == NoticeKind.DAILY && entry.enabled &&
+            row.occasion.isNotBlank() && entry.lastRun == row.occasion
+        else -> row.kind == NoticeKind.REMINDER && row.occasion.isNotBlank() && entry.offer == row.occasion
     }
 
     /** Pure: an alert names several promises. If one changed since, its words are old: it only says that some wait. */

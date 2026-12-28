@@ -1,7 +1,7 @@
 package org.ecangi.agent.iaaa.schedule
 
 import java.time.LocalDateTime
-import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /** Each alarm and each recovery is meant for one occasion of an entry, and for no other (NTF-03, NTF-05). */
 internal object Occasions {
@@ -16,11 +16,11 @@ internal object Occasions {
      * Pure: may [e] ring or run now for the alarm of [occasion]? Late is fine. Early, moved, or already done is not.
      * An alarm set before occasions were written down has none, and is judged by the hour alone.
      */
-    fun rings(e: ScheduleStore.Entry, occasion: String, now: LocalDateTime, zone: ZoneId): Boolean = when {
+    fun rings(e: ScheduleStore.Entry, occasion: String, now: ZonedDateTime): Boolean = when {
         !e.runnable -> false
-        e.daily -> dailyDue(e, occasion) && !ran(e, occasion, now)
+        e.daily -> dailyDue(e, occasion) && !ran(e, occasion, now.toLocalDateTime())
         else -> (occasion.isEmpty() || occasion == e.occasion) &&
-            ScheduledWorker.alarmInstant(e, now, zone)?.isAfter(now.atZone(zone).toInstant()) == false
+            ScheduledWorker.alarmInstant(e, now.toLocalDateTime(), now.zone)?.isAfter(now.toInstant()) == false
     }
 
     /** A daily alarm belongs to the configured weekday/time or its explicitly recorded retry only. */

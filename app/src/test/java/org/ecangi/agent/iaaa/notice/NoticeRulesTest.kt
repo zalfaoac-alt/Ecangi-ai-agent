@@ -58,6 +58,12 @@ class NoticeRulesTest {
             row(NoticeKind.PROGRESS, NoticeState.POSTED), true, 1))
     }
 
+    @Test fun movingTheClockBackCannotResendAnAlreadyOpenedIdenticalNotice() {
+        val seen = row(NoticeKind.PROMISES, NoticeState.OPENED, at = 100 * hour)
+        assertTrue(NoticeRules.repeated(NoticeKind.PROMISES, "m", seen, showing = false, now = 99 * hour))
+        assertFalse(NoticeRules.repeated(NoticeKind.PROMISES, "new", seen, showing = false, now = 99 * hour))
+    }
+
     @Test fun oldNewsExpiresAndAReminderDoesNot() {
         assertTrue(NoticeRules.expired(NoticeKind.MORNING, 0, 16 * hour))
         assertFalse(NoticeRules.expired(NoticeKind.MORNING, 0, 16 * hour - 1))

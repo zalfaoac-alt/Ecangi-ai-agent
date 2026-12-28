@@ -149,6 +149,8 @@ object SpendMeter {
                 if (corrupt) null else bound(provider, month(today)), blocked, corrupt)
         }
 
+        fun statusAt(provider: String, at: Instant): Status = status(provider, at.atZone(zone).toLocalDate())
+
         private fun bound(provider: String, month: String): Long? =
             prefs.getLong("$provider:atmost:$month", -1L).takeIf { it >= 0 }
 

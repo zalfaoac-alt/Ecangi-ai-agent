@@ -39,7 +39,7 @@ internal object NoticeRules {
         if (earlier == null || earlier.mark != mark || kind.again == 0L) return false
         val said = earlier.state == NoticeState.OPENED || earlier.state == NoticeState.DISMISSED ||
             (earlier.state == NoticeState.POSTED && showing)
-        return said && now - earlier.at in 0 until kind.again
+        return said && (now < earlier.at || earlier.at >= 0L && now - earlier.at < kind.again)
     }
 
     fun expired(kind: NoticeKind, at: Long, now: Long): Boolean = kind.life > 0 && now - at >= kind.life

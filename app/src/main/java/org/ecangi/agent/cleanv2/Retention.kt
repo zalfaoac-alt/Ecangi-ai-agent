@@ -29,8 +29,13 @@ internal object Retention {
     /** Pure: when each chat in the trash was first seen there, and those whose time is over. A clock set back never hurries it. */
     fun plan(chats: List<ChatSession>, seen: Map<String, Long>, days: Int, now: Long): Plan {
         val binned = chats.filter { it.trashed }
-        val since = binned.associate { key(it) to minOf(seen[key(it)]?.takeIf { first -> first >= 0L } ?: now, now) }
-        val due = if (days <= 0) emptyList() else binned.filter { now - since.getValue(key(it)) >= days * DAY_MILLIS }
+        val since = binned.mapNotNull { chat ->
+            val first = seen[key(chat)]?.takeIf { it >= 0L } ?: now.takeIf { it >= 0L }
+            first?.let { key(chat) to it }
+        }.toMap()
+        val due = if (days <= 0 || now < 0L) emptyList() else binned.filter {
+            since[key(it)]?.let { first -> now >= first && now - first >= days * DAY_MILLIS } == true
+        }
         return Plan(since, due)
     }
 

@@ -40,7 +40,8 @@ object ModelProviderFactory {
             { s -> if (s.beyondCounting) text().getString(org.ecangi.agent.R.string.independence_unknown_spend)
                 else text().getString(org.ecangi.agent.R.string.spend_budget_reached, "DeepSeek",
                     SpendMeter.usd(s.month + (s.atMost ?: 0L)), SpendMeter.usd(s.budget ?: 0)) },
-            unknown = { at, atMost -> store.record(SpendMeter.DEEPSEEK, at, null, atMost) })
+            unknown = { at, atMost -> store.record(SpendMeter.DEEPSEEK, at, null, atMost) },
+            statusAt = { at -> store.statusAt(SpendMeter.DEEPSEEK, at) })
     }
 
     internal const val PRIMARY_PROVIDER_ID = "deepseek"

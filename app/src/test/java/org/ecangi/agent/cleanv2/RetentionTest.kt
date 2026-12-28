@@ -30,7 +30,7 @@ class RetentionTest {
     @Test fun aClockThatWasWrongDoesNotHurryIt() {
         val plan = Retention.plan(listOf(chat("a")), mapOf("a:1" to 500 * day), 30, 10 * day)
         assertEquals(emptyList<ChatSession>(), plan.due)
-        assertEquals(10 * day, plan.seen["a:1"])
+        assertEquals(500 * day, plan.seen["a:1"])
     }
 
     @Test fun invalidNegativeFirstSeenTimeDoesNotAuthorizePrematureDeletion() {
@@ -44,6 +44,14 @@ class RetentionTest {
         val seen = org.json.JSONObject().put("valid", 123L).put("negative", -5L)
             .put("string", "0").put("fraction", 1.5).put("null", org.json.JSONObject.NULL)
         assertEquals(mapOf("valid" to 123L), Retention.seenTimes(seen))
+    }
+
+    @Test fun rollingBackAndRestoringTheClockCannotAgeATrashedConversationByMonths() {
+        val chats = listOf(chat("a"))
+        val originally = mapOf("a:1" to 500 * day)
+        val back = Retention.plan(chats, originally, 30, 10 * day)
+        val restored = Retention.plan(chats, back.seen, 30, 500 * day)
+        assertEquals("no elapsed retention time was established", emptyList<ChatSession>(), restored.due)
     }
 
     @Test fun theChoicesGoRoundAndSayWhatTheyDo() = speaking("en") {

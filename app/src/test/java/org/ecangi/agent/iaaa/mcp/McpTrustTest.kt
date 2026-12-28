@@ -76,6 +76,14 @@ class McpTrustTest {
         assertFalse(McpFinancial.looksFinancial("discharge_notes", "Reads notes"))
     }
 
+    @Test fun corruptedOrOverflowingTestTimeCannotProveFreshTrust() {
+        val now = 1_800_000_000_000L
+        for (bad in listOf(0L, -1L, Long.MIN_VALUE, Long.MAX_VALUE)) {
+            assertNotEquals("timestamp $bad", McpColor.GREEN, McpTrust.assess(server(), tool().copy(fixtureAt = bad), now).color)
+        }
+        assertEquals(McpColor.GREEN, McpTrust.assess(server(), tool().copy(fixtureAt = now - 1), now).color)
+    }
+
     private fun destructive(readOnly: Boolean?, destructive: Boolean?) =
         ToolRecord("lookup", "Looks something up", "h", "d", readOnly, destructive, FixtureResult.PASS, 1, "h")
 

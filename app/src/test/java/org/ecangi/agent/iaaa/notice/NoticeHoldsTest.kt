@@ -29,9 +29,11 @@ class NoticeHoldsTest {
         assertFalse("postponed, cancelled or its subject done", NoticeHolds.holds(row, rung.copy(offer = "")))
         assertFalse("a later one rang since", NoticeHolds.holds(row, rung.copy(offer = "2027-01-05T09:00")))
         assertFalse(NoticeHolds.holds(row, null))
-        val daily = ScheduleStore.Entry("r1", true, "09:00", "x")
-        assertTrue(NoticeHolds.holds(row, daily))
-        assertFalse(NoticeHolds.holds(row, daily.copy(enabled = false)))
+        val daily = ScheduleStore.Entry("r1", true, "09:00", "x", lastRun = hour)
+        val dailyRow = row.copy(kind = NoticeKind.DAILY)
+        assertFalse(NoticeHolds.holds(row, daily))
+        assertTrue(NoticeHolds.holds(dailyRow, daily))
+        assertFalse(NoticeHolds.holds(dailyRow, daily.copy(enabled = false)))
     }
 
     @Test fun anAlertOfPromisesNeverRepeatsWordsThatAreNoLongerTrue() {
@@ -42,5 +44,12 @@ class NoticeHoldsTest {
         val back = NoticeHolds.promises(row, listOf(promise, kept))
         assertNotEquals("words", back?.body)
         assertEquals(row.key to row.token, back?.key to back?.token)
+    }
+
+    @Test fun anOldDailyResultDoesNotReturnAfterAnotherOccurrenceHasAlreadyRun() {
+        val result = row.copy(kind = NoticeKind.DAILY)
+        val daily = ScheduleStore.Entry("r1", true, "09:00", "x", lastRun = hour)
+        assertTrue(NoticeHolds.holds(result, daily))
+        assertFalse(NoticeHolds.holds(result, daily.copy(lastRun = "2027-01-05T09:00")))
     }
 }

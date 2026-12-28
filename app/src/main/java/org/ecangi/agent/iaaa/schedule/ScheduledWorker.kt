@@ -29,6 +29,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 /**
  * The phone's alarm clock wakes Eagle at the planned minute (exact when Android allows it, otherwise as close as
  * the phone permits); one-time reminders post directly from the receiver. Only daily work and recovery use
@@ -91,7 +92,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }
         /** Left over from an occasion that is over, moved or not yet due: nothing is said, the right alarm is set. */
         private fun stale(context: Context, e: ScheduleStore.Entry, occasion: String): Boolean {
-            if (Occasions.rings(e, occasion, LocalDateTime.now(), ZoneId.systemDefault())) return false
+            if (Occasions.rings(e, occasion, ZonedDateTime.now())) return false
             trace(e.id, "alarm_ignored", "stale_occasion")
             runCatching { plan(context, e) }.onFailure { trace(e.id, "replan_failed", it.javaClass.simpleName) }
             return true

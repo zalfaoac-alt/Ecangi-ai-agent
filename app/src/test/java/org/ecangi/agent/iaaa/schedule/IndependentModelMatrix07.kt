@@ -13,13 +13,13 @@ class IndependentModelMatrix07 {
   val errors=mutableListOf<String>()
   for(t in tasks)for(token in tokens){
    val oracle=t.enabled && (token=="2026-12-28T08:00" || token.isNotBlank() && token==t.retryAt)
-   val actual=Occasions.rings(t,token,now,ZoneId.of("UTC"))
+   val actual=Occasions.rings(t,token,now.atZone(ZoneId.of("UTC")))
    if(actual!=oracle)errors+="enabled=${t.enabled} retry=${t.retryAt} token=$token actual=$actual expected=$oracle"
   }
   println("daily matrix cases=${tasks.size*tokens.size} violations=$errors")
   assertTrue(errors.toString(),errors.isEmpty())
   val known=ScheduleStore.Entry("planned",true,"08:00","fixture",plannedFor="2026-12-29T08:00")
-  assertTrue(!Occasions.rings(known,"2026-12-28T08:00",now,ZoneId.of("UTC")))
-  assertTrue(!Occasions.rings(known.copy(plannedFor="invalid"),"2026-12-28T08:00",now,ZoneId.of("UTC")))
+  assertTrue(!Occasions.rings(known,"2026-12-28T08:00",now.atZone(ZoneId.of("UTC"))))
+  assertTrue(!Occasions.rings(known.copy(plannedFor="invalid"),"2026-12-28T08:00",now.atZone(ZoneId.of("UTC"))))
  }
 }

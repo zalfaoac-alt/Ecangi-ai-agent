@@ -49,6 +49,47 @@ class SpendInterceptorTest {
         assertEquals(listOf<Long?>(92_400L), recorded)
     }
 
+    @Test fun aReplyCrossingTheMonthBoundaryIsRecordedAgainstThePeriodThatAdmittedIt() {
+        val start = Instant.parse("2026-12-31T23:59:50Z")
+        val end = Instant.parse("2027-01-01T00:00:10Z")
+        var now = start
+        val recorded = mutableListOf<Pair<Instant, Long?>>()
+        val admitted = mutableListOf<Instant>()
+        val meter = SpendInterceptor({ error("must use the sampled admission time") }, { whenSent, cost -> recorded += whenSent to cost },
+            { "fixture" }, { now }, statusAt = { admitted += it; SpendMeter.Status(0, 0, false, null) })
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter).addInterceptor { chain ->
+            now = end
+            answered(200, body)(chain.request())
+        }.build()
+        client.newCall(Request.Builder().url("https://api.deepseek.com/chat/completions").build()).execute().close()
+        assertEquals(listOf(start), admitted)
+        assertEquals(start, recorded.single().first)
+        assertTrue(recorded.single().second!! > 0)
+    }
+
+    @Test fun unknownAndStreamedRepliesUseTheOriginalAdmissionTime() {
+        val start = Instant.parse("2026-12-31T23:59:50Z")
+        val end = Instant.parse("2027-01-01T00:00:10Z")
+        for (code in listOf(200, 503)) {
+            var now = start
+            val costs = mutableListOf<Pair<Instant, Long?>>()
+            val meter = SpendInterceptor({ SpendMeter.Status(0, 0, false, null) },
+                { whenSent, cost -> costs += whenSent to cost }, { "fixture" }, { now })
+            val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter).addInterceptor { chain ->
+                now = end
+                if (code == 503) answered(code)(chain.request()) else
+                    Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                        .code(200).message("OK").body(("data: " + body + "\n\ndata: [DONE]\n\n")
+                            .toResponseBody("text/event-stream".toMediaType())).build()
+            }.build()
+            client.newCall(Request.Builder().url("https://api.deepseek.com/chat/completions").build()).execute().use {
+                it.body?.string()
+            }
+            assertEquals(start, costs.single().first)
+            if (code == 200) assertTrue(costs.single().second!! > 0) else assertEquals(null, costs.single().second)
+        }
+    }
+
     @Test fun aReachedBudgetStopsTheCallBeforeItIsSentAndSaysWhy() {
         val chain = Chain(body)
         try {

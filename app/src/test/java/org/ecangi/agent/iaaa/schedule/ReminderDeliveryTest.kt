@@ -19,6 +19,19 @@ class ReminderDeliveryTest {
         assertEquals("تذكير", ReminderDelivery.title(null, due))
     }
 
+    @Test fun aPinnedNotificationDisplaysTheExactInstantEvenInAnOverlappingHour() {
+        val zone = java.time.ZoneId.of("America/New_York")
+        val pinned = java.time.Instant.parse("2026-11-01T06:30:00Z")
+        val entry = once.copy(time = "2026-11-01T01:30", pinnedInstant = pinned)
+        assertEquals(pinned.toEpochMilli(), ReminderDelivery.noticeTime(entry, zone))
+        speaking("ar") {
+            val earlyOccurrence = entry.copy(time = "2026-11-01T01:40",
+                pinnedInstant = java.time.Instant.parse("2026-11-01T05:40:00Z"))
+            val secondOccurrence = java.time.Instant.parse("2026-11-01T06:35:00Z").atZone(zone)
+            assertTrue(ReminderDelivery.title(earlyOccurrence, secondOccurrence).startsWith("تذكير متأخر"))
+        }
+    }
+
     @Test fun aSingleReminderEndsAndARepeatingOneGoesOn() {
         assertFalse(ReminderDelivery.settled(once, ReminderDelivery.POSTED, now).enabled)
         val next = ReminderDelivery.settled(daily, ReminderDelivery.POSTED, now)

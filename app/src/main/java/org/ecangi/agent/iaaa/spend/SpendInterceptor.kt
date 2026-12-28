@@ -24,13 +24,18 @@ class SpendInterceptor(
     private val record: (Instant, Long?) -> Unit,
     private val reachedText: (SpendMeter.Status) -> String,
     private val clock: () -> Instant = Instant::now,
-    private val unknown: (Instant, Long?) -> Unit = { at, _ -> record(at, null) }
+    private val unknown: (Instant, Long?) -> Unit = { at, _ -> record(at, null) },
+    private val statusAt: (Instant) -> SpendMeter.Status = { status() }
 ) : Interceptor {
     private val inFlight = SpendInFlight()
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val bound = chain.request().tag(SpendBound::class.java)
-        val arrived = inFlight.enterChecked(bound) { known, unknown -> requireBudget(known, unknown, bound) }
+        lateinit var admittedAt: Instant
+        val arrived = inFlight.enterChecked(bound) { known, unknown ->
+            admittedAt = clock()
+            requireBudget(statusAt(admittedAt), known, unknown, bound)
+        }
         var streaming = false
         try {
             val audit = chain.request().tag(AuditPaidCalls::class.java)
@@ -39,12 +44,12 @@ class SpendInterceptor(
             var wireError: String? = "NETWORK"
             val trace = chain.request().tag(TraceRuntime.TransportEvidence::class.java)
             try {
-                val response = proceed(chain, bound)
+                val response = proceed(chain, bound, admittedAt)
                 wireError = wireError(response.code)
                 streaming = response.isSuccessful && StreamUsageTap.isStream(response)
-                if (streaming) return tapped(response, bound, arrived)
-                if (response.isSuccessful) actual = settle(response, bound)
-                else if (response.code >= SERVER_ERROR) unknown(clock(), bound?.micros)
+                if (streaming) return tapped(response, bound, arrived, admittedAt)
+                if (response.isSuccessful) actual = settle(response, bound, admittedAt)
+                else if (response.code >= SERVER_ERROR) unknown(admittedAt, bound?.micros)
                 return response
             } finally {
                 trace?.finish(actual, wireError)
@@ -56,9 +61,9 @@ class SpendInterceptor(
     }
 
     /** Under a budget a request leaves only when the most it can cost still fits, beside everything before it. */
-    private fun requireBudget(onTheWay: Long, unknownInFlight: Boolean, mine: SpendBound?) {
+    private fun requireBudget(status: SpendMeter.Status, onTheWay: Long, unknownInFlight: Boolean, mine: SpendBound?) {
         // A request without a bound is told like a month without one: nobody can say whether it fits.
-        val now = status().let { if (mine == null || unknownInFlight) it.copy(unknownMonth = true, atMost = null) else it }
+        val now = status.let { if (mine == null || unknownInFlight) it.copy(unknownMonth = true, atMost = null) else it }
         if (now.accountingInvalid || now.day < 0 || now.month < 0 || (now.atMost ?: 0) < 0)
             throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Local usage accounting is invalid; paid requests are blocked.")
         if (now.budgetSaveFailed)
@@ -71,18 +76,18 @@ class SpendInterceptor(
             throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, reachedText(now))
     }
 
-    private fun proceed(chain: Interceptor.Chain, bound: SpendBound?): Response = try {
+    private fun proceed(chain: Interceptor.Chain, bound: SpendBound?, admittedAt: Instant): Response = try {
         chain.proceed(chain.request())
     } catch (e: IOException) {
-        if (!neverLeft(e)) unknown(clock(), bound?.micros)
+        if (!neverLeft(e)) unknown(admittedAt, bound?.micros)
         throw e
     }
 
     /** Null when the reply does not say what it cost. */
-    private fun settle(response: Response, bound: SpendBound?): Long? {
+    private fun settle(response: Response, bound: SpendBound?, admittedAt: Instant): Long? {
         val body = runCatching { response.peekBody(PEEK_BYTES).string() }.getOrNull()
         val micros = body?.let(::cost)?.micros
-        if (micros == null) unknown(clock(), bound?.micros) else record(clock(), micros)
+        if (micros == null) unknown(admittedAt, bound?.micros) else record(admittedAt, micros)
         return micros
     }
 
@@ -108,11 +113,11 @@ class SpendInterceptor(
     }
 
     /** A streamed reply is metered when its stream ends (or is cut), never by buffering it first. */
-    private fun tapped(response: Response, bound: SpendBound?, arrived: () -> Unit): Response {
+    private fun tapped(response: Response, bound: SpendBound?, arrived: () -> Unit, admittedAt: Instant): Response {
         val body = response.body ?: return response.also { arrived() }
         val tap = StreamUsageTap(body) { line ->
             val micros = line?.let(::cost)?.micros
-            if (micros == null) unknown(clock(), bound?.micros) else record(clock(), micros)
+            if (micros == null) unknown(admittedAt, bound?.micros) else record(admittedAt, micros)
             arrived()
         }
         return response.newBuilder().body(tap).build()
