@@ -28,7 +28,6 @@ object IncomingShare {
     }
 
     /** One file or many, whichever way the other app put them in. Anything that is not an address is left out. */
-    @Suppress("DEPRECATION")
     private fun files(intent: Intent): List<Uri> {
         val many = runCatching { intent.getParcelableArrayListExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) }.getOrNull()
         val one = runCatching { intent.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) }.getOrNull()

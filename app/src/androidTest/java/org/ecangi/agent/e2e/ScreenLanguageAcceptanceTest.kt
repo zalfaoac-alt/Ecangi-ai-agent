@@ -87,7 +87,6 @@ class ScreenLanguageAcceptanceTest {
     private class Shown(val language: String, val chat: ChatSession, val typed: String)
 
     /** What his choice of a language does: Eagle's own screens and everything they ask the phone for follow it. */
-    @Suppress("DEPRECATION")
     private fun speak(config: Configuration, locale: Locale) {
         Locale.setDefault(locale)
         // A dialog asks the screen it stands on, not the composition: the screen speaks the language too, as it does on a phone.

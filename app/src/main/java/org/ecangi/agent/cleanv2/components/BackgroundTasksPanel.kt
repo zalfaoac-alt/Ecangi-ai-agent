@@ -43,7 +43,7 @@ internal fun checkpointShowsChatTimestamp() = false
 internal fun approvedDeletionId(target: String?, confirmed: Boolean): String? =
     target?.takeIf { confirmed }
 /** Input busy state belongs exclusively to normal conversation, never WorkManager. */
-internal fun conversationBusy(normalBusy: Boolean, @Suppress("UNUSED_PARAMETER")
+internal fun conversationBusy(normalBusy: Boolean,
     backgroundTasks: List<BackgroundTaskStore.Task>) = normalBusy
 /** A normal chat Stop must not call BackgroundTaskController.stop(). */
 internal fun stopNormalConversation(onNormalStop: () -> Unit) = onNormalStop()

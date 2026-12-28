@@ -46,7 +46,7 @@ internal object OutboundGuard {
         work()
     } catch (blocked: Blocked) {
         throw blocked
-    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+    } catch (_: Exception) {
         throw Blocked()
     } catch (_: StackOverflowError) {
         throw Blocked()

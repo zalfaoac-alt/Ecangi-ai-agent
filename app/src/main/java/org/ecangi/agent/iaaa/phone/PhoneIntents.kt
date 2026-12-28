@@ -77,7 +77,6 @@ object PhoneIntents {
      * request. Which words he used no longer decides: his wording is free, and the risk tier (ApprovalPolicy) decides
      * whether he is asked first. [ownerAsked] stays as a pure helper for suggestions and routing, never as a gate.
      */
-    @Suppress("UNUSED_PARAMETER")
     suspend fun allowed(tool: String): Boolean = kotlin.coroutines.coroutineContext.let {
         it[UnattendedKey] == null && !it[Owner]?.text.isNullOrBlank()
     }

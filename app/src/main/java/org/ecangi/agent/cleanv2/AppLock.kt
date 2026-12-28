@@ -29,7 +29,6 @@ object AppLock {
     /** The unlock prompt is open: rotating meanwhile does not open a second one (see [CleanChatActivity]). */
     const val PROMPTING = Long.MAX_VALUE / 2
 
-    @Suppress("DEPRECATION")
     fun intent(activity: Activity) = activity.getSystemService(KeyguardManager::class.java)
         ?.takeIf { it.isDeviceSecure }
         ?.createConfirmDeviceCredentialIntent("Eagle", tr("افتح إيجل"))

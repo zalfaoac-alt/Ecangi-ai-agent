@@ -121,13 +121,10 @@ private fun InputStream.readNBytesUpTo(limit: Int): ByteArray {
     return out.toByteArray()
 }
 
-@Suppress("DEPRECATION")
 private fun flags() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
 
-@Suppress("DEPRECATION")
 private fun version(info: PackageInfo) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
 
-@Suppress("DEPRECATION")
 private fun signers(info: PackageInfo): Set<String> {
     val found = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.signingInfo?.let {
         if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory ?: it.apkContentsSigners

@@ -108,7 +108,6 @@ class PaceDeviceTest : InstrumentationBase() {
             ChatMessage("user", "Keep this", 1), ChatMessage("assistant", "Kept", 2)), 2))))
         compose.waitUntil(20_000, ::writable)
         compose.onNode(hasSetTextAction()).performTextReplacement("Half a sentence")
-        @Suppress("DEPRECATION")
         instrumentation.runOnMainSync {
             (app as android.app.Application).onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
         }

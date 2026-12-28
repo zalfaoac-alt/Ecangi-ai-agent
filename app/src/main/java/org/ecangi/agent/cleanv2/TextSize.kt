@@ -50,7 +50,7 @@ object TextSize {
      * Dialogs and menus are windows of their own: they take the size from the window's configuration, not from the
      * screen under them. So his choice is written there too, always on top of the phone's own font size.
      */
-    @Suppress("DEPRECATION") // the only way to change an open window's font size without closing his screen
+    // the only way to change an open window's font size without closing his screen
     fun apply(context: Context) {
         val resources = context.resources
         val wanted = phoneScale(context) * scale
