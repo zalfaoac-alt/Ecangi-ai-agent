@@ -66,4 +66,18 @@ class DeepCausalEngineTest {
             assertEquals(stakes == Stakes.HIGH, plan.requiresIndependentReview)
         }
     }
+
+    @Test fun typedFormFromTruncatedOrToolCallingProviderIsNotAdmitted() = runBlocking {
+        val exact = form.replace("\"p\":0.1", "\"p\":0.1,\"radius\":0").replace("\"p\":0.9", "\"p\":0.9,\"radius\":0")
+        fun source(turn: org.ecangi.agent.iaaa.ModelTurn) = object : org.ecangi.agent.iaaa.LLMProvider {
+            override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray,
+                toolChoice: String): org.ecangi.agent.iaaa.ModelTurn = turn
+        }
+        val normal = ModelCausalReader(source(org.ecangi.agent.iaaa.ModelTurn(exact))).read("fixture")
+        assertTrue(normal != null)
+        assertEquals(null, ModelCausalReader(source(
+            org.ecangi.agent.iaaa.ModelTurn(exact, finishReason = "length"))).read("fixture"))
+        assertEquals(null, ModelCausalReader(source(org.ecangi.agent.iaaa.ModelTurn(exact,
+            listOf(org.ecangi.agent.iaaa.NativeToolCall("x", "unexpected", "{}"))))).read("fixture"))
+    }
 }

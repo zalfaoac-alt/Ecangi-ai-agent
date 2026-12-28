@@ -92,7 +92,7 @@ internal class DeepCausalEngine(
 /** No model call unless trusted application asks for it; no tools, no provider change or credential access. */
 internal class ModelCausalReader(private val provider: LLMProvider) : CausalReader {
     override suspend fun read(question: String): String? =
-        provider.complete(messages(FORM, question), JSONArray(), "none").content
+        provider.complete(messages(FORM, question), JSONArray(), "none").completedPathText()
             ?.takeIf { CausalForm.parse(it, requirePrecision = true) != null }
 
     companion object {
@@ -120,7 +120,7 @@ internal class ModelCausalReader(private val provider: LLMProvider) : CausalRead
 internal class ModelDeepPath(private val provider: LLMProvider, private val family: String) : DeepPath {
     override suspend fun answer(question: String): String? = ModelPaths.parse(
         provider.complete(messages("Reason carefully, then answer yes/no. " + ModelPaths.FORM, question),
-            JSONArray(), "none").content, family)?.answer
+            JSONArray(), "none").completedPathText(), family)?.answer
 }
 
 private fun messages(instruction: String, question: String): JSONArray = JSONArray()

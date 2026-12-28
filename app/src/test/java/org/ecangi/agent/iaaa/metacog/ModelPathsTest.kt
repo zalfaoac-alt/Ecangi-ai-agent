@@ -54,4 +54,27 @@ class ModelPathsTest {
         assertEquals(6, ModelPaths.closing("{\"\\\"}\"}", 0))
         assertEquals(-1, ModelPaths.closing("{\"}\"", 0))
     }
+
+    @Test fun strictTransportFormRejectsLenientJsonAndDuplicateKeys() {
+        assertNull(ModelPaths.parse("{answer:'yes',assumptions:[]}", "fixture"))
+        assertNull(ModelPaths.parse("""{"answer":"yes","answer":"no","assumptions":[]}""", "fixture"))
+        assertEquals("yes", ModelPaths.parse("""{"answer":"yes","assumptions":[]}""", "fixture")?.answer)
+    }
+
+    @Test fun incompleteOrToolCallingTurnsAreNotFinishedReasoningVotes() = runBlocking {
+        val content = """{"answer":"yes","assumptions":[]}"""
+        val made = listOf(ModelTurn(content, finishReason = "length"),
+            ModelTurn(content, listOf(org.ecangi.agent.iaaa.NativeToolCall("x", "unexpected", "{}"))))
+        for (turn in made) {
+            val source = object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    assertEquals(0, tools.length())
+                    assertEquals("none", toolChoice)
+                    return turn
+                }
+            }
+            assertNull(ModelPaths(source, "question", "fixture").run(Strategy.DIRECT, 0))
+            assertNull(ModelDeepPath(source, "fixture").answer("question"))
+        }
+    }
 }
