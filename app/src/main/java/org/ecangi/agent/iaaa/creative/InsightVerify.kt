@@ -2,7 +2,8 @@ package org.ecangi.agent.iaaa.creative
 
 import kotlinx.coroutines.CancellationException
 
-// Stages E (external novelty check), F (feasibility and pre-mortem) and G+H (selection and ranking) of the Insight Engine.
+// Stages E (external novelty check), F (feasibility and pre-mortem) and G+H (selection and ranking) of the Insight
+// Engine.
 
     // ---- E: external novelty check ----
 

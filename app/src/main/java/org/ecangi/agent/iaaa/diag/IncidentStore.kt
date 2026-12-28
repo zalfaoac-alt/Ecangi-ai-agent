@@ -38,15 +38,18 @@ class IncidentStore(private val file: File, private val now: () -> Long = System
 
     /**
      * Rule-based incidents: [stillFailing] = fingerprints the rules found in this run. An open incident of a rule that
-     * passed on a newer build than where it was seen moves to VERIFIED_RESOLVED; a crash needs a quiet week on a newer build.
-     * [proven] = fingerprints of a state outside the code (a service, a file, free space) that was measured again and is
+     * passed on a newer build than where it was seen moves to VERIFIED_RESOLVED; a crash needs a quiet week on a
+     * newer build.
+     * [proven] = fingerprints of a state outside the code (a service, a file, free space) that was measured again and
+     * is
      * good now: that needs no newer build, because the measurement itself is the proof.
      */
     fun recheck(rulesRun: Set<String>, stillFailing: Set<String>, build: String, subjects: Set<String>? = null,
                 lineage: BuildLineage? = null, proven: Set<String> = emptySet()): Int = synchronized(LOCK) {
         var changed = 0; val t = now()
         val list = read().map { i ->
-            // R7.3: only a build from the approved line whose history contains every build where it was seen can verify a fix.
+            // R7.3: only a build from the approved line whose history contains every build where it was seen can
+            // verify a fix.
             val newer = lineage?.descendsFrom(build, i.builds) == true
             val gone = subjects != null && i.subject.isNotBlank() && i.subject !in subjects
             val passed = i.rule in rulesRun && i.fingerprint !in stillFailing

@@ -86,7 +86,8 @@ class RecallNativeTool(
         // C3-AUD-03: every mode (query, key only, everything) passes the same fence and gets a typed outcome first;
         // nothing is read from the notes directly while memory is unavailable or a restore is unfinished.
         val everywhere = arguments.optBoolean("all_projects")
-        // Leaving the project is his decision, not the model's: he says yes on a card, otherwise the search stays inside.
+        // Leaving the project is his decision, not the model's: he says yes on a card, otherwise the search stays
+        // inside.
         val inside = everywhere && !kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name.isNullOrEmpty() &&
             kotlin.coroutines.coroutineContext[org.ecangi.agent.cleanv2.OtherProjectConsent]?.approveAll() != true
         val retrieval = if (!everywhere || inside) retrieve?.invoke(query)
@@ -109,7 +110,8 @@ class RecallNativeTool(
         val arr = JSONArray()
         entries.forEach { e ->
             arr.put(JSONObject().apply {
-                // C4-AUD-02: an old note that holds a secret never reaches the model in clear, in its label or its value.
+                // C4-AUD-02: an old note that holds a secret never reaches the model in clear, in its label or its
+                // value.
                 put("id", e.id); put("key", org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.text(e.key))
                 put("value", org.ecangi.agent.iaaa.deepmemory.BackupSecretValues.text(e.value)); put("timestamp", e.timestamp)
             })

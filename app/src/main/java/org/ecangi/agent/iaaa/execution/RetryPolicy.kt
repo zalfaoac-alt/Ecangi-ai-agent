@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.execution
 
+import org.ecangi.agent.iaaa.HttpStatus
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -45,8 +46,8 @@ object RetryPolicy {
             val code = rawCode?.takeIf { it.matches(Regex("[A-Za-z][A-Za-z0-9_]{0,63}")) }
             val rawStatus = root.opt("status") ?: root.opt("httpCode") ?: nested?.opt("status")
             val status = when (rawStatus) {
-                is Int -> rawStatus.takeIf { it in 100..599 }
-                is Long -> rawStatus.takeIf { it in 100..599 }?.toInt()
+                is Int -> rawStatus.takeIf { it in HttpStatus.valid }
+                is Long -> rawStatus.takeIf { it in HttpStatus.valid }?.toInt()
                 else -> null
             }
             listOfNotNull(code, status?.let { "HTTP $it" }).joinToString(" ")

@@ -52,7 +52,8 @@ object AnswerLanguage {
 
     /**
      * Owner's rule (Dec 12 2026): no word list decides which language he wants. The model states it in the envelope
-     * ("language"); only an answer whose letters contradict the model's own choice is sent back. Nothing stated: no check.
+     * ("language"); only an answer whose letters contradict the model's own choice is sent back. Nothing stated: no
+     * check.
      */
     fun correctionFor(declared: String?, answer: String, question: String): String? {
         val d = declared?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()

@@ -1,5 +1,6 @@
 package org.ecangi.agent.cleanv2
 
+import org.ecangi.agent.iaaa.HttpStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import okhttp3.MediaType.Companion.toMediaType
@@ -55,10 +56,10 @@ class GeminiVisionClient(
             try {
                 return client.awaitCancellable(request) {
                     code = when (it.code) {
-                        in 200..299 -> null
-                        401, 403 -> "AUTH"
-                        429 -> "RATE_LIMIT"
-                        in 500..599 -> "HTTP_5XX"
+                        in HttpStatus.success -> null
+                        HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN -> "AUTH"
+                        HttpStatus.TOO_MANY_REQUESTS -> "RATE_LIMIT"
+                        in HttpStatus.serverErrors -> "HTTP_5XX"
                         else -> "PROVIDER"
                     }
                     it.code to it.body?.string().orEmpty()
@@ -110,9 +111,9 @@ class GeminiVisionClient(
                 continue
             }
             when {
-                code in 200..299 -> return raw
-                code == 404 -> throw GeminiModelUnavailable("$model HTTP 404")
-                code == 429 || code == 500 || code == 503 -> {
+                code in HttpStatus.success -> return raw
+                code == HttpStatus.NOT_FOUND -> throw GeminiModelUnavailable("$model HTTP 404")
+                code == HttpStatus.TOO_MANY_REQUESTS || code == HttpStatus.INTERNAL_ERROR || code == HttpStatus.UNAVAILABLE -> {
                     if (busy >= busyDelays.size) throw GeminiBusy(code)
                     delay(busyDelays[busy++])
                 }

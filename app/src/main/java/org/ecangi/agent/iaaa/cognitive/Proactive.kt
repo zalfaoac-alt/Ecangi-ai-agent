@@ -62,7 +62,8 @@ object Proactive {
     }
 
     /**
-     * One run per morning, re-aimed at [HOUR] local time each day (GPT L4-AUD-06): a fixed 24-hour period drifted after a
+     * One run per morning, re-aimed at [HOUR] local time each day (GPT L4-AUD-06): a fixed 24-hour period drifted
+     * after a
      * time-zone change or a late run. Android may still delay background work (Doze); the note is then late, never
      * claimed as on time. [replace] = app start re-aims it; the worker itself appends the next one.
      */

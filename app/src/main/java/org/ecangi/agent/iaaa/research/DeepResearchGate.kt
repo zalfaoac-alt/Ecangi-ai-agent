@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.research
 
+import org.ecangi.agent.iaaa.HttpStatus
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.json.JSONObject
@@ -8,6 +9,7 @@ import java.util.Locale
 /** Completion describes observed work, never the correctness of a conclusion. */
 object DeepResearchGate {
     private const val PAGES = 4
+    private const val MIN_EVIDENCE_PAGES = 3
 
     enum class Status { COMPLETE, PARTIAL, INSUFFICIENT_EVIDENCE }
     data class Evidence(val distinctPages: Int, val counterExecuted: Boolean) {
@@ -15,7 +17,7 @@ object DeepResearchGate {
         var lang: String = "ar"
         val status: Status get() = when {
             distinctPages >= PAGES && counterExecuted -> Status.COMPLETE
-            distinctPages < 3 -> Status.INSUFFICIENT_EVIDENCE
+            distinctPages < MIN_EVIDENCE_PAGES -> Status.INSUFFICIENT_EVIDENCE
             else -> Status.PARTIAL
         }
     }
@@ -43,7 +45,7 @@ object DeepResearchGate {
             val code = r.opt("httpCode")
             val source = r.opt("sourceId") as? String
             r.opt("success") == true && r.isNull("error") &&
-                (code == null || code is Int && code in 200..299 || code is Long && code in 200L..299L) &&
+                HttpStatus.optionalSuccess(code) &&
                 !source.isNullOrBlank() && source != "null" &&
                 (r.opt("text") as? String)?.isNotBlank() == true && urlKey(r.optString("url")) != null
         }

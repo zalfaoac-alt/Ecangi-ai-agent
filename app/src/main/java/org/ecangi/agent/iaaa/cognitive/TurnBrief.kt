@@ -94,7 +94,8 @@ object TurnBrief {
         val res = known?.resolution ?: authority.resolve(confirmed)
         return LocalExtractor.extract(question).mapNotNull { item ->
             val slot = item.slot ?: return@mapNotNull null
-            // The same subject rule as KnowledgeAuthority: an explicit slot, or a subject inferred from a slotless record.
+            // The same subject rule as KnowledgeAuthority: an explicit slot, or a subject inferred from a slotless
+            // record.
             val standing = res.current.filter { it.status == FactStore.Status.CONFIRMED && !it.trashed && !it.sensitive &&
                 authority.subject(it)?.first == slot }
             if (standing.isEmpty()) return@mapNotNull null

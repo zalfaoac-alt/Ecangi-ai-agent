@@ -68,7 +68,8 @@ open class SessionToolApproval(
                 "web_search" -> PendingToolApproval(call.id, call.name, "Tavily / Exa / DuckDuckGo / Wikipedia",
                     org.ecangi.agent.iaaa.governance.OutboundPolicy.forSearch(arguments.optString("query").trim()))
                 "read_web_page" -> PendingToolApproval(call.id, call.name, arguments.optString("url"), "")
-                // What leaves the phone, shown whole: the exact server, tool, contract and input (or the exact question).
+                // What leaves the phone, shown whole: the exact server, tool, contract and input (or the exact
+                // question).
                 "mcp_act", "mcp_read" -> PendingToolApproval(call.id, call.name,
                     arguments.optString("server") + " / " + arguments.optString("tool"),
                     org.ecangi.agent.iaaa.mcp.McpCardFacts.lines(arguments.optString("server"),

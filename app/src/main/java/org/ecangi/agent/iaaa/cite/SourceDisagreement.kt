@@ -4,8 +4,10 @@ import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.json.JSONObject
 
 /**
- * SRC-05 and SRC-06 for the ordinary answer: does another page read in the same request give another figure in almost the
- * same sentence? The figures are compared here; whether the two sentences are about the same thing is left to the model,
+ * SRC-05 and SRC-06 for the ordinary answer: does another page read in the same request give another figure in almost
+ * the
+ * same sentence? The figures are compared here; whether the two sentences are about the same thing is left to the
+ * model,
  * which is asked to look again. A page of the same site, or one that repeats the text, is not a second opinion.
  */
 internal object SourceDisagreement {

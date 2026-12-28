@@ -35,40 +35,9 @@ object SemanticSupport {
         Verdict.ANALYSIS -> null
     }
 
-    private val marks = Regex("[\\p{Mn}\u0640]")
-    private val TOKEN = Regex("(?<![\\p{L}\\p{N}])[-\u2212+]?\\d+(?:[.,]\\d+)*|[\\p{L}\\p{M}]+|\\p{N}+")
-    private val WORDS = Regex("[\\p{L}\\p{M}]+")
-    private val CJK = Regex("[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Hangul}]")
-    private val NEGATION = Regex("(?<![\\p{L}])(?:not|no|never|none|nor|ne|pas|jamais|aucun\\p{L}*|nunca|nicht|kein\\p{L}*|" +
-        "non|não|не|нет|değil|नहीं|لا|لم|لن|ليس|ليست|غير|نه|نیست)(?![\\p{L}])|n['’]t(?![\\p{L}])")
-
-    private fun normal(text: String): String =
-        Normalizer.normalize(CitedAnswerVerifier.stripMarkers(text), Normalizer.Form.NFKC).lowercase(Locale.ROOT)
-            .replace(marks, "").replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي')
-
-    /** The sentence as comparable tokens: words as written, numbers by value with their sign. */
-    private fun tokens(text: String): List<String> =
-        TOKEN.findAll(NumberTokens.normalizeDigits(normal(text))).map { m ->
-            if (m.value.any(Char::isDigit)) NumberTokens.canonical(m.value) ?: m.value else m.value
-        }.toList()
-
     /** Content words, for statistics such as conflict detection in research reports (never for support). */
     internal fun words(text: String): List<String> =
         WORDS.findAll(normal(text)).map { it.value }.filter { it.length >= 3 }.toList()
-
-    /**
-     * Conservative evidence form (C5 final closure, A): canonical Unicode (NFC) after citation markers are removed,
-     * with
-     * only layout normalized (runs of white space, the space a removed marker leaves before punctuation, one final
-     * full stop). Case, diacritics and vocalization, punctuation, signs, word order and every word are kept. This is
-     * separate from [normal] / [tokens], the approximate form used only to find related or conflicting wording.
-     */
-    private fun evidenceForm(s: String): String =
-        Normalizer.normalize(CitedAnswerVerifier.stripMarkers(s), Normalizer.Form.NFC)
-            .replace(Regex("\\s+"), " ").replace(Regex(" ([.,;:!?؟،])"), "$1").trim()
-            .let { if (it.endsWith(".") && !it.endsWith("..")) it.dropLast(1).trimEnd() else it }
-
-    private fun question(s: String) = s.endsWith("?") || s.endsWith("؟")
 
     /**
      * Literal support: [claim] is, in its evidence form, the same text as one quoted sentence. A question never
@@ -145,3 +114,34 @@ object SemanticSupport {
 
     internal fun clear() { synchronized(verdicts) { verdicts.clear(); ended.clear() } }
 }
+
+private val marks = Regex("[\\p{Mn}\u0640]")
+private val TOKEN = Regex("(?<![\\p{L}\\p{N}])[-\u2212+]?\\d+(?:[.,]\\d+)*|[\\p{L}\\p{M}]+|\\p{N}+")
+private val WORDS = Regex("[\\p{L}\\p{M}]+")
+private val CJK = Regex("[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Hangul}]")
+private val NEGATION = Regex("(?<![\\p{L}])(?:not|no|never|none|nor|ne|pas|jamais|aucun\\p{L}*|nunca|nicht|kein\\p{L}*|" +
+    "non|não|не|нет|değil|नहीं|لا|لم|لن|ليس|ليست|غير|نه|نیست)(?![\\p{L}])|n['’]t(?![\\p{L}])")
+
+private fun normal(text: String): String =
+    Normalizer.normalize(CitedAnswerVerifier.stripMarkers(text), Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+        .replace(marks, "").replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي')
+
+/** The sentence as comparable tokens: words as written, numbers by value with their sign. */
+private fun tokens(text: String): List<String> =
+    TOKEN.findAll(NumberTokens.normalizeDigits(normal(text))).map { m ->
+        if (m.value.any(Char::isDigit)) NumberTokens.canonical(m.value) ?: m.value else m.value
+    }.toList()
+
+/**
+ * Conservative evidence form (C5 final closure, A): canonical Unicode (NFC) after citation markers are removed,
+ * with
+ * only layout normalized (runs of white space, the space a removed marker leaves before punctuation, one final
+ * full stop). Case, diacritics and vocalization, punctuation, signs, word order and every word are kept. This is
+ * separate from [normal] / [tokens], the approximate form used only to find related or conflicting wording.
+ */
+private fun evidenceForm(s: String): String =
+    Normalizer.normalize(CitedAnswerVerifier.stripMarkers(s), Normalizer.Form.NFC)
+        .replace(Regex("\\s+"), " ").replace(Regex(" ([.,;:!?؟،])"), "$1").trim()
+        .let { if (it.endsWith(".") && !it.endsWith("..")) it.dropLast(1).trimEnd() else it }
+
+private fun question(s: String) = s.endsWith("?") || s.endsWith("؟")

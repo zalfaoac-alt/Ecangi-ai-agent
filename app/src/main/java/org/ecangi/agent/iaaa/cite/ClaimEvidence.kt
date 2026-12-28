@@ -5,7 +5,8 @@ import java.util.Locale
 
 /**
  * C5.4: what a verbatim quote may and may not prove about the sentence it is cited for. Matching words and numbers are
- * not support: a quote that hedges, reports an allegation, sets a condition, estimates, gives a range, speaks of another
+ * not support: a quote that hedges, reports an allegation, sets a condition, estimates, gives a range, speaks of
+ * another
  * named entity, uses another unit, states the opposite in another language, or is old while the sentence says "now"
  * does not establish the sentence as written. Each check is a narrow deterministic veto that returns a reason code; the
  * sentence is then shown as unverified and sent to the existing revision round. Nothing here proves a sentence true.
@@ -169,11 +170,14 @@ internal object ClaimEvidence {
         "отменен\\p{L}*|изменен\\p{L}*|ألغي|الغي|ملغى|ملغاة|عدل|معدل\\p{L}*|استبدل\\p{L}*)(?![\\p{L}])")
 
     /**
-     * C5.6 claim-relevant chronology. Only a sentence that says "now" is tested. A dated figure (the quote gives its year)
+     * C5.6 claim-relevant chronology. Only a sentence that says "now" is tested. A dated figure (the quote gives its
+     * year)
      * presented as current must be from this or last year; an undated figure presented as current, from a page that
-     * declares no date, is "currentness_unknown"; a page that declares only an old date dates its figure. A rule or fact
+     * declares no date, is "currentness_unknown"; a page that declares only an old date dates its figure. A rule or
+     * fact
      * without a figure (an older law still in force) is not judged by age. A page that says the text was later amended,
-     * repealed or replaced (with a later year) makes it "possibly_superseded". Declared page dates are self-declared and
+     * repealed or replaced (with a later year) makes it "possibly_superseded". Declared page dates are self-declared
+     * and
      * used only when the quote itself gives no year.
      */
     private fun chronology(c: String, q: String, pages: List<String>, claimNumbers: Set<String>, currentYear: Int,

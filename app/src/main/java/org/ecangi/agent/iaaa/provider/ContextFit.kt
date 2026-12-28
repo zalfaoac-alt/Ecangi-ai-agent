@@ -7,7 +7,8 @@ import org.json.JSONObject
 
 /**
  * MOD-14: a request larger than the model accepts used to end in a refusal. Eagle now sends the same request again
- * without its least needed parts, in this order: long results of earlier steps, then the oldest messages. Its rules, his
+ * without its least needed parts, in this order: long results of earlier steps, then the oldest messages. Its rules,
+ * his
  * question as he wrote it and the newest results always stay whole. The model is told what is missing, and so is he.
  */
 internal object ContextFit {

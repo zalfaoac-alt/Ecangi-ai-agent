@@ -49,21 +49,6 @@ object PhotoEdit {
             integer(o, "contrast", 0).coerceIn(-100, 100), cover)
     }
 
-    private fun integer(o: JSONObject, key: String, default: Int): Int {
-        if (!o.has(key)) return default
-        val value = o.opt(key)
-        require(value is Int || value is Long) { "$key must be an integer" }
-        val number = (value as Number).toLong()
-        require(number in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) { "$key outside integer range" }
-        return number.toInt()
-    }
-
-    private fun flag(o: JSONObject, key: String): Boolean =
-        if (!o.has(key)) false else requireNotNull(o.opt(key) as? Boolean) { "$key must be boolean" }
-
-    private fun array(o: JSONObject, key: String): org.json.JSONArray? =
-        if (!o.has(key)) null else requireNotNull(o.optJSONArray(key)) { "$key must be an array" }
-
     /** Pure: the four corners of a box in pixels, always holding the whole box. */
     internal fun pixels(box: List<Double>, w: Int, h: Int): List<Int> = listOf(
         kotlin.math.floor(w * box[0] / 100).toInt(), kotlin.math.floor(h * box[1] / 100).toInt(),
@@ -186,3 +171,18 @@ private fun box(a: org.json.JSONArray, name: String): List<Double> {
     require(b.size == 4 && b.all { it in 0.0..100.0 } && b[0] < b[2] && b[1] < b[3]) { "$name is [left,top,right,bottom] in percent" }
     return b
 }
+
+private fun integer(o: JSONObject, key: String, default: Int): Int {
+    if (!o.has(key)) return default
+    val value = o.opt(key)
+    require(value is Int || value is Long) { "$key must be an integer" }
+    val number = (value as Number).toLong()
+    require(number in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) { "$key outside integer range" }
+    return number.toInt()
+}
+
+private fun flag(o: JSONObject, key: String): Boolean =
+    if (!o.has(key)) false else requireNotNull(o.opt(key) as? Boolean) { "$key must be boolean" }
+
+private fun array(o: JSONObject, key: String): org.json.JSONArray? =
+    if (!o.has(key)) null else requireNotNull(o.optJSONArray(key)) { "$key must be an array" }

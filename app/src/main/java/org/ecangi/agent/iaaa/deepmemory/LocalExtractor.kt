@@ -57,7 +57,8 @@ object LocalExtractor {
     private val NAME_STOP = Regex("^(?:بال|لل|في|على|عن|من|to|the|in|is)", RegexOption.IGNORE_CASE)
 
     /**
-     * The text of an order to remember ("remember …", at the start of his message), or null. Such an order is saved as a
+     * The text of an order to remember ("remember …", at the start of his message), or null. Such an order is saved
+     * as a
      * note by the memory tool, which asks first unless the exact payload is his own words (ActionPolicy).
      */
     fun rememberOrder(message: String): String? =
@@ -65,7 +66,8 @@ object LocalExtractor {
 
     /**
      * Pure: the facts in one message of the owner. [rememberOrders] false (automatic learning): an order to remember is
-     * not learned here; a saved note, if the owner approved it, becomes a fact through the note migration only (C4-AUD-07).
+     * not learned here; a saved note, if the owner approved it, becomes a fact through the note migration only
+     * (C4-AUD-07).
      */
     fun extract(message: String, rememberOrders: Boolean = true): List<Item> {
         val text = message.trim()
@@ -78,7 +80,8 @@ object LocalExtractor {
             rule.regex.findAll(text).forEach { m ->
                 val before = text.substring(maxOf(0, m.range.first - 12), m.range.first)
                 if (HYPOTHETICAL.containsMatchIn(before)) return@forEach
-                // Someone else's sentence ("خيي ساكن بفرنسا"): only "أنا/و/هلق…" may come before the verb in its clause.
+                // Someone else's sentence ("خيي ساكن بفرنسا"): only "أنا/و/هلق…" may come before the verb in its
+                // clause.
                 val clause = text.substring(0, m.range.first).split(Regex("[،,.؛;!؟?\\n]")).last()
                 if (rule.slot != "family" && !OWN_SUBJECT.matches(clause)) return@forEach
                 val groups = m.groupValues.drop(1).filter { it.isNotBlank() }

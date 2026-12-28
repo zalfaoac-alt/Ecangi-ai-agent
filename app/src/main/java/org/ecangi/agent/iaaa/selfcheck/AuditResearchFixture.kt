@@ -86,7 +86,8 @@ internal object AuditResearchFixture {
         val receipts = answer.toolResults.mapNotNull(DeepResearchGate::page)
         val page = receipts.singleOrNull { it.opt("sourceId") == id && it.opt("url") == source?.url }
         val quote = citation?.quote
-        // Independent fixture relation: this exact cited station notice entails the fixture's statement. No general NLP oracle.
+        // Independent fixture relation: this exact cited station notice entails the fixture's statement. No general
+        // NLP oracle.
         val fits = if (source == null || page == null || quote.isNullOrBlank()) null else
             source.stateNotice && quote == notice && page.opt("text") == source.text &&
                 parsed?.answer == "The station is open now [1]."

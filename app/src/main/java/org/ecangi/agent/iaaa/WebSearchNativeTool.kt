@@ -149,7 +149,7 @@ class WebSearchNativeTool(
             return attempt()
         }
         return try { attempt() }
-            catch (e: SearchHttpFailure) { if (e.status in 500..599) again() else throw e }
+            catch (e: SearchHttpFailure) { if (e.status in HttpStatus.serverErrors) again() else throw e }
             catch (_: java.io.InterruptedIOException) { again() }
     }
 

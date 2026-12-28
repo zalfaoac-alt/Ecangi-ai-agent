@@ -189,4 +189,37 @@ class MemoryRestoreVerificationBaselineMoreTest {
         assertEquals("words of neither side", listOf("projects (1)"),
             missing(project("other words", "CLOSED", "VERIFIED", 5, 3, 3)).filter { it.startsWith("projects") })
     }
+    @Test fun digestMustBindNoteKeyAndValueSeparatelyEvenWithSeparatorInUserText() {
+        val original = SovereignMemory.Entry("fixture", "alpha\u0001beta", "gamma", 1)
+        val altered = original.copy(key = "alpha", value = "beta\u0001gamma")
+        val wanted = SovereignMemory.Snapshot(listOf(original), emptyList())
+        val different = SovereignMemory.Snapshot(listOf(altered), emptyList())
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(store()))
+        val result = verify(input(explicit = wanted), actual(store(), notes = different), baseline)
+        assertEquals(listOf("explicit notes (1)"), result.missing)
+        assertEquals(0, result.restored)
+    }
+
+    @Test fun legacySealedBaselineCanPreserveOrdinaryNotesButCannotCertifyAmbiguousOnes() {
+        fun prior(note: SovereignMemory.Entry): MemoryRestoreVerification.Baseline {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(listOf(note.key, note.value, note.timestamp).joinToString("\u0001").toByteArray())
+                .joinToString("") { "%02x".format(it) }
+            val old = MemoryRestoreVerification.Baseline.capture(actual(store())).o
+                .apply { remove(RestoreDigests.VERSION_FIELD) }
+                .put("notes", JSONObject().put(note.id, "a" + digest))
+            return MemoryRestoreVerification.Baseline(old)
+        }
+        val ordinary = SovereignMemory.Entry("fixture", "alpha", "beta", 1)
+        val wanted = SovereignMemory.Snapshot(listOf(ordinary), emptyList())
+        val good = verify(input(explicit = wanted), actual(store(), notes = wanted), prior(ordinary))
+        assertEquals(emptyList<String>(), good.missing)
+        assertEquals(1, good.preserved)
+        val ambiguous = ordinary.copy(value = "beta\u0001gamma")
+        val ambiguousInput = SovereignMemory.Snapshot(listOf(ambiguous), emptyList())
+        val bad = verify(input(explicit = ambiguousInput), actual(store(), notes = ambiguousInput), prior(ambiguous))
+        assertEquals(listOf("explicit notes legacy digest ambiguous (1)"), bad.missing)
+        assertEquals(0, bad.preserved)
+    }
+
 }

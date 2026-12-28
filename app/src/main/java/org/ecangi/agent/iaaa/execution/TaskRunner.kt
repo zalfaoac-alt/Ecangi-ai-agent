@@ -174,10 +174,6 @@ object TaskRunner {
         }
     }
 
-    private fun sameAttempt(current: ExecutionStore.Task, started: ExecutionStore.Task): Boolean =
-        current.state == State.RUNNING && current.next == started.next &&
-            current.lease == started.lease && current.leaseAt == started.leaseAt && current.current == started.current
-
     /** A step cut short: reading → taken again; changing something → OUTCOME_UNKNOWN (never repeated on its own). */
     private fun interrupted(store: ExecutionStore, started: ExecutionStore.Task, why: String): Boolean {
         val step = started.current ?: return false
@@ -234,11 +230,17 @@ object TaskRunner {
     fun denyShown(store: ExecutionStore, shown: ExecutionStore.Task): Boolean =
         store.apply(shown.id, Event.DENIED, "refused by the owner", guard = { it == shown }) != null
 
-    private fun reset(t: ExecutionStore.Task) = t.steps.mapIndexed { i, s -> if (i == t.next && s.state == StepState.RUNNING) s.copy(state = StepState.PENDING) else s }
 
-    private fun level(tool: String) = when (ExecutionPolicy.levelOf(tool)) {
-        ExecutionPolicy.Level.REVERSIBLE -> "one approval for this task"
-        ExecutionPolicy.Level.PER_OPERATION -> "approval for this operation"
-        else -> "not cleared"
-    }
+}
+
+private fun sameAttempt(current: ExecutionStore.Task, started: ExecutionStore.Task): Boolean =
+    current.state == State.RUNNING && current.next == started.next &&
+        current.lease == started.lease && current.leaseAt == started.leaseAt && current.current == started.current
+
+private fun reset(t: ExecutionStore.Task) = t.steps.mapIndexed { i, s -> if (i == t.next && s.state == StepState.RUNNING) s.copy(state = StepState.PENDING) else s }
+
+private fun level(tool: String) = when (ExecutionPolicy.levelOf(tool)) {
+    ExecutionPolicy.Level.REVERSIBLE -> "one approval for this task"
+    ExecutionPolicy.Level.PER_OPERATION -> "approval for this operation"
+    else -> "not cleared"
 }

@@ -123,7 +123,8 @@ object VaultInstaller {
     }
 
     /**
-     * Final C1 check: a database that is not this phone's recorded memory never becomes it with its contents. Before the
+     * Final C1 check: a database that is not this phone's recorded memory never becomes it with its contents. Before
+     * the
      * owner's fresh start or restore, every record it holds is set aside (kept, never deleted) and it receives a new
      * identity at once, so a later start does not set aside again what a partial restore wrote. The damaged state stays
      * until the owner's decision completes.

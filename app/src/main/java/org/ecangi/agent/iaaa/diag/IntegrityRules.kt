@@ -15,8 +15,10 @@ import org.ecangi.agent.iaaa.selfimprove.FailureLog
 /**
  * Phase 5A deterministic integrity rules over the app's own stores — no parallel source of truth, no model call.
  * Completion, dependency and approval checks reuse the execution engine's own definitions (StepVerifier.allDone,
- * TaskOrder.ready, ExecutionPolicy hashes and validity) so diagnostics can never hold a weaker definition (audit F01–F03).
- * A missing proof is "unproven", and evidence cleared by design is "insufficient evidence", never a confirmed violation.
+ * TaskOrder.ready, ExecutionPolicy hashes and validity) so diagnostics can never hold a weaker definition (audit
+ * F01–F03).
+ * A missing proof is "unproven", and evidence cleared by design is "insufficient evidence", never a confirmed
+ * violation.
  */
 object IntegrityRules {
     data class Input(val tasks: List<Task>, val goals: List<GoalStore.Goal>, val failures: List<FailureLog.Event>,
@@ -42,7 +44,8 @@ object IntegrityRules {
         if (s.state !in RAN) return null
         return when (ExecutionPolicy.levelOf(s.tool)) {
             ExecutionPolicy.Level.PER_OPERATION -> when {
-                // R7.2: only THIS step's own owner confirmation (after an interrupted run cleared its approval) excuses a blank hash.
+                // R7.2: only THIS step's own owner confirmation (after an interrupted run cleared its approval)
+                // excuses a blank hash.
                 s.approvedHash.isBlank() && s.ownerConfirmed -> "insufficient" to Severity.P4
                 s.approvedHash.isBlank() -> "missing" to Severity.P1
                 s.approvedHash != ExecutionPolicy.stepHash(s) -> "mismatch" to Severity.P0
@@ -77,7 +80,8 @@ object IntegrityRules {
                 "state DONE, verified=${s.verified}", listOf("task=${t.id.take(8)}", "tool=${s.tool}"), t.id + s.id, subject = t.id) } } },
         Rule("dependency-violation", "goals", Severity.P1) { i -> i.tasks.filter { t ->
             val started = t.state == State.RUNNING || t.state == State.VERIFYING || t.state == State.COMPLETED || t.steps.any { it.state != StepState.PENDING }
-            // R7.4: each dependency on its own; a pruned one is missing evidence and never hides a violation by another.
+            // R7.4: each dependency on its own; a pruned one is missing evidence and never hides a violation by
+            // another.
             started && t.dependsOn.filter { d -> i.tasks.any { it.id == d } }.any { d -> !TaskOrder.ready(t.copy(dependsOn = listOf(d)), i.tasks) } }.map {
             inc("dependency-violation", "goals", Severity.P1, "A task ran before the task it depends on was completed and proven",
                 "a task starts only when its dependencies are COMPLETED and proven or confirmed by him (TaskOrder.ready)",

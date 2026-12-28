@@ -13,7 +13,8 @@ import java.io.File
  */
 object VaultMigration {
     /**
-     * The migration-completeness contract (C1-AUD-05). [complete] only when the key was there and every old record found
+     * The migration-completeness contract (C1-AUD-05). [complete] only when the key was there and every old record
+     * found
      * was moved; an old record that exists but cannot be read is [unresolved]: it stays where it is, is never written
      * over, and keeps the migration open (it is retried at every start) until it is readable or the owner gives it up.
      */
@@ -74,7 +75,8 @@ object VaultMigration {
 
     /**
      * C1-AUD-01: after the migration completed, an old file that reappears where the vault holds no record is never
-     * imported (it could bring back deleted or replaced memory). It is kept, sealed, as ".conflict-…" and the owner told.
+     * imported (it could bring back deleted or replaced memory). It is kept, sealed, as ".conflict-…" and the owner
+     * told.
      */
     private fun keepStrays(vault: EagleVault) {
         for (name in VaultRouting.ROUTED) {

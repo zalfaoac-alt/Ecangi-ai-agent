@@ -99,7 +99,7 @@ object DeepResearchPrompts {
         }.toMap()
     }
 
-    private fun host(url: String) = runCatching { java.net.URI(url).host.orEmpty().lowercase().removePrefix("www.") }.getOrDefault("")
+
 
     /** C5.6: learnings from the same site as an earlier one (not independent of each other). */
     fun sameSite(found: List<DeepResearchEngine.Learning>): Map<Int, String> = found.indices.mapNotNull { i ->
@@ -168,3 +168,5 @@ object DeepResearchPrompts {
         return found to followUps
     }
 }
+
+private fun host(url: String) = runCatching { java.net.URI(url).host.orEmpty().lowercase().removePrefix("www.") }.getOrDefault("")

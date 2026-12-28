@@ -6,7 +6,8 @@ import org.json.JSONTokener
 import java.io.File
 
 /**
- * Memory entries in a JSON file, sealed with the phone's key (SecureJson). Writes are atomic; an unreadable file is set aside
+ * Memory entries in a JSON file, sealed with the phone's key (SecureJson). Writes are atomic; an unreadable file is
+ * set aside
  * (StorageRecovery) instead of being treated as empty and overwritten.
  */
 class MemoryStore(private val file: File) {

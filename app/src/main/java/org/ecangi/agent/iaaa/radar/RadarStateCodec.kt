@@ -103,20 +103,21 @@ internal object RadarStateCodec {
         private fun scan(j: JSONObject): Long = if (j.has(SCAN)) j.exactLong(SCAN) else 0
     }
 
-    private fun JSONObject.exactBoolean(key: String): Boolean = requireNotNull(opt(key) as? Boolean) { "Invalid radar boolean: $key" }
-    private fun JSONObject.exactInt(key: String): Int = requireNotNull(opt(key) as? Int) { "Invalid radar integer: $key" }
-    private fun JSONObject.exactLong(key: String): Long = when (val value = opt(key)) {
-        is Int -> value.toLong()
-        is Long -> value
-        else -> error("Invalid radar counter: $key")
-    }
-
-    private fun JSONObject.putNullable(key: String, value: String?) = put(key, value ?: JSONObject.NULL)
-    private fun JSONObject.optional(key: String): String? {
-        require(has(key))
-        return if (isNull(key)) null else getString(key)
-    }
-    private fun JSONObject.optionalInstant(key: String): Instant? = optional(key)?.let(Instant::parse)
-    private fun <T> JSONArray.objects(read: (JSONObject) -> T): List<T> =
-        (0 until length()).map { read(getJSONObject(it)) }
 }
+
+private fun JSONObject.exactBoolean(key: String): Boolean = requireNotNull(opt(key) as? Boolean) { "Invalid radar boolean: $key" }
+private fun JSONObject.exactInt(key: String): Int = requireNotNull(opt(key) as? Int) { "Invalid radar integer: $key" }
+private fun JSONObject.exactLong(key: String): Long = when (val value = opt(key)) {
+    is Int -> value.toLong()
+    is Long -> value
+    else -> error("Invalid radar counter: $key")
+}
+
+private fun JSONObject.putNullable(key: String, value: String?) = put(key, value ?: JSONObject.NULL)
+private fun JSONObject.optional(key: String): String? {
+    require(has(key))
+    return if (isNull(key)) null else getString(key)
+}
+private fun JSONObject.optionalInstant(key: String): Instant? = optional(key)?.let(Instant::parse)
+private fun <T> JSONArray.objects(read: (JSONObject) -> T): List<T> =
+    (0 until length()).map { read(getJSONObject(it)) }

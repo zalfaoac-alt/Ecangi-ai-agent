@@ -12,7 +12,8 @@ import java.time.LocalDate
 /**
  * Phase 5A resource and quota view: what can really be measured on the phone, sampled at the daily check (never
  * continuously). Each value says whether it is MEASURED, ESTIMATED or UNAVAILABLE. Model calls and tokens come from
- * the existing UsageLedger (DeepSeek's own usage field); quotas of ChatGPT / Claude / Codex accounts are not knowable here.
+ * the existing UsageLedger (DeepSeek's own usage field); quotas of ChatGPT / Claude / Codex accounts are not knowable
+ * here.
  */
 object Resources {
     enum class Basis { MEASURED, ESTIMATED, UNAVAILABLE }
@@ -48,7 +49,8 @@ object Resources {
             { Value(name, it?.let(pick) ?: 0, unit, Basis.MEASURED) }, { Value(name, null, unit, Basis.UNAVAILABLE) })
         return listOf(v("model calls today (DeepSeek)", "calls") { it.calls }, v("input tokens today", "tokens") { it.input },
             v("output tokens today", "tokens") { it.output },
-            // P8: the share DeepSeek served from its prefix cache (billed far cheaper); a stable prompt start raises it.
+            // P8: the share DeepSeek served from its prefix cache (billed far cheaper); a stable prompt start raises
+            // it.
             v("cached input tokens today", "tokens") { it.cached })
     }
 

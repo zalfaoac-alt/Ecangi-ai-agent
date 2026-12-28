@@ -49,7 +49,8 @@ fun DeepMemoryScreen(onDismiss: () -> Unit) {
     val store = remember(context) { DeepMemory.facts(context) }
     var version by remember { mutableStateOf(0) }
     val facts = remember(version) { store.all(includeTrashed = true).filterNot { it.erased } }
-    // C3: the same authority rules as the chat; disagreeing confirmed records are shown together for the owner to settle.
+    // C3: the same authority rules as the chat; disagreeing confirmed records are shown together for the owner to
+    // settle.
     val authority = remember(version) { org.ecangi.agent.iaaa.deepmemory.KnowledgeAuthority.resolve(facts) }
     var editing by remember { mutableStateOf<String?>(null) }
     var factWriteFailed by remember { mutableStateOf(false) }

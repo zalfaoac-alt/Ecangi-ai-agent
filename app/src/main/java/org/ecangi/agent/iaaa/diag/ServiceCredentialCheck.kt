@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.diag
 
+import org.ecangi.agent.iaaa.HttpStatus
 import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -61,22 +62,22 @@ internal object ServiceCredentialCheck {
     private fun objectOf(body: String): JSONObject? = StrictJson.objectOrNull(body)
 
     fun fromHttp(code: Int): Status = when (code) {
-        401, 403 -> Status.REFUSED
-        402 -> Status.NO_BALANCE
-        429 -> Status.LIMITED
-        in 500..599 -> Status.SERVICE_ERROR
-        in 200..299 -> Status.RESPONDED
+        HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN -> Status.REFUSED
+        HttpStatus.PAYMENT_REQUIRED -> Status.NO_BALANCE
+        HttpStatus.TOO_MANY_REQUESTS -> Status.LIMITED
+        in HttpStatus.serverErrors -> Status.SERVICE_ERROR
+        in HttpStatus.success -> Status.RESPONDED
         else -> Status.UNVERIFIED
     }
 
     fun classify(provider: String, code: Int, body: String): Status {
-        if (code == 400 && provider == "gemini") {
+        if (code == HttpStatus.BAD_REQUEST && provider == "gemini") {
             val details = objectOf(body)?.optJSONObject("error")?.optJSONArray("details")
             if (details != null && (0 until details.length()).any {
                     details.optJSONObject(it)?.opt("reason") == "API_KEY_INVALID"
                 }) return Status.REFUSED
         }
-        if (code != 200) return fromHttp(code).takeUnless { it == Status.RESPONDED } ?: Status.UNVERIFIED
+        if (code != HttpStatus.OK) return fromHttp(code).takeUnless { it == Status.RESPONDED } ?: Status.UNVERIFIED
         val o = objectOf(body) ?: return Status.UNVERIFIED
         if (!o.isNull("error")) return Status.UNVERIFIED
         return when (provider) {
@@ -91,7 +92,7 @@ internal object ServiceCredentialCheck {
 
     /** Only the known search response schema can turn an ordinary HTTP success into operation evidence. */
     fun verifiedSearch(provider: String?, path: String, code: Int, body: String): Boolean {
-        if (provider !in setOf("exa", "tavily") || path != "/search" || code != 200) return false
+        if (provider !in setOf("exa", "tavily") || path != "/search" || code != HttpStatus.OK) return false
         val o = objectOf(body) ?: return false
         return o.isNull("error") && (!o.has("success") || o.opt("success") == true) && o.optJSONArray("results") != null
     }

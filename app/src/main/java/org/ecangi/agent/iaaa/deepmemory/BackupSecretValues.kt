@@ -64,10 +64,11 @@ internal object BackupSecretValues {
         return objectCopy(parsed).toString()
     }
 
-    private fun copy(value: Any): Any = when (value) {
-        is String -> text(value)
-        is JSONObject -> objectCopy(value)
-        is JSONArray -> array(value)
-        else -> value
-    }
+}
+
+private fun copy(value: Any): Any = when (value) {
+    is String -> BackupSecretValues.text(value)
+    is JSONObject -> BackupSecretValues.objectCopy(value)
+    is JSONArray -> BackupSecretValues.array(value)
+    else -> value
 }

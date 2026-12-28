@@ -69,12 +69,12 @@ object StepVerifier {
             "photos_move" -> photoMove(json, arguments)
             "photos_copy", "photos_trash", "photos_restore" -> photoBatch(tool, json, arguments)
             "photos_edit" -> photoEdit(json, arguments)
+            "project_update" -> projectUpdate(json, arguments)
             "edit_document" -> org.ecangi.agent.iaaa.documents.DocumentProof.verdict(json)
             "create_document" -> org.ecangi.agent.iaaa.documents.DocumentProof.verdict(json, arguments?.opt("format") as? String)
             else -> when {
                 json?.optBoolean("ok", true) == false || json?.has("error") == true -> Verdict(false, json!!.optString("error").ifBlank { "the tool said it failed" })
                 partial(json) != null -> Verdict(Status.PARTIAL, partial(json)!!)
-                proves(tool, json) -> ok("the tool returned the saved result")
                 // Receiving an answer is not proof (an app opened for him, a tap done): reported as done, unverified.
                 else -> Verdict(Status.EXECUTED, "ran without an error; no independent proof of the result")
             }
@@ -233,10 +233,22 @@ object StepVerifier {
         return if (done in 1 until asked) "only $done of $asked done" else null
     }
 
-    /** Tools whose own output carries the record they created or changed (the proof). */
-    private fun proves(tool: String, j: JSONObject?): Boolean = j != null && when (tool) {
-        "project_update" -> j.optBoolean("saved") || j.optString("project").isNotBlank() && j.optBoolean("ok")
-        else -> false
+    /** A project receipt names the project, not the persisted mutation or its independent readback. */
+    private fun projectUpdate(receipt: JSONObject?, arguments: JSONObject?): Verdict {
+        if (receipt == null || contradictsSuccess(receipt))
+            return Verdict(Status.UNCONFIRMED, "project result not confirmed")
+        val op = arguments?.opt("op") as? String
+        val created = receipt.opt("created")
+        val updated = receipt.opt("project")
+        val reported = when {
+            (op == null || op == "create") && nonblankString(created) -> created as String
+            op != "create" && receipt.opt("ok") == true && nonblankString(updated) -> updated as String
+            else -> return Verdict(Status.UNCONFIRMED, "project result not confirmed")
+        }
+        val requested = arguments?.opt("name") as? String
+        if (requested != null && !requested.startsWith("project:") && !reported.equals(requested.trim(), true))
+            return Verdict(Status.UNCONFIRMED, "the receipt does not name the requested project exactly")
+        return Verdict(Status.EXECUTED, "project tool reported success; the actual mutation was not independently verified")
     }
 
     /** The whole task: every step done and verified. */

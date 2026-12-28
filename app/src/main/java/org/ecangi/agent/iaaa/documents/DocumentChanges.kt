@@ -30,30 +30,20 @@ internal class DocumentChanges(private val files: DocumentFiles) {
         } ?: words(file, answer)
     }
 
-    private fun words(file: File, answer: JSONObject): JSONObject {
-        val format = format(file)
-        return answer.put("editable", "replace_text" + if (format == DocumentFormat.XLSX) ", set_cell" else "")
-            .put("words", if (format == DocumentFormat.PDF) JSONArray() else FileWords.shown(file, format))
-    }
+
 
     private fun listed(): List<File> = files.authored().listFiles().orEmpty()
         .filter { it.isFile && !it.name.startsWith(".") && it.canonicalFile == it }.sortedByDescending { it.lastModified() }
 
-    private fun row(file: File): JSONObject {
-        val source = runCatching { source(file) }.getOrNull()
-        return JSONObject().put("file", file.name).also { row ->
-            if (source == null) row.put("version_and_draft", "unknown")
-            else row.put("version", source.version).put("previous", source.previous).put("draft", source.draft)
-        }
-    }
 
-    private fun list(): List<JSONObject> = listed().take(LISTED).map(::row)
+
+    private fun list(): List<JSONObject> = listed().take(LISTED).map { row(it, ::source) }
 
     /** Filter before reading version metadata or applying the visible-list cap. */
     suspend fun scopedList(permitted: suspend (String) -> Boolean): JSONObject {
         val rows = JSONArray()
         for (file in listed()) {
-            if (permitted("created/${file.name}")) rows.put(row(file))
+            if (permitted("created/${file.name}")) rows.put(row(file, ::source))
             if (rows.length() == LISTED) break
         }
         return JSONObject().put("documents", rows)
@@ -117,8 +107,24 @@ internal class DocumentChanges(private val files: DocumentFiles) {
         return requireNotNull(matches.singleOrNull()) { "لم أجد ملفًا بهذا الاسم: ${name.take(DocumentChange.SAID)}" }
     }
 
-    private fun format(file: File): DocumentFormat =
-        requireNotNull(DocumentFormat.from(file.extension)) {
-            "لا أستطيع تعديل هذا النوع من الملفات: ${file.extension}"
-        }
+
+}
+
+private fun words(file: File, answer: JSONObject): JSONObject {
+    val format = format(file)
+    return answer.put("editable", "replace_text" + if (format == DocumentFormat.XLSX) ", set_cell" else "")
+        .put("words", if (format == DocumentFormat.PDF) JSONArray() else FileWords.shown(file, format))
+}
+
+private fun format(file: File): DocumentFormat =
+    requireNotNull(DocumentFormat.from(file.extension)) {
+        "لا أستطيع تعديل هذا النوع من الملفات: ${file.extension}"
+    }
+
+private fun row(file: File, readSource: (File) -> DocumentSource?): JSONObject {
+    val source = runCatching { readSource(file) }.getOrNull()
+    return JSONObject().put("file", file.name).also { row ->
+        if (source == null) row.put("version_and_draft", "unknown")
+        else row.put("version", source.version).put("previous", source.previous).put("draft", source.draft)
+    }
 }

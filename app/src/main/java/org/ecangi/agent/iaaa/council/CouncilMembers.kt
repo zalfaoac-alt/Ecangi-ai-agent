@@ -70,7 +70,8 @@ internal class CouncilMember(val name: String, val ask: suspend (String) -> Repl
 
         /**
          * One member's answer, cut to [limit] characters with the cut reported, never silent. The member runs outside
-         * the caller's deep-thinking state (its route and counters belong to the owner's own question) and with a deadline.
+         * the caller's deep-thinking state (its route and counters belong to the owner's own question) and with a
+         * deadline.
          */
         suspend fun answer(member: CouncilMember, question: String, limit: Int = 3000,
                            timeoutMs: Long = TIMEOUT_MS): CouncilAnswer = try {

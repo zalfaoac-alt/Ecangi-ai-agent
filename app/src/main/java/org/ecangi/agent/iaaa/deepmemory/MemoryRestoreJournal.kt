@@ -18,17 +18,28 @@ import java.security.MessageDigest
 internal class MemoryRestoreJournal(private val file: File, private val stageCount: Int = 4,
                                     /** C2-AUD-02: this restore keeps a sealed baseline; its checkpoint says so ("B"). */
                                     private val baselined: Boolean = false) {
-    init { require(stageCount in 4..6) }
-    private val header = "EAGLE-RESTORE-" + (stageCount - 3) + (if (baselined) "B" else "")
+    private companion object {
+        const val MIN_STAGES = 4
+        const val MAX_STAGES = 6
+        const val VERSION_OFFSET = 3
+        const val MAX_RECORD_BYTES = 128L
+        const val VERSION_GROUP = 1
+        const val BASELINE_GROUP = 2
+        const val FINGERPRINT_GROUP = 3
+        const val NEXT_STAGE_GROUP = 4
+    }
+
+    init { require(stageCount in MIN_STAGES..MAX_STAGES) }
+    private val header = "EAGLE-RESTORE-" + (stageCount - VERSION_OFFSET) + (if (baselined) "B" else "")
     // C2: ledgers and settings became the last stage. A checkpoint written by an earlier version (fewer stages, same
     // order) is still a valid position in the same backup, so every known header is read; the backup fingerprint
     // still decides whether it belongs to this file.
     // A checkpoint written for MORE stages than this restore has (another plan) is refused, never cut short.
-    private val syntax = Regex("""EAGLE-RESTORE-([1-${stageCount - 3}])(B?) ([0-9a-f]{64}) ([0-$stageCount])""")
+    private val syntax = Regex("""EAGLE-RESTORE-([1-${stageCount - VERSION_OFFSET}])(B?) ([0-9a-f]{64}) ([0-$stageCount])""")
 
     private val staged = File(file.absoluteFile.parentFile, "${file.name}.new")
 
-    private fun absent(candidate: File) = Files.notExists(candidate.toPath(), LinkOption.NOFOLLOW_LINKS)
+
 
     // A lone staging file that is not the first record of a restore cannot prove that no store was modified.
     fun pending(): Boolean = !absent(file) || !absent(staged)
@@ -39,15 +50,14 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
      * it that reached the disk, must be exactly the one [backup] writes; anything else stays refused.
      */
     fun neverStarted(backup: ByteArray): Boolean {
-        val first = absent(file) && Files.isRegularFile(staged.toPath(), LinkOption.NOFOLLOW_LINKS) && staged.length() < 128
+        val first = absent(file) && Files.isRegularFile(staged.toPath(), LinkOption.NOFOLLOW_LINKS) && staged.length() < MAX_RECORD_BYTES
         if (!first) return false
         val written = staged.readText(Charsets.US_ASCII)
         val id = fingerprint(backup)
-        return (1..stageCount - 3).flatMap { listOf("EAGLE-RESTORE-$it", "EAGLE-RESTORE-${it}B") }.any { "$it $id 0".startsWith(written) }
+        return (1..stageCount - VERSION_OFFSET).flatMap { listOf("EAGLE-RESTORE-$it", "EAGLE-RESTORE-${it}B") }.any { "$it $id 0".startsWith(written) }
     }
 
-    private fun fingerprint(backup: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(backup).joinToString("") { "%02x".format(it) }
+
 
     private fun checkpoint(id: String, next: Int) {
         FileChannel.open(staged.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE,
@@ -57,23 +67,21 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
             out.force(true)
         }
         Files.move(staged.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        syncDirectory()
+        syncDirectory(file)
     }
 
-    private fun syncDirectory() {
-        FileChannel.open(file.absoluteFile.parentFile!!.toPath(), StandardOpenOption.READ).use { it.force(true) }
-    }
+
 
     /** Validates an in-progress restore before the caller touches any live store or key. */
     fun nextStage(backup: ByteArray): Int {
         if (!pending() || neverStarted(backup)) return 0
         if (absent(file)) throw SecureJson.Damaged("An earlier restore stopped before it began. Select the same backup " +
             "file to continue. No stores were changed by this attempt.")
-        val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < 128) syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
+        val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < MAX_RECORD_BYTES) syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
         if (record == null) throw SecureJson.Damaged("The restore checkpoint cannot be read. No stores were changed by this attempt.")
-        if (record.groupValues[3] != fingerprint(backup))
+        if (record.groupValues[FINGERPRINT_GROUP] != fingerprint(backup))
             throw SecureJson.Damaged("An earlier restore is unfinished. Select the same backup file to continue.")
-        return record.groupValues[4].toInt().also { check(it <= record.groupValues[1].toInt() + 3) { "invalid checkpoint" } }
+        return record.groupValues[NEXT_STAGE_GROUP].toInt().also { check(it <= record.groupValues[VERSION_GROUP].toInt() + VERSION_OFFSET) { "invalid checkpoint" } }
     }
 
     /** Must be called under the same lock used to exclude automatic backups. */
@@ -117,21 +125,30 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
      * from an earlier version (no baseline ever existed); one with it must never be verified without its baseline.
      */
     fun baselinedRecord(): Boolean {
-        val text = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < 128) file.readText(Charsets.US_ASCII) else ""
+        val text = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < MAX_RECORD_BYTES) file.readText(Charsets.US_ASCII) else ""
         val record = syntax.matchEntire(text) ?: throw SecureJson.Damaged("The restore checkpoint cannot be read. No stores were changed by this attempt.")
-        return record.groupValues[2] == "B"
+        return record.groupValues[BASELINE_GROUP] == "B"
     }
 
     /** The verified restore is final: the checkpoint is removed. */
     fun commit() {
         if (!pending()) return
-        val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < 128)
+        val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < MAX_RECORD_BYTES)
             syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
-        check(record != null && record.groupValues[1].toInt() + 3 == stageCount &&
-            record.groupValues[4].toInt() == stageCount && absent(staged)) {
+        check(record != null && record.groupValues[VERSION_GROUP].toInt() + VERSION_OFFSET == stageCount &&
+            record.groupValues[NEXT_STAGE_GROUP].toInt() == stageCount && absent(staged)) {
             "Restore cannot be committed before its final checkpoint is established"
         }
         Files.deleteIfExists(file.toPath())
-        syncDirectory()
+        syncDirectory(file)
     }
+}
+
+private fun absent(candidate: File) = Files.notExists(candidate.toPath(), LinkOption.NOFOLLOW_LINKS)
+
+private fun fingerprint(backup: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(backup).joinToString("") { "%02x".format(it) }
+
+private fun syncDirectory(file: File) {
+    FileChannel.open(file.absoluteFile.parentFile!!.toPath(), StandardOpenOption.READ).use { it.force(true) }
 }

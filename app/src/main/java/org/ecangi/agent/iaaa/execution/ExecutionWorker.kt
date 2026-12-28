@@ -48,7 +48,8 @@ class ExecutionWorker(context: Context, params: WorkerParameters) : CoroutineWor
             goalUpkeep(ctx, store)
             // T7 resources: on low battery (not charging) background steps wait.
             if (!battery(ctx)) { ExecutionTasks.scheduleLater(ctx); return Result.success() }
-            // A waiting task goes back in line only when what it waits for is back (the network really working, or a recheck).
+            // A waiting task goes back in line only when what it waits for is back (the network really working, or a
+            // recheck).
             val net = networkUp(ctx); val now = System.currentTimeMillis()
             store.all().filter { it.state == State.WAITING_FOR_RESOURCE &&
                 RetryPolicy.resourceBack(it.current?.output.orEmpty(), net, now - it.updated) }

@@ -4,7 +4,8 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * SRC-14: an answer may quote a page, not republish it. This measures how much of an answer is the page's own text, word
+ * SRC-14: an answer may quote a page, not republish it. This measures how much of an answer is the page's own text,
+ * word
  * for word: only the order of the words counts, never what they mean, so it works in every language. It cannot see a
  * translation or a close paraphrase of a whole page, and it does not decide who owns a text.
  */

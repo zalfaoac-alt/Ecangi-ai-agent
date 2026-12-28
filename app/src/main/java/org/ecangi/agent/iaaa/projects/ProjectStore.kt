@@ -150,11 +150,16 @@ class ProjectStore(private val file: File) {
             runCatching { java.time.OffsetDateTime.parse(text) }.isSuccess
 
     /** An action moves forward only: PLANNED → EXECUTED → VERIFIED (or CANCELLED); "discussed" never counts as done. */
-    fun markAction(id: String, entryId: String, state: ActionState, now: Long = System.currentTimeMillis()): Project? {
-        val e = all().firstOrNull { it.id == id }?.entries?.firstOrNull { it.id == entryId && it.kind == "action" } ?: return null
-        if (state.ordinal <= e.state.ordinal) return null   // unknown, unchanged or backwards: nothing done
-        return change(id) { p -> p.copy(entries = p.entries.map { if (it.id == entryId) it.copy(state = state, stateAt = now) else it }, updated = now) }
-    }
+    fun markAction(id: String, entryId: String, state: ActionState, now: Long = System.currentTimeMillis()): Project? =
+        synchronized(LOCK) {
+            val e = read().firstOrNull { it.id == id }?.entries?.firstOrNull { it.id == entryId && it.kind == "action" }
+                ?: return@synchronized null
+            if (state.ordinal <= e.state.ordinal) return@synchronized null
+            // The state check and durable update share the same lock; a stale caller cannot move backwards.
+            change(id) { p -> p.copy(entries = p.entries.map {
+                if (it.id == entryId) it.copy(state = state, stateAt = now) else it
+            }, updated = now) }
+        }
 
     private fun change(id: String, edit: (Project) -> Project): Project? = synchronized(LOCK) {
         val list = read(); val p = list.firstOrNull { it.id == id } ?: return@synchronized null

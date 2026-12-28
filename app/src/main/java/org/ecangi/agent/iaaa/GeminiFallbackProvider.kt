@@ -65,7 +65,8 @@ class GeminiFallbackProvider(
                     // The owner's memory never goes to a second company, even in a backup answer.
                     "system" -> if (!content.contains(org.ecangi.agent.iaaa.deepmemory.DeepMemory.MARKER)) system.append("\n\n").append(content)
                     "assistant" -> contents.put(turn("model", content))
-                    // Tool results can hold private data (calendar, notifications, memory): they never go to a second company.
+                    // Tool results can hold private data (calendar, notifications, memory): they never go to a second
+                    // company.
                     "tool" -> contents.put(turn("user", "(A tool result is hidden in this backup answer.)"))
                     else -> contents.put(turn("user", content))
                 }

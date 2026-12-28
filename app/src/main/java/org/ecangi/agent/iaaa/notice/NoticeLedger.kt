@@ -82,9 +82,6 @@ internal class NoticeLedger(private val file: File) {
         Applied(next, gap)
     }
 
-    private fun waiting(row: Row) = row.state == NoticeState.POSTED &&
-        row.kind.level != NoticeLevel.PROGRESS && row.body.isNotEmpty()
-
     /**
      * He opened it or swept it away, or it no longer holds. Its words are let go. With a [token] only that very posting
      * is closed. False = the change is not on the phone's storage yet.
@@ -183,3 +180,6 @@ internal class NoticeLedger(private val file: File) {
 /** Legacy sealed records may predate the invariant; do not expose their terminal words. */
 private fun NoticeLedger.Row.withoutFinishedWords(): NoticeLedger.Row =
     if (state == NoticeState.POSTED) this else copy(title = "", body = "")
+
+private fun waiting(row: NoticeLedger.Row) = row.state == NoticeState.POSTED &&
+    row.kind.level != NoticeLevel.PROGRESS && row.body.isNotEmpty()

@@ -6,7 +6,6 @@ import org.ecangi.agent.iaaa.projects.ProjectStore
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.json.JSONObject
 import java.io.File
-import java.security.MessageDigest
 /** Compare final restore content against the sealed pre-restore baseline. */
 internal object MemoryRestoreVerification {
     class Actual(
@@ -21,18 +20,6 @@ internal object MemoryRestoreVerification {
     class Result(
         val restored: Int, val preserved: Int, val excluded: Int, val missing: List<String>, val left: String = ""
     )
-    private fun usageHash(calls: Long, input: Long, cached: Long, output: Long, partial: Boolean): String =
-        if (partial) h(calls, input, cached, output, "partial") else h(calls, input, cached, output)
-
-    private fun h(vararg parts: Any?): String = MessageDigest.getInstance("SHA-256")
-        .digest(parts.joinToString("\u0001") { it.toString() }.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-    private fun projectContent(p: ProjectStore.Project) = h(p.name, p.objective, p.state, p.stage, p.status, p.updated)
-    /** Each on its own: a restore may take the closing from one side and the wording from the other, never a third value. */
-    private fun projectFields(p: ProjectStore.Project) = listOf(h(p.name), h(p.objective), h(p.state), h(p.stage), h(p.status))
-    private fun projectDates(p: ProjectStore.Project) = listOf(p.stateAt, p.stageAt, p.statusAt)
-    private fun entryContent(e: ProjectStore.Entry) = h(e.kind, e.text, e.at, e.due, e.state)
-    private fun noteContent(e: SovereignMemory.Entry) = h(e.key, e.value, e.timestamp)
-    private fun eventKey(e: FailureLog.Event) = h(e.time, e.kind, e.key, e.example)
     private fun cleanEvent(e: FailureLog.Event) = e.copy(key = e.key.take(80),
         example = e.example.replace(Regex("\\s+"), " ").trim().take(FailureLog.MAX_EXAMPLE))
     /**
@@ -46,7 +33,8 @@ internal object MemoryRestoreVerification {
         fun encode(): String = o.toString()
         companion object {
             fun capture(a: Actual, capturePromises: Boolean = false, incoming: BackupExtras.Parsed? = null): Baseline {
-                val o = JSONObject()
+                val digests = RestoreDigests.current()
+                val o = JSONObject().put(RestoreDigests.VERSION_FIELD, RestoreDigests.CURRENT)
                 fun put(section: String, pairs: Sequence<Pair<String, Any>>) =
                     o.put(section, JSONObject().apply { pairs.forEach { (k, v) -> put(k, v.toString()) } })
                 check(a.facts.healthy()) { "facts unreadable" }
@@ -54,22 +42,22 @@ internal object MemoryRestoreVerification {
                 check(a.facts.healthy()) { "facts unreadable" }
                 FactRestoreProof.capture(o, facts)
                 put("summaries", a.summaries.keys().asSequence().map { k -> val s = a.summaries.getJSONObject(k)
-                    k to (s.optInt("covered").toString() + ":" + h(s.optString("text"))) })
+                    k to (s.optInt("covered").toString() + ":" + digests.hash(s.optString("text"))) })
                 put("summaryPrefixes", a.summaries.keys().asSequence().mapNotNull { k ->
-                    (a.summaries.getJSONObject(k).opt("prefix") as? String)?.let { k to h(it) }
+                    (a.summaries.getJSONObject(k).opt("prefix") as? String)?.let { k to digests.hash(it) }
                 })
                 ConversationRestoreProof.capture(o, a.sessions)
-                put("projects", a.projects.asSequence().map { it.id to (projectContent(it) + ":" + it.updated) })
-                put("projectFields", a.projects.asSequence().map { it.id to (projectFields(it) + projectDates(it)).joinToString(",") })
-                put("entryStates", a.projects.asSequence().flatMap { p -> p.entries.asSequence().map { h(p.id, it.id) to it.state.name } })
-                put("entries", a.projects.asSequence().flatMap { p -> p.entries.asSequence().map { h(p.id, it.id) to entryContent(it) } })
-                a.notes?.let { n -> put("notes", (n.active.map { it to "a" } + n.trash.map { it to "t" }).asSequence().map { (e, w) -> e.id to (w + noteContent(e)) }) }
+                put("projects", a.projects.asSequence().map { it.id to (digests.projectContent(it) + ":" + it.updated) })
+                put("projectFields", a.projects.asSequence().map { it.id to (digests.projectFields(it) + digests.projectDates(it)).joinToString(",") })
+                put("entryStates", a.projects.asSequence().flatMap { p -> p.entries.asSequence().map { digests.hash(p.id, it.id) to it.state.name } })
+                put("entries", a.projects.asSequence().flatMap { p -> p.entries.asSequence().map { digests.hash(p.id, it.id) to digests.entryContent(it) } })
+                a.notes?.let { n -> put("notes", (n.active.map { it to "a" } + n.trash.map { it to "t" }).asSequence().map { (e, w) -> e.id to (w + digests.noteContent(e)) }) }
                 a.extras?.let { x ->
                     put("usage", x.usage.exportDays().let { d -> d.keys().asSequence().map { k -> val v = d.getJSONObject(k)
-                        k to usageHash(v.optLong("calls"), v.optLong("input"), v.optLong("cached"), v.optLong("output"),
+                        k to digests.usageHash(v.optLong("calls"), v.optLong("input"), v.optLong("cached"), v.optLong("output"),
                             v.optBoolean("partial", false)) } })
-                    put("sources", x.sources.list().asSequence().map { h(it.url, it.contentHash) to h(it.fetchedAt, it.httpCode, it.contentLength) })
-                    put("events", x.events.strict().asSequence().map { eventKey(it) to "1" })
+                    put("sources", x.sources.list().asSequence().map { digests.hash(it.url, it.contentHash) to digests.hash(it.fetchedAt, it.httpCode, it.contentLength) })
+                    put("events", x.events.strict().asSequence().map { digests.eventKey(it) to "1" })
                     put("decisions", x.decided().entries.asSequence().map { it.toPair() })
                     o.put(LEARNED, x.learnedNow())
                     if ((incoming?.providerSettings?.length() ?: 0) > 0) {
@@ -99,10 +87,14 @@ internal object MemoryRestoreVerification {
     }
     fun verify(input: MemoryRestoreInput, a: Actual, b: Baseline?): Result {
         if (b == null) return Result(0, 0, 0, missing(input, a), left(input, a, null))
+        val digests = RestoreDigests.forBaseline(b.o)
         var restored = 0; var preserved = 0; var excluded = 0
         val missing = linkedMapOf<String, Int>()
         fun miss(s: String) { missing[s] = (missing[s] ?: 0) + 1 }
-        fun section(name: String, block: () -> Unit) = runCatching(block).onFailure { missing["$name unreadable"] = 1 }
+        fun section(name: String, block: () -> Unit) = runCatching(block).onFailure {
+            val cause = if (it is RestoreDigests.AmbiguousLegacy) "legacy digest ambiguous" else "unreadable"
+            missing["$name $cause"] = 1
+        }
         section("facts") {
             val proof = FactRestoreProof.check(input.facts, a.facts, b.o)
             restored += proof.restored
@@ -117,11 +109,11 @@ internal object MemoryRestoreVerification {
                 // C4-AUD-08: the policy copy (secrets masked) must be here; a masked copy is an intentional exclusion.
                 val policy = BackupSecretValues.text(inc.getString("text"))
                 val finalRow = a.summaries.optJSONObject(k)
-                val now = finalRow?.let { it.optInt("covered").toString() + ":" + h(it.optString("text")) }
-                val nowPrefix = (finalRow?.opt("prefix") as? String)?.let { h(it) }
+                val now = finalRow?.let { it.optInt("covered").toString() + ":" + digests.hash(it.optString("text")) }
+                val nowPrefix = (finalRow?.opt("prefix") as? String)?.let { digests.hash(it) }
                 if (before == null || before.substringBefore(':').toInt() < inc.getInt("covered")) {
-                    val expectedPrefix = (inc.opt("prefix") as? String)?.let { h(it) }
-                    if (now != inc.getInt("covered").toString() + ":" + h(policy) || nowPrefix != expectedPrefix) miss("summaries")
+                    val expectedPrefix = (inc.opt("prefix") as? String)?.let { digests.hash(it) }
+                    if (now != inc.getInt("covered").toString() + ":" + digests.hash(policy) || nowPrefix != expectedPrefix) miss("summaries")
                     else if (policy != inc.getString("text")) excluded++ else restored++
                 } else if (now == before && (!b.o.has("summaryPrefixes") || nowPrefix == b.get("summaryPrefixes", k)))
                     preserved++ else miss("summaries")
@@ -143,41 +135,41 @@ internal object MemoryRestoreVerification {
                 val newer = before == null || p.updated > before.substringAfterLast(':').toLong()
                 val sides = b.get("projectFields", p.id)?.split(',')
                 val whole = when {
-                    before == null -> projectContent(fin) == projectContent(p)
+                    before == null -> digests.projectContent(fin) == digests.projectContent(p)
                     // A baseline written by an earlier version: the backup is in it, or it is as it was.
                     sides == null -> ProjectMerge.of(fin, p) == fin
                     else -> ProjectMerge.of(fin, p) == fin && fin.updated == maxOf(p.updated, before.substringAfterLast(':').toLong()) &&
-                        projectFields(fin).zip(projectFields(p)).withIndex().all { (n, v) ->
+                        digests.projectFields(fin).zip(digests.projectFields(p)).withIndex().all { (n, v) ->
                             v.first == v.second || v.first == sides[n] || n == 2 &&
                                 ProjectStore.stateAlternatives(fin).let { alternatives ->
-                                    alternatives.size > 1 && h(p.state) in alternatives.map { h(it) } &&
-                                        sides[n] in alternatives.map { h(it) }
+                                    alternatives.size > 1 && digests.hash(p.state) in alternatives.map { digests.hash(it) } &&
+                                        sides[n] in alternatives.map { digests.hash(it) }
                                 }
                         } &&
                         // Each decision is his latest one: a date that went back is a decision that was lost.
-                        projectDates(fin)[2] >= sides[7].toLong() && projectDates(fin)[1] >= sides[6].toLong() &&
-                        projectDates(fin)[0] >= sides[5].toLong()
+                        digests.projectDates(fin)[2] >= sides[7].toLong() && digests.projectDates(fin)[1] >= sides[6].toLong() &&
+                        digests.projectDates(fin)[0] >= sides[5].toLong()
                 }
                 if (!whole) miss("projects") else if (newer) restored++ else preserved++
                 p.entries.forEach { e ->
                     val fe = fin.entries.firstOrNull { it.id == e.id }
-                    val be = b.get("entries", h(p.id, e.id))
-                    val was = b.get("entryStates", h(p.id, e.id))?.let(ProjectStore.ActionState::valueOf)
+                    val be = b.get("entries", digests.hash(p.id, e.id))
+                    val was = b.get("entryStates", digests.hash(p.id, e.id))?.let(ProjectStore.ActionState::valueOf)
                     if (fe == null || (was != null && ProjectMerge.rank(fe.state) < ProjectMerge.rank(was))) miss("project entries")
-                    else if (be == null && entryContent(fe) != entryContent(e)) miss("project entries")
-                    else if (be != null && entryContent(fe) != be && entryContent(fe) != entryContent(e)) miss("project entries")
+                    else if (be == null && digests.entryContent(fe) != digests.entryContent(e)) miss("project entries")
+                    else if (be != null && digests.entryContent(fe) != be && digests.entryContent(fe) != digests.entryContent(e)) miss("project entries")
                 }
             }
         }
         input.explicit?.let { notes ->
             section("explicit notes") {
                 val here = a.notes ?: error("notes unreadable")
-                val now = (here.active.map { it to "a" } + here.trash.map { it to "t" }).associate { (e, w) -> e.id to (w + noteContent(e)) }
+                val now = (here.active.map { it to "a" } + here.trash.map { it to "t" }).associate { (e, w) -> e.id to (w + digests.noteContent(e)) }
                 (notes.active.map { it to "a" } + notes.trash.map { it to "t" }).forEach { (e, w) ->
                     if (org.ecangi.agent.iaaa.SovereignMemory.holdsSecret(e)) { excluded++; return@forEach }   // C4: never imported
                     if (e.id in here.deleted) { if (e.id in now) miss("explicit notes") else excluded++; return@forEach }   // C4-AUD-03: deleted stays absent, never "missing"
                     val before = b.get("notes", e.id)
-                    if (before == null) { if (now[e.id] == w + noteContent(e)) restored++ else miss("explicit notes") }
+                    if (before == null) { if (now[e.id] == w + digests.noteContent(e)) restored++ else miss("explicit notes") }
                     else if (now[e.id] == before) preserved++ else miss("explicit notes")
                 }
                 notes.deleted.forEach { if (it in here.deleted) excluded++ else if (it in now) preserved++ else miss("explicit notes") }
@@ -197,29 +189,29 @@ internal object MemoryRestoreVerification {
         if (extras != null && stores != null) {
             section("usage days") {
                 extras.usage.forEach { (day, d) ->
-                    val now = stores.usage.recordedDay(day)?.let { usageHash(it.calls, it.input, it.cached, it.output, it.partial) }
+                    val now = stores.usage.recordedDay(day)?.let { digests.usageHash(it.calls, it.input, it.cached, it.output, it.partial) }
                     val before = b.get("usage", day.toString())
-                    if (before == null) { if (now == usageHash(d.calls, d.input, d.cached, d.output, d.partial)) restored++ else miss("usage days") }
+                    if (before == null) { if (now == digests.usageHash(d.calls, d.input, d.cached, d.output, d.partial)) restored++ else miss("usage days") }
                     else if (now == before) preserved++ else miss("usage days")
                 }
             }
             section("sources") {
-                val here = stores.sources.list().associateBy { h(it.url, it.contentHash) }
+                val here = stores.sources.list().associateBy { digests.hash(it.url, it.contentHash) }
                 extras.sources.forEach { e ->
-                    val k = h(e.url, e.contentHash)
-                    val now = here[k]?.let { h(it.fetchedAt, it.httpCode, it.contentLength) }
+                    val k = digests.hash(e.url, e.contentHash)
+                    val now = here[k]?.let { digests.hash(it.fetchedAt, it.httpCode, it.contentLength) }
                     val before = b.get("sources", k)
-                    if (before == null) { if (now == h(e.fetchedAt, e.httpCode, e.contentLength)) restored++ else miss("sources") }
+                    if (before == null) { if (now == digests.hash(e.fetchedAt, e.httpCode, e.contentLength)) restored++ else miss("sources") }
                     else if (now == before) preserved++ else miss("sources")
                 }
             }
             section("improvement events") {
                 val here = stores.events.strict()
-                val keys = here.mapTo(HashSet()) { eventKey(it) }
+                val keys = here.mapTo(HashSet()) { digests.eventKey(it) }
                 val full = here.size >= FailureLog.MAX_EVENTS
                 val oldest = here.minOfOrNull { it.time } ?: Long.MIN_VALUE
                 extras.events.map(::cleanEvent).forEach { e ->
-                    val k = eventKey(e)
+                    val k = digests.eventKey(e)
                     when {
                         k in keys -> if (b.has("events", k)) preserved++ else restored++
                         full && e.time <= oldest -> excluded++

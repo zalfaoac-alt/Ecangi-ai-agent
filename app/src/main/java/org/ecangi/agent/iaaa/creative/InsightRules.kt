@@ -41,7 +41,8 @@ internal object Rules {
         val sameDomainHosts = matches.filter { it.second.sameDomain }.map { it.first.host }.distinct()
         val crossHosts = matches.filter { !it.second.sameDomain }.map { it.first.host }.distinct()
         val unverifiedMatches = verdicts.count { (doc, v) -> v.sameMechanism && !(doc.basis == Basis.PAGE_READ && Text.contains(doc.text, v.quote)) }
-        // Only a page whose assessment came back complete counts: a failed, quarantined or unverified assessment does not.
+        // Only a page whose assessment came back complete counts: a failed, quarantined or unverified assessment does
+        // not.
         val evaluated = verdicts.filter { (doc, v) ->
             (doc.basis == Basis.PAGE_READ && Text.contains(doc.text, v.quote)) || (!v.sameMechanism && v.stance != Stance.CONTRADICTS)
         }.map { it.first.sourceId }.distinct().size

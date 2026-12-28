@@ -213,10 +213,6 @@ class DeepResearchEngine(
         return record
     }
 
-    private fun plainMessages(user: String): JSONArray = JSONArray()
-        .put(JSONObject().put("role", "system").put("content", DeepResearchPrompts.SYSTEM))
-        .put(JSONObject().put("role", "user").put("content", user))
-
     /** A failed planning or extraction call only loses that branch; the report call decides the answer. */
     private suspend fun complete(messages: JSONArray): String? = try {
         modelCalls.incrementAndGet()
@@ -230,3 +226,7 @@ class DeepResearchEngine(
         null
     }
 }
+
+private fun plainMessages(user: String): JSONArray = JSONArray()
+    .put(JSONObject().put("role", "system").put("content", DeepResearchPrompts.SYSTEM))
+    .put(JSONObject().put("role", "user").put("content", user))

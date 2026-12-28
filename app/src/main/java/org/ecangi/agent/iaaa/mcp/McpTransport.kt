@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.mcp
 
+import org.ecangi.agent.iaaa.HttpStatus
 import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -62,10 +63,10 @@ internal class McpTransport(
             try { call.execute().use { response ->
                 response.header("Mcp-Session-Id")?.takeIf { it.length in 1..200 }?.let { session.id = it }
                 when {
-                    response.code == 202 -> null
+                    response.code == HttpStatus.ACCEPTED -> null
                     response.isRedirect -> throw McpFailure("REDIRECT")
-                    response.code == 401 || response.code == 403 -> throw McpFailure("AUTH")
-                    response.code == 429 -> throw McpFailure("RATE_LIMITED")
+                    response.code == HttpStatus.UNAUTHORIZED || response.code == HttpStatus.FORBIDDEN -> throw McpFailure("AUTH")
+                    response.code == HttpStatus.TOO_MANY_REQUESTS -> throw McpFailure("RATE_LIMITED")
                     !response.isSuccessful -> throw McpFailure("HTTP_${response.code}")
                     else -> {
                         val source = response.body?.source() ?: throw McpFailure("EMPTY")
