@@ -25,7 +25,13 @@ internal object FileScope {
     fun foreign(sessions: List<ChatSession>, file: String, project: String?): String? {
         if (project == null) return null
         val name = leaf(file)
-        val holders = sessions.filter { chat -> chat.everyMessage.any { name in it.attachments || name in it.outputs } }
+        val authored = file.startsWith("created/") || file.startsWith("agent_outputs/")
+        val exact = if (authored) sessions.filter { chat -> chat.everyMessage.any { file in it.outputs } } else emptyList()
+        val holders = exact.ifEmpty { sessions.filter { chat -> chat.everyMessage.any { message ->
+            (!authored && name in message.attachments) || message.outputs.any {
+                if (authored) it == name else leaf(it) == name
+            }
+        } } }
         return if (holders.isEmpty() || holders.any { ChatProject.sameScope(it.project, project) }) null else holders.first().project
     }
 
@@ -63,7 +69,13 @@ internal object FileScope {
     private suspend fun agreed(file: String, from: String, chats: List<ChatSession>): Boolean {
         val owner = coroutineContext[PhoneIntents.Owner]?.text.orEmpty()
         val known = chats.flatMapTo(HashSet()) { chat -> chat.everyMessage.flatMap { it.attachments + it.outputs } }
-        return named(owner, file, known) || coroutineContext[OtherProjectConsent]?.approve(leaf(file), from) == true
+        val exactRequired = '/' in file && known.any { it != file && leaf(it) == leaf(file) }
+        val namedExactly = places(owner, file).any { at ->
+            val before = owner.getOrNull(at.first - 1)
+            !joins(before) && before !in listOf('/', '\\') && ends(owner, at.last + 1)
+        }
+        return (if (exactRequired) namedExactly else named(owner, file, known)) ||
+            coroutineContext[OtherProjectConsent]?.approve(if (exactRequired) file else leaf(file), from) == true
     }
 
     private fun leaf(file: String) = file.substringAfterLast('/').trim()

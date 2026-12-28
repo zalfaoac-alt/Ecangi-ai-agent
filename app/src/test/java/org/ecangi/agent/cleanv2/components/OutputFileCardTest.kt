@@ -31,4 +31,17 @@ class OutputFileCardTest {
         assertEquals("12 KB", OutputFiles.size(12 * 1024L))
         assertEquals("1.5 MB", OutputFiles.size(1_572_864))
     }
+
+    @Test fun sameNamedAuthoredFilesNeverResolveToTheWrongBytes() {
+        val created = DocumentFiles.directory(tmp.root).apply { mkdirs() }
+        val outputs = File(tmp.root, "agent_outputs").apply { mkdirs() }
+        val doc = File(created, "report.pdf").apply { writeText("document A") }
+        val saved = File(outputs, "report.pdf").apply { writeText("tool output B") }
+        assertNull("unqualified historic reference is ambiguous", OutputFiles.locate(tmp.root, "report.pdf"))
+        assertEquals(doc, OutputFiles.locate(tmp.root, "created/report.pdf"))
+        assertEquals(saved, OutputFiles.locate(tmp.root, "agent_outputs/report.pdf"))
+        assertEquals("created/report.pdf", OutputFiles.reference(tmp.root, doc))
+        assertEquals("agent_outputs/report.pdf", OutputFiles.reference(tmp.root, saved))
+        assertNull(OutputFiles.locate(tmp.root, "created/../report.pdf"))
+    }
 }

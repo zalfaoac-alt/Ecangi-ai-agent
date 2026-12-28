@@ -16,7 +16,7 @@ class OutputsInReplyTest {
         val notSaved = ToolExecutionRecord("y", "save_to_file", true, """{"saved":false,"filename":"b.pdf","bytes":0}""")
         val reply = ChatTurn.Reply(ChatMessage("assistant", "تم."), null, null)
         val out = ActionHonesty.withOutputs(reply, listOf(saved("ملاحظاتي.pdf"), failed, notSaved))
-        assertEquals(listOf("ملاحظاتي.pdf"), out.message.outputs)
+        assertEquals(listOf("agent_outputs/ملاحظاتي.pdf"), out.message.outputs)
         assertTrue(ActionHonesty.withOutputs(reply, listOf(failed)).message.outputs.isEmpty())
     }
 

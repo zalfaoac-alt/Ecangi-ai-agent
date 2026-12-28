@@ -65,7 +65,7 @@ class ExecutionOutcomeGuardMoreTest {
             """{"saved":true,"filename":${org.json.JSONObject.quote(name)},"bytes":5,"readBack":true}""").copy(id = id)
         val records = listOf(saved("a.pdf", "1"), saved("a.pdf", "2"), saved("b.pdf", "3"),
             saved("dir/c.pdf", "4"), saved("d[1].pdf", "5"), saved("x".repeat(256), "6"), saved("  ", "7"))
-        assertEquals(listOf("a.pdf", "b.pdf"), ExecutionOutcomeGuard.savedFiles(records))
+        assertEquals(listOf("agent_outputs/a.pdf", "agent_outputs/b.pdf"), ExecutionOutcomeGuard.savedFiles(records))
         val outcome = ExecutionOutcomeGuard.assess(records.take(1)).single()
         assertTrue(outcome.saved)
         assertTrue(outcome.readBack)
@@ -78,6 +78,12 @@ class ExecutionOutcomeGuardMoreTest {
         assertEquals(Status.VERIFIED, outcome.status)
         assertTrue(outcome.contentVerified)
         assertEquals("n.txt", outcome.filename)
+    }
+
+    @Test fun equallyNamedOutputsFromDifferentToolsKeepBothExactReferences() {
+        val saved = rec("save_to_file", true, """{"saved":true,"filename":"report.pdf","bytes":50,"readBack":true}""")
+        val created = rec("create_document", true, """{"saved":true,"filename":"report.pdf","bytes":80,"readBack":true}""")
+        assertEquals(listOf("agent_outputs/report.pdf", "created/report.pdf"), ExecutionOutcomeGuard.savedFiles(listOf(saved, created)))
     }
 
     @Test fun provenOrRunOnlyActionsLeaveTheAnswerUntouched() {

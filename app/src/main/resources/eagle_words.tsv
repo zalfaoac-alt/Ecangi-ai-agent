@@ -394,6 +394,7 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 %s طلب · %s ألف رمز (%s% من التخزين المؤقت)	%s requests · %sk tokens (%s% cached)	%s requêtes · %sk jetons (%s% en cache)
 تعذّر فتح الملف	Could not open the file	Impossible d’ouvrir le fichier
 الملف لم يعد موجوداً	The file is no longer there	Le fichier n’existe plus
+يوجد أكثر من ملف بهذا الاسم. اختر الملف من قائمة الملفات.	There is more than one file with this name. Choose the file from the file list.	Plusieurs fichiers portent ce nom. Choisissez le fichier dans la liste.
 تعذّرت المشاركة	Could not share	Partage impossible
 مشاركة	Share	Partager
 حفظ في الهاتف	Save to the phone	Enregistrer sur le téléphone

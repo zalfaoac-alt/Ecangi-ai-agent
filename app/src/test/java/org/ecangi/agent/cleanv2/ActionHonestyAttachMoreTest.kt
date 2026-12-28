@@ -76,7 +76,7 @@ class ActionHonestyAttachMoreTest {
             """{"saved":true,"filename":"n.pdf","bytes":9,"readBack":true}""", Status.VERIFIED)
         val content = "Saved (id 0256957f-58e6-4e42-8f50-1d69f801ad3e) done."
         val out = ActionHonesty.withOutputs(reply(content), listOf(saved))
-        assertEquals(listOf("n.pdf"), out.message.outputs)
+        assertEquals(listOf("agent_outputs/n.pdf"), out.message.outputs)
         assertEquals("Saved done.", out.message.content)
     }
 

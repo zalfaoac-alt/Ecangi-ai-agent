@@ -38,6 +38,22 @@ class FileScopeTest {
         assertNull("work without a chat", FileScope.foreign(chats, "plan.pdf", null))
     }
 
+    @Test fun sameLeafAcrossAuthoredFoldersDoesNotConferPermissionToAnotherProject() = runBlocking {
+        val same = listOf(chat("p1", "Home", "a.txt", "created/report.pdf"),
+            chat("p2", "Work", "b.txt", "agent_outputs/report.pdf"))
+        assertNull(FileScope.foreign(same, "created/report.pdf", "Home"))
+        assertEquals("Work", FileScope.foreign(same, "agent_outputs/report.pdf", "Home"))
+        withContext(ChatProject("Home") + PhoneIntents.Owner("open report.pdf")) {
+            assertFalse(FileScope.permits("agent_outputs/report.pdf") { same })
+        }
+        withContext(ChatProject("Home") + PhoneIntents.Owner("open wrongagent_outputs/report.pdf")) {
+            assertFalse(FileScope.permits("agent_outputs/report.pdf") { same })
+        }
+        withContext(ChatProject("Home") + PhoneIntents.Owner("open agent_outputs/report.pdf")) {
+            assertTrue(FileScope.permits("agent_outputs/report.pdf") { same })
+        }
+    }
+
     @Test fun onlyTheWholeFileNameCountsAsNamingIt() {
         listOf("اقرأ plan.pdf الآن", "Read PLAN.pdf.", "«plan.pdf»").forEach {
             assertTrue(it, FileScope.named(it, "documents/plan.pdf")) }

@@ -22,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.ecangi.agent.iaaa.documents.DocumentFiles
 import org.ecangi.agent.iaaa.documents.DocumentFormat
+import org.ecangi.agent.iaaa.documents.PictureCopy
 import java.io.File
 
 /** The side-menu archive: every file Eagle made, newest first, each as the same card the chat shows. */
@@ -31,13 +32,15 @@ fun OutputFilesRow(context: Context, export: (File) -> Unit, onError: (String) -
     val files = (DocumentFiles.directory(context.filesDir).listFiles().orEmpty().toList() +
         File(context.filesDir, "agent_outputs").listFiles().orEmpty())
         .filter { canExport(it, context.filesDir) }.sortedByDescending { it.lastModified() }
-    files.take(3).forEach { org.ecangi.agent.cleanv2.components.OutputFileCard(it.name) }
+    files.take(3).forEach { file -> org.ecangi.agent.cleanv2.components.OutputFiles.reference(context.filesDir, file)?.let {
+        org.ecangi.agent.cleanv2.components.OutputFileCard(it) } }
     if (files.size > 3) TextButton(onClick = { showDocuments = true }) { Text(tr("كل الملفات (%s)", files.size)) }
     if (showDocuments) AlertDialog(onDismissRequest = { showDocuments = false },
         title = { Text(tr("الملفات")) },
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
-                files.forEach { org.ecangi.agent.cleanv2.components.OutputFileCard(it.name) }
+                files.forEach { file -> org.ecangi.agent.cleanv2.components.OutputFiles.reference(context.filesDir, file)?.let {
+                    org.ecangi.agent.cleanv2.components.OutputFileCard(it) } }
             }
         },
         confirmButton = { TextButton(onClick = { showDocuments = false }) { Text(tr("إغلاق")) } })
@@ -48,12 +51,18 @@ internal fun canExport(source: File?, filesDir: File): Boolean {
     if (source == null || !source.isFile || source.name.startsWith(".")) return false   // a dot: not finished yet
     return when (source.canonicalFile.parentFile) {
         File(filesDir, "agent_outputs").canonicalFile -> true
-        DocumentFiles.directory(filesDir).canonicalFile -> DocumentFormat.from(source.extension) != null
+        DocumentFiles.directory(filesDir).canonicalFile -> DocumentFormat.from(source.extension) != null ||
+            AttachmentKinds.ending(source.name) in PictureCopy.ENDINGS
         else -> false
     }
 }
 
-internal fun outputMime(file: File): String = DocumentFormat.from(file.extension)?.mime ?: "text/plain"
+internal fun outputMime(file: File): String = DocumentFormat.from(file.extension)?.mime ?: when (AttachmentKinds.ending(file.name)) {
+    "jpg", "jpeg" -> "image/jpeg"
+    "png" -> "image/png"
+    "webp" -> "image/webp"
+    else -> "text/plain"
+}
 
 private fun outputUri(context: Context, file: File): Uri {
     require(canExport(file, context.filesDir))

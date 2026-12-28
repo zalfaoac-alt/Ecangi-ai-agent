@@ -28,4 +28,16 @@ class ExportLauncherTest {
         assertFalse(canExport(imported, tmp.root))
         assertFalse(canExport(File(authored, "unverified.tmp").apply { writeText("partial") }, tmp.root))
     }
+
+    @Test fun publishedPictureEditsAreShareableWithTheirRealMimeTypeButImportsAreNot() {
+        val documents = File(tmp.root, "documents").apply { mkdirs() }
+        val authored = File(documents, "created").apply { mkdirs() }
+        mapOf("jpg" to "image/jpeg", "png" to "image/png", "webp" to "image/webp").forEach { (extension, mime) ->
+            val edited = File(authored, "edit.$extension").apply { writeText("synthetic published picture") }
+            val incoming = File(documents, "original.$extension").apply { writeText("synthetic incoming picture") }
+            assertTrue("published $extension", canExport(edited, tmp.root))
+            assertEquals(mime, outputMime(edited))
+            assertFalse("private import", canExport(incoming, tmp.root))
+        }
+    }
 }

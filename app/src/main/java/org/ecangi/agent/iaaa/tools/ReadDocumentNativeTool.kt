@@ -79,7 +79,12 @@ class ReadDocumentNativeTool(
             if (matches.size > 1) return errorJson("AMBIGUOUS_FILENAME",
                 "More than one document matches $filename; specify ./, created/ or agent_outputs/ explicitly.")
             val file = matches.single()
-            if (!permitted(file.name)) return errorJson("FILE_OF_ANOTHER_PROJECT", FileScope.REFUSED)
+            val reference = when (file.parentFile) {
+                outputs -> "agent_outputs/${file.name}"
+                File(docs, "created") -> "created/${file.name}"
+                else -> file.name
+            }
+            if (!permitted(reference)) return errorJson("FILE_OF_ANOTHER_PROJECT", FileScope.REFUSED)
             val adapter = adapters.firstOrNull { it.supports(file) }
                 ?: return errorJson("UNSUPPORTED_FORMAT", "unsupported format: .${file.extension}")
             val pdf = (adapter as? PdfFormatAdapter)?.let { inspectPdf(it, file, filename, direct) }

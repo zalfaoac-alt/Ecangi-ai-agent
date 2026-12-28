@@ -147,4 +147,18 @@ class ReadDocumentNativeToolTest {
         assertEquals("error", JSONObject(out).getString("status"))
         assertFalse(out.contains("private words"))
     }
+
+    @Test fun authoredReadPermissionUsesTheResolvedFolderAsWellAsName() = runBlocking {
+        val docs = File(tempDir, "documents").apply { mkdirs() }
+        File(docs, "created").apply { mkdirs() }.resolve("report.txt").writeText("permitted document")
+        File(tempDir, "agent_outputs").apply { mkdirs() }.resolve("report.txt").writeText("synthetic private output")
+        val checked = mutableListOf<String>()
+        val reader = ReadDocumentNativeTool(docs, permitted = { checked += it; it == "created/report.txt" })
+        val allowed = JSONObject(reader.execute(JSONObject().put("filename", "created/report.txt")))
+        assertEquals("permitted document", allowed.getString("text"))
+        val refused = reader.execute(JSONObject().put("filename", "agent_outputs/report.txt"))
+        assertEquals("FILE_OF_ANOTHER_PROJECT", JSONObject(refused).getJSONObject("error").getString("code"))
+        assertFalse(refused.contains("synthetic private output"))
+        assertEquals(listOf("created/report.txt", "agent_outputs/report.txt"), checked)
+    }
 }

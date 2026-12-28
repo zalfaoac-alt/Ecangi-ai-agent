@@ -80,9 +80,15 @@ internal object ExecutionOutcomeGuard {
                 proof?.contentVerified == true || (r.name == "save_to_file" && v.verified))
         }
 
-    /** File names this turn really saved (receipt says saved, with bytes): the chat shows each as a card. */
+    /** Exact local references this turn really saved; the two authoring folders cannot impersonate each other. */
     fun savedFiles(records: List<ToolExecutionRecord>): List<String> =
-        assess(records).filter { it.saved }.mapNotNull { it.filename }.distinct()
+        assess(records).filter { it.saved }.mapNotNull { outcome -> outcome.filename?.let { name ->
+            when (outcome.record.name) {
+                "save_to_file" -> "agent_outputs/$name"
+                "create_document", "edit_document" -> "created/$name"
+                else -> null
+            }
+        } }.distinct()
 
     private fun localized(lang: String, ar: String, fr: String, en: String) = when (lang) {
         "ar" -> ar; "fr" -> fr; else -> en

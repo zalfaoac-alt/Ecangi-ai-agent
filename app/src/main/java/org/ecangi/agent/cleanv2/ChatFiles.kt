@@ -33,8 +33,9 @@ internal object ChatFiles {
         val pictures = (attached + message.outputs).filter(FilePickerHelper::isImage)
         if (pictures.isNotEmpty()) note.put("pictures", JSONArray(pictures))
         return "[Files of this conversation, added by the app: " + note + ". They are still here: " +
-            "when a later request concerns one, open it with read_document and this exact name (a saved file as " +
-            "created/name); never say it is missing before trying. A picture must be attached again to be looked at.]\n\n" + message.content
+            "when a later request concerns one, open it with read_document and its exact listed reference, " +
+            "including created/ or agent_outputs/ when present. Never guess if a historic bare name is ambiguous. " +
+            "Never say it is missing before trying. A picture must be attached again to be looked at.]\n\n" + message.content
     }
 
     /** What the model is reminded of: the latest messages, and before them the older ones that brought a file. */
