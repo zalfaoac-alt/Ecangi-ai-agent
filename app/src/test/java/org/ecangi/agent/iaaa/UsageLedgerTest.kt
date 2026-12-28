@@ -82,6 +82,42 @@ class UsageLedgerTest {
         assertEquals("Comptage d’utilisation incomplet", org.ecangi.agent.cleanv2.speaking("fr") { UsageLedger.line(reopened.recordedDay(today)) })
     }
 
+    /** GPT-USAGE-PARTIAL-PERSIST-01: an accepted transport may fail while the durable meter is unavailable. */
+    @Test fun failedDispatchAndUnavailableMeterCannotBecomeCompleteWhenStorageReturns() {
+        val dir = tmp.newFolder("meter")
+        val file = File(dir, "usage.json")
+        val held = File(tmp.root, "meter-held")
+        val today = LocalDate.now()
+        val prior = UsageLedger.Day(2, 30, 4, 6)
+        val meter = UsageLedger(file)
+        meter.add(today, prior)
+        val dispatched = java.util.concurrent.atomic.AtomicInteger()
+        val failure = java.io.IOException("synthetic dispatch before headers failed")
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter).addInterceptor {
+            dispatched.incrementAndGet()
+            // Emulate an unavailable storage directory only after the request crosses the transport boundary.
+            assertTrue(dir.renameTo(held))
+            dir.writeText("synthetic storage obstacle")
+            throw failure
+        }.build()
+        try {
+            val thrown = runCatching {
+                client.newCall(okhttp3.Request.Builder().url("https://example.invalid").build()).execute().close()
+            }.exceptionOrNull()
+            assertTrue(thrown === failure)
+            assertEquals(1, dispatched.get())
+        } finally {
+            if (dir.isFile) assertTrue(dir.delete())
+            if (held.exists()) assertTrue(held.renameTo(dir))
+        }
+        // Re-open a fresh object after the unchanged underlying storage becomes accessible.
+        val reopened = UsageLedger(file)
+        val measured = reopened.measuredDay(today)
+        assertEquals("last measured counts must be preserved, no fictitious usage",
+            prior.copy(partial = true), measured.day)
+        assertFalse("failed durable partial write must never become a complete total", measured.complete)
+    }
+
     @Test fun balanceAndErrorsAreRead() {
         assertEquals("2.47 USD", UsageLedger.parseBalance("""{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"2.47"}]}"""))
         assertNull(UsageLedger.parseBalance("{}"))
