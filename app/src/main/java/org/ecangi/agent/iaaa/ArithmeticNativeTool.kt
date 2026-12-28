@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa
 
 import org.json.JSONObject
+import java.math.BigDecimal
 
 /** Deterministic, limited arithmetic tool. No eval, reflection or network. */
 class ArithmeticNativeTool : NativeTool {
@@ -8,9 +9,10 @@ class ArithmeticNativeTool : NativeTool {
         JSONObject("""{"type":"object","properties":{"operation":{"type":"string","enum":["add","subtract","multiply","divide"]},"a":{"type":"number"},"b":{"type":"number"}},"required":["operation","a","b"],"additionalProperties":false}"""))
     override suspend fun execute(arguments: JSONObject): String {
         require(arguments.length() == 3 && arguments.has("operation") && arguments.has("a") && arguments.has("b"))
-        val a = arguments.getDouble("a")
-        val b = arguments.getDouble("b")
-        require(a.isFinite() && b.isFinite())
+        val left = requireNotNull(decimalOperand(arguments.opt("a"))) { "a exceeds supported numeric precision" }
+        val right = requireNotNull(decimalOperand(arguments.opt("b"))) { "b exceeds supported numeric precision" }
+        val a = left.toDouble()
+        val b = right.toDouble()
         val value = when (arguments.getString("operation")) {
             "add" -> a + b
             "subtract" -> a - b
@@ -19,8 +21,32 @@ class ArithmeticNativeTool : NativeTool {
             else -> error("Unsupported arithmetic operation")
         }
         require(value.isFinite())
+        require(integerResultMatches(arguments.getString("operation"), left, right, BigDecimal.valueOf(value))) {
+            "Exact integer result exceeds supported arithmetic precision"
+        }
         // C5 Batch 3 (B): the receipt names its operation and operands, so a result is bound to what was computed.
         return JSONObject().put("operation", arguments.getString("operation")).put("a", a).put("b", b)
             .put("result", value).toString()
     }
+}
+
+/** JSON numbers must round-trip through the native calculator's declared Double representation. */
+internal fun decimalOperand(value: Any?): BigDecimal? {
+    val n = value as? Number ?: return null
+    val d = n.toDouble()
+    if (!d.isFinite()) return null
+    val decimal = n.toString().toBigDecimalOrNull() ?: return null
+    return decimal.takeIf { it.compareTo(BigDecimal.valueOf(d)) == 0 }
+}
+
+/** Integer addition, subtraction and multiplication must not silently lose exact bits. Fractions retain Double semantics. */
+internal fun integerResultMatches(op: String, a: BigDecimal, b: BigDecimal, result: BigDecimal): Boolean {
+    if (a.stripTrailingZeros().scale() > 0 || b.stripTrailingZeros().scale() > 0) return true
+    val exact = when (op) {
+        "add" -> a + b
+        "subtract" -> a - b
+        "multiply" -> a * b
+        else -> return true
+    }
+    return exact.compareTo(result) == 0
 }

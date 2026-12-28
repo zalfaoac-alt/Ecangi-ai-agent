@@ -36,4 +36,9 @@ class CommitmentLinksTest {
         assertEquals(listOf("a1"), block.broken.map { it.id })
         assertTrue(block.waitingFor.isEmpty())
     }
+
+    @Test fun aMissingPrerequisiteIsNotEvidenceThatItWasFulfilled() {
+        assertTrue(CommitmentLinks.block(b, mapOf(b.id to b)).blocked)
+    }
+
 }

@@ -69,7 +69,8 @@ object DeepResearchGate {
         val distinct = parent.keys.map { root(it) }.toSet().size
         val counter = records.any { r ->
             r.name == "web_search" && r.purpose == "counter" &&
-                receipt(r)?.let { it.isNull("error") && it.opt("ok") != false && it.opt("success") != false && it.optJSONArray("results") != null } == true
+                receipt(r)?.let { it.isNull("error") && (!it.has("ok") || it.opt("ok") == true) &&
+                    (!it.has("success") || it.opt("success") == true) && it.optJSONArray("results") != null } == true
         }
         return Evidence(distinct, counter)
     }

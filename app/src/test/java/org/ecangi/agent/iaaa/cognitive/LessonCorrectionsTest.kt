@@ -48,4 +48,11 @@ class LessonCorrectionsTest {
         assertNull(LessonCorrections.next("plain text, not an envelope", emptyList(), tools, mutableSetOf()))
         assertNull(LessonCorrections.next(reply("none"), emptyList(), tools, mutableSetOf()))
     }
+
+    @Test fun aFailedTransportCannotProveTheLessonWasSaved() {
+        val failed = savedStated.copy(transportSuccess = false)
+        assertEquals(LessonCorrections.MISSING_TEXT,
+            LessonCorrections.next(reply("standing"), listOf(failed), tools, mutableSetOf()))
+    }
+
 }

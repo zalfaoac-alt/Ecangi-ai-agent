@@ -23,7 +23,8 @@ internal object LessonCorrections {
     }
 
     private fun output(r: ToolExecutionRecord): JSONObject? =
-        if (r.name == Lessons.NAME && r.success) runCatching { JSONObject(r.output) }.getOrNull() else null
+        if (r.name == Lessons.NAME && r.success && r.transportSuccess)
+            org.ecangi.agent.iaaa.StrictJson.objectOrNull(r.output) else null
 
     /** The next correction for this reply, or null; [sent] remembers which kinds were already sent this turn. */
     fun next(raw: String, observations: List<ToolExecutionRecord>, tools: Set<String>,

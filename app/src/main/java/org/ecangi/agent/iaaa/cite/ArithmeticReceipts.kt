@@ -2,6 +2,9 @@ package org.ecangi.agent.iaaa.cite
 
 import org.json.JSONObject
 import java.math.BigDecimal
+import org.ecangi.agent.iaaa.StrictJson
+import org.ecangi.agent.iaaa.decimalOperand
+import org.ecangi.agent.iaaa.integerResultMatches
 
 /**
  * C5 final closure (B): complete arithmetic receipts. ArithmeticNativeTool records the operation, its ordered operands
@@ -18,15 +21,12 @@ object ArithmeticReceipts {
     private const val NUM = """([-−]?\d+(?:\.\d+)?)"""
     private val EXPRESSION = Regex("""^$NUM\s*([+\-−×x*/÷])\s*$NUM\s*=\s*$NUM(?:\s+\p{L}+)?\s*\.?$""")
 
-    private fun number(o: JSONObject, key: String): BigDecimal? {
-        val v = o.opt(key) as? Number ?: return null
-        val d = v.toDouble()
-        return if (d.isFinite()) BigDecimal(v.toString()) else null
-    }
+    private fun number(o: JSONObject, key: String): BigDecimal? = decimalOperand(o.opt(key))
 
     /** The receipt of one successful arithmetic record, or null when anything is missing, malformed or inconsistent. */
     fun parse(output: String): Receipt? {
-        val o = runCatching { JSONObject(output) }.getOrNull() ?: return null
+        val o = StrictJson.objectOrNull(output) ?: return null
+        if (o.length() != 4) return null
         val op = o.opt("operation") as? String ?: return null
         if (op !in OPS) return null
         val a = number(o, "a") ?: return null
@@ -35,7 +35,7 @@ object ArithmeticReceipts {
         // The calculator's own contract (Double arithmetic): a receipt that it could not have written is rejected.
         val (x, y) = a.toDouble() to b.toDouble()
         val expected = when (op) { "add" -> x + y; "subtract" -> x - y; "multiply" -> x * y; else -> if (y == 0.0) return null else x / y }
-        return if (expected == r.toDouble()) Receipt(op, a, b, r) else null
+        return if (expected == r.toDouble() && integerResultMatches(op, a, b, r)) Receipt(op, a, b, r) else null
     }
 
     private fun value(s: String) = s.replace('−', '-').toBigDecimalOrNull()

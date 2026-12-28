@@ -26,4 +26,11 @@ class ArithmeticReceiptsTest {
         assertNull(ArithmeticReceipts.shown("So 2 × 3 = 6 cranes were idle at the port.", r))
         assertTrue(ArithmeticReceipts.isExpression("2 + 3 = 6."))
     }
+
+    @Test fun receiptCannotClaimIntegerPrecisionTheCalculatorNeverProduced() {
+        assertNull(ArithmeticReceipts.parse("""{"operation":"add","a":9007199254740993,"b":0,"result":9007199254740993}"""))
+        assertNull(ArithmeticReceipts.parse("""{"operation":"add","a":9007199254740992,"b":0,"result":9007199254740993}"""))
+        assertNotNull(ArithmeticReceipts.parse("""{"operation":"add","a":9007199254740992,"b":0,"result":9007199254740992}"""))
+    }
+
 }

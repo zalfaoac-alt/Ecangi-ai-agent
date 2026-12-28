@@ -54,4 +54,12 @@ class CommitmentAnswersTest {
             .getJSONArray("commitments").getJSONObject(0)
         assertEquals("FULFILLED", asked.getJSONObject("possible_change").getString("to"))
     }
+    @Test fun aMissingLinkIsDisclosedInTheBlockedCommitmentReport() {
+        val missing = row("fixture").with { it.copy(needs = setOf("missing-fixture")) }
+        val only = CommitmentAnswers.Register(listOf(missing), emptyList(), state, NOW)
+        val report = CommitmentAnswers.answer(CommitmentAnswers.View.BLOCKED, "", only)
+        assertEquals(1, report.getInt("count"))
+        val item = report.getJSONArray("commitments").getJSONObject(0)
+        assertEquals("missing-fixture", item.getJSONArray("missing_prerequisites").getString(0))
+    }
 }

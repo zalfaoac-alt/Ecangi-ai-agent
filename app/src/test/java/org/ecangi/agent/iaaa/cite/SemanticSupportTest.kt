@@ -87,4 +87,17 @@ class SemanticSupportTest {
         assertNull("another turn never reuses it", SemanticSupport.verdict("s2", "A b c.", listOf("q")))
         SemanticSupport.clear()
     }
+
+    @Test fun correlationIsNotLiteralCausalEvidence() {
+        org.junit.Assert.assertFalse(SemanticSupport.literallyStated(
+            "The intervention caused improvement.", listOf("The intervention was associated with improvement.")))
+    }
+
+    @Test fun quoteBoundariesCannotAliasDifferentEvidence() {
+        val claim = "The intervention caused improvement."
+        val one = listOf("Association only.\u0000No causal result.")
+        val two = listOf("Association only.", "No causal result.")
+        org.junit.Assert.assertNotEquals(SemanticSupport.key(claim, one), SemanticSupport.key(claim, two))
+    }
+
 }

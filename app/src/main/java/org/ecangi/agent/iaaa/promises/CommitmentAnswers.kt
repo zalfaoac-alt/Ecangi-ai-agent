@@ -79,6 +79,7 @@ internal object CommitmentAnswers {
             .put("condition", track.condition).put("priority", ranked?.level?.name)
             .put("why", JSONArray().apply { ranked?.reasons?.forEach { put(it.name) } })
             .put("waits_for", JSONArray().apply { (block.waitingFor + block.broken).forEach { put(it.what) } })
+            .put("missing_prerequisites", JSONArray(block.missingIds.toList()))
             .put("source", source(row, track))
         track.suggestion?.let {
             item.put("possible_change", JSONObject().put("to", it.stage.name).put("evidence", proof(it.proof)))

@@ -102,8 +102,13 @@ object SemanticSupport {
 
     internal fun key(claim: String, quotes: List<String>): String {
         val d = MessageDigest.getInstance("SHA-256")
-        d.update(CitedAnswerVerifier.stripMarkers(claim).trim().toByteArray())
-        quotes.forEach { d.update(0); d.update(it.trim().toByteArray()) }
+        fun field(text: String) {
+            val bytes = text.toByteArray(Charsets.UTF_8)
+            d.update(java.nio.ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
+            d.update(bytes)
+        }
+        field(CitedAnswerVerifier.stripMarkers(claim).trim())
+        quotes.forEach { field(it.trim()) }
         return d.digest().joinToString("") { "%02x".format(it) }
     }
 

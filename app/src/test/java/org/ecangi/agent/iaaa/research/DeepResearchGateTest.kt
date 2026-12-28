@@ -39,4 +39,11 @@ class DeepResearchGateTest {
         assertEquals(0, DeepResearchGate.assess(listOf(modelText)).distinctPages)
         assertEquals(DeepResearchGate.Status.INSUFFICIENT_EVIDENCE, DeepResearchGate.assess(listOf(modelText)).status)
     }
+
+    @Test fun malformedCounterStatusCannotCertifyCompletedResearch() {
+        val bad = ToolExecutionRecord("q", "web_search", true,
+            """{"results":[],"success":"false"}""", purpose = "counter")
+        assertEquals(DeepResearchGate.Status.PARTIAL, DeepResearchGate.assess((1..4).map { page(it) } + bad).status)
+    }
+
 }

@@ -16,12 +16,12 @@ internal object AnswerVerification {
         val toolsUsed = expectResearch || records.any {
             it.success && (it.name == "read_web_page" || it.name == "web_search")
         }
-        val computed = records.filter { it.name == "arithmetic" && it.success }
+        val computed = records.filter { it.name == "arithmetic" && it.success && it.transportSuccess }
             .mapNotNull { runCatching { JSONObject(it.output).get("result").toString() }.getOrNull() }
             .toSet()
         val scope = SemanticJudge.scopeOf(records, turn)
         // C5 final closure (B): every complete, consistent receipt of this turn's calculator, in order.
-        val receipts = records.filter { it.name == "arithmetic" && it.success }.mapNotNull { ArithmeticReceipts.parse(it.output) }
+        val receipts = records.filter { it.name == "arithmetic" && it.success && it.transportSuccess }.mapNotNull { ArithmeticReceipts.parse(it.output) }
         val checker = SourceSupportChecker()
         // C5.6: the dates a page declares for itself (read_web_page "page"), by sourceId; self-declared, not proof.
         val declared = records.filter { it.success && it.name == "read_web_page" }.mapNotNull { r ->

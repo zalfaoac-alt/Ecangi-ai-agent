@@ -267,5 +267,11 @@ class C5FinalClosureTest {
         assertEquals("analysis is plain prose", null, rb)
         assertEquals(0, SemanticSupport.liveScopes())
     }
+
+    @Test fun failedArithmeticTransportMustNotVerifyAnExpression() {
+        val failed = receipt("add", 2.0, 3.0, 5.0).copy(transportSuccess = false)
+        assertEquals(S.UNVERIFIED, calc("2 + 3 = 5.", failed).status)
+    }
+
 }
 

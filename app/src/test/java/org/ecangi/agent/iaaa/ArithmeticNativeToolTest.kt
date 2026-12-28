@@ -49,4 +49,12 @@ class ArithmeticNativeToolTest {
             }
         }
     }
+
+    @Test fun integerPrecisionMustNotBeSilentlyLost() = runBlocking {
+        val beyond = JSONObject("""{"operation":"add","a":9007199254740993,"b":0}""")
+        val rounded = JSONObject("""{"operation":"add","a":9007199254740992,"b":1}""")
+        assertTrue(runCatching { tool.execute(beyond) }.isFailure)
+        assertTrue(runCatching { tool.execute(rounded) }.isFailure)
+    }
+
 }

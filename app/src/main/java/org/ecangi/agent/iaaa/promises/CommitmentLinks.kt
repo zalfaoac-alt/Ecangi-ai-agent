@@ -3,16 +3,18 @@ package org.ecangi.agent.iaaa.promises
 /** What a commitment waits for. Links live on the record itself; nothing else is changed when one moves. */
 internal object CommitmentLinks {
     /** Why a commitment cannot move yet: the open ones it needs, and the ones that failed. */
-    data class Block(val waitingFor: List<PromiseRecord>, val broken: List<PromiseRecord>) {
-        val blocked: Boolean get() = waitingFor.isNotEmpty() || broken.isNotEmpty()
+    data class Block(val waitingFor: List<PromiseRecord>, val broken: List<PromiseRecord>,
+                     val missingIds: Set<String> = emptySet()) {
+        val blocked: Boolean get() = waitingFor.isNotEmpty() || broken.isNotEmpty() || missingIds.isNotEmpty()
     }
 
     fun block(row: PromiseRecord, all: Map<String, PromiseRecord>): Block {
-        val needed = CommitmentLifecycle.trackOf(row).needs.mapNotNull(all::get)
+        val ids = CommitmentLifecycle.trackOf(row).needs
+        val needed = ids.mapNotNull(all::get)
         val broken = needed.filter {
             CommitmentLifecycle.trackOf(it).stage in setOf(CommitmentStage.CANCELLED, CommitmentStage.DISPUTED)
         }
-        return Block(needed.filter { it.status == PromiseStatus.OPEN && it !in broken }, broken)
+        return Block(needed.filter { it.status == PromiseStatus.OPEN && it !in broken }, broken, ids - all.keys)
     }
 
     /** Everything that waits for [id], directly or through another commitment. */
