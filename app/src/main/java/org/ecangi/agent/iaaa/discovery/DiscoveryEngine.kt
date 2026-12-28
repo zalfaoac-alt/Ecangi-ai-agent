@@ -44,16 +44,21 @@ data class DiscoveryPlan(val trials: Int, val falseShare: Double = 0.05, val tri
 class DiscoveryEngine(private val plan: DiscoveryPlan, private val stopped: () -> Boolean = { false }) {
 
     suspend fun run(ideas: Map<Hypothesis, Experiment?>, seed: Long): DiscoveryReport {
-        require(ideas.keys.map { it.id }.toSet().size == ideas.size) { "Two hypotheses share an id" }
-        val testable = ideas.filter { (h, experiment) -> h.prediction != null && experiment != null }
-        val tracks = testable.entries.mapIndexed { i, (h, experiment) -> Track(h, i, checkNotNull(experiment)) }
+        // Freeze the declared experiment and provenance before the first suspending trial.
+        // A caller-owned map or source list may otherwise change while an experiment is running.
+        val declared = ideas.entries.map { (hypothesis, experiment) ->
+            hypothesis.copy(sources = hypothesis.sources.toList()) to experiment
+        }
+        require(declared.map { it.first.id }.toSet().size == declared.size) { "Two hypotheses share an id" }
+        val testable = declared.filter { (h, experiment) -> h.prediction != null && experiment != null }
+        val tracks = testable.mapIndexed { i, (h, experiment) -> Track(h, i, checkNotNull(experiment)) }
         var used = 0
         while (used < plan.trials && !stopped()) {
             val next = choose(tracks.filter { it.open(tracks.size) }, used) ?: break
             next.step(seed)
             used++
         }
-        return report(ideas.keys, tracks, used)
+        return report(declared.map { it.first }.toSet(), tracks, used)
     }
 
     private fun choose(open: List<Track>, turn: Int): Track? =
