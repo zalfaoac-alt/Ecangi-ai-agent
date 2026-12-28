@@ -155,6 +155,36 @@ class ChatManagementAcceptanceTest : InstrumentationBase() {
         assertEquals(listOf("keep"), stored().map { it.id })
     }
 
+    // Read exactly one persisted revision: the old four-message chat and the newly
+    // edited, still-unanswered chat must never jointly satisfy readiness.
+    private fun editedAnswerSaved(read: () -> ChatSession): Boolean {
+        val snapshot = read()
+        return snapshot.messages.size == 4 && snapshot.branches.isNotEmpty() &&
+            snapshot.messages[2].role == "user" && snapshot.messages[2].content == "Second question" &&
+            snapshot.messages[3].role == "assistant" && snapshot.messages[3].content.isNotBlank() &&
+            snapshot.messages[3].unverifiedLabel == null
+    }
+
+    @Test fun editedAnswerReadinessCannotCombineTwoStoredRevisions() {
+        val first = ChatMessage("user", "First question", 100)
+        val reply = ChatMessage("assistant", "First reply", 101)
+        val prior = ChatSession("e", "Edit", listOf(first, reply, ChatMessage("user", "Secnd question", 102),
+            ChatMessage("assistant", "Second reply", 103)), 103)
+        val pending = prior.copy(messages = listOf(first, reply, ChatMessage("user", "Second question", 104)),
+            branches = listOf(org.ecangi.agent.cleanv2.ChatBranch(101, prior.messages.drop(2))), updatedAt = 104)
+        val finished = pending.copy(messages = pending.messages + ChatMessage("assistant", "New reply", 105), updatedAt = 105)
+        val oldReads = listOf(prior, pending).iterator()
+        assertTrue("old predicate falsely accepted two incompatible snapshots",
+            oldReads.next().messages.size == 4 && oldReads.next().branches.isNotEmpty())
+        val reads = listOf(prior, pending, finished).iterator()
+        assertFalse("old complete turn is not the edited turn", editedAnswerSaved { reads.next() })
+        assertFalse("edited question alone is not a persisted answer", editedAnswerSaved { reads.next() })
+        assertTrue("new complete edited turn is ready", editedAnswerSaved { reads.next() })
+        assertFalse("a partial response cannot authorize recreation",
+            editedAnswerSaved { finished.copy(messages = pending.messages + ChatMessage("assistant", "Partial", 105, unverifiedLabel = "unfinished")) })
+        assertFalse("predicate must consume exactly one revision per invocation", reads.hasNext())
+    }
+
     /** CHT-11, 12, 13: an edited question starts again from there; the old one stays a version, through a restart too. */
     @Test fun anEditedQuestionKeepsItsOldVersion() {
         val witnesses = mutableListOf<String>()
@@ -173,7 +203,7 @@ class ChatManagementAcceptanceTest : InstrumentationBase() {
         edits[edits.fetchSemanticsNodes().lastIndex].press()   // the last question; earlier ones may be off the screen
         compose.onNodeWithTag("eagle-editing").assertIsDisplayed()
         send("Second question")
-        wait { stored("e").messages.size == 4 && stored("e").branches.isNotEmpty() }
+        wait { editedAnswerSaved { stored("e") } }
         capture("edited-answer-persisted")
         val editedTail = stored("e").messages.drop(2)
         assertEquals(listOf("First question", "First reply", "Second question"), stored("e").messages.take(3).map { it.content })

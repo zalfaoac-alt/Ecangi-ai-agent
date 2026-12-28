@@ -141,8 +141,18 @@ class NoticeDeliveryTest : InstrumentationBase() {
         Notices.post(app, reminder)
         waitFor { shown()?.notification?.channelId == "eagle_reminders" }
         hour(12)
-        Notices.post(app, notice.copy(body = "At noon"))
-        waitFor { shown()?.notification?.channelId == "eagle_long_tasks" }
+        val quietBefore = QuietHours.now(app)
+        val localHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val selected = NoticeSettings.sound(app, notice.kind)
+        val result = Notices.post(app, notice.copy(body = "At noon"))
+        runCatching { waitFor { shown()?.notification?.channelId == "eagle_long_tasks" } }.onFailure {
+            val current = shown()?.notification
+            val row = NoticeLedger.of(app).row(key)
+            throw AssertionError("NOTICE_NOON_WITNESS localHour=$localHour quiet=$quietBefore choice=$selected " +
+                "outcome=${result.outcome} reason=${result.reason} recorded=${result.recorded} " +
+                "shownChannel=${current?.channelId} noonBody=${current?.let { words(it) } == "At noon"} " +
+                "ledgerKind=${row?.kind} ledgerState=${row?.state}", it)
+        }
     }
 
     /** NTF-08. */

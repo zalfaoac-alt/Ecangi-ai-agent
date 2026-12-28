@@ -1,7 +1,7 @@
 name: Android 15 full suite with silent-turn diagnostic (no publish)
 on:
   push:
-    branches: ["dot/edit-version-diagnostic-20261228"]
+    branches: ["dot/chat-fixture-consistency-20261228"]
 permissions:
   contents: read
 jobs:
@@ -27,7 +27,7 @@ jobs:
       - name: Confirm exact code under test, not harness head
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$GITHUB_REF" = refs/heads/dot/edit-version-diagnostic-20261228
+          test "$GITHUB_REF" = refs/heads/dot/chat-fixture-consistency-20261228
           printf 'RUNTIME_TESTED_SHA=%s TREE=%s API=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "${{ matrix.api }}"
       - uses: actions/setup-java@v4
         with:
@@ -80,7 +80,7 @@ jobs:
                   state=next((k for k in ('failure','error','skipped') if t.find(k) is not None),'passed')
                   counts[state]+=1
                   print('ANDROID_CASE',state,t.get('classname'),t.get('name'),digest)
-                  if state in ('failure','error') and any(c in t.get('classname','') for c in ('SilentTurnAcceptanceTest','ChatManagementAcceptanceTest')): print('SILENT_ASSERTION',t.find(state).get('message'),(t.find(state).text or '')[:2800])
+                  if state in ('failure','error') and any(c in t.get('classname','') for c in ('SilentTurnAcceptanceTest','ChatManagementAcceptanceTest','NoticeDeliveryTest')): print('SILENT_ASSERTION',t.find(state).get('message'),(t.find(state).text or '')[:2800])
           print('ANDROID_COUNTS',dict(counts),'XMLs',len(files))
           assert counts['passed']>0 and counts['failure']==counts['error']==0
           PY
