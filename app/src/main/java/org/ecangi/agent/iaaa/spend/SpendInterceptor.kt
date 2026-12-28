@@ -64,16 +64,20 @@ class SpendInterceptor(
     private fun requireBudget(status: SpendMeter.Status, onTheWay: Long, unknownInFlight: Boolean, mine: SpendBound?) {
         // A request without a bound is told like a month without one: nobody can say whether it fits.
         val now = status.let { if (mine == null || unknownInFlight) it.copy(unknownMonth = true, atMost = null) else it }
-        if (now.accountingInvalid || now.day < 0 || now.month < 0 || (now.atMost ?: 0) < 0)
-            throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Local usage accounting is invalid; paid requests are blocked.")
-        if (now.budgetSaveFailed)
-            throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Budget was not saved; paid requests are blocked until it is saved.")
+        requireValidAccounting(now)
         val budget = now.budget ?: return
         val needed = maxOf(mine?.micros ?: 1L, 1L)
         val total = listOf(now.month, now.atMost ?: 0L, onTheWay, needed)
             .fold(java.math.BigInteger.ZERO) { sum, value -> sum + java.math.BigInteger.valueOf(value) }
         if (now.beyondCounting || total > java.math.BigInteger.valueOf(budget))
             throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, reachedText(now))
+    }
+
+    private fun requireValidAccounting(status: SpendMeter.Status) {
+        if (status.accountingInvalid || status.day < 0 || status.month < 0 || (status.atMost ?: 0) < 0)
+            throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Local usage accounting is invalid; paid requests are blocked.")
+        if (status.budgetSaveFailed)
+            throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Budget was not saved; paid requests are blocked until it is saved.")
     }
 
     private fun proceed(chain: Interceptor.Chain, bound: SpendBound?, admittedAt: Instant): Response = try {

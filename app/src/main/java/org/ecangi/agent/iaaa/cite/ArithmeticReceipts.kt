@@ -24,18 +24,28 @@ object ArithmeticReceipts {
     private fun number(o: JSONObject, key: String): BigDecimal? = decimalOperand(o.opt(key))
 
     /** The receipt of one successful arithmetic record, or null when anything is missing, malformed or inconsistent. */
-    fun parse(output: String): Receipt? {
-        val o = StrictJson.objectOrNull(output) ?: return null
-        if (o.length() != 4) return null
-        val op = o.opt("operation") as? String ?: return null
-        if (op !in OPS) return null
-        val a = number(o, "a") ?: return null
-        val b = number(o, "b") ?: return null
-        val r = number(o, "result") ?: return null
-        // The calculator's own contract (Double arithmetic): a receipt that it could not have written is rejected.
+    fun parse(output: String): Receipt? = StrictJson.objectOrNull(output)?.let(::decodeArithmetic)
+
+    private fun decodeArithmetic(o: JSONObject): Receipt? {
+        val op = (o.opt("operation") as? String)?.takeIf { it in OPS }
+        val a = number(o, "a")
+        val b = number(o, "b")
+        val result = number(o, "result")
+        return if (o.length() == 4 && op != null && a != null && b != null && result != null)
+            checkedReceipt(op, a, b, result) else null
+    }
+
+    /** The calculator's own contract: an inconsistent receipt is rejected. */
+    private fun checkedReceipt(op: String, a: BigDecimal, b: BigDecimal, result: BigDecimal): Receipt? {
         val (x, y) = a.toDouble() to b.toDouble()
-        val expected = when (op) { "add" -> x + y; "subtract" -> x - y; "multiply" -> x * y; else -> if (y == 0.0) return null else x / y }
-        return if (expected == r.toDouble() && integerResultMatches(op, a, b, r)) Receipt(op, a, b, r) else null
+        val expected = when (op) {
+            "add" -> x + y
+            "subtract" -> x - y
+            "multiply" -> x * y
+            else -> if (y == 0.0) null else x / y
+        }
+        return if (expected != null && expected == result.toDouble() && integerResultMatches(op, a, b, result))
+            Receipt(op, a, b, result) else null
     }
 
     private fun value(s: String) = s.replace('−', '-').toBigDecimalOrNull()
@@ -48,9 +58,11 @@ object ArithmeticReceipts {
     fun shown(sentence: String, receipts: List<Receipt>): Receipt? {
         val m = EXPRESSION.find(CitedAnswerVerifier.stripMarkers(sentence).trim()) ?: return null
         val (sa, sign, sb, sr) = m.destructured
-        val (a, b, r) = Triple(value(sa) ?: return null, value(sb) ?: return null, value(sr) ?: return null)
+        val a = value(sa)
+        val b = value(sb)
+        val r = value(sr)
         val op = operation(sign)
-        return receipts.firstOrNull { rc ->
+        return if (a == null || b == null || r == null) null else receipts.firstOrNull { rc ->
             rc.operation == op && rc.result.compareTo(r) == 0 &&
                 ((rc.a.compareTo(a) == 0 && rc.b.compareTo(b) == 0) ||
                     (op in setOf("add", "multiply") && rc.a.compareTo(b) == 0 && rc.b.compareTo(a) == 0))

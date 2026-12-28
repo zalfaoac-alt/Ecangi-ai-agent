@@ -264,6 +264,7 @@ class ScheduleStore(private val file: File) {
         if (additions.isNotEmpty()) save(file, local.values + additions.map { it.copy(awaitingActivation = it.enabled) })
         val stored = transferSnapshot().associateBy { it.id }
         check(incoming.all { stored[it.id]?.copy(awaitingActivation = false) == it }) { "Reminder read-back failed" }
+        check(local.all { (id, entry) -> stored[id] == entry }) { "Existing local reminder read-back failed" }
     }
 
     fun approveTransferred(ids: Set<String>) = synchronized(LOCK) {

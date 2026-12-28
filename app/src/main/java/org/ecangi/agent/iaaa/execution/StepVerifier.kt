@@ -121,26 +121,32 @@ object StepVerifier {
         (!json.has("url") || webUrl(json.opt("url")))
 
     private fun savedFile(receipt: JSONObject?, arguments: JSONObject?): Verdict {
-        if (receipt == null || contradictsSuccess(receipt) || receipt.opt("saved") != true ||
-            receipt.opt("readBack") != true || wholeNumber(receipt.opt("bytes"))?.let { it > 0 } != true)
+        if (!confirmedFileReceipt(receipt))
             return Verdict(false, "no confirmation that the file was saved and read back")
-        val name = receipt.opt("filename") as? String
-        if (arguments != null) {
-            val expected = arguments.opt("filename") as? String
-            if (expected == null || name != expected)
-                return Verdict(Status.UNCONFIRMED, "read-back does not match the requested filename")
-            if (name.endsWith(".txt")) {
-                val content = (arguments.opt("content") as? String)?.toByteArray(Charsets.UTF_8)
-                if (content == null || wholeNumber(receipt.opt("bytes")) != content.size.toLong() ||
-                    receipt.opt("content_sha256") != org.ecangi.agent.iaaa.FileWriteProof.digest(content))
-                    return Verdict(Status.UNCONFIRMED, "read-back does not match the requested file contents")
-                return ok("requested file name and contents matched")
-            }
-        }
-        return when {
+        val proof = checkNotNull(receipt)
+        val name = proof.opt("filename") as? String
+        return arguments?.let { requestedFile(proof, it, name) } ?: when {
             name?.endsWith(".pdf") == true -> Verdict(Status.EXECUTED, "PDF structure read back; contents not verified")
-            arguments == null && (name ?: receipt.optString("name")).endsWith(".txt") -> ok("text read-back reported; original goal not independently checked")
+            arguments == null && (name ?: proof.optString("name")).endsWith(".txt") ->
+                ok("text read-back reported; original goal not independently checked")
             else -> Verdict(Status.EXECUTED, "file read-back reported; original goal not independently verified")
+        }
+    }
+
+    private fun confirmedFileReceipt(receipt: JSONObject?): Boolean = receipt != null &&
+        !contradictsSuccess(receipt) && receipt.opt("saved") == true && receipt.opt("readBack") == true &&
+        wholeNumber(receipt.opt("bytes"))?.let { it > 0 } == true
+
+    private fun requestedFile(receipt: JSONObject, arguments: JSONObject, name: String?): Verdict? {
+        val expected = arguments.opt("filename") as? String
+        if (expected == null || name != expected)
+            return Verdict(Status.UNCONFIRMED, "read-back does not match the requested filename")
+        return if (!name.endsWith(".txt")) null else {
+            val content = (arguments.opt("content") as? String)?.toByteArray(Charsets.UTF_8)
+            if (content == null || wholeNumber(receipt.opt("bytes")) != content.size.toLong() ||
+                receipt.opt("content_sha256") != org.ecangi.agent.iaaa.FileWriteProof.digest(content))
+                Verdict(Status.UNCONFIRMED, "read-back does not match the requested file contents")
+            else ok("requested file name and contents matched")
         }
     }
 
@@ -150,12 +156,8 @@ object StepVerifier {
             return Verdict(false, "the move tool reported an error")
         val result = PhotoMoveReceipt.parse(receipt)
             ?: return Verdict(Status.UNCONFIRMED, "no per-item destination readback")
-        if (arguments != null) {
-            val request = PhotoMoveReceipt.request(arguments)
-            if (request == null || request.ids.size != result.requested || request.album != receipt.opt("album") ||
-                request.identity != receipt.opt("requested_ids_sha256"))
-                return Verdict(Status.UNCONFIRMED, "read-back does not match the requested photos and destination")
-        }
+        if (arguments != null && !matchesPhotoMove(arguments, receipt, result.requested))
+            return Verdict(Status.UNCONFIRMED, "read-back does not match the requested photos and destination")
         val checked = result.moved + result.alreadyThere
         return when {
             checked == result.requested && arguments != null -> ok("all requested photo locations read back in the named destination")
@@ -163,6 +165,12 @@ object StepVerifier {
             checked > 0 -> Verdict(Status.PARTIAL, "only $checked of ${result.requested} confirmed in destination")
             else -> Verdict(Status.UNCONFIRMED, "destination is not confirmed")
         }
+    }
+
+    private fun matchesPhotoMove(arguments: JSONObject, receipt: JSONObject, requested: Int): Boolean {
+        val request = PhotoMoveReceipt.request(arguments) ?: return false
+        return request.ids.size == requested && request.album == receipt.opt("album") &&
+            request.identity == receipt.opt("requested_ids_sha256")
     }
 
     private fun photoBatch(tool: String, json: JSONObject?, arguments: JSONObject?): Verdict {

@@ -88,24 +88,34 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
     }
 
     fun json(): JSONObject = JSONObject().put("tool_failure_history_available", failures != null)
-        .put("tool_failure_groups", failures?.let { rows ->
-            JSONArray(rows.map { JSONObject().put("action", it.action.title).put("code", it.code.name)
-                .put("status", if (it.code.blocked) "Blocked by Eagle" else if (it.code == ToolFailureHistory.Code.OUTCOME_UNKNOWN) "Outcome unknown" else "Failed")
-                .put("reason", it.code.reason).put("build", ToolFailureHistory.safeBuild(it.build)).put("count", it.count)
-                .put("first", Stamp.full(it.first)).put("last", Stamp.full(it.last)) })
-        } ?: JSONObject.NULL)
-        .put("services", services?.let { all -> JSONArray(all.map { JSONObject().put("service", it.service.label)
-            .put("failing", ServiceRules.failing(it)).put("failures_in_a_row", it.failures).put("fault", it.fault?.name ?: JSONObject.NULL)
-            .put("last_worked", if (it.worked > 0) Stamp.full(it.worked) else JSONObject.NULL) }) } ?: JSONObject.NULL)
+        .put("tool_failure_groups", failures?.let { JSONArray(it.map(::failureJson)) } ?: JSONObject.NULL)
+        .put("services", services?.let { JSONArray(it.map(::serviceJson)) } ?: JSONObject.NULL)
         .put("local_provider_spend", spend?.let { rows -> JSONObject().apply {
-            rows.forEach { (provider, data) -> put(provider.key, JSONObject()
-                .put("today_usd", SpendMeter.usd(data.day)).put("month_usd", SpendMeter.usd(data.month))
-                .put("unknown_today", data.unknownToday).put("unknown_month", data.unknownMonth)
-                .put("configured_monthly_budget_usd", data.budget?.let(SpendMeter::usd) ?: JSONObject.NULL)
-                .put("budget_reached_on_recorded_charges", recordedLimitReached(data))
-                .put("paid_requests_blocked", data.reached || data.beyondCounting)
-                .put("budget_save_failed", data.budgetSaveFailed)
-                .put("unpriced_usage_unbounded", data.beyondCounting)
-                .put("accounting_invalid", data.accountingInvalid || data.day < 0 || data.month < 0)) }
+            rows.forEach { (provider, data) -> put(provider.key, spendJson(data)) }
         } } ?: JSONObject.NULL)
+
+    private fun failureJson(row: ToolFailureHistory.Group): JSONObject = JSONObject()
+        .put("action", row.action.title).put("code", row.code.name)
+        .put("status", when {
+            row.code.blocked -> "Blocked by Eagle"
+            row.code == ToolFailureHistory.Code.OUTCOME_UNKNOWN -> "Outcome unknown"
+            else -> "Failed"
+        })
+        .put("reason", row.code.reason).put("build", ToolFailureHistory.safeBuild(row.build)).put("count", row.count)
+        .put("first", Stamp.full(row.first)).put("last", Stamp.full(row.last))
+
+    private fun serviceJson(row: ServiceState): JSONObject = JSONObject().put("service", row.service.label)
+        .put("failing", ServiceRules.failing(row)).put("failures_in_a_row", row.failures)
+        .put("fault", row.fault?.name ?: JSONObject.NULL)
+        .put("last_worked", if (row.worked > 0) Stamp.full(row.worked) else JSONObject.NULL)
+
+    private fun spendJson(data: SpendMeter.Status): JSONObject = JSONObject()
+        .put("today_usd", SpendMeter.usd(data.day)).put("month_usd", SpendMeter.usd(data.month))
+        .put("unknown_today", data.unknownToday).put("unknown_month", data.unknownMonth)
+        .put("configured_monthly_budget_usd", data.budget?.let(SpendMeter::usd) ?: JSONObject.NULL)
+        .put("budget_reached_on_recorded_charges", recordedLimitReached(data))
+        .put("paid_requests_blocked", data.reached || data.beyondCounting)
+        .put("budget_save_failed", data.budgetSaveFailed)
+        .put("unpriced_usage_unbounded", data.beyondCounting)
+        .put("accounting_invalid", data.accountingInvalid || data.day < 0 || data.month < 0)
 }

@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.deepmemory
 
 import org.ecangi.agent.iaaa.SovereignMemory
+import org.ecangi.agent.iaaa.SourceLedger
+import org.ecangi.agent.iaaa.schedule.ScheduleStore
 import org.ecangi.agent.iaaa.projects.ProjectStore
 import org.ecangi.agent.iaaa.selfimprove.FailureLog
 import org.json.JSONObject
@@ -49,6 +51,13 @@ internal class RestoreDigests private constructor(private val legacy: Boolean) {
     fun projectDates(p: ProjectStore.Project) = listOf(p.stateAt, p.stageAt, p.statusAt)
     fun entryContent(e: ProjectStore.Entry) = hash(e.kind, e.text, e.at, e.due, e.state)
     fun noteContent(e: SovereignMemory.Entry) = hash(e.key, e.value, e.timestamp)
+    /** A local reference must retain its id and source metadata, even when the incoming backup lacks metadata. */
+    fun sourceDetail(e: SourceLedger.Entry): String =
+        hash(e.sourceId, *e.meta.toSortedMap().flatMap { (key, value) -> listOf(key, value) }.toTypedArray())
+
+    fun scheduleContent(entry: ScheduleStore.Entry): String =
+        hash(ScheduleStore.encode(entry).put("awaitingActivation", entry.awaitingActivation).toString())
+
     fun eventKey(e: FailureLog.Event) = hash(e.time, e.kind, e.key, e.example)
 
     companion object {

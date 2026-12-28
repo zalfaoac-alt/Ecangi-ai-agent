@@ -20,22 +20,26 @@ object VerificationCodec {
         .put("v", VERSION)
         .put("mode", result.mode.name)
         .put("answer", result.answer)
-        .put("segments", JSONArray().apply {
-            result.segments.forEach { s ->
-                put(JSONObject().put("t", s.text).put("s", s.status.name)
-                    .put("m", JSONArray().apply { s.markers.forEach { put(it) } })
-                    .put("r", s.reason ?: JSONObject.NULL).apply { s.basis?.let { put("b", it) } })
-            }
-        })
+        .put("segments", JSONArray(result.segments.map(::segmentJson)))
         .put("valid", citations(result.validCitations))
         .put("failures", JSONObject().apply { result.citationFailures.forEach { (n, r) -> put(n.toString(), r) } })
         .put("rejected", citations(result.rejected))
         // C5.1: each marker's (source, quote) pairs; absent in results saved before C5 (decoded as empty).
-        .put("bound", JSONArray().apply { result.bound.forEach { (_, list) -> list.forEach { c ->
-            put(JSONObject().put("n", c.n).put("id", c.sourceId ?: JSONObject.NULL).put("q", c.quote ?: JSONObject.NULL)) } } })
+        .put("bound", boundJson(result))
         .apply { result.memorySourceLanguage?.let { put("memorySourceLanguage", it) } }
         .apply { if (result.usedPrivate) put("usedPrivate", true) }
         .toString()
+
+    private fun segmentJson(s: Segment): JSONObject = JSONObject().put("t", s.text).put("s", s.status.name)
+        .put("m", JSONArray().apply { s.markers.forEach { put(it) } })
+        .put("r", s.reason ?: JSONObject.NULL).apply { s.basis?.let { put("b", it) } }
+
+    private fun boundJson(result: Result): JSONArray = JSONArray().apply {
+        result.bound.forEach { (_, list) -> list.forEach { citation ->
+            put(JSONObject().put("n", citation.n).put("id", citation.sourceId ?: JSONObject.NULL)
+                .put("q", citation.quote ?: JSONObject.NULL))
+        } }
+    }
 
     fun decode(raw: String?): Result? {
         if (raw.isNullOrBlank()) return null

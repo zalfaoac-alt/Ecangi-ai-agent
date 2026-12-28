@@ -88,7 +88,7 @@ class LearningRestoreRowsTest {
         assertEquals("a checkpoint from before", emptyList<String>(),
             MemoryRestoreVerification.verify(input, actual, older).missing)
         dest.learning.clearCounts()
-        assertEquals("all of them are missed", listOf("decisions (5)"),
+        assertEquals("five incoming rows and three local-only rows all lost", listOf("decisions (8)"),
             MemoryRestoreVerification.verify(input, actual, baseline).missing)
     }
 }

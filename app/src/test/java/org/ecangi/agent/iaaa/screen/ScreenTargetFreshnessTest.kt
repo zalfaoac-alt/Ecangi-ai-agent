@@ -42,4 +42,17 @@ class ScreenTargetFreshnessTest {
         for (element in bad) assertFalse(element.toString(), matches(live = node.copy(element = element), expected = element, typing = false))
         assertTrue(matches(typing = false))
     }
+    @Test fun matchingWindowIdentityStillCannotAuthorizeAnUnsafeAppOrSensitiveField() {
+        for (badWindow in listOf(screen.copy(id = null), screen.copy(packageName = ""),
+            screen.copy(packageName = "com.paypal.android.p2pmobile"))) {
+            assertFalse(ScreenTargetFreshness.matches(badWindow, badWindow, target,
+                node.copy(window = badWindow), 300, 500, true))
+        }
+        val sensitive = target.copy(text = "Confirm")
+        assertFalse(matches(expected = sensitive, live = node.copy(element = sensitive)))
+        for (bad in listOf(target.copy(top = -1), target.copy(bottom = 501))) {
+            assertFalse(matches(expected = bad, live = node.copy(element = bad)))
+        }
+    }
+
 }

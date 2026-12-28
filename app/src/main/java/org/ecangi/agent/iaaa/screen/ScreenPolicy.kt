@@ -124,18 +124,23 @@ object ScreenPolicy {
     /** The observable screen must be a genuine typed read, not a coerced string status or arbitrary object. */
     internal fun readableObservation(raw: String): JSONObject? {
         val json = StrictJson.objectOrNull(raw) ?: return null
-        if (json.opt("ok") != true || (json.opt("app") as? String).isNullOrBlank()) return null
-        val elements = json.optJSONArray("elements") ?: return null
-        if (elements.length() !in 1..PUBLISHED_ELEMENTS) return null
-        val indices = HashSet<Int>()
-        for (at in 0 until elements.length()) {
-            val row = elements.optJSONObject(at) ?: return null
-            val index = row.opt("index") as? Int ?: return null
-            if (index !in 1..PUBLISHED_ELEMENTS || !indices.add(index) || row.opt("text") !is String ||
-                row.opt("type") !is String || row.opt("center") !is String || row.opt("clickable") !is Boolean ||
-                row.opt("editable") !is Boolean || row.opt("scrollable") !is Boolean) return null
+        return json.takeIf {
+            it.opt("ok") == true && !(it.opt("app") as? String).isNullOrBlank() &&
+                readableElements(it.optJSONArray("elements"))
         }
-        return json
+    }
+
+    private fun readableElements(elements: JSONArray?): Boolean {
+        if (elements == null || elements.length() !in 1..PUBLISHED_ELEMENTS) return false
+        val indices = HashSet<Int>()
+        return (0 until elements.length()).all { readableElement(elements.optJSONObject(it), indices) }
+    }
+
+    private fun readableElement(row: JSONObject?, indices: MutableSet<Int>): Boolean {
+        val index = row?.opt("index") as? Int ?: return false
+        return index in 1..PUBLISHED_ELEMENTS && indices.add(index) && row.opt("text") is String &&
+            row.opt("type") is String && row.opt("center") is String && row.opt("clickable") is Boolean &&
+            row.opt("editable") is Boolean && row.opt("scrollable") is Boolean
     }
 
     fun error(code: String, message: String): String =

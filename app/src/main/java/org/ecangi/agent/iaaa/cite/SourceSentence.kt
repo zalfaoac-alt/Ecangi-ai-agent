@@ -18,14 +18,24 @@ internal object SourceSentence {
     data class Context(val text: String, val complete: Boolean)
 
     fun around(page: String, at: Int, end: Int): Context {
+        val from = leftEdge(page, at)
+        val to = rightEdge(page, end)
+        val complete = (from == 0 || startsHere(page, from)) && (to == page.length || endsHere(page, to))
+        return Context(page.substring(from, to).trim(), complete)
+    }
+
+    private fun leftEdge(page: String, at: Int): Int {
         var from = at
         while (from > 0 && at - from < REACH && !startsHere(page, from)) from--
         while (from in 1..<at && !startsHere(page, from) && !page[from - 1].isWhitespace()) from++
+        return from
+    }
+
+    private fun rightEdge(page: String, end: Int): Int {
         var to = end
         while (to < page.length && to - end < REACH && !endsHere(page, to)) to++
         while (to in end + 1..<page.length && !endsHere(page, to) && !page[to].isWhitespace()) to--
-        val complete = (from == 0 || startsHere(page, from)) && (to == page.length || endsHere(page, to))
-        return Context(page.substring(from, to).trim(), complete)
+        return to
     }
 
     /** Does a sentence of [page] end just before [i]? */

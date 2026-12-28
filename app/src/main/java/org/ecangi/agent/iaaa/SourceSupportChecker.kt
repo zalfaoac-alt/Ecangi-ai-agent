@@ -64,12 +64,21 @@ class SourceSupportChecker {
         val cutAfter = text[end - 1].isLetterOrDigit() && joins(after)
         if (cutBefore || cutAfter) return true
         // Use the same grouping form as NumberTokens, after Unicode whitespace/digit normalization.
-        if (SPACE_GROUPED.findAll(text).any { m -> start in (m.range.first + 1)..m.range.last ||
-                    end in (m.range.first + 1)..m.range.last }) return true
+        return cutGroupedNumber(text, start, end) || cutNumericBoundary(text, start, end)
+    }
+
+    private fun cutGroupedNumber(text: String, start: Int, end: Int): Boolean =
+        SPACE_GROUPED.findAll(text).any { m -> start in (m.range.first + 1)..m.range.last ||
+            end in (m.range.first + 1)..m.range.last }
+
+    private fun cutNumericBoundary(text: String, start: Int, end: Int): Boolean {
+        val before = text.getOrNull(start - 1)
+        val after = text.getOrNull(end)
         fun digit(at: Int) = text.getOrNull(at)?.isDigit() == true
         // A decimal or thousands part left out, on either side, or a sign.
         return digit(end - 1) && after in SEPARATORS && digit(end + 1) ||
-            digit(start) && (before in SEPARATORS && digit(start - 2) || before in SIGNS && !joins(text.getOrNull(start - 2)))
+            digit(start) && (before in SEPARATORS && digit(start - 2) ||
+                before in SIGNS && text.getOrNull(start - 2)?.isLetterOrDigit() != true)
     }
 
     /** The same existing normalization applies to claim text and citation. */

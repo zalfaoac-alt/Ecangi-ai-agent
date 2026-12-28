@@ -33,4 +33,15 @@ class ArithmeticReceiptsTest {
         assertNotNull(ArithmeticReceipts.parse("""{"operation":"add","a":9007199254740992,"b":0,"result":9007199254740992}"""))
     }
 
+    @Test fun allOperationsRequireExactTypedAndCompleteReceipts() {
+        val values = listOf(Triple("add", 8, 12), Triple("subtract", 8, 4),
+            Triple("multiply", 8, 32), Triple("divide", 8, 2))
+        for ((op, a, result) in values) {
+            val receipt = org.json.JSONObject().put("operation", op).put("a", a).put("b", 4).put("result", result)
+            assertNotNull(op, ArithmeticReceipts.parse(receipt.toString()))
+            assertNull(op, ArithmeticReceipts.parse(org.json.JSONObject(receipt.toString()).put("result", result + 1).toString()))
+            assertNull(op, ArithmeticReceipts.parse(org.json.JSONObject(receipt.toString()).put("extra", true).toString()))
+        }
+    }
+
 }

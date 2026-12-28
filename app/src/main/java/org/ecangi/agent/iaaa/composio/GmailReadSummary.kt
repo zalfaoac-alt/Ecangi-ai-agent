@@ -47,17 +47,21 @@ internal object GmailReadSummary {
         .map { if (it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() || it == '|') ' ' else it }
         .joinToString("").replace(Regex("\\s+"), " ").trim().take(limit).trim()
 
-    private fun fields(row: JSONObject): Fields {
-        val sender = (row.opt("sender") as? String) ?: (row.opt("from") as? String) ?: header(row, "From").orEmpty()
-        val name = sender.substringBefore('<').trim().trim('"', ' ')
-        val subject = (row.opt("subject") as? String) ?: header(row, "Subject").orEmpty()
-        val time = row.opt("internalDate")?.toString()?.toLongOrNull()?.let { runCatching { Instant.ofEpochMilli(it) }.getOrNull() }
+    private fun messageTime(row: JSONObject): Instant? {
+        return row.opt("internalDate")?.toString()?.toLongOrNull()?.let { runCatching { Instant.ofEpochMilli(it) }.getOrNull() }
             ?: sequenceOf(row.opt("messageTimestamp") as? String, row.opt("timestamp") as? String, header(row, "Date"))
                 .filterNotNull().mapNotNull { stamp ->
                     runCatching { Instant.parse(stamp) }.getOrNull() ?: runCatching {
                         ZonedDateTime.parse(stamp, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()
                     }.getOrNull()
                 }.firstOrNull()
+    }
+
+    private fun fields(row: JSONObject): Fields {
+        val sender = (row.opt("sender") as? String) ?: (row.opt("from") as? String) ?: header(row, "From").orEmpty()
+        val name = sender.substringBefore('<').trim().trim('"', ' ')
+        val subject = (row.opt("subject") as? String) ?: header(row, "Subject").orEmpty()
+        val time = messageTime(row)
         val labels = row.optJSONArray("labelIds") ?: row.optJSONArray("labels")
         val unread = (row.opt("unread") as? Boolean) ?: labels?.let {
             (0 until it.length()).any { i -> it.opt(i) == "UNREAD" }

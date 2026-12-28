@@ -11,12 +11,17 @@ internal object ScreenTargetFreshness {
         published: Window, active: Window, target: ScreenElement, node: Node,
         displayWidth: Int, displayHeight: Int, typing: Boolean
     ): Boolean {
-        if (published.id == null || published.packageName.isBlank() || published != active || active != node.window ||
-            ScreenPolicy.isBlockedPackage(active.packageName) || !node.visible || !node.enabled || node.password) return false
-        return if (node.element != target || ScreenPolicy.isSensitive(target.text) ||
-            target.left < 0 || target.top < 0 || target.right > displayWidth || target.bottom > displayHeight ||
-            target.left >= target.right || target.top >= target.bottom ||
-            target.centerX !in 0 until displayWidth || target.centerY !in 0 until displayHeight) false
-        else if (typing) target.editable else target.clickable
+        return windowMatches(published, active, node) && node.element == target &&
+            !ScreenPolicy.isSensitive(target.text) && inViewport(target, displayWidth, displayHeight) &&
+            if (typing) target.editable else target.clickable
     }
+
+    private fun windowMatches(published: Window, active: Window, node: Node): Boolean =
+        published.id != null && published.packageName.isNotBlank() && published == active && active == node.window &&
+            !ScreenPolicy.isBlockedPackage(active.packageName) && node.visible && node.enabled && !node.password
+
+    private fun inViewport(target: ScreenElement, width: Int, height: Int): Boolean =
+        target.left >= 0 && target.top >= 0 && target.right <= width && target.bottom <= height &&
+            target.left < target.right && target.top < target.bottom &&
+            target.centerX in 0 until width && target.centerY in 0 until height
 }

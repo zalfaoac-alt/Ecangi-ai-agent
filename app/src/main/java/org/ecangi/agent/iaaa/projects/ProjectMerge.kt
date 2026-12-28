@@ -13,11 +13,9 @@ import org.ecangi.agent.iaaa.projects.ProjectStore.Status
  * two sides does not change what is decided, and joining the same side again changes nothing.
  */
 internal object ProjectMerge {
-    fun of(a: Project, b: Project): Project {
-        // For equal general timestamps choose a stable base for non-state fields; no operand ordering decides state.
-        val baseOrder = compareBy<Project>({ it.updated }, { it.name }, { it.objective })
-        val (newer, older) = if (baseOrder.compare(a, b) >= 0) a to b else b to a
-        val saidA = said(a); val saidB = said(b)
+    private fun stateSelection(a: Project, b: Project): Pair<List<String>, Long> {
+        val saidA = said(a)
+        val saidB = said(b)
         val selected = when {
             saidA > saidB -> ProjectStore.stateAlternatives(a)
             saidB > saidA -> ProjectStore.stateAlternatives(b)
@@ -29,6 +27,14 @@ internal object ProjectMerge {
             selected.size > 1 -> maxOf(a.stateAt, b.stateAt, saidA)
             else -> maxOf(a.stateAt, b.stateAt)
         }
+        return selected to stateAt
+    }
+
+    fun of(a: Project, b: Project): Project {
+        // For equal general timestamps choose a stable base for non-state fields; no operand ordering decides state.
+        val baseOrder = compareBy<Project>({ it.updated }, { it.name }, { it.objective })
+        val (newer, older) = if (baseOrder.compare(a, b) >= 0) a to b else b to a
+        val (selected, stateAt) = stateSelection(a, b)
         val previous = listOf(a, b).flatMap { p ->
             val date = p.stateAt.takeIf { it > 0 } ?: p.updated
             ProjectStore.stateAlternatives(p).filter { it !in selected || selected.size > 1 }.map { date to it }

@@ -222,4 +222,48 @@ class MemoryRestoreVerificationBaselineMoreTest {
         assertEquals(0, bad.preserved)
     }
 
+    @Test fun aLocalOnlySummaryCannotDisappearDuringRestoreOfAnUnrelatedBackup() {
+        val before = JSONObject().put("local", summary(3, "synthetic local summary"))
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), summaries = before))
+        val result = verify(input(), actual(store()), baseline)
+        assertEquals(listOf("summaries (1)"), result.missing)
+    }
+
+    @Test fun aLocalOnlyNoteCannotDisappearEvenWhenBackupOmitsExplicitNotes() {
+        val note = SovereignMemory.Entry("local", "fixture", "keep", 1)
+        val before = SovereignMemory.Snapshot(listOf(note), emptyList())
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), notes = before))
+        val result = verify(input(), actual(store()), baseline)
+        assertEquals(listOf("explicit notes (1)"), result.missing)
+    }
+
+    @Test fun anUnrelatedBackupCannotCertifyLossOfALocalProject() {
+        val local = project("local", "Fixture project", 2)
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), projects = decoded(local)))
+        val result = verify(input(), actual(store()), baseline)
+        assertEquals(listOf("projects (1)"), result.missing)
+    }
+
+    @Test fun mergedProjectCannotDropAnEntryFoundOnlyInTheSealedLocalBaseline() {
+        val entry = JSONObject().put("id", "local-entry").put("kind", "note").put("text", "keep").put("at", 1)
+        val local = project("P1", "Fixture", 2, JSONArray().put(entry))
+        val incoming = project("P1", "Fixture", 2)
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), projects = decoded(local)))
+        val result = verify(input(projects = JSONArray().put(incoming)), actual(store(), projects = decoded(incoming)), baseline)
+        assertEquals(listOf("project entries (1)"), result.missing)
+    }
+
+    @Test fun importingANewNoteCannotCertifyTheLossOfADifferentLocalNote() {
+        val local = SovereignMemory.Entry("local", "fixture local", "keep", 1)
+        val incoming = SovereignMemory.Entry("incoming", "new fixture", "add", 2)
+        val prior = SovereignMemory.Snapshot(listOf(local), emptyList())
+        val wanted = SovereignMemory.Snapshot(listOf(incoming), emptyList())
+        val baseline = MemoryRestoreVerification.Baseline.capture(actual(store(), notes = prior))
+        val good = verify(input(explicit = wanted), actual(store(),
+            notes = SovereignMemory.Snapshot(listOf(local, incoming), emptyList())), baseline)
+        assertEquals(emptyList<String>(), good.missing)
+        val bad = verify(input(explicit = wanted), actual(store(), notes = wanted), baseline)
+        assertEquals(listOf("explicit notes (1)"), bad.missing)
+    }
+
 }

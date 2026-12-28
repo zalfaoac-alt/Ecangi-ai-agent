@@ -28,23 +28,26 @@ internal object McpJsonRpc {
             val message = runCatching { JSONObject(text) }.getOrNull()
             // Skip malformed messages, server requests/notifications, and replies for a different id.
             if (message == null || message.has("method") || !sameId(message.opt("id"), id)) continue
-            // A reply for this id that breaks the protocol is not an answer: wrong version, both or neither outcome.
-            if (message.opt("jsonrpc") != "2.0") return null
-            if (message.has("error") == message.has("result")) return null
-            if (message.has("error")) {
-                val error = message.optJSONObject("error") ?: return null
-                val code = when (val raw = error.opt("code")) {
-                    is Int -> raw
-                    is Long -> raw.takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }?.toInt()
-                    else -> null
-                } ?: return null
-                val explanation = error.opt("message") as? String ?: return null
-                return Reply(null, code, explanation.take(300))
-            }
-            val result = message.optJSONObject("result") ?: return null
-            return Reply(result, null, null)
+            return decodeReply(message)
         }
         return null
+    }
+
+    private fun decodeReply(message: JSONObject): Reply? {
+        // A malformed answer for this id is not skipped in search of a different answer.
+        if (message.opt("jsonrpc") != "2.0" || message.has("error") == message.has("result")) return null
+        return if (message.has("error")) decodeError(message.optJSONObject("error"))
+        else message.optJSONObject("result")?.let { Reply(it, null, null) }
+    }
+
+    private fun decodeError(error: JSONObject?): Reply? {
+        val code = when (val raw = error?.opt("code")) {
+            is Int -> raw
+            is Long -> raw.takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }?.toInt()
+            else -> null
+        }
+        val explanation = error?.opt("message") as? String
+        return if (code != null && explanation != null) Reply(null, code, explanation.take(300)) else null
     }
 
     /** The id must be a JSON integer equal to ours: no string "1", no 1.0, no other coercion. */

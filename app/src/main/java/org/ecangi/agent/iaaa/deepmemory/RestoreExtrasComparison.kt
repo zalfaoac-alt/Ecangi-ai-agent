@@ -1,0 +1,162 @@
+package org.ecangi.agent.iaaa.deepmemory
+
+import org.ecangi.agent.iaaa.selfimprove.FailureLog
+import org.json.JSONObject
+import org.ecangi.agent.iaaa.SourceLedger
+import org.ecangi.agent.iaaa.learning.ExperienceCodec
+import java.time.LocalDate
+
+/** The optional portable ledgers are checked independently of notes and conversations. */
+internal class RestoreExtrasComparison(
+    private val input: MemoryRestoreInput,
+    private val a: MemoryRestoreVerification.Actual,
+    private val b: MemoryRestoreVerification.Baseline,
+    private val digests: RestoreDigests,
+    private val tally: RestoreTally
+) {
+    fun compare() = with(tally) {
+        val extras = input.extras
+        val stores = a.extras
+        if (!extras?.promises.isNullOrEmpty()) section("promises") {
+            val check = PromiseRestoreEvidence.verify(checkNotNull(extras).promises,
+                checkNotNull(stores).promises.load(), b.o.optJSONObject("promises"))
+            restored += check.restored; preserved += check.preserved
+            if (check.missing > 0) missing["promises"] = check.missing
+        }
+        if (extras != null) section(PromiseReminderRestoreVerification.SECTION) {
+            PromiseReminderRestoreVerification.verify(extras, b.o, stores?.schedules, missing)
+        }
+        if (b.map("localSchedules").length() > 0) localSchedules(stores)
+        if (extras != null && stores != null) {
+            usage(extras, stores)
+            sources(extras, stores)
+            events(extras, stores)
+            decisions(extras, stores)
+            providers(extras, stores)
+            settings(extras, stores)
+        }
+    }
+
+    private fun localSchedules(stores: BackupExtras.Stores?) = with(tally) {
+        section("local reminders") {
+            val here = checkNotNull(stores).schedules.transferSnapshot().associateBy { it.id }
+            b.map("localSchedules").keys().forEach { id ->
+                if (here[id]?.let(digests::scheduleContent) != b.get("localSchedules", id)) miss("local reminders")
+            }
+        }
+    }
+
+    private fun usage(extras: BackupExtras.Parsed, stores: BackupExtras.Stores) = with(tally) {
+        section("usage days") {
+            extras.usage.forEach { (day, d) ->
+                val now = stores.usage.recordedDay(day)?.let { digests.usageHash(it.calls, it.input, it.cached, it.output, it.partial) }
+                val before = b.get("usage", day.toString())
+                if (before == null) { if (now == digests.usageHash(d.calls, d.input, d.cached, d.output, d.partial)) restored++ else miss("usage days") }
+                else if (now == before) preserved++ else miss("usage days")
+            }
+            val incoming = extras.usage.keys.mapTo(HashSet()) { it.toString() }
+            b.map("usage").keys().asSequence().filterNot { it in incoming }.forEach { day ->
+                val now = stores.usage.recordedDay(LocalDate.parse(day))?.let {
+                    digests.usageHash(it.calls, it.input, it.cached, it.output, it.partial)
+                }
+                if (now != b.get("usage", day)) miss("usage days")
+            }
+        }
+    }
+
+    private fun sources(extras: BackupExtras.Parsed, stores: BackupExtras.Stores) = with(tally) {
+        section("sources") {
+            val here = stores.sources.list().associateBy { digests.hash(it.url, it.contentHash) }
+            val incoming = mutableSetOf<String>()
+            extras.sources.forEach { e ->
+                val k = digests.hash(e.url, e.contentHash)
+                incoming += k
+                val now = here[k]
+                val before = b.get("sources", k)
+                if (before == null) {
+                    if (now != null && sourceContent(now) == sourceContent(e)) restored++ else miss("sources")
+                } else if (preservedSource(k, now, before)) preserved++ else miss("sources")
+            }
+            b.map("sources").keys().asSequence().filterNot { it in incoming }.forEach { k ->
+                if (!preservedSource(k, here[k], b.get("sources", k))) miss("sources")
+            }
+        }
+    }
+
+    private fun sourceContent(e: SourceLedger.Entry): String = digests.hash(e.fetchedAt, e.httpCode, e.contentLength)
+
+    private fun preservedSource(key: String, row: SourceLedger.Entry?, before: String?): Boolean {
+        if (row == null || sourceContent(row) != before) return false
+        val detail = b.get("sourceMetadata", key)
+        return detail == null || digests.sourceDetail(row) == detail
+    }
+
+    private fun events(extras: BackupExtras.Parsed, stores: BackupExtras.Stores) = with(tally) {
+        section("improvement events") {
+            val here = stores.events.strict()
+            val keys = here.mapTo(HashSet()) { digests.eventKey(it) }
+            val full = here.size >= FailureLog.MAX_EVENTS
+            val oldest = here.minOfOrNull { it.time } ?: Long.MIN_VALUE
+            val incoming = mutableSetOf<String>()
+            extras.events.map(::cleanEvent).forEach { e ->
+                val k = digests.eventKey(e)
+                incoming += k
+                when {
+                    k in keys -> if (b.has("events", k)) preserved++ else restored++
+                    full && e.time <= oldest -> excluded++
+                    else -> miss("improvement events")
+                }
+            }
+            b.map("events").keys().asSequence().filterNot { it in incoming || it in keys }.forEach { key ->
+                val at = b.get("eventTimes", key)?.toLongOrNull()
+                // Older checkpoints without a cutoff witness must not silently certify loss.
+                if (!full || at == null || at > oldest) miss("improvement events")
+            }
+        }
+    }
+
+    private fun decisions(extras: BackupExtras.Parsed, stores: BackupExtras.Stores) = with(tally) {
+        section("decisions") {
+            val here = stores.decided()
+            val expected = extras.decidedAfter(b.o, stores.learning.load())
+            expected.forEach { (k, wanted) ->
+                val before = b.get("decisions", k)
+                if (here[k] != wanted) miss("decisions") else if (wanted == before) preserved++ else restored++
+            }
+            val learning = b.o.optJSONObject(LEARNED)?.let(ExperienceCodec::decode)
+            val mergedRows = learning?.join(extras.learning)?.let(ExperienceCodec::rows).orEmpty()
+            b.map("decisions").keys().asSequence().filterNot(expected::containsKey).forEach { key ->
+                if (here[key] != (mergedRows[key] ?: b.get("decisions", key))) miss("decisions")
+            }
+        }
+    }
+
+    private fun providers(extras: BackupExtras.Parsed, stores: BackupExtras.Stores) = with(tally) {
+        section("provider settings") {
+            val found = DynamicProviderRestore.verify(stores.providers, extras.providerSettings,
+                b.o.optJSONObject(DynamicProviderBackup.FIELD))
+            restored += found.restored; preserved += found.kept
+            if (found.missing > 0) missing["provider settings"] = found.missing
+        }
+    }
+
+    private fun settings(extras: BackupExtras.Parsed, stores: BackupExtras.Stores) = with(tally) {
+        section("settings") {
+            extras.settings.forEach { (s, v) ->
+                val now = stores.settings.read(s.store, s.key)?.toString()
+                val before = b.get("settings", "${s.store}/${s.key}")
+                if (before == null) { if (now == v.toString()) restored++ else miss("settings") }
+                else if (now == before) preserved++ else miss("settings")
+            }
+            val incoming = extras.settings.mapTo(HashSet()) { (setting, _) -> "${setting.store}/${setting.key}" }
+            b.map("settings").keys().asSequence().filterNot { it in incoming }.forEach { key ->
+                val setting = BackupExtras.SETTINGS.firstOrNull { "${it.store}/${it.key}" == key }
+                val now = setting?.let { stores.settings.read(it.store, it.key)?.toString() }
+                if (now != b.get("settings", key)) miss("settings")
+            }
+        }
+    }
+
+    private fun cleanEvent(e: FailureLog.Event) = e.copy(key = e.key.take(80),
+            example = e.example.replace(Regex("\\s+"), " ").trim().take(FailureLog.MAX_EXAMPLE))
+}

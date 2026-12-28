@@ -136,4 +136,20 @@ class ScreenPolicyTest {
             ScreenPolicy.resume()
         }
     }
+    @Test fun observationRequiresDistinctTypedRowsAndExactStatus() {
+        fun row(index: Int) = JSONObject().put("index", index).put("text", "fixture")
+            .put("type", "TextView").put("center", "10,20").put("clickable", true)
+            .put("editable", false).put("scrollable", false)
+        fun observed(vararg rows: JSONObject) = JSONObject().put("ok", true).put("app", "fixture")
+            .put("elements", org.json.JSONArray(rows.toList()))
+        assertNotNull(ScreenPolicy.readableObservation(observed(row(1), row(2)).toString()))
+        assertNull(ScreenPolicy.readableObservation(observed(row(1), row(1)).toString()))
+        assertNull(ScreenPolicy.readableObservation(observed(row(0)).toString()))
+        assertNull(ScreenPolicy.readableObservation(observed(row(1)).put("ok", "true").toString()))
+        for ((field, value) in listOf("index" to "1", "text" to 7, "type" to false,
+            "center" to 10, "clickable" to "true", "editable" to 1, "scrollable" to "false")) {
+            assertNull(field, ScreenPolicy.readableObservation(observed(row(1).put(field, value)).toString()))
+        }
+    }
+
 }

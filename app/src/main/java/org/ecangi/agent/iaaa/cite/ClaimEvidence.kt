@@ -103,10 +103,13 @@ internal object ClaimEvidence {
 
     /** The sentence says one direction, the quote only the opposite one. */
     private fun opposite(c: String, q: String): Boolean =
-        OPPOSITES.any { (a, b) ->
-            (a.containsMatchIn(c) && !a.containsMatchIn(q) && b.containsMatchIn(q) && !b.containsMatchIn(c)) ||
-                (b.containsMatchIn(c) && !b.containsMatchIn(q) && a.containsMatchIn(q) && !a.containsMatchIn(c))
-        } || ((OPPOSITES[0].first.containsMatchIn(c) || CJK_UP.containsMatchIn(c)) && CJK_DOWN.containsMatchIn(q) &&
+        OPPOSITES.any { (a, b) -> onlyOpposite(c, q, a, b) || onlyOpposite(c, q, b, a) } || cjkOpposite(c, q)
+
+    private fun onlyOpposite(c: String, q: String, a: Regex, b: Regex): Boolean =
+        a.containsMatchIn(c) && !a.containsMatchIn(q) && b.containsMatchIn(q) && !b.containsMatchIn(c)
+
+    private fun cjkOpposite(c: String, q: String): Boolean =
+        ((OPPOSITES[0].first.containsMatchIn(c) || CJK_UP.containsMatchIn(c)) && CJK_DOWN.containsMatchIn(q) &&
             !CJK_UP.containsMatchIn(q)) || ((OPPOSITES[0].second.containsMatchIn(c) || CJK_DOWN.containsMatchIn(c)) &&
             CJK_UP.containsMatchIn(q) && !CJK_DOWN.containsMatchIn(q))
 

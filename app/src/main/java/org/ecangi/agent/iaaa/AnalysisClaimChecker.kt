@@ -103,10 +103,7 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
         // A relative tolerance on a large total can silently certify a large absolute error.
         // Integer results require exact equality, and nonintegers use only the stated absolute tolerance.
         // The published numeric representation must retain the supplied decimal rather than round it silently.
-        val matches = result.isFinite() && recomputed != null && claimed != null &&
-            BigDecimal.valueOf(result).compareTo(claimed) == 0 &&
-            if (recomputed.stripTrailingZeros().scale() <= 0) claimed.compareTo(recomputed) == 0
-            else claimed.subtract(recomputed).abs() <= BigDecimal("0.000000001")
+        val matches = matchesCalculation(result, recomputed, claimed)
         val approved = available.filter { it.supported }.flatMap { row ->
             when (row.type) {
                 "fact" -> numbersInQuote(row.quote.orEmpty())
@@ -123,6 +120,11 @@ class AnalysisClaimChecker(private val sourceChecker: SourceSupportChecker = Sou
         return Verdict("calc", "$expression = $numeric", reason == null,
             reason = reason, expression = expression, result = result)
     }
+
+    private fun matchesCalculation(result: Double, recomputed: BigDecimal?, claimed: BigDecimal?): Boolean =
+        result.isFinite() && recomputed != null && claimed != null && BigDecimal.valueOf(result).compareTo(claimed) == 0 &&
+            if (recomputed.stripTrailingZeros().scale() <= 0) claimed.compareTo(recomputed) == 0
+            else claimed.subtract(recomputed).abs() <= BigDecimal("0.000000001")
 
     private fun analysisShape(obj: JSONObject): Verdict {
         exactKeys(obj, "type", "text", "basis")

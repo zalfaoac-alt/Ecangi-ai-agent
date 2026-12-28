@@ -37,18 +37,32 @@ object ExecutionTasks {
     /** Pure: when the worker should wake next (null = nothing to do on its own) and whether it needs the network. */
     data class Wake(val delayMillis: Long, val network: Boolean)
     fun nextWake(tasks: List<ExecutionStore.Task>, now: Long): Wake? {
-        // A step left RUNNING is looked at again once its lease is stale (the worker or app died mid-step).
-        val stale = tasks.filter { it.state == State.RUNNING }.map { ((it.leaseAt ?: 0) + TaskRunner.STALE_LEASE - now).coerceIn(0, 2 * TaskRunner.STALE_LEASE) }.minOrNull()
-        // Audit T7-006: a task waiting for an earlier one does not wake the worker; the earlier one's progress or his
-        // approval/confirmation does. A deadline wakes it once to tell him (T7-005).
-        val live = tasks.filter { (it.state == State.QUEUED || it.state == State.RETRYING || it.state == State.WAITING_FOR_RESOURCE ||
-            it.state == State.VERIFYING) && TaskOrder.ready(it, tasks) }
-        val deadline = tasks.filter { !it.state.terminal && it.deadline != null && it.deadline > now }.minOfOrNull { it.deadline!! - now }
-        if (live.isEmpty()) return listOfNotNull(stale, deadline).minOrNull()?.let { Wake(it, false) }
-        if (live.any { it.state == State.QUEUED || it.state == State.VERIFYING }) return Wake(0, false)
-        val retry = live.mapNotNull { if (it.state == State.RETRYING) ((it.retryAt ?: now) - now).coerceAtLeast(0) else null }.minOrNull()
-        // A missing resource is looked at again when the network is there, and not before a quarter of an hour
-        // (a resource other than the network, e.g. the accessibility service, must not make it spin).
+        // Running leases and deadlines remain independent wake sources.
+        val stale = tasks.filter { it.state == State.RUNNING }.map {
+            ((it.leaseAt ?: 0) + TaskRunner.STALE_LEASE - now).coerceIn(0, 2 * TaskRunner.STALE_LEASE)
+        }.minOrNull()
+        val live = tasks.filter { canWake(it.state) && TaskOrder.ready(it, tasks) }
+        val deadline = tasks.mapNotNull { deadlineDelay(it, now) }.minOrNull()
+        return when {
+            live.isEmpty() -> listOfNotNull(stale, deadline).minOrNull()?.let { Wake(it, false) }
+            live.any { it.state == State.QUEUED || it.state == State.VERIFYING } -> Wake(0, false)
+            else -> waitingWake(live, now, stale, deadline)
+        }
+    }
+
+    private fun canWake(state: State): Boolean = when (state) {
+        State.QUEUED, State.RETRYING, State.WAITING_FOR_RESOURCE, State.VERIFYING -> true
+        else -> false
+    }
+
+    private fun deadlineDelay(task: ExecutionStore.Task, now: Long): Long? =
+        task.deadline?.takeIf { !task.state.terminal && it > now }?.minus(now)
+
+    private fun waitingWake(live: List<ExecutionStore.Task>, now: Long, stale: Long?, deadline: Long?): Wake {
+        val retry = live.mapNotNull {
+            if (it.state == State.RETRYING) ((it.retryAt ?: now) - now).coerceAtLeast(0) else null
+        }.minOrNull()
+        // A missing resource is looked at again when the network is there, not in a tight loop.
         val resource = if (live.any { it.state == State.WAITING_FOR_RESOURCE }) RESOURCE_WAIT else null
         val delay = listOfNotNull(retry, resource, stale, deadline).min()
         return Wake(delay, resource != null && resource < minOf(retry ?: Long.MAX_VALUE, stale ?: Long.MAX_VALUE, deadline ?: Long.MAX_VALUE))
