@@ -200,7 +200,13 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         }
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        val response = chain.proceed(chain.request())
+        val response = try { chain.proceed(chain.request()) }
+        catch (failure: java.io.IOException) {
+            // Dispatch may already have reached the provider even though no headers came back.
+            // Unknown usage must never become a measured zero or consume a fictional reply.
+            runCatching { markPartial(LocalDate.now()) }
+            throw failure
+        }
         fun count(reply: String?) {
             if (!response.isSuccessful) return
             val day = LocalDate.now()

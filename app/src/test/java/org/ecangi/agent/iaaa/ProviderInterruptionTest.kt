@@ -180,6 +180,17 @@ class ProviderInterruptionTest {
             usage.measuredDay(LocalDate.now()).complete)
     }
 
+    @Test fun `a successful retry does not certify unknown usage of the first request`() {
+        val before = server.requestCount
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        server.enqueue(whole("retry"))
+        assertEquals("retry", ask().content)
+        assertEquals(2, server.requestCount - before)
+        val day = LocalDate.now()
+        assertEquals(UsageLedger.Day(1, 10, 0, 2, partial = true), usage.day(day))
+        assertFalse("the earlier dispatched request may also have consumed tokens", usage.measuredDay(day).complete)
+    }
+
     @Test fun `requests at the same time each get their own reply`() = runBlocking {
         server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
             override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
