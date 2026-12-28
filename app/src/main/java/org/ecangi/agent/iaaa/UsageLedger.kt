@@ -7,6 +7,7 @@ import okhttp3.Response
 import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.spend.StreamUsageTap
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
@@ -63,21 +64,44 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         }.getOrNull()
     }
 
+    /** In-flight identities are local write-ahead evidence, not measured calls or tokens. */
+    private data class Entry(val day: Day, val pending: Set<String> = emptySet(), val provisional: Boolean = false) {
+        fun measured(): Day = day.copy(partial = day.partial || pending.isNotEmpty())
+    }
+
     private fun row(d: Day): JSONObject = JSONObject().put("calls", d.calls).put("input", d.input)
         .put("cached", d.cached).put("output", d.output).apply { if (d.partial) put("partial", true) }
 
-    private fun numbers(row: JSONObject): Day? {
+    private fun row(entry: Entry): JSONObject = row(entry.day).apply {
+        if (entry.pending.isNotEmpty()) put("pending", JSONArray(entry.pending.toList()))
+        if (entry.provisional) put("provisional", true)
+    }
+
+    private fun entry(row: JSONObject): Entry? {
         val calls = nonnegative(row.opt("calls")) ?: return null
         val input = nonnegative(row.opt("input")) ?: return null
         val cached = nonnegative(row.opt("cached")) ?: return null
         val output = nonnegative(row.opt("output")) ?: return null
         val partial = if (row.has("partial")) row.opt("partial") as? Boolean ?: return null else false
-        return Day(calls, input, cached, output, partial)
+        val pending = linkedSetOf<String>()
+        if (row.has("pending")) {
+            val ids = row.optJSONArray("pending") ?: return null
+            for (i in 0 until ids.length()) {
+                val id = ids.opt(i) as? String ?: return null
+                if (id.isBlank() || !pending.add(id)) return null
+            }
+        }
+        val provisional = if (row.has("provisional")) row.opt("provisional") as? Boolean ?: return null else false
+        val day = Day(calls, input, cached, output, partial)
+        if (provisional && (day != Day(0, 0, 0, 0) || pending.isEmpty())) return null
+        return Entry(day, pending, provisional)
     }
 
-    private fun previous(all: JSONObject, day: LocalDate): Day =
-        if (!all.has(day.toString())) Day(0, 0, 0, 0)
-        else all.optJSONObject(day.toString())?.let(::numbers)
+    private fun numbers(row: JSONObject): Day? = entry(row)?.measured()
+
+    private fun previous(all: JSONObject, day: LocalDate): Entry =
+        if (!all.has(day.toString())) Entry(Day(0, 0, 0, 0))
+        else all.optJSONObject(day.toString())?.let(::entry)
             ?: throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("invalid usage counts")
 
     private fun sum(a: Day, b: Day): Day = Day(Math.addExact(a.calls, b.calls),
@@ -87,15 +111,37 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
     fun add(day: LocalDate, d: Day): Unit = synchronized(lock) {
         require(listOf(d.calls, d.input, d.cached, d.output).all { it >= 0 }) { "invalid usage counts" }
         val all = read(forWrite = true)
-        val next = sum(previous(all, day), d)
-        all.put(day.toString(), row(next))
+        val old = previous(all, day)
+        all.put(day.toString(), row(old.copy(day = sum(old.day, d), provisional = false)))
         writeAll(all)
     }
 
-    private fun markPartial(day: LocalDate) = synchronized(lock) {
+    private data class Attempt(val day: LocalDate, val id: String)
+
+    /** Persist uncertainty BEFORE crossing the transport boundary; if storage is unavailable, never dispatch. */
+    private fun begin(): Attempt = synchronized(lock) {
+        val attempt = Attempt(LocalDate.now(), java.util.UUID.randomUUID().toString())
         val all = read(forWrite = true)
-        val old = previous(all, day)
-        all.put(day.toString(), row(old.copy(partial = true)))
+        val old = previous(all, attempt.day)
+        val provisional = old.provisional || !all.has(attempt.day.toString())
+        all.put(attempt.day.toString(), row(old.copy(pending = old.pending + attempt.id, provisional = provisional)))
+        writeAll(all)
+        attempt
+    }
+
+    /** A single atomic write both settles this exact attempt and preserves all other unresolved attempts. */
+    private fun settle(attempt: Attempt, measured: Day? = null, uncertain: Boolean = false) = synchronized(lock) {
+        val all = read(forWrite = true)
+        val old = previous(all, attempt.day)
+        check(attempt.id in old.pending) { "usage attempt no longer recorded" }
+        val next = measured?.let { sum(old.day, it) } ?: old.day
+        val remaining = old.pending - attempt.id
+        val provisional = old.provisional && measured == null && !uncertain
+        if (provisional && remaining.isEmpty()) {
+            // Confirmed HTTP refusal: remove only the placeholder this meter created for an absent day.
+            all.remove(attempt.day.toString())
+        } else all.put(attempt.day.toString(), row(Entry(next.copy(partial = next.partial || uncertain),
+            remaining, provisional)))
         writeAll(all)
     }
 
@@ -109,11 +155,16 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         // Strict for the backup: a record that cannot be opened right now throws instead of exporting as empty.
         val all = if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null)
             JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: "{}") else JSONObject(legacyRead(strict = true).toString())
+        val exported = JSONObject()
         all.keys().forEach { key ->
-            if (all.optJSONObject(key)?.let(::numbers) == null)
-                throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("invalid usage counts")
+            val storedRow = all.optJSONObject(key)
+            val value = storedRow?.let(::entry)
+                ?: throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("invalid usage counts")
+            // A backup cannot later settle a live attempt on this device. Export the measured counts and uncertainty,
+            // not the local in-flight identity. Existing format remains readable in older restores.
+            exported.put(key, row(value.measured()))
         }
-        all
+        exported
     }
 
     /** EAG-014 restore: adds only days this phone has no record of; a day already here is kept (no double counting). */
@@ -200,19 +251,23 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         }
 
     override fun intercept(chain: Interceptor.Chain): Response {
+        val attempt = try { begin() }
+        catch (failure: Exception) { throw java.io.IOException("usage ledger unavailable before dispatch", failure) }
         val response = try { chain.proceed(chain.request()) }
         catch (failure: java.io.IOException) {
-            // Dispatch may already have reached the provider even though no headers came back.
-            // Unknown usage must never become a measured zero or consume a fictional reply.
-            runCatching { markPartial(LocalDate.now()) }
+            // If this write fails, the already durable pending identity still marks the day as incomplete.
+            runCatching { settle(attempt, uncertain = true) }
             throw failure
         }
         fun count(reply: String?) {
-            if (!response.isSuccessful) return
-            val day = LocalDate.now()
+            if (!response.isSuccessful) {
+                // Preserve the existing HTTP refusal accounting rule (no successful call counted).
+                runCatching { settle(attempt) }
+                return
+            }
             val parsed = reply?.let(::parseUsage)
-            if (parsed == null || runCatching { add(day, parsed) }.isFailure)
-                runCatching { markPartial(day) }
+            runCatching { settle(attempt, parsed, uncertain = parsed == null) }
+            // Failed settlement must leave the pre-dispatch evidence, never erase it or fabricate usage.
         }
         val body = response.body
         // A reply that is still being written is counted at its end: reading it here first would hold back every word.

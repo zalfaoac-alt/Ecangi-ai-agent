@@ -116,6 +116,100 @@ class UsageLedgerTest {
         assertEquals("last measured counts must be preserved, no fictitious usage",
             prior.copy(partial = true), measured.day)
         assertFalse("failed durable partial write must never become a complete total", measured.complete)
+        val retry = okhttp3.OkHttpClient.Builder().addInterceptor(reopened).addInterceptor { chain ->
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(200).message("fixture").body("""{"usage":{"prompt_tokens":10,"completion_tokens":2}}""".toResponseBody()).build()
+        }.build()
+        retry.newCall(okhttp3.Request.Builder().url("https://example.invalid").build()).execute().close()
+        val afterRetry = UsageLedger(file).measuredDay(today)
+        assertEquals(UsageLedger.Day(3, 40, 4, 8, partial = true), afterRetry.day)
+        assertFalse("successful retry cannot settle a different missing attempt", afterRetry.complete)
+    }
+
+    @Test fun unavailableLedgerBeforeDispatchRefusesTransportAndPreservesExistingRecord() {
+        val dir = tmp.newFolder("initial-meter")
+        val held = File(tmp.root, "initial-meter-held")
+        val file = File(dir, "usage.json")
+        val meter = UsageLedger(file)
+        val today = LocalDate.now()
+        val prior = UsageLedger.Day(1, 7, 2, 1)
+        meter.add(today, prior)
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter).addInterceptor {
+            calls.incrementAndGet()
+            throw AssertionError("must not cross transport")
+        }.build()
+        assertTrue(dir.renameTo(held))
+        dir.writeText("synthetic storage obstacle")
+        try {
+            val error = runCatching {
+                client.newCall(okhttp3.Request.Builder().url("https://example.invalid").build()).execute().close()
+            }.exceptionOrNull()
+            assertTrue(error is java.io.IOException)
+            assertEquals(0, calls.get())
+        } finally {
+            assertTrue(dir.delete())
+            assertTrue(held.renameTo(dir))
+        }
+        assertEquals(prior, UsageLedger(file).measuredDay(today).day)
+        assertTrue(UsageLedger(file).measuredDay(today).complete)
+    }
+
+    @Test fun successfulSettlementKeepsOtherDispatchedAttemptUnknownAndBackupPortable() {
+        val file = File(tmp.root, "overlap.json")
+        val meter = UsageLedger(file)
+        val today = LocalDate.now()
+        val pending = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val pool = java.util.concurrent.Executors.newSingleThreadExecutor()
+        fun response(chain: okhttp3.Interceptor.Chain) = okhttp3.Response.Builder().request(chain.request())
+            .protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("fixture")
+            .body("""{"usage":{"prompt_tokens":10,"completion_tokens":2}}""".toResponseBody()).build()
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter).addInterceptor { chain ->
+            if (chain.request().url.encodedPath == "/first") {
+                pending.countDown()
+                check(release.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            response(chain)
+        }.build()
+        val first = pool.submit {
+            client.newCall(okhttp3.Request.Builder().url("https://example.invalid/first").build()).execute().close()
+        }
+        try {
+            assertTrue(pending.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            assertFalse(UsageLedger(file).measuredDay(today).complete)
+            client.newCall(okhttp3.Request.Builder().url("https://example.invalid/second").build()).execute().close()
+            val open = UsageLedger(file)
+            assertEquals(UsageLedger.Day(1, 10, 0, 2, partial = true), open.measuredDay(today).day)
+            assertFalse(open.measuredDay(today).complete)
+            val exported = open.exportDays()
+            assertFalse(exported.getJSONObject(today.toString()).has("pending"))
+            assertFalse(exported.getJSONObject(today.toString()).has("provisional"))
+            val portable = org.ecangi.agent.iaaa.deepmemory.BackupExtras.parse(
+                JSONObject().put("v", 1).put("usage", exported))!!
+            assertTrue(portable.usage.getValue(today).partial)
+            val restored = UsageLedger(File(tmp.root, "overlap-restored.json"))
+            restored.mergeDays(portable.usage)
+            assertFalse(restored.measuredDay(today).complete)
+        } finally {
+            release.countDown()
+            try { first.get(10, java.util.concurrent.TimeUnit.SECONDS) } finally { pool.shutdownNow() }
+        }
+        assertEquals(UsageLedger.Day(2, 20, 0, 4), UsageLedger(file).measuredDay(today).day)
+        assertTrue(UsageLedger(file).measuredDay(today).complete)
+    }
+
+    @Test fun confirmedHttpRefusalDoesNotCreateAMeasuredDay() {
+        val file = File(tmp.root, "refusal.json")
+        val meter = UsageLedger(file)
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor(meter).addInterceptor { chain ->
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(429).message("fixture").body("refused".toResponseBody()).build()
+        }.build()
+        client.newCall(okhttp3.Request.Builder().url("https://example.invalid").build()).execute().close()
+        assertNull(UsageLedger(file).day(LocalDate.now()))
+        assertTrue(UsageLedger(file).measuredDay(LocalDate.now()).complete)
+        assertFalse(UsageLedger(file).exportDays().has(LocalDate.now().toString()))
     }
 
     @Test fun balanceAndErrorsAreRead() {

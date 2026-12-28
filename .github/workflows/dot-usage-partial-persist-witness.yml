@@ -1,7 +1,7 @@
-name: Usage meter storage failure exact red witness (never acceptance)
+name: Usage meter storage failure correction and regression (never acceptance)
 on:
   push:
-    branches: ["dot/usage-partial-persist-witness-20261229"]
+    branches: ["dot/usage-partial-persist-fix-20261229"]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
       - name: Real mocked-transport witnesses
-        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*ProviderInterruptionTest' --tests '*UsageLedgerTest' --tests '*UsageLedgerReadTest'
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*ProviderInterruptionTest' --tests '*UsageLedgerTest' --tests '*UsageLedgerReadTest' --tests '*BackupExtrasTest' --tests '*EagleVaultTest' --tests '*C1AuthorityConsumersTest' --tests '*SharedStoreFilesTest' --tests '*C2RestoreTest' --tests '*C2ClosureTest'
       - name: Original JUnit case and exact failure messages
         if: always()
         run: |
