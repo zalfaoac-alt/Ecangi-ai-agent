@@ -89,7 +89,6 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
         if (TemporaryChat.saved(currentSessionId, temporaryId)) { val chat = all.first { it.id == currentSessionId }
             scope.launch(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, all); ChatDeletion.forgetDerived(context, chat) } }
     }
-    val export = rememberExport(context) { error = it }
     org.ecangi.agent.cleanv2.components.MissedRemindersDialog()   // kept until he says he has seen them
     fun takeFiles(uris: List<android.net.Uri>) {  // from the picker, or shared from another app
         if (uris.isEmpty()) return
