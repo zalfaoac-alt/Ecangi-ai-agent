@@ -25,7 +25,7 @@ function whatsappEvents(payload, numberId) {
           value.metadata?.phone_number_id !== numberId) continue;
       for (const message of value.messages ?? []) {
         if (message.type !== 'text' || typeof message.id !== 'string' || !message.id || message.id.length > 512 ||
-            !/^\d{5,20}$/.test(message.from ?? '') || !/^\d{1,12}$/.test(message.timestamp ?? '') ||
+            typeof message.from !== 'string' || !/^\d{5,20}$/.test(message.from) || !/^\d{1,12}$/.test(message.timestamp ?? '') ||
             typeof message.text?.body !== 'string' || message.text.body.length > 4096) continue;
         records.push({ id: message.id, from: message.from, timestamp: Number(message.timestamp), body: message.text.body });
       }

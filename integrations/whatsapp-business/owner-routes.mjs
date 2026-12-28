@@ -10,7 +10,7 @@ function authorized(header, token) {
 
 export function ownerRoutes({ inbox, sender = null, readToken, sendToken, numberId = "" }) {
   for (const token of [readToken, sendToken]) {
-    if (token != null && !/^[\x21-\x7e]{32,200}$/.test(token)) throw new Error('Invalid owner token');
+    if (token != null && token !== '' && (typeof token !== 'string' || !/^[\x21-\x7e]{32,200}$/.test(token))) throw new Error('Invalid owner token');
   }
   if (sendToken && (!sender || sendToken === readToken)) throw new Error('Send requires a separate grant');
   return async (request, response, path) => {
@@ -43,8 +43,12 @@ export function ownerRoutes({ inbox, sender = null, readToken, sendToken, number
         chunks.push(chunk);
       }
       const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        finish(400, { status: 'invalid_request' });
+        return true;
+      }
       if (reading) {
-        if (!/^\d{5,20}$/.test(data.from ?? '') || typeof data.query !== 'string' || data.query.length > 200) {
+        if (typeof data.from !== 'string' || !/^\d{5,20}$/.test(data.from) || typeof data.query !== 'string' || data.query.length > 200) {
           finish(400, { status: 'invalid_search' });
         } else {
           const args = { from: data.from, query: data.query.trim(), limit: 10 };
