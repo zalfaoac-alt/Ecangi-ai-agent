@@ -61,6 +61,18 @@ class ScheduleDeliveryAndroidTest {
         return ScheduledWorker.store(ctx).add(daily, time, "EAG-022 synthetic reminder ${at.second}").also { created += it.id }
     }
 
+    /** A real daily worker is fenced to a due, explicitly planned occasion. No future or anonymous work. */
+    private fun dueDaily(): Pair<ScheduleStore.Entry, String> {
+        val at = LocalDateTime.now().minusMinutes(1).withSecond(0).withNano(0)
+        val daily = entry(at, daily = true)
+        val planned = ScheduledWorker.store(ctx).update(daily.id) { it.copy(plannedFor = at.toString()) }!!
+        return planned to at.toString()
+    }
+
+    private fun dailyWorker(daily: ScheduleStore.Entry, occasion: String) =
+        TestListenableWorkerBuilder<ScheduledWorker>(ctx)
+            .setInputData(workDataOf("schedule_id" to daily.id, "schedule_occasion" to occasion)).build()
+
     private var idleWasDisabled = false
 
     @After fun cleanUp() {
@@ -224,18 +236,19 @@ class ScheduleDeliveryAndroidTest {
                 org.ecangi.agent.iaaa.ModelTurn { asked++; return org.ecangi.agent.iaaa.ModelTurn("synthetic brief") }
         } }
         try {
-            val daily = entry(LocalDateTime.now().plusHours(2), daily = true)
-            fun worker() = TestListenableWorkerBuilder<ScheduledWorker>(ctx)
-                .setInputData(workDataOf("schedule_id" to daily.id)).build()
             assertTrue(registry.setEnabled(ScheduleModule.ID, true))
             assertTrue(registry.setEnabled(ScheduleModule.ID, false))
-            assertEquals(ListenableWorker.Result.success(), worker().doWork())
+            val (daily, occasion) = dueDaily()
+            assertEquals(ListenableWorker.Result.success(), dailyWorker(daily, occasion).doWork())
             assertEquals("no model call, so no cost", 0, asked)
             assertEquals(DailyWork.SKIPPED_OFF, ScheduledWorker.store(ctx).get(daily.id)!!.lastStatus)
             assertTrue("the next day stays planned", ourAlarms().isNotEmpty())
             assertTrue(registry.setEnabled(ScheduleModule.ID, true))
-            assertEquals(ListenableWorker.Result.success(), worker().doWork())
-            assertTrue("on again: it runs", asked > 0)
+            assertEquals(ListenableWorker.Result.success(), dailyWorker(daily, occasion).doWork())
+            assertEquals("an already settled occasion is never replayed", 0, asked)
+            val (next, due) = dueDaily()
+            assertEquals(ListenableWorker.Result.success(), dailyWorker(next, due).doWork())
+            assertTrue("on again: a newly due task runs", asked > 0)
         } finally {
             org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = null
             registry.setEnabled(ScheduleModule.ID, was)
@@ -251,7 +264,7 @@ class ScheduleDeliveryAndroidTest {
         val store = ScheduledWorker.store(ctx)
         try {
             for (again in listOf(false, true)) {
-                val daily = entry(LocalDateTime.now().plusHours(2), daily = true)
+                val (daily, occasion) = dueDaily()
                 store.update(daily.id) { it.copy(lastResult = "yesterday") }
                 var asked = 0
                 org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = { object : org.ecangi.agent.iaaa.LLMProvider {
@@ -263,9 +276,7 @@ class ScheduleDeliveryAndroidTest {
                         return org.ecangi.agent.iaaa.ModelTurn("synthetic late answer")
                     }
                 } }
-                val worker = TestListenableWorkerBuilder<ScheduledWorker>(ctx)
-                    .setInputData(workDataOf("schedule_id" to daily.id)).build()
-                assertEquals(ListenableWorker.Result.success(), worker.doWork())
+                assertEquals(ListenableWorker.Result.success(), dailyWorker(daily, occasion).doWork())
                 assertEquals("nothing is asked after the cancellation", 1, asked)
                 val after = store.get(daily.id)!!
                 assertEquals(again, after.enabled)

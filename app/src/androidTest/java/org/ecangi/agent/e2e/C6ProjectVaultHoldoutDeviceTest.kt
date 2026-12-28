@@ -160,7 +160,8 @@ class C6ProjectVaultHoldoutDeviceTest {
         assertEquals(local.id, merged.id)
         assertEquals("Tally approved", merged.state)
         assertEquals(30L, merged.updated)
-        assertEquals(listOf(12L to "Remote tally", 20L to "Tally recorded"), merged.history)
+        assertEquals("both histories and superseded remote state are retained, without changing the current state",
+            listOf(12L to "Remote tally", 15L to "Older state", 20L to "Tally recorded"), merged.history)
         assertEquals(setOf(local.entries.single().id, "remote-manifest"), merged.entries.map { it.id }.toSet())
         assertEquals(2, merged.entries.size)
         assertEquals("Keep the remote manifest", merged.entries.single { it.id == "remote-manifest" }.text)

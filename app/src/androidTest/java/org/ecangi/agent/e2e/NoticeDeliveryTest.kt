@@ -284,12 +284,15 @@ class NoticeDeliveryTest : InstrumentationBase() {
     /** Dot, NTF-R3: near its end it gets only what is left; past it, it does not come back and its words go. */
     @Test fun aNoticeShownAgainAfterARestartDoesNotLiveLonger() {
         val tasks = ScheduledWorker.store(app)
-        val task = tasks.add(true, "09:00", "Synthetic daily")
-        val news = notice.copy(kind = NoticeKind.DAILY, place = NoticePlace.REMINDER, about = task.id)
+        val scheduled = java.time.LocalDateTime.now().plusMinutes(2).withSecond(0).withNano(0)
+        val run = scheduled.minusDays(1).toString()
+        val task = tasks.add(true, scheduled.toLocalTime().toString(), "Synthetic daily")
+        tasks.update(task.id) { it.copy(lastRun = run, plannedFor = scheduled.toString(), lastStatus = "ok") }
+        val news = notice.copy(kind = NoticeKind.DAILY, place = NoticePlace.REMINDER, about = task.id, occasion = run)
         val ledger = NoticeLedger.of(app)
         val now = System.currentTimeMillis()
         fun lost(age: Long) = ledger.put(NoticeLedger.Row(key, news.kind, news.id, "m", NoticeState.POSTED, now - age,
-            title = news.title, body = news.body, place = news.place, about = news.about, token = "synthetic"))
+            title = news.title, body = news.body, place = news.place, about = news.about, occasion = run, token = "synthetic"))
         lost(news.kind.life - 120_000)
         reboot()
         waitFor { shown() != null }

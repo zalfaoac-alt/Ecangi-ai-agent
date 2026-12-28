@@ -101,8 +101,19 @@ class PictureDeviceTest {
             assertEquals("$x,$y", if (x < 50 && y < 25) Color.BLACK else first.getPixel(x, y), copy.getPixel(x, y))
         assertEquals(file.name, answer.getString("previous"))
         val record = ToolExecutionRecord("1", "edit_document", true, answer.toString())
-        assertEquals("the new picture is shown in the chat", listOf(answer.getString("filename")),
-            ExecutionOutcomeGuard.savedFiles(listOf(record)))
+        val reference = "created/${answer.getString("filename")}"
+        val outputs = ExecutionOutcomeGuard.savedFiles(listOf(record))
+        assertEquals("the new picture is shown in the chat with its exact authored identity", listOf(reference), outputs)
+        val selected = org.ecangi.agent.cleanv2.components.OutputFiles.locate(context.filesDir, outputs.single())
+        assertEquals(File(folder, answer.getString("file")).canonicalFile, selected?.canonicalFile)
+        val collision = File(context.filesDir, "agent_outputs/${answer.getString("filename")}")
+        collision.parentFile!!.mkdirs()
+        try {
+            collision.writeText("synthetic different file")
+            assertNull(org.ecangi.agent.cleanv2.components.OutputFiles.locate(context.filesDir, answer.getString("filename")))
+            assertArrayEquals(File(folder, answer.getString("file")).readBytes(),
+                org.ecangi.agent.cleanv2.components.OutputFiles.locate(context.filesDir, reference)!!.readBytes())
+        } finally { collision.delete() }
     }
 
     @Test fun turningCroppingShrinkingAndColoursDoWhatTheySay() {             // IMG-13

@@ -76,10 +76,34 @@ class CognitionRuntimeDeviceTest {
         }
     }
 
+    @Test fun androidJournalPrimitivesExposeTheFailingStageWithoutOpeningRealData() {
+        val root = File(app.cacheDir, "cognition-primitives-${UUID.randomUUID()}")
+        assertTrue(root.mkdir())
+        val anchor = org.ecangi.agent.iaaa.cognitionruntime.CognitionAnchor(File(root, "anchor.sealed"), CommitGate.ALWAYS)
+        val initial = org.ecangi.agent.iaaa.improve.ImprovementHistory.initialize(
+            org.ecangi.agent.iaaa.cognitionruntime.ControlledLab.baseline)
+        assertTrue("seal", anchor.seal(null, initial.anchor))
+        assertEquals("read authenticated genesis", initial.anchor, anchor.read())
+        java.nio.channels.FileChannel.open(root.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) }
+        val folder = File(root, "snapshots")
+        assertTrue(folder.mkdir())
+        val source = java.nio.file.Files.createTempFile(root.toPath(), ".probe-", ".json")
+        source.toFile().writeText("synthetic")
+        val link = root.toPath().resolve("probe-link")
+        java.nio.file.Files.createLink(link, source)
+        assertEquals("synthetic", link.toFile().readText())
+        java.nio.channels.FileChannel.open(folder.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) }
+        val journal = org.ecangi.agent.iaaa.improve.AnchoredFileJournal(folder, anchor)
+        assertTrue("snapshot publication", journal.materializeSealedInitial(initial, CommitGate.ALWAYS::commit))
+        assertEquals("exact snapshot read", initial.anchor, journal.read()?.anchor)
+    }
+
     @Test fun androidLabAnchorIsSealedAndExactHistoryCanReopen() {
         DeviceKey.init(app)
         val root = File(app.cacheDir, "cognition-lab-${UUID.randomUUID()}")
-        val journal = requireNotNull(openCognitionJournal(root, CommitGate.ALWAYS))
+        val opened = openCognitionJournal(root, CommitGate.ALWAYS)
+        assertNotNull("bootstrap: anchor=${File(root, "anchor.sealed").isFile}; snapshots=${File(root, "snapshots").list()?.size}", opened)
+        val journal = requireNotNull(opened)
         val before = requireNotNull(journal.read())
         assertTrue(MemoryCrypto.isSealed(File(root, "anchor.sealed").readBytes()))
         assertEquals(before, openCognitionJournal(root, CommitGate.ALWAYS)?.read())
