@@ -58,7 +58,10 @@ class CognitionRuntimeDeviceTest {
                 }
             } }
             val answer = withContext(ChatProject("")) {
-                ChatTurn.run(app, memory, DenyAllAuthorizations(), "125 * 16", emptyList())
+                ChatTurn.run(app, memory, object : ToolAuthorization {
+                    override suspend fun approved(call: NativeToolCall, arguments: JSONObject) =
+                        call.name == CognitionModule.REASON
+                }, "125 * 16", emptyList())
             }
             val receipt = JSONObject(answer.toolResults.single { it.name == CognitionModule.REASON }.output)
             assertTrue(requested)

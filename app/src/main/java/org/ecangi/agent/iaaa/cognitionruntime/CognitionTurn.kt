@@ -19,6 +19,7 @@ import kotlin.coroutines.CoroutineContext
 internal class CognitionTurn(val provider: LLMProvider, val ownerText: String?, private val origin: () -> Boolean) :
     AbstractCoroutineContextElement(Key) {
     private val taken = mutableSetOf<String>()
+    private val awaitingPrerequisite = mutableSetOf<String>()
     data class ReasonEvidence(val verdict: Verdict, val decisiveChecks: Int, val refuted: Int) {
         init { require(decisiveChecks >= 0 && refuted in 0..decisiveChecks) }
     }
@@ -30,7 +31,27 @@ internal class CognitionTurn(val provider: LLMProvider, val ownerText: String?, 
     private var insights: List<Hypothesis> = emptyList()
 
     fun current() = origin()
-    @Synchronized fun claim(name: String): Boolean = origin() && taken.add(name)
+    @Synchronized fun claim(name: String): Boolean {
+        if (!origin() || name in taken || name in awaitingPrerequisite && !prerequisiteNow(name)) return false
+        awaitingPrerequisite.remove(name)
+        return taken.add(name)
+    }
+
+    private fun prerequisiteNow(name: String): Boolean = when (name) {
+        CognitionModule.IMPROVE -> (reasonEvidence?.refuted ?: 0) > 0
+        CognitionModule.DISCOVER -> insights.isNotEmpty() || proposal != null
+        else -> false
+    }
+
+    /** Release only a proven pre-execution refusal; never release a completed, stopped, or failed write. */
+    @Synchronized fun deferMissingPrerequisite(name: String, code: String) {
+        val deferred = name == CognitionModule.IMPROVE && code == "NO_ELIGIBLE_WEAKNESS_IN_SCOPE" ||
+            name == CognitionModule.DISCOVER && code == "NO_CURRENT_TYPED_HYPOTHESIS"
+        if (deferred && taken.remove(name)) awaitingPrerequisite.add(name)
+    }
+
+    /** One generic read-dedup slot before typed evidence arrives, a second slot after it arrives. */
+    @Synchronized fun discoveryDedupSuffix(): String = if (prerequisiteNow(CognitionModule.DISCOVER)) ":ready" else ":waiting"
     @Synchronized fun recordReason(v: Verdict, decisive: Int = 0, refuted: Int = 0) {
         if (origin()) reasonEvidence = ReasonEvidence(v, decisive, refuted)
     }

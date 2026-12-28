@@ -40,6 +40,15 @@ internal class AnchoredFileJournal(
         writeSnapshot(initial) && authority.seal(null, initial.anchor)
     }
 
+    /** The independently sealed genesis proves what may be reconstructed after an interrupted first publish.
+     * Never reconstruct a later journal or replace even a damaged existing snapshot. */
+    @Synchronized
+    fun materializeSealedInitial(initial: ImprovementHistory, publish: ((() -> Unit) -> Boolean)): Boolean = safely {
+        val trusted = initial.records.size == 1 && authority.read() == initial.anchor && isDirectory()
+        val onlyStaging = directory.list()?.all { it.startsWith(".pending-") && it.endsWith(".json") } == true
+        trusted && onlyStaging && writeSnapshot(initial, publish)
+    }
+
     @Synchronized
     override fun read(): HistoryJournal.Snapshot? = try {
         val anchor = authority.read()
@@ -74,7 +83,7 @@ internal class AnchoredFileJournal(
     private fun isDirectory(): Boolean = Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
 
 
-    private fun writeSnapshot(history: ImprovementHistory): Boolean {
+    private fun writeSnapshot(history: ImprovementHistory, publish: ((() -> Unit) -> Boolean) = { step -> step(); true }): Boolean {
         val target = root.resolve("${history.anchor.head}.json")
         val array = JSONArray()
         history.records.forEach { array.put(encode(it)) }
@@ -84,7 +93,7 @@ internal class AnchoredFileJournal(
             bytes.size > maxBytes -> false
             Files.exists(target, LinkOption.NOFOLLOW_LINKS) -> sameFile(target, bytes)
             occupied == null || occupied > maxArchiveBytes - bytes.size -> false
-            else -> storeSnapshot(target, bytes)
+            else -> storeSnapshot(target, bytes, publish)
         }
     }
 
@@ -92,14 +101,17 @@ internal class AnchoredFileJournal(
         Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) && Files.size(path) == bytes.size.toLong() &&
             Files.readAllBytes(path).contentEquals(bytes)
 
-    private fun storeSnapshot(target: java.nio.file.Path, bytes: ByteArray): Boolean {
+    private fun storeSnapshot(target: java.nio.file.Path, bytes: ByteArray, publish: ((() -> Unit) -> Boolean)): Boolean {
         val temporary = Files.createTempFile(root, ".pending-", ".json")
         return try {
             FileOutputStream(temporary.toFile()).use { it.write(bytes); it.fd.sync() }
-            val linked = try { Files.createLink(target, temporary); true }
-            catch (_: java.nio.file.FileAlreadyExistsException) { sameFile(target, bytes) }
+            var linked = false
+            val permitted = publish {
+                linked = try { Files.createLink(target, temporary); true }
+                catch (_: java.nio.file.FileAlreadyExistsException) { sameFile(target, bytes) }
+            }
             if (linked) FileChannel.open(root, StandardOpenOption.READ).use { it.force(true) }
-            linked
+            permitted && linked
         } finally {
             Files.deleteIfExists(temporary)
         }

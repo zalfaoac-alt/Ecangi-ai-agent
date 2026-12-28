@@ -32,7 +32,7 @@ object ApprovalPolicy {
         // What he asked for is not taken back because a page says so.
         "undo_last_action",
         // A message or file that was read can never close or change a commitment by itself.
-        "commitment_decide", "advanced_reason"
+        "commitment_decide"
     )
 
     /**
@@ -47,7 +47,7 @@ object ApprovalPolicy {
         "navigate", "find_nearby", "open_app", "screen_scroll", "screen_back", "screen_home"
     )
 
-    private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share", "overnight_run_now", "controlled_improvement")
+    private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share", "overnight_run_now", "controlled_improvement", "advanced_reason")
 
     private val STRICT = setOf("send_email", "delete_account", "uninstall_app")
 

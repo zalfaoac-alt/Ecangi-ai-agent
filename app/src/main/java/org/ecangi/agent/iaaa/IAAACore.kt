@@ -199,7 +199,7 @@ class NativeToolOrchestrator(
                         ToolExecutionRecord(call.id, call.name, false,
                             "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")
                     permissionFor(call.name) == ToolPermission.READ_ONLY && !seenReadCalls.add(call.name + ":" +
-                        call.arguments) ->
+                        call.arguments + cognitionReadDedupSuffix(call.name)) ->
                         ToolExecutionRecord(call.id, call.name, false, "DUPLICATE_READ_CALL")
                     else -> { routed = true; executeOne(call, policy) }
                 }; if (!routed) TraceRuntime.refused(call, rawRecord.output)
@@ -259,6 +259,11 @@ class NativeToolOrchestrator(
             denied = CoreEndings.refused(record.output))
         return OrchestraTurn.after(call, record, began)
     }
+    private suspend fun cognitionReadDedupSuffix(name: String): String =
+        if (name == org.ecangi.agent.iaaa.cognitionruntime.CognitionModule.DISCOVER)
+            coroutineContext[org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn]?.discoveryDedupSuffix().orEmpty()
+        else ""
+
     private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?,
         started: () -> Unit): ToolExecutionRecord {
         val permission = permissionFor(call.name)

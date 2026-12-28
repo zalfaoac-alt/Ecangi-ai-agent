@@ -25,7 +25,7 @@ class RuntimeGateContractTest {
 
     @Test fun providerReasoningAfterOutsideTextAndDurableLabHaveActualApprovalTiers() {
         val policy = org.ecangi.agent.iaaa.governance.ApprovalPolicy
-        assertFalse(policy.asksFirst("advanced_reason", false))
+        assertTrue(policy.asksFirst("advanced_reason", false))
         assertTrue(policy.asksFirst("advanced_reason", true))
         assertTrue(policy.confirmable("advanced_reason"))
         assertTrue(policy.asksFirst("controlled_improvement", false))

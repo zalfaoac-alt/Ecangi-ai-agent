@@ -13,6 +13,8 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import kotlin.coroutines.coroutineContext
+import org.ecangi.agent.iaaa.creative.*
 
 class CognitionModuleTest {
     private fun registry(): ModuleRegistry {
@@ -21,6 +23,10 @@ class CognitionModuleTest {
         r.register(CognitionModule(r, { "FREE_ONLY" }, { emptyList() }, { null }))
         r.enableByDefault(CognitionModule.ID)
         return r
+    }
+
+    private val approveAdvancedOnly = object : ToolAuthorization {
+        override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = call.name == CognitionModule.REASON
     }
 
     @Test fun actualOrchestratorRoutesTheOwnerQuestionThroughP15WithoutTools() = runBlocking {
@@ -42,7 +48,7 @@ class CognitionModuleTest {
             }
         }
         val answer = withContext(PhoneIntents.Owner(exact) + ChatProject("")) {
-            NativeToolOrchestrator(p, emptyList(), emptyMap(), moduleRegistry = r).run(exact)
+            NativeToolOrchestrator(p, emptyList(), emptyMap(), approveAdvancedOnly, moduleRegistry = r).run(exact)
         }
         assertEquals(1, answer.toolResults.size)
         assertEquals("advanced_reason", answer.toolResults.single().name)
@@ -184,10 +190,12 @@ class CognitionModuleTest {
         assertEquals(0, globalReads)
         assertEquals(ControlledLab.baseline,
             org.ecangi.agent.iaaa.improve.ImprovementHistory.restore(snapshot.records, snapshot.anchor)!!.active())
-        val discovery = JSONObject(result.toolResults[4].output)
-        if (review.getString("status") == "PROPOSED")
+        if (review.getString("status") == "PROPOSED") {
+            val discovery = JSONObject(result.toolResults[4].output)
             assertEquals("OFFLINE_SIMULATION_OR_NOT_TESTED", discovery.getString("scope"))
-        else assertEquals("NO_CURRENT_TYPED_HYPOTHESIS", discovery.getString("code"))
+        } else {
+            assertEquals("DUPLICATE_READ_CALL", result.toolResults[4].output)
+        }
         assertEquals("ALREADY_RUN_THIS_TURN", JSONObject(result.toolResults[5].output).getString("code"))
     }
 
@@ -216,6 +224,51 @@ class CognitionModuleTest {
         assertFalse(result.toolResults.single().success)
     }
 
+
+    @Test fun discoveryRetriesOnlyAfterTypedInsightArrivesEvenWithIdenticalArguments() = runBlocking {
+        val r = registry()
+        val exact = "Evaluate a new synthetic hypothesis"
+        val item = InsightItem("Idea", "mechanism", "reason", emptyList(), "step", "risk",
+            PreMortem("cause", "step", "gap"), PriorArt.INSUFFICIENT_SEARCH, ClaimKind.HYPOTHESIS,
+            emptyList(), emptyList(), 0, 0)
+        val outcome = InsightOutcome(Status.COMPLETE, true, null, listOf(item), emptyList(), emptyList(),
+            emptyList(), emptyList(), emptyList(), Usage(0, 0, 0, 0), emptyList())
+        val insight = object : NativeTool {
+            override val definition = ToolDefinition("creative_insight", "Synthetic typed fixture",
+                JSONObject("""{"type":"object","properties":{},"additionalProperties":false}"""))
+            override suspend fun execute(arguments: JSONObject): String {
+                requireNotNull(coroutineContext[CognitionTurn]).recordInsights(outcome)
+                return """{"ok":true}"""
+            }
+        }
+        var round = 0
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                val call = when (++round) {
+                    1 -> NativeToolCall("early", CognitionModule.DISCOVER, "{}")
+                    2 -> NativeToolCall("still-early", CognitionModule.DISCOVER, "{}")
+                    3 -> NativeToolCall("insight", "creative_insight", "{}")
+                    4 -> NativeToolCall("ready", CognitionModule.DISCOVER, "{}")
+                    5 -> NativeToolCall("duplicate", CognitionModule.DISCOVER, "{}")
+                    else -> null
+                }
+                return if (call == null) ModelTurn("done") else ModelTurn(null, listOf(call))
+            }
+        }
+        val answer = withContext(PhoneIntents.Owner(exact) + ChatProject("")) {
+            NativeToolOrchestrator(provider, listOf(insight), mapOf("creative_insight" to ToolPermission.READ_ONLY),
+                moduleRegistry = r).run(exact)
+        }
+        assertEquals(5, answer.toolResults.size)
+        assertEquals("NO_CURRENT_TYPED_HYPOTHESIS", JSONObject(answer.toolResults[0].output).getString("code"))
+        assertEquals("DUPLICATE_READ_CALL", answer.toolResults[1].output)
+        val ready = JSONObject(answer.toolResults[3].output)
+        assertTrue(ready.getBoolean("ok"))
+        assertEquals(0, ready.getInt("trials"))
+        assertEquals("NOT_TESTED", ready.getJSONArray("findings").getJSONObject(0).getString("outcome"))
+        assertEquals("DUPLICATE_READ_CALL", answer.toolResults[4].output)
+    }
+
     @Test fun turnInvalidationPreventsNewReasoningEvenWhenModuleRemainsEnabled() = runBlocking {
         val r = registry()
         var valid = true
@@ -233,7 +286,7 @@ class CognitionModuleTest {
             }
         }
         val result = withContext(PhoneIntents.Owner("reason now") + ChatProject("")) {
-            NativeToolOrchestrator(p, emptyList(), emptyMap(), moduleRegistry = r,
+            NativeToolOrchestrator(p, emptyList(), emptyMap(), approveAdvancedOnly, moduleRegistry = r,
                 cognitionCurrent = { valid }).run("reason now")
         }
         assertEquals(2, calls)

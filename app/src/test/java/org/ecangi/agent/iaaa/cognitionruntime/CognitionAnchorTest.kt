@@ -24,6 +24,9 @@ class CognitionAnchorTest {
 
     @Test fun refusedInitialAnchorCannotBeSilentlyReinitialized() {
         val dir = Files.createTempDirectory("cognition-no-anchor").toFile()
+        val snapshots = File(dir, "snapshots").also { assertTrue(it.mkdir()) }
+        val unsealed = CognitionAnchor(File(dir, "anchor.sealed"), CommitGate { false })
+        assertFalse(AnchoredFileJournal(snapshots, unsealed).initialize(ImprovementHistory.initialize(ControlledLab.baseline)))
         assertNull(openCognitionJournal(dir, CommitGate { false }))
         assertNull(openCognitionJournal(dir, CommitGate.ALWAYS))
         assertTrue(File(dir, "snapshots").listFiles()!!.isNotEmpty())
@@ -45,5 +48,18 @@ class CognitionAnchorTest {
         val authority = CognitionAnchor(File(dir, "anchor.sealed"), CommitGate.ALWAYS)
         assertTrue(authority.seal(null, initial.anchor))
         assertEquals(initial.anchor, openCognitionJournal(dir, CommitGate.ALWAYS)?.read()?.anchor)
+    }
+
+    @Test fun interruptionBetweenSealAndPublishRequiresAnotherLivePermit() {
+        val dir = Files.createTempDirectory("cognition-seal-stop").toFile()
+        var steps = 0
+        assertNull(openCognitionJournal(dir, CommitGate { step ->
+            if (++steps == 1) { step(); true } else false
+        }))
+        assertTrue(File(dir, "anchor.sealed").isFile)
+        assertNull(openCognitionJournal(dir, CommitGate { false }))
+        val snapshot = requireNotNull(openCognitionJournal(dir, CommitGate.ALWAYS)?.read())
+        assertEquals(ImprovementHistory.initialize(ControlledLab.baseline).anchor, snapshot.anchor)
+        assertEquals(1, snapshot.records.size)
     }
 }

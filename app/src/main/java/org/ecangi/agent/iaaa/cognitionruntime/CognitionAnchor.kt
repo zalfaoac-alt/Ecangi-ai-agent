@@ -9,6 +9,8 @@ import org.ecangi.agent.iaaa.deepmemory.atomicReplace
 import org.ecangi.agent.iaaa.improve.*
 import org.json.JSONObject
 import java.io.File
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 import java.nio.file.Files
 import java.nio.file.LinkOption
 
@@ -47,15 +49,30 @@ internal class CognitionAnchor(private val file: File, private val gate: CommitG
     }
 }
 
-internal fun openCognitionJournal(root: File, gate: CommitGate): HistoryJournal? = runCatching {
+internal fun openCognitionJournal(root: File, gate: CommitGate): HistoryJournal? =
+    synchronized(StorageRecovery.lockOf(root)) {
+        runCatching { openLockedJournal(root, gate) }.getOrNull()
+    }
+
+private fun openLockedJournal(root: File, gate: CommitGate): HistoryJournal? {
     if (!root.exists()) check(root.mkdir())
     check(Files.isDirectory(root.toPath(), LinkOption.NOFOLLOW_LINKS))
     val snapshots = File(root, "snapshots")
     if (!snapshots.exists()) check(snapshots.mkdir())
+    check(Files.isDirectory(snapshots.toPath(), LinkOption.NOFOLLOW_LINKS))
     val anchorFile = File(root, "anchor.sealed")
-    if (!anchorFile.exists() && root.list()?.any { it != "snapshots" } != false) return@runCatching null
+    if (!anchorFile.exists() && root.list()?.any { it != "snapshots" } != false) return null
     val anchor = CognitionAnchor(anchorFile, gate)
     val journal = AnchoredFileJournal(snapshots, anchor)
-    if (anchor.read() == null && !journal.initialize(ImprovementHistory.initialize(ControlledLab.baseline))) null
-    else journal.takeIf { it.read() != null }
-}.getOrNull()
+    if (journal.read() != null) return journal
+    val initial = ImprovementHistory.initialize(ControlledLab.baseline)
+    // A missing anchor next to any existing archive is not pristine. Never adopt an orphan.
+    if (anchor.read() == null &&
+        (snapshots.list()?.isNotEmpty() != false || !anchor.seal(null, initial.anchor))) return null
+    // Publish the deterministic genesis only after its independently sealed authority is durable.
+    // A crash after sealing but before the snapshot can now resume without trusting archive bytes.
+    if (anchor.read() != initial.anchor) return null
+    FileChannel.open(root.toPath(), StandardOpenOption.READ).use { it.force(true) }
+    if (!journal.materializeSealedInitial(initial, gate::commit)) return null
+    return journal.takeIf { it.read()?.anchor == initial.anchor }
+}

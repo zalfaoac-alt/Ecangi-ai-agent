@@ -50,7 +50,7 @@ internal class CognitionModule(
     override val tools = listOf(
         tool(REASON, "Use separate lines of reasoning on the owner's current question only. Call once for an explicit " +
             "request for advanced verification or multi-path/causal analysis, not ordinary conversation. " +
-            "No external search; do not treat agreement as proof.",
+            "Additional provider paths require the owner's light approval. No external search; do not treat agreement as proof.",
             """{"type":"object","properties":{"kind":{"type":"string","enum":["CALCULATION","LOGIC","CAUSAL","COMPARISON","FACT","OPEN"]},"stakes":{"type":"string","enum":["LOW","NORMAL","HIGH"]}},"required":["kind","stakes"],"additionalProperties":false}""",
             execution::reason),
         tool(IMPROVE, "Review repeated local verification weaknesses and run a predeclared offline synthetic strategy " +
@@ -61,7 +61,7 @@ internal class CognitionModule(
             "Engine items into hypotheses. Unmatched hypotheses are NOT_TESTED; never invent evidence or run arbitrary code.",
             EMPTY, execution::discover)
     )
-    override val toolPermissions = mapOf(REASON to ToolPermission.READ_ONLY,
+    override val toolPermissions = mapOf(REASON to ToolPermission.APPROVAL_REQUIRED,
         IMPROVE to ToolPermission.APPROVAL_REQUIRED, DISCOVER to ToolPermission.READ_ONLY)
 
     private fun tool(name: String, description: String, schema: String,
@@ -78,6 +78,7 @@ internal class CognitionModule(
                     WorkLease.require()
                     val result = run(port, arguments)
                     WorkLease.require()
+                    port.turn.deferMissingPrerequisite(name, result.optString("code"))
                     result.toString()
                 }
             }
