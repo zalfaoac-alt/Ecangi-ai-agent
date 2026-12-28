@@ -17,8 +17,11 @@ internal class FreeProviderPolicy(internal val prefs: android.content.SharedPref
     /** Free services before the paid one: no choice of the button any more, kept for what was built on it. */
     val enabled: Boolean get() = mode == ProviderMode.FREE_FIRST
     /** Until he chooses, his decision of 25 December 2026: the paid primary leads, whatever was set before. */
-    val mode: ProviderMode get() = ProviderMode.entries.firstOrNull { it.name == prefs.getString(MODE, "") }
-        ?: ProviderMode.AUTO
+    val mode: ProviderMode get() {
+        val saved = try { prefs.getString(MODE, "") } catch (_: ClassCastException) { return ProviderMode.FREE_ONLY }
+        return if (saved.isNullOrEmpty()) ProviderMode.AUTO
+        else ProviderMode.entries.firstOrNull { it.name == saved } ?: ProviderMode.FREE_ONLY
+    }
     /** Free services may be asked at all. */
     val freeUsable: Boolean get() = mode != ProviderMode.PAID_ONLY
 

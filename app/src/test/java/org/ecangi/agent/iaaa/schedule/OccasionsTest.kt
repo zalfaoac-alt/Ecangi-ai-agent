@@ -53,7 +53,9 @@ class OccasionsTest {
         assertFalse("early", rings(task, "2026-12-27T17:58"))
         val ran = task.copy(lastRun = "2026-12-26T17:58")
         assertFalse(rings(ran, "2026-12-26T17:58"))
-        assertTrue("its retry is another occasion", rings(ran, "2026-12-26T18:13", now.plusMinutes(15)))
+        assertFalse("An unplanned retry is not an occasion", rings(ran, "2026-12-26T18:13", now.plusMinutes(15)))
+        assertTrue("its recorded retry is another occasion", rings(ran.copy(retryAt = "2026-12-26T18:13"),
+            "2026-12-26T18:13", now.plusMinutes(15)))
         assertTrue("a run under a wrong clock proves nothing", rings(task.copy(lastRun = "2030-01-01T09:00"),
             "2026-12-26T17:58"))
     }

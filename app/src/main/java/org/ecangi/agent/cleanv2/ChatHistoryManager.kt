@@ -212,7 +212,10 @@ object ChatHistoryManager {
             when {
                 stored == null -> m
                 stored.updatedAt > m.updatedAt -> stored
-                else -> m.copy(trashed = stored.trashed, trashRevision = stored.trashRevision)
+                // The screen carries a possibly old metadata snapshot. Only explicit history edits change
+                // these fields; a newer message is not a new owner decision about title or project.
+                else -> m.copy(title = stored.title, project = stored.project, pinned = stored.pinned,
+                    archived = stored.archived, trashed = stored.trashed, trashRevision = stored.trashRevision)
             }
         }
         return kept + onDisk.filter { d -> mine.none { it.id == d.id } }

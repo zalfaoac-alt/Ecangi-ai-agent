@@ -18,9 +18,20 @@ internal object Occasions {
      */
     fun rings(e: ScheduleStore.Entry, occasion: String, now: LocalDateTime, zone: ZoneId): Boolean = when {
         !e.runnable -> false
-        e.daily -> !ran(e, occasion, now)
+        e.daily -> dailyDue(e, occasion) && !ran(e, occasion, now)
         else -> (occasion.isEmpty() || occasion == e.occasion) &&
             ScheduledWorker.alarmInstant(e, now, zone)?.isAfter(now.atZone(zone).toInstant()) == false
+    }
+
+    /** A daily alarm belongs to the configured weekday/time or its explicitly recorded retry only. */
+    private fun dailyDue(e: ScheduleStore.Entry, occasion: String): Boolean {
+        val due = runCatching { LocalDateTime.parse(occasion) }.getOrNull() ?: return false
+        val retry = runCatching { LocalDateTime.parse(e.retryAt) }.getOrNull() == due
+        val planned = runCatching { LocalDateTime.parse(e.plannedFor) }.getOrNull()
+        if (e.plannedFor.isNotBlank() && planned != due && !retry) return false
+        val days = ScheduleStore.daySet(e.days)
+        return retry || due.toLocalTime() == ScheduleStore.timeOfDay(e.time) &&
+            (days.isEmpty() || due.dayOfWeek.value in days)
     }
 
     /** A last run later than now was written under a wrong clock and proves nothing. */

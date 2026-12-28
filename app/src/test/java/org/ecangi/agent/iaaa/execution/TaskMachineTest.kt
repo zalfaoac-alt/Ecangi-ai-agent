@@ -31,7 +31,8 @@ class TaskMachineTest {
 
     @Test fun everyLiveTaskCanBeCancelledAndPausedOnesOnlyResume() {
         State.values().filterNot { it.terminal }.forEach {
-            assertEquals(State.CANCELLED, TaskMachine.next(it, Event.CANCEL)) }
+            val expected = if (it == State.OUTCOME_UNKNOWN) State.OUTCOME_UNKNOWN else State.CANCELLED
+            assertEquals(expected, TaskMachine.next(it, Event.CANCEL)) }
         assertEquals(State.QUEUED, TaskMachine.next(State.PAUSED, Event.RESUME))
         assertNull(TaskMachine.next(State.PAUSED, Event.START))
         assertNull(TaskMachine.next(State.PAUSED, Event.RETRY_DUE))

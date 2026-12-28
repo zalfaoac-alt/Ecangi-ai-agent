@@ -69,7 +69,8 @@ object TaskMachine {
         put(State.OUTCOME_UNKNOWN to Event.UNCERTAIN, State.OUTCOME_UNKNOWN) // cancellation cannot resolve a possible effect
         put(State.OUTCOME_UNKNOWN to Event.OWNER_CONFIRMED_DONE, State.QUEUED)
         put(State.OUTCOME_UNKNOWN to Event.OWNER_RETRY, State.QUEUED)
-        S.forEach { put(it to Event.CANCEL, State.CANCELLED) }
+        S.filter { it != State.OUTCOME_UNKNOWN }.forEach { put(it to Event.CANCEL, State.CANCELLED) }
+        put(State.OUTCOME_UNKNOWN to Event.CANCEL, State.OUTCOME_UNKNOWN)
     }
 
     /** The state after [event], or null when the event is not allowed in [from]. */

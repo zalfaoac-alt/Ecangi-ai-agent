@@ -40,6 +40,8 @@ class FreeProviderPolicyTest {
 
     @Test fun anUnknownStoredChoiceIsNoChoice() {
         prefs.edit().putString("provider_mode", "SOMETHING").commit()
-        assertEquals(ProviderMode.AUTO, policy.mode)
+        assertEquals("A corrupted explicit choice cannot silently reopen paid access", ProviderMode.FREE_ONLY, policy.mode)
+        prefs.edit().remove("provider_mode").commit()
+        assertEquals("Absent choice retains the owner's default", ProviderMode.AUTO, policy.mode)
     }
 }

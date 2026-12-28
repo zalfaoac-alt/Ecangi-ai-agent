@@ -1,0 +1,23 @@
+package org.ecangi.agent.iaaa.execution
+import org.junit.Test
+import org.junit.Assert.assertTrue
+class IndependentModelMatrix06 {
+ @Test fun exhaustiveTransitionMatrixHonorsTerminalAndUncertainEffectInvariants(){
+  val errors=mutableListOf<String>();var checked=0
+  for(s in TaskMachine.State.entries)for(e in TaskMachine.Event.entries){
+   val n=TaskMachine.next(s,e);checked++
+   if(s.terminal && n!=null)errors+="terminal $s + $e -> $n"
+   if(s==TaskMachine.State.WAITING_FOR_APPROVAL && n==TaskMachine.State.RUNNING)errors+="approval skipped"
+   if(s==TaskMachine.State.OUTCOME_UNKNOWN){
+    val allowed=when(e){
+     TaskMachine.Event.OWNER_RETRY,TaskMachine.Event.OWNER_CONFIRMED_DONE->TaskMachine.State.QUEUED
+     TaskMachine.Event.UNCERTAIN,TaskMachine.Event.CANCEL->TaskMachine.State.OUTCOME_UNKNOWN
+     else->null
+    }
+    if(n!=allowed)errors+="unresolved effect $e expected=$allowed actual=$n"
+   }
+  }
+  println("state/event pairs=$checked violations=$errors")
+  assertTrue(errors.toString(),errors.isEmpty())
+ }
+}
