@@ -13,7 +13,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
-import kotlin.coroutines.coroutineContext
 import org.ecangi.agent.iaaa.creative.*
 
 class CognitionModuleTest {
@@ -237,7 +236,7 @@ class CognitionModuleTest {
             override val definition = ToolDefinition("creative_insight", "Synthetic typed fixture",
                 JSONObject("""{"type":"object","properties":{},"additionalProperties":false}"""))
             override suspend fun execute(arguments: JSONObject): String {
-                requireNotNull(coroutineContext[CognitionTurn]).recordInsights(outcome)
+                requireNotNull(kotlin.coroutines.coroutineContext[CognitionTurn]).recordInsights(outcome)
                 return """{"ok":true}"""
             }
         }
@@ -262,6 +261,8 @@ class CognitionModuleTest {
         assertEquals(5, answer.toolResults.size)
         assertEquals("NO_CURRENT_TYPED_HYPOTHESIS", JSONObject(answer.toolResults[0].output).getString("code"))
         assertEquals("DUPLICATE_READ_CALL", answer.toolResults[1].output)
+        assertTrue("typed insight receipt: ${answer.toolResults[2].output}", answer.toolResults[2].success)
+        assertTrue("discovery receipt: ${answer.toolResults[3].output}", answer.toolResults[3].success)
         val ready = JSONObject(answer.toolResults[3].output)
         assertTrue(ready.getBoolean("ok"))
         assertEquals(0, ready.getInt("trials"))

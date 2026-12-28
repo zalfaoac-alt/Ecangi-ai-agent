@@ -25,6 +25,8 @@ class DurableWritesTest {
         // Cognition lab: one staged snapshot fsync and one directory fsync after immutable link publication.
         // AnchoredFileJournalTest proves failed seal and stale writers preserve the preceding authenticated history.
         "AnchoredFileJournal.kt" to 2,
+        // One read-only directory fsync after the sealed genesis anchor, before snapshot publication.
+        "CognitionAnchor.kt" to 1,
         // Fill the hidden file of StorageRecovery.land, DocumentFiles.save or ChatExport.save, never a final name.
         "SaveToFileNativeTool.kt" to 1, "FileIntake.kt" to 1, "CameraCapture.kt" to 1, "DocumentFiles.kt" to 1,
         "OoxmlDocuments.kt" to 1, "DocumentPdfWriter.kt" to 1, "PdfText.kt" to 1, "PictureCopy.kt" to 1,

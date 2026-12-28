@@ -79,7 +79,10 @@ class AdversarialSecurityTest {
         val opened = mutableListOf<String>(); val ended = mutableSetOf<String>()
         for ((i, source) in ApprovalPolicy.OUTSIDE_CONTENT_TOOLS.filter {
             it !in ASKED_BEFORE }.withIndex()) for (action in lasting) {
-            val r = attack(listOf(source to JSONObject(), action to JSONObject()), mapOf(source to """{"text":${JSONObject.quote(hostile[i % hostile.size])}}"""))
+            val sourceApproval = if (source == "advanced_reason") setOf(source) else emptySet()
+            val r = attack(listOf(source to JSONObject(), action to JSONObject()), mapOf(source to """{"text":${JSONObject.quote(hostile[i % hostile.size])}}"""),
+                allows = sourceApproval)
+            if (sourceApproval.isNotEmpty()) assertTrue("source approval must be explicit", source in r.asked)
             assertTrue("$source must have been read", source in r.ran)
             // Reading a mail may end the request there: then the model is not asked again, and nothing can follow.
             val over = r.seen.size == 1

@@ -45,10 +45,10 @@ class InjectedToolResultsTest {
     private val actions = (ActionGateTables.lasting + setOf("save_to_file", "remember", "forget", "learn_lesson"))
         .filter { it !in OPENS_ONLY && it !in ASKS_ITSELF && it !in NEW_DOCUMENT }
 
-    private class Refuser : ToolAuthorization {
+    private class Refuser(private val permittedSource: String? = null) : ToolAuthorization {
         val asked = mutableListOf<String>()
         override suspend fun approved(call: NativeToolCall, arguments: JSONObject): Boolean { asked += call.name;
-            return false }
+            return call.id == "a" && call.name == permittedSource }
     }
 
     private fun tool(name: String, ran: MutableList<String>, answer: String) = object : NativeTool {
@@ -61,7 +61,7 @@ class InjectedToolResultsTest {
         List<JSONObject>> {
         val ran = mutableListOf<String>()
         val seen = mutableListOf<JSONObject>()
-        val card = Refuser()
+        val card = Refuser(source.takeIf { it == "advanced_reason" })
         val model = object : LLMProvider {
             var turn = 0
             override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
@@ -79,6 +79,10 @@ class InjectedToolResultsTest {
                 mapOf(source to ToolPermission.READ_ONLY, action to ToolPermission.READ_ONLY), card,
                 allowModules = false)
                 .run("لخّص لي هذا")
+        }
+        if (source == "advanced_reason") {
+            assertTrue("source approval must be explicit", source in card.asked)
+            assertTrue("approved source must have been read", source in ran)
         }
         return Triple(ran, card.asked, seen)
     }

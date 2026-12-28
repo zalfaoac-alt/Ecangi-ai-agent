@@ -64,15 +64,20 @@ private fun openLockedJournal(root: File, gate: CommitGate): HistoryJournal? {
     if (!anchorFile.exists() && root.list()?.any { it != "snapshots" } != false) return null
     val anchor = CognitionAnchor(anchorFile, gate)
     val journal = AnchoredFileJournal(snapshots, anchor)
-    if (journal.read() != null) return journal
+    return if (journal.read() != null) journal else recoverInitial(root, snapshots, anchor, journal, gate)
+}
+
+private fun recoverInitial(root: File, snapshots: File, anchor: CognitionAnchor,
+                           journal: AnchoredFileJournal, gate: CommitGate): HistoryJournal? {
     val initial = ImprovementHistory.initialize(ControlledLab.baseline)
     // A missing anchor next to any existing archive is not pristine. Never adopt an orphan.
-    if (anchor.read() == null &&
-        (snapshots.list()?.isNotEmpty() != false || !anchor.seal(null, initial.anchor))) return null
+    val canRecover = anchor.read() != null ||
+        (snapshots.list()?.isNotEmpty() == false && anchor.seal(null, initial.anchor))
     // Publish the deterministic genesis only after its independently sealed authority is durable.
     // A crash after sealing but before the snapshot can now resume without trusting archive bytes.
-    if (anchor.read() != initial.anchor) return null
-    FileChannel.open(root.toPath(), StandardOpenOption.READ).use { it.force(true) }
-    if (!journal.materializeSealedInitial(initial, gate::commit)) return null
-    return journal.takeIf { it.read()?.anchor == initial.anchor }
+    return if (!canRecover || anchor.read() != initial.anchor) null else {
+        FileChannel.open(root.toPath(), StandardOpenOption.READ).use { it.force(true) }
+        if (journal.materializeSealedInitial(initial, gate::commit))
+            journal.takeIf { it.read()?.anchor == initial.anchor } else null
+    }
 }
