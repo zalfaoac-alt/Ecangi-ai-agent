@@ -2,6 +2,7 @@ package org.ecangi.agent.iaaa.stream
 
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.NativeToolCall
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -30,22 +31,26 @@ class StreamAccumulator {
         return try {
             val json = JSONObject(data)
             org.ecangi.agent.iaaa.provider.compatibleEnvelopeFailure(json)?.let { throw it }
-            val choices = json.optJSONArray("choices")
+            val choices = streamField<JSONArray>(json, "choices")
             if (choices != null && choices.length() > 1) throw IOException("Unexpected multiple model choices")
-            choices?.optJSONObject(0)?.let(::take) ?: false
+            choices?.takeIf { it.length() > 0 }?.getJSONObject(0)?.let(::take) ?: false
         } catch (e: JSONException) {
             throw IOException("Model stream was garbled on the way", e)   // like a cut one: the caller may ask again
         }
     }
 
     private fun take(choice: JSONObject): Boolean {
-        val reason = if (choice.isNull("finish_reason")) null else choice.getString("finish_reason")
-        val delta = choice.optJSONObject("delta") ?: JSONObject()
-        org.ecangi.agent.iaaa.provider.badEnding(reason, delta)?.let { throw it }
+        val reason = streamField<String>(choice, "finish_reason")
+        // A known refusal or provider error retains priority over malformed optional payload fields.
+        org.ecangi.agent.iaaa.provider.badEnding(reason, choice.optJSONObject("delta"))?.let { throw it }
+        val delta = streamField<JSONObject>(choice, "delta") ?: JSONObject()
+        val toolCalls = streamField<JSONArray>(delta, "tool_calls")
+        val text = streamField<String>(delta, "content")
+        val thought = streamField<String>(delta, "reasoning_content")
         if (finished) {
             val changedReason = reason != null && reason != finishReason
-            val extraText = listOf("content", "reasoning_content").any { !delta.isNull(it) && delta.optString(it).isNotEmpty() }
-            val extraCalls = (delta.optJSONArray("tool_calls")?.length() ?: 0) != 0
+            val extraText = !text.isNullOrEmpty() || !thought.isNullOrEmpty()
+            val extraCalls = (toolCalls?.length() ?: 0) != 0
             if (changedReason || extraText || extraCalls)
                 throw IOException("Unexpected data after model stream ended")
             return false
@@ -54,21 +59,20 @@ class StreamAccumulator {
             finishReason = reason
             finished = true
         }
-        if (!delta.isNull("reasoning_content")) reasoning.append(delta.getString("reasoning_content"))
-        readCalls(delta)
-        val piece = if (delta.isNull("content")) null else delta.getString("content")
-        piece?.let { content.append(it) }
-        return piece != null
+        thought?.let { reasoning.append(it) }
+        readCalls(toolCalls)
+        text?.let { content.append(it) }
+        return text != null
     }
 
-    private fun readCalls(delta: JSONObject) {
-        val array = delta.optJSONArray("tool_calls") ?: return
+    private fun readCalls(array: JSONArray?) {
+        if (array == null) return
         for (i in 0 until array.length()) {
             val piece = array.getJSONObject(i)
             val index = indexOf(piece, i)
             val call = calls.getOrPut(index) { PartialCall() }
             updateIdentity(piece, call)
-            val function = piece.optJSONObject("function") ?: continue
+            val function = streamField<JSONObject>(piece, "function") ?: continue
             readFunction(function, call)
         }
     }
@@ -134,3 +138,6 @@ class StreamAccumulator {
         )
     }
 }
+
+private inline fun <reified T : Any> streamField(value: JSONObject, name: String): T? =
+    if (value.isNull(name)) null else value.opt(name) as? T ?: throw IOException("Invalid model stream $name")

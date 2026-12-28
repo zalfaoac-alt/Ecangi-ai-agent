@@ -115,4 +115,27 @@ class OmittedRestorePreservationTest {
         assertTrue(result.unreadable)
         assertEquals(1, result.missing)
     }
+
+    @Test fun anOldNonNullCheckpointWithoutLocalSectionsCannotClaimTheirPreservation() {
+        val world = actual(populated(), SovereignMemory.Snapshot(emptyList(), emptyList()))
+        val captured = MemoryRestoreVerification.Baseline.capture(world, attemptedNotes = true)
+        val oldJson = JSONObject(captured.encode())
+        listOf("notes", "noteTombstones", "localSchedules", "promises", "usage", "sources", "sourceMetadata",
+            "events", "eventTimes", "decisions", "learned", "settings", DynamicProviderBackup.FIELD).forEach { oldJson.remove(it) }
+        val old = MemoryRestoreVerification.Baseline(oldJson)
+        val checkpoint = File(temp.root, "old-baseline.enc")
+        MemoryRestoreVerification.Baseline.write(checkpoint, old)
+        val sealedBefore = checkpoint.readBytes()
+        val reopened = requireNotNull(MemoryRestoreVerification.Baseline.read(checkpoint))
+        val result = MemoryRestoreVerification.verify(input, world, reopened)
+        assertEquals(emptyList<String>(), result.missing)
+        assertTrue(result.left, result.left.contains("Local preservation not verified"))
+        assertTrue(result.left.contains("explicit notes"))
+        assertTrue(result.left.contains("local reminders"))
+        assertTrue(result.left.contains("usage"))
+        assertTrue(old.o.similar(reopened.o))
+        assertArrayEquals(sealedBefore, checkpoint.readBytes())
+        assertTrue(old.o.similar(requireNotNull(MemoryRestoreVerification.Baseline.read(checkpoint)).o))
+        assertEquals("", MemoryRestoreVerification.verify(input, world, captured).left)
+    }
 }

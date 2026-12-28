@@ -258,7 +258,7 @@ object MemoryBackup {
                 val absent = MemoryRestoreVerification.notInBackup(input)
                 val note = check.left + if (absent.isEmpty()) "" else " Not in this backup: " + absent.joinToString("; ") + "."
                 val verified = if (baseline == null) " (checked for presence only: started by an earlier version)"
-                    else " (restored ${check.restored}, kept local ${check.preserved}, excluded by rule ${check.excluded})"
+                    else " (captured sections: restored ${check.restored}, kept local ${check.preserved}, excluded by rule ${check.excluded})"
                 val counts = extra?.let { ", usage days: ${it.days}, sources: ${it.sources}, improvement events: ${it.events}, decisions: ${it.decisions}, settings: ${it.settings}" } ?: ""
                 (if (resumed) "Restore completed and verified$verified. Counts are not reported for a resumed restore."
                 else "Restore verified$verified. facts: $facts, conversations: $conversations, projects: $projects$counts") + note

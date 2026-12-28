@@ -121,4 +121,17 @@ class StreamAccumulatorTest {
         assertEquals("read", call.name)
         assertEquals("{}", call.arguments)
     }
+    @Test fun malformedChoicesCannotBeIgnoredAfterAnEarlierValidCall() {
+        val acc = StreamAccumulator()
+        acc.accept(choice("""{"tool_calls":[{"index":0,"id":"c","function":{"name":"read","arguments":"{}"}}]}""", "null"))
+        val error = runCatching { acc.accept("""{"choices":{"delta":{}}}""") }.exceptionOrNull()
+        assertTrue(error is IOException)
+    }
+
+    @Test fun explicitRefusalAndProviderErrorRetainPriorityOverMalformedFields() {
+        val refusal = runCatching { StreamAccumulator().accept(choice("""{"tool_calls":5}""", "\"content_filter\"")) }.exceptionOrNull()
+        assertTrue(refusal is org.ecangi.agent.iaaa.provider.CompatibleRefusal)
+        val error = runCatching { StreamAccumulator().accept(choice("""{"tool_calls":5}""", "\"error\"")) }.exceptionOrNull()
+        assertTrue(error is org.ecangi.agent.iaaa.provider.CompatibleHttpError)
+    }
 }

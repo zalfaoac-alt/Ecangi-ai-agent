@@ -171,4 +171,31 @@ class DeepSeekStreamReadTest {
             assertTrue(e.message!!.contains("end marker"))
         }
     }
+
+    private fun malformedBatch(delta: String, afterFinish: Boolean = false): Throwable? {
+        val valid = """{"tool_calls":[{"index":0,"id":"fixture","function":{"name":"read","arguments":"{}"}}]}"""
+        fun event(value: String, ending: String) = "data: " +
+            """{"choices":[{"delta":$value,"finish_reason":$ending}]}""" + "\n\n"
+        val before = event(valid, if (afterFinish) "\"tool_calls\"" else "null")
+        val raw = before + event(delta, "null") + (if (afterFinish) "" else event("{}", "\"tool_calls\"")) + "data: [DONE]\n\n"
+        val response = Response.Builder().request(okhttp3.Request.Builder().url("https://fixture.invalid").build())
+            .protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(raw.toResponseBody(sse)).build()
+        return runCatching { response.use { DeepSeekStreamRead.read(it, ReplyStream({}, { 0L })) } }.exceptionOrNull()
+    }
+
+    @Test fun malformedToolCallsShapeCannotReturnAnEarlierValidCall() {
+        assertTrue(malformedBatch("""{"tool_calls":{"index":0}}""") is java.io.IOException)
+    }
+
+    @Test fun malformedFunctionShapeCannotReturnAnEarlierValidCall() {
+        assertTrue(malformedBatch("""{"tool_calls":[{"index":0,"function":[]}]}""") is java.io.IOException)
+    }
+
+    @Test fun malformedToolCallsAfterTerminalChoiceCannotBeIgnored() {
+        assertTrue(malformedBatch("""{"tool_calls":7}""", afterFinish = true) is java.io.IOException)
+    }
+
+    @Test fun malformedDeltaShapeCannotReturnAnEarlierValidCall() {
+        assertTrue(malformedBatch("[]") is java.io.IOException)
+    }
 }

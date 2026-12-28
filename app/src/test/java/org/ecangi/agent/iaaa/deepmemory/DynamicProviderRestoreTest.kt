@@ -79,7 +79,8 @@ class DynamicProviderRestoreTest {
         val doors = Doors(open = false)
         val dest = BackupExtras.Stores.of(dir, NoSettings, DynamicProviderRegistry(doors))
         val actual = MemoryRestoreVerification.Actual(
-            FactStore(File(dir, "facts.json")), JSONObject(), emptyList(), emptyList(), null, dest)
+            FactStore(File(dir, "facts.json")), JSONObject(), emptyList(), emptyList(),
+            org.ecangi.agent.iaaa.SovereignMemory.Snapshot(emptyList(), emptyList()), dest)
         val baseline = MemoryRestoreVerification.Baseline.capture(actual, incoming = parsed)
         BackupExtras.restore(dest, parsed)
         assertEquals(3, dest.usage.day(day)?.calls?.toInt())

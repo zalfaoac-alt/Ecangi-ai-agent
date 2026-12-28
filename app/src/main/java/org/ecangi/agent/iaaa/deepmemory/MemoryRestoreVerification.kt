@@ -153,9 +153,29 @@ internal object MemoryRestoreVerification {
         val gaps = (0 until (unavailable?.length() ?: 0)).map { unavailable!!.getString(it) }.toMutableList()
         if (baseline?.o?.optBoolean("notesReadUnavailable") == true) gaps += "explicit notes"
         if (rows.length() == 0 && before?.optBoolean("unreadable") == true) gaps += "provider settings"
-        return provider + if (gaps.isEmpty()) "" else
+        val unreadable = if (gaps.isEmpty()) "" else
             " Local preservation not verified (already unreadable before restore): ${gaps.joinToString(", ")}. Omitted stores were left untouched."
+        val unrecorded = baseline?.let { missingLocalProof(it, gaps) }.orEmpty()
+        val historical = if (unrecorded.isEmpty()) "" else
+            " Local preservation not verified (original checkpoint lacked evidence): ${unrecorded.joinToString(", ")}."
+        return provider + unreadable + historical
     }
+    /** A pending checkpoint is evidence of the past; never recapture or infer its missing sections. */
+    private fun missingLocalProof(baseline: Baseline, unavailable: List<String>): List<String> {
+        val expected = mapOf(
+            "explicit notes" to listOf("notes", "noteTombstones"),
+            "local reminders" to listOf("localSchedules"),
+            "promises" to listOf("promises"),
+            "usage days" to listOf("usage"),
+            "sources" to listOf("sources", "sourceMetadata"),
+            "improvement events" to listOf("events", "eventTimes"),
+            "decisions" to listOf("decisions", LEARNED),
+            "settings" to listOf("settings"),
+            "provider settings" to listOf(DynamicProviderBackup.FIELD)
+        )
+        return expected.filter { (section, keys) -> section !in unavailable && keys.any { !baseline.o.has(it) } }.keys.toList()
+    }
+
     /** Presence-only check for checkpoints written by an earlier version. */
     fun missing(input: MemoryRestoreInput, a: Actual): List<String> = missingRestoreSections(input, a)
     /** Sections the backup itself does not carry: told to the owner, never presented as restored. */
