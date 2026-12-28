@@ -57,7 +57,7 @@ internal object ReadableCopy {
         appendLine("# " + tr("ما يتذكره Eagle عنك"))
         data.facts.sortedBy { it.updated }.forEach { fact ->
             append("- " + BackupSecretValues.text(fact.text) + " · " + day(fact.updated))
-            appendLine(if (fact.project.isBlank()) "" else " · " + tr("من مشروع: %s", fact.project))
+            appendLine(if (fact.project.isBlank()) "" else " · " + tr("من مشروع: %s", BackupSecretValues.text(fact.project)))
         }
         if (data.notes.isEmpty()) return@buildString
         appendLine().appendLine("## " + tr("ما طلبت منه أن يحفظه"))

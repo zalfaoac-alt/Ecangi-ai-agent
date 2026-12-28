@@ -55,6 +55,16 @@ class ReadableCopyTest {
         assertFalse(parts(card).values.any { "4111 1111 1111 1111" in it })
     }
 
+    @Test fun factProjectNamesAndAttachmentNamesAreRedactedInReadableCopy() {
+        val fact = data.facts.single().copy(project = "project api_key=SYNTHETIC_PROJECT")
+        val chat = data.chats.first().copy(messages = listOf(ChatMessage("user", "ordinary text", at,
+            attachment = "api_key=SYNTHETIC_ATTACHMENT.pdf")))
+        val contents = parts(data.copy(facts = listOf(fact), chats = listOf(chat))).values.joinToString("\n")
+        assertFalse("project credential leaked", "SYNTHETIC_PROJECT" in contents)
+        assertFalse("attachment credential leaked", "SYNTHETIC_ATTACHMENT" in contents)
+        assertTrue("ordinary data retained", "ordinary text" in contents && "يحب القهوة" in contents)
+    }
+
     @Test fun anEmptyEagleStillGivesAFileThatOpens() =
         assertEquals(1, parts(ReadableCopy.Data(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())).size)
 }

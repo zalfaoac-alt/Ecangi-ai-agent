@@ -30,6 +30,18 @@ class ChatExportTest {
         assertFalse(text, text.contains("Hunter2xyz") || text.contains("bank.pdf"))
     }
 
+    @Test fun aSharedCopyAlsoMasksSensitiveAttachmentAndOutputNames() {
+        val chat = ChatSession("fake", "Trial", listOf(
+            ChatMessage("user", "Please summarize", 1_000L, attachment = "api_key=SYNTHETIC_ALPHA.pdf",
+                moreAttachments = listOf("ordinary.pdf")),
+            ChatMessage("assistant", "Done", 2_000L, outputs = listOf("password=SYNTHETIC_BETA.txt", "summary.docx"))), 2_000L)
+        val text = speaking("en") { ChatExport.markdown(chat) }
+        assertFalse("attachment credential leaked", "SYNTHETIC_ALPHA" in text)
+        assertFalse("output credential leaked", "SYNTHETIC_BETA" in text)
+        assertTrue("ordinary names retained", "ordinary.pdf" in text && "summary.docx" in text)
+        assertEquals(4, ChatExport.summary(chat).files)
+    }
+
     @Test fun theFileNameIsSafeOnAnyPhone() {
         assertEquals("ملخص 2026 2026-12-26.md", ChatExport.fileName("ملخص: 2026/", "2026-12-26"))
         assertEquals("Eagle 2026-12-26.md", ChatExport.fileName("???", "2026-12-26"))

@@ -29,7 +29,7 @@ internal object ChatExport {
             appendLine("## " + speaker(message) + " · " + moment(message.timestamp))
             appendLine()
             appendLine(words(message))
-            if (withFileNames) files(message).forEach { appendLine("- 📎 $it") }
+            if (withFileNames) files(message).forEach { appendLine("- 📎 " + BackupSecretValues.text(it)) }
         }
     }
 

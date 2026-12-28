@@ -21,12 +21,14 @@ WORDS = r"(?:(?:private|internal|public|protected|abstract|open|final|override|s
 CLASS = re.compile("(?m)^" + NOTES + WORDS + r"class (\w+)")
 FUNCTION = re.compile(NOTES + WORDS + r"fun\s+(`[^`\n]*`|\w+)\s*\(")
 TEST = re.compile(r"@(?:[\w.]+\.)?Test\b")
-LIMIT = re.compile(r"@(?:[\w.]+\.)?SdkSuppress\([^)]*\b(min|max)SdkVersion\s*=\s*(\d+)")
+SDK_SUPPRESS = re.compile(r"@(?:[\w.]+\.)?SdkSuppress\(([^)]*)\)")
+LIMIT = re.compile(r"\b(min|max)SdkVersion\s*=\s*(\d+)")
 
 
 def applies(notes, api):
     """Whether Android runs it on this version; a test only for older or newer phones is not missing here."""
-    return api is None or all(api >= int(at) if side == "min" else api <= int(at) for side, at in LIMIT.findall(notes))
+    return api is None or all(api >= int(at) if side == "min" else api <= int(at)
+                              for annotation in SDK_SUPPRESS.findall(notes) for side, at in LIMIT.findall(annotation))
 
 
 def tests_in(source, api=None):
@@ -74,6 +76,9 @@ def problems(tests, here, elsewhere, cases, allowed):
             continue
         checked += 1
         for full, expected in sorted(here[simple].items()):
+            if method and method not in expected:
+                wrong.append(f"{full}.{method}: not an applicable test in the current source ({', '.join(requirements)})")
+                continue
             ran = {}
             for (owner, test), outcome in cases.items():
                 if owner == full and (not method or test.split("[")[0] == method):

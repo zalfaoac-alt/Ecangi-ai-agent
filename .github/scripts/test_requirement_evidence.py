@@ -51,6 +51,18 @@ class Sample {
     def test_a_class_of_the_same_name_elsewhere_is_no_evidence(self):
         self.assertTrue(self.judge("DraftTest", {("b.DraftTest", "kept"): "passed"})[0])
 
+    def test_an_old_report_cannot_prove_a_named_method_not_in_the_current_source(self):
+        self.assertTrue(self.judge("DraftTest.deleted", {("a.DraftTest", "deleted"): "passed"})[0])
+
+    def test_sdk_range_enforces_both_bounds_even_in_one_annotation(self):
+        source = """package a
+@SdkSuppress(minSdkVersion = 34, maxSdkVersion = 35)
+class Sample { @Test fun check() {} }"""
+        for api in (30, 33, 36):
+            self.assertEqual(set(), tests_in(source, api)["a.Sample"], api)
+        for api in (34, 35):
+            self.assertEqual({"check"}, tests_in(source, api)["a.Sample"], api)
+
     def test_a_test_of_the_other_kind_is_left_to_its_own_run_and_an_unknown_one_is_wrong(self):
         self.assertEqual(([], 0), self.judge("PhoneTest", {}))
         self.assertTrue(self.judge("NoSuchTest", {})[0])
