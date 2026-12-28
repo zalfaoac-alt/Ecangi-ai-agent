@@ -49,9 +49,9 @@ class ResearchMeasurementsTest {
             val a = fixtures[0]; val b = fixtures[1]; val c = fixtures[2]; val d = fixtures[3]
             return ModelTurn(when {
                 input.contains("Write up to") -> JSONObject().put("queries", JSONArray().apply {
-                    put(JSONObject().put("query", "port official statistics"));
-                        put(JSONObject().put("query", "port operating reports"))
-                    if (requestCounter) put(JSONObject().put("query", "evidence against port recovery").put("purpose",
+                    put(JSONObject().put("query", "port official statistics").put("goal", "Establish original port statistics"));
+                        put(JSONObject().put("query", "port operating reports").put("goal", "Establish operating measurements"))
+                    if (requestCounter) put(JSONObject().put("query", "evidence against port recovery").put("goal", "Test whether recovery extends beyond transit").put("purpose",
                         "counter"))
                 }).toString()
                 input.contains("Extract up to") -> JSONObject().put("learnings", JSONArray().apply {
