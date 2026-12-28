@@ -37,19 +37,26 @@ object Formats {
     /** An answer in his formats. Code, addresses and quoted lines keep every character. */
     fun show(text: String, chosen: Style = style): String {
         if (chosen.clock == Clock.TWELVE && chosen.numbers == Numbers.POINT) return text
-        return LiteralSpans.prose(text) { part -> PARTS.replace(part) { found ->
-            val (hour, minute, half) = found.destructured
-            val number = found.groupValues[NUMBER_GROUP]
-            when {
-                hour.isNotEmpty() && chosen.clock == Clock.TWENTY_FOUR ->
-                    "%02d:%s".format(Locale.ROOT, hour.toInt() % NOON + if (half.lowercase() == "p") NOON else 0, minute)
-                number.isNotEmpty() -> number.map { when (it) {
-                    ',' -> chosen.numbers.group
-                    '.' -> chosen.numbers.decimal
-                    else -> it.toString()
-                } }.joinToString("")
-                else -> found.value
+        return LiteralSpans.prose(text) { part -> buildString {
+            var at = 0
+            PARTS.findAll(NumericGlyphs.matching(part)).forEach { found ->
+                append(part, at, found.range.first)
+                val original = part.substring(found.range)
+                val (hour, minute, half) = found.destructured
+                val number = found.groupValues[NUMBER_GROUP]
+                append(when {
+                    hour.isNotEmpty() && chosen.clock == Clock.TWENTY_FOUR ->
+                        "%02d:%s".format(Locale.ROOT, hour.toInt() % NOON + if (half.lowercase() == "p") NOON else 0, minute)
+                    number.isNotEmpty() -> original.mapIndexed { index, c -> when (number[index]) {
+                        ',' -> chosen.numbers.group
+                        '.' -> chosen.numbers.decimal
+                        else -> c.toString()
+                    } }.joinToString("")
+                    else -> original
+                })
+                at = found.range.last + 1
             }
+            append(part, at, part.length)
         } }
     }
 }

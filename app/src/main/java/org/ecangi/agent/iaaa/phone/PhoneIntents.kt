@@ -3,6 +3,7 @@ package org.ecangi.agent.iaaa.phone
 import java.net.URLEncoder
 import java.time.LocalDateTime
 import java.time.ZoneId
+import org.ecangi.agent.iaaa.NumericGlyphs
 
 /**
  * Pure parts of the phone actions: times, dates, Lebanese phone numbers and WhatsApp links.
@@ -11,7 +12,7 @@ import java.time.ZoneId
 object PhoneIntents {
     /** "7:30", "07:30", "19.05" → (hour, minute); null when it is not a time of day. */
     fun timeOfDay(text: String): Pair<Int, Int>? {
-        val m = Regex("^\\s*(\\d{1,2})[:.](\\d{2})\\s*$").find(text) ?: return null
+        val m = Regex("^\\s*(\\d{1,2})[:.](\\d{2})\\s*$").find(asciiDigits(text)) ?: return null
         val h = m.groupValues[1].toInt()
         val min = m.groupValues[2].toInt()
         return if (h in 0..23 && min in 0..59) h to min else null
@@ -20,18 +21,29 @@ object PhoneIntents {
     /** "2026-12-03T09:30" (local time) → epoch milliseconds. */
     fun epochMillis(local: String, zone: ZoneId = ZoneId.systemDefault()): Long? =
         runCatching {
-            val at = LocalDateTime.parse(local.trim())
+            val at = LocalDateTime.parse(asciiDigits(local.trim()))
             val offset = zone.rules.getValidOffsets(at).singleOrNull() ?: return@runCatching null
             at.toInstant(offset).toEpochMilli()
         }.getOrNull()
 
     /** International digits for WhatsApp: "+961 3 123 456", "00961…", or a Lebanese local "03 123456" → "9613123456". */
     fun internationalDigits(number: String): String? {
-        var d = number.filter { it.isDigit() || it == '+' }
+        var d = dialDigits(number) ?: return null
         if (d.startsWith("+")) d = d.drop(1) else if (d.startsWith("00")) d = d.drop(2)
         else if (d.startsWith("0") && d.length in 7..9) d = "961" + d.drop(1)
         d = d.filter { it.isDigit() }
         return d.takeIf { it.length in 8..15 }
+    }
+
+    /** Exact numeric recipient, allowing common visual formatting but never silently deleting letters or a second '+'. */
+    fun dialDigits(number: String): String? {
+        val text = asciiDigits(number.trim())
+        if (text.any { it !in '0'..'9' && it !in "+-.() \u00A0\u202F\u2007" }) return null
+        val plus = text.startsWith('+')
+        if (text.count { it == '+' } != if (plus) 1 else 0) return null
+        val n = text.filter { it in '0'..'9' }
+        if (n.length !in 3..(if (plus) 15 else 17)) return null
+        return if (plus) "+$n" else n
     }
 
     fun whatsappUrl(number: String?, text: String): String {
@@ -185,13 +197,7 @@ object PhoneIntents {
     )
     private data class AlarmOrder(val time: Pair<Int, Int>, val label: String?)
 
-    private fun asciiDigits(text: String): String = text.map { digit ->
-        when (digit) {
-            in '٠'..'٩' -> '0' + (digit - '٠')
-            in '۰'..'۹' -> '0' + (digit - '۰')
-            else -> digit
-        }
-    }.joinToString("")
+    private fun asciiDigits(text: String): String = NumericGlyphs.digits(text)
 
     private fun explicitAlarmOrder(text: String): AlarmOrder? {
         val prefix = EXPLICIT_ALARM_ORDER.find(ARABIC_MARKS.replace(text, "")) ?: return null

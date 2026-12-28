@@ -33,7 +33,7 @@ internal object HealthWords {
         return s.service.shown + ": " + when {
             ServiceRules.failing(s) -> tr("لا تعمل الآن. %s", fault(s.fault)) + last
             s.failures > 0 -> tr("فشل آخر طلب. %s", fault(s.fault)) + last
-            s.worked > 0 -> tr("تعمل") + last
+            s.worked > 0 -> tr("كانت تعمل عند آخر استخدام") + last
             else -> tr("لم تُستعمل بعد")
         }
     }

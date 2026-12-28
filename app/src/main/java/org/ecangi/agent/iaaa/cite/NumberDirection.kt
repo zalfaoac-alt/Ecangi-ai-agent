@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.cite
 
+import org.ecangi.agent.iaaa.NumericGlyphs
+
 /**
  * LNG-04, LNG-06, LNG-07, LNG-08: inside an Arabic line the phone draws "+961 3 123 456" as "456 123 3 961+",
  * "-20%" as "20%-", "$75.20" as "75.20$", and moves the last "/" of an address or the "PM" of a time to the other side.
@@ -26,9 +28,19 @@ object NumberDirection {
     fun bare(text: String): String = text.filterNot { it == START || it == END }
 
     /** The same for a file: older office programs draw the marks above as boxes, but know this one. */
-    fun inFile(text: String): String = NUMBERS.replace(text) { LEFT_TO_RIGHT + it.value + LEFT_TO_RIGHT }
+    fun inFile(text: String): String = wrap(text, LEFT_TO_RIGHT, LEFT_TO_RIGHT)
 
     const val LEFT_TO_RIGHT = "\u200E"
 
-    fun keep(text: String): String = NUMBERS.replace(text) { START + it.value + END }
+    fun keep(text: String): String = wrap(text, START.toString(), END.toString())
+
+    private fun wrap(text: String, start: String, end: String): String = buildString {
+        var at = 0
+        NUMBERS.findAll(NumericGlyphs.matching(text)).forEach { match ->
+            append(text, at, match.range.first)
+            append(start).append(text, match.range.first, match.range.last + 1).append(end)
+            at = match.range.last + 1
+        }
+        append(text, at, text.length)
+    }
 }

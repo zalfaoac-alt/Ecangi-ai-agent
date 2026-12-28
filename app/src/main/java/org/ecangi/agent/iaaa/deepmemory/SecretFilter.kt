@@ -49,6 +49,5 @@ object SecretFilter {
     }
 
     /** Each digit of any script as its ASCII form, one character for one character, so match positions stay the same. */
-    internal fun asciiDigits(text: String): String =
-        buildString(text.length) { for (c in text) append(if (Character.isDigit(c)) '0' + Character.digit(c, 10) else c) }
+    internal fun asciiDigits(text: String): String = org.ecangi.agent.iaaa.NumericGlyphs.digits(text)
 }

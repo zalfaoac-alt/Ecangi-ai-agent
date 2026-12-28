@@ -25,7 +25,12 @@ object FilePickerHelper {
     internal fun safeFileName(name: String?): String? {
         val candidate = name?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (candidate.length > 128 || candidate == "." || candidate.contains("..") ||
-            candidate.any { it == '/' || it == '\\' || it.code < 32 }) return null
+            candidate.any { it == '/' || it == '\\' || it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() } ||
+            candidate.indices.any { index ->
+                val c = candidate[index]
+                (Character.isHighSurrogate(c) && candidate.getOrNull(index + 1)?.let(Character::isLowSurrogate) != true) ||
+                    (Character.isLowSurrogate(c) && candidate.getOrNull(index - 1)?.let(Character::isHighSurrogate) != true)
+            }) return null
         return candidate
     }
 

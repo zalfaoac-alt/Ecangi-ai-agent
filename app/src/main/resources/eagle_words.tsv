@@ -1055,6 +1055,7 @@ Eagle متوقّف الآن. شغّله أولاً.	Eagle is stopped now. Start 
 لا تعمل الآن. %s	does not work now. %s	ne fonctionne pas actuellement. %s
 فشل آخر طلب. %s	the last request failed. %s	la dernière demande a échoué. %s
 تعمل	works	fonctionne
+كانت تعمل عند آخر استخدام	Working when last used	Fonctionnait lors de la dernière utilisation
 لم تُستعمل بعد	not used yet	pas encore utilisé
 المفتاح أو تسجيل الدخول مرفوض.	The key or sign-in was refused.	La clé ou la connexion a été refusée.
 الرصيد انتهى.	The balance has run out.	Le solde est épuisé.

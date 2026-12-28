@@ -56,7 +56,9 @@ internal object AttachmentKinds {
 
     private fun shortened(full: String): String {
         if (full.length <= MAX_NAME) return full
-        val tail = ending(full).takeIf { it.length in 1..LONGEST_ENDING }?.let { "." + full.takeLast(it.length) }.orEmpty()
-        return full.dropLast(tail.length).take(MAX_NAME - tail.length).trimEnd() + tail
+        val tail = full.substringAfterLast('.', "").takeIf { it.length in 1..LONGEST_ENDING }?.let { ".$it" }.orEmpty()
+        val prefix = full.dropLast(tail.length).take(MAX_NAME - tail.length)
+        val whole = if (prefix.lastOrNull()?.let(Character::isHighSurrogate) == true) prefix.dropLast(1) else prefix
+        return whole.trimEnd() + tail
     }
 }

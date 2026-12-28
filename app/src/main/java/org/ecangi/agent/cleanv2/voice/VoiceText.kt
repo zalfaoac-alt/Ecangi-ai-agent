@@ -2,6 +2,7 @@ package org.ecangi.agent.cleanv2.voice
 
 import org.ecangi.agent.cleanv2.UiWords
 import org.ecangi.agent.iaaa.cite.MarkdownLite
+import java.util.Locale
 
 /** Pure helpers for voice: language tags, texts in the owner's language, and what is read aloud. */
 object VoiceText {
@@ -81,8 +82,10 @@ object VoiceText {
         Key.STOP_MIC to "Arrêter la dictée"
     )
 
-    fun text(key: Key, lang: String): String = dictionary[key]?.let { UiWords.translate(it, lang) }
-        ?: (when (lang) { "ar" -> ar; "fr" -> fr; else -> en })[key].orEmpty()
+    private fun baseLanguage(lang: String): String = Locale.forLanguageTag(lang.replace('_', '-')).language
+
+    fun text(key: Key, lang: String): String = dictionary[key]?.let { UiWords.translate(it, baseLanguage(lang)) }
+        ?: (when (baseLanguage(lang)) { "ar" -> ar; "fr" -> fr; else -> en })[key].orEmpty()
 
     /** The status line of the microphone; empty when it is closed. */
     internal fun line(phase: MicPhase, lang: String): String = when (phase) {
@@ -94,15 +97,15 @@ object VoiceText {
     }
 
     /** Language tag for recognition: Lebanese Arabic, French (France), English (US). */
-    fun recognitionTag(lang: String): String = when (lang) { "ar" -> "ar-LB"; "fr" -> "fr-FR"; else -> "en-US" }
+    fun recognitionTag(lang: String): String = when (baseLanguage(lang)) { "ar" -> "ar-LB"; "fr" -> "fr-FR"; else -> "en-US" }
 
     /** Language of a text to read: Arabic letters win; otherwise French in a French app, else English. */
     fun speechTag(text: String, appLang: String): String {
-        val arabic = text.count { it in '\u0600'..'\u06FF' }
-        val latin = text.count { it in 'A'..'Z' || it in 'a'..'z' }
+        val arabic = text.count { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
+        val latin = text.count { it.isLetter() && Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
         return when {
             arabic > latin -> "ar"
-            appLang == "fr" -> "fr"
+            baseLanguage(appLang) == "fr" -> "fr"
             else -> "en"
         }
     }

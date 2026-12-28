@@ -150,7 +150,11 @@ class PhoneActionTools internal constructor(private val context: Context,
                     open(Intent(Intent.ACTION_VIEW, Uri.parse(PhoneIntents.whatsappUrl(to.ifBlank { null }, text)))
                         .setPackage(pkg), "WhatsApp message", "compose_message")
                 }
-                "sms" -> open(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(to))).putExtra("sms_body", text), "SMS", "compose_message")
+                "sms" -> {
+                    val number = if (to.isBlank()) "" else PhoneIntents.dialDigits(to)
+                        ?: return@tool bad("A valid recipient number is required when a number is supplied.")
+                    open(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))).putExtra("sms_body", text), "SMS", "compose_message")
+                }
                 "email" -> open(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(to)))
                     .putExtra(Intent.EXTRA_SUBJECT, a.optString("subject")).putExtra(Intent.EXTRA_TEXT, text), "e-mail", "compose_message")
                 else -> bad("channel must be whatsapp, sms or email")
@@ -158,8 +162,7 @@ class PhoneActionTools internal constructor(private val context: Context,
         },
         tool("dial", "Open the phone dialer with a number typed in; the owner presses Call.",
             """{"type":"object","properties":{"number":{"type":"string"}},"required":["number"]}""") { a ->
-            val n = a.optString("number").filter { it.isDigit() || it == '+' }
-            if (n.length < 3) return@tool bad("number is missing")
+            val n = PhoneIntents.dialDigits(a.opt("number") as? String ?: "") ?: return@tool bad("A valid phone number is required.")
             open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n))), "dialer", "dial")
         },
         tool("navigate", "Open maps with directions to a place or address.",
