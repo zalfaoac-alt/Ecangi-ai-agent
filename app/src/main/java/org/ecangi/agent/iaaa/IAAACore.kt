@@ -48,8 +48,13 @@ class NativeToolOrchestrator(
                     envelopeMode: Boolean = false): AgentAnswer {
         val observations = mutableListOf<ToolExecutionRecord>()
         val route = org.ecangi.agent.iaaa.cognitive.DeepThinking()
+        val cognitionPermit = activeModules()?.let { registry ->
+            org.ecangi.agent.iaaa.modules.ModulePermit.take(registry, org.ecangi.agent.iaaa.cognitionruntime.CognitionModule.ID)
+        }
         val result = kotlinx.coroutines.withContext(route +
-            org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn()) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved, lastCallUsed = route.lastCallUsed)
+            org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn() +
+            org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn(provider,
+                coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text, { cognitionPermit?.holds() == true })) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved, lastCallUsed = route.lastCallUsed)
         return CoreEndings.guarded(result, observations, ActionPolicy.userQuestion(prompt), envelopeMode, ::permissionFor)
     }
     private suspend fun runInternal(prompt: String, context: List<Pair<String, String>>,

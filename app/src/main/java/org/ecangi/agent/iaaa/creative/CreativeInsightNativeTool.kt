@@ -42,6 +42,7 @@ class CreativeInsightNativeTool(
             val base = ownerContext(ownerGoal.orEmpty())
             val ctx = if (said.isEmpty()) base else OwnerContext(base.facts + ContextFact("owner:said", said))
             val outcome = engine().run(InsightRequest(goal, language, ctx, depth, ownerGoal))
+            coroutineContext[org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn]?.recordInsights(outcome)
             json(outcome, language)
         } catch (e: CancellationException) {
             throw e

@@ -242,6 +242,8 @@ class ModuleRegistry(
                 it.enableByDefault(org.ecangi.agent.iaaa.mcp.McpModule.ID)
                 it.register(org.ecangi.agent.iaaa.creative.InsightModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.creative.InsightModule.ID)
+                it.register(org.ecangi.agent.iaaa.cognitionruntime.CognitionModule(context, it))
+                it.enableByDefault(org.ecangi.agent.iaaa.cognitionruntime.CognitionModule.ID)
                 it.register(org.ecangi.agent.iaaa.radar.RadarModule(context))
                 it.enableByDefault(org.ecangi.agent.iaaa.radar.RadarModule.ID)
                 it.register(org.ecangi.agent.iaaa.predictive.PredictiveModule(context))
