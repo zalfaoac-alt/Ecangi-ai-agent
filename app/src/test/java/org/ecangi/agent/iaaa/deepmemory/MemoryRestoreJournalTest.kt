@@ -85,6 +85,19 @@ class MemoryRestoreJournalTest {
         assertFalse(touched)
     }
 
+    @Test fun aCheckpointSymlinkLeftAfterAStageCannotOverwriteAnotherStore() {
+        val marker = journalFile()
+        val victim = File(temp.root, "other-store").apply { writeText("preserve synthetic bytes") }
+        val stage = File(temp.root, "progress.new")
+        val attempted = runCatching {
+            MemoryRestoreJournal(marker).apply(backup, listOf(
+                { java.nio.file.Files.createSymbolicLink(stage.toPath(), victim.toPath()); Unit }, {}, {}, {}))
+        }
+        assertEquals("preserve synthetic bytes", victim.readText())
+        assertTrue("unsafe checkpoint must fail", attempted.isFailure)
+        assertTrue("restore remains pending", MemoryRestoreJournal(marker).pending())
+    }
+
     @Test fun inabilityToPersistTheCheckpointPreventsAnyStoreUpdate() {
         val marker = File(File(temp.root, "absent-parent"), "progress")
         var touched = false

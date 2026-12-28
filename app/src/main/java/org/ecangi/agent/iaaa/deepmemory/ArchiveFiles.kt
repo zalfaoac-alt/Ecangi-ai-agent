@@ -22,11 +22,25 @@ object ArchiveFiles {
         "SELECT term, doc FROM vocab WHERE term IN (" + List(words) { "?" }.joinToString(",") + ")"
 
     /** Moves a database (and its side files) out of the way, keeping them for inspection. */
-    fun setAside(file: File) {
+    @Synchronized fun setAside(file: File, rename: (File, File) -> Boolean = File::renameTo) {
         val parts = listOf("", "-journal", "-wal", "-shm")
         val now = StorageRecovery.freeTime(file, ".unreadable-", parts = parts)
-        parts.map { File(file.path + it) }.filter { it.exists() }
-            .forEach { it.renameTo(File(it.path + ".unreadable-$now")) }
+        val moved = mutableListOf<Pair<File, File>>()
+        for (source in parts.map { File(file.path + it) }.filter { it.exists() }) {
+            val kept = File(source.path + ".unreadable-$now")
+            if (kept.exists() || !runCatching { rename(source, kept) }.getOrDefault(false)) {
+                // Do not open a fresh archive after only part was preserved. Restore any moved parts
+                // if possible; if a rollback is refused, retain the kept file for recovery.
+                var restored = true
+                for ((original, preserved) in moved.asReversed()) {
+                    if (original.exists() || !runCatching { rename(preserved, original) }.getOrDefault(false))
+                        restored = false
+                }
+                throw SecureJson.Damaged(if (restored) "archive parts could not be preserved; original retained"
+                    else "archive parts could not be preserved; kept parts require recovery")
+            }
+            moved += source to kept
+        }
     }
 
     /**
@@ -59,11 +73,12 @@ object ArchiveFiles {
     }
 
     /** The rebuildable archive passphrase: read from its sealed file, or made fresh when missing or unreadable. */
-    @Synchronized fun passphrase(keyFile: File, key: SecretKey): String {
+    @Synchronized fun passphrase(keyFile: File, key: SecretKey, rename: (File, File) -> Boolean = File::renameTo): String {
         if (keyFile.exists()) {
             val opened = runCatching { String(MemoryCrypto.open(key, keyFile.readBytes()), Charsets.UTF_8) }
             if (opened.opened()) return opened.getOrThrow()
-            keyFile.renameTo(File(keyFile.path + ".unreadable-" + StorageRecovery.freeTime(keyFile, ".unreadable-")))
+            if (!rename(keyFile, File(keyFile.path + ".unreadable-" + StorageRecovery.freeTime(keyFile, ".unreadable-"))))
+                throw SecureJson.Damaged("archive passphrase could not be preserved; nothing was replaced")
         }
         val bytes = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
         val fresh = bytes.joinToString("") { "%02x".format(it) }

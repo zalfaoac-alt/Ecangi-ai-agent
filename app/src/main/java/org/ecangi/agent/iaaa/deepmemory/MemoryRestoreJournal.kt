@@ -2,7 +2,7 @@ package org.ecangi.agent.iaaa.deepmemory
 
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import java.io.FileOutputStream
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -50,9 +50,11 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
         MessageDigest.getInstance("SHA-256").digest(backup).joinToString("") { "%02x".format(it) }
 
     private fun checkpoint(id: String, next: Int) {
-        FileOutputStream(staged).use { out ->
-            out.write("$header $id $next".toByteArray(Charsets.US_ASCII))
-            out.fd.sync()
+        FileChannel.open(staged.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+            StandardOpenOption.TRUNCATE_EXISTING, LinkOption.NOFOLLOW_LINKS).use { out ->
+            val bytes = ByteBuffer.wrap("$header $id $next".toByteArray(Charsets.US_ASCII))
+            while (bytes.hasRemaining()) out.write(bytes)
+            out.force(true)
         }
         Files.move(staged.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         syncDirectory()

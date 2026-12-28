@@ -58,6 +58,21 @@ class ChatDraftsTest {
         assertEquals("words", open().of("b"))
     }
 
+    @Test fun interruptedDraftWritesNeverEraseTheOtherAcknowledgedChat() {
+        for (afterWrite in listOf(false, true)) {
+            disk = null
+            open().apply { keep("a", "acknowledged A"); keep("b", "acknowledged B") }
+            val crash = ChatDrafts({ disk }, { change ->
+                if (afterWrite) disk = change
+                error("interrupted fixture")
+            })
+            assertFalse(crash.keep("a", "new A"))
+            val reopened = open()
+            assertEquals("acknowledged B", reopened.of("b"))
+            assertEquals(if (afterWrite) "new A" else "acknowledged A", reopened.of("a"))
+        }
+    }
+
     @Test fun recoveringTheKeyNeverOverwritesDraftsThatCouldNotBeReadAtStartup() {
         open().apply { keep("old-a", "first draft"); keep("old-b", "second draft") }
         val original = disk

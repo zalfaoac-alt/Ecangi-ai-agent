@@ -134,6 +134,28 @@ class SharedStoreFilesTest {
         assertEquals(setOf(".pending-2.tmp", "pending-3.tmp", "report.txt"), tmp.root.list()!!.toSet())
     }
 
+    @Test fun `a cleanup pass never removes an actively written staging file even if its clock is old`() {
+        val target = File(tmp.root, "completed.txt")
+        StorageRecovery.land(target) { active ->
+            active.writeText("entire synthetic file")
+            assertTrue(active.setLastModified(1L))
+            StorageRecovery.sweepUnfinished(listOf(tmp.root), before = 5_000_000L)
+        }
+        assertEquals("entire synthetic file", target.readText())
+    }
+
+    @Test fun `a vanished staging file cannot be recreated empty and reported as complete`() {
+        val target = File(tmp.root, "completed.txt")
+        val attempt = runCatching {
+            StorageRecovery.land(target) { staging ->
+                staging.writeText("synthetic content")
+                assertTrue(staging.delete())
+            }
+        }
+        assertTrue(attempt.isFailure)
+        assertFalse(target.exists())
+    }
+
     @Test fun `a line cut by a crash does not take the next one with it`() {
         val file = File(tmp.root, "audit.jsonl")
         val log = ModuleAuditLog(file)

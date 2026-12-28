@@ -3,7 +3,10 @@ package org.ecangi.agent.iaaa
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.channels.FileChannel
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.StandardOpenOption
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -76,24 +79,38 @@ object StorageRecovery {
      * A new file under a name that must be free: [write] fills a hidden file beside it, which takes the name only when
      * it is complete and on the disk. Whatever stops it (an error, a full phone, a crash) leaves no half file there.
      */
+    private val stagingLock = Any()
+    private val activeStaging = mutableSetOf<String>()
+
+    private fun stagingIdentity(file: File) = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+
     fun <T> land(target: File, write: (File) -> T): T {
         val dir = checkNotNull(target.absoluteFile.parentFile) { "No directory for $target" }
         check(dir.isDirectory || dir.mkdirs()) { "Directory unavailable" }
-        val staging = File.createTempFile(UNFINISHED, ".tmp", dir)
+        val staging = synchronized(stagingLock) {
+            File.createTempFile(UNFINISHED, ".tmp", dir).also { activeStaging += stagingIdentity(it) }
+        }
+        val identity = stagingIdentity(staging)
         try {
             val made = write(staging)
-            FileOutputStream(staging, true).use { it.fd.sync() }
+            FileChannel.open(staging.toPath(), StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { it.force(true) }
             synchronized(lockOf(target)) { Files.move(staging.toPath(), target.toPath()) }
             return made
         } finally {
-            staging.delete()
+            synchronized(stagingLock) {
+                staging.delete()
+                activeStaging.remove(identity)
+            }
         }
     }
 
     /** Removes what a crash left unfinished in [dirs]: only hidden files of [land] and its likes, started before [before]. */
-    fun sweepUnfinished(dirs: List<File>, before: Long): Int = dirs.sumOf { dir ->
-        dir.listFiles().orEmpty().count {
-            it.isFile && it.name.startsWith(UNFINISHED) && it.name.endsWith(".tmp") && it.lastModified() < before && it.delete()
+    fun sweepUnfinished(dirs: List<File>, before: Long): Int = synchronized(stagingLock) {
+        dirs.sumOf { dir ->
+            dir.listFiles().orEmpty().count {
+                it.isFile && it.name.startsWith(UNFINISHED) && it.name.endsWith(".tmp") &&
+                    stagingIdentity(it) !in activeStaging && it.lastModified() < before && it.delete()
+            }
         }
     }
 

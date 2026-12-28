@@ -3,7 +3,10 @@ package org.ecangi.agent.iaaa.modules
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.LinkOption
+import java.nio.file.StandardOpenOption
 
 /** The owner's switches on disk. A decision that was lost is never replaced by a default: everything stays off. */
 internal class ModuleStateFile(private val file: File, private val audit: ModuleAuditLog) {
@@ -72,9 +75,11 @@ internal class ModuleStateFile(private val file: File, private val audit: Module
         saved.forEach { (id, on) -> root.put(id, on) }
         root.put(CHOSEN, JSONArray(chosen.sorted())).put(LOST, lost)
         val temporary = File(file.parentFile, file.name + ".tmp")
-        FileOutputStream(temporary).use { out ->
-            out.write(root.toString().toByteArray(Charsets.UTF_8))
-            out.fd.sync()
+        FileChannel.open(temporary.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+            StandardOpenOption.TRUNCATE_EXISTING, LinkOption.NOFOLLOW_LINKS).use { out ->
+            val bytes = ByteBuffer.wrap(root.toString().toByteArray(Charsets.UTF_8))
+            while (bytes.hasRemaining()) out.write(bytes)
+            out.force(true)
         }
         check(temporary.renameTo(file)) { "Cannot persist module state" }
     }

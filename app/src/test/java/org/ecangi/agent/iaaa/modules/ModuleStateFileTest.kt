@@ -47,6 +47,21 @@ class ModuleStateFileTest {
 
     private fun trailFile() = File(dir, "audit.jsonl")
 
+    @Test fun aLinkedStagingFileCannotOverwriteASeparateStoreOrClaimTheDecisionWasSaved() {
+        val state = open()
+        state.saved["a"] = true
+        assertTrue(state.save(byOwner = true))
+        val original = File(dir, "states.json").readText()
+        val victim = File(dir, "other-store").apply { writeText("unchanged synthetic store") }
+        val staging = File(dir, "states.json.tmp")
+        Files.createSymbolicLink(staging.toPath(), victim.toPath())
+        state.saved["a"] = false
+        assertFalse(state.save(byOwner = true))
+        assertEquals("unchanged synthetic store", victim.readText())
+        assertEquals(original, File(dir, "states.json").readText())
+        assertTrue(open().lost)
+    }
+
     @Test fun onlyAnUnsavedDecisionOfHisLeavesTheMark() {
         val state = open(); state.saved["a"] = true
         assertTrue(state.save(byOwner = false))

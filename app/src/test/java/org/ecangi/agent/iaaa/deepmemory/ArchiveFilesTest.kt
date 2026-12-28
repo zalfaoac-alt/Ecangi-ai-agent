@@ -40,6 +40,14 @@ class ArchiveFilesTest {
         assertEquals(fresh, ArchiveFiles.passphrase(file, key))
     }
 
+    @Test fun failedPreservationOfAnUnreadableArchiveKeyMustNotReplaceIt() {
+        val bytes = ByteArray(40) { 7 }
+        val file = File(tmp.root, "archive-key.enc").apply { writeBytes(bytes) }
+        val result = runCatching { ArchiveFiles.passphrase(file, key) { _, _ -> false } }
+        assertTrue("a failed preservation is not success", result.isFailure)
+        assertTrue("the unreadable original stays intact", bytes.contentEquals(file.readBytes()))
+    }
+
     @Test fun authoritativePassphraseIsPreservedWhenDeviceKeyIsWrong() {
         val file = File(tmp.root, "facts-key.enc")
         val original = ArchiveFiles.authoritativePassphrase(file, key, false)
@@ -81,6 +89,17 @@ class ArchiveFilesTest {
         val moved = tmp.root.listFiles()!!.map { it.name }
         assertEquals(2, moved.count { it.contains(".unreadable-") })
         assertTrue(moved.none { it == "eagle_archive.db-wal" })
+    }
+
+    @Test fun aPartialArchivePreservationMustFailAndLeaveTheOriginalDatabaseAndSideFileRecoverable() {
+        val db = File(tmp.root, "archive.db").apply { writeText("synthetic main") }
+        val wal = File(tmp.root, "archive.db-wal").apply { writeText("synthetic side") }
+        val attempt = runCatching { ArchiveFiles.setAside(db) { from, to ->
+            if (from == wal) false else from.renameTo(to)
+        } }
+        assertTrue("do not start a new archive after only part was preserved", attempt.isFailure)
+        assertEquals("synthetic main", db.readText())
+        assertEquals("synthetic side", wal.readText())
     }
 
     @Test fun setAsideDoesNothingWhenThereIsNoFile() {
