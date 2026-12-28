@@ -158,6 +158,7 @@ class WebSearchNativeTool(
         /** The one search every part of the app uses: chat, tasks, insight. */
         fun forApp(context: android.content.Context) = WebSearchNativeTool(
             client = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS)
+                .eventListenerFactory(org.ecangi.agent.iaaa.diag.ServiceWatchDeadline.factory())
                 .addInterceptor(org.ecangi.agent.iaaa.diag.ServiceWatch.search).build(),
             tavilyKey = { org.ecangi.agent.GroqKeyStore(context, "tavily").read() },
             exaKey = { org.ecangi.agent.GroqKeyStore(context, "exa").read() })

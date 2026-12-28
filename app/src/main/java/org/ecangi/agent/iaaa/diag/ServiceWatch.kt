@@ -67,12 +67,16 @@ internal object ServiceWatch {
         val response: Response = try {
             chain.proceed(chain.request())
         } catch (e: IOException) {
-            val limit = chain.call().timeout().timeoutNanos()
+            val call = chain.call()
+            val appRefusal = e.javaClass.name.startsWith("org.ecangi")
+            val deferred = !appRefusal && call.isCanceled() && e !is SocketTimeoutException &&
+                ServiceWatchDeadline.defer(call, who)
+            val limit = call.timeout().timeoutNanos()
             val late = e is SocketTimeoutException || limit > 0 && System.nanoTime() - from >= limit
             // Stop also ends a request: that is his choice, not a failure of the service.
             // Eagle's own guards refuse a request before it leaves, with errors of their own.
             when {
-                e.javaClass.name.startsWith("org.ecangi") -> Unit
+                appRefusal || deferred -> Unit
                 late -> failed(who, Fault.TIMEOUT)
                 !chain.call().isCanceled() -> failed(who, Fault.UNREACHABLE)
             }
@@ -130,6 +134,8 @@ internal object ServiceWatch {
         }
         throw e
     }
+
+    internal fun deadlineExpired(service: Service) = failed(service, Fault.TIMEOUT)
 
     private fun failed(service: Service, fault: Fault) { if (online()) note(service, fault) }
 

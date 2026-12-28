@@ -40,6 +40,7 @@ class GeminiVisionClient(
                 .connectTimeout(10, TimeUnit.SECONDS)
                 // 1600 px images (and up to 5 scanned pages) need more than 60 s on mobile networks.
                 .readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS)
+                .eventListenerFactory(org.ecangi.agent.iaaa.diag.ServiceWatchDeadline.factory())
                 .addInterceptor(ServiceWatch.on(Service.Kind.GEMINI)).build()
         }
 

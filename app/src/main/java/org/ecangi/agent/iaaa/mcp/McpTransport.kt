@@ -30,6 +30,7 @@ internal class McpFailure(
  */
 internal class McpTransport(
     private val client: OkHttpClient = defaultClient().newBuilder()
+        .eventListenerFactory(org.ecangi.agent.iaaa.diag.ServiceWatchDeadline.factory())
         .addInterceptor(ServiceWatch.on { Service(Service.Kind.MCP, it) }).build(),
     private val maxBytes: Int = MAX_RESPONSE_BYTES
 ) {

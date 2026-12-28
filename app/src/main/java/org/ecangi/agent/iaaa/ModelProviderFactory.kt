@@ -28,6 +28,7 @@ object ModelProviderFactory {
         .addInterceptor(ProviderMode.paidGuard(context.applicationContext))
         .addInterceptor(UsageLedger(java.io.File(context.applicationContext.filesDir, "usage.json")))
         .addInterceptor(spendInterceptor(context.applicationContext))
+        .eventListenerFactory(org.ecangi.agent.iaaa.diag.ServiceWatchDeadline.factory())
         .addInterceptor(ServiceWatch.on(Service.Kind.DEEPSEEK))
         .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS).readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
         .callTimeout(120, java.util.concurrent.TimeUnit.SECONDS).build().also { metered = it }

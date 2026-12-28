@@ -32,6 +32,7 @@ class ServiceWatchTest {
 
     private fun client(change: OkHttpClient.Builder.() ->
         Unit = {}) = OkHttpClient.Builder().retryOnConnectionFailure(false)
+        .eventListenerFactory(ServiceWatchDeadline.factory())
         .addInterceptor(ServiceWatch.on(Service.Kind.DEEPSEEK)).apply(change).build()
     private fun ask(client: OkHttpClient = client()) = client.newCall(Request.Builder().url(server.url("/")).build())
 
@@ -95,5 +96,32 @@ class ServiceWatchTest {
         ServiceWatch.online = { false }
         fails(ComposioFailure.network(timedOut = false))
         assertEquals(listOf(null, Fault.KEY_REFUSED, Fault.TIMEOUT, Fault.UNREACHABLE), seen.map { it.second })
+    }
+    @Test fun callDeadlineIncludesTimeBeforeTheHealthInterceptor() {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        val failures = java.util.concurrent.atomic.AtomicInteger()
+        val listener = object : okhttp3.EventListener() {
+            override fun callFailed(call: okhttp3.Call, ioe: IOException) { failures.incrementAndGet() }
+        }
+        val watched = OkHttpClient.Builder().retryOnConnectionFailure(false)
+            .eventListenerFactory(ServiceWatchDeadline.factory(okhttp3.EventListener.Factory { listener }))
+            .callTimeout(200, TimeUnit.MILLISECONDS)
+            .addInterceptor { chain ->
+                Thread.sleep(100)
+                chain.proceed(chain.request())
+            }
+            .addInterceptor(ServiceWatch.on(Service.Kind.DEEPSEEK)).build()
+        val failure = assertThrows(IOException::class.java) { ask(watched).execute() }
+        assertEquals("timeout", failure.message)
+        assertEquals(1, failures.get())
+        assertEquals(listOf(deep to Fault.TIMEOUT), seen)
+    }
+    @Test fun explicitCancellationWithAWholeCallDeadlineDoesNotCreateAServiceFault() {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        val call = ask(client { callTimeout(5, TimeUnit.SECONDS) })
+        val cancel = thread { server.takeRequest(2, TimeUnit.SECONDS); call.cancel() }
+        assertThrows(IOException::class.java) { call.execute() }
+        cancel.join()
+        assertEquals(emptyList<Any>(), seen)
     }
 }
