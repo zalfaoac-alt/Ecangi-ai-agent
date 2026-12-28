@@ -165,23 +165,26 @@ internal object FactRestoreProof {
 
         // What was present only on this phone cannot be represented by an incoming record.
         private fun verifyLocal() {
-            baseline.optJSONObject("facts")?.keys()?.forEach { id ->
-                if (id !in considered && id !in touched) {
-                    val final = byId[id]
-                    val lawfulSettlement = lawfullySettled(final, id)
-                    if (final?.let { retained(it, baseline) } != true && !lawfulSettlement) missing++
-                }
+            val ids = baseline.optJSONObject("facts")?.keys() ?: return
+            for (id in ids) {
+                if (id in considered || id in touched) continue
+                val final = byId[id]
+                val lawfulSettlement = lawfullySettled(final, id)
+                val retainedLocally = final != null && retained(final, baseline)
+                if (!retainedLocally && !lawfulSettlement) missing++
             }
         }
 
         private fun lawfullySettled(final: Fact?, id: String): Boolean {
             val parent = final?.let { ownerCorrections[it.contradicts] }
-            return final != null && parent != null && final.status == Status.SUPERSEDED && !final.trashed &&
-                scopeMatches(final, parent) && lookup(baseline, "factState", id) == "CONTRADICTED:false" &&
-                lookup(baseline, "factIdentity", id) == identity(final) && final.updated == parent.updated &&
-                lookup(baseline, "factMeta", id)?.split(',')?.let {
-                    it.first() == governed(final) && versions(final).containsAll(it.drop(1))
-                } == true
+            if (final == null || parent == null) return false
+            val state = final.status == Status.SUPERSEDED && !final.trashed &&
+                lookup(baseline, "factState", id) == "CONTRADICTED:false"
+            val stableIdentity = scopeMatches(final, parent) && lookup(baseline, "factIdentity", id) == identity(final) &&
+                final.updated == parent.updated
+            return state && stableIdentity && lookup(baseline, "factMeta", id)?.split(',')?.let {
+                it.first() == governed(final) && versions(final).containsAll(it.drop(1))
+            } == true
         }
     }
 }

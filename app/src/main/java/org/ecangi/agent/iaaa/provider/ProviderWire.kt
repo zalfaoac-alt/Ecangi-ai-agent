@@ -5,7 +5,10 @@ import androidx.annotation.VisibleForTesting
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import okhttp3.RequestBody
+import okio.BufferedSink
 import org.ecangi.agent.iaaa.ProviderFailure
+import org.json.JSONObject
 import java.io.IOException
 import java.net.ConnectException
 
@@ -58,4 +61,21 @@ internal object ProviderWire {
     fun builder(current: () -> Unit): OkHttpClient.Builder = OkHttpClient.Builder()
         .apply { detour?.let(::addInterceptor) }
         .addNetworkInterceptor { chain -> current(); chain.proceed(chain.request()) }
+}
+
+internal fun singleDeepSeekChoice(raw: String): JSONObject {
+    val json = JSONObject(raw)
+    compatibleEnvelopeFailure(json)?.let { throw it }
+    val choices = json.getJSONArray("choices")
+    if (choices.length() != 1) throw IOException("Unexpected multiple or missing model choices")
+    return choices.getJSONObject(0)
+}
+
+internal fun oneShotBody(payload: RequestBody, oneShot: Boolean): RequestBody {
+    return if (!oneShot) payload else object : RequestBody() {
+        override fun contentType() = payload.contentType()
+        override fun contentLength() = payload.contentLength()
+        override fun isOneShot() = true
+        override fun writeTo(sink: BufferedSink) = payload.writeTo(sink)
+    }
 }

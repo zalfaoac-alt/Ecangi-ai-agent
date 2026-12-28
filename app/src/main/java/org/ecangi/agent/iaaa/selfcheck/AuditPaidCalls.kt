@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.selfcheck
 
+import okhttp3.OkHttpClient
+import org.ecangi.agent.iaaa.spend.SpendInterceptor
 import org.ecangi.agent.iaaa.spend.SpendMeter
 
 /** Pays only from a persisted, separately reviewed reservation; the ordinary account meter still applies. */
@@ -72,5 +74,13 @@ internal class AuditPaidCalls private constructor(
             catch (_: java.io.IOException) { reject(provider, "Audit spending ledger is unavailable.") }
 
         private fun reject(provider: String, reason: String): Nothing = throw SpendMeter.BudgetReached(provider, reason)
+    }
+}
+
+internal fun deepSeekAuditPayment(audit: SelfCheckBoundary.Session?, client: OkHttpClient): AuditPaidCalls? {
+    return audit?.let {
+        if (client.interceptors.none { interceptor -> interceptor is SpendInterceptor })
+            throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Audit cost meter is unavailable.")
+        it.paid ?: throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Audit mode does not authorize live calls.")
     }
 }

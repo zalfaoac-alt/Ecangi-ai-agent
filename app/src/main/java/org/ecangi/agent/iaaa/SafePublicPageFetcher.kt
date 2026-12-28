@@ -54,17 +54,10 @@ class SafePublicPageFetcher(
 
         /** True when the address is not a public unicast address. */
         fun isForbiddenAddress(address: InetAddress): Boolean {
-            if (address.isAnyLocalAddress || address.isLoopbackAddress ||
-                address.isLinkLocalAddress || address.isSiteLocalAddress ||
-                address.isMulticastAddress) return true
+            val local = address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress
+            if (local || address.isSiteLocalAddress || address.isMulticastAddress) return true
             val b = address.address
-            if (b.size == 4) {
-                val a = b[0].toInt() and 255
-                val c = b[1].toInt() and 255
-                return a !in 1..223 || a == 10 || a == 127 || a == 0 ||
-                    (a == 100 && c in 64..127) || (a == 169 && c == 254) ||
-                    (a == 192 && c == 0) || (a == 198 && c in 18..19)
-            }
+            if (b.size == 4) return forbiddenV4(b)
             if (b.size == 16) return (b[0].toInt() and 254) == 252 // fc00::/7 unique-local
             return true
         }
@@ -174,4 +167,12 @@ class SafePublicPageFetcher(
 
     private fun fail(url: String, reason: String, code: Int = -1) =
         Page(url, false, code, "", reason)
+}
+
+private fun forbiddenV4(b: ByteArray): Boolean {
+    val a = b[0].toInt() and 255
+    val c = b[1].toInt() and 255
+    return a !in 1..223 || a == 10 || a == 127 || a == 0 ||
+        (a == 100 && c in 64..127) || (a == 169 && c == 254) ||
+        (a == 192 && c == 0) || (a == 198 && c in 18..19)
 }

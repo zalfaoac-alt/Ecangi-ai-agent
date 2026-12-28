@@ -7,7 +7,6 @@ import org.ecangi.agent.iaaa.promises.PromiseMailRead
 import org.ecangi.agent.iaaa.selfcheck.AuditPaidCalls
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.spend.SpendBound
-import org.ecangi.agent.iaaa.spend.SpendInterceptor
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.ecangi.agent.iaaa.stream.DeepSeekStreamRead
 import kotlinx.coroutines.CancellationException
@@ -144,35 +143,15 @@ class DeepSeekNativeProvider(
             require(toolChoice in setOf("auto", "none", "required"))
             val key = apiKey().trim()
             if (key.isBlank()) throw DeepSeekKeyMissing()
-            val body = JSONObject().put("model", model).put("messages", messages)
-                .put("max_tokens", 8192)
-            // Legacy names never think; the current name thinks by default, so it is switched off unless depth was
-            // asked.
-            if (way != Way.DEEP && model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
-            if (tools.length() > 0) {
-                body.put("tools", tools)
-                body.put("tool_choice", toolChoice)
-            } else {
-                require(toolChoice != "required") { "Cannot require tools when none are registered" }
-            }
-            if (way == Way.DEEP) org.ecangi.agent.iaaa.cognitive.DeepThinking.decorate(body)
+            val body = requestBody(model, messages, tools, toolChoice, way)
             val audit = kotlin.coroutines.coroutineContext[SelfCheckBoundary.Key]
-            val paid = audit?.let {
-                if (client.interceptors.none { interceptor -> interceptor is SpendInterceptor })
-                    throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Audit cost meter is unavailable.")
-                it.paid ?: throw SpendMeter.BudgetReached(SpendMeter.DEEPSEEK, "Audit mode does not authorize live calls.")
-            }
+            val paid = org.ecangi.agent.iaaa.selfcheck.deepSeekAuditPayment(audit, client)
             val live = DeepSeekStreamRead.streamFor(currentCoroutineContext())
             if (live != null) DeepSeekStreamRead.decorate(body)
             val payload = body.toString().toRequestBody("application/json".toMediaType())
             val promise = kotlin.coroutines.coroutineContext[PromiseGmailRun]
             val oneShot = way == Way.ONCE || paid != null || kotlin.coroutines.coroutineContext[PromiseMailRead.Key] != null
-            val outbound = if (!oneShot) payload else object : RequestBody() {
-                override fun contentType() = payload.contentType()
-                override fun contentLength() = payload.contentLength()
-                override fun isOneShot() = true
-                override fun writeTo(sink: BufferedSink) = payload.writeTo(sink)
-            }
+            val outbound = org.ecangi.agent.iaaa.provider.oneShotBody(payload, oneShot)
             val traceTransport = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.selfcheck.TraceRuntime]
                 ?.transport(SpendMeter.DEEPSEEK, model)
             val request = Request.Builder().url("https://api.deepseek.com/v1/chat/completions")
@@ -208,6 +187,22 @@ class DeepSeekNativeProvider(
             }
         }
 
+    private fun requestBody(model: String, messages: JSONArray, tools: JSONArray, toolChoice: String, way: Way): JSONObject {
+        val body = JSONObject().put("model", model).put("messages", messages)
+            .put("max_tokens", 8192)
+        // Legacy names never think; the current name thinks by default, so it is switched off unless depth was
+        // asked.
+        if (way != Way.DEEP && model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
+        if (tools.length() > 0) {
+            body.put("tools", tools)
+            body.put("tool_choice", toolChoice)
+        } else {
+            require(toolChoice != "required") { "Cannot require tools when none are registered" }
+        }
+        if (way == Way.DEEP) org.ecangi.agent.iaaa.cognitive.DeepThinking.decorate(body)
+        return body
+    }
+
     private fun checkResponse(response: okhttp3.Response, model: String) {
         if (!response.isSuccessful) {
             // The error body never contains the key; a short excerpt makes failures understandable.
@@ -227,11 +222,7 @@ class DeepSeekNativeProvider(
     private class MalformedReply(cause: Throwable) : IOException("DeepSeek reply cannot be read", cause)
 
     private fun turnOf(raw: String): ModelTurn {
-        val json = JSONObject(raw)
-        org.ecangi.agent.iaaa.provider.compatibleEnvelopeFailure(json)?.let { throw it }
-        val choices = json.getJSONArray("choices")
-        if (choices.length() != 1) throw IOException("Unexpected multiple or missing model choices")
-        val choice = choices.getJSONObject(0)
+        val choice = org.ecangi.agent.iaaa.provider.singleDeepSeekChoice(raw)
         val message = choice.getJSONObject("message")
         val finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
         org.ecangi.agent.iaaa.provider.badEnding(finishReason, message)?.let { throw it }

@@ -119,15 +119,7 @@ class ReadDocumentNativeTool(
     private fun copySnapshot(file: File, snapshot: File) {
         file.inputStream().use { from ->
             snapshot.outputStream().use { to ->
-                val buffer = ByteArray(16_384)
-                var remaining = PdfVisionConsent.MAX_BYTES
-                while (true) {
-                    val read = from.read(buffer)
-                    if (read == -1) break
-                    require(read <= remaining) { "PDF is too large" }
-                    to.write(buffer, 0, read)
-                    remaining -= read
-                }
+                copyBoundedPdf(from, to)
             }
         }
     }
@@ -167,4 +159,16 @@ class ReadDocumentNativeTool(
     private fun errorJson(code: String, reason: String) =
         JSONObject().put("status", "error").put("reason", reason)
             .put("error", JSONObject().put("code", code).put("message", reason)).toString()
+}
+
+private fun copyBoundedPdf(from: java.io.InputStream, to: java.io.OutputStream) {
+    val buffer = ByteArray(16_384)
+    var remaining = PdfVisionConsent.MAX_BYTES
+    while (true) {
+        val read = from.read(buffer)
+        if (read == -1) break
+        require(read <= remaining) { "PDF is too large" }
+        to.write(buffer, 0, read)
+        remaining -= read
+    }
 }

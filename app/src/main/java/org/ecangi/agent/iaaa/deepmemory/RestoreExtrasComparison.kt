@@ -84,7 +84,7 @@ internal class RestoreExtrasComparison(
                 val now = here[k]
                 val before = b.get("sources", k)
                 if (before == null) {
-                    if (now != null && sourceContent(now) == sourceContent(e)) restored++ else miss("sources")
+                    if (now != null && sourceContent(now, digests) == sourceContent(e, digests)) restored++ else miss("sources")
                 } else if (preservedSource(k, now, before)) preserved++ else miss("sources")
             }
             b.map("sources").keys().asSequence().filterNot { it in incoming }.forEach { k ->
@@ -93,10 +93,8 @@ internal class RestoreExtrasComparison(
         }
     }
 
-    private fun sourceContent(e: SourceLedger.Entry): String = digests.hash(e.fetchedAt, e.httpCode, e.contentLength)
-
     private fun preservedSource(key: String, row: SourceLedger.Entry?, before: String?): Boolean {
-        if (row == null || sourceContent(row) != before) return false
+        if (row == null || sourceContent(row, digests) != before) return false
         val detail = b.get("sourceMetadata", key)
         return detail == null || digests.sourceDetail(row) == detail
     }
@@ -171,3 +169,5 @@ internal class RestoreExtrasComparison(
 
 private fun cleanEvent(e: FailureLog.Event) = e.copy(key = e.key.take(80),
         example = e.example.replace(Regex("\\s+"), " ").trim().take(FailureLog.MAX_EXAMPLE))
+
+private fun sourceContent(e: SourceLedger.Entry, digests: RestoreDigests): String = digests.hash(e.fetchedAt, e.httpCode, e.contentLength)

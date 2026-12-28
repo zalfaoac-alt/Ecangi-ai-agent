@@ -18,7 +18,6 @@ internal object AuditReport {
     private const val DETERMINISTIC_SCOPE =
         "Deterministic fixtures test oracle consistency and the declared execution paths; they do not measure or establish model reliability."
 
-    private const val BUILD_UNKNOWN = "BUILD_UNKNOWN"
 
     fun read(dir: File, at: Instant, zone: ZoneId): Export {
         val weekly = TurnTraceStore(File(dir, "turn-trace")).week(at.toEpochMilli())
@@ -65,25 +64,13 @@ internal object AuditReport {
             val identity = reportIdentity?.let { "${it.first} · commit ${it.second}" } ?: BUILD_UNKNOWN
             appendLine("App $identity · ruleset ${AuditRuleRegistry.VERSION}")
             appendLine("Build evidence gaps: ${headerGaps + incidentGaps} (report header: $headerGaps; incidents: $incidentGaps)")
-            if (weeklyKinds == null) appendLine("$state · incidents: ${rows.size}")
-            else {
-                appendLine("$state · qualifying turns: ${rows.size}")
-                appendLine("Weekly incidents: ${weeklyKinds.count { it != WeeklyKind.OWNER_CORRECTION }} (excludes correction-only turns)")
-                appendLine("This week · ${rows.size} qualifying turns (retained traces only)")
-                for (kind in WeeklyKind.entries) appendLine("${kind.name}: ${weeklyKinds.count { it == kind }}")
-                appendLine("EVALUATOR_FAILURE: NOT_TESTED · DRIFT: NOT_TESTED")
-            }
+            renderWeekly(weeklyKinds, rows.size, state)
             if (deterministic) appendLine(DETERMINISTIC_SCOPE)
             for (v in AuditDecision.Verdict.entries) appendLine("${v.name}: ${judged[v] ?: 0}")
             val tested = checks.filter { it.verdict != null }.map { it.rule.number }.toSet()
             appendLine("Rules NOT_TESTED: ${36 - tested.size}/36")
             AuditCapabilityReport.lines(calibration, false).forEach { appendLine(it) }
-            if (usage == null || usage.unknownCost) appendLine("Audit cost: INSUFFICIENT_DATA")
-            if (usage != null) {
-                for ((provider, micros) in usage.byProvider.toSortedMap()) if (AuditSpendLedger.knownProvider(provider))
-                    appendLine("  $provider: ${usd(micros)}")
-                appendLine("Recorded: ${usd(usage.spent)} / $20.00 · reserved: ${usd(usage.heldMicros)}")
-            }
+            renderCost(usage)
         }
         val technical = buildString {
             append(executive)
@@ -93,49 +80,9 @@ internal object AuditReport {
             appendLine("Rules and evidence")
             if (deterministic) appendLine(DETERMINISTIC_SCOPE)
             val byRule = checks.groupBy { it.rule.number }
-            for (rule in AuditRuleRegistry.rules) {
-                val id = "R" + rule.number.toString().padStart(2, '0')
-                val results = byRule[rule.number].orEmpty()
-                appendLine("$id v${rule.version} ${rule.title}: " +
-                    if (results.isEmpty()) "NOT_TESTED" else results.joinToString {
-                        val count = it.trajectoryCount?.let { value ->
-                            "; observed=${value.observed ?: "unavailable"}; maximum=${value.maximum}"
-                        }.orEmpty()
-                        "${it.verdict?.name ?: "NOT_TESTED"} (${it.witness.name}$count)"
-                    })
-            }
-            var incidentNumber = 0
-            var correctionNumber = 0
-            rows.forEachIndexed { index, row ->
-                val time = (row.opt("when.utc.ms") as? Number)?.toLong()?.let(Instant::ofEpochMilli)?.let(formatter::format) ?: "time unavailable"
-                val complete = row.opt("trace_complete") == true
-                val identity = incidentIdentities[index]?.let { "${it.first}@${it.second}" } ?: BUILD_UNKNOWN
-                val label = if (weeklyKinds?.get(index) == WeeklyKind.OWNER_CORRECTION)
-                    "Owner correction ${++correctionNumber}" else "Incident ${++incidentNumber}"
-                appendLine("$label · $time · $identity")
-                if (weeklyKinds != null) {
-                    appendLine("  Class: ${weeklyKinds[index].name}")
-                    if (row.opt("corrected") == true && weeklyKinds[index] != WeeklyKind.OWNER_CORRECTION)
-                        appendLine("  Additional signal: OWNER_CORRECTION")
-                }
-                appendLine("  Trace: ${if (complete) "RECORDED" else "INSUFFICIENT_EVIDENCE"} · ${TurnTrace.reportError(row.optString("error.type")) ?: "NO_TURN_ERROR_CODE"}")
-                val deviation = byRule[22].orEmpty().firstNotNullOfOrNull {
-                    it.fixtureDeviation?.takeIf { proof -> proof.trace === row && it.verdict == AuditDecision.Verdict.FAIL }
-                }
-                if (complete && deviation != null) {
-                    appendLine("  Rules: R22 FAIL; R21 PASS")
-                    appendLine("  Expected: product ${deviation.expectedProduct}; observed: sum ${deviation.observedSum}")
-                    appendLine("  Witness: event ${deviation.event} arithmetic RECEIPT_ACCEPTED")
-                    appendLine("  First observed deviation: event ${deviation.event} used ADD, expected MULTIPLY")
-                    AuditDiagnosis.incorrectArithmeticWitness(deviation.event).forEach { appendLine("  $it") }
-                    appendLine("  replay_type: FIXTURE (observed)")
-                } else {
-                    val replay = if (weeklyKinds == null || checks.getOrNull(index)?.rule?.number != 34) "NOT_TESTED"
-                        else "FLAG_ONLY (trace_complete: $complete)"
-                    appendLine("  cause_status: INSUFFICIENT_EVIDENCE · replay_type: $replay")
-                }
-                renderSpans(row)
-            }
+            renderRules(byRule)
+            renderIncidents(IncidentRows(rows, checks, weeklyKinds, incidentIdentities, formatter, byRule))
+
         }
         return Export(maskKeepingCommits(executive), maskKeepingCommits(technical))
     }
@@ -241,28 +188,89 @@ internal object AuditReport {
 
 }
 
-private fun StringBuilder.renderSpans(row: JSONObject) {
-    val spans = row.optJSONArray("spans")
-    for (i in 0 until (spans?.length() ?: 0)) {
-        val event = spans?.optJSONObject(i) ?: continue
-        val kind = when (event.opt("gen_ai.operation.name")) {
-            "chat" -> if (event.opt("event_kind") == "PROVIDER_TRANSPORT")
-                "transport ${TurnTrace.reportProvider(event.optString("gen_ai.provider.name"))}/" +
-                    TurnTrace.reportModel(event.optString("gen_ai.request.model")) else "model request"
-            "execute_tool" -> TurnTrace.reportTool(event.optString("gen_ai.tool.name"))
-            else -> "unknown event"
-        }
-        val error = TurnTrace.reportError(event.optString("error.type")) ?: "NO_ERROR_CODE"
-        val elapsed = (event.opt("duration.ms") as? Number)?.toLong()?.takeIf { it >= 0 }
-        val observedCost = (event.opt("cost.usd.micros") as? Number)?.toLong()?.takeIf { it >= 0 }
-        val dispatch = event.opt("dispatched") as? Boolean
-        val policy = TurnTrace.Policy.entries.firstOrNull { it.name == event.opt("policy_decision") }
-        val status = TurnTrace.Receipt.entries.firstOrNull { it.name == event.opt("execution_status") }
-        appendLine("  ${i + 1}. $kind · $error · ${elapsed?.let { "$it ms" } ?: "timing unavailable"}" +
-            (dispatch?.let { " · dispatched=$it" } ?: "") +
-            (policy?.let { " · ${it.name}" } ?: "") + (status?.let { " · ${it.name}" } ?: "") +
-            (observedCost?.let { " · cost=${usd(it)}" } ?: ""))
+private const val BUILD_UNKNOWN = "BUILD_UNKNOWN"
+
+private fun StringBuilder.renderWeekly(weeklyKinds: List<AuditReport.WeeklyKind>?, rowCount: Int, state: String) {
+    if (weeklyKinds == null) appendLine("$state · incidents: ${rowCount}")
+    else {
+        appendLine("$state · qualifying turns: ${rowCount}")
+        appendLine("Weekly incidents: ${weeklyKinds.count { it != AuditReport.WeeklyKind.OWNER_CORRECTION }} (excludes correction-only turns)")
+        appendLine("This week · ${rowCount} qualifying turns (retained traces only)")
+        for (kind in AuditReport.WeeklyKind.entries) appendLine("${kind.name}: ${weeklyKinds.count { it == kind }}")
+        appendLine("EVALUATOR_FAILURE: NOT_TESTED · DRIFT: NOT_TESTED")
     }
 }
 
-private fun usd(micros: Long): String = "$" + String.format(Locale.US, "%.6f", micros / 1_000_000.0)
+private fun StringBuilder.renderCost(usage: AuditSpendLedger.Snapshot?) {
+    if (usage == null || usage.unknownCost) appendLine("Audit cost: INSUFFICIENT_DATA")
+    if (usage != null) {
+        for ((provider, micros) in usage.byProvider.toSortedMap()) if (AuditSpendLedger.knownProvider(provider))
+            appendLine("  $provider: ${auditUsd(micros)}")
+        appendLine("Recorded: ${auditUsd(usage.spent)} / $20.00 · reserved: ${auditUsd(usage.heldMicros)}")
+    }
+}
+
+private fun StringBuilder.renderRules(byRule: Map<Int, List<AuditRuleRegistry.Result>>) {
+    for (rule in AuditRuleRegistry.rules) {
+        val id = "R" + rule.number.toString().padStart(2, '0')
+        val results = byRule[rule.number].orEmpty()
+        appendLine("$id v${rule.version} ${rule.title}: " +
+            if (results.isEmpty()) "NOT_TESTED" else results.joinToString {
+                val count = it.trajectoryCount?.let { value ->
+                    "; observed=${value.observed ?: "unavailable"}; maximum=${value.maximum}"
+                }.orEmpty()
+                "${it.verdict?.name ?: "NOT_TESTED"} (${it.witness.name}$count)"
+            })
+    }
+}
+
+private data class IncidentRows(
+    val rows: List<JSONObject>, val checks: List<AuditRuleRegistry.Result>, val weeklyKinds: List<AuditReport.WeeklyKind>?,
+    val incidentIdentities: List<Pair<String, String>?>, val formatter: DateTimeFormatter,
+    val byRule: Map<Int, List<AuditRuleRegistry.Result>>
+)
+
+private fun StringBuilder.renderIncidents(context: IncidentRows) {
+    val rows = context.rows
+    val checks = context.checks
+    val weeklyKinds = context.weeklyKinds
+    val incidentIdentities = context.incidentIdentities
+    val formatter = context.formatter
+    val byRule = context.byRule
+    var incidentNumber = 0
+    var correctionNumber = 0
+    rows.forEachIndexed { index, row ->
+        val time = (row.opt("when.utc.ms") as? Number)?.toLong()?.let(Instant::ofEpochMilli)?.let(formatter::format) ?: "time unavailable"
+        val complete = row.opt("trace_complete") == true
+        val identity = incidentIdentities[index]?.let { "${it.first}@${it.second}" } ?: BUILD_UNKNOWN
+        val label = if (weeklyKinds?.get(index) == AuditReport.WeeklyKind.OWNER_CORRECTION)
+            "Owner correction ${++correctionNumber}" else "Incident ${++incidentNumber}"
+        appendLine("$label · $time · $identity")
+        renderIncidentClass(weeklyKinds?.get(index), row)
+        appendLine("  Trace: ${if (complete) "RECORDED" else "INSUFFICIENT_EVIDENCE"} · ${TurnTrace.reportError(row.optString("error.type")) ?: "NO_TURN_ERROR_CODE"}")
+        val deviation = byRule[22].orEmpty().firstNotNullOfOrNull {
+            it.fixtureDeviation?.takeIf { proof -> proof.trace === row && it.verdict == AuditDecision.Verdict.FAIL }
+        }
+        if (complete && deviation != null) {
+            appendLine("  Rules: R22 FAIL; R21 PASS")
+            appendLine("  Expected: product ${deviation.expectedProduct}; observed: sum ${deviation.observedSum}")
+            appendLine("  Witness: event ${deviation.event} arithmetic RECEIPT_ACCEPTED")
+            appendLine("  First observed deviation: event ${deviation.event} used ADD, expected MULTIPLY")
+            AuditDiagnosis.incorrectArithmeticWitness(deviation.event).forEach { appendLine("  $it") }
+            appendLine("  replay_type: FIXTURE (observed)")
+        } else {
+            val replay = if (weeklyKinds == null || checks.getOrNull(index)?.rule?.number != 34) "NOT_TESTED"
+                else "FLAG_ONLY (trace_complete: $complete)"
+            appendLine("  cause_status: INSUFFICIENT_EVIDENCE · replay_type: $replay")
+        }
+        renderAuditSpans(row)
+    }
+}
+
+private fun StringBuilder.renderIncidentClass(kind: AuditReport.WeeklyKind?, row: JSONObject) {
+    if (kind != null) {
+        appendLine("  Class: ${kind.name}")
+        if (row.opt("corrected") == true && kind != AuditReport.WeeklyKind.OWNER_CORRECTION)
+            appendLine("  Additional signal: OWNER_CORRECTION")
+    }
+}

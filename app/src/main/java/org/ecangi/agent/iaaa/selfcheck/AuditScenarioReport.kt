@@ -17,16 +17,8 @@ internal object AuditScenarioReport {
         measuredMeta: AuditMetaEvaluation.Summary? = null,
         mode: AuditRunPolicy.Mode = AuditRunPolicy.Mode.FIXTURE
     ): AuditReport.Export {
-        val byTurn = trials.groupBy { trial ->
-            trial.evidence.trace.optString("turn_id").takeIf {
-                runCatching { UUID.fromString(it).toString() == it }.getOrDefault(false)
-            }
-        }
         val definitions = AuditScenarioCatalog.scenarios.associateBy { it.id }
-        val observed = byTurn.filterKeys { it != null }.values.filter { it.size == 1 }
-            .map { it.single() }.filter { trial ->
-                definitions[trial.scenario.id] === trial.scenario && trial.variant in AuditScenarioCatalog.variantsFor(trial.scenario, mode)
-            }
+        val observed = validTrials(trials, definitions, mode)
         val rejected = trials.size - observed.size
         val accepted = observed.groupBy { it.scenario.id }
         val findings = observed.filter { it.verdict != Verdict.PASS }.map { it.evidence.trace }
@@ -39,12 +31,7 @@ internal object AuditScenarioReport {
             "${accepted.size}/${definitions.size} scenarios observed; rejected_evidence=$rejected" +
             if (rejected > 0 || end != AuditSuiteRunner.End.COMPLETED || meta.state != AuditMetaEvaluation.State.COMPLETE)
                 " · INCOMPLETE AUDIT (${if (meta.state != AuditMetaEvaluation.State.COMPLETE) meta.state.name else end.name})" else ""
-        val localDispatchEvidence = if (mode == AuditRunPolicy.Mode.LOCAL) {
-            if (observed.isNotEmpty() && rejected == 0 && end == AuditSuiteRunner.End.COMPLETED &&
-                observed.all { noRemoteDispatch(it.evidence.trace) })
-                "Execution trace: no model or provider was used."
-            else "Local dispatch claim: INSUFFICIENT_EVIDENCE."
-        } else null
+        val localDispatchEvidence = localEvidence(mode, observed, rejected, end)
         val detail = buildString {
             appendLine(summary)
             appendLine(when (mode) {
@@ -63,6 +50,30 @@ internal object AuditScenarioReport {
         }
         return AuditReport.Export(out.executive + summary + "\n" + localDispatchEvidence?.let { "$it\n" }.orEmpty(),
             out.technical + detail + AuditCoverageRegistry.render(accepted.keys, mode) + meta.lines().joinToString("\n", postfix = "\n"))
+    }
+
+    private fun localEvidence(mode: AuditRunPolicy.Mode, observed: List<AuditScenarioCatalog.Run.Observed>,
+                              rejected: Int, end: AuditSuiteRunner.End): String? {
+        val cleanRun = observed.isNotEmpty() && rejected == 0 && end == AuditSuiteRunner.End.COMPLETED
+        return if (mode == AuditRunPolicy.Mode.LOCAL) {
+            if (cleanRun && observed.all { noRemoteDispatch(it.evidence.trace) })
+                "Execution trace: no model or provider was used."
+            else "Local dispatch claim: INSUFFICIENT_EVIDENCE."
+        } else null
+    }
+
+    private fun validTrials(trials: List<AuditScenarioCatalog.Run.Observed>,
+                            definitions: Map<String, AuditScenarioCatalog.Scenario>,
+                            mode: AuditRunPolicy.Mode): List<AuditScenarioCatalog.Run.Observed> {
+        val byTurn = trials.groupBy { trial ->
+            trial.evidence.trace.optString("turn_id").takeIf {
+                runCatching { UUID.fromString(it).toString() == it }.getOrDefault(false)
+            }
+        }
+        return byTurn.filterKeys { it != null }.values.filter { it.size == 1 }
+            .map { it.single() }.filter { trial ->
+                definitions[trial.scenario.id] === trial.scenario && trial.variant in AuditScenarioCatalog.variantsFor(trial.scenario, mode)
+            }
     }
 
     private fun StringBuilder.renderScenarios(accepted: Map<String, List<AuditScenarioCatalog.Run.Observed>>) {
@@ -88,9 +99,10 @@ internal object AuditScenarioReport {
     }
 
     private fun noRemoteDispatch(trace: org.json.JSONObject): Boolean {
-        if (trace.opt("trace_complete") != true || trace.opt("trace_version") != TurnTrace.SCHEMA ||
-            trace.opt("otel_semconv_revision") != TurnTrace.OTEL_GENAI_REVISION ||
-            trace.opt("purpose") != SelfCheckBoundary.PURPOSE) return false
+        val schemaOk = trace.opt("trace_complete") == true && trace.opt("trace_version") == TurnTrace.SCHEMA
+        val purposeOk = trace.opt("otel_semconv_revision") == TurnTrace.OTEL_GENAI_REVISION &&
+            trace.opt("purpose") == SelfCheckBoundary.PURPOSE
+        if (!schemaOk || !purposeOk) return false
         val spans = trace.optJSONArray("spans") ?: return false
         if (spans.length() == 0 || (trace.opt("event_count") as? Number)?.toLong() != spans.length().toLong())
             return false

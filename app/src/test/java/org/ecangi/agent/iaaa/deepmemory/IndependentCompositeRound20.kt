@@ -7,14 +7,17 @@ import java.io.File
 import java.nio.file.Files
 class IndependentCompositeRound20 {
  private fun store()=FactStore(File(Files.createTempDirectory("r20").toFile(),"facts.json"))
- private fun row(id:String,txt:String,project:String,at:Long,status:String="CONFIRMED",trashed:Boolean=false)=
-  JSONObject().put("id",id).put("text",txt).put("kind","FACT").put("project",project).put("status",status).put("source",if(status=="CONFIRMED")"owner" else "model").put("created",1).put("updated",at).put("trashed",trashed)
+ private enum class FixtureState(val status: String, val trashed: Boolean) {
+     CONFIRMED("CONFIRMED", false), PROVISIONAL("PROVISIONAL", false), TRASHED("CONFIRMED", true)
+ }
+ private fun row(id:String,txt:String,project:String,at:Long, state: FixtureState = FixtureState.CONFIRMED)=
+  JSONObject().put("id",id).put("text",txt).put("kind","FACT").put("project",project).put("status",state.status).put("source",if(state.status=="CONFIRMED")"owner" else "model").put("created",1).put("updated",at).put("trashed",state.trashed)
  private fun actual(s:FactStore)=MemoryRestoreVerification.Actual(s,JSONObject(),emptyList(),emptyList(),null,null)
  private fun arr(r:JSONObject)=JSONArray().put(r)
  private fun input(r:JSONObject)=MemoryRestoreInput(arr(r),JSONObject(),emptyList(),JSONArray())
  @Test fun realMergeIncorrectScopeSuppressionCannotReceiveCleanRestoreVerdict(){
   val s=store();val text="synthetic project frozen delivery"
-  s.mergeFrom(arr(row("A",text,"Alpha",10,trashed=true)))
+  s.mergeFrom(arr(row("A",text,"Alpha",10,state=FixtureState.TRASHED)))
   val before=MemoryRestoreVerification.Baseline.capture(actual(s))
   val incoming=row("B",text,"Beta",20)
   val changed=s.mergeFrom(arr(incoming))
@@ -27,7 +30,7 @@ class IndependentCompositeRound20 {
  @Test fun correctAuthorityPreservingMergeMustBeRecognizedByVerifier(){
   val s=store();s.mergeFrom(arr(row("shared","synthetic verified owner value","P",10)))
   val before=MemoryRestoreVerification.Baseline.capture(actual(s))
-  val next=row("shared","synthetic proposed model value","P",20,"PROVISIONAL")
+  val next=row("shared","synthetic proposed model value","P",20, FixtureState.PROVISIONAL)
   s.mergeFrom(arr(next))
   val result=MemoryRestoreVerification.verify(input(next),actual(s),before)
   assertEquals("synthetic verified owner value",s.get("shared")!!.text)
@@ -37,7 +40,7 @@ class IndependentCompositeRound20 {
  }
  @Test fun actualStrengtheningFromOwnerMustNotBeReportedAsUnchanged(){
   val s=store();val text="synthetic provisional reference"
-  s.mergeFrom(arr(row("old",text,"P",10,"PROVISIONAL")))
+  s.mergeFrom(arr(row("old",text,"P",10, FixtureState.PROVISIONAL)))
   val before=MemoryRestoreVerification.Baseline.capture(actual(s))
   val next=row("new",text,"P",20)
   val changed=s.mergeFrom(arr(next));assertEquals(1,changed)

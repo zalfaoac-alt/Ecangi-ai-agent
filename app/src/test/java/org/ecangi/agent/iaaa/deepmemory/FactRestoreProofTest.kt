@@ -10,16 +10,19 @@ import java.nio.file.Files
 
 class FactRestoreProofTest {
     private fun store() = FactStore(File(Files.createTempDirectory("proof").toFile(), "facts.json"))
-    private fun row(id: String, words: String, scope: String, at: Long, status: String = "CONFIRMED", deleted: Boolean = false) =
+    private enum class FixtureState(val status: String, val trashed: Boolean) {
+        CONFIRMED("CONFIRMED", false), PROVISIONAL("PROVISIONAL", false), TRASHED("CONFIRMED", true)
+    }
+    private fun row(id: String, words: String, scope: String, at: Long, state: FixtureState = FixtureState.CONFIRMED) =
         JSONObject().put("id", id).put("text", words).put("kind", "FACT").put("project", scope)
-            .put("status", status).put("source", if (status == "CONFIRMED") "owner" else "model")
-            .put("created", 1).put("updated", at).put("trashed", deleted)
+            .put("status", state.status).put("source", if (state.status == "CONFIRMED") "owner" else "model")
+            .put("created", 1).put("updated", at).put("trashed", state.trashed)
     private fun rows(vararg entries: JSONObject) = JSONArray().apply { entries.forEach { put(it) } }
     private fun baseline(s: FactStore) = JSONObject().also { FactRestoreProof.capture(it, s.all(true)) }
 
     @Test fun wrongProjectAndMissingLocalOnlyFactCannotBeCertified() {
         val local = store()
-        val alpha = row("a", "synthetic same wording", "Alpha", 10, deleted = true)
+        val alpha = row("a", "synthetic same wording", "Alpha", 10, state = FixtureState.TRASHED)
         val private = row("p", "synthetic baseline only", "Private", 12)
         local.mergeFrom(rows(alpha, private))
         val before = baseline(local)
@@ -36,7 +39,7 @@ class FactRestoreProofTest {
         val local = store()
         local.mergeFrom(rows(row("id", "synthetic owner value", "P", 10)))
         val before = baseline(local)
-        val incoming = rows(row("id", "synthetic model value", "P", 20, "PROVISIONAL"))
+        val incoming = rows(row("id", "synthetic model value", "P", 20, FixtureState.PROVISIONAL))
         local.mergeFrom(incoming)
         assertEquals(0, FactRestoreProof.check(incoming, local, before).missing)
         val broken = store().also { it.mergeFrom(incoming) }
@@ -45,7 +48,7 @@ class FactRestoreProofTest {
 
     @Test fun strengtheningIsCountedAndWrongScopeIsRejected() {
         val local = store()
-        local.mergeFrom(rows(row("old", "synthetic shared words", "P", 10, "PROVISIONAL")))
+        local.mergeFrom(rows(row("old", "synthetic shared words", "P", 10, FixtureState.PROVISIONAL)))
         val before = baseline(local)
         val incoming = rows(row("new", "synthetic shared words", "P", 20))
         local.mergeFrom(incoming)
@@ -58,7 +61,7 @@ class FactRestoreProofTest {
 
     @Test fun priorDeletedSameScopeIsNotResurrected() {
         val local = store()
-        local.mergeFrom(rows(row("old", "synthetic deleted words", "P", 10, deleted = true)))
+        local.mergeFrom(rows(row("old", "synthetic deleted words", "P", 10, state = FixtureState.TRASHED)))
         val before = baseline(local)
         val incoming = rows(row("new", "synthetic deleted words", "P", 20))
         assertEquals(0, local.mergeFrom(incoming))
