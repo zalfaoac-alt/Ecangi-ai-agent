@@ -160,6 +160,26 @@ class ProviderInterruptionTest {
         assertFalse("an interrupted reply has no measured usage", usage.measuredDay(LocalDate.now()).complete)
     }
 
+    @Test fun `stop before response headers marks uncertain usage without counting a reply`() = runBlocking {
+        val failed = CompletableDeferred<Unit>()
+        val witnessed = client.newBuilder().eventListener(object : okhttp3.EventListener() {
+            override fun callFailed(call: okhttp3.Call, ioe: IOException) { failed.complete(Unit) }
+        }).build()
+        val before = server.requestCount
+        // A real accepted request with no response headers at all. The body interceptor cannot count a reply.
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        val asking = async(Dispatchers.IO) {
+            ModelTransportRetry.complete(provider(witnessed), JSONArray(), JSONArray(), "none")
+        }
+        withTimeout(1_000) { while (server.requestCount == before) delay(10) }
+        withTimeout(1_000) { asking.cancelAndJoin() }
+        withTimeout(1_000) { failed.await() }
+        assertEquals("no retry after Stop", 1, server.requestCount - before)
+        assertEquals("no measured tokens or successful call", null, usage.day(LocalDate.now()))
+        assertFalse("dispatched request lost before headers is unknown spend, not measured zero",
+            usage.measuredDay(LocalDate.now()).complete)
+    }
+
     @Test fun `requests at the same time each get their own reply`() = runBlocking {
         server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
             override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
