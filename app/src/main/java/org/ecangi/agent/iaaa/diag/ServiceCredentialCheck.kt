@@ -49,14 +49,14 @@ internal object ServiceCredentialCheck {
     /** Only fixed first-party metadata endpoints, authenticated in headers. No model/tool execution or prompt. */
     fun request(provider: String, key: String): Request? {
         if (key.isBlank() || key.any { it !in '!'..'~' }) return null
-        val (url, header, value) = when (provider) {
+        val fields = when (provider) {
             "deepseek" -> Triple("https://api.deepseek.com/user/balance", "Authorization", "Bearer $key")
             "gemini" -> Triple("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", "x-goog-api-key", key)
             "tavily" -> Triple("https://api.tavily.com/usage", "Authorization", "Bearer $key")
             "composio" -> Triple("https://backend.composio.dev/api/v3.1/toolkits?limit=1", "x-api-key", key)
-            else -> return null // No general, non-inference Exa key endpoint verified.
+            else -> null // No general, non-inference Exa key endpoint verified.
         }
-        return Request.Builder().url(url).header(header, value).get().build()
+        return fields?.let { (url, header, value) -> Request.Builder().url(url).header(header, value).get().build() }
     }
 
     private fun objectOf(body: String): JSONObject? = StrictJson.objectOrNull(body)
@@ -71,16 +71,18 @@ internal object ServiceCredentialCheck {
     }
 
     fun classify(provider: String, code: Int, body: String): Status {
-        if (code == HttpStatus.BAD_REQUEST && provider == "gemini") {
-            val details = objectOf(body)?.optJSONObject("error")?.optJSONArray("details")
-            if (details != null && (0 until details.length()).any {
-                    details.optJSONObject(it)?.opt("reason") == "API_KEY_INVALID"
-                }) return Status.REFUSED
-        }
-        if (code != HttpStatus.OK) return fromHttp(code).takeUnless { it == Status.RESPONDED } ?: Status.UNVERIFIED
-        val o = objectOf(body) ?: return Status.UNVERIFIED
-        if (!o.isNull("error")) return Status.UNVERIFIED
-        return when (provider) {
+        if (code == HttpStatus.BAD_REQUEST && provider == "gemini" && invalidGeminiKey(body)) return Status.REFUSED
+        return if (code != HttpStatus.OK) fromHttp(code).takeUnless { it == Status.RESPONDED } ?: Status.UNVERIFIED
+        else objectOf(body)?.takeIf { it.isNull("error") }?.let { classifyBody(provider, it) } ?: Status.UNVERIFIED
+    }
+
+    private fun invalidGeminiKey(body: String): Boolean {
+        val details = objectOf(body)?.optJSONObject("error")?.optJSONArray("details") ?: return false
+        return (0 until details.length()).any { details.optJSONObject(it)?.opt("reason") == "API_KEY_INVALID" }
+    }
+
+    private fun classifyBody(provider: String, o: JSONObject): Status =
+        when (provider) {
             "deepseek" -> if (o.optJSONArray("balance_infos") == null) Status.UNVERIFIED
                 else when (o.opt("is_available")) { true -> Status.AUTHORIZED; false -> Status.NO_BALANCE; else -> Status.UNVERIFIED }
             "gemini" -> if (o.optJSONArray("models") != null) Status.AUTHORIZED else Status.UNVERIFIED
@@ -88,13 +90,13 @@ internal object ServiceCredentialCheck {
             "composio" -> if (o.optJSONArray("items") != null) Status.AUTHORIZED else Status.UNVERIFIED
             else -> Status.UNVERIFIED
         }
-    }
 
     /** Only the known search response schema can turn an ordinary HTTP success into operation evidence. */
     fun verifiedSearch(provider: String?, path: String, code: Int, body: String): Boolean {
         if (provider !in setOf("exa", "tavily") || path != "/search" || code != HttpStatus.OK) return false
-        val o = objectOf(body) ?: return false
-        return o.isNull("error") && (!o.has("success") || o.opt("success") == true) && o.optJSONArray("results") != null
+        return objectOf(body)?.let { o ->
+            o.isNull("error") && (!o.has("success") || o.opt("success") == true) && o.optJSONArray("results") != null
+        } == true
     }
 
     /** No redirect/retry or external call without an explicit settings action. */

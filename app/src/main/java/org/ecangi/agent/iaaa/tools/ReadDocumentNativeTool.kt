@@ -92,24 +92,43 @@ class ReadDocumentNativeTool(
                 ?: return errorJson("UNSUPPORTED_FORMAT", "unsupported format: .${file.extension}")
             val pdf = (adapter as? PdfFormatAdapter)?.let { inspectPdf(it, file, filename, direct) }
             val text = pdf?.text ?: adapter.extractText(file)
-            JSONObject().apply {
-                put("status", "ok")
-                put("filename", filename)
-                put("format", file.extension.lowercase())
-                put("size", file.length())
-                put("text", text.take(TEXT_LIMIT))
-                if (text.length > TEXT_LIMIT) put("truncated", "Only the first $TEXT_LIMIT of ${text.length} characters are here. Tell the owner.")
-                if (pdf != null) {
-                    put("coverage", pdf.coverage())
-                    if (pdf.visionStatus == "approval_required_or_denied")
-                        put("reason", if (StrictLocal.on()) StrictLocal.kept("The scanned pages") else "The scanned pages could not be read without approval to send them to Google Gemini OCR. No pages were sent.")
-                }
-            }.toString()
+            renderedRead(file, filename, text, pdf)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
             // OutOfMemoryError included: a huge or broken file is reported, never a crash.
             errorJson("DOCUMENT_READ_FAILED", "read failed: ${e.javaClass.simpleName}: ${e.message?.take(300) ?: "no additional platform detail"}")
+        }
+    }
+
+    private fun renderedRead(file: File, filename: String, text: String, pdf: PdfFormatAdapter.Reading?): String =
+        JSONObject().apply {
+            put("status", "ok")
+            put("filename", filename)
+            put("format", file.extension.lowercase())
+            put("size", file.length())
+            put("text", text.take(TEXT_LIMIT))
+            if (text.length > TEXT_LIMIT) put("truncated", "Only the first $TEXT_LIMIT of ${text.length} characters are here. Tell the owner.")
+            if (pdf != null) {
+                put("coverage", pdf.coverage())
+                if (pdf.visionStatus == "approval_required_or_denied")
+                    put("reason", if (StrictLocal.on()) StrictLocal.kept("The scanned pages") else "The scanned pages could not be read without approval to send them to Google Gemini OCR. No pages were sent.")
+            }
+        }.toString()
+
+    private fun copySnapshot(file: File, snapshot: File) {
+        file.inputStream().use { from ->
+            snapshot.outputStream().use { to ->
+                val buffer = ByteArray(16_384)
+                var remaining = PdfVisionConsent.MAX_BYTES
+                while (true) {
+                    val read = from.read(buffer)
+                    if (read == -1) break
+                    require(read <= remaining) { "PDF is too large" }
+                    to.write(buffer, 0, read)
+                    remaining -= read
+                }
+            }
         }
     }
 
@@ -125,19 +144,7 @@ class ReadDocumentNativeTool(
         // Parse and render the same private snapshot, so replacing a saved PDF cannot reuse its approval.
         val snapshot = ScratchCopies.create("pdf-vision-", ".pdf")
         try {
-            file.inputStream().use { from ->
-                snapshot.outputStream().use { to ->
-                    val buffer = ByteArray(16_384)
-                    var remaining = PdfVisionConsent.MAX_BYTES
-                    while (true) {
-                        val read = from.read(buffer)
-                        if (read == -1) break
-                        require(read <= remaining) { "PDF is too large" }
-                        to.write(buffer, 0, read)
-                        remaining -= read
-                    }
-                }
-            }
+            copySnapshot(file, snapshot)
             var permitted = attachedNow
             return adapter.inspect(snapshot) { page, count ->
                 if (!permitted) {

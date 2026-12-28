@@ -54,19 +54,17 @@ object MarkdownLite {
             when {
                 fence != null -> {
                     flush()
-                    val code = mutableListOf<String>()
-                    i++
-                    while (i < lines.size && !fence.closes(lines[i])) code += lines[i++]
-                    blocks += CodeBlock(code.joinToString("\n"), fence.language)
+                    val (block, next) = fenced(lines, i, fence)
+                    blocks += block
+                    i = next
+                    continue
                 }
                 line.isBlank() -> flush()
                 isTableStart(lines, i) -> {
                     flush()
-                    val header = cells(line)
-                    i += 2
-                    val rows = mutableListOf<List<List<Inline>>>()
-                    while (i < lines.size && lines[i].trimStart().startsWith("|")) rows += cells(lines[i++])
-                    blocks += Table(header, rows.map { row -> row + List(maxOf(0, header.size - row.size)) { emptyList() } })
+                    val (block, next) = table(lines, i)
+                    blocks += block
+                    i = next
                     continue
                 }
                 QUOTE.matches(line) -> {
@@ -102,6 +100,21 @@ object MarkdownLite {
             i++
         }
         return blocks.also { flush() }
+    }
+
+    private fun fenced(lines: List<String>, opening: Int, fence: MarkdownFence): Pair<CodeBlock, Int> {
+        val code = mutableListOf<String>()
+        var at = opening + 1
+        while (at < lines.size && !fence.closes(lines[at])) code += lines[at++]
+        return CodeBlock(code.joinToString("\n"), fence.language) to (at + 1)
+    }
+
+    private fun table(lines: List<String>, opening: Int): Pair<Table, Int> {
+        val header = cells(lines[opening])
+        var at = opening + 2
+        val rows = mutableListOf<List<List<Inline>>>()
+        while (at < lines.size && lines[at].trimStart().startsWith("|")) rows += cells(lines[at++])
+        return Table(header, rows.map { row -> row + List(maxOf(0, header.size - row.size)) { emptyList() } }) to at
     }
 
     /** "[ ] task" and "[x] task" become checklist items. */

@@ -105,8 +105,7 @@ internal object ClaimEvidence {
     private fun opposite(c: String, q: String): Boolean =
         OPPOSITES.any { (a, b) -> onlyOpposite(c, q, a, b) || onlyOpposite(c, q, b, a) } || cjkOpposite(c, q)
 
-    private fun onlyOpposite(c: String, q: String, a: Regex, b: Regex): Boolean =
-        a.containsMatchIn(c) && !a.containsMatchIn(q) && b.containsMatchIn(q) && !b.containsMatchIn(c)
+
 
     private fun cjkOpposite(c: String, q: String): Boolean =
         ((OPPOSITES[0].first.containsMatchIn(c) || CJK_UP.containsMatchIn(c)) && CJK_DOWN.containsMatchIn(q) &&
@@ -237,3 +236,6 @@ internal object ClaimEvidence {
         "partially_supported" to "only some figures are in the quotes: cite each figure or remove it"
     )
 }
+
+private fun onlyOpposite(c: String, q: String, a: Regex, b: Regex): Boolean =
+    a.containsMatchIn(c) && !a.containsMatchIn(q) && b.containsMatchIn(q) && !b.containsMatchIn(c)

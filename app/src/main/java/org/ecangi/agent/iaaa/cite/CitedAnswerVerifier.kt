@@ -105,17 +105,21 @@ object CitedAnswerVerifier {
     /** C5.4: the sentence passed every check; it is SUPPORTED only when its quotes are shown to state it. */
     private fun positive(sentence: String, quotes: List<String>, markers: List<Int>, check: QuoteCheck): Segment {
         if (SemanticSupport.literallyStated(sentence, quotes)) return Segment(sentence, Status.SUPPORTED, markers, null, "lexical")
-        val v = check.assessment(sentence, quotes) ?: return Segment(sentence, Status.UNVERIFIED, markers, "support_not_established")
-        return if (v == SemanticSupport.Verdict.SUPPORTED) Segment(sentence, Status.SUPPORTED, markers, null, "semantic_assessment")
-            else Segment(sentence, Status.UNVERIFIED, markers, SemanticSupport.reasonFor(v))
+        return when (val v = check.assessment(sentence, quotes)) {
+            null -> Segment(sentence, Status.UNVERIFIED, markers, "support_not_established")
+            SemanticSupport.Verdict.SUPPORTED -> Segment(sentence, Status.SUPPORTED, markers, null, "semantic_assessment")
+            else -> Segment(sentence, Status.UNVERIFIED, markers, SemanticSupport.reasonFor(v))
+        }
     }
 
     /** C5.5 (Batch 3): a figure found in another quote is derived only if that evidence is shown to state the sentence. */
     private fun derived(sentence: String, evidence: List<String>, markers: List<Int>, check: QuoteCheck, reason: String): Segment {
         if (SemanticSupport.literallyStated(sentence, evidence)) return Segment(sentence, Status.DERIVED, markers, reason)
-        val v = check.assessment(sentence, evidence) ?: return Segment(sentence, Status.UNVERIFIED, markers, "derivation_not_established")
-        return if (v == SemanticSupport.Verdict.SUPPORTED) Segment(sentence, Status.DERIVED, markers, reason)
-            else Segment(sentence, Status.UNVERIFIED, markers, SemanticSupport.reasonFor(v))
+        return when (val v = check.assessment(sentence, evidence)) {
+            null -> Segment(sentence, Status.UNVERIFIED, markers, "derivation_not_established")
+            SemanticSupport.Verdict.SUPPORTED -> Segment(sentence, Status.DERIVED, markers, reason)
+            else -> Segment(sentence, Status.UNVERIFIED, markers, SemanticSupport.reasonFor(v))
+        }
     }
 
     fun verify(
@@ -152,8 +156,7 @@ object CitedAnswerVerifier {
                 fun whole(source: String, q: String): String? {
                     val page = quoteCheck.pageText(source)
                     if (page.isEmpty()) return q // legacy quote-check providers expose only the quote
-                    val context = SourceSupportChecker().sentenceContext(page, q) ?: return null
-                    return context.text.takeIf { context.complete }
+                    return SourceSupportChecker().sentenceContext(page, q)?.takeIf { it.complete }?.text
                 }
                 val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
                     else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(it, quote)) == null }

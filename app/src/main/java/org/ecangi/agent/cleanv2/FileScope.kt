@@ -59,12 +59,13 @@ internal object FileScope {
 
     suspend fun permits(context: Context, file: String): Boolean {
         if (coroutineContext[ChatProject] == null) return true
-        val snapshot = ChatHistoryManager.scopeSnapshot(context) ?: return false
-        val root = context.filesDir.canonicalFile
-        val name = leaf(file)
-        val physicallyAmbiguous = listOf(File(root, "documents/$name"), File(root, "documents/created/$name"),
-            File(root, "agent_outputs/$name")).count { it.isFile && it.canonicalFile == it } > 1
-        return permits(file, physicallyAmbiguous) { snapshot }
+        return ChatHistoryManager.scopeSnapshot(context)?.let { snapshot ->
+            val root = context.filesDir.canonicalFile
+            val name = leaf(file)
+            val physicallyAmbiguous = listOf(File(root, "documents/$name"), File(root, "documents/created/$name"),
+                File(root, "agent_outputs/$name")).count { it.isFile && it.canonicalFile == it } > 1
+            permits(file, physicallyAmbiguous) { snapshot }
+        } ?: false
     }
 
     /** A model listing is not consent to reveal every other project's filenames or to open approval cards. */

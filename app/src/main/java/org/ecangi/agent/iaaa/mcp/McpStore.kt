@@ -17,11 +17,12 @@ internal class McpStore(private val file: File) {
     /** The capacity/duplicate check and the insertion are one decision, even with overlapping add requests. */
     @Synchronized fun register(server: McpServer): String {
         val current = all()
-        if (current.any { it.id == server.id || runCatching { McpTransport.canonicalUrl(it.url) }.getOrNull() == server.url })
-            return "ALREADY_ADDED"
-        if (current.size >= MAX_SERVERS) return "TOO_MANY_SERVERS"
-        write(current + server)
-        return "ADDED"
+        return when {
+            current.any { it.id == server.id || runCatching { McpTransport.canonicalUrl(it.url) }.getOrNull() == server.url } ->
+                "ALREADY_ADDED"
+            current.size >= MAX_SERVERS -> "TOO_MANY_SERVERS"
+            else -> { write(current + server); "ADDED" }
+        }
     }
 
     @Synchronized fun update(id: String, change: (McpServer) -> McpServer): McpServer? {

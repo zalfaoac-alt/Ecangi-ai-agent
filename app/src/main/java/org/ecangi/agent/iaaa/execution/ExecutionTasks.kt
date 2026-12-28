@@ -50,14 +50,6 @@ object ExecutionTasks {
         }
     }
 
-    private fun canWake(state: State): Boolean = when (state) {
-        State.QUEUED, State.RETRYING, State.WAITING_FOR_RESOURCE, State.VERIFYING -> true
-        else -> false
-    }
-
-    private fun deadlineDelay(task: ExecutionStore.Task, now: Long): Long? =
-        task.deadline?.takeIf { !task.state.terminal && it > now }?.minus(now)
-
     private fun waitingWake(live: List<ExecutionStore.Task>, now: Long, stale: Long?, deadline: Long?): Wake {
         val retry = live.mapNotNull {
             if (it.state == State.RETRYING) ((it.retryAt ?: now) - now).coerceAtLeast(0) else null
@@ -114,3 +106,11 @@ object ExecutionTasks {
         }
     }
 }
+
+private fun canWake(state: State): Boolean = when (state) {
+    State.QUEUED, State.RETRYING, State.WAITING_FOR_RESOURCE, State.VERIFYING -> true
+    else -> false
+}
+
+private fun deadlineDelay(task: ExecutionStore.Task, now: Long): Long? =
+    task.deadline?.takeIf { !task.state.terminal && it > now }?.minus(now)

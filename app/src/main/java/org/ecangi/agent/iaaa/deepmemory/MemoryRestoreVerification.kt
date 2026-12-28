@@ -55,34 +55,7 @@ internal object MemoryRestoreVerification {
                         .map { (e, w) -> e.id to (w + digests.noteContent(e)) })
                     put("noteTombstones", n.deleted.asSequence().map { it to "1" })
                 }
-                a.extras?.let { x ->
-                    if (!incoming?.schedules.isNullOrEmpty()) {
-                        put("localSchedules", x.schedules.transferSnapshot().asSequence().map {
-                            it.id to digests.scheduleContent(it)
-                        })
-                    }
-                    put("usage", x.usage.exportDays().let { d -> d.keys().asSequence().map { k -> val v = d.getJSONObject(k)
-                        k to digests.usageHash(v.optLong("calls"), v.optLong("input"), v.optLong("cached"), v.optLong("output"),
-                            v.optBoolean("partial", false)) } })
-                    val sources = x.sources.list()
-                    put("sources", sources.asSequence().map {
-                        digests.hash(it.url, it.contentHash) to digests.hash(it.fetchedAt, it.httpCode, it.contentLength)
-                    })
-                    put("sourceMetadata", sources.asSequence().map {
-                        digests.hash(it.url, it.contentHash) to digests.sourceDetail(it)
-                    })
-                    val events = x.events.strict()
-                    put("events", events.asSequence().map { digests.eventKey(it) to "1" })
-                    put("eventTimes", events.asSequence().map { digests.eventKey(it) to it.time })
-                    put("decisions", x.decided().entries.asSequence().map { it.toPair() })
-                    o.put(LEARNED, x.learnedNow())
-                    if ((incoming?.providerSettings?.length() ?: 0) > 0) {
-                        o.put(DynamicProviderBackup.FIELD, DynamicProviderRestore.before(x.providers))
-                    }
-                    put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { setting ->
-                        x.settings.read(setting.store, setting.key)?.let { "${setting.store}/${setting.key}" to it }
-                    })
-                }
+                a.extras?.let { captureExtras(o, it, digests, incoming) }
                 if (capturePromises) {
                     val stores = checkNotNull(a.extras)
                     o.put("promises", PromiseRestoreEvidence.capture(stores.promises.load()))
@@ -91,6 +64,38 @@ internal object MemoryRestoreVerification {
                 }
                 return Baseline(o)
             }
+            private fun captureExtras(o: JSONObject, x: BackupExtras.Stores, digests: RestoreDigests,
+                                      incoming: BackupExtras.Parsed?) {
+                fun put(section: String, pairs: Sequence<Pair<String, Any>>) =
+                    o.put(section, JSONObject().apply { pairs.forEach { (k, v) -> put(k, v.toString()) } })
+                if (!incoming?.schedules.isNullOrEmpty()) {
+                    put("localSchedules", x.schedules.transferSnapshot().asSequence().map {
+                        it.id to digests.scheduleContent(it)
+                    })
+                }
+                put("usage", x.usage.exportDays().let { d -> d.keys().asSequence().map { k -> val v = d.getJSONObject(k)
+                    k to digests.usageHash(v.optLong("calls"), v.optLong("input"), v.optLong("cached"), v.optLong("output"),
+                        v.optBoolean("partial", false)) } })
+                val sources = x.sources.list()
+                put("sources", sources.asSequence().map {
+                    digests.hash(it.url, it.contentHash) to digests.hash(it.fetchedAt, it.httpCode, it.contentLength)
+                })
+                put("sourceMetadata", sources.asSequence().map {
+                    digests.hash(it.url, it.contentHash) to digests.sourceDetail(it)
+                })
+                val events = x.events.strict()
+                put("events", events.asSequence().map { digests.eventKey(it) to "1" })
+                put("eventTimes", events.asSequence().map { digests.eventKey(it) to it.time })
+                put("decisions", x.decided().entries.asSequence().map { it.toPair() })
+                o.put(LEARNED, x.learnedNow())
+                if ((incoming?.providerSettings?.length() ?: 0) > 0) {
+                    o.put(DynamicProviderBackup.FIELD, DynamicProviderRestore.before(x.providers))
+                }
+                put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { setting ->
+                    x.settings.read(setting.store, setting.key)?.let { "${setting.store}/${setting.key}" to it }
+                })
+            }
+
             fun write(file: File, b: Baseline) {
                 val tmp = File(file.path + ".tmp")
                 java.io.FileOutputStream(tmp).use { it.write(SecureJson.encode(b.encode())); it.fd.sync() }

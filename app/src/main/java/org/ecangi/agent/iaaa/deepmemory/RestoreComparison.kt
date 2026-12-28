@@ -27,6 +27,7 @@ internal class RestoreComparison(
 ) {
     private val digests = RestoreDigests.forBaseline(b.o)
     private val tally = RestoreTally()
+    private val projectProof = RestoreProjectProof(digests)
 
     fun compare(left: () -> String): MemoryRestoreVerification.Result {
         facts()
@@ -91,7 +92,7 @@ internal class RestoreComparison(
                 val before = b.get("projects", p.id)
                 val newer = before == null || p.updated > before.substringAfterLast(':').toLong()
                 val sides = b.get("projectFields", p.id)?.split(',')
-                val whole = projectMatches(p, fin, before, sides)
+                val whole = projectProof.matches(p, fin, before, sides)
                 if (!whole) miss("projects") else if (newer) restored++ else preserved++
                 p.entries.forEach { e ->
                     val fe = fin.entries.firstOrNull { it.id == e.id }
@@ -134,31 +135,6 @@ internal class RestoreComparison(
                 preserveLocalNotes(here, now, checked)
             }
         }
-    }
-
-    private fun projectMatches(p: ProjectStore.Project, fin: ProjectStore.Project, before: String?, sides: List<String>?): Boolean =
-        when {
-            before == null -> digests.projectContent(fin) == digests.projectContent(p)
-            sides == null -> ProjectMerge.of(fin, p) == fin
-            else -> ProjectMerge.of(fin, p) == fin && fin.updated == maxOf(p.updated, before.substringAfterLast(':').toLong()) &&
-                projectFieldsMatch(p, fin, sides) && projectDatesMatch(fin, sides)
-        }
-
-    private fun projectFieldsMatch(p: ProjectStore.Project, fin: ProjectStore.Project, sides: List<String>): Boolean =
-        digests.projectFields(fin).zip(digests.projectFields(p)).withIndex().all { (n, v) ->
-            v.first == v.second || v.first == sides[n] || n == 2 && stateConflictMatches(p, fin, sides[n])
-        }
-
-    private fun stateConflictMatches(p: ProjectStore.Project, fin: ProjectStore.Project, before: String): Boolean {
-        val alternatives = ProjectStore.stateAlternatives(fin)
-        return alternatives.size > 1 && digests.hash(p.state) in alternatives.map { digests.hash(it) } &&
-            before in alternatives.map { digests.hash(it) }
-    }
-
-    /** A later merge cannot move any decision date backward. */
-    private fun projectDatesMatch(fin: ProjectStore.Project, sides: List<String>): Boolean {
-        val dates = digests.projectDates(fin)
-        return dates[2] >= sides[7].toLong() && dates[1] >= sides[6].toLong() && dates[0] >= sides[5].toLong()
     }
 
     private fun preserveLocalSummaries() = with(tally) {
@@ -204,5 +180,32 @@ internal class RestoreComparison(
         b.map("noteTombstones").keys().forEach { id ->
             if (id !in here.deleted) miss("explicit note tombstones")
         }
+    }
+}
+
+private class RestoreProjectProof(private val digests: RestoreDigests) {
+    fun matches(p: ProjectStore.Project, fin: ProjectStore.Project, before: String?, sides: List<String>?): Boolean =
+        when {
+            before == null -> digests.projectContent(fin) == digests.projectContent(p)
+            sides == null -> ProjectMerge.of(fin, p) == fin
+            else -> ProjectMerge.of(fin, p) == fin && fin.updated == maxOf(p.updated, before.substringAfterLast(':').toLong()) &&
+                projectFieldsMatch(p, fin, sides) && projectDatesMatch(fin, sides)
+        }
+
+    private fun projectFieldsMatch(p: ProjectStore.Project, fin: ProjectStore.Project, sides: List<String>): Boolean =
+        digests.projectFields(fin).zip(digests.projectFields(p)).withIndex().all { (n, v) ->
+            v.first == v.second || v.first == sides[n] || n == 2 && stateConflictMatches(p, fin, sides[n])
+        }
+
+    private fun stateConflictMatches(p: ProjectStore.Project, fin: ProjectStore.Project, before: String): Boolean {
+        val alternatives = ProjectStore.stateAlternatives(fin)
+        return alternatives.size > 1 && digests.hash(p.state) in alternatives.map { digests.hash(it) } &&
+            before in alternatives.map { digests.hash(it) }
+    }
+
+    /** A later merge cannot move any decision date backward. */
+    private fun projectDatesMatch(fin: ProjectStore.Project, sides: List<String>): Boolean {
+        val dates = digests.projectDates(fin)
+        return dates[2] >= sides[7].toLong() && dates[1] >= sides[6].toLong() && dates[0] >= sides[5].toLong()
     }
 }

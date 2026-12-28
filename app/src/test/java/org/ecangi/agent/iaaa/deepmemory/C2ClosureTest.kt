@@ -118,9 +118,13 @@ class C2ClosureTest {
         val unrelated = world.extras.schedules.add(false, "2035-04-06T08:00", "Unrelated")
         BackupExtras.restore(world.extras, requireNotNull(input.extras))
         val stores = BackupExtras.Stores.of(root, world.settings)
-        val reopened = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
-            emptyList(), null, stores)
         val baseline = requireNotNull(MemoryRestoreVerification.Baseline.read(baselineFile))
+        // This synthetic baseline captured a local note. A missing readback must no longer certify it.
+        val withoutNotes = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
+            emptyList(), null, stores)
+        assertTrue(MemoryRestoreVerification.verify(input, withoutNotes, baseline).missing.any { it.startsWith("explicit notes") })
+        val reopened = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
+            emptyList(), world.notes, stores)
         assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(input, reopened, baseline).missing)
         assertTrue(stores.schedules.get(entry.id)!!.awaitingActivation)
         assertEquals(unrelated, stores.schedules.get(unrelated.id))
@@ -143,9 +147,13 @@ class C2ClosureTest {
             MemoryRestoreVerification.Baseline.capture(world.actual(), capturePromises = true))
         BackupExtras.restore(world.extras, requireNotNull(input.extras))
         assertEquals(listOf(promise), BackupExtras.Stores.of(root, world.settings).promises.load())
-        val reopened = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
-            emptyList(), null, BackupExtras.Stores.of(root, world.settings))
+        val reopenedStores = BackupExtras.Stores.of(root, world.settings)
         val baseline = requireNotNull(MemoryRestoreVerification.Baseline.read(baselineFile))
+        val withoutNotes = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
+            emptyList(), null, reopenedStores)
+        assertTrue(MemoryRestoreVerification.verify(input, withoutNotes, baseline).missing.any { it.startsWith("explicit notes") })
+        val reopened = MemoryRestoreVerification.Actual(world.facts, world.summaries, world.sessions,
+            emptyList(), world.notes, reopenedStores)
         assertEquals(emptyList<String>(), MemoryRestoreVerification.verify(input, reopened, baseline).missing)
         assertTrue(world.extras.promises.setStatus(promise.id, PromiseStatus.DISMISSED))
         val result = MemoryRestoreVerification.verify(input, reopened, baseline)

@@ -67,31 +67,13 @@ class SourceSupportChecker {
         return cutGroupedNumber(text, start, end) || cutNumericBoundary(text, start, end)
     }
 
-    private fun cutGroupedNumber(text: String, start: Int, end: Int): Boolean =
-        SPACE_GROUPED.findAll(text).any { m -> start in (m.range.first + 1)..m.range.last ||
-            end in (m.range.first + 1)..m.range.last }
-
-    private fun cutNumericBoundary(text: String, start: Int, end: Int): Boolean {
-        val before = text.getOrNull(start - 1)
-        val after = text.getOrNull(end)
-        fun digit(at: Int) = text.getOrNull(at)?.isDigit() == true
-        // A decimal or thousands part left out, on either side, or a sign.
-        return digit(end - 1) && after in SEPARATORS && digit(end + 1) ||
-            digit(start) && (before in SEPARATORS && digit(start - 2) ||
-                before in SIGNS && text.getOrNull(start - 2)?.isLetterOrDigit() != true)
-    }
-
     /** The same existing normalization applies to claim text and citation. */
     fun textContainsQuote(text: String, quote: String): Boolean {
         val needle = normalize(quote).text
         return needle.isNotEmpty() && normalize(text).text.contains(needle)
     }
 
-    private companion object {
-        val SPACE_GROUPED = Regex("(?<![\\d.,])\\d{1,3}(?: \\d{3})+(?!\\d)")
-        val SEPARATORS = setOf('.', ',', '\u066B', '\u066C')
-        val SIGNS = setOf('-', '\u2212')
-    }
+
 
     private data class Normalized(
         val text: String,
@@ -201,3 +183,21 @@ class SourceSupportChecker {
         else -> false
     }
 }
+
+private fun cutGroupedNumber(text: String, start: Int, end: Int): Boolean =
+    SPACE_GROUPED.findAll(text).any { m -> start in (m.range.first + 1)..m.range.last ||
+        end in (m.range.first + 1)..m.range.last }
+
+private fun cutNumericBoundary(text: String, start: Int, end: Int): Boolean {
+    val before = text.getOrNull(start - 1)
+    val after = text.getOrNull(end)
+    fun digit(at: Int) = text.getOrNull(at)?.isDigit() == true
+    // A decimal or thousands part left out, on either side, or a sign.
+    return digit(end - 1) && after in SEPARATORS && digit(end + 1) ||
+        digit(start) && (before in SEPARATORS && digit(start - 2) ||
+            before in SIGNS && text.getOrNull(start - 2)?.isLetterOrDigit() != true)
+}
+
+private val SPACE_GROUPED = Regex("(?<![\\d.,])\\d{1,3}(?: \\d{3})+(?!\\d)")
+    private val SEPARATORS = setOf('.', ',', '\u066B', '\u066C')
+    private val SIGNS = setOf('-', '\u2212')

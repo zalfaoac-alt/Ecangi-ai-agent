@@ -75,10 +75,7 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
     /** Validates an in-progress restore before the caller touches any live store or key. */
     fun nextStage(backup: ByteArray): Int {
         if (!pending() || neverStarted(backup)) return 0
-        if (absent(file)) throw SecureJson.Damaged("An earlier restore stopped before it began. Select the same backup " +
-            "file to continue. No stores were changed by this attempt.")
-        val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < MAX_RECORD_BYTES) syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
-        if (record == null) throw SecureJson.Damaged("The restore checkpoint cannot be read. No stores were changed by this attempt.")
+        val record = readCheckpoint(file, syntax, MAX_RECORD_BYTES)
         if (record.groupValues[FINGERPRINT_GROUP] != fingerprint(backup))
             throw SecureJson.Damaged("An earlier restore is unfinished. Select the same backup file to continue.")
         return record.groupValues[NEXT_STAGE_GROUP].toInt().also { check(it <= record.groupValues[VERSION_GROUP].toInt() + VERSION_OFFSET) { "invalid checkpoint" } }
@@ -151,4 +148,12 @@ private fun fingerprint(backup: ByteArray): String =
 
 private fun syncDirectory(file: File) {
     FileChannel.open(file.absoluteFile.parentFile!!.toPath(), StandardOpenOption.READ).use { it.force(true) }
+}
+
+private fun readCheckpoint(file: File, syntax: Regex, maxBytes: Long): MatchResult {
+    if (absent(file)) throw SecureJson.Damaged("An earlier restore stopped before it began. Select the same backup " +
+        "file to continue. No stores were changed by this attempt.")
+    val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < maxBytes) syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
+    if (record == null) throw SecureJson.Damaged("The restore checkpoint cannot be read. No stores were changed by this attempt.")
+    return record
 }

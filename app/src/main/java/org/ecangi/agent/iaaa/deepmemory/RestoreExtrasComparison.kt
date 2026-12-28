@@ -157,6 +157,7 @@ internal class RestoreExtrasComparison(
         }
     }
 
-    private fun cleanEvent(e: FailureLog.Event) = e.copy(key = e.key.take(80),
-            example = e.example.replace(Regex("\\s+"), " ").trim().take(FailureLog.MAX_EXAMPLE))
 }
+
+private fun cleanEvent(e: FailureLog.Event) = e.copy(key = e.key.take(80),
+        example = e.example.replace(Regex("\\s+"), " ").trim().take(FailureLog.MAX_EXAMPLE))
