@@ -79,7 +79,8 @@ internal class GmailAttachmentFiles(
             if (extracted.isBlank()) attachmentFail(if ((coverage?.optJSONArray("unread_pages")?.length() ?: 0) > 0)
                 "ATTACHMENT_PDF_UNREAD_PAGES" else "ATTACHMENT_TEXT_UNAVAILABLE")
             val limit = READ_TEXT_LIMIT_CHARS
-            JSONObject().put("filename", request.filename).put("untrusted_text", extracted.take(limit))
+            val end = if (extracted.length > limit && Character.isHighSurrogate(extracted[limit - 1])) limit - 1 else limit
+            JSONObject().put("filename", request.filename).put("untrusted_text", extracted.take(end))
                 .put("text_truncated", extracted.length > limit || coverage?.optBoolean("text_truncated") == true)
                 .put("coverage", coverage)
         } finally { dir.deleteRecursively() }
@@ -103,6 +104,7 @@ internal class GmailAttachmentFiles(
                 if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException()
                 val read = input.read(buffer)
                 if (read < 0) break
+                if (read == 0) throw java.io.IOException("Attachment source returned no progress")
                 if (read > remaining) attachmentFail("ATTACHMENT_SIZE_UNSUPPORTED")
                 output.write(buffer, 0, read)
                 remaining -= read

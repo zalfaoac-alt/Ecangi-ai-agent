@@ -19,7 +19,9 @@ internal object BackupDistance {
     /** Pure. A removable card or stick is the one storage volume that can be kept apart. */
     fun away(authority: String?, documentId: String?): Boolean = when (authority) {
         null -> false
-        STORAGE -> documentId != null && !documentId.startsWith("primary:") && !documentId.startsWith("home:")
+        STORAGE -> documentId?.takeIf { ':' in it }?.substringBefore(':')?.let { volume ->
+            volume.isNotBlank() && !volume.equals("primary", ignoreCase = true) && !volume.equals("home", ignoreCase = true)
+        } == true
         else -> authority in clouds
     }
 

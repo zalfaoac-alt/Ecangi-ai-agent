@@ -172,7 +172,8 @@ object KnowledgeAuthority {
             "same backup again). Say so if the question depends on memory; do not answer as if memory were empty."
         Outcome.PARTIAL -> "some memory could not be read (${h.unreadable.joinToString(", ")}); what is below is incomplete. " +
             "Never treat a missing record as absent."
-        Outcome.CONFLICT -> "confirmed records disagree (marked CONFLICT below). Do not choose one yourself; ask the owner which is right."
+        Outcome.CONFLICT -> "confirmed records disagree (marked CONFLICT below). Do not choose one yourself; ask the owner which is right." +
+            if (UNDISCLOSED in h.unreadable) " Some conflicting records are not shown here; never infer their values." else ""
         Outcome.UNVERIFIED -> "only unconfirmed records match. Present them as unconfirmed (to be checked), never as established fact."
         Outcome.SUPERSEDED -> "only records that were replaced match. They are history, not the current state; say so."
     }

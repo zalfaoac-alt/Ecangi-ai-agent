@@ -87,8 +87,9 @@ object MemorySearch {
         }
         out.replaceAll { h -> replaced[h.ref.removePrefix("fact:")]?.takeIf { h.kind == Kind.FACT }
             ?.let { old -> factHit(byRef.getValue(h.ref), h.rank, old) } ?: h }
-        out.filter { it.kind == Kind.FACT }.mapNotNull { byRef[it.ref] }.flatMap { res.partners(it) }.filter { it.id in open }.forEach { p ->
-            if (out.none { it.ref == "fact:${p.id}" }) out += factHit(p, out.size + 1)
+        out.filter { it.kind == Kind.FACT }.mapNotNull { byRef[it.ref] }.flatMap { res.partners(it) }.forEach { p ->
+            if (p.id !in open) undisclosed = true
+            else if (out.none { it.ref == "fact:${p.id}" }) out += factHit(p, out.size + 1)
         }
         val shownHealth = if (undisclosed) health.copy(unreadable = health.unreadable + KnowledgeAuthority.UNDISCLOSED) else health
         val shown = out.mapNotNull { byRef[it.ref] }
