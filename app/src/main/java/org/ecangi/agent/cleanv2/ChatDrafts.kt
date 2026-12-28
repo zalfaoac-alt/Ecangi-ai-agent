@@ -15,16 +15,19 @@ import java.io.File
 internal class ChatDrafts(
     private val load: () -> String?, private val save: (String) -> Unit,
     /** Dictated words he does not want stored are left out (VOI-15). */
-    private val storable: (String) -> String = { it }
+    private val storable: (String) -> String = { it },
+    private val sharedLock: Any = fixtureLock
 ) {
     constructor(context: Context) : this(
         { DeviceKey.init(context); var found: String? = null; SecureJson.read(file(context)) { found = it }; found },
         { SecureJson.write(file(context), it) },
-        { DictatedWords.current.forStorage(it, VoiceSettings.keepsDrafts(context)) })
+        { DictatedWords.current.forStorage(it, VoiceSettings.keepsDrafts(context)) },
+        org.ecangi.agent.iaaa.StorageRecovery.lockOf(file(context)))
 
     private val drafts = LinkedHashMap<String, String>()
-    /** Changes made while the sealed store is unreadable, including explicit clears. Never overwrite unseen drafts. */
-    private val pending = LinkedHashMap<String, String>()
+    private val durable = LinkedHashMap<String, String>()
+    private data class Pending(val words: String, val basis: String, val basisKnown: Boolean)
+    private val pending = LinkedHashMap<String, Pending>()
     private var loaded = false
 
     private fun change(target: LinkedHashMap<String, String>, chat: String, words: String) {
@@ -33,48 +36,63 @@ internal class ChatDrafts(
         while (target.size > MAX_CHATS) target.remove(target.keys.first())
     }
 
+    private fun showPending() {
+        drafts.clear()
+        drafts.putAll(durable)
+        pending.forEach { (chat, edit) -> change(drafts, chat, edit.words) }
+    }
+
+    /** Read again under the file-wide lock: another open screen may have saved a different draft. */
     private fun recover(): Boolean {
-        if (loaded) return true
         val kept = runCatching {
             val all = load()?.let(::JSONObject)
             LinkedHashMap<String, String>().also { map -> all?.keys()?.forEach { map[it] = all.getString(it) } }
         }.getOrElse { return false }
-        drafts.clear()
-        drafts.putAll(kept)
-        pending.forEach { (chat, words) -> change(drafts, chat, words) }
-        pending.clear()
+        durable.clear()
+        durable.putAll(kept)
         loaded = true
+        showPending()
         return true
     }
 
-    /** False after a write that failed: the next one is tried again even when the words did not change. */
-    private var stored = true
-
-    @Synchronized fun of(chat: String): String {
+    fun of(chat: String): String = synchronized(sharedLock) {
         recover()
-        return drafts[chat].orEmpty()
+        drafts[chat].orEmpty()
     }
 
     /**
-     * True when the words are on the phone. An unreadable key means the draft lives only until Eagle closes, and the
-     * screen says so; it is never written unsealed. A draft is stored whole, whatever its length.
+     * True only when the words are on the phone. Retain unacknowledged changes, and never replace a newer
+     * durable draft from another screen just because saving a different conversation retries an older change.
      */
-    @Synchronized fun keep(chat: String, box: String): Boolean {
+    fun keep(chat: String, box: String): Boolean = synchronized(sharedLock) {
         val words = storable(box)
-        if (!recover()) {
-            pending.remove(chat)
-            pending[chat] = words
+        val readable = recover()
+        val before = pending[chat]
+        pending.remove(chat)
+        pending[chat] = Pending(words, if (readable) durable[chat].orEmpty() else before?.basis ?: durable[chat].orEmpty(),
+            readable || before?.basisKnown == true || loaded)
+        if (!readable) {
             change(drafts, chat, words)
-            stored = false
-            return false
+            return@synchronized false
         }
-        if (stored && drafts[chat].orEmpty() == words) return true
-        change(drafts, chat, words)
-        stored = runCatching { save(JSONObject(drafts as Map<*, *>).toString()) }.isSuccess
-        return stored
+        val next = LinkedHashMap(durable)
+        val applied = pending.filter { (id, edit) ->
+            id == chat || durable[id].orEmpty() == edit.words ||
+                if (edit.basisKnown) durable[id].orEmpty() == edit.basis else durable[id].isNullOrEmpty()
+        }
+        applied.forEach { (id, edit) -> change(next, id, edit.words) }
+        val saved = next == durable || runCatching { save(JSONObject(next as Map<*, *>).toString()) }.isSuccess
+        if (saved) {
+            durable.clear()
+            durable.putAll(next)
+            applied.keys.forEach(pending::remove)
+        }
+        showPending()
+        saved && pending.isEmpty()
     }
 
     companion object {
+        private val fixtureLock = Any()
         const val MAX_CHATS = 500
         /** Written when his fingers rest, not at every letter. */
         const val REST_MS = 400L

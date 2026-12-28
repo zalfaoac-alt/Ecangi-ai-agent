@@ -73,6 +73,32 @@ class ChatDraftsTest {
         }
     }
 
+    @Test fun twoOpenScreensCannotEraseEachOthersAcknowledgedDrafts() {
+        val first = open()
+        val second = open()
+        first.of("a")
+        second.of("b")
+        assertTrue(first.keep("a", "from first screen"))
+        assertTrue(second.keep("b", "from second screen"))
+        val reopened = open()
+        assertEquals("from first screen", reopened.of("a"))
+        assertEquals("from second screen", reopened.of("b"))
+    }
+
+    @Test fun retryingOneChatsFailedSaveCannotOverwriteANewerAcknowledgedEditToAnotherChat() {
+        open().keep("a", "original")
+        var writable = false
+        val first = ChatDrafts({ disk }, { if (!writable) error("temporary disk refusal"); disk = it })
+        assertFalse(first.keep("a", "older unsaved edit"))
+        assertTrue(open().keep("a", "newer acknowledged edit"))
+        writable = true
+        assertFalse(first.keep("b", "another draft"))
+        val saved = open()
+        assertEquals("newer acknowledged edit", saved.of("a"))
+        assertEquals("another draft", saved.of("b"))
+        assertEquals("older unsaved edit", first.of("a"))
+    }
+
     @Test fun recoveringTheKeyNeverOverwritesDraftsThatCouldNotBeReadAtStartup() {
         open().apply { keep("old-a", "first draft"); keep("old-b", "second draft") }
         val original = disk

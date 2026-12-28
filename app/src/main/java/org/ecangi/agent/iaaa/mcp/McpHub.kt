@@ -9,7 +9,8 @@ import org.json.JSONObject
 internal class McpHub(
     private val store: McpStore,
     private val open: (McpServer) -> McpClient,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val beforeAdd: () -> Unit = {}
 ) {
     private val ledger = McpLedger(store, clock)
     private val refusal = McpRefusal(store) { server, tool -> assess(server, tool) }
@@ -33,9 +34,10 @@ internal class McpHub(
         if (store.all().size >= McpStore.MAX_SERVERS) return Outcome(false, "TOO_MANY_SERVERS")
         val known = store.all().any { runCatching { McpTransport.canonicalUrl(it.url) }.getOrNull() == canonical }
         if (known) return Outcome(false, "ALREADY_ADDED")
+        beforeAdd()
         val id = "s" + McpToolDescriptor.sha256(canonical).take(10)
-        store.put(McpServer(id, name.trim().take(60).ifEmpty { id }, canonical, source, cost, fixtures = fixtures))
-        return Outcome(true, "ADDED", id)
+        val result = store.register(McpServer(id, name.trim().take(60).ifEmpty { id }, canonical, source, cost, fixtures = fixtures))
+        return Outcome(result == "ADDED", result, if (result == "ADDED") id else "")
     }
 
     /** The owner states what the server costs; nothing else may. */
@@ -51,7 +53,7 @@ internal class McpHub(
             val tools = client.listTools()
             var count = 0
             // The old records are read inside the update, so a test finished meanwhile is not lost.
-            store.update(id) { current ->
+            val updated = store.update(id) { current ->
                 val before = current.tools.associateBy { it.name }
                 val records = tools.map { t ->
                     val old = before[t.name]
@@ -64,7 +66,7 @@ internal class McpHub(
                 count = records.size
                 current.copy(tools = records, checkedAt = clock(), lastError = null)
             }
-            Outcome(true, "REFRESHED", count.toString())
+            if (updated == null) Outcome(false, "UNKNOWN_SERVER") else Outcome(true, "REFRESHED", count.toString())
         } catch (e: McpFailure) {
             store.update(id) { it.copy(lastError = e.code, checkedAt = clock()) }
             Outcome(false, e.code)

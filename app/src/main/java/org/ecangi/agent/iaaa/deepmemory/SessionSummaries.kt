@@ -10,7 +10,8 @@ import org.ecangi.agent.cleanv2.components.ChatMessage
  * (the "recursive summary" of MemGPT/Letta, Apache-2.0), updated every few messages, so a long conversation
  * does not forget its beginning. The messages themselves stay in the chat history untouched.
  */
-class SessionSummaries(private val file: File) {
+class SessionSummaries(private val file: File, private val beforeWrite: () -> Unit = {}) {
+    private val lock = org.ecangi.agent.iaaa.StorageRecovery.lockOf(file)
     data class Summary(val covered: Int, val text: String)
 
     companion object {
@@ -30,30 +31,36 @@ class SessionSummaries(private val file: File) {
     }
 
     /** C4-AUD-08: a summary is read with its secrets masked, also one stored before the secret rule existed. */
-    @Synchronized fun get(key: String): Summary? = read().optJSONObject(key)?.let { Summary(it.optInt("covered"), BackupSecretValues.text(it.optString("text"))) }
+    fun get(key: String): Summary? = synchronized(lock) {
+        read().optJSONObject(key)?.let { Summary(it.optInt("covered"), BackupSecretValues.text(it.optString("text"))) }
+    }
 
     /** Legacy timestamp/window summaries are retained but are never offered as verified context. */
-    @Synchronized fun getVerified(key: String, messages: List<ChatMessage>): Summary? =
+    fun getVerified(key: String, messages: List<ChatMessage>): Summary? = synchronized(lock) {
         read().optJSONObject(key)?.takeIf { ConversationIdentity.verified(it, messages) }
             ?.let { Summary(it.optInt("covered"), BackupSecretValues.text(it.optString("text"))) }
+    }
 
-    @Synchronized fun needsUpdate(key: String, olderCount: Int): Boolean = olderCount - (get(key)?.covered ?: 0) >= STEP
+    fun needsUpdate(key: String, olderCount: Int): Boolean = synchronized(lock) {
+        olderCount - (get(key)?.covered ?: 0) >= STEP
+    }
 
-    @Synchronized fun put(key: String, covered: Int, text: String, prefix: String? = null,
-                          messages: List<ChatMessage>? = null) {
+    fun put(key: String, covered: Int, text: String, prefix: String? = null,
+            messages: List<ChatMessage>? = null) = synchronized(lock) {
         val all = read()
         val previous = all.optJSONObject(key)
         if (prefix != null && previous?.opt("prefix") is String &&
             previous.optInt("covered") >= covered &&
-            (messages == null || ConversationIdentity.verified(previous, messages))) return
+            (messages == null || ConversationIdentity.verified(previous, messages))) return@synchronized
         // C4-AUD-02: a summary is written by the model from the conversation; a secret in it is never kept.
         all.put(key, JSONObject().put("covered", covered).put("text", BackupSecretValues.text(text.trim()).take(MAX_CHARS))
             .apply { if (prefix != null) put("prefix", prefix) })
         write(all)
+        Unit
     }
 
     /** A chat was deleted or went another way: what was summed up from it is dropped. */
-    @Synchronized fun remove(keys: Set<String>) {
+    fun remove(keys: Set<String>) = synchronized(lock) {
         val all = read()
         val held = keys.filter(all::has)
         held.forEach(all::remove)
@@ -61,10 +68,10 @@ class SessionSummaries(private val file: File) {
         if (damaged || held.isNotEmpty() && !write(all)) throw SecureJson.Damaged("summaries could not be changed")
     }
 
-    @Synchronized fun toJson(): JSONObject = read()
+    fun toJson(): JSONObject = synchronized(lock) { read() }
 
     /** Keeps, for each conversation, the summary that covers more messages. */
-    @Synchronized fun mergeFrom(other: JSONObject): Int {
+    fun mergeFrom(other: JSONObject): Int = synchronized(lock) {
         val all = read()
         var changed = 0
         other.keys().forEach { key ->
@@ -78,7 +85,7 @@ class SessionSummaries(private val file: File) {
             }
         }
         if (damaged || changed > 0 && !write(all)) throw SecureJson.Damaged("summary restore not saved")
-        return changed
+        changed
     }
 
     /** Set when the summaries file could not be opened (then nothing may be backed up over a good copy). */
@@ -92,5 +99,5 @@ class SessionSummaries(private val file: File) {
     }
 
     private fun write(all: JSONObject): Boolean =
-        !damaged && runCatching { SecureJson.write(file, all.toString()) }.isSuccess
+        !damaged && runCatching { beforeWrite(); SecureJson.write(file, all.toString()) }.isSuccess
 }

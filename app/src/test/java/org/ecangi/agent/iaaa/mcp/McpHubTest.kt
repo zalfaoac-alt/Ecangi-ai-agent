@@ -29,6 +29,40 @@ class McpHubTest {
         added(h); assertEquals("ALREADY_ADDED", h.add("again", url, McpSource.OWNER, McpCost.FREE).code)
     }
 
+    @Test fun overlappingAddsCannotBothAcceptTheSameServerOrOverwriteTheFirstChoice() {
+        val f = fake()
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val unit = java.util.concurrent.TimeUnit.SECONDS
+        val first = McpHub(store, { McpClient(it.id, it.url, McpTransport(f.client())) },
+            { now }, { ready.countDown(); check(release.await(8, unit)) })
+        val active = hub(f)
+        val pool = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val waiting = pool.submit<McpHub.Outcome> { first.add("older", url, McpSource.OWNER, McpCost.UNKNOWN) }
+            assertTrue(ready.await(5, unit))
+            val second = active.add("owner choice", url, McpSource.OWNER, McpCost.FREE)
+            assertTrue(second.ok)
+            release.countDown()
+            assertFalse(waiting.get(5, unit).ok)
+            assertEquals("owner choice", store.all().single().name)
+            assertEquals(McpCost.FREE, store.all().single().cost)
+        } finally { release.countDown(); pool.shutdownNow() }
+    }
+
+    @Test fun removingAServerDuringItsRefreshCannotYieldASuccessReport() {
+        val f = fake(FakeMcpServer.tool("lookup", true))
+        val h = hub(f)
+        val id = added(h)
+        val removing = McpHub(store, { s ->
+            store.remove(id)
+            McpClient(s.id, s.url, McpTransport(f.client()))
+        }, { now })
+        val outcome = removing.refresh(id)
+        assertFalse(outcome.ok)
+        assertNull(store.find(id))
+    }
+
     @Test fun refreshRecordsEveryToolAndAnUnreachableServerIsReportedHonestly() {
         val f = fake(FakeMcpServer.tool("lookup", true), FakeMcpServer.tool("write"))
         val h = hub(f); val id = added(h)

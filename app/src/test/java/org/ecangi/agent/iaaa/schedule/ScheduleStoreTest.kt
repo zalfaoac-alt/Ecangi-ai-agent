@@ -58,6 +58,35 @@ class ScheduleStoreTest {
     }
 
     /** Dot, NTF-R1: one occasion is postponed once, whatever button is pressed again. */
+    @Test fun cancellingAndRegisteringTheSameReminderHaveASingleOrdering() {
+        val file = File(tmp.root, "schedules.json")
+        val first = ScheduleStore(file)
+        val other = ScheduleStore(file)
+        val reminder = first.add(false, "2027-01-01T08:00", "synthetic")
+        val inRegistration = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val unit = java.util.concurrent.TimeUnit.SECONDS
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val registered = pool.submit {
+                first.confirmAndRegister(reminder) {
+                    inRegistration.countDown()
+                    check(release.await(8, unit))
+                }
+            }
+            assertTrue(inRegistration.await(5, unit))
+            val cancellationStarted = java.util.concurrent.CountDownLatch(1)
+            val cancellation = pool.submit { cancellationStarted.countDown(); other.update(reminder.id) { it.copy(enabled = false) } }
+            assertTrue(cancellationStarted.await(5, unit))
+            release.countDown()
+            registered.get(5, unit); cancellation.get(5, unit)
+            assertFalse(other.get(reminder.id)!!.enabled)
+            var stale = false
+            assertTrue(runCatching { first.confirmAndRegister(reminder) { stale = true } }.isFailure)
+            assertFalse(stale)
+        } finally { release.countDown(); pool.shutdownNow() }
+    }
+
     @Test fun anOccasionIsTakenOnceAndAnOlderOneNotAtAll() {
         val store = ScheduleStore(File(tmp.root, "again.json"))
         val e = store.add(false, "2027-01-05T09:00", "x", tie = ScheduleStore.Tie("FREQ=DAILY"))

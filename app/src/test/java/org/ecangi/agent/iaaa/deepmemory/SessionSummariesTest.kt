@@ -31,6 +31,29 @@ class SessionSummariesTest {
             assertEquals("جديد", s.get("c")!!.text)
     }
 
+    @Test fun aReopenedStoreAndAnOlderWriterCannotLoseEachOthersSummaries() {
+        val file = File(tmp.root, "parallel.json")
+        val prepared = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val started = java.util.concurrent.CountDownLatch(1)
+        val unit = java.util.concurrent.TimeUnit.SECONDS
+        val first = SessionSummaries(file) { prepared.countDown(); check(release.await(8, unit)) }
+        val second = SessionSummaries(file)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val older = pool.submit { first.put("old", 4, "older screen") }
+            assertTrue(prepared.await(5, unit))
+            val newer = pool.submit { started.countDown(); second.put("new", 4, "newer screen") }
+            assertTrue(started.await(5, unit))
+            try { newer.get(1, unit) } catch (_: java.util.concurrent.TimeoutException) { /* shared lock may wait */ }
+            release.countDown()
+            older.get(5, unit); newer.get(5, unit)
+            val reopened = SessionSummaries(file)
+            assertEquals("older screen", reopened.get("old")?.text)
+            assertEquals("newer screen", reopened.get("new")?.text)
+        } finally { release.countDown(); pool.shutdownNow() }
+    }
+
     @Test fun promptKeepsTheEarlierSummary() {
         val m = SessionSummaries.messages("سابق", listOf("user" to "سؤال", "assistant" to "جواب")).toString()
         assertTrue(m.contains("سابق")); assertTrue(m.contains("Owner: سؤال"))

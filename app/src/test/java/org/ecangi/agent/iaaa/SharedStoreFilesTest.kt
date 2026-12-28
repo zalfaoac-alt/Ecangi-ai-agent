@@ -156,6 +156,25 @@ class SharedStoreFilesTest {
         assertFalse(target.exists())
     }
 
+    @Test fun `two completed producers cannot both acquire the same name`() {
+        val target = File(tmp.root, "same.txt")
+        val ready = java.util.concurrent.CyclicBarrier(2)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val jobs = listOf("writer one", "writer two").map { words ->
+                pool.submit<Boolean> {
+                    runCatching { StorageRecovery.land(target) { staging ->
+                        staging.writeText(words)
+                        ready.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    } }.isSuccess
+                }
+            }
+            assertEquals(1, jobs.count { it.get(10, java.util.concurrent.TimeUnit.SECONDS) })
+            assertTrue(target.readText() in listOf("writer one", "writer two"))
+            assertEquals(listOf("same.txt"), tmp.root.list()!!.toList())
+        } finally { pool.shutdownNow() }
+    }
+
     @Test fun `a line cut by a crash does not take the next one with it`() {
         val file = File(tmp.root, "audit.jsonl")
         val log = ModuleAuditLog(file)
