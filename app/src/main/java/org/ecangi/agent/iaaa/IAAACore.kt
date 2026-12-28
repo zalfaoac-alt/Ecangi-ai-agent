@@ -165,6 +165,11 @@ class NativeToolOrchestrator(
             if (reply.toolCalls.size > maxCallsPerRound || totalToolCalls + reply.toolCalls.size > maxTotalToolCalls)
                 return finishAtLimit(messages, observations, round, "Research reached its safe tool-call budget",
                     prompt, requireTool == null || requiredSucceeded)
+            // A malformed batch is one invalid provider receipt, not permission to execute its first valid member.
+            val roundIds = reply.toolCalls.map { it.id }
+            check(roundIds.all { it.isNotBlank() && it !in seenCallIds } &&
+                roundIds.toSet().size == roundIds.size) { "Missing or duplicate tool_call id" }
+            seenCallIds.addAll(roundIds)
             val assistant = JSONObject().put("role", "assistant")
                 .put("content", reply.content ?: JSONObject.NULL)
                 .put("tool_calls", JSONArray().also { array ->
@@ -176,7 +181,6 @@ class NativeToolOrchestrator(
             if (reply.reasoningContent != null) assistant.put("reasoning_content", reply.reasoningContent)
             messages.put(assistant)
             for (proposal in reply.toolCalls) {
-                check(proposal.id.isNotBlank() && seenCallIds.add(proposal.id)) { "Missing or duplicate tool_call id" }
                 val mapped = GmailIntentExecution.resolve(proposal, definitions, context, reply.toolCalls.size == 1,
                     observations); val call = mapped ?: proposal
                 var routed = false; val rawRecord = when {

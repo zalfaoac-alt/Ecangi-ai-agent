@@ -5,11 +5,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
+import okio.buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +28,49 @@ class WebSearchNativeToolTest {
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(code).message("mock").body(body.toResponseBody()).build()
         }).build()
+
+    @Test fun anOversizedSearchBodyIsNotReadUnboundedBeforeFallback() = runBlocking {
+        val source = object : okio.Source {
+            var served = 0L
+            override fun read(sink: okio.Buffer, byteCount: Long): Long {
+                val n = minOf(2_000_000L - served, byteCount)
+                if (n <= 0L) return -1L
+                sink.write(ByteArray(n.toInt()) { 'x'.code.toByte() })
+                served += n
+                return n
+            }
+            override fun timeout() = okio.Timeout.NONE
+            override fun close() = Unit
+        }
+        val body = object : okhttp3.ResponseBody() {
+            private val buffered = source.buffer()
+            override fun contentType(): okhttp3.MediaType? = null
+            override fun contentLength(): Long = -1
+            override fun source(): okio.BufferedSource = buffered
+        }
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val response = if (chain.request().url.host == "api.tavily.com") body else
+                """<a class="result__a" href="https://example.org">Synthetic</a>""".toResponseBody()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200)
+                .message("fixture").body(response).build()
+        }.build()
+        val out = JSONObject(WebSearchNativeTool(http, tavilyKey = { "synthetic" })
+            .execute(JSONObject().put("query", "synthetic public research")))
+        assertEquals("duckduckgo", out.getString("source"))
+        assertTrue("oversized response consumed ${source.served} bytes before rejection", source.served < 1_020_000L)
+    }
+
+    @Test fun boundedSearchRetainsTheDeclaredCharacterEncoding() = runBlocking {
+        val html = """<a class="result__a" href="https://example.org">Café français</a>"""
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200)
+                .message("fixture").body(html.toByteArray(Charsets.ISO_8859_1)
+                    .toResponseBody("text/html; charset=ISO-8859-1".toMediaType())).build()
+        }.build()
+        val output = JSONObject(WebSearchNativeTool(http, tavilyKey = { "" })
+            .execute(JSONObject().put("query", "café")))
+        assertEquals("Café français", output.getJSONArray("results").getJSONObject(0).getString("title"))
+    }
 
     @Test fun cancellationCancelsInFlightSearchCall() = runBlocking {
         val entered = CountDownLatch(1)

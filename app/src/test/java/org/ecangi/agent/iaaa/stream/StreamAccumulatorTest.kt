@@ -65,6 +65,14 @@ class StreamAccumulatorTest {
         assertTrue(acc.turn().toolCalls.isEmpty())
     }
 
+    @Test fun aToolWithoutAValidFinishAndACompleteJsonArgumentIsNotExecutable() {
+        val acc = StreamAccumulator()
+        val partial = """{"tool_calls":[{"index":0,"id":"c","function":{"name":"read","arguments":"{"}}]}"""
+        acc.accept(choice(partial, "null"))
+        acc.accept("[DONE]")
+        assertTrue(failure(acc).isNotEmpty())
+    }
+
     @Test fun aStreamThatStoppedEarlyIsAnIoFailure() {
         val acc = StreamAccumulator()
         acc.accept(StreamFixtures.text("a").removePrefix("data:").trim())

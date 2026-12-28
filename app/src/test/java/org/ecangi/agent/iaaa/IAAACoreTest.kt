@@ -227,6 +227,18 @@ class IAAACoreTest {
         catch (e: IllegalStateException) { assertTrue(e.message!!.contains("duplicate")) }
     }
 
+    @Test fun malformedToolBatchCannotExecuteItsFirstValidCall() = runBlocking {
+        for (bad in listOf("same", "")) {
+            val calls = mutableListOf<String>()
+            val tool = recordingTool("arithmetic", "synthetic receipt", calls)
+            val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
+                NativeToolCall("same", "arithmetic", "{}"), NativeToolCall(bad, "arithmetic", "{}")))))
+            val failure = runCatching { core(provider, listOf(tool), mapOf("arithmetic" to ToolPermission.READ_ONLY)).run("test") }
+            assertTrue(failure.isFailure)
+            assertTrue("the entire malformed batch must be refused before any call: $bad", calls.isEmpty())
+        }
+    }
+
     @Test fun modelRoundLimitStopsRunawayLoop() = runBlocking {
         val provider = ScriptedProvider(listOf(ModelTurn(null, listOf(
             NativeToolCall("x", "arithmetic", """{"operation":"add","a":1,"b":2}""")))))

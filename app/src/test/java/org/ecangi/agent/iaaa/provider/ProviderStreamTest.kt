@@ -83,6 +83,12 @@ class ProviderStreamTest {
         fails(late("""{"tool_calls":[{"id":"a"}]}"""), stop)
     }
 
+    @Test fun malformedNumberedCallsCannotShareAnIdOrCoerceTheirIndex() {
+        fails(call("same", index = "\"index\":0,"), call("same", index = "\"index\":1,"), stop)
+        fails(call("a", index = "\"index\":0.5,"), stop)
+        fails(call("a", index = "\"index\":\"0\","), stop)
+    }
+
     @Test fun aCutOrUnfinishedCallNeverRunsWhateverTheEnding() {
         fails(call("a", arguments = "{", index = "\"index\":0,"), stop)
         val cut = ProviderStream.read(events(call("a"), late("{}", "\"length\""), "[DONE]"))

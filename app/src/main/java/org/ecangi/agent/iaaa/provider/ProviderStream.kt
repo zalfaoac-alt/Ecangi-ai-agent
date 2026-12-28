@@ -13,6 +13,16 @@ internal object ProviderStream {
     private const val MAX_TOTAL = 8L * 1024 * 1024
     private const val MAX_CALLS = 64
 
+    private fun integerIndex(value: Any?): Int {
+        val number = when (value) {
+            is Int -> value.toLong()
+            is Long -> value
+            else -> throw IOException("Invalid provider tool index")
+        }
+        if (number !in 0L until MAX_CALLS.toLong()) throw IOException("Invalid provider tool index")
+        return number.toInt()
+    }
+
     private data class Call(var id: String = "", val name: StringBuilder = StringBuilder(),
                             val arguments: StringBuilder = StringBuilder())
 
@@ -25,7 +35,7 @@ internal object ProviderStream {
         fun append(pieces: JSONArray) {
             for (i in 0 until pieces.length()) {
                 val piece = pieces.getJSONObject(i)
-                val index = if (piece.isNull("index")) whole(piece) else piece.optInt("index", -1)
+                val index = if (piece.isNull("index")) whole(piece) else integerIndex(piece.opt("index"))
                 if (index !in 0 until MAX_CALLS || piece.isNull("index") != unnumbered)
                     throw IOException("Invalid provider tool index")
                 val call = byIndex.getOrPut(index) { Call() }
@@ -57,6 +67,8 @@ internal object ProviderStream {
 
         fun completed(): JSONArray {
             if (byIndex.isEmpty()) throw IOException("Provider stream omitted tool byIndex")
+            if (byIndex.values.map { it.id }.toSet().size != byIndex.size)
+                throw IOException("Duplicate provider tool identity")
             return JSONArray().apply { byIndex.values.forEach { put(completedCall(it)) } }
         }
 
@@ -85,7 +97,7 @@ internal object ProviderStream {
             val reason = choice.optString("finish_reason").takeUnless { it.isBlank() || it == "null" }
             refuse(badEnding(reason, delta))
             val ended = finish != null
-            if (choice.optInt("index", 0) != 0 || ended && !empty(reason, delta))
+            if (choice.has("index") && integerIndex(choice.opt("index")) != 0 || ended && !empty(reason, delta))
                 throw IOException("Unexpected provider stream choice")
             if (ended) return
             if (!delta.isNull("content")) delta.optString("content").takeIf { it.isNotEmpty() }?.let {

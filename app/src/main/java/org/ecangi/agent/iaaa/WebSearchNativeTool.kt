@@ -139,7 +139,10 @@ class WebSearchNativeTool(
         val http = if (request.header("Authorization") != null || request.header("x-api-key") != null) credentialHttp else searchHttp
         suspend fun attempt(): String = http.awaitCancellable(request) { response ->
             if (!response.isSuccessful) throw SearchHttpFailure(response.code)
-            response.body?.string().orEmpty().take(250_000)
+            response.peekBody(MAX_SEARCH_RESPONSE_BYTES + 1).use { snapshot ->
+                if (snapshot.contentLength() > MAX_SEARCH_RESPONSE_BYTES) throw java.io.IOException("Search response too large")
+                snapshot.string().take(250_000)
+            }
         }
         suspend fun again(): String {
             currentCoroutineContext().ensureActive()
@@ -151,6 +154,7 @@ class WebSearchNativeTool(
     }
 
     companion object {
+        private const val MAX_SEARCH_RESPONSE_BYTES = 1_000_000L
         /** The one search every part of the app uses: chat, tasks, insight. */
         fun forApp(context: android.content.Context) = WebSearchNativeTool(
             client = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS)

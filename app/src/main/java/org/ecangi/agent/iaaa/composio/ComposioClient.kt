@@ -109,10 +109,13 @@ internal open class ComposioClient(
         }.toSet()
     }
 
+    private fun invalidSuccessClaim(row: JSONObject, key: String): Boolean = row.has(key) && row.opt(key) != true
+
     private fun topFailed(type: String, result: JSONObject): Boolean =
-        type != "completed" || !result.isNull("error") || result.opt("success") == false
+        type != "completed" || !result.isNull("error") || invalidSuccessClaim(result, "success") ||
+            !result.isNull("data") && result.optJSONObject("data") == null
     private fun dataFailed(data: JSONObject?): Boolean =
-        data?.opt("successful") == false || data?.opt("success") == false || data?.isNull("error") == false
+        data != null && (invalidSuccessClaim(data, "successful") || invalidSuccessClaim(data, "success") || !data.isNull("error"))
 
     /** An account of his, linked and switched on, of this app. */
     private fun usable(row: JSONObject, toolkit: String): Account? {

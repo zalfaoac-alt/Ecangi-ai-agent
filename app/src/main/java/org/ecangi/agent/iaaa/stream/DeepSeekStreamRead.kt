@@ -12,6 +12,8 @@ import kotlin.coroutines.CoroutineContext
 
 /** Live reading of a DeepSeek chat stream ([streamFor] also serves the other services): the text goes to the screen while it arrives. */
 internal object DeepSeekStreamRead {
+    private const val MAX_LINE = 512L * 1024
+    private const val MAX_TOTAL = 8L * 1024 * 1024
     /** Only the owner's own answer round streams; audits, traces, promise runs and mail reads stay whole-reply. */
     fun streamFor(context: CoroutineContext): ReplyStream? {
         val blocked = context[SelfCheckBoundary.Key] != null || context[PromiseGmailRun] != null ||
@@ -26,11 +28,27 @@ internal object DeepSeekStreamRead {
         val source = (response.body ?: throw IOException("Empty HTTP body")).source()
         val accumulator = StreamAccumulator()
         stream.reset()
-        generateSequence { source.readUtf8Line() }
-            .mapNotNull { line -> line.takeIf { it.startsWith("data:") }?.removePrefix("data:")?.trim() }
-            .filter { it.isNotEmpty() }
-            .takeWhile { take(it, accumulator, stream) }
-            .count()
+        val event = StringBuilder()
+        var total = 0L
+        try {
+            while (!source.exhausted()) {
+                val line = source.readUtf8LineStrict(MAX_LINE)
+                total += line.toByteArray(Charsets.UTF_8).size + 1L
+                if (total > MAX_TOTAL) throw IOException("Model stream exceeds the size limit")
+                if (line.startsWith("data:")) {
+                    if (event.isNotEmpty()) event.append('\n')
+                    event.append(line.removePrefix("data:").removePrefix(" "))
+                } else if (line.isEmpty() && event.isNotEmpty()) {
+                    val payload = event.toString()
+                    event.clear()
+                    if (!take(payload, accumulator, stream)) break
+                }
+            }
+            if (event.isNotEmpty()) throw IOException("Model stream ended before its event delimiter")
+        } catch (refused: org.ecangi.agent.iaaa.provider.CompatibleRefusal) {
+            stream.withdraw()
+            throw refused
+        }
         val turn = accumulator.turn()
         org.ecangi.agent.iaaa.provider.badEnding(turn.finishReason, null)?.let { stream.withdraw(); throw it }
         // A round that ends in tool calls is not the answer; its draft is withdrawn.

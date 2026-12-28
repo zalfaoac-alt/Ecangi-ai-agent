@@ -8,6 +8,7 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
+import okio.buffer
 import org.ecangi.agent.iaaa.DeepSeekNativeProvider
 import org.ecangi.agent.iaaa.spend.SpendInterceptor
 import org.ecangi.agent.iaaa.spend.SpendMeter
@@ -85,6 +86,48 @@ class DeepSeekStreamReadTest {
         run(raw, true, mutableListOf(), mutableListOf(), recorded)
         assertEquals(1, recorded.size)
         assertNull(recorded[0])
+    }
+
+    @Test fun structuredRefusalAfterAValidToolChunkMustNotReturnTheEarlierTool() {
+        val raw = StreamFixtures.toolCallStream().replace("data: [DONE]\n\n",
+            """data: {"error":{"code":403,"type":"content_policy_violation"}}""" + "\n\ndata: [DONE]\n\n")
+        val shown = mutableListOf<String>()
+        val outcome = runCatching { run(raw, true, mutableListOf(), shown) }
+        assertTrue(outcome.exceptionOrNull() is org.ecangi.agent.iaaa.provider.CompatibleRefusal)
+        assertEquals("", shown.last())
+    }
+
+    @Test fun refusalInAWholeDeepSeekEnvelopeCannotBeOverriddenByItsChoice() {
+        val raw = """{"error":{"code":403,"type":"content_policy_violation"},"choices":[{"finish_reason":"stop","message":{"content":"fabricated result"}}]}"""
+        val outcome = runCatching { run(raw, false, mutableListOf(), mutableListOf()) }
+        assertTrue(outcome.exceptionOrNull() is org.ecangi.agent.iaaa.provider.CompatibleRefusal)
+    }
+
+    @Test fun aNeverEndingTransportLineIsBoundedBeforeDecoding() {
+        val source = object : okio.Source {
+            var served = 0L
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                val n = minOf(2_000_000L - served, byteCount)
+                if (n <= 0L) return -1L
+                sink.write(ByteArray(n.toInt()) { 'x'.code.toByte() })
+                served += n
+                return n
+            }
+            override fun timeout() = okio.Timeout.NONE
+            override fun close() = Unit
+        }
+        val body = object : okhttp3.ResponseBody() {
+            private val buffered = source.buffer()
+            override fun contentType() = sse
+            override fun contentLength(): Long = -1
+            override fun source(): okio.BufferedSource = buffered
+        }
+        val response = Response.Builder().request(okhttp3.Request.Builder().url("https://example.org").build())
+            .protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(body).build()
+        response.use {
+            assertTrue(runCatching { DeepSeekStreamRead.read(it, ReplyStream({ }, { 0L })) }.isFailure)
+        }
+        assertTrue("unbounded transport bytes ${source.served}", source.served < 540_000L)
     }
 
     @Test fun aStreamCutBeforeItsEndFailsSoThatItCanBeRetried() {

@@ -217,7 +217,11 @@ class DeepSeekNativeProvider(
     private class MalformedReply(cause: Throwable) : IOException("DeepSeek reply cannot be read", cause)
 
     private fun turnOf(raw: String): ModelTurn {
-        val choice = JSONObject(raw).getJSONArray("choices").getJSONObject(0)
+        val json = JSONObject(raw)
+        org.ecangi.agent.iaaa.provider.compatibleEnvelopeFailure(json)?.let { throw it }
+        val choices = json.getJSONArray("choices")
+        if (choices.length() != 1) throw IOException("Unexpected multiple or missing model choices")
+        val choice = choices.getJSONObject(0)
         val message = choice.getJSONObject("message")
         val finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
         org.ecangi.agent.iaaa.provider.badEnding(finishReason, message)?.let { throw it }

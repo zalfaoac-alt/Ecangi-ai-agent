@@ -10,15 +10,18 @@ import java.io.File
  * named here with the reason it may; a new one fails this test until it uses StorageRecovery or gives its reason.
  */
 class DurableWritesTest {
-    private val direct = Regex("""\.(?:writeText|writeBytes|appendText|appendBytes)\(|\.outputStream\(\)|FileOutputStream\(|\.copyTo\(""")
+    private val direct = Regex("""\.(?:writeText|writeBytes|appendText|appendBytes)\(|\.outputStream\(\)|FileOutputStream\(|FileChannel\.open\(|Files\.new(?:ByteChannel|OutputStream)\(|\.copyTo\(""")
 
     /** File to how many such places it holds, and why each is safe. */
     private val known = mapOf(
         // Write a temporary file, force it to the disk, then rename it over the old one.
         "StorageRecovery.kt" to 2, "CommitGate.kt" to 1, "SourceLedger.kt" to 1, "BackgroundTaskStore.kt" to 1,
         "ModuleStateFile.kt" to 1, "CouncilBrake.kt" to 1, "SealedKeyVault.kt" to 1, "BackupPlaces.kt" to 1,
-        "MemoryRestoreVerification.kt" to 1, "MemoryRestoreJournal.kt" to 1, "VaultInstaller.kt" to 1,
+        "MemoryRestoreVerification.kt" to 1, "MemoryRestoreJournal.kt" to 2, "VaultInstaller.kt" to 1,
         "LostKeyJournal.kt" to 1, "ArchiveFiles.kt" to 1,
+        // FileChannel included: AuditSpendLedger opens a lock marker and forces the staged part;
+        // the remaining two calls force the parent directory without writing payload bytes.
+        "AuditSpendLedger.kt" to 2, "LostKeyRecovery.kt" to 1, "TaskDispatchFence.kt" to 1,
         // Fill the hidden file of StorageRecovery.land, DocumentFiles.save or ChatExport.save, never a final name.
         "SaveToFileNativeTool.kt" to 1, "FileIntake.kt" to 1, "CameraCapture.kt" to 1, "DocumentFiles.kt" to 1,
         "OoxmlDocuments.kt" to 1, "DocumentPdfWriter.kt" to 1, "PdfText.kt" to 1, "PictureCopy.kt" to 1,
@@ -55,5 +58,7 @@ class DurableWritesTest {
         val sample = File.createTempFile("sample", ".kt").apply { deleteOnExit() }
         sample.writeText("fun save(f: File) {\n    f.writeText(\"x\")\n    // f.writeText(\"y\")\n}\n")
         assertEquals(1, places(sample))
+        sample.writeText("fun save(f: File) { FileChannel.open(f.toPath(), WRITE); Files.newOutputStream(f.toPath()) }")
+        assertEquals("NIO writers must be counted, too", 2, places(sample))
     }
 }

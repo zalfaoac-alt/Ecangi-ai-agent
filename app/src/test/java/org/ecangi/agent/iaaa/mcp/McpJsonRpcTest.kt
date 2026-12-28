@@ -28,6 +28,20 @@ class McpJsonRpcTest {
         assertEquals(2, McpJsonRpc.reply(body, 4)!!.result!!.getInt("x"))
     }
 
+    @Test fun aDisconnectedEventWithoutTheBlankDelimiterIsNotACompletedReply() {
+        val event = "data: {\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{\"x\":2}}"
+        assertNull(McpJsonRpc.reply(event, 4))
+        assertNull(McpJsonRpc.reply(event + "\n", 4))
+        assertNotNull(McpJsonRpc.reply(event + "\n\n", 4))
+        assertNotNull(McpJsonRpc.reply(event + "\r\n\r\n", 4))
+    }
+
+    @Test fun aMalformedSecondOutcomeFieldCannotBeIgnoredAndPresentedAsSuccess() {
+        assertNull(McpJsonRpc.reply("""{"jsonrpc":"2.0","id":4,"result":{"ok":true},"error":"bad"}""", 4))
+        assertNull(McpJsonRpc.reply("""{"jsonrpc":"2.0","id":4,"result":{"ok":true},"error":null}""", 4))
+        assertNull(McpJsonRpc.reply("""{"jsonrpc":"2.0","id":4,"result":"bad","error":{"code":-32601,"message":"no"}}""", 4))
+    }
+
     @Test fun aReplyForAnotherIdIsNotMine() {
         assertNull(McpJsonRpc.reply("""{"jsonrpc":"2.0","id":5,"result":{}}""", 6))
     }

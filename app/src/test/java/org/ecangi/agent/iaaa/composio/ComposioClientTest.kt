@@ -115,6 +115,22 @@ class ComposioClientTest {
         failure(ComposioError.NOT_FOUND) { c.execute("DOC_READ", JSONObject()) }
         assertEquals(6, f.calls.size)
     }
+    @Test fun malformedCompletionFlagsAndDataCannotCertifyASuccessfulProviderReceipt() {
+        val f = Fake(); val c = client(f, Sessions("trs_current"))
+        for (body in listOf(
+            """{"result_type":"completed","success":"false","data":{"id":"fixture"}}""",
+            """{"result_type":"completed","success":0,"data":{"id":"fixture"}}""",
+            """{"result_type":"completed","data":{"successful":"false","id":"fixture"}}""",
+            """{"result_type":"completed","data":{"success":"true","id":"fixture"}}""",
+            """{"result_type":"completed","data":"not-an-object"}""")) {
+            f.reply(200, body)
+            failure(ComposioError.PROVIDER) { c.execute("DOC_READ", JSONObject()) }
+        }
+        f.reply(200, """{"result_type":"completed","success":true,"data":{"successful":true,"id":"fixture"}}""")
+        assertEquals("fixture", c.execute("DOC_READ", JSONObject()).data?.getString("id"))
+        assertEquals(6, f.calls.size)
+    }
+
     @Test fun completedReceiptWithAnInstantChargeIsNotMistakenForProviderFailure() {
         val f = Fake(); val c = client(f, Sessions("trs_current"))
         f.reply(200, """{"result_type":"completed","data":{"id":"record"},"error":null,"instant_charge":{"amount":"0.02","currency":"USD","charged_by":"composio"}}""")
