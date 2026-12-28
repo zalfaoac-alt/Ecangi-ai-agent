@@ -27,7 +27,7 @@ import java.io.File
 
 /** The side-menu archive: every file Eagle made, newest first, each as the same card the chat shows. */
 @Composable
-fun OutputFilesRow(context: Context, export: (File) -> Unit, onError: (String) -> Unit) {
+fun OutputFilesRow(context: Context) {
     var showDocuments by remember { mutableStateOf(false) }
     val files = (DocumentFiles.directory(context.filesDir).listFiles().orEmpty().toList() +
         File(context.filesDir, "agent_outputs").listFiles().orEmpty())

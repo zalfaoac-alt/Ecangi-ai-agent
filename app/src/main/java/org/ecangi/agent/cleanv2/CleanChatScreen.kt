@@ -185,7 +185,7 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
             DrawerEntry.LONG_TASKS -> longTasksRequest++
             DrawerEntry.SETTINGS -> showSettings = true
         }; Unit }) {
-            OutputFilesRow(context, export) { error = it }
+            OutputFilesRow(context)
             PhotoWorkspacePanel(approvalDialogOpen = pending != null, entryTag = "eagle-photo-workspace-drawer")
             androidx.compose.material3.TextButton(onClick = { scope.launch { drawer.close() }; if (free(saved = true)) showWhatsApp = true }) {
                 Text(androidx.compose.ui.res.stringResource(R.string.wa_title))
