@@ -22,9 +22,10 @@ class DurableWritesTest {
         // FileChannel included: AuditSpendLedger opens a lock marker and forces the staged part;
         // the remaining two calls force the parent directory without writing payload bytes.
         "AuditSpendLedger.kt" to 2, "LostKeyRecovery.kt" to 1, "TaskDispatchFence.kt" to 1,
-        // Cognition lab: one staged snapshot fsync and one directory fsync after immutable link publication.
+        // Cognition lab: staged snapshot and directory fsync, plus a zero-byte OS publication lock.
+        // Atomic move in the app-private directory is fenced by that lock and refuses an existing differing target.
         // AnchoredFileJournalTest proves failed seal and stale writers preserve the preceding authenticated history.
-        "AnchoredFileJournal.kt" to 2,
+        "AnchoredFileJournal.kt" to 3,
         // One read-only directory fsync after the sealed genesis anchor, before snapshot publication.
         "CognitionAnchor.kt" to 1,
         // Fill the hidden file of StorageRecovery.land, DocumentFiles.save or ChatExport.save, never a final name.

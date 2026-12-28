@@ -89,9 +89,11 @@ class CognitionRuntimeDeviceTest {
         assertTrue(folder.mkdir())
         val source = java.nio.file.Files.createTempFile(root.toPath(), ".probe-", ".json")
         source.toFile().writeText("synthetic")
-        val link = root.toPath().resolve("probe-link")
-        java.nio.file.Files.createLink(link, source)
-        assertEquals("synthetic", link.toFile().readText())
+        // The RED diagnostic proved Android rejects hard links. The replacement primitive must work here.
+        val target = root.toPath().resolve("probe-published")
+        java.nio.file.Files.move(source, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        assertEquals("synthetic", target.toFile().readText())
+        assertFalse(java.nio.file.Files.exists(source))
         java.nio.channels.FileChannel.open(folder.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) }
         val journal = org.ecangi.agent.iaaa.improve.AnchoredFileJournal(folder, anchor)
         assertTrue("snapshot publication", journal.materializeSealedInitial(initial, CommitGate.ALWAYS::commit))
@@ -107,5 +109,11 @@ class CognitionRuntimeDeviceTest {
         val before = requireNotNull(journal.read())
         assertTrue(MemoryCrypto.isSealed(File(root, "anchor.sealed").readBytes()))
         assertEquals(before, openCognitionJournal(root, CommitGate.ALWAYS)?.read())
+        val restored = requireNotNull(org.ecangi.agent.iaaa.improve.ImprovementHistory.restore(before.records, before.anchor))
+        val next = requireNotNull(restored.reserveTasks(setOf("a".repeat(64)), 1))
+        assertTrue(journal.append(before.anchor, next))
+        assertEquals(next.records, openCognitionJournal(root, CommitGate.ALWAYS)?.read()?.records)
+        assertFalse(journal.append(before.anchor, next))
+        assertEquals(next.anchor, openCognitionJournal(root, CommitGate.ALWAYS)?.read()?.anchor)
     }
 }

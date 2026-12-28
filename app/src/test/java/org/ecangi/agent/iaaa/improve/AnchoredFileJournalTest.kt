@@ -54,6 +54,37 @@ class AnchoredFileJournalTest {
         assertEquals(b.records, journal.read()!!.records)
     }
 
+    @Test fun collisionAtCommitNeverReplacesTheExistingSnapshot() {
+        val directory = temporary.newFolder()
+        val anchor = Anchor().apply { current = initial.anchor }
+        val journal = AnchoredFileJournal(directory, anchor)
+        val target = File(directory, "${initial.anchor.head}.json")
+        assertFalse(journal.materializeSealedInitial(initial) { publish ->
+            target.writeText("synthetic collision")
+            publish()
+            true
+        })
+        assertEquals("synthetic collision", target.readText())
+        assertEquals(initial.anchor, anchor.read())
+        assertNull(journal.read())
+    }
+
+    @Test fun lockedPublicationRefusesAndCanResumeTheSealedGenesis() {
+        val directory = temporary.newFolder()
+        val anchor = Anchor().apply { current = initial.anchor }
+        val journal = AnchoredFileJournal(directory, anchor)
+        val lock = File(directory, ".publish.lock").toPath()
+        java.nio.channels.FileChannel.open(lock, java.nio.file.StandardOpenOption.CREATE,
+            java.nio.file.StandardOpenOption.WRITE).use { channel ->
+            channel.lock().use {
+                assertFalse(journal.materializeSealedInitial(initial) { publish -> publish(); true })
+                assertNull(journal.read())
+            }
+        }
+        assertTrue(journal.materializeSealedInitial(initial) { publish -> publish(); true })
+        assertEquals(initial.anchor, journal.read()?.anchor)
+    }
+
     @Test fun corruptedOrMissingReferencedSnapshotFailsClosed() {
         val directory = temporary.newFolder()
         val anchor = Anchor()

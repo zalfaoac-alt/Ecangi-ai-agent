@@ -8,11 +8,14 @@ import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.StandardOpenOption
+import java.nio.file.StandardCopyOption
+import org.ecangi.agent.iaaa.StorageRecovery
 
 private const val SNAPSHOT_BYTES = 8388608
 private const val ARCHIVE_BYTES = 33554432L
 private const val LEDGER_LIMIT = 10000
 private const val HEAD_LENGTH = 64
+private const val PUBLICATION_LOCK = ".publish.lock"
 
 /** Separate trusted anchor authority must supply durable authenticated compare-and-set (not part of candidate data). */
 internal interface HistoryAnchorAuthority {
@@ -29,6 +32,7 @@ internal class AnchoredFileJournal(
     private val directory: File, private val authority: HistoryAnchorAuthority
 ) : HistoryJournal {
     private val root = directory.toPath()
+    private val publicationLock = root.resolve(PUBLICATION_LOCK)
     private val maxBytes = SNAPSHOT_BYTES
     private val maxArchiveBytes = ARCHIVE_BYTES
 
@@ -45,7 +49,11 @@ internal class AnchoredFileJournal(
     @Synchronized
     fun materializeSealedInitial(initial: ImprovementHistory, publish: ((() -> Unit) -> Boolean)): Boolean = safely {
         val trusted = initial.records.size == 1 && authority.read() == initial.anchor && isDirectory()
-        val onlyStaging = directory.list()?.all { it.startsWith(".pending-") && it.endsWith(".json") } == true
+        val onlyStaging = directory.list()?.all { name ->
+            name.startsWith(".pending-") && name.endsWith(".json") ||
+                name == PUBLICATION_LOCK && Files.isRegularFile(publicationLock, LinkOption.NOFOLLOW_LINKS) &&
+                Files.size(publicationLock) == 0L
+        } == true
         trusted && onlyStaging && writeSnapshot(initial, publish)
     }
 
@@ -105,17 +113,39 @@ internal class AnchoredFileJournal(
         val temporary = Files.createTempFile(root, ".pending-", ".json")
         return try {
             FileOutputStream(temporary.toFile()).use { it.write(bytes); it.fd.sync() }
-            var linked = false
-            val permitted = publish {
-                linked = try { Files.createLink(target, temporary); true }
-                catch (_: java.nio.file.FileAlreadyExistsException) { sameFile(target, bytes) }
-            }
-            if (linked) FileChannel.open(root, StandardOpenOption.READ).use { it.force(true) }
-            permitted && linked
+            publishLocked(target, temporary, bytes, publish)
         } finally {
             Files.deleteIfExists(temporary)
         }
     }
+
+    /** Android app sandboxes deny hard links. Use a same-directory atomic move under both process and OS locks.
+     * The target is immutable: compare an existing file without replacing it, inside the final commit callback.
+     * All cooperating writers take this lock; the app-private directory is not an external writable location. */
+    private fun publishLocked(target: java.nio.file.Path, temporary: java.nio.file.Path, bytes: ByteArray,
+                              publish: ((() -> Unit) -> Boolean)): Boolean =
+        synchronized(StorageRecovery.lockOf(publicationLock.toFile())) {
+            if (!isDirectory()) false else FileChannel.open(publicationLock, StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { channel ->
+                val lease = channel.tryLock() ?: return@use false
+                lease.use {
+                    var moved = false
+                    val permitted = publish {
+                        val occupied = directory.listFiles()?.sumOf { it.length() }
+                        moved = when {
+                            Files.exists(target, LinkOption.NOFOLLOW_LINKS) -> sameFile(target, bytes)
+                            occupied == null || occupied > maxArchiveBytes -> false
+                            else -> {
+                                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE)
+                                true
+                            }
+                        }
+                    }
+                    if (moved) FileChannel.open(root, StandardOpenOption.READ).use { it.force(true) }
+                    permitted && moved
+                }
+            }
+        }
 
 }
 
