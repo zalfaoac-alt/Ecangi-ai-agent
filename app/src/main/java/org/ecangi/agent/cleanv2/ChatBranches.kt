@@ -53,13 +53,16 @@ internal object ChatBranches {
      * Two copies of the same chat: every version either of them holds, none twice, none that is wholly on screen. One
      * that shares his question but goes on differently is a version of its own.
      */
-    fun join(messages: List<ChatMessage>, mine: List<ChatBranch>, other: List<ChatBranch>): List<ChatBranch> =
-        (mine + other.filterNot { branch -> whollyOnScreen(branch.messages, messages) })
-            .distinctBy { branch -> branch.after to branch.messages.map(::identity) }
-
-    private fun identity(m: ChatMessage) = Triple(m.timestamp, m.role, m.content)
-    private fun whollyOnScreen(branch: List<ChatMessage>, live: List<ChatMessage>): Boolean {
-        val present = live.groupingBy(::identity).eachCount()
-        return branch.groupingBy(::identity).eachCount().all { (key, count) -> (present[key] ?: 0) >= count }
+    fun join(messages: List<ChatMessage>, mine: List<ChatBranch>, other: List<ChatBranch>,
+             identity: (ChatMessage) -> ChatMessage = { it }): List<ChatBranch> {
+        // Never collapse distinct local versions merely because a portable copy omits local-only metadata.
+        val kept = mine.distinct().toMutableList()
+        val seen = kept.mapTo(HashSet()) { branch -> branch.after to branch.messages.map(identity) }
+        val present = messages.groupingBy(identity).eachCount()
+        other.forEach { branch ->
+            val whole = branch.messages.groupingBy(identity).eachCount().all { (key, count) -> (present[key] ?: 0) >= count }
+            if (!whole && seen.add(branch.after to branch.messages.map(identity))) kept += branch
+        }
+        return kept
     }
 }

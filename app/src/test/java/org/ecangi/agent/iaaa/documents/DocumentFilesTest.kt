@@ -54,4 +54,22 @@ class DocumentFilesTest {
             pool.shutdownNow()
         }
     }
+
+    @Test fun ambiguousBareNameNeverChoosesADifferentFileForOpenOrEdit() {
+        val files = writer()
+        val imported = File(tmp.root, "same.md").apply { writeText("imported words") }
+        val authored = File(files.authored(), "same.md").apply { writeText("authored words") }
+        assertNull(files.find("same.md"))
+        assertEquals(imported, files.find("./same.md"))
+        assertEquals(authored, files.find("created/same.md"))
+    }
+
+    @Test fun documentRootAliasCannotPublishOutsideTheDeclaredFolder() {
+        val private = tmp.newFolder("synthetic-private")
+        val alias = File(tmp.root, "documents")
+        java.nio.file.Files.createSymbolicLink(alias.toPath(), private.toPath())
+        val files = DocumentFiles(alias, { file, _, _ -> file.writeText("synthetic"); 1 }, { 1 })
+        runCatching { files.create(parseBlocks("md", "alias")) }
+        assertFalse(File(private, "created/alias.md").exists())
+    }
 }

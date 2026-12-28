@@ -9,7 +9,7 @@ class FreeQuotaEvidenceTest {
         val valid = FreeQuotaEvidence.openRouterCounter(
             """{"data":{"free_model_daily_requests":{"limit":50,"remaining":9}}}""")
         org.junit.Assert.assertEquals(FreeQuotaEvidence.Counter(50, 9), valid)
-        for (bad in listOf("-1", "51", "\"9\"", "0.2"))
+        for (bad in listOf("-1", "51", "\"9\"", "0.2", "0.999999999999999999999999", "1e-1000"))
             org.junit.Assert.assertNull(FreeQuotaEvidence.openRouterCounter(
                 """{"data":{"free_model_daily_requests":{"limit":50,"remaining":$bad}}}"""))
     }

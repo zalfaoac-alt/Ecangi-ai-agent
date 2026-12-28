@@ -21,11 +21,12 @@ import java.io.File
 
 /** Creates a document only through the registry's owner gate and existing approval flow. */
 class DocumentsModule internal constructor(
-    private val files: DocumentFiles, private val permitted: suspend (String) -> Boolean = { true }
+    private val files: DocumentFiles, private val listPermitted: (suspend (String) -> Boolean)? = null,
+    private val permitted: suspend (String) -> Boolean = { true }
 ) : AgentModule {
     constructor(context: Context) : this(DocumentFiles(File(context.filesDir, "documents"),
         DocumentPdfWriter::write, DocumentPdfWriter::pageCount, PdfWords::read),
-        { name -> FileScope.permits(context, name) })
+        { name -> FileScope.listable(context, name) }, { name -> FileScope.permits(context, name) })
 
     override val id = ID
     override val name = "المستندات / Documents"
@@ -61,6 +62,7 @@ class DocumentsModule internal constructor(
             if (file.isNotBlank() && !permitted(file)) return@withContext JSONObject().put("status", "error")
                 .put("saved", false).put("verified", false).put("checks", JSONArray().put(FileScope.REFUSED)).toString()
             try {
+                if (name == OPEN && file.isBlank()) return@withContext changes.scopedList(listPermitted ?: permitted).toString()
                 run(arguments) {
                     callContext.ensureActive()
                     if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by the owner")

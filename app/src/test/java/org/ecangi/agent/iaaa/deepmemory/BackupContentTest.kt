@@ -31,4 +31,20 @@ class BackupContentTest {
         val read = MemoryRestoreInput.parse(root.toString())
         assertTrue(read.sessions.single().messages.single().content.startsWith("my code is "))
     }
+
+    @Test fun portableBackupDoesNotLeakSyntheticCredentialInAnOutputReference() {
+        val withFiles = session(message(1, "saved").copy(outputs = listOf("created/api_key=SYNTHETIC_NEVER_EXPORT.pdf", "created/ordinary.pdf")))
+        val raw = BackupContent.build(JSONArray(), JSONObject(), listOf(withFiles)).toString()
+        assertFalse(raw.contains("SYNTHETIC_NEVER_EXPORT"))
+        assertTrue(raw.contains("ordinary.pdf"))
+    }
+
+    @Test fun aPortableCopyOfAnUnchangedLocalMessageDoesNotDuplicateItOrLoseItsLocalDetails() {
+        val local = session(message(1, "saved").copy(attachment = "local.pdf", outputs = listOf("created/ordinary.pdf")))
+        val portable = BackupContent.masked(listOf(local)).single()
+        val merged = BackupContent.mergeSessions(listOf(local), listOf(portable))
+        assertEquals(listOf(local), merged)
+        val proof = JSONObject().also { ConversationRestoreProof.capture(it, listOf(local)) }
+        assertEquals(0, ConversationRestoreProof.check(listOf(portable), merged, proof).messagesMissing)
+    }
 }

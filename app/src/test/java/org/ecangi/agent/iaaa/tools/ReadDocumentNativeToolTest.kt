@@ -161,4 +161,14 @@ class ReadDocumentNativeToolTest {
         assertFalse(refused.contains("synthetic private output"))
         assertEquals(listOf("created/report.txt", "agent_outputs/report.txt"), checked)
     }
+
+    @Test fun aliasedDocumentRootCannotReadAnUnrelatedPrivateFolder() = runBlocking {
+        val private = File(tempDir, "synthetic-private").apply { mkdirs() }
+        File(private, "report.txt").writeText("SYNTHETIC_PRIVATE_ONLY")
+        val alias = File(tempDir, "documents")
+        java.nio.file.Files.createSymbolicLink(alias.toPath(), private.toPath())
+        val response = ReadDocumentNativeTool(alias).execute(JSONObject().put("filename", "report.txt"))
+        assertEquals("error", JSONObject(response).getString("status"))
+        assertFalse(response.contains("SYNTHETIC_PRIVATE_ONLY"))
+    }
 }

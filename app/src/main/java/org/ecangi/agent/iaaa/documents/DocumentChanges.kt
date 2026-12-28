@@ -36,15 +36,28 @@ internal class DocumentChanges(private val files: DocumentFiles) {
             .put("words", if (format == DocumentFormat.PDF) JSONArray() else FileWords.shown(file, format))
     }
 
-    private fun list(): List<JSONObject> = files.authored().listFiles().orEmpty()
-        .filter { it.isFile && !it.name.startsWith(".") }.sortedByDescending { it.lastModified() }.take(LISTED)
-        .map { file ->
-            val source = runCatching { source(file) }.getOrNull()
-            JSONObject().put("file", file.name).also { row ->
-                if (source == null) row.put("version_and_draft", "unknown")
-                else row.put("version", source.version).put("previous", source.previous).put("draft", source.draft)
-            }
+    private fun listed(): List<File> = files.authored().listFiles().orEmpty()
+        .filter { it.isFile && !it.name.startsWith(".") && it.canonicalFile == it }.sortedByDescending { it.lastModified() }
+
+    private fun row(file: File): JSONObject {
+        val source = runCatching { source(file) }.getOrNull()
+        return JSONObject().put("file", file.name).also { row ->
+            if (source == null) row.put("version_and_draft", "unknown")
+            else row.put("version", source.version).put("previous", source.previous).put("draft", source.draft)
         }
+    }
+
+    private fun list(): List<JSONObject> = listed().take(LISTED).map(::row)
+
+    /** Filter before reading version metadata or applying the visible-list cap. */
+    suspend fun scopedList(permitted: suspend (String) -> Boolean): JSONObject {
+        val rows = JSONArray()
+        for (file in listed()) {
+            if (permitted("created/${file.name}")) rows.put(row(file))
+            if (rows.length() == LISTED) break
+        }
+        return JSONObject().put("documents", rows)
+    }
 
     fun create(request: DocumentRequest, checkActive: () -> Unit): DocumentFiles.Receipt = saved(DocumentSource(
         request.format.extension, request.title, request.content, draft = request.draft), checkActive)
@@ -98,8 +111,11 @@ internal class DocumentChanges(private val files: DocumentFiles) {
     private fun source(file: File): DocumentSource? =
         if (files.isAuthored(file)) DocumentSource.proven(files.authored(), file.name) else null
 
-    private fun found(name: String): File =
-        requireNotNull(files.find(name)) { "لم أجد ملفًا بهذا الاسم: ${name.take(DocumentChange.SAID)}" }
+    private fun found(name: String): File {
+        val matches = files.candidates(name)
+        require(matches.size <= 1) { "يوجد أكثر من ملف بهذا الاسم؛ حدّد created/ أو ./ أمام الاسم." }
+        return requireNotNull(matches.singleOrNull()) { "لم أجد ملفًا بهذا الاسم: ${name.take(DocumentChange.SAID)}" }
+    }
 
     private fun format(file: File): DocumentFormat =
         requireNotNull(DocumentFormat.from(file.extension)) {

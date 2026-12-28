@@ -16,14 +16,15 @@ internal object BackupContent {
 
     /** Passwords, codes and card numbers typed in a chat never leave the app in the backup. */
     fun masked(sessions: List<ChatSession>): List<ChatSession> = sessions.map { s ->
-        s.copy(title = BackupSecretValues.text(s.title), project = BackupSecretValues.text(s.project), messages = s.messages.map(::maskedMessage),
-            branches = s.branches.map { it.copy(messages = it.messages.map(::maskedMessage)) })
+        s.copy(title = BackupSecretValues.text(s.title), project = BackupSecretValues.text(s.project), messages = s.messages.map(::portableMessage),
+            branches = s.branches.map { it.copy(messages = it.messages.map(::portableMessage)) })
     }
 
-    private fun maskedMessage(m: ChatMessage): ChatMessage =
+    internal fun portableMessage(m: ChatMessage): ChatMessage =
         m.copy(content = BackupSecretValues.text(m.content), rawReply = m.rawReply?.let(BackupSecretValues::text),
             verification = m.verification?.let(BackupSecretValues::verification),
             unverifiedLabel = m.unverifiedLabel?.let(BackupSecretValues::text),
+            outputs = m.outputs.map(BackupSecretValues::text),
             // A phone-local file cannot be restored on another installation.
             attachment = null, moreAttachments = emptyList())
 
@@ -42,7 +43,7 @@ internal object BackupContent {
         }
     }
 
-    private fun identity(m: ChatMessage) = Triple(m.timestamp, m.role, m.content)
+    private fun identity(m: ChatMessage) = portableMessage(m)
 
     /** Joins two histories: no conversation and no message is dropped from either side. */
     fun mergeSessions(mine: List<ChatSession>, incoming: List<ChatSession>): List<ChatSession> {
@@ -64,7 +65,7 @@ internal object BackupContent {
                     }
                 }
                 val messages = (own.messages + additions).sortedBy { it.timestamp }
-                own.copy(messages = messages, branches = ChatBranches.join(messages, own.branches, other.branches), updatedAt = maxOf(own.updatedAt, other.updatedAt))
+                own.copy(messages = messages, branches = ChatBranches.join(messages, own.branches, other.branches, ::identity), updatedAt = maxOf(own.updatedAt, other.updatedAt))
             }
         }
         return byId.values.sortedByDescending { it.updatedAt }

@@ -144,4 +144,14 @@ class DocumentsModuleTest {
         assertEquals("error", JSONObject(out).getString("status"))
         assertEquals(listOf("rent.md"), tmp.root.list()!!.toList())
     }
+
+    @Test fun listingDocumentsCannotRevealNamesOfFilesOutsideTheCurrentScope() = runBlocking {
+        val files = DocumentFiles(tmp.root, { _, _, _ -> 1 }, { 1 })
+        java.io.File(files.authored(), "ordinary.md").writeText("ordinary")
+        java.io.File(files.authored(), "SYNTHETIC_PRIVATE_NAME.md").writeText("private")
+        val module = DocumentsModule(files) { it != "created/SYNTHETIC_PRIVATE_NAME.md" }
+        val out = module.tools.first { it.definition.name == "open_document" }.execute(JSONObject())
+        assertTrue(out.contains("ordinary.md"))
+        assertFalse(out.contains("SYNTHETIC_PRIVATE_NAME"))
+    }
 }

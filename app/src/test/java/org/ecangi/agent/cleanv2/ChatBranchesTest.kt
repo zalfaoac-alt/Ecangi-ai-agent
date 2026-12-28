@@ -91,4 +91,12 @@ class ChatBranchesTest {
         assertEquals("q theirs", words(shown))
         assertEquals("q mine", words(ChatBranches.show(shown, 0, 1)))
     }
+
+    @Test fun equalWordsAndTimestampDoNotEraseADifferentOutputVersion() {
+        val displayed = listOf(user("q", 1), eagle("saved", 2).copy(outputs = listOf("created/a.pdf")))
+        val incoming = ChatBranch(0, listOf(user("q", 1), eagle("saved", 2).copy(outputs = listOf("created/b.pdf"))))
+        val retained = ChatBranches.join(displayed, emptyList(), listOf(incoming))
+        assertEquals(listOf(incoming), retained)
+        assertEquals(retained, ChatBranches.join(displayed, retained, listOf(incoming)))
+    }
 }

@@ -28,7 +28,7 @@ internal data class DynamicProviderHealth(val estimateMillis: Long = 0, val fail
             quotaCheckedAtMillis = if (daily) maxOf(now, quotaCheckedAtMillis) else quotaCheckedAtMillis)
     }
     fun quota(counter: FreeQuotaEvidence.Counter, now: Long): DynamicProviderHealth {
-        if (now <= quotaCheckedAtMillis) return this
+        if (now <= quotaCheckedAtMillis || counter.limit <= 0 || counter.remaining !in 0..counter.limit) return this
         val renewed = dailyQuotaBlocked && counter.remaining > 0
         return copy(quotaLimit = counter.limit, quotaRemaining = counter.remaining, quotaCheckedAtMillis = now,
             blockedUntilMillis = if (renewed) 0 else blockedUntilMillis,

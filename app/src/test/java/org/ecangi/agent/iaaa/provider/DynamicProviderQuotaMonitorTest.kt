@@ -51,4 +51,18 @@ class DynamicProviderQuotaMonitorTest {
         assertFalse(r.get(p.id)!!.enabled)
         assertNull(r.get(p.id)!!.health.quotaRemaining)
     }
+
+    @Test fun aFailedQuotaMetadataEnvelopeCannotReviveADailyBlockedProvider() = runBlocking {
+        val r = DynamicProviderRegistry(Records())
+        val p = qualified(r, true)
+        r.observe(p) { it.failed(100, daily = true) }
+        val malformed = """{"success":false,"error":{},"data":{"free_model_daily_requests":{"limit":50,"remaining":10}}}"""
+        DynamicProviderQuotaMonitor.refresh(r, { true }, { false }, 200) { _, _ -> FreeQuotaEvidence.openRouterCounter(malformed) }
+        assertTrue(r.get(p.id)!!.health.dailyQuotaBlocked)
+        assertEquals(0, r.get(p.id)!!.health.quotaRemaining)
+        val good = """{"data":{"free_model_daily_requests":{"limit":50,"remaining":10}}}"""
+        DynamicProviderQuotaMonitor.refresh(r, { true }, { false }, 201) { _, _ -> FreeQuotaEvidence.openRouterCounter(good) }
+        assertFalse(r.get(p.id)!!.health.dailyQuotaBlocked)
+        assertEquals(10, r.get(p.id)!!.health.quotaRemaining)
+    }
 }

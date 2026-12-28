@@ -19,7 +19,8 @@ internal object ConversationRestoreProof {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
     private fun metadata(s: ChatSession) = h(s.title, s.project, s.trashed, s.trashRevision, s.pinned, s.archived)
-    private fun keys(s: ChatSession) = s.everyMessage.map { h(s.id, it.timestamp, it.role, it.content) }
+    private fun legacyKeys(s: ChatSession) = s.everyMessage.map { h(s.id, it.timestamp, it.role, it.content) }
+    private fun keys(s: ChatSession) = s.everyMessage.map { h(s.id, messageDetails(BackupContent.portableMessage(it))) }
 
     private fun messageDetails(m: ChatMessage): String = JSONArray().apply {
         listOf(m.timestamp, m.role, m.content, m.verification, m.rawReply, m.unverifiedLabel,
@@ -31,6 +32,7 @@ internal object ConversationRestoreProof {
             s.branches.flatMap { branch -> branch.messages.map { h(s.id, "branch", branch.after, messageDetails(it)) } }
 
     fun capture(o: JSONObject, sessions: List<ChatSession>) {
+        o.put("messageIdentityVersion", 2)
         o.put("sessions", JSONObject().apply { sessions.forEach { put(it.id, h(it.title)) } })
         o.put("sessionMeta", JSONObject().apply { sessions.forEach { put(it.id, metadata(it)) } })
         o.put("messageDetails", JSONObject().apply {
@@ -58,8 +60,10 @@ internal object ConversationRestoreProof {
                 else -> wanted == null || metadata(out) != metadata(wanted)
             }
         } + (final.size - here.size)
-        val current = final.flatMap(::keys).groupingBy { it }.eachCount()
-        val incomingCounts = incoming.flatMap(::keys).groupingBy { it }.eachCount()
+        val identity: (ChatSession) -> List<String> = if (baseline.optInt("messageIdentityVersion", 1) == 2 || oldMessages.length() == 0)
+            ::keys else ::legacyKeys
+        val current = final.flatMap(identity).groupingBy { it }.eachCount()
+        val incomingCounts = incoming.flatMap(identity).groupingBy { it }.eachCount()
         var restored = 0
         var preserved = 0
         var missing = 0
@@ -87,6 +91,11 @@ internal object ConversationRestoreProof {
         }
         val newDetailMissing = incoming.filter { !oldSessions.has(it.id) }.flatMap(::detailKeys)
             .groupingBy { it }.eachCount().entries.sumOf { (k, count) -> (count - (actualDetails[k] ?: 0)).coerceAtLeast(0) }
-        return Counts(restored, preserved, badSessions, maxOf(missing, localDetailMissing + newDetailMissing))
+        // Even an older recovery journal's text-only keys cannot certify missing portable incoming metadata.
+        val portableActual = final.flatMap(::keys).groupingBy { it }.eachCount()
+        val portableMissing = incoming.flatMap(::keys).groupingBy { it }.eachCount().entries.sumOf { (key, count) ->
+            (count - (portableActual[key] ?: 0)).coerceAtLeast(0)
+        }
+        return Counts(restored, preserved, badSessions, maxOf(missing, localDetailMissing + newDetailMissing, portableMissing))
     }
 }

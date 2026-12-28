@@ -82,8 +82,15 @@ class ExecutionOutcomeGuardMoreTest {
 
     @Test fun equallyNamedOutputsFromDifferentToolsKeepBothExactReferences() {
         val saved = rec("save_to_file", true, """{"saved":true,"filename":"report.pdf","bytes":50,"readBack":true}""")
-        val created = rec("create_document", true, """{"saved":true,"filename":"report.pdf","bytes":80,"readBack":true}""")
+        val receipt = org.ecangi.agent.iaaa.documents.DocumentProof.receipt(org.ecangi.agent.iaaa.documents.DocumentFiles.Receipt(
+            "created/report.pdf", 80, emptyList(), true, false, "a".repeat(64)))
+        val created = rec("create_document", true, receipt.toString())
         assertEquals(listOf("agent_outputs/report.pdf", "created/report.pdf"), ExecutionOutcomeGuard.savedFiles(listOf(saved, created)))
+    }
+
+    @Test fun malformedDocumentReceiptCannotCreateAnOutputCardThatPointsAtAnExistingFile() {
+        val fake = rec("create_document", true, """{"saved":true,"filename":"report.pdf","bytes":80,"readBack":true}""")
+        assertTrue(ExecutionOutcomeGuard.savedFiles(listOf(fake)).isEmpty())
     }
 
     @Test fun provenOrRunOnlyActionsLeaveTheAnswerUntouched() {

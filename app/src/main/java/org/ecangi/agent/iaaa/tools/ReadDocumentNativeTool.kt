@@ -56,6 +56,9 @@ class ReadDocumentNativeTool(
 
         return try {
             val docs = baseDir.canonicalFile
+            val parent = baseDir.absoluteFile.parentFile?.canonicalFile
+            if (parent == null || docs != File(parent, baseDir.name))
+                return errorJson("INVALID_PATH", "document directory is not its declared path")
             val direct = File(docs, filename).canonicalFile
             if (!direct.path.startsWith(docs.path + File.separator))
                 return errorJson("INVALID_PATH", "path traversal detected")

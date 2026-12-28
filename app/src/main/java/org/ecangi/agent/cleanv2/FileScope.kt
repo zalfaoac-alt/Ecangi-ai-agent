@@ -66,6 +66,13 @@ internal object FileScope {
         return permits(file, physicallyAmbiguous) { snapshot }
     }
 
+    /** A model listing is not consent to reveal every other project's filenames or to open approval cards. */
+    internal suspend fun listable(context: Context, file: String): Boolean {
+        val project = coroutineContext[ChatProject]?.name.orEmpty()
+        val snapshot = ChatHistoryManager.scopeSnapshot(context) ?: return false
+        return foreign(snapshot, file, project) == null
+    }
+
     /** No chat in this work (background): as before, since nothing there belongs to another chat. */
     internal suspend fun permits(file: String, physicallyAmbiguous: Boolean = false, sessions: () -> List<ChatSession>): Boolean {
         val project = coroutineContext[ChatProject]?.name ?: return true

@@ -16,25 +16,39 @@ internal class DocumentFiles(
                        /** False: the file is there, but its version and draft state could not be written down. */
                        val sourceKept: Boolean = true)
 
+    private fun checkedRoot(): File = root.canonicalFile.also { canonical ->
+        val parent = requireNotNull(root.absoluteFile.parentFile).canonicalFile
+        require(canonical == File(parent, root.name)) { "مجلّد المستندات ليس في مساره المعتمد" }
+    }
+
     /** The folder of the documents Eagle made; never a link to somewhere else. */
     fun authored(): File {
-        val dir = File(root, AUTHORED)
+        val checked = checkedRoot()
+        val dir = File(checked, AUTHORED)
+        require(dir.canonicalFile == dir) { "تعذّر فتح مجلّد المستندات" }
         if (!dir.isDirectory) dir.mkdirs()
-        require(dir.isDirectory && dir.canonicalFile == File(root.canonicalFile, AUTHORED)) {
+        require(dir.isDirectory && dir.canonicalFile == dir) {
             "تعذّر فتح مجلّد المستندات"
         }
         return dir
     }
 
-    /** A document Eagle made, or a file he attached; when both have the name, the one touched last. */
-    fun find(name: String): File? {
-        val leaf = name.removePrefix("$AUTHORED/")
-        if (!LEAF.matches(leaf) || ".." in leaf) return null
-        val places = if (leaf != name) listOf(authored()) else listOf(authored(), root)
+    /** A bare filename is usable only when it names one file; the owner can always specify created/ or ./. */
+    fun candidates(name: String): List<File> {
+        val leaf = name.removePrefix("$AUTHORED/").removePrefix("./")
+        if (!LEAF.matches(leaf) || ".." in leaf) return emptyList()
+        val checked = checkedRoot()
+        val places = when (name) {
+            "$AUTHORED/$leaf" -> listOf(authored())
+            "./$leaf" -> listOf(checked)
+            leaf -> listOf(authored(), checked)
+            else -> return emptyList()
+        }
         return places.map { File(it, leaf) }
-            .filter { it.isFile && it.canonicalFile.parentFile == it.parentFile?.canonicalFile }
-            .maxByOrNull { it.lastModified() }
+            .filter { it.isFile && it.canonicalFile == it }
     }
+
+    fun find(name: String): File? = candidates(name).singleOrNull()
 
     fun isAuthored(file: File): Boolean = file.canonicalFile.parentFile == authored().canonicalFile
 

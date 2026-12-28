@@ -54,4 +54,16 @@ class ConversationRestoreProofTest {
         assertEquals(0, ConversationRestoreProof.check(listOf(other), merged, baseline(mine)).sessionsMissing)
         assertEquals(1, ConversationRestoreProof.check(listOf(other), listOf(other), baseline(mine)).sessionsMissing)
     }
+
+    @Test fun incomingDetailsOfAnExistingConversationCannotBeLostAndCalledRestored() {
+        val a = ChatMessage("assistant", "saved", 1, outputs = listOf("created/a.pdf"))
+        val b = a.copy(outputs = listOf("created/b.pdf"))
+        val local = chat("S", a)
+        val incoming = chat("S", b)
+        assertTrue(ConversationRestoreProof.check(listOf(incoming), listOf(local), baseline(local)).messagesMissing > 0)
+        val merged = BackupContent.mergeSessions(listOf(local), listOf(incoming))
+        assertEquals(setOf("created/a.pdf", "created/b.pdf"), merged.single().messages.flatMap { it.outputs }.toSet())
+        assertEquals(0, ConversationRestoreProof.check(listOf(incoming), merged, baseline(local)).messagesMissing)
+        assertEquals(merged, BackupContent.mergeSessions(merged, listOf(incoming)))
+    }
 }
