@@ -15,6 +15,7 @@ import org.ecangi.agent.iaaa.provider.BackupRoute
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -34,7 +35,8 @@ class ProviderIndependenceDeviceTest {
 
     @After fun clean() {
         BackupModel.Store(context).remove()
-        DirectGmailAccount.Store(context).remove()
+        val direct = DirectGmailAccount.Store(context)
+        if (direct.read()?.id == account.id) assertTrue(direct.removeIf(account.id))
     }
 
     @Test fun anArabicMailWithAFileIsWrittenAndReadOnAndroid() {
@@ -76,7 +78,10 @@ class ProviderIndependenceDeviceTest {
         val store = DirectGmailAccount.Store(context)
         store.save(account)
         assertEquals(account.identity, store.read()?.identity)
-        store.remove()
+        val different = checkNotNull(DirectGmailAccount.of("other@example.com", "abcdefghijklmnop"))
+        assertFalse(store.removeIf(different.id))
+        assertEquals(account.identity, store.read()?.identity)
+        assertTrue(store.removeIf(account.id))
         assertNull(store.read())
     }
 }
