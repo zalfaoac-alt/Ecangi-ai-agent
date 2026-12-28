@@ -111,11 +111,12 @@ class ScreenTools(private val context: Context, private val settleMs: Long = 800
                 return@tool ScreenPolicy.error("INVALID_ARGUMENT", "Typing needs a published integer index and text up to 2000 characters.")
             }
             val target = s.element(index) ?: return@tool ScreenPolicy.error("TYPE_SCREEN_CHANGED", "Read the intended screen again before typing.")
+            if (target.index != index || !target.editable) return@tool ScreenPolicy.error("TYPE_SCREEN_CHANGED", "Read the intended editable field again before typing.")
             when (s.type(target, value)) {
                 TapDispatch.COMPLETED -> {
                     delay(settleMs)
-                    val next = JSONObject(readNow(s))
-                    if (next.optBoolean("ok") && (next.optJSONArray("elements")?.length() ?: 0) > 0) {
+                    val next = ScreenPolicy.readableObservation(readNow(s))
+                    if (next != null) {
                         next.put("set_text_accepted", true)
                             .put("note", "Android accepted the text action; verify the intended field before continuing.").toString()
                     } else ScreenPolicy.error("TYPE_OUTCOME_UNVERIFIED",

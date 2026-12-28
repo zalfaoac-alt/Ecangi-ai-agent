@@ -22,12 +22,27 @@ internal object SteadyClock {
     }
 
     /** To keep beside a date; empty when unknown. */
-    fun stamp(): String = read()?.let { "${it.first}:${it.second}" }.orEmpty()
+    fun stamp(): String = read()?.takeIf { it.first >= 0 && it.second >= 0 }?.let { "${it.first}:${it.second}" }.orEmpty()
+
+    private fun parsed(stamp: String): Pair<Int, Long>? {
+        val parts = stamp.split(':')
+        if (parts.size != 2 || parts.any { it.isEmpty() || it.any { c -> c !in '0'..'9' } }) return null
+        val starts = parts[0].toIntOrNull() ?: return null
+        val at = parts[1].toLongOrNull() ?: return null
+        return starts to at
+    }
 
     /** Milliseconds since [stamp] was made, or null when it cannot be known (another start, an older record). */
     fun since(stamp: String): Long? {
-        val parts = stamp.split(':').map { it.toLongOrNull() }
-        val (starts, at) = parts.filterNotNull().takeIf { parts.size == 2 && it.size == 2 } ?: return null
-        return read()?.takeIf { it.first.toLong() == starts }?.let { it.second - at }?.takeIf { it >= 0 }
+        val (starts, at) = parsed(stamp) ?: return null
+        return read()?.takeIf { it.first == starts && it.second >= at }?.let { it.second - at }
+    }
+
+    /** Empty legacy or a genuine earlier boot retains the wall-clock fallback; damaged/future same-boot evidence does not. */
+    fun approvalExpired(stamp: String, maximum: Long): Boolean {
+        if (stamp.isEmpty()) return false
+        val (starts, at) = parsed(stamp) ?: return true
+        val now = read() ?: return false
+        return now.first == starts && (now.second < at || now.second - at > maximum)
     }
 }

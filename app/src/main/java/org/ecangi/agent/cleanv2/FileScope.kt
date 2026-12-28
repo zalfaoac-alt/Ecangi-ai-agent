@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
 import android.content.Context
+import java.io.File
 import org.ecangi.agent.iaaa.NativeToolCall
 import org.ecangi.agent.iaaa.ToolAuthorization
 import org.ecangi.agent.iaaa.deepmemory.ChatProject
@@ -58,28 +59,35 @@ internal object FileScope {
     suspend fun permits(context: Context, file: String): Boolean {
         if (coroutineContext[ChatProject] == null) return true
         val snapshot = ChatHistoryManager.scopeSnapshot(context) ?: return false
-        return permits(file) { snapshot }
+        val root = context.filesDir.canonicalFile
+        val name = leaf(file)
+        val physicallyAmbiguous = listOf(File(root, "documents/$name"), File(root, "documents/created/$name"),
+            File(root, "agent_outputs/$name")).count { it.isFile && it.canonicalFile == it } > 1
+        return permits(file, physicallyAmbiguous) { snapshot }
     }
 
     /** No chat in this work (background): as before, since nothing there belongs to another chat. */
-    internal suspend fun permits(file: String, sessions: () -> List<ChatSession>): Boolean {
+    internal suspend fun permits(file: String, physicallyAmbiguous: Boolean = false, sessions: () -> List<ChatSession>): Boolean {
         val project = coroutineContext[ChatProject]?.name ?: return true
         val chats = sessions()
         val from = foreign(chats, file, project)
-        return from == null || coroutineContext[PhoneIntents.UnattendedKey] == null && agreed(file, from, chats)
+        return from == null || coroutineContext[PhoneIntents.UnattendedKey] == null && agreed(file, from, chats, physicallyAmbiguous)
     }
 
     /** A file of another project: only when his own words name it, or he says yes to it now. */
-    private suspend fun agreed(file: String, from: String, chats: List<ChatSession>): Boolean {
+    private suspend fun agreed(file: String, from: String, chats: List<ChatSession>, physicallyAmbiguous: Boolean): Boolean {
         val owner = coroutineContext[PhoneIntents.Owner]?.text.orEmpty()
         val known = chats.flatMapTo(HashSet()) { chat -> chat.everyMessage.flatMap { it.attachments + it.outputs } }
-        val exactRequired = '/' in file && known.any { it != file && leaf(it) == leaf(file) }
-        val namedExactly = places(owner, file).any { at ->
+        val name = leaf(file)
+        val reference = if ('/' in file) file else "./$name"
+        fun explicitlyNamed(path: String) = places(owner, path).any { at ->
             val before = owner.getOrNull(at.first - 1)
             !joins(before) && before !in listOf('/', '\\') && ends(owner, at.last + 1)
         }
-        return (if (exactRequired) namedExactly else named(owner, file, known)) ||
-            coroutineContext[OtherProjectConsent]?.approve(if (exactRequired) file else leaf(file), from) == true
+        val qualifiedMention = listOf("created/$name", "agent_outputs/$name", "./$name").any(::explicitlyNamed)
+        val exactRequired = physicallyAmbiguous || qualifiedMention || known.any { '/' in it && it != reference && leaf(it) == name }
+        return (if (exactRequired) explicitlyNamed(reference) else named(owner, file, known)) ||
+            coroutineContext[OtherProjectConsent]?.approve(if (exactRequired) reference else name, from) == true
     }
 
     private fun leaf(file: String) = file.substringAfterLast('/').trim()

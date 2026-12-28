@@ -40,4 +40,16 @@ class ExportLauncherTest {
             assertFalse("private import", canExport(incoming, tmp.root))
         }
     }
+
+    @Test fun anAliasForTheAuthoredRootCannotAuthorizeExportOfAnotherDirectory() {
+        val private = File(tmp.root, "synthetic-memory").apply { mkdirs() }
+        File(private, "report.pdf").writeText("synthetic private bytes")
+        val documents = File(tmp.root, "documents").apply { mkdirs() }
+        val created = File(documents, "created")
+        val outputs = File(tmp.root, "agent_outputs")
+        java.nio.file.Files.createSymbolicLink(created.toPath(), private.toPath())
+        java.nio.file.Files.createSymbolicLink(outputs.toPath(), private.toPath())
+        assertFalse(canExport(File(created, "report.pdf"), tmp.root))
+        assertFalse(canExport(File(outputs, "report.pdf"), tmp.root))
+    }
 }

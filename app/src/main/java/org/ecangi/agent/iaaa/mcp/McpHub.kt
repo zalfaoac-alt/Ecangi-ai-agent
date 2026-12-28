@@ -167,7 +167,7 @@ internal class McpHub(
             record.readOnlyHint == true && record.destructiveHint != true && record.contractHash == liveContract &&
             McpTrust.assess(server, record, clock()).color != McpColor.RED &&   // an earlier failed test keeps it red
             McpSchema.violation(record.schema, arguments) == null &&
-            !McpFinancial.argumentsLookFinancial(arguments)
+            !McpFinancial.argumentsLookFinancial(arguments) && !McpFinancial.privateInput(arguments)
     }
 
     fun assess(server: McpServer, tool: ToolRecord) = McpTrust.assess(server, tool, clock())

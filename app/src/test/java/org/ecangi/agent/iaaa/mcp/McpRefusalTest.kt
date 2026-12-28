@@ -38,6 +38,19 @@ class McpRefusalTest {
         assertEquals("FINANCIAL_BLOCKED", code(JSONObject().put("note", "send the payment now")))
     }
 
+    @Test fun numericSensitiveInputCannotBypassTheWritableToolGate() {
+        put(plain)
+        val nested = JSONObject().put("payload", org.json.JSONArray().put(JSONObject().put("value", 1234567890123456L)))
+        assertEquals("FINANCIAL_BLOCKED", code(nested))
+        assertNull(code(JSONObject().put("value", 42)))
+    }
+
+    @Test fun aReadOnlyClaimDoesNotAuthorizeSendingCredentialValues() {
+        put(plain.copy(readOnlyHint = true))
+        assertEquals("PRIVATE_INPUT_BLOCKED", code(JSONObject().put("api_key", "SYNTHETIC_NEVER_SEND")))
+        assertNull(code(JSONObject().put("query", "public weather")))
+    }
+
     @Test fun inputThatBreaksTheSchemaOrIsTooLargeIsRefused() {
         put(plain.copy(schema = """{"type":"object","required":["q"]}"""))
         assertEquals("INVALID_ARGUMENTS", code())

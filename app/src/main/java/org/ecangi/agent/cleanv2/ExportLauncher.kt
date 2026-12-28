@@ -49,9 +49,19 @@ fun OutputFilesRow(context: Context, export: (File) -> Unit, onError: (String) -
 /** Only authored outputs may receive an external URI, never the imported documents. */
 internal fun canExport(source: File?, filesDir: File): Boolean {
     if (source == null || !source.isFile || source.name.startsWith(".")) return false   // a dot: not finished yet
-    return when (source.canonicalFile.parentFile) {
-        File(filesDir, "agent_outputs").canonicalFile -> true
-        DocumentFiles.directory(filesDir).canonicalFile -> DocumentFormat.from(source.extension) != null ||
+    val root = filesDir.canonicalFile
+    val canonical = source.canonicalFile
+    val lexicalParent = source.absoluteFile.toPath().normalize().parent?.toFile() ?: return false
+    val lexicalRoot = filesDir.absoluteFile.toPath().normalize().toFile()
+    val expected = when (lexicalParent) {
+        File(lexicalRoot, "agent_outputs"), File(root, "agent_outputs") -> File(root, "agent_outputs")
+        DocumentFiles.directory(lexicalRoot), DocumentFiles.directory(root) -> DocumentFiles.directory(root)
+        else -> return false
+    }
+    if (canonical != File(expected, source.name)) return false
+    return when (expected) {
+        File(root, "agent_outputs") -> true
+        DocumentFiles.directory(root) -> DocumentFormat.from(source.extension) != null ||
             AttachmentKinds.ending(source.name) in PictureCopy.ENDINGS
         else -> false
     }

@@ -52,7 +52,7 @@ object ExecutionPolicy {
         Level.PER_OPERATION -> step.approvedAt == null || step.approvedHash != stepHash(step) ||
             // Both clocks must agree: the date (never one still to come), and the time since then no one can set.
             now - step.approvedAt !in 0..PER_OPERATION_VALID_MS ||
-            (SteadyClock.since(step.approvedSteady) ?: 0) > PER_OPERATION_VALID_MS
+            SteadyClock.approvalExpired(step.approvedSteady, PER_OPERATION_VALID_MS)
         null -> true
     }
 

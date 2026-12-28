@@ -21,6 +21,7 @@ class ReadFileNativeTool(context: Context) : NativeTool {
         val name = arguments.getString("filename")
         require(SavedOutputName.isValid(name)) { "Invalid saved filename" }
         val directory = root.canonicalFile
+        require(directory == File(app.filesDir.canonicalFile, "agent_outputs")) { "Saved output directory is not its recorded path" }
         val target = File(directory, name).canonicalFile
         require(target.parentFile == directory && target == File(directory, name) && target.isFile)
         if (!FileScope.permits(app, "agent_outputs/$name"))

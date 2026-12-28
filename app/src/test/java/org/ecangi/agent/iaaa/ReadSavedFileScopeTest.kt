@@ -49,4 +49,40 @@ class ReadSavedFileScopeTest {
         val unreadable = withContext(ChatProject("Home") + PhoneIntents.Owner("summarize my project")) { tool.execute(args) }
         assertFalse("unknown history is not permission", unreadable.contains("SYNTHETIC_WORK_ONLY"))
     }
+
+    @Test fun namingADifferentQualifiedFileCannotAuthorizeTheForeignSavedFile() = runBlocking {
+        val phone = FakePhone(folder.root)
+        phone.start()
+        SecureJson.vault = InMemoryVault(phone.filesDir)
+        val chat = ChatSession("work", "Work", listOf(ChatMessage("assistant", "saved", 1,
+            outputs = listOf("agent_outputs/report.txt"))), 1, project = "Work")
+        SecureJson.write(File(phone.filesDir, "chat_sessions.json"), ChatHistoryManager.serialize(listOf(chat)))
+        File(phone.filesDir, "agent_outputs").apply { mkdirs() }.resolve("report.txt").writeText("SYNTHETIC_WORK_ONLY")
+        File(phone.filesDir, "documents/created").apply { mkdirs() }.resolve("report.txt").writeText("SYNTHETIC_OTHER_FILE")
+        val tool = ReadFileNativeTool(phone)
+        val args = JSONObject().put("filename", "report.txt")
+        suspend fun read(words: String) = withContext(ChatProject("Home") + PhoneIntents.Owner(words)) { tool.execute(args) }
+        assertFalse("different explicitly named file", read("open created/report.txt").contains("SYNTHETIC_WORK_ONLY"))
+        assertFalse("bare name is physically ambiguous", read("open report.txt").contains("SYNTHETIC_WORK_ONLY"))
+        assertTrue("exact owner-named file", read("open agent_outputs/report.txt").contains("SYNTHETIC_WORK_ONLY"))
+    }
+
+    @Test fun aliasedOutputDirectoryCannotBeUsedToReadAnotherPrivateFolder() = runBlocking {
+        val phone = FakePhone(folder.root)
+        phone.start()
+        val privateDir = File(phone.filesDir, "synthetic-memory").apply { mkdirs() }
+        File(privateDir, "report.txt").writeText("SYNTHETIC_PRIVATE_ONLY")
+        java.nio.file.Files.createSymbolicLink(File(phone.filesDir, "agent_outputs").toPath(), privateDir.toPath())
+        val result = runCatching { ReadFileNativeTool(phone).execute(JSONObject().put("filename", "report.txt")) }
+        assertFalse(result.getOrNull().orEmpty().contains("SYNTHETIC_PRIVATE_ONLY"))
+    }
+
+    @Test fun aliasedOutputDirectoryCannotBeUsedToWriteAnotherPrivateFolder() = runBlocking {
+        val phone = FakePhone(folder.root)
+        phone.start()
+        val privateDir = File(phone.filesDir, "synthetic-memory").apply { mkdirs() }
+        java.nio.file.Files.createSymbolicLink(File(phone.filesDir, "agent_outputs").toPath(), privateDir.toPath())
+        runCatching { SaveToFileNativeTool(phone).execute(JSONObject().put("filename", "report.txt").put("content", "synthetic write")) }
+        assertFalse("protected fixture folder must not be written", File(privateDir, "report.txt").exists())
+    }
 }

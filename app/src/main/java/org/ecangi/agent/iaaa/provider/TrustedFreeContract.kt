@@ -4,6 +4,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.ecangi.agent.iaaa.awaitCancellable
 import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.StrictJson
 import org.json.JSONObject
 
 private const val BILLING_TIMEOUT_SECONDS = 10L
@@ -26,8 +27,12 @@ internal object TrustedFreeContract {
     private fun zero(value: Any?) = (value as? Number ?: value as? String)
         ?.toString()?.toBigDecimalOrNull()?.signum() == 0
 
+    private fun proofObject(raw: String): JSONObject? = StrictJson.objectOrNull(raw)?.takeIf {
+        it.isNull("error") && (!it.has("success") || it.opt("success") == true)
+    }
+
     fun catalogZero(model: BackupModel, raw: String): Boolean = supports(model) && runCatching {
-        val rows = JSONObject(raw).getJSONArray("data")
+        val rows = proofObject(raw)?.getJSONArray("data") ?: return@runCatching false
         val exact = (0 until rows.length()).map { rows.getJSONObject(it) }
             .filter { it.opt("id") == model.model }.single()
         val price = exact.getJSONObject("pricing")
@@ -36,7 +41,7 @@ internal object TrustedFreeContract {
     }.getOrDefault(false)
 
     fun zeroKeyLimit(raw: String): Boolean = runCatching {
-        val key = JSONObject(raw).getJSONObject("data")
+        val key = proofObject(raw)?.getJSONObject("data") ?: return@runCatching false
         key.opt("is_management_key") == false && key.opt("include_byok_in_limit") == true &&
             key.opt("limit") is Number && key.opt("limit_remaining") is Number &&
             zero(key.opt("limit")) && zero(key.opt("limit_remaining"))

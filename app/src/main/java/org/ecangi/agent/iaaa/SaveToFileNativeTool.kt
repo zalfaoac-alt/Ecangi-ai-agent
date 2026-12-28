@@ -8,7 +8,8 @@ import java.io.File
 
 /** Sandboxed text or PDF output (a .pdf name gets a formatted A4 document). Register as APPROVAL_REQUIRED, never READ_ONLY. */
 class SaveToFileNativeTool(context: Context) : NativeTool {
-    private val root = File(context.applicationContext.filesDir, "agent_outputs")
+    private val app = context.applicationContext
+    private val root = File(app.filesDir, "agent_outputs")
     override val definition = ToolDefinition(
         "save_to_file",
         "Save a result as a file the owner can export or share. A name ending in .pdf makes a formatted A4 document " +
@@ -24,8 +25,10 @@ class SaveToFileNativeTool(context: Context) : NativeTool {
         val content = arguments.getString("content")
         require(SavedOutputName.isValid(filename)) { "Invalid saved filename" }
         require(content.toByteArray(Charsets.UTF_8).size <= 256_000)
-        check(root.isDirectory || root.mkdirs()) { "Output directory unavailable" }
         val directory = root.canonicalFile
+        require(directory == File(app.filesDir.canonicalFile, "agent_outputs")) { "Saved output directory is not its recorded path" }
+        check(root.isDirectory || root.mkdirs()) { "Output directory unavailable" }
+        require(root.canonicalFile == directory) { "Saved output directory changed" }
         val target = File(directory, filename).canonicalFile
         require(target.parentFile == directory && target == File(directory, filename)) { "Path outside sandbox" }
         require(!target.exists()) { "File already exists; overwrite forbidden" }

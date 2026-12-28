@@ -104,7 +104,8 @@ class ExecutionModule(context: Context) : AgentModule {
         },
         tool("task_status", "Progress of the owner's long tasks: state and a per-step report (✓ verified, ✗ failed, … pending).",
             """{"type":"object","properties":{}}""") { _ ->
-            JSONObject().put("tasks", JSONArray().apply { ExecutionTasks.store(app).all().takeLast(10).forEach { t ->
+            val project = kotlin.coroutines.coroutineContext[ChatProject]?.name.orEmpty()
+            JSONObject().put("tasks", JSONArray().apply { ExecutionTasks.store(app).all().filter { it.project == project }.takeLast(10).forEach { t ->
                 put(JSONObject().put("goal", t.goal).put("state", t.state.name).put("report", StepVerifier.report(t))
                     .put("goalId", t.goalId).put("priority", t.priority).put("waitsFor", t.dependsOn.size)) } }).toString()
         },

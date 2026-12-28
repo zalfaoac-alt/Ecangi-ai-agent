@@ -100,6 +100,16 @@ class SteadyClockTest {
         assertTrue(ExecutionPolicy.needsApproval(step.first, step.second, at + 31 * minute))
     }
 
+    @Test fun aCorruptOrImpossibleNonemptyApprovalStampIsNotALegacyApproval() {
+        val at = 1_000 * minute
+        val task = store.get(approvedAt(at))!!
+        val step = task.steps.single()
+        for (stamp in listOf("3:broken:100", "3:-1", "999999999999:100", "3:${on + minute}")) {
+            assertTrue(stamp, ExecutionPolicy.needsApproval(task, step.copy(approvedSteady = stamp), at + minute))
+        }
+        assertFalse(ExecutionPolicy.needsApproval(task, step, at + minute))
+    }
+
     /** The date moved back must not leave a task waiting for a time that is now far away. */
     @Test fun aClockMovedBackDoesNotFreezeATask() {
         val at = 1_000 * minute

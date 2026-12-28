@@ -80,4 +80,20 @@ class ScreenTapTest {
         assertTrue(json.getString("note").contains("verify the requested change"))
         assertEquals("Network", json.getJSONArray("elements").getJSONObject(0).getString("text"))
     }
+
+    @Test fun nonClickableOrDifferentIndexNeverReachesTheGestureDispatcher() = runTest {
+        var calls = 0
+        for (target in listOf(element().copy(clickable = false), element().copy(index = 2))) {
+            val out = ScreenTap.execute(arguments(), { target }, { calls++; TapDispatch.COMPLETED },
+                { ScreenPolicy.toJson("com.android.settings", listOf(element())) })
+            assertFailure(out, "TAP_SCREEN_CHANGED")
+        }
+        assertEquals(0, calls)
+    }
+
+    @Test fun stringSuccessFromObservationCannotCertifyGestureOutcome() = runTest {
+        val out = ScreenTap.execute(arguments(), { element() }, { TapDispatch.COMPLETED },
+            { """{"ok":"true","elements":[{}]}""" })
+        assertFailure(out, "TAP_OUTCOME_UNVERIFIED")
+    }
 }

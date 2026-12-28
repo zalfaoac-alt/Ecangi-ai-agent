@@ -40,6 +40,7 @@ internal class McpRefusal(
                 if (reason == "SCHEMA_UNAVAILABLE") reason else "INVALID_ARGUMENTS", reason)
             record.readOnlyHint != true && McpFinancial.argumentsLookFinancial(arguments) ->
                 McpHub.Outcome(false, "FINANCIAL_BLOCKED")
+            McpFinancial.privateInput(arguments) -> McpHub.Outcome(false, "PRIVATE_INPUT_BLOCKED")
             else -> null
         }
     }

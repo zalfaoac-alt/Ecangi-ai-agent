@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.mcp
 
 import org.ecangi.agent.iaaa.deepmemory.SecretFilter
+import org.ecangi.agent.iaaa.deepmemory.BackupSecretValues
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -72,11 +73,18 @@ internal object McpFinancial {
                 is JSONObject -> v.keys().forEach { text.append(it).append(' '); walk(v.opt(it)) }
                 is JSONArray -> (0 until v.length()).forEach { walk(v.opt(it)) }
                 is String -> text.append(v).append(' ')
+                is Number -> text.append(v.toString()).append(' ')
                 else -> Unit
             }
         }
         walk(arguments)
         val all = text.toString()
         return looksFinancial(all) || SecretFilter.mask(all) != all
+    }
+
+    /** A read-only label never grants permission to export keys or unredacted sensitive values. */
+    fun privateInput(arguments: JSONObject): Boolean {
+        val raw = arguments.toString()
+        return SecretFilter.isSecret(raw) || BackupSecretValues.withoutCredentials(raw) != raw
     }
 }

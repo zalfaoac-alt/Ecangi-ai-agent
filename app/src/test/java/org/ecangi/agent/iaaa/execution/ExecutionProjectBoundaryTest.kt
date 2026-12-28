@@ -26,6 +26,20 @@ class ExecutionProjectBoundaryTest {
         SecureJson.vault = null
         SecureJson.vaultAuthority = false
         FakePhone.stop()
+        SteadyClock.read = { null }
+    }
+
+    @Test fun modelTaskStatusDoesNotExposeAnotherProjectsGoalOrReport() = runBlocking {
+        val phone = FakePhone(folder.root)
+        phone.start()
+        val store = ExecutionTasks.store(phone)
+        val steps = listOf(ExecutionStore.Step("s", "read", "arithmetic", "{}", "verified"))
+        store.create("SYNTHETIC_FOREIGN_GOAL", "read", steps, project = "Work")
+        store.create("SYNTHETIC_OWN_GOAL", "read", steps, project = "Home")
+        val status = requireNotNull(ExecutionTools.pick(ExecutionModule(phone).tools, "task_status"))
+        val raw = withContext(org.ecangi.agent.iaaa.deepmemory.ChatProject("Home")) { status.execute(JSONObject()) }
+        assertTrue("same project goal remains visible", raw.contains("SYNTHETIC_OWN_GOAL"))
+        assertFalse("other project goal cannot reach the model", raw.contains("SYNTHETIC_FOREIGN_GOAL"))
     }
 
     @Test fun reopenedTaskUsesItsExactProjectForBothActualBuiltInFileReaders() = runBlocking {
