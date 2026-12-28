@@ -28,7 +28,8 @@ internal object MemoryRestoreVerification {
         fun get(k: String, id: String): String? = map(k).optString(id).takeIf { map(k).has(id) }
         fun encode(): String = o.toString()
         companion object {
-            fun capture(a: Actual, capturePromises: Boolean = false, incoming: BackupExtras.Parsed? = null): Baseline {
+            fun capture(a: Actual, capturePromises: Boolean = false, incoming: BackupExtras.Parsed? = null,
+                        attemptedNotes: Boolean = false): Baseline {
                 val digests = RestoreDigests.current()
                 val o = JSONObject().put(RestoreDigests.VERSION_FIELD, RestoreDigests.CURRENT)
                 fun put(section: String, pairs: Sequence<Pair<String, Any>>) =
@@ -55,45 +56,67 @@ internal object MemoryRestoreVerification {
                         .map { (e, w) -> e.id to (w + digests.noteContent(e)) })
                     put("noteTombstones", n.deleted.asSequence().map { it to "1" })
                 }
-                a.extras?.let { captureExtras(o, it, digests, incoming) }
-                if (capturePromises) {
-                    val stores = checkNotNull(a.extras)
-                    o.put("promises", PromiseRestoreEvidence.capture(stores.promises.load()))
-                    o.put(PromiseReminderRestoreVerification.BASELINE,
-                        PromiseReminderRestoreVerification.capture(incoming, stores.schedules))
-                }
+                if (attemptedNotes && a.notes == null) o.put("notesReadUnavailable", true)
+                a.extras?.let { captureExtras(o, it, digests, incoming, capturePromises) }
+                if (capturePromises) checkNotNull(a.extras)
                 return Baseline(o)
             }
             private fun captureExtras(o: JSONObject, x: BackupExtras.Stores, digests: RestoreDigests,
-                                      incoming: BackupExtras.Parsed?) {
+                                      incoming: BackupExtras.Parsed?, capturePromises: Boolean) {
                 fun put(section: String, pairs: Sequence<Pair<String, Any>>) =
                     o.put(section, JSONObject().apply { pairs.forEach { (k, v) -> put(k, v.toString()) } })
-                if (!incoming?.schedules.isNullOrEmpty()) {
+                val gaps = org.json.JSONArray()
+                // A backup with no extras must not be unable to recover unrelated facts merely
+                // because a local optional ledger is already unreadable. Record the gap explicitly.
+                fun capture(section: String, block: () -> Unit) {
+                    try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) {
+                        if (incoming != null || capturePromises) throw e
+                        gaps.put(section)
+                    }
+                }
+                capture("local reminders") {
                     put("localSchedules", x.schedules.transferSnapshot().asSequence().map {
                         it.id to digests.scheduleContent(it)
                     })
                 }
-                put("usage", x.usage.exportDays().let { d -> d.keys().asSequence().map { k -> val v = d.getJSONObject(k)
-                    k to digests.usageHash(v.optLong("calls"), v.optLong("input"), v.optLong("cached"), v.optLong("output"),
-                        v.optBoolean("partial", false)) } })
-                val sources = x.sources.list()
-                put("sources", sources.asSequence().map {
-                    digests.hash(it.url, it.contentHash) to digests.hash(it.fetchedAt, it.httpCode, it.contentLength)
-                })
-                put("sourceMetadata", sources.asSequence().map {
-                    digests.hash(it.url, it.contentHash) to digests.sourceDetail(it)
-                })
-                val events = x.events.strict()
-                put("events", events.asSequence().map { digests.eventKey(it) to "1" })
-                put("eventTimes", events.asSequence().map { digests.eventKey(it) to it.time })
-                put("decisions", x.decided().entries.asSequence().map { it.toPair() })
-                o.put(LEARNED, x.learnedNow())
-                if ((incoming?.providerSettings?.length() ?: 0) > 0) {
+                capture("usage days") {
+                    put("usage", x.usage.exportDays().let { d -> d.keys().asSequence().map { k -> val v = d.getJSONObject(k)
+                        k to digests.usageHash(v.optLong("calls"), v.optLong("input"), v.optLong("cached"), v.optLong("output"),
+                            v.optBoolean("partial", false)) } })
+                }
+                capture("sources") {
+                    val sources = x.sources.list()
+                    put("sources", sources.asSequence().map {
+                        digests.hash(it.url, it.contentHash) to digests.hash(it.fetchedAt, it.httpCode, it.contentLength)
+                    })
+                    put("sourceMetadata", sources.asSequence().map {
+                        digests.hash(it.url, it.contentHash) to digests.sourceDetail(it)
+                    })
+                }
+                capture("improvement events") {
+                    val events = x.events.strict()
+                    put("events", events.asSequence().map { digests.eventKey(it) to "1" })
+                    put("eventTimes", events.asSequence().map { digests.eventKey(it) to it.time })
+                }
+                capture("decisions") {
+                    put("decisions", x.decided().entries.asSequence().map { it.toPair() })
+                    o.put(LEARNED, x.learnedNow())
+                }
+                capture("provider settings") {
                     o.put(DynamicProviderBackup.FIELD, DynamicProviderRestore.before(x.providers))
                 }
-                put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { setting ->
-                    x.settings.read(setting.store, setting.key)?.let { "${setting.store}/${setting.key}" to it }
-                })
+                capture("settings") {
+                    put("settings", BackupExtras.SETTINGS.asSequence().mapNotNull { setting ->
+                        x.settings.read(setting.store, setting.key)?.let { "${setting.store}/${setting.key}" to it }
+                    })
+                }
+                capture("promises") {
+                    o.put("promises", PromiseRestoreEvidence.capture(x.promises.load()))
+                    if (capturePromises) o.put(PromiseReminderRestoreVerification.BASELINE,
+                        PromiseReminderRestoreVerification.capture(incoming, x.schedules))
+                }
+                if (gaps.length() > 0) o.put("localBaselineGaps", gaps)
             }
 
             fun write(file: File, b: Baseline) {
@@ -108,14 +131,30 @@ internal object MemoryRestoreVerification {
     }
     fun verify(input: MemoryRestoreInput, a: Actual, b: Baseline?): Result {
         if (b == null) return Result(0, 0, 0, missing(input, a), left(input, a, null))
-        return RestoreComparison(input, a, b).compare { left(input, a, b.o.optJSONObject(DynamicProviderBackup.FIELD)) }
+        return RestoreComparison(input, a, b).compare { left(input, a, b) }
     }
 
-    private fun left(input: MemoryRestoreInput, a: Actual, before: JSONObject?): String {
-        val rows = input.extras?.providerSettings ?: return ""
+    /** Local readback is attempted even when the backup contains no notes. An unreadable omitted
+     * store is reported, not silently counted, and must never block the recovery of other records. */
+    suspend fun snapshotForRestore(memory: SovereignMemory, required: Boolean): SovereignMemory.Snapshot? =
+        try { memory.snapshotForBackup() } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) {
+            if (required) throw e
+            null
+        }
+
+    private fun left(input: MemoryRestoreInput, a: Actual, baseline: Baseline?): String {
+        val before = baseline?.o?.optJSONObject(DynamicProviderBackup.FIELD)
+        val rows = input.extras?.providerSettings ?: org.json.JSONArray()
         val found = a.extras?.let { DynamicProviderRestore.verify(it.providers, rows, before) }
-        return if (found?.unreadable != true) "" else " Not restored: provider settings. Their storage on this phone " +
-            "cannot be opened; it was left as it is. Once it opens again, select the same backup file."
+        val provider = if (found?.unreadable == true) " Not restored: provider settings. Their storage on this phone " +
+            "cannot be opened; it was left as it is. Once it opens again, select the same backup file." else ""
+        val unavailable = baseline?.o?.optJSONArray("localBaselineGaps")
+        val gaps = (0 until (unavailable?.length() ?: 0)).map { unavailable!!.getString(it) }.toMutableList()
+        if (baseline?.o?.optBoolean("notesReadUnavailable") == true) gaps += "explicit notes"
+        if (rows.length() == 0 && before?.optBoolean("unreadable") == true) gaps += "provider settings"
+        return provider + if (gaps.isEmpty()) "" else
+            " Local preservation not verified (already unreadable before restore): ${gaps.joinToString(", ")}. Omitted stores were left untouched."
     }
     /** Presence-only check for checkpoints written by an earlier version. */
     fun missing(input: MemoryRestoreInput, a: Actual): List<String> = missingRestoreSections(input, a)

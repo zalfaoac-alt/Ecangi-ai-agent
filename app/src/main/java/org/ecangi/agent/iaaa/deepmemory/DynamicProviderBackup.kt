@@ -82,7 +82,6 @@ internal object DynamicProviderBackup {
 
     fun verify(registry: DynamicProviderRegistry?, rows: JSONArray, baseline: JSONObject?): Result {
         val incoming = DynamicProviderRegistry.parseSettings(rows)
-        if (incoming.isEmpty()) return Result()
         val here = registry?.list()?.associateBy { it.id }.orEmpty()
         var restored = 0; var kept = 0; var missing = 0
         incoming.forEach {

@@ -209,17 +209,17 @@ object MemoryBackup {
             // once the whole restore succeeded and was verified (C1, C2): a failed or partial restore leaves it reported.
             VaultInstaller.underOwnerRestore(decides) {
                 MemoryRestoreDestination.verify(context.filesDir)
-                val explicit = input.explicit?.let { explicitMemory(context).also { memory -> memory.snapshotForBackup() } }
+                val explicit = explicitMemory(context).also { if (input.explicit != null) it.snapshotForBackup() }
                 val summaryStore = DeepMemory.summaries(context)
                 val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
                 val extrasStores = BackupExtras.Stores.forApp(context)
                 suspend fun actual() = MemoryRestoreVerification.Actual(DeepMemory.facts(context), summaryStore.toJson(),
-                    ChatHistoryManager.loadSessions(context), projectStore.all(), explicit?.snapshotForBackup(),
-                    extrasStores.takeIf { input.extras != null })
+                    ChatHistoryManager.loadSessions(context), projectStore.all(),
+                    MemoryRestoreVerification.snapshotForRestore(explicit, input.explicit != null), extrasStores)
                 // C2-AUD-02: what was here before, as digests (sealed), so the result is checked for content, not presence.
                 val baselineFile = File(context.filesDir, "memory-restore-baseline.enc")
                 if (!journal.pending() || journal.neverStarted(bytes)) MemoryRestoreVerification.Baseline.write(baselineFile,
-                    MemoryRestoreVerification.Baseline.capture(actual(), hasPromises, input.extras))
+                    MemoryRestoreVerification.Baseline.capture(actual(), hasPromises, input.extras, attemptedNotes = true))
                 else if (at == count) journal.rewind(bytes)   // applied but not verified: apply again, then verify
                 SecureJson.restoreHeld = true
                 var step = "checkpoint"
@@ -235,7 +235,7 @@ object MemoryBackup {
                             conversations = after - before; afterStage?.invoke(step) },
                         { step = "projects"; projects = projectStore.mergeFrom(input.projects); afterStage?.invoke(step) }
                     )
-                    input.explicit?.let { notes -> stages += { step = "explicit notes"; checkNotNull(explicit).mergeBackup(notes); afterStage?.invoke(step) } }
+                    input.explicit?.let { notes -> stages += { step = "explicit notes"; explicit.mergeBackup(notes); afterStage?.invoke(step) } }
                     input.extras?.let { parsed -> stages += { step = "ledgers and settings"; extra = BackupExtras.restore(extrasStores, parsed); afterStage?.invoke(step) } }
                     journal.applyStages(bytes, stages).also { afterStage?.invoke("applied") }
                 } catch (e: CancellationException) {

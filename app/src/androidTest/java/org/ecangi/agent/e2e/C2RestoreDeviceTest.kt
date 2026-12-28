@@ -214,4 +214,35 @@ class C2RestoreDeviceTest {
         assertFalse(MemoryBackup.restorePending(ctx))
         assertEquals(1, factCount()); assertEquals(1, messageCount())
     }
+
+    @Test fun aFactsOnlyBackupStillCapturesAndReadsBackLocalNotesAndReminders() {
+        assertTrue(restore(backup(sealed())).contains("verified"))
+        val notes = org.ecangi.agent.iaaa.MemoryProvider.getOrInit { File(ctx.filesDir, "sovereign_memory.json") }
+        val noteId = "c2n-$tag"
+        val reminders = org.ecangi.agent.iaaa.schedule.ScheduleStore(File(ctx.filesDir, "schedules.json"))
+        val reminder = reminders.add(false, "2035-04-05T07:30", "c2 local $tag")
+        val json = org.json.JSONObject().put("format", "eagle-memory").put("version", 1)
+            .put("facts", org.json.JSONArray().put(org.json.JSONObject().put("id", "c2-extra-$tag")
+                .put("text", "c2 additional fact $tag").put("kind", "FACT").put("created", 1).put("updated", 1)))
+            .toString()
+        val salt = MemoryCrypto.newSalt()
+        val bytes = MemoryBackup.seal(MemoryCrypto.passphraseKey(pass.toCharArray(), salt), salt, json)
+        var inspected = false
+        MemoryBackup.afterStage = { stage ->
+            if (stage == "applied") {
+                val baseline = requireNotNull(org.ecangi.agent.iaaa.deepmemory.MemoryRestoreVerification.Baseline.read(
+                    File(ctx.filesDir, "memory-restore-baseline.enc")))
+                assertTrue("local note must be included even when backup omits notes", baseline.has("notes", noteId))
+                assertTrue("local schedule must be included even when backup omits extras", baseline.has("localSchedules", reminder.id))
+                assertTrue("local usage must be captured", baseline.has("usage", day.toString()))
+                inspected = true
+            }
+        }
+        val report = restore(backup(bytes))
+        assertTrue(report, report.contains("verified"))
+        assertTrue(inspected)
+        assertTrue(runBlocking { notes.snapshotForBackup().active.any { it.id == noteId } })
+        assertEquals(reminder, reminders.transferSnapshot().single { it.id == reminder.id })
+        assertEquals(5L, UsageLedger(File(ctx.filesDir, "usage.json")).day(day)!!.calls)
+    }
 }

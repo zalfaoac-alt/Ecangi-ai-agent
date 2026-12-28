@@ -32,7 +32,6 @@ internal object PromiseRestoreEvidence {
     }
 
     fun verify(incoming: List<PromiseRecord>, actual: List<PromiseRecord>, baseline: JSONObject?): Check {
-        if (incoming.isEmpty()) return Check(0, 0, 0)
         return if (baseline == null) Check(0, 0, incoming.size) else verifyBaseline(incoming, actual, baseline)
     }
 

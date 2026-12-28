@@ -191,16 +191,7 @@ class DeepSeekNativeProvider(
                 promise?.requireActive?.invoke()
                 org.ecangi.agent.iaaa.modules.WorkLease.require()
                 transport.awaitCancellable(request) { response ->
-                    if (!response.isSuccessful) {
-                        // The error body never contains the key; a short excerpt makes failures understandable.
-                        val detail = runCatching { org.ecangi.agent.iaaa.provider.ProviderWire.boundedText(response, error = true) }.getOrDefault("")
-                            .replace(Regex("\\s+"), " ").take(160)
-                        if (org.ecangi.agent.iaaa.provider.ContextFit.saysTooLong(response.code, detail))
-                            throw org.ecangi.agent.iaaa.provider.RequestTooLarge()
-                        if (isUnknownModel(response.code, detail))
-                            throw UnknownModelException("DeepSeek HTTP ${response.code} (model $model): $detail")
-                        throw IOException("DeepSeek HTTP ${response.code}" + if (detail.isBlank()) "" else ": $detail")
-                    }
+                    checkResponse(response, model)
                     live?.let { return@awaitCancellable DeepSeekStreamRead.read(response, it) }
                     if (response.body == null) throw IOException("Empty HTTP body")
                     val raw = org.ecangi.agent.iaaa.provider.ProviderWire.boundedText(response)
@@ -216,6 +207,21 @@ class DeepSeekNativeProvider(
                 throw e
             }
         }
+
+    private fun checkResponse(response: okhttp3.Response, model: String) {
+        if (!response.isSuccessful) {
+            // The error body never contains the key; a short excerpt makes failures understandable.
+            val detail = runCatching { org.ecangi.agent.iaaa.provider.ProviderWire.boundedText(response, error = true) }.getOrDefault("")
+                .replace(Regex("\\s+"), " ").take(160)
+            throw when {
+                org.ecangi.agent.iaaa.provider.ContextFit.saysTooLong(response.code, detail) ->
+                    org.ecangi.agent.iaaa.provider.RequestTooLarge()
+                isUnknownModel(response.code, detail) ->
+                    UnknownModelException("DeepSeek HTTP ${response.code} (model $model): $detail")
+                else -> IOException("DeepSeek HTTP ${response.code}" + if (detail.isBlank()) "" else ": $detail")
+            }
+        }
+    }
 
     /** A complete HTTP answer that is not a usable reply (cut or garbled on the way): tried again like a lost one. */
     private class MalformedReply(cause: Throwable) : IOException("DeepSeek reply cannot be read", cause)

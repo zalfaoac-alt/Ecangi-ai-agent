@@ -88,9 +88,9 @@ class SafePublicPageFetcher(
         }
         val host = uri.host
         val scheme = uri.scheme?.lowercase()
-        if (host == null || (scheme != "https" && scheme != "http") ||
-            uri.userInfo != null || uri.port != -1 || !HOST_PATTERN.matches(host) ||
-            listOf(".local", ".internal", ".localhost").any { host.endsWith(it, true) }) {
+        val publicScheme = scheme == "https" || scheme == "http"
+        val plainAuthority = uri.userInfo == null && uri.port == -1
+        if (host == null || !publicScheme || !plainAuthority || !publicHostname(host)) {
             return Hop(fail(original, "unsafe_url"), null)
         }
         val addresses = try { resolver(host) } catch (_: Exception) {
@@ -110,40 +110,52 @@ class SafePublicPageFetcher(
             .build()
         return try {
             pinned.awaitCancellable(request) { response ->
-                val code = response.code
-                if (code in 300..399) {
-                    val location = response.header("Location")
-                        ?: return@awaitCancellable Hop(fail(original, "redirect_without_location"), null)
-                    return@awaitCancellable Hop(null, uri.resolve(location).toString())
-                }
-                val type = response.header("Content-Type").orEmpty().lowercase()
-                if (code !in 200..299) return@awaitCancellable Hop(fail(original, "http_$code", code), null)
-                if (TEXT_TYPES.none { type.startsWith(it) })
-                    return@awaitCancellable Hop(fail(original, "unsupported_content_type"), null)
-                val body = response.body
-                if (body != null && body.contentLength() > MAX_RESPONSE_BYTES) {
-                    return@awaitCancellable Hop(fail(original, "response_too_large", code), null)
-                }
-                val bytes = if (body == null) ByteArray(0) else {
-                    readAtMost(body.byteStream())
-                        ?: return@awaitCancellable Hop(fail(original, "response_too_large", code), null)
-                }
-                val charset = type.toMediaTypeOrNull()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
-                val extracted = HtmlTextExtractor.extract(
-                    String(bytes, charset),
-                    type.startsWith("text/html") || type.startsWith("application/xhtml")
-                )
-                Hop(Page(
-                    original, extracted.text.isNotBlank(), code, extracted.text,
-                    if (extracted.text.isBlank()) "empty_body" else null,
-                    extracted.contentLength, "jsoup", extracted.truncated, extracted.contentHash, extracted.meta
-                ), null)
+                decodeHop(response, uri, original)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Hop(fail(original, e.javaClass.simpleName.take(80)), null)
         }
+    }
+
+    private fun publicHostname(host: String): Boolean =
+        HOST_PATTERN.matches(host) && listOf(".local", ".internal", ".localhost").none { host.endsWith(it, true) }
+
+    private fun decodeHop(response: okhttp3.Response, uri: URI, original: String): Hop {
+        val code = response.code
+        if (code in 300..399) {
+            val location = response.header("Location")
+            return if (location == null) Hop(fail(original, "redirect_without_location"), null)
+            else Hop(null, uri.resolve(location).toString())
+        }
+        val type = response.header("Content-Type").orEmpty().lowercase()
+        return when {
+            code !in 200..299 -> Hop(fail(original, "http_$code", code), null)
+            TEXT_TYPES.none { type.startsWith(it) } -> Hop(fail(original, "unsupported_content_type"), null)
+            else -> decodePage(response, original, type)
+        }
+    }
+
+    private fun decodePage(response: okhttp3.Response, original: String, type: String): Hop {
+        val code = response.code
+        val body = response.body
+        val bytes = when {
+            body == null -> ByteArray(0)
+            body.contentLength() > MAX_RESPONSE_BYTES -> null
+            else -> readAtMost(body.byteStream())
+        }
+        if (bytes == null) return Hop(fail(original, "response_too_large", code), null)
+        val charset = type.toMediaTypeOrNull()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+        val extracted = HtmlTextExtractor.extract(
+            String(bytes, charset),
+            type.startsWith("text/html") || type.startsWith("application/xhtml")
+        )
+        return Hop(Page(
+            original, extracted.text.isNotBlank(), code, extracted.text,
+            if (extracted.text.isBlank()) "empty_body" else null,
+            extracted.contentLength, "jsoup", extracted.truncated, extracted.contentHash, extracted.meta
+        ), null)
     }
 
     /** Read at most 8 MiB into memory; a further byte rejects the entire response. */

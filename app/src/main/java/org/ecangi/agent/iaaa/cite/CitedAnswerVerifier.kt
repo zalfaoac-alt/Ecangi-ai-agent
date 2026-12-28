@@ -122,6 +122,60 @@ object CitedAnswerVerifier {
         }
     }
 
+    private data class BoundCitations(
+        val valid: Map<Int, Citation>, val failures: Map<Int, String>,
+        val rejected: Map<Int, Citation>, val bound: Map<Int, List<Citation>>
+    )
+
+    private fun resolveCitation(c: Citation, quoteCheck: QuoteCheck): Pair<Citation?, String?> {
+        val id = c.sourceId?.trim().orEmpty()
+        val quote = c.quote?.trim().orEmpty()
+        val expanded = quoteCheck.expand(id, quote)
+        val reason = when {
+            c.n !in 1..99 -> "bad_citation_number"
+            quote.isEmpty() -> "missing_quote"
+            id.isEmpty() -> "missing_source_id"
+            else -> quoteCheck.reasonOrNull(id, expanded)
+        }
+        // SRC-R01: judged and shown with the whole sentence it was cut from, as the page has it.
+        fun whole(source: String, q: String): String? {
+            val page = quoteCheck.pageText(source)
+            if (page.isEmpty()) return q // legacy quote-check providers expose only the quote
+            return SourceSupportChecker().sentenceContext(page, q)?.takeIf { it.complete }?.text
+        }
+        val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
+            else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(it, quote)) == null }
+        val source = if (reason == null) id else resolved
+        val q = source?.let { whole(it, if (it == id) expanded else quoteCheck.expand(it, quote)) }
+        return if (source != null && q != null) c.copy(sourceId = source, quote = if (q == quote) c.quote else q) to null
+        else null to if (source != null) "quote_incomplete" else reason
+    }
+
+    private fun bindCitations(citations: List<Citation>, quoteCheck: QuoteCheck): BoundCitations {
+        val valid = linkedMapOf<Int, Citation>()
+        val failures = linkedMapOf<Int, String>()
+        val rejected = linkedMapOf<Int, Citation>()
+        val bound = linkedMapOf<Int, List<Citation>>()
+        for ((n, group) in citations.groupBy { it.n }) {
+            val accepted = mutableListOf<Citation>()
+            var firstReason: String? = null
+            for (c in group) {
+                val (citation, reason) = resolveCitation(c, quoteCheck)
+                if (citation != null) accepted.add(citation) else if (firstReason == null) firstReason = reason
+            }
+            if (accepted.isNotEmpty()) {
+                // C5.1: one source per marker entry; quotes of another source are never attributed to the first one.
+                val first = accepted.first().sourceId
+                valid[n] = accepted.first().copy(quote = accepted.filter { it.sourceId == first }.joinToString(" … ") { it.quote.orEmpty() })
+                bound[n] = accepted.toList()
+            } else {
+                failures[n] = requireNotNull(firstReason)
+                rejected[n] = group.first()
+            }
+        }
+        return BoundCitations(valid, failures, rejected, bound)
+    }
+
     fun verify(
         declaredMode: Mode,
         toolsUsed: Boolean,
@@ -135,46 +189,11 @@ object CitedAnswerVerifier {
     ): Result {
         val hasMarkers = MARKER.containsMatchIn(answer)
         val mode = if (toolsUsed || citations.isNotEmpty() || hasMarkers) Mode.RESEARCH else declaredMode
-        val valid = linkedMapOf<Int, Citation>()
-        val failures = linkedMapOf<Int, String>()
-        val rejected = linkedMapOf<Int, Citation>()
-        val bound = linkedMapOf<Int, List<Citation>>()
-        for ((n, group) in citations.groupBy { it.n }) {
-            val accepted = mutableListOf<Citation>()
-            var firstReason: String? = null
-            for (c in group) {
-                val id = c.sourceId?.trim().orEmpty()
-                val quote = c.quote?.trim().orEmpty()
-                val expanded = quoteCheck.expand(id, quote)
-                val reason = when {
-                    c.n !in 1..99 -> "bad_citation_number"
-                    quote.isEmpty() -> "missing_quote"
-                    id.isEmpty() -> "missing_source_id"
-                    else -> quoteCheck.reasonOrNull(id, expanded)
-                }
-                // SRC-R01: judged and shown with the whole sentence it was cut from, as the page has it.
-                fun whole(source: String, q: String): String? {
-                    val page = quoteCheck.pageText(source)
-                    if (page.isEmpty()) return q // legacy quote-check providers expose only the quote
-                    return SourceSupportChecker().sentenceContext(page, q)?.takeIf { it.complete }?.text
-                }
-                val resolved = if (reason == null || c.n !in 1..99 || quote.isEmpty()) null
-                    else quoteCheck.sourceFor(quote)?.takeIf { quoteCheck.reasonOrNull(it, quoteCheck.expand(it, quote)) == null }
-                val source = if (reason == null) id else resolved
-                val q = source?.let { whole(it, if (it == id) expanded else quoteCheck.expand(it, quote)) }
-                if (source != null && q != null) accepted.add(c.copy(sourceId = source, quote = if (q == quote) c.quote else q))
-                else if (firstReason == null) firstReason = if (source != null) "quote_incomplete" else reason
-            }
-            if (accepted.isNotEmpty()) {
-                // C5.1: one source per marker entry; quotes of another source are never attributed to the first one.
-                val first = accepted.first().sourceId
-                valid[n] = accepted.first().copy(quote = accepted.filter { it.sourceId == first }.joinToString(" … ") { it.quote.orEmpty() })
-                bound[n] = accepted.toList()
-            } else {
-                failures[n] = requireNotNull(firstReason)
-                rejected[n] = group.first()
-            }
-        }
+        val binding = bindCitations(citations, quoteCheck)
+        val valid = binding.valid
+        val failures = binding.failures
+        val rejected = binding.rejected
+        val bound = binding.bound
         var pagesCache: Set<String>? = null
         fun allPages(): Set<String> = pagesCache ?: valid.values.mapNotNull { it.sourceId }.distinct()
             .flatMap { quoteCheck.pageNumbers(it) }.toSet().also { pagesCache = it }

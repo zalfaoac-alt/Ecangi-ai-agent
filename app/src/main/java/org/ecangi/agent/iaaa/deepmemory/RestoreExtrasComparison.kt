@@ -17,24 +17,34 @@ internal class RestoreExtrasComparison(
     fun compare() = with(tally) {
         val extras = input.extras
         val stores = a.extras
-        if (!extras?.promises.isNullOrEmpty()) section("promises") {
-            val check = PromiseRestoreEvidence.verify(checkNotNull(extras).promises,
-                checkNotNull(stores).promises.load(), b.o.optJSONObject("promises"))
+        val sections = listOf("usage", "sources", "events", "decisions", "settings", "localSchedules",
+            "promises", DynamicProviderBackup.FIELD)
+        if (extras == null && sections.none(b.o::has)) return@with
+        if (stores == null) {
+            missing["local ledgers unreadable"] = 1
+            return@with
+        }
+        val rows = extras ?: BackupExtras.Parsed(emptyMap(), emptyList(), emptyList(), emptyMap(), emptyList())
+        if (rows.promises.isNotEmpty() || b.o.has("promises")) section("promises") {
+            val check = PromiseRestoreEvidence.verify(rows.promises, stores.promises.load(), b.o.optJSONObject("promises"))
             restored += check.restored; preserved += check.preserved
             if (check.missing > 0) missing["promises"] = check.missing
         }
         if (extras != null) section(PromiseReminderRestoreVerification.SECTION) {
-            PromiseReminderRestoreVerification.verify(extras, b.o, stores?.schedules, missing)
+            PromiseReminderRestoreVerification.verify(extras, b.o, stores.schedules, missing)
         }
-        if (b.map("localSchedules").length() > 0) localSchedules(stores)
-        if (extras != null && stores != null) {
-            usage(extras, stores)
-            sources(extras, stores)
-            events(extras, stores)
-            decisions(extras, stores)
-            providers(extras, stores)
-            settings(extras, stores)
-        }
+        if (b.o.has("localSchedules")) localSchedules(stores)
+        compareLedgers(rows, stores, extras != null)
+    }
+
+    private fun compareLedgers(rows: BackupExtras.Parsed, stores: BackupExtras.Stores, imported: Boolean) {
+        fun included(section: String) = imported || b.o.has(section)
+        if (included("usage")) usage(rows, stores)
+        if (included("sources")) sources(rows, stores)
+        if (included("events")) events(rows, stores)
+        if (included("decisions")) decisions(rows, stores)
+        if (included(DynamicProviderBackup.FIELD)) providers(rows, stores)
+        if (included("settings")) settings(rows, stores)
     }
 
     private fun localSchedules(stores: BackupExtras.Stores?) = with(tally) {

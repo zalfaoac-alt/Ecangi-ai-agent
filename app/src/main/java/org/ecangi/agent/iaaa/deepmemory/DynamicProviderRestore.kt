@@ -20,8 +20,9 @@ internal object DynamicProviderRestore {
     fun verify(
         registry: DynamicProviderRegistry?, rows: JSONArray, before: JSONObject? = null
     ): DynamicProviderBackup.Result = when {
-        rows.length() == 0 -> DynamicProviderBackup.Result()
-        unreadable(registry) -> DynamicProviderBackup.Result(unreadable = true)
+        rows.length() == 0 && before == null -> DynamicProviderBackup.Result()
+        unreadable(registry) -> DynamicProviderBackup.Result(unreadable = true,
+            missing = if (before != null && !before.has(UNREADABLE)) maxOf(1, before.length()) else 0)
         before?.has(UNREADABLE) != true -> DynamicProviderBackup.verify(registry, rows, before)
         else -> {
             // Opened only since then: what stood in it is unknown, but every incoming entry must be there now.

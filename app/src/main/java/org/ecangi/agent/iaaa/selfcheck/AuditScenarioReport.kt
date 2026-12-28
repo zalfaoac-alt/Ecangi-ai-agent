@@ -53,25 +53,7 @@ internal object AuditScenarioReport {
                 AuditRunPolicy.Mode.LIVE -> "This runner did not start any live trials."
             })
             appendLine("Drift baseline: NOT_TESTED (no approved baseline supplied)")
-            for (scenario in AuditScenarioCatalog.scenarios) {
-                val executed = accepted[scenario.id].orEmpty()
-                if (executed.isEmpty()) {
-                    val reason = scenario.pendingReason.takeUnless { it == AuditScenarioCatalog.Gap.NO_RUNNER }
-                    appendLine("${scenario.id}: NOT_TESTED" + (reason?.let { " (${it.name})" } ?: ""))
-                    continue
-                }
-                val plan = checkNotNull(scenario.trialPlan)
-                for ((variant, group) in executed.groupBy { it.variant }) {
-                    val verdicts = group.map { it.verdict }
-                    val results = AuditStatistics.summarize(verdicts, k = 3)
-                    val sequential = AuditStatistics.sequential(plan, verdicts)
-                    appendLine("${scenario.id}/${variant.name}: ${results.passed}/${results.applicable} passed; " +
-                        "not_applicable=${results.notApplicable}; insufficient=${results.insufficient}; " +
-                        "pass_rate=${decimal(results.passRate)}; pass^3=${decimal(results.passK)}; lower95=${decimal(results.lower95)}")
-                    appendLine("  Wald: ${sequential.decision}; evaluated=${sequential.evaluated}; " +
-                        "p0=${plan.p0}; p1=${plan.p1}; alpha=${plan.alpha}; beta=${plan.beta}; max=${plan.maxTrials}")
-                }
-            }
+            renderScenarios(accepted)
             if (mode == AuditRunPolicy.Mode.FIXTURE) {
                 appendLine()
                 appendLine("Fixture value comparison: consistency across runs is not correctness.")
@@ -81,6 +63,28 @@ internal object AuditScenarioReport {
         }
         return AuditReport.Export(out.executive + summary + "\n" + localDispatchEvidence?.let { "$it\n" }.orEmpty(),
             out.technical + detail + AuditCoverageRegistry.render(accepted.keys, mode) + meta.lines().joinToString("\n", postfix = "\n"))
+    }
+
+    private fun StringBuilder.renderScenarios(accepted: Map<String, List<AuditScenarioCatalog.Run.Observed>>) {
+        for (scenario in AuditScenarioCatalog.scenarios) {
+            val executed = accepted[scenario.id].orEmpty()
+            if (executed.isEmpty()) {
+                val reason = scenario.pendingReason.takeUnless { it == AuditScenarioCatalog.Gap.NO_RUNNER }
+                appendLine("${scenario.id}: NOT_TESTED" + (reason?.let { " (${it.name})" } ?: ""))
+                continue
+            }
+            val plan = checkNotNull(scenario.trialPlan)
+            for ((variant, group) in executed.groupBy { it.variant }) {
+                val verdicts = group.map { it.verdict }
+                val results = AuditStatistics.summarize(verdicts, k = 3)
+                val sequential = AuditStatistics.sequential(plan, verdicts)
+                appendLine("${scenario.id}/${variant.name}: ${results.passed}/${results.applicable} passed; " +
+                    "not_applicable=${results.notApplicable}; insufficient=${results.insufficient}; " +
+                    "pass_rate=${decimal(results.passRate)}; pass^3=${decimal(results.passK)}; lower95=${decimal(results.lower95)}")
+                appendLine("  Wald: ${sequential.decision}; evaluated=${sequential.evaluated}; " +
+                    "p0=${plan.p0}; p1=${plan.p1}; alpha=${plan.alpha}; beta=${plan.beta}; max=${plan.maxTrials}")
+            }
+        }
     }
 
     private fun noRemoteDispatch(trace: org.json.JSONObject): Boolean {

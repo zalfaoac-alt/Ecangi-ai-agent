@@ -112,8 +112,6 @@ internal object ExecutionOutcomeGuard {
         // Keep Claude's rule: proven actions do not trigger a warning merely because claimed_actions is absent.
         if (!uncertain && missing.isEmpty() && reminders.isEmpty()) return null
         fun l(ar: String, fr: String, en: String) = localized(lang, ar, fr, en)
-        fun launch(o: Outcome) = if (o.record.success && o.status in setOf(Status.EXECUTED, Status.UNCONFIRMED))
-            org.ecangi.agent.iaaa.phone.PhoneLaunchReceipt.parse(o.record.name, runCatching { JSONObject(o.record.output) }.getOrNull()) else null
         // A failure, an action claimed but never run, or nothing run at all: the model's text is not shown.
         val failedish = bad || missing.isNotEmpty() || outcomes.isEmpty()
         // A phone hand-off or an unconfirmed result: the native line says exactly what happened, the model's wording
@@ -129,71 +127,7 @@ internal object ExecutionOutcomeGuard {
             outcomes.all { it.status == Status.FAILED } -> l("⚠️ فشل التنفيذ.", "⚠️ L’exécution a échoué.", "⚠️ Execution failed.")
             else -> l("⚠️ لم يكتمل التنفيذ.", "⚠️ Exécution incomplète.", "⚠️ Execution incomplete.")
         }
-        val lines = outcomes.mapNotNull { o ->
-            val name = o.filename?.let { " «$it»" }.orEmpty()
-            val reminder = reminders[o.record.id]
-            val phone = launch(o)
-            val detail = when {
-                o.record.name == "composio_execute" -> {
-                    val receipt = runCatching { JSONObject(o.record.output) }.getOrNull()
-                    val app = receipt?.optString("toolkit")?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,120}")) } ?: "Composio"
-                    val slug = receipt?.optString("slug")?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,120}")) }.orEmpty()
-                    val charge = receipt?.optJSONObject("instant_charge")
-                    val priced = charge?.optString("amount")?.takeIf { it.isNotBlank() }?.let { amount -> "$amount ${charge.optString("currency")}" }
-                    val cost = if (charge == null) "" else if (priced == null) l(" أُبلغ عن رسوم دون مبلغ مؤكد.",
-                        " Des frais ont été signalés, sans montant confirmé.", " A charge was reported without a confirmed amount.")
-                    else l(" الرسوم المبلَّغ عنها: $priced.", " Frais déclarés : $priced.", " Reported charge: $priced.")
-                    val code = receipt?.optJSONObject("error")?.optString("code")
-                    val result = when (o.status) {
-                        Status.EXECUTED -> l("أبلغ التطبيق عن اكتمال الإجراء.", "L’application signale l’exécution.", "The app reported completion.")
-                        Status.UNCONFIRMED -> l("النتيجة غير محسومة. لا تُعِد الإجراء قبل التحقق.",
-                            "Résultat incertain. Vérifiez avant de réessayer.", "Outcome unknown. Check before retrying.")
-                        else -> l("لم يؤكد التطبيق اكتمال الإجراء.", "L’application n’a pas confirmé l’exécution.", "The app did not report completion.")
-                    }
-                    if (receipt?.opt("read_only") == true && o.status == Status.EXECUTED) {
-                        val source = if (app.equals("gmail", ignoreCase = true)) "Gmail" else app
-                        val note = when {
-                            receipt.optJSONObject("data") != null -> ""
-                            receipt.opt("data_omitted") == true ->
-                                l("\nالنتيجة أكبر من حدّ العرض. اطلب عدداً أقل من العناصر.",
-                                    "\nLe résultat dépasse la limite d’affichage. Demandez moins d’éléments.",
-                                    "\nThe result exceeds the display limit. Ask for fewer items.")
-                            else -> l("\nلم يُرجع التطبيق بيانات للعرض.", "\nL’application n’a renvoyé aucune donnée à afficher.",
-                                "\nThe app returned no data to display.")
-                        }
-                        l("من $source", "Depuis $source", "From $source") + cost + note
-                    } else "$app ${slug.ifBlank { code.orEmpty() }}: $result$cost"
-                }
-
-                phone != null -> phoneLine(o.record.name, phone.foregroundConfirmed, phone.target.substringAfter(' '), ::l)
-                o.record.name == "compose_message" && runCatching {
-                    JSONObject(o.record.output).optJSONObject("error")?.optString("code") == "WHATSAPP_NOT_INSTALLED"
-                }.getOrDefault(false) -> l("واتساب غير مثبت؛ لم يُرسل شيء.", "WhatsApp n’est pas installé ; rien n’a été envoyé.", "WhatsApp is not installed; nothing was sent.")
-                reminder != null -> {
-                    val warning = runCatching { JSONObject(o.record.output).has("warning") }.getOrDefault(false)
-                    l("⏰ سجّلت التذكير الساعة ${clock(reminder)}.", "⏰ Rappel enregistré pour ${clock(reminder)}.",
-                        "⏰ Reminder set for ${clock(reminder)}.") +
-                        if (warning) l(" اسمح لإيجل بالإشعارات ليصلك.", " Autorisez les notifications d’Eagle.", " Allow Eagle's notifications so it reaches you.") else ""
-                }
-                o.saved && o.readBack && !o.contentVerified ->
-                    l("حُفظ$name وأُعيد فتحه؛ لم أطابق محتواه.", "Enregistré$name et rouvert ; contenu non comparé.", "Saved$name and reopened; content not compared.")
-                o.saved && o.readBack -> l("حُفظ$name وتأكدت من قراءته.", "Enregistré$name et relu.", "Saved$name and read back.")
-                o.saved -> l("حُفظ$name لكن لم أتمكن من إعادة فتحه.", "Enregistré$name mais non relu.", "Saved$name but could not reopen it.")
-                o.record.output == ApprovalPolicy.DENIED_BY_OWNER -> l("رفضتَ هذا الإجراء.", "Vous avez refusé cette action.", "You declined this action.")
-                o.status == Status.FAILED -> if (o.record.output == "APPROVAL_PREVIEW_TOO_LARGE")
-                    l("لم يُنفَّذ: المحتوى أطول من أن يُعرض عليك كاملاً. اطلب محتوى أقصر.", "Non exécuté : le contenu est trop long pour vous être montré. Demandez plus court.",
-                        "Not done: the content is too long to show you in full. Ask for something shorter.")
-                else FailureReasons.line(FailureReasons.code(o.record.output), lang)
-                    ?: l("فشل ولم يُنفَّذ.", "Échec, rien n’a été fait.", "Failed; nothing was done.")
-                o.status == Status.PARTIAL -> l("نُفّذ جزئياً فقط.", "Fait en partie seulement.", "Only partly done.")
-                o.status == Status.UNCONFIRMED -> l("لم أتأكد من النتيجة؛ تحقّق قبل إعادة المحاولة.", "Résultat non confirmé ; vérifiez avant de réessayer.",
-                    "I could not confirm the result; check before retrying.")
-                !failedish -> null   // ran or proven: nothing the owner needs to read
-                o.status == Status.VERIFIED -> l("تمّ.", "Fait.", "Done.")
-                else -> l("نُفّذ.", "Exécuté.", "Ran.")
-            } ?: return@mapNotNull null
-            if (reminder != null || o.record.name == "composio_execute") detail else title(o.record.name, lang) + ": " + detail
-        }
+        val lines = outcomes.mapNotNull { o -> outcomeLine(o, reminders[o.record.id], failedish, lang) }
         val notDispatched = missing.map { tool ->
             when {
                 lang == "ar" && tool == "composio_execute" ->
@@ -229,6 +163,77 @@ internal object ExecutionOutcomeGuard {
 
     /** Marker is set only by the native renderer, never parsed from model prose. */
     fun alreadyRendered(records: List<ToolExecutionRecord>): Boolean = records.any { it.actionReportRendered }
+}
+
+private fun launch(o: ExecutionOutcomeGuard.Outcome) = if (o.record.success && o.status in setOf(Status.EXECUTED, Status.UNCONFIRMED))
+    org.ecangi.agent.iaaa.phone.PhoneLaunchReceipt.parse(o.record.name, runCatching { JSONObject(o.record.output) }.getOrNull()) else null
+
+private fun outcomeLine(o: ExecutionOutcomeGuard.Outcome, reminder: ScheduleReceipt.RecordedReminder?, failedish: Boolean, lang: String): String? {
+    fun l(ar: String, fr: String, en: String) = localized(lang, ar, fr, en)
+    val phone = launch(o)
+    val name = o.filename?.let { " «$it»" }.orEmpty()
+    val detail = when {
+        o.record.name == "composio_execute" -> composioLine(o, ::l)
+
+        phone != null -> phoneLine(o.record.name, phone.foregroundConfirmed, phone.target.substringAfter(' '), ::l)
+        o.record.name == "compose_message" && runCatching {
+            JSONObject(o.record.output).optJSONObject("error")?.optString("code") == "WHATSAPP_NOT_INSTALLED"
+        }.getOrDefault(false) -> l("واتساب غير مثبت؛ لم يُرسل شيء.", "WhatsApp n’est pas installé ; rien n’a été envoyé.", "WhatsApp is not installed; nothing was sent.")
+        reminder != null -> {
+            val warning = runCatching { JSONObject(o.record.output).has("warning") }.getOrDefault(false)
+            l("⏰ سجّلت التذكير الساعة ${clock(reminder)}.", "⏰ Rappel enregistré pour ${clock(reminder)}.",
+                "⏰ Reminder set for ${clock(reminder)}.") +
+                if (warning) l(" اسمح لإيجل بالإشعارات ليصلك.", " Autorisez les notifications d’Eagle.", " Allow Eagle's notifications so it reaches you.") else ""
+        }
+        o.saved && o.readBack && !o.contentVerified ->
+            l("حُفظ$name وأُعيد فتحه؛ لم أطابق محتواه.", "Enregistré$name et rouvert ; contenu non comparé.", "Saved$name and reopened; content not compared.")
+        o.saved && o.readBack -> l("حُفظ$name وتأكدت من قراءته.", "Enregistré$name et relu.", "Saved$name and read back.")
+        o.saved -> l("حُفظ$name لكن لم أتمكن من إعادة فتحه.", "Enregistré$name mais non relu.", "Saved$name but could not reopen it.")
+        o.record.output == ApprovalPolicy.DENIED_BY_OWNER -> l("رفضتَ هذا الإجراء.", "Vous avez refusé cette action.", "You declined this action.")
+        o.status == Status.FAILED -> if (o.record.output == "APPROVAL_PREVIEW_TOO_LARGE")
+            l("لم يُنفَّذ: المحتوى أطول من أن يُعرض عليك كاملاً. اطلب محتوى أقصر.", "Non exécuté : le contenu est trop long pour vous être montré. Demandez plus court.",
+                "Not done: the content is too long to show you in full. Ask for something shorter.")
+        else FailureReasons.line(FailureReasons.code(o.record.output), lang)
+            ?: l("فشل ولم يُنفَّذ.", "Échec, rien n’a été fait.", "Failed; nothing was done.")
+        o.status == Status.PARTIAL -> l("نُفّذ جزئياً فقط.", "Fait en partie seulement.", "Only partly done.")
+        o.status == Status.UNCONFIRMED -> l("لم أتأكد من النتيجة؛ تحقّق قبل إعادة المحاولة.", "Résultat non confirmé ; vérifiez avant de réessayer.",
+            "I could not confirm the result; check before retrying.")
+        !failedish -> null   // ran or proven: nothing the owner needs to read
+        o.status == Status.VERIFIED -> l("تمّ.", "Fait.", "Done.")
+        else -> l("نُفّذ.", "Exécuté.", "Ran.")
+    } ?: return null
+    return if (reminder != null || o.record.name == "composio_execute") detail else title(o.record.name, lang) + ": " + detail
+}
+
+private fun composioLine(o: ExecutionOutcomeGuard.Outcome, l: (String, String, String) -> String): String {
+    val receipt = runCatching { JSONObject(o.record.output) }.getOrNull()
+    val app = receipt?.optString("toolkit")?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,120}")) } ?: "Composio"
+    val slug = receipt?.optString("slug")?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,120}")) }.orEmpty()
+    val charge = receipt?.optJSONObject("instant_charge")
+    val priced = charge?.optString("amount")?.takeIf { it.isNotBlank() }?.let { amount -> "$amount ${charge.optString("currency")}" }
+    val cost = if (charge == null) "" else if (priced == null) l(" أُبلغ عن رسوم دون مبلغ مؤكد.",
+        " Des frais ont été signalés, sans montant confirmé.", " A charge was reported without a confirmed amount.")
+    else l(" الرسوم المبلَّغ عنها: $priced.", " Frais déclarés : $priced.", " Reported charge: $priced.")
+    val code = receipt?.optJSONObject("error")?.optString("code")
+    val result = when (o.status) {
+        Status.EXECUTED -> l("أبلغ التطبيق عن اكتمال الإجراء.", "L’application signale l’exécution.", "The app reported completion.")
+        Status.UNCONFIRMED -> l("النتيجة غير محسومة. لا تُعِد الإجراء قبل التحقق.",
+            "Résultat incertain. Vérifiez avant de réessayer.", "Outcome unknown. Check before retrying.")
+        else -> l("لم يؤكد التطبيق اكتمال الإجراء.", "L’application n’a pas confirmé l’exécution.", "The app did not report completion.")
+    }
+    return if (receipt?.opt("read_only") == true && o.status == Status.EXECUTED) {
+        val source = if (app.equals("gmail", ignoreCase = true)) "Gmail" else app
+        val note = when {
+            receipt.optJSONObject("data") != null -> ""
+            receipt.opt("data_omitted") == true ->
+                l("\nالنتيجة أكبر من حدّ العرض. اطلب عدداً أقل من العناصر.",
+                    "\nLe résultat dépasse la limite d’affichage. Demandez moins d’éléments.",
+                    "\nThe result exceeds the display limit. Ask for fewer items.")
+            else -> l("\nلم يُرجع التطبيق بيانات للعرض.", "\nL’application n’a renvoyé aucune donnée à afficher.",
+                "\nThe app returned no data to display.")
+        }
+        l("من $source", "Depuis $source", "From $source") + cost + note
+    } else "$app ${slug.ifBlank { code.orEmpty() }}: $result$cost"
 }
 
 private fun localized(lang: String, ar: String, fr: String, en: String) = when (lang) {

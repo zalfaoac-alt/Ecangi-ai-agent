@@ -109,7 +109,7 @@ internal class RestoreComparison(
 
     private fun notes() = with(tally) {
         val notes = input.explicit
-        if (notes != null || b.map("notes").length() > 0 || b.map("noteTombstones").length() > 0) {
+        if (notes != null || b.o.has("notes") || b.o.has("noteTombstones")) {
             section("explicit notes") {
                 val here = a.notes ?: error("notes unreadable")
                 val now = (here.active.map { it to "a" } + here.trash.map { it to "t" }).associate { (e, w) -> e.id to (w + digests.noteContent(e)) }

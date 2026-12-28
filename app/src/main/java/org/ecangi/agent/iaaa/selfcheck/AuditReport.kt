@@ -134,27 +134,7 @@ internal object AuditReport {
                         else "FLAG_ONLY (trace_complete: $complete)"
                     appendLine("  cause_status: INSUFFICIENT_EVIDENCE · replay_type: $replay")
                 }
-                val spans = row.optJSONArray("spans")
-                for (i in 0 until (spans?.length() ?: 0)) {
-                    val event = spans?.optJSONObject(i) ?: continue
-                    val kind = when (event.opt("gen_ai.operation.name")) {
-                        "chat" -> if (event.opt("event_kind") == "PROVIDER_TRANSPORT")
-                            "transport ${TurnTrace.reportProvider(event.optString("gen_ai.provider.name"))}/" +
-                                TurnTrace.reportModel(event.optString("gen_ai.request.model")) else "model request"
-                        "execute_tool" -> TurnTrace.reportTool(event.optString("gen_ai.tool.name"))
-                        else -> "unknown event"
-                    }
-                    val error = TurnTrace.reportError(event.optString("error.type")) ?: "NO_ERROR_CODE"
-                    val elapsed = (event.opt("duration.ms") as? Number)?.toLong()?.takeIf { it >= 0 }
-                    val observedCost = (event.opt("cost.usd.micros") as? Number)?.toLong()?.takeIf { it >= 0 }
-                    val dispatch = event.opt("dispatched") as? Boolean
-                    val policy = TurnTrace.Policy.entries.firstOrNull { it.name == event.opt("policy_decision") }
-                    val status = TurnTrace.Receipt.entries.firstOrNull { it.name == event.opt("execution_status") }
-                    appendLine("  ${i + 1}. $kind · $error · ${elapsed?.let { "$it ms" } ?: "timing unavailable"}" +
-                        (dispatch?.let { " · dispatched=$it" } ?: "") +
-                        (policy?.let { " · ${it.name}" } ?: "") + (status?.let { " · ${it.name}" } ?: "") +
-                        (observedCost?.let { " · cost=${usd(it)}" } ?: ""))
-                }
+                renderSpans(row)
             }
         }
         return Export(maskKeepingCommits(executive), maskKeepingCommits(technical))
@@ -258,5 +238,31 @@ internal object AuditReport {
         val app = TurnTrace.reportVersion(version).takeUnless { it == "unknown" } ?: return null
         return app to (BuildLineage.fullCommit(commit) ?: return null)
     }
-    private fun usd(micros: Long): String = "$" + String.format(Locale.US, "%.6f", micros / 1_000_000.0)
+
 }
+
+private fun StringBuilder.renderSpans(row: JSONObject) {
+    val spans = row.optJSONArray("spans")
+    for (i in 0 until (spans?.length() ?: 0)) {
+        val event = spans?.optJSONObject(i) ?: continue
+        val kind = when (event.opt("gen_ai.operation.name")) {
+            "chat" -> if (event.opt("event_kind") == "PROVIDER_TRANSPORT")
+                "transport ${TurnTrace.reportProvider(event.optString("gen_ai.provider.name"))}/" +
+                    TurnTrace.reportModel(event.optString("gen_ai.request.model")) else "model request"
+            "execute_tool" -> TurnTrace.reportTool(event.optString("gen_ai.tool.name"))
+            else -> "unknown event"
+        }
+        val error = TurnTrace.reportError(event.optString("error.type")) ?: "NO_ERROR_CODE"
+        val elapsed = (event.opt("duration.ms") as? Number)?.toLong()?.takeIf { it >= 0 }
+        val observedCost = (event.opt("cost.usd.micros") as? Number)?.toLong()?.takeIf { it >= 0 }
+        val dispatch = event.opt("dispatched") as? Boolean
+        val policy = TurnTrace.Policy.entries.firstOrNull { it.name == event.opt("policy_decision") }
+        val status = TurnTrace.Receipt.entries.firstOrNull { it.name == event.opt("execution_status") }
+        appendLine("  ${i + 1}. $kind · $error · ${elapsed?.let { "$it ms" } ?: "timing unavailable"}" +
+            (dispatch?.let { " · dispatched=$it" } ?: "") +
+            (policy?.let { " · ${it.name}" } ?: "") + (status?.let { " · ${it.name}" } ?: "") +
+            (observedCost?.let { " · cost=${usd(it)}" } ?: ""))
+    }
+}
+
+private fun usd(micros: Long): String = "$" + String.format(Locale.US, "%.6f", micros / 1_000_000.0)
