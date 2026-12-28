@@ -152,7 +152,7 @@ internal object ClaimEvidence {
             NumberContext.mismatch(c, quotes.map(::norm))?.let { return it }
             NumberContext.association(CitedAnswerVerifier.stripMarkers(claim), quotes)?.let { return it }
         }
-        chronology(c, q, pages, claimNumbers, currentYear, declaredYears)?.let { return it }
+        chronology(c, q, pages, claimNumbers, TemporalContext(currentYear, declaredYears))?.let { return it }
         // Another named entity: a close paraphrase of the quote whose name is nowhere in the cited pages or quotes.
         val raw = CitedAnswerVerifier.stripMarkers(claim)
         val names = NAME.findAll(raw).map { it.value.trimEnd('.', '-') }.filter { it.length >= 2 && it !in NOT_NAMES }.toSet()
@@ -182,8 +182,11 @@ internal object ClaimEvidence {
      * and
      * used only when the quote itself gives no year.
      */
-    private fun chronology(c: String, q: String, pages: List<String>, claimNumbers: Set<String>, currentYear: Int,
-                           declared: List<Int>): String? {
+    private data class TemporalContext(val year: Int, val declared: List<Int>)
+
+    private fun chronology(c: String, q: String, pages: List<String>, claimNumbers: Set<String>,
+                           dates: TemporalContext): String? {
+        val (currentYear, declared) = dates
         if (!PRESENT.containsMatchIn(c)) return null
         val claimYears = claimNumbers.filter(NumberMatch::isYearToken).map { it.toInt() }
         if (claimYears.any { it >= currentYear - 1 }) return null

@@ -63,15 +63,18 @@ class DynamicProviderHealthTest {
 
     @Test fun quotaStateCrossProductCannotClearAPermanentOrUnprovenHold() {
         val start = 1000L
-        for (daily in listOf(false, true)) for (permanent in listOf(false, true)) {
+        val states = listOf(false, true).flatMap { daily -> listOf(false, true).map { permanent -> daily to permanent } }
+        val evidence = listOf(start - 1, start, start + 1).flatMap { time -> listOf(-1, 0, 1, 10, 11).map { time to it } }
+        var checked = 0
+        for ((daily, permanent) in states) for ((time, remaining) in evidence) {
             val blocked = DynamicProviderHealth().failed(start, daily, permanent)
-            for (time in listOf(start - 1, start, start + 1)) for (remaining in listOf(-1, 0, 1, 10, 11)) {
-                val next = blocked.quota(FreeQuotaEvidence.Counter(10, remaining), time)
-                val authorizedRenewal = daily && !permanent && time > start && remaining in 1..10
-                assertEquals("$daily/$permanent/$time/$remaining", authorizedRenewal, next.available(start + 1))
-                assertEquals(next, DynamicProviderHealth.decode(next.encode()))
-            }
+            val next = blocked.quota(FreeQuotaEvidence.Counter(10, remaining), time)
+            val authorizedRenewal = daily && !permanent && time > start && remaining in 1..10
+            assertEquals("$daily/$permanent/$time/$remaining", authorizedRenewal, next.available(start + 1))
+            assertEquals(next, DynamicProviderHealth.decode(next.encode()))
+            checked++
         }
+        assertEquals(60, checked)
     }
 
 }

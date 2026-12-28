@@ -60,31 +60,34 @@ internal class McpTransport(
             active += call
             // Checked again after registration: a Stop between the first check and here cancels this call too.
             if (McpAuthority.current() != born) call.cancel()
-            try { call.execute().use { response ->
-                response.header("Mcp-Session-Id")?.takeIf { it.length in 1..200 }?.let { session.id = it }
-                when {
-                    response.code == HttpStatus.ACCEPTED -> null
-                    response.isRedirect -> throw McpFailure("REDIRECT")
-                    response.code == HttpStatus.UNAUTHORIZED || response.code == HttpStatus.FORBIDDEN -> throw McpFailure("AUTH")
-                    response.code == HttpStatus.TOO_MANY_REQUESTS -> throw McpFailure("RATE_LIMITED")
-                    !response.isSuccessful -> throw McpFailure("HTTP_${response.code}")
-                    else -> {
-                        val source = response.body?.source() ?: throw McpFailure("EMPTY")
-                        val stream = response.header("Content-Type").orEmpty().startsWith("text/event-stream",
-                            ignoreCase = true)
-                        if (stream && replyTo != null) readUntilReply(source, replyTo)
-                        else {
-                            if (source.request(maxBytes.toLong() + 1)) throw McpFailure("TOO_LARGE")
-                            source.readByteArray().toString(Charsets.UTF_8)
-                        }
-                    }
-                }
-            } } finally { active -= call }
+            try { call.execute().use { response -> decodeResponse(response, session, replyTo) } } finally { active -= call }
         } catch (e: McpFailure) {
             throw e.afterSending()
         } catch (e: IOException) {
             throw McpFailure(if (e.message == "Canceled") "CANCELLED" else "NETWORK", sent = true)
         }
+    }
+
+    private fun decodeResponse(response: okhttp3.Response, session: Session, replyTo: Long?): String? {
+        response.header("Mcp-Session-Id")?.takeIf { it.length in 1..200 }?.let { session.id = it }
+        if (response.code == HttpStatus.ACCEPTED) return null
+        val code = when {
+            response.isRedirect -> "REDIRECT"
+            response.code == HttpStatus.UNAUTHORIZED || response.code == HttpStatus.FORBIDDEN -> "AUTH"
+            response.code == HttpStatus.TOO_MANY_REQUESTS -> "RATE_LIMITED"
+            !response.isSuccessful -> "HTTP_${response.code}"
+            else -> null
+        }
+        if (code != null) throw McpFailure(code)
+        return readBody(response, replyTo)
+    }
+
+    private fun readBody(response: okhttp3.Response, replyTo: Long?): String {
+        val source = response.body?.source() ?: throw McpFailure("EMPTY")
+        val stream = response.header("Content-Type").orEmpty().startsWith("text/event-stream", ignoreCase = true)
+        if (stream && replyTo != null) return readUntilReply(source, replyTo)
+        if (source.request(maxBytes.toLong() + 1)) throw McpFailure("TOO_LARGE")
+        return source.readByteArray().toString(Charsets.UTF_8)
     }
 
     /**
@@ -138,17 +141,22 @@ internal class McpTransport(
         fun cancelAll() { active.toList().forEach { it.cancel() } }
 
         fun checkedUri(url: String): URI {
-            val uri = runCatching { URI(url) }.getOrNull() ?: throw McpFailure("BAD_URL")
-            // A query string is where API keys usually travel: such an address is refused, never stored or shown.
+            val uri = runCatching { URI(url) }.getOrNull()
+            if (uri == null || !plainUri(uri) || !publicHost(uri)) throw McpFailure("BAD_URL")
+            return uri
+        }
+
+        // Query strings may carry API keys, and literal/local addresses bypass the DNS gate.
+        private fun plainUri(uri: URI): Boolean {
             val plain = uri.userInfo == null && uri.fragment == null && uri.rawQuery == null
-            if (uri.scheme != "https" || !plain || uri.host.isNullOrBlank()) throw McpFailure("BAD_URL")
-            // A literal address never reaches the DNS check, so it is refused here; so are single-label and local
-            // names.
+            return uri.scheme == "https" && plain && !uri.host.isNullOrBlank()
+        }
+
+        private fun publicHost(uri: URI): Boolean {
             val host = uri.host.lowercase().trimEnd('.')
             val literal = host.startsWith("[") || host.all { it.isDigit() || it == '.' } || host.contains(':')
-            if (literal || !host.contains('.') || host == "localhost" || host.endsWith(".local") || host.endsWith(".internal") ||
-                (uri.port != -1 && uri.port != 443)) throw McpFailure("BAD_URL")
-            return uri
+            val local = !host.contains('.') || host == "localhost" || host.endsWith(".local") || host.endsWith(".internal")
+            return !literal && !local && (uri.port == -1 || uri.port == 443)
         }
 
         /** Resolves only to public unicast addresses; anything else is refused when the connection is made. */

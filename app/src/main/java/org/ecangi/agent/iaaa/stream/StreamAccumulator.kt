@@ -43,10 +43,10 @@ class StreamAccumulator {
         val delta = choice.optJSONObject("delta") ?: JSONObject()
         org.ecangi.agent.iaaa.provider.badEnding(reason, delta)?.let { throw it }
         if (finished) {
-            if (reason != null && reason != finishReason ||
-                !delta.isNull("content") && delta.optString("content").isNotEmpty() ||
-                !delta.isNull("reasoning_content") && delta.optString("reasoning_content").isNotEmpty() ||
-                (delta.optJSONArray("tool_calls")?.length() ?: 0) != 0)
+            val changedReason = reason != null && reason != finishReason
+            val extraText = listOf("content", "reasoning_content").any { !delta.isNull(it) && delta.optString(it).isNotEmpty() }
+            val extraCalls = (delta.optJSONArray("tool_calls")?.length() ?: 0) != 0
+            if (changedReason || extraText || extraCalls)
                 throw IOException("Unexpected data after model stream ended")
             return false
         }
@@ -65,38 +65,66 @@ class StreamAccumulator {
         val array = delta.optJSONArray("tool_calls") ?: return
         for (i in 0 until array.length()) {
             val piece = array.getJSONObject(i)
-            val index = when (val raw = piece.opt("index")) {
-                null, JSONObject.NULL -> i.toLong()
-                is Int -> raw.toLong()
-                is Long -> raw
-                else -> throw IOException("Invalid model tool index")
-            }
-            if (index !in 0L..63L) throw IOException("Invalid model tool index")
-            val call = calls.getOrPut(index.toInt()) { PartialCall() }
-            if (piece.optString("id").isNotEmpty()) {
-                val received = piece.opt("id") as? String ?: throw IOException("Invalid model tool id")
-                if (call.id.isNotEmpty() && call.id != received) throw IOException("Model changed tool identity")
-                call.id = received
-            }
+            val index = indexOf(piece, i)
+            val call = calls.getOrPut(index) { PartialCall() }
+            updateIdentity(piece, call)
             val function = piece.optJSONObject("function") ?: continue
-            if (function.optString("name").isNotEmpty()) call.name = function.getString("name")
-            call.arguments.append(function.optString("arguments"))
+            readFunction(function, call)
         }
+    }
+
+    private fun indexOf(piece: JSONObject, default: Int): Int {
+        val index = when (val raw = piece.opt("index")) {
+            null, JSONObject.NULL -> default.toLong()
+            is Int -> raw.toLong()
+            is Long -> raw
+            else -> throw IOException("Invalid model tool index")
+        }
+        if (index !in 0L..63L) throw IOException("Invalid model tool index")
+        return index.toInt()
+    }
+
+    private fun updateIdentity(piece: JSONObject, call: PartialCall) {
+        if (piece.optString("id").isEmpty()) return
+        val received = piece.opt("id") as? String ?: throw IOException("Invalid model tool id")
+        if (call.id.isNotEmpty() && call.id != received) throw IOException("Model changed tool identity")
+        call.id = received
+    }
+
+    private fun readFunction(function: JSONObject, call: PartialCall) {
+        val name = toolText(function, "name")
+        val arguments = toolText(function, "arguments")
+        // An already-identified operation cannot be swapped by a later delta.
+        if (name.isNotEmpty() && call.name.isNotEmpty() && call.name != name)
+            throw IOException("Model changed tool function")
+        if (name.isNotEmpty()) call.name = name
+        call.arguments.append(arguments)
+    }
+
+    private fun toolText(function: JSONObject, field: String): String {
+        if (function.isNull(field)) return ""
+        return function.opt(field) as? String ?: throw IOException("Invalid model tool $field")
+    }
+
+    private fun validateEnding() {
+        // A cut-off tool-call payload is not safe to run (same rule as a whole reply that hit the length limit).
+        if (calls.isNotEmpty() && finishReason !in setOf("length", "stop", "tool_calls"))
+            throw IOException("Missing valid model tool-call ending")
+        if (finishReason == "tool_calls" && calls.isEmpty()) throw IOException("Missing streamed tool call")
+    }
+
+    private fun verifiedCall(call: PartialCall): NativeToolCall {
+        if (call.id.isBlank() || call.name.isBlank() ||
+            runCatching { JSONObject(call.arguments.toString()) }.isFailure)
+            throw IOException("Malformed streamed tool call")
+        return NativeToolCall(call.id, call.name, call.arguments.toString())
     }
 
     /** The finished turn. A stream that stopped before its end is an I/O failure, so the caller may retry it. */
     fun turn(): ModelTurn {
         if (!finished) throw IOException("Model stream ended before its end marker")
-        // A cut-off tool-call payload is not safe to run (same rule as a whole reply that hit the length limit).
-        if (calls.isNotEmpty() && finishReason !in setOf("length", "stop", "tool_calls"))
-            throw IOException("Missing valid model tool-call ending")
-        if (finishReason == "tool_calls" && calls.isEmpty()) throw IOException("Missing streamed tool call")
-        val parsed = if (finishReason == "length") emptyList() else calls.values.map {
-            if (it.id.isBlank() || it.name.isBlank() ||
-                runCatching { JSONObject(it.arguments.toString()) }.isFailure)
-                throw IOException("Malformed streamed tool call")
-            NativeToolCall(it.id, it.name, it.arguments.toString())
-        }
+        validateEnding()
+        val parsed = if (finishReason == "length") emptyList() else calls.values.map(::verifiedCall)
         if (parsed.map { it.id }.toSet().size != parsed.size) throw IOException("Duplicate model tool identity")
         return ModelTurn(
             content = content.toString().takeIf { it.isNotEmpty() || parsed.isEmpty() },

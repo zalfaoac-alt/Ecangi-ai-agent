@@ -86,4 +86,39 @@ class StreamAccumulatorTest {
         acc.accept(choice(call, "\"tool_calls\""))
         assertTrue(failure(acc).contains("Malformed"))
     }
+    private fun rejectsPiece(acc: StreamAccumulator, delta: String) {
+        try {
+            acc.accept(choice(delta, "null"))
+            fail("Malformed tool delta must not be accepted")
+        } catch (e: IOException) {
+            assertTrue(e.message.orEmpty().isNotBlank())
+        }
+    }
+
+    @Test fun sameStreamedToolIdCannotChangeItsFunctionName() {
+        val acc = StreamAccumulator()
+        acc.accept(choice("""{"tool_calls":[{"index":0,"id":"c","function":{"name":"read","arguments":"{}"}}]}""", "null"))
+        rejectsPiece(acc, """{"tool_calls":[{"index":0,"id":"c","function":{"name":"delete"}}]}""")
+    }
+
+    @Test fun nonStringStreamedFunctionNameIsRejected() {
+        val acc = StreamAccumulator()
+        rejectsPiece(acc, """{"tool_calls":[{"index":0,"id":"c","function":{"name":7,"arguments":"{}"}}]}""")
+    }
+
+    @Test fun nonStringStreamedArgumentsAreRejectedInsteadOfCoercedIntoJson() {
+        val acc = StreamAccumulator()
+        rejectsPiece(acc, """{"tool_calls":[{"index":0,"id":"c","function":{"name":"read","arguments":{"file":"synthetic"}}}]}""")
+    }
+
+    @Test fun repeatedIdenticalNameAndStringArgumentPiecesRemainValid() {
+        val acc = StreamAccumulator()
+        acc.accept(choice("""{"tool_calls":[{"index":0,"id":"c","function":{"name":"read","arguments":"{"}}]}""", "null"))
+        acc.accept(choice("""{"tool_calls":[{"index":0,"id":"c","function":{"name":"read","arguments":"}"}}]}""", "null"))
+        acc.accept(choice("{}", "\"tool_calls\""))
+        val call = acc.turn().toolCalls.single()
+        assertEquals("c", call.id)
+        assertEquals("read", call.name)
+        assertEquals("{}", call.arguments)
+    }
 }

@@ -8,16 +8,18 @@ class IndependentModelMatrix06 {
    val n=TaskMachine.next(s,e);checked++
    if(s.terminal && n!=null)errors+="terminal $s + $e -> $n"
    if(s==TaskMachine.State.WAITING_FOR_APPROVAL && n==TaskMachine.State.RUNNING)errors+="approval skipped"
-   if(s==TaskMachine.State.OUTCOME_UNKNOWN){
-    val allowed=when(e){
-     TaskMachine.Event.OWNER_RETRY,TaskMachine.Event.OWNER_CONFIRMED_DONE->TaskMachine.State.QUEUED
-     TaskMachine.Event.UNCERTAIN,TaskMachine.Event.CANCEL->TaskMachine.State.OUTCOME_UNKNOWN
-     else->null
-    }
+   if(s==TaskMachine.State.OUTCOME_UNKNOWN) {
+    val allowed = uncertainNext(e)
     if(n!=allowed)errors+="unresolved effect $e expected=$allowed actual=$n"
    }
   }
+  assertTrue(checked == TaskMachine.State.entries.size * TaskMachine.Event.entries.size)
   println("state/event pairs=$checked violations=$errors")
   assertTrue(errors.toString(),errors.isEmpty())
+ }
+ private fun uncertainNext(e: TaskMachine.Event) = when(e) {
+  TaskMachine.Event.OWNER_RETRY,TaskMachine.Event.OWNER_CONFIRMED_DONE->TaskMachine.State.QUEUED
+  TaskMachine.Event.UNCERTAIN,TaskMachine.Event.CANCEL->TaskMachine.State.OUTCOME_UNKNOWN
+  else->null
  }
 }
