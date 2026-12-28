@@ -29,10 +29,10 @@ internal object VisionPicture {
         val long = maxOf(width, height)
         if (long < short * LONG) return listOf(Piece(0, 0, width, height))
         val shared = if (repeated) (short * PIECE * OVERLAP).toInt() else 0
-        val step = maxOf((short * PIECE).toInt(), (long + MOST - 1) / MOST)
+        val step = maxOf((short * PIECE).toInt(), ((long.toLong() + MOST - 1) / MOST).toInt())
         return (0 until long step step).map { start ->
             val from = maxOf(0, start - shared)
-            val length = minOf(long, start + step) - from
+            val length = (minOf(long.toLong(), start.toLong() + step) - from).toInt()
             if (height >= width) Piece(0, from, width, length) else Piece(from, 0, length, height)
         }
     }

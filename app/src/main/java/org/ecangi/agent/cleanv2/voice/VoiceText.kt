@@ -125,7 +125,7 @@ object VoiceText {
         return if (words.isEmpty()) typed else if (typed.isBlank()) words else typed.trimEnd() + " " + words
     }
 
-    fun clampRate(rate: Float): Float = rate.coerceIn(MIN_RATE, MAX_RATE)
+    fun clampRate(rate: Float): Float = if (rate.isNaN()) 1f else rate.coerceIn(MIN_RATE, MAX_RATE)
 
     /** Reading speed steps cycled by a long press on the speaker. */
     val RATES = listOf(RATE_SLOW, 1.0f, RATE_FAST, RATE_FASTER)

@@ -27,4 +27,17 @@ class PhotoEditTest {
 
     @Test fun aCoverHoldsTheWholeBox() =
         assertEquals(listOf(10, 20, 31, 41), PhotoEdit.pixels(listOf(10.4, 20.4, 30.2, 40.2), 100, 100))
+
+    @Test fun malformedCoverCannotBecomeAnUneditedImage() {
+        val bad = listOf(
+            """{"cover":"[[10,10,90,90]]"}""",
+            """{"crop":"[10,10,90,90]"}""",
+            """{"crop":["10",10,90,90]}""",
+            """{"rotate":90.5}""",
+            """{"rotate":"90"}""",
+            """{"flip":"true"}"""
+        )
+        bad.forEach { assertTrue(it, runCatching { PhotoEdit.parse(JSONObject(it)) }.isFailure) }
+    }
+
 }

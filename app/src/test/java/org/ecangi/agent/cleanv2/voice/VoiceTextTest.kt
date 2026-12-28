@@ -43,4 +43,10 @@ class VoiceTextTest {
         assertEquals(2.0f, VoiceText.clampRate(9f), 0.001f)
         assertEquals(0.5f, VoiceText.clampRate(0.1f), 0.001f)
     }
+
+    @Test fun damagedSpeedSettingCannotSendNaNToTheSpeaker() {
+        org.junit.Assert.assertEquals(1f, VoiceText.clampRate(Float.NaN), 0f)
+        org.junit.Assert.assertTrue(VoiceText.clampRate(Float.POSITIVE_INFINITY).isFinite())
+    }
+
 }

@@ -33,4 +33,21 @@ class CsvRowsTest {
     @Test fun aQuoteInsideAWordIsALetter() = assertEquals(listOf(listOf("5\" pipe", "2")), CsvRows.of("5\" pipe,2", 9))
 
     @Test fun readingStopsAtTheLimit() = assertEquals(2, CsvRows.of("a\nb\nc\nd", 2).size)
+
+    @Test fun carriageReturnRecordsRemainSeparate() {
+        assertEquals(listOf(listOf("name","price"), listOf("apple","5")),
+            CsvRows.of("name,price\rapple,5\r", 9))
+    }
+
+    @Test fun unfinishedQuotedRowIsNotPresentedAsCompleteData() {
+        org.junit.Assert.assertTrue(runCatching {
+            CsvRows.of("name,price\n\"apple,5", 9)
+        }.isFailure)
+    }
+
+    @Test fun aTruncatedPreviewKeepsOnlyCompleteRowsAndNeverPretendsTheRemainderIsComplete() {
+        val expected = listOf(listOf("name", "price"), listOf("pear", "5"))
+        assertEquals(expected, CsvRows.of("name,price\r\npear,5\r\nbanana,7", 9, truncated = true))
+        assertEquals(expected, CsvRows.of("name,price\r\npear,5\r\n\"banana,7", 9, truncated = true))
+    }
 }

@@ -72,4 +72,16 @@ class DocumentFilesTest {
         runCatching { files.create(parseBlocks("md", "alias")) }
         assertFalse(File(private, "created/alias.md").exists())
     }
+
+    @Test fun cleanupCannotRemoveAnActiveAuthoredDocument() {
+        val receipt = writer().save("fixture", "txt", {}) { stage ->
+            stage.writeText("synthetic words")
+            assertTrue(stage.setLastModified(1000))
+            assertEquals(0, org.ecangi.agent.iaaa.StorageRecovery.sweepUnfinished(listOf(stage.parentFile!!), 5000))
+            listOf("written")
+        }
+        assertTrue(receipt.readBack)
+        assertEquals("synthetic words", File(tmp.root, receipt.file).readText())
+    }
+
 }

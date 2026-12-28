@@ -39,4 +39,12 @@ class VisionPictureTest {
         assertEquals(VisionPicture.pieces(w, h).size, pieces.size)
         assertEquals(maxOf(w, h), pieces.sumOf { if (h > w) it.height else it.width })
     }
+
+    @Test fun extremeMetadataCannotOverflowStripGeometry() {
+        val strips = VisionPicture.pieces(700_000_000, Int.MAX_VALUE)
+        org.junit.Assert.assertTrue(strips.size <= 8)
+        org.junit.Assert.assertTrue(strips.all { it.height > 0 && it.width > 0 })
+        org.junit.Assert.assertEquals(Int.MAX_VALUE.toLong(), strips.last().y.toLong() + strips.last().height)
+    }
+
 }

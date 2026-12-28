@@ -31,16 +31,38 @@ object PhotoEdit {
 
     /** {"rotate":90,"flip":true,"crop":[left,top,right,bottom in %],"max_side":1600,"grey":true,"format":"png|jpeg|webp","quality":80} */
     fun parse(o: JSONObject): Plan {
-        val rotate = o.optInt("rotate", 0).let { ((it % 360) + 360) % 360 }
+        val rotate = integer(o, "rotate", 0).let { ((it % 360) + 360) % 360 }
         require(rotate % 90 == 0) { "rotate must be 90, 180 or 270" }
-        val crop = o.optJSONArray("crop")?.let { box(it, "crop") }
-        val cover = o.optJSONArray("cover")?.let { a -> (0 until a.length()).map { box(a.getJSONArray(it), "cover") } }.orEmpty()
-        val format = o.optString("format", "jpeg").lowercase().let { if (it == "jpg") "jpeg" else it }
+        val crop = array(o, "crop")?.let { box(it, "crop") }
+        val cover = array(o, "cover")?.let { a ->
+            (0 until a.length()).map { box(a.getJSONArray(it), "cover") }
+        }.orEmpty()
+        val format = (if (o.has("format")) {
+            requireNotNull(o.opt("format") as? String) { "format must be text" }
+        } else "jpeg").lowercase().let { if (it == "jpg") "jpeg" else it }
         require(format in setOf("jpeg", "png", "webp")) { "format is jpeg, png or webp" }
-        val maxSide = if (o.has("max_side")) o.getInt("max_side").also { require(it in 64..8000) { "max_side 64..8000" } } else null
-        return Plan(rotate, o.optBoolean("flip"), crop, maxSide, o.optBoolean("grey"), format, o.optInt("quality", 90).coerceIn(10, 100),
-            o.optInt("brightness").coerceIn(-100, 100), o.optInt("contrast").coerceIn(-100, 100), cover)
+        val maxSide = if (o.has("max_side")) integer(o, "max_side", 0).also {
+            require(it in 64..8000) { "max_side 64..8000" }
+        } else null
+        return Plan(rotate, flag(o, "flip"), crop, maxSide, flag(o, "grey"), format,
+            integer(o, "quality", 90).coerceIn(10, 100), integer(o, "brightness", 0).coerceIn(-100, 100),
+            integer(o, "contrast", 0).coerceIn(-100, 100), cover)
     }
+
+    private fun integer(o: JSONObject, key: String, default: Int): Int {
+        if (!o.has(key)) return default
+        val value = o.opt(key)
+        require(value is Int || value is Long) { "$key must be an integer" }
+        val number = (value as Number).toLong()
+        require(number in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) { "$key outside integer range" }
+        return number.toInt()
+    }
+
+    private fun flag(o: JSONObject, key: String): Boolean =
+        if (!o.has(key)) false else requireNotNull(o.opt(key) as? Boolean) { "$key must be boolean" }
+
+    private fun array(o: JSONObject, key: String): org.json.JSONArray? =
+        if (!o.has(key)) null else requireNotNull(o.optJSONArray(key)) { "$key must be an array" }
 
     /** Pure: the four corners of a box in pixels, always holding the whole box. */
     internal fun pixels(box: List<Double>, w: Int, h: Int): List<Int> = listOf(
@@ -158,7 +180,9 @@ object PhotoEdit {
 }
 
 private fun box(a: org.json.JSONArray, name: String): List<Double> {
-    val b = (0 until a.length()).map { a.getDouble(it) }
+    val b = (0 until a.length()).map {
+        requireNotNull(a.opt(it) as? Number) { "$name coordinates must be numbers" }.toDouble()
+    }
     require(b.size == 4 && b.all { it in 0.0..100.0 } && b[0] < b[2] && b[1] < b[3]) { "$name is [left,top,right,bottom] in percent" }
     return b
 }

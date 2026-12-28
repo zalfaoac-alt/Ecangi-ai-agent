@@ -82,7 +82,10 @@ internal class FilePages private constructor(
                 FilePages(sheets, partly = sheets.sumOf { it.text.length } >= SHEET_ROOM)
             }
             "pptx" -> FilePages(office.slideTexts(file).map { FilePage.Words(it) })
-            "csv", "tsv" -> FilePages(listOf(FilePage.Grid("", CsvRows.of(plain(file), Int.MAX_VALUE))), partly = long(file))
+            "csv", "tsv" -> {
+                val truncated = long(file)
+                FilePages(listOf(FilePage.Grid("", CsvRows.of(plain(file), Int.MAX_VALUE, truncated))), partly = truncated)
+            }
             "md", "markdown" -> FilePages(pieces(plain(file)).map { FilePage.Markdown(it) }, partly = long(file))
             else -> FilePages(pieces(plain(file)).map { FilePage.Words(it) }, partly = long(file))
         }

@@ -70,8 +70,7 @@ internal class DocumentFiles(
     /** Writes with [write], which returns its own checks, then publishes under a new name and reads it again. */
     fun save(title: String, extension: String, checkActive: () -> Unit, write: (File) -> List<String>): Receipt {
         val dir = authored()
-        val staging = File.createTempFile(".pending-", ".tmp", dir)
-        try {
+        return org.ecangi.agent.iaaa.StorageRecovery.withStaging(dir) { staging ->
             checkActive()
             val checks = write(staging)
             val bytes = staging.length()
@@ -86,11 +85,8 @@ internal class DocumentFiles(
                     finalFile.length() == bytes &&
                     org.ecangi.agent.iaaa.FileWriteProof.digest(finalFile.readBytes()) == digest
             }.getOrDefault(false)
-            return Receipt("$AUTHORED/$name", bytes, checks, readBack,
+            Receipt("$AUTHORED/$name", bytes, checks, readBack,
                 readBack && extension != DocumentFormat.PDF.extension, digest)
-        } finally {
-            // Only the unpublished scratch file created by this call can be removed.
-            if (staging.exists()) staging.delete()
         }
     }
 

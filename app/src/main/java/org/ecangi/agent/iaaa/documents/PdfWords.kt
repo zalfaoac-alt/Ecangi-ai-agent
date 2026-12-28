@@ -23,9 +23,12 @@ internal object PdfWords {
                 is PdfPiece.Table -> piece.data.allRows.flatten().flatMap { words(it.toString()) }
                 is PdfPiece.Chart -> emptyList()   // its labels may be shortened to fit under the bars
             }
-        }.toSet()
-        val found = words(written).toSet()
-        return "PDF words read again: ${asked.count { it in found }} of ${asked.size}"
+        }
+        val found = words(written).groupingBy { it }.eachCount()
+        val matched = asked.groupingBy { it }.eachCount().entries.sumOf { (word, count) ->
+            minOf(count, found[word] ?: 0)
+        }
+        return "PDF words read again: $matched of ${asked.size}"
     }
 
     private fun words(text: String) = WORD.findAll(TextIndex.normalize(text)).map { it.value }.toList()

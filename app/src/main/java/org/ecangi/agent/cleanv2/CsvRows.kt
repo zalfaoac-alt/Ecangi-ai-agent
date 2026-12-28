@@ -5,7 +5,7 @@ internal object CsvRows {
     private const val LOOKED_AT = 10
     private val MARKS = listOf(',', ';', '\t', '|')
 
-    fun of(text: String, limit: Int): List<List<String>> {
+    fun of(text: String, limit: Int, truncated: Boolean = false): List<List<String>> {
         val separator = separator(text)
         val rows = ArrayList<List<String>>()
         var row = ArrayList<String>()
@@ -32,11 +32,17 @@ internal object CsvRows {
                 quoted -> cell.append(c)
                 c == '"' && !wasQuoted && cell.isBlank() -> { quoted = true; wasQuoted = true; cell.setLength(0) }
                 c == separator -> endCell()
-                c == '\n' -> endRow()
-                c != '\r' && !(wasQuoted && c.isWhitespace()) -> cell.append(c)
+                c == '\n' || c == '\r' -> {
+                    if (c == '\r' && text.getOrNull(at) == '\n') at++
+                    endRow()
+                }
+                !(wasQuoted && c.isWhitespace()) -> cell.append(c)
             }
         }
-        if (rows.size < limit) endRow()
+        if (rows.size < limit) {
+            require(!quoted || truncated) { "Incomplete quoted CSV field" }
+            if (!truncated && !quoted) endRow()
+        }
         return rows
     }
 
@@ -61,7 +67,7 @@ internal object CsvRows {
             when {
                 c == '"' && (quoted || cellIsBlank) -> { quoted = !quoted; cellIsBlank = true; rowIsBlank = false }
                 quoted -> Unit
-                c == '\n' -> {
+                c == '\n' || c == '\r' -> {
                     if (!rowIsBlank) rows += counts
                     counts = IntArray(MARKS.size); cellIsBlank = true; rowIsBlank = true
                 }

@@ -86,16 +86,23 @@ object StorageRecovery {
 
     fun <T> land(target: File, write: (File) -> T): T {
         val dir = checkNotNull(target.absoluteFile.parentFile) { "No directory for $target" }
+        return withStaging(dir) { staging ->
+            val made = write(staging)
+            FileChannel.open(staging.toPath(), StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { it.force(true) }
+            synchronized(lockOf(target)) { Files.move(staging.toPath(), target.toPath()) }
+            made
+        }
+    }
+
+    /** Registers a scratch file for the lifetime of its writer, including publication under a chosen name. */
+    internal fun <T> withStaging(dir: File, work: (File) -> T): T {
         check(dir.isDirectory || dir.mkdirs()) { "Directory unavailable" }
         val staging = synchronized(stagingLock) {
             File.createTempFile(UNFINISHED, ".tmp", dir).also { activeStaging += stagingIdentity(it) }
         }
         val identity = stagingIdentity(staging)
         try {
-            val made = write(staging)
-            FileChannel.open(staging.toPath(), StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { it.force(true) }
-            synchronized(lockOf(target)) { Files.move(staging.toPath(), target.toPath()) }
-            return made
+            return work(staging)
         } finally {
             synchronized(stagingLock) {
                 staging.delete()
