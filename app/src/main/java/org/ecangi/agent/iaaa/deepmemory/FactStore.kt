@@ -79,7 +79,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
 
     /** The same words, known where [project] may see them: two projects saying the same never make them his in general. */
     private fun known(text: String, project: String): Fact? = backend.withNorm(norm(text)).filter { !it.trashed }.let { all ->
-        all.firstOrNull { it.project.isEmpty() } ?: all.firstOrNull { project.isEmpty() || ChatProject.same(it.project, project) } }
+        all.firstOrNull { it.project.isEmpty() } ?: all.firstOrNull { project.isEmpty() || ChatProject.sameScope(it.project, project) } }
 
     /** The same words said again: how sure, from where, when, and in which project. */
     private class Said(val status: Status, val source: String, val origin: String, val now: Long, val project: String)

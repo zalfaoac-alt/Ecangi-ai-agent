@@ -26,7 +26,7 @@ internal object FileScope {
         if (project == null) return null
         val name = leaf(file)
         val holders = sessions.filter { chat -> chat.everyMessage.any { name in it.attachments || name in it.outputs } }
-        return if (holders.isEmpty() || holders.any { ChatProject.same(it.project, project) }) null else holders.first().project
+        return if (holders.isEmpty() || holders.any { ChatProject.sameScope(it.project, project) }) null else holders.first().project
     }
 
     /** Pure: his message holds the whole file name, with its ending, and not as a part of a longer name, also one of [known]. */

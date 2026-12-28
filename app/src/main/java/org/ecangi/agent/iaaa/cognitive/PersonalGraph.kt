@@ -151,7 +151,7 @@ object PersonalGraph {
                         "saved by owner", "note:${it.id}", true) }
                     val facts = if (!DeepMemory.enabled()) emptyList() else facts(chat, saved.mapTo(HashSet()) { it.id })
                         ?: return@stableLocalMemory unavailable("UNAVAILABLE")
-                    val projects = ProjectTools.store(context).all().filter { chat == null || ChatProject.same(it.name, chat) }.map {
+                    val projects = ProjectTools.store(context).all().filter { chat == null || ChatProject.sameScope(it.name, chat) }.map {
                         Record(SecretFilter.mask(ProjectStore.brief(it)), "project", it.updated, it.stage.name,
                             "project:${it.id}", it.stage != ProjectStore.Stage.DRAFT)
                     }

@@ -142,7 +142,7 @@ object MemorySearch {
             }
             runCatching {
                 org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
-                    .filter { chatProject.isNullOrEmpty() || ChatProject.same(it.name, chatProject) }
+                    .filter { chatProject.isNullOrEmpty() || ChatProject.sameScope(it.name, chatProject) }
                     .forEach { items += Item(Kind.PROJECT, org.ecangi.agent.iaaa.projects.ProjectStore.brief(it), "project:${it.id}") }
             }.onFailure { unreadable += "projects" }
             runCatching {

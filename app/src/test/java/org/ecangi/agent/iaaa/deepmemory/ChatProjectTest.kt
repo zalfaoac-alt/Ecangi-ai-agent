@@ -87,7 +87,9 @@ class ChatProjectTest {
         add("The shelf costs 70", FactStore.Kind.FACT, "Shop")
         add("Prefers short answers", FactStore.Kind.PROFILE, "Villa")
         fun known(project: String?) = ChatProject.knownIn(store.all(), project).map { it.text }.toSet()
-        assertEquals(setOf("The roof costs 900", "Prefers short answers"), known(" villa "))
+        assertEquals(setOf("The roof costs 900", "Prefers short answers"), known("Villa"))
+        assertEquals("A fuzzy label cannot authorize a different stored project's facts",
+            setOf("Prefers short answers"), known(" villa "))
         assertEquals(setOf("Prefers short answers"), known(""))
         assertEquals(3, known(null).size)
         assertEquals("a search from outside reaches all", 3, ChatProject.foundIn(store.all(), "").size)

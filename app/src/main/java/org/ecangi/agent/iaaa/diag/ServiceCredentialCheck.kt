@@ -5,7 +5,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.ecangi.agent.iaaa.awaitCancellable
 import org.json.JSONObject
-import org.json.JSONTokener
+import org.ecangi.agent.iaaa.StrictJson
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -24,9 +24,7 @@ internal object ServiceCredentialCheck {
         fun encode(): String = JSONObject().put("status", status.name).put("at", at).put("basis", basis.name).toString()
         companion object {
             fun decode(raw: String): Evidence? = runCatching {
-                val reader = JSONTokener(raw)
-                val o = reader.nextValue() as? JSONObject ?: return@runCatching null
-                if (reader.nextClean() != '\u0000') return@runCatching null
+                val o = StrictJson.objectOrNull(raw) ?: return@runCatching null
                 val at = when (val value = o.opt("at")) { is Int -> value.toLong(); is Long -> value; else -> return@runCatching null }
                 val status = o.opt("status") as? String ?: return@runCatching null
                 val basis = o.opt("basis") as? String ?: return@runCatching null
@@ -60,10 +58,7 @@ internal object ServiceCredentialCheck {
         return Request.Builder().url(url).header(header, value).get().build()
     }
 
-    private fun objectOf(body: String): JSONObject? = runCatching {
-        val reader = JSONTokener(body)
-        (reader.nextValue() as? JSONObject)?.takeIf { reader.nextClean() == '\u0000' }
-    }.getOrNull()
+    private fun objectOf(body: String): JSONObject? = StrictJson.objectOrNull(body)
 
     fun fromHttp(code: Int): Status = when (code) {
         401, 403 -> Status.REFUSED

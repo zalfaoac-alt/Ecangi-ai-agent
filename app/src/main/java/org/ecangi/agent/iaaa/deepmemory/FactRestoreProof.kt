@@ -5,7 +5,6 @@ import org.ecangi.agent.iaaa.deepmemory.FactStore.Status
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
-import java.util.Locale
 
 /** Independently checks fact authority, scope and baseline retention; it never calls FactMerge. */
 internal object FactRestoreProof {
@@ -23,7 +22,7 @@ internal object FactRestoreProof {
     private fun governed(f: Fact) = h(f.source, f.origin, f.sensitive, f.slot, f.contradicts)
     private fun versions(f: Fact) = f.history.map { h(it.text, it.at) }
     private fun words(f: Fact) = h(FactStore.norm(f.text))
-    private fun scope(f: Fact) = h(f.project.replace(Regex("\\s+"), " ").trim().lowercase(Locale.ROOT))
+    private fun scope(f: Fact) = h(f.project)
     private fun identity(f: Fact) = h(f.text, f.kind, f.created, f.trashed, f.project)
     private fun status(f: Fact) = f.status.name + ":" + f.trashed
 
@@ -54,7 +53,7 @@ internal object FactRestoreProof {
     }
 
     private fun sameWording(a: Fact, b: Fact) = words(a) == words(b)
-    private fun scopeMatches(a: Fact, b: Fact) = ChatProject.same(a.project, b.project)
+    private fun scopeMatches(a: Fact, b: Fact) = ChatProject.sameScope(a.project, b.project)
     private fun exact(f: Fact, i: Fact): Boolean =
         f.text == i.text && f.kind == i.kind && f.updated == i.updated &&
             f.status == i.status && f.trashed == i.trashed && scopeMatches(f, i) &&

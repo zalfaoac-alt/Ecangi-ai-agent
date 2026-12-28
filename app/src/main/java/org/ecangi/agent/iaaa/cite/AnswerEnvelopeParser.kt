@@ -2,7 +2,7 @@ package org.ecangi.agent.iaaa.cite
 
 import org.json.JSONArray
 import org.json.JSONObject
-import org.json.JSONTokener
+import org.ecangi.agent.iaaa.StrictJson
 
 enum class ClaimType(val wire: String) {
     CURRENT_FACT("current_fact"), GENERAL_FACT("general_fact"), APP_DATA("app_data"),
@@ -80,11 +80,7 @@ object AnswerEnvelopeParser {
     }
 
     /** One object and nothing after it; null otherwise. */
-    private fun single(body: String): JSONObject? {
-        val reader = JSONTokener(body)
-        val value = reader.nextValue() as? JSONObject
-        return value.takeIf { reader.nextClean() == '\u0000' }
-    }
+    private fun single(body: String): JSONObject? = StrictJson.objectOrNull(body)
 
     /** Model confidence is an observation only; never a source, receipt, permission or verdict. */
     internal fun readConfidence(envelope: JSONObject): Map<ClaimType, Double> {

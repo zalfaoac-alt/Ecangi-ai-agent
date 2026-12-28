@@ -19,7 +19,11 @@ object PhoneIntents {
 
     /** "2026-12-03T09:30" (local time) → epoch milliseconds. */
     fun epochMillis(local: String, zone: ZoneId = ZoneId.systemDefault()): Long? =
-        runCatching { LocalDateTime.parse(local.trim()).atZone(zone).toInstant().toEpochMilli() }.getOrNull()
+        runCatching {
+            val at = LocalDateTime.parse(local.trim())
+            val offset = zone.rules.getValidOffsets(at).singleOrNull() ?: return@runCatching null
+            at.toInstant(offset).toEpochMilli()
+        }.getOrNull()
 
     /** International digits for WhatsApp: "+961 3 123 456", "00961…", or a Lebanese local "03 123456" → "9613123456". */
     fun internationalDigits(number: String): String? {

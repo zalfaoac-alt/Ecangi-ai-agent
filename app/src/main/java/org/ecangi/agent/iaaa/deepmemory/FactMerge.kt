@@ -47,7 +47,7 @@ internal object FactMerge {
         val settled = if (merged.status == Status.CONFIRMED && !merged.trashed && merged.updated > mine.updated)
             (backend.matching(FactIndex.DOUBTS, merged.id).filter { it.id !in pending.facts } + pending.facts.values)
                 .filter { it.contradicts == merged.id && it.status == Status.CONTRADICTED && !it.trashed &&
-                    ChatProject.same(it.project, merged.project) && it.updated <= merged.updated }
+                    ChatProject.sameScope(it.project, merged.project) && it.updated <= merged.updated }
                 .map { it.copy(status = Status.SUPERSEDED, updated = merged.updated) }
         else emptyList()
         val changes = (listOfNotNull(merged.takeIf { it != mine }, doubt) + settled).onEach(pending::add)
@@ -58,7 +58,7 @@ internal object FactMerge {
     private fun joined(incoming: Fact, pending: PendingFacts, backend: FactBackend): Int {
         val alike = alike(incoming.text, pending, backend)
         val sure = incoming.status == Status.CONFIRMED && !incoming.trashed
-        val here = alike.filter { ChatProject.same(it.project, incoming.project) }
+        val here = alike.filter { ChatProject.sameScope(it.project, incoming.project) }
         // A deletion of one project must not suppress independent facts in another project.
         if (here.any { it.trashed }) return 0
         val settled = here.firstOrNull { it.status == Status.CONFIRMED }
@@ -85,7 +85,7 @@ internal object FactMerge {
     private fun beside(fact: Fact, inferred: Fact, pending: PendingFacts, backend: FactBackend, superseded: Boolean): Fact? {
         val id = UUID.nameUUIDFromBytes((fact.id + "\n" + FactStore.norm(inferred.text)).toByteArray()).toString()
         val known = pending.facts[id] != null || backend.byId(id) != null || alike(inferred.text, pending, backend)
-            .any { ChatProject.same(it.project, fact.project) && (it.trashed || it.contradicts == fact.id) }
+            .any { ChatProject.sameScope(it.project, fact.project) && (it.trashed || it.contradicts == fact.id) }
         return if (known) null else Fact(id, inferred.text, fact.kind, inferred.updated,
             if (superseded) fact.updated else inferred.updated, source = inferred.source,
             status = if (superseded) Status.SUPERSEDED else Status.CONTRADICTED, sensitive = inferred.sensitive,

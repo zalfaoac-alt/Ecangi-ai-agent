@@ -125,8 +125,12 @@ class PhoneActionTools internal constructor(private val context: Context,
         tool("add_calendar_event", "Open the calendar with a new event filled in (also used for reminders on a date). " +
             "start/end are local times like 2026-12-03T09:30.",
             """{"type":"object","properties":{"title":{"type":"string"},"start":{"type":"string"},"end":{"type":"string"},"location":{"type":"string"},"notes":{"type":"string"}},"required":["title","start"]}""") { a ->
-            val start = PhoneIntents.epochMillis(a.optString("start")) ?: return@tool bad("start must look like 2026-12-03T09:30")
-            val end = PhoneIntents.epochMillis(a.optString("end")) ?: (start + 60 * 60 * 1000)
+            val start = PhoneIntents.epochMillis(a.optString("start"))
+                ?: return@tool bad("start must be an unambiguous local time like 2026-12-03T09:30")
+            val end = if (!a.has("end")) start + 60 * 60 * 1000
+                else PhoneIntents.epochMillis(a.optString("end"))
+                    ?: return@tool bad("end must be an unambiguous local time")
+            if (end <= start) return@tool bad("end must be after start")
             open(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
                 .putExtra(CalendarContract.Events.TITLE, a.optString("title"))
                 .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)

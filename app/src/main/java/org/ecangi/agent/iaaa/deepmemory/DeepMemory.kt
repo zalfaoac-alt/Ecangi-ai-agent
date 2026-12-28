@@ -261,7 +261,7 @@ object DeepMemory {
         val projects = org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
             .filter { it.status != org.ecangi.agent.iaaa.projects.ProjectStore.Status.CLOSED }
         // A chat he put in a project is about that project; no other project's record is brought into it.
-        if (!chatProject.isNullOrEmpty()) return projects.filter { ChatProject.same(it.name, chatProject) }.singleOrNull()
+        if (!chatProject.isNullOrEmpty()) return projects.filter { ChatProject.sameScope(it.name, chatProject) }.singleOrNull()
             ?.let { org.ecangi.agent.iaaa.projects.ProjectStore.brief(it) + " [project:${it.id}]" }
         val recent = (previous.takeLast(4).filter { it.role == "user" }.map { it.content } + question).joinToString(" ")
         return HybridRetriever.rank(recent, projects.map { it.name + " " + it.objective }, 1).firstOrNull()

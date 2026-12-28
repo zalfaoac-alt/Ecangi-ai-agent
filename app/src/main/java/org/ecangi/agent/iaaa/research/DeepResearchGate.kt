@@ -2,9 +2,7 @@ package org.ecangi.agent.iaaa.research
 
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.ecangi.agent.iaaa.ToolExecutionRecord
-import org.json.JSONException
 import org.json.JSONObject
-import org.json.JSONTokener
 import java.util.Locale
 
 /** Completion describes observed work, never the correctness of a conclusion. */
@@ -37,10 +35,7 @@ object DeepResearchGate {
     }
 
     internal fun receipt(record: ToolExecutionRecord): JSONObject? =
-        if (!record.success || !record.transportSuccess) null else try {
-            val reader = JSONTokener(record.output)
-            (reader.nextValue() as? JSONObject)?.takeIf { reader.nextClean() == '\u0000' }
-        } catch (_: JSONException) { null }
+        if (!record.success || !record.transportSuccess) null else org.ecangi.agent.iaaa.StrictJson.objectOrNull(record.output)
 
     internal fun page(record: ToolExecutionRecord): JSONObject? {
         if (record.name != "read_web_page") return null
