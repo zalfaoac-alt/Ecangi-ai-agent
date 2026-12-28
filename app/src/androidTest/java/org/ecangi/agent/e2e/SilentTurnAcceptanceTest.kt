@@ -26,11 +26,36 @@ class SilentTurnAcceptanceTest : InstrumentationBase() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         val question = "Please hold this request"
         useFake(FakeModelProvider.Mode.WAIT_FOR_STOP)
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val fake = FakeModelProvider(FakeModelProvider.Mode.WAIT_FOR_STOP)
+        org.ecangi.agent.iaaa.ModelProviderFactory.modelOverride = { object : org.ecangi.agent.iaaa.LLMProvider {
+            override suspend fun complete(messages: org.json.JSONArray, tools: org.json.JSONArray, toolChoice: String):
+                org.ecangi.agent.iaaa.ModelTurn {
+                calls.incrementAndGet()
+                return fake.complete(messages, tools, toolChoice)
+            }
+        } }
+        val stoppedBefore = org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()
         compose.onNodeWithText("Message Eagle...").performTextInput(question)
         compose.onNodeWithContentDescription("Send").performClick()
         val thinking = app.getString(R.string.chat_thinking)
-        compose.waitUntil(45_000L) {
-            compose.onAllNodesWithText(thinking).fetchSemanticsNodes().isNotEmpty()
+        try {
+            compose.waitUntil(45_000L) {
+                compose.onAllNodesWithText(thinking).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            fun visible(text: String) = runCatching {
+                compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+            val persisted = runCatching { ChatHistoryManager.loadSessions(app).any { session ->
+                session.messages.any { it.role == "user" && it.content == question }
+            } }.getOrDefault(false)
+            val activityThinking = runCatching { compose.activity.getString(R.string.chat_thinking) }.getOrDefault(thinking)
+            throw AssertionError("SILENT_TURN_WITNESS stoppedBefore=$stoppedBefore " +
+                "stoppedAfter=${org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()} " +
+                "fakeCalls=${calls.get()} persisted=$persisted questionVisible=${visible(question)} " +
+                "retryVisible=${visible("Retry")} activityLocaleMatches=${activityThinking == thinking} " +
+                "activityThinkingVisible=${visible(activityThinking)}", failure)
         }
         compose.onNodeWithText(thinking).assertIsDisplayed()
         compose.waitUntil(45_000L) {
