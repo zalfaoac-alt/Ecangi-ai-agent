@@ -53,6 +53,38 @@ ANDROID_REQUIRED.update({
     ("org.ecangi.agent.e2e.PersistentTaskVisibilityAcceptanceTest", "completedButUnverifiedWorkNeverFillsTheHomeProgressBar"),
 })
 
+COUNT_FIELDS = ("tests", "failures", "errors", "skipped")
+
+
+def check_counts(element, counts, path, issues, required):
+    for field in COUNT_FIELDS:
+        value = element.get(field)
+        if value is None and not required:
+            continue
+        try:
+            matches = value is not None and int(value) == counts[field]
+        except ValueError:
+            matches = False
+        if not matches:
+            issues.append(f"{path.name}: inconsistent or missing JUnit {element.tag} {field} count")
+
+
+def check_suite_markup(suite, path, issues):
+    # Gradle and Android emit testcase, properties/property and textual logs.
+    # A nested suite/outcome under an arbitrary or metadata element is not evidence.
+    for child in suite:
+        if child.tag == "testcase":
+            continue
+        if child.tag == "properties":
+            valid = all(item.tag == "property" and not len(item) for item in child)
+        elif child.tag in {"system-out", "system-err"}:
+            valid = not len(child)
+        else:
+            valid = False
+        if not valid:
+            issues.append(f"{path.name}: unexpected or nested JUnit suite markup: {child.tag}")
+
+
 def read_result(root):
     cases, issues = {}, []
     for path in sorted(root.rglob("TEST-*.xml")):
@@ -60,7 +92,11 @@ def read_result(root):
         suites = [xml] if xml.tag == "testsuite" else xml.findall("testsuite") if xml.tag == "testsuites" else []
         if not suites:
             issues.append(f"{path.name}: no JUnit suite")
+        if xml.tag == "testsuites" and any(child.tag != "testsuite" for child in xml):
+            issues.append(f"{path.name}: unexpected JUnit testsuites envelope markup")
+        aggregate = Counter()
         for suite in suites:
+            check_suite_markup(suite, path, issues)
             counts = Counter()
             for t in suite.findall("testcase"):
                 key = t.get("classname", ""), t.get("name", "")
@@ -79,9 +115,10 @@ def read_result(root):
                 outcome = "invalid" if unexpected or nested or len(marks) > 1 else marks[0] if marks else "passed"
                 cases[key] = outcome
                 counts[outcome] += 1
-            for field in ("tests", "failures", "errors", "skipped"):
-                if suite.get(field) is None or int(suite.get(field)) != counts[field]:
-                    issues.append(f"{path.name}: inconsistent or missing JUnit {field} count")
+            check_counts(suite, counts, path, issues, required=True)
+            aggregate.update(counts)
+        if xml.tag == "testsuites":
+            check_counts(xml, aggregate, path, issues, required=False)
     if not cases:
         issues.append("no JUnit test cases found")
     return cases, issues

@@ -54,6 +54,57 @@ class EvidenceGateTest(unittest.TestCase):
         self.report([(self.TARGET, None), (("other.Class", EXAM[1]), "skipped")])
         self.assertTrue(assess(self.root, {self.TARGET}, {EXAM})[1])
 
+    def raw(self, body):
+        (self.root / "TEST-fixture.xml").write_text(body, encoding="utf-8")
+        return assess(self.root, {self.TARGET})
+
+    def passing_suite(self):
+        return ('<testsuite tests="1" failures="0" errors="0" skipped="0">'
+                f'<testcase classname="{self.TARGET[0]}" name="{self.TARGET[1]}"/>'
+                '</testsuite>')
+
+    def test_hidden_failed_suite_and_root_counts_cannot_look_green(self):
+        failing = ('<testsuite tests="1" failures="1" errors="0" skipped="0">'
+                   '<testcase classname="fixture.Hidden" name="hidden"><failure>failed</failure>'
+                   '</testcase></testsuite>')
+        self.assertTrue(self.raw('<testsuites tests="2" failures="1" errors="0" skipped="0">'
+                                 + self.passing_suite() + '<wrapper>' + failing
+                                 + '</wrapper></testsuites>')[1])
+
+    def test_wrapper_aggregate_counts_are_optional_but_must_agree_when_present(self):
+        for attrs in ('tests="2"', 'failures="1"', 'errors="1"', 'skipped="1"', 'tests="bogus"'):
+            with self.subTest(attrs=attrs):
+                self.assertTrue(self.raw(f'<testsuites {attrs}>' + self.passing_suite()
+                                         + '</testsuites>')[1])
+        for attrs in ('', ' tests="1" failures="0" errors="0" skipped="0"'):
+            with self.subTest(attrs=attrs):
+                counts, problems = self.raw(f'<testsuites{attrs}>' + self.passing_suite()
+                                            + '</testsuites>')
+                self.assertEqual([], problems)
+                self.assertEqual(1, counts['passed'])
+
+    def test_suite_metadata_cannot_conceal_nested_test_outcomes(self):
+        for markup in ('<wrapper><testcase classname="fixture.Hidden" name="secret">'
+                       '<failure/></testcase></wrapper>',
+                       '<system-out><failure/></system-out>',
+                       '<properties><property name="x"><error/></property></properties>',
+                       '<properties><wrapper><failure/></wrapper></properties>',
+                       '<testsuite tests="0" failures="0" errors="0" skipped="0"/>'):
+            with self.subTest(markup=markup):
+                self.assertTrue(self.raw(self.passing_suite().replace('</testsuite>',
+                                                                      markup + '</testsuite>'))[1])
+
+    def test_normal_gradle_android_metadata_and_multiple_suites_are_accepted(self):
+        first = self.passing_suite().replace('</testsuite>',
+            '<properties><property name="device" value="fixture"/></properties>'
+            '<system-out>escaped &lt;failure&gt; is text</system-out><system-err/>'
+            '</testsuite>')
+        second = ('<testsuite tests="1" failures="0" errors="0" skipped="0">'
+                  '<testcase classname="fixture.Other" name="another"/></testsuite>')
+        counts, problems = self.raw('<testsuites tests="2">' + first + second + '</testsuites>')
+        self.assertEqual([], problems)
+        self.assertEqual(2, counts['passed'])
+
 
 if __name__ == "__main__":
     unittest.main()
