@@ -17,6 +17,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
+import okio.buffer
 import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.composio.PromiseGmailRun
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
@@ -52,6 +53,33 @@ class OpenAiCompatibleProviderTest {
         return OpenAiCompatibleProvider(model, "key-1", meter, http)
     }
     private fun body(n: Int) = JSONObject(Buffer().apply { sent[n].body?.writeTo(this) }.readUtf8())
+
+    @Test fun aBackupModelWholeResponseIsAlsoBoundedBeforeJsonDecoding() = runBlocking {
+        val source = object : okio.Source {
+            var served = 0L
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                val n = minOf(10_000_000L - served, byteCount)
+                if (n <= 0L) return -1L
+                sink.write(ByteArray(n.toInt()) { 'x'.code.toByte() })
+                served += n
+                return n
+            }
+            override fun timeout() = okio.Timeout.NONE
+            override fun close() = Unit
+        }
+        val body = object : okhttp3.ResponseBody() {
+            private val buffered = source.buffer()
+            override fun contentType(): okhttp3.MediaType? = null
+            override fun contentLength(): Long = -1
+            override fun source(): okio.BufferedSource = buffered
+        }
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(body).build()
+        }.build()
+        assertTrue(runCatching { OpenAiCompatibleProvider(model, "fixture", meter, client)
+            .complete(JSONArray(), JSONArray(), "none") }.isFailure)
+        assertTrue("backup whole response consumed " + source.served + " bytes", source.served < 8_410_000L)
+    }
 
     @Test fun freeOpenRouterRequestEnforcesZeroPricesAndZeroRetention() = runBlocking {
         MockWebServer().use { server ->

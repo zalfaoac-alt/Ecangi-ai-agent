@@ -58,6 +58,39 @@ class DeepSeekStreamReadTest {
         assertEquals("", shown.first())
     }
 
+    @Test fun aWholeModelReplyCannotConsumeAnUnboundedResponseBeforeParsing() = runBlocking {
+        val source = object : okio.Source {
+            var served = 0L
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                val n = minOf(10_000_000L - served, byteCount)
+                if (n <= 0L) return -1L
+                sink.write(ByteArray(n.toInt()) { 'x'.code.toByte() })
+                served += n
+                return n
+            }
+            override fun timeout() = okio.Timeout.NONE
+            override fun close() = Unit
+        }
+        val body = object : okhttp3.ResponseBody() {
+            private val buffered = source.buffer()
+            override fun contentType() = "application/json".toMediaType()
+            override fun contentLength(): Long = -1
+            override fun source(): okio.BufferedSource = buffered
+        }
+        val count = java.util.concurrent.atomic.AtomicInteger()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            count.incrementAndGet()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture").body(body).build()
+        }.build()
+        val outcome = runCatching {
+            org.ecangi.agent.iaaa.ModelTransportRetry.complete(DeepSeekNativeProvider({ "fixture" }, client = http),
+                JSONArray(), JSONArray(), "none", listOf(1, 1, 1))
+        }
+        assertTrue(outcome.exceptionOrNull() is org.ecangi.agent.iaaa.ProviderFailure.Unavailable)
+        assertEquals(1, count.get())
+        assertTrue("whole response consumed " + source.served + " bytes", source.served < 8_410_000L)
+    }
+
     @Test fun withoutAStreamTheRequestStaysAWholeReplyRequest() {
         val requests = mutableListOf<JSONObject>()
         val body = JSONObject().put("choices", JSONArray().put(JSONObject().put("finish_reason", "stop")

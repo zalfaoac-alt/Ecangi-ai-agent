@@ -60,6 +60,36 @@ class ChatExportTest {
         assertEquals("Eagle 2026-12-26.md", ChatExport.fileName("???", "2026-12-26"))
     }
 
+    @Test fun aChatExportIsProtectedFromCleanupWhileItsOwnStagingFileIsActive() {
+        val exported = ChatExport.save(folder.root, "report.md", "complete synthetic text") { active ->
+            assertTrue(active.setLastModified(1))
+            org.ecangi.agent.iaaa.StorageRecovery.sweepUnfinished(listOf(folder.root), 5_000_000)
+        }
+        assertEquals("complete synthetic text", exported.readText())
+    }
+
+    @Test fun twoExportsStartingWithTheSameAvailableNameBothKeepTheirContent() {
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val pool = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val unit = java.util.concurrent.TimeUnit.SECONDS
+        try {
+            val first = pool.submit<java.io.File> {
+                ChatExport.save(folder.root, "report.md", "one") {
+                    ready.countDown()
+                    check(release.await(5, unit))
+                }
+            }
+            assertTrue(ready.await(5, unit))
+            val second = ChatExport.save(folder.root, "report.md", "two")
+            release.countDown()
+            val a = first.get(5, unit)
+            assertTrue(a != second)
+            assertEquals("one", a.readText())
+            assertEquals("two", second.readText())
+        } finally { release.countDown(); pool.shutdownNow() }
+    }
+
     /** CHT-15: two chats with the same title on the same day are two files; the same words are not written twice. */
     @Test fun anExportNeverReplacesAnother() {
         val first = ChatExport.save(folder.root, "Rent 2026-12-26.md", "one")

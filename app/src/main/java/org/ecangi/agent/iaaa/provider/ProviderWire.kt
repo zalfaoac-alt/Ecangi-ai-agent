@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.VisibleForTesting
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import org.ecangi.agent.iaaa.ProviderFailure
 import java.io.IOException
 import java.net.ConnectException
@@ -17,6 +18,20 @@ internal class RequestTooLarge :
 
 /** The connection of one provider. [current] is asked again as each request leaves the phone. */
 internal object ProviderWire {
+    private const val MAX_REPLY_BYTES = 8L * 1024 * 1024
+    private const val MAX_ERROR_BYTES = 64L * 1024
+
+    /** Read no more than the same budget imposed on streamed model replies. Preserve declared encoding. */
+    fun boundedText(response: Response, error: Boolean = false): String {
+        val limit = if (error) MAX_ERROR_BYTES else MAX_REPLY_BYTES
+        val body = response.body ?: return ""
+        if (body.contentLength() > limit) throw ProviderFailure.Unavailable("Model reply exceeds the size limit")
+        return response.peekBody(limit + 1).use { snapshot ->
+            if (snapshot.contentLength() > limit) throw ProviderFailure.Unavailable("Model reply exceeds the size limit")
+            snapshot.string()
+        }
+    }
+
     /** Tests only: leads every request to a server of their own. */
     @Volatile
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)

@@ -60,18 +60,27 @@ internal object ChatExport {
     }
 
     /** Whole or not at all, and never over another file: a copy with the same words is used again, any other has its own name. */
-    internal fun save(folder: File, name: String, words: String): File {
+    internal fun save(folder: File, name: String, words: String, afterStaging: (File) -> Unit = {}): File {
         val bytes = words.toByteArray(Charsets.UTF_8)
-        val free = FilePickerHelper.freeName(name) { taken ->
-            File(folder, taken).let { it.exists() && !(it.length() == bytes.size.toLong() && it.readBytes().contentEquals(bytes)) }
+        repeat(64) {
+            val free = FilePickerHelper.freeName(name) { taken ->
+                File(folder, taken).let { it.exists() && !(it.length() == bytes.size.toLong() && it.readBytes().contentEquals(bytes)) }
+            }
+            val target = File(folder, free)
+            if (target.exists()) {
+                if (target.isFile && target.length() == bytes.size.toLong() && target.readBytes().contentEquals(bytes)) return target
+                return@repeat
+            }
+            try {
+                org.ecangi.agent.iaaa.StorageRecovery.land(target) { staging ->
+                    staging.writeBytes(bytes)
+                    afterStaging(staging)
+                }
+                return target
+            } catch (_: java.nio.file.FileAlreadyExistsException) {
+                // Another export completed that name after our lookup. Choose the next name, never overwrite it.
+            }
         }
-        val target = File(folder, free)
-        if (target.exists()) return target
-        val staging = File.createTempFile(".pending-", ".tmp", folder)
-        try {
-            staging.writeBytes(bytes)
-            java.nio.file.Files.move(staging.toPath(), target.toPath())
-        } finally { staging.delete() }
-        return target
+        throw java.io.IOException("Too many overlapping chat exports; nothing overwritten")
     }
 }

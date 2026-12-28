@@ -6,23 +6,31 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import org.ecangi.agent.iaaa.perf.PhoneRoom
 import java.io.File
-import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.LinkOption
+import java.nio.file.StandardOpenOption
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /** Copies inside Eagle's own storage: they survive a damaged memory file or a lost phone key, not an uninstall. */
-internal class PhonePlace(private val dir: File) : MemoryBackupSlots.Place {
+internal class PhonePlace(private val dir: File, private val openCopy: (File) -> java.io.InputStream = { it.inputStream() }) : MemoryBackupSlots.Place {
     override val keepsDays = true
     override fun names(): Set<String> = dir.list().orEmpty().toSet()
     override fun read(name: String): ByteArray? =
-        File(dir, name).takeIf { it.isFile }?.inputStream()?.use(MemoryBackupSlots::boundedRead)
+        File(dir, name).takeIf { it.isFile }?.let(openCopy)?.use(MemoryBackupSlots::boundedRead)
 
     override fun write(name: String, bytes: ByteArray) {
         check(dir.isDirectory || dir.mkdirs()) { "cannot create the backup directory" }
         val part = File(dir, "$name.part")
         PhoneRoom.require(dir, bytes.size.toLong())
         try {
-            FileOutputStream(part).use { it.write(bytes); it.fd.sync() }
+            FileChannel.open(part.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                StandardOpenOption.TRUNCATE_EXISTING, LinkOption.NOFOLLOW_LINKS).use { out ->
+                val buffer = ByteBuffer.wrap(bytes)
+                while (buffer.hasRemaining()) out.write(buffer)
+                out.force(true)
+            }
         } catch (e: java.io.IOException) {
             part.delete()   // half a copy only fills the phone further; the last good one stays
             throw e
@@ -47,7 +55,7 @@ internal class PhonePlace(private val dir: File) : MemoryBackupSlots.Place {
 
     /** The newest copy this secret opens: copies from before a new start on this phone have other credentials. */
     fun newestFor(secret: CharArray): File = checkNotNull(newestFirst().firstOrNull { f ->
-        runCatching { MemoryBackup.openBytes(f.readBytes(), secret) }.isSuccess
+        runCatching { MemoryBackup.openBytes(openCopy(f).use(MemoryBackupSlots::boundedRead), secret) }.isSuccess
     }) { "no copy inside Eagle opens with this" }
 }
 

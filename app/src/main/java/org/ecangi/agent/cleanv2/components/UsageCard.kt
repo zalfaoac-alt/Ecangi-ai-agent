@@ -26,7 +26,14 @@ fun UsageCard() {
     var balance by remember { mutableStateOf<String?>(null) }
     Column {
         val counts by produceState<Pair<UsageLedger.Day?, UsageLedger.Day>?>(null) {
-            value = offMain { ledger.day(LocalDate.now()) to ledger.month(LocalDate.now()) }
+            value = offMain {
+                val today = LocalDate.now()
+                val measured = ledger.measuredDay(today)
+                val current = if (measured.complete) measured.day
+                    else (measured.day ?: UsageLedger.Day(0, 0, 0, 0)).copy(partial = true)
+                val month = ledger.month(today)
+                current to if (measured.complete) month else month.copy(partial = true)
+            }
         }
         counts?.let { (today, month) -> Text(usageText(today, month, balance), style = MaterialTheme.typography.bodySmall) }
         TextButton(onClick = {

@@ -153,7 +153,7 @@ internal object Strict {
     private fun extras(x: JSONObject) {
         integral(x.opt("v"), "extras version")
         x.opt("usage") { u -> val o = obj(u, "usage"); o.keys().forEach { d -> val day = obj(o.get(d), "usage day")
-            listOf("calls", "input", "cached", "output").forEach { f -> integral(day.opt(f), "usage $f", 0) } } }
+            listOf("calls", "input", "cached", "output").forEach { f -> integral(day.opt(f), "usage $f", 0) }; if (day.has("partial")) require(day.opt("partial") is Boolean) } }
         x.opt("sources") { objects(arr(it, "sources"), "source").forEach { s ->
             listOf("sourceId", "url", "contentHash").forEach { f -> text(s.opt(f), "source $f") }
             integral(s.opt("fetchedAt"), "source time", 0); integral(s.opt("httpCode"), "source status"); integral(s.opt("contentLength"), "source length", 0) } }
@@ -212,7 +212,7 @@ internal fun missingRestoreSections(input: MemoryRestoreInput, a: MemoryRestoreV
     val extras = input.extras
     val stores = a.extras
     if (extras != null && stores != null) {
-        check("usage days") { extras.usage.keys.count { stores.usage.day(it) == null } }
+        check("usage days") { extras.usage.keys.count { stores.usage.recordedDay(it) == null } }
         check("sources") {
             val here = stores.sources.list()
             extras.sources.count { e -> here.none { it.url == e.url && it.contentHash == e.contentHash } }

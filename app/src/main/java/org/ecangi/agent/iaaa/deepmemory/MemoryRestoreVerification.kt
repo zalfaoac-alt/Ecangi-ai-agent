@@ -21,6 +21,9 @@ internal object MemoryRestoreVerification {
     class Result(
         val restored: Int, val preserved: Int, val excluded: Int, val missing: List<String>, val left: String = ""
     )
+    private fun usageHash(calls: Long, input: Long, cached: Long, output: Long, partial: Boolean): String =
+        if (partial) h(calls, input, cached, output, "partial") else h(calls, input, cached, output)
+
     private fun h(vararg parts: Any?): String = MessageDigest.getInstance("SHA-256")
         .digest(parts.joinToString("\u0001") { it.toString() }.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     private fun projectContent(p: ProjectStore.Project) = h(p.name, p.objective, p.state, p.stage, p.status, p.updated)
@@ -63,7 +66,8 @@ internal object MemoryRestoreVerification {
                 a.notes?.let { n -> put("notes", (n.active.map { it to "a" } + n.trash.map { it to "t" }).asSequence().map { (e, w) -> e.id to (w + noteContent(e)) }) }
                 a.extras?.let { x ->
                     put("usage", x.usage.exportDays().let { d -> d.keys().asSequence().map { k -> val v = d.getJSONObject(k)
-                        k to h(v.optLong("calls"), v.optLong("input"), v.optLong("cached"), v.optLong("output")) } })
+                        k to usageHash(v.optLong("calls"), v.optLong("input"), v.optLong("cached"), v.optLong("output"),
+                            v.optBoolean("partial", false)) } })
                     put("sources", x.sources.list().asSequence().map { h(it.url, it.contentHash) to h(it.fetchedAt, it.httpCode, it.contentLength) })
                     put("events", x.events.strict().asSequence().map { eventKey(it) to "1" })
                     put("decisions", x.decided().entries.asSequence().map { it.toPair() })
@@ -193,9 +197,9 @@ internal object MemoryRestoreVerification {
         if (extras != null && stores != null) {
             section("usage days") {
                 extras.usage.forEach { (day, d) ->
-                    val now = stores.usage.day(day)?.let { h(it.calls, it.input, it.cached, it.output) }
+                    val now = stores.usage.recordedDay(day)?.let { usageHash(it.calls, it.input, it.cached, it.output, it.partial) }
                     val before = b.get("usage", day.toString())
-                    if (before == null) { if (now == h(d.calls, d.input, d.cached, d.output)) restored++ else miss("usage days") }
+                    if (before == null) { if (now == usageHash(d.calls, d.input, d.cached, d.output, d.partial)) restored++ else miss("usage days") }
                     else if (now == before) preserved++ else miss("usage days")
                 }
             }

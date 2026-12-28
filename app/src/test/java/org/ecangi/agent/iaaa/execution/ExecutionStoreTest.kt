@@ -15,6 +15,12 @@ class ExecutionStoreTest {
     private fun steps() = listOf(ExecutionStore.Step("a", "search", "web_search", "{\"query\":\"x\"}", "has results"),
         ExecutionStore.Step("b", "save", "save_to_file", "{}", "file exists"))
 
+    @Test fun boundedTaskTextNeverEndsWithHalfOfAUnicodeCharacter() {
+        val result = ExecutionStore.clean("abc😀tail", 4)
+        assertEquals("abc", result)
+        assertTrue(result.none { Character.isSurrogate(it) })
+    }
+
     @Test fun aTaskSurvivesAReopenWithItsAuditTrail() {
         val t = store().create("compare phones", "قارنلي التلفونات", steps())
         assertEquals(State.PLANNED, t.state)

@@ -181,7 +181,8 @@ class OpenAiCompatibleProvider(
                 settle(accounting, json.optJSONObject("usage"))
                 return turn(json)
             }
-            val raw = response.body?.string().orEmpty()
+            val raw = if (response.isSuccessful) ProviderWire.boundedText(response)
+                else runCatching { ProviderWire.boundedText(response, error = true) }.getOrDefault("")
             return if (response.isSuccessful) read(raw, accounting) else handleError(response, raw, body)
         }
 

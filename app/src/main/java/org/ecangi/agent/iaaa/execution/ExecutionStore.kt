@@ -57,7 +57,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         private val changes = MutableStateFlow(0L)
         /** Advisory UI wakeup only. Task truth is re-read from the durable store. */
         internal val revision = changes.asStateFlow()
-        fun clean(text: String, max: Int) = if (SecretFilter.isSecret(text)) "[hidden: looked like a secret]" else text.take(max)
+        fun clean(text: String, max: Int) = if (SecretFilter.isSecret(text)) "[hidden: looked like a secret]" else text.take(max).dropLastWhile(Char::isHighSurrogate)
     }
 
     fun all(): List<Task> = synchronized(LOCK) { read() }

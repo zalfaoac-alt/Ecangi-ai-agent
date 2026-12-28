@@ -192,7 +192,7 @@ class DeepSeekNativeProvider(
                 transport.awaitCancellable(request) { response ->
                     if (!response.isSuccessful) {
                         // The error body never contains the key; a short excerpt makes failures understandable.
-                        val detail = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
+                        val detail = runCatching { org.ecangi.agent.iaaa.provider.ProviderWire.boundedText(response, error = true) }.getOrDefault("")
                             .replace(Regex("\\s+"), " ").take(160)
                         if (org.ecangi.agent.iaaa.provider.ContextFit.saysTooLong(response.code, detail))
                             throw org.ecangi.agent.iaaa.provider.RequestTooLarge()
@@ -201,7 +201,8 @@ class DeepSeekNativeProvider(
                         throw IOException("DeepSeek HTTP ${response.code}" + if (detail.isBlank()) "" else ": $detail")
                     }
                     live?.let { return@awaitCancellable DeepSeekStreamRead.read(response, it) }
-                    val raw = response.body?.string() ?: throw IOException("Empty HTTP body")
+                    if (response.body == null) throw IOException("Empty HTTP body")
+                    val raw = org.ecangi.agent.iaaa.provider.ProviderWire.boundedText(response)
                     try { turnOf(raw) } catch (e: JSONException) { throw MalformedReply(e) }
                 }.also { promise?.requireActive?.invoke() }
             } catch (e: IOException) {

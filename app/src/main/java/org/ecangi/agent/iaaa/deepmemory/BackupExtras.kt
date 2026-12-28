@@ -151,9 +151,14 @@ object BackupExtras {
             val day = requireNotNull(runCatching { LocalDate.parse(k) }.getOrNull()) { "invalid usage day" }
             val o = u.getJSONObject(k)
             val n = listOf("calls", "input", "cached", "output").map { f ->
-                requireNotNull((o.opt(f) as? Number)?.toLong()?.takeIf { it >= 0 }) { "invalid usage counts" }
+                requireNotNull(when (val raw = o.opt(f)) {
+                    is Int -> raw.toLong().takeIf { it >= 0 }
+                    is Long -> raw.takeIf { it >= 0 }
+                    else -> null
+                }) { "invalid usage counts" }
             }
-            usage[day] = UsageLedger.Day(n[0], n[1], n[2], n[3])
+            val partial = if (o.has("partial")) requireNotNull(o.opt("partial") as? Boolean) { "invalid partial usage flag" } else false
+            usage[day] = UsageLedger.Day(n[0], n[1], n[2], n[3], partial)
         } }
         val ids = HashSet<String>()
         val sources = rows(root, "sources").map { o ->

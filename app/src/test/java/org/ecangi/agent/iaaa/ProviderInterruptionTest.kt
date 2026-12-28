@@ -16,6 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -156,6 +157,7 @@ class ProviderInterruptionTest {
         delay(400)
         assertEquals(1, server.requestCount - before)
         assertEquals("a reply he stopped", null, usage.day(LocalDate.now()))
+        assertFalse("an interrupted reply has no measured usage", usage.measuredDay(LocalDate.now()).complete)
     }
 
     @Test fun `requests at the same time each get their own reply`() = runBlocking {
