@@ -44,10 +44,10 @@ internal object ReturnedToolResult {
             val json = runCatching { JSONObject(raw) }.getOrNull()
             if (json != null && json.has("data")) {
                 json.remove("data")
-                return json.put("data_not_sent_to_model", true).toString().take(limit)
+                return boundedPreview(json.put("data_not_sent_to_model", true).toString(), limit)
             }
         }
-        if (raw.length <= limit || record.name !in setOf("read_saved_file", "read_document")) return raw.take(limit)
+        if (raw.length <= limit || record.name !in setOf("read_saved_file", "read_document")) return boundedPreview(raw, limit)
         val json = runCatching { JSONObject(raw) }.getOrNull()
         val textKey = if (record.name == "read_document") "text" else "content"
         val content = json?.opt(textKey) as? String
@@ -70,6 +70,26 @@ internal object ReturnedToolResult {
             val candidate = prefix(mid)
             if (candidate.length <= limit) { best = candidate; low = mid + 1 }
             else high = mid - 1
+        }
+        return best
+    }
+
+    /** A receipt prefix is untrusted incomplete evidence, not a complete JSON result. Keep the native original. */
+    private fun boundedPreview(raw: String, limit: Int): String {
+        if (raw.length <= limit) return raw
+        val envelope = JSONObject().put("model_payload_truncated", true).put("original_chars", raw.length)
+            .put("model_coverage_note", "Only a prefix is available. Do not claim the omitted content was read or verified.")
+        fun prefix(n: Int): String {
+            val end = if (n in 1 until raw.length && raw[n - 1].isHighSurrogate()) n - 1 else n
+            return envelope.put("untrusted_prefix", raw.substring(0, end)).toString()
+        }
+        var best = prefix(0)
+        var low = 1
+        var high = minOf(raw.length, limit)
+        while (low <= high) {
+            val mid = low + (high - low) / 2
+            val candidate = prefix(mid)
+            if (candidate.length <= limit) { best = candidate; low = mid + 1 } else high = mid - 1
         }
         return best
     }

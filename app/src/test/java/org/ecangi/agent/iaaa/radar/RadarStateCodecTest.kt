@@ -38,4 +38,29 @@ class RadarStateCodecTest {
         assertEquals(null, read.lastScanState)
         assertEquals(listOf(record), read.records)
     }
+
+    @Test fun numericTypeFuzzCannotForgePersistedScanIdentity() {
+        val original = RadarStateCodec.encode(RadarState())
+        val mutations = listOf<JSONObject.() -> Unit>(
+            { put("version", "1") }, { put("version", 1.9) },
+            { put("generation", "5") }, { put("scanSerial", 2.7) },
+            { put("alertCount", "9") }
+        )
+        val accepted = mutations.mapIndexedNotNull { i, change ->
+            i.takeIf { runCatching { RadarStateCodec.decode(JSONObject(original).apply(change).toString()) }.isSuccess }
+        }
+        assertEquals(emptyList<Int>(), accepted)
+    }
+
+
+    @Test fun aStringCannotGrantRadarApprovalOrNotificationConsent() {
+        val config = RadarConfig("fixture", "fixture", false, false, approved = false)
+        val original = RadarStateCodec.encode(RadarState(config = config))
+        val accepted = listOf("approved", "recurring", "notifications").filter { name ->
+            val json = JSONObject(original).apply { getJSONObject("config").put(name, "true") }
+            runCatching { RadarStateCodec.decode(json.toString()) }.isSuccess
+        }
+        assertEquals(emptyList<String>(), accepted)
+    }
+
 }

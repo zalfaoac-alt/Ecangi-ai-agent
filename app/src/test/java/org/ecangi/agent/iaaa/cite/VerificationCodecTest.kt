@@ -34,4 +34,22 @@ class VerificationCodecTest {
         assertNull(VerificationCodec.decode(VerificationCodec.encode(
             CitedAnswerVerifier.verify(Mode.CHAT, false, "Hi", emptyList(), check)).replace("\"CHAT\"", "\"OTHER\"")))
     }
+
+    @Test fun mutatedWireTypesCannotRestoreAnApparentlyVerifiedAnswer() {
+        val original = VerificationCodec.encode(
+            CitedAnswerVerifier.verify(Mode.CHAT, false, "Hello!", emptyList(), check))
+        val bad = listOf<org.json.JSONObject.() -> Unit>(
+            { put("v", "1") },
+            { put("v", 1.5) },
+            { put("usedPrivate", "not known") },
+            { put("bound", "bad object") },
+            { getJSONArray("segments").getJSONObject(0).put("m", org.json.JSONArray().put(1.9)) }
+        )
+        val accepted = bad.mapIndexedNotNull { i, change ->
+            val json = org.json.JSONObject(original).apply(change)
+            i.takeIf { VerificationCodec.decode(json.toString()) != null }
+        }
+        assertEquals(emptyList<Int>(), accepted)
+    }
+
 }

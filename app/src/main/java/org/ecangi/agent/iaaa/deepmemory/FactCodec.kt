@@ -29,7 +29,7 @@ internal object FactCodec {
             (0 until h.length()).map { Version(h.getJSONObject(it).getString("text"), h.getJSONObject(it).optLong("at")) },
             o.optBoolean("trashed"), o.optString("source", "chat"),
             status,
-            o.optBoolean("sensitive"), o.optString("project"), o.optString("contradicts"), o.optString("slot"), o.optString("origin"))
+            if (o.has("sensitive")) o.opt("sensitive") as? Boolean ?: true else false, o.optString("project"), o.optString("contradicts"), o.optString("slot"), o.optString("origin"))
     }
 }
 

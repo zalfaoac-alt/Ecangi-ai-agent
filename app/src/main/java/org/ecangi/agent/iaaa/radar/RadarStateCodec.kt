@@ -20,12 +20,12 @@ internal object RadarStateCodec {
         .put("reservedNotices", JSONArray(state.reservedNotices.map(RecordCodec::noticeJson))).toString()
 
     fun decode(text: String): RadarState {
-        val root = JSONObject(text)
-        require(root.getInt("version") == VERSION)
+        val root = requireNotNull(org.ecangi.agent.iaaa.StrictJson.objectOrNull(text))
+        require(root.exactInt("version") == VERSION)
         require(root.has("config"))
-        val generation = root.getLong("generation")
-        val serial = root.getLong("scanSerial")
-        val alertCount = root.getInt("alertCount")
+        val generation = root.exactLong("generation")
+        val serial = root.exactLong("scanSerial")
+        val alertCount = root.exactInt("alertCount")
         require(generation >= 0 && serial >= 0 && alertCount >= 0)
         val failures = root.getJSONObject("unavailable")
         val state = RadarState(generation, if (root.isNull("config")) null else readConfig(root.getJSONObject("config")),
@@ -46,7 +46,7 @@ internal object RadarStateCodec {
         .put("semanticConsent", c.semanticConsent?.let(::consentJson) ?: JSONObject.NULL)
 
     private fun readConfig(j: JSONObject) = RadarConfig(j.getString("country"), j.getString("appName"),
-        j.getBoolean("recurring"), j.getBoolean("notifications"), j.getBoolean("approved"),
+        j.exactBoolean("recurring"), j.exactBoolean("notifications"), j.exactBoolean("approved"),
         MatchWeights(MatchCriterion.entries.associateWith { j.getJSONObject("weights").getInt(it.name) }),
         j.optJSONObject("semanticConsent")?.let(::readConsent))
 
@@ -55,7 +55,7 @@ internal object RadarStateCodec {
         .put("recurring", c.recurring)
 
     private fun readConsent(j: JSONObject) = RadarSemanticConsent(j.getString("provider"),
-        j.getString("profileRevision"), j.getJSONArray("factIds").strings(), j.getBoolean("recurring"))
+        j.getString("profileRevision"), j.getJSONArray("factIds").strings(), j.exactBoolean("recurring"))
 
     private fun JSONArray.strings(): Set<String> = (0 until length()).map(::getString).toSet()
 
@@ -76,7 +76,7 @@ internal object RadarStateCodec {
         fun decode(j: JSONObject) = OpportunityRecord(readNotice(j.getJSONObject("notice")),
             Verification.valueOf(j.getString("verification")),
                 j.getJSONArray("evidence").objects(::readEvidence).toSet(),
-            j.optionalInstant("lastVerified"), OwnerDecision.valueOf(j.getString("decision")), j.getBoolean("notified"),
+            j.optionalInstant("lastVerified"), OwnerDecision.valueOf(j.getString("decision")), j.exactBoolean("notified"),
             j.optJSONObject("professional")?.let(::readAssessment), scan(j))
 
         fun noticeJson(n: OpportunityNotice) = JSONObject().put("publisher", n.publisher)
@@ -98,9 +98,17 @@ internal object RadarStateCodec {
 
         private fun readEvidence(j: JSONObject) = EvidenceReference(j.getString("sourceId"), j.getString("receiptId"),
             j.getString("url"), j.optional("quote"), Instant.parse(j.getString("observedAt")),
-            j.getBoolean("verified"), scan(j))
+            j.exactBoolean("verified"), scan(j))
 
-        private fun scan(j: JSONObject): Long = if (j.has(SCAN)) j.getLong(SCAN) else 0
+        private fun scan(j: JSONObject): Long = if (j.has(SCAN)) j.exactLong(SCAN) else 0
+    }
+
+    private fun JSONObject.exactBoolean(key: String): Boolean = requireNotNull(opt(key) as? Boolean) { "Invalid radar boolean: $key" }
+    private fun JSONObject.exactInt(key: String): Int = requireNotNull(opt(key) as? Int) { "Invalid radar integer: $key" }
+    private fun JSONObject.exactLong(key: String): Long = when (val value = opt(key)) {
+        is Int -> value.toLong()
+        is Long -> value
+        else -> error("Invalid radar counter: $key")
     }
 
     private fun JSONObject.putNullable(key: String, value: String?) = put(key, value ?: JSONObject.NULL)

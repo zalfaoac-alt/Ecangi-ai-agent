@@ -35,4 +35,16 @@ class FactCodecTest {
         row.put("status", "unknown")
         assertEquals(FactStore.Status.PROVISIONAL, FactCodec.decode(row, true).status)
     }
+
+    @Test fun aMalformedSensitivityFlagCannotTurnPrivateMemoryIntoOrdinaryMemory() {
+        val f = FactStore.Fact("id", "synthetic private fixture", FactStore.Kind.PROFILE, 1, 2, sensitive = true)
+        val malformed = listOf<Any>(org.json.JSONObject.NULL, 0, "unknown", org.json.JSONArray())
+        val leaked = malformed.mapIndexedNotNull { i, value ->
+            val json = FactCodec.encode(f).put("sensitive", value)
+            i.takeIf { !FactCodec.decode(json, false).sensitive }
+        }
+        assertEquals(emptyList<Int>(), leaked)
+        assertTrue(FactCodec.decode(FactCodec.encode(f), false).sensitive)
+    }
+
 }

@@ -53,4 +53,39 @@ class ArchiveFormatAdapterTest {
         assertTrue(said.contains("- f25.txt") && said.contains("body20") && !said.contains("body21"))
         assertTrue(said.contains("left unopened"))
     }
+
+    @Test fun sanitisedAndTruncatedArchiveNamesCannotAliasDistinctFiles() {
+        val prefix = "x".repeat(170)
+        val said = text(archive(
+            (prefix + "first.txt") to "one".toByteArray(),
+            (prefix + "second.txt") to "two".toByteArray(),
+            "a\u202Eb.txt" to "three".toByteArray(),
+            "a b.txt" to "four".toByteArray()))
+        val labels = said.lineSequence().filter { it.startsWith("== ") }.toList()
+        assertEquals(4, labels.size)
+        assertEquals(4, labels.distinct().size)
+        assertTrue(said.contains("one") && said.contains("two") && said.contains("three") && said.contains("four"))
+    }
+
+
+    @Test fun archiveLabelsMustNotEndWithHalfOfASupplementaryCharacter() {
+        val label = ArchiveFormatAdapter.shown("x".repeat(159) + "😀.txt")
+        assertFalse(label.lastOrNull()?.isHighSurrogate() == true)
+    }
+
+    @Test fun failedReadersStillConsumeTheArchivesSharedUncompressedByteBudget() = runBlocking {
+        var entered = 0
+        val corrupt = object : FileFormatAdapter {
+            override fun supports(file: File) = file.extension == "txt"
+            override suspend fun extractText(file: File): String {
+                entered++
+                error("synthetic unreadable fixture")
+            }
+        }
+        val bytes = ByteArray(OfficeFormatAdapter.PART_LIMIT.toInt())
+        val file = archive((1..6).map { "bad$it.txt" to bytes })
+        val shown = ArchiveFormatAdapter(listOf(corrupt)).extractText(file)
+        assertEquals(5, entered)
+        assertTrue(shown.contains("left unopened"))
+    }
 }

@@ -20,15 +20,22 @@ class ArchiveFormatAdapter(private val readers: List<FileFormatAdapter>) : FileF
         val files = entries.filter { !it.isDirectory }
         val out = StringBuilder("ZIP archive with ${files.size} files. Nothing was unpacked, installed or run.\n")
         out.append("FILES:\n")
-        files.forEach { out.append("- ").append(shown(it.name)).append('\n') }
+        // Sanitised names can collide. A deterministic ordinal distinguishes only the ambiguous entries.
+        val baseNames = files.map { shown(it.name) }
+        val ambiguous = baseNames.distinct().size != baseNames.size
+        val labels = files.mapIndexed { index, entry ->
+            val name = baseNames[index]
+            entry to if (ambiguous) "[entry ${index + 1}] $name" else name
+        }
+        labels.forEach { (_, label) -> out.append("- ").append(label).append('\n') }
         var budget = OfficeFormatAdapter.TOTAL_LIMIT
-        val readable = files.mapNotNull { entry -> readerOf(entry)?.let { entry to it } }
-        val opened = readable.take(MAX_OPENED).takeWhile { (entry, reader) ->
-            val room = out.length <= OfficeFormatAdapter.TEXT_LIMIT
+        val readable = labels.mapNotNull { (entry, label) -> readerOf(entry)?.let { Triple(entry, label, it) } }
+        val opened = readable.take(MAX_OPENED).takeWhile { (entry, label, reader) ->
+            val room = out.length <= OfficeFormatAdapter.TEXT_LIMIT && budget > 0
             if (room) {
                 val (text, used) = read(zip, entry, reader, budget)
-                budget -= used
-                out.append("\n== ").append(shown(entry.name)).append(" ==\n").append(text).append('\n')
+                budget = (budget - used).coerceAtLeast(0)
+                out.append("\n== ").append(label).append(" ==\n").append(text).append('\n')
             }
             room
         }
@@ -45,15 +52,24 @@ class ArchiveFormatAdapter(private val readers: List<FileFormatAdapter>) : FileF
         zip: ZipFile, entry: ZipEntry, reader: FileFormatAdapter, budget: Long
     ): Pair<String, Long> {
         val scratch = ScratchCopies.create("archive-", "." + extension(entry.name))
+        var used = 0L
+        val limit = minOf(OfficeFormatAdapter.PART_LIMIT, budget)
         return runCatching {
-            val bytes = zip.getInputStream(entry).use {
-                OfficeFormatAdapter.readCapped(it, minOf(OfficeFormatAdapter.PART_LIMIT, budget))
+            val bytes = zip.getInputStream(entry).use { source ->
+                // Count actual uncompressed bytes even if decompression or the format reader then fails.
+                val measured = object : java.io.FilterInputStream(source) {
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        val room = (limit - used + 1).coerceAtLeast(1).toInt()
+                        return super.read(b, off, minOf(len, room)).also { if (it > 0) used += it }
+                    }
+                }
+                OfficeFormatAdapter.readCapped(measured, limit)
             }
             scratch.writeBytes(bytes)
-            reader.extractText(scratch).take(MAX_TEXT) to bytes.size.toLong()
+            reader.extractText(scratch).take(MAX_TEXT) to used
         }.also { scratch.delete() }.getOrElse { problem ->
             if (problem is CancellationException) throw problem
-            "(could not be read: ${problem.javaClass.simpleName})" to 0L
+            "(could not be read: ${problem.javaClass.simpleName})" to used
         }
     }
 
@@ -70,6 +86,6 @@ class ArchiveFormatAdapter(private val readers: List<FileFormatAdapter>) : FileF
         /** A name from the archive is only words to show: one line, no direction tricks, no way out of the list. */
         internal fun shown(name: String): String = name.map { c ->
             if (c.isISOControl() || Character.getType(c) == Character.FORMAT.toInt()) ' ' else c
-        }.joinToString("").take(MAX_NAME)
+        }.joinToString("").take(MAX_NAME).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
     }
 }

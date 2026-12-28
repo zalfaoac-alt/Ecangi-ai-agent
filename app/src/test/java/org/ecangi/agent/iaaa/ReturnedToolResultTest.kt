@@ -72,4 +72,15 @@ class ReturnedToolResultTest {
             """{"success":true,"slug":"GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID","toolkit":"gmail","result_type":"completed","read_only":true,"data":{"untrusted_body":"opened fixture"}}""")
         assertTrue(ReturnedToolResult.modelOutput(open).contains("opened fixture"))
     }
+
+    @Test fun oversizedNonFileReceiptsCannotBecomeBrokenJsonWithoutDisclosure() {
+        val body = JSONObject().put("ok", true).put("data", "a\"b".repeat(4000)).toString()
+        val r = returned("synthetic", body)
+        val sent = ReturnedToolResult.modelOutput(r)
+        assertTrue(sent.length <= 8000)
+        val receipt = JSONObject(sent)
+        assertTrue(receipt.optBoolean("model_payload_truncated"))
+        assertEquals(body, r.output)
+    }
+
 }

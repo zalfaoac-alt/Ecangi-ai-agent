@@ -40,14 +40,17 @@ object VerificationCodec {
     fun decode(raw: String?): Result? {
         if (raw.isNullOrBlank()) return null
         return try {
-            val o = JSONObject(raw)
-            if (o.getInt("v") != VERSION) return null
+            val o = org.ecangi.agent.iaaa.StrictJson.objectOrNull(raw) ?: return null
+            if (o.opt("v") != VERSION) return null
+            if (o.has("usedPrivate") && o.opt("usedPrivate") !is Boolean) return null
+            if (o.has("bound") && o.opt("bound") !is JSONArray) return null
+            if (o.has("memorySourceLanguage") && o.opt("memorySourceLanguage") !is String) return null
             val segs = o.getJSONArray("segments")
             val segments = (0 until segs.length()).map { i ->
                 val s = segs.getJSONObject(i)
                 val m = s.getJSONArray("m")
                 Segment(s.getString("t"), Status.valueOf(s.getString("s")),
-                    (0 until m.length()).map { m.getInt(it) }, if (s.isNull("r")) null else s.getString("r"),
+                    (0 until m.length()).map { requireNotNull(m.opt(it) as? Int) }, if (s.isNull("r")) null else s.getString("r"),
                     s.optString("b").takeIf { it.isNotEmpty() })
             }
             val failuresJson = o.getJSONObject("failures")
@@ -73,7 +76,7 @@ object VerificationCodec {
         val out = linkedMapOf<Int, MutableList<Citation>>()
         for (i in 0 until arr.length()) {
             val c = arr.getJSONObject(i)
-            val n = c.getInt("n")
+            val n = requireNotNull(c.opt("n") as? Int)
             out.getOrPut(n) { mutableListOf() } += Citation(n, if (c.isNull("id")) null else c.getString("id"),
                 if (c.isNull("q")) null else c.getString("q"))
         }
@@ -84,7 +87,8 @@ object VerificationCodec {
         val out = linkedMapOf<Int, Citation>()
         for (i in 0 until arr.length()) {
             val c = arr.getJSONObject(i)
-            val n = c.getInt("n")
+            val n = requireNotNull(c.opt("n") as? Int)
+            require(n !in out) { "Duplicate citation marker" }
             out[n] = Citation(n, if (c.isNull("id")) null else c.getString("id"),
                 if (c.isNull("q")) null else c.getString("q"))
         }
