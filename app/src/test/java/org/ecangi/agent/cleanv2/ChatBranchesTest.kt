@@ -99,4 +99,17 @@ class ChatBranchesTest {
         assertEquals(listOf(incoming), retained)
         assertEquals(retained, ChatBranches.join(displayed, retained, listOf(incoming)))
     }
+
+    @Test fun allPermutationsOfTheSameBranchMessagesOnlyDeduplicateTheSameOrderedPath() {
+        val a = user("first", 1)
+        val b = eagle("second", 2)
+        val c = user("third", 3)
+        val screen = listOf(a, b, c)
+        val paths = listOf(listOf(a,b,c),listOf(a,c,b),listOf(b,a,c),listOf(b,c,a),listOf(c,a,b),listOf(c,b,a))
+        val branches = paths.map { ChatBranch(0, it) }
+        assertEquals(branches.drop(1), ChatBranches.join(screen, emptyList(), branches))
+        assertEquals(emptyList<ChatBranch>(), ChatBranches.join(screen, emptyList(), listOf(ChatBranch(2, listOf(c)))))
+        assertEquals(listOf(ChatBranch(1, listOf(c))), ChatBranches.join(screen, emptyList(), listOf(ChatBranch(1, listOf(c)))))
+    }
+
 }

@@ -58,10 +58,14 @@ internal object ChatBranches {
         // Never collapse distinct local versions merely because a portable copy omits local-only metadata.
         val kept = mine.distinct().toMutableList()
         val seen = kept.mapTo(HashSet()) { branch -> branch.after to branch.messages.map(identity) }
-        val present = messages.groupingBy(identity).eachCount()
+        val present = messages.map(identity)
         other.forEach { branch ->
-            val whole = branch.messages.groupingBy(identity).eachCount().all { (key, count) -> (present[key] ?: 0) >= count }
-            if (!whole && seen.add(branch.after to branch.messages.map(identity))) kept += branch
+            if (branch.messages.isEmpty()) return@forEach
+            val from = if (branch.after == 0L) 0 else
+                messages.indices.filter { messages[it].timestamp == branch.after }.singleOrNull()?.plus(1)
+            val words = branch.messages.map(identity)
+            val whole = from != null && present.drop(from).take(words.size) == words
+            if (!whole && seen.add(branch.after to words)) kept += branch
         }
         return kept
     }

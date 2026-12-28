@@ -60,4 +60,18 @@ class DynamicProviderHealthTest {
         registry.restoreSettings(snapshot)
         assertTrue(registry.get(p.id)!!.eligible)
     }
+
+    @Test fun quotaStateCrossProductCannotClearAPermanentOrUnprovenHold() {
+        val start = 1000L
+        for (daily in listOf(false, true)) for (permanent in listOf(false, true)) {
+            val blocked = DynamicProviderHealth().failed(start, daily, permanent)
+            for (time in listOf(start - 1, start, start + 1)) for (remaining in listOf(-1, 0, 1, 10, 11)) {
+                val next = blocked.quota(FreeQuotaEvidence.Counter(10, remaining), time)
+                val authorizedRenewal = daily && !permanent && time > start && remaining in 1..10
+                assertEquals("$daily/$permanent/$time/$remaining", authorizedRenewal, next.available(start + 1))
+                assertEquals(next, DynamicProviderHealth.decode(next.encode()))
+            }
+        }
+    }
+
 }

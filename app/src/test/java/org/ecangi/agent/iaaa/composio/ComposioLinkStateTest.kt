@@ -35,4 +35,19 @@ class ComposioLinkStateTest {
         (ComposioError.entries - ComposioError.CONNECTION_EXPIRED - ComposioError.CONNECTION_REVOKED)
             .forEach { assertNull(ComposioLinkState.hint(it)) }
     }
+
+    @Test fun reportedActiveStatusCannotTurnMalformedDisabledFlagIntoConnected() {
+        val states = listOf("ACTIVE", "INITIATED", "INITIALIZING")
+        val flags = listOf<Any?>(false, true, null, JSONObject.NULL, "false", "true", 0, 1)
+        val bad = mutableListOf<String>()
+        for (state in states) for (flag in flags) {
+            val account = JSONObject().put("status", state)
+            if (flag != null) account.put("is_disabled", flag)
+            val expected = when (flag) { null, false -> if (state == "ACTIVE") "connected" else "pending"; true -> "not_connected"; else -> "unknown" }
+            val actual = ComposioLinkState.ofAccount(account)
+            if (actual != expected) bad += "$state/$flag->$actual, expected $expected"
+        }
+        assertEquals(emptyList<String>(), bad)
+    }
+
 }

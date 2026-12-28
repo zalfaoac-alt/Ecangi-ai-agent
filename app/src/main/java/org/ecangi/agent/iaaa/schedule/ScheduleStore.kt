@@ -53,7 +53,7 @@ class ScheduleStore(private val file: File) {
                      val missedAt: String = "", val missedResult: String = "", val missedStatus: String = "",
                      val missedCount: Int = 0, val missedText: String = "") {
         init {
-            require(pinnedInstant == null || !daily) { "Only one-time reminders can pin an instant" }
+            require(pinnedInstant == null || !daily && repeat.isEmpty()) { "Only one-time reminders can pin an instant" }
             require(repeat.isEmpty() || !daily && anchor.isNotEmpty()) {
                 "Only reminders repeat, from a first occasion"
             }

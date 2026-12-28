@@ -70,4 +70,13 @@ class OccasionsTest {
         assertTrue("a run under a wrong clock proves nothing", rings(task.copy(lastRun = "2030-01-01T09:00"),
             "2026-12-26T17:58"))
     }
+
+    @Test fun pinnedInstantAndRepeatingScheduleCannotCoexistInAnyEntryState() {
+        val target = java.time.Instant.parse("2026-12-26T15:58:00Z")
+        for (enabled in listOf(true, false)) for (awaiting in listOf(true, false)) {
+            assertTrue(runCatching { series.copy(pinnedInstant = target, enabled = enabled, awaitingActivation = awaiting) }.isFailure)
+            assertTrue(runCatching { series.copy(repeat = "", anchor = "", pinnedInstant = target, enabled = enabled, awaitingActivation = awaiting) }.isSuccess)
+        }
+    }
+
 }

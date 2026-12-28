@@ -123,6 +123,13 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
 
     /** The verified restore is final: the checkpoint is removed. */
     fun commit() {
+        if (!pending()) return
+        val record = if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() < 128)
+            syntax.matchEntire(file.readText(Charsets.US_ASCII)) else null
+        check(record != null && record.groupValues[1].toInt() + 3 == stageCount &&
+            record.groupValues[4].toInt() == stageCount && absent(staged)) {
+            "Restore cannot be committed before its final checkpoint is established"
+        }
         Files.deleteIfExists(file.toPath())
         syncDirectory()
     }

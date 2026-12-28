@@ -73,4 +73,19 @@ class MemoryRestoreCheckpointStagingTest {
         assertFalse(journal.neverStarted(backup))
         assertThrows(SecureJson.Damaged::class.java) { journal.nextStage(backup) }
     }
+
+    @Test fun commitCannotEraseAnIncompleteRestoreAcrossAllStageCountsAndPositions() {
+        for (count in 4..6) for (stopAt in 0 until count) {
+            val marker = path("progress-$count-$stopAt")
+            val journal = MemoryRestoreJournal(marker, count)
+            assertThrows(IllegalStateException::class.java) {
+                journal.apply(backup, List(count) { i -> { if (i == stopAt) error("synthetic interruption") } })
+            }
+            assertEquals(stopAt, journal.nextStage(backup))
+            assertTrue(runCatching { journal.commit() }.isFailure)
+            assertTrue(journal.pending())
+            assertEquals(stopAt, journal.nextStage(backup))
+        }
+    }
+
 }

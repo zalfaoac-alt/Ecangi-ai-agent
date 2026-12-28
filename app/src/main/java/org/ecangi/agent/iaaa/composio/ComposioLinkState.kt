@@ -31,9 +31,15 @@ internal object ComposioLinkState {
         "EXPIRED" -> EXPIRED
         "REVOKED" -> REVOKED
         "FAILED", "INACTIVE" -> NOT_CONNECTED
-        in PENDING -> if (account.opt("is_disabled") == true) NOT_CONNECTED else "pending"
-        "ACTIVE" -> if (account.opt("is_disabled") == true) NOT_CONNECTED else "connected"
+        in PENDING -> enabledState(account, "pending")
+        "ACTIVE" -> enabledState(account, "connected")
         else -> if (account.opt("is_disabled") == true) NOT_CONNECTED else "unknown"
+    }
+
+    private fun enabledState(account: JSONObject, active: String): String = when {
+        !account.has("is_disabled") || account.opt("is_disabled") == false -> active
+        account.opt("is_disabled") == true -> NOT_CONNECTED
+        else -> "unknown"
     }
 
     /** The ended state among the owner's accounts of [toolkit]; null = none of them ended. */
