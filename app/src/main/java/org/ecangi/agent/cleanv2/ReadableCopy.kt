@@ -15,7 +15,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * PRC-14: everything he gave Eagle, as files he can read without Eagle: each chat, what Eagle remembers, his projects and
+ * PRC-14: everything he gave Eagle, as files he can read without Eagle: each chat, what Eagle remembers, his projects
+ * and
  * the pages it read. Passwords and card numbers are left out. It is written straight to the place he chose, so no
  * readable copy stays inside Eagle.
  */

@@ -1,7 +1,10 @@
 package org.ecangi.agent.iaaa.execution
 import org.ecangi.agent.iaaa.FileWriteProof
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 class IndependentProofRound07 {
  @Test fun contradictoryMemoryReceiptMayNotProveSave(){

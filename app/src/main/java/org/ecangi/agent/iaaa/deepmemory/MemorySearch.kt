@@ -62,7 +62,8 @@ object MemorySearch {
 
     /**
      * Pure (C3-AUD-01/02): the same authority rules as DeepMemory. A hit on a superseded record returns the record that
-     * stands for its subject now; every record that disagrees with a hit is returned with it, beyond [limit]; every fact
+     * stands for its subject now; every record that disagrees with a hit is returned with it, beyond [limit]; every
+     * fact
      * carries its full id, standing, source and date.
      */
     internal fun rank(query: String, items: List<Item>, facts: List<FactStore.Fact>, res: KnowledgeAuthority.Resolution,
@@ -119,7 +120,8 @@ object MemorySearch {
                     val store = DeepMemory.facts(context)
                     val all = ChatProject.foundIn(store.working(query), chatProject).filterNot { it.trashed }
                     if (store.damaged != null) corrupted = true
-                    // C3: each subject's Latest Confirmed State, with doubts and unverified records labelled; history and
+                    // C3: each subject's Latest Confirmed State, with doubts and unverified records labelled; history
+                    // and
                     // sensitive records are not offered for search.
                     // History is searchable too; a hit on it resolves to the current record (rank()).
                     // C4-AUD-03: facts derived from a note that is no longer in memory are not searched.

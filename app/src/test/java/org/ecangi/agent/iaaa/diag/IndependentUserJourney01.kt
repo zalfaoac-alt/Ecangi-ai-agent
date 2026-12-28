@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.diag
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.deepmemory.FakePhone
 import org.ecangi.agent.iaaa.deepmemory.FakePreferences

@@ -9,7 +9,9 @@ import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
 import org.ecangi.agent.iaaa.deepmemory.FakePhone
 import org.ecangi.agent.iaaa.deepmemory.FakePreferences
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.nio.file.Files
 

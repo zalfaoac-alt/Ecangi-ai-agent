@@ -1,6 +1,6 @@
 package org.ecangi.agent.iaaa.cite
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LiteralSpansTest {

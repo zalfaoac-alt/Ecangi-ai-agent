@@ -52,8 +52,10 @@ object KnowledgeAuthority {
     }
 
     /**
-     * The subject a record is about (C3-AUD-02). An explicit slot is reliable; otherwise the subject is inferred from the
-     * owner's words (LocalExtractor's slots) or from a "label: value" note. Inferred subjects only ever raise a POSSIBLE
+     * The subject a record is about (C3-AUD-02). An explicit slot is reliable; otherwise the subject is inferred from
+     * the
+     * owner's words (LocalExtractor's slots) or from a "label: value" note. Inferred subjects only ever raise a
+     * POSSIBLE
      * conflict for the owner to settle; they never make one record replace another.
      */
     /** The value a record states for its subject, in the extractor's canonical wording when it can be read that way. */
@@ -104,7 +106,8 @@ object KnowledgeAuthority {
             val top = group.maxWith(compareBy<FactStore.Fact>({ authority(it) }, { it.updated }))
             current += top
             group.filter { it !== top }.forEach { f ->
-                // A doubt or an unverified value waiting beside the confirmed one stays visible as such; a lower-authority
+                // A doubt or an unverified value waiting beside the confirmed one stays visible as such; a
+                // lower-authority
                 // record that merely repeats an older state is history.
                 if (f.status == FactStore.Status.CONTRADICTED || f.status == FactStore.Status.PROVISIONAL && top.status == FactStore.Status.CONFIRMED) current += f
                 else { superseded += f; replacedBy[f.id] = top }
@@ -120,7 +123,8 @@ object KnowledgeAuthority {
         // C3-AUD-02: confirmed records with no shared slot can still be about one subject. They are never merged or
         // superseded on a guess; when they disagree, both are kept and marked as a possible conflict.
         val possible = HashSet<String>()
-        // Records already in a confirmed (explicit-slot) conflict take part in the grouping too, so an inferred record of
+        // Records already in a confirmed (explicit-slot) conflict take part in the grouping too, so an inferred
+        // record of
         // the same subject joins that conflict as a POSSIBLE alternative instead of being left out; the confirmed
         // members keep their confirmed standing.
         current.filter { it.status == FactStore.Status.CONFIRMED }

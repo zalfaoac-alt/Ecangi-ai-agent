@@ -1,5 +1,7 @@
 package org.ecangi.agent.iaaa.execution
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 class IndependentRetryRound16 {
  @Test fun serviceErrorCannotBecomeOwnerStopFromMessageText(){

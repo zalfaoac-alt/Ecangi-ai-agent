@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.diag
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 class IndependentBoundary09 {
  @Test fun malformedPersistedEvidenceCannotBecomeAnAcceptedCurrentKey(){
   for(raw in listOf("""{"status":"AUTHORIZED","at":"1000","basis":"METADATA"}""",

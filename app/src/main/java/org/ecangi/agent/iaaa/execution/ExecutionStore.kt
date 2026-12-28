@@ -80,7 +80,8 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         val needed = all.filterNot { it.state.terminal }.flatMap { it.dependsOn }.toSet()
         val latest = all.filter { it.goalId.isNotBlank() }.groupBy { it.goalId }.mapValues { (_, ts) -> ts.maxOf { it.planVersion } }
         val old = now() - GOAL_RETENTION
-        // Evidence of a goal's current plan is kept (repair and review need it), but not forever and not for replaced plans.
+        // Evidence of a goal's current plan is kept (repair and review need it), but not forever and not for replaced
+        // plans.
         val done = all.filter { it.state.terminal && it.id !in needed &&
             (it.goalId.isBlank() || it.planVersion < (latest[it.goalId] ?: 0) || it.updated < old) }
         return all - done.dropLast(MAX_FINISHED).toSet()
@@ -131,7 +132,8 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         if (event == Event.START && !TaskOrder.ready(list[i], list)) return@synchronized null
         val current = list[i]
         if (!guard(current)) return@synchronized null   // e.g. the step is no longer this worker's (lease)
-        // Once the lease is saved the operation might already have acted. Neither Pause nor Cancel proves that it stopped.
+        // Once the lease is saved the operation might already have acted. Neither Pause nor Cancel proves that it
+        // stopped.
         val stopDuringPossibleEffect = event in setOf(Event.PAUSE, Event.CANCEL) && current.state == State.RUNNING &&
             current.current?.let { ExecutionPolicy.consequential(it.tool) } == true
         // Cancelling the remaining plan cannot erase unresolved evidence of a possible external effect.

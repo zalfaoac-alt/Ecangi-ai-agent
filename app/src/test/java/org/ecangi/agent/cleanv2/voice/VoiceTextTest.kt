@@ -49,4 +49,12 @@ class VoiceTextTest {
         org.junit.Assert.assertTrue(VoiceText.clampRate(Float.POSITIVE_INFINITY).isFinite())
     }
 
+    @Test fun arbitrarySavedSpeedCyclesToTheImmediateNextPreset() {
+        assertEquals(0.75f, VoiceText.nextRate(0.55f), 0.001f)
+        assertEquals(1.0f, VoiceText.nextRate(0.8f), 0.001f)
+        assertEquals(1.5f, VoiceText.nextRate(1.4f), 0.001f)
+        assertEquals(0.75f, VoiceText.nextRate(1.8f), 0.001f)
+        assertEquals(1.25f, VoiceText.nextRate(Float.NaN), 0.001f)
+    }
+
 }

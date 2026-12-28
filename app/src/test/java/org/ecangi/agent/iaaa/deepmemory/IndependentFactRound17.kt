@@ -1,5 +1,6 @@
 package org.ecangi.agent.iaaa.deepmemory
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.json.*
 import java.io.File

@@ -3,7 +3,8 @@ import android.content.SharedPreferences
 import java.lang.reflect.Proxy
 import java.time.*
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 class IndependentState12 {
  private val at=Instant.parse("2026-12-20T00:00:00Z")
  private val day=LocalDate.of(2026,12,20)

@@ -23,4 +23,26 @@ class LiveDraftTest {
     }
 
     @Test fun nothingWrittenYetIsNothing() = assertEquals(emptyList<String>(), LiveDraft.blocks("\n \n"))
+    @Test fun longerOrTildeFencesPreserveLiteralNestedFencesInStreamingAndFinalAnswer() {
+        for (outer in listOf("````", "~~~")) {
+            val code = "first\n```literal\n\na | b\n---|---\n```\nlast"
+            val source = outer + "text\n" + code + "\n" + outer + "\n\nafter"
+            val blocks = LiveDraft.blocks(source)
+            assertEquals(listOf(source.substringBefore("\n\nafter"), "after"), blocks)
+            val parsed = org.ecangi.agent.iaaa.cite.MarkdownLite.parse(source)
+            assertEquals(2, parsed.size)
+            val fenced = parsed[0] as org.ecangi.agent.iaaa.cite.MarkdownLite.CodeBlock
+            assertEquals("text", fenced.lang)
+            assertEquals(code, fenced.text)
+        }
+    }
+
+    @Test fun followingTableConversionCannotRewriteOpeningFenceOrCode() {
+        val code = "a | b\n---|---\nleft | right"
+        val source = "header | value\n---|---\nrow | data\n```text\n" + code + "\n```"
+        val parsed = org.ecangi.agent.iaaa.cite.MarkdownLite.parse(source)
+        assertEquals(2, parsed.size)
+        assertEquals(code, (parsed[1] as org.ecangi.agent.iaaa.cite.MarkdownLite.CodeBlock).text)
+    }
+
 }

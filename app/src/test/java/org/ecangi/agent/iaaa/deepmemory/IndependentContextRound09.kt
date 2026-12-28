@@ -1,7 +1,9 @@
 package org.ecangi.agent.iaaa.deepmemory
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatMessage
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 import java.io.File

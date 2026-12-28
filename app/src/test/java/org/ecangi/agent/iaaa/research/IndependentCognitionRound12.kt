@@ -3,7 +3,10 @@ import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 class IndependentCognitionRound12 {
  private fun page(id:String,url:String,text:String,code:Any=200)=ToolExecutionRecord(id,"read_web_page",true,

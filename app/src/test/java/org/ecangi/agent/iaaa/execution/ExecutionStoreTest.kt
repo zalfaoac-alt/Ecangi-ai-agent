@@ -2,7 +2,11 @@ package org.ecangi.agent.iaaa.execution
 
 import org.ecangi.agent.iaaa.execution.TaskMachine.Event
 import org.ecangi.agent.iaaa.execution.TaskMachine.State
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder

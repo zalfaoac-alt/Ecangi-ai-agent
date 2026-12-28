@@ -2,7 +2,8 @@ package org.ecangi.agent.iaaa.cite
 
 /**
  * SRC-R01: a quote is evidence only together with the sentence it was cut from. "approved" cut out of "approved only
- * after a review" says something the page does not. This finds, in the page itself, the whole sentences a quote touches;
+ * after a review" says something the page does not. This finds, in the page itself, the whole sentences a quote
+ * touches;
  * nothing is added that the page does not say there, and nothing is judged by the words it contains.
  */
 internal object SourceSentence {
@@ -50,7 +51,8 @@ internal object SourceSentence {
     }
 
     /**
-     * The text after a break belongs to the sentence before it when it begins with a small letter ("the U.S. only after…",
+     * The text after a break belongs to the sentence before it when it begins with a small letter ("the U.S. only
+     * after…",
      * a line folded in the middle of a sentence). An empty line always ends it.
      */
     private fun goesOn(page: String, i: Int, newLine: Boolean): Boolean {

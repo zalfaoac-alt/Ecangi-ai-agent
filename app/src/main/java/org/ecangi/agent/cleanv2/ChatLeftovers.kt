@@ -13,7 +13,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * CHT-07: what was made out of a deleted chat (its summary, its search rows) and has not been dropped yet. It is written
+ * CHT-07: what was made out of a deleted chat (its summary, its search rows) and has not been dropped yet. It is
+ * written
  * down before the chat is deleted and crossed out only when it is really gone, so a failure is known, shown and tried
  * again, also after Eagle was closed in between. Only ids and message times are kept here, never words.
  */

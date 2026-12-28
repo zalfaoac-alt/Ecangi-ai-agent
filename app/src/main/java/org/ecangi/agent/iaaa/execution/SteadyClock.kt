@@ -5,7 +5,8 @@ import android.os.SystemClock
 import android.provider.Settings
 
 /**
- * How long ago something was, by a clock nobody can set: the time since the phone was switched on, with the count of its
+ * How long ago something was, by a clock nobody can set: the time since the phone was switched on, with the count of
+ * its
  * starts beside it. The wall clock may be moved back, by him, by a flight or by the network, and would make an old
  * approval look new. After a restart the count differs and there is no answer; the wall clock then judges alone.
  */

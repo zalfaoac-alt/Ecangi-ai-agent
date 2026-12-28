@@ -131,8 +131,8 @@ object VoiceText {
     val RATES = listOf(RATE_SLOW, 1.0f, RATE_FAST, RATE_FASTER)
 
     fun nextRate(current: Float): Float {
-        val at = RATES.indexOfFirst { it >= current - EPSILON }.coerceAtLeast(0)
-        return RATES[(at + 1) % RATES.size]
+        val normalized = clampRate(current)
+        return RATES.firstOrNull { it > normalized + EPSILON } ?: RATES.first()
     }
 
     private const val MIN_RATE = 0.5f

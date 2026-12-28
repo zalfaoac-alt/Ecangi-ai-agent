@@ -112,7 +112,8 @@ internal class MemoryRestoreJournal(private val file: File, private val stageCou
     }
 
     /**
-     * Whether the pending checkpoint was written by a restore that keeps a baseline. A checkpoint without the mark comes
+     * Whether the pending checkpoint was written by a restore that keeps a baseline. A checkpoint without the mark
+     * comes
      * from an earlier version (no baseline ever existed); one with it must never be verified without its baseline.
      */
     fun baselinedRecord(): Boolean {

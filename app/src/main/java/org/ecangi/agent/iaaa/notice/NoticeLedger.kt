@@ -44,7 +44,9 @@ internal class NoticeLedger(private val file: File) {
             return NoticeLedger(File(context.filesDir, "notices.json"))
         }
 
-        fun encode(row: Row): JSONObject = JSONObject().put("key", row.key).put("kind", row.kind.name).put("id", row.id)
+        fun encode(row: Row): JSONObject = encodeClean(row.withoutFinishedWords())
+
+        private fun encodeClean(row: Row): JSONObject = JSONObject().put("key", row.key).put("kind", row.kind.name).put("id", row.id)
             .put("mark", row.mark).put("state", row.state.name).put("at", row.at).put("reason", row.reason)
             .put("title", row.title).put("body", row.body).put("place", row.place.name).put("about", row.about)
             .put("occasion", row.occasion).put("token", row.token)
@@ -57,7 +59,7 @@ internal class NoticeLedger(private val file: File) {
             val place = NoticePlace.entries.firstOrNull { it.name == o.optString("place") } ?: NoticePlace.CHAT
             return Row(o.optString("key"), kind, o.optInt("id"), o.optString("mark"), state, o.optLong("at"),
                 o.optString("reason"), o.optString("title"), o.optString("body"), place, o.optString("about"),
-                o.optString("occasion"), o.optString("token"))
+                o.optString("occasion"), o.optString("token")).withoutFinishedWords()
         }
     }
 
@@ -70,7 +72,7 @@ internal class NoticeLedger(private val file: File) {
 
     /** One row for each notice, the latest last. False = it is not on the phone's storage yet. */
     fun put(row: Row): Boolean = change(row.key, replacing = true) { rows ->
-        val next = (rows.filterNot { it.key == row.key } + row).toMutableList()
+        val next = (rows.filterNot { it.key == row.key } + row.withoutFinishedWords()).toMutableList()
         var gap = false
         while (next.size > MOST) {
             val discard = next.indexOfFirst { !waiting(it) }.takeIf { it >= 0 } ?: 0
@@ -177,3 +179,7 @@ internal class NoticeLedger(private val file: File) {
             record.rows.forEach { put(encode(it)) }
         }.toString())
 }
+
+/** Legacy sealed records may predate the invariant; do not expose their terminal words. */
+private fun NoticeLedger.Row.withoutFinishedWords(): NoticeLedger.Row =
+    if (state == NoticeState.POSTED) this else copy(title = "", body = "")

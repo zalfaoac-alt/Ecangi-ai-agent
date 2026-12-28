@@ -21,7 +21,8 @@ internal data class MemoryRestoreInput(
         fun parse(json: String): MemoryRestoreInput {
             val root = JSONObject(json)
             require(root.opt("format") == "eagle-memory") { "not an Eagle memory file" }
-            // C2-AUD-03: a section that is present must have exactly the structure and types Eagle writes; only a section
+            // C2-AUD-03: a section that is present must have exactly the structure and types Eagle writes; only a
+            // section
             // that is absent (an older backup) is treated as not carried. Nothing is coerced or guessed.
             Strict.backup(root)
             val version = if (root.has("version")) root.get("version") else 1

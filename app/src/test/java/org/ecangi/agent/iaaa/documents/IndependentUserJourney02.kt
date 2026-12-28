@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.documents
 import org.json.*
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 class IndependentUserJourney02 {
  private fun source()=DocumentSource("md","Synthetic",JSONObject("""{"blocks":[{"type":"paragraph","text":"original token"}]}"""))
  @Test fun missingReplacementCannotSilentlyDeleteTheText(){

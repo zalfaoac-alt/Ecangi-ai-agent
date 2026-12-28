@@ -3,7 +3,8 @@ package org.ecangi.agent.iaaa.governance
 import org.ecangi.agent.cleanv2.tr
 
 /**
- * PRC-02, 03, 16, 20: every way out of the phone. A source file that opens a connection and is not listed here fails the
+ * PRC-02, 03, 16, 20: every way out of the phone. A source file that opens a connection and is not listed here fails
+ * the
  * build's own test, so no connector can be added without saying where it goes, what it carries and what guards it.
  */
 internal object OutboundRoutes {

@@ -199,4 +199,27 @@ class DeepResearchEngineTest {
 
     @Test fun betterCriticRevisionIsKept() =
         assertEquals("Revised report.", JSONObject(withCritic(false)).getString("answer"))
+    @Test fun synthesisFailurePreservesOnlyVerifiedQuotesAndRecordsFailure() = runBlocking {
+        val script = Script()
+        val failing = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                val last = messages.getJSONObject(messages.length() - 1).getString("content")
+                if (last.contains("Verified learnings")) throw java.io.IOException("synthetic")
+                return script.complete(messages, tools, toolChoice)
+            }
+        }
+        val answer = DeepResearchEngine(failing, searchTool(), readTool(), breadth = 1, depth = 1)
+            .run("Analyze solar power in Lebanon", JSONArray())!!
+        val envelope = JSONObject(answer.text)
+        assertEquals("research", envelope.getString("mode"))
+        assertTrue(envelope.getString("answer").contains("A synthesis was unavailable"))
+        assertFalse(envelope.getString("answer").contains("Invented"))
+        val citations = envelope.getJSONArray("citations")
+        assertTrue(citations.length() > 0)
+        for (i in 0 until citations.length()) {
+            assertTrue(pageText.contains(citations.getJSONObject(i).getString("quote")))
+        }
+        assertTrue(answer.toolResults.any { it.name == "deep_research_provider" && !it.transportSuccess })
+    }
+
 }

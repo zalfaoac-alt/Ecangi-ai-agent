@@ -16,7 +16,8 @@ internal object NoticeRedress {
         val rows = NoticeLedger.of(context).let { runCatching { it.all() }.getOrDefault(emptyList()) }
         manager.cancelAll()
         val identities = shown.mapNotNull { n -> n.tag?.takeIf(NoticeIdentity::owned)?.let { NoticeIdentity(it, n.id) } }.toSet()
-        // Untagged records from previous versions cannot distinguish colliding keys: replay all still-waiting candidates.
+        // Untagged records from previous versions cannot distinguish colliding keys: replay all still-waiting
+        // candidates.
         val legacy = shown.filter { it.tag == null }.map { it.id }.toSet()
         NoticeCare.hidden(waiting(rows, identities) + rows.filter {
             it.state == NoticeState.POSTED && it.id in legacy

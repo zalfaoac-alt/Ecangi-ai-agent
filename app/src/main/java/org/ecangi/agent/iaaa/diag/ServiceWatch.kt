@@ -89,7 +89,8 @@ internal object ServiceWatch {
         val provider = ServiceCredentialCheck.providerFor(sent.host)
         val knownSearch = sent.isHttps && provider in setOf("exa", "tavily") && sent.encodedPath == "/search"
         val sameRoute = received.host == sent.host && received.isHttps && received.encodedPath == sent.encodedPath
-        // Even without a saved credential, a known search operation may only heal a service incident with a usable response.
+        // Even without a saved credential, a known search operation may only heal a service incident with a usable
+        // response.
         val structured = if (knownSearch && sameRoute && response.isSuccessful) runCatching {
             response.peekBody(250_001).bytes().takeIf { it.size <= 250_000 }?.let { bytes ->
                 ServiceCredentialCheck.verifiedSearch(provider, received.encodedPath, response.code, bytes.toString(Charsets.UTF_8))

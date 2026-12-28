@@ -57,4 +57,17 @@ class ServiceRulesTest {
         assertEquals(1, back.returns)
         assertEquals(listOf("DETECTED", "VERIFIED_RESOLVED", "REOPENED"), back.history.map { it.status.name })
     }
+    @Test fun distinctNamedServicesWithSameLegacyShortMarkCannotResolveEachOther() {
+        val first = Service(Service.Kind.MCP, "fixture-2705.invalid")
+        val second = Service(Service.Kind.MCP, "fixture-5871.invalid")
+        val firstFault = state(first, 3, 20, Fault.SERVER)
+        val secondFault = state(second, 3, 20, Fault.SERVER)
+        val incidents = ServiceRules.incidents(listOf(firstFault, secondFault))
+        assertEquals(2, incidents.map { it.fingerprint }.toSet().size)
+        val proven = ServiceRules.proven(listOf(firstFault, ServiceState(second, worked = 100)))
+        assertFalse(incidents[0].fingerprint in proven)
+        assertTrue(incidents[1].fingerprint in proven)
+        assertFalse(incidents.toString().contains(".invalid"))
+    }
+
 }

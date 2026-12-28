@@ -1,6 +1,8 @@
 package org.ecangi.agent.iaaa.schedule
 import java.time.LocalDateTime
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 class IndependentUserJourney03 {
  @Test fun changingTomorrowReminderCannotRewriteYesterdaysMissedDescription(){

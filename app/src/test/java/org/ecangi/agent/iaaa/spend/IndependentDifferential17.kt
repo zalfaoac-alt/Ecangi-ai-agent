@@ -2,7 +2,7 @@ package org.ecangi.agent.iaaa.spend
 import java.math.BigDecimal
 import org.json.JSONObject
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 class IndependentDifferential17 {
  private val m="gemini-3.6-flash"
  private fun body(p:Any,c:Any,t:Any)=JSONObject().put("usageMetadata",JSONObject().put("promptTokenCount",p).put("candidatesTokenCount",c).put("thoughtsTokenCount",t)).toString()

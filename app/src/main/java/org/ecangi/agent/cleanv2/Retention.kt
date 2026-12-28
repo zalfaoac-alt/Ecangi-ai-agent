@@ -7,7 +7,8 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
- * PRC-13: how long deleted chats stay in the trash. Never emptied unless he chooses a time; the time counts from the day
+ * PRC-13: how long deleted chats stay in the trash. Never emptied unless he chooses a time; the time counts from the
+ * day
  * Eagle first saw the chat in the trash, and starts again when he took it out and put it back.
  */
 internal object Retention {

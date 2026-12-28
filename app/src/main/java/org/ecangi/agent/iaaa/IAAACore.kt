@@ -253,11 +253,6 @@ class NativeToolOrchestrator(
             denied = CoreEndings.refused(record.output))
         return OrchestraTurn.after(call, record, began)
     }
-    private suspend fun observedApproval(call: NativeToolCall, args: JSONObject,
-        journal: LiveExecutionJournal?): String? {
-        journal?.waitingApproval(call.id, call.name); return TraceRuntime.approval(authorization.refusalCode(call,
-            args))
-    }
     private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?,
         started: () -> Unit): ToolExecutionRecord {
         val permission = permissionFor(call.name)
@@ -272,13 +267,13 @@ class NativeToolOrchestrator(
         val args = input.arguments ?: return ToolExecutionRecord(call.id, call.name, false, input.refusal)
         when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args,
             coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null)) { null -> Unit
-            RunPolicy.ASK -> observedApproval(call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name,
+            RunPolicy.ASK -> TraceRuntime.observedApproval(authorization, call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name,
                 false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
         // After reading private material, a derived address or search query could carry that data out.
         if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name, args)) {
             if (coroutineContext[SelfCheckBoundary.Key] != null) return ToolExecutionRecord(call.id, call.name, false,
                 SelfCheckBoundary.BLOCKED)
-            observedApproval(call,
+            TraceRuntime.observedApproval(authorization, call,
                 if (call.name == "web_search" && args.length() == 2 && args.opt("purpose") == "counter")
                 JSONObject().put("query", args.opt("query")) else args, journal)?.let {
                 return ToolExecutionRecord(call.id, call.name, false,

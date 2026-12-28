@@ -106,7 +106,8 @@ object SecureJson {
 
     /**
      * C1-AUD-04/05: ordinary access stops BEFORE any row is returned when the database is not the recorded authority
-     * (or was replaced after damage), and for an old record the migration could not read. Only the owner's restore passes.
+     * (or was replaced after damage), and for an old record the migration could not read. Only the owner's restore
+     * passes.
      */
     private fun refuseIfUntrusted(name: String) {
         if (restoreCaller()) return
@@ -146,7 +147,8 @@ object SecureJson {
     }
 
     /**
-     * C1 (the one rule every consumer goes through): a routed record that was lost - the database replaced after damage,
+     * C1 (the one rule every consumer goes through): a routed record that was lost - the database replaced after
+     * damage,
      * or the record set aside - and that the owner has not yet decided about is neither "absent" nor "empty".
      */
     private fun lost(name: String, v: EagleVault): Boolean =
@@ -249,8 +251,10 @@ object SecureJson {
         var lastGood: ByteArray? = null
         v.load(name)?.let { row ->
             // C1-AUD-03: a write never replaces a record that cannot be opened (sealed or not). Readable through its
-            // previous version it was recovered, and the write goes on; otherwise it is kept aside and the write refused.
-            // "Readable" means it opens AND is a whole JSON record (every memory record is one); garbage that happens to
+            // previous version it was recovered, and the write goes on; otherwise it is kept aside and the write
+            // refused.
+            // "Readable" means it opens AND is a whole JSON record (every memory record is one); garbage that happens
+            // to
             // decrypt is damage too.
             val readable = { b: ByteArray -> runCatching { VaultMigration.wellFormed(openRow(b)) }.run { opened() && getOrThrow() } }
             if (!readable(row.body) && row.prev?.let(readable) != true) {

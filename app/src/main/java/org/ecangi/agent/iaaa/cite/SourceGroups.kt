@@ -40,7 +40,8 @@ object SourceGroups {
 
     /**
      * SRC-05: do the pages behind this answer speak for themselves? Several pages of one site are one voice, and so are
-     * sites that carry the very same text. [Support.SEVERAL] says only that this was not seen, not that they are independent.
+     * sites that carry the very same text. [Support.SEVERAL] says only that this was not seen, not that they are
+     * independent.
      */
     fun support(result: CitedAnswerVerifier.Result, urlsBySourceId: Map<String, String>): Support {
         val said = pairs(result).map { (_, c) -> site(urlOf(c, urlsBySourceId)) to c.quote.orEmpty().filter(Char::isLetterOrDigit).lowercase() }

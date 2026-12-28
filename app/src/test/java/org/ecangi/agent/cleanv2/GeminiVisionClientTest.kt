@@ -4,7 +4,9 @@ import kotlinx.coroutines.test.runTest
 import org.ecangi.agent.iaaa.GeminiBusy
 import org.ecangi.agent.iaaa.GeminiKeyMissing
 import org.ecangi.agent.iaaa.GeminiModelUnavailable
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import java.net.UnknownHostException

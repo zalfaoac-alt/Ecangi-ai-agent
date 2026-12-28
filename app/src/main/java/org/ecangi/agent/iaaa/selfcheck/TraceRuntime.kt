@@ -91,6 +91,12 @@ internal class TraceRuntime(val trace: TurnTrace, private val nanoTime: () -> Lo
 
         suspend fun correction() { coroutineContext[Key]?.trace?.corrected() }
 
+        suspend fun observedApproval(authorization: org.ecangi.agent.iaaa.ToolAuthorization, call: NativeToolCall,
+                                     args: JSONObject, journal: org.ecangi.agent.iaaa.live.LiveExecutionJournal?): String? {
+            journal?.waitingApproval(call.id, call.name)
+            return approval(authorization.refusalCode(call, args))
+        }
+
         suspend fun approval(decision: String?): String? {
             coroutineContext[ToolAttempt]?.approval =
                 if (decision == null) TurnTrace.Policy.OWNER_APPROVED else TurnTrace.Policy.APPROVAL_REFUSED

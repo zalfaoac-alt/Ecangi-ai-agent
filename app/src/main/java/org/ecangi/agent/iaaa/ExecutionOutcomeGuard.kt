@@ -138,7 +138,8 @@ internal object ExecutionOutcomeGuard {
 
     /**
      * Owner's phone, Dec 12 2026: "learn_lesson failed" then "learn_lesson done" read as an unfinished job. A refused
-     * call that changed nothing ({"status":"error"}) and was then done by a later call of the same tool is not reported.
+     * call that changed nothing ({"status":"error"}) and was then done by a later call of the same tool is not
+     * reported.
      */
     private fun retried(outcomes: List<Outcome>): List<Outcome> = outcomes.filterIndexed { i, o ->
         val refused = o.status == Status.FAILED &&
@@ -169,7 +170,8 @@ internal object ExecutionOutcomeGuard {
             org.ecangi.agent.iaaa.phone.PhoneLaunchReceipt.parse(o.record.name, runCatching { JSONObject(o.record.output) }.getOrNull()) else null
         // A failure, an action claimed but never run, or nothing run at all: the model's text is not shown.
         val failedish = bad || missing.isNotEmpty() || outcomes.isEmpty()
-        // A phone hand-off or an unconfirmed result: the native line says exactly what happened, the model's wording is not kept.
+        // A phone hand-off or an unconfirmed result: the native line says exactly what happened, the model's wording
+        // is not kept.
         val replace = failedish || nativeReminderReport || outcomes.any {
             (it.record.name == "composio_execute" && !readWithData(it)) || it.status == Status.UNCONFIRMED || launch(it) != null
         }

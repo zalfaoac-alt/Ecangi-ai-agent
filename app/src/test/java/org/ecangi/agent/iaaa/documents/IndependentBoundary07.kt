@@ -1,7 +1,9 @@
 package org.ecangi.agent.iaaa.documents
 import org.json.*
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 class IndependentBoundary07 {
  private fun args(level:Any, status:Any?=null)=JSONObject().put("format","docx").put("title","synthetic")
   .put("content",JSONObject().put("blocks",JSONArray().put(JSONObject().put("type","heading").put("text","title").put("level",level))))

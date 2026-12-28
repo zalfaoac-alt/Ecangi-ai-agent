@@ -21,7 +21,8 @@ class ChatProject(val name: String?) : AbstractCoroutineContextElement(ChatProje
             if (project.isNullOrEmpty()) sessions else reminded(sessions, project)
 
         /**
-         * Facts follow the same rule (CHT-20): in a chat, a fact learned inside a project is only for that project; what
+         * Facts follow the same rule (CHT-20): in a chat, a fact learned inside a project is only for that project;
+         * what
          * is about him (his profile, his home, his work) and what he ordered to remember belong to no project.
          */
         fun knownIn(facts: List<FactStore.Fact>, project: String?): List<FactStore.Fact> =

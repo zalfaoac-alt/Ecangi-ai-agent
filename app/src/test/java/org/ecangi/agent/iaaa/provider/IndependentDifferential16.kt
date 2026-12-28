@@ -5,7 +5,7 @@ import java.time.*
 import java.math.BigInteger
 import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertTrue
 class IndependentDifferential16 {
  private fun store(month:Long,budget:Long):SpendMeter.Store {
   val d=LocalDate.now(ZoneOffset.UTC)

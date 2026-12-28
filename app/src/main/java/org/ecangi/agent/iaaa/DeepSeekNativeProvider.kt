@@ -146,7 +146,8 @@ class DeepSeekNativeProvider(
             if (key.isBlank()) throw DeepSeekKeyMissing()
             val body = JSONObject().put("model", model).put("messages", messages)
                 .put("max_tokens", 8192)
-            // Legacy names never think; the current name thinks by default, so it is switched off unless depth was asked.
+            // Legacy names never think; the current name thinks by default, so it is switched off unless depth was
+            // asked.
             if (way != Way.DEEP && model != "deepseek-chat") body.put("thinking", JSONObject().put("type", "disabled"))
             if (tools.length() > 0) {
                 body.put("tools", tools)

@@ -6,7 +6,9 @@ import java.io.File
 import java.nio.file.Files
 import javax.crypto.spec.SecretKeySpec
 import org.junit.*
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 class IndependentState15 {
  private lateinit var file:File
  @Before fun setup(){DeviceKey.override={SecretKeySpec(ByteArray(32){11},"AES")};file=File(Files.createTempDirectory("notice-order").toFile(),"notice.json")}

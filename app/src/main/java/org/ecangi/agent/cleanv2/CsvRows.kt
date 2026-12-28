@@ -36,7 +36,8 @@ internal object CsvRows {
                     if (c == '\r' && text.getOrNull(at) == '\n') at++
                     endRow()
                 }
-                !(wasQuoted && c.isWhitespace()) -> cell.append(c)
+                wasQuoted && !c.isWhitespace() -> throw IllegalArgumentException("Unexpected text after quoted CSV field")
+                !wasQuoted -> cell.append(c)
             }
         }
         if (rows.size < limit) {

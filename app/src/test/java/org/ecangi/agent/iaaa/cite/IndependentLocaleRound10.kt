@@ -2,7 +2,7 @@ package org.ecangi.agent.iaaa.cite
 import org.ecangi.agent.iaaa.Formats
 import org.json.JSONObject
 import org.json.JSONArray
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 class IndependentLocaleRound10 {
  private fun envelope(answer:String)= (AnswerEnvelopeParser.parse(JSONObject().put("mode","chat")

@@ -21,7 +21,8 @@ internal object ReturnedToolResult {
                 it.optJSONObject("error") != null || (it.opt("error") as? String)?.isNotBlank() == true ||
                 (call.name in FILE_WRITES && refusedFlag(it, "saved"))
         } == true
-        // EAG-002: every native tool answers with a JSON receipt object. Anything else (plain text, a list, a truncated or
+        // EAG-002: every native tool answers with a JSON receipt object. Anything else (plain text, a list, a
+        // truncated or
         // concatenated payload) is not a receipt, so it can never count as success, whatever its words say.
         val success = receipt != null && !reportedFailure && (call.name != "screen_tap" || ScreenTap.completed(output))
         val purpose = if (call.name == "web_search") try {

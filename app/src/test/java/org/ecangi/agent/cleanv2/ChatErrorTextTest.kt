@@ -4,7 +4,9 @@ import org.ecangi.agent.iaaa.DeepSeekKeyMissing
 import org.ecangi.agent.iaaa.GeminiBusy
 import org.ecangi.agent.iaaa.GeminiKeyMissing
 import org.ecangi.agent.iaaa.GeminiModelUnavailable
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 

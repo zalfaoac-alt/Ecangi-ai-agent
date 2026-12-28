@@ -13,7 +13,8 @@ internal object McpTrust {
     const val CLOCK_SKEW_MS = 5L * 60 * 1000
 
     /**
-     * RED  = never offered: financial or destructive writes, contradictory claims, a failed known-answer test, a card needed.
+     * RED  = never offered: financial or destructive writes, contradictory claims, a failed known-answer test, a card
+     * needed.
      * GREEN = every one of: the owner allowed automatic reading, the server says read-only and not destructive, the
      *         known-answer test passed on this exact contract in the last 7 days, free, not financial.
      * YELLOW = everything else: usable only with the owner's approval of each call.

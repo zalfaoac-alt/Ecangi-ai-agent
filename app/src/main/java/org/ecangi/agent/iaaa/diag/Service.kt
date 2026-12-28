@@ -14,15 +14,17 @@ internal data class Service(val kind: Kind, val name: String = "") {
         GMAIL("Gmail (direct)", "connector", true), MCP("MCP server", "connector", false)
     }
 
-    val id: String get() = if (name.isEmpty()) kind.name else kind.name + ":" + mark()
+    val id: String get() = if (name.isEmpty()) kind.name else kind.name + ":" + digest()
     val label: String get() = if (name.isEmpty()) kind.title else kind.title + " #" + mark()
     /** For his own screen. */
     val shown: String get() = if (name.isEmpty()) kind.title else name
 
-    private fun mark(): String = MessageDigest.getInstance("SHA-256").digest(name.toByteArray()).take(MARK)
+    private fun digest(): String = MessageDigest.getInstance("SHA-256").digest(name.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
 
-    private companion object { const val MARK = 3 }
+    private fun mark(): String = digest().take(MARK_LENGTH)
+
+    private companion object { const val MARK_LENGTH = 12 }
 }
 
 /** Why a service did not answer, by what it said or did; [soon] = it usually passes by itself. */

@@ -16,7 +16,8 @@ internal class PendingFacts {
 }
 
 /**
- * How a restored fact joins the memory of this phone. What he said himself outweighs what a model inferred, whichever of
+ * How a restored fact joins the memory of this phone. What he said himself outweighs what a model inferred, whichever
+ * of
  * them is newer; the same words of two projects stay two facts; nothing he deleted comes back.
  */
 internal object FactMerge {

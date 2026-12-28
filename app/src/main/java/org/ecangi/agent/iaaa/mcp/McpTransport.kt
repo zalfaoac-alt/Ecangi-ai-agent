@@ -141,7 +141,8 @@ internal class McpTransport(
             // A query string is where API keys usually travel: such an address is refused, never stored or shown.
             val plain = uri.userInfo == null && uri.fragment == null && uri.rawQuery == null
             if (uri.scheme != "https" || !plain || uri.host.isNullOrBlank()) throw McpFailure("BAD_URL")
-            // A literal address never reaches the DNS check, so it is refused here; so are single-label and local names.
+            // A literal address never reaches the DNS check, so it is refused here; so are single-label and local
+            // names.
             val host = uri.host.lowercase().trimEnd('.')
             val literal = host.startsWith("[") || host.all { it.isDigit() || it == '.' } || host.contains(':')
             if (literal || !host.contains('.') || host == "localhost" || host.endsWith(".local") || host.endsWith(".internal") ||

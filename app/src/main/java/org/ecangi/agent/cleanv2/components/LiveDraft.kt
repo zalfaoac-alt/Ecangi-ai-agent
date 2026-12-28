@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import org.ecangi.agent.iaaa.cite.MarkdownFence
 
 /**
  * The reply while the model is still writing it. It is a draft: the checked answer replaces it when the turn ends,
@@ -19,10 +20,10 @@ internal object LiveDraft {
     fun blocks(text: String): List<String> {
         val done = mutableListOf<String>()
         val current = mutableListOf<String>()
-        var fenced = false
+        var fence: MarkdownFence? = null
         var gap = false
         for (line in text.lines()) {
-            if (line.isBlank() && !fenced) {
+            if (line.isBlank() && fence == null) {
                 gap = current.isNotEmpty()
                 continue
             }
@@ -33,7 +34,7 @@ internal object LiveDraft {
                 current.clear()
             }
             gap = false
-            if (line.trimStart().startsWith("```")) fenced = !fenced
+            fence = MarkdownFence.advance(fence, line)
             current += line
         }
         if (current.isNotEmpty()) done += current.joinToString("\n")

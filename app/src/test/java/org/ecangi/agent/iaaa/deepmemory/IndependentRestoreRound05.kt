@@ -4,7 +4,8 @@ import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.ecangi.agent.iaaa.SovereignMemory
 import org.ecangi.agent.iaaa.projects.ProjectStore
 import org.json.*
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 import java.io.File

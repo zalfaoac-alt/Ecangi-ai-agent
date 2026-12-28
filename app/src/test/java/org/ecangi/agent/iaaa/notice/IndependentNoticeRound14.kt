@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa.notice
 import org.ecangi.agent.iaaa.deepmemory.DeviceKey
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 import java.io.File

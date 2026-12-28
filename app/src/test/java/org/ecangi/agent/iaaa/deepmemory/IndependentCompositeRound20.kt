@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.deepmemory
 import org.json.*
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import java.io.File
 import java.nio.file.Files
 class IndependentCompositeRound20 {

@@ -101,7 +101,8 @@ private fun copyOutput(context: Context, source: File?, to: Uri) {
 /** "Export <file>": the phone's save dialog, then a copy of the file to where the owner chose. */
 @Composable
 fun rememberExport(context: Context, onResult: (String) -> Unit): (File) -> Unit {
-    // Saved with the screen: Android may close Eagle while its save window is open, and the file must still be known after.
+    // Saved with the screen: Android may close Eagle while its save window is open, and the file must still be known
+    // after.
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberMainScope()
     val save: (android.net.Uri?) -> Unit = save@{ uri ->

@@ -144,8 +144,10 @@ object PhoneIntents {
         "goal_plan" to Regex(TASK.pattern + "|(?i)$A(?:هدف|خط[ّ]?ة|خطط ل|تول[ّ]?ى|تابع(?:لي)? (?:ملف|موضوع))|\\b(?:my goal|a plan for|plan (?:out|for)|take care of|follow up on)\\b|\\b(?:mon objectif|un plan pour|occupe-toi de)|\\b(?:hadafe|5otta|tab3li)\\b"),
         // Acting on the screen of any app: only when his own words ask for it (never because a page or file says so).
         "screen_control" to Regex("(?i)$A(?:افتح|إفتح|فتاح|فتحلي|اضغط|إضغط|كبوس|اكبس|دوس|اكتب|إكتب|ابعت|إبعت|ابعث|ارسل|أرسل|شغ[ّ]?ل|ادخل|إدخل|روح ع|روح على|سك[ّ]?ر|طف[ّ]?ي|ول[ّ]?ع|امسح|إمسح|احذف|إحذف|غي[ّ]?ر|عد[ّ]?ل|نز[ّ]?ل|حم[ّ]?ل|ثب[ّ]?ت|فو[ّ]?ت|رج[ّ]?ع|ارجع|إرجع|مر[ّ]?ر|سكرول)|" +
-            // Any job he gives the phone, not only taps: Eagle finds the way inside the app (screen) when no tool exists.
-            // (imperatives only: "نظّم/رتّب…", or with "لي" — never a question word like "دور" (role) or "ظهر" (appeared))
+            // Any job he gives the phone, not only taps: Eagle finds the way inside the app (screen) when no tool
+            // exists.
+            // (imperatives only: "نظّم/رتّب…", or with "لي" — never a question word like "دور" (role) or "ظهر"
+            // (appeared))
             "$A(?:نظ[ّ]?م(?:لي|ها|هن)?|رت[ّ]?ب(?:لي|ها|هن)?|صل[ّ]?ح(?:لي|ها)?|اعمل(?:لي|للي)|إعمل(?:لي|للي)|سو[ّ]?يلي|دب[ّ]?رلي|فت[ّ]?شلي|جيبلي|ضيفلي|" +
             "أضف|اضف|انقل|إنقل|انسخ|إنسخ|شاركلي|نق[ّ]?يلي|خب[ّ]?يلي|حطلي|حطها|غي[ّ]?رلي|عدلي)(?!\\p{L})|" +
             "\\b(?:open|tap|press|click|type|send|launch|go to|scroll|turn on|turn off|switch|install|download|delete|change|enable|disable|go back|" +

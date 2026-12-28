@@ -141,7 +141,8 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
         return try {
             val existing = backend.matching(FactIndex.SLOT, slot).firstOrNull { !it.trashed && it.status == Status.CONFIRMED }
             when {
-                // Read by rules, not confirmed by him: a different value waits beside the confirmed one until he confirms it.
+                // Read by rules, not confirmed by him: a different value waits beside the confirmed one until he
+                // confirms it.
                 existing != null -> update(existing.id, text, source = "owner-words", now = now, byOwner = false)
                 clean.isEmpty() || SecretFilter.isSecret(clean) -> null
                 else -> slotted(slot, clean, kind, now)
@@ -151,7 +152,8 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
 
     private fun slotted(slot: String, clean: String, kind: Kind, now: Long): Fact? {
         val old = backend.withNorm(norm(clean)).firstOrNull { !it.trashed }
-        // His own words for the slot confirm an inference or a note-derived copy of the same words (independent of the note).
+        // His own words for the slot confirm an inference or a note-derived copy of the same words (independent of
+        // the note).
         if (old != null && old.slot == slot && old.status == Status.CONFIRMED && old.origin.isEmpty()) return old
         val fact = old?.copy(slot = slot, status = Status.CONFIRMED, source = "owner", origin = "", updated = now)
             ?: Fact(UUID.randomUUID().toString(), clean, kind, now, now, source = "owner", status = Status.CONFIRMED,
@@ -250,7 +252,8 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
     } catch (_: SecureJson.Damaged) { null }
 
     /**
-     * C4-AUD-09: returns how many facts were linked; 0 = nothing needed linking (durable, complete); null = the store could
+     * C4-AUD-09: returns how many facts were linked; 0 = nothing needed linking (durable, complete); null = the store
+     * could
      * not be read or written, so nothing is known to be linked and the caller must not treat the migration as complete.
      */
     @Synchronized fun linkOrigins(origins: Map<String, String>): Int? = try {

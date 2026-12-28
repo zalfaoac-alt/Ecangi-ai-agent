@@ -4,7 +4,8 @@ import org.ecangi.agent.cleanv2.ChatBranch
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.json.JSONObject
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 
 class IndependentState11 {
  private val m=ChatMessage("assistant","synthetic answer",2,verification="verified-synthetic",rawReply="raw-synthetic",attachment="local-file",outputs=listOf("report"),moreAttachments=listOf("second"))

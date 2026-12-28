@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
-import org.junit.Assert.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PreRollTest {

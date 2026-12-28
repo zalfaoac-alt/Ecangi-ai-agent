@@ -57,7 +57,8 @@ object SemanticSupport {
         WORDS.findAll(normal(text)).map { it.value }.filter { it.length >= 3 }.toList()
 
     /**
-     * Conservative evidence form (C5 final closure, A): canonical Unicode (NFC) after citation markers are removed, with
+     * Conservative evidence form (C5 final closure, A): canonical Unicode (NFC) after citation markers are removed,
+     * with
      * only layout normalized (runs of white space, the space a removed marker leaves before punctuation, one final
      * full stop). Case, diacritics and vocalization, punctuation, signs, word order and every word are kept. This is
      * separate from [normal] / [tokens], the approximate form used only to find related or conflicting wording.
@@ -81,8 +82,10 @@ object SemanticSupport {
         return quotes.flatMap { SourceSentence.split(it) }.any { q -> evidenceForm(q).let { !question(it) && it == c } }
     }
 
-    // ---- assessment verdicts, per turn scope, kept for the reply built after the assessment (memory only, hashed keys;
-    // cleared at the start of every chat turn, so no verdict outlives its turn or crosses sessions or temporary chats) --
+    // ---- assessment verdicts, per turn scope, kept for the reply built after the assessment (memory only, hashed
+    // keys;
+    // cleared at the start of every chat turn, so no verdict outlives its turn or crosses sessions or temporary
+    // chats) --
 
     private const val MAX = 512
     private const val TURNS = 16

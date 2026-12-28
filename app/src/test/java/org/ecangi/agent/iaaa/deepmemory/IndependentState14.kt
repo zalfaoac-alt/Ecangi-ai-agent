@@ -4,7 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import javax.crypto.spec.SecretKeySpec
 import org.junit.*
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 class IndependentState14 {
  private lateinit var store:SessionSummaries
  @Before fun setup(){DeviceKey.override={SecretKeySpec(ByteArray(32){9},"AES")};store=SessionSummaries(File(Files.createTempDirectory("summary-order").toFile(),"summaries.json"))}

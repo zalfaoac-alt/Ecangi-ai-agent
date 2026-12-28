@@ -1,7 +1,9 @@
 package org.ecangi.agent.cleanv2
 
 import org.ecangi.agent.cleanv2.components.ChatMessage
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Unit coverage of the startup recovery state; the UI path is exercised by SilentTurnAcceptanceTest. */

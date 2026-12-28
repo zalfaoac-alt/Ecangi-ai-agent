@@ -2,7 +2,9 @@ package org.ecangi.agent.iaaa.spend
 import android.content.SharedPreferences
 import okhttp3.*
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate

@@ -2,7 +2,8 @@ package org.ecangi.agent.cleanv2.components
 
 import org.ecangi.agent.cleanv2.speaking
 import org.ecangi.agent.cleanv2.ChatSession
-import org.junit.Assert.*
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HistorySearchTest {

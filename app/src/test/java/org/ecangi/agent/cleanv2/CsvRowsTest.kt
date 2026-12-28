@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CsvRowsTest {
@@ -50,4 +51,11 @@ class CsvRowsTest {
         assertEquals(expected, CsvRows.of("name,price\r\npear,5\r\nbanana,7", 9, truncated = true))
         assertEquals(expected, CsvRows.of("name,price\r\npear,5\r\n\"banana,7", 9, truncated = true))
     }
+    @Test fun charactersAfterAClosedQuotedFieldMustNotSilentlyRewriteItsValue() {
+        val malformed = "name,price\n\"pear\"junk,5"
+        assertTrue(runCatching { CsvRows.of(malformed, 9) }.isFailure)
+        assertEquals(listOf(listOf("name", "price"), listOf("pear", "5")),
+            CsvRows.of("name,price\n\"pear\"  ,5", 9))
+    }
+
 }

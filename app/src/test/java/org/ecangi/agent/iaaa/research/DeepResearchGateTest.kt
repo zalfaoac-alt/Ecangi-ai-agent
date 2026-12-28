@@ -2,7 +2,7 @@ package org.ecangi.agent.iaaa.research
 
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DeepResearchGateTest {

@@ -2,7 +2,9 @@ package org.ecangi.agent.iaaa.diag
 
 import org.ecangi.agent.iaaa.diag.HealthReport.Overall
 import org.ecangi.agent.iaaa.diag.Incident.Severity
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Phase 5A: never "healthy" on stale or partial checks; exports are sanitized and point at files. */

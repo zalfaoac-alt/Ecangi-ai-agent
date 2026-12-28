@@ -53,24 +53,23 @@ internal object MarkdownForms {
         else MarkdownLite.Bold(listOf(MarkdownLite.Italic(parse(text.substring(i + THREE, end))))) to end + THREE
     }
 
-    /** Lines in the one form the block parser reads: fences of ```, outer bars on tables, a formula on one line. */
+    /** Lines in the one form the block parser reads: fences, outer bars on tables, a formula on one line. */
     fun lines(markdown: String): List<String> {
         val out = mutableListOf<String>()
         val source = markdown.replace("\r\n", "\n").split('\n')
-        var fence = ""
+        var fence: MarkdownFence? = null
         var i = 0
         while (i < source.size) {
             val line = source[i]
-            val mark = line.trimStart().take(THREE).takeIf { it == "```" || it == "~~~" }.orEmpty()
+            val opening = MarkdownFence.open(line)
             val closing = MATH_LINES[line.trim()]
-            val end = if (closing == null || fence.isNotEmpty()) -1
+            val end = if (closing == null || fence != null) -1
                 else (i + 1 until source.size).firstOrNull { source[it].trim() == closing } ?: -1
             when {
-                mark.isNotEmpty() && (fence.isEmpty() || fence == mark) -> {
-                    fence = if (fence.isEmpty()) mark else ""
-                    out += line.replaceFirst(mark, "```")
+                fence != null || opening != null -> {
+                    fence = MarkdownFence.advance(fence, line)
+                    out += line
                 }
-                fence.isNotEmpty() -> out += line
                 end > i + 1 -> out += "$$" + source.subList(i + 1, end).joinToString(" ") { it.trim() } + "$$"
                 else -> out += line
             }
@@ -82,13 +81,17 @@ internal object MarkdownForms {
     /** "a | b" over "---|---" is a table too: the outer bars are added to it and to its rows. */
     private fun barred(lines: List<String>): List<String> {
         val out = lines.toMutableList()
-        var code = false
+        var fence: MarkdownFence? = null
+        val code = lines.map { line ->
+            val protected = fence != null || MarkdownFence.open(line) != null
+            fence = MarkdownFence.advance(fence, line)
+            protected
+        }
         for (i in 1 until out.size) {
-            if (out[i - 1].trimStart().startsWith("```")) code = !code
             val bare = SEPARATOR.matches(out[i]) && '|' in out[i - 1] && !out[i - 1].trimStart().startsWith("|")
-            if (code || !bare) continue
+            if (code[i - 1] || code[i] || !bare) continue
             var row = i - 1
-            while (row < out.size && out[row].contains('|') && !out[row].trimStart().startsWith("|")) {
+            while (row < out.size && !code[row] && out[row].contains('|') && !out[row].trimStart().startsWith("|")) {
                 out[row] = "| " + out[row].trim() + " |"
                 row++
             }

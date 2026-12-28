@@ -39,11 +39,13 @@ class SovereignMemory(
     internal suspend fun mergeBackup(snapshot: Snapshot) {
         ensureLoaded()
         mutex.withLock {
-            // C4-AUD-03: a note the owner permanently deleted (its tombstone is kept) is never brought back by an older backup.
+            // C4-AUD-03: a note the owner permanently deleted (its tombstone is kept) is never brought back by an
+            // older backup.
             val existing = (entries.asSequence() + trash.asSequence()).map { it.id }.toHashSet()
             // C4-AUD-02: a secret in an imported note (an old backup) is not brought back into memory.
             fun clean(e: Entry) = !holdsSecret(e)
-            // A deletion recorded in the backup is kept here as well (id only); a note still on this phone is never removed.
+            // A deletion recorded in the backup is kept here as well (id only); a note still on this phone is never
+            // removed.
             val tombstones = snapshot.deleted.filter { existing.add(it) }.map { Entry(it, TOMBSTONE, "", System.currentTimeMillis()) }
             val newTrash = trash + tombstones + snapshot.trash.filter { clean(it) && existing.add(it.id) }
             val newActive = entries + snapshot.active.filter { clean(it) && existing.add(it.id) }
@@ -86,7 +88,8 @@ class SovereignMemory(
          * only secret is masked is kept. Credential labels (api key, access token…) count as secrets too.
          */
         fun holdsSecret(e: Entry): Boolean {
-            // A masked span is removed together with the separator before it, so "password: •••" leaves no label value behind.
+            // A masked span is removed together with the separator before it, so "password: •••" leaves no label
+            // value behind.
             val clear = (e.key + ": " + e.value).replace(Regex("[:=،,]?\\s*•••"), " ")
             // A structured note key labels its value even when that value has no recognizable token shape.
             val named = org.ecangi.agent.iaaa.deepmemory.SecretFilter.isCredentialLabel(e.key) ||
@@ -178,7 +181,8 @@ class SovereignMemory(
             if (visible.isEmpty()) return@withLock 0
             // Clean any stale active duplicates before forgetting the trash decisions that hide them.
             store.save(entries)
-            // C4-AUD-03: the content goes; the decision stays as an id-only tombstone so an older backup cannot revive it.
+            // C4-AUD-03: the content goes; the decision stays as an id-only tombstone so an older backup cannot
+            // revive it.
             val tombstones = trash.filter { isTombstone(it) } + visible.map { Entry(it.id, TOMBSTONE, "", it.timestamp) }
             trashStore.save(tombstones.distinctBy { it.id })
             trash = tombstones.distinctBy { it.id }

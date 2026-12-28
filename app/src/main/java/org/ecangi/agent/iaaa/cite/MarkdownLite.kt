@@ -50,13 +50,14 @@ object MarkdownLite {
         var i = 0
         while (i < lines.size) {
             val line = lines[i]
+            val fence = MarkdownFence.open(line)
             when {
-                line.trimStart().startsWith("```") -> {
+                fence != null -> {
                     flush()
                     val code = mutableListOf<String>()
-                    val lang = line.trimStart().removePrefix("```").trim().also { i++ }
-                    while (i < lines.size && !lines[i].trimStart().startsWith("```")) code += lines[i++]
-                    blocks += CodeBlock(code.joinToString("\n"), lang)
+                    i++
+                    while (i < lines.size && !fence.closes(lines[i])) code += lines[i++]
+                    blocks += CodeBlock(code.joinToString("\n"), fence.language)
                 }
                 line.isBlank() -> flush()
                 isTableStart(lines, i) -> {

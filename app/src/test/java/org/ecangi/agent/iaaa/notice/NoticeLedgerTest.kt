@@ -94,4 +94,19 @@ class NoticeLedgerTest {
         assertTrue(ledger.settle())
         assertEquals(listOf(row("a")), ledger.all())
     }
+    @Test fun terminalRowsCannotRetainOldNotificationWordsEvenFromSealedHistory() {
+        val stale = row("old").copy(state = NoticeState.DISMISSED)
+        val legacy = NoticeLedger.encode(stale).put("title", "old private heading")
+            .put("body", "old private text")
+        org.ecangi.agent.iaaa.deepmemory.SecureJson.write(file, org.json.JSONArray().put(legacy).toString())
+        val reopened = NoticeLedger(file)
+        assertEquals("", reopened.row("old")!!.title)
+        assertEquals("", reopened.row("old")!!.body)
+        assertTrue(reopened.put(row("new").copy(state = NoticeState.OFF)))
+        assertEquals("", reopened.row("new")!!.body)
+        val stored = org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file)!!
+        assertFalse(stored.contains("old private"))
+        assertFalse(stored.contains("secret body"))
+    }
+
 }

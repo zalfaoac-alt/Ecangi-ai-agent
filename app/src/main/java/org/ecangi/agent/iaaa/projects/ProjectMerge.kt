@@ -7,7 +7,8 @@ import org.ecangi.agent.iaaa.projects.ProjectStore.Status
 
 /**
  * One project known on two phones (or here and in a backup) joined into one. Each thing he decided is judged by when he
- * decided that thing, not by when anything in the project last changed: new words about the project never reopen it, nor
+ * decided that thing, not by when anything in the project last changed: new words about the project never reopen it,
+ * nor
  * bring back an action he cancelled. Nothing is dropped: entries and history of both sides stay. Pure; the order of the
  * two sides does not change what is decided, and joining the same side again changes nothing.
  */

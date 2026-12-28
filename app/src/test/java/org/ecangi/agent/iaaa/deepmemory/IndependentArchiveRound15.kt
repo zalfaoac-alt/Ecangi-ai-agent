@@ -2,7 +2,10 @@ package org.ecangi.agent.iaaa.deepmemory
 import org.ecangi.agent.cleanv2.ChatSession
 import org.ecangi.agent.cleanv2.components.ChatMessage
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 class IndependentArchiveRound15 {
  private fun chat(id:String,n:Int,word:String,b:Long=10L):ChatSession {
   val m=(1..n).flatMap { i->listOf(ChatMessage("user","$word synthetic item $i",b+2*i),ChatMessage("assistant","ok",b+2*i+1)) }

@@ -183,7 +183,8 @@ object BackupExtras {
             }
         } }
         val settings = rows(root, "settings").mapNotNull { o ->
-            // A setting this version does not know is skipped (newer backup); a known setting with a bad value is rejected.
+            // A setting this version does not know is skipped (newer backup); a known setting with a bad value is
+            // rejected.
             val set = SETTINGS.firstOrNull { it.store == o.optString("store") && it.key == o.optString("key") } ?: return@mapNotNull null
             val v = o.get("value")
             require(valid(set, v)) { "invalid value for setting ${set.store}/${set.key}" }

@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 class IndependentBoundary08{
  private val checker=SourceSupportChecker()
  private val id="123e4567-e89b-12d3-a456-426614174000"

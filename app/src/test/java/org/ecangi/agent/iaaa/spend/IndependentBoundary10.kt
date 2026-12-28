@@ -1,7 +1,8 @@
 package org.ecangi.agent.iaaa.spend
 import android.content.SharedPreferences
 import org.junit.Test
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import java.lang.reflect.Proxy
 import java.time.*
 class IndependentBoundary10 {

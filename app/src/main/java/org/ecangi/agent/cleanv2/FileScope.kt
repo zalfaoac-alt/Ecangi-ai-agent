@@ -14,7 +14,8 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 
 /**
- * ATT-25: which files a chat may open again. A chat opens the files of its own project (a chat outside projects: those of
+ * ATT-25: which files a chat may open again. A chat opens the files of its own project (a chat outside projects:
+ * those of
  * the chats outside projects) and a file that no chat holds. A file of another place opens only on his own word: he
  * wrote its name in this message, or he says yes on the card that names the file and where it belongs.
  */

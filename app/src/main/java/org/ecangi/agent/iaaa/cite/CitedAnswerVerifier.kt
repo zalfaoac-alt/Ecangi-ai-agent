@@ -7,7 +7,8 @@ import org.ecangi.agent.iaaa.SourceSupportChecker
  * citation list. Ignacio is stricter: a cited sentence is SUPPORTED only when every retained quote is
  * verbatim in a source read in this request AND every number in the sentence appears in its quotes
  * (exactly, rounded to the shown precision, or as a difference, ratio or percentage of two quoted
- * numbers: see NumberMatch) or in an arithmetic-tool result. A research sentence without markers whose numbers all appear in
+ * numbers: see NumberMatch) or in an arithmetic-tool result. A research sentence without markers whose numbers all
+ * appear in
  * this answer's verified quotes is DERIVED (a summary of cited figures); any other uncited number is
  * UNVERIFIED.
  */
@@ -213,7 +214,8 @@ object CitedAnswerVerifier {
                             // A figure only elsewhere on the page may belong to something else: quote it to use it.
                             else if (numbers.all { it in computed || it in quoted || it in allQuoted || it in pages })
                                 Segment(sentence, Status.UNVERIFIED, markers, "figure_outside_quote")
-                            // C5.4: some figures are backed and some are not: partially supported, still not established.
+                            // C5.4: some figures are backed and some are not: partially supported, still not
+                            // established.
                             else if (numbers.any { it in quoted || it in computed })
                                 Segment(sentence, Status.UNVERIFIED, markers, "partially_supported")
                             else Segment(sentence, Status.UNVERIFIED, markers, "number_not_in_quote")
@@ -227,7 +229,8 @@ object CitedAnswerVerifier {
                 mode == Mode.RESEARCH && numbers.isNotEmpty() ->
                     // A computed figure inside a statement about the world still needs evidence that states it.
                     if (numbers.all { it in computed }) derived(sentence, related(bound, sentence), markers, quoteCheck, "derived_from_cited")
-                    // Batch 3: the same figure in another quote is not a derivation; that quote must state the sentence.
+                    // Batch 3: the same figure in another quote is not a derivation; that quote must state the
+                    // sentence.
                     else if (numbers.all { it in computed || NumberMatch.match(it, sentence, allQuoted, 3) != null ||
                             (it in allPages() && (NumberMatch.isYearToken(it) || it in NumberMatch.dateDays(sentence))) })
                         derived(sentence, related(bound, sentence), markers, quoteCheck, "derived_from_cited")

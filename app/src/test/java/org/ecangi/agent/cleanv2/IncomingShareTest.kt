@@ -1,6 +1,7 @@
 package org.ecangi.agent.cleanv2
 
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IncomingShareTest {

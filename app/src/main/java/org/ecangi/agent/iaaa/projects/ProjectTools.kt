@@ -10,7 +10,8 @@ import java.io.File
 
 /**
  * project_list / project_brief read; project_update writes only when the owner's own words ask (ActionGate) and
- * never in a temporary chat. An action becomes "executed" or "verified" only when he says so or a tool result proves it.
+ * never in a temporary chat. An action becomes "executed" or "verified" only when he says so or a tool result proves
+ * it.
  */
 class ProjectTools(private val context: Context) {
     companion object { fun store(context: Context) = ProjectStore(File(context.filesDir, "projects.json")).also {
