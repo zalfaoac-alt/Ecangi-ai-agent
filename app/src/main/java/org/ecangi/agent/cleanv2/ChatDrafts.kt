@@ -22,17 +22,38 @@ internal class ChatDrafts(
         { SecureJson.write(file(context), it) },
         { DictatedWords.current.forStorage(it, VoiceSettings.keepsDrafts(context)) })
 
-    private val drafts: LinkedHashMap<String, String> by lazy {
-        val kept = LinkedHashMap<String, String>()
-        val all = runCatching { load()?.let(::JSONObject) }.getOrNull()
-        all?.keys()?.forEach { kept[it] = all.getString(it) }
-        kept
+    private val drafts = LinkedHashMap<String, String>()
+    /** Changes made while the sealed store is unreadable, including explicit clears. Never overwrite unseen drafts. */
+    private val pending = LinkedHashMap<String, String>()
+    private var loaded = false
+
+    private fun change(target: LinkedHashMap<String, String>, chat: String, words: String) {
+        target.remove(chat)
+        if (words.isNotBlank()) target[chat] = words
+        while (target.size > MAX_CHATS) target.remove(target.keys.first())
+    }
+
+    private fun recover(): Boolean {
+        if (loaded) return true
+        val kept = runCatching {
+            val all = load()?.let(::JSONObject)
+            LinkedHashMap<String, String>().also { map -> all?.keys()?.forEach { map[it] = all.getString(it) } }
+        }.getOrElse { return false }
+        drafts.clear()
+        drafts.putAll(kept)
+        pending.forEach { (chat, words) -> change(drafts, chat, words) }
+        pending.clear()
+        loaded = true
+        return true
     }
 
     /** False after a write that failed: the next one is tried again even when the words did not change. */
     private var stored = true
 
-    @Synchronized fun of(chat: String): String = drafts[chat].orEmpty()
+    @Synchronized fun of(chat: String): String {
+        recover()
+        return drafts[chat].orEmpty()
+    }
 
     /**
      * True when the words are on the phone. An unreadable key means the draft lives only until Eagle closes, and the
@@ -40,10 +61,15 @@ internal class ChatDrafts(
      */
     @Synchronized fun keep(chat: String, box: String): Boolean {
         val words = storable(box)
-        if (stored && of(chat) == words) return true
-        drafts.remove(chat)
-        if (words.isNotBlank()) drafts[chat] = words
-        while (drafts.size > MAX_CHATS) drafts.remove(drafts.keys.first())
+        if (!recover()) {
+            pending.remove(chat)
+            pending[chat] = words
+            change(drafts, chat, words)
+            stored = false
+            return false
+        }
+        if (stored && drafts[chat].orEmpty() == words) return true
+        change(drafts, chat, words)
         stored = runCatching { save(JSONObject(drafts as Map<*, *>).toString()) }.isSuccess
         return stored
     }

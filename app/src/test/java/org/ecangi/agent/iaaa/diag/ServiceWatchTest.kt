@@ -1,7 +1,10 @@
 package org.ecangi.agent.iaaa.diag
 
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
@@ -61,6 +64,21 @@ class ServiceWatchTest {
         thread { server.takeRequest(5, TimeUnit.SECONDS); call.cancel() }
         assertThrows(IOException::class.java) { call.execute() }
         assertEquals(emptyList<Any>(), seen)
+    }
+
+    @Test fun malformedKnownSearchResponseCannotMarkTheServiceWorking() {
+        var body = """{"success":false,"error":{"code":"SYNTHETIC"},"results":[]}"""
+        val exa = Service(Service.Kind.EXA)
+        val client = OkHttpClient.Builder().addInterceptor(ServiceWatch.on(Service.Kind.EXA)).addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200)
+                .message("local fixture").body(body.toResponseBody()).build()
+        }.build()
+        val request = Request.Builder().url("https://api.exa.ai/search").build()
+        client.newCall(request).execute().close()
+        assertEquals(listOf(exa to Fault.SERVER), seen)
+        body = """{"results":[]}"""
+        client.newCall(request).execute().close()
+        assertEquals(listOf(exa to Fault.SERVER, exa to null), seen)
     }
 
     @Test fun `a request Eagle itself refused says nothing about the service`() {

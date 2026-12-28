@@ -55,7 +55,11 @@ internal object FileScope {
         return '~' !in rest && rest.none(Char::isLetterOrDigit)
     }
 
-    suspend fun permits(context: Context, file: String): Boolean = permits(file) { ChatHistoryManager.loadSessions(context) }
+    suspend fun permits(context: Context, file: String): Boolean {
+        if (coroutineContext[ChatProject] == null) return true
+        val snapshot = ChatHistoryManager.scopeSnapshot(context) ?: return false
+        return permits(file) { snapshot }
+    }
 
     /** No chat in this work (background): as before, since nothing there belongs to another chat. */
     internal suspend fun permits(file: String, sessions: () -> List<ChatSession>): Boolean {

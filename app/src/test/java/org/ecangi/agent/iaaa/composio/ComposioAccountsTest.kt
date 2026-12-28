@@ -44,6 +44,17 @@ class ComposioAccountsTest {
             end(revoked, 200 to "{}") { 200 to """{"items":[],"next_cursor":"more"}""" })
     }
 
+    @Test fun malformedOwnAccountRowsDoNotProveThatTheAccountIsGone() {
+        val malformed = """{"id":"ca_1","user_id":"owner","status":"ACTIVE"}"""
+        assertEquals(ComposioAccounts.End.UNKNOWN, end(revoked, 200 to "{}") { list(malformed) })
+        assertEquals(ComposioAccounts.End.UNKNOWN, end(revoked, 200 to "{}") { list("null") })
+    }
+
+    @Test fun revokeReceiptForAnotherAccountCannotProveTheRequestedRevocation() {
+        val wrong = 200 to """{"connected_account":{"id":"ca_9","status":"REVOKED"}}"""
+        assertEquals(ComposioAccounts.End.GONE_APP_NOT_CONFIRMED, end(wrong, 200 to "{}") { list() })
+    }
+
     @Test fun `a refused key and a foreign name send no delete`() {
         assertEquals(ComposioError.AUTH, assertThrows(ComposioFailure::class.java) {
             end(401 to "{}", 200 to "{}") { list() } }.code)

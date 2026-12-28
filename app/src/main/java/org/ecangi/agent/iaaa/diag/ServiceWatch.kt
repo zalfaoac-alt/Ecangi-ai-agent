@@ -80,18 +80,25 @@ internal object ServiceWatch {
                 observed?.invoke(ServiceCredentialCheck.Status.NETWORK, ServiceCredentialCheck.Basis.REQUEST_HTTP)
             throw e
         }
-        if (observed != null && response.request.url.host == chain.request().url.host && response.request.url.isHttps) {
-            val provider = ServiceCredentialCheck.providerFor(response.request.url.host)
-            val structured = if (provider in setOf("exa", "tavily") && response.request.url.encodedPath == "/search" &&
-                response.code == 200) runCatching {
-                ServiceCredentialCheck.verifiedSearch(provider, response.request.url.encodedPath, response.code,
-                    response.peekBody(250_001).string().takeIf { it.length <= 250_000 }.orEmpty())
-            }.getOrDefault(false) else false
-            observed.invoke(if (structured) ServiceCredentialCheck.Status.AUTHORIZED else ServiceCredentialCheck.fromHttp(response.code),
-                if (structured) ServiceCredentialCheck.Basis.STRUCTURED_RESPONSE else ServiceCredentialCheck.Basis.REQUEST_HTTP)
+        val sent = chain.request().url
+        val received = response.request.url
+        val provider = ServiceCredentialCheck.providerFor(sent.host)
+        val knownSearch = sent.isHttps && provider in setOf("exa", "tavily") && sent.encodedPath == "/search"
+        val sameRoute = received.host == sent.host && received.isHttps && received.encodedPath == sent.encodedPath
+        // Even without a saved credential, a known search operation may only heal a service incident with a usable response.
+        val structured = if (knownSearch && sameRoute && response.isSuccessful) runCatching {
+            response.peekBody(250_001).bytes().takeIf { it.size <= 250_000 }?.let { bytes ->
+                ServiceCredentialCheck.verifiedSearch(provider, received.encodedPath, response.code, bytes.toString(Charsets.UTF_8))
+            }
+        }.getOrNull() else null
+        if (observed != null && received.host == sent.host && received.isHttps) {
+            observed.invoke(if (structured == true) ServiceCredentialCheck.Status.AUTHORIZED else ServiceCredentialCheck.fromHttp(response.code),
+                if (structured == true) ServiceCredentialCheck.Basis.STRUCTURED_RESPONSE else ServiceCredentialCheck.Basis.REQUEST_HTTP)
         }
         val fault = Fault.of(response.code)
-        if (fault != null || response.isSuccessful) note(who, fault)
+        if (fault != null) note(who, fault)
+        else if (response.isSuccessful && !knownSearch) note(who, null)
+        else if (structured != null) note(who, if (structured) null else Fault.SERVER)
         response
     }
 

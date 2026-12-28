@@ -3,6 +3,8 @@ package org.ecangi.agent.iaaa
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.FileScope
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONObject
 import java.io.File
 
@@ -21,6 +23,8 @@ class ReadFileNativeTool(context: Context) : NativeTool {
         val directory = root.canonicalFile
         val target = File(directory, name).canonicalFile
         require(target.parentFile == directory && target == File(directory, name) && target.isFile)
+        if (!FileScope.permits(app, "agent_outputs/$name"))
+            return@withContext ScreenPolicy.error("FILE_OF_ANOTHER_PROJECT", FileScope.REFUSED)
         if (name.endsWith(".pdf")) {
             require(target.length() in 1..20L * 1024 * 1024)
             com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(app)

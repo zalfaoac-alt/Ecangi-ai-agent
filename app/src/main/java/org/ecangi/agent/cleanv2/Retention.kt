@@ -29,12 +29,18 @@ internal object Retention {
     /** Pure: when each chat in the trash was first seen there, and those whose time is over. A clock set back never hurries it. */
     fun plan(chats: List<ChatSession>, seen: Map<String, Long>, days: Int, now: Long): Plan {
         val binned = chats.filter { it.trashed }
-        val since = binned.associate { key(it) to minOf(seen[key(it)] ?: now, now) }
+        val since = binned.associate { key(it) to minOf(seen[key(it)]?.takeIf { first -> first >= 0L } ?: now, now) }
         val due = if (days <= 0) emptyList() else binned.filter { now - since.getValue(key(it)) >= days * DAY_MILLIS }
         return Plan(since, due)
     }
 
     private fun key(chat: ChatSession) = chat.id + ":" + chat.trashRevision
+
+    /** Corrupt, coerced, or missing timestamps cannot be a reason to erase a conversation. */
+    internal fun seenTimes(old: JSONObject): Map<String, Long> = old.keys().asSequence().mapNotNull { key ->
+        val time = when (val value = old.opt(key)) { is Int -> value.toLong(); is Long -> value; else -> null }
+        time?.takeIf { it >= 0L }?.let { key to it }
+    }.toMap()
 
     fun days(context: Context): Int = prefs(context).getInt(DAYS, 0).takeIf { it in CHOICES } ?: 0
 
@@ -47,7 +53,7 @@ internal object Retention {
         val chats = ChatHistoryManager.loadSessions(context)
         if (ChatHistoryManager.unreadable) return
         val old = runCatching { JSONObject(prefs(context).getString(SEEN, "{}")!!) }.getOrDefault(JSONObject())
-        val plan = plan(chats, old.keys().asSequence().associateWith { old.optLong(it) }, days(context), now)
+        val plan = plan(chats, seenTimes(old), days(context), now)
         prefs(context).edit().putString(SEEN, JSONObject(plan.seen).toString()).apply()
         if (plan.due.isNotEmpty()) ChatDeletion.forGood(context, plan.due)
     }

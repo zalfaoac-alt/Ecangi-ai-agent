@@ -41,7 +41,9 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
                     val goalId: String = "", val priority: Int = TaskOrder.NORMAL, val dependsOn: List<String> = emptyList(),
                     val deadline: Long? = null,
                     /** He confirmed a result that had no independent proof, so tasks after it may start (audit T7-002). */
-                    val resultConfirmed: Boolean = false, val planVersion: Int = 1, val goalMetadata: String = "") {
+                    val resultConfirmed: Boolean = false, val planVersion: Int = 1, val goalMetadata: String = "",
+                    /** Exact owner-selected chat scope; legacy tasks stay outside projects, never wildcard access. */
+                    val project: String = "") {
         val current: Step? get() = steps.getOrNull(next)
     }
 
@@ -63,11 +65,11 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
 
     /** A checked plan becomes a task (CREATED → PLANNED). */
     fun create(goal: String, ownerText: String, steps: List<Step>, goalId: String = "", priority: Int = TaskOrder.NORMAL,
-               dependsOn: List<String> = emptyList(), deadline: Long? = null): Task = synchronized(LOCK) {
+               dependsOn: List<String> = emptyList(), deadline: Long? = null, project: String = ""): Task = synchronized(LOCK) {
         require(steps.size in 1..MAX_STEPS) { "a task has 1 to $MAX_STEPS steps" }
         val t = now()
         val task = Task(UUID.randomUUID().toString(), clean(goal, 500), clean(ownerText, 2000), State.CREATED, steps, created = t, updated = t,
-            goalId = goalId, priority = priority, dependsOn = dependsOn, deadline = deadline)
+            goalId = goalId, priority = priority, dependsOn = dependsOn, deadline = deadline, project = project)
         val planned = move(task, Event.PLAN_READY, "${steps.size} steps") ?: error("plan refused")
         // Finished tasks beyond the last MAX_FINISHED are dropped so the file stays small.
         write(prune(read()) + planned); planned
@@ -99,9 +101,10 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
      * so the worker (same lock) can never start a step of a replaced plan.
      */
     fun replacePlan(specs: List<Spec>, ownerText: String, goalId: String, version: Int, deadline: Long?,
-                    goalMetadata: String = "", needsApproval: (Task) -> Boolean): List<Task>? = synchronized(LOCK) {
+                    goalMetadata: String = "", project: String = "", needsApproval: (Task) -> Boolean): List<Task>? = synchronized(LOCK) {
         require(specs.isNotEmpty() && specs.all { it.steps.size in 1..MAX_STEPS })
         val current = read()
+        if (goalId.isNotBlank() && current.any { it.goalId == goalId && it.project != project }) return@synchronized null
         if (current.any { it.goalId == goalId && goalId.isNotBlank() && it.planVersion >= version }) return@synchronized null
         val old = current.filter { it.goalId == goalId && goalId.isNotBlank() && !it.state.terminal }
         if (old.any { it.state == State.RUNNING || it.state == State.OUTCOME_UNKNOWN }) return@synchronized null
@@ -109,7 +112,8 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         val t = now(); val ids = specs.map { UUID.randomUUID().toString() }
         val made = specs.mapIndexed { i, s ->
             val task = Task(ids[i], clean(s.goal, 500), clean(ownerText, 2000), State.CREATED, s.steps, created = t, updated = t,
-                goalId = goalId, priority = s.priority, dependsOn = s.after.map { ids[it] }, deadline = deadline, planVersion = version, goalMetadata = goalMetadata)
+                goalId = goalId, priority = s.priority, dependsOn = s.after.map { ids[it] }, deadline = deadline, planVersion = version,
+                goalMetadata = goalMetadata, project = project)
             val planned = move(task, Event.PLAN_READY, "${s.steps.size} steps, plan v$version") ?: error("plan refused")
             val needs = needsApproval(planned)
             move(planned, if (needs) Event.NEEDS_APPROVAL else Event.QUEUE, if (needs) "plan shown to the owner" else "reading only") ?: planned
@@ -137,6 +141,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
                 (it.state == StepState.RUNNING || current.lease != null) } == true
         val uncertain = stopDuringPossibleEffect || resumeLegacyPause || cancelAlreadyUncertain
         val changed = if (uncertain) retainUnknownEffect(current) else edit(current)
+        if (changed.project != current.project) return@synchronized null
         val effective = if (uncertain) Event.UNCERTAIN else event
         val moved = move(changed, effective, detail, from = current.state) ?: return@synchronized null
         list[i] = moved; write(list); moved
@@ -178,7 +183,8 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         val list = read().toMutableList()
         val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@synchronized null
         if (!guard(list[i])) return@synchronized null
-        val t = edit(list[i]); val e = AuditEvent(now(), what, t.state.name, t.state.name, "")
+        val t = edit(list[i]); if (t.project != list[i].project) return@synchronized null
+        val e = AuditEvent(now(), what, t.state.name, t.state.name, "")
         list[i] = t.copy(updated = now(), audit = (t.audit + e).takeLast(MAX_AUDIT)); write(list); list[i]
     }
 
@@ -229,7 +235,7 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
         .put("next", t.next).put("approvedAt", t.approvedAt).put("retryAt", t.retryAt).put("lease", t.lease).put("leaseAt", t.leaseAt)
         .put("created", t.created).put("updated", t.updated).put("report", t.report).put("approvedPlan", t.approvedPlan)
         .put("goalId", t.goalId).put("priority", t.priority).put("deadline", t.deadline).put("dependsOn", JSONArray(t.dependsOn))
-        .put("confirmed", t.resultConfirmed).put("planVersion", t.planVersion).put("goalMetadata", t.goalMetadata)
+        .put("confirmed", t.resultConfirmed).put("planVersion", t.planVersion).put("goalMetadata", t.goalMetadata).put("project", t.project)
         .put("steps", JSONArray().apply { t.steps.forEach { s -> put(JSONObject().put("id", s.id).put("title", s.title).put("tool", s.tool)
             .put("args", s.args).put("check", s.check).put("state", s.state.name).put("attempts", s.attempts)
             .put("output", s.output).put("verified", s.verified).put("approvedAt", s.approvedAt).put("approvedHash", s.approvedHash)
@@ -252,6 +258,6 @@ class ExecutionStore(private val file: File, private val now: () -> Long = Syste
                 e.getString("from"), e.getString("to"), e.optString("detail")) } }, o.optString("report"), o.optString("approvedPlan"),
             o.optString("goalId"), o.optInt("priority", TaskOrder.NORMAL),
             (o.optJSONArray("dependsOn") ?: JSONArray()).let { d -> (0 until d.length()).map { d.getString(it) } }, o.long("deadline"),
-            o.optBoolean("confirmed"), o.optInt("planVersion", 1), o.optString("goalMetadata"))
+            o.optBoolean("confirmed"), o.optInt("planVersion", 1), o.optString("goalMetadata"), o.opt("project") as? String ?: "")
     }
 }

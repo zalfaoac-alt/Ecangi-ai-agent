@@ -6,6 +6,7 @@ import org.ecangi.agent.iaaa.ToolDefinition
 import org.ecangi.agent.iaaa.ToolPermission
 import org.ecangi.agent.iaaa.actions.ActionUndo
 import org.ecangi.agent.iaaa.actions.UndoWays
+import org.ecangi.agent.iaaa.deepmemory.ChatProject
 import org.ecangi.agent.iaaa.modules.AgentModule
 import org.ecangi.agent.iaaa.modules.ModuleRisk
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
@@ -59,7 +60,8 @@ class ExecutionModule(context: Context) : AgentModule {
                     val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]
                         ?.let { listOf(it.earlier, it.text).filter(String::isNotBlank).joinToString("\n") }.orEmpty()
                     val store = ExecutionTasks.store(app)
-                    val moved = queue(store, store.create(plan.goal, owner, plan.steps))
+                    val project = kotlin.coroutines.coroutineContext[ChatProject]?.name.orEmpty()
+                    val moved = queue(store, store.create(plan.goal, owner, plan.steps, project = project))
                     if (moved.state == TaskMachine.State.QUEUED) ExecutionTasks.schedule(app)
                     summary(moved)
                 }
@@ -82,8 +84,10 @@ class ExecutionModule(context: Context) : AgentModule {
                     val criteria = a.optString("criteria").trim().take(500).ifBlank { old?.criteria.orEmpty() }
                     val reasons = (old?.reasons.orEmpty() + listOfNotNull(reason.ifBlank { null }?.let { "v$version: $it" })).takeLast(10)
                     val metadata = JSONObject().put("text", ExecutionStore.clean(plan.goal, 500)).put("criteria", ExecutionStore.clean(criteria, 500)).put("reasons", JSONArray(reasons.map { ExecutionStore.clean(it, 300) })).put("created", old?.created ?: 0).toString()
+                    val project = kotlin.coroutines.coroutineContext[ChatProject]?.name.orEmpty()
                     val saved = store.replacePlan(plan.items.map { ExecutionStore.Spec(it.goal, it.steps, it.priority, it.after) },
-                        owner, plan.goalId, version, plan.deadline, goalMetadata = metadata) { t -> t.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ } }
+                        owner, plan.goalId, version, plan.deadline, goalMetadata = metadata, project = project) {
+                        t -> t.steps.any { ExecutionPolicy.levelOf(it.tool) != ExecutionPolicy.Level.READ } }
                         // A step that may be acting now is settled first — never two plans at once, never a repeat.
                         ?: return@tool ScreenPolicy.error("SETTLE_FIRST", "A step of this goal is running or its outcome is unknown. " +
                             "Ask the owner to settle it in the Tasks panel (المهام) before a new plan replaces it.")

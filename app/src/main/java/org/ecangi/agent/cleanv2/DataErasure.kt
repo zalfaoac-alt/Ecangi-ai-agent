@@ -7,6 +7,8 @@ import org.ecangi.agent.iaaa.deepmemory.DeepMemory
 import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 import org.ecangi.agent.iaaa.deepmemory.erased
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 /**
  * PRC-15: he deletes one kind of his data at a time, for good, after he was told what goes and how much. There is no
@@ -62,6 +64,11 @@ internal object DataErasure {
     private fun notes(context: Context) = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
 
     /** The files he attached and those Eagle made; nothing else of Eagle lies in these two folders. */
-    internal fun files(root: File): List<File> = listOf("documents", "agent_outputs")
-        .flatMap { File(root, it).walkTopDown().filter(File::isFile).toList() }
+    internal fun files(root: File): List<File> = listOf("documents", "agent_outputs").flatMap { name ->
+        val directory = File(root, name).toPath()
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) emptyList()
+        else Files.walk(directory).use { paths ->
+            paths.iterator().asSequence().filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }.map { it.toFile() }.toList()
+        }
+    }
 }

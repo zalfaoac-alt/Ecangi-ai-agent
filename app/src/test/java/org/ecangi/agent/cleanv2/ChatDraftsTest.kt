@@ -57,4 +57,21 @@ class ChatDraftsTest {
         assertTrue("the same words are tried again", drafts.keep("b", "words"))
         assertEquals("words", open().of("b"))
     }
+
+    @Test fun recoveringTheKeyNeverOverwritesDraftsThatCouldNotBeReadAtStartup() {
+        open().apply { keep("old-a", "first draft"); keep("old-b", "second draft") }
+        val original = disk
+        var ready = false
+        val drafts = ChatDrafts({ if (!ready) error("temporary key refusal"); disk },
+            { if (!ready) error("temporary key refusal"); disk = it })
+        assertEquals("", drafts.of("old-a"))
+        assertFalse(drafts.keep("new-c", "new draft"))
+        assertEquals(original, disk)
+        ready = true
+        assertTrue(drafts.keep("new-c", "new draft"))
+        val recovered = open()
+        assertEquals("first draft", recovered.of("old-a"))
+        assertEquals("second draft", recovered.of("old-b"))
+        assertEquals("new draft", recovered.of("new-c"))
+    }
 }

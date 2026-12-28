@@ -8,8 +8,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.ecangi.agent.iaaa.diag.ServiceWatch
-import org.json.JSONException
 import org.json.JSONObject
+import org.ecangi.agent.iaaa.StrictJson
 
 /**
  * The owner's linked accounts as the provider has them now, and ending one of them. Only the accounts screen uses
@@ -46,13 +46,17 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
         if (!listing.isNull("next_cursor") && listing.optString("next_cursor").isNotEmpty())
             stop()
         val items = listing.optJSONArray("items") ?: stop()
-        return (0 until items.length()).mapNotNull { items.optJSONObject(it) }.mapNotNull { row ->
-            val id = row.optString("id").takeIf(::owned)
-            val toolkit = row.optJSONObject("toolkit")?.optString("slug")?.takeIf(ComposioClient::id)
-            if (id == null || toolkit == null || row.opt("user_id") != "owner") null
-            else Row(id, toolkit, ComposioOffers.accountLabel(row.opt("alias"), id),
-                ComposioLinkState.ofAccount(row))
+        val rows = (0 until items.length()).mapNotNull { at ->
+            val row = items.optJSONObject(at) ?: stop()
+            val user = row.opt("user_id") as? String ?: stop()
+            if (user != "owner") null else {
+                val id = (row.opt("id") as? String)?.takeIf(::owned) ?: stop()
+                val toolkit = (row.optJSONObject("toolkit")?.opt("slug") as? String)?.takeIf(ComposioClient::id) ?: stop()
+                Row(id, toolkit, ComposioOffers.accountLabel(row.opt("alias"), id), ComposioLinkState.ofAccount(row))
+            }
         }
+        if (rows.map { it.id }.distinct().size != rows.size) stop()
+        return rows
     }
 
     /**
@@ -66,7 +70,8 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
             val (code, body) = send(Request.Builder().url(one.newBuilder().addPathSegment("revoke").build())
                 .post(ByteArray(0).toRequestBody()))
             if (code == UNAUTHORIZED) throw refused(code)
-            code in OK && parsed(body).optJSONObject("connected_account")?.opt("status") == "REVOKED"
+            val receipt = if (code in OK) parsed(body).optJSONObject("connected_account") else null
+            receipt != null && receipt.opt("id") == id && receipt.opt("status") == "REVOKED"
         } catch (e: ComposioFailure) {
             if (e.code == ComposioError.AUTH) throw e
             false
@@ -89,9 +94,7 @@ internal class ComposioAccounts(private val credential: () -> String, client: Ok
         else -> ComposioError.PROVIDER
     }, httpStatus = code)
 
-    private fun parsed(body: String) = try { JSONObject(body) } catch (_: JSONException) {
-        throw ComposioFailure(ComposioError.PROVIDER)
-    }
+    private fun parsed(body: String): JSONObject = StrictJson.objectOrNull(body) ?: stop()
 
     private fun send(request: Request.Builder): Pair<Int, String> {
         val key = credential()

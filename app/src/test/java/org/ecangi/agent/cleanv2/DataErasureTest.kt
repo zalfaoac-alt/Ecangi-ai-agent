@@ -20,4 +20,14 @@ class DataErasureTest {
     @Test fun everyAreaHasItsOwnName() = speaking("en") {
         assertEquals(4, DataErasure.Area.values().map(DataErasure::name).distinct().size)
     }
+
+    @Test fun countingFilesForErasureNeverFollowsAnAliasIntoMemory() {
+        val documents = File(folder.root, "documents").apply { mkdirs() }
+        val legitimate = File(documents, "ordinary.txt").apply { writeText("ordinary") }
+        val memory = File(folder.root, "deepmemory").apply { mkdirs() }
+        val private = File(memory, "synthetic-facts.json").apply { writeText("synthetic fact") }
+        java.nio.file.Files.createSymbolicLink(File(documents, "alias").toPath(), memory.toPath())
+        assertEquals(listOf(legitimate.canonicalFile), DataErasure.files(folder.root).map { it.canonicalFile })
+        assertEquals("synthetic fact", private.readText())
+    }
 }

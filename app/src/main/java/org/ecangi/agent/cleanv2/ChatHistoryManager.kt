@@ -135,6 +135,11 @@ object ChatHistoryManager {
 
     fun loadSessions(context: Context): List<ChatSession> = synchronized(fileLock) { loadLocked(context) }
 
+    /** An unavailable history must not look like an empty list to a project access check. */
+    internal fun scopeSnapshot(context: Context): List<ChatSession>? = synchronized(fileLock) {
+        loadLocked(context).takeUnless { unreadable }
+    }
+
     /** The history exists but cannot be opened right now (memory key unavailable): nothing may overwrite it. */
     @Volatile var unreadable = false
     /** The last save could not be sealed (the phone's key unavailable): shown on the memory screen. */

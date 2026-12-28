@@ -2,6 +2,8 @@ package org.ecangi.agent.iaaa.execution
 
 import android.content.Context
 import kotlinx.coroutines.withContext
+import org.ecangi.agent.cleanv2.FileScope
+import org.ecangi.agent.iaaa.deepmemory.ChatProject
 import org.ecangi.agent.GroqKeyStore
 import org.ecangi.agent.iaaa.ArithmeticNativeTool
 import org.ecangi.agent.iaaa.ModelProviderFactory
@@ -31,14 +33,22 @@ object ExecutionTools {
     /** Pure: picks the tool by name; an unknown or disabled tool is a failure the task reports. */
     fun pick(tools: List<NativeTool>, name: String): NativeTool? = tools.firstOrNull { it.definition.name == name }
 
-    fun available(context: Context): List<NativeTool> = listOf(
+    internal fun builtIn(context: Context): List<NativeTool> = listOf(
         ArithmeticNativeTool(),
         WebSearchNativeTool.forApp(context),
         ModelProviderFactory.createReadWebTool(SourceLedger(context.filesDir)),
         ReadFileNativeTool(context), SaveToFileNativeTool(context),
-        ReadDocumentNativeTool(File(context.filesDir, "documents").also { it.mkdirs() }),
+        ReadDocumentNativeTool(File(context.filesDir, "documents").also { it.mkdirs() },
+            permitted = { FileScope.permits(context, it) }),
         ClockNativeTool()
-    ) + ModuleRegistry.forApp(context).enabledTools().map { it.tool }
+    )
+
+    fun available(context: Context): List<NativeTool> = builtIn(context) + ModuleRegistry.forApp(context).enabledTools().map { it.tool }
+
+    internal fun taskContext(task: ExecutionStore.Task, attended: Boolean): kotlin.coroutines.CoroutineContext {
+        val owner = PhoneIntents.Owner(task.ownerText) + ChatProject(task.project)
+        return if (attended) owner else owner + PhoneIntents.Unattended
+    }
 
     /** Names and descriptions, for the planner. */
     fun offered(context: Context): Map<String, String> = available(context).associate { it.definition.name to it.definition.description }
@@ -47,8 +57,7 @@ object ExecutionTools {
         val tool = pick(available(context), name)
         if (tool == null) false to "UNKNOWN_TOOL: $name is not available (module off?)"
         else {
-            val owner = PhoneIntents.Owner(task.ownerText)
-            val ctx = if (attended) owner else owner + PhoneIntents.Unattended
+            val ctx = taskContext(task, attended)
             val call = NativeToolCall(task.id, name, args.toString())
             true to withContext(ctx) {
                 ActionTrail.follow(call, null, task = true) {

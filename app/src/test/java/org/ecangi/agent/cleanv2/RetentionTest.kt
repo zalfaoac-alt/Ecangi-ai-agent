@@ -33,6 +33,19 @@ class RetentionTest {
         assertEquals(10 * day, plan.seen["a:1"])
     }
 
+    @Test fun invalidNegativeFirstSeenTimeDoesNotAuthorizePrematureDeletion() {
+        val now = 90 * day
+        val plan = Retention.plan(listOf(chat("a")), mapOf("a:1" to -1L), 30, now)
+        assertEquals(emptyList<ChatSession>(), plan.due)
+        assertEquals(now, plan.seen["a:1"])
+    }
+
+    @Test fun malformedStoredTimesAreNotSilentlyCoercedToTheEpoch() {
+        val seen = org.json.JSONObject().put("valid", 123L).put("negative", -5L)
+            .put("string", "0").put("fraction", 1.5).put("null", org.json.JSONObject.NULL)
+        assertEquals(mapOf("valid" to 123L), Retention.seenTimes(seen))
+    }
+
     @Test fun theChoicesGoRoundAndSayWhatTheyDo() = speaking("en") {
         assertEquals(listOf(30, 90, 365, 0), generateSequence(Retention.next(0), Retention::next).take(4).toList())
         assertEquals("Emptying the chat trash: after 30 days", Retention.title(30))
