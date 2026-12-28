@@ -1,0 +1,86 @@
+name: Encrypted usage pending proof on Android 15 (targeted)
+on:
+  push:
+    branches: ["dot/usage-vault-proof-20261229"]
+permissions:
+  contents: read
+jobs:
+  emulator-tests:
+    name: Android API ${{ matrix.api }} exact frozen runtime
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Free temporary runner disk
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          df -h /
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm exact code under test, not harness head
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = refs/heads/dot/usage-vault-proof-20261229
+          printf 'RUNTIME_TESTED_SHA=%s TREE=%s API=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "${{ matrix.api }}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Existing official repository mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+      - name: Grant KVM to the temporary emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Targeted related classes only
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: bash .github/scripts/emulator-run.sh
+        env:
+          EAGLE_TEST_ONLY: 'org.ecangi.agent.e2e.C1VaultDeviceTest,org.ecangi.agent.e2e.C2RestoreDeviceTest,org.ecangi.agent.e2e.BackupExtrasDeviceTest'
+      - name: Report original JUnit identities and results without stored artifacts
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import collections,hashlib,pathlib,xml.etree.ElementTree as E
+          root=pathlib.Path('app/build/outputs/androidTest-results/connected')
+          counts=collections.Counter()
+          files=list(root.rglob('TEST-*.xml'))
+          for file in sorted(files):
+              digest=hashlib.sha256(file.read_bytes()).hexdigest()
+              for t in E.parse(file).getroot().iter('testcase'):
+                  state=next((k for k in ('failure','error','skipped') if t.find(k) is not None),'passed')
+                  counts[state]+=1
+                  print('ANDROID_CASE',state,t.get('classname'),t.get('name'),digest)
+                  if state in ('failure','error'): print('VAULT_ASSERTION',t.find(state).get('message'),(t.find(state).text or '')[:2800])
+          print('ANDROID_COUNTS',dict(counts),'XMLs',len(files))
+          assert counts['passed']>0 and counts['failure']==counts['error']==0
+          PY

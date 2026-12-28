@@ -109,6 +109,53 @@ class C1VaultDeviceTest {
         assertFalse(usage.exists())
     }
 
+    @Test fun anInFlightUsageAttemptSurvivesTemporaryKeystoreRefusalInTheRealVault() {
+        assertEquals(VaultInstaller.Health.OK, start(dbA))
+        val usageFile = File(root, "usage.json")
+        assertTrue(SecureJson.isRouted(usageFile))
+        val today = LocalDate.now()
+        val prior = UsageLedger.Day(2, 30, 4, 6)
+        UsageLedger(usageFile).add(today, prior)
+        val before = SecureJson.vault!!.load("usage.json")!!.body
+        assertTrue(MemoryCrypto.isSealed(before))
+        val keyOverride = DeviceKey.override
+        val failure = java.io.IOException("synthetic transport before headers")
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        var durableAtDispatch: ByteArray? = null
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor(UsageLedger(usageFile)).addInterceptor {
+            calls.incrementAndGet()
+            durableAtDispatch = SecureJson.vault!!.load("usage.json")!!.body
+            assertTrue(MemoryCrypto.isSealed(durableAtDispatch!!))
+            assertFalse(before.contentEquals(durableAtDispatch!!))
+            assertFalse(UsageLedger(usageFile).measuredDay(today).complete)
+            DeviceKey.override = { null }
+            throw failure
+        }.build()
+        try {
+            val thrown = runCatching {
+                client.newCall(okhttp3.Request.Builder().url("https://example.invalid").build()).execute().close()
+            }.exceptionOrNull()
+            assertTrue(thrown === failure)
+            assertEquals(1, calls.get())
+            assertTrue(durableAtDispatch!!.contentEquals(SecureJson.vault!!.load("usage.json")!!.body))
+            assertFalse(UsageLedger(usageFile).measuredDay(today).complete)
+            val blocked = runCatching {
+                client.newCall(okhttp3.Request.Builder().url("https://example.invalid").build()).execute().close()
+            }.exceptionOrNull()
+            assertTrue(blocked is java.io.IOException)
+            assertEquals("no dispatch while the Keystore is unavailable", 1, calls.get())
+        } finally {
+            DeviceKey.override = keyOverride
+        }
+        // Reopen the isolated real database and read through the real encrypted store; no app data or keys changed.
+        assertEquals(VaultInstaller.Health.OK, start(dbA))
+        val reopened = UsageLedger(usageFile)
+        assertEquals(prior.copy(partial = true), reopened.measuredDay(today).day)
+        assertFalse(reopened.measuredDay(today).complete)
+        assertFalse(usageFile.exists())
+        assertFalse(reopened.exportDays().getJSONObject(today.toString()).has("pending"))
+    }
+
     @Test fun aWriteOverARecoveredRealRecordKeepsTheLastGoodVersion() {
         start(dbA)
         val facts = File(root, "deepmemory/facts.json")

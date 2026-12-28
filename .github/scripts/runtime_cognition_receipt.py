@@ -1,4 +1,4 @@
-"""Log-only evidence from the exact frozen run. No report uploads, secrets, or acceptance verdict."""
+"""Evidence and strict exact-JUnit subgate for the frozen run; not independent or all-100 acceptance."""
 import collections
 import hashlib
 import json
@@ -37,12 +37,14 @@ entry_pass = counts["passed"] > 5856 and counts["failure"] == counts["error"] ==
     all(rows.get(k, ("missing",))[0] == "passed" for k in entry)
 print("RUNTIME_ENTRY_TESTS_PASS", entry_pass)
 plan = json.loads(pathlib.Path(".github/scripts/runtime-cognition-audit100.json").read_text())
-for audit in plan:
-    if audit["method"] != "EXACT_JUNIT":
-        continue
+exact = [audit for audit in plan if audit["method"] == "EXACT_JUNIT"]
+assert len(exact) == 88 and len({a["id"] for a in exact}) == 88 and len({a["selector"] for a in exact}) == 88
+audit_failures = []
+for audit in exact:
     key = audit["selector"]
     evidence = rows.get(key, ("missing", None, None))
     state = evidence[0] if entry_pass else "NOT_RUN_ENTRY_GATE"
+    if state != "passed": audit_failures.append((audit["id"], state))
     print("RUNTIME_AUDIT_EVIDENCE", json.dumps({
         "id": audit["id"], "state": state, "test": key,
         "xml_sha256": evidence[1], "seconds": evidence[2]
@@ -66,3 +68,9 @@ if kover.is_file():
 lint = pathlib.Path("app/build/reports/lint-results-debug.xml")
 if lint.is_file():
     print("RUNTIME_LINT", json.dumps(collections.Counter(e.get("severity") for e in ET.parse(lint).getroot().findall("issue"))))
+
+# The 12 source/external gates are not claimed here. A missing exact selector or failed entry MUST be a red subgate.
+print("RUNTIME_EXACT_JUNIT_GATE", "PASS" if entry_pass and not audit_failures else "FAIL",
+      "exact", len(exact), "non_green", len(audit_failures), "external_or_source", len(plan) - len(exact))
+if not entry_pass or audit_failures:
+    raise SystemExit("Runtime exact JUnit subgate failed: " + json.dumps(audit_failures))
