@@ -99,4 +99,16 @@ class ChatExportTest {
         assertEquals(second, ChatExport.save(folder.root, "Rent 2026-12-26.md", "two"))
         assertEquals("nothing half-written stays", 2, folder.root.list()!!.size)
     }
+
+    @Test fun exportedResearchRetainsReadableEvidenceWarningsAndInterruptedAnswerLabel() {
+        val chat = ChatSession("fixture", "Research", listOf(
+            ChatMessage("assistant", "First claim.\uE000 Second result.\uE001", 1000,
+                unverifiedLabel = "Synthetic partial result")), 1000)
+        val text = speaking("en") { ChatExport.markdown(chat) }
+        assertTrue("unsupported flag lost", "Not supported" in text)
+        assertTrue("derived flag lost", "Calculation" in text)
+        assertTrue("partial result label lost", "Synthetic partial result" in text)
+        assertFalse(text.contains('\uE000') || text.contains('\uE001'))
+    }
+
 }

@@ -20,7 +20,9 @@ class ReminderLinksTest {
     private val promise = PromiseRecord("p1", PromiseKind.OWED_BY_OWNER, "n", "a@example.com", "send", null,
         "t", "m", "q", 1, reminderHistory = mapOf("2027-01-04T09:00" to "r1"))
     private fun task(state: TaskMachine.State) =
-        ReminderLinks.Things(tasks = listOf(ExecutionStore.Task("t1", "g", "o", state, emptyList())))
+        ReminderLinks.Things(tasks = listOf(ExecutionStore.Task("t1", "g", "o", state,
+            if (state == TaskMachine.State.COMPLETED) listOf(ExecutionStore.Step("verified", "fixture", "synthetic", "{}", "proof",
+                state = ExecutionStore.StepState.DONE, verified = true)) else emptyList())))
     private fun action(state: ProjectStore.ActionState, project: ProjectStore.Status = ProjectStore.Status.ACTIVE) =
         ReminderLinks.Things(projects = listOf(ProjectStore.Project("j", "n", "o", "s", 
             ProjectStore.Stage.DRAFT, project, listOf(ProjectStore.Entry("a1", "action", "call", 1, state = state)),
@@ -76,4 +78,17 @@ class ReminderLinksTest {
         assertFalse(Occasions.live(rang.copy(offer = "")))
         assertFalse(Occasions.live(reminder.copy(daily = true)))
     }
+
+    @Test fun anExecutedButUnverifiedTaskCannotSilentlyDismissItsReminder() {
+        val entry = reminder.copy(about = "task:t1")
+        val step = ExecutionStore.Step("step", "fixture", "synthetic", "{}", "proof",
+            state = ExecutionStore.StepState.EXECUTED, verified = null)
+        val unverified = ExecutionStore.Task("t1", "g", "o", TaskMachine.State.COMPLETED, listOf(step))
+        assertFalse(ReminderLinks.finished(entry, ReminderLinks.Things(tasks = listOf(unverified))))
+        assertFalse(ReminderLinks.finished(entry, ReminderLinks.Things(tasks = listOf(unverified.copy(steps = emptyList())))))
+        assertTrue(ReminderLinks.finished(entry, ReminderLinks.Things(tasks = listOf(unverified.copy(resultConfirmed = true)))))
+        val exact = unverified.copy(steps = listOf(step.copy(state = ExecutionStore.StepState.DONE, verified = true)))
+        assertTrue(ReminderLinks.finished(entry, ReminderLinks.Things(tasks = listOf(exact))))
+    }
+
 }

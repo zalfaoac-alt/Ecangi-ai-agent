@@ -67,4 +67,18 @@ class ReadableCopyTest {
 
     @Test fun anEmptyEagleStillGivesAFileThatOpens() =
         assertEquals(1, parts(ReadableCopy.Data(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())).size)
+
+    @Test fun legacyCredentialSlotsAndNoteKeysCannotLeakThroughBothReadableMemoryExports() {
+        val opaque = "violet test fixture 731"
+        val secret = FactStore.Fact("legacy", opaque, FactStore.Kind.FACT, at, at, slot = "api_key")
+        val note = SovereignMemory.Entry("legacy-note", "client_secret", "cedar test fixture 593", at)
+        val copy = data.copy(facts = data.facts + secret, notes = data.notes + note)
+        val zip = parts(copy).values.joinToString("\n")
+        val plain = org.ecangi.agent.iaaa.deepmemory.BackupContent.markdown(copy.facts, copy.chats)
+        assertFalse(opaque in zip)
+        assertFalse(opaque in plain)
+        assertFalse("cedar test fixture 593" in zip)
+        assertTrue("يحب القهوة" in zip && "يحب القهوة" in plain)
+    }
+
 }

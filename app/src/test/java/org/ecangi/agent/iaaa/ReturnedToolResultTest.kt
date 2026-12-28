@@ -83,4 +83,17 @@ class ReturnedToolResultTest {
         assertEquals(body, r.output)
     }
 
+
+    @Test fun aConnectorReceiptCrossesTheModelBoundaryOnlyAfterPrivateDataIsRemovedEvenWhenOversized() {
+        val secret = "synthetic private result not for the model"
+        val raw = JSONObject().put("success", true).put("data", JSONObject().put("text", secret))
+            .put("fixture_metadata", "m".repeat(12000)).toString()
+        val original = returned("composio_execute", raw)
+        val sent = ReturnedToolResult.modelOutput(original)
+        assertTrue(JSONObject(sent).getBoolean("model_payload_truncated"))
+        assertFalse(secret in sent)
+        assertTrue(secret in original.output)
+        assertTrue(sent.length <= 8000)
+    }
+
 }

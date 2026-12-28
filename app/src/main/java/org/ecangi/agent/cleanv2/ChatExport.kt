@@ -36,10 +36,20 @@ internal object ChatExport {
     private fun speaker(message: ChatMessage) = if (message.role == "user") tr("أنت") else "Eagle"
 
     /** His words as typed; Eagle's keep tables and lists, without the app's inner marks. Passwords stay out. */
-    private fun words(message: ChatMessage): String =
-        if (message.role == "user") BackupSecretValues.text(message.content).trim()
-        else VisualBlock.inWords(BackupSecretValues.text(message.content))
-            .filterNot { it == MarkdownLite.FLAG_UNVERIFIED || it == MarkdownLite.FLAG_DERIVED }.trim()
+    private fun words(message: ChatMessage): String {
+        val content = BackupSecretValues.text(message.content).trim()
+        if (message.role == "user") return content
+        val marked = VisualBlock.inWords(content)
+        val unsupported = tr("غير موثّق")
+        val derived = tr("حساب")
+        val text = marked.replace(MarkdownLite.FLAG_UNVERIFIED.toString(), " [$unsupported]")
+            .replace(MarkdownLite.FLAG_DERIVED.toString(), " [$derived]").trim()
+        val saved = message.verification?.let(org.ecangi.agent.iaaa.cite.VerificationCodec::decode)
+        val missingMarks = (saved?.unverifiedCount ?: 0) > 0 && !marked.contains(MarkdownLite.FLAG_UNVERIFIED) ||
+            message.verification != null && saved == null
+        val warning = message.unverifiedLabel?.let(BackupSecretValues::text)?.takeIf { it.isNotBlank() }
+        return listOfNotNull(text, "[$unsupported]".takeIf { missingMarks }, warning).joinToString("\n")
+    }
 
     private fun files(message: ChatMessage) = message.attachments + message.outputs
 

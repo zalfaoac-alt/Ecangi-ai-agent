@@ -56,9 +56,10 @@ internal object ReminderLinks {
         val id = about.substringAfter(':')
         return when {
             about.startsWith(PROMISE) -> have.promises.firstOrNull { it.id == id }?.let { kept(it, e.created) } == true
-            about.startsWith(TASK) -> have.tasks.firstOrNull { it.id == id }?.state.let {
-                it == TaskMachine.State.COMPLETED || it == TaskMachine.State.CANCELLED
-            }
+            about.startsWith(TASK) -> have.tasks.firstOrNull { it.id == id }?.let { task ->
+                task.state == TaskMachine.State.CANCELLED || task.state == TaskMachine.State.COMPLETED &&
+                    (task.resultConfirmed || org.ecangi.agent.iaaa.execution.StepVerifier.allVerified(task))
+            } == true
             about.startsWith(ACTION) -> have.projects.any { p ->
                 p.entries.any {
                     it.id == id &&

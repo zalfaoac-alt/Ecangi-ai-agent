@@ -54,4 +54,21 @@ class HealthDetailsTest {
         assertTrue(text.contains("advisory (P3–P4): 1"))
         assertFalse(text.contains("private title")); assertFalse(text.contains("private body"))
     }
+
+    @Test fun aFailedBudgetSaveOrUnboundedUsageMustNotBeReportedAsReachingRecordedCharges() {
+        val statuses = listOf(
+            SpendMeter.Status(0, 0, false, 1_000_000, budgetSaveFailed = true),
+            SpendMeter.Status(0, 0, false, 1_000_000, unknownMonth = true)
+        )
+        statuses.forEach { status ->
+            val data = HealthDetails(emptyList(), mapOf(HealthDetails.Provider.DEEPSEEK to status))
+            val text = data.markdown()
+            val wire = data.json().getJSONObject("local_provider_spend").getJSONObject("deepseek")
+            assertFalse("false charge statement", "reached based on recorded charges" in text)
+            assertTrue("the reason paid requests are blocked is missing", "paid requests are blocked" in text)
+            assertFalse(wire.getBoolean("budget_reached_on_recorded_charges"))
+            assertTrue(wire.getBoolean("paid_requests_blocked"))
+        }
+    }
+
 }

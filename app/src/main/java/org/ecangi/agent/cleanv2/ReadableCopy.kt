@@ -55,13 +55,13 @@ internal object ReadableCopy {
 
     private fun memory(data: Data) = buildString {
         appendLine("# " + tr("ما يتذكره Eagle عنك"))
-        data.facts.sortedBy { it.updated }.forEach { fact ->
+        data.facts.filterNot { FactStore.isCredentialSlot(it.slot) }.sortedBy { it.updated }.forEach { fact ->
             append("- " + BackupSecretValues.text(fact.text) + " · " + day(fact.updated))
             appendLine(if (fact.project.isBlank()) "" else " · " + tr("من مشروع: %s", BackupSecretValues.text(fact.project)))
         }
         if (data.notes.isEmpty()) return@buildString
         appendLine().appendLine("## " + tr("ما طلبت منه أن يحفظه"))
-        data.notes.sortedBy { it.timestamp }.forEach {
+        data.notes.filterNot { FactStore.isCredentialSlot(it.key) }.sortedBy { it.timestamp }.forEach {
             appendLine("- " + BackupSecretValues.text(it.key) + ": " + BackupSecretValues.text(it.value) + " · " + day(it.timestamp)) }
     }
 

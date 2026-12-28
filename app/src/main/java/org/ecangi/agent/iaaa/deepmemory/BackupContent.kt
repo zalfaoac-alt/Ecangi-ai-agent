@@ -40,9 +40,9 @@ internal object BackupContent {
     fun markdown(facts: List<FactStore.Fact>, sessions: List<ChatSession>): String = buildString {
         appendLine("# Eagle — الذاكرة / Memory\n")
         appendLine("## بطاقة التعريف / Profile")
-        facts.filter { it.kind == FactStore.Kind.PROFILE && !it.trashed }.forEach { appendLine("- ${BackupSecretValues.text(it.text)}") }
+        facts.filter { it.kind == FactStore.Kind.PROFILE && !it.trashed && !FactStore.isCredentialSlot(it.slot) }.forEach { appendLine("- ${BackupSecretValues.text(it.text)}") }
         appendLine("\n## ما يتذكره / Facts")
-        facts.filter { it.kind == FactStore.Kind.FACT && !it.trashed }.forEach { f ->
+        facts.filter { it.kind == FactStore.Kind.FACT && !it.trashed && !FactStore.isCredentialSlot(it.slot) }.forEach { f ->
             appendLine("- ${BackupSecretValues.text(f.text)}" + if (f.history.isEmpty()) "" else "  (سابقاً: " + f.history.joinToString(" ← ") { BackupSecretValues.text(it.text) } + ")")
         }
         appendLine("\n## المحادثات / Conversations (${sessions.size})")

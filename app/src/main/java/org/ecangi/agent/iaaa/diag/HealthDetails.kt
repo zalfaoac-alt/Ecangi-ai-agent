@@ -27,12 +27,23 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
         "${group.action.title} · ${if (group.code.blocked) "$blockedLabel · " else ""}${group.code.name} · ${group.code.reason} · ${ToolFailureHistory.safeBuild(group.build)} · ${group.count}× · " +
             "${Stamp.full(group.first)} to ${Stamp.full(group.last)}"
 
+    private fun recordedLimitReached(status: SpendMeter.Status): Boolean =
+        !status.accountingInvalid && status.month >= 0 && status.budget?.let { status.month >= it } == true
+
     fun spendLine(provider: Provider, status: SpendMeter.Status): String {
+        if (status.accountingInvalid || status.day < 0 || status.month < 0)
+            return "${provider.title}: local usage accounting is invalid; paid requests are blocked."
         val day = SpendMeter.usd(status.day) + if (status.unknownToday) " + unpriced usage" else ""
         val month = SpendMeter.usd(status.month) + if (status.unknownMonth) " + unpriced usage" else ""
-        if (status.accountingInvalid) return "${provider.title}: local usage accounting is invalid; paid requests are blocked."
-        return "${provider.title}: today $day · this month $month · monthly budget " + (status.budget?.let(SpendMeter::usd) ?: "not set") +
-            if (status.reached) " (reached based on recorded charges)" else ""
+        val recorded = if (recordedLimitReached(status)) " (reached based on recorded charges)" else ""
+        val restriction = when {
+            status.budgetSaveFailed -> " · budget update not confirmed; paid requests are blocked"
+            status.beyondCounting -> " · usage cannot be bounded; paid requests are blocked"
+            status.reached && !recordedLimitReached(status) -> " · cost bound reached; paid requests are blocked"
+            else -> ""
+        }
+        return "${provider.title}: today $day · this month $month · monthly budget " +
+            (status.budget?.let(SpendMeter::usd) ?: "not set") + recorded + restriction
     }
 
     /** The clipboard's allowlisted projection. Never interpolate original incident strings, arguments or messages. */
@@ -91,7 +102,10 @@ internal data class HealthDetails(val failures: List<ToolFailureHistory.Group>?,
                 .put("today_usd", SpendMeter.usd(data.day)).put("month_usd", SpendMeter.usd(data.month))
                 .put("unknown_today", data.unknownToday).put("unknown_month", data.unknownMonth)
                 .put("configured_monthly_budget_usd", data.budget?.let(SpendMeter::usd) ?: JSONObject.NULL)
-                .put("budget_reached_on_recorded_charges", data.reached)
-                .put("accounting_invalid", data.accountingInvalid)) }
+                .put("budget_reached_on_recorded_charges", recordedLimitReached(data))
+                .put("paid_requests_blocked", data.reached || data.beyondCounting)
+                .put("budget_save_failed", data.budgetSaveFailed)
+                .put("unpriced_usage_unbounded", data.beyondCounting)
+                .put("accounting_invalid", data.accountingInvalid || data.day < 0 || data.month < 0)) }
         } } ?: JSONObject.NULL)
 }
