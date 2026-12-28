@@ -17,9 +17,9 @@ internal object ReturnedToolResult {
     fun record(call: NativeToolCall, output: String): ToolExecutionRecord {
         val receipt = StrictJson.objectOrNull(output)
         val reportedFailure = receipt?.let {
-            it.opt("ok") == false || it.opt("success") == false || it.opt("status") == "error" ||
+            refusedFlag(it, "ok") || refusedFlag(it, "success") || it.opt("status") == "error" ||
                 it.optJSONObject("error") != null || (it.opt("error") as? String)?.isNotBlank() == true ||
-                (call.name in FILE_WRITES && it.opt("saved") == false)
+                (call.name in FILE_WRITES && refusedFlag(it, "saved"))
         } == true
         // EAG-002: every native tool answers with a JSON receipt object. Anything else (plain text, a list, a truncated or
         // concatenated payload) is not a receipt, so it can never count as success, whatever its words say.
@@ -73,6 +73,10 @@ internal object ReturnedToolResult {
         }
         return best
     }
+
+    /** Missing is allowed for native receipts without this field; any explicit value other than true fails closed. */
+    private fun refusedFlag(receipt: JSONObject, key: String): Boolean =
+        receipt.has(key) && receipt.opt(key) != true
 
     private val FILE_WRITES = setOf("save_to_file", "create_document", "edit_document")
 }

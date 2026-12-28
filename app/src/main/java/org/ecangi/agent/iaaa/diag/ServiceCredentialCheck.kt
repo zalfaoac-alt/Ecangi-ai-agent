@@ -93,7 +93,7 @@ internal object ServiceCredentialCheck {
     fun verifiedSearch(provider: String?, path: String, code: Int, body: String): Boolean {
         if (provider !in setOf("exa", "tavily") || path != "/search" || code != 200) return false
         val o = objectOf(body) ?: return false
-        return o.isNull("error") && o.opt("success") != false && o.optJSONArray("results") != null
+        return o.isNull("error") && (!o.has("success") || o.opt("success") == true) && o.optJSONArray("results") != null
     }
 
     /** No redirect/retry or external call without an explicit settings action. */
