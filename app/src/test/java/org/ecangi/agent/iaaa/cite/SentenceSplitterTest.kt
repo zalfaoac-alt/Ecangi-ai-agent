@@ -40,4 +40,19 @@ class SentenceSplitterTest {
     @Test fun punctuationOnlyFragmentsAreDropped() {
         assertEquals(listOf("Hello."), SentenceSplitter.split("Hello.\n\n---\n"))
     }
+
+    @Test fun tildeFencesKeepCodeOutOfFactualClaims() {
+        assertEquals(listOf("Before.", "After."),
+            SentenceSplitter.split("Before.\n~~~text\nSynthetic code 999.\n~~~\nAfter."))
+    }
+
+    @Test fun shorterInnerFenceDoesNotCloseLongerFence() {
+        assertEquals(listOf("Before.", "After."),
+            SentenceSplitter.split("Before.\n````text\n```\nSynthetic code 999.\n```\n````\nAfter."))
+    }
+
+    @Test fun markerWithTrailingTextDoesNotCloseFenceOrHideRealProse() {
+        assertEquals(listOf("Before.", "After."),
+            SentenceSplitter.split("Before.\n```text\n``` not a close\nSynthetic code 999.\n```\nAfter."))
+    }
 }

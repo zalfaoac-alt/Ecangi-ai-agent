@@ -38,4 +38,19 @@ class BackupSecretValuesTest {
         assertTrue(raw.toString().contains("HiddenToken"))
         assertNull(BackupSecretValues.verification("malformed password: DoNotExport"))
     }
+
+    @Test fun unexpectedContainersAtIdentityKeysStillRedactNestedCredentials() {
+        val secret = "SYNTHETIC_IDENTITY_FIELD_VALUE"
+        val keys = listOf("id", "project", "contradicts", "slot")
+        keys.forEach { key ->
+            val inner = JSONObject().put("password", secret).put("keep", "ordinary")
+            val source = JSONObject().put(key, inner)
+            val safe = BackupSecretValues.objectCopy(source)
+            assertFalse(safe.toString().contains(secret))
+            assertEquals("ordinary", safe.getJSONObject(key).getString("keep"))
+            val array = JSONObject().put(key, org.json.JSONArray().put(inner))
+            assertFalse(BackupSecretValues.objectCopy(array).toString().contains(secret))
+        }
+        assertEquals("fact-reference", BackupSecretValues.objectCopy(JSONObject().put("id", "fact-reference")).getString("id"))
+    }
 }

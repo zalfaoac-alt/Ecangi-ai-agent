@@ -12,10 +12,11 @@ object SentenceSplitter {
 
     fun split(text: String): List<String> {
         val out = mutableListOf<String>()
-        var inFence = false
+        var fence: MarkdownFence? = null
         for (line in text.replace("\r\n", "\n").split('\n')) {
-            if (line.trimStart().startsWith("```")) { inFence = !inFence; continue }
-            if (inFence) continue
+            val previous = fence
+            fence = MarkdownFence.advance(previous, line)
+            if (previous != null || fence != null) continue
             if (line.trimStart().startsWith("|")) { add(out, line); continue }
             var start = 0
             var i = 0

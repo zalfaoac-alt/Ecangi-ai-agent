@@ -30,4 +30,21 @@ class ReceiptMarksTest {
         assertFalse(ReceiptMarks.strip("x " + wrapped + " y").contains("SENTINEL"))
         assertEquals("y", ReceiptMarks.strip("x " + wrapped + " y").removePrefix("x").trim())
     }
+
+    @Test fun nestedOrUnclosedReceiptNeverReturnsOuterPrivateText() {
+        val nested = "before " + ReceiptMarks.START + "outer $marker " +
+            ReceiptMarks.START + "inner" + ReceiptMarks.END + " outer $marker " +
+            ReceiptMarks.END + " after"
+        assertEquals("before  after", ReceiptMarks.strip(nested))
+        assertFalse(SecretFilter.mask(nested).contains(marker))
+        val unclosedOuter = "before " + ReceiptMarks.START + ReceiptMarks.START +
+            "inner" + ReceiptMarks.END + " $marker"
+        assertEquals("before", ReceiptMarks.strip(unclosedOuter))
+    }
+
+    @Test fun deeplyNestedMarkersAreConsumedWithoutRecursion() {
+        val text = "before " + ReceiptMarks.START.repeat(10000) + marker +
+            ReceiptMarks.END.repeat(10000) + " after"
+        assertEquals("before  after", ReceiptMarks.strip(text))
+    }
 }

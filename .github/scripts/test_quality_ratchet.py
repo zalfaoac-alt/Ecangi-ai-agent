@@ -139,6 +139,35 @@ class QualityRatchetTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "candidate changed"):
             require_claude_audit(self.root)
 
+    def test_nested_hidden_detekt_finding_cannot_be_ignored(self):
+        original = self.detekt.read_text()
+        for invalid in (
+            original.replace('</file>', '<wrapper><error source="detekt.MagicNumber"/></wrapper></file>'),
+            original.replace('</checkstyle>', '<wrapper><file name="B.kt"><error source="detekt.MagicNumber"/></file></wrapper></checkstyle>'),
+            original.replace('/></file>', '><error source="detekt.MagicNumber"/></error></file>')
+        ):
+            with self.subTest(invalid=invalid):
+                self.detekt.write_text(invalid)
+                with self.assertRaises(ValueError):
+                    read_reports(self.detekt, self.kover)
+
+    def test_duplicate_detekt_source_identity_rejected(self):
+        self.detekt.write_text(self.detekt.read_text().replace('</checkstyle>', '<file name="A.kt"/></checkstyle>'))
+        with self.assertRaises(ValueError):
+            read_reports(self.detekt, self.kover)
+
+    def test_kover_unknown_container_cannot_hide_class_or_counters(self):
+        original = self.kover.read_text()
+        for invalid in (
+            original.replace('</package>', '<wrapper><class name="fixture/Concealed"><counter type="LINE" covered="0" missed="99"/></class></wrapper></package>'),
+            original.replace('</class>', '<wrapper><counter type="LINE" covered="0" missed="99"/></wrapper></class>'),
+            original.replace('</report>', '<wrapper><package name="hidden"><class name="Hidden"/></package></wrapper></report>')
+        ):
+            with self.subTest(invalid=invalid):
+                self.kover.write_text(invalid)
+                with self.assertRaises(ValueError):
+                    read_reports(self.detekt, self.kover)
+
 
 if __name__ == "__main__":
     unittest.main()

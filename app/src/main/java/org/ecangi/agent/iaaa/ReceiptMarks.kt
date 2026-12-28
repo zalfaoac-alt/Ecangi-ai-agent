@@ -19,12 +19,22 @@ object ReceiptMarks {
         if (!text.contains(START)) return text
         val out = StringBuilder()
         var pos = 0
-        while (pos >= 0) {
-            val s = text.indexOf(START, pos)
-            val e = if (s < 0) -1 else text.indexOf(END, s + START.length)
-            out.append(text, pos, if (s < 0) text.length else s)
-            // no more marks: done; an unclosed mark drops everything after it
-            pos = if (s < 0 || e < 0) -1 else e + END.length
+        while (pos < text.length) {
+            val start = text.indexOf(START, pos)
+            out.append(text, pos, if (start < 0) text.length else start)
+            if (start < 0) break
+            pos = start + START.length
+            var depth = 1
+            // Consume the entire marked span even if malformed input nests another receipt.
+            // An unclosed inner or outer span drops the rest, never exposes part of a receipt.
+            while (depth > 0) {
+                if (pos >= text.length) return out.toString().trim()
+                when {
+                    text.startsWith(START, pos) -> { depth++; pos += START.length }
+                    text.startsWith(END, pos) -> { depth--; pos += END.length }
+                    else -> pos++
+                }
+            }
         }
         return out.toString().trim()
     }

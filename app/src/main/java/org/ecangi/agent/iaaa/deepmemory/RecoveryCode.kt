@@ -28,11 +28,13 @@ internal object RecoveryCode {
 
     /** The code's own characters, whatever spaces, dashes, case or digits he typed; null = not a whole code. */
     fun normalize(typed: CharArray): CharArray? {
-        val plain = typed.map { c ->
+        val compact = typed.map { c ->
             Character.digit(c, DECIMAL).takeIf { it >= 0 }?.digitToChar() ?: c.uppercaseChar()
-        }
-            .filter { it.isLetterOrDigit() }.joinToString("").removePrefix(PREFIX)
-            .replace('O', '0').replace('I', '1').replace('L', '1')
+        }.filter { it.isLetterOrDigit() }.joinToString("")
+        // A bare code can begin with the alias EAGLE (L stands for 1). Only discard a label
+        // if the full length proves that it is outside the actual body and check characters.
+        val unlabelled = if (compact.length == PREFIX.length + BODY + CHECK) compact.removePrefix(PREFIX) else compact
+        val plain = unlabelled.replace('O', '0').replace('I', '1').replace('L', '1')
         val body = plain.take(BODY)
         val whole = plain.length == BODY + CHECK && plain.all { it in ALPHABET } && plain.drop(BODY) == check(body)
         return if (whole) body.toCharArray() else null

@@ -47,7 +47,9 @@ internal object BackupSecretValues {
         value.keys().forEach { key ->
             val raw = value.get(key)
             put(key, when {
-                key in identityFields -> raw
+                // Preserve scalar identifiers; a container at an identity-named key is still data
+                // that must pass the same recursive credential filter as every other container.
+                key in identityFields && raw !is JSONObject && raw !is JSONArray -> raw
                 credentialField(key) -> if (raw is String) "•••" else JSONObject.NULL
                 else -> copy(raw)
             })

@@ -16,12 +16,30 @@ object PartialAnswer {
     fun visible(raw: String): String {
         val text = raw.trimStart()
         val body = text.removePrefix(FENCE).removePrefix("```").trimStart()
-        return when {
+        val visible = when {
             body.startsWith("{") -> answerStart(body)?.let { decode(body, it) } ?: ""
             // An old-format reply is a list of objects, and an opening fence may still turn into an envelope.
-            LIST_START.containsMatchIn(body) || FENCE.startsWith(text) -> ""
+            LIST_START.containsMatchIn(body) || FENCE.startsWith(text) ||
+                (text.startsWith(FENCE) && body.isEmpty()) -> ""
             else -> text
         }
+        return completeUnicodePrefix(visible)
+    }
+
+    /** A JSON escape can finish a high surrogate before its matching low surrogate arrives. */
+    private fun completeUnicodePrefix(text: String): String {
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c.isHighSurrogate()) {
+                if (text.getOrNull(i + 1)?.isLowSurrogate() != true) return text.take(i)
+                i += 2
+            } else {
+                if (c.isLowSurrogate()) return text.take(i)
+                i++
+            }
+        }
+        return text
     }
 
     /**

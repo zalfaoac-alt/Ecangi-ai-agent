@@ -122,16 +122,40 @@ def validate_detekt_provenance(root, report, manifest, source_sha, expected_sour
         raise ValueError("Invalid Detekt source-input evidence") from error
 
 
+DETEKT_CHILDREN = {"checkstyle": {"file"}, "file": {"error"}, "error": set()}
+KOVER_CHILDREN = {
+    "report": {"sessioninfo", "package", "counter"},
+    "package": {"class", "sourcefile", "counter"},
+    "class": {"method", "counter"},
+    "method": {"counter"},
+    "sourcefile": {"line", "counter"},
+    "line": set(), "counter": set(), "sessioninfo": set(),
+}
+
+
+def require_report_structure(root, grammar, label):
+    """Reject hidden evidence instead of silently ignoring unsupported nested elements."""
+    for element in root.iter():
+        expected = grammar.get(element.tag)
+        if expected is None or any(child.tag not in expected for child in element):
+            raise ValueError(f"{label} evidence has unexpected nested markup: {element.tag}")
+
+
+
 def read_reports(detekt_path, coverage_path, reviewed_coverage=None, checked_sources=None):
     detekt = xml(detekt_path, "checkstyle")
+    require_report_structure(detekt, DETEKT_CHILDREN, "Detekt")
     files = detekt.findall("./file")
     names = {(entry.get("name") or "").strip() for entry in files}
+    if len(names) != len(files):
+        raise ValueError("Detekt evidence has duplicate source identity")
     if not names or "" in names or (checked_sources is not None and not names <= checked_sources):
         raise ValueError("Detekt evidence has no checked file")
     finding_sources = [entry.get("source", "") for entry in detekt.findall("./file/error")]
     if not all(re.fullmatch(r"detekt\.[\w.]+", source) for source in finding_sources):
         raise ValueError("Detekt evidence has an unidentified rule")
     coverage = xml(coverage_path, "report")
+    require_report_structure(coverage, KOVER_CHILDREN, "Kover")
     if coverage.get("name") != "Kover Gradle Plugin XML report for :app" or not coverage.findall("./package/class"):
         raise ValueError("Kover evidence is not a report for :app")
     measured = {}

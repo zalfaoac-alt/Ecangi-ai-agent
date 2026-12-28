@@ -50,4 +50,16 @@ class PartialAnswerTest {
         assertEquals("the last one counts, as in the finished reply", "b",
             PartialAnswer.visible("{\"answer\":\"a\",\"answer\":\"b\"}"))
     }
+
+    @Test fun aPartialEscapedSurrogatePairWaitsForItsLowSurrogate() {
+        assertEquals("A", PartialAnswer.visible("{\"answer\":\"A\\ud83d"))
+        assertEquals("A", PartialAnswer.visible("{\"answer\":\"A\\ud83d\\ude"))
+        assertEquals("A😀", PartialAnswer.visible("{\"answer\":\"A\\ud83d\\ude00"))
+    }
+
+    @Test fun whitespaceAfterJsonFenceNeverFlashesTheEnvelopeMarker() {
+        assertEquals("", PartialAnswer.visible("```json\n"))
+        assertEquals("", PartialAnswer.visible("```json\r\n  "))
+        assertEquals("Visible", PartialAnswer.visible("```json\n{\"answer\":\"Visible"))
+    }
 }

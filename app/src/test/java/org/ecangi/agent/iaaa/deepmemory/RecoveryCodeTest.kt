@@ -35,4 +35,18 @@ class RecoveryCodeTest {
         assertTrue(SecretFilter.isSecret("my code is $code"))
         assertEquals("my code is •••", SecretFilter.mask("my code is $code"))
     }
+
+    @Test fun bareCodeBeginningWithAnAliasOfTheFormatLabelIsRecognizedAndMasked() {
+        val raw = "EAG1E" + "0".repeat(27)
+        val alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+        val sum = java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.US_ASCII))
+        val check = sum.take(4).map { alphabet[(it.toInt() and 255) % 32] }.joinToString("")
+        val plain = raw + check
+        val alias = plain.replaceFirst("EAG1E", "EAGLE")
+        assertEquals(raw, body("EAGLE-" + alias.chunked(4).joinToString("-")))
+        assertEquals(raw, body(plain))
+        assertEquals(raw, body(alias))
+        assertTrue(SecretFilter.isSecret("my code is $alias"))
+        assertEquals("my code is •••", SecretFilter.mask("my code is $alias"))
+    }
 }
