@@ -28,9 +28,9 @@ internal object SteadyClock {
     private fun parsed(stamp: String): Pair<Int, Long>? {
         val parts = stamp.split(':')
         if (parts.size != 2 || parts.any { it.isEmpty() || it.any { c -> c !in '0'..'9' } }) return null
-        val starts = parts[0].toIntOrNull() ?: return null
-        val at = parts[1].toLongOrNull() ?: return null
-        return starts to at
+        val starts = parts[0].toIntOrNull()
+        val at = parts[1].toLongOrNull()
+        return if (starts != null && at != null) starts to at else null
     }
 
     /** Milliseconds since [stamp] was made, or null when it cannot be known (another start, an older record). */
@@ -42,8 +42,9 @@ internal object SteadyClock {
     /** Empty legacy or a genuine earlier boot retains the wall-clock fallback; damaged/future same-boot evidence does not. */
     fun approvalExpired(stamp: String, maximum: Long): Boolean {
         if (stamp.isEmpty()) return false
-        val (starts, at) = parsed(stamp) ?: return true
-        val now = read() ?: return false
-        return now.first == starts && (now.second < at || now.second - at > maximum)
+        val parsed = parsed(stamp)
+        return if (parsed == null) true else read()?.let { now ->
+            now.first == parsed.first && (now.second < parsed.second || now.second - parsed.second > maximum)
+        } ?: false
     }
 }

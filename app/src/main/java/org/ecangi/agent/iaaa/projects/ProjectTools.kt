@@ -22,7 +22,10 @@ class ProjectTools(private val context: Context) {
     private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String = runCatching { run(arguments) }
-            .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; err("INVALID_ARGUMENT", it.message ?: "failed") }
+            .getOrElse { failure ->
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                err("INVALID_ARGUMENT", failure.message ?: "failed")
+            }
     }
 
     val all: List<NativeTool> = listOf(

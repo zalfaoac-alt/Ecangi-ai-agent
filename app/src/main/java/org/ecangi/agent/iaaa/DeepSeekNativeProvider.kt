@@ -206,11 +206,13 @@ class DeepSeekNativeProvider(
                     val raw = org.ecangi.agent.iaaa.provider.ProviderWire.boundedText(response)
                     try { turnOf(raw) } catch (e: JSONException) { throw MalformedReply(e) }
                 }.also { promise?.requireActive?.invoke() }
+            } catch (e: MalformedReply) {
+                // HTTP succeeded; a parsing failure has no failed transport event.
+                promise?.requireActive?.invoke()
+                throw e
             } catch (e: IOException) {
                 promise?.requireActive?.invoke()
-                // Link only this actual failed transport's propagated exception; successful HTTP
-                // followed by parsing failure has no failed transport event to associate.
-                if (e !is MalformedReply) traceTransport?.propagated(e)
+                traceTransport?.propagated(e)
                 throw e
             }
         }

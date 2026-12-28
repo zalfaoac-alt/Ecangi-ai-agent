@@ -95,13 +95,15 @@ class NativeToolOrchestrator(
                 return ProviderFailure.answer(prompt, round, observations = observations)
             }
             if (reply.finishReason == "length") {
-                if (requireTool != null && !requiredSucceeded)
-                    throw IllegalStateException("Required tool was not executed: $requireTool")
+                check(requireTool == null || requiredSucceeded) { "Required tool was not executed: $requireTool" }
                 val shorter = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
                     .put("content", if (envelopeMode) ChatPrompts.truncatedRetry() else IAAAPrompts.truncatedReply()))
                 val revision = try { provider.ask(shorter) }
                     catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { if (ProviderFailure.ends(e)) throw e; return ProviderFailure.gone(prompt, round, observations) }
+                    catch (e: Exception) {
+                        if (ProviderFailure.ends(e)) throw e
+                        return ProviderFailure.gone(prompt, round, observations)
+                    }
                 val revised = revision.content?.trim().orEmpty()
                 val safe = if (revision.finishReason == "length" || revision.toolCalls.isNotEmpty() ||
                     revised.isEmpty()) AnswerSourceFlow.RESPONSE_TRUNCATED_MARKER else revised
@@ -109,9 +111,7 @@ class NativeToolOrchestrator(
                 else AgentAnswer(safe, observations.toList(), round + 1)
             }
             if (reply.toolCalls.isEmpty()) {
-                if (requireTool != null && !requiredSucceeded) {
-                    throw IllegalStateException("Required tool was not executed: $requireTool")
-                }
+                check(requireTool == null || requiredSucceeded) { "Required tool was not executed: $requireTool" }
                 val text = reply.content?.trim().orEmpty()
                 if (text.isEmpty()) return ProviderFailure.empty(prompt, round, observations)
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {

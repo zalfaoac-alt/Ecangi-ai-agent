@@ -50,7 +50,7 @@ class ChatDraftsTest {
         assertTrue(open().keep("a", long))
         assertEquals(long, open().of("a"))
         var full = true
-        val drafts = ChatDrafts({ disk }, { if (full) error("disk full"); disk = it })
+        val drafts = ChatDrafts({ disk }, { check(!full) { "disk full" }; disk = it })
         assertFalse(drafts.keep("b", "words"))
         assertEquals("still in the box", "words", drafts.of("b"))
         full = false
@@ -88,7 +88,7 @@ class ChatDraftsTest {
     @Test fun retryingOneChatsFailedSaveCannotOverwriteANewerAcknowledgedEditToAnotherChat() {
         open().keep("a", "original")
         var writable = false
-        val first = ChatDrafts({ disk }, { if (!writable) error("temporary disk refusal"); disk = it })
+        val first = ChatDrafts({ disk }, { check(writable) { "temporary disk refusal" }; disk = it })
         assertFalse(first.keep("a", "older unsaved edit"))
         assertTrue(open().keep("a", "newer acknowledged edit"))
         writable = true
@@ -103,8 +103,8 @@ class ChatDraftsTest {
         open().apply { keep("old-a", "first draft"); keep("old-b", "second draft") }
         val original = disk
         var ready = false
-        val drafts = ChatDrafts({ if (!ready) error("temporary key refusal"); disk },
-            { if (!ready) error("temporary key refusal"); disk = it })
+        val drafts = ChatDrafts({ check(ready) { "temporary key refusal" }; disk },
+            { check(ready) { "temporary key refusal" }; disk = it })
         assertEquals("", drafts.of("old-a"))
         assertFalse(drafts.keep("new-c", "new draft"))
         assertEquals(original, disk)

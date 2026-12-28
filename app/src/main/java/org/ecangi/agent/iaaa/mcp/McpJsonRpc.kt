@@ -25,9 +25,9 @@ internal object McpJsonRpc {
         val trimmed = body.trim()
         val messages = if (trimmed.startsWith("{")) listOf(trimmed) else eventData(body)
         for (text in messages) {
-            val message = runCatching { JSONObject(text) }.getOrNull() ?: continue
-            if (message.has("method")) continue                                  // a server request or notification
-            if (!sameId(message.opt("id"), id)) continue                          // another request's reply
+            val message = runCatching { JSONObject(text) }.getOrNull()
+            // Skip malformed messages, server requests/notifications, and replies for a different id.
+            if (message == null || message.has("method") || !sameId(message.opt("id"), id)) continue
             // A reply for this id that breaks the protocol is not an answer: wrong version, both or neither outcome.
             if (message.opt("jsonrpc") != "2.0") return null
             if (message.has("error") == message.has("result")) return null

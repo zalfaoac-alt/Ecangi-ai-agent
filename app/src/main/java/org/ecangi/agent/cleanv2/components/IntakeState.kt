@@ -62,7 +62,7 @@ internal class IntakeState {
     suspend fun receive(context: Context, uris: List<Uri>, room: Int = AttachedFiles.MAX): Pair<List<String>, String> =
         withContext(Dispatchers.IO) {
             oneAtATime.withLock {
-                all(uris.take(room), { FilePickerHelper.nameOf(context, it) }, { discard(context, it, emptyList()) }) { uri, intake ->
+                all(uris.take(room), { org.ecangi.agent.cleanv2.pickedFileName(context, it) }, { discard(context, it, emptyList()) }) { uri, intake ->
                     FilePickerHelper.receive(context, uri, intake) { name, got, whole ->
                         say(intake, progress(name, got, whole))
                     }

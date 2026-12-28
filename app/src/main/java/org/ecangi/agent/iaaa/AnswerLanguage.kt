@@ -24,17 +24,16 @@ object AnswerLanguage {
 
     /** The language the answer must be in: the one the owner asked for, else the language he wrote in. */
     fun required(question: String): String {
-        if (org.ecangi.agent.iaaa.cite.TranslationRequest.isRequest(question))
-            org.ecangi.agent.iaaa.cite.TranslationRequest.target(question)?.let { return it }
-        EXPLICIT.find(question)?.let { m ->
+        val translated = if (org.ecangi.agent.iaaa.cite.TranslationRequest.isRequest(question))
+            org.ecangi.agent.iaaa.cite.TranslationRequest.target(question) else null
+        return translated ?: EXPLICIT.find(question)?.let { m ->
             val name = m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty().lowercase(java.util.Locale.ROOT)
-            return when {
+            when {
                 name.startsWith("eng") || name.startsWith("ang") || "نجليز" in name || "نكليز" in name -> "en"
                 name.startsWith("fr") || "فرنس" in name -> "fr"
                 else -> "ar"
             }
-        }
-        return ToolLimitEnding.languageOf(question)
+        } ?: ToolLimitEnding.languageOf(question)
     }
 
     fun correction(question: String, answer: String): String? {
@@ -80,12 +79,13 @@ object AnswerLanguage {
         val arabic = letters.count { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
         val wrong = if (lang == "ar") arabic * 100L < letters.length * 50L
             else arabic * 100L > letters.length * 30L
-        if (!wrong && (lang == "ar" || latinLanguage(answer)?.let { it != lang } != true)) return null
-        val language = when (lang) {
-            "ar" -> "Arabic"
-            "fr" -> "French"
-            else -> "English"
+        return if (!wrong && (lang == "ar" || latinLanguage(answer)?.let { it != lang } != true)) null else {
+            val language = when (lang) {
+                "ar" -> "Arabic"
+                "fr" -> "French"
+                else -> "English"
+            }
+            "Rewrite the whole answer in $language. Keep citation numbers and quotes unchanged."
         }
-        return "Rewrite the whole answer in $language. Keep citation numbers and quotes unchanged."
     }
 }

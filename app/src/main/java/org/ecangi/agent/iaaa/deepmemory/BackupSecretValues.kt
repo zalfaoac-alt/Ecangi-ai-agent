@@ -60,8 +60,8 @@ internal object BackupSecretValues {
 
     fun verification(value: String): String? {
         if (value == "legacy-lines") return value
-        val parsed = try { JSONObject(value) } catch (_: org.json.JSONException) { return null }
-        return objectCopy(parsed).toString()
+        val parsed = try { JSONObject(value) } catch (_: org.json.JSONException) { null }
+        return parsed?.let { objectCopy(it).toString() }
     }
 
 }

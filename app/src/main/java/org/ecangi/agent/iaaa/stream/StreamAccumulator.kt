@@ -30,9 +30,9 @@ class StreamAccumulator {
         return try {
             val json = JSONObject(data)
             org.ecangi.agent.iaaa.provider.compatibleEnvelopeFailure(json)?.let { throw it }
-            val choices = json.optJSONArray("choices") ?: return false
-            if (choices.length() > 1) throw IOException("Unexpected multiple model choices")
-            choices.optJSONObject(0)?.let(::take) ?: false
+            val choices = json.optJSONArray("choices")
+            if (choices != null && choices.length() > 1) throw IOException("Unexpected multiple model choices")
+            choices?.optJSONObject(0)?.let(::take) ?: false
         } catch (e: JSONException) {
             throw IOException("Model stream was garbled on the way", e)   // like a cut one: the caller may ask again
         }

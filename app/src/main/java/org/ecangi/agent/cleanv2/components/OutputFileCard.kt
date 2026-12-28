@@ -51,7 +51,7 @@ internal object OutputFiles {
             "created/$leaf" -> listOf(DocumentFiles.directory(filesDir))
             "agent_outputs/$leaf" -> listOf(File(filesDir, "agent_outputs"))
             leaf -> listOf(DocumentFiles.directory(filesDir), File(filesDir, "agent_outputs"))
-            else -> return emptyList()
+            else -> emptyList()
         }
         return dirs.map { File(it, leaf) }.filter { canExport(it, filesDir) && it.canonicalFile == File(it.parentFile!!.canonicalFile, leaf) }
     }

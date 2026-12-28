@@ -13,10 +13,10 @@ internal object ScreenTargetFreshness {
     ): Boolean {
         if (published.id == null || published.packageName.isBlank() || published != active || active != node.window ||
             ScreenPolicy.isBlockedPackage(active.packageName) || !node.visible || !node.enabled || node.password) return false
-        if (node.element != target || ScreenPolicy.isSensitive(target.text) ||
+        return if (node.element != target || ScreenPolicy.isSensitive(target.text) ||
             target.left < 0 || target.top < 0 || target.right > displayWidth || target.bottom > displayHeight ||
             target.left >= target.right || target.top >= target.bottom ||
-            target.centerX !in 0 until displayWidth || target.centerY !in 0 until displayHeight) return false
-        return if (typing) target.editable else target.clickable
+            target.centerX !in 0 until displayWidth || target.centerY !in 0 until displayHeight) false
+        else if (typing) target.editable else target.clickable
     }
 }

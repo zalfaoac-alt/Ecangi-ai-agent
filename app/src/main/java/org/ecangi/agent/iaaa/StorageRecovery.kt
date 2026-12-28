@@ -61,7 +61,7 @@ object StorageRecovery {
     fun writeAtomically(file: File, text: String) = writeAtomically(file, text.toByteArray(Charsets.UTF_8))
 
     fun writeAtomically(file: File, bytes: ByteArray) {
-        val dir = file.absoluteFile.parentFile ?: throw IllegalStateException("No directory for $file")
+        val dir = checkNotNull(file.absoluteFile.parentFile) { "No directory for $file" }
         check(dir.isDirectory || dir.mkdirs()) { "Directory unavailable" }
         val temp = File.createTempFile(file.name + "-", ".tmp", dir)
         try {
@@ -79,11 +79,6 @@ object StorageRecovery {
      * A new file under a name that must be free: [write] fills a hidden file beside it, which takes the name only when
      * it is complete and on the disk. Whatever stops it (an error, a full phone, a crash) leaves no half file there.
      */
-    private val stagingLock = Any()
-    private val activeStaging = mutableSetOf<String>()
-
-    private fun stagingIdentity(file: File) = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
-
     fun <T> land(target: File, write: (File) -> T): T {
         val dir = checkNotNull(target.absoluteFile.parentFile) { "No directory for $target" }
         return withStaging(dir) { staging ->
@@ -91,23 +86,6 @@ object StorageRecovery {
             FileChannel.open(staging.toPath(), StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { it.force(true) }
             synchronized(lockOf(target)) { Files.move(staging.toPath(), target.toPath()) }
             made
-        }
-    }
-
-    /** Registers a scratch file for the lifetime of its writer, including publication under a chosen name. */
-    internal fun <T> withStaging(dir: File, work: (File) -> T): T {
-        check(dir.isDirectory || dir.mkdirs()) { "Directory unavailable" }
-        val staging = synchronized(stagingLock) {
-            File.createTempFile(UNFINISHED, ".tmp", dir).also { activeStaging += stagingIdentity(it) }
-        }
-        val identity = stagingIdentity(staging)
-        try {
-            return work(staging)
-        } finally {
-            synchronized(stagingLock) {
-                staging.delete()
-                activeStaging.remove(identity)
-            }
         }
     }
 
@@ -121,5 +99,28 @@ object StorageRecovery {
         }
     }
 
-    private const val UNFINISHED = ".pending-"
+
+}
+
+private val stagingLock = Any()
+private val activeStaging = mutableSetOf<String>()
+
+private fun stagingIdentity(file: File) = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+private const val UNFINISHED = ".pending-"
+
+/** Registers a scratch file for the lifetime of its writer, including publication under a chosen name. */
+internal fun <T> withStaging(dir: File, work: (File) -> T): T {
+    check(dir.isDirectory || dir.mkdirs()) { "Directory unavailable" }
+    val staging = synchronized(stagingLock) {
+        File.createTempFile(UNFINISHED, ".tmp", dir).also { activeStaging += stagingIdentity(it) }
+    }
+    val identity = stagingIdentity(staging)
+    try {
+        return work(staging)
+    } finally {
+        synchronized(stagingLock) {
+            staging.delete()
+            activeStaging.remove(identity)
+        }
+    }
 }

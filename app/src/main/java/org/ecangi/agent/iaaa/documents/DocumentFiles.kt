@@ -42,7 +42,7 @@ internal class DocumentFiles(
             "$AUTHORED/$leaf" -> listOf(authored())
             "./$leaf" -> listOf(checked)
             leaf -> listOf(authored(), checked)
-            else -> return emptyList()
+            else -> emptyList()
         }
         return places.map { File(it, leaf) }
             .filter { it.isFile && it.canonicalFile == it }
@@ -70,7 +70,7 @@ internal class DocumentFiles(
     /** Writes with [write], which returns its own checks, then publishes under a new name and reads it again. */
     fun save(title: String, extension: String, checkActive: () -> Unit, write: (File) -> List<String>): Receipt {
         val dir = authored()
-        return org.ecangi.agent.iaaa.StorageRecovery.withStaging(dir) { staging ->
+        return org.ecangi.agent.iaaa.withStaging(dir) { staging ->
             checkActive()
             val checks = write(staging)
             val bytes = staging.length()

@@ -24,14 +24,13 @@ object FilePickerHelper {
     /** Validate an untrusted provider filename before using it in the private documents directory. */
     internal fun safeFileName(name: String?): String? {
         val candidate = name?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        if (candidate.length > 128 || candidate == "." || candidate.contains("..") ||
+        return if (candidate.length > 128 || candidate == "." || candidate.contains("..") ||
             candidate.any { it == '/' || it == '\\' || it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() } ||
             candidate.indices.any { index ->
                 val c = candidate[index]
                 (Character.isHighSurrogate(c) && candidate.getOrNull(index + 1)?.let(Character::isLowSurrogate) != true) ||
                     (Character.isLowSurrogate(c) && candidate.getOrNull(index - 1)?.let(Character::isHighSurrogate) != true)
-            }) return null
-        return candidate
+            }) null else candidate
     }
 
     /** "photo.jpg" taken → "photo-2.jpg", "photo-3.jpg"…: the same name sent twice is never refused or overwritten. */
@@ -100,32 +99,6 @@ object FilePickerHelper {
     /** Names given to files that are still being received. */
     private val arriving = HashSet<String>()
 
-    /** A picture without readable measures, or a PDF without a readable structure, is broken; a locked PDF is not. */
-    private fun decodes(file: File, name: String): Boolean = when {
-        isImage(name) -> BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            .also { BitmapFactory.decodeFile(file.absolutePath, it) }.outWidth > 0
-        AttachmentKinds.ending(name) == "pdf" ->
-            try { AndroidPdfPages(file).use { it.count > 0 } } catch (_: SecurityException) { true } catch (e: IOException) { e is PhonePdf.Spent }
-        else -> true
-    }
-
-    internal fun nameOf(context: Context, uri: Uri): String = safeFileName(about(context, uri).first) ?: "?"
-
-    /** The name another app gives for its file, completed from its type, and the size when it says one. */
-    private fun about(context: Context, uri: Uri): Pair<String?, Long?> = try {
-        val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
-        val (name, size) = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            if (!cursor.moveToFirst()) null
-            else {
-                val at = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                val much = cursor.getColumnIndex(OpenableColumns.SIZE)
-                displayName(if (at >= 0) cursor.getString(at) else null) to
-                    (if (much >= 0 && !cursor.isNull(much)) cursor.getLong(much).takeIf { it > 0 } else null)
-            }
-        } ?: (null to null)
-        AttachmentKinds.named(name, mime) to size
-    } catch (_: Exception) { null to null }
-
     /** Some providers return URL-encoded names ("My%20file.pdf"); the owner sees "My file.pdf". */
     internal fun displayName(raw: String?): String? {
         if (raw == null || !raw.contains('%')) return raw
@@ -140,9 +113,9 @@ object FilePickerHelper {
 
     internal fun visionTextFromResponse(raw: String): String {
         val candidates = JSONObject(raw).optJSONArray("candidates") ?: JSONArray()
-        if (candidates.length() == 0) return ""
-        val parts = candidates.getJSONObject(0).optJSONObject("content")
-            ?.optJSONArray("parts") ?: return ""
+        val parts = if (candidates.length() == 0) null else
+            candidates.getJSONObject(0).optJSONObject("content")?.optJSONArray("parts")
+        if (parts == null) return ""
         return (0 until parts.length()).mapNotNull { index ->
             parts.optJSONObject(index)?.optString("text")?.trim()?.takeIf { it.isNotBlank() }
         }.joinToString("\n").trim()
@@ -232,3 +205,30 @@ object FilePickerHelper {
         }
 
 }
+
+/** A picture without readable measures, or a PDF without a readable structure, is broken; a locked PDF is not. */
+private fun decodes(file: File, name: String): Boolean = when {
+    FilePickerHelper.isImage(name) -> BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        .also { BitmapFactory.decodeFile(file.absolutePath, it) }.outWidth > 0
+    AttachmentKinds.ending(name) == "pdf" ->
+        try { AndroidPdfPages(file).use { it.count > 0 } } catch (_: SecurityException) { true }
+        catch (_: PhonePdf.Spent) { true } catch (_: IOException) { false }
+    else -> true
+}
+
+internal fun pickedFileName(context: Context, uri: Uri): String = FilePickerHelper.safeFileName(about(context, uri).first) ?: "?"
+
+/** The name another app gives for its file, completed from its type, and the size when it says one. */
+private fun about(context: Context, uri: Uri): Pair<String?, Long?> = try {
+    val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+    val (name, size) = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+        if (!cursor.moveToFirst()) null
+        else {
+            val at = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            val much = cursor.getColumnIndex(OpenableColumns.SIZE)
+            FilePickerHelper.displayName(if (at >= 0) cursor.getString(at) else null) to
+                (if (much >= 0 && !cursor.isNull(much)) cursor.getLong(much).takeIf { it > 0 } else null)
+        }
+    } ?: (null to null)
+    AttachmentKinds.named(name, mime) to size
+} catch (_: Exception) { null to null }

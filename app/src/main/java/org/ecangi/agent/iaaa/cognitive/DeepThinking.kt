@@ -50,10 +50,11 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
         }
         lastTry = false
         // Tool calls are intermediate; an empty reply or one still asking for tools proves no deep final answer.
-        if (turn.toolCalls.isNotEmpty()) { achieved = null; return true }
-        if (turn.content.isNullOrBlank()) { achieved = null; return false }
-        completed(DEEP)
-        return true
+        return when {
+            turn.toolCalls.isNotEmpty() -> { achieved = null; true }
+            turn.content.isNullOrBlank() -> { achieved = null; false }
+            else -> { completed(DEEP); true }
+        }
     }
 
     /** True once, for the call that follows the second cut reply: the only extra one, whatever becomes of it. */

@@ -102,7 +102,7 @@ class RecallNativeTool(
         } else try {
             if (key.isBlank()) (if (arguments.optString("query").isBlank()) memory.recallAll() else emptyList()) else memory.recall(key)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
-            if (retrieval == null) throw IllegalStateException("saved notes cannot be read")
+            checkNotNull(retrieval) { "saved notes cannot be read" }
             return JSONObject().put("status", "unavailable").put("outcome", KnowledgeAuthority.Outcome.UNAVAILABLE.name).put("count", 0)
                 .put("entries", JSONArray()).put("note", KnowledgeAuthority.status(KnowledgeAuthority.Outcome.UNAVAILABLE, KnowledgeAuthority.Health(unavailable = true))).toString()
         }

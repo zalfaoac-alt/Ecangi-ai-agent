@@ -145,7 +145,8 @@ object PhotoEdit {
                 replace(Bitmap.createBitmap(b, x, y, maxOf(1, (b.width * c[2] / 100).toInt() - x), maxOf(1, (b.height * c[3] / 100).toInt() - y)))
             }
             if (p.rotate != 0 || p.flip) replace(Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply {
-                if (p.flip) postScale(-1f, 1f); if (p.rotate != 0) postRotate(p.rotate.toFloat()) }, true))
+                if (p.flip) postScale(-1f, 1f)
+                if (p.rotate != 0) postRotate(p.rotate.toFloat()) }, true))
             val (w, h) = fit(b.width, b.height, p.maxSide)
             if (w != b.width || h != b.height) replace(Bitmap.createScaledBitmap(b, w, h, true))
             if (p.grey || p.brightness != 0 || p.contrast != 0)

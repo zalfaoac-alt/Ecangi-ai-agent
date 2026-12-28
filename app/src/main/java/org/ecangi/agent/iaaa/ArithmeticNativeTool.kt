@@ -34,9 +34,8 @@ class ArithmeticNativeTool : NativeTool {
 internal fun decimalOperand(value: Any?): BigDecimal? {
     val n = value as? Number ?: return null
     val d = n.toDouble()
-    if (!d.isFinite()) return null
-    val decimal = n.toString().toBigDecimalOrNull() ?: return null
-    return decimal.takeIf { it.compareTo(BigDecimal.valueOf(d)) == 0 }
+    return if (!d.isFinite()) null else n.toString().toBigDecimalOrNull()
+        ?.takeIf { it.compareTo(BigDecimal.valueOf(d)) == 0 }
 }
 
 /** Integer addition, subtraction and multiplication must not silently lose exact bits. Fractions retain Double semantics. */
@@ -46,7 +45,7 @@ internal fun integerResultMatches(op: String, a: BigDecimal, b: BigDecimal, resu
         "add" -> a + b
         "subtract" -> a - b
         "multiply" -> a * b
-        else -> return true
+        else -> null
     }
-    return exact.compareTo(result) == 0
+    return exact == null || exact.compareTo(result) == 0
 }

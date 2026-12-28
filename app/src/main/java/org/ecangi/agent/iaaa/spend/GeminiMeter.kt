@@ -50,11 +50,11 @@ class GeminiMeter internal constructor(
                 null -> if (optional) 0L else null
                 else -> null
             }
-            val input = count("promptTokenCount") ?: return null
+            val input = count("promptTokenCount")
             // Google leaves a zero count out of the reply, and bills thinking as output.
-            val candidates = count("candidatesTokenCount", true) ?: return null
-            val thoughts = count("thoughtsTokenCount", true) ?: return null
-            return runCatching {
+            val candidates = count("candidatesTokenCount", true)
+            val thoughts = count("thoughtsTokenCount", true)
+            return if (input == null || candidates == null || thoughts == null) null else runCatching {
                 val output = Math.addExact(candidates, thoughts)
                 java.math.BigDecimal.valueOf(input).multiply(java.math.BigDecimal.valueOf(INPUT))
                     .add(java.math.BigDecimal.valueOf(output).multiply(java.math.BigDecimal.valueOf(OUTPUT)))

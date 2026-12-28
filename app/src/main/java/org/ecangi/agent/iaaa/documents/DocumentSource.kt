@@ -44,8 +44,7 @@ internal data class DocumentSource(
 
         /** A legacy sidecar without byte proof cannot be used to regenerate the current file. */
         fun proven(authored: File, name: String): DocumentSource? {
-            val source = read(authored, name) ?: return null
-            if (source.publishedSha256.isEmpty()) return null
+            val source = read(authored, name)?.takeIf { it.publishedSha256.isNotEmpty() } ?: return null
             require(source.publishedSha256 == digest(File(authored, name))) { "Document changed since its source was saved" }
             return source
         }

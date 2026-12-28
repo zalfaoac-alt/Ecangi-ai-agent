@@ -130,8 +130,8 @@ object DeepResearchPrompts {
         val text = raw ?: return null
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
-        return runCatching { JSONObject(text.substring(start, end + 1)) }.getOrNull()
+        return if (start < 0 || end <= start) null
+        else runCatching { JSONObject(text.substring(start, end + 1)) }.getOrNull()
     }
 
     data class Query(val text: String, val goal: String, val counter: Boolean)

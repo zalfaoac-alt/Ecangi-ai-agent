@@ -176,11 +176,12 @@ class WebSearchNativeTool(
             val rows = JSONObject(raw).optJSONArray("results") ?: JSONArray()
             val hits = JSONArray()
             for (i in 0 until rows.length()) {
-                val row = rows.optJSONObject(i) ?: continue
-                val url = row.optString("url")
-                if (!url.startsWith("https://") || url.length > 1000) continue
-                hits.put(JSONObject().put("title", row.optString("title").take(250)).put("url", url)
-                    .put("snippet", row.optString("content").replace(Regex("\\s+"), " ").trim().take(SEARCH_SNIPPET_CHARS)))
+                val row = rows.optJSONObject(i)
+                val url = row?.optString("url").orEmpty()
+                if (row != null && url.startsWith("https://") && url.length <= 1000) {
+                    hits.put(JSONObject().put("title", row.optString("title").take(250)).put("url", url)
+                        .put("snippet", row.optString("content").replace(Regex("\\s+"), " ").trim().take(SEARCH_SNIPPET_CHARS)))
+                }
             }
             return hits
         }

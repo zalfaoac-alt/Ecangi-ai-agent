@@ -44,7 +44,10 @@ class ExecutionModule(context: Context) : AgentModule {
     private fun tool(name: String, description: String, schema: String, run: suspend (JSONObject) -> String) = object : NativeTool {
         override val definition = ToolDefinition(name, description, JSONObject(schema))
         override suspend fun execute(arguments: JSONObject): String = runCatching { run(arguments) }
-            .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; ScreenPolicy.error("INVALID_ARGUMENT", it.message ?: "failed") }
+            .getOrElse { failure ->
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                ScreenPolicy.error("INVALID_ARGUMENT", failure.message ?: "failed")
+            }
     }
 
     override val tools: List<NativeTool> = listOf(

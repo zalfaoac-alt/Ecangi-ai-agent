@@ -76,12 +76,12 @@ class ProjectStore(private val file: File) {
         }.trim() }
     }
 
-    fun all(): List<Project> = synchronized(LOCK) { read() }
+    fun all(): List<Project> = synchronized(LOCK) { readProjects(file) }
     /** Exact name first; otherwise the one project whose name contains it (none or several = not found). */
     fun find(name: String): Project? = synchronized(LOCK) {
         val n = name.trim().lowercase()
         if (n.isEmpty()) return@synchronized null
-        val all = read()
+        val all = readProjects(file)
         if (n.startsWith("project:")) return@synchronized all.singleOrNull { it.id.lowercase() == n.removePrefix("project:") }
         val exact = all.filter { it.name.lowercase() == n }
         if (exact.isNotEmpty()) exact.singleOrNull() else all.filter { it.name.lowercase().contains(n) }.singleOrNull()
@@ -103,24 +103,24 @@ class ProjectStore(private val file: File) {
         } catch (e: Exception) {
             throw SecureJson.Damaged("A backup project record cannot be read; project merge refused", e)
         }
-        val mine = read().associateBy { it.id }.toMutableMap(); var n = 0
+        val mine = readProjects(file).associateBy { it.id }.toMutableMap(); var n = 0
         for (p in incoming) {
             val own = mine[p.id]
             if (own == null) { mine[p.id] = p; n++; continue }
             val merged = ProjectMerge.of(own, p)
             if (merged != own) { mine[p.id] = merged; n++ }
         }
-        if (n > 0) write(mine.values.toList())
+        if (n > 0) writeProjects(file, mine.values.toList())
         n
     }
 
     fun create(name: String, objective: String, now: Long = System.currentTimeMillis()): Project = synchronized(LOCK) {
         require(name.isNotBlank() && !SecretFilter.isSecret(name + objective)) { "invalid project" }
-        val named = read().filter { it.name.equals(name.trim(), ignoreCase = true) }
+        val named = readProjects(file).filter { it.name.equals(name.trim(), ignoreCase = true) }
         require(named.size <= 1) { "ambiguous project name; choose a project identifier" }
         named.singleOrNull()?.let { return@synchronized it }
         Project(UUID.randomUUID().toString().take(8), name.trim(), objective.trim(), "", Stage.DRAFT, Status.ACTIVE, emptyList(), emptyList(), now)
-            .also { write(read() + it) }
+            .also { writeProjects(file, readProjects(file) + it) }
     }
 
     /** New Latest Confirmed State; the previous one stays in history. */
@@ -144,15 +144,10 @@ class ProjectStore(private val file: File) {
         return if (change(id) { it.copy(entries = it.entries + e, updated = now) } != null) e else null
     }
 
-    private fun validDue(text: String): Boolean =
-        runCatching { java.time.LocalDate.parse(text) }.isSuccess ||
-            runCatching { java.time.LocalDateTime.parse(text) }.isSuccess ||
-            runCatching { java.time.OffsetDateTime.parse(text) }.isSuccess
-
     /** An action moves forward only: PLANNED → EXECUTED → VERIFIED (or CANCELLED); "discussed" never counts as done. */
     fun markAction(id: String, entryId: String, state: ActionState, now: Long = System.currentTimeMillis()): Project? =
         synchronized(LOCK) {
-            val e = read().firstOrNull { it.id == id }?.entries?.firstOrNull { it.id == entryId && it.kind == "action" }
+            val e = readProjects(file).firstOrNull { it.id == id }?.entries?.firstOrNull { it.id == entryId && it.kind == "action" }
                 ?: return@synchronized null
             if (state.ordinal <= e.state.ordinal) return@synchronized null
             // The state check and durable update share the same lock; a stale caller cannot move backwards.
@@ -162,27 +157,33 @@ class ProjectStore(private val file: File) {
         }
 
     private fun change(id: String, edit: (Project) -> Project): Project? = synchronized(LOCK) {
-        val list = read(); val p = list.firstOrNull { it.id == id } ?: return@synchronized null
-        val n = edit(p); write(list.map { if (it.id == id) n else it }); n
+        val list = readProjects(file); val p = list.firstOrNull { it.id == id } ?: return@synchronized null
+        val n = edit(p); writeProjects(file, list.map { if (it.id == id) n else it }); n
     }
 
-    private fun read(): List<Project> {
-        var collection: JSONArray? = null
-        SecureJson.read(file) { collection = JSONArray(it) }
-        val rows = collection ?: return emptyList()
-        // Decode outside SecureJson's recovery callback: a malformed project is not a missing project,
-        // and must not trigger fallback to an older snapshot or a rewrite of only the readable rows.
-        return (0 until rows.length()).map { index ->
-            try {
-                privacy(decode(rows.getJSONObject(index)))
-            } catch (e: Exception) {
-                throw SecureJson.Damaged("A project record cannot be read; project access refused to preserve data", e)
-            }
+}
+
+private fun readProjects(file: File): List<ProjectStore.Project> {
+    var collection: JSONArray? = null
+    SecureJson.read(file) { collection = JSONArray(it) }
+    val rows = collection ?: return emptyList()
+    // Decode outside SecureJson's recovery callback: a malformed project is not a missing project,
+    // and must not trigger fallback to an older snapshot or a rewrite of only the readable rows.
+    return (0 until rows.length()).map { index ->
+        try {
+            ProjectStore.privacy(ProjectStore.decode(rows.getJSONObject(index)))
+        } catch (e: Exception) {
+            throw SecureJson.Damaged("A project record cannot be read; project access refused to preserve data", e)
         }
     }
-
-    private fun write(list: List<Project>) {
-        SecureJson.write(file, JSONArray().apply { list.forEach { put(encode(it)) } }.toString())
-        org.ecangi.agent.iaaa.notice.NoticeCare.changed()
-    }
 }
+
+private fun writeProjects(file: File, list: List<ProjectStore.Project>) {
+    SecureJson.write(file, JSONArray().apply { list.forEach { put(ProjectStore.encode(it)) } }.toString())
+    org.ecangi.agent.iaaa.notice.NoticeCare.changed()
+}
+
+private fun validDue(text: String): Boolean =
+    runCatching { java.time.LocalDate.parse(text) }.isSuccess ||
+        runCatching { java.time.LocalDateTime.parse(text) }.isSuccess ||
+        runCatching { java.time.OffsetDateTime.parse(text) }.isSuccess

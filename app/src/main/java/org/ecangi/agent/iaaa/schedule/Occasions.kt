@@ -28,10 +28,11 @@ internal object Occasions {
         val due = runCatching { LocalDateTime.parse(occasion) }.getOrNull() ?: return false
         val retry = runCatching { LocalDateTime.parse(e.retryAt) }.getOrNull() == due
         val planned = runCatching { LocalDateTime.parse(e.plannedFor) }.getOrNull()
-        if (e.plannedFor.isNotBlank() && planned != due && !retry) return false
-        val days = ScheduleStore.daySet(e.days)
-        return retry || due.toLocalTime() == ScheduleStore.timeOfDay(e.time) &&
-            (days.isEmpty() || due.dayOfWeek.value in days)
+        return if (e.plannedFor.isNotBlank() && planned != due && !retry) false else {
+            val days = ScheduleStore.daySet(e.days)
+            retry || due.toLocalTime() == ScheduleStore.timeOfDay(e.time) &&
+                (days.isEmpty() || due.dayOfWeek.value in days)
+        }
     }
 
     /** A last run later than now was written under a wrong clock and proves nothing. */
