@@ -19,16 +19,22 @@ import kotlin.coroutines.CoroutineContext
 internal class CognitionTurn(val provider: LLMProvider, val ownerText: String?, private val origin: () -> Boolean) :
     AbstractCoroutineContextElement(Key) {
     private val taken = mutableSetOf<String>()
-    @Volatile var verdict: Verdict? = null
+    data class ReasonEvidence(val verdict: Verdict, val decisiveChecks: Int, val refuted: Int) {
+        init { require(decisiveChecks >= 0 && refuted in 0..decisiveChecks) }
+    }
+    @Volatile var reasonEvidence: ReasonEvidence? = null
         private set
+    val verdict get() = reasonEvidence?.verdict
     @Volatile var proposal: StrategySettings? = null
         private set
     private var insights: List<Hypothesis> = emptyList()
 
     fun current() = origin()
     @Synchronized fun claim(name: String): Boolean = origin() && taken.add(name)
-    @Synchronized fun recordReason(v: Verdict) { verdict = v }
-    @Synchronized fun recordProposal(s: StrategySettings?) { proposal = s }
+    @Synchronized fun recordReason(v: Verdict, decisive: Int = 0, refuted: Int = 0) {
+        if (origin()) reasonEvidence = ReasonEvidence(v, decisive, refuted)
+    }
+    @Synchronized fun recordProposal(s: StrategySettings?) { if (origin()) proposal = s }
 
     /** Only typed results from the existing Insight Engine in this very turn; never JSON supplied by the model. */
     @Synchronized fun recordInsights(outcome: InsightOutcome) {

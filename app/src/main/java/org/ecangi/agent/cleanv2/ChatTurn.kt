@@ -120,6 +120,9 @@ object ChatTurn {
                 org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)))
         val apps = if (registry?.enabledTools().orEmpty().none { it.tool.definition.name == "composio_search" }) null else
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ecangi.agent.iaaa.composio.ComposioSituation.connected(System.currentTimeMillis()) { org.ecangi.agent.iaaa.composio.ComposioKey(context).client().toolkits() } }
+        val cognitionPolicy = runCatching { org.ecangi.agent.iaaa.provider.FreeProviderPolicy(context) }.getOrNull()
+        val cognitionGeneration = runCatching { cognitionPolicy?.generation }.getOrNull()
+        val cognitionPrivacy = org.ecangi.agent.iaaa.governance.StrictLocal.generation
         val provider = ModelProviderFactory.create(context, freeFirstChat = true).let { kotlin.coroutines
             .coroutineContext[TraceRuntime]?.wrap(it) ?: it }
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
@@ -142,7 +145,9 @@ object ChatTurn {
             approvals,
             reviewer = reviewerFor(provider, ActionPolicy.userQuestion(prompt)),
             preferOriginal = ::preferOriginal,
-            allowModules = !temporary
+            allowModules = !temporary, cognitionCurrent = { cognitionGeneration != null &&
+                runCatching { cognitionPolicy?.generation == cognitionGeneration }.getOrDefault(false) &&
+                org.ecangi.agent.iaaa.governance.StrictLocal.generation == cognitionPrivacy }
         ).run(prompt, historyContext(previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = org.ecangi.agent.iaaa.composio.ComposioSituation.attach(org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(system, previous.lastOrNull { it.role == "assistant" }?.verification), apps), envelopeMode = true)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)

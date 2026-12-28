@@ -19,16 +19,23 @@ object StrictLocal {
         "youtube_video", "creative_insight", "advanced_reason")
 
     @Volatile private var enabled = false
+    private val changes = java.util.concurrent.atomic.AtomicLong()
+    internal val generation get() = changes.get()
+
+    private fun update(on: Boolean) {
+        if (enabled != on) changes.incrementAndGet()
+        enabled = on
+    }
 
     /** Process start: loads his saved choice. */
-    fun install(context: Context) {
-        enabled = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+    @Synchronized fun install(context: Context) {
+        update(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false))
     }
 
     fun on(): Boolean = enabled
 
-    fun set(context: Context, on: Boolean) {
-        enabled = on
+    @Synchronized fun set(context: Context, on: Boolean) {
+        update(on)
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
     }
 

@@ -32,7 +32,7 @@ internal class CognitionModule(
     private val journal: (CommitGate) -> HistoryJournal?
 ) : AgentModule {
     constructor(context: Context, registry: ModuleRegistry) : this(registry,
-        { FreeProviderPolicy(context).mode.name },
+        { FreeProviderPolicy(context).let { "${it.mode.name}:${it.generation}" } },
         { WeaknessFinder.rank(FailureLog(File(context.filesDir, "improvement_log.json")).strict(),
             ExperienceStore(File(context.filesDir, ExperienceStore.FILE_NAME)).load(), emptyList(),
             LocalDate.now(), System.currentTimeMillis()) },
@@ -73,8 +73,10 @@ internal class CognitionModule(
             val permit = ModulePermit.take(registry, ID)
             val savedMode = mode()
             val local = StrictLocal.on()
+            val privacyGeneration = StrictLocal.generation
             val allowed = { turn.current() && permit?.holds() == true && !ScreenPolicy.stopped.get() &&
-                savedMode == mode() && (name != REASON || !local && !StrictLocal.on()) }
+                savedMode == mode() && privacyGeneration == StrictLocal.generation &&
+                (name != REASON || !local && !StrictLocal.on()) }
             if (owner?.text.isNullOrBlank() || turn.ownerText != owner?.text ||
                 coroutineContext[PhoneIntents.UnattendedKey] != null || !allowed()) return refused("COGNITION_NOT_PERMITTED").toString()
             if (!turn.claim(name)) return refused("ALREADY_RUN_THIS_TURN").toString()
@@ -103,9 +105,19 @@ internal class CognitionModule(
             val task = TaskProfile(kind, stakes)
             val effort = ThinkingPlan.effort(task).let { it.copy(maxPaths = it.maxPaths.coerceAtMost(3)) }
             val checker = if (kind == TaskKind.CALCULATION) NativeArithmeticProof.forQuestion(text) else null
+            var decisive = 0
+            var refuted = 0
+            val measured = AnswerChecker { answer ->
+                checker?.check(answer)?.also {
+                    if (it.decisive && port.allowed()) {
+                        decisive++
+                        if (!it.passed) refuted++
+                    }
+                }
+            }
             val f = MetacognitiveEngine(ModelPaths(provider, text, "selected-route"),
-                checker = checker ?: AnswerChecker { null }, stopped = stop).solve(task, effort)
-            port.turn.recordReason(f.verdict)
+                checker = measured, stopped = stop).solve(task, effort)
+            port.turn.recordReason(f.verdict, decisive, refuted)
             reasonResult(f.verdict, f.answer, f.verdict == Verdict.DISPUTED, stakes == Stakes.HIGH)
                 .put("paths", f.paths.size).put("evidence", f.evidence ?: JSONObject.NULL)
         }
@@ -119,14 +131,19 @@ internal class CognitionModule(
 
     private suspend fun improve(port: Port, args: JSONObject): JSONObject {
         if (args.length() != 0) return refused("INVALID_ARGUMENTS")
-        // The old logs are device-wide, not project-scoped. Never inspect them inside a project.
-        if (coroutineContext[ChatProject]?.name != "") return refused("PROJECT_SCOPE_UNAVAILABLE")
         val learning = LearningPermit.of(registry) ?: return refused("LEARNING_DISABLED")
         val approved = { port.allowed() && learning.holds() }
-        val target = weaknesses().firstOrNull {
+        val proof = port.turn.reasonEvidence
+        val current = proof?.takeIf { it.refuted > 0 }?.let {
+            WeaknessFinder.Weakness(WeaknessFinder.Source.AUDIT, "P15_LITERAL_REFUTATION",
+                it.refuted, it.decisiveChecks, false)
+        }
+        // Device-wide logs are not project-scoped; a project may use only this turn's own proof.
+        val target = current ?: if (coroutineContext[ChatProject]?.name == "") weaknesses().firstOrNull {
             !it.critical && it.source == WeaknessFinder.Source.FAILURE_LOG &&
                 (it.reference.startsWith("LOW_VERIFICATION:") || it.reference.startsWith("REVISION_DISCARDED:"))
-        } ?: return refused("NO_ELIGIBLE_REPEATED_WEAKNESS")
+        } else null
+        if (target == null) return refused("NO_ELIGIBLE_WEAKNESS_IN_SCOPE")
         val gate = CommitGate { step ->
             if (!approved()) false else LearningPermit.gate(listOf(learning)).commit {
                 if (!approved()) throw CancellationException("Lab permit expired")

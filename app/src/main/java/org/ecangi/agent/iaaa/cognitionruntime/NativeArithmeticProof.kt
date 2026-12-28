@@ -21,7 +21,9 @@ internal object NativeArithmeticProof {
             }
         }.getOrNull() ?: return null
         return AnswerChecker { value ->
-            val number = NumericGlyphs.digits(value.trim()).toBigDecimalOrNull()
+            val raw = NumericGlyphs.digits(value.trim())
+            val number = raw.takeIf { it.length <= 80 && it.matches(Regex("[+-]?\\d+(?:\\.\\d+)?")) }
+                ?.toBigDecimalOrNull()
             number?.let { Check(it.compareTo(expected) == 0, true, "Exact literal decimal arithmetic") }
         }
     }

@@ -48,7 +48,9 @@ internal fun openCognitionJournal(root: File, gate: CommitGate): HistoryJournal?
     check(Files.isDirectory(root.toPath(), LinkOption.NOFOLLOW_LINKS))
     val snapshots = File(root, "snapshots")
     if (!snapshots.exists()) check(snapshots.mkdir())
-    val anchor = CognitionAnchor(File(root, "anchor.sealed"), gate)
+    val anchorFile = File(root, "anchor.sealed")
+    if (!anchorFile.exists() && root.list()?.any { it != "snapshots" } != false) return@runCatching null
+    val anchor = CognitionAnchor(anchorFile, gate)
     val journal = AnchoredFileJournal(snapshots, anchor)
     if (anchor.read() == null && !journal.initialize(ImprovementHistory.initialize(ControlledLab.baseline))) null
     else journal.takeIf { it.read() != null }

@@ -28,7 +28,8 @@ class NativeToolOrchestrator(
     private val reviewer: (suspend (String, List<ToolExecutionRecord>) -> String?)? = null,
     private val preferOriginal: ((String, String, List<ToolExecutionRecord>) -> Boolean)? = null,
     private val allowModules: Boolean = true,
-    private val deviceClock: java.time.Clock? = null, private val boundAuditId: String? = null
+    private val deviceClock: java.time.Clock? = null, private val boundAuditId: String? = null,
+    private val cognitionCurrent: () -> Boolean = { true }
 ) {
     private val registered = tools.associateBy { it.definition.name }
     private fun activeModules(): ModuleRegistry? = if (allowModules) moduleRegistry ?: ModuleRegistry.activeOrNull() else null
@@ -54,7 +55,7 @@ class NativeToolOrchestrator(
         val result = kotlinx.coroutines.withContext(route +
             org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn() +
             org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn(provider,
-                coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text, { cognitionPermit?.holds() == true })) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved, lastCallUsed = route.lastCallUsed)
+                coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text, { cognitionPermit?.holds() == true && cognitionCurrent() })) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved, lastCallUsed = route.lastCallUsed)
         return CoreEndings.guarded(result, observations, ActionPolicy.userQuestion(prompt), envelopeMode, ::permissionFor)
     }
     private suspend fun runInternal(prompt: String, context: List<Pair<String, String>>,
