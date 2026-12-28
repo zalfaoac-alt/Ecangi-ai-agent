@@ -48,8 +48,10 @@ internal object ReturnedToolResult {
     private fun nativeProjection(name: String, raw: String, limit: Int): String? {
         if (name !in setOf("composio_execute", "gmail_list")) return null
         // Native rendering keeps private provider data out of the model loop.
-        val json = runCatching { JSONObject(raw) }.getOrNull()
-        return json?.takeIf { it.has("data") }?.let {
+        val json = StrictJson.objectOrNull(raw) ?: return JSONObject()
+            .put("status", "error").put("reason", "Malformed private connector receipt")
+            .put("data_not_sent_to_model", true).toString()
+        return json.takeIf { it.has("data") }?.let {
             it.remove("data")
             boundedPreview(it.put("data_not_sent_to_model", true).toString(), limit)
         }

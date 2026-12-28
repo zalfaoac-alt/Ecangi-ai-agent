@@ -98,4 +98,21 @@ class ReturnedToolResultTest {
         assertTrue(sent.length <= 8000)
     }
 
+
+    @Test fun malformedPrivateConnectorReceiptNeverReturnsItsRawPayloadToTheModel() {
+        val marker = "SYNTHETIC_PRIVATE_FIXTURE"
+        val data = "{\"data\":{\"message\":\"$marker\"}"
+        for (tool in listOf("gmail_list", "composio_execute")) {
+            val malformed = listOf(data, data + "} trailing", "$marker plain invalid receipt")
+            for (raw in malformed) {
+                val record = returned(tool, raw)
+                assertFalse(record.success)
+                assertEquals(raw, record.output)
+                val projected = JSONObject(ReturnedToolResult.modelOutput(record))
+                assertFalse(projected.toString().contains(marker))
+                assertTrue(projected.getBoolean("data_not_sent_to_model"))
+                assertEquals("error", projected.getString("status"))
+            }
+        }
+    }
 }
