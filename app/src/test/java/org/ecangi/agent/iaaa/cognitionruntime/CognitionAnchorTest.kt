@@ -28,4 +28,22 @@ class CognitionAnchorTest {
         assertNull(openCognitionJournal(dir, CommitGate.ALWAYS))
         assertTrue(File(dir, "snapshots").listFiles()!!.isNotEmpty())
     }
+
+    @Test fun interruptedFirstBootstrapCanResumeWithoutDiscardingHistory() {
+        val dir = Files.createTempDirectory("cognition-first-stop").toFile()
+        assertNull(openCognitionJournal(dir, CommitGate { false }))
+        val restored = requireNotNull(openCognitionJournal(dir, CommitGate.ALWAYS))
+        val snapshot = requireNotNull(restored.read())
+        assertEquals(ImprovementHistory.initialize(ControlledLab.baseline).anchor, snapshot.anchor)
+        assertEquals(1, snapshot.records.size)
+        assertEquals(snapshot, openCognitionJournal(dir, CommitGate.ALWAYS)?.read())
+    }
+
+    @Test fun sealedInitialAnchorWithoutSnapshotCanRecoverExactBaseline() {
+        val dir = Files.createTempDirectory("cognition-sealed-first").toFile()
+        val initial = ImprovementHistory.initialize(ControlledLab.baseline)
+        val authority = CognitionAnchor(File(dir, "anchor.sealed"), CommitGate.ALWAYS)
+        assertTrue(authority.seal(null, initial.anchor))
+        assertEquals(initial.anchor, openCognitionJournal(dir, CommitGate.ALWAYS)?.read()?.anchor)
+    }
 }

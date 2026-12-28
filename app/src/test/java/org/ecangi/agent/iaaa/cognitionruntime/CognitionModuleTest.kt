@@ -124,6 +124,98 @@ class CognitionModuleTest {
         else assertEquals("NO_CURRENT_TYPED_HYPOTHESIS", discovery.getString("code"))
     }
 
+    @Test fun prematureP16AndP17CanExecuteOnceAfterTheirPrerequisitesArrive() = runBlocking {
+        val dir = Files.createTempDirectory("cognition-pipeline").toFile()
+        val r = ModuleRegistry(File(dir, "state.json"), ModuleAuditLog(File(dir, "audit.jsonl")))
+        r.register(org.ecangi.agent.iaaa.learning.LearningModule())
+        r.enableByDefault(org.ecangi.agent.iaaa.learning.LearningModule.ID)
+        var globalReads = 0
+        val initial = org.ecangi.agent.iaaa.improve.ImprovementHistory.initialize(ControlledLab.baseline)
+        var snapshot = org.ecangi.agent.iaaa.improve.HistoryJournal.Snapshot(initial.records, initial.anchor)
+        val journal = object : org.ecangi.agent.iaaa.improve.HistoryJournal {
+            override fun read() = snapshot
+            override fun append(expected: org.ecangi.agent.iaaa.improve.ImprovementHistory.Anchor,
+                                next: org.ecangi.agent.iaaa.improve.ImprovementHistory): Boolean {
+                if (snapshot.anchor != expected) return false
+                snapshot = org.ecangi.agent.iaaa.improve.HistoryJournal.Snapshot(next.records, next.anchor)
+                return true
+            }
+        }
+        r.register(CognitionModule(r, { "FREE_ONLY:1" }, { globalReads++; error("cross-project read") }, { journal }))
+        r.enableByDefault(CognitionModule.ID)
+        val question = "125 * 16"
+        var outer = 0
+        var inner = 0
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                if (toolChoice == "none") {
+                    inner++
+                    val number = if (inner == 1) "2001" else "2000"
+                    return ModelTurn(JSONObject().put("answer", number).put("assumptions", JSONArray()).toString())
+                }
+                outer++
+                return when (outer) {
+                    1 -> ModelTurn(null, listOf(NativeToolCall("early-p16", "controlled_improvement", "{}")))
+                    2 -> ModelTurn(null, listOf(NativeToolCall("early-p17", "discovery_trial", "{}")))
+                    3 -> ModelTurn(null, listOf(NativeToolCall("p15", "advanced_reason",
+                        """{"kind":"CALCULATION","stakes":"LOW"}""")))
+                    4 -> ModelTurn(null, listOf(NativeToolCall("p16", "controlled_improvement", "{}")))
+                    5 -> ModelTurn(null, listOf(NativeToolCall("p17", "discovery_trial", "{}")))
+                    6 -> ModelTurn(null, listOf(NativeToolCall("repeat-p16", "controlled_improvement", "{}")))
+                    else -> ModelTurn("done")
+                }
+            }
+        }
+        val approval = object : ToolAuthorization {
+            override suspend fun approved(call: NativeToolCall, arguments: JSONObject) = true
+        }
+        val result = withContext(PhoneIntents.Owner(question) + ChatProject("only-this-project")) {
+            NativeToolOrchestrator(provider, emptyList(), emptyMap(), approval, moduleRegistry = r).run(question)
+        }
+        assertEquals(listOf("controlled_improvement", "discovery_trial", "advanced_reason",
+            "controlled_improvement", "discovery_trial", "controlled_improvement"), result.toolResults.map { it.name })
+        assertEquals("NO_ELIGIBLE_WEAKNESS_IN_SCOPE", JSONObject(result.toolResults[0].output).getString("code"))
+        assertEquals("NO_CURRENT_TYPED_HYPOTHESIS", JSONObject(result.toolResults[1].output).getString("code"))
+        assertEquals("VERIFIED", JSONObject(result.toolResults[2].output).getString("status"))
+        val review = JSONObject(result.toolResults[3].output)
+        assertEquals("SYNTHETIC_OFFLINE_ONLY", review.getString("scope"))
+        assertFalse(review.getBoolean("applied"))
+        assertTrue(snapshot.records.size >= 2)
+        assertEquals(0, globalReads)
+        assertEquals(ControlledLab.baseline,
+            org.ecangi.agent.iaaa.improve.ImprovementHistory.restore(snapshot.records, snapshot.anchor)!!.active())
+        val discovery = JSONObject(result.toolResults[4].output)
+        if (review.getString("status") == "PROPOSED")
+            assertEquals("OFFLINE_SIMULATION_OR_NOT_TESTED", discovery.getString("scope"))
+        else assertEquals("NO_CURRENT_TYPED_HYPOTHESIS", discovery.getString("code"))
+        assertEquals("ALREADY_RUN_THIS_TURN", JSONObject(result.toolResults[5].output).getString("code"))
+    }
+
+
+    @Test fun unsolicitedAdvancedReasoningCannotDispatchAdditionalProviderCalls() = runBlocking {
+        val r = registry()
+        val exact = "Hello"
+        var outer = 0
+        var inner = 0
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                if (messages.optJSONObject(0)?.optString("content").orEmpty()
+                        .contains("End with one JSON object and nothing after it")) {
+                    inner++
+                    return ModelTurn("""{"answer":"A","assumptions":[]}""", finishReason = "stop")
+                }
+                outer++
+                return if (outer == 1) ModelTurn(null, listOf(NativeToolCall("unsolicited", "advanced_reason",
+                    """{"kind":"LOGIC","stakes":"LOW"}"""))) else ModelTurn("Hello")
+            }
+        }
+        val result = withContext(PhoneIntents.Owner(exact) + ChatProject("")) {
+            NativeToolOrchestrator(provider, emptyList(), emptyMap(), moduleRegistry = r).run(exact)
+        }
+        assertEquals(0, inner)
+        assertFalse(result.toolResults.single().success)
+    }
+
     @Test fun turnInvalidationPreventsNewReasoningEvenWhenModuleRemainsEnabled() = runBlocking {
         val r = registry()
         var valid = true
