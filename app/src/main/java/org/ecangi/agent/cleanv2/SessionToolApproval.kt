@@ -87,6 +87,7 @@ open class SessionToolApproval(
                     CouncilModule.cleaned(arguments) ?: "(invalid input: nothing will be sent)")
                 "forget" -> PendingToolApproval(call.id, call.name,
                     arguments.optString("id").ifBlank { arguments.optString("key") }, clip(forgetText))
+                "controlled_improvement" -> PendingToolApproval(call.id, call.name, "", "")
                 // Owner protocol: any classified action shows exactly what it will do (all its arguments).
                 else -> PendingToolApproval(call.id, call.name, call.name, clip(arguments.toString(2)))
             }
@@ -114,10 +115,14 @@ open class SessionToolApproval(
             "save_to_file" -> arguments.optString("content")
             "remember" -> arguments.optString("value")
             "forget" -> forgetText
+            "advanced_reason" -> kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text.orEmpty()
             else -> ""
         }
         if (fullBuiltIn.length > PREVIEW_LIMIT) return "APPROVAL_PREVIEW_TOO_LARGE"
-        val shown = describe(call, arguments, forgetText, preview)
+        if (call.name == "advanced_reason" && (fullBuiltIn.isBlank() ||
+                org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(fullBuiltIn))) return "APPROVAL_REQUIRED_OR_DENIED"
+        val described = describe(call, arguments, forgetText, preview)
+        val shown = if (call.name == "advanced_reason") described.copy(target = "", preview = fullBuiltIn) else described
         val full = OutboundProvenance.outgoing(call.name, arguments)?.takeIf { OutboundProvenance.applies(call.name) }
             ?.let { text -> shown.copy(preview = OutboundProvenance.note(text,
                 kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]) + "\n\n" + shown.preview) }

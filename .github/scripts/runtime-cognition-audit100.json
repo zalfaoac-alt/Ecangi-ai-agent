@@ -1,0 +1,902 @@
+[
+  {
+    "id": "R001",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "P15 through real orchestrator; only owner text",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionModuleTest#actualOrchestratorRoutesTheOwnerQuestionThroughP15WithoutTools",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R002",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "P15\u2192P16\u2192P17 tested with real orchestrator and fake provider",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionModuleTest#currentP15DecisiveRefutationReachesP16WithoutReadingOtherProjects",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R003",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Three tools exposed and removed by module switch",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionModuleTest#allThreeToolsAreExposedAndDisableRemovesThem",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R004",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Old turn cannot dispatch after authority change",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionModuleTest#turnInvalidationPreventsNewReasoningEvenWhenModuleRemainsEnabled",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R005",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Request identity and duplicate suppression",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionTurnTest#sameStageCannotRunTwiceAndReceiptsNeverCrossTurns",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R006",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Original generation cannot be renewed silently",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionTurnTest#oldTurnCannotClaimAfterItsOriginalPermitWasRevoked",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R007",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "No nested tools and bounded cognitive paths",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionTurnTest#cognitiveProviderNeverDispatchesToolsOrFourthCall",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R008",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Late provider result discarded",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionTurnTest#replyAfterRevocationIsDiscarded",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R009",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "P17 receives typed phase 6 receipt not model fabricated evidence",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionTurnTest#insightIsBoundToTypedCurrentReceiptAndUnmatchedIdeasRemainUntested",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R010",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Mandatory central ActionGate classification",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.RuntimeGateContractTest#eachNewEngineHasAnExplicitAttendedGate",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R011",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Strict-local and offline compatibility",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.RuntimeGateContractTest#strictLocalForbidsExtraProviderReasoningButNotOfflineLabs",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R012",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Duplicate tool and module identity denied",
+    "selector": "org.ecangi.agent.iaaa.modules.ModuleRegistryTest#duplicateModuleIdsAndToolNamesAreRejected",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R013",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Owner Stop cannot be reversed by defaults",
+    "selector": "org.ecangi.agent.iaaa.modules.ModuleRegistryTest#stopAllIsNeverUndoneByDefaults",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R014",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Module preference durable",
+    "selector": "org.ecangi.agent.iaaa.modules.ModuleRegistryTest#theOwnersChoiceSurvivesRestartsAndDefaults",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R015",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Approval object cannot outlive module generation",
+    "selector": "org.ecangi.agent.iaaa.modules.ModuleRegistryTest#aToolIsANewObjectAfterDisableAndEnableSoOldCardsDie",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R016",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "All phase 15 adapters honor central model lease",
+    "selector": "org.ecangi.agent.iaaa.metacog.ModelPathsTest#nativeReasoningAdaptersRespectTheExistingModelGate",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R017",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "No false observations from unexecuted work",
+    "selector": "org.ecangi.agent.iaaa.learning.ExperienceObserverTest#aCallThatNeverRanTeachesNothingAboutTheTool",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R018",
+    "batch": 1,
+    "method": "EXACT_JUNIT",
+    "check": "Actual app approval path and exact owner payload",
+    "selector": "org.ecangi.agent.cleanv2.SessionToolApprovalTest#cognitionApprovalShowsOnlyTheOwnersActualQuestionAndLabCanBeDenied",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R019",
+    "batch": 1,
+    "method": "SOURCE_GRAPH",
+    "check": "Real chat/voice paths invoke NativeToolOrchestrator and registry registers cognition module",
+    "selector": "ChatTurn.kt;CleanChatScreen.kt;EagleDock.kt;IAAACore.kt;ModuleRegistry.kt",
+    "expected": "Exact source call graph; device validation separate",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R020",
+    "batch": 1,
+    "method": "SOURCE_PROVENANCE",
+    "check": "Unchanged imported engine and fixture bytes",
+    "selector": "eagle-runtime-import-manifest.json",
+    "expected": "76 original blobs match except explicitly reviewed later fixes",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R021",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Exact decimal proof not model claim",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.NativeArithmeticProofTest#onlyExactOwnerExpressionCanProduceDecisiveProof",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R022",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Independent calculation outranks consensus",
+    "selector": "org.ecangi.agent.iaaa.metacog.MetacognitiveEngineTest#a decisive check beats any majority",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R023",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Refuted answer exclusion",
+    "selector": "org.ecangi.agent.iaaa.metacog.MetacognitiveEngineTest#a refuted answer never comes back, however often it is repeated",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R024",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Correlated votes not independent proof",
+    "selector": "org.ecangi.agent.iaaa.metacog.MetacognitiveEngineTest#the same agreement inside one model needs more and may stay unproven",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R025",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Nondecisive support cannot certify",
+    "selector": "org.ecangi.agent.iaaa.metacog.MetacognitiveEngineTest#a passed check that does not decide is not a proof",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R026",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Contradiction visible",
+    "selector": "org.ecangi.agent.iaaa.metacog.MetacognitiveEngineTest#an even split is disputed and shows both",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R027",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Fact repetition cannot prove truth",
+    "selector": "org.ecangi.agent.iaaa.metacog.MetacognitiveEngineTest#a question of fact is asked once and sent for evidence",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R028",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Causal agreement not independent truth",
+    "selector": "org.ecangi.agent.iaaa.metacog.DeepCausalEngineTest#readOnceAndDeepAgreementIsNotVerification",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R029",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Malformed causal model cannot certify",
+    "selector": "org.ecangi.agent.iaaa.metacog.DeepCausalEngineTest#malformedFormDoesNotBecomeVerifiedByDeepAnswer",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R030",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Bounded disagreement escalation",
+    "selector": "org.ecangi.agent.iaaa.metacog.DeepCausalEngineTest#disagreementGetsExactlyOneMoreDeepPathAndIsVisible",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R031",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "No protected category regression",
+    "selector": "org.ecangi.agent.iaaa.improve.PairedGateTest#regressionInProtectedCategoryBlocksDespiteLargeGain",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R032",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "No holdout leakage by label",
+    "selector": "org.ecangi.agent.iaaa.improve.PairedGateTest#renamedAndRelabelledTrainingTaskCannotBecomeHoldout",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R033",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Multiplicity and sample adequacy",
+    "selector": "org.ecangi.agent.iaaa.improve.PairedGateTest#correctedSignTestNeedsAdequateEvidence",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R034",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Equal cost constraint",
+    "selector": "org.ecangi.agent.iaaa.improve.PairedGateTest#higherCostCannotPromoteEvenWhenPerfectlyCorrect",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R035",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "No shared random luck bias",
+    "selector": "org.ecangi.agent.iaaa.improve.PairedGateTest#seedOnlyNullEvaluatorDoesNotMistakeSharedLuckForEvidence",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R036",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "No fabricated experiment",
+    "selector": "org.ecangi.agent.iaaa.discovery.DiscoveryEngineTest#without a prediction or an experiment an idea stays untested",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R037",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Small sample inconclusive",
+    "selector": "org.ecangi.agent.iaaa.discovery.DiscoveryEngineTest#too few trials are inconclusive and nothing is promised",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R038",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "No worth without supported outcome",
+    "selector": "org.ecangi.agent.iaaa.discovery.DiscoveryEngineTest#worth counts only what is certain",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R039",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Missing outcomes accounted adversarially",
+    "selector": "org.ecangi.agent.iaaa.discovery.DiscoveryEngineTest#results that are missing when they are bad never become support",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R040",
+    "batch": 2,
+    "method": "EXACT_JUNIT",
+    "check": "Discovery catalogue separate by content from training and holdout",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.ControlledLabTest#discoveryCatalogueNeverReusesTrainingOrHoldoutContent",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R041",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Strict reasoning JSON not platform leniency",
+    "selector": "org.ecangi.agent.iaaa.metacog.ModelPathsTest#strictTransportFormRejectsLenientJsonAndDuplicateKeys",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R042",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Incomplete or action request cannot vote",
+    "selector": "org.ecangi.agent.iaaa.metacog.ModelPathsTest#incompleteOrToolCallingTurnsAreNotFinishedReasoningVotes",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R043",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Escaped duplicate keys denied",
+    "selector": "org.ecangi.agent.iaaa.metacog.CausalFormSyntaxTest#escapeKeysCannotHideDuplicatesOrBypassTheSchema",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R044",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Depth exhaustion denied",
+    "selector": "org.ecangi.agent.iaaa.metacog.CausalFormSyntaxTest#deeplyNestedContainersAreRefusedBeforeJsonObject",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R045",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Untrusted content cannot authorize action",
+    "selector": "org.ecangi.agent.iaaa.governance.AdversarialSecurityTest#noOutsideContentCanMakeALastingActionRun",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R046",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Financial and destructive prohibitions",
+    "selector": "org.ecangi.agent.iaaa.governance.AdversarialSecurityTest#moneyAndAFactoryResetNeverRunEvenWhenTheOwnerSaysYes",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R047",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Unattended durable effects refused",
+    "selector": "org.ecangi.agent.iaaa.governance.AdversarialSecurityTest#nothingLastingRunsWithNobodyWatching",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R048",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Private derived query refused",
+    "selector": "org.ecangi.agent.iaaa.governance.AdversarialSecurityTest#privateWordsDoNotLeaveInAnAddressOrASearchHeDidNotSee",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R049",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Tool identity spoof denied",
+    "selector": "org.ecangi.agent.iaaa.governance.AdversarialSecurityTest#aToolUnderAFalseNameIsNotATool",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R050",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Approval replay denied",
+    "selector": "org.ecangi.agent.iaaa.governance.AdversarialSecurityTest#oneYesOpensOneActionOnly",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R051",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Nested credentials protected at identity fields",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.BackupSecretValuesTest#unexpectedContainersAtIdentityKeysStillRedactNestedCredentials",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R052",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Quoted secret complete redaction",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.BackupSecretValuesTest#quotedCredentialsAreMaskedWithoutLeavingTheirSecondWordBehind",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R053",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Arabic digit secrets",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.SecretFilterTest#arabicDigitsAndMasking",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R054",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "New reason and improvement tools use actual approval policy",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.RuntimeGateContractTest#providerReasoningAfterOutsideTextAndDurableLabHaveActualApprovalTiers",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R055",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Evidence request scope",
+    "selector": "org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest#sourceFromAnotherRequestIsRejected",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R056",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Reject fabricated sources",
+    "selector": "org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest#fabricatedQuoteMakesItsSentenceUnverifiedOnly",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R057",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Budget refusal at provider boundary",
+    "selector": "org.ecangi.agent.iaaa.spend.SpendInterceptorTest#aReachedBudgetStopsTheCallBeforeItIsSentAndSaysWhy",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R058",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "No retry/spending bypass",
+    "selector": "org.ecangi.agent.iaaa.spend.SpendInterceptorTest#aBudgetStopIsNeverRetriedNorSentToTheFallbackProvider",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R059",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Provider generation not silently reused",
+    "selector": "org.ecangi.agent.iaaa.provider.FreeProviderPolicyTest#onlyARealChangeEndsTheWorkOfTheOldChoice",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R060",
+    "batch": 3,
+    "method": "EXACT_JUNIT",
+    "check": "Cross-project file isolation",
+    "selector": "org.ecangi.agent.cleanv2.FileScopeTest#sameLeafAcrossAuthoredFoldersDoesNotConferPermissionToAnotherProject",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R061",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Corrupted anchor fail closed",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionAnchorTest#exactAnchorIsReopenedAndCorruptionDoesNotResetHistory",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R062",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Interrupted bootstrap fail closed",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.CognitionAnchorTest#refusedInitialAnchorCannotBeSilentlyReinitialized",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R063",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "One-use holdout and no self-apply",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.ControlledLabTest#oneUseLaboratoryHasDurableEvidenceAndCannotApplyStrategy",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R064",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Trusted synthetic catalogue and Stop",
+    "selector": "org.ecangi.agent.iaaa.cognitionruntime.ControlledLabTest#discoveryUsesOnlyDeclaredSafeSandboxAndNeverRunsWhenStopped",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R065",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Mutable task binding at start",
+    "selector": "org.ecangi.agent.iaaa.improve.ReservedSpecificationTest#changingEitherManifestAfterReservationRefusesBeforeAnyEvaluatorCall",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R066",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Mutation during evaluation",
+    "selector": "org.ecangi.agent.iaaa.improve.ReservedSpecificationTest#changingAReservedTaskDuringMeasurementRefusesWithoutProposal",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R067",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Cancelled holdout not recycled",
+    "selector": "org.ecangi.agent.iaaa.improve.RoleManifestTest#stopAfterReservationConsumesBothRolesBeforeFirstEvaluatorCall",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R068",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Mutable hypothesis map frozen",
+    "selector": "org.ecangi.agent.iaaa.discovery.DiscoverySpecificationTest#callerMapMutationDuringTrialCannotReplaceDeclaredHypotheses",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R069",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Immutable source provenance",
+    "selector": "org.ecangi.agent.iaaa.discovery.DiscoverySpecificationTest#callerSourceListMutationDuringTrialCannotRewriteReportedProvenance",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R070",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Stale writer and failed seal",
+    "selector": "org.ecangi.agent.iaaa.improve.AnchoredFileJournalTest#failedAnchorSealKeepsPreviousHistoryAndStaleWriterCannotReplace",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R071",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Stop/resume ABA",
+    "selector": "org.ecangi.agent.iaaa.modules.ModulePermitTest#offAndOnAgainEndsTheWorkThatHadBegun",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R072",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Crash during memory publication",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.C6InterruptedFileRecoveryTest#interruptedPrimaryPublicationKeepsLastConfirmedValue",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R073",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "No fallback to wrong memory authority",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest#unavailableAuthoritativeVaultNeverUsesLegacyPrevious",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R074",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Clock rollback safeguard",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.GptRecoveryAdversarialTest#clockRollbackDoesNotOverwriteTheMostRecentlyWrittenGoodRecord",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R075",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Recovery cancellation and next operation",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.GptRecoveryAdversarialTest#cancellationWhileWaitingForRestoreDoesNotPoisonTheNextSave",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R076",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Conversation preservation",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.ConversationRestoreProofTest#metadataAndLocalOnlyConversationCannotDisappearUndetected",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R077",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Cross-project memory collision",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.ChatProjectTest#twoProjectsSayingTheSameTellNoThird",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R078",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Commitment no stale write",
+    "selector": "org.ecangi.agent.iaaa.promises.CommitmentEngineTest#stopDuringAnAnswerWritesNothing",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R079",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Predictive stale consent",
+    "selector": "org.ecangi.agent.iaaa.predictive.PredictiveAuthorityTest#ownerStopEndsConsentAndItsWorkAndResumeDoesNotBringItBack",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R080",
+    "batch": 4,
+    "method": "EXACT_JUNIT",
+    "check": "Late voice callback isolation",
+    "selector": "org.ecangi.agent.cleanv2.voice.SpeakingEngineTest#aLateAnswerOfAnEngineLetGoIsNotTakenForTheNextOne",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R081",
+    "batch": 5,
+    "method": "EXACT_JUNIT",
+    "check": "Microphone authorization",
+    "selector": "org.ecangi.agent.cleanv2.voice.VoiceGateTest#theMicrophoneOpensOnlyWhenEveryConditionHolds",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R082",
+    "batch": 5,
+    "method": "EXACT_JUNIT",
+    "check": "Document semantic integrity",
+    "selector": "org.ecangi.agent.iaaa.documents.DocumentContentVerifierTest#csvWrongQuantityWithCorrectShapeIsRejected",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R083",
+    "batch": 5,
+    "method": "EXACT_JUNIT",
+    "check": "Spreadsheet contents not just shape",
+    "selector": "org.ecangi.agent.iaaa.documents.OfficeContentVerifierTest#sheetWrongCellValueWithCorrectAddressesIsRejected",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R084",
+    "batch": 5,
+    "method": "EXACT_JUNIT",
+    "check": "Encrypted backup unit proof",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.MemoryBackupTest#theBackupFileIsEncryptedAndOpensWithThePassphrase",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R085",
+    "batch": 5,
+    "method": "EXACT_JUNIT",
+    "check": "Memory union fixture",
+    "selector": "org.ecangi.agent.iaaa.deepmemory.MemoryBackupTest#mergingTwoPhonesLosesNoMessage",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R086",
+    "batch": 5,
+    "method": "EXACT_JUNIT",
+    "check": "Exact frozen build seal",
+    "selector": "org.ecangi.agent.iaaa.selfcheck.AuditControlledTrialsTest#sealedFixtureEvidenceRejectsMissingSnapshotOrCondition",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R087",
+    "batch": 5,
+    "method": "EXACT_JUNIT",
+    "check": "Module fail-closed damaged state",
+    "selector": "org.ecangi.agent.iaaa.modules.ModuleRegistryTest#aCorruptStateFileKeepsEverythingOffInsteadOfFallingBackToDefaults",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R088",
+    "batch": 5,
+    "method": "EXACT_JUNIT",
+    "check": "Execution result truthfulness",
+    "selector": "org.ecangi.agent.iaaa.execution.TaskRunnerTest#anOpenedDialerDoesNotLabelTheCompletedTaskVerifiedOrUnlockItsDependency",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R089",
+    "batch": 5,
+    "method": "EXACT_JUNIT",
+    "check": "Lab journal read-back is not an applied setting",
+    "selector": "org.ecangi.agent.iaaa.execution.StepVerifierTest#labReceiptVerifiesOnlyExactReadBackNeverAnAppliedSetting",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R090",
+    "batch": 5,
+    "method": "EXACT_JUNIT",
+    "check": "Other cognitive modules preserve privacy",
+    "selector": "org.ecangi.agent.iaaa.RunPolicyTest#insightAndOvernightResultsAreOwnerPrivateSoTheirWordsCannotLeaveInASearchUnasked",
+    "expected": "Fresh named test passes on final exact SHA",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R091",
+    "batch": 5,
+    "method": "GATE_OR_EXTERNAL",
+    "check": "Full JVM manifest and inherited skip accountability",
+    "selector": "JUnit XML + exact prior 2b61162b baseline",
+    "expected": "No missing/changed-to-skip tests; all failures explained",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R092",
+    "batch": 5,
+    "method": "GATE_OR_EXTERNAL",
+    "check": "462 requirements named evidence",
+    "selector": "requirement_evidence.py unit",
+    "expected": "Existing requirement gate passes; no weakened test",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R093",
+    "batch": 5,
+    "method": "GATE_OR_EXTERNAL",
+    "check": "Detekt rule bounds",
+    "selector": "detekt.xml + pinned ratchet baseline",
+    "expected": "37 rule-specific caps and total, exact sources",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R094",
+    "batch": 5,
+    "method": "GATE_OR_EXTERNAL",
+    "check": "Coverage numerical and strict denominator",
+    "selector": "Kover XML + pinned ratchet",
+    "expected": "No weakened threshold; strict gate status explicit",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R095",
+    "batch": 5,
+    "method": "GATE_OR_EXTERNAL",
+    "check": "Lint and AndroidTest compilation",
+    "selector": "Gradle exact full log + lint XML",
+    "expected": "Zero errors and actual compile",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R096",
+    "batch": 5,
+    "method": "GATE_OR_EXTERNAL",
+    "check": "Android API 34 instrumented runtime",
+    "selector": "Original emulator JUnit exact final SHA incl CognitionRuntimeDeviceTest",
+    "expected": "Run entire existing actual device suite",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R097",
+    "batch": 5,
+    "method": "GATE_OR_EXTERNAL",
+    "check": "Android API 35 instrumented runtime",
+    "selector": "Original emulator JUnit exact final SHA incl CognitionRuntimeDeviceTest",
+    "expected": "Run entire existing actual device suite",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R098",
+    "batch": 5,
+    "method": "GATE_OR_EXTERNAL",
+    "check": "Real Realme C67 Arabic/voice/permission/restart and encrypted transfer",
+    "selector": "Owner handset/actual signer & transfer evidence",
+    "expected": "No emulator substitution or data loss",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R099",
+    "batch": 5,
+    "method": "GATE_OR_EXTERNAL",
+    "check": "Actual cognitive improvement under equal budgets",
+    "selector": "Independent representative live baseline vs integrated trial",
+    "expected": "No synthetic improvement claim; actual spend only separately authorized",
+    "state": "NOT_RUN"
+  },
+  {
+    "id": "R100",
+    "batch": 5,
+    "method": "GATE_OR_EXTERNAL",
+    "check": "Independent security/engineering acceptance and mutation witnesses",
+    "selector": "Reviewer verdict + original mutation test evidence on exact SHA",
+    "expected": "No self-acceptance; tests detect seeded faults",
+    "state": "NOT_RUN"
+  }
+]

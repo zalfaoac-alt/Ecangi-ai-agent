@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.metacog
 
 import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.ModelTurn
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,7 +13,7 @@ import org.json.JSONObject
 class ModelPaths(private val provider: LLMProvider, private val question: String,
                  private val family: String) : PathRunner {
     override suspend fun run(strategy: Strategy, attempt: Int): PathAnswer? =
-        parse(provider.complete(messages(strategy), JSONArray(), "none").completedPathText(), family)
+        parse(provider.ask(messages(strategy), JSONArray(), "none").completedPathText(), family)
 
     internal fun messages(strategy: Strategy): JSONArray = JSONArray()
         .put(JSONObject().put("role", "system").put("content", strategy.instruction + " " + FORM))
@@ -53,8 +54,8 @@ class ModelPaths(private val provider: LLMProvider, private val question: String
             if (rest != "" && rest != "```") return null
             val raw = text.substring(from, end + 1)
             // Android's JSONObject is lenient; reasoning votes use the same strict form grammar as the causal adapter.
-            if (!CausalFormSyntax.accepts(raw)) return null
-            return runCatching { JSONObject(raw) }.getOrNull()?.takeIf { it.has("answer") }
+            return if (CausalFormSyntax.accepts(raw))
+                runCatching { JSONObject(raw) }.getOrNull()?.takeIf { it.has("answer") } else null
         }
 
         /** Where the bracket at [from] is closed, or -1. Brackets inside texts do not count. */

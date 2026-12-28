@@ -209,4 +209,23 @@ class SessionToolApprovalTest {
         gate.decide(shown.id, false)
         assertFalse(approval.await())
     }
+
+    @Test fun cognitionApprovalShowsOnlyTheOwnersActualQuestionAndLabCanBeDenied() = runBlocking {
+        val gate = SessionToolApproval()
+        val question = "Compare these synthetic plans"
+        val pending = async(start = CoroutineStart.UNDISPATCHED) {
+            kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.phone.PhoneIntents.Owner(question)) {
+                gate.approved(call("advanced_reason"), JSONObject().put("kind", "LOGIC").put("stakes", "LOW"))
+            }
+        }
+        val first = withTimeout(5_000) { gate.pending.first { it != null } }!!
+        assertEquals(question, first.preview)
+        gate.decide(first.id, false)
+        assertFalse(pending.await())
+        val lab = async(start = CoroutineStart.UNDISPATCHED) { gate.approved(call("controlled_improvement"), JSONObject()) }
+        val second = withTimeout(5_000) { gate.pending.first { it != null } }!!
+        assertEquals("controlled_improvement", second.tool)
+        gate.decide(second.id, false)
+        assertFalse(lab.await())
+    }
 }

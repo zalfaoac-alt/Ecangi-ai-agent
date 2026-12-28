@@ -32,7 +32,7 @@ object ApprovalPolicy {
         // What he asked for is not taken back because a page says so.
         "undo_last_action",
         // A message or file that was read can never close or change a commitment by itself.
-        "commitment_decide"
+        "commitment_decide", "advanced_reason"
     )
 
     /**
@@ -47,7 +47,7 @@ object ApprovalPolicy {
         "navigate", "find_nearby", "open_app", "screen_scroll", "screen_back", "screen_home"
     )
 
-    private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share", "overnight_run_now")
+    private val CONFIRM = setOf("dial", "forget", "photos_trash", "photos_share", "overnight_run_now", "controlled_improvement")
 
     private val STRICT = setOf("send_email", "delete_account", "uninstall_app")
 
@@ -64,7 +64,7 @@ object ApprovalPolicy {
         "web_search", "read_web_page", "read_document", "open_document", "read_saved_file", "youtube_video",
         "read_notifications", "composio_search", "composio_connect", "composio_execute",
         "council_ask", "mcp_tools", "mcp_read", "mcp_act", "mcp_discover", "gmail_list", "gmail_open", "gmail_thread",
-        "creative_insight", "advanced_reason", "discovery_trial", "controlled_improvement",
+        "creative_insight", "advanced_reason", "discovery_trial",
         "overnight_status", "tool_find", "commitments_query"
     )
 

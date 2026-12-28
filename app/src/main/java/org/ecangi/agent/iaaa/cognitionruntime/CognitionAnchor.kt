@@ -19,19 +19,23 @@ import java.nio.file.LinkOption
  */
 internal class CognitionAnchor(private val file: File, private val gate: CommitGate) : HistoryAnchorAuthority {
     private val lock = StorageRecovery.lockOf(file)
+    private companion object {
+        const val MAX_ANCHOR_BYTES = 4096L
+        const val MAX_HISTORY_RECORDS = 10_000
+    }
     private fun present() = Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)
     override fun read(): ImprovementHistory.Anchor? = synchronized(lock) { readExact() }
 
     private fun readExact(): ImprovementHistory.Anchor? {
         if (!present()) return null
-        check(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() in 1..4096)
+        check(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() in 1..MAX_ANCHOR_BYTES)
         val bytes = file.readBytes()
         check(!DeviceKey.onPhone || MemoryCrypto.isSealed(bytes))
         val value = JSONObject(SecureJson.decode(bytes))
         check(value.length() == 2 && value.has("head") && value.has("count"))
         val count = value.get("count") as? Int ?: error("Invalid count")
         val head = value.get("head") as? String ?: error("Invalid head")
-        check(count in 1..10000 && head.matches(Regex("[a-f0-9]{64}")))
+        check(count in 1..MAX_HISTORY_RECORDS && head.matches(Regex("[a-f0-9]{64}")))
         return ImprovementHistory.Anchor(count, head)
     }
 

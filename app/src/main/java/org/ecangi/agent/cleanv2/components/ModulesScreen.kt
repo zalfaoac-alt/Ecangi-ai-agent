@@ -27,6 +27,7 @@ internal fun riskLabel(risk: ModuleRisk): String = when (risk) {
 
 /** What each switch does, in his words; a module without a line here shows its own description. */
 internal fun moduleDescription(id: String, original: String): String = when (id) {
+    "advanced-cognition" -> tr("يحلّل السؤال عبر مسارات مستقلة، ويختبر مقترحات التحسين محلياً، ولا يطبق أي تغيير تلقائياً.")
     "screen" -> tr("يقرأ إيجل الشاشة وينقر ويكتب ويمرّر في التطبيقات الأخرى. فعّل إيجل في إعدادات تسهيل الاستخدام. زر الإيقاف ظاهر دائماً.")
     "phone" -> tr("يجهّز منبّهاً أو مؤقّتاً أو حدثاً أو مسودة بريد أو رسالة أو اتصالاً أو مساراً. أنت تضغط للحفظ أو الإرسال أو الاتصال.")
     "personal" -> tr("يقرأ المواعيد ويجد أرقام جهات الاتصال ويلخّص الإشعارات الحديثة، باستثناء رموز الدخول وتطبيقات المصارف. لا يغيّر شيئاً ولا يرسل شيئاً.")

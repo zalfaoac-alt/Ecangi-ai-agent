@@ -82,12 +82,18 @@ internal object ImprovementEngine {
         val request = input.copy(training = input.training.toList(), holdout = input.holdout.toList(),
             protected = input.protected.toSet())
         val bindings = runCatching { TaskBindings(request) }.getOrNull() ?: return null
-        if (!valid(request, bindings.training, bindings.holdout) || !bindings.intact()) return null
-        return reserve(journal, request, history, bindings, at, stop)
+        return if (valid(request, bindings.training, bindings.holdout) && bindings.intact())
+            reserve(journal, Reservation(request, history, bindings, at), stop) else null
     }
 
-    private fun reserve(journal: HistoryJournal, request: ImprovementRun,
-                        history: ImprovementHistory, bindings: TaskBindings, at: Long, stop: () -> Boolean): Prepared? {
+    private data class Reservation(val request: ImprovementRun, val history: ImprovementHistory,
+                                   val bindings: TaskBindings, val at: Long)
+
+    private fun reserve(journal: HistoryJournal, input: Reservation, stop: () -> Boolean): Prepared? {
+        val request = input.request
+        val history = input.history
+        val bindings = input.bindings
+        val at = input.at
         val domain = request.weakness.domain(history.active())
         val taskDigests = fingerprints(bindings.holdout)
         val trainingDigests = fingerprints(bindings.training)

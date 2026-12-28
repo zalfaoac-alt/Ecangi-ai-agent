@@ -46,7 +46,7 @@ object ActionGate {
         // Insight Engine: the analysis only reads public pages; recording the owner's verdict needs his own words.
         "creative_insight" to Category.READ, "insight_feedback" to Category.DEVICE_REVERSIBLE,
         "advanced_reason" to Category.OWNER_CONNECTOR, "controlled_improvement" to Category.DEVICE_REVERSIBLE,
-        "discovery_trial" to Category.OWNER_CONNECTOR,
+        "discovery_trial" to Category.PRIVATE_READ,
         "youtube_video" to Category.READ, "list_schedules" to Category.READ,
         "read_calendar" to Category.PRIVATE_READ, "find_contact" to Category.PRIVATE_READ, "read_notifications" to Category.PRIVATE_READ,
         "set_alarm" to Category.DEVICE_REVERSIBLE, "set_timer" to Category.DEVICE_REVERSIBLE, "navigate" to Category.DEVICE_REVERSIBLE,
@@ -88,7 +88,7 @@ object ActionGate {
             "This tool is not classified for safe use yet.")
         return when {
             r.stopped -> Decision(false, "STOPPED_BY_OWNER", EnableService.STOPPED_NOTE)
-            !r.attended && c != Category.READ && c != Category.PRIVATE_READ ->
+            !r.attended && (r.tool == "discovery_trial" || c != Category.READ && c != Category.PRIVATE_READ) ->
                 Decision(false, "PERMISSION_DENIED",
                     "Nobody is watching this run (a scheduled task): it may read and answer, never act on the phone.")
             r.ownerText.isNullOrBlank() && c != Category.READ ->

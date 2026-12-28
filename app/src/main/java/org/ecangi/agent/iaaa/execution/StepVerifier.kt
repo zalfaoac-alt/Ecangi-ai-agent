@@ -46,6 +46,7 @@ object StepVerifier {
             json?.opt("receipt") == org.ecangi.agent.iaaa.phone.PhoneLaunchReceipt.SCHEMA)
             return org.ecangi.agent.iaaa.phone.PhoneLaunchReceipt.verdict(tool, json)
         return when (tool) {
+            "controlled_improvement" -> labJournal(json, arguments)
             "web_search" -> if (validSearch(json)) ok("results found") else Verdict(false, "no verified search results")
             "read_web_page" -> if (validPage(json)) ok("page read") else Verdict(false, "page not read")
             // A result must be the tool's own finite number, never a textual or overflowed non-number.
@@ -84,6 +85,17 @@ object StepVerifier {
     private fun contradictsSuccess(receipt: JSONObject): Boolean =
         !receipt.isNull("error") || receipt.has("ok") && receipt.opt("ok") != true ||
             receipt.has("success") && receipt.opt("success") != true || receipt.opt("status") == "error"
+
+    /** Verify only the authenticated local journal read-back, not an improvement or changed settings. */
+    private fun labJournal(json: JSONObject?, arguments: JSONObject?): Verdict {
+        val anchor = json?.opt("anchor") as? String
+        val valid = json != null && json.opt("ok") == true && json.opt("readBack") == true &&
+            json.opt("applied") == false && json.opt("scope") == "SYNTHETIC_OFFLINE_ONLY" &&
+            json.opt("status") in setOf("PROPOSED", "REJECTED") &&
+            anchor?.matches(Regex("[a-f0-9]{64}")) == true && (arguments == null || arguments.length() == 0)
+        return if (valid) ok("Synthetic lab journal was read back; no setting was applied.")
+            else Verdict(Status.UNCONFIRMED, "Synthetic lab journal read-back not verified; no setting is accepted.")
+    }
 
     private fun nonblankString(value: Any?): Boolean =
         value is String && value.isNotBlank() && value != "null"

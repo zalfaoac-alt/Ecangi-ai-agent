@@ -51,6 +51,9 @@ jobs:
           PY
           python3 .github/scripts/check_junit_evidence.py unit app/build/test-results/testDebugUnitTest
           python3 .github/scripts/requirement_evidence.py unit app/build/test-results/testDebugUnitTest
+      - name: Traceable runtime audit receipt (no artifact storage)
+        if: always()
+        run: python3 .github/scripts/runtime_cognition_receipt.py
       - name: Existing review-bound ratchet (never relax)
         if: always()
         run: python3 .github/scripts/quality_ratchet.py

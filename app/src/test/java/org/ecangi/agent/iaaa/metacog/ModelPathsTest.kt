@@ -77,4 +77,24 @@ class ModelPathsTest {
             assertNull(ModelDeepPath(source, "fixture").answer("question"))
         }
     }
+
+    @Test fun nativeReasoningAdaptersRespectTheExistingModelGate() = runBlocking {
+        var calls = 0
+        val provider = object : LLMProvider {
+            override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                calls++
+                return ModelTurn("""{"answer":"yes","assumptions":[]}""")
+            }
+        }
+        kotlinx.coroutines.withContext(org.ecangi.agent.iaaa.modules.WorkLease { false }) {
+            listOf<suspend () -> Any?>(
+                { ModelPaths(provider, "question", "family").run(Strategy.DIRECT, 0) },
+                { ModelCausalReader(provider).read("question") },
+                { ModelDeepPath(provider, "family").answer("question") }
+            ).forEach { call ->
+                org.junit.Assert.assertTrue(runCatching { call() }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+            }
+        }
+        assertEquals(0, calls)
+    }
 }

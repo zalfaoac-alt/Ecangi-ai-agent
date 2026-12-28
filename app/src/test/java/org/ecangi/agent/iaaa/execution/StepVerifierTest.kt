@@ -134,4 +134,17 @@ class StepVerifierTest {
             """{"source_id":1,"new_id":3,"readback":true}""", JSONObject("""{"id":"1"}""")).status)
     }
 
+
+    @Test fun labReceiptVerifiesOnlyExactReadBackNeverAnAppliedSetting() {
+        val receipt = JSONObject().put("ok", true).put("readBack", true).put("applied", false)
+            .put("scope", "SYNTHETIC_OFFLINE_ONLY").put("status", "PROPOSED").put("anchor", "a".repeat(64))
+        assertEquals(StepVerifier.Status.VERIFIED, StepVerifier.verify("controlled_improvement", true,
+            receipt.toString(), JSONObject()).status)
+        receipt.put("readBack", false)
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("controlled_improvement", true,
+            receipt.toString(), JSONObject()).status)
+        receipt.put("readBack", true).put("applied", true)
+        assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("controlled_improvement", true,
+            receipt.toString(), JSONObject()).status)
+    }
 }

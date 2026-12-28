@@ -22,6 +22,9 @@ class DurableWritesTest {
         // FileChannel included: AuditSpendLedger opens a lock marker and forces the staged part;
         // the remaining two calls force the parent directory without writing payload bytes.
         "AuditSpendLedger.kt" to 2, "LostKeyRecovery.kt" to 1, "TaskDispatchFence.kt" to 1,
+        // Cognition lab: one staged snapshot fsync and one directory fsync after immutable link publication.
+        // AnchoredFileJournalTest proves failed seal and stale writers preserve the preceding authenticated history.
+        "AnchoredFileJournal.kt" to 2,
         // Fill the hidden file of StorageRecovery.land, DocumentFiles.save or ChatExport.save, never a final name.
         "SaveToFileNativeTool.kt" to 1, "FileIntake.kt" to 1, "CameraCapture.kt" to 1, "DocumentFiles.kt" to 1,
         "OoxmlDocuments.kt" to 1, "DocumentPdfWriter.kt" to 1, "PdfText.kt" to 1, "PictureCopy.kt" to 1,

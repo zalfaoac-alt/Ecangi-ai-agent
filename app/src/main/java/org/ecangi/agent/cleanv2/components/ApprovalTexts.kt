@@ -9,6 +9,8 @@ private const val GENERIC_BODY =
     "راجع ما سيحدث بالتحديد قبل الموافقة: / Review exactly what will happen before you approve:"
 
 private val TITLES: Map<String, String> = mapOf(
+    "advanced_reason" to "هل توافق على تحليل إضافي متقدم؟ / Approve additional advanced reasoning?",
+    "controlled_improvement" to "هل توافق على تجربة تحسين محلية؟ / Approve a local improvement experiment?",
     "dial" to "هل أجهّز لك الاتصال؟ / Prepare this call?",
     "compose_message" to "هل أجهّز لك هذه الرسالة؟ / Prepare this message?",
     "set_alarm" to "هل أضبط المنبّه؟ / Set this alarm?",
@@ -43,6 +45,8 @@ internal fun approvalTitle(tool: String): String =
     TITLES[tool] ?: if (tool == "save_to_file") SAVE_FILE_TITLE else GENERIC_TITLE
 
 private val EXPLANATIONS: Map<String, String> = mapOf(
+    "advanced_reason" to "سيُعاد إرسال سؤالك الحالي إلى المزود المختار لثلاثة مسارات على الأكثر، وقد تُحتسب كلفة. لا بحث خارجي. / Your current question will be sent to the selected provider for at most three paths and may incur usage. No external research.",
+    "controlled_improvement" to "ستُجرى تجربة اصطناعية محلية ويُحفظ سجل نتيجتها فقط. لن تتغير الإعدادات أو الصلاحيات. / An offline synthetic experiment will run and only its evidence record will be saved. No settings or permissions will change.",
     "dial" to "أفتح لوحة الاتصال فقط؛ لن أتصل أنا، فالضغط على زر الاتصال بيدك. / " +
         "I only open the dialer; I never place the call, you press Call yourself.",
     "compose_message" to "أجهّز الرسالة للمراجعة؛ لن أرسلها أنا، فالإرسال بيدك. / " +

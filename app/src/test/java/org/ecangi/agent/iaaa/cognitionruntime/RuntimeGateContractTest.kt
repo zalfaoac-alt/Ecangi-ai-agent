@@ -11,6 +11,7 @@ class RuntimeGateContractTest {
             assertNotNull(tool, ActionGate.categoryOf(tool))
             assertTrue(tool, ActionGate.decide(ActionGate.Request(tool, "owner question", "", true, false)).allowed)
             assertFalse(tool, ActionGate.decide(ActionGate.Request(tool, "", "", false, false)).allowed)
+            assertFalse(tool, ActionGate.decide(ActionGate.Request(tool, "owner question", "", false, false)).allowed)
             assertFalse(tool, ActionGate.decide(ActionGate.Request(tool, "owner question", "", true, true)).allowed)
         }
     }
@@ -20,5 +21,14 @@ class RuntimeGateContractTest {
         assertFalse(StrictLocal.refuses("advanced_reason", false))
         assertFalse(StrictLocal.refuses("controlled_improvement", true))
         assertFalse(StrictLocal.refuses("discovery_trial", true))
+    }
+
+    @Test fun providerReasoningAfterOutsideTextAndDurableLabHaveActualApprovalTiers() {
+        val policy = org.ecangi.agent.iaaa.governance.ApprovalPolicy
+        assertFalse(policy.asksFirst("advanced_reason", false))
+        assertTrue(policy.asksFirst("advanced_reason", true))
+        assertTrue(policy.confirmable("advanced_reason"))
+        assertTrue(policy.asksFirst("controlled_improvement", false))
+        assertTrue(policy.confirmable("controlled_improvement"))
     }
 }
