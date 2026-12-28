@@ -145,6 +145,11 @@ class C2RestoreDeviceTest {
     }
 
     @Test fun anUnverifiedRestoreStaysPendingAcrossARestartAndRecovers() {
+        val ledger = UsageLedger(File(ctx.filesDir, "usage.json"))
+        val localDay = generateSequence(day.minusDays(1)) { it.minusDays(1) }
+            .first { !ledger.exportDays().has(it.toString()) }
+        val local = UsageLedger.Day(11, 17, 2, 9, true)
+        assertEquals(1, ledger.mergeDays(mapOf(localDay to local)))
         val uri = backup(sealed())
         // 1. Interrupted after the LAST write: still pending, nothing else may write, no automatic backup.
         MemoryBackup.afterStage = { stage -> if (stage == "ledgers and settings") throw IllegalStateException("killed after the last write") }
@@ -165,6 +170,7 @@ class C2RestoreDeviceTest {
         assertTrue(restore(uri).contains("verified"))
         assertFalse(MemoryBackup.restorePending(ctx)); assertFalse(SecureJson.restoreHeld)
         assertEquals(5L, UsageLedger(File(ctx.filesDir, "usage.json")).day(day)!!.calls)
+        assertEquals("preexisting usage survives even when its entire vault record was set aside", local, ledger.recordedDay(localDay))
         assertEquals(1, factCount()); assertEquals(1, messageCount())
     }
 

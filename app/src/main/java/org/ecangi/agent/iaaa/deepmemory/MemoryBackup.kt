@@ -220,7 +220,16 @@ object MemoryBackup {
                 val baselineFile = File(context.filesDir, "memory-restore-baseline.enc")
                 if (!journal.pending() || journal.neverStarted(bytes)) MemoryRestoreVerification.Baseline.write(baselineFile,
                     MemoryRestoreVerification.Baseline.capture(actual(), hasPromises, input.extras, attemptedNotes = true))
-                else if (at == count) journal.rewind(bytes)   // applied but not verified: apply again, then verify
+                else {
+                    if (!legacyCheckpoint) {
+                        val before = requireRestoreBaseline(baselineFile)
+                        try { RestoreUsageRecovery.restoreMissing(before, extrasStores.usage) }
+                        catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { throw SecureJson.Damaged("Local usage recovery could not be verified. " +
+                            "The restore remains pending; no existing usage days were overwritten.", e) }
+                    }
+                    if (at == count) journal.rewind(bytes)   // applied but not verified: apply again, then verify
+                }
                 SecureJson.restoreHeld = true
                 var step = "checkpoint"
                 var facts = 0
@@ -244,10 +253,7 @@ object MemoryBackup {
                     throw SecureJson.Damaged("Restore did not complete ($step). Select the same backup file to resume: nothing already " +
                         "here is replaced or duplicated. Automatic backup is held while any checkpoint remains.", e)
                 }
-                val baseline = runCatching { MemoryRestoreVerification.Baseline.read(baselineFile) }.getOrElse {
-                    throw SecureJson.Damaged("The restore's record of what was here before cannot be read; it is not reported as restored and stays pending.", it) }
-                if (baseline == null && !legacyCheckpoint) throw SecureJson.Damaged("The restore's record of what was here before is " +
-                    "missing; the result cannot be checked, so it is not reported as restored and stays pending.")
+                val baseline = if (legacyCheckpoint) readRestoreBaseline(baselineFile) else requireRestoreBaseline(baselineFile)
                 input.extras?.schedules?.takeIf { it.isNotEmpty() }?.let { entries ->
                     val saved = extrasStores.schedules.transferSnapshot().associateBy { it.id }
                     check(entries.all { saved[it.id]?.copy(awaitingActivation = false) == it }) { "Transferred reminders differ" }
@@ -271,6 +277,15 @@ object MemoryBackup {
             SecureJson.restoreHeld = false
         }
     }
+
+    private fun readRestoreBaseline(file: File): MemoryRestoreVerification.Baseline? =
+        runCatching { MemoryRestoreVerification.Baseline.read(file) }.getOrElse {
+            throw SecureJson.Damaged("The restore's record of what was here before cannot be read; it is not reported as restored and stays pending.", it)
+        }
+
+    private fun requireRestoreBaseline(file: File): MemoryRestoreVerification.Baseline =
+        readRestoreBaseline(file) ?: throw SecureJson.Damaged("The restore's record of what was here before is " +
+            "missing; the result cannot be checked, so it is not reported as restored and stays pending.")
 
     /**
      * C2 (11): the owner merges a kept record (set aside, conflict or unreadable copy) into his memory through the same

@@ -19,8 +19,9 @@ internal object MemoryRestoreVerification {
         val restored: Int, val preserved: Int, val excluded: Int, val missing: List<String>, val left: String = ""
     )
     /**
-     * What was here before the restore, as digests only (no memory text), sealed with the device key on disk so an
-     * interrupted restore is verified against the same baseline when it resumes. Removed when the restore is committed.
+     * What was here before the restore, as digests (no memory text), plus validated usage counters for exact recovery,
+     * sealed with the device key on disk so an interrupted restore is verified against the same baseline when it resumes.
+     * Removed when the restore is committed.
      */
     class Baseline(val o: JSONObject) {
         fun map(k: String): JSONObject = o.optJSONObject(k) ?: JSONObject()
@@ -81,9 +82,7 @@ internal object MemoryRestoreVerification {
                     })
                 }
                 capture("usage days") {
-                    put("usage", x.usage.exportDays().let { d -> d.keys().asSequence().map { k -> val v = d.getJSONObject(k)
-                        k to digests.usageHash(v.optLong("calls"), v.optLong("input"), v.optLong("cached"), v.optLong("output"),
-                            v.optBoolean("partial", false)) } })
+                    RestoreUsageRecovery.capture(digests, o, x.usage)
                 }
                 capture("sources") {
                     val sources = x.sources.list()
@@ -126,7 +125,11 @@ internal object MemoryRestoreVerification {
                     java.nio.file.StandardCopyOption.ATOMIC_MOVE)
             }
             /** null = none (an older checkpoint): verification then falls back to presence only, and says so. */
-            fun read(file: File): Baseline? = if (!file.isFile) null else Baseline(JSONObject(SecureJson.decode(file.readBytes())))
+            fun read(file: File): Baseline? = if (!file.isFile) null else {
+                val bytes = file.readBytes()
+                check(!DeviceKey.onPhone || MemoryCrypto.isSealed(bytes)) { "The restore baseline is not sealed" }
+                Baseline(JSONObject(SecureJson.decode(bytes)))
+            }
         }
     }
     fun verify(input: MemoryRestoreInput, a: Actual, b: Baseline?): Result {
