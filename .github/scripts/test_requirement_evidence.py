@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from requirement_evidence import problems, tests_in
 
@@ -53,6 +54,17 @@ class Sample {
 
     def test_an_old_report_cannot_prove_a_named_method_not_in_the_current_source(self):
         self.assertTrue(self.judge("DraftTest.deleted", {("a.DraftTest", "deleted"): "passed"})[0])
+
+    def test_raw_string_ending_in_literal_quote_does_not_hide_following_tests(self):
+        # The original CP49 source has raw JSON strings ending with a literal quote.
+        # The old lexer silently hid the first two genuine @Test methods.
+        path = Path(__file__).resolve().parents[2] / "app/src/test/java/org/ecangi/agent/iaaa/cognitive/LessonCorrectionsTest.kt"
+        actual = tests_in(path.read_text(encoding="utf-8"))["org.ecangi.agent.iaaa.cognitive.LessonCorrectionsTest"]
+        self.assertEqual({"aStandingInstructionWithNoLessonIsSentBackOnce",
+                          "aKeptOrCancelledLessonSatisfiesAStandingInstruction",
+                          "aStatedLessonWithoutAStandingInstructionIsSentBackWithItsId",
+                          "nothingIsCheckedWithoutTheFieldOrTheTool",
+                          "aFailedTransportCannotProveTheLessonWasSaved"}, actual)
 
     def test_sdk_range_enforces_both_bounds_even_in_one_annotation(self):
         source = """package a

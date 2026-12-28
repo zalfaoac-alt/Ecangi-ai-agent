@@ -15,7 +15,7 @@ ALLOWED_SKIPS = {
 }
 PACKAGE = re.compile(r"(?m)^package ([\w.]+)")
 # Strings and comments are no code; a name in backticks is.
-TOKEN = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\[^\']*|[^\'\\])\'|(`[^`\n]*`)|//[^\n]*|/\*[\s\S]*?\*/')
+TOKEN = re.compile(r'"""[\s\S]*?"{3,}|"(?:\\.|[^"\\\n])*"|\'(?:\\[^\']*|[^\'\\])\'|(`[^`\n]*`)|//[^\n]*|/\*[\s\S]*?\*/')
 NOTES = r"((?:@[\w.:]+(?:\((?:[^()]|\([^()]*\))*\))?\s*)*)"
 WORDS = r"(?:(?:private|internal|public|protected|abstract|open|final|override|suspend|data|sealed)\s+)*"
 CLASS = re.compile("(?m)^" + NOTES + WORDS + r"class (\w+)")
@@ -83,6 +83,11 @@ def problems(tests, here, elsewhere, cases, allowed):
             for (owner, test), outcome in cases.items():
                 if owner == full and (not method or test.split("[")[0] == method):
                     ran.setdefault(test.split("[")[0], []).append(outcome)
+            # No old report entry can stand in for a test no longer in this source class.
+            # Whole-class references must name actual applicable methods, including for a class now empty.
+            if not method:
+                for test in sorted(set(ran) - expected):
+                    wrong.append(f"{full}.{test}: report method is not in the current applicable source ({name})")
             # A class stands for every test in it: one that was left out of the run is as open as one that failed.
             for test in sorted(set(ran) | ({method} if method else expected)):
                 if (full, test) in allowed and not method and set(ran.get(test, [])) == {"skipped"}:
@@ -90,7 +95,7 @@ def problems(tests, here, elsewhere, cases, allowed):
                 if set(ran.get(test, [])) != {"passed"}:
                     bad = ", ".join(sorted(set(ran.get(test, ["did not run"]))))
                     wrong.append(f"{full}.{test}: {bad} ({name}: {', '.join(requirements)})")
-            if not method and not expected and not ran:
+            if not method and not expected:
                 wrong.append(f"{name}: no test of it ran ({', '.join(requirements)})")
     return wrong, checked
 

@@ -60,3 +60,18 @@ LiveWorkspaceAcceptanceTest.realSavedBytesAppearAsVerifiedOnlyAfterExplicitAppro
 LiveWorkspaceAcceptanceTest.refusingTheApprovalDoesNotCreateAFileOrShowVerified
 VoiceOutputMuteAcceptanceTest.muteIsSharedBySpeechOwnersAndSurvivesActivityRecreationWithoutReplaying
 ```
+
+### Evidence integrity hardening (AUDIT40 B21–B25)
+The existing Detekt `:app:detekt` task's measured input universe is `app/src/main` and
+`app/src/test` Kotlin sources. Clean files do not appear in the Checkstyle XML; the
+Gradle init guard therefore records a complete actual SourceTask input receipt
+(`app/build/reports/detekt/detekt-inputs.json`) with the checked-out SHA, each source
+SHA-256, and the XML SHA-256. The reader requires exact membership, unchanged
+tracked sources, and matching bytes. `androidTest` remains a separate instrumentation
+source/evidence layer; this change does not reduce or expand Detekt's existing inputs.
+Kover XML must reconcile root, package and class totals (and sourcefile totals where
+provided), with unique identities; JUnit rejects unknown/nested case markup, and whole
+class requirement references cannot be fulfilled by obsolete methods. No reviewed
+baseline or pinned threshold is changed. An independent audit and actual official
+reports are still required; an input receipt is not cryptographic attestation of an
+untrusted builder.

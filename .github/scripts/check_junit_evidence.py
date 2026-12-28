@@ -68,9 +68,15 @@ def read_result(root):
                     issues.append(f"missing or duplicate test identity: {key!r}")
                 counts["tests"] += 1
                 marks = [STATES[e.tag] for e in t if e.tag in STATES]
+                # Only direct standard JUnit outcome/text elements are evidence.
+                # An unknown element or nested marker must never turn into a pass.
+                unexpected = [e.tag for e in t if e.tag not in STATES and e.tag not in {"system-out", "system-err"}]
+                nested = any(len(e) for e in t)
+                if unexpected or nested:
+                    issues.append(f"unexpected or nested testcase markup: {key!r}")
                 if len(marks) > 1:
                     issues.append(f"multiple outcomes: {key!r}")
-                outcome = marks[0] if marks else "passed"
+                outcome = "invalid" if unexpected or nested or len(marks) > 1 else marks[0] if marks else "passed"
                 cases[key] = outcome
                 counts[outcome] += 1
             for field in ("tests", "failures", "errors", "skipped"):

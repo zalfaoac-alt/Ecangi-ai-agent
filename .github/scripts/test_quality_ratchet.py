@@ -20,7 +20,7 @@ class QualityRatchetTest(unittest.TestCase):
             '<error line="1" source="detekt.MagicNumber"/></file></checkstyle>'
         )
         self.kover.write_text(
-            '<report name="Kover Gradle Plugin XML report for :app"><package name="fixture"><class name="fixture/Main"/></package>'
+            '<report name="Kover Gradle Plugin XML report for :app"><package name="fixture"><class name="fixture/Main"><counter type="LINE" covered="10" missed="10"/><counter type="BRANCH" covered="2" missed="6"/></class><counter type="LINE" covered="10" missed="10"/><counter type="BRANCH" covered="2" missed="6"/></package>'
             '<counter type="LINE" covered="10" missed="10"/>'
             '<counter type="BRANCH" covered="2" missed="6"/></report>'
         )

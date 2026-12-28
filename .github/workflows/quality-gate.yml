@@ -88,3 +88,4 @@ jobs:
         run: |
           python3 .github/scripts/test_check_junit_evidence.py
           python3 .github/scripts/test_requirement_evidence.py
+          python3 .github/scripts/test_evidence_hardening.py

@@ -14,6 +14,7 @@ BASELINE_PIN = BASELINE.with_suffix(".sha256")
 REVIEW = BASELINE.with_name("claude-audit.json")
 REFERENCE = "fc9f8786558e992f42368983c20d414a69e7bd2c"
 DETEKT = Path("app/build/reports/detekt/detekt.xml")
+DETEKT_INPUTS = DETEKT.with_name("detekt-inputs.json")
 KOVER = Path("app/build/reports/kover/reportDebug.xml")
 # No Kover filters/exclusions. Only pinned Detekt defaults; no Detekt baseline or config.
 TOOL_SETTINGS = {
@@ -50,6 +51,77 @@ def xml(path, tag):
     return root
 
 
+def coverage_pair(element, metric, required=False):
+    rows = element.findall(f"./counter[@type='{metric}']")
+    if not rows and not required:
+        return (0, 0)
+    if len(rows) != 1:
+        raise ValueError(f"Missing or duplicate Kover {metric} coverage evidence")
+    raw = [rows[0].get(key, "") for key in ("covered", "missed")]
+    if not all(value.isascii() and value.isdecimal() for value in raw):
+        raise ValueError(f"Invalid Kover {metric} coverage counts")
+    return tuple(map(int, raw))
+
+
+def sum_pairs(elements, metric):
+    pairs = [coverage_pair(element, metric) for element in elements]
+    return tuple(sum(pair[i] for pair in pairs) for i in (0, 1))
+
+
+def unique_report_names(elements, label):
+    names = [element.get("name") for element in elements]
+    if any(name is None for name in names) or len(names) != len(set(names)):
+        raise ValueError(f"Missing or duplicate Kover {label} identity")
+
+
+def reconcile_coverage(coverage, metric):
+    """The report total must be the sum of its actual package and class counters."""
+    packages = coverage.findall("./package")
+    unique_report_names(packages, "package")
+    unique_report_names(coverage.findall("./package/class"), "class")
+    total = coverage_pair(coverage, metric, required=True)
+    if sum_pairs(packages, metric) != total:
+        raise ValueError(f"Kover {metric} report/package counters disagree")
+    for package in packages:
+        declared = coverage_pair(package, metric)
+        classes = package.findall("./class")
+        sources = package.findall("./sourcefile")
+        unique_report_names(sources, "sourcefile")
+        if sum_pairs(classes, metric) != declared:
+            raise ValueError(f"Kover {metric} package/class counters disagree")
+        if sources and sum_pairs(sources, metric) != declared:
+            raise ValueError(f"Kover {metric} package/sourcefile counters disagree")
+    return total
+
+
+def validate_detekt_provenance(root, report, manifest, source_sha, expected_sources):
+    """Check the Gradle task input receipt, not a list of files with findings only."""
+    if not manifest.is_file() or not report.is_file():
+        raise ValueError("Missing Detekt source-input or report evidence")
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        if type(data["schema"]) is not int or data["schema"] != 1 or data["source_sha"] != source_sha:
+            raise ValueError("Detekt input evidence does not name the current source SHA")
+        if data["report_sha256"] != hashlib.sha256(report.read_bytes()).hexdigest():
+            raise ValueError("Detekt report digest differs from source-input evidence")
+        rows = data["sources"]
+        if not isinstance(rows, list) or not rows:
+            raise ValueError("Detekt input evidence is empty")
+        seen = set()
+        for row in rows:
+            path, digest = row["path"], row["sha256"]
+            if path in seen or path not in expected_sources:
+                raise ValueError("Detekt input evidence has duplicate or unexpected source")
+            seen.add(path)
+            source = root / path
+            if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != digest:
+                raise ValueError(f"Detekt input digest differs: {path}")
+        if seen != expected_sources:
+            raise ValueError(f"Detekt source input set incomplete: {len(expected_sources - seen)} missing")
+    except (KeyError, TypeError, OSError, json.JSONDecodeError) as error:
+        raise ValueError("Invalid Detekt source-input evidence") from error
+
+
 def read_reports(detekt_path, coverage_path, reviewed_coverage=None, checked_sources=None):
     detekt = xml(detekt_path, "checkstyle")
     files = detekt.findall("./file")
@@ -64,13 +136,7 @@ def read_reports(detekt_path, coverage_path, reviewed_coverage=None, checked_sou
         raise ValueError("Kover evidence is not a report for :app")
     measured = {}
     for metric in ("LINE", "BRANCH"):
-        rows = coverage.findall(f"./counter[@type='{metric}']")
-        if len(rows) != 1:
-            raise ValueError(f"Missing or duplicate :app {metric} coverage evidence")
-        raw = [rows[0].get(key, "") for key in ("covered", "missed")]
-        if not all(value.isdecimal() for value in raw):
-            raise ValueError(f"Invalid :app {metric} coverage counts")
-        covered, missed = map(int, raw)
+        covered, missed = reconcile_coverage(coverage, metric)
         if covered + missed == 0:
             raise ValueError(f"Empty :app {metric} coverage denominator")
         if reviewed_coverage is not None and covered + missed != reviewed_coverage[":app"][metric][1]:
@@ -232,7 +298,13 @@ def check():
     if set(re.findall(r'include\(\s*"(:[^"]+)"\s*\)', files["settings.gradle.kts"])) != {":app"}:
         raise ValueError("Coverage module set changed: review and measure every module")
     guard_configuration(root, files, reference_paths(root))
-    sources = {path for path in files if path.startswith("app/src/") and path.endswith((".kt", ".kts"))}
+    # Detekt 1.23.8's existing :app:detekt SourceTask scans main + JVM test. Keep that
+    # reviewed measurement universe exact; Android instrumented tests are separate evidence.
+    sources = {path for path in files if path.startswith(("app/src/main/", "app/src/test/"))
+               and path.endswith((".kt", ".kts"))}
+    if git(root, "diff", "--name-only", "HEAD", "--", "app/src").strip():
+        raise ValueError("Detekt evidence cannot name a modified tracked source tree")
+    validate_detekt_provenance(root, root / DETEKT, root / DETEKT_INPUTS, git(root, "rev-parse", "HEAD").strip(), sources)
     after = read_reports(root / DETEKT, root / KOVER, before["coverage"], sources)
     for module, metrics in after["coverage"].items():
         print(module, ", ".join(f"{metric} {100 * c / t:.6f}% ({c}/{t})"

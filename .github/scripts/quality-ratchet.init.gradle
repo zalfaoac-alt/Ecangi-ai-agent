@@ -48,5 +48,44 @@ gradle.taskGraph.whenReady {
         validateReport(task)
         task.doFirst { validateReport(task) }
     }
+    // Detekt's Checkstyle XML lists only files with findings. Bind every actual
+    // SourceTask input and the resulting XML bytes to the checked-out commit.
+    def detekt = app.tasks.findByName('detekt')
+    if (detekt != null && gradle.taskGraph.hasTask(detekt)) {
+        def root = gradle.rootProject.projectDir.canonicalFile
+        def process = ['git', '-C', root.path, 'rev-parse', 'HEAD'].execute()
+        def sourceSha = process.text.trim()
+        if (process.waitFor() != 0 || !(sourceSha ==~ /[a-f0-9]{40}/)) {
+            throw new GradleException('Detekt source SHA is unavailable')
+        }
+        def digest = { File file ->
+            java.security.MessageDigest.getInstance('SHA-256').digest(file.bytes).encodeHex().toString()
+        }
+        def rows = {
+            detekt.source.files.collect { File file ->
+                def canonical = file.canonicalFile
+                if (!canonical.toPath().startsWith(root.toPath()) || !canonical.isFile()) {
+                    throw new GradleException('Detekt input is outside the checked-out source')
+                }
+                [path: root.toPath().relativize(canonical.toPath()).collect { it.toString() }.join('/'),
+                 sha256: digest(canonical)]
+            }.sort { it.path }
+        }
+        def output = app.layout.buildDirectory.file('reports/detekt/detekt-inputs.json').get().asFile
+        detekt.inputs.property('eagleEvidenceSourceSha', sourceSha)
+        detekt.outputs.file(output)
+        def before = null
+        detekt.doFirst { before = rows() }
+        detekt.doLast {
+            def after = rows()
+            def report = detekt.xmlReportFile.get().asFile
+            if (before == null || before.isEmpty() || before != after || !report.isFile()) {
+                throw new GradleException('Detekt source or report evidence incomplete')
+            }
+            output.parentFile.mkdirs()
+            output.text = groovy.json.JsonOutput.toJson([schema: 1, source_sha: sourceSha,
+                report_sha256: digest(report), sources: after])
+        }
+    }
     gradle.rootProject.logger.lifecycle('Kover effective configuration: no report filters or exclusions')
 }
