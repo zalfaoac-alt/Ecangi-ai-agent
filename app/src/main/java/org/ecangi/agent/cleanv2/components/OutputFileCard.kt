@@ -92,7 +92,7 @@ fun OutputFileCard(name: String, modifier: Modifier = Modifier) {
     if (viewing && file != null) fileViewer(file, onOutside = { outside(file) }) { viewing = false }
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp, shadowElevation = 2.dp,
         modifier = modifier.widthIn(max = 340.dp).fillMaxWidth().padding(vertical = 6.dp).testTag("eagle-output-card")
-            .pressable(enabled = file != null) {
+            .pressable(enabled = file != null, label = tr("فتح الملف")) {
                 file?.takeIf { OutputFiles.locate(context.filesDir, name) == it }
                     ?.let { if (FilePages.canShow(it.name)) viewing = true else outside(it) }
             }) {

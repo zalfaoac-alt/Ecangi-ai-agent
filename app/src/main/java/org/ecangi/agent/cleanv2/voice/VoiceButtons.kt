@@ -110,6 +110,9 @@ internal fun readAloudButton(messageId: String, markdown: String) {
     val label = VoiceText.text(if (mine) VoiceText.Key.STOP_READING else VoiceText.Key.READ, lang)
     Box(
         Modifier.size(48.dp).testTag("eagle-read-aloud").combinedClickable(
+            onClickLabel = label,
+            onLongClickLabel = VoiceText.text(VoiceText.Key.SPEED, lang),
+            role = androidx.compose.ui.semantics.Role.Button,
             onClick = {
                 VoiceInput.closeAll()
                 VoiceControls.typed()

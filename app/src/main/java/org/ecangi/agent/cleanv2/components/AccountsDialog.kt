@@ -96,7 +96,8 @@ private fun accountRow(
         modifier = Modifier.testTag("account-kind-$id")) { Text(AccountsText.kind(language, rule.kind)) }
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Switch(checked = !rule.excluded, onCheckedChange = { on -> change { it.copy(excluded = !on) } },
-            modifier = Modifier.testTag("account-use-$id").named(AccountsText.excluded(language, rule.excluded)))
+            modifier = Modifier.testTag("account-use-$id").named(
+                accountUseLabel(displayAccount(id, rule.label), AccountsText.excluded(language, rule.excluded))))
         Text(AccountsText.excluded(language, rule.excluded), Modifier.padding(start = 8.dp))
     }
 }
@@ -105,3 +106,6 @@ private fun displayAccount(id: String, label: String): String {
     val safe = org.ecangi.agent.iaaa.composio.ComposioOffers.accountLabel(label, id)
     return if (safe == id) org.ecangi.agent.cleanv2.tr("هوية الحساب غير مثبتة (%s)", id) else safe
 }
+
+/** The access switch must identify the account, not only its enabled/disabled wording. */
+internal fun accountUseLabel(account: String, state: String) = "$account · $state"

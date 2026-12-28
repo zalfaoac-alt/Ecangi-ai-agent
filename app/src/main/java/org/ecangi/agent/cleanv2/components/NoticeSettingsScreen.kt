@@ -133,7 +133,8 @@ private fun kindRow(kind: NoticeKind) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(kind.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         TextButton(onClick = { sound = NoticeSettings.next(kind, sound); NoticeSettings.set(context, kind, sound) },
-            modifier = Modifier.testTag("eagle-notice-" + kind.name)) { Text(NoticeWords.sound(sound)) }
+            modifier = Modifier.testTag("eagle-notice-" + kind.name)
+                .named(noticeSoundLabel(kind.label, NoticeWords.sound(sound)))) { Text(NoticeWords.sound(sound)) }
     }
 }
 
@@ -152,3 +153,6 @@ private fun recent() {
     if (lines?.isEmpty() == true) Text(tr("لا إشعارات بعد."), style = MaterialTheme.typography.bodyMedium)
     lines.orEmpty().forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
+
+/** Multiple notice types may share the same sound setting. The focus label must identify which type is changed. */
+internal fun noticeSoundLabel(kind: String, sound: String) = "$kind · $sound"

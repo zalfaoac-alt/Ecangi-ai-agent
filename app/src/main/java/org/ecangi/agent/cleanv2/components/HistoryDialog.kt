@@ -147,7 +147,9 @@ fun HistoryDialog(
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
                     if (shown.isEmpty()) item { Text(if (trash) tr("السلة فارغة.") else tr("لا توجد محادثات.")) }
                     items(shown, key = { it.id }) { session ->
-                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(enabled = !trash) { onSelect(session, query.trim()) }) {
+                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("eagle-history-card").clickable(
+                            enabled = !trash, onClickLabel = tr("فتح المحادثة"), role = androidx.compose.ui.semantics.Role.Button
+                        ) { onSelect(session, query.trim()) }) {
                             Column(Modifier.padding(12.dp)) {
                                 if (renaming == session.id) {
                                     OutlinedTextField(newTitle, { newTitle = it }, Modifier.fillMaxWidth(), singleLine = true)

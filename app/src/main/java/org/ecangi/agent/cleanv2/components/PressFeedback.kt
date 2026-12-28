@@ -38,12 +38,15 @@ private fun pressScale(source: MutableInteractionSource, enabled: Boolean): Floa
 }
 
 /** A clickable surface that sinks while pressed and ticks on click. */
-fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
+fun Modifier.pressable(enabled: Boolean = true, label: String? = null, onClick: () -> Unit): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
     val scale = pressScale(source, enabled)
     graphicsLayer { scaleX = scale; scaleY = scale }
-        .clickable(source, ripple(), enabled = enabled) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
+        .clickable(source, ripple(), enabled = enabled, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        }
 }
 
 /** Material icon button with the same sink-and-tick feedback. */

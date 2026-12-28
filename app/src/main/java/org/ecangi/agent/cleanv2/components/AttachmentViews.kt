@@ -104,7 +104,8 @@ fun AttachmentThumb(name: String, sizeDp: Int, onRemove: (() -> Unit)? = null) {
     Box {
         val image = thumb
         if (image != null) Image(image.asImageBitmap(), contentDescription = tr("الصورة المرفقة") + ": " + name,
-            modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).clickable { full = true },
+            modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).clickable(
+                onClickLabel = tr("عرض الصورة"), role = androidx.compose.ui.semantics.Role.Button) { full = true },
             contentScale = ContentScale.Crop)
         else if (broken) brokenPicture(name, sizeDp) { full = true }
         else Box(Modifier.size(sizeDp.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
