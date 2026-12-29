@@ -23,9 +23,11 @@ internal object NoticeCare {
     val revision: StateFlow<Long> = changes
 
     // Bounded, latest token per key. A single reconciliation per submitted generation, not a retry loop.
-    private val requested = MutableStateFlow(emptyMap<String, String>())
-    fun requested(key: String, token: String) = requested.update {
-        (it - key + (key to token)).entries.toList().takeLast(120).associate { one -> one.key to one.value }
+    private data class Pending(val token: String, val silentRestore: Boolean)
+    private val requested = MutableStateFlow(emptyMap<String, Pending>())
+    fun requested(key: String, token: String, silentRestore: Boolean = false) = requested.update {
+        val silent = silentRestore || (it[key]?.let { p -> p.token == token && p.silentRestore } == true)
+        (it - key + (key to Pending(token, silent))).entries.toList().takeLast(120).associate { one -> one.key to one.value }
     }
 
     private val hidden = MutableStateFlow(emptySet<String>())
@@ -53,10 +55,11 @@ internal object NoticeCare {
                 // Take the latest batch once; concurrent replacements remain pending.
                 val current = requested.value
                 requested.update { pending -> pending.filter { (key, value) -> current[key] != value } }
-                current.forEach { (key, token) -> runCatching { NoticeHolds.reconcile(app, key, token) } }
+                current.forEach { (key, pending) -> runCatching { NoticeHolds.reconcile(app, key, pending.token, pending.silentRestore) } }
                 delay(REST_MS)
                 val snapshot = Notices.generations(app) ?: return@collect
-                current.forEach { (key, token) -> runCatching {
+                current.forEach { (key, pending) -> runCatching {
+                    val token = pending.token
                     val ledger = NoticeLedger.of(app)
                     val row = ledger.row(key)
                     if (row?.token == token && Notices.observed(row, snapshot))
