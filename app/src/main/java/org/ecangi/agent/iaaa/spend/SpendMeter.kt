@@ -108,10 +108,15 @@ object SpendMeter {
 
         /** [micros] null: unknown; [atMost] then says what it can have cost at the most, if anybody can say it. */
         fun record(provider: String, at: Instant, micros: Long?, atMost: Long? = null) = synchronized(LOCK) {
+            val edit = recordEdit(provider, at.atZone(zone).toLocalDate(), micros, atMost, prefs.edit())
+            commit(provider, edit)
+            Unit
+        }
+
+        private fun recordEdit(provider: String, day: LocalDate, micros: Long?, atMost: Long?,
+                               edit: SharedPreferences.Editor): SharedPreferences.Editor {
             require(micros == null || micros >= 0) { "Negative usage is not a charge" }
             require(atMost == null || atMost >= 0) { "Negative cost bound" }
-            val day = at.atZone(zone).toLocalDate()
-            val edit = prefs.edit()
             if (micros == null) {
                 val month = month(day)
                 val most = if (prefs.getBoolean("$provider:unknown:$month", false)) bound(provider, month) else 0L
@@ -130,10 +135,76 @@ object SpendMeter {
                         .putLong("$provider:atmost:${month(day)}", -1)
                 }
             }
+            return edit
+        }
+
+        private fun commit(provider: String, edit: SharedPreferences.Editor): Boolean {
             // A result cannot be called accounted for before its storage write is durable. If storage fails,
             // keep this process fail-closed; later successful records must not erase the already unknown amount.
-            if (!runCatching { edit.commit() }.getOrDefault(false))
-                failedAccounting.getOrPut(prefs) { mutableSetOf() }.add(provider)
+            val saved = runCatching { edit.commit() }.getOrDefault(false)
+            if (!saved) failedAccounting.getOrPut(prefs) { mutableSetOf() }.add(provider)
+            return saved
+        }
+
+        /** The ticket and its totals are one durable preference transaction, before any transport. */
+        internal data class Reservation(val provider: String, val day: LocalDate, val key: String, val bound: Long?)
+
+        private data class Pending(val count: Long, val capped: Long, val unbounded: Long, val dayCount: Long) {
+            val valid get() = count >= 0 && capped >= 0 && unbounded in 0..count &&
+                dayCount in 0..count && (count != 0L || capped == 0L)
+        }
+
+        private fun pendingKey(provider: String, period: String, kind: String) = "$provider:pending:$period:$kind"
+
+        private fun pending(provider: String, day: LocalDate) = Pending(
+            prefs.getLong(pendingKey(provider, month(day), "count"), 0),
+            prefs.getLong(pendingKey(provider, month(day), "bound"), 0),
+            prefs.getLong(pendingKey(provider, month(day), "unbounded"), 0),
+            prefs.getLong(pendingKey(provider, day.toString(), "count"), 0))
+
+        private fun pendingEdit(provider: String, day: LocalDate, value: Pending, edit: SharedPreferences.Editor) =
+            edit.putLong(pendingKey(provider, month(day), "count"), value.count)
+                .putLong(pendingKey(provider, month(day), "bound"), value.capped)
+                .putLong(pendingKey(provider, month(day), "unbounded"), value.unbounded)
+                .putLong(pendingKey(provider, day.toString(), "count"), value.dayCount)
+
+        private fun blocked(provider: String): Nothing =
+            throw BudgetReached(provider, "Local usage reservation could not be saved; paid requests are blocked.")
+
+        internal fun reserve(provider: String, at: Instant, atMost: Long?, validate: (Status) -> Unit): Reservation =
+            synchronized(LOCK) {
+                require(atMost == null || atMost >= 0)
+                val day = at.atZone(zone).toLocalDate()
+                val before = status(provider, day)
+                if (before.accountingInvalid || before.budgetSaveFailed) blocked(provider)
+                validate(before)
+                val old = pending(provider, day)
+                val next = try {
+                    Pending(Math.addExact(old.count, 1), Math.addExact(old.capped, atMost ?: 0),
+                        Math.addExact(old.unbounded, if (atMost == null) 1 else 0), Math.addExact(old.dayCount, 1))
+                } catch (_: ArithmeticException) { blocked(provider) }
+                val ticket = Reservation(provider, day, "$provider:reservation:${java.util.UUID.randomUUID()}", atMost)
+                val edit = pendingEdit(provider, day, next, prefs.edit()).putLong(ticket.key, atMost ?: -1L)
+                if (!commit(provider, edit)) blocked(provider)
+                ticket
+            }
+
+        /** Replace the reservation with its receipt or durable uncertainty in the SAME transaction. A definitely
+         * unsent/rejected attempt releases it without charging. An absent ticket is never charged twice. */
+        internal fun finish(ticket: Reservation, micros: Long?, unknown: Boolean): Boolean = synchronized(LOCK) {
+            val value = prefs.getLong(ticket.key, -2L)
+            if (value == -2L) return@synchronized false
+            val old = pending(ticket.provider, ticket.day)
+            val next = Pending(old.count - 1, old.capped - (ticket.bound ?: 0),
+                old.unbounded - if (ticket.bound == null) 1 else 0, old.dayCount - 1)
+            if (!old.valid || !next.valid || value != (ticket.bound ?: -1L)) {
+                failedAccounting.getOrPut(prefs) { mutableSetOf() }.add(ticket.provider)
+                return@synchronized false
+            }
+            var edit = pendingEdit(ticket.provider, ticket.day, next, prefs.edit()).remove(ticket.key)
+            if (unknown || micros != null)
+                edit = recordEdit(ticket.provider, ticket.day, micros, ticket.bound, edit)
+            commit(ticket.provider, edit)
         }
 
         fun status(provider: String, today: LocalDate = LocalDate.now(zone)) = synchronized(LOCK) {
@@ -142,11 +213,19 @@ object SpendMeter {
             val budget = if (blocked) failed?.get(provider) else prefs.getLong("$provider:budget", -1).takeIf { it >= 0 }
             val day = prefs.getLong("$provider:day:$today", 0)
             val monthTotal = prefs.getLong("$provider:month:${month(today)}", 0)
-            val corrupt = day < 0 || monthTotal < 0 || failedAccounting[prefs]?.contains(provider) == true
+            val pending = pending(provider, today)
+            val corrupt = day < 0 || monthTotal < 0 || !pending.valid || failedAccounting[prefs]?.contains(provider) == true
+            val recordedUnknown = prefs.getBoolean("$provider:unknown:${month(today)}", false)
+            val priorBound = bound(provider, month(today))
+            val upper = when {
+                corrupt || pending.unbounded > 0 -> null
+                recordedUnknown && priorBound == null -> null
+                pending.count == 0L -> priorBound
+                else -> runCatching { Math.addExact(priorBound ?: 0, pending.capped) }.getOrNull()
+            }
             Status(day.coerceAtLeast(0), monthTotal.coerceAtLeast(0),
-                corrupt || prefs.getBoolean("$provider:unknown:$today", false), budget,
-                corrupt || prefs.getBoolean("$provider:unknown:${month(today)}", false),
-                if (corrupt) null else bound(provider, month(today)), blocked, corrupt)
+                corrupt || pending.dayCount > 0 || prefs.getBoolean("$provider:unknown:$today", false), budget,
+                corrupt || pending.count > 0 || recordedUnknown, upper, blocked, corrupt)
         }
 
         fun statusAt(provider: String, at: Instant): Status = status(provider, at.atZone(zone).toLocalDate())
