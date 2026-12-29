@@ -101,6 +101,28 @@ internal enum class EvidenceScope {
             """\b(?:relative|increase|decrease|ratio|doubled|augmentation|baisse|doubl\w*)\b|(?:زيادة|انخفاض|نسبة|تضاعف)"""
         )
 
+        /**
+         * Reuse the existing bounded-planning grammar as an action boundary, not a new vocabulary.
+         * A limit on evidence after a plan ("plan ... using only these data") is not a limit on
+         * execution. Bind the existing limit to the plan in the same clause, not to a data phrase.
+         */
+        internal fun planningOnly(question: String): Boolean {
+            val text = question.trim().replace(arabicMarks, "")
+            val bounds = boundedEvidence.findAll(text).toList()
+            return planWords.findAll(text).any { plan ->
+                planningLimit.findAll(text).any { limit ->
+                    val before = limit.range.last < plan.range.first
+                    val between = if (before) text.substring(limit.range.last + 1, plan.range.first)
+                        else if (plan.range.last < limit.range.first)
+                            text.substring(plan.range.last + 1, limit.range.first) else ""
+                    val evidenceLimit = bounds.any { bound ->
+                        limit.range.first in bound.range && plan.range.first !in bound.range
+                    }
+                    between.length <= 64 && between.none { it in ".!?؟;\n" } && !evidenceLimit
+                }
+            }
+        }
+
         fun resolve(question: String): EvidenceScope {
             val text = question.trim().replace(arabicMarks, "")
             if (noWeb.containsMatchIn(text)) return SUPPLIED

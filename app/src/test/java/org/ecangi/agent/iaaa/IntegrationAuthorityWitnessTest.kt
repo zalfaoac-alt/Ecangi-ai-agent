@@ -112,4 +112,58 @@ class IntegrationAuthorityWitnessTest {
         assertTrue("Explicit project write is dispatched", result.toolResults.single().success)
         assertEquals(listOf("Synthetic control"), ProjectTools.store(phone).all().map { it.name })
     }
+
+    @Test fun planningBoundaryUsesExistingGrammarButNotDataOnlyLimits() {
+        val planning = listOf(
+            "Only plan the steps for a synthetic project; do not execute anything.",
+            "Prepare a plan on paper.",
+            "Prépare un plan sur papier seulement.",
+            "ضع خطة على الورق فقط."
+        )
+        for (question in planning)
+            assertTrue(question, org.ecangi.agent.iaaa.cite.EvidenceScope.planningOnly(question))
+        val direct = listOf(
+            "Plan and create the synthetic project using only these supplied data.",
+            "Create the project using only these supplied data, then plan its steps.",
+            "Create a project named Synthetic control."
+        )
+        for (question in direct)
+            assertFalse(question, org.ecangi.agent.iaaa.cite.EvidenceScope.planningOnly(question))
+    }
+
+    @Test fun aDataOnlyLimitDoesNotBlockExplicitProjectCreation() = fixture { phone, registry ->
+        val question = "Plan and create the synthetic project using only these supplied data."
+        val provider = Provider(listOf(call("project_update",
+            """{"op":"create","name":"Data only control","objective":"fixture"}""")), plan)
+        val result = runBlocking(PhoneIntents.Owner(question)) {
+            NativeToolOrchestrator(provider, emptyList(), emptyMap(), moduleRegistry = registry)
+                .run(question, envelopeMode = true)
+        }
+        assertTrue(result.toolResults.single().success)
+        assertEquals(listOf("Data only control"), ProjectTools.store(phone).all().map { it.name })
+    }
+
+    @Test fun aForgedActionClaimCannotHideBehindThePlanningReply() = fixture { phone, registry ->
+        val question = "Only plan the project."
+        val answer = """{"mode":"chat","answer":"Synthetic project has been created.","citations":[],"claimed_actions":["project_update"]}"""
+        val provider = Provider(listOf(call("project_update",
+            """{"op":"create","name":"Forbidden claim","objective":"fixture"}""")), answer)
+        val result = runBlocking(PhoneIntents.Owner(question)) {
+            NativeToolOrchestrator(provider, emptyList(), emptyMap(), moduleRegistry = registry)
+                .run(question, envelopeMode = true)
+        }
+        assertTrue(ProjectTools.store(phone).all().isEmpty())
+        assertFalse(result.toolResults.single().success)
+        assertFalse(result.text.contains("Synthetic project has been created."))
+    }
+
+    @Test fun planOnlyStillAllowsActualCalculatorAndReturnsItsPlan() = runBlocking {
+        val question = "Only plan the steps and calculate the synthetic total."
+        val provider = Provider(listOf(call("arithmetic", """{"operation":"add","a":2,"b":3}""")), plan)
+        val result = NativeToolOrchestrator(provider, listOf(ArithmeticNativeTool()),
+            mapOf("arithmetic" to ToolPermission.READ_ONLY), allowModules = false).run(question, envelopeMode = true)
+        assertTrue(result.toolResults.single().success)
+        assertEquals(5.0, JSONObject(result.toolResults.single().output).getDouble("result"), 0.0)
+        assertTrue(result.text.contains("Step one"))
+    }
 }

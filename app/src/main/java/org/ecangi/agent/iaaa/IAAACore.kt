@@ -13,6 +13,7 @@ import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
 import org.ecangi.agent.iaaa.actions.ActionTrail
 import org.ecangi.agent.iaaa.governance.ActionGate
+import org.ecangi.agent.iaaa.execution.ExecutionPolicy
 import org.ecangi.agent.iaaa.composio.GmailIntentExecution
 import org.ecangi.agent.iaaa.orchestra.OrchestraTurn
 import org.ecangi.agent.iaaa.provider.HandoffExecution
@@ -66,6 +67,12 @@ class NativeToolOrchestrator(
             permissionFor(requireTool) == ToolPermission.READ_ONLY))
         val question = ActionPolicy.userQuestion(prompt)
         val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
+        val planningOnly = EvidenceScope.planningOnly(question)
+        val permits: (String) -> Boolean = { name ->
+            scope.permits(name) && (!planningOnly || if (ActionGate.categoryOf(name) != null)
+                ActionGate.decide(ActionGate.Request(name, question, "", attended = false, stopped = false)).allowed
+            else ExecutionPolicy.levelOf(name) == ExecutionPolicy.Level.READ)
+        }
         val messages = JSONArray(systemMessages.toString())
         if (scope == EvidenceScope.SUPPLIED) messages.put(JSONObject().put("role", "system")
             .put("content", EvidenceScope.SUPPLIED_INSTRUCTION))
@@ -89,7 +96,7 @@ class NativeToolOrchestrator(
         var beforeRevision: String? = null
         for (round in 1..maxRounds) {
             val definitions = GmailIntentExecution.definitions(activeTools().values
-                .filter { scope.permits(it.definition.name) && permissionFor(it.definition.name) != ToolPermission.FORBIDDEN },
+                .filter { permits(it.definition.name) && permissionFor(it.definition.name) != ToolPermission.FORBIDDEN },
                 requireTool == null && observations.isEmpty(), requireTool == null)
             val choice = if (requireTool != null && !requiredSucceeded) "required" else "auto"
             val reply = try {
@@ -123,7 +130,7 @@ class NativeToolOrchestrator(
                 if (envelopeMode && !AnswerEnvelopeParser.isLegacyClaimsArray(text)) {
                     // Owner protocol: no word list routes; each contradiction with the records is corrected once.
                     val correction = if (round < maxRounds) TurnCorrections.next(text, question, observations,
-                        activeTools().keys, correctionsSent) else null
+                        activeTools().keys.filter(permits).toSet(), correctionsSent) else null
                     if (correction != null) { TraceRuntime.correction()
                         messages.put(JSONObject().put("role", "assistant").put("content", text))
                         messages.put(JSONObject().put("role", "user").put("content", correction))
@@ -193,7 +200,7 @@ class NativeToolOrchestrator(
                     mapped == null -> ToolExecutionRecord(call.id, call.name, false, "INVALID_GMAIL_INTENT")
                     coroutineContext[org.ecangi.agent.iaaa.composio.ComposioRun]?.unresolved == true ->
                         ToolExecutionRecord(call.id, call.name, false, "OUTCOME_UNKNOWN_NO_RETRY")
-                    !scope.permits(call.name) -> ToolExecutionRecord(call.id, call.name, false,
+                    !permits(call.name) -> ToolExecutionRecord(call.id, call.name, false,
                         "OUTSIDE_EVIDENCE_SCOPE")
                     call.name == "screen_tap" && tapOutcomeUnknown ->
                         ToolExecutionRecord(call.id, call.name, false,
@@ -220,7 +227,7 @@ class NativeToolOrchestrator(
                 GmailIntentExecution.finishAfter(proposal, record, gmailEnding)?.let { return it }
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
-                if (requireTool == null && envelopeMode && scope != EvidenceScope.SUPPLIED)
+                if (requireTool == null && envelopeMode && scope != EvidenceScope.SUPPLIED && !planningOnly)
                     org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(),
                         question,
                         maxTotalToolCalls - totalToolCalls,
