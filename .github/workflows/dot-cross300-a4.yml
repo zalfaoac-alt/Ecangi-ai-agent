@@ -1,0 +1,45 @@
+name: Round A4 state-machine oracle exact witnesses
+on:
+  push:
+    branches: ["dot/cross300-a4-20261229"]
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Confirm exact candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
+      - name: Real mocked-transport witnesses
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.cleanv2.voice.DictationSessionTest.theStatesFollowWhatHappens --tests org.ecangi.agent.cleanv2.ChatBranchesTest.anUnknownVersionOrPlaceChangesNothing --tests org.ecangi.agent.iaaa.cognitionruntime.CognitionTurnTest.sameStageCannotRunTwiceAndReceiptsNeverCrossTurns --tests org.ecangi.agent.iaaa.provider.DynamicProviderRouteTest.handoffRejectsRepeatedReadWithDifferentIdOrReorderedArguments --tests org.ecangi.agent.iaaa.IndependentStateOracleTest.allOrderingsOfMeasuredRefusedLostAndBudgetEventsPreserveExactUsageState --tests org.ecangi.agent.iaaa.spend.SpendInterceptorTest.twoRequestsAtOnceDoNotPassABudgetTogether --tests org.ecangi.agent.iaaa.IndependentStateOracleTest.everyTaskStateAndEventRespectsTerminalApprovalAndUncertainEffectInvariants --tests org.ecangi.agent.iaaa.mcp.McpLedgerTest.aLostReplyStaysRecordedAndTheSameCallIsNotSentAgain --tests org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest.sourceFromAnotherRequestIsRejected --tests org.ecangi.agent.iaaa.execution.TaskRunnerTest.aReadBackForAnotherFileOrContentCannotCompleteTheTask --tests org.ecangi.agent.iaaa.stream.ReplyStreamTest.lateTextAfterTheEndIsDropped --tests org.ecangi.agent.cleanv2.ChatHistoryManagerTest.aStaleScreenCopyNeverDropsOrUndoesNewerSessions --tests org.ecangi.agent.iaaa.learning.LearningOrdersTest.finishingAnOldOrderNeverRevivesARuleHeDroppedSince --tests org.ecangi.agent.iaaa.improve.AnchoredFileJournalTest.failedAnchorSealKeepsPreviousHistoryAndStaleWriterCannotReplace --tests org.ecangi.agent.iaaa.cognitionruntime.CognitionTurnTest.insightIsBoundToTypedCurrentReceiptAndUnmatchedIdeasRemainUntested --tests org.ecangi.agent.iaaa.predictive.PredictiveCollectorTest.evidenceThatChangesOnceIsReadAgainAndTwiceIsReported --tests org.ecangi.agent.iaaa.promises.CommitmentEngineTest.aModelFailureInTheMiddleIsRepeatedWithoutDuplicates --tests org.ecangi.agent.iaaa.schedule.ScheduleReceiptTest.failedOrReplacedReadbackDoesNotRegisterAStaleSchedule --tests org.ecangi.agent.iaaa.schedule.ScheduleStoreTest.aMissedReminderStaysUntilHeHasSeenIt --tests org.ecangi.agent.iaaa.deepmemory.RestoreExtrasComparisonTest.aRestoreOfAnotherUsageDayCannotCertifyMissingLocalLedgersOrSettings
+      - name: Original JUnit case and exact failure messages
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import collections,hashlib,pathlib,xml.etree.ElementTree as E
+          counts=collections.Counter()
+          for f in pathlib.Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
+              for t in E.parse(f).getroot().findall('testcase'):
+                  state=next((k for k in ('failure','error','skipped') if t.find(k) is not None),'passed')
+                  counts[state]+=1
+                  print('STOP_CASE',state,t.get('classname'),t.get('name'),hashlib.sha256(f.read_bytes()).hexdigest())
+                  if state in ('failure','error'):
+                      print('STOP_ASSERTION',t.find(state).get('message'),(t.find(state).text or '')[:3500])
+          print('STOP_COUNTS',dict(counts))
+          assert counts['passed']>0 and counts['failure']==counts['error']==0
+          PY
