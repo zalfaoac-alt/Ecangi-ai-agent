@@ -33,21 +33,30 @@ internal object FileIntake {
     fun receive(from: InputStream, to: File, active: () -> Boolean = { true }, name: String = to.name,
                 onBytes: (Long) -> Unit = {}): Long {
         val room = to.absoluteFile.parentFile?.usableSpace ?: 0L
-        val head = ArrayList<Byte>()
+        val head = ByteArray(HEAD)
+        var headSize = 0
         var total = 0L
         var whole = false
         try {
             to.outputStream().use { out ->
                 val buffer = ByteArray(BUFFER)
-                generateSequence { from.read(buffer).takeIf { it >= 0 } }.forEach { count ->
+                // Keep exactly one reusable chunk and a fixed header. No sequence, boxed header or
+                // per-chunk collection allocation (including the first use of those JVM classes).
+                while (true) {
+                    val count = from.read(buffer)
+                    if (count < 0) break
                     total += count
                     refuse(if (!active()) Problem.STOPPED else Problem.TOO_BIG.takeIf { total > MAX_BYTES })
-                    buffer.take(minOf(count, HEAD - head.size)).forEach(head::add)
+                    val copy = minOf(count, HEAD - headSize)
+                    if (copy > 0) {
+                        System.arraycopy(buffer, 0, head, headSize, copy)
+                        headSize += copy
+                    }
                     out.write(buffer, 0, count)
                     onBytes(total)
                 }
             }
-            refuse(verdict(to, name, total, head.toByteArray()))
+            refuse(verdict(to, name, total, head.copyOf(headSize)))
             refuse(Problem.STOPPED.takeIf { !active() })   // Stop during the last piece or the check still counts
             whole = true
             return total

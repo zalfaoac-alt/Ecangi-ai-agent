@@ -1,7 +1,7 @@
-name: Round B3 allocation instrumented and raw JVM comparison
+name: Round B3 bounded header and chunk allocation correction
 on:
   push:
-    branches: ["dot/cross300-b3-raw-jvm-20261229"]
+    branches: ["dot/cross300-b3-fix-20261229"]
 permissions:
   contents: read
 jobs:
@@ -38,7 +38,7 @@ jobs:
           }
           GRADLE
       - name: Instrumented allocation witness unchanged
-        run: gradle --no-daemon --max-workers=2 --init-script "$RUNNER_TEMP/allocation-classpath.gradle" :app:testDebugUnitTest --tests org.ecangi.agent.cleanv2.FileIntakeAllocationWitnessTest
+        run: gradle --no-daemon --max-workers=2 --init-script "$RUNNER_TEMP/allocation-classpath.gradle" :app:testDebugUnitTest --tests org.ecangi.agent.cleanv2.FileIntakeAllocationWitnessTest --tests org.ecangi.agent.cleanv2.FileIntakeTest --tests "org.ecangi.agent.cleanv2.LargeFilesTest.receiving takes no more memory for a large file than for a small one"
       - name: Raw JVM diagnostic with the same compiled classes and dependencies, no coverage agent
         if: always()
         run: |
