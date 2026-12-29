@@ -186,27 +186,31 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
     /** R7.1: [complete] = the ledger was read and nothing was lost for [day]; an unreadable or reset ledger is not a measured zero. */
     data class Measured(val day: Day?, val complete: Boolean, val reason: String = "")
 
-    /** A measurement is a single parsed snapshot: unreadable does not mean absent. */
-    private fun measurementSnapshot(): JSONObject? = try {
+    private data class MeasurementSnapshot(val data: JSONObject?, val previous: Boolean = false)
+
+    /** A measurement is a single parsed snapshot; a recovered older generation cannot certify completeness. */
+    private fun measurementSnapshot(): MeasurementSnapshot = try {
         val stored = SecureJson.storedBytes(file)
         when {
             stored != null -> {
-                val text = SecureJson.text(file)
-                if (text == null) null else runCatching { JSONObject(text) }.getOrElse {
+                var text: String? = null
+                val status = SecureJson.readWithStatus(file) { text = it }
+                val data = text?.let { body -> runCatching { JSONObject(body) }.getOrElse {
                     SecureJson.setAsideStored(file)
                     null
-                }
+                } }
+                MeasurementSnapshot(data, status == SecureJson.ReadStatus.PREVIOUS)
             }
-            !SecureJson.legacyReadable(file) -> JSONObject()
-            file.exists() -> runCatching { JSONObject(file.readText()) }.getOrElse {
+            !SecureJson.legacyReadable(file) -> MeasurementSnapshot(JSONObject())
+            file.exists() -> MeasurementSnapshot(runCatching { JSONObject(file.readText()) }.getOrElse {
                 // Preserve malformed legacy data exactly as before, but do not publish a measured zero.
                 renameDamaged(file, File(file.path + ".damaged-" + StorageRecovery.freeTime(file, ".damaged-")))
                 null
-            }
-            file.parentFile?.let { it.exists() && !it.isDirectory } == true -> null
-            else -> JSONObject()
+            })
+            file.parentFile?.let { it.exists() && !it.isDirectory } == true -> MeasurementSnapshot(null)
+            else -> MeasurementSnapshot(JSONObject())
         }
-    } catch (e: Exception) { null }
+    } catch (e: Exception) { MeasurementSnapshot(null) }
 
     /** A loss at or after the start of a period makes its historic total potentially incomplete. */
     private fun resetSince(since: Long): Boolean = runCatching {
@@ -222,11 +226,13 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
             }
     }.getOrDefault(true)
 
-    private fun measure(all: JSONObject?, day: LocalDate, zone: java.time.ZoneId): Measured {
+    private fun measure(snapshot: MeasurementSnapshot, day: LocalDate, zone: java.time.ZoneId): Measured {
+        val all = snapshot.data
         if (all == null) return Measured(null, false, "usage ledger unavailable or set aside")
         val since = day.atStartOfDay(zone).toInstant().toEpochMilli()
         val parsed = all.optJSONObject(day.toString())?.let(::numbers)
-        return if (resetSince(since)) Measured(parsed, false, "usage ledger was reset today; today's count is partial")
+        return if (snapshot.previous) Measured(parsed, false, "usage ledger recovered from an older generation; count is partial")
+        else if (resetSince(since)) Measured(parsed, false, "usage ledger was reset today; today's count is partial")
         else if (all.has(day.toString()) && (parsed == null || parsed.partial || parsed.cached > parsed.input))
             Measured(parsed, false, "usage counts incomplete or invalid")
         else Measured(parsed, true)
@@ -252,14 +258,16 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         it.partial && it.calls == 0L && it.input == 0L && it.cached == 0L && it.output == 0L
     }
 
-    private fun monthFrom(all: JSONObject?, day: LocalDate, zone: java.time.ZoneId): Day {
+    private fun monthFrom(snapshot: MeasurementSnapshot, day: LocalDate, zone: java.time.ZoneId): Day {
+        val all = snapshot.data
         if (all == null) return Day(0, 0, 0, 0, partial = true)
         val since = day.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        var total = Day(0, 0, 0, 0, partial = resetSince(since))
+        var total = Day(0, 0, 0, 0, partial = snapshot.previous || resetSince(since))
         all.keys().asSequence().filter { it.startsWith(day.toString().take(7)) }.forEach { key ->
             val count = all.optJSONObject(key)?.let(::numbers)
             total = if (count == null) total.copy(partial = true)
-                else runCatching { sum(total, count) }.getOrElse { total.copy(partial = true) }
+                else runCatching { sum(total, count.copy(partial = count.partial || count.cached > count.input)) }
+                    .getOrElse { total.copy(partial = true) }
         }
         return total
     }

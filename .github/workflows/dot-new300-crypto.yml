@@ -1,7 +1,7 @@
 name: New300 encrypted usage fault classification
 on:
   push:
-    branches: ["dot/new300-crypto-20261229"]
+    branches: ["dot/new300-crypto-fix-20261229"]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
       - name: Real mocked-transport witnesses
-        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.deepmemory.VaultUsageFaultWitnessTest --tests org.ecangi.agent.iaaa.UsageLedgerReadTest --tests org.ecangi.agent.iaaa.UsageLedgerTest --tests org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest --tests org.ecangi.agent.iaaa.deepmemory.EagleVaultTest
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.deepmemory.VaultUsageFaultWitnessTest --tests org.ecangi.agent.iaaa.UsageLedgerReadTest --tests org.ecangi.agent.iaaa.UsageLedgerTest --tests org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest --tests org.ecangi.agent.iaaa.deepmemory.EagleVaultTest --tests org.ecangi.agent.iaaa.deepmemory.SecureJsonTest --tests org.ecangi.agent.iaaa.deepmemory.VaultAuthorityTest --tests org.ecangi.agent.iaaa.deepmemory.RestoreExtrasComparisonTest --tests org.ecangi.agent.iaaa.deepmemory.MemoryRestoreVerificationTest
       - name: Original JUnit case and exact failure messages
         if: always()
         run: |

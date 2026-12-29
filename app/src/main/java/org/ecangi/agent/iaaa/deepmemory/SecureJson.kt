@@ -36,21 +36,26 @@ object SecureJson {
     fun text(file: File): String? { var out: String? = null; read(file) { out = it }; return out }
 
     /** null = no file yet. Falls back to the previous good version; throws [Damaged] when neither opens. */
-    fun read(file: File, parse: (String) -> Unit) {
+    fun read(file: File, parse: (String) -> Unit) { readWithStatus(file, parse) }
+
+    internal enum class ReadStatus { ABSENT, CURRENT, PREVIOUS, SET_ASIDE }
+
+    /** Provenance of this specific read, not the shared last-recovery display flag. */
+    internal fun readWithStatus(file: File, parse: (String) -> Unit): ReadStatus {
         refuseIfUnavailable(file)
         route(file)?.let { name ->
             val v = checkNotNull(vault)
             refuseIfUntrusted(name)
-            v.load(name)?.let { row -> readRow(name, row, parse); return }
+            v.load(name)?.let { row -> return readRow(name, row, parse) }
             refuseIfLost(name, v)   // an absent record is "empty" only when nothing of it was lost
-            if (vaultAuthority) return   // after migration no old file is ever read (it is imported at the next start)
+            if (vaultAuthority) return ReadStatus.ABSENT   // after migration no old file is ever read (it is imported at the next start)
         }
         val prev = File(file.path + ".prev")
-        if (!file.exists() && !prev.exists()) return
+        if (!file.exists() && !prev.exists()) return ReadStatus.ABSENT
         val first = runCatching { parse(decode(file.readBytes())) }
-        if (first.opened()) return
+        if (first.opened()) return ReadStatus.CURRENT
         val second = if (prev.exists()) runCatching { parse(decode(prev.readBytes())) } else Result.failure(first.exceptionOrNull()!!)
-        if (second.opened()) { recovered = file.path; return }
+        if (second.opened()) { recovered = file.path; return ReadStatus.PREVIOUS }
         // Key missing right now: keep everything untouched and try again later.
         if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("memory file ${file.name} cannot be read", first.exceptionOrNull())
         // Key fine, bytes broken in both copies: keep them aside (never deleted) and start this store afresh,
@@ -59,6 +64,7 @@ object SecureJson {
         val at = VaultRouting.lostAt(file, lossTime())
         listOf(file, prev).filter { it.exists() }.forEach { moveAside(it, ".damaged-$at" + VaultRouting.LOST) }
         setAside = file.name
+        return ReadStatus.SET_ASIDE
     }
 
     /** A new loss is always later than his last decision, also when the phone's clock was set back since. */
@@ -229,11 +235,11 @@ object SecureJson {
         return decode(body)
     }
 
-    private fun readRow(name: String, row: EagleVault.Row, parse: (String) -> Unit) {
+    private fun readRow(name: String, row: EagleVault.Row, parse: (String) -> Unit): ReadStatus {
         val first = runCatching { parse(openRow(row.body)) }
-        if (first.opened()) return
+        if (first.opened()) return ReadStatus.CURRENT
         val second = row.prev?.let { p -> runCatching { parse(openRow(p)) } } ?: Result.failure(first.exceptionOrNull()!!)
-        if (second.opened()) { recovered = name; return }
+        if (second.opened()) { recovered = name; return ReadStatus.PREVIOUS }
         if (DeviceKey.lost || DeviceKey.get() == null) throw Damaged("memory record $name cannot be read", first.exceptionOrNull())
         vault?.setAside(name, "damaged"); setAside = name
         // Kept aside, never deleted; this read reports the loss instead of answering as if the store were empty.
