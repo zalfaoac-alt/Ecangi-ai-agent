@@ -137,21 +137,32 @@ class NoticeDeliveryTest : InstrumentationBase() {
         hour(2)
         Notices.post(app, notice)
         waitFor { shown()?.notification?.channelId == "eagle_long_tasks_quiet" }
-        val reminder = notice.copy(kind = NoticeKind.REMINDER, body = "Reminder")
-        Notices.post(app, reminder)
-        waitFor { shown()?.notification?.channelId == "eagle_reminders" }
-        hour(12)
-        val quietBefore = QuietHours.now(app)
-        val localHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        val selected = NoticeSettings.sound(app, notice.kind)
-        val result = Notices.post(app, notice.copy(body = "At noon"))
-        runCatching { waitFor { shown()?.notification?.channelId == "eagle_long_tasks" } }.onFailure {
-            val current = shown()?.notification
-            val row = NoticeLedger.of(app).row(key)
-            throw AssertionError("NOTICE_NOON_WITNESS localHour=$localHour quiet=$quietBefore choice=$selected " +
-                "outcome=${result.outcome} reason=${result.reason} recorded=${result.recorded} " +
-                "shownChannel=${current?.channelId} noonBody=${current?.let { words(it) } == "At noon"} " +
-                "ledgerKind=${row?.kind} ledgerState=${row?.state}", it)
+        // The actual reminder must still be offered by ScheduleStore for safe reconciliation.
+        // Use a synthetic due occasion, not an orphan TASK notice with kind changed to REMINDER.
+        val store = ScheduledWorker.store(app)
+        val scheduled = store.add(false, java.time.LocalDateTime.now().withSecond(0).withNano(0).toString(), "Reminder")
+        assertNotNull(store.update(scheduled.id) { it.copy(enabled = false, offer = scheduled.occasion) })
+        try {
+            val reminder = notice.copy(kind = NoticeKind.REMINDER, body = "Reminder",
+                place = NoticePlace.REMINDER, about = scheduled.id, occasion = scheduled.occasion)
+            Notices.post(app, reminder)
+            waitFor { shown()?.notification?.channelId == "eagle_reminders" }
+            hour(12)
+            val quietBefore = QuietHours.now(app)
+            val localHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            val selected = NoticeSettings.sound(app, notice.kind)
+            val result = Notices.post(app, notice.copy(body = "At noon"))
+            runCatching { waitFor { shown()?.notification?.channelId == "eagle_long_tasks" } }.onFailure {
+                val current = shown()?.notification
+                val row = NoticeLedger.of(app).row(key)
+                throw AssertionError("NOTICE_NOON_WITNESS localHour=$localHour quiet=$quietBefore choice=$selected " +
+                    "outcome=${result.outcome} reason=${result.reason} recorded=${result.recorded} " +
+                    "shownChannel=${current?.channelId} noonBody=${current?.let { words(it) } == "At noon"} " +
+                    "ledgerKind=${row?.kind} ledgerState=${row?.state}", it)
+            }
+        } finally {
+            // The synthetic reminder is finished; do not leave an offer or schedule an alarm.
+            store.update(scheduled.id) { it.copy(enabled = false, offer = "") }
         }
     }
 

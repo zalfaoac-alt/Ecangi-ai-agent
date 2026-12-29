@@ -79,4 +79,28 @@ class NoticeGenerationDeviceTest : InstrumentationBase() {
             assertEquals(Notices.PRESENTED, NoticeLedger.of(app).row(row.key)?.reason)
         }
     }
+    @Test fun genuineReminderCanRecoverButCancelledOfferCannotBeResurrected() {
+        val store = org.ecangi.agent.iaaa.schedule.ScheduledWorker.store(app)
+        val entry = store.add(false, java.time.LocalDateTime.now().withSecond(0).withNano(0).toString(), "Synthetic reminder")
+        assertNotNull(store.update(entry.id) { it.copy(enabled = false, offer = entry.occasion) })
+        try {
+            withDroppedUpdate { _, row ->
+                val reminder = row.copy(kind = NoticeKind.REMINDER, place = NoticePlace.REMINDER,
+                    about = entry.id, occasion = entry.occasion)
+                assertTrue(NoticeLedger.of(app).put(reminder))
+                assertNotNull(NoticeHolds.back(app, reminder))
+                NoticeHolds.reconcile(app, reminder.key, reminder.token)
+                awaitBody(reminder.body)
+                val cancelled = reminder.copy(token = UUID.randomUUID().toString(), body = "Cancelled reminder")
+                assertTrue(NoticeLedger.of(app).put(cancelled))
+                assertNotNull(store.update(entry.id) { it.copy(offer = "", enabled = false) })
+                assertNull(NoticeHolds.back(app, cancelled))
+                NoticeHolds.reconcile(app, cancelled.key, cancelled.token)
+                assertEquals(reminder.body, actualBody())
+                assertEquals(Notices.UNCONFIRMED, NoticeLedger.of(app).row(cancelled.key)?.reason)
+            }
+        } finally {
+            store.update(entry.id) { it.copy(offer = "", enabled = false) }
+        }
+    }
 }
