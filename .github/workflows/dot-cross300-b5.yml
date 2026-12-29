@@ -1,0 +1,45 @@
+name: Round B5 encrypted recovery and non-replay
+on:
+  push:
+    branches: ["dot/cross300-b5-20261229"]
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Confirm exact candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
+      - name: Real mocked-transport witnesses
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests 'org.ecangi.agent.cleanv2.ChatDraftsTest.wordsHeDoesNotWantStoredNeverReachTheDisk' --tests 'org.ecangi.agent.iaaa.deepmemory.MemoryRestoreJournalTest.restoreCarriesFactsSummariesAndProjectsThroughARealFileRetry' --tests 'org.ecangi.agent.iaaa.cognitionruntime.CognitionModuleTest.turnInvalidationPreventsNewReasoningEvenWhenModuleRemainsEnabled' --tests 'org.ecangi.agent.iaaa.deepmemory.DynamicProviderBackupTest.forgedPermissionsAndCredentialsAreNotRestorable' --tests 'org.ecangi.agent.iaaa.deepmemory.RestoreUsageRecoveryTest.sealedBaselineRecoversAllPreviouslyPresentMissingDaysAndKeepsIncomingDay' --tests 'org.ecangi.agent.iaaa.spend.SpendMeterStoreBoundTest.lostRepliesAddUpAndCountAgainstTheBudgetAlsoAfterARestart' --tests 'org.ecangi.agent.iaaa.deepmemory.StoreCatalogTest.nothingSecretOrReplayableIsCarriedByTheBackup' --tests 'org.ecangi.agent.iaaa.mcp.McpStoreTest.noSecretFieldExistsInTheFile' --tests 'org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest.aSourceAddressCarryingASecretIsLeftOutOfTheBackup' --tests 'org.ecangi.agent.iaaa.deepmemory.BackupContentTest.portableBackupDoesNotLeakSyntheticCredentialInAnOutputReference' --tests 'org.ecangi.agent.cleanv2.ChatHistoryManagerTest.verificationIsSavedWithTheMessageAndOldFilesStillLoad' --tests 'org.ecangi.agent.cleanv2.ChatBranchesTest.versionsAreSavedMaskedInTheBackupAndRejoinedWithoutMixing' --tests 'org.ecangi.agent.iaaa.deepmemory.LearningRestoreRowsTest.theRestoreCheckProvesTheLearningSectionAndNoticesALoss' --tests 'org.ecangi.agent.iaaa.improve.AnchoredFileJournalTest.corruptedOrMissingReferencedSnapshotFailsClosed' --tests 'org.ecangi.agent.iaaa.cognitionruntime.CognitionTurnTest.oldTurnCannotClaimAfterItsOriginalPermitWasRevoked' --tests 'org.ecangi.agent.iaaa.predictive.AlertPublicationRaceTest.aRestoreBeginningAfterAdmissionBeforeDispatchMustNotAlert' --tests 'org.ecangi.agent.iaaa.deepmemory.BackupExtrasTest.promisesRoundTripToAnotherDeviceKeyKeepLocalDispositionAndReadOldBackup' --tests 'org.ecangi.agent.iaaa.deepmemory.C2ClosureTest.linkedPromiseReminderIsRecheckedAgainstPersistentScheduleAfterResume' --tests 'org.ecangi.agent.iaaa.notice.NoticeLedgerTest.terminalRowsCannotRetainOldNotificationWordsEvenFromSealedHistory' --tests 'org.ecangi.agent.iaaa.deepmemory.PhoneTransferFileTest.allPortableRecordsSurviveUnrelatedDeviceKeysAndBadInputsChangeNothing'
+      - name: Original JUnit case and exact failure messages
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import collections,hashlib,pathlib,xml.etree.ElementTree as E
+          counts=collections.Counter()
+          for f in pathlib.Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
+              for t in E.parse(f).getroot().findall('testcase'):
+                  state=next((k for k in ('failure','error','skipped') if t.find(k) is not None),'passed')
+                  counts[state]+=1
+                  print('STOP_CASE',state,t.get('classname'),t.get('name'),hashlib.sha256(f.read_bytes()).hexdigest())
+                  if state in ('failure','error'):
+                      print('STOP_ASSERTION',t.find(state).get('message'),(t.find(state).text or '')[:3500])
+          print('STOP_COUNTS',dict(counts))
+          assert counts['passed']>0 and counts['failure']==counts['error']==0
+          PY
