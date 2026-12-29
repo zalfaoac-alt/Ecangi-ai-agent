@@ -33,7 +33,8 @@ class UsageCompositeRestoreDeviceTest {
     private fun sealed(id: String, text: String, countDay: LocalDate): File {
         val json = MemoryBackup.build(JSONArray().put(JSONObject().put("id", id).put("text", text)
             .put("kind", "FACT").put("created", 1).put("updated", 2)), JSONObject(), emptyList())
-            .put("version", 2)
+            .put("version", 2).put("explicit_notes", JSONObject()
+                .put("active", JSONArray()).put("trash", JSONArray()).put("deleted", JSONArray()))
             .put("extras", JSONObject().put("v", 1).put("usage", JSONObject().put(countDay.toString(),
                 JSONObject().put("calls", 1).put("input", 10).put("cached", 4).put("output", 5))))
         val salt = MemoryCrypto.newSalt()
