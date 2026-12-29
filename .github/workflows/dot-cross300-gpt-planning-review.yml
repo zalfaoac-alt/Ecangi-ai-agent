@@ -1,7 +1,7 @@
 name: Independent GPT planning scope and receipt witness
 on:
   push:
-    branches: ["dot/cross300-gpt-planning-fix-20261229"]
+    branches: ["dot/cross300-gpt-planning-receipt-20261229"]
 permissions:
   contents: read
 jobs:

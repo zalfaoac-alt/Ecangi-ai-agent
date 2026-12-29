@@ -157,8 +157,7 @@ internal object ExecutionOutcomeGuard {
         val scopedPlan = org.ecangi.agent.iaaa.cite.EvidenceScope.planningOnly(question) &&
             claims.orEmpty().isEmpty() && records.isNotEmpty() &&
             records.all { !it.transportSuccess && !it.success && it.output == "OUTSIDE_EVIDENCE_SCOPE" }
-        val report = if (scopedPlan) Report(localized(lang, "تخطيط فقط؛ لم يُنفَّذ أي إجراء.",
-            "Planification uniquement ; aucune action exécutée.", "Planning only; no action was executed."), true)
+        val report = if (scopedPlan) Report(planningFallback(records, all, lang), true)
         else report(records, all, claims, lang) ?: return answer
         val original = if (envelopeMode) {
             (AnswerEnvelopeParser.parse(answer.text) as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.answer.orEmpty()
@@ -171,6 +170,32 @@ internal object ExecutionOutcomeGuard {
 
     /** Marker is set only by the native renderer, never parsed from model prose. */
     fun alreadyRendered(records: List<ToolExecutionRecord>): Boolean = records.any { it.actionReportRendered }
+}
+
+/** A denied mutation has no completion receipt. Render a limited native outline, with independently
+ * checked calculator evidence if available; do not promote arbitrary model prose to a verified plan. */
+private fun planningFallback(records: List<ToolExecutionRecord>, all: List<ToolExecutionRecord>, lang: String): String {
+    val proposed = records.mapNotNull { ActionTitles.of(it.name, lang) }.distinct()
+    val steps = listOf(
+        localized(lang, "تخطيط فقط؛ لم يُنفَّذ أي إجراء.", "Planification uniquement ; aucune action exécutée.", "Planning only; no action was executed."),
+        localized(lang, "خطة أولية محدودة: الخطوة الأولى، راجع الهدف والمعطيات والقيود.",
+            "Plan limité : première étape, vérifier les objectifs, données et contraintes.",
+            "Limited outline: Step one: review the objective, inputs and constraints."),
+        localized(lang, "الخطوة الثانية، راجع الإجراءات المقترحة التالية قبل طلب تنفيذها:",
+            "Deuxième étape, examiner les actions proposées avant de demander leur exécution :",
+            "Step two: review the following proposed actions before requesting execution:")
+    )
+    val candidates = proposed.ifEmpty { listOf(localized(lang, "إجراء غير محدد يحتاج إلى توضيح.",
+        "Action non identifiée, à clarifier.", "Unidentified action requiring clarification.")) }
+    val calculations = all.asSequence().filter { it.name == "arithmetic" && it.success && it.transportSuccess }
+        .mapNotNull { org.ecangi.agent.iaaa.cite.ArithmeticReceipts.parse(it.output) }
+        .map { receipt ->
+            val sign = when (receipt.operation) { "add" -> "+"; "subtract" -> "−"; "multiply" -> "×"; else -> "÷" }
+            "${receipt.a.toPlainString()} $sign ${receipt.b.toPlainString()} = ${receipt.result.toPlainString()}"
+        }.distinct().toList()
+    val evidence = if (calculations.isEmpty()) emptyList() else listOf(
+        localized(lang, "حسابات مثبتة من الحاسبة:", "Calculs vérifiés :", "Verified calculations:")) + calculations
+    return (steps + candidates.map { "• $it" } + evidence).joinToString("\n")
 }
 
 private fun launch(o: ExecutionOutcomeGuard.Outcome) = if (o.record.success && o.status in setOf(Status.EXECUTED, Status.UNCONFIRMED))
