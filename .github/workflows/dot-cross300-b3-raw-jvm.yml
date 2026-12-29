@@ -1,7 +1,7 @@
-name: Round B3 bounded header and chunk allocation correction
+name: Round B3 avoid Office parser cold allocation on text intake
 on:
   push:
-    branches: ["dot/cross300-b3-fix-20261229"]
+    branches: ["dot/cross300-b3-lazy-fix-20261229"]
 permissions:
   contents: read
 jobs:

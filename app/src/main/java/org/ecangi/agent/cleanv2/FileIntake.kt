@@ -12,15 +12,13 @@ internal object FileIntake {
     private const val BUFFER = 8192
     private const val RIFF_NAME = 8
     /** How programs begin: Windows, Linux and Android ones. */
-    private val PROGRAMS = listOf(intArrayOf('M'.code, 'Z'.code), intArrayOf(0x7F, 'E'.code, 'L'.code, 'F'.code),
+    private val PROGRAMS = arrayOf(intArrayOf('M'.code, 'Z'.code), intArrayOf(0x7F, 'E'.code, 'L'.code, 'F'.code),
         intArrayOf('d'.code, 'e'.code, 'x'.code, '\n'.code))
 
     /** How Office stores a document locked with a password, and every document older than 2007. */
     private val OLE = intArrayOf(0xD0, 0xCF, 0x11, 0xE0)
     private val PNG = intArrayOf(0x89, 'P'.code, 'N'.code, 'G'.code)
     private val JPEG = intArrayOf(0xFF, 0xD8)
-    /** Recordings that may begin in several ways. */
-    private val WITHOUT_BEGINNING = setOf("mp3", "m4a", "aac", "aiff")
     private const val BOX_NAME = 4
 
     enum class Problem { TOO_BIG, NOT_WHAT_IT_SAYS, NO_SPACE, UNREADABLE, STOPPED, EMPTY, DAMAGED, LOCKED, OLD_OFFICE, UNSUPPORTED }
@@ -73,7 +71,7 @@ internal object FileIntake {
         val kind = AttachmentKinds.ending(name)
         return when {
             size == 0L -> Problem.EMPTY
-            kind in OfficePackage.KINDS && begins(head, OLE) -> Problem.LOCKED
+            kind in AttachmentKinds.OFFICE && begins(head, OLE) -> Problem.LOCKED
             !matches(name, head) -> Problem.NOT_WHAT_IT_SAYS
             !opens(file, kind) -> Problem.DAMAGED
             else -> null
@@ -82,7 +80,7 @@ internal object FileIntake {
 
     /** A zip or an Office file cut on its way still begins correctly; only opening it shows that it is broken. */
     private fun opens(file: File, kind: String): Boolean {
-        if (kind != "zip" && kind !in OfficePackage.KINDS) return true
+        if (kind != "zip" && kind !in AttachmentKinds.OFFICE) return true
         return OfficePackage.whole(file) && (kind == "zip" || OfficePackage.holds(file, kind))
     }
 
@@ -111,7 +109,7 @@ internal object FileIntake {
             "ogg", "oga", "opus" -> says(head, "OggS")
             "wav" -> says(head, "RIFF") && says(head, "WAVE", at = RIFF_NAME)
             "flac" -> says(head, "fLaC") || says(head, "ID3")
-            in WITHOUT_BEGINNING -> !zip && !program
+            "mp3", "m4a", "aac", "aiff" -> !zip && !program
             in TextFormatAdapter.EXTENSIONS -> !zip && !program && TextFormatAdapter.looksLikeText(head)
             else -> picture(kind, head)
         }

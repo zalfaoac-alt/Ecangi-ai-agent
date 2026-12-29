@@ -142,4 +142,8 @@ class FileIntakeTest {
         assertEquals("no part, visible or hidden", listOf("mine.txt"), folder.root.list()!!.toList())
         assertEquals("his own words", mine.readText())
     }
+
+    @Test fun officeKindClassificationDoesNotDivergeFromTheActualPackageReader() {
+        assertEquals(OfficePackage.KINDS, AttachmentKinds.OFFICE)
+    }
 }
