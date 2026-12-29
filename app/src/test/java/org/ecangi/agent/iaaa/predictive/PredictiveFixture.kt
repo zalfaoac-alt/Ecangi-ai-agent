@@ -61,7 +61,12 @@ internal class FakeDevice : PredictiveDevice {
     /** Runs inside the publication fence, before the alert is reserved. */
     var whenAsked: () -> Unit = {}
     override fun alertsAllowed() = allowed.also { whenAsked() }
-    override fun postAlert() { log += "alert" }
+    var rejectAlertBeforeDispatch = false
+    var alertAttempts = 0
+    override fun postAlert() {
+        alertAttempts++
+        if (!rejectAlertBeforeDispatch) log += "alert"
+    }
     override fun restorePending() = restoring
 }
 
