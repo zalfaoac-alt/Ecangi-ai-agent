@@ -28,7 +28,12 @@ internal object NoticeHolds {
         // Looked up before the lock is taken: the stores of reminders and tasks have locks of their own.
         val snapshot = Notices.generations(context) ?: return
         val present = rows.filter { Notices.observed(it, snapshot) }.map { NoticeIdentity.of(it.key, it.id) }.toSet()
-        NoticeRules.lost(rows, present, now).forEach { row ->
+        val lost = NoticeRules.lost(rows, present, now)
+        rows.filter { it.key.startsWith("synthetic-generation:") }.forEach { row ->
+            android.util.Log.i("EAGLE_NOTICE_BOUNDARY", "RESTORE observed=${Notices.observed(row, snapshot)} " +
+                "lost=${row in lost} staleVisible=${snapshot.containsKey(NoticeIdentity.of(row.key, row.id))}")
+        }
+        lost.forEach { row ->
             val held = back(context, row)
             when {
                 held == null -> drop(context, row, "")
@@ -62,13 +67,21 @@ internal object NoticeHolds {
             !NoticeRules.expired(row.kind, row.at, now) && choice != NoticeSound.OFF &&
             !Notices.observed(row, snapshot) &&
             (!staleOnly || snapshot.containsKey(NoticeIdentity.of(row.key, row.id)))
+        val trace = row.key.startsWith("synthetic-generation:")
+        if (trace) android.util.Log.i("EAGLE_NOTICE_BOUNDARY",
+            "AGAIN latestSame=${latest?.token == row.token} posted=${latest?.state == NoticeState.POSTED} " +
+                "expired=${NoticeRules.expired(row.kind, row.at, now)} off=${choice == NoticeSound.OFF} " +
+                "observed=${Notices.observed(row, snapshot)} staleOnly=$staleOnly " +
+                "present=${snapshot.containsKey(NoticeIdentity.of(row.key, row.id))} waits=$waits")
         if (waits && Notices.blocked(context, row.kind) == null) {
             val base = Notices.channel(context, row.kind)
-            Notices.show(context,
+            val result = Notices.show(context,
                 Notice(row.kind, row.key, row.title, row.body, row.place, row.about, row.id, row.occasion, row.at),
                 Notices.Look(if (!staleOnly || choice == NoticeSound.SILENT) QuietHours.silent(context, base) else base,
                     row.token, NoticeRules.left(row.kind, row.at, now)))
-        }
+            if (trace) android.util.Log.i("EAGLE_NOTICE_BOUNDARY",
+                "SHOW outcome=${result.outcome} staleOnly=$staleOnly silent=${!staleOnly || choice == NoticeSound.SILENT}")
+        } else if (trace) android.util.Log.i("EAGLE_NOTICE_BOUNDARY", "NO_SHOW waits=$waits")
     }
 
     /** The row to show again, or null when its subject is over. What cannot be read now does not take a notice away. */

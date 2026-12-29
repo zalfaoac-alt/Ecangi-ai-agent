@@ -61,9 +61,55 @@ class NoticeGenerationDeviceTest : InstrumentationBase() {
     @Test fun recoveryOfAnUnobservedCurrentGenerationIsNotBlockedByTheStaleOne() {
         withDroppedUpdate { next, row ->
             NoticeHolds.restore(app, setOf(row.token))
-            awaitBody(next.body)
+            try {
+                awaitBody(next.body)
+            } catch (error: Throwable) {
+                runCatching {
+                    val snapshot = Notices.generations(app)
+                    val latest = NoticeLedger.of(app).row(row.key)
+                    android.util.Log.i("EAGLE_NOTICE_BOUNDARY", "RESTORE_FAILED " +
+                        "snapshotAvailable=${snapshot != null} currentObserved=${Notices.observed(row, snapshot)} " +
+                        "sameToken=${latest?.token == row.token} posted=${latest?.state == NoticeState.POSTED} " +
+                        "oldBody=${actualBody() == notice.body} currentBody=${actualBody() == next.body}")
+                }
+                throw error
+            }
             assertEquals(row.token, NoticeLedger.of(app).row(row.key)?.token)
             assertEquals(NoticeState.POSTED, NoticeLedger.of(app).row(row.key)?.state)
+        }
+    }
+    @Test fun restorationRetainsCurrentGenerationWhenAndroidIsUnderEnqueuePressure() {
+        withDroppedUpdate { next, row ->
+            val noiseTag = "synthetic-notice-pressure"
+            val noiseId = 90601
+            val channel = org.ecangi.agent.iaaa.QuietHours.silent(app, Notices.channel(app, NoticeKind.TASKS))
+            try {
+                repeat(60) { index ->
+                    manager.notify(noiseTag, noiseId, Notification.Builder(app, channel)
+                        .setSmallIcon(android.R.drawable.ic_popup_sync)
+                        .setContentTitle("Synthetic test pressure")
+                        .setContentText("Update " + index).setOnlyAlertOnce(true).build())
+                }
+                android.util.Log.i("EAGLE_NOTICE_BOUNDARY",
+                    "PRESSURE_BEFORE tag=" + NoticeIdentity.tag(row.key) + " id=" + row.id +
+                        " oldBody=" + (actualBody() == notice.body))
+                NoticeHolds.restore(app, setOf(row.token))
+                try {
+                    awaitBody(next.body)
+                } finally {
+                    val snapshot = Notices.generations(app)
+                    val latest = NoticeLedger.of(app).row(row.key)
+                    android.util.Log.i("EAGLE_NOTICE_BOUNDARY",
+                        "PRESSURE_AFTER observed=" + Notices.observed(row, snapshot) +
+                            " sameToken=" + (latest?.token == row.token) +
+                            " oldBody=" + (actualBody() == notice.body) +
+                            " currentBody=" + (actualBody() == next.body))
+                }
+                assertEquals(row.token, NoticeLedger.of(app).row(row.key)?.token)
+                assertEquals(NoticeState.POSTED, NoticeLedger.of(app).row(row.key)?.state)
+            } finally {
+                manager.cancel(noiseTag, noiseId)
+            }
         }
     }
     @Test fun anExactVisibleGenerationIsRecordedButAnOlderOneNeverCertifiesIt() {
