@@ -80,7 +80,20 @@ internal class CommitmentEngine(private val work: CommitmentWork) {
         thread: SourceThread, grant: CommitmentGrant? = work.states.grant(CommitmentSource.WHATSAPP)
     ) {
         if (grant?.holds != true) return
-        work.under(CommitmentSource.WHATSAPP, grant) { work.optional { search.understand(thread) } }
+        work.under(CommitmentSource.WHATSAPP, grant) {
+            val outcome = work.attempt { search.understand(thread) }
+            // Publish only from the admitted source, not merely because an offer was queued.
+            work.save {
+                when (outcome) {
+                    CommitmentWork.Outcome.DONE -> it.report(CommitmentSource.WHATSAPP, SourceOutcome.PARTIAL,
+                        work.ports.now(), thread.texts.size)
+                    CommitmentWork.Outcome.UNAVAILABLE -> it.report(CommitmentSource.WHATSAPP, SourceOutcome.UNAVAILABLE,
+                        work.ports.now())
+                    CommitmentWork.Outcome.SENSELESS -> it.report(CommitmentSource.WHATSAPP, SourceOutcome.FAILED,
+                        work.ports.now())
+                }
+            }
+        }
         work.part { search.details() }
     }
 

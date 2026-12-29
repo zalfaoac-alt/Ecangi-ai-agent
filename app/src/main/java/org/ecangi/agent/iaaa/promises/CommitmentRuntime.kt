@@ -79,10 +79,6 @@ internal class CommitmentRuntime private constructor(private val context: Contex
         val grant = states.grant(CommitmentSource.WHATSAPP) ?: return
         scope.launch {
             engine { it.read(thread, grant) }
-            if (grant.holds) states.change {
-                it.report(CommitmentSource.WHATSAPP, SourceOutcome.PARTIAL, System.currentTimeMillis(),
-                    thread.texts.size)
-            }
         }
     }
 

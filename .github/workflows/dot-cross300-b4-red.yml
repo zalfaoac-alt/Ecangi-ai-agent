@@ -1,7 +1,7 @@
-name: Round B4 lifecycle evidence witnesses
+name: Round B4 lifecycle evidence corrections
 on:
   push:
-    branches: ["dot/cross300-b4-red-20261229"]
+    branches: ["dot/cross300-b4-fix-20261229"]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
       - name: Real mocked-transport witnesses
-        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.learning.LearningReceiptWitnessTest --tests org.ecangi.agent.iaaa.promises.CommitmentRuntimeOfferWitnessTest --tests org.ecangi.agent.iaaa.predictive.PredictiveDeliveryWitnessTest
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.learning.LearningReceiptWitnessTest --tests org.ecangi.agent.iaaa.promises.CommitmentRuntimeOfferWitnessTest --tests org.ecangi.agent.iaaa.predictive.PredictiveDeliveryWitnessTest --tests org.ecangi.agent.iaaa.learning.ExperienceObserverTest --tests org.ecangi.agent.iaaa.promises.CommitmentConsentTest --tests org.ecangi.agent.iaaa.promises.CommitmentConsentRaceTest --tests org.ecangi.agent.iaaa.promises.CommitmentRuntimeTest --tests org.ecangi.agent.iaaa.predictive.PredictiveRuntimeTest --tests org.ecangi.agent.iaaa.predictive.PredictiveAuthorityTest --tests org.ecangi.agent.iaaa.predictive.PredictiveRadarPipelineTest --tests org.ecangi.agent.iaaa.predictive.PredictiveConcurrencyTest
       - name: Original JUnit case and exact failure messages
         if: always()
         run: |

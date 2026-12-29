@@ -58,4 +58,18 @@ class CommitmentRuntimeOfferWitnessTest {
             FakePhone.stop()
         }
     }
+
+    @Test fun anAdmittedOfferReportsOnlyActuallyReadMessagesAndAnOfflineOfferReportsZero() = runBlocking {
+        val phone = FakeCommitmentPorts(dir.newFolder("admitted"))
+        val thread = CommitmentFixtures.chat("Synthetic planning text").copy(channel = CommitmentChannel.WHATSAPP)
+        phone.engine().read(thread)
+        val seen = phone.states.load().reports[CommitmentSource.WHATSAPP]
+        assertEquals(SourceOutcome.PARTIAL, seen?.outcome)
+        assertEquals(thread.texts.size, seen?.found)
+        phone.online = false
+        phone.engine().read(thread)
+        val failed = phone.states.load().reports[CommitmentSource.WHATSAPP]
+        assertEquals(SourceOutcome.UNAVAILABLE, failed?.outcome)
+        assertEquals(0, failed?.found)
+    }
 }

@@ -29,4 +29,17 @@ class PredictiveDeliveryWitnessTest {
         f.runtime.notify(f.registry, requireNotNull(f.scan(background = true)))
         assertEquals("Successful alert must not duplicate", 2, f.device.alertAttempts)
     }
+
+    @Test fun aLostReceiptAfterPossibleDeliveryMustNotPostTwice() = runBlocking {
+        val f = PredictiveFixture(dir.root)
+        f.consent(daily = true)
+        val row = signal("synthetic uncertain")
+        f.evidence.promises = { listOf(row) }
+        f.device.loseAlertReceipt = true
+        assertTrue(runCatching { f.runtime.notify(f.registry, requireNotNull(f.scan(background = true))) }.isFailure)
+        assertEquals(1, f.device.log.count { it == "alert" })
+        f.device.loseAlertReceipt = false
+        f.runtime.notify(f.registry, requireNotNull(f.scan(background = true)))
+        assertEquals("Unknown delivery remains reserved", 1, f.device.alertAttempts)
+    }
 }

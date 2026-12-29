@@ -23,6 +23,7 @@ import org.ecangi.agent.iaaa.notice.NoticePlace
 import org.ecangi.agent.iaaa.notice.NoticeSettings
 import org.ecangi.agent.iaaa.notice.NoticeSound
 import org.ecangi.agent.iaaa.notice.Notices
+import org.ecangi.agent.iaaa.notice.NoticeResult
 import org.ecangi.agent.iaaa.perf.QuietWork
 import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import java.util.concurrent.TimeUnit
@@ -101,9 +102,9 @@ internal object PredictiveNotification {
 
     const val REVIEW_ACTION = "org.ecangi.agent.action.PREDICTIVE_REVIEW"
 
-    fun post(context: Context) {
+    fun post(context: Context): NoticeResult {
         val (title, text) = copy(AppLanguage.current(context))
-        Notices.post(context, Notice(NoticeKind.PREDICTIVE, KEY, title, text, NoticePlace.PREDICTIVE, id = ID))
+        return Notices.post(context, Notice(NoticeKind.PREDICTIVE, KEY, title, text, NoticePlace.PREDICTIVE, id = ID))
     }
 
     fun cancel(context: Context) { Notices.withdraw(context, KEY, ID) }

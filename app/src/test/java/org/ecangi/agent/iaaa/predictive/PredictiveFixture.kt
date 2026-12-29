@@ -10,6 +10,8 @@ import org.ecangi.agent.iaaa.creative.InsightModule
 import org.ecangi.agent.iaaa.modules.AgentModule
 import org.ecangi.agent.iaaa.modules.ModuleAuditLog
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.notice.NoticeResult
+import org.ecangi.agent.iaaa.notice.NoticeOutcome
 import org.ecangi.agent.iaaa.modules.ModuleRisk
 import org.ecangi.agent.iaaa.radar.RadarModule
 import org.ecangi.agent.iaaa.radar.RadarStateStore
@@ -63,9 +65,13 @@ internal class FakeDevice : PredictiveDevice {
     override fun alertsAllowed() = allowed.also { whenAsked() }
     var rejectAlertBeforeDispatch = false
     var alertAttempts = 0
-    override fun postAlert() {
+    var loseAlertReceipt = false
+    override fun postAlert(): NoticeResult {
         alertAttempts++
-        if (!rejectAlertBeforeDispatch) log += "alert"
+        if (rejectAlertBeforeDispatch) return NoticeResult(NoticeOutcome.BLOCKED, "synthetic channel refusal")
+        log += "alert"
+        if (loseAlertReceipt) throw IllegalStateException("synthetic receipt lost after delivery")
+        return NoticeResult(NoticeOutcome.POSTED)
     }
     override fun restorePending() = restoring
 }

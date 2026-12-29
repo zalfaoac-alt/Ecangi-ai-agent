@@ -124,7 +124,11 @@ internal class PredictiveRuntime(private val store: PredictiveConsentStore, priv
         val notified = store.notified()
         if (PredictiveScanPolicy.newAlerts(eligible, notified).isEmpty()) return
         // Reserve before dispatch: a crash cannot repeat a possibly delivered alert. No content persisted.
-        if (store.reserve(PredictiveScanPolicy.alertLedger(eligible, notified))) device.postAlert()
+        if (!store.reserve(PredictiveScanPolicy.alertLedger(eligible, notified))) return
+        // Only a definitive OFF/BLOCKED receipt permits another attempt. An exception or process loss
+        // leaves the reservation intact, since Android may already have posted the notice.
+        val receipt = device.postAlert()
+        if (!receipt.delivered) check(store.reserve(notified)) { "Notification reservation rollback failed" }
     }
 
     companion object {

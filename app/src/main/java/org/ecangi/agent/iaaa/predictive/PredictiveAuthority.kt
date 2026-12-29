@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.ecangi.agent.iaaa.creative.InsightModule
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.notice.NoticeResult
 import org.ecangi.agent.iaaa.radar.RadarModule
 import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import java.io.File
@@ -18,7 +19,7 @@ internal interface PredictiveDevice {
     fun cancelWork()
     fun cancelAlert()
     fun alertsAllowed(): Boolean
-    fun postAlert()
+    fun postAlert(): NoticeResult
     fun restorePending(): Boolean
 }
 

@@ -44,7 +44,7 @@ object ExperienceObserver {
                 Outcome.DECLINED.takeIf { ApprovalPolicy.tierOf(r.name) in actions }
             // Blocked by a rule, unknown tool, module off, repeated read: the tool itself was not run.
             !crashed && (!r.transportSuccess || ActionGate.isRefusal(r.output)) -> null
-            status == StepVerifier.Status.UNCONFIRMED -> null
+            status == StepVerifier.Status.UNCONFIRMED || status == StepVerifier.Status.PARTIAL -> null
             r.success && status != StepVerifier.Status.FAILED -> Outcome.WORKED
             else -> Code.of(r.output)?.takeIf { it in faults || (crashed && it == Code.TOOL_FAILED) }
                 ?.let { Outcome.FAILED }
