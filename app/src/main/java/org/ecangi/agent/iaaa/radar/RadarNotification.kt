@@ -45,7 +45,7 @@ internal fun deliveryLabel(state: RadarState, ar: Boolean): String = when (state
     AlertDelivery.NONE -> radarText(ar, "لم يُسجّل إشعار", "Aucune notification enregistrée")
     AlertDelivery.RESERVED, AlertDelivery.UNKNOWN ->
         radarText(ar, "وصول الإشعار غير مؤكد", "Réception de la notification non confirmée")
-    AlertDelivery.POSTED -> radarText(ar, "قبل أندرويد الإشعار؛ وصوله غير مثبت",
-        "Notification acceptée par Android ; réception non vérifiée")
+    AlertDelivery.POSTED -> radarText(ar, "طُلب عرض الإشعار؛ وصوله غير مثبت",
+        "Affichage de la notification demandé ; réception non vérifiée")
     AlertDelivery.BLOCKED -> radarText(ar, "الإشعار محجوب", "Notification bloquée")
 }

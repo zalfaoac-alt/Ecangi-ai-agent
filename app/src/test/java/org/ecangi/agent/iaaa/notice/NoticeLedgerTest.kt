@@ -69,6 +69,22 @@ class NoticeLedgerTest {
         assertEquals(NoticeState.OPENED, ledger.row("a")?.state)
     }
 
+    @Test fun onlyTheCurrentGenerationCanAcquirePresentationEvidence() {
+        val ledger = NoticeLedger(file)
+        val old = row("a").copy(token = "old", reason = Notices.UNCONFIRMED)
+        assertTrue(ledger.put(old))
+        val current = row("a", at = 2).copy(token = "current", reason = Notices.UNCONFIRMED)
+        assertTrue(ledger.put(current))
+        assertTrue(ledger.observe("a", "old"))
+        assertEquals(current, ledger.row("a"))
+        assertTrue(ledger.observe("a", "current"))
+        assertEquals(current.copy(reason = Notices.PRESENTED), ledger.row("a"))
+        assertTrue(ledger.close("a", NoticeState.DISMISSED, token = "current"))
+        assertTrue(ledger.observe("a", "current"))
+        assertEquals(NoticeState.DISMISSED, ledger.row("a")?.state)
+        assertEquals("", ledger.row("a")?.reason)
+    }
+
     /** Dot, NTF-R4: nothing is overwritten without the key, the failure is told, and it is made good later. */
     @Test fun withoutTheKeyNothingIsClaimedOrOverwrittenAndItIsWrittenLater() {
         assertTrue(NoticeLedger(file).put(row("a")))

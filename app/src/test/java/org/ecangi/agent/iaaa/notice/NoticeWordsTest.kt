@@ -8,7 +8,7 @@ import org.junit.Test
 
 class NoticeWordsTest {
     private val codes = listOf("POST_NOTIFICATIONS_DENIED", "NOTIFICATIONS_DISABLED", "REMINDER_CHANNEL_DISABLED",
-        "CHANNEL_DISABLED", "NOTIFICATION_SERVICE_UNAVAILABLE", Notices.OWNER_OFF, "missed_phone_off", "subject_done",
+        "CHANNEL_DISABLED", "NOTIFICATION_SERVICE_UNAVAILABLE", "NOTIFICATION_STATUS_UNAVAILABLE", Notices.OWNER_OFF, "missed_phone_off", "subject_done",
         "skipped_stopped", "NOTIFICATION_POST_FAILED:SecurityException")
 
     @Test fun noCodeNameReachesHim() = speaking("ar") {
@@ -17,7 +17,8 @@ class NoticeWordsTest {
 
     @Test fun acceptedByThePhoneIsNeverCalledSeen() = speaking("ar") {
         val row = NoticeLedger.Row("k", NoticeKind.TASKS, 1, "m", NoticeState.POSTED, 1)
-        assertEquals("قبله الهاتف، ولا يعرف إيجل إن رأيته", NoticeWords.state(row))
+        assertEquals("طلب إيجل عرض الإشعار؛ لم يتأكد ظهوره", NoticeWords.state(row))
+        assertEquals("قبله الهاتف، ولا يعرف إيجل إن رأيته", NoticeWords.state(row.copy(reason = Notices.PRESENTED)))
         val blocked = NoticeWords.state(row.copy(state = NoticeState.BLOCKED, reason = "CHANNEL_DISABLED"))
         assertTrue(blocked, blocked.contains("مقفل في إعدادات الهاتف"))
         assertEquals(NoticeState.entries.size,

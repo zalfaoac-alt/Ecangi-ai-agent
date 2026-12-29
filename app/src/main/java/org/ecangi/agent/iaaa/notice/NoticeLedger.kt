@@ -7,7 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** What became of one notice. POSTED means Android accepted it: never that he saw it. */
+/** What became of one notice. POSTED means a presentation was requested; only the matching observation proves it appeared, never that he saw it. */
 internal enum class NoticeState { POSTED, BLOCKED, OFF, OPENED, DISMISSED, WITHDRAWN }
 
 /**
@@ -94,6 +94,15 @@ internal class NoticeLedger(private val file: File) {
             val same = it.key == key && (token == null || it.token == token)
             if (same && it.state == NoticeState.POSTED)
                 it.copy(state = state, at = now, reason = reason, title = "", body = "")
+            else it
+        })
+    }
+
+    /** A late observation cannot certify a replacement or reopen a closed notification. */
+    fun observe(key: String, token: String): Boolean = change(key, replacing = false) { rows ->
+        Applied(rows.map {
+            if (token.isNotBlank() && it.key == key && it.token == token && it.state == NoticeState.POSTED)
+                it.copy(reason = Notices.PRESENTED)
             else it
         })
     }

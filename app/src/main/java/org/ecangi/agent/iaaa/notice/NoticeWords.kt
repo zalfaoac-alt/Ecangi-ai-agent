@@ -11,6 +11,7 @@ internal object NoticeWords {
     fun reason(code: String): String = when (code) {
         "POST_NOTIFICATIONS_DENIED", "NOTIFICATIONS_DISABLED" -> tr("إشعارات إيجل مقفلة في إعدادات الهاتف")
         "REMINDER_CHANNEL_DISABLED", "CHANNEL_DISABLED" -> tr("هذا النوع مقفل في إعدادات الهاتف")
+        "NOTIFICATION_STATUS_UNAVAILABLE" -> tr("تعذّر التحقق من حالة الإشعار")
         "NOTIFICATION_SERVICE_UNAVAILABLE" -> tr("خدمة الإشعارات في الهاتف لم تستجب")
         Notices.OWNER_OFF -> tr("أوقفت هذا النوع في إيجل")
         Notices.EXPIRED -> tr("مضى وقته")
@@ -21,7 +22,8 @@ internal object NoticeWords {
     }
 
     fun state(row: NoticeLedger.Row): String = when (row.state) {
-        NoticeState.POSTED -> tr("قبله الهاتف، ولا يعرف إيجل إن رأيته")
+        NoticeState.POSTED -> if (row.reason == Notices.PRESENTED) tr("قبله الهاتف، ولا يعرف إيجل إن رأيته")
+            else tr("طلب إيجل عرض الإشعار؛ لم يتأكد ظهوره")
         NoticeState.BLOCKED -> tr("لم يظهر: %s", reason(row.reason))
         NoticeState.OFF -> tr("لم يُرسل: %s", reason(Notices.OWNER_OFF))
         NoticeState.OPENED -> tr("فتحته")

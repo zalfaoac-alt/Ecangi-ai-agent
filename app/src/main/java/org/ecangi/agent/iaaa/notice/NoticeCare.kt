@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -20,6 +21,12 @@ internal object NoticeCare {
     private const val REST_MS = 700L
     private val changes = MutableStateFlow(0L)
     val revision: StateFlow<Long> = changes
+
+    // Bounded, latest token per key. A single reconciliation per submitted generation, not a retry loop.
+    private val requested = MutableStateFlow(emptyMap<String, String>())
+    fun requested(key: String, token: String) = requested.update {
+        (it - key + (key to token)).entries.toList().takeLast(120).associate { one -> one.key to one.value }
+    }
 
     private val hidden = MutableStateFlow(emptySet<String>())
 
@@ -37,6 +44,24 @@ internal object NoticeCare {
                 TaskNotices.sweep(app)
                 ReminderLinks.sweep(app)
                 Notices.settle(app)
+            }
+        }
+        scope.launch {
+            requested.collect { batch ->
+                if (batch.isEmpty()) return@collect
+                delay(REST_MS)
+                // Take the latest batch once; concurrent replacements remain pending.
+                val current = requested.value
+                requested.update { pending -> pending.filter { (key, value) -> current[key] != value } }
+                current.forEach { (key, token) -> runCatching { NoticeHolds.reconcile(app, key, token) } }
+                delay(REST_MS)
+                val snapshot = Notices.generations(app) ?: return@collect
+                current.forEach { (key, token) -> runCatching {
+                    val ledger = NoticeLedger.of(app)
+                    val row = ledger.row(key)
+                    if (row?.token == token && Notices.observed(row, snapshot))
+                        NoticeGap.note(app, ledger.observe(key, token))
+                } }
             }
         }
         scope.launch {

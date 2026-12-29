@@ -31,7 +31,7 @@ internal enum class NoticeOutcome { POSTED, REPEATED, OFF, BLOCKED }
 internal data class NoticeResult(
     val outcome: NoticeOutcome, val reason: String = "", val recorded: Boolean = true
 ) {
-    /** He has it, or had it already: nothing is owed to him. */
+    /** A submission request, or an exact prior occurrence. A void notify call is not presentation proof. */
     val delivered: Boolean get() = outcome == NoticeOutcome.POSTED || outcome == NoticeOutcome.REPEATED
 }
 
@@ -41,6 +41,9 @@ internal object Notices {
     const val EXPIRED = "EXPIRED"
     private const val PREVIEW = 200
     private const val LONGEST = 3000
+    private const val GENERATION = "eagle.notice.generation"
+    const val PRESENTED = "PRESENTATION_OBSERVED"
+    const val UNCONFIRMED = "PRESENTATION_UNCONFIRMED"
 
     /** How one posting is dressed: its channel, its token, how long it lives, and what a kind adds of its own. */
     class Look(
@@ -75,10 +78,15 @@ internal object Notices {
             val token = UUID.randomUUID().toString()
             val mark = NoticeRules.mark(notice.title, notice.body, notice.occasion)
             val refusal = blocked(context, notice.kind)
+            val active = if (earlier?.state == NoticeState.POSTED) generations(context) else emptyMap()
+            // A failed snapshot is not proof either of delivery or of loss. Keep the waiting record intact.
+            if (sound != NoticeSound.OFF && refusal == null && earlier?.mark == mark &&
+                earlier?.state == NoticeState.POSTED && active == null)
+                return@synchronized NoticeResult(NoticeOutcome.BLOCKED, "NOTIFICATION_STATUS_UNAVAILABLE", false)
             val result = when {
                 sound == NoticeSound.OFF -> NoticeResult(NoticeOutcome.OFF, OWNER_OFF)
                 refusal != null -> NoticeResult(NoticeOutcome.BLOCKED, refusal)
-                NoticeRules.repeated(notice.kind, mark, earlier, NoticeIdentity.of(notice.key, notice.id) in showing(context), now) ->
+                NoticeRules.repeated(notice.kind, mark, earlier, earlier != null && observed(earlier, active), now) ->
                     NoticeResult(NoticeOutcome.REPEATED)
                 else -> show(context, notice, Look(
                     if (sound == NoticeSound.SILENT) QuietHours.silent(context, base) else base,
@@ -87,6 +95,7 @@ internal object Notices {
             if (result.outcome == NoticeOutcome.REPEATED || notice.kind.level == NoticeLevel.PROGRESS) result
             else result.copy(
                 recorded = NoticeGap.note(context, ledger.put(record(notice, mark, result, now).copy(token = token))))
+                .also { if (it.outcome == NoticeOutcome.POSTED) NoticeCare.requested(notice.key, token) }
         }
 
     /** Pure: the line of the ledger; only a notice that waits for him keeps its words. */
@@ -97,7 +106,7 @@ internal object Notices {
             NoticeOutcome.BLOCKED -> NoticeState.BLOCKED
         }
         val waits = state == NoticeState.POSTED
-        return NoticeLedger.Row(notice.key, notice.kind, notice.id, mark, state, now, result.reason,
+        return NoticeLedger.Row(notice.key, notice.kind, notice.id, mark, state, now, if (waits) UNCONFIRMED else result.reason,
             if (waits) notice.title else "", if (waits) notice.body.take(LONGEST) else "", notice.place, notice.about,
             notice.occasion)
     }
@@ -130,6 +139,8 @@ internal object Notices {
                 NoticeOpen.intent(context, tap, notice.place, notice.about)
                     .setData(android.net.Uri.parse("eagle-notice:${look.token}")), FLAGS))
             .setDeleteIntent(PendingIntent.getBroadcast(context, code, NoticeSwept.intent(context, tap).setData(android.net.Uri.parse("eagle-notice:${look.token}")), FLAGS))
+        // The OS may silently shed an update. An older notification with this tag/id is not this occurrence.
+        builder.addExtras(android.os.Bundle().apply { putString(GENERATION, generation(look.token)) })
         context.getSystemService(NotificationManager::class.java).notify(NoticeIdentity.tag(notice.key), notice.id, builder.build())
         return NoticeResult(NoticeOutcome.POSTED)
     }
@@ -160,6 +171,20 @@ internal object Notices {
         context.getSystemService(NotificationManager::class.java).activeNotifications
             .mapNotNull { n -> n.tag?.takeIf(NoticeIdentity::owned)?.let { NoticeIdentity(it, n.id) } }.toSet()
     }.getOrDefault(emptySet())
+
+    private fun generation(token: String): String = NoticeIdentity.tag(token)
+
+    /** Only own notification metadata; null means the observation failed, not that nothing is present. */
+    internal fun generations(context: Context): Map<NoticeIdentity, String?>? = runCatching {
+        context.getSystemService(NotificationManager::class.java).activeNotifications.mapNotNull { n ->
+            n.tag?.takeIf(NoticeIdentity::owned)?.let {
+                NoticeIdentity(it, n.id) to n.notification.extras.getString(GENERATION)
+            }
+        }.toMap()
+    }.getOrNull()
+
+    internal fun observed(row: NoticeLedger.Row, snapshot: Map<NoticeIdentity, String?>?): Boolean =
+        row.token.isNotBlank() && snapshot?.get(NoticeIdentity.of(row.key, row.id)) == generation(row.token)
 
     /** Old untagged notifications cannot establish an identity. Retire them before replaying the durable rows. */
     fun removeLegacy(context: Context) = synchronized(this) {

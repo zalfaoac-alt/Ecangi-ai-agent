@@ -26,7 +26,9 @@ internal object NoticeHolds {
         val now = System.currentTimeMillis()
         rows.filter { NoticeRules.expired(it.kind, it.at, now) }.forEach { drop(context, it, Notices.EXPIRED) }
         // Looked up before the lock is taken: the stores of reminders and tasks have locks of their own.
-        NoticeRules.lost(rows, Notices.showing(context), now).forEach { row ->
+        val snapshot = Notices.generations(context) ?: return
+        val present = rows.filter { Notices.observed(it, snapshot) }.map { NoticeIdentity.of(it.key, it.id) }.toSet()
+        NoticeRules.lost(rows, present, now).forEach { row ->
             val held = back(context, row)
             when {
                 held == null -> drop(context, row, "")
@@ -39,14 +41,36 @@ internal object NoticeHolds {
     private fun drop(context: Context, row: NoticeLedger.Row, reason: String) =
         Notices.withdraw(context, row.key, row.id, reason) { it.token == row.token }
 
-    private fun again(context: Context, row: NoticeLedger.Row) = synchronized(Notices) {
+    /** One reconciliation of a confirmed stale occurrence only. Absence alone cannot prove it wasn't seen. */
+    fun reconcile(context: Context, key: String, token: String) {
+        val row = NoticeLedger.of(context).row(key) ?: return
+        if (row.token != token || row.state != NoticeState.POSTED) return
+        val snapshot = Notices.generations(context) ?: return
+        if (Notices.observed(row, snapshot)) {
+            NoticeGap.note(context, NoticeLedger.of(context).observe(key, token))
+            return
+        }
+        if (!snapshot.containsKey(NoticeIdentity.of(key, row.id))) return
+        val held = back(context, row) ?: return
+        again(context, held, staleOnly = true)
+    }
+
+    private fun again(context: Context, row: NoticeLedger.Row, staleOnly: Boolean = false) = synchronized(Notices) {
         val latest = NoticeLedger.of(context).row(row.key)
+        val snapshot = Notices.generations(context) ?: return@synchronized
+        val now = System.currentTimeMillis()
+        val choice = NoticeRules.sound(NoticeSettings.sound(context, row.kind), row.kind, QuietHours.now(context))
         val waits = latest?.token == row.token && latest.state == NoticeState.POSTED &&
-            NoticeIdentity.of(row.key, row.id) !in Notices.showing(context)
-        if (waits && Notices.blocked(context, row.kind) == null) Notices.show(context,
-            Notice(row.kind, row.key, row.title, row.body, row.place, row.about, row.id, row.occasion, row.at),
-            Notices.Look(QuietHours.silent(context, Notices.channel(context, row.kind)), row.token,
-                NoticeRules.left(row.kind, row.at, System.currentTimeMillis())))
+            !NoticeRules.expired(row.kind, row.at, now) && choice != NoticeSound.OFF &&
+            !Notices.observed(row, snapshot) &&
+            (!staleOnly || snapshot.containsKey(NoticeIdentity.of(row.key, row.id)))
+        if (waits && Notices.blocked(context, row.kind) == null) {
+            val base = Notices.channel(context, row.kind)
+            Notices.show(context,
+                Notice(row.kind, row.key, row.title, row.body, row.place, row.about, row.id, row.occasion, row.at),
+                Notices.Look(if (!staleOnly || choice == NoticeSound.SILENT) QuietHours.silent(context, base) else base,
+                    row.token, NoticeRules.left(row.kind, row.at, now)))
+        }
     }
 
     /** The row to show again, or null when its subject is over. What cannot be read now does not take a notice away. */

@@ -1409,3 +1409,6 @@ Eagle بطيء عند الفتح	Eagle opens slowly	Eagle s’ouvre lentement
 ستُجرى تجربة اصطناعية محلية ويُحفظ سجل نتيجتها فقط. لن تتغير الإعدادات أو الصلاحيات.	An offline synthetic experiment will run and only its evidence record will be saved. No settings or permissions will change.	Une expérience synthétique hors ligne sera exécutée et seul son relevé de preuves sera conservé. Aucun paramètre ni aucune autorisation ne changera.
 التفكير المتقدم	Advanced Cognition	Cognition avancée
 يحلّل السؤال عبر مسارات مستقلة، ويختبر مقترحات التحسين محلياً، ولا يطبق أي تغيير تلقائياً.	Analyzes the question through distinct paths and tests improvement proposals locally; never applies a change automatically.	Analyse la question par des voies distinctes et teste localement les propositions d’amélioration ; n’applique jamais automatiquement de changement.
+طلب إيجل عرض الإشعار؛ لم يتأكد ظهوره	Eagle requested the notification; its display is not confirmed	Eagle a demandé l’affichage de la notification ; son affichage n’est pas confirmé
+تعذّر التحقق من حالة الإشعار	Could not verify notification status	Impossible de vérifier l’état de la notification
+طُلب عرض الإشعار؛ وصوله غير مثبت	Notification display requested; its arrival is not proved	Affichage de la notification demandé ; réception non vérifiée

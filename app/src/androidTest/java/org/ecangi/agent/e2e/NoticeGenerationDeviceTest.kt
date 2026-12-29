@@ -66,4 +66,17 @@ class NoticeGenerationDeviceTest : InstrumentationBase() {
             assertEquals(NoticeState.POSTED, NoticeLedger.of(app).row(row.key)?.state)
         }
     }
+    @Test fun anExactVisibleGenerationIsRecordedButAnOlderOneNeverCertifiesIt() {
+        withDroppedUpdate { next, row ->
+            assertFalse(Notices.observed(row, Notices.generations(app)))
+            assertEquals(Notices.UNCONFIRMED, NoticeLedger.of(app).row(row.key)?.reason)
+            assertEquals(NoticeOutcome.POSTED, Notices.post(app, next).outcome)
+            awaitBody(next.body)
+            val current = requireNotNull(NoticeLedger.of(app).row(row.key))
+            assertNotEquals(row.token, current.token)
+            assertTrue(Notices.observed(current, Notices.generations(app)))
+            NoticeHolds.reconcile(app, row.key, current.token)
+            assertEquals(Notices.PRESENTED, NoticeLedger.of(app).row(row.key)?.reason)
+        }
+    }
 }
