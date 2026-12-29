@@ -107,7 +107,7 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
 
     private fun sum(a: Day, b: Day): Day = Day(Math.addExact(a.calls, b.calls),
         Math.addExact(a.input, b.input), Math.addExact(a.cached, b.cached), Math.addExact(a.output, b.output),
-        a.partial || b.partial)
+        a.partial || b.partial || a.cached > a.input || (b.cached > b.input && a.input > a.cached))
 
     fun add(day: LocalDate, d: Day): Unit = synchronized(lock) {
         require(listOf(d.calls, d.input, d.cached, d.output).all { it >= 0 }) { "invalid usage counts" }
@@ -155,7 +155,7 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
     fun exportDays(): JSONObject = synchronized(lock) {
         // Strict for the backup: a record that cannot be opened right now throws instead of exporting as empty.
         val all = if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null)
-            JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: "{}") else JSONObject(legacyRead(strict = true).toString())
+            readCurrentUsage(strict = true) else JSONObject(legacyRead(strict = true).toString())
         val exported = JSONObject()
         all.keys().forEach { key ->
             val storedRow = all.optJSONObject(key)
@@ -163,7 +163,8 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
                 ?: throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("invalid usage counts")
             // A backup cannot later settle a live attempt on this device. Export the measured counts and uncertainty,
             // not the local in-flight identity. Existing format remains readable in older restores.
-            exported.put(key, row(value.measured()))
+            val measured = value.measured()
+            exported.put(key, row(measured.copy(partial = measured.partial || measured.cached > measured.input)))
         }
         exported
     }
@@ -276,12 +277,22 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         monthFrom(measurementSnapshot(), day, java.time.ZoneId.systemDefault())
     }
 
+    /** An older ciphertext is readable evidence, not a complete ledger. Do not replace or export it
+     * as a complete generation: unknown lost days cannot be represented by marking only known rows. */
+    private fun readCurrentUsage(strict: Boolean): JSONObject {
+        var body: String? = null
+        val status = SecureJson.readWithStatus(file) { body = it }
+        if (strict && (status == SecureJson.ReadStatus.PREVIOUS || status == SecureJson.ReadStatus.SET_ASIDE))
+            throw SecureJson.Damaged("usage ledger recovery is incomplete")
+        return JSONObject(body ?: "{}")
+    }
+
     /** A damaged file is set aside (never overwritten) and counting starts again. */
     private fun read(forWrite: Boolean = false): JSONObject {
         // Unavailable or lost: shown as no count (never a crash); any write over it is refused centrally.
         val stored = try { org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) }
             catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { if (forWrite) throw e else return JSONObject() }
-        if (stored != null) return runCatching { JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) ?: "{}") }.getOrElse {
+        if (stored != null) return runCatching { readCurrentUsage(strict = forWrite) }.getOrElse {
             // Key unavailable right now: shown as no count (never a crash); a write over it is refused by the vault.
             if (it is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { if (forWrite) throw it else return JSONObject() }
             org.ecangi.agent.iaaa.deepmemory.SecureJson.setAsideStored(file); JSONObject()

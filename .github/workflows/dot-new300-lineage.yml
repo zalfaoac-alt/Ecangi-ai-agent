@@ -1,7 +1,7 @@
 name: New300 evidence lineage and usage recovery follow-up
 on:
   push:
-    branches: ["dot/new300-lineage-20261229"]
+    branches: ["dot/new300-lineage-fix-20261229"]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
       - name: Real mocked-transport witnesses
-        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest --tests org.ecangi.agent.iaaa.cite.CitedExportTest --tests org.ecangi.agent.iaaa.AnswerSourceFlowTest --tests org.ecangi.agent.iaaa.C5SourceIdentityTest --tests org.ecangi.agent.iaaa.cite.IndependentEvidenceRound11 --tests org.ecangi.agent.iaaa.deepmemory.UsageRecoveryDurabilityWitnessTest
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.cite.CitedAnswerVerifierTest --tests org.ecangi.agent.iaaa.cite.CitedExportTest --tests org.ecangi.agent.iaaa.AnswerSourceFlowTest --tests org.ecangi.agent.iaaa.C5SourceIdentityTest --tests org.ecangi.agent.iaaa.cite.IndependentEvidenceRound11 --tests org.ecangi.agent.iaaa.deepmemory.UsageRecoveryDurabilityWitnessTest --tests org.ecangi.agent.iaaa.deepmemory.VaultUsageFaultWitnessTest --tests org.ecangi.agent.iaaa.UsageLedgerReadTest --tests org.ecangi.agent.iaaa.UsageLedgerTest --tests org.ecangi.agent.iaaa.deepmemory.C6SecureJsonRecoveryTest --tests org.ecangi.agent.iaaa.deepmemory.EagleVaultTest --tests org.ecangi.agent.iaaa.deepmemory.SecureJsonTest --tests org.ecangi.agent.iaaa.deepmemory.VaultAuthorityTest --tests org.ecangi.agent.iaaa.deepmemory.RestoreExtrasComparisonTest --tests org.ecangi.agent.iaaa.deepmemory.MemoryRestoreVerificationTest --tests org.ecangi.agent.iaaa.deepmemory.PhoneTransferFileTest --tests org.ecangi.agent.iaaa.provider.BackupBudgetAdmissionTest
       - name: Original JUnit case and exact failure messages
         if: always()
         run: |
