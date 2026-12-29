@@ -1,0 +1,86 @@
+name: New300 B3 same flags coverage-agent-only causal diagnostic
+on:
+  push:
+    branches: ["dot/new300-resource-agent-pair-20261229"]
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Confirm exact source and unchanged witness
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
+          test "$(git hash-object app/src/main/java/org/ecangi/agent/cleanv2/FileIntake.kt)" = 8deff0f55ebf2fc4c213d2ff6e4bcd88a59c17eb
+          test "$(git hash-object app/src/test/java/org/ecangi/agent/cleanv2/FileIntakeAllocationWitnessTest.kt)" = e1880689315a21addd9e27611d986fcdb6fa54bf
+      - name: Capture actual test worker flags and compiled runtime classpath
+        run: |
+          cat > "$RUNNER_TEMP/allocation-classpath.gradle" <<'GRADLE'
+          gradle.projectsEvaluated {
+              def p = gradle.rootProject.findProject(':app')
+              p.tasks.named('testDebugUnitTest').configure { t ->
+                  t.doFirst {
+                      new File(System.getenv('RUNNER_TEMP'), 'allocation-classpath.txt').text = t.classpath.asPath
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon --max-workers=2 --init-script "$RUNNER_TEMP/allocation-classpath.gradle" :app:testDebugUnitTest --tests org.ecangi.agent.cleanv2.AllocationJvmCaptureTest
+      - name: Six fresh processes in counterbalanced pairs; only actual coverage agent differs
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re,subprocess
+          tmp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          meta=json.loads((tmp/'allocation-worker.json').read_text())
+          cp=(tmp/'allocation-classpath.txt').read_text()
+          flags=meta['args']
+          assert all(isinstance(a,str) for a in flags) and cp
+          # Match only the actual known coverage JVM agent. No guessing an agent or removing unrelated flags.
+          coverage=[a for a in flags if a.startswith('-javaagent:') and
+                    re.search(r'(kover|intellij[-_]?coverage|jacoco)',a.split('=',1)[0],re.I)]
+          assert len(coverage)==1, 'Expected exactly one identifiable coverage agent; diagnostic inconclusive otherwise'
+          selected=coverage[0]
+          agentpath=pathlib.Path(selected.removeprefix('-javaagent:').split('=',1)[0])
+          assert agentpath.is_file()
+          other=[a for a in flags if a!=selected]
+          assert len(flags)==len(other)+1
+          print('PAIR_AGENT_JAR_SHA256',hashlib.sha256(agentpath.read_bytes()).hexdigest())
+          print('PAIR_COMMON_FLAGS_SHA256',hashlib.sha256(json.dumps(other,separators=(',',':')).encode()).hexdigest())
+          print('PAIR_CLASSPATH_SHA256',hashlib.sha256(cp.encode()).hexdigest())
+          print('PAIR_JAVA_VERSION')
+          subprocess.run([meta['java'],'-version'],check=True)
+          test='org.ecangi.agent.cleanv2.FileIntakeAllocationWitnessTest'
+          results=[]
+          for replica,modes in enumerate([('raw','agent'),('agent','raw'),('raw','agent')],1):
+              for mode in modes:
+                  print('PAIR_BEGIN',replica,mode,flush=True)
+                  proc=subprocess.run([meta['java'],*(flags if mode=='agent' else other),'-cp',cp,'org.junit.runner.JUnitCore',test],
+                                      cwd=meta['cwd'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+                  # Only witness measurements and JUnit results, not argument values or unrelated output.
+                  data=proc.stdout
+                  metrics=re.findall(r'ALLOC_PHASE size=(\d+) total=(\d+) first=(\d+) stream=(\d+) tail=(\d+) chunks=(\d+)',data)
+                  for row in metrics: print('PAIR_ALLOC',replica,mode,*row)
+                  for line in data.splitlines():
+                      if 'First 20 MB must meet' in line or 'Warmed 20 MB still must meet' in line or 'Per-stream allocation' in line or re.match(r'^(OK \(|Tests run:|FAILURES!!!)',line): print('PAIR_JUNIT',replica,mode,line)
+                  complete=len(metrics)==4
+                  results.append({'replica':replica,'mode':mode,'exit':proc.returncode,'complete':complete,'metrics':metrics})
+                  print('PAIR_END',replica,mode,'exit',proc.returncode,'complete',complete,flush=True)
+          print('PAIR_RESULTS',json.dumps(results,separators=(',',':')))
+          assert len(results)==6 and all(r['complete'] for r in results), 'Missing measurement: inconclusive diagnostic'
+          # Keep original witness failure red if any process violates the unchanged bound.
+          assert all(r['exit']==0 for r in results), 'Original allocation witness still red in at least one paired process'
+          PY
