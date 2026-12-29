@@ -136,7 +136,9 @@ internal enum class EvidenceScope {
                 .trim().replace(arabicMarks, ""))
 
         fun resolve(question: String): EvidenceScope {
-            val text = question.trim().replace(arabicMarks, "")
+            // Quoted evidence can supply operands, but cannot grant or revoke tool authority.
+            val data = question.trim().replace(arabicMarks, "")
+            val text = org.ecangi.agent.iaaa.ActionPolicy.unquoted(question).trim().replace(arabicMarks, "")
             if (noWeb.containsMatchIn(text)) return SUPPLIED
             if (liveFacts.containsMatchIn(text) || (sourceAction.containsMatchIn(text) && publicSource.containsMatchIn(text))) {
                 return OUTSIDE
@@ -147,18 +149,18 @@ internal enum class EvidenceScope {
                 (savedFacts.containsMatchIn(text) && recall.containsMatchIn(text))) {
                 return SUPPLIED
             }
-            val quantityCount = quantities.findAll(text).take(2).count()
+            val quantityCount = quantities.findAll(data).take(2).count()
             // A locally computable expression still depends on research if a named source supplies an operand.
-            if (quantityCount > 0 && namedOperand.containsMatchIn(text) && !suppliedRate.containsMatchIn(text)) {
+            if (quantityCount > 0 && namedOperand.containsMatchIn(text) && !suppliedRate.containsMatchIn(data)) {
                 return OUTSIDE
             }
             if (quantityCount > 0 && calculator.containsMatchIn(text)) return SUPPLIED
-            val severalLabels = optionLabels.findAll(text).map { it.value }.distinct().take(3).count() == 3
+            val severalLabels = optionLabels.findAll(data).map { it.value }.distinct().take(3).count() == 3
             if (choosing.containsMatchIn(text) &&
                 (severalLabels || quantityCount == 2 && availability.containsMatchIn(text))) {
                 return SUPPLIED
             }
-            val percentageComparison = quantityCount == 2 && text.count { it == '%' || it == '٪' } >= 2 &&
+            val percentageComparison = quantityCount == 2 && data.count { it == '%' || it == '٪' } >= 2 &&
                 arithmeticRelation.containsMatchIn(text)
             val evidenceAssessment = assessment.containsMatchIn(text) && (
                 quantityCount == 2 && attribution.containsMatchIn(text) ||
