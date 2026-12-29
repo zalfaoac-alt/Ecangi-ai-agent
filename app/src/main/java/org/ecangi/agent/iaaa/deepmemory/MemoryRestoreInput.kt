@@ -214,6 +214,9 @@ internal fun missingRestoreSections(input: MemoryRestoreInput, a: MemoryRestoreV
     val stores = a.extras
     if (extras != null && stores != null) {
         check("usage days") { extras.usage.keys.count { stores.usage.recordedDay(it) == null } }
+        if (extras.usageHistoryIncomplete) check("usage history uncertainty") {
+            if (stores.usage.exportSnapshot().historyIncomplete) 0 else 1
+        }
         check("sources") {
             val here = stores.sources.list()
             extras.sources.count { e -> here.none { it.url == e.url && it.contentHash == e.contentHash } }

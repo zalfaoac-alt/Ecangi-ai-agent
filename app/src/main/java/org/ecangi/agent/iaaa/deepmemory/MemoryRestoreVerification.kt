@@ -161,7 +161,10 @@ internal object MemoryRestoreVerification {
         val unrecorded = baseline?.let { missingLocalProof(it, gaps) }.orEmpty()
         val historical = if (unrecorded.isEmpty()) "" else
             " Local preservation not verified (original checkpoint lacked evidence): ${unrecorded.joinToString(", ")}."
-        return provider + unreadable + historical
+        val usage = if (input.extras?.usageHistoryIncomplete == true ||
+            baseline?.o?.optBoolean("usage_history_incomplete") == true)
+            " Usage history remains incomplete: unknown days cannot be certified as zero." else ""
+        return provider + unreadable + historical + usage
     }
     /** A pending checkpoint is evidence of the past; never recapture or infer its missing sections. */
     private fun missingLocalProof(baseline: Baseline, unavailable: List<String>): List<String> {

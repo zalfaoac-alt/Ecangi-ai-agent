@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.ecangi.agent.iaaa.UsageLedger
+import org.ecangi.agent.iaaa.deepmemory.BackupExtras
 import org.ecangi.agent.iaaa.deepmemory.BackupLedger
 import org.ecangi.agent.iaaa.deepmemory.BackupProblem
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
@@ -91,5 +92,29 @@ class UsageCompositeRestoreDeviceTest {
         MemoryBackup.exportTransfer(ctx, Uri.fromFile(resumed), password.toCharArray())
         val saved = JSONObject(MemoryBackup.openBytes(resumed.readBytes(), password.toCharArray()))
         assertTrue(saved.getJSONObject("extras").getJSONObject("usage").getJSONObject(day.toString()).getBoolean("partial"))
+        val extras = saved.getJSONObject("extras")
+        assertEquals(2, extras.getInt("v"))
+        assertTrue(extras.getBoolean("usage_history_incomplete"))
+        val parsed = requireNotNull(BackupExtras.parse(extras))
+        assertTrue(parsed.usageHistoryIncomplete)
+        val transferred = File(ctx.cacheDir, "synthetic-restored-usage.json")
+        UsageLedger(transferred).mergeDays(parsed.usage, parsed.usageHistoryIncomplete)
+        val reopened = UsageLedger(transferred)
+        assertTrue(reopened.exportSnapshot().historyIncomplete)
+        assertEquals(usage().recordedDay(incomingDay), reopened.recordedDay(incomingDay))
+        assertFalse(reopened.measuredDay(day.minusDays(2), ZoneOffset.UTC).complete)
+        val absent = day.minusDays(2)
+        assertNull(usage().recordedDay(absent))
+        assertFalse("An unknown lost day must never be certified as zero", usage().measuredDay(absent, ZoneOffset.UTC).complete)
+        assertTrue(usage().measuredPeriod(absent, ZoneOffset.UTC).second.partial)
+        assertTrue("The actual damaged ciphertext must still be retained", vault.asideRows().filter { it.name == "usage.json" }
+            .any { vault.asideBody(it.id)?.contentEquals(good.copyOf(20)) == true })
+        val completed = usage().recordedDay(incomingDay)
+        assertNotNull(completed)
+        usage().add(incomingDay, UsageLedger.Day(1, 1, 0, 1))
+        assertTrue(usage().exportSnapshot().historyIncomplete)
+        assertFalse(usage().measuredDay(absent, ZoneOffset.UTC).complete)
+        assertTrue(runCatching { BackupExtras.parse(JSONObject(extras.toString()).put("v", 1)) }.isFailure)
+        assertTrue(runCatching { BackupExtras.parse(JSONObject(extras.toString()).put("usage_history_incomplete", false)) }.isFailure)
     }
 }

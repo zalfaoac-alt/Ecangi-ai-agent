@@ -16,7 +16,9 @@ internal object RestoreUsageRecovery {
         checkNotNull(BackupExtras.parse(JSONObject().put("v", 1).put("usage", value))).usage
 
     fun capture(digests: RestoreDigests, target: JSONObject, ledger: UsageLedger) {
-        val snapshot = rows(ledger.exportDays())
+        val portable = ledger.exportSnapshot()
+        val snapshot = rows(portable.days)
+        target.put("usage_history_incomplete", portable.historyIncomplete)
         val hashes = JSONObject()
         val recovery = JSONObject()
         snapshot.forEach { (day, value) ->
@@ -42,7 +44,9 @@ internal object RestoreUsageRecovery {
         check(expected.all { (day, value) -> present[day]?.let { it == value } != false }) {
             "A local usage day differs from the original restore baseline; nothing overwritten"
         }
-        val added = ledger.mergeDays(expected.filterKeys { it !in present })
+        val incomplete = baseline.o.optBoolean("usage_history_incomplete")
+        val added = ledger.mergeDays(expected.filterKeys { it !in present }, incomplete)
+        check(!incomplete || ledger.exportSnapshot().historyIncomplete) { "Usage history uncertainty did not read back" }
         val readBack = rows(ledger.exportDays())
         check(expected.all { (day, value) -> readBack[day] == value }) { "Usage recovery did not read back" }
         return added

@@ -24,6 +24,9 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
     data class Day(val calls: Long, val input: Long, val cached: Long, val output: Long, val partial: Boolean = false)
 
     companion object {
+        // An older generation may have lost entire days, not merely counters in surviving rows.
+        internal const val HISTORY_INCOMPLETE = "_history_incomplete"
+
         private fun nonnegative(value: Any?): Long? = when (value) {
             is Int -> value.toLong().takeIf { it >= 0 }
             is Long -> value.takeIf { it >= 0 }
@@ -151,13 +154,45 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         StorageRecovery.writeAtomically(file, all.toString())
     }
 
+    internal data class PortableUsage(val days: JSONObject, val historyIncomplete: Boolean)
+
+    /** Only an authenticated owner restore may repair a still-readable older generation.
+     * The vault retains both original ciphertexts; uncertainty is recorded in the same atomic write. */
+    internal fun prepareOwnerRestore() = synchronized(lock) {
+        check(SecureJson.restoreCaller()) { "usage recovery requires owner restore" }
+        if (!SecureJson.isRouted(file)) return@synchronized
+        var body: String? = null
+        val status = SecureJson.readWithStatus(file) { body = it }
+        if (status != SecureJson.ReadStatus.PREVIOUS) return@synchronized
+        val old = JSONObject(checkNotNull(body))
+        historyIncomplete(old)
+        old.keys().asSequence().filter { it != HISTORY_INCOMPLETE }.toList().forEach { key ->
+            checkNotNull(runCatching { LocalDate.parse(key) }.getOrNull()) { "invalid usage day" }
+            val value = old.optJSONObject(key)?.let(::entry)
+                ?: throw SecureJson.Damaged("invalid usage counts")
+            old.put(key, row(value.copy(day = value.day.copy(partial = true), provisional = false)))
+        }
+        old.put(HISTORY_INCOMPLETE, true)
+        writeAll(old)
+        check(exportSnapshot().historyIncomplete) { "usage recovery was not persisted" }
+    }
+
+    private fun historyIncomplete(all: JSONObject): Boolean {
+        if (!all.has(HISTORY_INCOMPLETE)) return false
+        if (all.opt(HISTORY_INCOMPLETE) != true) throw SecureJson.Damaged("invalid usage recovery marker")
+        return true
+    }
+
     /** EAG-014: every recorded day, for the owner's encrypted backup. */
-    fun exportDays(): JSONObject = synchronized(lock) {
+    fun exportDays(): JSONObject = exportSnapshot().days
+
+    internal fun exportSnapshot(): PortableUsage = synchronized(lock) {
         // Strict for the backup: a record that cannot be opened right now throws instead of exporting as empty.
         val all = if (org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null)
             readCurrentUsage(strict = true) else JSONObject(legacyRead(strict = true).toString())
         val exported = JSONObject()
-        all.keys().forEach { key ->
+        val incomplete = historyIncomplete(all)
+        all.keys().asSequence().filter { it != HISTORY_INCOMPLETE }.forEach { key ->
             val storedRow = all.optJSONObject(key)
             val value = storedRow?.let(::entry)
                 ?: throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("invalid usage counts")
@@ -166,11 +201,13 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
             val measured = value.measured()
             exported.put(key, row(measured.copy(partial = measured.partial || measured.cached > measured.input)))
         }
-        exported
+        PortableUsage(exported, incomplete)
     }
 
     /** EAG-014 restore: adds only days this phone has no record of; a day already here is kept (no double counting). */
-    fun mergeDays(incoming: Map<LocalDate, Day>): Int = synchronized(lock) {
+    fun mergeDays(incoming: Map<LocalDate, Day>): Int = mergeDays(incoming, false)
+
+    internal fun mergeDays(incoming: Map<LocalDate, Day>, incomplete: Boolean): Int = synchronized(lock) {
         val all = read(forWrite = true)
         var added = 0
         incoming.forEach { (day, d) ->
@@ -180,7 +217,9 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
                 added++
             }
         }
-        if (added > 0) writeAll(all)
+        val markerAdded = incomplete && !historyIncomplete(all)
+        if (markerAdded) all.put(HISTORY_INCOMPLETE, true)
+        if (added > 0 || markerAdded) writeAll(all)
         added
     }
 
@@ -232,7 +271,8 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         if (all == null) return Measured(null, false, "usage ledger unavailable or set aside")
         val since = day.atStartOfDay(zone).toInstant().toEpochMilli()
         val parsed = all.optJSONObject(day.toString())?.let(::numbers)
-        return if (snapshot.previous) Measured(parsed, false, "usage ledger recovered from an older generation; count is partial")
+        return if (snapshot.previous || runCatching { historyIncomplete(all) }.getOrDefault(true))
+            Measured(parsed, false, "usage ledger recovered from an older generation; count is partial")
         else if (resetSince(since)) Measured(parsed, false, "usage ledger was reset today; today's count is partial")
         else if (all.has(day.toString()) && (parsed == null || parsed.partial || parsed.cached > parsed.input))
             Measured(parsed, false, "usage counts incomplete or invalid")
@@ -263,7 +303,8 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         val all = snapshot.data
         if (all == null) return Day(0, 0, 0, 0, partial = true)
         val since = day.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        var total = Day(0, 0, 0, 0, partial = snapshot.previous || resetSince(since))
+        var total = Day(0, 0, 0, 0, partial = snapshot.previous || resetSince(since) ||
+            runCatching { historyIncomplete(all) }.getOrDefault(true))
         all.keys().asSequence().filter { it.startsWith(day.toString().take(7)) }.forEach { key ->
             val count = all.optJSONObject(key)?.let(::numbers)
             total = if (count == null) total.copy(partial = true)
@@ -284,7 +325,7 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         val status = SecureJson.readWithStatus(file) { body = it }
         if (strict && (status == SecureJson.ReadStatus.PREVIOUS || status == SecureJson.ReadStatus.SET_ASIDE))
             throw SecureJson.Damaged("usage ledger recovery is incomplete")
-        return JSONObject(body ?: "{}")
+        return JSONObject(body ?: "{}").also { historyIncomplete(it) }
     }
 
     /** A damaged file is set aside (never overwritten) and counting starts again. */

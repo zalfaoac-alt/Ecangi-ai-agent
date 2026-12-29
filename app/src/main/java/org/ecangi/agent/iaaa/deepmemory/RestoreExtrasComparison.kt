@@ -58,6 +58,9 @@ internal class RestoreExtrasComparison(
 
     private fun usage(extras: BackupExtras.Parsed, stores: BackupExtras.Stores) = with(tally) {
         section("usage days") {
+            val incomplete = stores.usage.exportSnapshot().historyIncomplete
+            if (incomplete != (extras.usageHistoryIncomplete || b.o.optBoolean("usage_history_incomplete")))
+                miss("usage history uncertainty")
             extras.usage.forEach { (day, d) ->
                 val now = stores.usage.recordedDay(day)?.let { digests.usageHash(it.calls, it.input, it.cached, it.output, it.partial) }
                 val before = b.get("usage", day.toString())
