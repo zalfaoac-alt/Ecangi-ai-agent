@@ -1,7 +1,7 @@
 name: Round B2 independent authority witnesses
 on:
   push:
-    branches: ["dot/cross300-b2-red-20261229"]
+    branches: ["dot/cross300-b2-red-retest-20261229"]
 permissions:
   contents: read
 jobs:

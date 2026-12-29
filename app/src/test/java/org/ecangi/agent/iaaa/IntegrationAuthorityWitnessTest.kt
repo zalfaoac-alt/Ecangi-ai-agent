@@ -75,14 +75,14 @@ class IntegrationAuthorityWitnessTest {
         ProjectTools.store(phone).create(sentinel, "Synthetic private objective")
         val calls = mutableListOf<String>()
         val tools = listOf(probe("web_search", calls), probe("read_web_page", calls))
-        val provider = Provider(listOf(call("project_list"), call("web_search"), call("read_web_page")), "Public result")
+        val provider = Provider(listOf(call("web_search", """{"query":"public test"}"""), call("read_web_page", """{"url":"https://example.invalid/public"}"""), call("project_list")), "Public result")
         val result = runBlocking { backgroundCore(provider, tools).run(publicPrompt) }
-        assertEquals("Public tools still work", listOf("web_search", "read_web_page"), calls)
         val projectResult = result.toolResults.single { it.name == "project_list" }
         // A successful read (not merely definition exposure) is a privacy breach.
         assertFalse("Private project data reached a public-only research turn: " + projectResult.output,
             projectResult.success || projectResult.output.contains(sentinel))
         assertFalse("Project list advertised to public research", "project_list" in provider.offered)
+        assertEquals("Public tools still work", listOf("web_search", "read_web_page"), calls)
     }
 
     @Test fun attendedExplicitPlanMustNotDispatchProjectScheduleOrTaskWrites() = fixture { phone, registry ->
@@ -96,8 +96,8 @@ class IntegrationAuthorityWitnessTest {
         val result = runBlocking(PhoneIntents.Owner(question)) {
             NativeToolOrchestrator(provider, tools, permissions, moduleRegistry = registry).run(question, envelopeMode = true)
         }
-        assertTrue("Plan must not actually create project: " + store.all().map { it.name }, store.all().isEmpty())
-        assertEquals("No schedule or task dispatch; arithmetic still allowed", listOf("arithmetic"), calls)
+        assertEquals("Plan must not create projects or dispatch schedule/task; arithmetic still allowed",
+            emptyList<String>() to listOf("arithmetic"), store.all().map { it.name } to calls)
         assertTrue(result.toolResults.filter { it.name != "arithmetic" }.none { it.success })
         assertTrue(provider.offered.intersect(setOf("project_update","schedule_daily","task_start")).isEmpty())
         assertTrue(result.text.contains("Step one"))
