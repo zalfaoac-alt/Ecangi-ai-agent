@@ -296,9 +296,17 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val attempt = try { begin() }
-        catch (failure: Exception) { throw java.io.IOException("usage ledger unavailable before dispatch", failure) }
+        catch (failure: Exception) {
+            // Local accounting failure is not a provider outage: no retry or fallback may bypass it.
+            throw ProviderFailure.Unavailable("usage ledger unavailable before dispatch").apply { initCause(failure) }
+        }
         val response = try { chain.proceed(chain.request()) }
-        catch (failure: java.io.IOException) {
+        catch (failure: org.ecangi.agent.iaaa.spend.SpendMeter.BudgetReached) {
+            // The downstream SpendInterceptor rejects before transport. Resolve just this attempt as not sent.
+            // If settlement fails, the durable pending record remains conservative; never erase other uncertainty.
+            runCatching { settle(attempt) }
+            throw failure
+        } catch (failure: java.io.IOException) {
             // If this write fails, the already durable pending identity still marks the day as incomplete.
             runCatching { settle(attempt, uncertain = true) }
             throw failure
