@@ -148,16 +148,29 @@ class ChatEndToEndTest : InstrumentationBase() {
     }
 
     @Test fun supportedAnalysisShowsBasisDialog() {
-        useFake(FakeModelProvider.Mode.ANALYSIS)
-        send("Compare both independent reports")
-        awaitText("بينما سجل المصدر الأول 500")
-        EmulatorEvidence.capture("03_supported_analysis_displayed")
-        compose.onNodeWithText(tr("تحليل")).assertIsDisplayed()
-        compose.onNodeWithText("بينما سجل المصدر الأول 500", substring = true).performClick()
-        awaitText(tr("أساس التحليل"))
-        awaitText(FakeReadWebTool.TEXT_A)
-        awaitText(FakeReadWebTool.TEXT_B)
-        EmulatorEvidence.capture("04_analysis_basis_dialog")
+        val started = android.os.SystemClock.elapsedRealtime()
+        try {
+            useFake(FakeModelProvider.Mode.ANALYSIS)
+            send("Compare both independent reports")
+            awaitText("بينما سجل المصدر الأول 500")
+            EmulatorEvidence.capture("03_supported_analysis_displayed")
+            compose.onNodeWithText(tr("تحليل")).assertIsDisplayed()
+            compose.onNodeWithText("بينما سجل المصدر الأول 500", substring = true).performClick()
+            awaitText(tr("أساس التحليل"))
+            awaitText(FakeReadWebTool.TEXT_A)
+            awaitText(FakeReadWebTool.TEXT_B)
+            EmulatorEvidence.capture("04_analysis_basis_dialog")
+            UiBoundaryEvidence.outcome("analysis", started, null, compose.activity) { "" }
+        } catch (error: Throwable) {
+            runCatching {
+                UiBoundaryEvidence.outcome("analysis", started, error, compose.activity) {
+                    val nodes = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Send"),
+                        useUnmergedTree = true).fetchSemanticsNodes()
+                    "sendCount=${nodes.size} bounds=${nodes.map { it.boundsInRoot }}"
+                }
+            }.onFailure { android.util.Log.i("EAGLE_UI_BOUNDARY", "DIAGNOSTIC_ERROR "+it.javaClass.simpleName) }
+            throw error
+        }
     }
 
     @Test fun malformedModelResponseNeverLeaksRawText() {

@@ -72,6 +72,7 @@ class PromisesAcceptanceTest : InstrumentationBase() {
         val registry = ModuleRegistry.forApp(compose.activity)
         val wasEnabled = registry.isEnabled(ComposioModule.ID)
         registry.setEnabled(ComposioModule.ID, false, byOwner = false)
+        val started = android.os.SystemClock.elapsedRealtime()
         try {
             openPromises()
             compose.waitUntil {
@@ -83,6 +84,17 @@ class PromisesAcceptanceTest : InstrumentationBase() {
             compose.onNodeWithTag("promises-close").performClick()
             openPromises()
             awaitNotice().assertTextContains(refusal)
+            UiBoundaryEvidence.outcome("promises", started, null, compose.activity) { "" }
+        } catch (error: Throwable) {
+            runCatching {
+                UiBoundaryEvidence.outcome("promises", started, error, compose.activity) {
+                    listOf("promises-screen", "promises-loaded", "promises-scan", "promises-notice").joinToString(" ") { tag ->
+                        val nodes = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes()
+                        "$tag=${nodes.size} bounds=${nodes.map { it.boundsInRoot }}"
+                    }
+                }
+            }.onFailure { android.util.Log.i("EAGLE_UI_BOUNDARY", "DIAGNOSTIC_ERROR "+it.javaClass.simpleName) }
+            throw error
         } finally {
             if (wasEnabled) registry.setEnabled(ComposioModule.ID, true, confirmed = true, byOwner = false)
         }
