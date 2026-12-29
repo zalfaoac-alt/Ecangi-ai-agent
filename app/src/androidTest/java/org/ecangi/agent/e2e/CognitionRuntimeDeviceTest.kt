@@ -116,4 +116,79 @@ class CognitionRuntimeDeviceTest {
         assertFalse(journal.append(before.anchor, next))
         assertEquals(next.anchor, openCognitionJournal(root, CommitGate.ALWAYS)?.read()?.anchor)
     }
+
+    /** Actual Android ChatTurn, registered modules and sealed production lab on synthetic emulator data. */
+    @Test fun chatEntryCarriesVerifiedReasonThroughControlledLabTowardDiscovery() = runBlocking {
+        val registry = ModuleRegistry.forApp(app)
+        val learningId = org.ecangi.agent.iaaa.learning.LearningModule.ID
+        val originalCognition = registry.isEnabled(CognitionModule.ID)
+        val originalLearning = registry.isEnabled(learningId)
+        val originalLocal = StrictLocal.on()
+        val originalOverride = ModelProviderFactory.modelOverride
+        val originalMemory = DeepMemory.enabled
+        val tag = UUID.randomUUID().toString()
+        val memory = SovereignMemory(MemoryStore(File(app.cacheDir, "pipeline-notes-$tag.json")),
+            MemoryStore(File(app.cacheDir, "pipeline-trash-$tag.json")))
+        var outer = 0
+        var inner = 0
+        try {
+            assertTrue(registry.setEnabled(CognitionModule.ID, true))
+            assertTrue(registry.setEnabled(learningId, true))
+            StrictLocal.set(app, false)
+            DeepMemory.enabled = { false }
+            ModelProviderFactory.modelOverride = { object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    val system = messages.optJSONObject(0)?.optString("content").orEmpty()
+                    if (system.contains("End with one JSON object and nothing after it")) {
+                        assertEquals(0, tools.length())
+                        val value = if (++inner == 1) "2001" else "2000"
+                        return ModelTurn(JSONObject().put("answer", value).put("assumptions", JSONArray()).toString(),
+                            finishReason = "stop")
+                    }
+                    val call = when (++outer) {
+                        1 -> NativeToolCall("pipeline-early", CognitionModule.DISCOVER, "{}")
+                        2 -> NativeToolCall("pipeline-reason", CognitionModule.REASON,
+                            """{"kind":"CALCULATION","stakes":"LOW"}""")
+                        3 -> NativeToolCall("pipeline-review", CognitionModule.IMPROVE, "{}")
+                        4 -> NativeToolCall("pipeline-discover", CognitionModule.DISCOVER, "{}")
+                        else -> null
+                    }
+                    return if (call == null) ModelTurn("""{"mode":"chat","answer":"Synthetic review complete.","citations":[]}""")
+                        else ModelTurn(null, listOf(call))
+                }
+            } }
+            val answer = withContext(ChatProject("synthetic-pipeline-$tag")) {
+                ChatTurn.run(app, memory, object : ToolAuthorization {
+                    override suspend fun approved(call: NativeToolCall, arguments: JSONObject) =
+                        call.name in setOf(CognitionModule.REASON, CognitionModule.IMPROVE)
+                }, "125 * 16", emptyList())
+            }
+            val receipts = answer.toolResults
+            assertEquals("No hidden provider calls beyond bounded reasoning", 2, inner)
+            assertEquals("NO_CURRENT_TYPED_HYPOTHESIS", JSONObject(receipts.first { it.id == "pipeline-early" }.output).getString("code"))
+            assertEquals("VERIFIED", JSONObject(receipts.first { it.id == "pipeline-reason" }.output).getString("status"))
+            val review = JSONObject(receipts.first { it.id == "pipeline-review" }.output)
+            assertEquals("SYNTHETIC_OFFLINE_ONLY", review.getString("scope"))
+            assertFalse(review.getBoolean("applied"))
+            assertTrue("P16 must complete with exact sealed read-back: $review", review.getBoolean("readBack"))
+            val discovery = receipts.first { it.id == "pipeline-discover" }
+            if (review.optString("status") == "PROPOSED") {
+                val result = JSONObject(discovery.output)
+                assertEquals("OFFLINE_SIMULATION_OR_NOT_TESTED", result.getString("scope"))
+                assertTrue(result.getInt("trials") in 1..128)
+                android.util.Log.i("EAGLE_COG_PROOF", "P17_SYNTHETIC_EXECUTED")
+            } else {
+                assertTrue(review.optString("status") == "REJECTED")
+                assertTrue(discovery.output == "DUPLICATE_READ_CALL" ||
+                    JSONObject(discovery.output).optString("code") == "NO_CURRENT_TYPED_HYPOTHESIS")
+                android.util.Log.i("EAGLE_COG_PROOF", "P17_NOT_TESTED_NO_PROPOSAL")
+            }
+        } finally {
+            ModelProviderFactory.modelOverride = originalOverride
+            DeepMemory.enabled = originalMemory
+            StrictLocal.set(app, originalLocal)
+            registry.setEnabled(CognitionModule.ID, originalCognition)
+            registry.setEnabled(learningId, originalLearning)
+        }
+    }
 }
