@@ -5,6 +5,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.ecangi.agent.cleanv2.tr
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.spend.StreamUsageTap
 import org.json.JSONObject
 import org.json.JSONArray
@@ -185,26 +186,64 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
     /** R7.1: [complete] = the ledger was read and nothing was lost for [day]; an unreadable or reset ledger is not a measured zero. */
     data class Measured(val day: Day?, val complete: Boolean, val reason: String = "")
 
-    fun measuredDay(day: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Measured = synchronized(lock) {
-        val stored = try { org.ecangi.agent.iaaa.deepmemory.SecureJson.storedBytes(file) != null }
-            catch (e: org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged) { return Measured(null, false, "usage ledger unavailable or set aside") }
-        if (stored && runCatching { org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file) }.exceptionOrNull() is org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged)
-            return Measured(null, false, "usage ledger cannot be opened right now (phone key unavailable)")
-        if (stored && runCatching { JSONObject(org.ecangi.agent.iaaa.deepmemory.SecureJson.text(file)!!) }.isFailure ||
-            !stored && file.exists() && runCatching { JSONObject(file.readText()) }.isFailure) {
-            runCatching { read() }   // existing recovery: the damaged record is set aside, counting restarts
-            return Measured(null, false, "usage ledger unreadable; set aside")
+    /** A measurement is a single parsed snapshot: unreadable does not mean absent. */
+    private fun measurementSnapshot(): JSONObject? = try {
+        val stored = SecureJson.storedBytes(file)
+        when {
+            stored != null -> {
+                val text = SecureJson.text(file)
+                if (text == null) null else runCatching { JSONObject(text) }.getOrElse {
+                    SecureJson.setAsideStored(file)
+                    null
+                }
+            }
+            !SecureJson.legacyReadable(file) -> JSONObject()
+            file.exists() -> runCatching { JSONObject(file.readText()) }.getOrElse {
+                // Preserve malformed legacy data exactly as before, but do not publish a measured zero.
+                renameDamaged(file, File(file.path + ".damaged-" + StorageRecovery.freeTime(file, ".damaged-")))
+                null
+            }
+            file.parentFile?.let { it.exists() && !it.isDirectory } == true -> null
+            else -> JSONObject()
         }
+    } catch (e: Exception) { null }
+
+    /** A loss at or after the start of a period makes its historic total potentially incomplete. */
+    private fun resetSince(since: Long): Boolean = runCatching {
+        val vaultLoss = SecureJson.lastAsideAt(file)
+        val parent = file.parentFile
+        val files = parent?.listFiles()
+        val prefix = file.name + ".damaged-"
+        (vaultLoss != null && vaultLoss >= since) ||
+            (parent != null && parent.exists() && files == null) ||
+            files.orEmpty().any { f ->
+                f.name.startsWith(prefix) &&
+                    f.name.removePrefix(prefix).takeWhile(Char::isDigit).toLongOrNull()?.let { it >= since } == true
+            }
+    }.getOrDefault(true)
+
+    private fun measure(all: JSONObject?, day: LocalDate, zone: java.time.ZoneId): Measured {
+        if (all == null) return Measured(null, false, "usage ledger unavailable or set aside")
         val since = day.atStartOfDay(zone).toInstant().toEpochMilli()
-        val resetToday = (org.ecangi.agent.iaaa.deepmemory.SecureJson.lastAsideAt(file) ?: 0L) >= since || file.parentFile?.listFiles()?.any { f -> f.name.startsWith(file.name + ".damaged-") &&
-            (f.name.substringAfterLast('-').toLongOrNull() ?: 0) >= since } == true
-        val all = read()
         val parsed = all.optJSONObject(day.toString())?.let(::numbers)
-        if (resetToday) Measured(parsed, false, "usage ledger was reset today; today's count is partial")
+        return if (resetSince(since)) Measured(parsed, false, "usage ledger was reset today; today's count is partial")
         else if (all.has(day.toString()) && (parsed == null || parsed.partial || parsed.cached > parsed.input))
             Measured(parsed, false, "usage counts incomplete or invalid")
         else Measured(parsed, true)
     }
+
+    fun measuredDay(day: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Measured = synchronized(lock) {
+        measure(measurementSnapshot(), day, zone)
+    }
+
+    /** Today and month displayed together use the same snapshot, never two different decryptions. */
+    fun measuredPeriod(day: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Pair<Measured, Day> =
+        synchronized(lock) {
+            val all = measurementSnapshot()
+            val current = measure(all, day, zone)
+            val monthly = monthFrom(all, day, zone)
+            current to if (current.complete) monthly else monthly.copy(partial = true)
+        }
 
     /** Stored evidence includes a partial marker even when no reply arrived; a cancelled reply is not a measured call. */
     internal fun recordedDay(day: LocalDate): Day? = synchronized(lock) { read().optJSONObject(day.toString())?.let(::numbers) }
@@ -213,15 +252,20 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         it.partial && it.calls == 0L && it.input == 0L && it.cached == 0L && it.output == 0L
     }
 
-    fun month(day: LocalDate): Day = synchronized(lock) {
-        val all = read()
-        var total = Day(0, 0, 0, 0)
+    private fun monthFrom(all: JSONObject?, day: LocalDate, zone: java.time.ZoneId): Day {
+        if (all == null) return Day(0, 0, 0, 0, partial = true)
+        val since = day.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        var total = Day(0, 0, 0, 0, partial = resetSince(since))
         all.keys().asSequence().filter { it.startsWith(day.toString().take(7)) }.forEach { key ->
             val count = all.optJSONObject(key)?.let(::numbers)
             total = if (count == null) total.copy(partial = true)
                 else runCatching { sum(total, count) }.getOrElse { total.copy(partial = true) }
         }
-        total
+        return total
+    }
+
+    fun month(day: LocalDate): Day = synchronized(lock) {
+        monthFrom(measurementSnapshot(), day, java.time.ZoneId.systemDefault())
     }
 
     /** A damaged file is set aside (never overwritten) and counting starts again. */

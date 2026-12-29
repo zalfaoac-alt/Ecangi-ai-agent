@@ -109,6 +109,55 @@ class C1VaultDeviceTest {
         assertFalse(usage.exists())
     }
 
+    @Test fun usagePeriodUsesOneCoherentEncryptedSnapshotAndRefusesUnavailableRead() {
+        assertEquals(VaultInstaller.Health.OK, start(dbA))
+        val file = File(root, "usage.json")
+        val ledger = UsageLedger(file)
+        val today = LocalDate.now()
+        val prior = UsageLedger.Day(2, 30, 4, 6)
+        ledger.add(today, prior)
+        val body = SecureJson.vault!!.load("usage.json")!!.body.copyOf()
+        val key = requireNotNull(DeviceKey.get())
+        val old = DeviceKey.override
+        try {
+            var reads = 0
+            DeviceKey.override = { if (++reads == 1) key else null }
+            val (day, month) = ledger.measuredPeriod(today)
+            assertEquals(UsageLedger.Measured(prior, true), day)
+            assertEquals(prior, month)
+            assertEquals("exactly one successful decrypt", 1, reads)
+            val unavailable = ledger.measuredPeriod(today)
+            assertFalse(unavailable.first.complete)
+            assertTrue(unavailable.second.partial)
+            assertTrue(ledger.month(today).partial)
+            assertTrue(body.contentEquals(SecureJson.vault!!.load("usage.json")!!.body))
+        } finally {
+            DeviceKey.override = old
+        }
+        assertEquals(VaultInstaller.Health.OK, start(dbA))
+        assertEquals(prior, ledger.measuredPeriod(today).second)
+    }
+
+    @Test fun acceptedFreshStartDoesNotTurnAnIncompleteMonthIntoACompleteTotal() {
+        assertEquals(VaultInstaller.Health.OK, start(dbA))
+        val file = File(root, "usage.json")
+        val today = LocalDate.now()
+        val ledger = UsageLedger(file)
+        val prior = UsageLedger.Day(2, 30, 4, 6)
+        ledger.add(today, prior)
+        val vault = requireNotNull(SecureJson.vault)
+        val body = vault.load("usage.json")!!.body.copyOf()
+        vault.setAside("usage.json", "synthetic loss")
+        val aside = vault.asideRows().first { it.name == "usage.json" }
+        VaultInstaller.acceptFreshStart()
+        val after = today.plusDays(1).takeIf { it.month == today.month } ?: today
+        ledger.add(after, prior)
+        if (after != today) assertTrue(ledger.measuredDay(after).complete)
+        assertEquals(prior.copy(partial = true), ledger.month(today))
+        assertEquals(UsageLedger.Day(0, 0, 0, 0), ledger.month(today.plusMonths(1)))
+        assertTrue(body.contentEquals(requireNotNull(vault.asideBody(aside.id))))
+    }
+
     @Test fun anInFlightUsageAttemptSurvivesTemporaryKeystoreRefusalInTheRealVault() {
         assertEquals(VaultInstaller.Health.OK, start(dbA))
         val usageFile = File(root, "usage.json")
