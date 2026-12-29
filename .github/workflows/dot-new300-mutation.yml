@@ -1,7 +1,7 @@
-name: New300 audit sensitivity: one-field fault injections
+name: "New300 audit sensitivity: one-field fault injections"
 on:
   push:
-    branches: ["dot/new300-mutation-20261229"]
+    branches: ["dot/new300-mutation-run-20261229"]
 permissions:
   contents: read
 jobs:
