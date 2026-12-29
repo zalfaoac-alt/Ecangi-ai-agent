@@ -118,7 +118,7 @@ class CognitionRuntimeDeviceTest {
     }
 
     /** Actual Android ChatTurn, registered modules and sealed production lab on synthetic emulator data. */
-    @Test fun chatEntryCarriesVerifiedReasonThroughControlledLabTowardDiscovery() = runBlocking {
+    @Test fun chatEntryCarriesVerifiedReasonThroughControlledLabTowardDiscovery() = runBlocking<Unit> {
         val registry = ModuleRegistry.forApp(app)
         val learningId = org.ecangi.agent.iaaa.learning.LearningModule.ID
         val originalCognition = registry.isEnabled(CognitionModule.ID)
