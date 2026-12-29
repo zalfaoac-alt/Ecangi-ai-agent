@@ -1,0 +1,65 @@
+name: Round B3 allocation instrumented and raw JVM comparison
+on:
+  push:
+    branches: ["dot/cross300-b3-raw-jvm-20261229"]
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Confirm exact candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
+      - name: Capture the exact unit test runtime classpath
+        run: |
+          cat > "$RUNNER_TEMP/allocation-classpath.gradle" <<'GRADLE'
+          gradle.projectsEvaluated {
+              def p = gradle.rootProject.findProject(':app')
+              p.tasks.named('testDebugUnitTest').configure { t ->
+                  t.doFirst {
+                      new File(System.getenv('RUNNER_TEMP'), 'allocation-classpath.txt').text = t.classpath.asPath
+                  }
+              }
+          }
+          GRADLE
+      - name: Instrumented allocation witness unchanged
+        run: gradle --no-daemon --max-workers=2 --init-script "$RUNNER_TEMP/allocation-classpath.gradle" :app:testDebugUnitTest --tests org.ecangi.agent.cleanv2.FileIntakeAllocationWitnessTest
+      - name: Raw JVM diagnostic with the same compiled classes and dependencies, no coverage agent
+        if: always()
+        run: |
+          test -s "$RUNNER_TEMP/allocation-classpath.txt"
+          java -cp "$(cat "$RUNNER_TEMP/allocation-classpath.txt")" org.junit.runner.JUnitCore org.ecangi.agent.cleanv2.FileIntakeAllocationWitnessTest
+      - name: Original JUnit case and exact failure messages
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import collections,hashlib,pathlib,xml.etree.ElementTree as E
+          counts=collections.Counter()
+          for f in pathlib.Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'):
+              root=E.parse(f).getroot()
+              for line in (root.findtext('system-out') or '').splitlines():
+                  if line.startswith('ALLOC_PHASE '): print(line)
+              for t in root.findall('testcase'):
+                  state=next((k for k in ('failure','error','skipped') if t.find(k) is not None),'passed')
+                  counts[state]+=1
+                  print('STOP_CASE',state,t.get('classname'),t.get('name'),hashlib.sha256(f.read_bytes()).hexdigest())
+                  if state in ('failure','error'):
+                      print('STOP_ASSERTION',t.find(state).get('message'),(t.find(state).text or '')[:3500])
+          print('STOP_COUNTS',dict(counts))
+          assert counts['passed']>0 and counts['failure']==counts['error']==0
+          PY
