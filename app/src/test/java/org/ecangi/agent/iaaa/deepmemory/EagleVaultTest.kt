@@ -158,13 +158,15 @@ class EagleVaultTest {
         val before = vault.load("usage.json")!!.body
         DeviceKey.override = { null }
         assertNull("no crash, no count", ledger.day(day))
-        assertEquals(UsageLedger.Day(0, 0, 0, 0), ledger.month(day))
+        // No invented counts, but unreadable storage is now explicitly incomplete, not a measured zero.
+        assertEquals(UsageLedger.Day(0, 0, 0, 0, partial = true), ledger.month(day))
         assertFalse(ledger.measuredDay(day).complete)
         // refused
         assertTrue(runCatching { ledger.add(day, UsageLedger.Day(1, 1, 1, 1)) }.exceptionOrNull() is SecureJson.Damaged)
         assertArrayEquals(before, vault.load("usage.json")!!.body)
         DeviceKey.override = { key }
         assertEquals(UsageLedger.Day(5, 5, 5, 5), ledger.day(day))
+        assertEquals(UsageLedger.Day(5, 5, 5, 5), ledger.month(day))
     }
 
     @Test fun theBackupNeverExportsAnUnreadableRecordAsEmpty() {
