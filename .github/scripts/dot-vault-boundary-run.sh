@@ -21,6 +21,13 @@ if [ -n "$only" ]; then
   echo "A look at $only alone: this run accepts nothing."
   test_scope+=("-Pandroid.testInstrumentationRunnerArguments.class=$only")
 fi
+# The new destructive synthetic usage-recovery fixture is executed separately on a fresh
+# emulator on this exact candidate, not mixed with the original full-suite state.
+if [ "${EAGLE_ISOLATE_USAGE_COMPOSITE:-}" = "1" ]; then
+  [ -z "$only" ] || { echo 'isolation flag is for the original full suite only' >&2; exit 1; }
+  test_scope+=("-Pandroid.testInstrumentationRunnerArguments.notClass=org.ecangi.agent.e2e.UsageCompositeRestoreDeviceTest")
+  echo 'New composite test runs in its own mandatory fresh emulator job on same SHA.'
+fi
 stop_log=$(mktemp)
 export EAGLE_TEST_API="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 adb logcat -v threadtime > "$stop_log" &

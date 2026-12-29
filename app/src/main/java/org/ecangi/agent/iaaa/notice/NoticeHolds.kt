@@ -19,7 +19,11 @@ internal object NoticeHolds {
      * After a restart or an update: what he had not dealt with comes back, silently, if it still holds, and only for
      * the rest of its life (NTF-14). [only] = these postings and no others.
      */
-    fun restore(context: Context, only: Set<String>? = null) {
+    fun restore(context: Context, only: Set<String>? = null) =
+        restoreWithSubmit(context, only, Notices::show)
+
+    internal fun restoreWithSubmit(context: Context, only: Set<String>?,
+        submit: (Context, Notice, Notices.Look) -> NoticeResult) {
         if (only == null) Notices.removeLegacy(context)
         val rows = runCatching { NoticeLedger.of(context).all() }.getOrDefault(emptyList())
             .filter { it.state == NoticeState.POSTED && (only == null || it.token in only) }
@@ -33,7 +37,7 @@ internal object NoticeHolds {
             when {
                 held == null -> drop(context, row, "")
                 NoticeSettings.sound(context, row.kind) == NoticeSound.OFF -> drop(context, row, Notices.OWNER_OFF)
-                else -> again(context, held)
+                else -> again(context, held, submit = submit)
             }
         }
     }
@@ -42,18 +46,19 @@ internal object NoticeHolds {
         Notices.withdraw(context, row.key, row.id, reason) { it.token == row.token }
 
     /** One reconciliation of a confirmed stale occurrence only. Absence alone cannot prove it wasn't seen. */
-    fun reconcile(context: Context, key: String, token: String) {
+    fun reconcile(context: Context, key: String, token: String, silentRestore: Boolean = false) {
         val row = NoticeLedger.of(context).row(key)
         if (row == null || row.token != token || row.state != NoticeState.POSTED) return
         val snapshot = Notices.generations(context) ?: return
         if (Notices.observed(row, snapshot)) {
             NoticeGap.note(context, NoticeLedger.of(context).observe(key, token))
         } else if (snapshot.containsKey(NoticeIdentity.of(key, row.id))) {
-            back(context, row)?.let { again(context, it, staleOnly = true) }
+            back(context, row)?.let { again(context, it, staleOnly = true, silentRestore = silentRestore) }
         }
     }
 
-    private fun again(context: Context, row: NoticeLedger.Row, staleOnly: Boolean = false) = synchronized(Notices) {
+    private fun again(context: Context, row: NoticeLedger.Row, staleOnly: Boolean = false, silentRestore: Boolean = false,
+        submit: (Context, Notice, Notices.Look) -> NoticeResult = Notices::show) = synchronized(Notices) {
         val latest = NoticeLedger.of(context).row(row.key)
         val snapshot = Notices.generations(context) ?: return@synchronized
         val now = System.currentTimeMillis()
@@ -64,10 +69,15 @@ internal object NoticeHolds {
             (!staleOnly || snapshot.containsKey(NoticeIdentity.of(row.key, row.id)))
         if (waits && Notices.blocked(context, row.kind) == null) {
             val base = Notices.channel(context, row.kind)
-            Notices.show(context,
+            val result = submit(context,
                 Notice(row.kind, row.key, row.title, row.body, row.place, row.about, row.id, row.occasion, row.at),
-                Notices.Look(if (!staleOnly || choice == NoticeSound.SILENT) QuietHours.silent(context, base) else base,
+                Notices.Look(if (!staleOnly || silentRestore || choice == NoticeSound.SILENT) QuietHours.silent(context, base) else base,
                     row.token, NoticeRules.left(row.kind, row.at, now)))
+            // Only a still-visible older generation justifies one later reconciliation, not absence.
+            // Queue while holding the posting lock so a newer token cannot be displaced by this restore.
+            if (!staleOnly && result.outcome == NoticeOutcome.POSTED &&
+                snapshot.containsKey(NoticeIdentity.of(row.key, row.id)))
+                NoticeCare.requested(row.key, row.token, silentRestore = true)
         }
     }
 

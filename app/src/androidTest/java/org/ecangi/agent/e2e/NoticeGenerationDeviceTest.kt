@@ -66,6 +66,44 @@ class NoticeGenerationDeviceTest : InstrumentationBase() {
             assertEquals(NoticeState.POSTED, NoticeLedger.of(app).row(row.key)?.state)
         }
     }
+    @Test fun restoredCurrentGenerationReconcilesOneSilentlyDroppedSubmission() {
+        withDroppedUpdate { next, row ->
+            var submissions = 0
+            NoticeHolds.restoreWithSubmit(app, setOf(row.token)) { _, submitted, look ->
+                submissions++
+                assertEquals(row.token, look.token)
+                assertEquals(next.body, submitted.body)
+                // The platform admits a notify request but may silently drop its delivery.
+                // Do not alter Android protection or the stale active notification.
+                NoticeResult(NoticeOutcome.POSTED)
+            }
+            assertEquals(1, submissions)
+            assertEquals(notice.body, actualBody())
+            assertFalse(Notices.observed(row, Notices.generations(app)))
+            awaitBody(next.body)
+            assertEquals(row.token, NoticeLedger.of(app).row(row.key)?.token)
+            assertEquals(NoticeState.POSTED, NoticeLedger.of(app).row(row.key)?.state)
+        }
+    }
+    @Test fun droppedRestoreRecoveryUsesSilentChannelAndDoesNotResurrectWithdrawnNotice() {
+        withDroppedUpdate { next, row ->
+            NoticeHolds.restoreWithSubmit(app, setOf(row.token)) { _, _, _ -> NoticeResult(NoticeOutcome.POSTED) }
+            awaitBody(next.body)
+            val matches = manager.activeNotifications.filter { it.tag == NoticeIdentity.tag(row.key) && it.id == row.id }
+            assertEquals(1, matches.size)
+            assertEquals(org.ecangi.agent.iaaa.QuietHours.twin(NoticeKind.TASKS.channel),
+                matches.single().notification.channelId)
+            assertEquals(row.token, NoticeLedger.of(app).row(row.key)?.token)
+        }
+        withDroppedUpdate { _, row ->
+            NoticeHolds.restoreWithSubmit(app, setOf(row.token)) { _, _, _ -> NoticeResult(NoticeOutcome.POSTED) }
+            assertTrue(Notices.withdraw(app, row.key, row.id))
+            // Let the existing one-shot debounce and observation finish; never extend its production delay.
+            Thread.sleep(1700)
+            assertNull(actualBody())
+            assertEquals(NoticeState.WITHDRAWN, NoticeLedger.of(app).row(row.key)?.state)
+        }
+    }
     @Test fun anExactVisibleGenerationIsRecordedButAnOlderOneNeverCertifiesIt() {
         withDroppedUpdate { next, row ->
             assertFalse(Notices.observed(row, Notices.generations(app)))

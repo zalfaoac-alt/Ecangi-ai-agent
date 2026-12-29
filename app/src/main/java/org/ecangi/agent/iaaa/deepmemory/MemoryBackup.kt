@@ -188,6 +188,9 @@ object MemoryBackup {
 
     /** Checkpoint each stage and read all records back under the restore lock. */
     private suspend fun applyInput(context: Context, bytes: ByteArray, input: MemoryRestoreInput, decides: Boolean): String {
+        require(input.extras?.usageHistoryIncomplete != true || MemoryCrypto.isBackup(bytes)) {
+            "Usage recovery evidence requires an encrypted Eagle backup"
+        }
         val hasPromises = !input.extras?.promises.isNullOrEmpty()
         require((!hasPromises && (input.extras?.providerSettings?.length() ?: 0) == 0) || MemoryCrypto.isBackup(
             bytes)) { "Promises and provider settings require an encrypted Eagle backup" }
@@ -218,8 +221,12 @@ object MemoryBackup {
                     MemoryRestoreVerification.snapshotForRestore(explicit, input.explicit != null), extrasStores)
                 // C2-AUD-02: what was here before, as digests (sealed), so the result is checked for content, not presence.
                 val baselineFile = File(context.filesDir, "memory-restore-baseline.enc")
-                if (!journal.pending() || journal.neverStarted(bytes)) MemoryRestoreVerification.Baseline.write(baselineFile,
-                    MemoryRestoreVerification.Baseline.capture(actual(), hasPromises, input.extras, attemptedNotes = true))
+                if (!journal.pending() || journal.neverStarted(bytes)) {
+                    // Never repair an omitted store or trust an unsealed input with recovery authority.
+                    if (decides && input.extras != null && MemoryCrypto.isBackup(bytes)) extrasStores.usage.prepareOwnerRestore()
+                    MemoryRestoreVerification.Baseline.write(baselineFile,
+                        MemoryRestoreVerification.Baseline.capture(actual(), hasPromises, input.extras, attemptedNotes = true))
+                }
                 else {
                     if (!legacyCheckpoint) {
                         val before = requireRestoreBaseline(baselineFile)

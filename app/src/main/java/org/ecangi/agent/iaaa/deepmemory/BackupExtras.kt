@@ -21,7 +21,7 @@ import java.time.LocalDate
 
 /**
  * EAG-014 step 2: the owner's data stores beyond facts, summaries, chats, notes and projects, in the same encrypted
- * backup ("extras" section, backup format version unchanged; older readers ignore it). Every section is validated
+ * backup ("extras" section; v2 only for ledger-wide uncertainty, which older readers must reject). Every section is validated
  * before any restore write. Restore only adds what this phone lacks: nothing already here is replaced, so running it
  * again is harmless. Task, schedule, stop, module-permission, diagnostic and key state stay out (StoreCatalog).
  */
@@ -95,10 +95,11 @@ object BackupExtras {
         /** The source ledger could not be read when this backup was made: its section is absent, not empty. */
         val sourcesMissing: Boolean = false, val schedules: List<ScheduleStore.Entry> = emptyList(),
         val promises: List<PromiseRecord> = emptyList(), val learning: ExperienceState = ExperienceState(),
-        val providerSettings: JSONArray = JSONArray(), val providersMissing: Boolean = false
+        val providerSettings: JSONArray = JSONArray(), val providersMissing: Boolean = false,
+        val usageHistoryIncomplete: Boolean = false
     ) {
         val empty get() = learning == ExperienceState() && providerSettings.length() == 0 &&
-            promises.isEmpty() && schedules.isEmpty() && usage.isEmpty() && sources.isEmpty() &&
+            promises.isEmpty() && schedules.isEmpty() && usage.isEmpty() && !usageHistoryIncomplete && sources.isEmpty() &&
             events.isEmpty() && decisions.isEmpty() && settings.isEmpty()
     }
 
@@ -124,11 +125,15 @@ object BackupExtras {
             }
         }
         val providerSettings = runCatching { DynamicProviderBackup.export(s.providers, s.legacyProviders()) }
-        return JSONObject().put("schedules", schedules).put("v", 1).put("usage", s.usage.exportDays()).put("sources", sources).put("events", events)
+        val usage = s.usage.exportSnapshot()
+        // Older readers must reject rather than silently forget the ledger-wide uncertainty.
+        return JSONObject().put("schedules", schedules).put("v", if (usage.historyIncomplete) 2 else 1)
+            .put("usage", usage.days).put("sources", sources).put("events", events)
             .put("decisions", decisions).put("settings", settings)
             .put("promises", PromiseStore.encode(s.promises.load()))
             .put("learning", ExperienceCodec.encode(s.learned()))
             .apply {
+                if (usage.historyIncomplete) put("usage_history_incomplete", true)
                 if (sourceList.isFailure) put("sources_unreadable", true)
                 if (providerSettings.isSuccess) put(DynamicProviderBackup.FIELD, providerSettings.getOrThrow())
                 else put("provider_settings_unreadable", true)
@@ -145,7 +150,11 @@ object BackupExtras {
     /** Pure validation of the whole section; throws IllegalArgumentException on anything malformed. null = no section. */
     fun parse(root: JSONObject?): Parsed? {
         if (root == null) return null
-        require(root.optInt("v", -1) == 1) { "unsupported extras section" }
+        val version = root.optInt("v", -1)
+        require(version == 1 || version == 2) { "unsupported extras section" }
+        val usageIncomplete = version == 2
+        require(if (usageIncomplete) root.opt("usage_history_incomplete") == true
+            else !root.has("usage_history_incomplete")) { "invalid usage history marker" }
         val usage = linkedMapOf<LocalDate, UsageLedger.Day>()
         root.optJSONObject("usage")?.let { u -> u.keys().forEach { k ->
             val day = requireNotNull(runCatching { LocalDate.parse(k) }.getOrNull()) { "invalid usage day" }
@@ -202,7 +211,7 @@ object BackupExtras {
             else ExperienceCodec.decode(root.getJSONObject("learning"))
         val providers = DynamicProviderBackup.parse(root)
         return Parsed(usage, sources, events, decisions, settings, root.optBoolean("sources_unreadable"),
-            reminders, promises, learning, providers, root.optBoolean("provider_settings_unreadable"))
+            reminders, promises, learning, providers, root.optBoolean("provider_settings_unreadable"), usageIncomplete)
     }
 
     private fun rows(root: JSONObject, key: String): List<JSONObject> =
@@ -214,7 +223,7 @@ object BackupExtras {
         s.promises.restore(p.promises)
         s.learning.mergeFrom(p.learning)
         return Counts(
-        days = s.usage.mergeDays(p.usage),
+        days = s.usage.mergeDays(p.usage, p.usageHistoryIncomplete),
         sources = s.sources.mergeFrom(p.sources),
         events = s.events.mergeFrom(p.events),
         decisions = s.decisions.mergeFrom(p.decisions),
