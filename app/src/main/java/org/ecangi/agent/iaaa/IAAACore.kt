@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.ecangi.agent.iaaa.modules.WorkLease
 import org.json.JSONArray
 import org.json.JSONObject
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
@@ -108,6 +111,8 @@ class NativeToolOrchestrator(
                 if (ProviderErrors.isCredential(e)) throw e
                 return ProviderFailure.answer(prompt, round, observations = observations)
             }
+            // A provider may have returned after its enclosing work was revoked.
+            requireDispatchAuthority()
             if (reply.finishReason == "length") {
                 check(requireTool == null || requiredSucceeded) { "Required tool was not executed: $requireTool" }
                 val shorter = JSONArray(messages.toString()).put(JSONObject().put("role", "user")
@@ -255,7 +260,13 @@ class NativeToolOrchestrator(
     private suspend fun finishLanguage(messages: JSONArray, prompt: String, text: String,
         observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer =
         CoreEndings.language(provider, messages, prompt, text, observations, rounds)
+    /** Work cancellation is independent of model-call limits and tool policy. */
+    private suspend fun requireDispatchAuthority() {
+        currentCoroutineContext().ensureActive()
+        WorkLease.require()
+    }
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
+        requireDispatchAuthority()
         val registry = activeModules()
         val owner = registry?.ownerOfTool(call.name)
         val journal = coroutineContext[LiveExecutionJournal]
@@ -307,6 +318,8 @@ class NativeToolOrchestrator(
             if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission,
                 org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
             ActionGate.strictLocalRefusal(call.id, call.name)?.let { return it }
+            // Approval and other checks may suspend: revalidate before marking an effect started.
+            requireDispatchAuthority()
             journal?.started(call.id, call.name, args); started(); val output = tool.execute(args)
             ReturnedToolResult.record(call, output)
         } catch (e: CancellationException) {

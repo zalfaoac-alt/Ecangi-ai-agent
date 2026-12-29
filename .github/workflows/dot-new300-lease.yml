@@ -1,7 +1,7 @@
 name: New300 lease dispatch interleaving witnesses
 on:
   push:
-    branches: ["dot/new300-lease-witness-20261229"]
+    branches: ["dot/new300-lease-fix-20261229"]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
       - name: Real mocked-transport witnesses
-        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.LeaseDispatchInterleavingTest --tests org.ecangi.agent.iaaa.ModelGateTest --tests org.ecangi.agent.iaaa.modules.WorkLeaseTest --tests org.ecangi.agent.iaaa.EnvelopeReplyGuardTest
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.LeaseDispatchInterleavingTest --tests org.ecangi.agent.iaaa.ModelGateTest --tests org.ecangi.agent.iaaa.modules.WorkLeaseTest --tests org.ecangi.agent.iaaa.EnvelopeReplyGuardTest --tests org.ecangi.agent.iaaa.IAAACoreTest --tests org.ecangi.agent.iaaa.SuppliedEvidenceBoundaryTest --tests org.ecangi.agent.iaaa.IntegrationAuthorityWitnessTest --tests org.ecangi.agent.iaaa.live.LiveExecutionJournalTest --tests org.ecangi.agent.iaaa.actions.ActionTrailTest --tests org.ecangi.agent.iaaa.ApprovalAfterToggleTest --tests org.ecangi.agent.iaaa.provider.HandoffExecutionTest --tests org.ecangi.agent.iaaa.execution.TaskRunnerTest
       - name: Original JUnit case and exact failure messages
         if: always()
         run: |
