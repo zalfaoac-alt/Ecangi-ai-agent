@@ -1,7 +1,7 @@
-name: Targeted UI boundary diagnostic API35
+name: Targeted UI boundary diagnostic API34
 on:
   push:
-    branches: ["dot/new300-ui-diagnostic-20261229"]
+    branches: ["dot/new300-ui-api34-20261229"]
 permissions:
   contents: read
 jobs:
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35]
+        api: [34]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -27,7 +27,7 @@ jobs:
       - name: Confirm exact code under test, not harness head
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$GITHUB_REF" = refs/heads/dot/new300-ui-diagnostic-20261229
+          test "$GITHUB_REF" = refs/heads/dot/new300-ui-api34-20261229
           printf 'RUNTIME_TESTED_SHA=%s TREE=%s API=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "${{ matrix.api }}"
       - uses: actions/setup-java@v4
         with:
