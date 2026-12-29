@@ -20,6 +20,12 @@ import org.ecangi.agent.iaaa.execution.ExecutionPolicy
 import org.ecangi.agent.iaaa.composio.GmailIntentExecution
 import org.ecangi.agent.iaaa.orchestra.OrchestraTurn
 import org.ecangi.agent.iaaa.provider.HandoffExecution
+/** Work cancellation is independent of model-call limits and tool policy. */
+private suspend fun requireDispatchAuthority() {
+    currentCoroutineContext().ensureActive()
+    WorkLease.require()
+}
+
 class NativeToolOrchestrator(
     private val provider: LLMProvider,
     tools: List<NativeTool>,
@@ -260,11 +266,6 @@ class NativeToolOrchestrator(
     private suspend fun finishLanguage(messages: JSONArray, prompt: String, text: String,
         observations: List<ToolExecutionRecord>, rounds: Int): AgentAnswer =
         CoreEndings.language(provider, messages, prompt, text, observations, rounds)
-    /** Work cancellation is independent of model-call limits and tool policy. */
-    private suspend fun requireDispatchAuthority() {
-        currentCoroutineContext().ensureActive()
-        WorkLease.require()
-    }
     private suspend fun executeOne(call: NativeToolCall, policy: RunPolicy): ToolExecutionRecord {
         requireDispatchAuthority()
         val registry = activeModules()
