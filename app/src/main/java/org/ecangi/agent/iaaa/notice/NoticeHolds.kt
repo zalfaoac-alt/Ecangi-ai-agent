@@ -19,7 +19,11 @@ internal object NoticeHolds {
      * After a restart or an update: what he had not dealt with comes back, silently, if it still holds, and only for
      * the rest of its life (NTF-14). [only] = these postings and no others.
      */
-    fun restore(context: Context, only: Set<String>? = null) {
+    fun restore(context: Context, only: Set<String>? = null) =
+        restoreWithSubmit(context, only, Notices::show)
+
+    internal fun restoreWithSubmit(context: Context, only: Set<String>?,
+        submit: (Context, Notice, Notices.Look) -> NoticeResult) {
         if (only == null) Notices.removeLegacy(context)
         val rows = runCatching { NoticeLedger.of(context).all() }.getOrDefault(emptyList())
             .filter { it.state == NoticeState.POSTED && (only == null || it.token in only) }
@@ -33,7 +37,7 @@ internal object NoticeHolds {
             when {
                 held == null -> drop(context, row, "")
                 NoticeSettings.sound(context, row.kind) == NoticeSound.OFF -> drop(context, row, Notices.OWNER_OFF)
-                else -> again(context, held)
+                else -> again(context, held, submit = submit)
             }
         }
     }
@@ -53,7 +57,8 @@ internal object NoticeHolds {
         }
     }
 
-    private fun again(context: Context, row: NoticeLedger.Row, staleOnly: Boolean = false) = synchronized(Notices) {
+    private fun again(context: Context, row: NoticeLedger.Row, staleOnly: Boolean = false,
+        submit: (Context, Notice, Notices.Look) -> NoticeResult = Notices::show) = synchronized(Notices) {
         val latest = NoticeLedger.of(context).row(row.key)
         val snapshot = Notices.generations(context) ?: return@synchronized
         val now = System.currentTimeMillis()
@@ -64,7 +69,7 @@ internal object NoticeHolds {
             (!staleOnly || snapshot.containsKey(NoticeIdentity.of(row.key, row.id)))
         if (waits && Notices.blocked(context, row.kind) == null) {
             val base = Notices.channel(context, row.kind)
-            Notices.show(context,
+            submit(context,
                 Notice(row.kind, row.key, row.title, row.body, row.place, row.about, row.id, row.occasion, row.at),
                 Notices.Look(if (!staleOnly || choice == NoticeSound.SILENT) QuietHours.silent(context, base) else base,
                     row.token, NoticeRules.left(row.kind, row.at, now)))
