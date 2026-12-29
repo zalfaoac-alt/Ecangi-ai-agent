@@ -61,7 +61,19 @@ class NoticeGenerationDeviceTest : InstrumentationBase() {
     @Test fun recoveryOfAnUnobservedCurrentGenerationIsNotBlockedByTheStaleOne() {
         withDroppedUpdate { next, row ->
             NoticeHolds.restore(app, setOf(row.token))
-            awaitBody(next.body)
+            try {
+                awaitBody(next.body)
+            } catch (error: Throwable) {
+                runCatching {
+                    val snapshot = Notices.generations(app)
+                    val latest = NoticeLedger.of(app).row(row.key)
+                    android.util.Log.i("EAGLE_NOTICE_BOUNDARY", "RESTORE_FAILED " +
+                        "snapshotAvailable=${snapshot != null} currentObserved=${Notices.observed(row, snapshot)} " +
+                        "sameToken=${latest?.token == row.token} posted=${latest?.state == NoticeState.POSTED} " +
+                        "oldBody=${actualBody() == notice.body} currentBody=${actualBody() == next.body}")
+                }
+                throw error
+            }
             assertEquals(row.token, NoticeLedger.of(app).row(row.key)?.token)
             assertEquals(NoticeState.POSTED, NoticeLedger.of(app).row(row.key)?.state)
         }
