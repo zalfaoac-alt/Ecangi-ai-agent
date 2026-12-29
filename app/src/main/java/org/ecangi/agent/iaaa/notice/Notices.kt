@@ -80,8 +80,9 @@ internal object Notices {
             val refusal = blocked(context, notice.kind)
             val active = if (earlier?.state == NoticeState.POSTED) generations(context) else emptyMap()
             // A failed snapshot is not proof either of delivery or of loss. Keep the waiting record intact.
-            if (sound != NoticeSound.OFF && refusal == null && earlier?.mark == mark &&
-                earlier?.state == NoticeState.POSTED && active == null)
+            val waitingForSameMark = earlier?.mark == mark && earlier?.state == NoticeState.POSTED
+            val maySubmit = sound != NoticeSound.OFF && refusal == null
+            if (maySubmit && waitingForSameMark && active == null)
                 return@synchronized NoticeResult(NoticeOutcome.BLOCKED, "NOTIFICATION_STATUS_UNAVAILABLE", false)
             val result = when {
                 sound == NoticeSound.OFF -> NoticeResult(NoticeOutcome.OFF, OWNER_OFF)

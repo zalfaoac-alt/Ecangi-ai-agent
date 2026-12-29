@@ -227,7 +227,8 @@ class NativeToolOrchestrator(
                 GmailIntentExecution.finishAfter(proposal, record, gmailEnding)?.let { return it }
                 if (call.name == "screen_tap" && ScreenTap.isUnverified(record.output)) tapOutcomeUnknown = true
                 if (call.name == requireTool && record.success) requiredSucceeded = true
-                if (requireTool == null && envelopeMode && scope != EvidenceScope.SUPPLIED && !planningOnly)
+                val mayEnterResearch = envelopeMode && scope != EvidenceScope.SUPPLIED && !planningOnly
+                if (requireTool == null && mayEnterResearch)
                     org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(),
                         question,
                         maxTotalToolCalls - totalToolCalls,

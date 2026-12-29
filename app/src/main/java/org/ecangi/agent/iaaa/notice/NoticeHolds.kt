@@ -43,16 +43,14 @@ internal object NoticeHolds {
 
     /** One reconciliation of a confirmed stale occurrence only. Absence alone cannot prove it wasn't seen. */
     fun reconcile(context: Context, key: String, token: String) {
-        val row = NoticeLedger.of(context).row(key) ?: return
-        if (row.token != token || row.state != NoticeState.POSTED) return
+        val row = NoticeLedger.of(context).row(key)
+        if (row == null || row.token != token || row.state != NoticeState.POSTED) return
         val snapshot = Notices.generations(context) ?: return
         if (Notices.observed(row, snapshot)) {
             NoticeGap.note(context, NoticeLedger.of(context).observe(key, token))
-            return
+        } else if (snapshot.containsKey(NoticeIdentity.of(key, row.id))) {
+            back(context, row)?.let { again(context, it, staleOnly = true) }
         }
-        if (!snapshot.containsKey(NoticeIdentity.of(key, row.id))) return
-        val held = back(context, row) ?: return
-        again(context, held, staleOnly = true)
     }
 
     private fun again(context: Context, row: NoticeLedger.Row, staleOnly: Boolean = false) = synchronized(Notices) {

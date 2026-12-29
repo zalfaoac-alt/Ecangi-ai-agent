@@ -29,7 +29,6 @@ internal class NoticeLedger(private val file: File) {
         private const val MOST = 120
         private val LOCK = Any()
         /** Changes that could not be written yet, by file: kept in order and written with the next one that can be. */
-        private const val GAP_LIFE = 7 * 24 * 3_600_000L
         private const val GAP_FIELD = "record_gap_since"
         private const val GAP_LATEST = "record_gap_latest"
         private data class Record(val rows: List<Row>, val gapSince: Long = 0, val gapLatest: Long = gapSince)
@@ -101,7 +100,8 @@ internal class NoticeLedger(private val file: File) {
     /** A late observation cannot certify a replacement or reopen a closed notification. */
     fun observe(key: String, token: String): Boolean = change(key, replacing = false) { rows ->
         Applied(rows.map {
-            if (token.isNotBlank() && it.key == key && it.token == token && it.state == NoticeState.POSTED)
+            val sameGeneration = token.isNotBlank() && it.key == key && it.token == token
+            if (sameGeneration && it.state == NoticeState.POSTED)
                 it.copy(reason = Notices.PRESENTED)
             else it
         })
@@ -135,9 +135,6 @@ internal class NoticeLedger(private val file: File) {
         }
         durable != null && !activeGap(durable.gapLatest, now)
     }
-
-    private fun activeGap(since: Long, now: Long) =
-        since > 0 && (now < since || now - since < GAP_LIFE)
 
     private fun change(key: String, replacing: Boolean, step: (List<Row>) -> Applied): Boolean = synchronized(LOCK) {
         val now = runCatching { all() }.getOrNull()
@@ -192,3 +189,7 @@ private fun NoticeLedger.Row.withoutFinishedWords(): NoticeLedger.Row =
 
 private fun waiting(row: NoticeLedger.Row) = row.state == NoticeState.POSTED &&
     row.kind.level != NoticeLevel.PROGRESS && row.body.isNotEmpty()
+
+private const val GAP_LIFE = 7 * 24 * 3_600_000L
+private fun activeGap(since: Long, now: Long) =
+    since > 0 && (now < since || now - since < GAP_LIFE)

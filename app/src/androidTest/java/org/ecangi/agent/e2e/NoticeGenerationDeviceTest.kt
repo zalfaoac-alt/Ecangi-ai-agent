@@ -89,7 +89,9 @@ class NoticeGenerationDeviceTest : InstrumentationBase() {
                     about = entry.id, occasion = entry.occasion)
                 assertTrue(NoticeLedger.of(app).put(reminder))
                 assertNotNull(NoticeHolds.back(app, reminder))
-                NoticeHolds.reconcile(app, reminder.key, reminder.token)
+                // Drive the same bounded, debounced request route that Notices.post uses.
+                // The direct internal reconcile call bypasses Android rate-sensitive scheduling.
+                org.ecangi.agent.iaaa.notice.NoticeCare.requested(reminder.key, reminder.token)
                 awaitBody(reminder.body)
                 val cancelled = reminder.copy(token = UUID.randomUUID().toString(), body = "Cancelled reminder")
                 assertTrue(NoticeLedger.of(app).put(cancelled))
