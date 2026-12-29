@@ -35,11 +35,14 @@ class IndependentStateOracleTest {
             var uncertain = false
             for (event in order) {
                 var wire = 0
+                var inFlight: UsageLedger.Measured? = null
+                val beforeMeasured = measured
                 val spend = SpendInterceptor(
                     { SpendMeter.Status(0, 0, false, if (event == Event.BUDGET_REFUSAL) 0L else null) },
                     { _, _ -> }, { "synthetic budget" })
                 val client = OkHttpClient.Builder().addInterceptor(ledger).addInterceptor(spend).addInterceptor { chain ->
                     wire++
+                    inFlight = ledger.measuredDay(day)
                     if (event == Event.LOST_REPLY) throw IOException("synthetic accepted request lost")
                     val code = if (event == Event.HTTP_REFUSAL) 401 else 200
                     Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code)
@@ -53,6 +56,13 @@ class IndependentStateOracleTest {
                     Event.BUDGET_REFUSAL -> assertTrue(result.exceptionOrNull() is SpendMeter.BudgetReached)
                 }
                 assertEquals(if (event == Event.BUDGET_REFUSAL) 0 else 1, wire)
+                if (event != Event.BUDGET_REFUSAL) {
+                    // Mutation A5-05: observe the actual durable pending marker at the wire boundary, before settlement.
+                    assertEquals("in-flight pending order=$order event=$event",
+                        UsageLedger.Day(beforeMeasured, beforeMeasured*10, 0, beforeMeasured*2, partial = true),
+                        inFlight?.day)
+                    assertEquals("in-flight may not be presented complete", false, inFlight?.complete)
+                } else assertNull("a prewire budget refusal does not enter the wire", inFlight)
                 val actual = ledger.measuredDay(day)
                 val expected = if (measured == 0L && !uncertain) null
                     else UsageLedger.Day(measured, measured*10, 0, measured*2, partial = uncertain)
