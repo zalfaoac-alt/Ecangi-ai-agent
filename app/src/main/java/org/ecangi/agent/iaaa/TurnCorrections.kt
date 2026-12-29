@@ -29,7 +29,8 @@ internal object TurnCorrections {
         val apps = apps(text)
         val parsed = AnswerEnvelopeParser.parse(text) as? AnswerEnvelopeParser.Parsed.Ok
         return when {
-            "memory" !in sent && "remember" in tools && ActionPolicy.asksToRemember(question) && "remember" !in called ->
+            "memory" !in sent && !org.ecangi.agent.iaaa.cite.EvidenceScope.planningOnly(question) &&
+                ActionPolicy.asksToRemember(question) && "remember" !in called ->
                 "memory" to "Call remember now with the fact the owner asked you to keep."
             // Owner's phone, Dec 11 2026: the reply listed composio_execute as done without calling it.
             "claimed" !in sent && missing.isNotEmpty() -> "claimed" to claimedNotCalled(missing)
