@@ -68,8 +68,9 @@ class NativeToolOrchestrator(
         val question = ActionPolicy.userQuestion(prompt)
         val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
         val planningOnly = EvidenceScope.planningOnly(question)
+        val suppliedOnly = scope == EvidenceScope.SUPPLIED && EvidenceScope.explicitSuppliedOnly(question)
         val permits: (String) -> Boolean = { name ->
-            scope.permits(name) && (!planningOnly || if (ActionGate.categoryOf(name) != null)
+            scope.permits(name, suppliedOnly) && (!planningOnly || if (ActionGate.categoryOf(name) != null)
                 ActionGate.decide(ActionGate.Request(name, question, "", attended = false, stopped = false)).allowed
             else ExecutionPolicy.levelOf(name) == ExecutionPolicy.Level.READ)
         }

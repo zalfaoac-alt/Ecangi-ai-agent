@@ -4,8 +4,9 @@ package org.ecangi.agent.iaaa.cite
 internal enum class EvidenceScope {
     DEFAULT, SUPPLIED, OUTSIDE;
 
-    fun permits(tool: String): Boolean =
-        this != SUPPLIED || tool != "web_search" && tool != "read_web_page"
+    fun permits(tool: String, explicitSuppliedOnly: Boolean = false): Boolean =
+        this != SUPPLIED || tool != "web_search" && tool != "read_web_page" &&
+            (!explicitSuppliedOnly || !org.ecangi.agent.iaaa.governance.StrictLocal.refuses(tool, true))
 
     companion object {
         const val SUPPLIED_INSTRUCTION =
@@ -127,6 +128,12 @@ internal enum class EvidenceScope {
                 }
             }
         }
+
+        /** The existing data-bound grammar is stronger than a no-web instruction or inferred local route.
+         * Quoted material cannot itself impose the owner's boundary. */
+        internal fun explicitSuppliedOnly(question: String): Boolean =
+            boundedEvidence.containsMatchIn(org.ecangi.agent.iaaa.ActionPolicy.unquoted(question)
+                .trim().replace(arabicMarks, ""))
 
         fun resolve(question: String): EvidenceScope {
             val text = question.trim().replace(arabicMarks, "")
