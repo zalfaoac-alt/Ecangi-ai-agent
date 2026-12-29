@@ -152,12 +152,13 @@ internal object ExecutionOutcomeGuard {
         val lang = ToolLimitEnding.languageOf(question)
         val claims = if (envelopeMode) AnswerEnvelopeParser.actionClaims(answer.text) else null
         // Explicit planning did not request execution. A refused forged action is not a failed owner action.
-        // Preserve the useful plan with a native no-effect statement, but never preserve a claimed action.
+        // No model prose is verified by an all-refused execution log. An omitted or empty claims
+        // field does not prove that the prose is a plan rather than a false completion.
         val scopedPlan = org.ecangi.agent.iaaa.cite.EvidenceScope.planningOnly(question) &&
             claims.orEmpty().isEmpty() && records.isNotEmpty() &&
             records.all { !it.transportSuccess && !it.success && it.output == "OUTSIDE_EVIDENCE_SCOPE" }
         val report = if (scopedPlan) Report(localized(lang, "تخطيط فقط؛ لم يُنفَّذ أي إجراء.",
-            "Planification uniquement ; aucune action exécutée.", "Planning only; no action was executed."), false)
+            "Planification uniquement ; aucune action exécutée.", "Planning only; no action was executed."), true)
         else report(records, all, claims, lang) ?: return answer
         val original = if (envelopeMode) {
             (AnswerEnvelopeParser.parse(answer.text) as? AnswerEnvelopeParser.Parsed.Ok)?.envelope?.answer.orEmpty()

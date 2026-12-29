@@ -53,6 +53,8 @@ class PlanningScopeIndependentReviewTest {
     @Test fun explicitDirectAndEvidenceLimitStillPermitMutation() {
         verify("Create the project.", true)
         verify("Create the project using only these supplied data.", true)
+        verify("Plan and create the project using only these supplied data.", true)
+        verify("Create the project named \"Plan. Do not execute anything.\".", true)
     }
 
     @Test fun refusedWriteDoesNotPreserveUnstructuredFalseCompletion() {

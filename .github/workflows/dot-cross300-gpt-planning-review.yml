@@ -1,7 +1,7 @@
 name: Independent GPT planning scope and receipt witness
 on:
   push:
-    branches: ["dot/cross300-gpt-planning-review-20261229"]
+    branches: ["dot/cross300-gpt-planning-fix-20261229"]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
       - name: Real mocked-transport witnesses
-        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests 'org.ecangi.agent.iaaa.PlanningScopeIndependentReviewTest' --tests 'org.ecangi.agent.iaaa.PlanningScopeMetamorphicTest' --stacktrace
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests 'org.ecangi.agent.iaaa.PlanningScopeIndependentReviewTest' --tests 'org.ecangi.agent.iaaa.PlanningScopeMetamorphicTest' --tests 'org.ecangi.agent.iaaa.IntegrationAuthorityWitnessTest' --tests 'org.ecangi.agent.iaaa.cite.EvidenceScopeTest' --tests 'org.ecangi.agent.iaaa.ActionPolicyTest' --stacktrace
       - name: Original JUnit case and exact failure messages
         if: always()
         run: |

@@ -110,6 +110,11 @@ object ActionPolicy {
         return out
     }
 
+    /** Ambiguous later negative owner clause is not positive authority to execute a plan.
+     * Reuses the same clause and polarity normalization as the memory authority boundary. */
+    internal fun hasLaterNegativeClause(text: String): Boolean =
+        clauses(unquoted(text)).any { (word, clause) -> clause > 0 && word == NOT }
+
     private val CLAUSE_BREAK = Regex("[,;.!?؟،؛]+(?=\\s|$)")
     // Only conjunctions joining independent statements split clauses. A disjunction ("or", "أو", "ou", "oder"…) is an
     // alternative, not two facts: it stays a word of the clause, so "blue or green" is never saved as "blue".

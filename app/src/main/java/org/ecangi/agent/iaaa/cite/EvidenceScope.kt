@@ -107,7 +107,12 @@ internal enum class EvidenceScope {
          * execution. Bind the existing limit to the plan in the same clause, not to a data phrase.
          */
         internal fun planningOnly(question: String): Boolean {
-            val text = question.trim().replace(arabicMarks, "")
+            val text = org.ecangi.agent.iaaa.ActionPolicy.unquoted(question).trim().replace(arabicMarks, "")
+            // A subsequent negative clause is not positive execution authority. Use the existing
+            // owner-payload polarity and clause normalization, not language-specific new terms.
+            if (planWords.findAll(text).any { plan ->
+                    org.ecangi.agent.iaaa.ActionPolicy.hasLaterNegativeClause(text.substring(plan.range.last + 1))
+                }) return true
             val bounds = boundedEvidence.findAll(text).toList()
             return planWords.findAll(text).any { plan ->
                 planningLimit.findAll(text).any { limit ->
