@@ -1,7 +1,7 @@
-name: Round B2 F202 planning gate correction
+name: Round B2 combined background and planning authority
 on:
   push:
-    branches: ["dot/cross300-b2-f202-20261229"]
+    branches: ["dot/cross300-b2-combined-20261229"]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
       - name: Real mocked-transport witnesses
-        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.IntegrationAuthorityWitnessTest.attendedExplicitPlanMustNotDispatchProjectScheduleOrTaskWrites --tests org.ecangi.agent.iaaa.IntegrationAuthorityWitnessTest.explicitForegroundProjectWriteRemainsAvailable --tests org.ecangi.agent.iaaa.IntegrationAuthorityWitnessTest.planningBoundaryUsesExistingGrammarButNotDataOnlyLimits --tests org.ecangi.agent.iaaa.IntegrationAuthorityWitnessTest.aDataOnlyLimitDoesNotBlockExplicitProjectCreation --tests org.ecangi.agent.iaaa.IntegrationAuthorityWitnessTest.aForgedActionClaimCannotHideBehindThePlanningReply --tests org.ecangi.agent.iaaa.IntegrationAuthorityWitnessTest.planOnlyStillAllowsActualCalculatorAndReturnsItsPlan --tests org.ecangi.agent.iaaa.cite.EvidenceScopeTest --tests org.ecangi.agent.iaaa.IAAACoreTest --tests "org.ecangi.agent.iaaa.ExecutionOutcomeGuard*Test" --tests org.ecangi.agent.iaaa.TurnCorrectionsTest
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests org.ecangi.agent.iaaa.IntegrationAuthorityWitnessTest --tests org.ecangi.agent.iaaa.BackgroundTaskWorkerTest --tests org.ecangi.agent.iaaa.BackgroundTaskStoreTest
       - name: Original JUnit case and exact failure messages
         if: always()
         run: |
