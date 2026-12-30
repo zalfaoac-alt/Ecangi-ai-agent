@@ -1,7 +1,7 @@
 name: Final acceptance quality direct-test preparation
 on:
   push:
-    branches: ["dot/final-quality-direct-tests-20261230"]
+    branches: ["dot/final-quality-direct-test-fixture-20261230"]
 permissions:
   contents: read
 jobs:

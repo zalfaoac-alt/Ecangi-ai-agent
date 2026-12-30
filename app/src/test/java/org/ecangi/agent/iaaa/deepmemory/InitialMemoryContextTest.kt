@@ -25,7 +25,7 @@ class InitialMemoryContextTest {
     private val question = "What is the current device time?"
     private val previousEnabled = DeepMemory.enabled
 
-    @Before fun start() {
+    @Before fun start() = runBlocking<Unit> {
         phone = FakePhone(tmp.root)
         phone.start()
         MemorySwitch.set(phone, false)
