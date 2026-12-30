@@ -54,4 +54,51 @@ class MemoryReplayFenceTest {
         val plain = JSONArray().put(JSONObject().put("role", "user").put("content", "Ordinary owner input"))
         assertSame(plain, fence.project(plain))
     }
+    @Test fun initialContextRevocationBeforeFirstRequestRetainsUnrelatedInput() {
+        var on = true
+        val fence = MemoryReplayFence(MemorySwitch.Permit { on })
+        val row = JSONObject().put("role", "system").put("content", secret)
+        fence.initial(row)
+        val prompt = JSONArray().put(row).put(JSONObject().put("role", "user").put("content", "clock"))
+        on = false
+        assertFalse(fence.project(prompt).toString().contains(secret))
+        assertTrue(fence.project(prompt).toString().contains("clock"))
+        assertTrue(prompt.toString().contains(secret))
+    }
+
+    @Test fun initiallyDisclosedLessonTaintsDerivedMessagesButNotNativeClockEvidence() {
+        var on = true
+        val fence = MemoryReplayFence(MemorySwitch.Permit { on })
+        val row = JSONObject().put("role", "system").put("content", secret)
+        fence.initial(row)
+        val prompt = JSONArray().put(row).put(JSONObject().put("role", "user").put("content", "clock"))
+        assertSame(prompt, fence.project(prompt))
+        prompt.put(assistant(toolCall(secret, "get_time", secret)).put("content", secret))
+        prompt.put(receipt(secret, "12:00"))
+        fence.observe(ToolExecutionRecord(secret, "get_time", true, "12:00"))
+        on = false
+        val safe = fence.project(prompt)
+        assertFalse(safe.toString().contains(secret))
+        assertTrue(safe.toString().contains("12:00"))
+        assertTrue(safe.toString().contains("clock"))
+        assertEquals(safe.getJSONObject(1).getJSONArray("tool_calls").getJSONObject(0).getString("id"),
+            safe.getJSONObject(2).getString("tool_call_id"))
+        assertSame(safe, fence.project(safe))
+        assertThrows(ProviderFailure.Unavailable::class.java) {
+            fence.project(JSONArray().put(JSONObject().put("role", "user").put("content", secret)))
+        }
+    }
+
+    @Test fun restoreHoldCannotRenewInitialAuthorityWithinSameTurn() {
+        var available = true
+        val fence = MemoryReplayFence(MemorySwitch.Permit { true }) { available }
+        val row = JSONObject().put("role", "system").put("content", secret)
+        val safe = JSONObject().put("role", "system").put("content", "safe brief")
+        fence.initial(row, safe)
+        val prompt = JSONArray().put(row)
+        available = false
+        assertEquals("safe brief", fence.project(prompt).getJSONObject(0).getString("content"))
+        available = true
+        assertEquals("safe brief", fence.project(prompt).getJSONObject(0).getString("content"))
+    }
 }

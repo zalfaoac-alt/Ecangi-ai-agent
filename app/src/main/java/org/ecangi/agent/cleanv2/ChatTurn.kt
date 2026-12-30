@@ -86,7 +86,7 @@ object ChatTurn {
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())
             val ownerScope = if (approvals is SessionToolApproval) owner + org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) +
                 org.ecangi.agent.iaaa.tools.PdfVisionConsent(approvals) + OtherProjectConsent(approvals) else owner
-            kotlinx.coroutines.withContext(ownerScope + memoryPermit + org.ecangi.agent.iaaa.deepmemory.MemoryReplayFence(memoryPermit) +
+            kotlinx.coroutines.withContext(ownerScope + memoryPermit + org.ecangi.agent.iaaa.deepmemory.MemoryReplayFence(memoryPermit) { !org.ecangi.agent.iaaa.deepmemory.MemoryBackup.restorePending(context) } +
                 org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn)) {
                 val prepared = prepare()
                 runTurn(context, memory, approvals, prepared, previous).copy(turn = turn).also {
@@ -124,12 +124,10 @@ object ChatTurn {
         var reasonFacts = emptyList<String>()
         val system = if (temporary) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
             else {
-                val confirmed = org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context,
-                    kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name)
-                val memoryTurn = org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)
-                reasonFacts = memoryTurn.reasonFacts
-                org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, confirmed,
-                    org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, memoryTurn.messages))
+                val gathered = org.ecangi.agent.iaaa.deepmemory.InitialMemoryContext.gather(
+                    context, memory, prompt, previous, base)
+                reasonFacts = gathered.reasonFacts
+                gathered.messages
             }
         val apps = if (registry?.enabledTools().orEmpty().none { it.tool.definition.name == "composio_search" }) null else
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ecangi.agent.iaaa.composio.ComposioSituation.connected(System.currentTimeMillis()) { org.ecangi.agent.iaaa.composio.ComposioKey(context).client().toolkits() } }
@@ -141,7 +139,8 @@ object ChatTurn {
         val reasoningContext = if (temporary) org.ecangi.agent.iaaa.metacog.ReasonContext.EMPTY else
             org.ecangi.agent.iaaa.metacog.ReasonContext.capture(
                 previous.filter { it.role == "user" && it.attachments.isEmpty() && !it.localConnectorResult }.map { it.content },
-                if (memoryOff || evidenceRestricted || org.ecangi.agent.iaaa.deepmemory.MemorySwitch.generation != memoryGeneration)
+                if (memoryOff || evidenceRestricted || org.ecangi.agent.iaaa.deepmemory.MemorySwitch.generation != memoryGeneration ||
+                    kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.MemoryReplayFence]?.initialAllowed() != true)
                     emptyList() else reasonFacts,
                 omittedInput = previous.any { it.role == "user" && (it.attachments.isNotEmpty() || it.localConnectorResult) })
         val provider = ModelProviderFactory.create(context, freeFirstChat = true).let { kotlin.coroutines

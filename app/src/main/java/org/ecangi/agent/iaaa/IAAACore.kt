@@ -249,7 +249,8 @@ class NativeToolOrchestrator(
                     org.ecangi.agent.iaaa.research.DeepResearchEntry.onCall(record, call, provider, activeTools(),
                         question,
                         maxTotalToolCalls - totalToolCalls,
-                        org.ecangi.agent.iaaa.cognitive.Lessons.inSystem(systemMessages)) { request ->
+                        org.ecangi.agent.iaaa.cognitive.Lessons.inSystem(
+                            if (coroutineContext[MemoryReplayFence]?.initialAllowed() == false) JSONArray() else systemMessages)) { request ->
                         executeOne(request, policy).also {
                             if (!it.success) org.ecangi.agent.iaaa.diag.Diagnostics.toolFailed(it.name, it.output,
                                 boundAuditId)

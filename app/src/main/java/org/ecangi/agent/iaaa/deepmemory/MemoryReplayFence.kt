@@ -9,9 +9,25 @@ import kotlin.coroutines.CoroutineContext
 
 /** An authorized native memory receipt can taint later model-generated messages, not just its own content.
  * Keep the local execution evidence intact; project only what may leave the turn after revocation. */
-internal class MemoryReplayFence(private val permit: MemorySwitch.Permit) : AbstractCoroutineContextElement(Key) {
+internal class MemoryReplayFence(private val permit: MemorySwitch.Permit, private val available: () -> Boolean = { true }) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<MemoryReplayFence>
     private var firstReceipt: String? = null
+    private val initialRows = mutableMapOf<String, String?>()
+    private var initialPrefix: List<String>? = null
+    private var initialRevoked = false
+    @Synchronized fun initialAllowed(): Boolean {
+        if (!permit.holds() || !available()) initialRevoked = true
+        return !initialRevoked
+    }
+
+    /** Register exact memory-derived rows locally, never via model-visible markers or user text. */
+    @Synchronized fun initial(row: JSONObject, fallback: JSONObject? = null) {
+        initialRows[row.toString()] = fallback?.toString()
+    }
+    @Synchronized fun appended(before: Int, messages: JSONArray) {
+        for (i in before until messages.length()) initial(messages.getJSONObject(i),
+            JSONObject().put("role", "system").put("content", "Stored context withheld: memory authority is unavailable for this turn."))
+    }
     private var lastProjection: String? = null
     private val safeClock = mutableMapOf<String, String>()
 
@@ -19,24 +35,53 @@ internal class MemoryReplayFence(private val permit: MemorySwitch.Permit) : Abst
         if (record.success && !MemorySwitch.permits(true, record.name) && firstReceipt == null)
             firstReceipt = record.id
         // Clock's built-in native implementation reads only device time; no arguments or memory input.
-        if (firstReceipt != null && record.success && record.name == "get_time") safeClock[record.id] = record.output
+        if ((firstReceipt != null || initialPrefix != null) && record.success && record.name == "get_time") safeClock[record.id] = record.output
     }
 
-    @Synchronized fun project(messages: JSONArray): JSONArray =
-        if (permit.holds() || firstReceipt == null || messages.toString() == lastProjection) messages
-        else revoked(messages, requireNotNull(firstReceipt)).also { lastProjection = it.toString() }
+    @Synchronized fun project(messages: JSONArray): JSONArray {
+        val rows = (0 until messages.length()).map { messages.getJSONObject(it) }
+        if (initialAllowed()) {
+            if (initialPrefix == null && rows.any { it.toString() in initialRows })
+                initialPrefix = rows.map { it.toString() }
+            return messages
+        }
+        if (messages.toString() == lastProjection) return messages
+        val prefix = initialPrefix
+        val result = when {
+            prefix != null -> {
+                if (rows.take(prefix.size).map { it.toString() } != prefix)
+                    throw ProviderFailure.Unavailable(MemorySwitch.REVOKED)
+                projectSuffix(rows, prefix.size, cleanInitial(rows.take(prefix.size)))
+            }
+            firstReceipt != null -> revoked(messages, requireNotNull(firstReceipt))
+            initialRows.isNotEmpty() -> cleanInitial(rows)
+            else -> messages
+        }
+        lastProjection = result.toString()
+        return result
+    }
+
+    private fun cleanInitial(rows: List<JSONObject>): JSONArray = JSONArray().also { result ->
+        rows.forEach { row ->
+            val key = row.toString()
+            if (key !in initialRows) result.put(row)
+            else initialRows[key]?.let { result.put(JSONObject(it)) }
+        }
+    }
 
     private fun revoked(messages: JSONArray, anchor: String): JSONArray {
         val rows = (0 until messages.length()).map { messages.getJSONObject(it) }
         val start = rows.indexOfFirst { it.optString("role") == "tool" && it.optString("tool_call_id") == anchor }
         if (start < 0) throw ProviderFailure.Unavailable(MemorySwitch.REVOKED)
+        return projectSuffix(rows, start, JSONArray().also { array -> rows.take(start).forEach { array.put(it) } })
+    }
+
+    private fun projectSuffix(rows: List<JSONObject>, start: Int, projected: JSONArray): JSONArray {
         val previousIds = rows.take(start).flatMap { row ->
             val calls = row.optJSONArray("tool_calls") ?: JSONArray()
             (0 until calls.length()).map { calls.getJSONObject(it).getString("id") }
         }.toSet()
         val aliases = mutableMapOf<String, String>()
-        val projected = JSONArray()
-        rows.take(start).forEach { projected.put(it) }
         rows.drop(start).forEach { row ->
             val role = row.optString("role")
             val safe = when (role) {
