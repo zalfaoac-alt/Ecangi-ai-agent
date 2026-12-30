@@ -9,6 +9,8 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -41,8 +43,24 @@ class BackgroundTaskEndToEndTest : InstrumentationBase() {
     private fun createFromUi(lines: String) {
         // Enter the plan through the editor's semantics without opening a competing IME session.
         val editor = compose.onNode(hasSetTextAction())
-        editor.performSemanticsAction(SemanticsActions.SetText) { setText ->
-            assertTrue("The chat editor rejected the background plan", setText(AnnotatedString(lines)))
+        try {
+            editor.performSemanticsAction(SemanticsActions.SetText) { setText ->
+                assertTrue("The chat editor rejected the background plan", setText(AnnotatedString(lines)))
+            }
+        } catch (failure: AssertionError) {
+            // Failure-only observations; do not wait for an editor or retry SetText.
+            runCatching {
+                val activity = compose.activity
+                android.util.Log.e("EAGLE_BG_UI_DIAG", "focus=${activity.hasWindowFocus()} " +
+                    "decorHeight=${activity.window.decorView.height} lifecycle=${activity.lifecycle.currentState}")
+                val roots = compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().size
+                android.util.Log.e("EAGLE_BG_UI_DIAG", "roots=$roots; editors=" +
+                    compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().size)
+                for (i in 0 until roots) {
+                    compose.onAllNodes(isRoot(), useUnmergedTree = true)[i].printToLog("EAGLE_BG_UI_DIAG")
+                }
+            }.onFailure { android.util.Log.e("EAGLE_BG_UI_DIAG", "diagnostics unavailable", it) }
+            throw failure
         }
         awaitText(lines)
         editor.assertTextEquals(lines)
