@@ -39,7 +39,26 @@ class ChatEndToEndTest : InstrumentationBase() {
     private fun send(question: String) {
         compose.onNodeWithText("Message Eagle...").performTextInput(question)
         compose.onNodeWithText(question).assertTextContains(question)
-        val send = compose.onNodeWithContentDescription("Send").assertIsDisplayed()
+        val send = compose.onNodeWithContentDescription("Send")
+        try {
+            send.assertIsDisplayed()
+        } catch (failure: AssertionError) {
+            // Preserve the original assertion and its failure. Only collect geometry after it fails.
+            runCatching {
+                val node = send.fetchSemanticsNode()
+                val root = compose.onRoot().fetchSemanticsNode()
+                val input = compose.onNodeWithText(question).fetchSemanticsNode()
+                android.util.Log.i("EAGLE_SEND_BOUNDS", "sendRoot=${node.boundsInRoot} sendWindow=${node.boundsInWindow} root=${root.boundsInRoot} inputRoot=${input.boundsInRoot} inputWindow=${input.boundsInWindow}")
+            }.onFailure { android.util.Log.i("EAGLE_SEND_BOUNDS", "semanticsUnavailable=${it.javaClass.simpleName}") }
+            runCatching {
+                compose.runOnIdle {
+                    val decor = compose.activity.window.decorView
+                    val insets = decor.rootWindowInsets
+                    android.util.Log.i("EAGLE_SEND_BOUNDS", "window=${decor.width}x${decor.height} imeVisible=${insets?.isVisible(android.view.WindowInsets.Type.ime())} ime=${insets?.getInsets(android.view.WindowInsets.Type.ime())} systemBars=${insets?.getInsets(android.view.WindowInsets.Type.systemBars())}")
+                }
+            }.onFailure { android.util.Log.i("EAGLE_SEND_BOUNDS", "windowUnavailable=${it.javaClass.simpleName}") }
+            throw failure
+        }
         // Capture the app window rather than starting device-wide UiAutomation mid-IME edit.
         // This still records real pixels, but does not switch accessibility sessions during typing.
         if (Build.VERSION.SDK_INT >= 26) {
