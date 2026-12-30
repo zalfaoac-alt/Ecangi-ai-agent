@@ -211,6 +211,12 @@ jobs:
                        'memoryOffThenOnRevokesExistingCognitionPermitBeforeInnerModelCall'):
               assert cognitive.get(name) == 'passed', (name,cognitive.get(name))
               print('MANDATORY_COGNITION_CASE',name,'passed')
+          proof_log=pathlib.Path('emulator-evidence/logcat.txt')
+          assert proof_log.is_file(), 'mandatory P17 marker log missing'
+          proof_lines=[line for line in proof_log.read_text(errors='replace').splitlines() if 'EAGLE_COG_PROOF' in line]
+          for line in proof_lines: print('MANDATORY_P17_PROOF',line[:1000])
+          assert any('P17_SYNTHETIC_EXECUTED' in line for line in proof_lines), 'P17 actual synthetic execution not verified'
+          assert not any('P17_NOT_TESTED_NO_PROPOSAL' in line for line in proof_lines), 'P17 conditional no-proposal path is not observed execution'
           turn_cases={t.get('name'): next((k for k in ('failure','error','skipped') if t.find(k) is not None),'passed')
                       for file in files for t in E.parse(file).getroot().iter('testcase')
                       if t.get('classname','').endswith('.MemoryTurnPermitDeviceTest')}
