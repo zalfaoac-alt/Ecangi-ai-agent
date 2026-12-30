@@ -6,7 +6,8 @@ import okhttp3.RequestBody
 import okio.Buffer
 import okio.BufferedSink
 import org.ecangi.agent.iaaa.ProviderFailure
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MemoryWirePermitTest {

@@ -6,6 +6,7 @@ import org.ecangi.agent.iaaa.AgentAnswer
 import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.ecangi.agent.iaaa.deepmemory.BackupLedger
 import org.ecangi.agent.iaaa.deepmemory.BackupProblem
+import org.ecangi.agent.iaaa.deepmemory.BackupSnapshot
 import org.ecangi.agent.iaaa.deepmemory.BackupTarget
 import org.ecangi.agent.iaaa.deepmemory.Credential
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
@@ -200,7 +201,9 @@ class LearningClosureTest {
         val real = checkNotNull(DeviceKey.override)
         val once = AtomicInteger()
         DeviceKey.override = {
-            val preparing = Throwable().stackTrace.any { "MemoryBackup" in it.className && "snapshot" in it.methodName }
+            val preparing = Throwable().stackTrace.any {
+                it.className == BackupSnapshot::class.java.name && it.methodName == "snapshot"
+            }
             if (preparing && once.getAndIncrement() == 0) thread { arrival() }.join(TimeUnit.SECONDS.toMillis(HANG))
             real()
         }

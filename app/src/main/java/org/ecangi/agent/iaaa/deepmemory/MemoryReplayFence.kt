@@ -62,23 +62,15 @@ internal class MemoryReplayFence(private val permit: MemorySwitch.Permit, privat
                     prefix != null -> {
                         if (rows.take(prefix.size).map { it.toString() } != prefix)
                             throw ProviderFailure.Unavailable(MemorySwitch.REVOKED)
-                        projectSuffix(rows, prefix.size, cleanInitial(rows.take(prefix.size)))
+                        projectSuffix(rows, prefix.size, cleanInitial(rows.take(prefix.size), initialRows))
                     }
                     firstReceipt != null -> revoked(messages, requireNotNull(firstReceipt))
-                    initialRows.isNotEmpty() -> cleanInitial(rows)
+                    initialRows.isNotEmpty() -> cleanInitial(rows, initialRows)
                     else -> messages
                 }
                 lastProjection = result.toString()
                 result
             }
-        }
-    }
-
-    private fun cleanInitial(rows: List<JSONObject>): JSONArray = JSONArray().also { result ->
-        rows.forEach { row ->
-            val key = row.toString()
-            if (key !in initialRows) result.put(row)
-            else initialRows[key]?.let { result.put(JSONObject(it)) }
         }
     }
 
@@ -132,3 +124,14 @@ internal class MemoryReplayFence(private val permit: MemorySwitch.Permit, privat
             .apply { if (calls.length() > 0) put("tool_calls", safeCalls) }
     }
 }
+
+
+/** Pure removal of registered memory-derived rows, called under the owning fence. */
+private fun cleanInitial(rows: List<JSONObject>, initialRows: Map<String, String?>): JSONArray =
+    JSONArray().also { result ->
+        rows.forEach { row ->
+            val key = row.toString()
+            if (key !in initialRows) result.put(row)
+            else initialRows[key]?.let { result.put(JSONObject(it)) }
+        }
+    }

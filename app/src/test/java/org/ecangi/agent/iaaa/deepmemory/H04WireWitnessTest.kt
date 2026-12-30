@@ -13,7 +13,9 @@ import org.ecangi.agent.iaaa.ProviderFailure
 import org.ecangi.agent.iaaa.ask
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicBoolean
 class H04WireWitnessTest {
