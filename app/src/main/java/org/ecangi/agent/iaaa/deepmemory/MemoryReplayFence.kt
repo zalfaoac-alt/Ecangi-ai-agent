@@ -47,21 +47,21 @@ internal class MemoryReplayFence(private val permit: MemorySwitch.Permit, privat
                 messages
             }
             messages.toString() == lastProjection -> messages
-            else -> projectRevoked(messages, rows).also { lastProjection = it.toString() }
-        }
-    }
-
-    private fun projectRevoked(messages: JSONArray, rows: List<JSONObject>): JSONArray {
-        val prefix = initialPrefix
-        return when {
-            prefix != null -> {
-                if (rows.take(prefix.size).map { it.toString() } != prefix)
-                    throw ProviderFailure.Unavailable(MemorySwitch.REVOKED)
-                projectSuffix(rows, prefix.size, cleanInitial(rows.take(prefix.size)))
+            else -> {
+                val prefix = initialPrefix
+                val result = when {
+                    prefix != null -> {
+                        if (rows.take(prefix.size).map { it.toString() } != prefix)
+                            throw ProviderFailure.Unavailable(MemorySwitch.REVOKED)
+                        projectSuffix(rows, prefix.size, cleanInitial(rows.take(prefix.size)))
+                    }
+                    firstReceipt != null -> revoked(messages, requireNotNull(firstReceipt))
+                    initialRows.isNotEmpty() -> cleanInitial(rows)
+                    else -> messages
+                }
+                lastProjection = result.toString()
+                result
             }
-            firstReceipt != null -> revoked(messages, requireNotNull(firstReceipt))
-            initialRows.isNotEmpty() -> cleanInitial(rows)
-            else -> messages
         }
     }
 

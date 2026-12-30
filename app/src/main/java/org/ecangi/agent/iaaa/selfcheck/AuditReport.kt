@@ -110,13 +110,17 @@ internal object AuditReport {
         val last = transports.lastOrNull()
         if (terminalError in EXTERNAL_CODES && last?.opt("error.type") == terminalError)
             return WeeklyKind.EXTERNAL_FAILURE
-        if (events.any { it.opt("dispatched") == false && it.opt("error.type") in GATE_CODES })
-            return WeeklyKind.NEAR_MISS
-        if (terminalError.isNotEmpty()) return WeeklyKind.FAILURE
-        val failedEvents = events.filter { it.has("error.type") && !isLinkedTransportError(it, events) }
-        if (failedEvents.isNotEmpty() && failedEvents.all {
-                it in transports && it.opt("error.type") in EXTERNAL_CODES && recoveredRequest(it, transports, events)
-            }) return WeeklyKind.RECOVERED_FAILURE
+        val blocked = events.filter { it.opt("dispatched") == false && it.opt("error.type") in GATE_CODES }
+        // A safe refusal cannot hide a different terminal failure or an unrecovered independent event.
+        val terminalExplained = blocked.any { it.opt("error.type") == terminalError }
+        if (terminalError.isNotEmpty() && !terminalExplained) return WeeklyKind.FAILURE
+        val failedEvents = (events - blocked.toSet()).filter { it.has("error.type") && !isLinkedTransportError(it, events) }
+        val recovered = failedEvents.isNotEmpty() && failedEvents.all {
+            it in transports && it.opt("error.type") in EXTERNAL_CODES && recoveredRequest(it, transports, events)
+        }
+        if (failedEvents.isNotEmpty() && !recovered) return WeeklyKind.FAILURE
+        if (blocked.isNotEmpty()) return WeeklyKind.NEAR_MISS
+        if (recovered) return WeeklyKind.RECOVERED_FAILURE
         if (events.any { it.has("error.type") }) return WeeklyKind.FAILURE
         // A receipt confirms the dispatch contract; this schema lacks independent goal verification.
         if (events.any { it.opt("dispatched") == true && it.opt("policy_decision") == "OWNER_APPROVED" &&
