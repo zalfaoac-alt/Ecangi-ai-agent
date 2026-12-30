@@ -136,11 +136,12 @@ object ChatTurn {
         val cognitionPrivacy = org.ecangi.agent.iaaa.governance.StrictLocal.generation
         val memoryOff = org.ecangi.agent.iaaa.deepmemory.MemorySwitch.off(context)
         val evidenceRestricted = org.ecangi.agent.iaaa.cite.EvidenceScope.explicitSuppliedOnly(question)
+        val currentMemory = org.ecangi.agent.iaaa.deepmemory.MemorySwitch.generation == memoryGeneration &&
+            kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.MemoryReplayFence]?.initialAllowed() == true
         val reasoningContext = if (temporary) org.ecangi.agent.iaaa.metacog.ReasonContext.EMPTY else
             org.ecangi.agent.iaaa.metacog.ReasonContext.capture(
                 previous.filter { it.role == "user" && it.attachments.isEmpty() && !it.localConnectorResult }.map { it.content },
-                if (memoryOff || evidenceRestricted || org.ecangi.agent.iaaa.deepmemory.MemorySwitch.generation != memoryGeneration ||
-                    kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.MemoryReplayFence]?.initialAllowed() != true)
+                if (memoryOff || evidenceRestricted || !currentMemory)
                     emptyList() else reasonFacts,
                 omittedInput = previous.any { it.role == "user" && (it.attachments.isNotEmpty() || it.localConnectorResult) })
         val provider = ModelProviderFactory.create(context, freeFirstChat = true).let { kotlin.coroutines

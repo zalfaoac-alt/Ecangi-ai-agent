@@ -40,14 +40,20 @@ internal class MemoryReplayFence(private val permit: MemorySwitch.Permit, privat
 
     @Synchronized fun project(messages: JSONArray): JSONArray {
         val rows = (0 until messages.length()).map { messages.getJSONObject(it) }
-        if (initialAllowed()) {
-            if (initialPrefix == null && rows.any { it.toString() in initialRows })
-                initialPrefix = rows.map { it.toString() }
-            return messages
+        return when {
+            initialAllowed() -> {
+                if (initialPrefix == null && rows.any { it.toString() in initialRows })
+                    initialPrefix = rows.map { it.toString() }
+                messages
+            }
+            messages.toString() == lastProjection -> messages
+            else -> projectRevoked(messages, rows).also { lastProjection = it.toString() }
         }
-        if (messages.toString() == lastProjection) return messages
+    }
+
+    private fun projectRevoked(messages: JSONArray, rows: List<JSONObject>): JSONArray {
         val prefix = initialPrefix
-        val result = when {
+        return when {
             prefix != null -> {
                 if (rows.take(prefix.size).map { it.toString() } != prefix)
                     throw ProviderFailure.Unavailable(MemorySwitch.REVOKED)
@@ -57,8 +63,6 @@ internal class MemoryReplayFence(private val permit: MemorySwitch.Permit, privat
             initialRows.isNotEmpty() -> cleanInitial(rows)
             else -> messages
         }
-        lastProjection = result.toString()
-        return result
     }
 
     private fun cleanInitial(rows: List<JSONObject>): JSONArray = JSONArray().also { result ->
