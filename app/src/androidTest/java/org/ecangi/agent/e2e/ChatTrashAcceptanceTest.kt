@@ -12,7 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.UUID
-import javax.crypto.KeyGenerator
 
 @RunWith(AndroidJUnit4::class)
 class ChatTrashAcceptanceTest {
@@ -46,14 +45,10 @@ class ChatTrashAcceptanceTest {
     }
 }
 
-/** Original fixture setup, extracted unchanged in behavior so the concurrent diagnostic exercises the same key path. */
+/** The synthetic directory isolates the test data. Keep the actual Android key; never replace a process-global key. */
 internal inline fun withChatTrashFixtureKey(block: () -> Unit) {
-    val previous = DeviceKey.override
-    val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-    try {
-        DeviceKey.override = { key }
-        block()
-    } finally {
-        DeviceKey.override = previous
-    }
+    DeviceKey.init(InstrumentationRegistry.getInstrumentation().targetContext)
+    check(DeviceKey.override == null) { "another test's key override is still active" }
+    checkNotNull(DeviceKey.get()) { "the emulator memory key must be available" }
+    block()
 }
