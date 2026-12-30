@@ -14,7 +14,6 @@ import org.ecangi.agent.iaaa.cite.EvidenceScope
 import org.ecangi.agent.iaaa.screen.ScreenTap
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
 import kotlin.coroutines.coroutineContext
-import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 import org.ecangi.agent.iaaa.selfcheck.TraceRuntime
 import org.ecangi.agent.iaaa.actions.ActionTrail
 import org.ecangi.agent.iaaa.governance.ActionGate
@@ -23,7 +22,7 @@ import org.ecangi.agent.iaaa.composio.GmailIntentExecution
 import org.ecangi.agent.iaaa.orchestra.OrchestraTurn
 import org.ecangi.agent.iaaa.provider.HandoffExecution
 /** Work cancellation is independent of model-call limits and tool policy. */
-private suspend fun requireDispatchAuthority() {
+internal suspend fun requireDispatchAuthority() {
     currentCoroutineContext().ensureActive()
     WorkLease.require()
 }
@@ -44,6 +43,7 @@ class NativeToolOrchestrator(
     private val cognitionCurrent: () -> Boolean = { true }
 ) {
     private val registered = tools.associateBy { it.definition.name }
+    private val nativeDispatch = AuthorizedNativeDispatch(::activeTools, ::permissionFor, authorization, boundAuditId)
     private fun activeModules(): ModuleRegistry? = if (allowModules) moduleRegistry ?: ModuleRegistry.activeOrNull() else null
     private fun activeTools(): Map<String, NativeTool> = registered + activeModules()?.enabledTools().orEmpty()
         .filter { it.tool.definition.name !in registered }.associate { it.tool.definition.name to it.tool }
@@ -279,7 +279,7 @@ class NativeToolOrchestrator(
         val journal = coroutineContext[LiveExecutionJournal]
         val began = System.nanoTime()
         val record = try { ActionTrail.follow(call, permissionFor(call.name), boundAuditId) { TraceRuntime.dispatch(call,
-            activeTools()[call.name]?.definition?.parameters) { started -> executeAuthorizedTool(call, policy, journal, started) } } } catch (e: CancellationException) {
+            activeTools()[call.name]?.definition?.parameters) { started -> nativeDispatch.execute(call, policy, journal, started) } } } catch (e: CancellationException) {
             journal?.cancelled(call.id, call.name); throw e
         }
         if (owner != null) registry.recordToolAction(owner, record.success,
@@ -291,56 +291,4 @@ class NativeToolOrchestrator(
             coroutineContext[org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn]?.discoveryDedupSuffix().orEmpty()
         else ""
 
-    private suspend fun executeAuthorizedTool(call: NativeToolCall, policy: RunPolicy, journal: LiveExecutionJournal?,
-        started: () -> Unit): ToolExecutionRecord {
-        val permission = permissionFor(call.name)
-        if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission,
-            org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get()))
-            return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
-        val tool = activeTools()[call.name]
-            ?: return ToolExecutionRecord(call.id, call.name, false, "UNKNOWN_TOOL")
-        if (permission == ToolPermission.FORBIDDEN)
-            return ToolExecutionRecord(call.id, call.name, false, "FORBIDDEN")
-        val input = ToolInput.read(call.arguments, tool.definition.parameters)
-        val args = input.arguments ?: return ToolExecutionRecord(call.id, call.name, false, input.refusal)
-        when (val gate = policy.gate(call.name, permission == ToolPermission.APPROVAL_REQUIRED, args,
-            coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.UnattendedKey] != null)) { null -> Unit
-            RunPolicy.ASK -> TraceRuntime.observedApproval(authorization, call, args, journal)?.let { return ToolExecutionRecord(call.id, call.name,
-                false, it) }; else -> return ToolExecutionRecord(call.id, call.name, false, gate) }
-        // After reading private material, a derived address or search query could carry that data out.
-        if (policy.urlNeedsApproval(call.name, args) || policy.searchNeedsApproval(call.name, args)) {
-            if (coroutineContext[SelfCheckBoundary.Key] != null) return ToolExecutionRecord(call.id, call.name, false,
-                SelfCheckBoundary.BLOCKED)
-            TraceRuntime.observedApproval(authorization, call,
-                if (call.name == "web_search" && args.length() == 2 && args.opt("purpose") == "counter")
-                JSONObject().put("query", args.opt("query")) else args, journal)?.let {
-                return ToolExecutionRecord(call.id, call.name, false,
-                    if (call.name == "read_web_page" && (it == "APPROVAL_REQUIRED_OR_DENIED" ||
-                        it == "DENIED_BY_OWNER")) ActionPolicy.URL_NOT_ALLOWED else it) }
-            if (call.name == "web_search") policy.searchApproved = true   // one «نفّذ» covers this request's searches
-        }
-        return try {
-            if (activeTools()[call.name] !== tool || permissionFor(call.name) == ToolPermission.FORBIDDEN)
-                return ToolExecutionRecord(call.id, call.name, false, "MODULE_DISABLED")
-            if (!ActionGate.auditAllows(coroutineContext, boundAuditId, call.name, permission,
-                org.ecangi.agent.iaaa.screen.ScreenPolicy.stopped.get())) return ToolExecutionRecord(call.id, call.name, false, SelfCheckBoundary.BLOCKED)
-            ActionGate.strictLocalRefusal(call.id, call.name)?.let { return it }
-            // Approval and other checks may suspend: revalidate before marking an effect started.
-            requireDispatchAuthority()
-            val memoryPermit = coroutineContext[MemorySwitch.Permit]
-            if (!MemorySwitch.permits(memoryPermit, call.name))
-                ToolExecutionRecord(call.id, call.name, false, MemorySwitch.REVOKED)
-            else {
-                journal?.started(call.id, call.name, args); started(); val output = tool.execute(args)
-                if (permission == ToolPermission.READ_ONLY && !MemorySwitch.permits(memoryPermit, call.name))
-                    ToolExecutionRecord(call.id, call.name, false, MemorySwitch.REVOKED)
-                else ReturnedToolResult.record(call, output)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val code = "TOOL_FAILED:${e.javaClass.simpleName}"
-            ToolExecutionRecord(call.id, call.name, false, code)
-        }
-    }
 }

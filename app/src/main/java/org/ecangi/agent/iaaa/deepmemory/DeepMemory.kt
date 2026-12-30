@@ -177,7 +177,7 @@ object DeepMemory {
     fun compose(question: String, all: List<FactStore.Fact>, notes: List<String>, summary: String?, past: List<String>,
                 project: String?, health: KnowledgeAuthority.Health,
                 onReasonFacts: ((List<String>) -> Unit)? = null): Pair<KnowledgeAuthority.Outcome, String> =
-        MemoryContextComposition.compose(question, all, notes, summary, past, project, health, onReasonFacts)
+        MemoryContextComposition.compose(question, all, MemoryContextComposition.Input(notes, summary, past, project), health, onReasonFacts)
 
     internal fun disclosableIds(all: List<FactStore.Fact>, question: String): Set<String> =
         MemoryContextComposition.disclosableIds(all, question)

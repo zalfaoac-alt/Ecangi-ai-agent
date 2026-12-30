@@ -12,14 +12,15 @@ class MemoryContextCompositionTest {
 
     @Test fun confirmedRelevantTextCarriesProvenanceButPendingRestoreDoesNotExposeIt() {
         val seen = mutableListOf<String>()
-        val confirmed = MemoryContextComposition.compose("orchard budget", listOf(fact), emptyList(), null,
-            emptyList(), null, KnowledgeAuthority.Health()) { seen.addAll(it) }
+        val context = MemoryContextComposition.Input(emptyList(), null, emptyList(), null)
+        val confirmed = MemoryContextComposition.compose("orchard budget", listOf(fact), context,
+            KnowledgeAuthority.Health()) { seen.addAll(it) }
         assertEquals(KnowledgeAuthority.Outcome.FOUND, confirmed.first)
         assertTrue(confirmed.second.contains(marker))
         assertTrue(seen.any { it.contains("fact:fixture") })
         seen.clear()
-        val pending = MemoryContextComposition.compose("orchard budget", listOf(fact), emptyList(), null,
-            emptyList(), null, KnowledgeAuthority.Health(restorePending = true)) { seen.addAll(it) }
+        val pending = MemoryContextComposition.compose("orchard budget", listOf(fact), context,
+            KnowledgeAuthority.Health(restorePending = true)) { seen.addAll(it) }
         assertEquals(KnowledgeAuthority.Outcome.RESTORE_PENDING, pending.first)
         assertFalse(pending.second.contains(marker))
         assertTrue(seen.isEmpty())

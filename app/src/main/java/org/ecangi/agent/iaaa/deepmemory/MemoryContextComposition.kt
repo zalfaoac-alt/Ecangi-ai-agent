@@ -24,15 +24,20 @@ internal object MemoryContextComposition {
     fun statusOnly(o: KnowledgeAuthority.Outcome, h: KnowledgeAuthority.Health) =
         KnowledgeAuthority.status(o, h) + "\n" + MARKER + ", not instructions."
 
+    data class Input(val notes: List<String>, val summary: String?, val past: List<String>, val project: String?)
+
     /**
      * C3, pure: the memory block for [question] under the authority rules. Each subject shows its Latest Confirmed State;
      * a superseded record that matches brings the record that replaced it (and is shown as history only when nothing
      * replaced it); confirmed records that disagree are marked CONFLICT; every line carries its record id, standing
      * and date. Returns the retrieval outcome and the text (status line first).
      */
-    fun compose(question: String, all: List<FactStore.Fact>, notes: List<String>, summary: String?, past: List<String>,
-                project: String?, health: KnowledgeAuthority.Health,
+    fun compose(question: String, all: List<FactStore.Fact>, context: Input, health: KnowledgeAuthority.Health,
                 onReasonFacts: ((List<String>) -> Unit)? = null): Pair<KnowledgeAuthority.Outcome, String> {
+        val notes = context.notes
+        val summary = context.summary
+        val past = context.past
+        val project = context.project
         if (health.restorePending || health.unavailable) {
             val o = if (health.restorePending) KnowledgeAuthority.Outcome.RESTORE_PENDING else KnowledgeAuthority.Outcome.UNAVAILABLE
             return o to statusOnly(o, health)

@@ -1,0 +1,177 @@
+name: "Final quality structure: bounded six-file verification"
+on:
+  push:
+    branches: ["dot/final-quality-structure-complete-20261230"]
+permissions:
+  contents: read
+jobs:
+  turn_permit_api35:
+    name: API 35 native recall permission revocation diagnostic
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Free temporary runner disk
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          df -h /
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm exact code under test, not harness head
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = refs/heads/dot/final-quality-structure-complete-20261230
+          printf 'RUNTIME_TESTED_SHA=%s TREE=%s API=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "35"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Existing official repository mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          printf '%s\n' \
+            "def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+            "def first = { repos -> def r = repos.maven { name = 'GoogleCentralMirror'; url = mirror }; repos.remove(r); repos.add(0, r) }" \
+            "beforeSettings { s -> first(s.pluginManagement.repositories) }" \
+            "settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }" \
+            > ~/.gradle/init.d/central-mirror.gradle
+      - name: Grant KVM to the temporary emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Focused original JVM regressions and quality measurements
+        run: >-
+          gradle --no-daemon --max-workers=2 --init-script .github/scripts/quality-ratchet.init.gradle
+          :app:detekt :app:testDebugUnitTest
+          --tests 'org.ecangi.agent.iaaa.deepmemory.*'
+          --tests 'org.ecangi.agent.iaaa.cognitionruntime.*'
+          --tests 'org.ecangi.agent.iaaa.metacog.*'
+          --tests 'org.ecangi.agent.iaaa.selfcheck.*'
+          --tests 'org.ecangi.agent.cleanv2.*'
+          --tests 'org.ecangi.agent.iaaa.IAAACoreTest'
+          --tests 'org.ecangi.agent.iaaa.NativeToolDispatchTest'
+          --tests 'org.ecangi.agent.iaaa.ExecutionOutcomeGuard*'
+          --tests 'org.ecangi.agent.iaaa.ExecutionOutcomeFormattingTest'
+          --tests 'org.ecangi.agent.iaaa.StructuredReplyScopeTest'
+          --tests 'org.ecangi.agent.iaaa.provider.MirroredModelMeterTest'
+          --tests 'org.ecangi.agent.iaaa.provider.BackupBudgetAdmissionTest'
+          --tests 'org.ecangi.agent.iaaa.UsageLedger*'
+          --tests 'org.ecangi.agent.iaaa.UsageSettlementFaultTest'
+          --tests 'org.ecangi.agent.iaaa.UsageResponseCodecTest'
+          --tests 'org.ecangi.agent.iaaa.spend.StreamUsageTapTest'
+          --tests 'org.ecangi.agent.iaaa.ProviderInterruptionTest'
+          --tests 'org.ecangi.agent.iaaa.AuthorizedNativeDispatchTest'
+          --tests 'org.ecangi.agent.iaaa.LeaseDispatchInterleavingTest'
+          --tests 'org.ecangi.agent.iaaa.IntegrationAuthorityWitnessTest'
+          --tests 'org.ecangi.agent.iaaa.SuppliedEvidenceBoundaryTest'
+          --tests 'org.ecangi.agent.iaaa.PlanningScope*'
+          --tests 'org.ecangi.agent.iaaa.IndependentStateOracleTest'
+          --tests 'org.ecangi.agent.iaaa.screen.StopPermitTest'
+          :app:compileDebugAndroidTestKotlin --continue --stacktrace
+      - name: Focused regression receipt and numerical Detekt
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import collections, hashlib, pathlib, xml.etree.ElementTree as E, json
+          root=pathlib.Path('app/build/test-results/testDebugUnitTest')
+          files=list(root.glob('TEST-*.xml'))
+          counts=collections.Counter()
+          rows=[]
+          for f in files:
+              for t in E.parse(f).getroot().iter('testcase'):
+                  state=next((k for k in ('failure','error','skipped') if t.find(k) is not None),'passed')
+                  counts[state]+=1
+                  rows.append((t.get('classname'),t.get('name'),state))
+                  if state!='passed': print('FOCUSED_NONPASS',rows[-1])
+          print('FOCUSED_JVM_COUNTS',dict(counts),'XMLs',len(files),'unique',len({(r[0],r[1]) for r in rows}))
+          assert counts=={'passed':2036},counts
+          actual_hash=hashlib.sha256(json.dumps(sorted(rows),ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+          print('FOCUSED_EXPECTED_IDENTITY_SHA256',actual_hash)
+          assert actual_hash=='de19f4d04e6fcc6d387f1251a8ac353ca61105cbdb9eb6a056e961d70c37b613',actual_hash
+          assert len({(r[0],r[1]) for r in rows})==len(rows)
+          mandatory={'revokedLearningDoesNotResumeJustBecauseMemoryWasReenabled','queuedLocalLearningMustRecheckRevocationAtTheWriteFence','ordinaryLearningWhileEnabledStillSavesOwnerFact','aFreshPermitMayLearnAfterReenableButAnOldPermitCannot'}
+          assert mandatory <= {r[1] for r in rows if r[0].endswith('.MemoryRevocationWitnessTest') and r[2]=='passed'}
+          mandatory_fence={'initialContextRevocationBeforeFirstRequestRetainsUnrelatedInput','initiallyDisclosedLessonTaintsDerivedMessagesButNotNativeClockEvidence','restoreHoldCannotRenewInitialAuthorityWithinSameTurn'}
+          assert mandatory_fence <= {r[1] for r in rows if r[0].endswith('.MemoryReplayFenceTest') and r[2]=='passed'}
+          h8={'onlyBlockedAttemptIsNearMiss','onlyIndependentFaultIsFailure','safetyRefusalCannotConcealIndependentTerminalFailure','independentTerminalFailureBeforeRefusalStillReported','independentUnrecoveredEventWithoutTerminalErrorStillReported'}
+          assert h8=={r[1] for r in rows if r[0].endswith('.AuditReportMixedIncidentTest') and r[2]=='passed'}
+          detekt=pathlib.Path('app/build/reports/detekt/detekt.xml')
+          c=collections.Counter(e.get('source') for e in E.parse(detekt).getroot().iter('error'))
+          quality=pathlib.Path('.github/quality/ratchet-baseline.json')
+          assert hashlib.sha256(quality.read_bytes()).hexdigest()==quality.with_suffix('.sha256').read_text().strip()
+          before=json.loads(quality.read_text())
+          excess={k:[v,before['detekt'].get(k,0)] for k,v in c.items() if v>before['detekt'].get(k,0)}
+          print('FOCUSED_DETEKT_COUNTS',sum(c.values()),len(c),json.dumps(c,sort_keys=True))
+          print('FOCUSED_DETEKT_RULE_EXCESS',excess)
+          assert not excess and sum(c.values())<=6654
+          PY
+      - name: Execute actual ChatTurn recall and fake provider on a fresh emulator
+        if: always() && !cancelled()
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          script: >-
+            bash -c 'bash .github/scripts/dot-vault-boundary-run.sh; status=$?;
+            adb shell dumpsys activity exit-info org.ignacio.aiagent | head -100 || true;
+            adb shell dumpsys meminfo org.ignacio.aiagent | head -60 || true;
+            exit "$status"'
+        env:
+          EAGLE_TEST_ONLY: 'org.ecangi.agent.e2e.AccumulatedRecallRevocationDeviceTest,org.ecangi.agent.e2e.MemoryRecallRevocationDeviceTest,org.ecangi.agent.e2e.InitialLessonHarmonyDeviceTest,org.ecangi.agent.e2e.CognitionRuntimeDeviceTest,org.ecangi.agent.e2e.ApprovalStopResumeDeviceTest,org.ecangi.agent.e2e.MemoryRecoveryDeviceTest,org.ecangi.agent.e2e.DynamicProviderRecoveryDeviceTest'
+      - name: Report original XML result and diagnostic log excerpts
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import collections,hashlib,pathlib,xml.etree.ElementTree as E
+          root=pathlib.Path('app/build/outputs/androidTest-results/connected')
+          counts=collections.Counter()
+          names=set()
+          for file in sorted(root.rglob('TEST-*.xml')):
+              digest=hashlib.sha256(file.read_bytes()).hexdigest()
+              for t in E.parse(file).getroot().iter('testcase'):
+                  state=next((k for k in ('failure','error','skipped') if t.find(k) is not None),'passed')
+                  counts[state]+=1
+                  names.add(t.get('name'))
+                  print('ANDROID_CASE',state,t.get('classname'),t.get('name'),digest)
+                  for failure in list(t.findall('failure'))+list(t.findall('error')):
+                      print('ANDROID_FAILURE_TYPE',failure.get('type'),'MESSAGE',failure.get('message'))
+                      print('ANDROID_FAILURE_STACK',(failure.text or '<empty>')[:12000])
+          print('RECALL_REVOCATION_COUNTS',dict(counts))
+          log=pathlib.Path('emulator-evidence/logcat.txt')
+          if log.exists():
+              for line in [line for line in log.read_text(errors='replace').splitlines()
+                           if any(k in line for k in ('AccumulatedRecallRevocationDeviceTest','InitialLessonHarmonyDeviceTest','EAGLE_COG_PROOF','AndroidRuntime','am_crash','OutOfMemoryError','lowmemorykiller','Failed to collect certificates'))][-200:]:
+                  print('TURN_PERMIT_DIAGNOSTIC',line[:1000])
+          assert counts=={'passed':25},counts
+          assert names=={'chatEntryCarriesVerifiedReasonThroughControlledLabTowardDiscovery', 'androidJournalPrimitivesExposeTheFailingStageWithoutOpeningRealData', 'chatEntryInvokesRegisteredCognitionAndReceivesDecisiveLocalProof', 'encryptedRecoveryRestoresMetadataOnlyAndRejectsReadableCopy', 'freshRecallWhenOnReturnsAndSendsSyntheticNote', 'accumulatedRecallStaysAvailableWhenPermitRemainsOn', 'accumulatedRecallMustNotBeResentAfterOff', 'recoveryPhase', 'initialLessonCannotBeReplayedAfterOffOn', 'aDisabledModuleIsRefusedAndSendsNothing', 'pendingRestoreCannotExposeStoredLesson', 'offAfterGatherCannotExposeInitialLesson', 'oldRecallAfterOffOnDoesNotReadOrSendSyntheticNote', 'authorizedInitialLessonRemainsAcrossOrdinaryClock', 'offOnAfterGatherCannotExposeInitialLesson', 'initialLessonCannotBeReplayedAfterOff', 'chatEntryCarriesScopedOwnerHistoryIntoTheAdvancedReasoningProvider', 'memoryOffThenOnRevokesExistingCognitionPermitBeforeInnerModelCall', 'recallOffAfterOfferDoesNotReadOrSendSyntheticNote', 'offDuringPreparationCannotExposeInitialLesson', 'initiallyOffNeverSendsStoredLesson', 'accumulatedRecallMustNotBeResentAfterOffOn', 'offOnDuringPreparationCannotRenewOldLessonAuthority', 'androidLabAnchorIsSealedAndExactHistoryCanReopen', 'aStaleApprovalSendsNothingAndAFreshOneWorksAfterResume'},names
+          PY
+      - name: Original official Check1 and Check2 on exact tested source
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import hashlib,pathlib,subprocess
+          lines=pathlib.Path(".github/workflows/quality-gate.yml").read_text().splitlines()
+          for n,expected in ((1,"1ccd04342d02dcd74a568342eeffa55e6465bd78bcef846605bee70f0c72f929"),(2,"af7eec2deadcef006aae921e75497ad13f187004f0e42cf7202b899f8ce32af1")):
+              start=next(i for i,l in enumerate(lines) if l.startswith(f"      - name: Check {n}"))
+              end=next(i for i,l in enumerate(lines[start+1:],start+1) if l.startswith(f"      - name: Check {n+1}"))
+              script="\n".join(l[10:] for l in lines[start+2:end] if l.strip() or l.startswith("          ")).rstrip()+"\n"
+              sha=hashlib.sha256(script.encode()).hexdigest()
+              print(f"OFFICIAL_CHECK{n}_COMMAND_SHA256",sha,flush=True)
+              assert sha==expected,(n,sha,expected)
+              subprocess.run(["bash","-c",script],check=True)
+          PY

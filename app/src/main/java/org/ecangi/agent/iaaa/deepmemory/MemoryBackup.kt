@@ -6,7 +6,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.learning.ExperienceObserver
 import org.ecangi.agent.cleanv2.ChatHistoryManager
 import org.ecangi.agent.cleanv2.ChatSession
@@ -27,7 +26,6 @@ object MemoryBackup {
     const val SEALED_NAME = "Eagle-memory.eagle"
     private val storageLock = Mutex()
     private val restoreAccess = MemoryRestoreAccess()
-    private fun explicitMemory(context: Context) = MemoryProvider.getOrInit { File(context.filesDir, "sovereign_memory.json") }
 
     /** Sets or replaces the backup passphrase. The old one is not needed: the backup key stays on this phone. */
     fun setPassphrase(context: Context, pass: CharArray): Boolean {
@@ -60,27 +58,13 @@ object MemoryBackup {
 
     /** true = every place he chose outside Eagle holds this snapshot. Why not, and since when: [BackupLedger]. */
     suspend fun autoBackup(context: Context, everywhere: Boolean = false): Boolean =
-        storageLock.withLock { writeCopies(context, everywhere) }
-
-    private suspend fun writeCopies(context: Context, everywhere: Boolean): Boolean {
-        val rings = RecoveryKeyring.of(context)
-        val ledger = BackupLedger(context)
-        return BackupRun.reported(ledger) {
-            val ring = rings.state()
-            when {
-                held(context) -> BackupRun.refuse(ledger, BackupProblem.RESTORE_PENDING)
-                ring == null && !rings.enrolled() -> BackupRun.refuse(ledger, BackupProblem.NO_CREDENTIAL)
-                else -> BackupRun.write(ledger, ring!!, snapshot(context)!!.toString(), everywhere) {
-                    ExperienceObserver.whenSecured(context, it) }
-            }
-        }
-    }
+        storageLock.withLock { BackupSnapshot.writeCopies(context, everywhere) }
 
     /** A file the owner keeps apart from the phone; opened by any of his credentials. */
     suspend fun saveOffline(context: Context, target: Uri): Boolean = storageLock.withLock {
         val ring = RecoveryKeyring.of(context).state()
         if (ring == null || held(context)) return@withLock false
-        snapshot(context)?.let { BackupRun.offline(context, ring, it.toString(), target) { report ->
+        BackupSnapshot.snapshot(context)?.let { BackupRun.offline(context, ring, it.toString(), target) { report ->
             ExperienceObserver.whenSecured(context, report) } } ?: false
     }
 
@@ -92,7 +76,7 @@ object MemoryBackup {
         val joined = rings.rejoin(secret)
         val current = rings.state()?.header?.id
         val missing = current != null && phone.newest() != null && phone.newest(current) == null
-        if (joined || missing) writeCopies(context, everywhere = true)
+        if (joined || missing) BackupSnapshot.writeCopies(context, everywhere = true)
         RecoveryRehearsal.run(rings, phone, secret)
     }
 
@@ -105,7 +89,7 @@ object MemoryBackup {
             storageLock.withLock {
                 if (held(context)) throw PhoneTransferFile.Problem(PhoneTransferFile.Failure.RESTORE_PENDING)
                 val data = PhoneTransferFile.protect(PhoneTransferFile.Failure.MEMORY_UNREADABLE) {
-                    checkNotNull(snapshot(context)).also { check(it.getJSONObject(BackupExtras.FIELD).let { extras ->
+                    checkNotNull(BackupSnapshot.snapshot(context)).also { check(it.getJSONObject(BackupExtras.FIELD).let { extras ->
                         !extras.optBoolean("sources_unreadable") && !extras.optBoolean("provider_settings_unreadable") }) }
                 }
                 PhoneTransferFile.write(context, target, pass, data.toString())
@@ -113,23 +97,6 @@ object MemoryBackup {
                     throw PhoneTransferFile.Problem(PhoneTransferFile.Failure.MEMORY_UNREADABLE)
             }
         } finally { pass.fill('\u0000') }
-    }
-
-    private suspend fun snapshot(context: Context): JSONObject? {
-        if (!ExperienceObserver.secured(context)) return null   // a copy without it would not be complete (AL-01-R2)
-        val facts = DeepMemory.facts(context)
-        val sessions = ChatHistoryManager.loadSessions(context)
-        val summaries = DeepMemory.summaries(context).toJson()
-        // Never write a backup from memory that could not be read: it would replace the one good copy.
-        if (DeviceKey.lost || !facts.healthy() || ChatHistoryManager.unreadable || DeepMemory.summaries(context).damaged) return null
-        val explicit = explicitMemory(context).snapshotForBackup()
-        val copy = build(facts.backupJson() ?: return null, summaries, sessions)
-            .put("version", 2).put(ExplicitMemoryBackup.FIELD, ExplicitMemoryBackup.encode(explicit))
-            .put("projects", JSONArray().apply { org.ecangi.agent.iaaa.projects.ProjectTools.store(context).all()
-                .forEach { put(BackupSecretValues.objectCopy(org.ecangi.agent.iaaa.projects.ProjectStore.encode(it))) } })
-            .put(BackupExtras.FIELD, BackupExtras.export(BackupExtras.Stores.forApp(context)))
-        // Looked at last: one found broken while it was read here is a loss he decides about, never an empty section.
-        return copy.takeIf { VaultRouting.lostFiles(context.filesDir, SecureJson.acknowledgedAt).isEmpty() }
     }
 
     private fun restoreJournal(context: Context, stages: Int = 4, baselined: Boolean = false) =
@@ -212,7 +179,7 @@ object MemoryBackup {
             // once the whole restore succeeded and was verified (C1, C2): a failed or partial restore leaves it reported.
             VaultInstaller.underOwnerRestore(decides) {
                 MemoryRestoreDestination.verify(context.filesDir)
-                val explicit = explicitMemory(context).also { if (input.explicit != null) it.snapshotForBackup() }
+                val explicit = BackupSnapshot.explicitMemory(context).also { if (input.explicit != null) it.snapshotForBackup() }
                 val summaryStore = DeepMemory.summaries(context)
                 val projectStore = org.ecangi.agent.iaaa.projects.ProjectTools.store(context)
                 val extrasStores = BackupExtras.Stores.forApp(context)

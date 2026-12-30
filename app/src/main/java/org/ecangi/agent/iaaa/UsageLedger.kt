@@ -4,14 +4,22 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.ecangi.agent.iaaa.spend.StreamUsageTap
 import org.json.JSONObject
-import org.json.JSONArray
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import org.ecangi.agent.iaaa.UsageLedgerCodec.Entry
+import org.ecangi.agent.iaaa.UsageLedgerCodec.MeasurementSnapshot
+import org.ecangi.agent.iaaa.UsageLedgerCodec.row
+import org.ecangi.agent.iaaa.UsageLedgerCodec.entry
+import org.ecangi.agent.iaaa.UsageLedgerCodec.numbers
+import org.ecangi.agent.iaaa.UsageLedgerCodec.previous
+import org.ecangi.agent.iaaa.UsageLedgerCodec.sum
+import org.ecangi.agent.iaaa.UsageLedgerCodec.historyIncomplete
+import org.ecangi.agent.iaaa.UsageLedgerCodec.measure
+import org.ecangi.agent.iaaa.UsageLedgerCodec.monthFrom
 
 /**
  * What Eagle spends at DeepSeek: every reply's token counts are added up per day on the phone, and the real
@@ -27,39 +35,9 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         // An older generation may have lost entire days, not merely counters in surviving rows.
         internal const val HISTORY_INCOMPLETE = "_history_incomplete"
 
-        private fun nonnegative(value: Any?): Long? = when (value) {
-            is Int -> value.toLong().takeIf { it >= 0 }
-            is Long -> value.takeIf { it >= 0 }
-            else -> null
-        }
-
-        fun parseUsage(body: String): Day? = runCatching {
-            val usage = JSONObject(body).optJSONObject("usage") ?: return null
-            val input = nonnegative(usage.opt("prompt_tokens")) ?: return null
-            val output = nonnegative(usage.opt("completion_tokens")) ?: return null
-            val cached = if (!usage.has("prompt_cache_hit_tokens")) 0L
-                else nonnegative(usage.opt("prompt_cache_hit_tokens")) ?: return null
-            if (cached > input) return null
-            Day(1, input, cached, output)
-        }.getOrNull()
-
-        fun parseBalance(body: String): String? = runCatching {
-            val info = JSONObject(body).getJSONArray("balance_infos").getJSONObject(0)
-            info.getString("total_balance") + " " + info.optString("currency", "USD")
-        }.getOrNull()
-
-        /** "12 طلباً · 48 ألف رمز" style line, in thousands of tokens. */
-        fun line(d: Day?): String {
-            if (d == null) return "0"
-            if (d.partial || d.cached > d.input) return tr("عداد الاستهلاك غير مكتمل")
-            if (d.calls == 0L) return "0"
-            val input = java.math.BigInteger.valueOf(d.input)
-            val tokens = (input + java.math.BigInteger.valueOf(d.output) + java.math.BigInteger.valueOf(500)) /
-                java.math.BigInteger.valueOf(1000)
-            val cache = java.math.BigInteger.valueOf(d.cached) * java.math.BigInteger.valueOf(100) /
-                java.math.BigInteger.valueOf(maxOf(1, d.input))
-            return tr("%s طلب · %s ألف رمز (%s% من التخزين المؤقت)", d.calls, tokens, cache)
-        }
+        fun parseUsage(body: String): Day? = UsageResponseCodec.parseUsage(body)
+        fun parseBalance(body: String): String? = UsageResponseCodec.parseBalance(body)
+        fun line(d: Day?): String = UsageResponseCodec.line(d)
 
         fun balance(key: String): String? = runCatching {
             val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
@@ -67,50 +45,6 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
                 .execute().use { r -> parseBalance(r.body?.string().orEmpty()) }
         }.getOrNull()
     }
-
-    /** In-flight identities are local write-ahead evidence, not measured calls or tokens. */
-    private data class Entry(val day: Day, val pending: Set<String> = emptySet(), val provisional: Boolean = false) {
-        fun measured(): Day = day.copy(partial = day.partial || pending.isNotEmpty())
-    }
-
-    private fun row(d: Day): JSONObject = JSONObject().put("calls", d.calls).put("input", d.input)
-        .put("cached", d.cached).put("output", d.output).apply { if (d.partial) put("partial", true) }
-
-    private fun row(entry: Entry): JSONObject = row(entry.day).apply {
-        if (entry.pending.isNotEmpty()) put("pending", JSONArray(entry.pending.toList()))
-        if (entry.provisional) put("provisional", true)
-    }
-
-    private fun entry(row: JSONObject): Entry? {
-        val calls = nonnegative(row.opt("calls")) ?: return null
-        val input = nonnegative(row.opt("input")) ?: return null
-        val cached = nonnegative(row.opt("cached")) ?: return null
-        val output = nonnegative(row.opt("output")) ?: return null
-        val partial = if (row.has("partial")) row.opt("partial") as? Boolean ?: return null else false
-        val pending = linkedSetOf<String>()
-        if (row.has("pending")) {
-            val ids = row.optJSONArray("pending") ?: return null
-            for (i in 0 until ids.length()) {
-                val id = ids.opt(i) as? String ?: return null
-                if (id.isBlank() || !pending.add(id)) return null
-            }
-        }
-        val provisional = if (row.has("provisional")) row.opt("provisional") as? Boolean ?: return null else false
-        val day = Day(calls, input, cached, output, partial)
-        if (provisional && (day != Day(0, 0, 0, 0) || pending.isEmpty())) return null
-        return Entry(day, pending, provisional)
-    }
-
-    private fun numbers(row: JSONObject): Day? = entry(row)?.measured()
-
-    private fun previous(all: JSONObject, day: LocalDate): Entry =
-        if (!all.has(day.toString())) Entry(Day(0, 0, 0, 0))
-        else all.optJSONObject(day.toString())?.let(::entry)
-            ?: throw org.ecangi.agent.iaaa.deepmemory.SecureJson.Damaged("invalid usage counts")
-
-    private fun sum(a: Day, b: Day): Day = Day(Math.addExact(a.calls, b.calls),
-        Math.addExact(a.input, b.input), Math.addExact(a.cached, b.cached), Math.addExact(a.output, b.output),
-        a.partial || b.partial || a.cached > a.input || (b.cached > b.input && a.input > a.cached))
 
     fun add(day: LocalDate, d: Day): Unit = synchronized(lock) {
         require(listOf(d.calls, d.input, d.cached, d.output).all { it >= 0 }) { "invalid usage counts" }
@@ -177,12 +111,6 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         check(exportSnapshot().historyIncomplete) { "usage recovery was not persisted" }
     }
 
-    private fun historyIncomplete(all: JSONObject): Boolean {
-        if (!all.has(HISTORY_INCOMPLETE)) return false
-        if (all.opt(HISTORY_INCOMPLETE) != true) throw SecureJson.Damaged("invalid usage recovery marker")
-        return true
-    }
-
     /** EAG-014: every recorded day, for the owner's encrypted backup. */
     fun exportDays(): JSONObject = exportSnapshot().days
 
@@ -226,8 +154,6 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
     /** R7.1: [complete] = the ledger was read and nothing was lost for [day]; an unreadable or reset ledger is not a measured zero. */
     data class Measured(val day: Day?, val complete: Boolean, val reason: String = "")
 
-    private data class MeasurementSnapshot(val data: JSONObject?, val previous: Boolean = false)
-
     /** A measurement is a single parsed snapshot; a recovered older generation cannot certify completeness. */
     private fun measurementSnapshot(): MeasurementSnapshot = try {
         val stored = SecureJson.storedBytes(file)
@@ -266,29 +192,16 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
             }
     }.getOrDefault(true)
 
-    private fun measure(snapshot: MeasurementSnapshot, day: LocalDate, zone: java.time.ZoneId): Measured {
-        val all = snapshot.data
-        if (all == null) return Measured(null, false, "usage ledger unavailable or set aside")
-        val since = day.atStartOfDay(zone).toInstant().toEpochMilli()
-        val parsed = all.optJSONObject(day.toString())?.let(::numbers)
-        return if (snapshot.previous || runCatching { historyIncomplete(all) }.getOrDefault(true))
-            Measured(parsed, false, "usage ledger recovered from an older generation; count is partial")
-        else if (resetSince(since)) Measured(parsed, false, "usage ledger was reset today; today's count is partial")
-        else if (all.has(day.toString()) && (parsed == null || parsed.partial || parsed.cached > parsed.input))
-            Measured(parsed, false, "usage counts incomplete or invalid")
-        else Measured(parsed, true)
-    }
-
     fun measuredDay(day: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Measured = synchronized(lock) {
-        measure(measurementSnapshot(), day, zone)
+        measure(measurementSnapshot(), day, zone, ::resetSince)
     }
 
     /** Today and month displayed together use the same snapshot, never two different decryptions. */
     fun measuredPeriod(day: LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Pair<Measured, Day> =
         synchronized(lock) {
             val all = measurementSnapshot()
-            val current = measure(all, day, zone)
-            val monthly = monthFrom(all, day, zone)
+            val current = measure(all, day, zone, ::resetSince)
+            val monthly = monthFrom(all, day, zone, ::resetSince)
             current to if (current.complete) monthly else monthly.copy(partial = true)
         }
 
@@ -299,23 +212,8 @@ class UsageLedger(private val file: File, private val renameDamaged: (File, File
         it.partial && it.calls == 0L && it.input == 0L && it.cached == 0L && it.output == 0L
     }
 
-    private fun monthFrom(snapshot: MeasurementSnapshot, day: LocalDate, zone: java.time.ZoneId): Day {
-        val all = snapshot.data
-        if (all == null) return Day(0, 0, 0, 0, partial = true)
-        val since = day.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        var total = Day(0, 0, 0, 0, partial = snapshot.previous || resetSince(since) ||
-            runCatching { historyIncomplete(all) }.getOrDefault(true))
-        all.keys().asSequence().filter { it.startsWith(day.toString().take(7)) }.forEach { key ->
-            val count = all.optJSONObject(key)?.let(::numbers)
-            total = if (count == null) total.copy(partial = true)
-                else runCatching { sum(total, count.copy(partial = count.partial || count.cached > count.input)) }
-                    .getOrElse { total.copy(partial = true) }
-        }
-        return total
-    }
-
     fun month(day: LocalDate): Day = synchronized(lock) {
-        monthFrom(measurementSnapshot(), day, java.time.ZoneId.systemDefault())
+        monthFrom(measurementSnapshot(), day, java.time.ZoneId.systemDefault(), ::resetSince)
     }
 
     /** An older ciphertext is readable evidence, not a complete ledger. Do not replace or export it
