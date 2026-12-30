@@ -286,13 +286,18 @@ object DeepMemory {
 
     internal fun key(previous: List<ChatMessage>) = ConversationIdentity.windowKey(previous)
 
+    /** Immutable project/permission identity carried together from the original chat turn. */
+    internal class AfterTurnScope(val permit: MemorySwitch.Permit, val project: String?)
+
     /** Runs after an answer: extract facts, update the summary, rewrite the backup. Never blocks the reply. */
     internal fun afterTurn(context: Context, prompt: String, previous: List<ChatMessage>, answer: AgentAnswer,
-                           memoryPermit: MemorySwitch.Permit, project: String? = null) {
+                           turnScope: AfterTurnScope) {
         if (!enabled()) return
         val app = context.applicationContext
         val question = ActionPolicy.userQuestion(prompt)
         val reply = runCatching { JSONObject(answer.text).optString("answer") }.getOrNull()?.takeIf { it.isNotBlank() } ?: answer.text
+        val memoryPermit = turnScope.permit
+        val project = turnScope.project
         scope.launch(ChatProject(project) + memoryPermit) {
             lock.withLock {
                 if (ScreenPolicy.stopped.get()) return@withLock

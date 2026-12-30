@@ -92,8 +92,9 @@ object ChatTurn {
                     // A turn that read his apps still learns from his own words, never from the reply: it carries app content.
                     if (!ScreenPolicy.stopped.get() && kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
                         org.ecangi.agent.iaaa.deepmemory.DeepMemory.afterTurn(context, prepared, previous,
-                            if (it.toolResults.none { r -> r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES }) it else it.copy(text = ""), memoryPermit,
-                            kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name)
+                            if (it.toolResults.none { r -> r.name == "composio_execute" || r.name in org.ecangi.agent.iaaa.composio.GmailTools.NAMES }) it else it.copy(text = ""),
+                            org.ecangi.agent.iaaa.deepmemory.DeepMemory.AfterTurnScope(memoryPermit,
+                                kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name))
                 }
             }
         } }
