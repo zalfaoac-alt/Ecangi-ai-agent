@@ -47,10 +47,7 @@ internal object FreeProviderRuntime {
             { now -> context.getString(R.string.spend_budget_reached, profile.slot.label,
                 SpendMeter.usd(now.month), SpendMeter.usd(now.budget ?: 0)) }, account = profile.slot.storage)
         val group = FreeQuotaEvidence.group(profile.model, profile.credential)
-        val shared = object : ModelMeter by counted {
-            override fun after(micros: Long?) { counted.after(micros); store.record(group, java.time.Instant.now(),
-                micros) }
-        }
+        val shared = MirroredModelMeter(counted, store, listOf(group))
         val meter = freeMeter(shared, { store.status(profile.slot.storage).month > 0 || store.status(group).month > 0 },
             { context.getString(R.string.free_first_cost_unverified) }, admissionFor(group))
         val client = ProviderWire.client(current)

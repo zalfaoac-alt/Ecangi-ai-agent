@@ -111,7 +111,7 @@ class OpenAiCompatibleProvider(
     }
 
     /** Per actual attempt, not per logical turn: an unresolved dispatched request costs an unknown amount. */
-    private class DispatchAccounting(private val meter: ModelMeter, val live: ReplyStream? = null) {
+    private class DispatchAccounting(private val attempt: ModelMeter.Attempt, val live: ReplyStream? = null) {
         private var sent = false
         private var finished = false
         private var settled = false
@@ -120,13 +120,17 @@ class OpenAiCompatibleProvider(
             sent = true
         }
         @Synchronized fun usage(micros: Long?) {
-            if (!settled) { settled = true; meter.after(micros) }
+            if (!settled) { settled = true; attempt.settle(micros) }
         }
         // A definite, non-success HTTP rejection does not represent a completed inference.
-        @Synchronized fun rejected() { settled = true }
+        @Synchronized fun rejected() { if (!settled) { settled = true; attempt.release() } }
         @Synchronized fun wasDispatched() = sent || settled
-        @Synchronized fun finish() { finished = true; unknownIfNeeded() }
-        private fun unknownIfNeeded() { if (sent && !settled) usage(null) }
+        @Synchronized fun finish() {
+            finished = true
+            if (!settled) {
+                if (sent) usage(null) else rejected()
+            }
+        }
     }
 
     /** Null only when the service asks for the other name of the output limit. */
@@ -137,14 +141,15 @@ class OpenAiCompatibleProvider(
         currentCoroutineContext()[PromiseGmailRun]?.requireActive?.invoke()
         requireCurrent()
         meter.before()
-        meter.reserve(model.mostMicros(body))
-        ensureCatalogProof()
-        org.ecangi.agent.iaaa.modules.WorkLease.require()
-        val accounting = DispatchAccounting(meter, DeepSeekStreamRead.streamFor(currentCoroutineContext()))
-        val request = Request.Builder().url(model.endpoint).header("Authorization", "Bearer $key")
-            .tag(DispatchAccounting::class.java, accounting)
-            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+        val live = DeepSeekStreamRead.streamFor(currentCoroutineContext())
+        // Persist this exact request's maximum charge before the wire; every exit settles or releases its own ticket.
+        val accounting = DispatchAccounting(meter.beginAttempt(model.mostMicros(body)), live)
         try {
+            ensureCatalogProof()
+            org.ecangi.agent.iaaa.modules.WorkLease.require()
+            val request = Request.Builder().url(model.endpoint).header("Authorization", "Bearer $key")
+                .tag(DispatchAccounting::class.java, accounting)
+                .post(body.toString().toRequestBody("application/json".toMediaType())).build()
             return http.awaitCancellable(request) { response -> decoder.handleResponse(response, body, accounting) }
         } catch (e: IOException) {
             // Only a transport failure proven to precede wire dispatch is safe for dynamic handoff.

@@ -22,6 +22,21 @@ interface ModelMeter {
     /** The most the request that is about to leave can cost; throws when it does not fit in the budget. */
     fun reserve(atMost: Long) {}
     fun after(micros: Long?)
+
+    /** One actual request attempt. Kept local to that request, never shared between concurrent calls. */
+    interface Attempt {
+        fun settle(micros: Long?)
+        fun release()
+    }
+
+    /** Legacy/test meters retain their contract. Real meters override with a durable reservation before wire. */
+    fun beginAttempt(atMost: Long, at: Instant = Instant.now()): Attempt {
+        reserve(atMost)
+        return object : Attempt {
+            override fun settle(micros: Long?) = after(micros)
+            override fun release() = Unit
+        }
+    }
 }
 
 /** The owner's own model once it passed its exam, with its key, its identity and its meter. */
@@ -80,9 +95,10 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
                     throw SpendMeter.BudgetReached(account, unknownText())
                 if (now.reached) throw SpendMeter.BudgetReached(account, reachedText(now))
             }
-            /** The admission above lets one request at a time through, so nothing else is on its way here. */
-            override fun reserve(atMost: Long) {
-                val now = store.status(account)
+            /** Preserve legacy validation for direct callers; the actual wire path rechecks under Store's lock. */
+            override fun reserve(atMost: Long) = validate(store.status(account), atMost)
+
+            private fun validate(now: SpendMeter.Status, atMost: Long) {
                 val total = listOf(now.month, now.atMost ?: 0L, atMost)
                     .fold(java.math.BigInteger.ZERO) { sum, n -> sum + java.math.BigInteger.valueOf(n) }
                 if (atMost < 0 || now.accountingInvalid || now.budgetSaveFailed || now.beyondCounting ||
@@ -90,6 +106,14 @@ class BackupMind internal constructor(val model: BackupModel, private val key: S
                     throw SpendMeter.BudgetReached(account, reachedText(now) + "\n" + tr("الباقي من الميزانية لا يكفي لهذا الطلب: قد يكلّف حتى %s.", SpendMeter.usd(atMost)))
             }
             override fun after(micros: Long?) = store.record(account, Instant.now(), micros)
+
+            override fun beginAttempt(atMost: Long, at: Instant): ModelMeter.Attempt {
+                val ticket = store.reserve(account, at, atMost) { validate(it, atMost) }
+                return object : ModelMeter.Attempt {
+                    override fun settle(micros: Long?) { store.finish(ticket, micros, micros == null) }
+                    override fun release() { store.finish(ticket, null, false) }
+                }
+            }
         }
 
         /** Android's own check that the active network really reaches the internet. */

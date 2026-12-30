@@ -15,7 +15,6 @@ import org.ecangi.agent.iaaa.spend.SpendMeter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.time.Instant
 
 private const val HTTP_NOT_FOUND = 404
 private const val HTTP_UNAUTHORIZED = 401
@@ -127,19 +126,15 @@ internal object DynamicProviderRuntime {
         val aggregate = BackupMind.meter(store, { context.getString(R.string.independence_unknown_spend) },
             { status -> context.getString(R.string.spend_budget_reached, profile.model.name,
                 SpendMeter.usd(status.month), SpendMeter.usd(status.budget ?: 0)) })
-        val counted = object : ModelMeter by aggregate {
+        val admission = object : ModelMeter by aggregate {
             override fun before() {
                 if (!free && store.status(SpendMeter.BACKUP).budget != null)
                     throw SpendMeter.BudgetReached(SpendMeter.BACKUP,
                         context.getString(R.string.independence_unknown_spend))
                 if (!free) aggregate.before()
             }
-            override fun after(micros: Long?) {
-                aggregate.after(micros)
-                store.record(account, Instant.now(), micros)
-                if (free) store.record(group, Instant.now(), micros)
-            }
         }
+        val counted = MirroredModelMeter(admission, store, listOf(account) + if (free) listOf(group) else emptyList())
         val meter = if (free) FreeProviderRuntime.freeMeter(counted,
             { charged(store, profile) }, { context.getString(R.string
                 .free_first_cost_unverified) },
