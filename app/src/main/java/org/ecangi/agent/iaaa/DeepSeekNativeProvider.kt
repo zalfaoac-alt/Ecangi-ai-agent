@@ -268,28 +268,31 @@ class DeepSeekNativeProvider(
 internal suspend fun <T> OkHttpClient.awaitCancellable(
     request: Request,
     read: (Response) -> T
-): T = suspendCancellableCoroutine { continuation ->
-    val call = newCall(request)
-    continuation.invokeOnCancellation { call.cancel() }
-    call.enqueue(object : Callback {
-        override fun onFailure(call: Call, e: IOException) {
-            if (continuation.isActive) continuation.resumeWithException(e)
-        }
-
-        override fun onResponse(call: Call, response: Response) {
-            if (!continuation.isActive) {
-                response.close()
-                return
-            }
-            try {
-                val value = response.use(read)
-                if (continuation.isActive) continuation.resume(value)
-            } catch (e: Exception) {
+): T {
+    val guarded = currentCoroutineContext()[org.ecangi.agent.iaaa.deepmemory.MemoryWirePermit]?.guard(request) ?: request
+    return suspendCancellableCoroutine { continuation ->
+        val call = newCall(guarded)
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
                 if (continuation.isActive) continuation.resumeWithException(e)
-            } catch (e: OutOfMemoryError) {
-                // Unanswered it would leave the request waiting for ever and stop the app; it is one failed reply.
-                if (continuation.isActive) continuation.resumeWithException(IOException("The reply is too large for the memory", e))
             }
-        }
-    })
+
+            override fun onResponse(call: Call, response: Response) {
+                if (!continuation.isActive) {
+                    response.close()
+                    return
+                }
+                try {
+                    val value = response.use(read)
+                    if (continuation.isActive) continuation.resume(value)
+                } catch (e: Exception) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                } catch (e: OutOfMemoryError) {
+                    // Unanswered it would leave the request waiting for ever and stop the app; it is one failed reply.
+                    if (continuation.isActive) continuation.resumeWithException(IOException("The reply is too large for the memory", e))
+                }
+            }
+        })
+    }
 }

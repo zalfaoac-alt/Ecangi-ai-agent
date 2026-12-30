@@ -21,6 +21,7 @@ import org.ecangi.agent.iaaa.deepmemory.VaultInstaller
 import org.ecangi.agent.iaaa.modules.AgentModule
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
 import org.ecangi.agent.iaaa.modules.ModuleRisk
+import org.ecangi.agent.iaaa.promises.CommitmentConsent
 import org.ecangi.agent.iaaa.promises.CommitmentModule
 import org.ecangi.agent.iaaa.promises.CommitmentStateStore
 import org.ecangi.agent.iaaa.promises.PromiseStore
@@ -105,11 +106,20 @@ internal class PredictiveRuntime(private val store: PredictiveConsentStore, priv
      * already out.
      */
     fun notify(registry: ModuleRegistry, result: PredictiveResult) {
+        val active = { current(registry, result.lease, background = true) }
+        if (!active()) return
+        // Responsibility is evidence too. Capture its revision before reading the current owner choice.
+        val revision = evidence.revision()
         val eligible = result.batch.alertIds -
             (if (evidence.commitmentsFollowed()) result.batch.commitmentIds else emptySet())
-        val active = { current(registry, result.lease, background = true) }
-        if (!active() || PredictiveScanPolicy.newAlerts(eligible, store.notified()).isEmpty()) return
-        val revision = evidence.revision()
+        if (PredictiveScanPolicy.newAlerts(eligible, store.notified()).isEmpty()) {
+            // A transfer during the read must not silently consume this worker opportunity.
+            authority.fenced(registry) {
+                if (authority.holds(registry, result.lease, true) && revision != evidence.revision())
+                    throw PredictiveEvidenceChanged()
+            }
+            return
+        }
         PredictiveScanPolicy.verifyEvidence(active) { collector.stillHolds(result, active) }
         authority.fenced(registry) {
             val allowed = device.alertsAllowed()
@@ -170,7 +180,8 @@ internal class AndroidPredictiveEvidence(private val context: Context) : Predict
         CommitmentStateStore(context.filesDir).load().settings.on
 
     override fun revision() =
-        listOf(PromiseStore.revision.get(), RadarStateStore.revision.get(), EvidenceOrder.facts.get())
+        listOf(PromiseStore.revision.get(), RadarStateStore.revision.get(), EvidenceOrder.facts.get(),
+            CommitmentConsent.version(null), ModuleRegistry.activeOrNull()?.generationIfEnabled(CommitmentModule.ID) ?: -1L)
 
     override suspend fun review(block: suspend (FeedbackStore) -> PredictionBatch): PredictionBatch? {
         check(VaultInstaller.health !in setOf(VaultInstaller.Health.DAMAGED, VaultInstaller.Health.UNAVAILABLE) &&

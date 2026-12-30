@@ -38,6 +38,15 @@ internal class MemoryReplayFence(private val permit: MemorySwitch.Permit, privat
         if ((firstReceipt != null || initialPrefix != null) && record.success && record.name == "get_time") safeClock[record.id] = record.output
     }
 
+    /** Bind the authority of this exact projection, not a later on/off state or another request. */
+    @Synchronized fun projectForWire(messages: JSONArray): Pair<JSONArray, MemoryWirePermit> {
+        val guarded = initialAllowed() && (initialRows.isNotEmpty() || firstReceipt != null || initialPrefix != null)
+        val projected = project(messages)
+        return projected to MemoryWirePermit {
+            if (guarded && !initialAllowed()) throw ProviderFailure.Unavailable(MemorySwitch.REVOKED)
+        }
+    }
+
     @Synchronized fun project(messages: JSONArray): JSONArray {
         val rows = (0 until messages.length()).map { messages.getJSONObject(it) }
         return when {
