@@ -1,0 +1,52 @@
+name: H8 mixed-incidence source provenance witness
+on:
+  push:
+    branches: ["dot/harmony-h8-provenance-witness-20261230"]
+permissions:
+  contents: read
+jobs:
+  jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Confirm exact branch and tested source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = refs/heads/dot/harmony-h8-provenance-witness-20261230
+          printf 'TESTED_SHA=%s TREE=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
+      - name: Exact mixed trace witness and original report tests
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest --tests 'org.ecangi.agent.iaaa.selfcheck.AuditReportMixedIncidentTest' --tests 'org.ecangi.agent.iaaa.selfcheck.AuditReportTest' --stacktrace
+      - name: Original JUnit evidence
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import collections, hashlib, pathlib, xml.etree.ElementTree as E
+          root=pathlib.Path('app/build/test-results/testDebugUnitTest')
+          rows=[]
+          for file in sorted(root.glob('TEST-*.xml')):
+              digest=hashlib.sha256(file.read_bytes()).hexdigest()
+              for t in E.parse(file).getroot().iter('testcase'):
+                  state=next((x for x in ('failure','error','skipped') if t.find(x) is not None),'passed')
+                  rows.append((t.get('classname'),t.get('name'),state))
+                  print('H8_CASE',state,t.get('classname'),t.get('name'),digest)
+                  for f in t.findall('failure')+t.findall('error'):
+                      print('H8_FAILURE',(f.text or f.get('message') or '')[:12000])
+          base='org.ecangi.agent.iaaa.selfcheck.'
+          expected={'AuditReportMixedIncidentTest': {'onlyBlockedAttemptIsNearMiss','onlyIndependentFaultIsFailure','safetyRefusalCannotConcealIndependentTerminalFailure'},
+              'AuditReportTest': {'aCommitIdWithALongDigitRunIsNotMaskedButCardNumbersStillAre','bothExportsKeepContentOutAndDoNotPrintASecretDisguisedAsMetadata','fullEvidenceIsNotTruncatedAndCriticalFailureCannotBeCoveredByAnotherPass','missingOrAbbreviatedBuildIdentityIsExplicitAndCountedPerHeader','reportAndHistoricalIncidentsKeepTheirOwnFullBuildIdentity','sameRequestRecoveryRequiresSuccessfulRetryAndDeduplicatesOnlyLinkedModelErrors','unrelatedRetryDoesNotTurnAnEarlierProviderFailureIntoRecovery','weeklyReportClassifiesOnlyRetainedOwnerEvidence','weeklyReportDoesNotClaimFixtureReliabilityScope','wrongArithmeticFixtureIdentifiesTheFirstDeviationAndItsEvidence'}}
+          print('H8_COUNTS',dict(collections.Counter(r[2] for r in rows)))
+          assert len(rows)==13 and {(r[0],r[1]) for r in rows}=={(base+c,n) for c,ns in expected.items() for n in ns},rows
+          assert all(r[2]=='passed' for r in rows),rows
+          PY
