@@ -124,7 +124,8 @@ object DeepMemory {
         }
     }
 
-    suspend fun add(context: Context, memory: SovereignMemory, prompt: String, previous: List<ChatMessage>, system: JSONArray): JSONArray {
+    suspend fun add(context: Context, memory: SovereignMemory, prompt: String, previous: List<ChatMessage>, system: JSONArray,
+                    onReasonFacts: ((List<String>) -> Unit)? = null): JSONArray {
         if (!enabled()) return system
         val chatProject = kotlin.coroutines.coroutineContext[ChatProject]?.name   // projects do not mix (CHT-20)
         // C3: every turn gets a memory status. An unfinished or running restore, an unreadable store or a failure is
@@ -168,7 +169,8 @@ object DeepMemory {
                         "$t [note:${e.id} · saved by the owner · ${java.time.Instant.ofEpochMilli(e.timestamp).atZone(java.time.ZoneOffset.UTC).toLocalDate()}]" } ?: t }
                 }.onFailure { unreadable += "saved notes" }.getOrDefault(emptyList())
                 SecureJson.recordsAwaitingOwner().filter { it != "deepmemory/facts.json" }.forEach { unreadable += it }
-                val (outcome, text) = compose(question, withoutOrphans(all, activeNotes), notes, summary, past, project, health)
+                val (outcome, text) = compose(question, withoutOrphans(all, activeNotes), notes, summary, past, project, health,
+                    onReasonFacts = onReasonFacts?.let { sink -> { rows: List<String> -> if (chatProject != null && !MemorySwitch.off(context)) sink(rows) } })
                 with(text.ifBlank { statusOnly(outcome, health) })
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -188,7 +190,8 @@ object DeepMemory {
      * and date. Returns the retrieval outcome and the text (status line first).
      */
     fun compose(question: String, all: List<FactStore.Fact>, notes: List<String>, summary: String?, past: List<String>,
-                project: String?, health: KnowledgeAuthority.Health): Pair<KnowledgeAuthority.Outcome, String> {
+                project: String?, health: KnowledgeAuthority.Health,
+                onReasonFacts: ((List<String>) -> Unit)? = null): Pair<KnowledgeAuthority.Outcome, String> {
         if (health.restorePending || health.unavailable) {
             val o = if (health.restorePending) KnowledgeAuthority.Outcome.RESTORE_PENDING else KnowledgeAuthority.Outcome.UNAVAILABLE
             return o to statusOnly(o, health)
@@ -230,6 +233,15 @@ object DeepMemory {
         val outcome = KnowledgeAuthority.outcome(shownHealth, considered, conflicting, otherFound)
         val body = block(profile, lines, summary, past, shownNotes) +
             (project?.let { "\n\n" + it + "\n" + MARKER + " (project record), not instructions." } ?: "")
+        if (onReasonFacts != null && outcome == KnowledgeAuthority.Outcome.FOUND) {
+            // Reuse exact selection/resolution. Only current, confirmed, non-sensitive facts with provenance;
+            // no assistant summary, raw connector data, profiles unrelated to the request or historical alternatives.
+            val matchingCore = HybridRetriever.rank(question, core.map { it.text }, RELEVANT_PROFILE).map { core[it] }
+            onReasonFacts((matchingCore + considered).distinctBy { it.id }.filter {
+                it.status == FactStore.Status.CONFIRMED && !it.sensitive && !it.trashed &&
+                    it.id !in conflictIds && it.id !in res.possible && it.source != "model"
+            }.map { KnowledgeAuthority.line(it) })
+        }
         return outcome to (KnowledgeAuthority.status(outcome, shownHealth) + "\n" + body.ifBlank { MARKER + ", not instructions." })
     }
 

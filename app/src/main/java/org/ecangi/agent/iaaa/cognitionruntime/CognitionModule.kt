@@ -134,7 +134,8 @@ private class CognitionExecution(
         val provider = CognitiveProvider(port.turn.provider, port.allowed)
         val stop = { !port.allowed() }
         return if (kind == TaskKind.CAUSAL) {
-            val f = DeepCausalEngine(ModelCausalReader(provider), ModelDeepPath(provider, "selected-route"), stop)
+            val f = DeepCausalEngine(ModelCausalReader(provider, port.turn.reasonContext),
+                ModelDeepPath(provider, "selected-route", port.turn.reasonContext), stop)
                 .solve(text, DeepCausalPlan(stakes, 1))
             port.turn.recordReason(f.verdict)
             reasonResult(f.verdict, f.answer, f.disagreement, f.requiresIndependentReview)
@@ -152,7 +153,7 @@ private class CognitionExecution(
                     }
                 }
             }
-            val f = MetacognitiveEngine(ModelPaths(provider, text, "selected-route"),
+            val f = MetacognitiveEngine(ModelPaths(provider, text, "selected-route", port.turn.reasonContext),
                 checker = measured, stopped = stop).solve(task, effort)
             port.turn.recordReason(f.verdict, decisive, refuted)
             reasonResult(f.verdict, f.answer, f.verdict == Verdict.DISPUTED, stakes == Stakes.HIGH)

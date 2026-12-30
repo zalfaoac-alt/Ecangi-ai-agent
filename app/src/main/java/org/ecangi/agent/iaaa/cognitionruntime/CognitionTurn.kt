@@ -11,12 +11,14 @@ import org.ecangi.agent.iaaa.discovery.Hypothesis
 import org.ecangi.agent.iaaa.discovery.InsightBridge
 import org.ecangi.agent.iaaa.improve.StrategySettings
 import org.ecangi.agent.iaaa.metacog.Verdict
+import org.ecangi.agent.iaaa.metacog.ReasonContext
 import org.json.JSONArray
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
 /** The real foreground turn owns every receipt; no static state, no model-supplied session or project ID. */
-internal class CognitionTurn(val provider: LLMProvider, val ownerText: String?, private val origin: () -> Boolean) :
+internal class CognitionTurn(val provider: LLMProvider, val ownerText: String?,
+                             val reasonContext: ReasonContext = ReasonContext.EMPTY, private val origin: () -> Boolean) :
     AbstractCoroutineContextElement(Key) {
     private val taken = mutableSetOf<String>()
     private val awaitingPrerequisite = mutableSetOf<String>()

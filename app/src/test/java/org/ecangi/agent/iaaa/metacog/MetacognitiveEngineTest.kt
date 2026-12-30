@@ -132,6 +132,18 @@ class MetacognitiveEngineTest {
         assertTrue(book.snapshot().isEmpty())
     }
 
+    @Test fun `stop at the final publication boundary cannot return an earlier verified answer`() = runBlocking {
+        var checked = false
+        var afterCheck = 0
+        val checker = AnswerChecker { checked = true; Check(true, true, "completed before stop") }
+        val engine = MetacognitiveEngine(replies("7"), checker,
+            stopped = { checked && ++afterCheck >= 2 })
+        val f = engine.solve(logic, Effort(1, 0.9))
+        assertEquals(Verdict.STOPPED, f.verdict)
+        assertNull(f.answer)
+        assertNull(f.evidence)
+    }
+
     @Test fun `an answer that arrives after stop is left out`() = runBlocking {
         var stop = false
         val engine = MetacognitiveEngine({ _, _ -> stop = true; PathAnswer("7", "m") }, stopped = { stop })

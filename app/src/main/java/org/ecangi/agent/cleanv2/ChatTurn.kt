@@ -115,18 +115,27 @@ object ChatTurn {
             (tools + registry?.enabledTools().orEmpty().map { it.tool }).map { it.definition.name to it.definition.description },
             registry?.rows?.value.orEmpty().filter { it.enabled }.map { it.name },
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id, ModelProviderFactory.mind(context))
+        var reasonFacts = emptyList<String>()
         val system = if (temporary) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
             else org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context, kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name),
-                org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)))
+                org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base) { reasonFacts = it }))
         val apps = if (registry?.enabledTools().orEmpty().none { it.tool.definition.name == "composio_search" }) null else
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ecangi.agent.iaaa.composio.ComposioSituation.connected(System.currentTimeMillis()) { org.ecangi.agent.iaaa.composio.ComposioKey(context).client().toolkits() } }
         val cognitionPolicy = runCatching { org.ecangi.agent.iaaa.provider.FreeProviderPolicy(context) }.getOrNull()
         val cognitionGeneration = runCatching { cognitionPolicy?.generation }.getOrNull()
         val cognitionPrivacy = org.ecangi.agent.iaaa.governance.StrictLocal.generation
+        val memoryOff = org.ecangi.agent.iaaa.deepmemory.MemorySwitch.off(context)
+        val evidenceRestricted = org.ecangi.agent.iaaa.cite.EvidenceScope.explicitSuppliedOnly(question)
+        val reasoningContext = if (temporary) org.ecangi.agent.iaaa.metacog.ReasonContext.EMPTY else
+            org.ecangi.agent.iaaa.metacog.ReasonContext.capture(
+                previous.filter { it.role == "user" && it.attachments.isEmpty() && !it.localConnectorResult }.map { it.content },
+                if (memoryOff || evidenceRestricted) emptyList() else reasonFacts,
+                omittedInput = previous.any { it.role == "user" && (it.attachments.isNotEmpty() || it.localConnectorResult) })
         val provider = ModelProviderFactory.create(context, freeFirstChat = true).let { kotlin.coroutines
             .coroutineContext[TraceRuntime]?.wrap(it) ?: it }
         val improvementLog = FailureLog(File(context.filesDir, "improvement_log.json")).takeIf { kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null }
-        val answer = try { NativeToolOrchestrator(
+        val answer = try { kotlinx.coroutines.withContext(
+            org.ecangi.agent.iaaa.cognitionruntime.ReasonTurnData(reasoningContext)) { NativeToolOrchestrator(
             provider,
             tools,
             mapOf(
@@ -147,8 +156,10 @@ object ChatTurn {
             preferOriginal = ::preferOriginal,
             allowModules = !temporary, cognitionCurrent = { cognitionGeneration != null &&
                 runCatching { cognitionPolicy?.generation == cognitionGeneration }.getOrDefault(false) &&
-                org.ecangi.agent.iaaa.governance.StrictLocal.generation == cognitionPrivacy }
-        ).run(prompt, historyContext(previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = org.ecangi.agent.iaaa.composio.ComposioSituation.attach(org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(system, previous.lastOrNull { it.role == "assistant" }?.verification), apps), envelopeMode = true)
+                org.ecangi.agent.iaaa.governance.StrictLocal.generation == cognitionPrivacy &&
+                org.ecangi.agent.iaaa.deepmemory.MemorySwitch.off(context) == memoryOff &&
+                (reasonFacts.isEmpty() || !org.ecangi.agent.iaaa.deepmemory.MemoryBackup.restorePending(context)) }
+        ).run(prompt, historyContext(previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = org.ecangi.agent.iaaa.composio.ComposioSituation.attach(org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(system, previous.lastOrNull { it.role == "assistant" }?.verification), apps), envelopeMode = true) }
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) SelfObservation.observeError(improvementLog, question, e)
             throw e

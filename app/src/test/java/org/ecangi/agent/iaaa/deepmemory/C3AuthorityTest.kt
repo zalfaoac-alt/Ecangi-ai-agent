@@ -67,6 +67,22 @@ class C3AuthorityTest {
         assertTrue(t2, t2.contains("superseded: history, not the current state"))
     }
 
+    @Test fun reasonContextReceivesOnlyScopedConfirmedCurrentFactsAndNeverOnUnhealthyMemory() {
+        val current = fact("n1", "phone model Pixel 9", slot = "phone", updated = 20).copy(project = "A")
+        val old = fact("o1", "phone model Pixel 6", FactStore.Status.SUPERSEDED, slot = "phone", updated = 5).copy(project = "A")
+        val foreign = fact("f1", "phone model Pixel 7", slot = "phone", updated = 21).copy(project = "B")
+        val sensitive = fact("s1", "phone account private detail", updated = 21).copy(project = "A", sensitive = true)
+        val scoped = ChatProject.knownIn(listOf(current, old, foreign, sensitive), "A")
+        var captured = emptyList<String>()
+        val (o, _) = DeepMemory.compose("Pixel 6", scoped, emptyList(), null, emptyList(), null, ok) { captured = it }
+        assertEquals(Outcome.FOUND, o)
+        assertTrue(captured.any { it.contains("phone model Pixel 9") && it.contains("fact:n1") })
+        assertFalse(captured.any { it.contains("Pixel 6") || it.contains("Pixel 7") || it.contains("private detail") })
+        captured = emptyList()
+        DeepMemory.compose("Pixel 6", scoped, emptyList(), null, emptyList(), null, Health(restorePending = true)) { captured = it }
+        assertTrue(captured.isEmpty())
+    }
+
     @Test fun everyOutcomeIsTypedAndNoneIsSilentlyEmpty() {
         val confirmed = fact("a1", "favourite colour blue")
         val provisional = fact("p1", "favourite food sushi", FactStore.Status.PROVISIONAL, source = "model")

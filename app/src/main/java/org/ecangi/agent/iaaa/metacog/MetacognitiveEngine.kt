@@ -115,12 +115,13 @@ class MetacognitiveEngine(
         }
 
         fun finding(stop: Boolean): Finding {
+            // Revocation wins at publication, even if a decisive check finished just before Stop.
+            if (stop) return Finding(Verdict.STOPPED, null, null, emptyList(), emptyList(), null, paths.toList())
             val left = ranked()
             val best = left.firstOrNull()
             val sure = if (best == null) 0.0 else confidence()
             val verdict = when {
                 best?.proven == true -> Verdict.VERIFIED
-                stop -> Verdict.STOPPED
                 best == null -> Verdict.NO_ANSWER
                 task.kind == TaskKind.FACT || best.check?.passed == false -> Verdict.NEEDS_EVIDENCE
                 sure >= effort.confidence -> Verdict.AGREED

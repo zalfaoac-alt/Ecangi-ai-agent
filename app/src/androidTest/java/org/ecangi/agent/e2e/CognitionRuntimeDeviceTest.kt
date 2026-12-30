@@ -76,6 +76,63 @@ class CognitionRuntimeDeviceTest {
         }
     }
 
+    /** Same request, different owner-supplied history: actual app entry, scripted provider as boundary probe. */
+    @Test fun chatEntryCarriesScopedOwnerHistoryIntoTheAdvancedReasoningProvider() = runBlocking<Unit> {
+        val registry = ModuleRegistry.forApp(app)
+        val originalEnabled = registry.isEnabled(CognitionModule.ID)
+        val originalLocal = StrictLocal.on()
+        val originalOverride = ModelProviderFactory.modelOverride
+        val originalMemory = DeepMemory.enabled
+        val tag = UUID.randomUUID().toString()
+        val memory = SovereignMemory(MemoryStore(File(app.cacheDir, "harmony-notes-$tag.json")),
+            MemoryStore(File(app.cacheDir, "harmony-trash-$tag.json")))
+        try {
+            assertTrue(registry.setEnabled(CognitionModule.ID, true))
+            StrictLocal.set(app, false)
+            DeepMemory.enabled = { false }
+            val captured = mutableListOf<String>()
+            for (amount in listOf(240, 300)) {
+                var asked = false
+                ModelProviderFactory.modelOverride = { object : LLMProvider {
+                    override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                        if (messages.optJSONObject(0)?.optString("content").orEmpty().contains("End with one JSON object")) {
+                            assertEquals(0, tools.length())
+                            val data = messages.getJSONObject(1).getString("content")
+                            assertTrue(data.contains("eagle_reason_context"))
+                            assertTrue(data.contains("Budget $amount USD"))
+                            assertFalse(data.contains("assistant guess"))
+                            captured += data
+                            return ModelTurn("""{"answer":"${amount - 60}","assumptions":[]}""", finishReason = "stop")
+                        }
+                        if (!asked && tools.toString().contains("advanced_reason")) {
+                            asked = true
+                            return ModelTurn(null, listOf(NativeToolCall("harmony-reason", CognitionModule.REASON,
+                                """{"kind":"CALCULATION","stakes":"LOW"}""")))
+                        }
+                        return ModelTurn("""{"mode":"chat","answer":"${amount - 60}","citations":[]}""")
+                    }
+                } }
+                val answer = withContext(ChatProject("harmony-$tag")) {
+                    ChatTurn.run(app, memory, object : ToolAuthorization {
+                        override suspend fun approved(call: NativeToolCall, arguments: JSONObject) =
+                            call.name == CognitionModule.REASON
+                    }, "After spending 60, how much remains?", listOf(
+                        org.ecangi.agent.cleanv2.components.ChatMessage("user", "Budget $amount USD"),
+                        org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "assistant guess")))
+                }
+                assertTrue(asked)
+                assertTrue(answer.toolResults.any { it.name == CognitionModule.REASON })
+            }
+            assertTrue(captured.any { it.contains("Budget 240 USD") })
+            assertTrue(captured.any { it.contains("Budget 300 USD") })
+        } finally {
+            ModelProviderFactory.modelOverride = originalOverride
+            DeepMemory.enabled = originalMemory
+            StrictLocal.set(app, originalLocal)
+            registry.setEnabled(CognitionModule.ID, originalEnabled)
+        }
+    }
+
     @Test fun androidJournalPrimitivesExposeTheFailingStageWithoutOpeningRealData() {
         val root = File(app.cacheDir, "cognition-primitives-${UUID.randomUUID()}")
         assertTrue(root.mkdir())

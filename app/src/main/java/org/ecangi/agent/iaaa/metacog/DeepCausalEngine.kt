@@ -91,9 +91,9 @@ internal class DeepCausalEngine(
 }
 
 /** No model call unless trusted application asks for it; no tools, no provider change or credential access. */
-internal class ModelCausalReader(private val provider: LLMProvider) : CausalReader {
+internal class ModelCausalReader(private val provider: LLMProvider, private val context: ReasonContext = ReasonContext.EMPTY) : CausalReader {
     override suspend fun read(question: String): String? =
-        provider.ask(messages(FORM, question), JSONArray(), "none").completedPathText()
+        provider.ask(messages(FORM, question, context), JSONArray(), "none").completedPathText()
             ?.takeIf { CausalForm.parse(it, requirePrecision = true) != null }
 
     companion object {
@@ -118,12 +118,13 @@ internal class ModelCausalReader(private val provider: LLMProvider) : CausalRead
 }
 
 /** Caller must supply its existing deep-thinking provider. Separate paths do not see prior answers. */
-internal class ModelDeepPath(private val provider: LLMProvider, private val family: String) : DeepPath {
+internal class ModelDeepPath(private val provider: LLMProvider, private val family: String,
+                             private val context: ReasonContext = ReasonContext.EMPTY) : DeepPath {
     override suspend fun answer(question: String): String? = ModelPaths.parse(
-        provider.ask(messages("Reason carefully, then answer yes/no. " + ModelPaths.FORM, question),
+        provider.ask(messages("Reason carefully, then answer yes/no. " + ModelPaths.FORM, question, context),
             JSONArray(), "none").completedPathText(), family)?.answer
 }
 
-private fun messages(instruction: String, question: String): JSONArray = JSONArray()
-    .put(JSONObject().put("role", "system").put("content", instruction))
-    .put(JSONObject().put("role", "user").put("content", question))
+private fun messages(instruction: String, question: String, context: ReasonContext): JSONArray =
+    context.append(JSONArray().put(JSONObject().put("role", "system").put("content", instruction + context.instruction())))
+        .put(JSONObject().put("role", "user").put("content", question))

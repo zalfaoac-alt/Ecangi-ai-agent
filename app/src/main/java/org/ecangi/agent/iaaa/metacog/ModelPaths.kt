@@ -10,13 +10,14 @@ import org.json.JSONObject
  * One line of thought = one separate model call without tools. The call never sees earlier answers: a model that sees
  * an answer tends to agree with it, and then the agreement says nothing.
  */
-class ModelPaths(private val provider: LLMProvider, private val question: String,
-                 private val family: String) : PathRunner {
+class ModelPaths internal constructor(private val provider: LLMProvider, private val question: String,
+                 private val family: String, private val context: ReasonContext) : PathRunner {
+    constructor(provider: LLMProvider, question: String, family: String) : this(provider, question, family, ReasonContext.EMPTY)
     override suspend fun run(strategy: Strategy, attempt: Int): PathAnswer? =
         parse(provider.ask(messages(strategy), JSONArray(), "none").completedPathText(), family)
 
-    internal fun messages(strategy: Strategy): JSONArray = JSONArray()
-        .put(JSONObject().put("role", "system").put("content", strategy.instruction + " " + FORM))
+    internal fun messages(strategy: Strategy): JSONArray = context.append(JSONArray()
+        .put(JSONObject().put("role", "system").put("content", strategy.instruction + " " + FORM + context.instruction())))
         .put(JSONObject().put("role", "user").put("content", question))
 
     companion object {

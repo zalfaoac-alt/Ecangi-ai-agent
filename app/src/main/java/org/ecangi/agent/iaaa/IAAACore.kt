@@ -65,7 +65,9 @@ class NativeToolOrchestrator(
         val result = kotlinx.coroutines.withContext(route +
             org.ecangi.agent.iaaa.composio.ComposioRun(authorization) + OrchestraTurn() +
             org.ecangi.agent.iaaa.cognitionruntime.CognitionTurn(provider,
-                coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text, { cognitionPermit?.holds() == true && cognitionCurrent() })) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved, lastCallUsed = route.lastCallUsed)
+                coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text,
+                coroutineContext[org.ecangi.agent.iaaa.cognitionruntime.ReasonTurnData]?.context
+                    ?: org.ecangi.agent.iaaa.metacog.ReasonContext.EMPTY, { cognitionPermit?.holds() == true && cognitionCurrent() })) { runInternal(prompt, context, requireTool, systemMessages, envelopeMode, observations) }.copy(achievedLevel = route.achieved, lastCallUsed = route.lastCallUsed)
         return CoreEndings.guarded(result, observations, ActionPolicy.userQuestion(prompt), envelopeMode, ::permissionFor)
     }
     private suspend fun runInternal(prompt: String, context: List<Pair<String, String>>,
