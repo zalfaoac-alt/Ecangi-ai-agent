@@ -8,6 +8,7 @@ import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import org.ecangi.agent.iaaa.ModelTurn
 import org.ecangi.agent.iaaa.ProviderFailure
+import org.ecangi.agent.iaaa.StructuredReplyScope
 import org.ecangi.agent.iaaa.ToolLimitEnding
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.ecangi.agent.iaaa.governance.OutboundPolicy
@@ -41,6 +42,8 @@ class BackupRoute(private val name: String, private val full: Boolean, private v
 
     /** The answer, or null when this model could not answer. Reaching its budget is reported, never bypassed. */
     suspend fun attempt(messages: JSONArray, tools: JSONArray, choice: String): ModelTurn? {
+        // A question-only backup has no authority to receive an internal reasoning contract or its context.
+        if (!full && StructuredReplyScope.active()) return null
         val turn = try {
             if (full) provider.complete(messages, tools, choice)
             // It was offered no tools, so a tool request from it is not an answer and never reaches the tool gate.
@@ -66,7 +69,7 @@ class BackupRoute(private val name: String, private val full: Boolean, private v
         }
         val text = turn.content
         val language = ToolLimitEnding.languageOf(coroutineContext[PhoneIntents.Owner]?.text ?: lastQuestion(messages))
-        return if (text.isNullOrBlank() || turn.toolCalls.isNotEmpty()) turn
+        return if (StructuredReplyScope.active() || text.isNullOrBlank() || turn.toolCalls.isNotEmpty()) turn
             else turn.copy(content = marked(text, notice(name, full, language)))
     }
 

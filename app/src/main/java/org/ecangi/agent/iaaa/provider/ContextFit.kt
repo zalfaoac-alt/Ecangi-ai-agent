@@ -1,6 +1,7 @@
 package org.ecangi.agent.iaaa.provider
 
 import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.StructuredReplyScope
 import org.ecangi.agent.iaaa.ToolLimitEnding
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,6 +55,8 @@ internal object ContextFit {
     /** Sends [messages]; when they are too long, their shorter forms one after the other. A refusal for size costs nothing. */
     suspend fun complete(messages: JSONArray, ownerWords: String, ask: suspend (JSONArray) -> ModelTurn): ModelTurn {
         val tooLarge = try { return ask(messages) } catch (e: RequestTooLarge) { e }
+        // A machine proof must not silently change when authorized evidence cannot fit the selected model.
+        if (StructuredReplyScope.active()) throw tooLarge
         for (form in shorter(messages)) {
             val turn = try { ask(form) } catch (_: RequestTooLarge) { continue }
             return told(turn, ownerWords)

@@ -1,8 +1,10 @@
 package org.ecangi.agent.iaaa.cognitionruntime
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.LLMProvider
 import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.StructuredReplyScope
 import org.ecangi.agent.iaaa.ask
 import org.ecangi.agent.iaaa.creative.InsightOutcome
 import org.ecangi.agent.iaaa.creative.Status
@@ -87,7 +89,7 @@ internal class CognitiveProvider(
         if (!allowed()) throw CancellationException("Cognition permit expired")
         check(used < maximum) { "Cognition model-call limit" }
         used++
-        val reply = parent.ask(messages, tools, toolChoice)
+        val reply = withContext(StructuredReplyScope()) { parent.ask(messages, tools, toolChoice) }
         if (!allowed()) throw CancellationException("Cognition result arrived after stop")
         return reply
     }

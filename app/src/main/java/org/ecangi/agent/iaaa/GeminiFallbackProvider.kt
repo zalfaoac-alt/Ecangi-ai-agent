@@ -127,7 +127,7 @@ class GeminiFallbackProvider(
         val text = turn.content
         val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
         val language = ToolLimitEnding.languageOf(owner.orEmpty())
-        return if (text.isNullOrBlank() || turn.toolCalls.isNotEmpty()) turn
+        return if (StructuredReplyScope.active() || text.isNullOrBlank() || turn.toolCalls.isNotEmpty()) turn
             else turn.copy(content = BackupRoute.marked(text,
                 BackupRoute.notice(checkNotNull(name), true, language)))
     }
@@ -170,7 +170,7 @@ class GeminiFallbackProvider(
     /** Null when Gemini may not or could not answer; the original error is then reported unchanged. */
     private suspend fun geminiAnswer(messages: JSONArray, cause: Throwable?): ModelTurn? {
         val owner = kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.phone.PhoneIntents.Owner]?.text
-        val allowed = if (cause == null || !geminiReady()) null
+        val allowed = if (StructuredReplyScope.active() || cause == null || !geminiReady()) null
             else org.ecangi.agent.iaaa.governance.OutboundPolicy.forGemini(messages, owner)
         if (allowed == null) return null
         org.ecangi.agent.iaaa.modules.WorkLease.require()
