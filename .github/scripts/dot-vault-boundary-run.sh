@@ -25,7 +25,12 @@ fi
 # emulator on this exact candidate, not mixed with the original full-suite state.
 if [ "${EAGLE_ISOLATE_USAGE_COMPOSITE:-}" = "1" ]; then
   [ -z "$only" ] || { echo 'isolation flag is for the original full suite only' >&2; exit 1; }
-  test_scope+=("-Pandroid.testInstrumentationRunnerArguments.notClass=org.ecangi.agent.e2e.UsageCompositeRestoreDeviceTest")
+  excluded="org.ecangi.agent.e2e.UsageCompositeRestoreDeviceTest"
+  if [ "${EAGLE_ISOLATE_USAGE_KEY:-}" = "1" ]; then
+    excluded="$excluded,org.ecangi.agent.e2e.UsageKeyIsolationDeviceTest"
+    echo 'Synthetic usage-key witness runs in its own mandatory fresh emulator job on same SHA.'
+  fi
+  test_scope+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$excluded")
   echo 'New composite test runs in its own mandatory fresh emulator job on same SHA.'
 fi
 stop_log=$(mktemp)

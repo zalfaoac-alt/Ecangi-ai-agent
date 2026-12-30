@@ -75,7 +75,7 @@ object ChatTurn {
         prepare: suspend () -> String = { prompt }
     ): AgentAnswer {
         if (org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary.effectsBlocked(kotlin.coroutines.coroutineContext)) throw ProviderFailure.Unavailable("Use the isolated Self-Audit executor.")
-        // The learning permission belongs to this turn, even if memory is later switched off and on.
+        // Memory authority belongs to this turn, even if memory is later switched off and on.
         val memoryPermit = org.ecangi.agent.iaaa.deepmemory.MemorySwitch.permit(context)
         ScreenPolicy.attach(context)
         val traceStore = if (kotlin.coroutines.coroutineContext[TemporaryChat.Key] == null)
@@ -86,7 +86,7 @@ object ChatTurn {
                 ActionPolicy.userQuestion(prompt), previous.lastOrNull { it.role == "user" }?.content.orEmpty())
             val ownerScope = if (approvals is SessionToolApproval) owner + org.ecangi.agent.iaaa.photos.PhotoVisionApproval(approvals) +
                 org.ecangi.agent.iaaa.tools.PdfVisionConsent(approvals) + OtherProjectConsent(approvals) else owner
-            kotlinx.coroutines.withContext(ownerScope + org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn)) {
+            kotlinx.coroutines.withContext(ownerScope + memoryPermit + org.ecangi.agent.iaaa.cite.SemanticSupport.turnElement(turn)) {
                 val prepared = prepare()
                 runTurn(context, memory, approvals, prepared, previous).copy(turn = turn).also {
                     // A turn that read his apps still learns from his own words, never from the reply: it carries app content.
