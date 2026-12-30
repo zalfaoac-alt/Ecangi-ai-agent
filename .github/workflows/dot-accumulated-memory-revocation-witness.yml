@@ -1,7 +1,7 @@
-name: Accumulated native memory result revocation witness
+name: Accumulated native memory result correction and regressions
 on:
   push:
-    branches: ["dot/accumulated-memory-revocation-witness-20261230"]
+    branches: ["dot/accumulated-memory-revocation-fix-20261230"]
 permissions:
   contents: read
 jobs:
@@ -23,7 +23,7 @@ jobs:
       - name: Confirm exact code under test, not harness head
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$GITHUB_REF" = refs/heads/dot/accumulated-memory-revocation-witness-20261230
+          test "$GITHUB_REF" = refs/heads/dot/accumulated-memory-revocation-fix-20261230
           printf 'RUNTIME_TESTED_SHA=%s TREE=%s API=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "35"
       - uses: actions/setup-java@v4
         with:
@@ -48,6 +48,48 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
+      - name: Focused original JVM regressions and quality measurements
+        run: >-
+          gradle --no-daemon --max-workers=2 --init-script .github/scripts/quality-ratchet.init.gradle
+          :app:detekt :app:testDebugUnitTest
+          --tests 'org.ecangi.agent.iaaa.deepmemory.*'
+          --tests 'org.ecangi.agent.iaaa.cognitionruntime.*'
+          --tests 'org.ecangi.agent.iaaa.metacog.*'
+          --tests 'org.ecangi.agent.iaaa.selfcheck.*'
+          --tests 'org.ecangi.agent.cleanv2.*'
+          --tests 'org.ecangi.agent.iaaa.IAAACoreTest'
+          --tests 'org.ecangi.agent.iaaa.NativeToolDispatchTest'
+          :app:compileDebugAndroidTestKotlin --continue --stacktrace
+      - name: Focused regression receipt and numerical Detekt
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import collections, hashlib, pathlib, xml.etree.ElementTree as E, json
+          root=pathlib.Path('app/build/test-results/testDebugUnitTest')
+          files=list(root.glob('TEST-*.xml'))
+          counts=collections.Counter()
+          rows=[]
+          for f in files:
+              for t in E.parse(f).getroot().iter('testcase'):
+                  state=next((k for k in ('failure','error','skipped') if t.find(k) is not None),'passed')
+                  counts[state]+=1
+                  rows.append((t.get('classname'),t.get('name'),state))
+                  if state!='passed': print('FOCUSED_NONPASS',rows[-1])
+          print('FOCUSED_JVM_COUNTS',dict(counts),'XMLs',len(files),'unique',len({(r[0],r[1]) for r in rows}))
+          assert counts['passed']>=1879 and counts['failure']==counts['error']==counts['skipped']==0,counts
+          assert len({(r[0],r[1]) for r in rows})==len(rows)
+          mandatory={'revokedLearningDoesNotResumeJustBecauseMemoryWasReenabled','queuedLocalLearningMustRecheckRevocationAtTheWriteFence','ordinaryLearningWhileEnabledStillSavesOwnerFact','aFreshPermitMayLearnAfterReenableButAnOldPermitCannot'}
+          assert mandatory <= {r[1] for r in rows if r[0].endswith('.MemoryRevocationWitnessTest') and r[2]=='passed'}
+          detekt=pathlib.Path('app/build/reports/detekt/detekt.xml')
+          c=collections.Counter(e.get('source') for e in E.parse(detekt).getroot().iter('error'))
+          quality=pathlib.Path('.github/quality/ratchet-baseline.json')
+          assert hashlib.sha256(quality.read_bytes()).hexdigest()==quality.with_suffix('.sha256').read_text().strip()
+          before=json.loads(quality.read_text())
+          excess={k:[v,before['detekt'].get(k,0)] for k,v in c.items() if v>before['detekt'].get(k,0)}
+          print('FOCUSED_DETEKT_COUNTS',sum(c.values()),len(c),json.dumps(c,sort_keys=True))
+          print('FOCUSED_DETEKT_RULE_EXCESS',excess)
+          assert not excess and sum(c.values())<=6654
+          PY
       - name: Execute actual ChatTurn recall and fake provider on a fresh emulator
         if: always() && !cancelled()
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
@@ -65,7 +107,7 @@ jobs:
             adb shell dumpsys meminfo org.ignacio.aiagent | head -60 || true;
             exit "$status"'
         env:
-          EAGLE_TEST_ONLY: 'org.ecangi.agent.e2e.AccumulatedRecallRevocationDeviceTest'
+          EAGLE_TEST_ONLY: 'org.ecangi.agent.e2e.AccumulatedRecallRevocationDeviceTest,org.ecangi.agent.e2e.MemoryRecallRevocationDeviceTest'
       - name: Report original XML result and diagnostic log excerpts
         if: always()
         shell: bash
@@ -91,6 +133,6 @@ jobs:
               for line in [line for line in log.read_text(errors='replace').splitlines()
                            if any(k in line for k in ('AccumulatedRecallRevocationDeviceTest','AndroidRuntime','am_crash','OutOfMemoryError','lowmemorykiller','Failed to collect certificates'))][-200:]:
                   print('TURN_PERMIT_DIAGNOSTIC',line[:1000])
-          assert counts=={'passed':3},counts
-          assert names=={'accumulatedRecallStaysAvailableWhenPermitRemainsOn','accumulatedRecallMustNotBeResentAfterOff','accumulatedRecallMustNotBeResentAfterOffOn'},names
+          assert counts=={'passed':6},counts
+          assert names=={'accumulatedRecallStaysAvailableWhenPermitRemainsOn','accumulatedRecallMustNotBeResentAfterOff','accumulatedRecallMustNotBeResentAfterOffOn','freshRecallWhenOnReturnsAndSendsSyntheticNote','recallOffAfterOfferDoesNotReadOrSendSyntheticNote','oldRecallAfterOffOnDoesNotReadOrSendSyntheticNote'},names
           PY

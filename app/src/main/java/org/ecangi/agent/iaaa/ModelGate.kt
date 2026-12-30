@@ -4,6 +4,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.cognitive.DeepThinking
 import org.ecangi.agent.iaaa.modules.WorkLease
+import org.ecangi.agent.iaaa.deepmemory.MemoryReplayFence
 import org.json.JSONArray
 
 /**
@@ -26,5 +27,5 @@ internal object ModelGate {
 internal suspend fun LLMProvider.ask(messages: JSONArray, tools: JSONArray = JSONArray(),
                                      toolChoice: String = "none"): ModelTurn {
     if (!ModelGate.open()) throw ProviderFailure.LastTry()
-    return complete(messages, tools, toolChoice)
+    return complete(currentCoroutineContext()[MemoryReplayFence]?.project(messages) ?: messages, tools, toolChoice)
 }

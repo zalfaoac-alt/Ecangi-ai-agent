@@ -4,6 +4,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.modules.WorkLease
 import org.ecangi.agent.iaaa.deepmemory.MemorySwitch
+import org.ecangi.agent.iaaa.deepmemory.MemoryReplayFence
 import org.json.JSONArray
 import org.json.JSONObject
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
@@ -233,7 +234,7 @@ class NativeToolOrchestrator(
                     rawRecord.copy(actionVerdict = ExecutionOutcomeGuard.verdict(rawRecord, arguments))
                 } else rawRecord
                 totalToolCalls++
-                observations.add(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output,
+                observations.add(record); coroutineContext[MemoryReplayFence]?.observe(record); journal?.finished(call.id, call.name, record.transportSuccess, record.output,
                     record.actionVerdict?.status)
                 policy.observe(call.name, record)
                 val gmailEnding = org.ecangi.agent.iaaa.composio.GmailEnding(
