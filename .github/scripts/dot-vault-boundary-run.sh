@@ -30,6 +30,10 @@ if [ "${EAGLE_ISOLATE_USAGE_COMPOSITE:-}" = "1" ]; then
     excluded="$excluded,org.ecangi.agent.e2e.UsageKeyIsolationDeviceTest"
     echo 'Synthetic usage-key witness runs in its own mandatory fresh emulator job on same SHA.'
   fi
+  if [ "${EAGLE_ISOLATE_G02:-}" = "1" ]; then
+    excluded="$excluded,org.ecangi.agent.e2e.OperationalHarmonyJourneyDeviceTest"
+    echo 'G02 fresh-emulator journey is mandatory in its separately isolated exact-SHA job.'
+  fi
   test_scope+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$excluded")
   echo 'New composite test runs in its own mandatory fresh emulator job on same SHA.'
 fi
