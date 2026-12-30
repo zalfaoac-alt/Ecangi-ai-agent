@@ -292,15 +292,16 @@ object DeepMemory {
         val app = context.applicationContext
         val question = ActionPolicy.userQuestion(prompt)
         val reply = runCatching { JSONObject(answer.text).optString("answer") }.getOrNull()?.takeIf { it.isNotBlank() } ?: answer.text
-        scope.launch(ChatProject(project)) {
+        val memoryPermit = MemorySwitch.permit(app)
+        scope.launch(ChatProject(project) + memoryPermit) {
             lock.withLock {
                 if (ScreenPolicy.stopped.get()) return@withLock
-                val learns = !MemorySwitch.off(app)   // his switch; chats are still backed up below
-                if (learns) rememberWords(app, question)   // on the phone
-                val cloud = learns && cloudExtraction(app) && TextIndex.tokens(question).size >= 3
+                // Chats are backed up below even when the turn's learning permit was revoked.
+                if (memoryPermit.holds()) rememberWords(app, question)
+                val cloud = memoryPermit.holds() && cloudExtraction(app) && TextIndex.tokens(question).size >= 3
                 if (cloud) runCatching { extract(app, question, reply) }
                 if (ScreenPolicy.stopped.get()) return@withLock
-                if (learns) MemoryWriteHealth.track(MemoryWriteHealth.Kind.SUMMARY) {
+                if (memoryPermit.holds()) MemoryWriteHealth.track(MemoryWriteHealth.Kind.SUMMARY) {
                     ConversationIdentity.match(ChatProject.reminded(ChatHistoryManager.loadSessions(app), project), previous, RECENT)
                         ?.let { summarize(app, it.messages, question, reply, ConversationIdentity.sessionKey(it.session)) }
                 }

@@ -137,6 +137,56 @@ class CognitionRuntimeDeviceTest {
         }
     }
 
+    @Test fun memoryOffThenOnRevokesExistingCognitionPermitBeforeInnerModelCall() = runBlocking<Unit> {
+        val registry = ModuleRegistry.forApp(app)
+        val originalEnabled = registry.isEnabled(CognitionModule.ID)
+        val originalLocal = StrictLocal.on()
+        val originalOverride = ModelProviderFactory.modelOverride
+        val originalMemory = DeepMemory.enabled
+        val originalOff = MemorySwitch.off(app)
+        val tag = UUID.randomUUID().toString()
+        val memory = SovereignMemory(MemoryStore(File(app.cacheDir, "revoke-notes-$tag.json")),
+            MemoryStore(File(app.cacheDir, "revoke-trash-$tag.json")))
+        var outer = 0
+        var inner = 0
+        try {
+            assertTrue(registry.setEnabled(CognitionModule.ID, true))
+            StrictLocal.set(app, false)
+            MemorySwitch.set(app, false)
+            DeepMemory.enabled = { false }
+            ModelProviderFactory.modelOverride = { object : LLMProvider {
+                override suspend fun complete(messages: JSONArray, tools: JSONArray, toolChoice: String): ModelTurn {
+                    if (messages.optJSONObject(0)?.optString("content").orEmpty().contains("End with one JSON object")) {
+                        inner++
+                        return ModelTurn("""{"answer":"2000","assumptions":[]}""", finishReason = "stop")
+                    }
+                    if (++outer == 1) {
+                        MemorySwitch.set(app, true)
+                        MemorySwitch.set(app, false)
+                        return ModelTurn(null, listOf(NativeToolCall("revoked-cognition", CognitionModule.REASON,
+                            """{"kind":"CALCULATION","stakes":"LOW"}""")))
+                    }
+                    return ModelTurn("""{"mode":"chat","answer":"Synthetic revocation control.","citations":[]}""")
+                }
+            } }
+            val answer = withContext(ChatProject("synthetic-revocation-$tag")) {
+                ChatTurn.run(app, memory, object : ToolAuthorization {
+                    override suspend fun approved(call: NativeToolCall, arguments: JSONObject) =
+                        call.name == CognitionModule.REASON
+                }, "125 * 16", emptyList())
+            }
+            assertEquals(0, inner)
+            val refused = JSONObject(answer.toolResults.single { it.id == "revoked-cognition" }.output)
+            assertEquals("COGNITION_NOT_PERMITTED", refused.getString("code"))
+        } finally {
+            ModelProviderFactory.modelOverride = originalOverride
+            DeepMemory.enabled = originalMemory
+            MemorySwitch.set(app, originalOff)
+            StrictLocal.set(app, originalLocal)
+            registry.setEnabled(CognitionModule.ID, originalEnabled)
+        }
+    }
+
     @Test fun androidJournalPrimitivesExposeTheFailingStageWithoutOpeningRealData() {
         val root = File(app.cacheDir, "cognition-primitives-${UUID.randomUUID()}")
         assertTrue(root.mkdir())

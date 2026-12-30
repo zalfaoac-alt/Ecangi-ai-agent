@@ -115,6 +115,7 @@ object ChatTurn {
             (tools + registry?.enabledTools().orEmpty().map { it.tool }).map { it.definition.name to it.definition.description },
             registry?.rows?.value.orEmpty().filter { it.enabled }.map { it.name },
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id, ModelProviderFactory.mind(context))
+        val memoryGeneration = org.ecangi.agent.iaaa.deepmemory.MemorySwitch.generation
         var reasonFacts = emptyList<String>()
         val system = if (temporary) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
             else {
@@ -135,7 +136,8 @@ object ChatTurn {
         val reasoningContext = if (temporary) org.ecangi.agent.iaaa.metacog.ReasonContext.EMPTY else
             org.ecangi.agent.iaaa.metacog.ReasonContext.capture(
                 previous.filter { it.role == "user" && it.attachments.isEmpty() && !it.localConnectorResult }.map { it.content },
-                if (memoryOff || evidenceRestricted) emptyList() else reasonFacts,
+                if (memoryOff || evidenceRestricted || org.ecangi.agent.iaaa.deepmemory.MemorySwitch.generation != memoryGeneration)
+                    emptyList() else reasonFacts,
                 omittedInput = previous.any { it.role == "user" && (it.attachments.isNotEmpty() || it.localConnectorResult) })
         val provider = ModelProviderFactory.create(context, freeFirstChat = true).let { kotlin.coroutines
             .coroutineContext[TraceRuntime]?.wrap(it) ?: it }
@@ -164,6 +166,7 @@ object ChatTurn {
                 runCatching { cognitionPolicy?.generation == cognitionGeneration }.getOrDefault(false) &&
                 org.ecangi.agent.iaaa.governance.StrictLocal.generation == cognitionPrivacy &&
                 org.ecangi.agent.iaaa.deepmemory.MemorySwitch.off(context) == memoryOff &&
+                org.ecangi.agent.iaaa.deepmemory.MemorySwitch.generation == memoryGeneration &&
                 (reasonFacts.isEmpty() || !org.ecangi.agent.iaaa.deepmemory.MemoryBackup.restorePending(context)) }
         ).run(prompt, historyContext(previous, runCatching { ledger.list().associate { it.sourceId to it.url } }.getOrDefault(emptyMap())), systemMessages = org.ecangi.agent.iaaa.composio.ComposioSituation.attach(org.ecangi.agent.iaaa.cite.ReplyFollowUp.attachEvidence(system, previous.lastOrNull { it.role == "assistant" }?.verification), apps), envelopeMode = true) }
         } catch (e: Exception) {

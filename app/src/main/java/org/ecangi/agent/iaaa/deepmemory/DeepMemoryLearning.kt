@@ -6,6 +6,7 @@ import org.ecangi.agent.iaaa.ActionPolicy
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.ModelProviderFactory
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.CancellationException
 import org.ecangi.agent.iaaa.ask
 import java.io.File
 
@@ -13,8 +14,12 @@ import java.io.File
 // optional model extraction (privacy-filtered) and the rolling summary.
 
 /** The owner's own words, read by fixed rules on the phone: confirmed facts, slots corrected with history. */
-fun DeepMemory.learnLocally(context: Context, question: String): Int =
-    MemoryBackup.stableLocalMemory(context, 0) { learnWords(facts(context), question) }
+fun DeepMemory.learnLocally(context: Context, question: String): Int {
+    val permit = MemorySwitch.permit(context)
+    return MemoryBackup.stableLocalMemory(context, 0) {
+        if (permit.holds()) learnWords(facts(context), question) else 0
+    }
+}
 
 /**
  * The same after an answer, in its turn among other changes and after a running restore, never skipped because
@@ -22,13 +27,20 @@ fun DeepMemory.learnLocally(context: Context, question: String): Int =
  */
 internal suspend fun DeepMemory.rememberWords(context: Context, question: String) {
     val project = currentCoroutineContext()[ChatProject]?.name
-    MemoryWriteHealth.track(MemoryWriteHealth.Kind.FACTS) {
-        val learned = MemoryBackup.changeMemory(context, null) {
-            val store = facts(context)
-            learnWords(store, question, project).also { check(store.healthy() && !store.refused) { "facts not saved" } }
+    val permit = currentCoroutineContext()[MemorySwitch.Permit] ?: MemorySwitch.permit(context)
+    if (!permit.holds()) return
+    try {
+        val entered = MemoryBackup.changeMemory(context, null) {
+            // A queued writer must check again once the restore/write gate has actually admitted it.
+            if (permit.holds()) MemoryWriteHealth.track(MemoryWriteHealth.Kind.FACTS) {
+                val store = facts(context)
+                learnWords(store, question, project).also { check(store.healthy() && !store.refused) { "facts not saved" } }
+            }
+            Unit
         }
-        checkNotNull(learned) { "an unfinished restore needs the owner first" }
-    }
+        if (entered == null && permit.holds()) MemoryWriteHealth.failed(MemoryWriteHealth.Kind.FACTS)
+    } catch (e: CancellationException) { throw e }
+    catch (_: Exception) { if (permit.holds()) MemoryWriteHealth.failed(MemoryWriteHealth.Kind.FACTS) }
 }
 
 internal fun learnWords(store: FactStore, question: String, project: String? = null): Int {
@@ -41,6 +53,8 @@ internal fun learnWords(store: FactStore, question: String, project: String? = n
 }
 
 internal suspend fun DeepMemory.extract(context: Context, question: String, reply: String) {
+    val permit = currentCoroutineContext()[MemorySwitch.Permit] ?: MemorySwitch.permit(context)
+    if (!permit.holds()) return
     // C4-AUD-07: a question, or words he quoted, is not a statement to learn from.
     val asked = ActionPolicy.unquoted(question).trim()
     if (asked.endsWith("?") || asked.endsWith("؟")) return
@@ -56,7 +70,7 @@ internal suspend fun DeepMemory.extract(context: Context, question: String, repl
     val seen = related.associate { it.id to it.updated }
     // The network call holds no memory lock; the result is applied afterwards inside the restore fence, against the
     // memory as it is then (C4 third audit: a delayed result never reverses a deletion, restore or correction).
-    val on = { !MemorySwitch.off(context) }
+    val on = permit::holds
     val out = MemorySwitch.whileOn(on) { ModelProviderFactory.create(context).ask(messages).content } ?: return
     MemoryBackup.changeMemory(context, Unit) {
         if (!on()) return@changeMemory   // he switched memory off while this was waiting for its turn
@@ -82,12 +96,14 @@ fun DeepMemory.summaryPlan(conversation: List<ChatMessage>, question: String, re
 }
 
 internal suspend fun DeepMemory.summarize(context: Context, previous: List<ChatMessage>, question: String, reply: String, sessionKey: String) {
+    val permit = currentCoroutineContext()[MemorySwitch.Permit] ?: MemorySwitch.permit(context)
+    if (!permit.holds()) return
     val store = summaries(context)
     val plan = summaryPlan(previous, question, reply, store, sessionKey) ?: return
-    val out = MemorySwitch.whileOn({ !MemorySwitch.off(context) }) {
+    val out = MemorySwitch.whileOn(permit::holds) {
         if (cloudExtraction(context)) ModelProviderFactory.create(context)
             .ask(outboundSummary(plan.before, plan.newer)).content
         else LocalSummary.summarize(plan.before, plan.newer)   // on the phone: the owner's own sentences, nothing invented
     }
-    if (!out.isNullOrBlank()) store.put(plan.key, plan.covered, out, plan.prefix, previous)
+    if (!out.isNullOrBlank() && permit.holds()) store.put(plan.key, plan.covered, out, plan.prefix, previous)
 }
