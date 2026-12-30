@@ -124,13 +124,15 @@ object DeepMemory {
         }
     }
 
-    suspend fun add(context: Context, memory: SovereignMemory, prompt: String, previous: List<ChatMessage>, system: JSONArray,
-                    onReasonFacts: ((List<String>) -> Unit)? = null): JSONArray {
-        if (!enabled()) return system
+    data class TurnMemory(val messages: JSONArray, val reasonFacts: List<String> = emptyList())
+
+    suspend fun add(context: Context, memory: SovereignMemory, prompt: String, previous: List<ChatMessage>, system: JSONArray): TurnMemory {
+        if (!enabled()) return TurnMemory(system)
         val chatProject = kotlin.coroutines.coroutineContext[ChatProject]?.name   // projects do not mix (CHT-20)
         // C3: every turn gets a memory status. An unfinished or running restore, an unreadable store or a failure is
         // said, never turned into "no memory".
-        fun with(text: String) = JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", text))
+        fun with(text: String, reasonFacts: List<String> = emptyList()) = TurnMemory(
+            JSONArray(system.toString()).put(JSONObject().put("role", "system").put("content", text)), reasonFacts)
         if (MemorySwitch.off(context)) return with(MemorySwitch.NOTE)
         val pending = KnowledgeAuthority.Health(restorePending = true)
         if (MemoryBackup.restorePending(context)) return with(statusOnly(KnowledgeAuthority.Outcome.RESTORE_PENDING, pending))
@@ -169,9 +171,11 @@ object DeepMemory {
                         "$t [note:${e.id} · saved by the owner · ${java.time.Instant.ofEpochMilli(e.timestamp).atZone(java.time.ZoneOffset.UTC).toLocalDate()}]" } ?: t }
                 }.onFailure { unreadable += "saved notes" }.getOrDefault(emptyList())
                 SecureJson.recordsAwaitingOwner().filter { it != "deepmemory/facts.json" }.forEach { unreadable += it }
-                val (outcome, text) = compose(question, withoutOrphans(all, activeNotes), notes, summary, past, project, health,
-                    onReasonFacts = onReasonFacts?.let { sink -> { rows: List<String> -> if (chatProject != null && !MemorySwitch.off(context)) sink(rows) } })
-                with(text.ifBlank { statusOnly(outcome, health) })
+                var reasonFacts = emptyList<String>()
+                val (outcome, text) = compose(question, withoutOrphans(all, activeNotes), notes, summary, past, project, health) { rows ->
+                    if (chatProject != null && !MemorySwitch.off(context)) reasonFacts = rows
+                }
+                with(text.ifBlank { statusOnly(outcome, health) }, reasonFacts)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {

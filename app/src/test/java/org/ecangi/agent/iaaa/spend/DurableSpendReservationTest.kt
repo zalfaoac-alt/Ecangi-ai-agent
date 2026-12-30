@@ -1,7 +1,10 @@
 package org.ecangi.agent.iaaa.spend
 
 import org.ecangi.agent.iaaa.deepmemory.FakePreferences
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneOffset
@@ -18,7 +21,7 @@ class DurableSpendReservationTest {
     private fun store() = SpendMeter.Store(FakePreferences(data), ZoneOffset.UTC)
     private fun meter(s: SpendMeter.Store = store()) = SpendInterceptor(
         { s.statusAt(account, at) }, { t, m -> s.record(account, t, m) }, { "budget" }, { at },
-        statusAt = { s.statusAt(account, it) }, durableStore = s)
+        admission = SpendInterceptor.Admission({ s.statusAt(account, it) }, s))
     // At this time, 10 output tokens cost 6 micros (flash, off peak).
     private fun request(bound: Long?) = Request.Builder().url("https://synthetic.invalid/")
         .tag(SpendBound::class.java, bound?.let(::SpendBound)).build()

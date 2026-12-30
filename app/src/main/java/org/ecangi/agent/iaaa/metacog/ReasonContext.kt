@@ -41,8 +41,8 @@ internal class ReasonContext private constructor(private val payload: String?) {
                     omitted = true; return
                 }
                 val row = JSONObject().put("kind", kind).put("text", text)
-                if (encode(rows + row, true).length > MAX_CONTEXT_CHARS) { omitted = true; return }
-                rows += row
+                if (encode(rows + row, true).length > MAX_CONTEXT_CHARS) omitted = true
+                else rows += row
             }
             // Keep current session's newest relevant evidence first when the data budget is exhausted.
             ownerHistory.asReversed().forEach { add("earlier_owner_statement_newest_first", it) }

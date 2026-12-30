@@ -121,7 +121,11 @@ class CognitionRuntimeDeviceTest {
                         org.ecangi.agent.cleanv2.components.ChatMessage("assistant", "assistant guess")))
                 }
                 assertTrue(asked)
-                assertTrue(answer.toolResults.any { it.name == CognitionModule.REASON })
+                val receipt = JSONObject(answer.toolResults.single { it.name == CognitionModule.REASON }.output)
+                // The adapter receives different context; its unverified synthetic conclusion is not a proof.
+                assertEquals((amount - 60).toString(), receipt.getString("answer"))
+                assertNotEquals("VERIFIED", receipt.getString("status"))
+                assertTrue(receipt.getBoolean("independent_review_required"))
             }
             assertTrue(captured.any { it.contains("Budget 240 USD") })
             assertTrue(captured.any { it.contains("Budget 300 USD") })

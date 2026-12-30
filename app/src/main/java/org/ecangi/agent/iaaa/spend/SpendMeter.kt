@@ -104,6 +104,8 @@ object SpendMeter {
             // transactions, by actual preference-store identity, until a later verified successful save.
             val failedBudgets = java.util.IdentityHashMap<SharedPreferences, MutableMap<String, Long?>>()
             val failedAccounting = java.util.IdentityHashMap<SharedPreferences, MutableSet<String>>()
+            fun blocked(provider: String): Nothing =
+                throw BudgetReached(provider, "Local usage reservation could not be saved; paid requests are blocked.")
         }
 
         /** [micros] null: unknown; [atMost] then says what it can have cost at the most, if anybody can say it. */
@@ -154,22 +156,24 @@ object SpendMeter {
                 dayCount in 0..count && (count != 0L || capped == 0L)
         }
 
-        private fun pendingKey(provider: String, period: String, kind: String) = "$provider:pending:$period:$kind"
+        // Extract only the preference-key codec; the Store continues to own the same shared lock and commits.
+        private class PendingLedger(private val prefs: SharedPreferences) {
+            private fun month(day: LocalDate) = day.toString().take(7)
+            private fun key(provider: String, period: String, kind: String) = "$provider:pending:$period:$kind"
 
-        private fun pending(provider: String, day: LocalDate) = Pending(
-            prefs.getLong(pendingKey(provider, month(day), "count"), 0),
-            prefs.getLong(pendingKey(provider, month(day), "bound"), 0),
-            prefs.getLong(pendingKey(provider, month(day), "unbounded"), 0),
-            prefs.getLong(pendingKey(provider, day.toString(), "count"), 0))
+            fun read(provider: String, day: LocalDate) = Pending(
+                prefs.getLong(key(provider, month(day), "count"), 0),
+                prefs.getLong(key(provider, month(day), "bound"), 0),
+                prefs.getLong(key(provider, month(day), "unbounded"), 0),
+                prefs.getLong(key(provider, day.toString(), "count"), 0))
 
-        private fun pendingEdit(provider: String, day: LocalDate, value: Pending, edit: SharedPreferences.Editor) =
-            edit.putLong(pendingKey(provider, month(day), "count"), value.count)
-                .putLong(pendingKey(provider, month(day), "bound"), value.capped)
-                .putLong(pendingKey(provider, month(day), "unbounded"), value.unbounded)
-                .putLong(pendingKey(provider, day.toString(), "count"), value.dayCount)
-
-        private fun blocked(provider: String): Nothing =
-            throw BudgetReached(provider, "Local usage reservation could not be saved; paid requests are blocked.")
+            fun edit(provider: String, day: LocalDate, value: Pending, edit: SharedPreferences.Editor) =
+                edit.putLong(key(provider, month(day), "count"), value.count)
+                    .putLong(key(provider, month(day), "bound"), value.capped)
+                    .putLong(key(provider, month(day), "unbounded"), value.unbounded)
+                    .putLong(key(provider, day.toString(), "count"), value.dayCount)
+        }
+        private val reservations = PendingLedger(prefs)
 
         internal fun reserve(provider: String, at: Instant, atMost: Long?, validate: (Status) -> Unit): Reservation =
             synchronized(LOCK) {
@@ -178,13 +182,13 @@ object SpendMeter {
                 val before = status(provider, day)
                 if (before.accountingInvalid || before.budgetSaveFailed) blocked(provider)
                 validate(before)
-                val old = pending(provider, day)
+                val old = reservations.read(provider, day)
                 val next = try {
                     Pending(Math.addExact(old.count, 1), Math.addExact(old.capped, atMost ?: 0),
                         Math.addExact(old.unbounded, if (atMost == null) 1 else 0), Math.addExact(old.dayCount, 1))
                 } catch (_: ArithmeticException) { blocked(provider) }
                 val ticket = Reservation(provider, day, "$provider:reservation:${java.util.UUID.randomUUID()}", atMost)
-                val edit = pendingEdit(provider, day, next, prefs.edit()).putLong(ticket.key, atMost ?: -1L)
+                val edit = reservations.edit(provider, day, next, prefs.edit()).putLong(ticket.key, atMost ?: -1L)
                 if (!commit(provider, edit)) blocked(provider)
                 ticket
             }
@@ -194,14 +198,14 @@ object SpendMeter {
         internal fun finish(ticket: Reservation, micros: Long?, unknown: Boolean): Boolean = synchronized(LOCK) {
             val value = prefs.getLong(ticket.key, -2L)
             if (value == -2L) return@synchronized false
-            val old = pending(ticket.provider, ticket.day)
+            val old = reservations.read(ticket.provider, ticket.day)
             val next = Pending(old.count - 1, old.capped - (ticket.bound ?: 0),
                 old.unbounded - if (ticket.bound == null) 1 else 0, old.dayCount - 1)
             if (!old.valid || !next.valid || value != (ticket.bound ?: -1L)) {
                 failedAccounting.getOrPut(prefs) { mutableSetOf() }.add(ticket.provider)
                 return@synchronized false
             }
-            var edit = pendingEdit(ticket.provider, ticket.day, next, prefs.edit()).remove(ticket.key)
+            var edit = reservations.edit(ticket.provider, ticket.day, next, prefs.edit()).remove(ticket.key)
             if (unknown || micros != null)
                 edit = recordEdit(ticket.provider, ticket.day, micros, ticket.bound, edit)
             commit(ticket.provider, edit)
@@ -213,7 +217,7 @@ object SpendMeter {
             val budget = if (blocked) failed?.get(provider) else prefs.getLong("$provider:budget", -1).takeIf { it >= 0 }
             val day = prefs.getLong("$provider:day:$today", 0)
             val monthTotal = prefs.getLong("$provider:month:${month(today)}", 0)
-            val pending = pending(provider, today)
+            val pending = reservations.read(provider, today)
             val corrupt = day < 0 || monthTotal < 0 || !pending.valid || failedAccounting[prefs]?.contains(provider) == true
             val recordedUnknown = prefs.getBoolean("$provider:unknown:${month(today)}", false)
             val priorBound = bound(provider, month(today))

@@ -117,8 +117,14 @@ object ChatTurn {
             java.time.LocalDate.now().toString(), java.time.ZoneId.systemDefault().id, ModelProviderFactory.mind(context))
         var reasonFacts = emptyList<String>()
         val system = if (temporary) org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, emptyList(), base)
-            else org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context, kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name),
-                org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base) { reasonFacts = it }))
+            else {
+                val confirmed = org.ecangi.agent.iaaa.deepmemory.DeepMemory.confirmed(context,
+                    kotlin.coroutines.coroutineContext[org.ecangi.agent.iaaa.deepmemory.ChatProject]?.name)
+                val memoryTurn = org.ecangi.agent.iaaa.deepmemory.DeepMemory.add(context, memory, prompt, previous, base)
+                reasonFacts = memoryTurn.reasonFacts
+                org.ecangi.agent.iaaa.cognitive.TurnBrief.attach(question, confirmed,
+                    org.ecangi.agent.iaaa.cognitive.Situation.attach(context, memory, memoryTurn.messages))
+            }
         val apps = if (registry?.enabledTools().orEmpty().none { it.tool.definition.name == "composio_search" }) null else
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ecangi.agent.iaaa.composio.ComposioSituation.connected(System.currentTimeMillis()) { org.ecangi.agent.iaaa.composio.ComposioKey(context).client().toolkits() } }
         val cognitionPolicy = runCatching { org.ecangi.agent.iaaa.provider.FreeProviderPolicy(context) }.getOrNull()

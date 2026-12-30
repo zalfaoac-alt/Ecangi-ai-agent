@@ -25,9 +25,10 @@ class SpendInterceptor(
     private val reachedText: (SpendMeter.Status) -> String,
     private val clock: () -> Instant = Instant::now,
     private val unknown: (Instant, Long?) -> Unit = { at, _ -> record(at, null) },
-    private val statusAt: (Instant) -> SpendMeter.Status = { status() },
-    private val durableStore: SpendMeter.Store? = null
+    private val admission: Admission = Admission({ status() })
 ) : Interceptor {
+    data class Admission(val statusAt: (Instant) -> SpendMeter.Status, val durableStore: SpendMeter.Store? = null)
+    private val durableStore = admission.durableStore
     private val inFlight = SpendInFlight()
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -37,7 +38,7 @@ class SpendInterceptor(
             requireBudget(it, 0, false, bound)
         }
         val arrived = if (ticket != null) ({}) else inFlight.enterChecked(bound) { known, unknown ->
-            requireBudget(statusAt(admittedAt), known, unknown, bound)
+            requireBudget(admission.statusAt(admittedAt), known, unknown, bound)
         }
         val charge = object : Charge {
             override fun known(micros: Long) {
