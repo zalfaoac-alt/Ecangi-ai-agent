@@ -3,6 +3,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.ecangi.agent.iaaa.modules.WorkLease
+import org.ecangi.agent.iaaa.deepmemory.MemorySwitch
 import org.json.JSONArray
 import org.json.JSONObject
 import org.ecangi.agent.iaaa.modules.ModuleRegistry
@@ -80,8 +81,9 @@ class NativeToolOrchestrator(
         val scope = if (envelopeMode && requireTool == null) EvidenceScope.resolve(question) else EvidenceScope.DEFAULT
         val planningOnly = EvidenceScope.planningOnly(question)
         val suppliedOnly = scope == EvidenceScope.SUPPLIED && EvidenceScope.explicitSuppliedOnly(question)
+        val memoryPermit = coroutineContext[MemorySwitch.Permit]
         val permits: (String) -> Boolean = { name ->
-            scope.permits(name, suppliedOnly) && (!planningOnly || if (ActionGate.categoryOf(name) != null)
+            MemorySwitch.permits(memoryPermit, name) && scope.permits(name, suppliedOnly) && (!planningOnly || if (ActionGate.categoryOf(name) != null)
                 ActionGate.decide(ActionGate.Request(name, question, "", attended = false, stopped = false)).allowed
             else ExecutionPolicy.levelOf(name) == ExecutionPolicy.Level.READ)
         }
@@ -215,7 +217,7 @@ class NativeToolOrchestrator(
                     coroutineContext[org.ecangi.agent.iaaa.composio.ComposioRun]?.unresolved == true ->
                         ToolExecutionRecord(call.id, call.name, false, "OUTCOME_UNKNOWN_NO_RETRY")
                     !permits(call.name) -> ToolExecutionRecord(call.id, call.name, false,
-                        "OUTSIDE_EVIDENCE_SCOPE")
+                        if (MemorySwitch.permits(memoryPermit, call.name)) "OUTSIDE_EVIDENCE_SCOPE" else MemorySwitch.REVOKED)
                     call.name == "screen_tap" && tapOutcomeUnknown ->
                         ToolExecutionRecord(call.id, call.name, false,
                             "TAP_PREVIOUS_OUTCOME_UNVERIFIED: Ask the owner to check the result; do not repeat the tap.")
@@ -323,8 +325,15 @@ class NativeToolOrchestrator(
             ActionGate.strictLocalRefusal(call.id, call.name)?.let { return it }
             // Approval and other checks may suspend: revalidate before marking an effect started.
             requireDispatchAuthority()
-            journal?.started(call.id, call.name, args); started(); val output = tool.execute(args)
-            ReturnedToolResult.record(call, output)
+            val memoryPermit = coroutineContext[MemorySwitch.Permit]
+            if (!MemorySwitch.permits(memoryPermit, call.name))
+                ToolExecutionRecord(call.id, call.name, false, MemorySwitch.REVOKED)
+            else {
+                journal?.started(call.id, call.name, args); started(); val output = tool.execute(args)
+                if (permission == ToolPermission.READ_ONLY && !MemorySwitch.permits(memoryPermit, call.name))
+                    ToolExecutionRecord(call.id, call.name, false, MemorySwitch.REVOKED)
+                else ReturnedToolResult.record(call, output)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -53,5 +53,8 @@ internal object MemorySwitch {
     /** Forgetting stays possible while memory is off. */
     fun permits(off: Boolean, tool: String): Boolean = !off || tool !in TOOLS
 
+    const val REVOKED = "MEMORY_PERMISSION_REVOKED"
+    fun permits(permit: Permit?, tool: String): Boolean = permits(permit?.holds() == false, tool)
+
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }
