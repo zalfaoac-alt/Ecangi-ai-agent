@@ -78,7 +78,7 @@ internal fun PhoneFolderSearchDialog(initialFolder: Uri? = null, onDismiss: () -
         text = {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.phone_folder_privacy))
-                TextButton(enabled = request == null, onClick = {
+                TextButton(enabled = request == null, modifier = Modifier.why(WhyNot.working(request != null)), onClick = {
                     try {
                         picker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -110,6 +110,10 @@ internal fun PhoneFolderSearchDialog(initialFolder: Uri? = null, onDismiss: () -
             }
         },
         confirmButton = { TextButton(enabled = canSearchPhoneFolder(tree != null, query, request != null),
+            modifier = Modifier.why(WhyNot.first(
+                (request != null) to WhyNot.WORKING,
+                (tree == null) to org.ecangi.agent.cleanv2.tr("اختر مجلداً أولاً."),
+                (query.trim().isEmpty()) to org.ecangi.agent.cleanv2.tr("اكتب ما تبحث عنه."))),
             onClick = { tree?.let { page = null; request = FolderScan(it, query) } }) {
             Text(stringResource(R.string.phone_folder_search))
         } },

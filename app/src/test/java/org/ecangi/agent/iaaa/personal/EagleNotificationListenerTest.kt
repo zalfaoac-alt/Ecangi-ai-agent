@@ -1,9 +1,37 @@
 package org.ecangi.agent.iaaa.personal
 
+import org.ecangi.agent.iaaa.modules.ModuleRegistry
+import org.ecangi.agent.iaaa.modules.ModuleRisk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EagleNotificationListenerTest {
+    @Test fun switchedOffKeepsNothingAndForgetsWhatWasCollected() {
+        fun row(id: String, on: Boolean) = ModuleRegistry.Row(id, "", "", ModuleRisk.LOW, emptyList(), on)
+        assertTrue(EagleNotificationListener.switchedOff(listOf(row(PersonalModule.ID, false))))
+        assertFalse(EagleNotificationListener.switchedOff(listOf(row(PersonalModule.ID, true), row("other", false))))
+        assertFalse("not decided yet: the app has not opened", EagleNotificationListener.switchedOff(null))
+        EagleNotificationListener.remember("com.whatsapp", "WhatsApp", "Sami", "see you at 7", 1)
+        EagleNotificationListener.clear()   // exactly what PersonalModule.stop() does
+        assertEquals(0, EagleNotificationListener.recent(10).length())
+    }
+
+    @Test fun aNotificationArrivingWhileItIsSwitchedOffIsNotKeptBehindTheClearing() {
+        EagleNotificationListener.clear()
+        EagleNotificationListener.remember("com.whatsapp", "WhatsApp", "Sami", "late", 1, "k") { true }
+        assertEquals(0, EagleNotificationListener.recent(10).length())
+        // It is on when the listener looks: the switch-off then waits for the lock and clears what was added.
+        var clearing: Thread? = null
+        EagleNotificationListener.remember("com.whatsapp", "WhatsApp", "Sami", "late", 1, "k") {
+            clearing = Thread { EagleNotificationListener.clear() }.also { it.start() }
+            false
+        }
+        clearing!!.join()
+        assertEquals(0, EagleNotificationListener.recent(10).length())
+    }
+
     @Test fun codesAndBankAppsAreDroppedOthersKeptNewestFirst() {
         EagleNotificationListener.remember("com.whatsapp", "WhatsApp", "Sami", "see you at 7", 1)
         EagleNotificationListener.remember("com.whish.money", "Whish", "Payment", "received 50$", 2)

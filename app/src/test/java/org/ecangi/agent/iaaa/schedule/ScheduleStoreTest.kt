@@ -1,5 +1,8 @@
 package org.ecangi.agent.iaaa.schedule
 
+import org.ecangi.agent.iaaa.StorageRecovery
+import org.ecangi.agent.iaaa.deepmemory.DeviceKey
+import org.ecangi.agent.iaaa.deepmemory.SecureJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,6 +15,7 @@ import java.time.LocalTime
 
 class ScheduleStoreTest {
     @get:Rule val tmp = TemporaryFolder()
+    private companion object { const val KEY_BYTES = 32 }
 
     @Test fun dailyTimesRollToTomorrow() {
         val now = LocalDateTime.of(2026, 11, 27, 13, 0)
@@ -46,6 +50,28 @@ class ScheduleStoreTest {
         assertEquals("1", ScheduleStore.parseDays("الإثنين"))
         assertEquals("1,2,3,4,5", ScheduleStore.parseDays("weekdays"))
         assertEquals("", ScheduleStore.parseDays("sometimes"))
+    }
+
+    @Test fun aDamagedListComesBackFromThePreviousVersionAndATotalLossIsReported() {
+        val key = javax.crypto.spec.SecretKeySpec(ByteArray(KEY_BYTES) { it.toByte() }, "AES")
+        DeviceKey.override = { key }
+        try {
+            StorageRecovery.takeNotes()
+            val file = File(tmp.root, "d.json")
+            val s = ScheduleStore(file)
+            s.add(false, "2026-12-30T09:00", "first")
+            s.add(false, "2026-12-31T09:00", "second")
+            file.writeBytes(SecureJson.encode("""[{"text":"no id"}]"""))
+            assertEquals(listOf("first"), ScheduleStore(file).all().map { it.text })
+            assertTrue(StorageRecovery.takeNotes().isEmpty())
+
+            File(file.path + ".prev").writeBytes(SecureJson.encode("not a list"))
+            assertTrue(ScheduleStore(file).all().isEmpty())
+            assertTrue(StorageRecovery.takeNotes().single().contains("reminders"))
+            assertTrue("kept, never deleted", tmp.root.list().orEmpty().any { it.startsWith("d.json.damaged-") })
+            assertTrue(ScheduleStore(file).all().isEmpty())
+            assertTrue("told once", StorageRecovery.takeNotes().isEmpty())
+        } finally { DeviceKey.override = null; SecureJson.setAside = null; SecureJson.recovered = null }
     }
 
     @Test fun aMissedReminderStaysUntilHeHasSeenIt() {
