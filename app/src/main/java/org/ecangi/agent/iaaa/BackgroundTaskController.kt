@@ -9,6 +9,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
+import org.ecangi.agent.iaaa.research.BackgroundResearchJournal
 import org.ecangi.agent.iaaa.research.ResearchBackgroundAuthority
 import org.ecangi.agent.iaaa.research.ResearchTaskSpec
 import java.io.File
@@ -87,6 +88,8 @@ class BackgroundTaskController(
         val task = store.get(id) ?: return false
         if (task.state != BackgroundTaskStore.State.COMPLETED) stop(id)
         scheduler.cancel(id)
+        // What it read goes with it: the sealed record of a research is of no use to anything else.
+        if (journalRoot != null && task.research != null) BackgroundResearchJournal.erase(File(journalRoot, "$id.json"))
         return store.delete(id)
     }
 
@@ -102,11 +105,8 @@ class BackgroundTaskController(
             return OneTimeWorkRequestBuilder<BackgroundTaskWorker>()
                 .setInputData(Data.Builder().putString(BackgroundTaskWorker.TASK_ID, taskId)
                     .putString(BackgroundTaskWorker.EXPECTED_STEP_ID, stepId).build())
-                .apply {
-                    // A research only reads the web: without a connection it waits instead of failing.
-                    if (task.research != null) setConstraints(
-                        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                }
+                // Every step reads the web: without a connection it waits instead of failing.
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .addTag(key(taskId)).build()
         }
 

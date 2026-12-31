@@ -1,7 +1,9 @@
 package org.ecangi.agent.iaaa.research
 
 import kotlinx.coroutines.runBlocking
-import org.ecangi.agent.iaaa.*
+import org.ecangi.agent.iaaa.LLMProvider
+import org.ecangi.agent.iaaa.ModelTurn
+import org.ecangi.agent.iaaa.ToolExecutionRecord
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -48,10 +50,29 @@ class ResearchGoalAssessmentTest {
     }
 
     @Test fun aSecondReportReplacesTheFirstOnlyWhenItCoversMore() {
-        fun missing(vararg goals: String) = ResearchGoalAssessment.Result(ResearchGoalAssessment.Status.INCOMPLETE, goals.toList())
+        fun missing(vararg goals: String) =
+            ResearchGoalAssessment.Result(ResearchGoalAssessment.Status.INCOMPLETE, goals.toList(), goals = 2)
         assertTrue(missing("a").improves(missing("a", "b")))
         assertFalse(missing("a", "b").improves(missing("a", "b")))
         assertFalse(missing("c").improves(missing("a", "b")))
-        assertTrue(ResearchGoalAssessment.Result(ResearchGoalAssessment.Status.ASSESSED).improves(missing("a")))
+        fun whole(goals: Int) = ResearchGoalAssessment.Result(ResearchGoalAssessment.Status.ASSESSED, goals = goals)
+        assertTrue(whole(2).improves(missing("a")))
+        // GPT, 31 Dec 14:10: a newer report that answers the missing goal but drops the one it had is no improvement.
+        assertFalse(whole(1).improves(missing("a")))
+    }
+
+    /** GPT, 31 Dec 14:25: the same goal in another case, spacing or full stop is the same goal. */
+    @Test fun aGoalQuotedInAnotherFormIsStillHisGoalButTheEvidenceStaysExact() {
+        listOf("list jobs", "List  jobs", "List jobs.", "LIST JOBS").forEach {
+            assertEquals(it, ResearchGoalAssessment.Status.ASSESSED, review(goals(true, jobs.replace("List jobs", it))).status)
+        }
+        listOf(" ", "...").forEach {
+            assertEquals(ResearchGoalAssessment.Status.NOT_ASSESSED, review(goals(true, jobs.replace("List jobs", it))).status)
+        }
+        assertEquals("one goal cannot be counted twice", ResearchGoalAssessment.Status.NOT_ASSESSED,
+            review(goals(true, jobs, jobs.replace("List jobs", "list jobs."))).status)
+        assertEquals(ResearchGoalAssessment.Status.NOT_ASSESSED,
+            review(goals(true, jobs.replace("$quote [1]", quote.lowercase() + " [1]"))).status)
+        assertEquals(1, review(goals(true, jobs)).goals)
     }
 }

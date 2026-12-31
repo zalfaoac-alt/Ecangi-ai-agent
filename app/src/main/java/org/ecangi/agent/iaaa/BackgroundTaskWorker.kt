@@ -9,6 +9,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.ecangi.agent.iaaa.modules.WorkLease
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.ecangi.agent.GroqKeyStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,7 +21,9 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
     companion object {
         const val TASK_ID = "ignacio_task_id"
         const val EXPECTED_STEP_ID = "ignacio_expected_step_id"
-        enum class Outcome { SKIPPED, CHECKPOINTED, FINISHED }
+        /** STOPPED: the owner's Stop is on; the step waits until he resumes it. */
+        enum class Outcome { SKIPPED, STOPPED, CHECKPOINTED, FINISHED }
+        const val OWNER_STOPPED = "owner_stopped"
         class VerificationFailure(val code: String) : IllegalArgumentException(code)
 
         suspend fun advanceOne(
@@ -40,15 +43,20 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
                         current.steps.getOrNull(current.next)?.id == step.id
                 } == true
             }
+            val stops = ScreenPolicy.stops
             val result = try {
-                withContext(WorkLease.joined(owns)) {
-                    requireDispatchAuthority()
-                    execute(step.instruction).also { requireDispatchAuthority() }
+                ScreenPolicy.stoppable {
+                    withContext(WorkLease.joined(owns)) {
+                        requireDispatchAuthority()
+                        execute(step.instruction).also { requireDispatchAuthority() }
+                    }
                 }
             } catch (e: CancellationException) {
                 // A persisted task cancellation is distinct from cancellation of the enclosing coroutine.
                 currentCoroutineContext().ensureActive()
                 if (!owns()) return Outcome.SKIPPED
+                if ((ScreenPolicy.stopped.get() || ScreenPolicy.stops != stops) &&
+                    store.pause(taskId, workerId, OWNER_STOPPED)) return Outcome.STOPPED
                 throw e
             }
             if (!store.complete(taskId, workerId, step.id, result)) return Outcome.SKIPPED
@@ -158,7 +166,7 @@ class BackgroundTaskWorker(context: Context, parameters: WorkerParameters) :
             when (outcome) {
                 Outcome.CHECKPOINTED -> BackgroundTaskController(applicationContext).scheduleNext(taskId)
                 Outcome.FINISHED -> { notifier.clear(taskId); notifier.showEnd(taskId, title(store, taskId), true) }
-                Outcome.SKIPPED -> notifier.clear(taskId)
+                Outcome.SKIPPED, Outcome.STOPPED -> notifier.clear(taskId)
             }
             Result.success()
         } catch (e: CancellationException) {

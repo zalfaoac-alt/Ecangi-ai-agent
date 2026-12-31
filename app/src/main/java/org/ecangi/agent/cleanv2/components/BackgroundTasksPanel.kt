@@ -24,6 +24,7 @@ import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskController
 import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.iaaa.BackgroundTaskWorker
 import org.ecangi.agent.iaaa.researchReviewRequired
 import org.ecangi.agent.iaaa.notice.NoticeOpen
 
@@ -159,6 +160,8 @@ internal fun pauseWords(task: BackgroundTaskStore.Task): String? = when {
         tr("توقف البحث لأن الخدمة أُوقفت أو تغيّرت إعدادات الخصوصية أو المزوّد. «استئناف» يكمله من حيث وصل.")
     task.errorCode == "RESEARCH_OUTCOME_UNKNOWN" -> tr("انقطع الاتصال عدة مرات. «استئناف» يكمل البحث من حيث وصل.")
     task.errorCode.startsWith("RESEARCH_") -> tr("تعذّر إكمال البحث. «استئناف» يكمله من حيث وصل.")
+    task.errorCode == BackgroundTaskWorker.OWNER_STOPPED ->
+        tr("توقفت لأن Eagle موقوف. شغّل الخدمة ثم اضغط «استئناف».")
     task.errorCode.startsWith("step_failed_") -> tr("تعذّر إكمال هذه الخطوة. «استئناف» يعيدها.")
     else -> tr("لم أجد في الصفحات المقروءة جملة تثبت النتيجة. «استئناف» يعيد الخطوة.")
 }

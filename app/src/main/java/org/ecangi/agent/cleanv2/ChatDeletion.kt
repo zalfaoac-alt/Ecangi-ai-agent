@@ -5,7 +5,7 @@ import org.ecangi.agent.iaaa.deepmemory.MemoryBackup
 
 /**
  * Deleting a chat for good. Only a chat already in his trash, only after he confirmed, and with everything Eagle made
- * out of it on this phone: its summary and its search rows (the chat screen drops its unsent words).
+ * out of it on this phone: its summary, its search rows and its background researches (the chat screen drops its unsent words).
  */
 internal object ChatDeletion {
     /**

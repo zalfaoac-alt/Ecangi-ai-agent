@@ -39,6 +39,12 @@ internal class BackgroundResearchJournal(
         const val OUTCOME_UNKNOWN = "RESEARCH_OUTCOME_UNKNOWN"
         private val hex = Regex("[0-9a-f]{64}")
         private val operationName = Regex("[A-Z][A-Za-z0-9_:-]{0,79}")
+
+        /** Its task is deleted: nothing of it may stay. Fails when a part could not go, so the task stays listed. */
+        fun erase(file: File) = synchronized(lock) {
+            listOf("", ".prev", ".tmp", ".prev.tmp").map { File(file.path + it) }
+                .forEach { Files.deleteIfExists(it.toPath()) }
+        }
     }
 
     /** Only a newly authorized task initializes its unique file, before scheduling. Never reset an existing journal. */

@@ -15,9 +15,11 @@ import org.json.JSONObject
 /** A bounded assessment of goal coverage; neither a page count nor a model verdict proves truth. */
 internal object ResearchGoalAssessment {
     enum class Status { NOT_ASSESSED, INCOMPLETE, ASSESSED, SYNTHESIS_UNAVAILABLE }
-    data class Result(val status: Status, val missing: List<String> = emptyList()) {
-        /** Keep an earlier usable report unless the new result covers strictly more of its known gaps. */
-        fun improves(previous: Result): Boolean = status == Status.ASSESSED ||
+    data class Result(val status: Status, val missing: List<String> = emptyList(), val goals: Int = missing.size) {
+        /** Keep an earlier usable report unless the new one covers more of its known gaps and drops no goal it had. */
+        fun improves(previous: Result): Boolean = goals >= previous.goals && improvesGaps(previous)
+
+        private fun improvesGaps(previous: Result): Boolean = status == Status.ASSESSED ||
             (status == Status.INCOMPLETE && missing.size < previous.missing.size &&
                 previous.missing.containsAll(missing))
     }
@@ -27,6 +29,7 @@ internal object ResearchGoalAssessment {
     private const val MAX_REQUEST_CHARS = 4000
     private const val MAX_REPORT_CHARS = 24000
     private val marker = Regex("\\[(\\d{1,2})]")
+    private val separators = Regex("[\\s\\p{P}]+")
 
     private fun verified(text: String, records: List<ToolExecutionRecord>): CitedAnswerVerifier.Result? {
         val valid = records.filter { it.name != "read_web_page" || DeepResearchGate.page(it) != null }
@@ -88,8 +91,8 @@ internal object ResearchGoalAssessment {
         var invalid = false
         for (i in 0 until count) {
             val row = goals?.optJSONObject(i)
-            val request = (row?.opt("requestQuote") as? String)?.takeIf { it.isNotBlank() && question.contains(it) }
-            if (row == null || request == null || !fragments.add(request)) { invalid = true; continue }
+            val request = (row?.opt("requestQuote") as? String)?.takeIf { plain(it).isNotEmpty() && plain(question).contains(plain(it)) }
+            if (row == null || request == null || !fragments.add(plain(request))) { invalid = true; continue }
             when (row.opt("status")) {
                 "covered" -> if (!covered(report, row)) invalid = true
                 "missing", "unresolved" -> missing += request
@@ -97,11 +100,15 @@ internal object ResearchGoalAssessment {
             }
         }
         return when {
-            missing.isNotEmpty() -> Result(Status.INCOMPLETE, missing)
+            missing.isNotEmpty() -> Result(Status.INCOMPLETE, missing, fragments.size)
             invalid -> unknown
-            else -> Result(Status.ASSESSED)
+            else -> Result(Status.ASSESSED, goals = fragments.size)
         }
     }
+
+    /** The same words of his request in another case, spacing or punctuation are the same goal; never used for evidence. */
+    private fun plain(text: String): String =
+        text.lowercase(java.util.Locale.ROOT).replace(separators, " ").trim()
 
     private fun covered(report: CitedAnswerVerifier.Result, row: JSONObject): Boolean {
         val quote = row.opt("answerQuote") as? String ?: ""

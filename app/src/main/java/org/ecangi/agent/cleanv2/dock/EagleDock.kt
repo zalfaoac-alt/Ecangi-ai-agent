@@ -30,7 +30,6 @@ import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.MemoryProvider
 import org.ecangi.agent.iaaa.cite.AssessmentTurns
 import org.ecangi.agent.iaaa.live.LiveExecutionJournal
-import org.ecangi.agent.iaaa.screen.ScreenPolicy
 
 /**
  * The owner's bottom panel (his design, Dec 22 2026): a small Eagle box over whatever app is open, so he can keep
@@ -131,12 +130,13 @@ class EagleDock(private val context: Context) {
         views?.approvalBox?.visibility = View.GONE
     }
 
+    /** Ends what he asked here and nothing else: the night's work and the daily tasks go on. */
     private fun stopNow() {
-        ScreenPolicy.stopAll(byOwner = false)
+        voice.cancel()
+        VoiceOutput.stop()
         job?.cancel()
         working(false)
         showAnswer(EagleDockText.text(EagleDockText.Key.STOPPED, lang))
-        ScreenPolicy.resume(byOwner = false)
     }
 
     private fun send() {

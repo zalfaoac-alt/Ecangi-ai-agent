@@ -14,9 +14,9 @@ internal class ResearchTaskScheduling(private val store: BackgroundTaskStore,
     fun mayGoOn(task: BackgroundTaskStore.Task): Boolean {
         val spec = task.research ?: return true
         val token = if (researchReviewRequired(task)) null else authority(spec)
-        if (token == null) return false
-        val ready = journalRoot?.let { runCatching { journal(it, task.id).allowAnotherTry() }.isSuccess } ?: true
-        return ready && store.authorizeResearch(task.id, token)
+        val ready = token != null &&
+            (journalRoot?.let { runCatching { journal(it, task.id).allowAnotherTry() }.isSuccess } ?: true)
+        return token != null && ready && store.authorizeResearch(task.id, token)
     }
 
     private fun journal(root: File, id: String) =

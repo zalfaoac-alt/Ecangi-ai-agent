@@ -94,7 +94,8 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         private fun stale(context: Context, e: ScheduleStore.Entry, occasion: String): Boolean {
             if (Occasions.rings(e, occasion, ZonedDateTime.now())) return false
             trace(e.id, "alarm_ignored", "stale_occasion")
-            runCatching { plan(context, e) }.onFailure { trace(e.id, "replan_failed", it.javaClass.simpleName) }
+            runCatching { plan(context, e) }
+                .onFailure { trace(e.id, "replan_failed", it.javaClass.simpleName); ReplanWorker.later(context) }
             return true
         }
         private fun recovery(context: Context, meant: Meant, receivedAt: String, reason: String) {
@@ -189,12 +190,16 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }
 
         /** Re-plans every switched-on entry; a one-time reminder whose minute passed while the phone was off fires now. */
-        fun planAll(context: Context) = runCatching {
+        fun planAll(context: Context): kotlin.Result<Int> =
+            replan(context).also { if (it.getOrDefault(1) > 0) ReplanWorker.later(context) }
+
+        /** How many entries could not be planned; a failure when the schedule itself could not be read. */
+        internal fun replan(context: Context): kotlin.Result<Int> = runCatching {
             val now = LocalDateTime.now()
             val wm = WorkManager.getInstance(context)
             store(context).all().forEach { wm.cancelUniqueWork("eagle-schedule-" + it.id) }  // jobs of the first version
             ReminderLinks.sweep(context)
-            store(context).all().filter { it.runnable }.forEach { e ->
+            store(context).all().filter { it.runnable }.count { e ->
                 runCatching { DailyCatchUp.settle(context, e, now); plan(context, e, now) }.onFailure { failure ->
                     val detail = "ALARM_REGISTRATION_FAILED:" + failure.javaClass.simpleName
                     trace(e.id, "replan_failed", detail)
@@ -204,7 +209,7 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                                 alarmRegisteredAt = Instant.now().toString(), registrationDetail = detail)
                         }
                     }.onFailure { trace(e.id, "replan_evidence_failed", it.javaClass.simpleName) }
-                }
+                }.isFailure
             }
         }.onFailure { trace("-", "plan_all_failed", it.javaClass.simpleName) }
 
@@ -286,7 +291,9 @@ class ScheduledWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 retryAt = if (retry) LocalDateTime.now().plusMinutes(DAILY_RETRY_MINUTES).toString().take(MINUTE_STAMP_LENGTH) else "")
             }
         } finally {
-            runCatching { s.get(e.id) }.getOrNull()?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) }  // tomorrow's run, whatever happened today
+            // Tomorrow's run, whatever happened today; if it cannot be set now, it is set a little later.
+            runCatching { s.get(e.id)?.let { plan(ctx, it, LocalDateTime.now().plusMinutes(1)) } }
+                .onFailure { trace(e.id, "replan_failed", it.javaClass.simpleName); ReplanWorker.later(ctx) }
         }
         return Result.success()
     }

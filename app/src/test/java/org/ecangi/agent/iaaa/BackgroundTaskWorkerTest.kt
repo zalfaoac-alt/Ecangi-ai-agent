@@ -1,6 +1,9 @@
 package org.ecangi.agent.iaaa
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.ecangi.agent.iaaa.screen.ScreenPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -62,6 +65,42 @@ class BackgroundTaskWorkerTest {
         assertEquals(BackgroundTaskWorker.Companion.Outcome.SKIPPED, result)
         assertEquals(1, store().get(task.id)!!.next)
         assertEquals(BackgroundTaskStore.State.CANCELLED, store().get(task.id)!!.state)
+    }
+
+    /** The owner's Stop holds for a task he started in the background too: nothing is asked while it is on. */
+    @Test fun nothingIsAskedWhileTheOwnersStopIsOnAndTheStepWaitsForHim() = runBlocking {
+        val task = store().create(listOf("one", "two"))
+        var asked = 0
+        ScreenPolicy.stopAll(byOwner = true)
+        try {
+            BackgroundTaskWorker.advanceOne(store(), task.id, "w1") { asked++; proof("never") }
+        } finally { ScreenPolicy.resume(byOwner = true) }
+        assertEquals("a model was asked although Eagle was stopped", 0, asked)
+        assertEquals(BackgroundTaskStore.State.PAUSED, store().get(task.id)!!.state)
+        assertTrue(store().resume(task.id))
+        assertEquals(BackgroundTaskWorker.Companion.Outcome.CHECKPOINTED,
+            BackgroundTaskWorker.advanceOne(store(), task.id, "w2") { proof("done") })
+    }
+
+    @Test fun theOwnersStopEndsTheCallInFlightAndKeepsTheEarlierSteps() = runBlocking {
+        val task = store().create(listOf("one", "two"))
+        BackgroundTaskWorker.advanceOne(store(), task.id, "w1") { proof("first") }
+        var returned = false
+        try {
+            withTimeout(5_000) {
+                BackgroundTaskWorker.advanceOne(store(), task.id, "w2") {
+                    ScreenPolicy.stopAll(byOwner = true)
+                    delay(60_000)
+                    returned = true
+                    proof("late")
+                }
+            }
+        } finally { ScreenPolicy.resume(byOwner = true) }
+        val left = store().get(task.id)!!
+        assertFalse(returned)
+        assertEquals(BackgroundTaskStore.State.PAUSED, left.state)
+        assertEquals("first", left.steps.first().answer)
+        assertEquals(1, left.next)
     }
 
     @Test fun syntheticSelfVerificationClaimIsNotAcceptedAsFact() {

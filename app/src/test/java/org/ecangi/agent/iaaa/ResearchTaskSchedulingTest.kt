@@ -47,6 +47,18 @@ class ResearchTaskSchedulingTest {
             .forEach { assertFalse(it.toString(), needsNew(it)) }
     }
 
+    /** What a deleted research had read does not stay behind on the phone. */
+    @Test fun deletingAResearchLeavesNothingOfItsRecord() {
+        val journals = File(folder.root, "journals")
+        val controller = BackgroundTaskController(store, scheduler, journals)
+        val id = controller.createResearch(spec).taskId
+        File(journals, "other.json").writeText("kept")
+        assertTrue(journals.list().orEmpty().any { it.startsWith(id) })
+        assertTrue(controller.delete(id))
+        assertEquals(listOf("other.json"), journals.list().orEmpty().toList())
+        assertTrue(store.list().isEmpty())
+    }
+
     @Test fun aManualTaskNeedsNoResearchPermission() {
         assertTrue(scheduling(allowed = null).mayGoOn(store.create(listOf("step"))))
     }

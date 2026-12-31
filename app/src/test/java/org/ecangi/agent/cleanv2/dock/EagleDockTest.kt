@@ -13,4 +13,11 @@ class EagleDockTest {
         assertTrue(EagleDockText.text(EagleDockText.Key.SERVICE_OFF, "en").contains("Accessibility"))
         assertTrue(EagleDockText.text(EagleDockText.Key.SERVICE_OFF, "ar").contains("إمكانية الوصول"))
     }
+
+    /** Stop in the floating window ends its own request; the night's work and the daily tasks go on. */
+    @Test fun endingOneRequestNeverStopsTheRestOfEagle() {
+        val callers = java.io.File("src/main/java").walkTopDown().filter { it.extension == "kt" }
+            .filter { file -> file.readText().contains("ScreenPolicy.stopAll(byOwner = false)") }.map { it.name }.toList()
+        assertTrue("$callers", callers.isEmpty())
+    }
 }

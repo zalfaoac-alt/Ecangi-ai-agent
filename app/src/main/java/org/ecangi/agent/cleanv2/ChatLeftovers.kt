@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.ecangi.agent.iaaa.BackgroundTaskController
 import org.ecangi.agent.iaaa.deepmemory.ArchiveHolder
 import org.ecangi.agent.iaaa.deepmemory.ArchiveIndex
 import org.ecangi.agent.iaaa.deepmemory.DeepMemory
@@ -13,7 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * CHT-07: what was made out of a deleted chat (its summary, its search rows) and has not been dropped yet. It is
+ * CHT-07: what was made out of a deleted chat (its summary, its search rows, its background researches) and has not been dropped yet. It is
  * written
  * down before the chat is deleted and crossed out only when it is really gone, so a failure is known, shown and tried
  * again, also after Eagle was closed in between. Only ids and message times are kept here, never words.
@@ -21,7 +22,8 @@ import org.json.JSONObject
 internal class ChatLeftovers(private val load: () -> String?, private val save: (String) -> Boolean) {
     constructor(context: Context) : this({ prefs(context).getString(KEY, null) }, { prefs(context).edit().putString(KEY, it).commit() })
 
-    data class Rest(val chat: String, val times: Set<String>)
+    /** [tasks]: the background researches it started; each holds its question, what it read and its report. */
+    data class Rest(val chat: String, val times: Set<String>, val tasks: Set<String> = emptySet())
 
     fun all(): List<Rest> = read().orEmpty()
 
@@ -30,7 +32,9 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
         val rows = JSONArray(load() ?: "[]")
         (0 until rows.length()).map { rows.getJSONObject(it) }.map { row ->
             val times = row.getJSONArray("times")
-            Rest(row.getString("chat"), (0 until times.length()).mapTo(LinkedHashSet()) { times.getString(it) })
+            val tasks = row.optJSONArray("tasks") ?: JSONArray()
+            Rest(row.getString("chat"), (0 until times.length()).mapTo(LinkedHashSet()) { times.getString(it) },
+                (0 until tasks.length()).mapTo(LinkedHashSet()) { tasks.getString(it) })
         }
     }.getOrNull()
 
@@ -41,7 +45,10 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
 
     /** False when it could not be written down; then nothing may be deleted. */
     fun expect(chats: List<ChatSession>): Boolean {
-        val coming = chats.map { chat -> Rest(chat.id, chat.everyMessage.mapTo(LinkedHashSet()) { it.timestamp.toString() }) }
+        val coming = chats.map { chat ->
+            Rest(chat.id, chat.everyMessage.mapTo(LinkedHashSet()) { it.timestamp.toString() },
+                chat.everyMessage.mapNotNullTo(LinkedHashSet()) { it.research })
+        }
         return write((read() ?: return false).filter { old -> coming.none { it.chat == old.chat } } + coming)
     }
 
@@ -58,7 +65,8 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
     }
 
     private fun write(rows: List<Rest>): Boolean = runCatching {
-        save(JSONArray(rows.map { JSONObject().put("chat", it.chat).put("times", JSONArray(it.times)) }).toString())
+        save(JSONArray(rows.map { JSONObject().put("chat", it.chat).put("times", JSONArray(it.times))
+            .put("tasks", JSONArray(it.tasks)) }).toString())
     }.getOrDefault(false)
 
     companion object {
@@ -78,7 +86,17 @@ internal class ChatLeftovers(private val load: () -> String?, private val save: 
                 val verified = store.toJson().keys().asSequence().filter { it.startsWith(prefix) }.toSet()
                 store.remove(verified + (rest.times - otherTimes))
             },
-            runCatching { archive(context)?.remove(rest.chat) }).all { it.isSuccess }
+            runCatching { archive(context)?.remove(rest.chat) },
+            runCatching {
+                // A research still running for a deleted chat ends with it: nobody is left to read its report.
+                // One that another chat shows too stays with that chat.
+                if (rest.tasks.isNotEmpty()) {
+                    val others = ChatHistoryManager.loadSessions(context).filter { it.id != rest.chat }
+                    if (ChatHistoryManager.unreadable) error("chat history is unreadable")
+                    val shared = others.flatMapTo(HashSet()) { chat -> chat.everyMessage.mapNotNull { it.research } }
+                    BackgroundTaskController(context).let { all -> (rest.tasks - shared).forEach(all::delete) }
+                }
+            }).all { it.isSuccess }
 
         /** Null only when this phone has no archive; one that cannot be opened now is an error, not an empty one. */
         private fun archive(context: Context): ArchiveIndex? =
