@@ -120,7 +120,7 @@ class EagleAccessibilityService : AccessibilityService() {
         val root = workRoot() ?: return emptyList()
         val packageName = root.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return emptyList()
         currentPackage = packageName
-        if (ScreenPolicy.isBlockedPackage(packageName)) return emptyList()
+        if (ScreenPolicy.isBlockedPackage(packageName) || FactoryResetScreen.shows(root)) return emptyList()
         snapshotWindowId = root.windowId
         snapshotPackage = packageName
         val screen = Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
@@ -216,7 +216,7 @@ class EagleAccessibilityService : AccessibilityService() {
         if (element !== target) return null
         return try {
             val root = workRoot() ?: return null
-            if (!node.refresh()) return null
+            if (!node.refresh() || FactoryResetScreen.shows(root)) return null
             val active = ScreenTargetFreshness.Window(root.windowId, root.packageName?.toString().orEmpty())
             val liveWindow = ScreenTargetFreshness.Window(node.windowId, node.packageName?.toString().orEmpty())
             val label = node.text?.toString().orEmpty().ifBlank { node.contentDescription?.toString().orEmpty() }
