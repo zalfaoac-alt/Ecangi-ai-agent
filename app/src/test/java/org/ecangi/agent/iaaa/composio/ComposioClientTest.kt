@@ -236,6 +236,34 @@ class ComposioClientTest {
             }
         }
 
+    @Test fun aWriteInAPaymentAppIsRefusedWithoutEvenAskingTheOwner() = kotlinx.coroutines.runBlocking {
+        val root = java.nio.file.Files.createTempDirectory("composio-payment").toFile()
+        try {
+            val f = Fake()
+            val c = client(f, Sessions("trs_current"))
+            f.reply(200,
+                """{"slug":"MAIL_SEND","name":"Send","version":"v1","toolkit":{"slug":"mail"},"tags":["createHint"]}""")
+            f.reply(200,
+                """{"slug":"mail","enabled":true,"type":"native","toolkit_type":"api",
+                    "meta":{"categories":[{"slug":"payments"}]}}""")
+            f.reply(200,
+                """{"items":[{"id":"coup_a","user_id":"owner","status":"ACTIVE","is_disabled":false,
+                    "toolkit":{"slug":"mail"}}]}""")
+            f.reply(200,
+                """{"config":{"workbench":{"enable":false,"tool_execution_enabled":false,
+                    "proxy_execution_enabled":false},"multi_account":{"enable":true,"require_explicit_selection":true}}}""")
+            val approvals = org.ecangi.agent.cleanv2.SessionToolApproval()
+            val owner = org.ecangi.agent.iaaa.phone.PhoneIntents.Owner("Pay this", "")
+            val answer = kotlinx.coroutines.withContext(ComposioRun(approvals) + owner) {
+                ComposioExecutionTool({ c }, root, stopped = { false }).execute(
+                    JSONObject().put("tool_slug", "MAIL_SEND").put("arguments", JSONObject().put("amount", "5")))
+            }
+            assertEquals("OWNER_MUST_COMPLETE", JSONObject(answer).getJSONObject("error").getString("code"))
+            assertNull(approvals.pending.value)
+            assertEquals("reviewed only, never dispatched", 4, f.calls.size)
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun approvalPreviewKeepsEmailLinesAndTabsButEscapesOtherControls() {
         val preview = approvalPreview("en")
         assertTrue(preview.contains("body: Hello,\n\tSecond line.\\u000d\\u202e\\u0000\nLast line."))
@@ -250,10 +278,9 @@ class ComposioClientTest {
         assertFalse(preview.contains("Tool:"))
     }
 
-    @Test fun onlyFinanceAndExplicitPricingShowTheChargeWarning() {
+    @Test fun onlyExplicitPricingShowsTheChargeWarning() {
         val warning = "قد يترتب رسوم"
         val approval = "يتطلب موافقتك لأنه يغيّر شيئاً في حسابك"
-        assertTrue(approvalPreview("ar", category = "payments").contains(warning))
         for (metadata in listOf(""","price":{}""", ""","instant_charge":{}""", ""","instant":{"price":{}}""")) {
             assertTrue(approvalPreview("ar", metadata).contains(warning))
         }

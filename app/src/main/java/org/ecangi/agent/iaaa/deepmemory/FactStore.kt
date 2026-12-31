@@ -188,7 +188,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
     } catch (_: SecureJson.Damaged) { null }
 
     /** Restores from a backup without losing anything on either side; returns how many facts changed. */
-    @Synchronized fun mergeFrom(array: JSONArray): Int {
+    @Synchronized fun mergeFrom(array: JSONArray, now: Long = System.currentTimeMillis()): Int {
         val pending = PendingFacts()
         var changed = 0
         try {
@@ -197,7 +197,7 @@ class FactStore(file: File, private val backend: FactBackend = FileFactBackend(f
                 val incoming = runCatching { decode(array.getJSONObject(i)) }.getOrNull()
                     ?.let { f -> f.copy(history = f.history.filterNot { SecretFilter.isSecret(it.text) }) } ?: continue
                 if (SecretFilter.isSecret(incoming.text) || isCredentialSlot(incoming.slot)) continue
-                changed += FactMerge.merged(incoming, pending, backend)
+                changed += FactMerge.merged(incoming, pending, backend, now)
                 if (pending.facts.size >= MERGE_BATCH) flush(pending)
             }
             flush(pending)

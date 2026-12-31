@@ -66,6 +66,19 @@ class SessionToolApprovalTest {
         assertFalse(pending.await())
     }
 
+    @Test fun anEntryAddedWhileHeReadsTheListIsNotDeletedByHisYes() = runBlocking {
+        var entries = "• family: one"
+        val approval = SessionToolApproval { entries }
+        for (added in listOf(true, false)) {
+            val pending = async(Dispatchers.Default) { approval.approved(call("forget"), JSONObject().put("key",
+                "family")) }
+            val shown = withTimeout(5_000) { approval.pending.first { it != null } }!!
+            if (added) entries += "\n• family: two"
+            approval.decide(shown.id, true)
+            assertEquals(!added, pending.await())
+        }
+    }
+
     @Test fun longContentIsShownInFullUpToTheLimitWithACount() {
         val text = "a".repeat(SessionToolApproval.PREVIEW_LIMIT + 7)
         val d = speaking("en") { SessionToolApproval.describe(call("save_to_file"),

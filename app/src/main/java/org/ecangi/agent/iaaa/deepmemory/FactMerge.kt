@@ -21,14 +21,29 @@ internal class PendingFacts {
  * them is newer; the same words of two projects stay two facts; nothing he deleted comes back.
  */
 internal object FactMerge {
-    /** Stages what changes; the number of facts that did. */
-    fun merged(incoming: Fact, pending: PendingFacts, backend: FactBackend): Int {
+    /** Two phones may differ by a day; a time further ahead is a wrong clock, not a newer edit. */
+    private const val CLOCK_SKEW_MS = 24L * 60 * 60_000
+
+    /**
+     * Stages what changes; the number of facts that did. A record from a wrong clock would win every later merge and
+     * undo what he says from now on (EAG-012): it never replaces a fact of this phone, and a new one is dated now.
+     */
+    fun merged(incoming: Fact, pending: PendingFacts, backend: FactBackend, now: Long): Int {
         val mine = pending.facts[incoming.id] ?: backend.byId(incoming.id)
         return when {
-            mine == null -> joined(incoming, pending, backend)
+            mine == null -> joined(dated(incoming, now), pending, backend)
+            ahead(incoming.updated, now) -> 0
             mine.erased && incoming.updated <= mine.updated -> 0   // deleted for good; an older copy does not bring it back
-            else -> together(incoming, mine, pending, backend)
+            else -> together(dated(incoming, now), mine, pending, backend)
         }
+    }
+
+    private fun ahead(time: Long, now: Long) = time - CLOCK_SKEW_MS > now
+
+    private fun dated(f: Fact, now: Long): Fact {
+        fun at(time: Long) = if (ahead(time, now)) now else time
+        return f.copy(created = at(f.created), updated = at(f.updated),
+            history = f.history.map { it.copy(at = at(it.at)) })
     }
 
     /** Two versions of one fact: the newer words, unless they were only inferred against his own. */

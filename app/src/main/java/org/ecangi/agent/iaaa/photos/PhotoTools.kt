@@ -146,7 +146,8 @@ class PhotoTools(private val context: Context) {
                 .forEach { (n, ps) -> put(JSONObject().put("album", n).put("count", ps.size).put("mb", ps.sumOf { it.size } / 1_048_576)) } }), access).toString()
         },
         tool("photos_duplicates", "Find duplicate photos: identical files (SHA-256) and, if similar=true, look-alikes (same picture resized or re-saved). " +
-            "Returns groups with the copy suggested to keep. Never deletes: the owner decides (photos_trash).",
+            "Returns byte-identical extra copies separately from similar-photo candidates, with the copy " +
+                "suggested to keep. Never deletes: the owner decides (photos_trash).",
             """{"type":"object","properties":{"album":{"type":"string"},"similar":{"type":"boolean"},"limit":{"type":"integer"}}}""") { a ->
             val access = lib.access()
             val candidates = lib.all(active = activeCheck()).filter { a.optString("album").isBlank() || it.album.equals(a.optString("album"), true) }
@@ -163,6 +164,7 @@ class PhotoTools(private val context: Context) {
             }
             active()
             val groups = PhotoLogic.groups(hashed, similar, active = active)
+            val counts = PhotoLogic.duplicateCounts(groups, active)
             val perceptual = hashed.count { it.dhash != null }
             active()
             scope(JSONObject().put("checked", hashed.size).put("of", candidates.size)
@@ -170,7 +172,10 @@ class PhotoTools(private val context: Context) {
                 .put("selected_for_scan", photos.size).put("complete_scan", scanComplete(candidates.size, hashed.size, perceptual, similar)).put("groups", JSONArray().apply { groups.forEach { g -> val keep = PhotoLogic.keep(g)
                 put(JSONObject().put("keep", keep.photo.id).put("exact", g.map { it.sha }.distinct().size == 1)
                     .put("photos", JSONArray().apply { g.forEach { put(row(it.photo)) } })) } })
-                .put("extra_copies", groups.sumOf { it.size - 1 }).put("note", "Nothing was deleted. Show the owner, and trash only what he chooses."), access).toString()
+                .put("extra_copies", counts.exactExtraCopies).put("similar_photos", counts.similarPhotos)
+                .put("note",
+                    "Nothing was deleted. Similar photos are candidates, not exact extra copies. " +
+                        "Show the owner, and trash only what he chooses."), access).toString()
         },
         tool("photos_move", "Move photos into an album (a folder under Pictures). Android asks the owner to allow it.",
             """{"type":"object","properties":{$IDS,"album":{"type":"string"}},"required":["ids","album"]}""") { a ->

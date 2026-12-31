@@ -190,15 +190,20 @@ class PhotoLibrary(private val context: Context) {
                write: (java.io.OutputStream) -> Unit): Long? =
         PhotoPublication.create(resolver, collection, name, album, mime, active, write)
 
-    /** Read one visible MediaStore item by its exact URI and check that its backing file opens. */
+    /** Bind a concrete readable MediaStore row to its identity and database version. */
     internal fun moveLocation(u: Uri): PhotoMoveReceipt.Location? = runCatching {
-        val columns = arrayOf(MediaStore.Images.Media.RELATIVE_PATH, MediaStore.Images.Media.SIZE)
+        val volume = u.pathSegments.firstOrNull() ?: return null
+        val version = MediaStore.getVersion(context, volume) ?: return null
+        val columns = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.SIZE,
+            MediaStore.MediaColumns.GENERATION_ADDED, MediaStore.MediaColumns.GENERATION_MODIFIED)
         val row = resolver.query(u, columns, null, null, null)?.use { c ->
-            if (!c.moveToFirst()) null else PhotoMoveReceipt.Location(c.getString(0).orEmpty(), c.getLong(1))
-                .takeIf { it.relativePath.isNotBlank() && it.bytes > 0 && !c.moveToNext() }
+            if (!c.moveToFirst() || columns.indices.any(c::isNull)) null
+            else PhotoMoveReceipt.Location(c.getString(0), c.getLong(1), c.getLong(2),
+                c.getLong(columns.lastIndex), version)
+                .takeIf { it.valid() && !c.moveToNext() }
         } ?: return null
         resolver.openFileDescriptor(u, "r")?.use { fd ->
-            row.takeIf { fd.statSize == row.bytes }
+            row.takeIf { fd.statSize == row.bytes && MediaStore.getVersion(context, volume) == version }
         }
     }.getOrNull()
 
@@ -250,14 +255,6 @@ class PhotoLibrary(private val context: Context) {
     data class TrashItem(val id: Long, val status: TrashStatus)
     data class TrashReceipt(val approved: Boolean, val items: List<TrashItem>)
 
-    private fun trashState(u: Uri): Boolean? = runCatching {
-        resolver.query(u, arrayOf(MediaStore.Images.Media.IS_TRASHED), Bundle().apply {
-            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
-        }, null)?.use { c ->
-            if (!c.moveToFirst()) null else (c.getInt(0) == 1).takeIf { !c.moveToNext() }
-        }
-    }.getOrNull()
-
     /** Android performs the change; approval alone is never a success receipt. */
     suspend fun trash(ids: List<Long>, toTrash: Boolean): TrashReceipt {
         if (Build.VERSION.SDK_INT < 30) return TrashReceipt(false, ids.map { TrashItem(it, TrashStatus.UNCONFIRMED) })
@@ -267,16 +264,17 @@ class PhotoLibrary(private val context: Context) {
             if (ScreenPolicy.stopped.get()) throw CancellationException("Stopped by owner")
         }
         val uris = ids.map { active(); moveUri(it, includeTrash = true) }
-        val before = uris.map { active(); it?.let(::trashState) }
+        val before = uris.map { uri -> active(); uri?.let { PhotoTrashReadback.snapshot(context, resolver, it) } }
         // A mixed or changed selection must not dispatch a subset.
-        if (uris.any { it == null } || before.any { it == null || it == toTrash })
+        if (uris.any { it == null } || before.any { it == null || it.trashed == toTrash })
             return TrashReceipt(false, ids.map { TrashItem(it, TrashStatus.UNCONFIRMED) })
         active()
         val approved = PhotoConsent.ask(context, MediaStore.createTrashRequest(resolver, uris.filterNotNull(), toTrash).intentSender)
         // The system may have changed a subset even when consent returned false. Read every exact URI.
         val items = ids.mapIndexed { i, id ->
-            val after = uris[i]?.let(::trashState)
-            TrashItem(id, classifyTrash(before[i], after, toTrash))
+            active()
+            val after = uris[i]?.let { PhotoTrashReadback.snapshot(context, resolver, it) }
+            TrashItem(id, TrashStatus.valueOf(PhotoTrashReadback.classify(before[i], after, toTrash).name))
         }
         return TrashReceipt(approved, items)
     }

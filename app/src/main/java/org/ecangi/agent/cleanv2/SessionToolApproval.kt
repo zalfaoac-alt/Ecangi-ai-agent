@@ -128,8 +128,13 @@ open class SessionToolApproval(
         val description = full.copy(id = UUID.randomUUID().toString())
         val decision = ask(description) { before == arguments.toString() } ?: return "APPROVAL_REQUIRED_OR_DENIED"
         return if (!decision.allowed) org.ecangi.agent.iaaa.governance.ApprovalPolicy.DENIED_BY_OWNER
-            else if (before == arguments.toString()) null else "APPROVAL_REQUIRED_OR_DENIED"
+            else if (before == arguments.toString() && stillWhatHeSaw(call, arguments, forgetText)) null
+            else "APPROVAL_REQUIRED_OR_DENIED"
     }
+
+    /** He agreed to delete the entries he was shown: one added or changed while he read is not among them. */
+    private suspend fun stillWhatHeSaw(call: NativeToolCall, arguments: JSONObject, shown: String): Boolean =
+        call.name != "forget" || describeForget(arguments) == shown
 
     internal open suspend fun confirmConnector(
         app: String, preview: String, accounts: List<Pair<String, String>>, strict: Boolean, allowRemember: Boolean
