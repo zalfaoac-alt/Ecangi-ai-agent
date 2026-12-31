@@ -82,16 +82,54 @@ class BackgroundResearchTaskPersistenceTest {
         assertFalse(store().completeResearch(receipt.taskId, "worker", step.id, report))
     }
 
-    @Test fun unknownPreviousOutcomeCannotBeAutomaticallyRescheduled() {
-        val scheduler = Scheduler()
-        val controller = BackgroundTaskController(store(), scheduler, journalRoot)
+    private fun paused(controller: BackgroundTaskController, scheduler: Scheduler, code: String): String {
         val receipt = controller.createResearch(spec)
         requireNotNull(store().begin(receipt.taskId, "worker"))
-        assertTrue(store().pause(receipt.taskId, "worker", "RESEARCH_OUTCOME_UNKNOWN"))
+        assertTrue(store().pause(receipt.taskId, "worker", code))
         scheduler.active.clear()
-        assertFalse(controller.resume(receipt.taskId))
+        return receipt.taskId
+    }
+
+    /** Opening Eagle never restarts it; his own press does. */
+    @Test fun aGivenUpResearchGoesOnOnlyWhenTheOwnerAsks() {
+        val scheduler = Scheduler()
+        val controller = BackgroundTaskController(store(), scheduler, journalRoot)
+        val id = paused(controller, scheduler, "RESEARCH_OUTCOME_UNKNOWN")
+        controller.recoverAbandoned()
         assertEquals(1, scheduler.requests.size)
-        assertEquals(BackgroundTaskStore.State.PAUSED, store().get(receipt.taskId)?.state)
+        assertEquals(BackgroundTaskStore.State.PAUSED, store().get(id)?.state)
+        assertTrue(controller.resume(id))
+        assertEquals(listOf(id, id), scheduler.requests)
+        assertEquals(BackgroundTaskStore.State.QUEUED, store().get(id)?.state)
+    }
+
+    @Test fun afterAStopItGoesOnUnderTheChoicesHeHasNowAndNotWhileTheyForbidIt() {
+        val scheduler = Scheduler()
+        var allowed: String? = null
+        val controller = BackgroundTaskController(store(), scheduler, journalRoot) { allowed }
+        val id = paused(controller, scheduler, "RESEARCH_AUTHORITY_CHANGED")
+        assertFalse("Private mode is on, or the service is stopped", controller.resume(id))
+        assertEquals(BackgroundTaskStore.State.PAUSED, store().get(id)?.state)
+        allowed = "b".repeat(64)
+        assertTrue(controller.resume(id))
+        assertEquals("b".repeat(64), store().get(id)?.research?.policyToken)
+        assertEquals(spec.question, store().get(id)?.research?.question)
+    }
+
+    @Test fun aDamagedRecordIsNeverResumed() {
+        listOf("RESEARCH_REPLAY_MISMATCH", "RESEARCH_JOURNAL_UNREADABLE").forEach { code ->
+            val scheduler = Scheduler()
+            val controller = BackgroundTaskController(store(), scheduler, journalRoot)
+            val receipt = controller.createResearch(spec.copy(turnId = java.util.UUID.randomUUID().toString()))
+            requireNotNull(store().begin(receipt.taskId, "worker"))
+            assertTrue(store().pause(receipt.taskId, "worker", code))
+            assertFalse(controller.resume(receipt.taskId))
+        }
+        val scheduler = Scheduler()
+        val controller = BackgroundTaskController(store(), scheduler, journalRoot)
+        val id = paused(controller, scheduler, "RESEARCH_OUTCOME_UNKNOWN")
+        File(journalRoot, "$id.json").writeText("damaged")
+        assertFalse(controller.resume(id))
     }
 
     @Test fun revokedWorkerCannotPublishResearchReport() {

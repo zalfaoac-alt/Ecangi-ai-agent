@@ -97,7 +97,7 @@ class DeepThinking : AbstractCoroutineContextElement(Key) {
                 "multi-step analysis, planning, comparing options, a decision, a tricky or ambiguous question, or " +
                 "understanding what the owner really needs beyond his words. Never for simple questions, small talk " +
                 "or a plain phone action.",
-            JSONObject("""{"type":"object","properties":{"reason":{"type":"string","description":"Why this request needs depth, in a few words"},"research":{"type":"boolean","description":"true when the answer needs evidence from several sources on the web (facts, markets, studies, comparisons, current events)"}},"required":["reason"]}"""))
+            JSONObject("""{"type":"object","properties":{"reason":{"type":"string","description":"Why this request needs depth, in a few words"},"research":{"type":"boolean","description":"true when the answer needs evidence from several sources on the web (facts, markets, studies, comparisons, current events)"},"subject":{"type":"string","description":"Only with research=true and only when his last message points to something said earlier in this conversation (this, the second one, the same for France): one full sentence naming it, taken from the conversation, never from memory or guesses. Otherwise leave it out"}},"required":["reason"]}"""))
 
         override suspend fun execute(arguments: JSONObject): String {
             val state = kotlin.coroutines.coroutineContext[Key]

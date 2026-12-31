@@ -147,6 +147,19 @@ class BackgroundTaskStore(
             errorCode = code.take(80)) to true
     } ?: false
 
+    /** The worker gives its task back: a call was cut, and the same work goes on later from its saved steps. */
+    fun requeue(id: String, workId: String): Boolean = update(id) { task ->
+        if (task.state != State.RUNNING || task.lease != workId) return@update task to false
+        task.copy(state = State.QUEUED, lease = null, errorCode = null) to true
+    } ?: false
+
+    /** The owner asked for a stopped research to go on, under the choices he has made since. */
+    fun authorizeResearch(id: String, policyToken: String): Boolean = update(id) { task ->
+        val spec = task.research
+        if (task.state != State.PAUSED || spec == null) return@update task to false
+        task.copy(research = spec.copy(policyToken = policyToken)) to true
+    } ?: false
+
     fun resume(id: String): Boolean = update(id) { task ->
         if (task.state != State.PAUSED) return@update task to false
         task.copy(state = State.QUEUED, lease = null, errorCode = null) to true

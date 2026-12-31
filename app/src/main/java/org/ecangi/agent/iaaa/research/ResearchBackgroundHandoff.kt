@@ -17,16 +17,17 @@ import kotlin.coroutines.coroutineContext
 
 /** Only a native durable receipt may tell the owner that research will continue after the turn. */
 internal object ResearchBackgroundHandoff {
-    suspend fun forTurn(context: Context, prompt: String, temporary: Boolean): (suspend (String) -> AgentAnswer?)? {
+    suspend fun forTurn(context: Context, prompt: String, temporary: Boolean): (suspend (String, String) -> AgentAnswer?)? {
         val turn = SemanticSupport.TURN.get()
         if (temporary || ActionPolicy.userQuestion(prompt) != prompt || turn == null) return null
         val project = coroutineContext[ChatProject]?.name
-        return { question ->
+        return { question, subject ->
             try {
                 val token = ResearchBackgroundAuthority.token(context)
                 val permitted = ResearchBackgroundAuthority.current(context, token)
-                if (question != prompt || !permitted()) null else {
-                    val spec = ResearchTaskSpec(turn, question, project, token)
+                // A request that cannot be kept (too long, for one) is researched now, in the chat.
+                val spec = runCatching { ResearchTaskSpec(turn, question, project, token, subject) }.getOrNull()
+                if (spec == null || question != prompt || !permitted()) null else {
                     respond(question, BackgroundTaskController(context).createResearch(spec, permitted))
                 }
             } catch (e: CancellationException) { throw e }

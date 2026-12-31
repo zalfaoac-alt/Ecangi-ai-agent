@@ -26,13 +26,22 @@ internal object ResearchBackgroundAuthority {
             .joinToString("") { "%02x".format(it) }
     }
 
+    /** For a research he asks to go on: his choices as they are now, or null while one of them forbids it. */
+    fun ownerAllows(context: Context): String? {
+        ScreenPolicy.attach(context)
+        StrictLocal.install(context)
+        return token(context).takeIf { current(context, it)() }
+    }
+
     fun current(context: Context, expected: String): () -> Boolean {
-        val privacy = StrictLocal.generation
-        val stops = ScreenPolicy.stops
-        return {
-            !ScreenPolicy.stopped.get() && ScreenPolicy.stops == stops &&
-                !StrictLocal.on() && StrictLocal.generation == privacy &&
-                !MemoryBackup.restorePending(context) && token(context) == expected
-        }
+        return standing(expected, { listOf(ScreenPolicy.ownerStops, StrictLocal.generation) },
+            { ScreenPolicy.stopped.get() || StrictLocal.on() || MemoryBackup.restorePending(context) }) { token(context) }
+    }
+
+    /** True while no Stop or privacy change has come since now, nothing forbids the work, and his choices are the same. */
+    internal fun standing(expected: String, changes: () -> List<Any>, forbidden: () -> Boolean,
+                          token: () -> String): () -> Boolean {
+        val atStart = changes()
+        return { !forbidden() && changes() == atStart && token() == expected }
     }
 }

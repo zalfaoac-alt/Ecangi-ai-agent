@@ -202,6 +202,12 @@ Gemini Vision لتحليل الصور فقط	Gemini Vision, for image analysis o
 لا توجد مهام محفوظة	No saved tasks	Aucune tâche enregistrée
 المهام غير المكتملة	Unfinished tasks	Tâches inachevées
 %s · الخطوة %s من %s	%s · step %s of %s	%s · étape %s sur %s
+سجل هذا البحث تالف ولا يمكن إكماله. احذفه واطلب البحث من جديد.	The record of this research is damaged and it cannot go on. Delete it and ask again.	Le dossier de cette recherche est endommagé et elle ne peut pas continuer. Supprimez-la et redemandez-la.
+توقف البحث لأن الخدمة أُوقفت أو تغيّرت إعدادات الخصوصية أو المزوّد. «استئناف» يكمله من حيث وصل.	The research stopped because the service was stopped or the privacy or provider settings changed. “Resume” continues from where it was.	La recherche s’est arrêtée car le service a été arrêté ou les réglages de confidentialité ou de fournisseur ont changé. « Reprendre » continue là où elle en était.
+انقطع الاتصال عدة مرات. «استئناف» يكمل البحث من حيث وصل.	The connection was lost several times. “Resume” continues the research from where it was.	La connexion a été perdue plusieurs fois. « Reprendre » continue la recherche là où elle en était.
+تعذّر إكمال البحث. «استئناف» يكمله من حيث وصل.	The research could not be completed. “Resume” continues from where it was.	La recherche n’a pas pu être terminée. « Reprendre » continue là où elle en était.
+تعذّر إكمال هذه الخطوة. «استئناف» يعيدها.	This step could not be completed. “Resume” runs it again.	Cette étape n’a pas pu être terminée. « Reprendre » la relance.
+لم أجد في الصفحات المقروءة جملة تثبت النتيجة. «استئناف» يعيد الخطوة.	I found no sentence in the pages read that proves the result. “Resume” runs the step again.	Je n’ai trouvé dans les pages lues aucune phrase qui prouve le résultat. « Reprendre » relance l’étape.
 السبب: %s	Reason: %s	Raison : %s
 إيقاف	Stop	Arrêter
 المهام الموقوفة	Stopped tasks	Tâches arrêtées

@@ -16,7 +16,9 @@ import org.json.JSONObject
 
 /**
  * Device-local, sealed, bounded event history for deterministic research replay.
- * Pending means the external effect may have happened: never automatically replay that operation.
+ * Pending means the call may have gone out and its reply was lost. Every operation here only reads (the model, a web
+ * search, a page, a sum), so asking again harms nothing and costs at most one more reply. It is asked again when the
+ * job runs again, at most [MAX_TRIES] times; after that the owner decides ([allowAnotherTry]).
  * Only the current generation is accepted; a previous snapshot is NOT a valid dispatch ledger.
  */
 internal class BackgroundResearchJournal(
@@ -24,13 +26,17 @@ internal class BackgroundResearchJournal(
     private val owns: () -> Boolean
 ) {
     class Blocked(val code: String) : CancellationException(code)
-    private data class Entry(val operation: String, val inputHash: String, val result: String?)
+    private data class Entry(val operation: String, val inputHash: String, val result: String?, val tries: Int = 1)
 
     companion object {
         private val lock = Any()
         private const val MAX_EVENTS = 128
         private const val MAX_BYTES = 8 * 1024 * 1024
         private const val SCHEMA = 1
+        /** A call that never comes back must not be paid for without end. */
+        internal const val MAX_TRIES = 4
+        const val INTERRUPTED = "RESEARCH_INTERRUPTED"
+        const val OUTCOME_UNKNOWN = "RESEARCH_OUTCOME_UNKNOWN"
         private val hex = Regex("[0-9a-f]{64}")
         private val operationName = Regex("[A-Z][A-Za-z0-9_:-]{0,79}")
     }
@@ -46,6 +52,13 @@ internal class BackgroundResearchJournal(
         }
     }
 
+    /** The owner asked for the job to go on: a call that was given up may be asked again. */
+    fun allowAnotherTry() = synchronized(lock) {
+        val rows = read()
+        val last = rows.lastOrNull()
+        if (last != null && last.result == null) write(rows.dropLast(1) + last.copy(tries = 0))
+    }
+
     fun cursor() = Cursor()
 
     inner class Cursor {
@@ -56,35 +69,44 @@ internal class BackgroundResearchJournal(
             requireOwner()
             checkJournal(operationName.matches(operation), "RESEARCH_OPERATION_INVALID")
             val hash = digest(input)
-            val saved = synchronized(lock) {
-                requireOwner()
-                val rows = read()
-                val existing = rows.getOrNull(at)
-                if (existing != null) {
-                    checkJournal(existing.operation == operation && existing.inputHash == hash, "RESEARCH_REPLAY_MISMATCH")
-                    existing.result ?: throw Blocked("RESEARCH_OUTCOME_UNKNOWN")
-                } else {
-                    checkJournal(at == rows.size && rows.size < MAX_EVENTS, "RESEARCH_JOURNAL_LIMIT")
-                    write(rows + Entry(operation, hash, null))
-                    null
-                }
-            }
+            val reserved = reserve(operation, hash)
             requireDispatchAuthority()
             requireOwner()
-            val result = if (saved != null) saved else {
-                val fresh = invokeUncertainExternal(execute)
+            val result = reserved.result ?: run {
+                val fresh = invokeUncertainExternal(reserved.tries, execute)
                 requireDispatchAuthority()
                 requireOwner()
                 synchronized(lock) {
                     requireOwner()
                     val rows = read()
-                    checkJournal(rows.size == at + 1 && rows.last() == Entry(operation, hash, null), "RESEARCH_REPLAY_MISMATCH")
-                    write(rows.dropLast(1) + Entry(operation, hash, fresh))
+                    checkJournal(rows.size == at + 1 && rows.last() == reserved, "RESEARCH_REPLAY_MISMATCH")
+                    write(rows.dropLast(1) + reserved.copy(result = fresh))
                 }
                 fresh
             }
             at++
             return result
+        }
+
+        /** The saved reply, or this operation written down as asked before it leaves the phone. */
+        private fun reserve(operation: String, hash: String): Entry = synchronized(lock) {
+            requireOwner()
+            val rows = read()
+            val existing = rows.getOrNull(at)
+            if (existing?.result != null) {
+                checkJournal(existing.operation == operation && existing.inputHash == hash, "RESEARCH_REPLAY_MISMATCH")
+                return@synchronized existing
+            }
+            val next = if (existing == null) {
+                checkJournal(at == rows.size && rows.size < MAX_EVENTS, "RESEARCH_JOURNAL_LIMIT")
+                Entry(operation, hash, null)
+            } else {
+                checkJournal(existing.operation == operation && existing.inputHash == hash, "RESEARCH_REPLAY_MISMATCH")
+                checkJournal(existing.tries < MAX_TRIES, OUTCOME_UNKNOWN)
+                existing.copy(tries = existing.tries + 1)
+            }
+            write(rows.take(at) + next)
+            next
         }
 
         /** Normal completion must account for the entire durable history, not just the prefix requested. */
@@ -93,7 +115,7 @@ internal class BackgroundResearchJournal(
             synchronized(lock) {
                 requireOwner()
                 val rows = read()
-                checkJournal(rows.drop(at).none { it.result == null }, "RESEARCH_OUTCOME_UNKNOWN")
+                checkJournal(rows.drop(at).none { it.result == null }, OUTCOME_UNKNOWN)
                 checkJournal(at == rows.size, "RESEARCH_REPLAY_MISMATCH")
             }
             requireDispatchAuthority()
@@ -136,7 +158,9 @@ internal class BackgroundResearchJournal(
         val returned = row.opt("state") == "RETURNED" && row.opt("result") is String
         val pending = row.opt("state") == "PENDING" && index == rows.length() - 1 && row.isNull("result")
         checkJournal(returned || pending, "RESEARCH_JOURNAL_UNREADABLE")
-        return Entry(checkNotNull(operation), checkNotNull(hash), if (returned) row.opt("result") as String else null)
+        val tries = row.opt("tries") as? Int ?: 1
+        checkJournal(tries in 0..MAX_TRIES, "RESEARCH_JOURNAL_UNREADABLE")
+        return Entry(checkNotNull(operation), checkNotNull(hash), if (returned) row.opt("result") as String else null, tries)
     }
 
     private fun write(rows: List<Entry>) {
@@ -144,7 +168,7 @@ internal class BackgroundResearchJournal(
             .put("operations", JSONArray(rows.map { entry ->
                 JSONObject().put("operation", entry.operation).put("hash", entry.inputHash)
                     .put("state", if (entry.result == null) "PENDING" else "RETURNED")
-                    .put("result", entry.result ?: JSONObject.NULL)
+                    .put("result", entry.result ?: JSONObject.NULL).put("tries", entry.tries)
             })).toString()
         checkJournal(text.toByteArray(Charsets.UTF_8).size < MAX_BYTES, "RESEARCH_JOURNAL_LIMIT")
         try {
@@ -159,7 +183,10 @@ private fun checkJournal(valid: Boolean, code: String) {
     if (!valid) throw BackgroundResearchJournal.Blocked(code)
 }
 
-/** A thrown transport failure after reservation never proves the request did not happen. */
-private suspend fun invokeUncertainExternal(execute: suspend () -> String): String =
+/** A thrown transport failure after reservation never proves the request did not happen: the job runs again later. */
+private suspend fun invokeUncertainExternal(tries: Int, execute: suspend () -> String): String =
     try { execute() } catch (e: CancellationException) { throw e }
-    catch (_: Exception) { throw BackgroundResearchJournal.Blocked("RESEARCH_OUTCOME_UNKNOWN") }
+    catch (_: Exception) {
+        throw BackgroundResearchJournal.Blocked(if (tries < BackgroundResearchJournal.MAX_TRIES)
+            BackgroundResearchJournal.INTERRUPTED else BackgroundResearchJournal.OUTCOME_UNKNOWN)
+    }

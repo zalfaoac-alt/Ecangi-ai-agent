@@ -9,19 +9,20 @@ import org.json.JSONObject
 internal object DeepResearchEntry {
     suspend fun onCall(record: ToolExecutionRecord, call: NativeToolCall, provider: LLMProvider,
                        tools: Map<String, NativeTool>, question: String, budget: Int,
-                       lessons: String = "", handoff: (suspend (String) -> AgentAnswer?)? = null,
+                       lessons: String = "", handoff: (suspend (String, String) -> AgentAnswer?)? = null,
                        dispatch: suspend (NativeToolCall) -> ToolExecutionRecord): AgentAnswer? {
         if (call.name != DeepThinking.NAME || !record.success || call.id != record.id) return null
         val request = try { JSONObject(call.arguments) } catch (_: JSONException) { return null }
         if (request.opt("research") != true || DeepResearchGate.receipt(record)?.opt("mode") != "deep") return null
         val search = tools["web_search"] ?: return unavailable()
         val read = tools["read_web_page"] ?: return unavailable()
+        val subject = researchSubject(request)
         val persistable = kotlin.coroutines.coroutineContext[org.ecangi.agent.cleanv2.TemporaryChat.Key] == null &&
             !org.ecangi.agent.iaaa.governance.StrictLocal.on()
         if (persistable && !org.ecangi.agent.iaaa.deepmemory.SecretFilter.isSecret(question))
-            handoff?.invoke(question)?.let { return it }
+            handoff?.invoke(question, subject)?.let { return it }
         return DeepResearchEngine(provider, search, read, dispatch = dispatch, maxToolCalls = budget,
-            arithmetic = tools["arithmetic"] ?: ArithmeticNativeTool()).runAccepted(question, lessons)
+            arithmetic = tools["arithmetic"] ?: ArithmeticNativeTool()).runAccepted(researchRequest(question, subject), lessons)
     }
 
     private fun unavailable() = AgentAnswer(

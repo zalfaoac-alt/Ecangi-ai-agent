@@ -1,19 +1,25 @@
 package org.ecangi.agent.iaaa
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
+import org.ecangi.agent.iaaa.research.ResearchBackgroundAuthority
+import org.ecangi.agent.iaaa.research.ResearchTaskSpec
 import java.io.File
 
 /** Durable scheduling. An orphan lease is reclaimed only after WorkManager is inactive. */
 class BackgroundTaskController(
     private val store: BackgroundTaskStore,
     private val scheduler: Scheduler,
-    private val journalRoot: File? = null
+    private val journalRoot: File? = null,
+    /** What the owner allows now, for a research he asks to go on; null while his choices forbid it. */
+    private val authority: (ResearchTaskSpec) -> String? = { it.policyToken }
 ) {
     interface Scheduler {
         fun enqueue(taskId: String, append: Boolean)
@@ -25,7 +31,8 @@ class BackgroundTaskController(
     constructor(context: Context) : this(
         BackgroundTaskStore(context.applicationContext.filesDir),
         AndroidScheduler(context.applicationContext),
-        File(context.applicationContext.noBackupFilesDir, "background-research")
+        File(context.applicationContext.noBackupFilesDir, "background-research"),
+        { ResearchBackgroundAuthority.ownerAllows(context.applicationContext) }
     )
 
     fun create(text: String): BackgroundTaskStore.Task = create(BackgroundTaskStore.plan(text))
@@ -35,7 +42,7 @@ class BackgroundTaskController(
         return task
     }
 
-    internal val researchScheduling = ResearchTaskScheduling(store, scheduler, journalRoot, ::stop)
+    internal val researchScheduling = ResearchTaskScheduling(store, scheduler, journalRoot, ::stop, authority)
 
     /** Persist cancellation before stopping WorkManager to reject late checkpoints. */
     fun stop(id: String): Boolean {
@@ -48,7 +55,7 @@ class BackgroundTaskController(
         val task = store.get(id) ?: return false
         val allowed = when (task.state) {
             BackgroundTaskStore.State.RUNNING -> !scheduler.isActive(id) && store.reclaimDeadLease(id, task.lease)
-            BackgroundTaskStore.State.PAUSED -> !researchReviewRequired(task) && store.resume(id)
+            BackgroundTaskStore.State.PAUSED -> researchScheduling.mayGoOn(task) && store.resume(id)
             BackgroundTaskStore.State.QUEUED -> !scheduler.isActive(id)
             else -> false
         }
@@ -95,6 +102,11 @@ class BackgroundTaskController(
             return OneTimeWorkRequestBuilder<BackgroundTaskWorker>()
                 .setInputData(Data.Builder().putString(BackgroundTaskWorker.TASK_ID, taskId)
                     .putString(BackgroundTaskWorker.EXPECTED_STEP_ID, stepId).build())
+                .apply {
+                    // A research only reads the web: without a connection it waits instead of failing.
+                    if (task.research != null) setConstraints(
+                        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                }
                 .addTag(key(taskId)).build()
         }
 

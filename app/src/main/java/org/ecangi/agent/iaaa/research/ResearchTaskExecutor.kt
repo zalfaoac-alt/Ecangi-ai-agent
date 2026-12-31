@@ -41,7 +41,7 @@ internal class ResearchTaskExecutor(private val provider: LLMProvider, private v
                 observationScope = task.id, dispatch = { call ->
                     replay.dispatch(call) { request -> native.execute(request, policy, null) {} }
                         .also { policy.observe(call.name, it) }
-                }).runAccepted(spec.question)
+                }).runAccepted(spec.request)
             cursor.assertExhausted()
             requireDispatchAuthority()
             val reply = ChatTurn.reply(answer, AnswerSourceFlow(), {

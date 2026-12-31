@@ -33,21 +33,50 @@ class BackgroundResearchJournalTest {
         assertEquals("web receipt", third.perform("WEB", "exact query") { error("replayed wire") })
     }
 
-    @Test fun uncertainDispatchIsNeverRepeatedAutomaticallyAfterRestart() = runBlocking {
+    /** A cut call only read something: the next run asks it again, a bounded number of times, then the owner decides. */
+    @Test fun aCutCallIsAskedAgainOnTheNextRunButNeverWithoutEnd() = runBlocking {
         journal().initialize()
+        journal().cursor().perform("PLAN", "plan") { "planned" }
         var calls = 0
-        val interrupted = runCatching {
-            journal().cursor().perform("MODEL", "paid request") {
-                calls++
-                throw CancellationException("simulated process interruption after dispatch")
+        repeat(BackgroundResearchJournal.MAX_TRIES) {
+            val cut = runCatching {
+                journal().cursor().also { c -> c.perform("PLAN", "plan") { error("already answered") } }
+                    .perform("MODEL", "request") { calls++; throw CancellationException("process ended") }
             }
+            assertTrue(cut.isFailure)
         }
-        assertTrue(interrupted.isFailure)
-        val resumed = runCatching {
-            journal().cursor().perform("MODEL", "paid request") { calls++; "duplicate" }
+        val refused = runCatching {
+            journal().cursor().also { c -> c.perform("PLAN", "plan") { error("already answered") } }
+                .perform("MODEL", "request") { calls++; "one more" }
+        }.exceptionOrNull() as BackgroundResearchJournal.Blocked
+        assertEquals(BackgroundResearchJournal.OUTCOME_UNKNOWN, refused.code)
+        assertEquals(BackgroundResearchJournal.MAX_TRIES, calls)
+        journal().allowAnotherTry()
+        val after = journal().cursor()
+        assertEquals("planned", after.perform("PLAN", "plan") { error("already answered") })
+        assertEquals("reply", after.perform("MODEL", "request") { calls++; "reply" })
+        after.assertExhausted()
+        assertEquals("reply", journal().cursor().also { c -> c.perform("PLAN", "plan") { error("again") } }
+            .perform("MODEL", "request") { error("already answered") })
+    }
+
+    @Test fun aLostConnectionAsksForAnotherRunUntilTheTriesAreUsed() = runBlocking {
+        journal().initialize()
+        val codes = List(BackgroundResearchJournal.MAX_TRIES) {
+            (runCatching { journal().cursor().perform("WEB", "q") { throw java.io.IOException("offline") } }
+                .exceptionOrNull() as BackgroundResearchJournal.Blocked).code
         }
-        assertTrue(resumed.exceptionOrNull() is BackgroundResearchJournal.Blocked)
-        assertEquals(1, calls)
+        assertEquals(List(BackgroundResearchJournal.MAX_TRIES - 1) { BackgroundResearchJournal.INTERRUPTED } +
+            BackgroundResearchJournal.OUTCOME_UNKNOWN, codes)
+    }
+
+    @Test fun aDifferentRequestCannotTakeThePlaceOfTheCutOne() = runBlocking {
+        journal().initialize()
+        runCatching { journal().cursor().perform("WEB", "query A") { throw java.io.IOException("offline") } }
+        var calls = 0
+        val other = runCatching { journal().cursor().perform("WEB", "query B") { calls++; "B" } }.exceptionOrNull()
+        assertEquals("RESEARCH_REPLAY_MISMATCH", (other as BackgroundResearchJournal.Blocked).code)
+        assertEquals(0, calls)
     }
 
     @Test fun changedRequestOrWorkflowVersionCannotReplayOldEvidence() = runBlocking {

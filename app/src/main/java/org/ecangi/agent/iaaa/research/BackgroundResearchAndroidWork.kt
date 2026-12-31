@@ -34,20 +34,19 @@ internal object BackgroundResearchAndroidWork {
                         ArithmeticNativeTool())).execute(task, journal, owns)
             }
             notifier.clear(taskId)
-            when (outcome) {
-                BackgroundResearchWork.Outcome.FINISHED -> {
-                    notifier.showResearchEnd(taskId, store.get(taskId)?.report)
-                    Result.success()
-                }
-                BackgroundResearchWork.Outcome.PAUSED -> {
-                    notifier.showResearchEnd(taskId, null)
-                    Result.failure()
-                }
-                BackgroundResearchWork.Outcome.SKIPPED -> Result.success()
-            }
+            if (outcome == BackgroundResearchWork.Outcome.FINISHED) notifier.showResearchEnd(taskId, store.get(taskId)?.report)
+            if (outcome == BackgroundResearchWork.Outcome.PAUSED) notifier.showResearchEnd(taskId, null)
+            resultOf(outcome)
         } catch (e: CancellationException) {
             notifier.clear(taskId)
             throw e
         }
+    }
+
+    /** What Android is told. An interrupted research is run again when there is a connection, later each time. */
+    internal fun resultOf(outcome: BackgroundResearchWork.Outcome): Result = when (outcome) {
+        BackgroundResearchWork.Outcome.FINISHED, BackgroundResearchWork.Outcome.SKIPPED -> Result.success()
+        BackgroundResearchWork.Outcome.INTERRUPTED -> Result.retry()
+        BackgroundResearchWork.Outcome.PAUSED -> Result.failure()
     }
 }

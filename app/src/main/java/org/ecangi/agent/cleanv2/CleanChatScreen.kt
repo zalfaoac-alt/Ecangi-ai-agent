@@ -80,6 +80,12 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
         sessions = ChatHistoryManager.upsert(sessions, session)
         return sessions
     }
+    fun takeReports(tasks: List<org.ecangi.agent.iaaa.BackgroundTaskStore.Task>) {  // a background research that ended
+        val all = if (busy) sessions else ResearchReports.into(sessions, tasks, System.currentTimeMillis())
+        if (all === sessions) return
+        sessions = all; all.firstOrNull { it.id == currentSessionId }?.let { messages = it.messages }
+        scope.launch(Dispatchers.IO) { ChatHistoryManager.saveSessions(context, all) }
+    }
     fun project() = sessions.firstOrNull { it.id == currentSessionId }?.project ?: newProject
     fun showVersion(key: Long, number: Int) {  // another version of a message he edited, with the answers it had
         if (busy) return
@@ -207,7 +213,7 @@ internal fun CleanChatScreen(initialSessions: List<ChatSession>) {
                     input = input, onInputChange = { input = it }, busy = busy,
                     onSend = { keyboard?.hide(); sendMessage() }, onNormalStop = { stopController.stopAll() },
                     onAttach = { if (TemporaryChat.saved(currentSessionId, temporaryId)) fileLauncher.launch("*/*") else error = TemporaryChat.ATTACHMENTS_UNAVAILABLE }, attachments = attached, onRemoveAttachment = { gone -> attached = attached - gone; letGo(listOf(gone)) }, onCamera = startCamera,
-                    onError = { error = it }, approvalDialogOpen = pending != null, showLongTaskEntry = false)
+                    onError = { error = it }, approvalDialogOpen = pending != null, showLongTaskEntry = false, onTasks = ::takeReports)
             }
         }
     ) { padding ->

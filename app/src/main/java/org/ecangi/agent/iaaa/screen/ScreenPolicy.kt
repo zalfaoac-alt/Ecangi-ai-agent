@@ -35,6 +35,9 @@ object ScreenPolicy {
     /** How many times work was stopped. Resume never lowers it, so work from before a Stop stays ended. */
     @Volatile internal var stops = 0L
         private set
+    /** The owner's own Stops of everything; ending one answer in the floating window is not one of them. */
+    @Volatile internal var ownerStops = 0L
+        private set
     /** False only if neither durable storage path accepted the owner's Stop. */
     private val durableStop = MutableStateFlow(true)
     val ownerStopDurable: StateFlow<Boolean> = durableStop
@@ -58,6 +61,7 @@ object ScreenPolicy {
         stops++
         stopped.set(true)
         if (byOwner) {
+            ownerStops++
             ownerStopped = true
             durableStop.value = saved?.stop() ?: true // In standalone JVM tests, no Android storage is attached.
             if (!durableStop.value) android.util.Log.e("EagleStop", "Failed to persist owner Stop decision")

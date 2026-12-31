@@ -11,7 +11,8 @@ import org.ecangi.agent.iaaa.selfcheck.SelfCheckBoundary
 
 /** One typed research task: claim, run under its lease, persist its report once. */
 internal object BackgroundResearchWork {
-    enum class Outcome { SKIPPED, PAUSED, FINISHED }
+    /** INTERRUPTED: a call was cut; the task waits its turn again and goes on from its saved steps. */
+    enum class Outcome { SKIPPED, PAUSED, INTERRUPTED, FINISHED }
 
     data class Claim(val taskId: String, val workerId: String, val expectedStep: String)
 
@@ -37,13 +38,16 @@ internal object BackgroundResearchWork {
             }
         }.getOrElse { error ->
             when (error) {
-                is BackgroundResearchJournal.Blocked -> pause(store, taskId, workerId, error.code)
+                is BackgroundResearchJournal.Blocked ->
+                    if (error.code == BackgroundResearchJournal.INTERRUPTED) again(store, taskId, workerId)
+                    else pause(store, taskId, workerId, error.code)
                 is CancellationException -> {
                     currentCoroutineContext().ensureActive()
                     when {
                         !held(store, taskId, workerId, step.id) -> Outcome.SKIPPED
                         !owns() -> pause(store, taskId, workerId, "RESEARCH_AUTHORITY_CHANGED")
-                        else -> throw error
+                        // Something else stopped this one call; the worker itself is still running.
+                        else -> again(store, taskId, workerId)
                     }
                 }
                 is Exception -> pause(store, taskId, workerId, "RESEARCH_FAILED_" + error.javaClass.simpleName)
@@ -57,6 +61,9 @@ internal object BackgroundResearchWork {
             current.state == BackgroundTaskStore.State.RUNNING && current.lease == workerId &&
                 current.steps.getOrNull(current.next)?.id == stepId
         } == true
+
+    private fun again(store: BackgroundTaskStore, taskId: String, workerId: String): Outcome =
+        if (store.requeue(taskId, workerId)) Outcome.INTERRUPTED else Outcome.SKIPPED
 
     private fun pause(store: BackgroundTaskStore, taskId: String, workerId: String, code: String): Outcome =
         if (store.pause(taskId, workerId, code)) Outcome.PAUSED else Outcome.SKIPPED

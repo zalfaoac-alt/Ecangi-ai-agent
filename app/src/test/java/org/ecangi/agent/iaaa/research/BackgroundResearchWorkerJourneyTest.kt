@@ -113,18 +113,39 @@ class BackgroundResearchWorkerJourneyTest {
         assertEquals(report, store.get(task.id)?.report)
     }
 
-    @Test fun unknownProviderOutcomePausesAndCannotBeDispatchedAgainAfterResume() = runBlocking {
+    /** The connection fails a few times: the task waits its turn each time, then stops for the owner, who may go on. */
+    @Test fun aLostConnectionIsTriedAgainAFewTimesThenTheOwnerDecides() = runBlocking {
         val task = create()
         val trace = Trace(fail = true)
+        repeat(BackgroundResearchJournal.MAX_TRIES - 1) {
+            assertEquals(BackgroundResearchWork.Outcome.INTERRUPTED, advance(task, trace, "worker"))
+            assertEquals(BackgroundTaskStore.State.QUEUED, store.get(task.id)?.state)
+        }
         assertEquals(BackgroundResearchWork.Outcome.PAUSED, advance(task, trace, "worker"))
         assertEquals("RESEARCH_OUTCOME_UNKNOWN", store.get(task.id)?.errorCode)
-        assertEquals(1, trace.models)
+        assertEquals(BackgroundResearchJournal.MAX_TRIES, trace.models)
         assertEquals(null, store.get(task.id)?.report)
-        assertTrue(store.resume(task.id))
         trace.fail = false
-        assertEquals(BackgroundResearchWork.Outcome.PAUSED, advance(task, trace, "worker-2"))
-        assertEquals(1, trace.models)
-        assertEquals(0, trace.searches)
+        assertEquals("A paused task starts no work by itself", BackgroundResearchWork.Outcome.SKIPPED, advance(task, trace, "w2"))
+        val scheduler = object : BackgroundTaskController.Scheduler {
+            private val active = mutableSetOf<String>()
+            override fun enqueue(taskId: String, append: Boolean) { active += taskId }
+            override fun cancel(taskId: String) { active.remove(taskId) }
+            override fun isActive(taskId: String) = taskId in active
+        }
+        assertTrue(BackgroundTaskController(store, scheduler, root).resume(task.id))
+        assertEquals(BackgroundResearchWork.Outcome.FINISHED, advance(task, trace, "worker-2"))
+        assertEquals(1, trace.searches)
+        assertNotNull(store.get(task.id)?.report)
+    }
+
+    /** One call was cancelled from elsewhere while the worker itself goes on: the task must not stay "running". */
+    @Test fun aCallCancelledFromElsewhereGivesTheTaskBack() = runBlocking {
+        val task = create()
+        val trace = Trace(cancel = { throw kotlinx.coroutines.CancellationException("another request was stopped") })
+        assertEquals(BackgroundResearchWork.Outcome.INTERRUPTED, advance(task, trace, "worker"))
+        assertEquals(BackgroundTaskStore.State.QUEUED, store.get(task.id)?.state)
+        assertEquals(null, store.get(task.id)?.lease)
     }
 
     /** Replay a real completed engine prefix, but simulate interruption before the task report is published. */
@@ -185,5 +206,19 @@ class BackgroundResearchWorkerJourneyTest {
         assertEquals(1, trace.models)
         assertEquals(0, trace.searches)
         assertEquals(null, store.get(task.id)?.report)
+    }
+
+    /** Android stops a worker after ten minutes, or the process dies: the same job then runs again. */
+    @Test fun aRunCutInsideACallGoesOnFromThereAndEndsWithTheReport() = runBlocking {
+        val task = create()
+        val trace = Trace()
+        val system = kotlinx.coroutines.Job()
+        trace.cancel = { system.cancel(); throw kotlinx.coroutines.CancellationException("the system stopped the worker") }
+        assertTrue(runCatching { kotlinx.coroutines.withContext(system) { advance(task, trace, "worker") } }.isFailure)
+        assertEquals(BackgroundTaskStore.State.RUNNING, store.get(task.id)?.state)
+        trace.cancel = null
+        assertEquals(BackgroundResearchWork.Outcome.FINISHED, advance(task, trace, "worker"))
+        assertTrue(requireNotNull(store.get(task.id)?.report).answer.contains(quote))
+        assertEquals(1, trace.searches)
     }
 }

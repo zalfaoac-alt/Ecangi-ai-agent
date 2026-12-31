@@ -109,17 +109,18 @@ class BackgroundResearchReplayTest {
         assertTrue(JSONObject(result.text).getString("answer").contains(quote))
     }
 
-    @Test fun providerInterruptionLeavesUnknownAndDoesNotRedispatchOnRestart() = runBlocking {
+    @Test fun aLostConnectionPausesTheResearchAndTheNextRunCompletesIt() = runBlocking {
         journal().initialize()
         val trace = Trace(failFirstModel = true)
-        val interrupted = runCatching { run(trace) }
-        assertTrue(interrupted.exceptionOrNull() is BackgroundResearchJournal.Blocked)
-        assertEquals(1, trace.models)
-        trace.failFirstModel = false
-        val restart = runCatching { run(trace) }
-        assertTrue(restart.exceptionOrNull() is BackgroundResearchJournal.Blocked)
-        assertEquals(1, trace.models)
+        val interrupted = runCatching { run(trace) }.exceptionOrNull() as BackgroundResearchJournal.Blocked
+        assertEquals(BackgroundResearchJournal.INTERRUPTED, interrupted.code)
+        assertEquals("Nothing goes on inside the interrupted run", 1, trace.models)
         assertEquals(0, trace.searches)
+        trace.failFirstModel = false
+        assertTrue(JSONObject(run(trace).text).getString("answer").contains(quote))
+        assertEquals(1, trace.plans)
+        assertEquals(1, trace.searches)
+        assertEquals(1, trace.reads)
     }
 
     @Test fun replayRestoresTheNativeLastAllowedModelCallFence() = runBlocking {

@@ -30,7 +30,7 @@ class BackgroundResearchHandoffTest {
     private val turn = "123e4567-e89b-12d3-a456-426614174000"
     private val store get() = BackgroundTaskStore(folder.root)
     private val request = "Conduct a deep public research study about synthetic jobs and salaries."
-    private data class Trace(var queued: Int = 0, var searches: Int = 0)
+    private data class Trace(var queued: Int = 0, var searches: Int = 0, var subject: String? = null)
 
     private suspend fun run(question: String, trace: Trace, signal: Boolean = true, scheduleConfirmed: Boolean = true): AgentAnswer {
         val scheduler = object : BackgroundTaskController.Scheduler {
@@ -40,9 +40,9 @@ class BackgroundResearchHandoffTest {
             override fun isActive(taskId: String) = taskId in jobs
         }
         val controller = BackgroundTaskController(store, scheduler, File(folder.root, "research"))
-        val handoff: suspend (String) -> AgentAnswer? = { exact ->
+        val handoff: suspend (String, String) -> AgentAnswer? = { exact, subject ->
             trace.queued++
-            val receipt = controller.createResearch(ResearchTaskSpec(turn, exact, null, "a".repeat(64)))
+            val receipt = controller.createResearch(ResearchTaskSpec(turn, exact, null, "a".repeat(64), subject))
             ResearchBackgroundHandoff.respond(exact, receipt)
         }
         var first = true
@@ -51,7 +51,8 @@ class BackgroundResearchHandoffTest {
                 if (first && signal) {
                     first = false
                     return ModelTurn(null, listOf(NativeToolCall("research", DeepThinking.NAME,
-                        """{"reason":"needs research","research":true}""")))
+                        JSONObject().put("reason", "needs research").put("research", true)
+                            .apply { if (trace.subject != null) put("subject", trace.subject) }.toString())))
                 }
                 first = false
                 val p = messages.getJSONObject(messages.length() - 1).getString("content")
@@ -86,6 +87,15 @@ class BackgroundResearchHandoffTest {
         assertTrue(answer.toolResults.any { it.name == "background_research" && it.output.contains(task.id) })
         assertTrue(answer.lastCallUsed)
         assertTrue(answer.text.contains("saved and scheduled"))
+    }
+
+    /** «Look into the second one in depth»: the research must know what the second one is. */
+    @Test fun aFollowUpCarriesWhatItRefersToIntoTheResearch() = runBlocking {
+        val subject = "Salaries of data analysts in Beirut"
+        run("Research the second one in depth.", Trace(subject = subject))
+        val spec = requireNotNull(store.list().single().research)
+        assertEquals("Research the second one in depth.", spec.question)
+        assertTrue(spec.request.startsWith(spec.question) && spec.request.contains(subject))
     }
 
     @Test fun unconfirmedNativeReceiptSurvivesTheRealOrchestratorWithoutASecondModelCall() = runBlocking {

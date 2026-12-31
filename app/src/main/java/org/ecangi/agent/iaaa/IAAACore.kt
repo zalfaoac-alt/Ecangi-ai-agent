@@ -41,7 +41,7 @@ class NativeToolOrchestrator(
     private val allowModules: Boolean = true,
     private val deviceClock: java.time.Clock? = null, private val boundAuditId: String? = null,
     private val cognitionCurrent: () -> Boolean = { true },
-    private val researchHandoff: (suspend (String) -> AgentAnswer?)? = null
+    private val researchHandoff: (suspend (String, String) -> AgentAnswer?)? = null
 ) {
     private val registered = tools.associateBy { it.definition.name }
     private val nativeDispatch = AuthorizedNativeDispatch(::activeTools, ::permissionFor, authorization, boundAuditId)

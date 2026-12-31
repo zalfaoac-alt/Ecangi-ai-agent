@@ -229,7 +229,8 @@ object ChatTurn {
         val guarded = ActionHonesty.attach(replyRaw(response, sourceFlow, failedText, question, ensureRunning),
             response.toolResults, question)
         val labelled = SourceNotice.attach(MemoryAnswerLabel.attach(guarded, response.toolResults, question), response.toolResults, question)
-        val rendered = labelled.copy(message = labelled.message.copy(achievedLevel = response.achievedLevel))
+        val rendered = labelled.copy(message = labelled.message.copy(achievedLevel = response.achievedLevel,
+            research = ResearchReports.started(response.toolResults)))
         val notice = CouncilReceipt.notice(response)
         if (notice.isBlank()) return rendered
         fun prefix(body: String) = notice + body.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()

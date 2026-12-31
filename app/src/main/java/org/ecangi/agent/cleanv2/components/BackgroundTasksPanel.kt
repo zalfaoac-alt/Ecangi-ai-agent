@@ -24,6 +24,7 @@ import org.ecangi.agent.cleanv2.tr
 import org.ecangi.agent.iaaa.AnswerSourceFlow
 import org.ecangi.agent.iaaa.BackgroundTaskController
 import org.ecangi.agent.iaaa.BackgroundTaskStore
+import org.ecangi.agent.iaaa.researchReviewRequired
 import org.ecangi.agent.iaaa.notice.NoticeOpen
 
 /** Pure panel selectors are also unit tested; Compose renders only these task states. */
@@ -67,7 +68,9 @@ fun BackgroundTaskInputs(
     taskAccessory: @Composable () -> Unit = {},
     approvalDialogOpen: Boolean = false, showLongTaskEntry: Boolean = true,
     tasksRequest: Int = 0, longTasksRequest: Int = 0,   // side-menu entries open these; the chat screen shows no links
-    onCamera: () -> Unit = {}
+    onCamera: () -> Unit = {},
+    /** Every reading of the tasks, for the reports that belong in a chat. */
+    onTasks: (List<BackgroundTaskStore.Task>) -> Unit = {}
 ) {
     val context = LocalContext.current
     val app = context.applicationContext
@@ -82,12 +85,15 @@ fun BackgroundTaskInputs(
     fun refresh() {
         scope.launch { tasks = offMain { controller.all() } }
     }
+    val deliver by rememberUpdatedState(onTasks)
     LaunchedEffect(controller) {
         tasks = offMain { controller.recoverAbandoned(); controller.all() }
+        deliver(tasks)
         if (incompleteTasks(tasks).isNotEmpty()) panelOpen = true
         while (isActive) {
             delay(1500)
             tasks = offMain { controller.all() }
+            deliver(tasks)
         }
     }
     var longTasksOpen by remember(approvalDialogOpen) { mutableStateOf(false) }
@@ -145,6 +151,18 @@ fun BackgroundTaskInputs(
         onRefresh = { refresh() })
 }
 
+/** Why a task stands still and what he can do, never the code it is kept under. */
+internal fun pauseWords(task: BackgroundTaskStore.Task): String? = when {
+    task.errorCode == null -> null
+    researchReviewRequired(task) -> tr("سجل هذا البحث تالف ولا يمكن إكماله. احذفه واطلب البحث من جديد.")
+    task.errorCode == "RESEARCH_AUTHORITY_CHANGED" ->
+        tr("توقف البحث لأن الخدمة أُوقفت أو تغيّرت إعدادات الخصوصية أو المزوّد. «استئناف» يكمله من حيث وصل.")
+    task.errorCode == "RESEARCH_OUTCOME_UNKNOWN" -> tr("انقطع الاتصال عدة مرات. «استئناف» يكمل البحث من حيث وصل.")
+    task.errorCode.startsWith("RESEARCH_") -> tr("تعذّر إكمال البحث. «استئناف» يكمله من حيث وصل.")
+    task.errorCode.startsWith("step_failed_") -> tr("تعذّر إكمال هذه الخطوة. «استئناف» يعيدها.")
+    else -> tr("لم أجد في الصفحات المقروءة جملة تثبت النتيجة. «استئناف» يعيد الخطوة.")
+}
+
 /** The state of a task in his words, never the name used in the code. */
 internal fun stateWords(state: BackgroundTaskStore.State): String = when (state) {
     BackgroundTaskStore.State.QUEUED -> tr("بالدور")
@@ -178,9 +196,9 @@ fun BackgroundTasksPanel(
                         Column(Modifier.padding(bottom = 12.dp)) {
                             Text(taskTitle(task), style = MaterialTheme.typography.titleSmall)
                             Text(tr("%s · الخطوة %s من %s", stateWords(task.state), task.next + 1, task.steps.size))
-                            task.errorCode?.let { Text(tr("السبب: %s", it)) }
+                            pauseWords(task)?.let { Text(it) }
                             Row {
-                                if (task.state != BackgroundTaskStore.State.RUNNING)
+                                if (task.state != BackgroundTaskStore.State.RUNNING && !researchReviewRequired(task))
                                     TextButton(onClick = { onResume(task.id) }) { Text(tr("استئناف")) }
                                 if (task.state == BackgroundTaskStore.State.RUNNING ||
                                     task.state == BackgroundTaskStore.State.QUEUED)
