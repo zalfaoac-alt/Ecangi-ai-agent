@@ -97,15 +97,21 @@ internal object FactRestoreProof {
         private var preserved = 0
         private var excluded = 0
         private var missing = 0
+        private val doubtful = ArrayList<Fact>()
 
         fun check(input: JSONArray): Counts {
-            for (n in 0 until input.length()) incoming(FactStore.decode(input.getJSONObject(n)))
-            verifyLocal()
+            val all = List(input.length()) { FactStore.decode(input.getJSONObject(it)) }
+            all.forEach(::incoming)
+            val cases = FactRestoreCases(here, all.filterNot(::excluded), Before(baseline))
+            doubtful.forEach { if (cases.lawful(it)) preserved++ else missing++ }
+            verifyLocal(cases)
             return Counts(restored, preserved, excluded, missing)
         }
 
+        private fun excluded(i: Fact) = SecretFilter.isSecret(i.text) || FactStore.isCredentialSlot(i.slot)
+
         private fun incoming(i: Fact) {
-            if (SecretFilter.isSecret(i.text) || FactStore.isCredentialSlot(i.slot)) {
+            if (excluded(i)) {
                 excluded++
                 return
             }
@@ -129,14 +135,14 @@ internal object FactRestoreProof {
             when {
                 ahead(i.updated) -> if (final != null && retained(final, baseline)) preserved++ else missing++
                 final != null && oldConfirmed && inferred(i) && !i.trashed && newer ->
-                    if (authorityPreserved(final, i, here, baseline)) preserved++ else missing++
+                    if (authorityPreserved(final, i, here, baseline)) preserved++ else doubtful += i
                 final != null && newer && exact(final, i) -> {
                     touched += final.id
                     if (i.status == Status.CONFIRMED && !i.trashed) ownerCorrections[final.id] = final
                     restored++
                 }
                 !newer && kept -> preserved++
-                else -> missing++
+                else -> doubtful += i
             }
         }
 
@@ -158,7 +164,7 @@ internal object FactRestoreProof {
             when {
                 strengthened != null -> { touched += strengthened.id; restored++ }
                 unchanged != null -> preserved++
-                else -> missing++
+                else -> doubtful += i
             }
         }
 
@@ -170,27 +176,41 @@ internal object FactRestoreProof {
                 (f.updated >= i.updated || ahead(i.updated)) && f.source == i.source && f.origin == i.origin
 
         // What was present only on this phone cannot be represented by an incoming record.
-        private fun verifyLocal() {
+        private fun verifyLocal(cases: FactRestoreCases) {
             val ids = baseline.optJSONObject("facts")?.keys() ?: return
             for (id in ids) {
                 if (id in considered || id in touched) continue
                 val final = byId[id]
                 val lawfulSettlement = lawfullySettled(final, id)
                 val retainedLocally = final != null && retained(final, baseline)
-                if (!retainedLocally && !lawfulSettlement) missing++
+                if (!retainedLocally && !lawfulSettlement && (final == null || !cases.explained(final))) missing++
             }
         }
 
         private fun lawfullySettled(final: Fact?, id: String): Boolean {
             val parent = final?.let { ownerCorrections[it.contradicts] }
-            if (final == null || parent == null) return false
-            val state = final.status == Status.SUPERSEDED && !final.trashed &&
-                lookup(baseline, "factState", id) == "CONTRADICTED:false"
-            val stableIdentity = scopeMatches(final, parent) && lookup(baseline, "factIdentity", id) == identity(final) &&
-                final.updated == parent.updated
-            return state && stableIdentity && lookup(baseline, "factMeta", id)?.split(',')?.let {
-                it.first() == governed(final) && versions(final).containsAll(it.drop(1))
-            } == true
+            return final != null && parent != null && settledBy(final, parent, id, baseline)
         }
+    }
+
+    /** The checkpoint as [FactRestoreCases] asks it. */
+    private class Before(private val b: JSONObject) : FactRestoreCases.Base {
+        override fun updated(id: String) = lookup(b, "facts", id)?.substringAfterLast(':')?.toLongOrNull()
+        override fun state(id: String) = lookup(b, "factState", id)
+        override fun saidBefore(id: String, f: Fact) = lookup(b, "factWords", id) == words(f)
+        override fun retained(f: Fact) = retained(f, b)
+        override fun settled(f: Fact, by: Fact) = f.contradicts == by.id && settledBy(f, by, f.id, b)
+        override fun ahead(time: Long) = FactRestoreProof.ahead(time)
+    }
+
+    /** A doubt of this phone that his own newer word about the same matter has answered. */
+    private fun settledBy(final: Fact, parent: Fact, id: String, baseline: JSONObject): Boolean {
+        val state = final.status == Status.SUPERSEDED && !final.trashed &&
+            lookup(baseline, "factState", id) == "CONTRADICTED:false"
+        val stableIdentity = scopeMatches(final, parent) && lookup(baseline, "factIdentity", id) == identity(final) &&
+            final.updated == parent.updated
+        return state && stableIdentity && lookup(baseline, "factMeta", id)?.split(',')?.let {
+            it.first() == governed(final) && versions(final).containsAll(it.drop(1))
+        } == true
     }
 }
