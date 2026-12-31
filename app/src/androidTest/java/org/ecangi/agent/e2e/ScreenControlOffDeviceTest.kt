@@ -115,8 +115,8 @@ class ScreenControlOffDeviceTest : InstrumentationBase() {
     @After fun switchServiceOff() { runCatching { disconnect() }; ScreenPolicy.resume(byOwner = true) }
 
     @Test fun aTapOrTypingWaitingAtTheSwitchOffNeverReachesTheScreen() {
-        run("screen_tap", button())
-        await("a permitted tap works") { clicks == 1 }
+        val first = run("screen_tap", button())
+        await("a permitted tap works; the tool said: ${first.toString().take(400)}") { clicks == 1 }
 
         val heard = CopyOnWriteArrayList<Boolean>()
         val listener: (Boolean) -> Unit = { heard += it }
