@@ -30,6 +30,13 @@ class ArithmeticNativeTool : NativeTool {
     }
 }
 
+/** A result that names another operation or other numbers than the step asked for is not that step's result. */
+internal fun arithmeticAnswers(receipt: JSONObject, arguments: JSONObject?): Boolean = arguments == null ||
+    (!receipt.has("operation") || receipt.opt("operation") == arguments.opt("operation")) &&
+    listOf("a", "b").all { name ->
+        !receipt.has(name) || (receipt.opt(name) as? Number)?.toDouble() == (arguments.opt(name) as? Number)?.toDouble()
+    }
+
 /** JSON numbers must round-trip through the native calculator's declared Double representation. */
 internal fun decimalOperand(value: Any?): BigDecimal? {
     val n = value as? Number ?: return null

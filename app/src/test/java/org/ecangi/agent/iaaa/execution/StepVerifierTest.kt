@@ -147,4 +147,12 @@ class StepVerifierTest {
         assertEquals(StepVerifier.Status.UNCONFIRMED, StepVerifier.verify("controlled_improvement", true,
             receipt.toString(), JSONObject()).status)
     }
+
+    @Test fun aResultForOtherNumbersOrAnotherOperationIsNotThisStepsResult() {
+        val asked = JSONObject("""{"operation":"multiply","a":6,"b":7}""")
+        fun ok(receipt: String) = StepVerifier.verify("arithmetic", true, receipt, asked).verified
+        assertTrue(ok("""{"operation":"multiply","a":6.0,"b":7.0,"result":42.0}"""))
+        assertFalse(ok("""{"operation":"add","a":6.0,"b":7.0,"result":13.0}"""))
+        assertFalse(ok("""{"operation":"multiply","a":21.0,"b":2.0,"result":42.0}"""))
+    }
 }
